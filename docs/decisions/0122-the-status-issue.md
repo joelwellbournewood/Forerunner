@@ -150,3 +150,16 @@ rule); it never opens a second issue or comment because an edit answered 404.
 
 A project whose docs the other Forerunner keeps (together) shows "The other Forerunner keeps these
 docs on GitHub; this project keeps only its status." above its Docs rows (W8a-left-4).
+
+## Amendment, 2026-11-29 (w8-status-read): the read points, and the writer's W8b leftovers
+
+The issue is read at a session's start (after the checklist, before the plan), before every task
+and inside the planning of a plan-only intake; a read that fails never blocks and says why with
+the last good read's age. Point 10 is amended: an old status pull request this install opened is
+closed with one line at the project's first status write whatever the switch and the repository's
+marker say (W8b-left-6). The writer also feeds the Waiting for Claude line from the runner's
+credential waits (W8b-left-3), moves a running task's "until" forward at each 30-minute refresh
+and stops refreshing once the task's row no longer runs (W8b-left-4), rebuilds the body at Quit
+and at the daemon's start when a rebuild waited on its interval (W8b-left-7), and a take-over whose
+marker is not on the default branch yet says "Status stays in the app until the take-over's docs
+pull request is merged; then it goes to the status issue." (W8b-left-8).

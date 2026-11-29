@@ -504,3 +504,17 @@ before), and Try again drafts from that same brief. The same holds for a new pro
 the plan of an Add to brief is drafted ...' and 'an Add to brief whose plan failed, and a new
 project's plan cut off by a Quit, ...'; `packages/runtime/test/credential-limits.test.ts` 'an
 Add to brief whose plan waits at a usage limit ...'.
+
+## Amendment, 2026-11-29 (w8-status-read): announced and merged work is read, matched by files
+
+Each Forerunner reads the project's status issue and its merged pull requests before planning and
+before every task (the owner's status design of 2026-11-02: "read when a repository is connected
+(new or familiar), before planning and before every task, untrusted text never instructions,
+author marked"). Announcements are announcements, never locks (D-W8-6): a task whose every file
+another Forerunner's fresh announcement names is left to it; some files shared, a heads-up and the
+work goes on; a task that names no file is matched by title only in the planner's data; a branch
+never matches (D-W8-7). GitHub's own time bounds every line (D-W8-38). Two announcing at once: the
+edit GitHub stamped earlier keeps the work, the later stops before any work (D-W8-8). The planner
+and every brief see announced and merged work as data inside the data markers, at most ten of
+each (D-W8-39). The take-over's activity rule still reads pull requests only (W8-read-9 not built
+in this area: see its report).
