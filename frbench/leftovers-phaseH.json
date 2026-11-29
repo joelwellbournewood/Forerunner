@@ -13,6 +13,20 @@
     "runW8-W8a-merge.json problems_left[2] (5)"
    ],
    "still_open_evidence": "devices.ts:92-102 returns principal, deviceId, humanId, humanName, kind, scopes, expiresAt, signed and schemaVersion, with no timezone. grep timezone services/state-api/src finds only push/fanout.ts."
+  },
+  {
+   "id": "W8b-left-38",
+   "target": "phase-H",
+   "severity": "minor",
+   "never_cut": false,
+   "text": "The cloud runner (billing.runner 'cloud') has no status board: compose wires the board and its device row for the desktop daemon only, and ADR 0122's Consequences say 'The cloud runner writes no status comment yet (its runner row would be its writer).' A session the person's cloud runner runs on a shared repository is announced nowhere, so the other Forerunner's reader (W8-read-2) cannot leave that work out. It needs a decision on whose writer key it uses (its runner row, or the person's desktop key) under ADR 0123's 'a session belongs to the install that runs it'. D-W8-29 puts one person's cloud runner in phase H. Done: the decision recorded (ADR 0122 amended) and the cloud runner writes its own comment on the project's issue with the same renderers and rules (no money, redaction, writer key, Quit and restart), with a cloud-runner case; or the user guide says plainly that work the cloud runner does is not announced on GitHub.",
+   "sources": [
+    "runW8-W8b-fix-w8-status-write.json not_done[5] (leftovers-W8b-raw.json[5])",
+    "runW8-W8b-fixup-w8-status-write.json not_done[5] (leftovers-W8b-raw.json[21])",
+    "runW8-W8b-merge.json problems_left[3] (leftovers-W8b-raw.json[86])",
+    "wave8-plan.json decisions D-W8-29"
+   ],
+   "still_open_evidence": "ADR 0122 (docs/decisions/0122-the-status-issue.md:129) 'The cloud runner writes no status comment yet'; compose registers the device row only where the board is wired 'and not the cloud runner' (fix-w8-status-write notes_for_other_areas[8])."
   }
  ]
 }

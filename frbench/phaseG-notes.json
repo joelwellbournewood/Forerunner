@@ -68,6 +68,61 @@
      "text": "Before w8-status-write passes, its reviewer runs the live harness dry runs with the keys unset, as the W8a merge did: env -u FORERUNNER_ANTHROPIC_API_KEY -u FORERUNNER_TEST_GITHUB_TOKEN -u FORERUNNER_LIVE pnpm --filter @forerunner/live test (at 8299aa3: 11 files passed, 4 skipped; 63 passed, 17 skipped; no keys used). The area changes what a session writes on GitHub at task start and end, and its acceptance [16] does not name these runs. A failure is blocking."
     }
    ]
+  },
+  {
+   "id": "W8b-left-39",
+   "target": "session-lead",
+   "severity": "words",
+   "never_cut": false,
+   "text": "The W8b areas suggested lines for files only the session lead edits. (1) w8-status-write: CHANGELOG 'Each repository project has one pinned status issue on GitHub, \"Forerunner status: <project>\": every Forerunner keeps one comment there (what it works on, what waits for Merge, what is paused, its last session; never costs). The status pull request on fr/status is gone; an earlier one is closed with one line. Settings, Advanced, Other settings, Status issue on GitHub turns it off per project.', and from the fix-up 'The status comment catches up when GitHub answers again, also after Forerunner restarts, and quitting while a task runs takes its line off the comment.'; UPDATE-LOG lines for the area (ADR 0122, W8-write-1 to -10, W8a-left-1 to -4 and -19) and its fix-up (the start's resume, the one-shot rule, the 404 re-read, the together Docs line; journey 19 of 31); requirements: the status issue requirement (D-W8-2) marked built, with W8b-left-3 and -4 open. (2) w8-together: 'Work together: a project here whose repository is another Forerunner's project joins it in one press on its Overview, or from chat, with Undo; only its own old status pull request is closed on GitHub.', 'Add to it lands on the project at once and says Drafting the plan...; two plan requests at once make one plan.', 'A new task the chat wrote itself is read back first; a move names which of two same-titled tasks it moves.', 'A second project on a shared repository opens its own docs pull request on its own branch.', and the fix-up's 'A plan Add to it drafts in the background survives a Quit or a crash: the project page says it was not drafted, with Try again, and Try again (or the draft after a Claude limit) uses the brief you gave, not the project's first one.' (3) w8-l4-leftovers: the fixer's eight lines (L4i-left-59, -28, -32, -30, -31, -27, -64, L4-money-110) as the fix-up amended three of them ('one way on the session page, the Sessions list and the session log'; 'paused before the limit ran out ... and \"at\" it only once the spend reached it'; 'CHF 0.01 budget'). Done: CHANGELOG [Unreleased], docs/status/UPDATE-LOG.md and docs/requirements.md carry W8b's entries, each with a Check in the app step the owner can walk.",
+   "sources": [
+    "runW8-W8b-fix-w8-status-write.json not_done[9] (leftovers-W8b-raw.json[9])",
+    "runW8-W8b-fixup-w8-status-write.json not_done[6] (leftovers-W8b-raw.json[22])",
+    "runW8-W8b-fix-w8-together.json new_problems[2] (leftovers-W8b-raw.json[44])",
+    "runW8-W8b-fixup-w8-together.json new_problems[3] (leftovers-W8b-raw.json[50])",
+    "runW8-W8b-fix-w8-l4-leftovers.json notes_for_other_areas[3]",
+    "runW8-W8b-fixup-w8-l4-leftovers.json notes_for_other_areas[6]"
+   ],
+   "still_open_evidence": "git grep finds no 'status issue' or 'Work together' line in CHANGELOG.md and no W8b entry in docs/status/UPDATE-LOG.md at 5a2e43f; 0547cb7 changed only docs/status/handoff/NEXT-SESSION.md."
+  },
+  {
+   "id": "W8b-left-40",
+   "target": "session-lead",
+   "severity": "tests",
+   "never_cut": false,
+   "text": "Checks only the real model or real GitHub can answer, for wave 8's final_check_additions (F-W8-1, F-W8-2) or a bench step before W8c, each with its answer as evidence: (a) the two-person bench journey (scripts/bench/journeys/two-people.cjs) on the merged head: each area ran it on its own branch (19 of 31, 12 known gaps owned by later areas), nobody since the merge (w8-status-read's BEFORE walk can be this run); (b) real GitHub: quit while a task runs with the network off, restart with it back and no screen open: the comment loses its Working on now line (the fix-up's composed case says it now passes); revoke the token's access to a private repository and read the Settings row (the no-permission sentence); (c) real model: Work together on an Overview line closes only your own old status pull request; in chat 'add <repo>' then 'work on it together' calls project_create with together true and shows the read-back; Add to it with a real brief, quit while 'Drafting the plan...', reopen and read the page; the plan card's tasks fit the Add to brief (the stand-in's plan ignores the brief, so only the model-call log shows it on the bench); (d) at Assisted, natural words asking chat to add a task get a read-back and 'add a task: ...' acts at once (L4i-left-4); (e) L4i-left-59's three policy walks with a low plan allowance and L4i-left-32's key-first walk with a real key limit (the fixer's check_in_the_app steps); (f) L4i-left-28 with a real run (a project budget of CHF 0.06 and a task whose work and review do not both fit): the card, the row, the result, the Sessions row and the notification say 'paused before the project's budget ran out' while part is left; record whether a real run ever passes the limit (late usage), which decides how much W8b-left-10 and W8b-left-37 matter. Done: the steps are in final_check_additions and the report gives each answer.",
+   "sources": [
+    "runW8-W8b-review-w8-status-write.json non_blocking[14] (leftovers-W8b-raw.json[39])",
+    "runW8-W8b-review-w8-together.json non_blocking[1] (leftovers-W8b-raw.json[52])",
+    "runW8-W8b-review-w8-together.json non_blocking[10] (leftovers-W8b-raw.json[61])",
+    "runW8-W8b-fixup-w8-together.json new_problems[2] (leftovers-W8b-raw.json[49])",
+    "runW8-W8b-fix-w8-l4-leftovers.json notes_for_other_areas[4]",
+    "runW8-W8b-review-w8-l4-leftovers.json non_blocking[7] (leftovers-W8b-raw.json[82])",
+    "runW8-W8b-fixup-w8-l4-leftovers.json notes_for_other_areas[7]",
+    "runW8-W8b-fixup-w8-l4-leftovers.json new_problems[0] (leftovers-W8b-raw.json[72])",
+    "runW8-W8b-merge.json problems_left[1] (leftovers-W8b-raw.json[84])",
+    "runW8-W8b-merge.json problems_left[2] (leftovers-W8b-raw.json[85])"
+   ],
+   "still_open_evidence": "wave8-plan.json final_check_additions.steps (F-W8-1, F-W8-2) name none of (b) to (f); the merge's problems_left[1] and [2] say the two-person journey and the live checks were not run on 25010cf."
+  },
+  {
+   "id": "W8b-left-41",
+   "target": "session-lead",
+   "severity": "polish",
+   "never_cut": false,
+   "text": "History-only notes for W8b's UPDATE-LOG entry, nothing to change in code: (a) validation rule 3 (same commit): e0d3147 changed GET /settings, GET /projects/:id/docs, the join preview and settings.set without their fake-daemon and real-daemon changes, which d0b58ba brought; the final state is consistent and the history is kept (no force push). (b) w8-l4-leftovers made no BEFORE bench walk (one AFTER screenshot; the review and the fix-up walked after), and w8-together's fixer reported neither the two-person journey (the reviewer ran it: 19 of 31, no failure outside the known list) nor its final validation (the fix-up and the merge ran every suite green). (c) w8-l4-leftovers changed runner.ts outside the two regions shared_files[12] gave it, data lines only (PlanItem.continuesPause, task.finished's 'continued', the in-session continue's queue item, handoff.review_waits, session.ended's reviewWaits and limitPassed, endedNote's reviewWaits); it merged without conflict, and the amended shared_files[12] records the lines so later areas keep them. Done: the UPDATE-LOG entry names them, and the W8c spec carries the amended rule.",
+   "sources": [
+    "runW8-W8b-fixup-w8-status-write.json not_done[1] (leftovers-W8b-raw.json[17])",
+    "runW8-W8b-review-w8-status-write.json non_blocking[3] (leftovers-W8b-raw.json[28])",
+    "runW8-W8b-fix-w8-l4-leftovers.json not_done[5] (leftovers-W8b-raw.json[67])",
+    "runW8-W8b-review-w8-l4-leftovers.json non_blocking[5] (leftovers-W8b-raw.json[80])",
+    "runW8-W8b-review-w8-together.json non_blocking[9] (leftovers-W8b-raw.json[60])",
+    "runW8-W8b-fix-w8-together.json not_done[1] (leftovers-W8b-raw.json[41])",
+    "runW8-W8b-review-w8-l4-leftovers.json non_blocking[0] (leftovers-W8b-raw.json[75])",
+    "runW8-W8b-fixup-w8-l4-leftovers.json new_problems[1] (leftovers-W8b-raw.json[73])",
+    "runW8-W8b-merge.json problems_left[3] (leftovers-W8b-raw.json[86])"
+   ],
+   "still_open_evidence": "History of the W8b branches (e0d3147, d0b58ba, 93b2137, f53c68e); docs/status/UPDATE-LOG.md has no W8b entry at 5a2e43f."
   }
  ]
 }
