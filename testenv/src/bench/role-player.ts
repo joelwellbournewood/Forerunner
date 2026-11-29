@@ -29,6 +29,7 @@ import {
   type PlanOptions,
   researchContent,
   splitChanges,
+  titlesInBlock,
   urlsNamed,
 } from "./plans.ts";
 import {
@@ -609,6 +610,8 @@ export function parseIntakeRequest(req: ModelRequest): IntakeInput {
     // "Plan size: small (a short brief: …)" asks for one to three tasks (the intake's Size rules).
     smallProject: field("Plan size").startsWith("small"),
     changes,
+    // w8-status-read (W8-read-3): the plan-only form's block names what the project has.
+    leaveOut: titlesInBlock(user),
   };
 }
 
