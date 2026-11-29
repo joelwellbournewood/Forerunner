@@ -2,7 +2,60 @@
 
 import { describe, expect, it } from "vitest";
 import { forerunnerMarker } from "../../../packages/capabilities/src/githost/pr-executor.ts";
-import { composeTwo } from "./two-installs.ts";
+import { settleSessions } from "../../../packages/runtime/test/helpers.ts";
+import { detectRole } from "../../../testenv/src/bench/roles.ts";
+import type { FakeGitHost } from "../../../testenv/src/githost/fake-git-host.ts";
+import type { DaemonClient } from "../src/api/client.ts";
+import { composeTwo, type Home, type TwoHomes } from "./two-installs.ts";
+
+async function until(what: string, ok: () => Promise<boolean>, saw: () => Promise<string>) {
+  const end = Date.now() + 60_000;
+  while (!(await ok())) {
+    if (Date.now() > end) throw new Error(`still waiting after 60 s for ${what}: ${await saw()}`);
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+
+const principalOf = async (client: DaemonClient) => {
+  const me = await client.me();
+  const agent = (await client.agents()).find(
+    (a) => a.ownerHumanId === me.id && a.kind === "principal",
+  );
+  if (!agent) throw new Error("no principal agent");
+  return agent;
+};
+
+/** One session the person starts, waited for until it ends. */
+async function startAndWait(home: Home, projectId: string, saw: () => Promise<string>) {
+  const agent = await principalOf(home.client);
+  const started = await home.client.startSession({ agentId: agent.id, projectId });
+  const sessionId = started.session?.id ?? "";
+  expect(sessionId, await saw()).not.toBe("");
+  await until(
+    `${home.humanName}'s session to end`,
+    async () => (await home.client.session(sessionId)).status !== "running",
+    saw,
+  );
+  await settleSessions(home.rt);
+  return sessionId;
+}
+
+/** Ada's project on team/shared and Bob's together with it. */
+async function teamSite(two: TwoHomes) {
+  const made = await two.ada.client.createProject({
+    name: "Team site",
+    goal: "A small site for the team",
+    repos: ["team/shared"],
+  });
+  await two.bob.client.createProject({
+    name: "Bob's site",
+    goal: "The team's site",
+    repos: ["team/shared"],
+    switch: true,
+    together: { project: made.id },
+  });
+  return made;
+}
 
 /**
  * w8-feed-tail, wave 8 (two people's Forerunners as people run them, validation rule 11): what
@@ -100,6 +153,99 @@ describe("w8-feed-tail, wave 8: only people who can write to the repository coun
           [],
         );
     } finally {
+      await two.close();
+    }
+  }, 300_000);
+});
+
+describe("w8-feed-tail, wave 8: a refused push never makes you pay twice (W8d-left-4, -10)", () => {
+  it("http: Bob's access is lowered to read after the model's work: his task waits on a card whose Try again line says the fix is on GitHub and that the work already done is pushed; with write back, Try again and Start push the kept branch and open one pull request with no second specialist call and no cost of its own", async () => {
+    const two = await composeTwo({ host: "http" });
+    try {
+      const { bob } = two;
+      const host = two.http as FakeGitHost;
+      const made = await teamSite(two);
+      const title = "Write the about page in about.md";
+      const task = await bob.client.createTask(made.id, {
+        title,
+        outcome: `${title} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const statuses = async () =>
+        (await bob.client.tasks(made.id)).map((t) => `${t.title}=${t.status}`).join(", ");
+      const specialistCalls = () =>
+        bob.modelCalls.filter(
+          (r) => detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(title),
+        ).length;
+      // Lowered while the specialist works: the clone went through, GitHub refuses the push.
+      const held = bob.holdModelCalls(
+        (r) => detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(title),
+      );
+      const agent = await principalOf(bob.client);
+      const started = await bob.client.startSession({ agentId: agent.id, projectId: made.id });
+      await held.waiting;
+      host.removeMember("team", "bob");
+      host.setCollaboratorRole("team/shared", "bob", "read");
+      held.release();
+      await until(
+        "Bob's first session to end",
+        async () => (await bob.client.session(started.session?.id ?? "")).status !== "running",
+        statuses,
+      );
+      await settleSessions(bob.rt);
+      expect((await bob.rt.store.task.mustGet(task.id)).status, await statuses()).toBe(
+        "needs_human",
+      );
+      const firstCalls = specialistCalls();
+      expect(firstCalls).toBeGreaterThan(0);
+      const firstCost = (await bob.rt.store.run.list({ task_id: task.id } as never)).reduce(
+        (n, r) => n + Number(r.cost_usd_micro ?? 0),
+        0,
+      );
+      expect(firstCost).toBeGreaterThan(0);
+      const me = await bob.client.me();
+      const card = (await bob.client.inbox(me.id)).requests.find(
+        (r) => r.taskId === task.id && r.status === "open",
+      );
+      // W8d-left-10: the fix is on GitHub, never "with Edit"; W8d-left-4: the work is kept.
+      expect(card?.choices.map((c) => [c.label, c.explain])).toEqual([
+        [
+          "Try again",
+          "Tries again once you can push to team/shared on GitHub; your next Start pushes the work already done (it runs again only if its folder is gone).",
+        ],
+        ["Cancel task", expect.any(String)],
+      ]);
+
+      // Ada gives Bob write access back; his Try again and his next Start push the kept work.
+      host.setCollaboratorRole("team/shared", "bob", "write");
+      const logAt = host.requests().length;
+      await bob.client.answerRequest(card?.id ?? "", {
+        version: card?.version ?? 0,
+        answer: "Try again",
+      });
+      await startAndWait(bob, made.id, statuses);
+      const row = await bob.rt.store.task.mustGet(task.id);
+      const after = host.requests().slice(logAt);
+      expect(
+        after.filter((r) => r.method === "POST" && r.path.endsWith("/git-receive-pack")),
+      ).toHaveLength(1);
+      expect(
+        after.filter((r) => r.method === "POST" && r.path === "/repos/team/shared/pulls"),
+      ).toHaveLength(1);
+      const prs = (await two.pullRequests()).filter((p) => p.head.ref === row.branch);
+      expect(
+        prs.map((p) => p.authorLogin),
+        await statuses(),
+      ).toEqual(["bob"]);
+      // No second specialist call; the second run costs nothing of its own.
+      expect(specialistCalls()).toBe(firstCalls);
+      const runs = await bob.rt.store.run.list({ task_id: task.id } as never);
+      const specialistRuns = runs.filter((r) => r.specialist === "coder");
+      expect(specialistRuns.reduce((n, r) => n + Number(r.cost_usd_micro ?? 0), 0)).toBe(firstCost);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
       await two.close();
     }
   }, 300_000);

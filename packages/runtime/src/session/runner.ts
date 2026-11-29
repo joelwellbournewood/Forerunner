@@ -3904,6 +3904,10 @@ export class SessionRunner {
                   agentId: agent.id,
                   runId: result.runId ?? null,
                   reason: result.summary,
+                  // W8d-left-4: a refused push's finished work, kept for the next run to push.
+                  ...(result.branch && result.costUsdMicro > 0
+                    ? { keptBranch: result.branch }
+                    : {}),
                 });
             } catch (e) {
               this.logger.warn("card of the waiting task not filed", {

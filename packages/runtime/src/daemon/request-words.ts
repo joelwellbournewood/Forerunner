@@ -1185,6 +1185,22 @@ function budgetOutcome(card: JsonObject, ctx: RequestWordsContext): string | nul
 }
 
 /**
+ * The Try again line of a could-not-run card (exact text). W8d-left-10: an access hold's fix is
+ * on GitHub, not with Edit: "Tries again once you can push to team/shared on GitHub; it runs at
+ * your next Start." W8d-left-4: when the run's finished work is kept, the next Start pushes it
+ * with no model call: "Tries again once you can push to team/shared on GitHub; your next Start
+ * pushes the work already done (it runs again only if its folder is gone)." Other causes keep
+ * "Tries again; fix what stopped it first, with Edit; it runs at your next Start."
+ */
+export function cannotRunRetryExplain(card: JsonObject, ctx: RequestWordsContext): string {
+  const repo = card.cause === "access" ? str(card.repository) : null;
+  if (!repo) return `Tries again; fix what stopped it first, with Edit; ${preparedExplain(ctx)}.`;
+  if (str(card.kept_branch))
+    return `Tries again once you can push to ${repo} on GitHub; your next Start pushes the work already done (it runs again only if its folder is gone).`;
+  return `Tries again once you can push to ${repo} on GitHub; ${preparedExplain(ctx)}.`;
+}
+
+/**
  * A task a run left waiting without asking anything (live walk 4; `session/cannot-run-card.ts`):
  * why, in at most two sentences, then Try again or Cancel task.
  */
@@ -1202,7 +1218,7 @@ function cannotRunCard(
     if (what === "retry")
       choices.push({
         label: option,
-        explain: `Tries again; fix what stopped it first, with Edit; ${preparedExplain(ctx)}.`,
+        explain: cannotRunRetryExplain(card, ctx),
         tone: "primary",
         confirm: null,
         input: null,
