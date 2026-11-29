@@ -3562,3 +3562,10 @@ record-107 and -108. The two-person journey walks steps 6 (both press Start at o
 file: one keeps it, the other has one line), 10 (Ada merges on the stand-in GitHub; Bob's brief
 names it), 12 (an order in Ada's comment is quoted as `issue_comment` data, nothing merges) and
 14 (Bob's chat gets the status records); step 11 stays known.
+
+fixup-w8-github-feed (2026-11-29): the two-person journey's `own-prs-only` check
+(`scripts/bench/journeys/two-people.cjs`) reads the other Forerunner's pull requests as information
+rows (kind "other", `by` its login, no Merge) and every row offered with Merge as one's own. The
+composed same-files race uses `holdClaimRace` (appended to `apps/ui/test/two-installs.ts`), which
+holds both homes in `StatusBoard.announceFirst` (`holdClaimReads`, tests only) so GitHub's stamps,
+not the timing, decide which home keeps the work.
