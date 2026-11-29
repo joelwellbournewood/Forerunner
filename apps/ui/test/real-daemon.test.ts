@@ -31572,3 +31572,150 @@ describe("w8-l4-leftovers, wave 8: a pause at the project's budget is said one w
     }
   }, 60_000);
 });
+
+describe("w8-l4-leftovers-chat, wave 8", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  async function open(prefix: string, env: Record<string, string> = {}) {
+    const dir = mkdtempSync(join(tmpdir(), prefix));
+    homes.push(dir);
+    const log = new ModelCallLog({ file: join(dir, "model-calls.jsonl") });
+    const provider = createRolePlayer(
+      benchOptionsFromEnv({ FORERUNNER_BENCH_DELAY_MS: "0", ...env }, log),
+    );
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: dir },
+      dirs: appDirs({ env: { FORERUNNER_HOME: dir } }),
+      config: null,
+      clock: new SystemClock(),
+      stateUrl: `sqlite:${join(dir, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider,
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    const { app, token } = createDaemonApp(rt);
+    const client = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    const me = await client.me();
+    const agentId = (await client.agents())[0]?.id ?? "";
+    return { dir, log, rt, client, me, agentId };
+  }
+
+  // L4i-left-45 (the session lead's reading of 2026-11-23: "a press the person made is theirs").
+  it("L4i-left-45: POST /requests/:id/answer: the note given with Try again on a failed task's card is queued as the person's, not the agent's", async () => {
+    const a = await open("fr-ui-real-w8c-chat-note-");
+    try {
+      const project = await a.client.createProject({ name: "Digest club", goal: "A digest" });
+      const task = await a.rt.store.task.insert({
+        project_id: project.id,
+        title: "Write the digest page",
+        outcome: "digest.html lists the week's news",
+        acceptance_criteria: ["digest.html exists"],
+        risk_tier: 1,
+        status: "failed",
+        priority: 5,
+        specialist: "coder",
+        reason: "Claude did not answer (model call failed).",
+        author_agent: a.rt.agent.id,
+      } as never);
+      await fileFailedTaskCard({
+        store: a.rt.store,
+        task,
+        session: null,
+        humanId: a.me.id,
+        agentId: a.rt.agent.id,
+        runId: null,
+        reason: "Claude did not answer (model call failed).",
+      });
+      const card = (await a.client.inbox(a.me.id)).requests.find(
+        (r) => r.projectId === project.id && r.status === "open",
+      );
+      const tryAgain = card?.choices?.find((c) => c.label === "Try again");
+      expect(tryAgain?.input).toBe("note");
+      const answered = await a.client.answerRequest(card?.id ?? "", {
+        version: card?.version ?? 0,
+        answer: { choice: tryAgain?.label ?? "", note: "Use the old layout." },
+      });
+      expect(answered.status).toBe("answered");
+      // What the person sees: the note waits for the next session, in their words.
+      const queued = await a.client.queue(project.id);
+      expect(queued.map((q) => q.text)).toEqual(['About "Write the digest page": Use the old layout.']);
+      // Whose it is (the brief files it under the person either way; the row says it now).
+      const rows = await a.rt.store.queue.list({ project_id: project.id } as never, { limit: 10 });
+      expect(rows.map((n) => [n.author_human, n.author_agent])).toEqual([[a.me.id, null]]);
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  }, 60_000);
+
+  it("L4i-left-45 (sibling): the note given with Continue on a budget card is queued as the person's", async () => {
+    const a = await open("fr-ui-real-w8c-chat-budget-note-");
+    try {
+      const project = await a.client.createProject({ name: "Shop next", goal: "A shop page" });
+      const row = await a.rt.store.task.insert({
+        project_id: project.id,
+        title: "Build the shop",
+        outcome: "shop.html sells tea",
+        acceptance_criteria: ["shop.html exists"],
+        risk_tier: 1,
+        status: "needs_human",
+        priority: 5,
+        specialist: "coder",
+        reason: "paused",
+        budget_usd_micro: 1_000_000,
+        author_agent: a.rt.agent.id,
+      } as never);
+      await fileBudgetStopCard({
+        store: a.rt.store,
+        task: row,
+        session: null,
+        humanId: a.me.id,
+        agentId: a.rt.agent.id,
+        runId: null,
+        stop: {
+          capUsdMicro: 1_000_000,
+          spentUsdMicro: 300_000,
+          source: "task_budget",
+          specialist: "coder",
+          stoppedBy: "wrap_up",
+        },
+        handoff: { stopped: "Half of it.", leftToDo: ["The rest"], stoppedBy: "wrap_up" },
+        // OP-4: a pause that got no further asks what to do differently (Continue takes a note).
+        noProgress: true,
+        now: new Date().toISOString(),
+        chfPerUsd: 0.8,
+      });
+      const card = (await a.client.inbox(a.me.id)).requests.find(
+        (r) => r.projectId === project.id && r.status === "open",
+      );
+      const go = card?.choices?.find((c) => c.label.startsWith("Continue"));
+      expect(go?.input).toBe("note");
+      await a.client.answerRequest(card?.id ?? "", {
+        version: card?.version ?? 0,
+        answer: { choice: go?.label ?? "", note: "Keep the cart for later." },
+      });
+      const queued = await a.client.queue(project.id);
+      expect(queued.map((q) => q.text)).toEqual(['About "Build the shop": Keep the cart for later.']);
+      const rows = await a.rt.store.queue.list({ project_id: project.id } as never, { limit: 10 });
+      expect(rows.map((n) => [n.author_human, n.author_agent])).toEqual([[a.me.id, null]]);
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  }, 60_000);
+});

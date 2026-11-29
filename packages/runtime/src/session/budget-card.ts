@@ -427,6 +427,7 @@ export async function syncBudgetStopAnswers(deps: {
               : `you gave it ${chfText(more, rate)} more in the Inbox: it continues from where it stopped`,
             actor,
           );
+          // L4i-left-45: the note typed with Continue is the person's, as Try again's is.
           if (note)
             await tx.queue.enqueue({
               project_id: fresh.project_id,
@@ -435,7 +436,7 @@ export async function syncBudgetStopAnswers(deps: {
               text: noteAboutTask(fresh, note),
               priority: 8,
               status: "queued",
-              author_agent: deps.agentId,
+              author_human: deps.humanId,
             });
         });
         await finish("continue", { budget_usd_micro: budget, continued_usd_micro: more });
