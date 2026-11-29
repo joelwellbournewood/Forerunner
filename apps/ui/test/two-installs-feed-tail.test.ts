@@ -209,7 +209,7 @@ describe("w8-feed-tail, wave 8: a refused push never makes you pay twice (W8d-le
         (r) => r.taskId === task.id && r.status === "open",
       );
       // W8d-left-10: the fix is on GitHub, never "with Edit"; W8d-left-4: the work is kept.
-      expect(card?.choices.map((c) => [c.label, c.explain])).toEqual([
+      expect((card?.choices ?? []).map((c) => [c.label, c.explain])).toEqual([
         [
           "Try again",
           "Tries again once you can push to team/shared on GitHub; your next Start pushes the work already done (it runs again only if its folder is gone).",
