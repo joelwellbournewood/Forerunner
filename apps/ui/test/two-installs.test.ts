@@ -166,11 +166,17 @@ describe("w8-two-homes, wave 8: harness", () => {
               (w) => !["push", "pull_request.create"].includes(w.action) && !onStatusIssue(w),
             ),
         ).toEqual([]);
-        // Each lists only its own pull requests.
+        // Each lists only its own pull requests with Merge. w8-github-feed (W8-feed-2): the
+        // other's is listed as information ("other"), with no Merge.
+        const own = (v: { waiting: { kind: string; number: number }[] }) =>
+          v.waiting.filter((w) => w.kind !== "other").map((w) => w.number);
         const listedBob = await bob.client.projectPullRequests(made.id);
-        expect(listedBob.waiting.map((w) => w.number)).toEqual([bobRun.pr?.number]);
+        expect(own(listedBob)).toEqual([bobRun.pr?.number]);
         const listedAda = await ada.client.projectPullRequests(made.id);
-        expect(listedAda.waiting.map((w) => w.number)).not.toContain(bobRun.pr?.number);
+        expect(own(listedAda)).not.toContain(bobRun.pr?.number);
+        const bobsOnAda = listedAda.waiting.find((w) => w.number === bobRun.pr?.number);
+        expect(bobsOnAda?.kind).toBe("other");
+        expect(bobsOnAda?.merge?.canMerge).toBe(false);
 
         // Bob's daemon starts again: the same project, still together, the same install id.
         await bob.restart();
