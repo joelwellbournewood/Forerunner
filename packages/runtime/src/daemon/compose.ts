@@ -239,6 +239,7 @@ import {
 } from "../session/billing.ts";
 import {
   type BudgetStopSyncResult,
+  retitleOpenBudgetCards,
   syncBudgetStopAnswers,
   wakeBudgetWaitsDetailed,
   wokenLine,
@@ -6391,6 +6392,11 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         logger.warn("orphaned change cards not expired", { error: errorMessage(e) });
       });
     }
+    // W8b-left-22: an open budget card filed before L4i-left-28 is worded again from its own
+    // facts, so every screen that shows its title says what was spent (local writes only).
+    await retitleOpenBudgetCards(store).catch((e: unknown) => {
+      logger.warn("open budget cards not worded again", { error: errorMessage(e) });
+    });
     await syncApprovals();
     // An install upgraded from before the baseline rule (ADR 0089) closes the requests its
     // seeded baseline covers now, not at the next weekly run: local reads and writes only.

@@ -41,7 +41,7 @@ import { fileLeftOpenRequest, headMovedSentence } from "@forerunner/runtime/loop
 import { evidenceRootOf, type TryPagesRequest } from "@forerunner/runtime/loop/try-it";
 import type { ModelRequest } from "@forerunner/runtime/provider/types";
 import { FakeContainerEngine } from "@forerunner/runtime/sandbox/fake-engine";
-import { fileBudgetStopCard } from "@forerunner/runtime/session/budget-card";
+import { BUDGET_STOP_KEY, fileBudgetStopCard } from "@forerunner/runtime/session/budget-card";
 import { clockTime } from "@forerunner/runtime/session/credential-wait";
 import { conflictNoticeSentence } from "@forerunner/runtime/session/dependent-branches";
 import { fileFailedTaskCard, fileReviewFailedRequest } from "@forerunner/runtime/session/findings";
@@ -31717,6 +31717,188 @@ describe("w8-l4-leftovers-chat, wave 8", () => {
       ]);
       const rows = await a.rt.store.queue.list({ project_id: project.id } as never, { limit: 10 });
       expect(rows.map((n) => [n.author_human, n.author_agent])).toEqual([[a.me.id, null]]);
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  }, 60_000);
+});
+
+describe("w8-l4-leftovers-chat, wave 8: one wording for a stop at an outer limit (W8b-left-10, W8b-left-22)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  async function open(dir: string) {
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: dir },
+      dirs: appDirs({ env: { FORERUNNER_HOME: dir } }),
+      config: null,
+      clock: new SystemClock(),
+      stateUrl: `sqlite:${join(dir, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: createRolePlayer(benchOptionsFromEnv({ FORERUNNER_BENCH_DELAY_MS: "0" })),
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    const { app, token } = createDaemonApp(rt);
+    const client = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    return { rt, client };
+  }
+
+  // A review the session's stop cut short, in a session that ended at the project's budget:
+  // `spent` of the budget's CHF 0.06 spent.
+  async function stoppedReview(
+    a: Awaited<ReturnType<typeof open>>,
+    projectId: string,
+    spentChfMicro: number,
+  ) {
+    const task = await a.rt.store.task.insert({
+      project_id: projectId,
+      title: "Write the heron page",
+      outcome: "heron.md exists",
+      acceptance_criteria: ["heron.md exists"],
+      risk_tier: 1,
+      status: "ready",
+      priority: 5,
+      specialist: "coder",
+      reason: "paused",
+      author_agent: a.rt.agent.id,
+    } as never);
+    const session = await a.rt.store.session.insert({
+      agent_id: a.rt.agent.id,
+      project_id: projectId,
+      trigger: "manual",
+      plan: {},
+      budget_cap_usd_micro: 3_000_000,
+      step_cap: 200,
+      spent_usd_micro: 0,
+      steps: 0,
+      status: "stopped",
+      summary: "",
+      handoff: {
+        stop_reason: "budget_project",
+        outcome: { stopReason: "budget_project", stopCapChfMicro: 60_000, spentChfMicro },
+      },
+      runner: "pc",
+    } as never);
+    await a.rt.store.run.insert({
+      task_id: task.id,
+      session_id: session.id,
+      specialist: "critic",
+      model: "fake-sonnet",
+      provider: "fake",
+      outcome: "killed",
+      cost_usd_micro: 0,
+    } as never);
+    const review = (await a.client.task(task.id)).runs.find((r) => r.kind === "review");
+    return review?.report;
+  }
+
+  it("W8b-left-10: GET /tasks/:id: the drawer's stopped review says the session stopped at the project's budget once its spend reached it, and ended before it ran out otherwise", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "fr-ui-real-w8c-drawer-"));
+    homes.push(dir);
+    const a = await open(dir);
+    try {
+      const over = await a.client.createProject({ name: "Bird notes", goal: "Notes about birds" });
+      // Before: 'the session ended before the project's budget ran out' with CHF 0.07 spent of
+      // CHF 0.06, beside the badge's 'Stopped at the project's budget'.
+      expect(await stoppedReview(a, over.id, 70_000)).toBe(
+        "The review stopped before the critic decided: the session stopped at the project's budget.",
+      );
+      const under = await a.client.createProject({ name: "Owl notes", goal: "Notes about owls" });
+      expect(await stoppedReview(a, under.id, 30_000)).toBe(
+        "The review stopped before the critic decided: the session ended before the project's budget ran out.",
+      );
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  }, 60_000);
+
+  it("W8b-left-22: an open budget card stored with the old 'at' title while part of the budget is left reads 'paused before ... ran out' after the next start, in GET /inbox", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "fr-ui-real-w8c-retitle-"));
+    homes.push(dir);
+    let a = await open(dir);
+    let taskId = "";
+    let cardId = "";
+    try {
+      const me = await a.client.me();
+      const project = await a.client.createProject({
+        name: "Bird notes",
+        goal: "Notes about birds",
+      });
+      const task = await a.rt.store.task.insert({
+        project_id: project.id,
+        title: "Write the heron page",
+        outcome: "heron.md exists",
+        acceptance_criteria: ["heron.md exists"],
+        risk_tier: 1,
+        status: "needs_human",
+        priority: 5,
+        specialist: "coder",
+        reason: '"Write the heron page" paused at the project\'s budget of CHF 0.06',
+        author_agent: a.rt.agent.id,
+      } as never);
+      taskId = task.id;
+      // The card as an install before L4i-left-28 filed it: half of the budget spent.
+      const old = '"Write the heron page" paused at the project\'s budget of CHF 0.06';
+      const card = await a.rt.store.humanRequest.insert({
+        human_id: me.id,
+        project_id: project.id,
+        task_id: task.id,
+        session_id: null,
+        kind: "approval",
+        why: `${old}.`,
+        steps: [],
+        options: ["Cancel task"],
+        blocking: true,
+        risk: "medium",
+        change_card: {
+          key: BUDGET_STOP_KEY,
+          task_id: task.id,
+          task_title: task.title,
+          title: old,
+          run_id: null,
+          source: "project",
+          specialist: "coder",
+          cap_usd_micro: 75_000,
+          spent_usd_micro: 37_500,
+          continue_usd_micro: null,
+          stopped_by: "budget",
+          done: "",
+          left: [],
+          chf_per_usd: 0.8,
+        },
+        author_agent: a.rt.agent.id,
+      } as never);
+      cardId = card.id;
+      expect((await a.client.inbox(me.id)).requests.find((r) => r.id === cardId)?.title).toBe(old);
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+    // The next start words it again from its own facts.
+    a = await open(dir);
+    try {
+      const me = await a.client.me();
+      const shown = (await a.client.inbox(me.id)).requests.find((r) => r.id === cardId);
+      expect(shown?.title).toBe(
+        '"Write the heron page" paused before the project\'s budget ran out',
+      );
+      expect(taskId).not.toBe("");
     } finally {
       await settleSessions(a.rt);
       await a.rt.close();

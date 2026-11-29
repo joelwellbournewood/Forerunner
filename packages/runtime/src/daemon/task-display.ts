@@ -23,7 +23,11 @@ import {
   waitRowWords,
 } from "../session/credential-wait.ts";
 import { TASK_FILES_EVENT } from "../session/peers.ts";
-import { stopLimitWords, stopReasonOfHandoff } from "../session/stop-words.ts";
+import {
+  outerLimitPassedOfHandoff,
+  stopLimitWords,
+  stopReasonOfHandoff,
+} from "../session/stop-words.ts";
 import { planUsageOf, waitingOf } from "../wiring/billing-pick.ts";
 import type { TaskCheck, TaskDetailView, TaskReviewEvidence, TaskView } from "./api-types.ts";
 import { drawerRunLine } from "./credential-policy-view.ts";
@@ -488,7 +492,16 @@ const REVIEW_STOPPED_SENTENCE = "The review stopped before the critic decided";
  * how its session ended (`handoff.stop_reason`). Before, the drawer said "Review by the critic ·
  * Stopped" and nothing else.
  */
-export function reviewStopWords(task: Pick<TaskRow, "status">, sessionStop: string | null): string {
+export function reviewStopWords(
+  task: Pick<TaskRow, "status">,
+  sessionStop: string | null,
+  /**
+   * w8-l4-leftovers-chat (W8b-left-10): the session's spend reached its outer limit
+   * (`outerLimitPassedOfHandoff`): it stopped at the limit, as the badge, the rows and the result
+   * say then (L4i-left-28); otherwise it ended before the limit ran out.
+   */
+  limitPassed = false,
+): string {
   if (task.status === "cancelled") return "you cancelled the task";
   switch (sessionStop) {
     case "you":
@@ -508,8 +521,11 @@ export function reviewStopWords(task: Pick<TaskRow, "status">, sessionStop: stri
       // A pause at the month's cap, the project's budget or the subscription's share ended the
       // session (ADR 0112): the review stopped there, not at the session's own budget.
       const limit = stopLimitWords(sessionStop);
-      // L4i-left-28: the session ended before the limit ran out (it is never passed).
-      return limit ? `the session ended before ${limit} ran out` : "it was stopped";
+      // L4i-left-28: the session ended before the limit ran out, unless its spend reached it.
+      if (!limit) return "it was stopped";
+      return limitPassed
+        ? `the session stopped at ${limit}`
+        : `the session ended before ${limit} ran out`;
     }
   }
 }
@@ -588,13 +604,16 @@ export async function taskDetail(
     for (const [runId, report] of pairReports(work, events, task.id)) reports.set(runId, report);
   }
   // Why a review stopped before its verdict (C-41): who stopped its session, or the cancel.
-  const stopReasons = new Map<string, string | null>();
+  const stopReasons = new Map<string, { reason: string | null; passed: boolean }>();
   for (const r of runRows)
-    if (!isWorkRun(r) && STOPPED_OUTCOMES.has(r.outcome) && !stopReasons.has(r.session_id))
-      stopReasons.set(
-        r.session_id,
-        stopReasonOfHandoff((await store.session.get(r.session_id))?.handoff),
-      );
+    if (!isWorkRun(r) && STOPPED_OUTCOMES.has(r.outcome) && !stopReasons.has(r.session_id)) {
+      const handoff = (await store.session.get(r.session_id))?.handoff;
+      // W8b-left-10: and whether its spend reached the limit, as the badge reads it.
+      stopReasons.set(r.session_id, {
+        reason: stopReasonOfHandoff(handoff),
+        passed: outerLimitPassedOfHandoff(handoff),
+      });
+    }
   // W15-78: a run Anthropic's refusal stopped names what was refused (its credential's kind).
   const refusedKinds = new Map<string, string | null>();
   for (const r of runRows)
@@ -633,7 +652,11 @@ export async function taskDetail(
         ? REVIEW_STOPPED
         : runOutcomeWords(r.outcome, refusedKinds.get(r.id) ?? null),
       report: stoppedReview
-        ? `${REVIEW_STOPPED_SENTENCE}: ${reviewStopWords(task, stopReasons.get(r.session_id) ?? null)}.`
+        ? `${REVIEW_STOPPED_SENTENCE}: ${reviewStopWords(
+            task,
+            stopReasons.get(r.session_id)?.reason ?? null,
+            stopReasons.get(r.session_id)?.passed === true,
+          )}.`
         : (got?.report ?? null),
       ...(got?.fullReport ? { fullReport: got.fullReport } : {}),
       files: got?.files ?? [],
