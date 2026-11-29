@@ -114,12 +114,17 @@ import {
 } from "@forerunner/runtime/daemon/pull-request-close-words";
 import { reviewPartUsdMicro } from "@forerunner/runtime/estimates/model";
 import {
+  docsStatusNote,
   STATUS_ISSUE_EFFECT,
   STATUS_NOT_YET_SENTENCE,
+  type StatusPlace,
   statusIssueRowWords,
+  statusPlaceSentence,
   statusSwitchedOffSentence,
 } from "@forerunner/runtime/loop/status-board-words";
 import { draftingPlanSentence, openPlanSentence } from "@forerunner/runtime/session/intake-words";
+import { activityOf } from "@forerunner/runtime/sources/repository-activity";
+import type { RepositoryRead } from "@forerunner/runtime/sources/repository-use";
 import {
   type Elsewhere,
   elsewhereSentence,
@@ -1579,6 +1584,43 @@ const FAKE_REGISTRY_TOOLS: Record<string, string[]> = {
   "writer-marketing": ["cc:Read", "cc:Write", "cc:Edit"],
   reviewer: ["cc:Read", "cc:Bash"],
 };
+
+/**
+ * w8-status-read (W8-read-9): the offer the daemon makes from one read of a repository, by the
+ * daemon's own rule (`activityOf`, as `elsewhereOf`: the marked pull requests and the status
+ * issue's writers, within 14 days; this install's own login never blocks Take it over). A test
+ * seeds `state.repositoryElsewhere[locator]` with it, so the fake's offer is never its own guess.
+ */
+export function elsewhereFromRead(read: RepositoryRead, nowMs: number): Elsewhere {
+  const ids = read.marker
+    ? [read.marker.project]
+    : [...new Set(read.marked.filter((p) => p.state === "open").flatMap((p) => p.ids))];
+  const { lastActive, otherAccount } = activityOf(read, ids, nowMs);
+  return {
+    ids,
+    name: ids.length === 1 ? (read.marker?.name ?? null) : null,
+    lastActive,
+    otherAccount,
+    canWorkTogether: ids.length === 1,
+    canTakeOver: !otherAccount,
+  };
+}
+
+/**
+ * w8-status-read (W8b-left-8): the Settings sentence and the Docs note of a status place, in the
+ * daemon's own words (`statusPlaceSentence`, `docsStatusNote`), for `state.statusIssue[id]`.
+ */
+export function statusIssueOfPlace(
+  place: StatusPlace,
+  lastClock: string | null = null,
+  isPublic: boolean | null = null,
+): { sentence: string | null; docsNote: string | null; public: boolean | null } {
+  return {
+    sentence: statusPlaceSentence(place, lastClock),
+    docsNote: docsStatusNote(place, lastClock),
+    public: isPublic,
+  };
+}
 
 export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   const token = options.token ?? randomBytes(16).toString("hex");

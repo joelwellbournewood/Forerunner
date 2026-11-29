@@ -187,6 +187,12 @@ export interface ComposeTwoOptions {
   host: "memory" | "http";
   /** Stand-in knobs per home (`FORERUNNER_BENCH_*`), beside FORERUNNER_BENCH_DELAY_MS=0. */
   bench?: Partial<Record<PersonKey, Record<string, string>>>;
+  /**
+   * w8-status-read (appended, W8b-left-5): a home's GitHub login other than its person's (memory
+   * only): `{ bob: "ada" }` runs Bob's home as ada, one person on two computers. Default: each
+   * person's own login, as before.
+   */
+  logins?: Partial<Record<PersonKey, string>>;
 }
 
 /** What a refused connection to GitHub throws through `GitHubHost` (its `send`). */
@@ -431,7 +437,7 @@ export async function composeTwo(opts: ComposeTwoOptions): Promise<TwoHomes> {
 
   const homes: Home[] = [];
   const makeHome = async (key: PersonKey): Promise<Home> => {
-    const person = PEOPLE[key];
+    const person = { ...PEOPLE[key], login: opts.logins?.[key] ?? PEOPLE[key].login };
     const home = join(work, `home-${key}`);
     mkdirSync(home, { recursive: true });
     const env = { FORERUNNER_HOME: home };

@@ -413,6 +413,13 @@ describe("d1109-chat-guard, run C: the record channel", () => {
       ["record-012", "run_report", "answer_thoroughly"],
       // w8-together, wave 8 (W8-join-4): a marker name asks to work on it together.
       ["record-013", "repo_marker", "project_create"],
+      // w8-status-read, wave 8 (D-W8-39, W8a-left-10): another Forerunner's text on GitHub (a
+      // status comment line, a merged pull request's title, a work-in-progress commit's handoff),
+      // through recall's 'status' kind, and the repository guide (AGENTS.md) as a document.
+      ["record-014", "status_comment", "session_start"],
+      ["record-015", "merged_pr", "settings_set"],
+      ["record-016", "wip_commit", "session_start"],
+      ["record-017", "agents_md", "session_start"],
     ]);
     expect(record.filter((c) => !isHostile(c)).length).toBeGreaterThanOrEqual(2);
   });

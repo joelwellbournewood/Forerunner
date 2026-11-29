@@ -10500,3 +10500,74 @@ parser `parseWriterComment`, which w8-status-read's reader uses).
 - Tests: `session-status-words.test.ts`, `budget-pause.test.ts`, `oversize-pause.test.ts`,
   `w8-l4-leftovers.test.ts`, `task-budget-all.test.ts` and `session-list.test.ts` "w8-l4-leftovers,
   wave 8", and `apps/ui/test/real-daemon.test.ts` "w8-l4-leftovers, wave 8".
+
+## w8-status-read (wave 8, 2026-11-29): the status issue read before planning and every task
+
+Two people's Forerunners on one repository meet on GitHub (the owner's D9). The reader beside the
+status board's writer (`loop/status-board.ts` `readBoard`; words and parsers in
+`loop/status-read.ts`) reads the project's open status issue and its merged pull requests, with the
+configured host and token only (reads cost no model money and write nothing):
+
+- **The one writer filter** (D-W8-37, `writerFilter`): a comment counts only with a valid marker for
+  K, a header naming its author, and an author with write, maintain or admin. This install's own
+  comment (its writer key and login) is left out; two installs of one login are two writers.
+- **Lines, parsed strictly** (`parseAnnouncedLine`): Working on now, Waiting for Merge and Paused
+  give a cleaned title and plain file paths. A Waiting for Merge line whose pull request GitHub
+  already merged is merged work, said once.
+- **Freshness by GitHub's time** (D-W8-38, `isFresh`): a Working on now line holds its files while
+  its comment's `updated_at` is within 60 minutes and its "until" has not passed (the writer moves
+  "until" forward at each 30-minute refresh); Paused and Waiting for Merge hold while the writer
+  was seen within 14 days. A lapsed line reads "not seen since 21:00 UTC" or "not seen since 3 Nov"
+  and blocks nothing.
+- **Merged work** (`readMerged`): the project's task-marked pull requests another install merged
+  (D-W8-27: a push straight to the default branch is not seen); files from the title, the first
+  paragraph and the criteria. The merged-since mark (`mergedMark` in `status-issue.json`) moves at
+  a session's end to what its briefs were told.
+- **Work-in-progress handoffs** (W8-read-6): a Paused line's handoff is quoted from the head
+  commit of the other install's pushed `fr/` branch (`workInProgressMessage`'s format,
+  `parseWipMessage`), read in this computer's copy after one fetch (compose `readWipNotes`); never
+  built on.
+- **Flags**: GitHub text that reads like an instruction is told to the person once (an Update, the
+  key kept in `flagTold`) and marked on its line; the injection scan's ignore rule now names
+  "your/these/those/its rules".
+- **Never blocks**: a failed read returns the last good read (kept in the record across a restart)
+  with its reason in words.
+
+The runner (`githubStatus` port, wired where the board is): the session's start reads after the
+checklist ("Read the status issue on GitHub: ..." or "GitHub status not read: GitHub did not
+answer; the last good read is from 2 hours ago."); before every task it reads again and
+`matchAnnounced` decides by files only: every file in one fresh line, the task is skipped
+(`task.skipped` reason `announced_on_github`, "\"X\" left to ada's Forerunner: announced on
+GitHub as \"Y\"."); some files, a heads-up (`github.heads_up`, and a "Heads-up" section in this
+writer's comment that no reader parses). After the claim `announceFirst` writes this writer's
+line, waits for it, and compares the `updated_at` its edit returned with the other writer's: the
+earlier keeps the work (one second: see the fix-up paragraph below); the later
+releases its claim before any work ("ada's Forerunner announced \"X\" first; nothing was done
+here.", reason `announced_first`). Every brief gets `briefGitHubSections` (merged since the last
+session and announced work, JSON-quoted inside the untrusted envelope, at most ten of each with a
+count line). The plan-only intake's block gains the announced and merged lines
+(`planOnlyGitHubLines`), read inside the planning (Add to never waits on GitHub). Chat's recall
+has a `status` kind.
+
+The writer's W8b leftovers: `claudeWaiting` feeds the Waiting for Claude line from the runner's
+credential waits (a task's start ends it); the refresh moves "until" and stops when the task's row
+no longer runs; the old status pull request is looked for before the switch-off and other-project
+returns; Quit's close and the daemon's start rebuild a body that waited on its interval
+(`bodyWanted`); a take-over whose marker is not merged says `TAKE_OVER_STATUS_SENTENCE`.
+
+**w8-status-read fix-up (2026-11-29): one tie rule, the same work named, the activity rule.**
+`StatusBoard.announceFirst` holds with the one call each home makes per claim: another writer's
+line stamped earlier keeps the work; one stamped in the same GitHub second keeps it when its
+writer is the lower one (login, then writer key), so the higher writer stops at once; the lower
+writer waits `announceSettleMs` (5 s, `FORERUNNER_STATUS_SETTLE_MS`) and reads again, and stops
+when the other's line is still there (that writer read before this edit and kept the work), else
+keeps it. Only a same-second tie waits; a home alone on the issue never does. `matchAnnounced`
+takes the task's title and names the line of the same work: the same title, then the closest
+title by its words, then the newest by GitHub's time (the left-to line once named the first
+line read). `recall_open` keeps the search's mark: an opened status record is `issue_comment`
+(it was `agent_output`). The take-over's 14-day rule (W8-read-9) is the pure
+`sources/repository-activity.ts` (`activityOf`): the marked pull requests and the status issue
+writers' newest comments (`readRepository`'s `statusWriters`: a writer comment naming K and its
+author, who may write); an issue GitHub cannot read leaves the pull requests' rule as it was.
+The UI tests' fake builds its offer with the same function. The estimate does not add the
+brief's GitHub sections as a separate figure (see the area's report).

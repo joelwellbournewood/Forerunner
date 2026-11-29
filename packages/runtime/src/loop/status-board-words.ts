@@ -245,6 +245,11 @@ export interface WriterCommentFacts {
   waiting: WaitingLine[];
   paused: PausedLine[];
   claudeWait: ClaudeWaitLine | null;
+  /**
+   * w8-status-read (D-W8-7): a task here that shares some files with another Forerunner's
+   * announcement; its own section, which no reader takes for an announcement.
+   */
+  headsUp?: { title: string; login: string; files: string[] }[];
   lastSession: LastSessionLine | null;
 }
 
@@ -310,6 +315,18 @@ export function claudeWaitLineText(w: ClaudeWaitLine | null): string | null {
     : "- waits for its person's answer";
 }
 
+/**
+ * w8-status-read (D-W8-7): the heading of the heads-up lines. It is no section the parser reads,
+ * so another Forerunner never takes a heads-up for an announcement.
+ */
+export const HEADS_UP_HEADING = "Heads-up";
+
+/** A heads-up line: a task here shares files with another Forerunner's work (exact text). */
+export function headsUpLineText(h: { title: string; login: string; files: string[] }): string {
+  const files = filesWords(h.files);
+  return `- ${quotedTitle(h.title)} shares ${files ? `files ${files}` : "files"} with ${quotedText(h.login, 40)}'s Forerunner`;
+}
+
 /** The Last session line. */
 export function lastSessionText(s: LastSessionLine): string {
   const did =
@@ -344,6 +361,7 @@ export function renderWriterComment(f: WriterCommentFacts): string {
     lines.push(heading, ...items, "");
   };
   section(SECTION_HEADINGS.working, f.working.map(workingLineText));
+  section(HEADS_UP_HEADING, (f.headsUp ?? []).map(headsUpLineText));
   section(SECTION_HEADINGS.waiting, f.waiting.map(waitingLineText));
   section(SECTION_HEADINGS.paused, f.paused.map(pausedLineText));
   const claude = claudeWaitLineText(f.claudeWait);
@@ -482,7 +500,7 @@ export type StatusPlace =
   | { kind: "switched_off"; projectName: string }
   | { kind: "issues_off"; repo: string }
   | { kind: "no_permission"; repo: string }
-  | { kind: "other_project"; repo: string; projectName: string | null }
+  | { kind: "other_project"; repo: string; projectName: string | null; tookOver?: boolean }
   | { kind: "closed"; issue: number }
   | { kind: "waiting"; lastAt: string | null }
   | { kind: "not_yet" }
@@ -520,6 +538,13 @@ export function otherProjectStatusSentence(repo: string, projectName: string | n
     : `Status stays in the app: ${repo} is another Forerunner project; Work together on the Overview shares its status issue.`;
 }
 
+/**
+ * w8-status-read (W8b-left-8): a project that took the repository over writes its status issue
+ * only once its marker is on the default branch (W8-write-9); until then (exact text).
+ */
+export const TAKE_OVER_STATUS_SENTENCE =
+  "Status stays in the app until the take-over's docs pull request is merged; then it goes to the status issue.";
+
 /** The issue was closed on GitHub (W8-write-8): never reopened by Forerunner. */
 export function closedIssueSentence(issue: number): string {
   return `The status issue #${issue} was closed on GitHub; reopen it there to use it again.`;
@@ -553,7 +578,9 @@ export function statusPlaceSentence(place: StatusPlace, lastClock: string | null
     case "no_permission":
       return noIssuePermissionSentence(place.repo);
     case "other_project":
-      return otherProjectStatusSentence(place.repo, place.projectName);
+      return place.tookOver
+        ? TAKE_OVER_STATUS_SENTENCE
+        : otherProjectStatusSentence(place.repo, place.projectName);
     case "closed":
       return closedIssueSentence(place.issue);
     case "waiting":

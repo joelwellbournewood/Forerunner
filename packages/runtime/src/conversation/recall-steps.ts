@@ -22,6 +22,9 @@ export const RECALL_KINDS = [
   "documents",
   "changes",
   "spending",
+  // w8-status-read (W8-read-8, amendment 8): what another Forerunner of the project said on the
+  // status issue and merged on GitHub, read with the configured host (GitHub text: data).
+  "status",
 ] as const;
 export type RecallKind = (typeof RECALL_KINDS)[number];
 
@@ -155,6 +158,7 @@ const NOUNS: Record<Exclude<RecallKind, "conversation" | "spending">, string> = 
   lessons: "lessons",
   documents: "documents",
   changes: "changes",
+  status: "the status issue on GitHub",
 };
 
 function kindsOf(input: unknown): RecallKind[] {
@@ -228,6 +232,8 @@ function openLine(ctx: StepContext): string {
       return `Reading the change of ${r.date}`;
     case "spending":
       return "Adding up what it cost";
+    case "status":
+      return `Reading what ${r.who ?? "another Forerunner"} said on GitHub on ${r.date}`;
   }
 }
 

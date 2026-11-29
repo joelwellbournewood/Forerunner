@@ -14,15 +14,17 @@ import {
 import type { StatusIssueState } from "@forerunner/memory";
 import { type Clock, errorMessage, isAbsolute, join, log, safeSegment } from "@forerunner/platform";
 import type { ProjectRow, StateStore, TaskRow } from "@forerunner/state";
+import { scanForInjection } from "../injection/scan.ts";
 import { handoffOf, keptOf } from "../session/budget-pause.ts";
 import { clockTime } from "../session/credential-wait.ts";
-import { extractPathHints } from "../session/peers.ts";
+import { extractPathHints, pathsOverlap } from "../session/peers.ts";
 import { INSTALL_MARKER_FILE, parseInstallMarker } from "../sources/marker.ts";
 import { markerNameOf } from "../sources/repository-use.ts";
-import { isTogether, togetherOf } from "../sources/repository-words.ts";
+import { isTogether, togetherOf, tookOverOf } from "../sources/repository-words.ts";
 import { isClosedRecord } from "./merge-mode.ts";
 import {
   type BodyWriter,
+  type ClaudeWaitLine,
   commentChangedUpdate,
   docsStatusNote,
   duplicateIssueLine,
@@ -44,6 +46,18 @@ import {
   WORKING_HOLD_MS,
   type WorkingLine,
 } from "./status-board-words.ts";
+import {
+  type AnnouncedWork,
+  cleanTitle,
+  flaggedCommentUpdate,
+  flaggedCommitUpdate,
+  flaggedPullRequestUpdate,
+  isFresh,
+  type MergedWork,
+  notReadReason,
+  parseAnnouncedLine,
+  parseWipMessage,
+} from "./status-read.ts";
 
 /**
  * The status issue (w8-status-write, ADR 0122; the owner's status design of 2026-11-02, D-W8-2):
@@ -96,6 +110,8 @@ export interface StatusBoardState {
   /** The last text this writer sent (the tamper rule compares the comment's body with it). */
   sent: string | null;
   sentAt: string | null;
+  /** The GitHub `updated_at` the last edit of this writer's comment returned (W8-read-7). */
+  sentUpdatedAt?: string | null;
   /** The one text waiting for GitHub to answer. */
   pending: string | null;
   /** The login the comment is written as (read at the last write). */
@@ -106,15 +122,65 @@ export interface StatusBoardState {
   placeName: string | null;
   /** Whether the repository is public (Settings says who can read the issue). */
   public: boolean | null;
-  working: Record<string, { title: string; files: string[]; since: string }>;
+  /**
+   * The tasks this writer works on now. `until` is when the line says it holds its files: the
+   * start plus 90 minutes, moved forward at each 30-minute refresh while the task runs (W8b-left-4:
+   * the reader holds a line only while its "until" has not passed, D-W8-38).
+   */
+  working: Record<string, { title: string; files: string[]; since: string; until?: string }>;
   lastSession: LastSessionLine | null;
   /** When the person was told, once each (W8-write-8). */
   told: { changed?: string; deleted?: string };
   bodyAt: string | null;
   /** The old status pull request of this project was looked for (W8-write-5). */
   oldPrChecked: boolean;
+  /** W8b-left-7: a body rebuild waits on its interval (made at the next start if it stops). */
+  bodyWanted?: boolean;
   /** The guide's status fact when this writer last looked (D-W8-44); null before. */
   guide: StatusIssueState | null;
+  /**
+   * w8-status-read: the last good read of the other writers' comments and of what was merged on
+   * GitHub (W8-read-5: a read that fails says how old this one is, and the work still uses it).
+   */
+  lastRead: StoredStatusRead | null;
+  /**
+   * W8-read-4: the merged-since mark: the newest merge time the briefs of a finished session were
+   * told; a brief names what was merged after it ("since your last session"). Null before any.
+   */
+  mergedMark: string | null;
+  /** GitHub text the person was told reads like an instruction, once each (W8-read-1). */
+  flagTold: string[];
+  /**
+   * W8-read-7: the GitHub time of this writer's own announcement of a task (the `updated_at` its
+   * edit returned): compared, right after that edit, with the other writer's.
+   */
+  announcedAt: Record<string, string>;
+  /** D-W8-7: a task here that shares some files with another writer's announcement. */
+  headsUp: Record<string, { title: string; login: string; files: string[] }>;
+  /** W8b-left-3: the session waits for its Claude credential (the Waiting for Claude line). */
+  claudeWait: ClaudeWaitLine | null;
+}
+
+/** w8-status-read: one read of the status issue and the merged pull requests, as kept. */
+export interface StoredStatusRead {
+  at: string;
+  issue: number | null;
+  /** The other writers that passed the one writer filter (D-W8-37), newest comment each. */
+  writers: { login: string; agentName: string; seenAt: string; flagged: boolean }[];
+  announced: AnnouncedWork[];
+  merged: MergedWork[];
+}
+
+/** What a read gives (never throws): the read, or why it failed with the last good one. */
+export interface StatusRead {
+  /** The read reached GitHub now. */
+  ok: boolean;
+  /** Why it did not (words), when it did not. */
+  reason: string | null;
+  /** The read used: this one, or the last good one (null: none). */
+  read: StoredStatusRead | null;
+  /** The project has no repository or no GitHub key here: nothing to read. */
+  none?: boolean;
 }
 
 function emptyState(): StatusBoardState {
@@ -137,6 +203,12 @@ function emptyState(): StatusBoardState {
     bodyAt: null,
     oldPrChecked: false,
     guide: null,
+    lastRead: null,
+    mergedMark: null,
+    flagTold: [],
+    announcedAt: {},
+    headsUp: {},
+    claudeWait: null,
   };
 }
 
@@ -189,6 +261,11 @@ export interface StatusBoardPort {
   ): void;
   taskBoundary(projectId: string): void;
   sessionEnded(projectId: string, last: LastSessionLine): void;
+  /**
+   * W8b-left-3 (W8-write-4): the session meets a Claude credential wait by the person's policy
+   * (`wait` with the reset time, or `ask`), or the wait ended (null).
+   */
+  claudeWaiting?(projectId: string, wait: ClaudeWaitLine | null): void;
 }
 
 export interface StatusBoardDeps {
@@ -212,7 +289,23 @@ export interface StatusBoardDeps {
   retryMs?: number;
   /** While a task runs, its lines are written again this often (default 30 minutes). */
   refreshMs?: number;
+  /**
+   * w8-status-read (W8-read-6): the head commit messages of the repository's `fr/` branches whose
+   * subject is a work-in-progress commit's (another Forerunner's paused task pushed with "Push
+   * unfinished work to GitHub"), read from this computer's copy after a fetch; read only, never
+   * built on. Absent: a paused line's handoff is the comment's own.
+   */
+  wipNotes?: (project: ProjectRow) => Promise<{ branch: string; message: string }[]>;
+  /**
+   * fixup-w8-status-read (W8-read-7): how long the lower of two writers whose edits GitHub
+   * stamped in the same second waits before it reads again (default 5 s,
+   * `FORERUNNER_STATUS_SETTLE_MS`): long enough for the other writer to have read and withdrawn.
+   */
+  announceSettleMs?: number;
 }
+
+/** W8-read-7: the default wait of the lower writer in a same-second tie (see announceFirst). */
+export const ANNOUNCE_SETTLE_MS = 5_000;
 
 interface Wanted {
   /** The issue may be opened now (a task's start or a session's end). */
@@ -223,6 +316,8 @@ interface Wanted {
   force: boolean;
   /** This write follows one a deleted comment or issue answered 404 (W8a-left-3): once only. */
   again?: boolean;
+  /** W8b-left-7: the body is rebuilt now, whatever its interval (the daemon's start). */
+  now?: boolean;
 }
 
 interface Slot {
@@ -234,6 +329,8 @@ export class StatusBoard implements StatusBoardPort {
   private readonly slots = new Map<string, Slot>();
   private readonly timers = new Map<string, () => void>();
   private closed = false;
+  /** Quit's close is under way: a body rebuild is made at once, not after its interval. */
+  private closing = false;
   private loginCache: { login: string; at: number } | null = null;
 
   constructor(private readonly deps: StatusBoardDeps) {}
@@ -254,15 +351,22 @@ export class StatusBoard implements StatusBoardPort {
         title: task.title,
         files: filesOf(task),
         since: s.working[task.id]?.since ?? since,
+        until:
+          s.working[task.id]?.until ?? new Date(Date.parse(since) + WORKING_HOLD_MS).toISOString(),
       };
+      // W8b-left-3: work goes on, so a wait for Claude is over.
+      s.claudeWait = null;
     });
     this.schedule(projectId, { create: true, body: true, force: false });
   }
 
-  /** The task boundary (between tasks): a task that ended leaves Working on now. */
+  /**
+   * The task boundary (between tasks): a task that ended leaves Working on now. W8b-left-7: the
+   * body (which lists every writer's Working on now line) is rebuilt too, within its interval.
+   */
   taskBoundary(projectId: string): void {
     if (this.closed) return;
-    this.schedule(projectId, { create: false, body: false, force: false });
+    this.schedule(projectId, { create: false, body: true, force: false });
   }
 
   /** A session ended: its Last session line, Working on now cleared; the body is rebuilt. */
@@ -270,6 +374,8 @@ export class StatusBoard implements StatusBoardPort {
     if (this.closed) return;
     this.update(projectId, (s) => {
       s.working = {};
+      s.headsUp = {};
+      s.announcedAt = {};
       s.lastSession = {
         endedAt: last.endedAt,
         done: [...last.done],
@@ -297,7 +403,14 @@ export class StatusBoard implements StatusBoardPort {
   async resumeAll(): Promise<void> {
     if (this.closed) return;
     const projects = await this.deps.store.project.list({}, { limit: 1000 }).catch(() => []);
-    for (const p of projects) this.resume(p.id);
+    for (const p of projects) {
+      this.resume(p.id);
+      // W8b-left-7: a body rebuild that waited on its interval when the daemon stopped is made
+      // now, with no screen open (the comments may say what the body does not).
+      const s = this.read(p.id);
+      if (s.bodyWanted && s.pending === null && !this.slots.get(p.id)?.running)
+        this.schedule(p.id, { create: false, body: true, force: false, now: true });
+    }
   }
 
   /** Waits until nothing is being written (tests, the daemon's close). */
@@ -326,12 +439,24 @@ export class StatusBoard implements StatusBoardPort {
         : await this.deps.store.project.list({}, { limit: 1000 }).catch(() => []);
     for (const p of projects) {
       const s = this.read(p.id);
-      if (Object.keys(s.working).length === 0) continue;
+      // W8b-left-7: a body rebuild that waits on its interval (the session's end asked for one a
+      // moment ago) is made now, within the close's window.
+      if (Object.keys(s.working).length === 0) {
+        if (s.bodyWanted)
+          this.schedule(p.id, { create: false, body: true, force: false, now: true });
+        continue;
+      }
       this.update(p.id, (st) => {
         st.working = {};
+        st.headsUp = {};
+        st.announcedAt = {};
       });
-      this.schedule(p.id, { create: false, body: false, force: false });
+      // W8b-left-7: the body is rebuilt with the cleared lines, within the close's window (its
+      // 30-second interval does not hold while closing), so it no longer says this Forerunner
+      // works on something it does not.
+      this.schedule(p.id, { create: false, body: true, force: false, now: true });
     }
+    this.closing = true;
     this.closed = true;
     for (const cancel of this.timers.values()) cancel();
     this.timers.clear();
@@ -362,7 +487,13 @@ export class StatusBoard implements StatusBoardPort {
       case "no_permission":
         return { kind: "no_permission", repo: s.placeRepo ?? repoName };
       case "other_project":
-        return { kind: "other_project", repo: s.placeRepo ?? repoName, projectName: s.placeName };
+        return {
+          kind: "other_project",
+          repo: s.placeRepo ?? repoName,
+          projectName: s.placeName,
+          // W8b-left-8: a project that took the repository over waits for its own marker.
+          ...(tookOverOf(project) ? { tookOver: true } : {}),
+        };
       case "closed":
         return s.issue ? { kind: "closed", issue: s.issue } : { kind: "not_yet" };
       case "waiting":
@@ -414,6 +545,384 @@ export class StatusBoard implements StatusBoardPort {
   }
 
   // ---------------------------------------------------------------------------------------
+  // The reader (w8-status-read, W8-read-1): what another Forerunner announces, what was merged
+  // ---------------------------------------------------------------------------------------
+
+  /**
+   * Reads the project's open status issue and its merged pull requests (W8-read-1, -4): every
+   * comment that passes the one writer filter (D-W8-37) but this writer's own (its writer key and
+   * login) gives its announced lines, parsed strictly, each with its comment's GitHub
+   * `updated_at` (D-W8-38: GitHub's time, never the writer's text); every pull request of the
+   * project another Forerunner opened and merged gives its title and the files its title, outcome
+   * and criteria name. Only the open issue is read (a closed duplicate is left out). Reads only,
+   * with the configured host and token: nothing is written, no model is called. A read that
+   * fails never throws: it says why, with the last good read (kept in the record, also across a
+   * restart). GitHub text that reads like an instruction is said to the person once, as data.
+   */
+  async readBoard(project: ProjectRow, opts: { wip?: boolean } = {}): Promise<StatusRead> {
+    const repo = statusRepoOf(project);
+    const host = repo ? await this.deps.host().catch(() => null) : null;
+    const last = this.read(project.id).lastRead;
+    if (!repo || !host) return { ok: false, reason: null, read: last, none: true };
+    try {
+      const login = await this.login(host);
+      const deviceId = this.deps.writerId();
+      const own = deviceId ? writerKeyOf(deviceId, project.id) : null;
+      const issue = await this.findIssue(project, repo, host, login);
+      const writers: StoredStatusRead["writers"] = [];
+      const announced: AnnouncedWork[] = [];
+      const flags: { key: string; body: string }[] = [];
+      if (issue) {
+        const role = this.roles(host, repo, login);
+        const read = await host.listIssueComments(repo, issue.number);
+        const seen = new Set<string>();
+        // Newest first: one comment per writer (its login and writer key), the newest.
+        for (const c of [...read.comments].sort((a, b) => b.id - a.id)) {
+          const parsed = await writerFilter(c, project.id, role);
+          if (!parsed) continue;
+          if (own && parsed.writer === own && c.author.toLowerCase() === login.toLowerCase())
+            continue;
+          const k = `${c.author.toLowerCase()}:${parsed.writer}`;
+          if (seen.has(k)) continue;
+          seen.add(k);
+          const text = withoutAgentMark(c.body);
+          const flagged = scanForInjection(text, "issue_comment").suspicious;
+          writers.push({
+            login: c.author,
+            agentName: cleanTitle(parsed.agentName, 60),
+            seenAt: c.updatedAt,
+            flagged,
+          });
+          for (const kind of ["working", "waiting", "paused"] as const)
+            for (const l of parsed[kind]) {
+              const line = parseAnnouncedLine(kind, l, c.author, c.updatedAt);
+              if (line)
+                announced.push({
+                  ...line,
+                  writer: parsed.writer,
+                  flagged: line.flagged,
+                });
+            }
+          if (flagged)
+            flags.push({
+              key: `comment:${c.id}@${c.updatedAt}`,
+              body: flaggedCommentUpdate(c.author, issue.number),
+            });
+        }
+      }
+      // W8-read-6: a paused line's handoff from its work-in-progress commit on GitHub, when its
+      // writer pushed it (read at the session's start and before a plan; reused before a task).
+      await this.withWipHandoffs(project, announced, last, flags, opts.wip === true);
+      const merged = await this.readMerged(project, repo, host);
+      // A Waiting for Merge line whose pull request GitHub already merged is merged work, said
+      // once (the other writer's comment catches up at its next write).
+      const mergedNumbers = new Set(merged.map((m) => m.number));
+      for (let i = announced.length - 1; i >= 0; i--) {
+        const l = announced[i];
+        if (l?.kind === "waiting" && l.number !== undefined && mergedNumbers.has(l.number))
+          announced.splice(i, 1);
+      }
+      for (const m of merged)
+        if (m.flagged)
+          flags.push({ key: `pr:${m.number}`, body: flaggedPullRequestUpdate(m.number) });
+      const stored: StoredStatusRead = {
+        at: this.deps.clock.nowIso(),
+        issue: issue?.number ?? null,
+        writers,
+        announced,
+        merged,
+      };
+      this.update(project.id, (s) => {
+        s.lastRead = stored;
+      });
+      await this.tellFlagged(project.id, flags);
+      return { ok: true, reason: null, read: stored };
+    } catch (e) {
+      logger.info("status issue not read", { projectId: project.id, error: errorMessage(e) });
+      return { ok: false, reason: notReadReason(issueRefusalOf(e)), read: last };
+    }
+  }
+
+  /**
+   * W8-read-6 (amendments 4 and 10): another Forerunner's paused task pushed with its work in
+   * progress has its handoff in the commit's message ("Where I stopped:", "Left to do:",
+   * `workInProgressMessage`): quoted for its Paused line, as data (the scan flags what reads like
+   * an instruction, and the person is told once). This install's own branches are left out.
+   */
+  private async withWipHandoffs(
+    project: ProjectRow,
+    announced: AnnouncedWork[],
+    last: StoredStatusRead | null,
+    flags: { key: string; body: string }[],
+    readNow: boolean,
+  ): Promise<void> {
+    const paused = announced.filter((l) => l.kind === "paused");
+    if (!paused.length) return;
+    let notes: { title: string; done: string | null; left: string[]; flagged: boolean }[] = [];
+    if (readNow && this.deps.wipNotes) {
+      const tasks = await this.deps.store.task.list({ project_id: project.id }, { limit: 2000 });
+      const own = new Set(tasks.map((t) => t.branch).filter(Boolean));
+      const raw = await this.deps.wipNotes(project).catch(() => []);
+      notes = raw
+        .filter((n) => !own.has(n.branch.replace(/^origin\//, "")))
+        .map((n) => parseWipMessage(n.message))
+        .filter((n): n is NonNullable<typeof n> => n !== null);
+    } else {
+      notes = (last?.announced ?? [])
+        .filter((l) => l.kind === "paused" && l.fromCommit)
+        .map((l) => ({
+          title: l.title,
+          done: l.done ?? null,
+          left: l.left ?? [],
+          flagged: l.flagged,
+        }));
+    }
+    for (const line of paused) {
+      const note = notes.find((n) => n.title.toLowerCase() === line.title.toLowerCase());
+      if (!note) continue;
+      line.done = note.done;
+      line.left = note.left;
+      line.fromCommit = true;
+      if (note.flagged) {
+        line.flagged = true;
+        flags.push({
+          key: `wip:${line.login}:${line.title}`,
+          body: flaggedCommitUpdate(line.login),
+        });
+      }
+    }
+  }
+
+  /** The project's open status issue, read only (never opened here): null when there is none. */
+  private async findIssue(
+    project: ProjectRow,
+    repo: RepoRef,
+    host: GitHost,
+    login: string,
+  ): Promise<IssueInfo | null> {
+    const stored = this.read(project.id).issue;
+    if (stored) {
+      const known = await host.getIssue(repo, stored).catch((e: unknown) => {
+        if (issueRefusalOf(e) === "missing") return null;
+        throw e;
+      });
+      if (
+        known &&
+        !known.isPullRequest &&
+        known.state === "open" &&
+        readStatusIssueKey(known.body) === project.id
+      )
+        return known;
+    }
+    return this.lowestIssue(project, repo, host, this.roles(host, repo, login));
+  }
+
+  /**
+   * The project's pull requests another Forerunner opened and merged (W8-read-4; D-W8-27: only
+   * pull requests carrying the project's task mark; a push straight to the default branch is not
+   * seen): newest first, this install's own task rows' left out (they are its own tasks).
+   */
+  private async readMerged(
+    project: ProjectRow,
+    repo: RepoRef,
+    host: GitHost,
+  ): Promise<MergedWork[]> {
+    const prs = await host.listPullRequests(repo, { state: "all", sort: "updated" });
+    const tasks = await this.deps.store.task.list({ project_id: project.id }, { limit: 2000 });
+    const branches = new Set(tasks.map((t) => t.branch).filter(Boolean));
+    const urls = new Set(tasks.map((t) => t.pr_url).filter(Boolean));
+    const out: MergedWork[] = [];
+    for (const pr of prs) {
+      if (!pr.merged) continue;
+      const mark = readForerunnerMarker(pr.body ?? "");
+      if (mark?.project?.toLowerCase() !== project.id.toLowerCase() || !mark.task) continue;
+      if (branches.has(pr.head.ref) || urls.has(pr.htmlUrl)) continue;
+      // The files the task named (its title, outcome and criteria: the pull request's title, its
+      // first paragraph and its criteria), as its Working on now line named them; never the report.
+      const blocks = (pr.body ?? "").replace(/\r\n?/g, "\n").split("\n\n");
+      const named = [
+        pr.title,
+        blocks[0] ?? "",
+        ...blocks.filter((b) => b.startsWith("Acceptance criteria:")),
+      ];
+      out.push({
+        number: pr.number,
+        title: cleanTitle(pr.title) || "a pull request",
+        files: filesOf({ title: named.join("\n"), outcome: "", acceptance_criteria: [] }),
+        mergedAt: pr.updatedAt ?? this.deps.clock.nowIso(),
+        login: pr.authorLogin ?? null,
+        flagged: scanForInjection(pr.title, "issue_comment").suspicious,
+      });
+    }
+    return out.sort((a, b) => b.mergedAt.localeCompare(a.mergedAt));
+  }
+
+  /** The person is told once about each piece of GitHub text that reads like an instruction. */
+  private async tellFlagged(projectId: string, flags: { key: string; body: string }[]) {
+    const told = new Set(this.read(projectId).flagTold);
+    for (const f of flags) {
+      if (told.has(f.key)) continue;
+      told.add(f.key);
+      this.update(projectId, (s) => {
+        s.flagTold = [...s.flagTold, f.key].slice(-200);
+      });
+      await this.deps.tell?.(projectId, f.body).catch(() => undefined);
+    }
+  }
+
+  /**
+   * W8-read-4: what was merged on GitHub after the merged-since mark (what this install's last
+   * finished session was told), from a read.
+   */
+  mergedSince(projectId: string, read: StoredStatusRead | null): MergedWork[] {
+    const mark = this.read(projectId).mergedMark;
+    return (read?.merged ?? []).filter((m) => !mark || m.mergedAt > mark);
+  }
+
+  /**
+   * W8-read-4: a session ended that told its briefs what was merged up to `upTo`: the mark moves
+   * there (never back), so the next session names only what was merged after it.
+   */
+  markMergedSeen(projectId: string, upTo: string | null): void {
+    if (!upTo) return;
+    this.update(projectId, (s) => {
+      if (!s.mergedMark || upTo > s.mergedMark) s.mergedMark = upTo;
+    });
+  }
+
+  /**
+   * W8-read-7 (brief question 4's default, D-W8-8): this writer announces a task it claimed (its
+   * Working on now line, written now and waited for) and compares the GitHub time its own edit
+   * returned with the other writers' fresh lines on every file of the task: the announcement
+   * GitHub stamped earlier keeps the work, never the comment's created time. Returns the other
+   * writer's line when that writer keeps it (this writer's line is then taken back, and nothing
+   * was done), else null. Any failure (GitHub out, the switch off, no comment written) returns
+   * null: it never blocks.
+   *
+   * fixup-w8-status-read: GitHub stamps an edit to the second, so two edits can carry the same
+   * time, and the home that read first may not have seen the other's edit and kept the work. With
+   * the one call each home makes per claim, exactly one keeps it: the higher writer (login, then
+   * writer key) that sees the other's line with its own time stops at once; the lower one waits a
+   * few seconds (`announceSettleMs`) and reads again: the other's line still there means the other
+   * read first and kept it, so this one stops; gone means the other stopped, so this one keeps it.
+   */
+  async announceFirst(
+    project: ProjectRow,
+    task: Pick<TaskRow, "id" | "title" | "outcome" | "acceptance_criteria">,
+  ): Promise<AnnouncedWork | null> {
+    if (this.closed || !statusRepoOf(project) || !statusIssuePolicy(project).on) return null;
+    this.update(project.id, (s) => {
+      const since = this.deps.clock.nowIso();
+      s.working[task.id] = {
+        title: task.title,
+        files: filesOf(task),
+        since: s.working[task.id]?.since ?? since,
+        until:
+          s.working[task.id]?.until ??
+          new Date(this.deps.clock.now() + WORKING_HOLD_MS).toISOString(),
+      };
+    });
+    this.schedule(project.id, { create: true, body: true, force: false });
+    await this.slots.get(project.id)?.running;
+    const s = this.read(project.id);
+    if (s.place !== "on" || !s.sentUpdatedAt) return null;
+    const mine = s.announcedAt[task.id] ?? s.sentUpdatedAt;
+    this.update(project.id, (st) => {
+      st.announcedAt[task.id] = mine;
+    });
+    const files = filesOf(task);
+    if (!files.length) return null;
+    const me = (s.login ?? "").toLowerCase();
+    const writer = this.deps.writerId();
+    const myKey = writer ? writerKeyOf(writer, project.id) : "";
+    const sameWriter = (a: AnnouncedWork, b: AnnouncedWork) =>
+      a.login.toLowerCase() === b.login.toLowerCase() && (a.writer ?? "") === (b.writer ?? "");
+    const covering = (read: StatusRead): AnnouncedWork[] => {
+      const now = this.deps.clock.now();
+      return (read.read?.announced ?? []).filter(
+        (line) =>
+          line.kind === "working" &&
+          isFresh(line, now) &&
+          !(line.login.toLowerCase() === me && (line.writer ?? "") === myKey) &&
+          files.every((f) => line.files.some((g) => pathsOverlap(f, g))),
+      );
+    };
+    const giveUp = async (line: AnnouncedWork) => {
+      this.withdraw(project.id, task.id);
+      await this.slots.get(project.id)?.running;
+      return line;
+    };
+    const read = await this.readBoard(project);
+    if (!read.ok) return null;
+    const lines = covering(read);
+    const earlier = lines.find((line) => line.seenAt < mine);
+    if (earlier) return giveUp(earlier);
+    const ties = lines.filter((line) => line.seenAt === mine);
+    const lower = ties.find(
+      (line) =>
+        line.login.toLowerCase() < me ||
+        (line.login.toLowerCase() === me && (line.writer ?? "") < myKey),
+    );
+    if (lower) return giveUp(lower);
+    if (!ties.length) return null;
+    // This writer is the lower of a same-second tie: the other stops when it saw this line; when
+    // it read before this edit landed, it kept the work, and its line is still there.
+    await this.deps.clock.sleep(this.deps.announceSettleMs ?? ANNOUNCE_SETTLE_MS);
+    if (this.closed) return null;
+    const again = await this.readBoard(project);
+    if (!again.ok) return null;
+    const after = covering(again);
+    const kept =
+      after.find((line) => ties.some((t) => sameWriter(t, line))) ??
+      after.find((line) => line.seenAt < mine);
+    return kept ? giveUp(kept) : null;
+  }
+
+  /** A task this writer announced and gave up (W8-read-7): its line goes from the comment. */
+  withdraw(projectId: string, taskId: string): void {
+    if (this.closed) return;
+    this.update(projectId, (s) => {
+      delete s.working[taskId];
+      delete s.announcedAt[taskId];
+      delete s.headsUp[taskId];
+    });
+    this.schedule(projectId, { create: false, body: true, force: false });
+  }
+
+  /**
+   * D-W8-7: a task here shares some of its files with another writer's announcement: the
+   * heads-up goes in this writer's comment (its own section, which no reader takes for an
+   * announcement) until the task ends.
+   */
+  headsUp(
+    projectId: string,
+    taskId: string,
+    info: { title: string; login: string; files: string[] },
+  ) {
+    if (this.closed) return;
+    this.update(projectId, (s) => {
+      s.headsUp[taskId] = { title: info.title, login: info.login, files: [...info.files] };
+    });
+    this.schedule(projectId, { create: false, body: false, force: false });
+  }
+
+  /**
+   * W8b-left-3 (W8-write-4): the session waits for its Claude credential by the person's policy
+   * (`wait`: until the reset, then it goes on by itself; `ask`: the person is asked first), or the
+   * wait ended (null). The comment's Waiting for Claude line follows; the policy that goes on with
+   * the next credential gives no line (its caller passes null).
+   */
+  claudeWaiting(projectId: string, wait: ClaudeWaitLine | null): void {
+    if (this.closed) return;
+    const was = this.read(projectId).claudeWait;
+    if (JSON.stringify(was) === JSON.stringify(wait)) return;
+    this.update(projectId, (s) => {
+      s.claudeWait = wait;
+    });
+    this.schedule(projectId, { create: false, body: true, force: false });
+  }
+
+  // ---------------------------------------------------------------------------------------
   // The status pull request goes (W8-write-5) and the join's one write (w8-together)
   // ---------------------------------------------------------------------------------------
 
@@ -457,6 +966,28 @@ export class StatusBoard implements StatusBoardPort {
     return null;
   }
 
+  /**
+   * W8-write-5, W8b-left-6: an old status pull request this install opened for the project is
+   * closed with one line, once, at its first write whatever the switch and the repository's
+   * marker say; a look GitHub did not answer is made again at the next write.
+   */
+  private async lookOldPullRequest(project: ProjectRow): Promise<void> {
+    const looked = await this.closeOwnStatusPullRequest(project).then(
+      () => true,
+      (e: unknown) => {
+        logger.warn("old status pull request not checked", {
+          projectId: project.id,
+          error: errorMessage(e),
+        });
+        return false;
+      },
+    );
+    if (looked)
+      this.update(project.id, (s) => {
+        s.oldPrChecked = true;
+      });
+  }
+
   /** The status pull requests this install opened for the project (its sessions' records). */
   private async recordedStatusPrUrls(projectId: string): Promise<Set<string>> {
     const out = new Set<string>();
@@ -488,6 +1019,7 @@ export class StatusBoard implements StatusBoardPort {
           create: slot.wanted.create || want.create,
           body: slot.wanted.body || want.body,
           force: slot.wanted.force || want.force,
+          now: slot.wanted.now || want.now,
         }
       : want;
     if (!slot.running)
@@ -551,7 +1083,7 @@ export class StatusBoard implements StatusBoardPort {
         title: t.title,
         files: w.files,
         since: w.since,
-        until: new Date(Date.parse(w.since) + WORKING_HOLD_MS).toISOString(),
+        until: w.until ?? new Date(Date.parse(w.since) + WORKING_HOLD_MS).toISOString(),
       });
     }
     const paused: PausedLine[] = [];
@@ -593,7 +1125,10 @@ export class StatusBoard implements StatusBoardPort {
       working: f.working,
       waiting: f.waiting,
       paused: f.paused,
-      claudeWait: null,
+      claudeWait: s.claudeWait,
+      headsUp: Object.entries(s.headsUp)
+        .filter(([id]) => s.working[id])
+        .map(([, h]) => h),
       lastSession: s.lastSession,
     });
   }
@@ -639,6 +1174,9 @@ export class StatusBoard implements StatusBoardPort {
       this.update(projectId, (s) => {
         s.pending = null;
       });
+      // W8b-left-6: the old status pull request this install opened goes whatever the switch.
+      const offHost = before.oldPrChecked ? null : await this.deps.host();
+      if (offHost) await this.lookOldPullRequest(project);
       return;
     }
     const host = await this.deps.host();
@@ -655,7 +1193,7 @@ export class StatusBoard implements StatusBoardPort {
       before.sent !== null &&
       contentOf(draft) === contentOf(before.sent)
     ) {
-      if (want.body) await this.maybeBody(project, repo, host, writer, before);
+      if (want.body) await this.maybeBody(project, repo, host, writer, before, want.now);
       return;
     }
     if (draft)
@@ -678,6 +1216,8 @@ export class StatusBoard implements StatusBoardPort {
       const markerFile = await host.getFile(repo, INSTALL_MARKER_FILE, info.defaultBranch);
       const marker = markerFile ? parseInstallMarker(markerFile.content) : null;
       if (marker && marker.project.toLowerCase() !== project.id.toLowerCase()) {
+        // W8b-left-6: the old status pull request this install opened goes here too.
+        if (!before.oldPrChecked) await this.lookOldPullRequest(project);
         changeState("other_project", {
           placeRepo: repoName,
           placeName: markerNameOf(marker.name),
@@ -685,24 +1225,7 @@ export class StatusBoard implements StatusBoardPort {
         });
         return;
       }
-      if (!before.oldPrChecked) {
-        // W8-write-5: an old status pull request this install opened for the project is closed;
-        // a look GitHub did not answer is made again at the next write.
-        const looked = await this.closeOwnStatusPullRequest(project).then(
-          () => true,
-          (e: unknown) => {
-            logger.warn("old status pull request not checked", {
-              projectId,
-              error: errorMessage(e),
-            });
-            return false;
-          },
-        );
-        if (looked)
-          this.update(projectId, (s) => {
-            s.oldPrChecked = true;
-          });
-      }
+      if (!before.oldPrChecked) await this.lookOldPullRequest(project);
       const issue = await this.issueOf(project, repo, host, login, want.create);
       if (!issue) {
         changeState("not_yet", { login });
@@ -744,17 +1267,31 @@ export class StatusBoard implements StatusBoardPort {
         commentId: comment.id,
         sent: text,
         sentAt: this.deps.clock.nowIso(),
+        sentUpdatedAt: comment.updatedAt ?? null,
         pending: null,
         login,
         placeRepo: repoName,
       });
-      if (want.body) await this.maybeBody(project, repo, host, writer, this.read(projectId));
+      if (want.body)
+        await this.maybeBody(project, repo, host, writer, this.read(projectId), want.now);
       // While a task runs its lines are written again every 30 minutes (the decision's "every
-      // 30 minutes while the task runs").
-      if (Object.keys(this.read(projectId).working).length)
-        this.timer(`refresh:${projectId}`, this.deps.refreshMs ?? 30 * 60_000, () =>
-          this.schedule(projectId, { create: false, body: false, force: true }),
-        );
+      // 30 minutes while the task runs"). W8b-left-4: a task that ended (no longer claimed, in
+      // progress or in review) leaves the record here, so no refresh writes for it.
+      const running = await this.pruneWorking(projectId);
+      if (!running) {
+        this.timers.get(`refresh:${projectId}`)?.();
+        this.timers.delete(`refresh:${projectId}`);
+      }
+      if (running)
+        this.timer(`refresh:${projectId}`, this.deps.refreshMs ?? 30 * 60_000, () => {
+          // W8b-left-4: the refresh moves each line's "until" forward (now + 90 minutes), so a
+          // task that runs longer than its first hold is still announced (D-W8-38).
+          const until = new Date(this.deps.clock.now() + WORKING_HOLD_MS).toISOString();
+          this.update(projectId, (st) => {
+            for (const w of Object.values(st.working)) w.until = until;
+          });
+          this.schedule(projectId, { create: false, body: false, force: true });
+        });
     } catch (e) {
       const refusal = issueRefusalOf(e);
       const repoName = `${repo.owner}/${repo.name}`;
@@ -1006,6 +1543,28 @@ export class StatusBoard implements StatusBoardPort {
     return own[0] ?? null;
   }
 
+  /**
+   * W8b-left-4: the working tasks of the record whose rows still say they run (claimed, in
+   * progress, in review); the others leave the record. True when one runs.
+   */
+  private async pruneWorking(projectId: string): Promise<boolean> {
+    const ids = Object.keys(this.read(projectId).working);
+    if (!ids.length) return false;
+    const gone: string[] = [];
+    for (const id of ids) {
+      const t = await this.deps.store.task.get(id).catch(() => undefined);
+      if (!t || !WORKING_STATUSES.has(t.status)) gone.push(id);
+    }
+    if (gone.length)
+      this.update(projectId, (s) => {
+        for (const id of gone) {
+          delete s.working[id];
+          delete s.headsUp[id];
+        }
+      });
+    return ids.length > gone.length;
+  }
+
   /** The body rebuilt from the writers' comments, at most once per interval (trailing). */
   private async maybeBody(
     project: ProjectRow,
@@ -1013,12 +1572,18 @@ export class StatusBoard implements StatusBoardPort {
     host: GitHost,
     writer: string,
     s: StatusBoardState,
+    now = false,
   ): Promise<void> {
     if (!s.issue) return;
     const interval = this.deps.bodyIntervalMs ?? 30_000;
     const last = s.bodyAt ? Date.parse(s.bodyAt) : 0;
     const wait = last + interval - this.deps.clock.now();
-    if (wait > 0) {
+    if (wait > 0 && !this.closing && !now) {
+      // W8b-left-7: kept in the record, so a daemon that stops before the timer fires makes the
+      // rebuild at its next start (`resumeAll`).
+      this.update(project.id, (st) => {
+        st.bodyWanted = true;
+      });
       this.timer(`body:${project.id}`, wait, () =>
         this.schedule(project.id, { create: false, body: true, force: false }),
       );
@@ -1073,6 +1638,7 @@ export class StatusBoard implements StatusBoardPort {
         await host.updateIssue(repo, issue, { body });
       this.update(project.id, (s) => {
         s.bodyAt = this.deps.clock.nowIso();
+        s.bodyWanted = false;
       });
       // A comment changed after the snapshot: read and rebuilt once more, at most.
       const again = await host.listIssueComments(repo, issue, etag ? { etag } : {});
@@ -1099,6 +1665,9 @@ export class StatusBoard implements StatusBoardPort {
         ...o,
         working: { ...(o.working ?? {}) },
         told: { ...(o.told ?? {}) },
+        flagTold: [...(o.flagTold ?? [])],
+        announcedAt: { ...(o.announcedAt ?? {}) },
+        headsUp: { ...(o.headsUp ?? {}) },
       };
     } catch {
       return emptyState();

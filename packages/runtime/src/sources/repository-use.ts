@@ -2,6 +2,8 @@ import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import nodePath from "node:path"; // path-ok: path.win32 compares a Windows path on any platform (the platform module has no win32 form)
 import {
   type GitHost,
+  hasWriteAccess,
+  newestCommentPerAuthor,
   type PullRequestInfo,
   type RepoRef,
   readForerunnerMarker,
@@ -9,8 +11,10 @@ import {
 import { type Clock, currentPlatform, ForerunnerError, type Platform } from "@forerunner/platform";
 import type { ProjectRow, StateStore } from "@forerunner/state";
 import { scanForInjection } from "../injection/scan.ts";
+import { parseWriterComment, readStatusIssueKey } from "../loop/status-board-words.ts";
 import { DEFAULT_REPO_HOSTS, parseRepoLocator, type RepoLocator, repoKey } from "./locators.ts";
 import { INSTALL_MARKER_FILE, parseInstallMarker } from "./marker.ts";
+import { activityOf } from "./repository-activity.ts";
 import {
   ACTIVE_ELSEWHERE_DAYS,
   alreadyHereSentence,
@@ -516,6 +520,21 @@ export interface RepositoryRead {
   marked: MarkedPullRequest[];
   /** This install's GitHub login, or null when the host did not say. */
   login: string | null;
+  /**
+   * w8-status-read (W8-read-9, ADR 0117 amendment 3): when each writer of a marked project's open
+   * status issue was last seen, by its newest writer comment's GitHub time; only writers that pass
+   * the one writer filter (a valid marker naming its author, who may write to the repository).
+   */
+  statusWriters?: StatusWriterSeen[];
+}
+
+/** A writer of a project's status issue and when GitHub last saw its comment (W8-read-9). */
+export interface StatusWriterSeen {
+  /** The project id (the issue's key K). */
+  id: string;
+  login: string;
+  /** The writer's newest comment's `updated_at` on GitHub. */
+  at: string;
 }
 
 /**
@@ -564,7 +583,54 @@ export async function readRepository(host: GitHost, ref: RepoRef): Promise<Repos
   } catch {
     login = null;
   }
-  return { marker, markerUnreadable, headMarkers, marked, login };
+  const ids = [...new Set([marker?.project, ...marked.flatMap((p) => p.ids)].filter(Boolean))];
+  const statusWriters = ids.length ? await statusWritersOf(host, ref, ids as string[]) : [];
+  return { marker, markerUnreadable, headMarkers, marked, login, statusWriters };
+}
+
+/**
+ * W8-read-9 (ADR 0117 amendment 3): the writers of the projects' open status issues (key K) and
+ * when each was last seen, by GitHub's time on its newest writer comment. A comment counts only
+ * as the status reader counts it (D-W8-37): its marker names K and its author, who may write to
+ * the repository; any other comment is a note. Reads only. An issue that cannot be read (issues
+ * switched off, a token without issue access, GitHub failing on this read) gives none: the pull
+ * requests' rule holds as before this read existed, never a failed check.
+ */
+async function statusWritersOf(
+  host: GitHost,
+  ref: RepoRef,
+  ids: readonly string[],
+): Promise<StatusWriterSeen[]> {
+  const none = () => null;
+  const issues = await host.listIssues(ref, { state: "open" }).catch(none);
+  if (!issues) return [];
+  const roles = new Map<string, Promise<boolean>>();
+  const mayWrite = (who: string) => {
+    const k = who.toLowerCase();
+    let p = roles.get(k);
+    if (!p) {
+      p = host
+        .getRepoPermission(ref, who)
+        .then((r) => hasWriteAccess(r))
+        .catch(() => false);
+      roles.set(k, p);
+    }
+    return p;
+  };
+  const out: StatusWriterSeen[] = [];
+  for (const issue of issues) {
+    const key = readStatusIssueKey(issue.body);
+    if (!key || !ids.includes(key)) continue;
+    const read = await host.listIssueComments(ref, issue.number).catch(none);
+    if (!read) continue;
+    const writerComments = read.comments.filter((c) => {
+      const parsed = parseWriterComment(c.body);
+      return parsed?.key === key && parsed.login.toLowerCase() === c.author.toLowerCase();
+    });
+    for (const c of newestCommentPerAuthor(writerComments).values())
+      if (await mayWrite(c.author)) out.push({ id: key, login: c.author, at: c.updatedAt });
+  }
+  return out;
 }
 
 /** The marker at a docs pull request's head when it names one of the pull request's ids. */
@@ -643,27 +709,24 @@ export function verdictOf(
   return { kind: "elsewhere", elsewhere: elsewhereOf(read, unknown, nowMs) };
 }
 
-function elsewhereOf(read: RepositoryRead, ids: string[], nowMs: number): Elsewhere {
-  const mine = (login: string | null) =>
-    !!login && !!read.login && login.toLowerCase() === read.login.toLowerCase();
-  const ofThem = read.marked.filter((p) => p.ids.some((id) => ids.includes(id)));
-  const dated = ofThem
-    .filter((p): p is MarkedPullRequest & { updatedAt: string } => !!p.updatedAt)
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  const latest = dated[0];
-  const since = nowMs - ACTIVE_ELSEWHERE_DAYS * 24 * 3600_000;
-  // C2-left-10 (d1109-onerepo-join): a pull request whose author GitHub does not name (a deleted
-  // account, an app) counts as another account's: unknown is never "nobody", so no take-over is
-  // offered on it within the 14 days (the safe side).
-  const other = dated.find((p) => !mine(p.authorLogin) && Date.parse(p.updatedAt) >= since);
+/**
+ * What the repository's activity says about the projects `ids` (OR-06, the 14-day rule): their
+ * marked pull requests' `updatedAt` and, since W8-read-9, their status issue writers' newest
+ * comments, by GitHub's time. Another account active within 14 days offers Work together only;
+ * this install's own login never blocks Take it over.
+ */
+export function elsewhereOf(read: RepositoryRead, ids: string[], nowMs: number): Elsewhere {
+  // The 14-day rule (repository-activity.ts): the marked pull requests and, since W8-read-9, the
+  // status issue writers' newest comments; this install's own login never blocks Take it over.
+  const { lastActive, otherAccount } = activityOf(read, ids, nowMs);
   const one = ids.length === 1;
   return {
     ids,
     name: one && ids[0] ? repositoryNameOf(read, ids[0]) : null,
-    lastActive: latest ? { at: latest.updatedAt, own: mine(latest.authorLogin) } : null,
-    otherAccount: other ? other.updatedAt : null,
+    lastActive,
+    otherAccount,
     canWorkTogether: one,
-    canTakeOver: !other,
+    canTakeOver: !otherAccount,
   };
 }
 

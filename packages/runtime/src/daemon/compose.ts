@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { mkdirSync } from "node:fs";
+import { existsSync as fileExists, mkdirSync } from "node:fs";
 import {
   type BillingSource,
   type BillingSourceProbe,
@@ -24,6 +24,8 @@ import {
   desktop,
   type GitHost,
   GitHubHost,
+  GitOps,
+  gitAuthFor,
   githubHostForSecretRef,
   MemoryGitHost,
   MIRROR_APPROVE_OPTION,
@@ -36,6 +38,7 @@ import {
   ProjectsMirror,
   PrTaskExecutor,
   type RepoRef,
+  resolveGitToken,
   scheduleMirror,
   web,
 } from "@forerunner/capabilities";
@@ -55,6 +58,7 @@ import {
   osFacts,
   type Platform,
   redact as redactLogText,
+  run as runProcess,
   safeSegment,
   systemClock,
 } from "@forerunner/platform";
@@ -2829,6 +2833,33 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // and which writes no status comment yet.
   const statusBoardWired =
     opts.billing?.runner !== "cloud" && (opts.gitHost !== undefined || !!ghToken);
+  /**
+   * w8-status-read (W8-read-6): the head commit messages of the repository's `fr/` branches that
+   * are work-in-progress commits (another Forerunner's paused task pushed with "Push unfinished
+   * work to GitHub"), read in this computer's copy after one fetch, under the copy's lock. Read
+   * only: no branch is checked out or built on; at most 200 branches, 4000 characters each.
+   */
+  const readWipNotes = async (project: ProjectRow) => {
+    const target = await repoOfProject(project).catch(() => null);
+    if (!target) return [];
+    return docs.withCopy(project.id, async (dir) => {
+      if (!fileExists(join(dir, ".git"))) return [];
+      const auth = gitAuthFor(await resolveGitToken(githubTokenNow), target.clone);
+      const git = new GitOps({ cwd: dir, auth, untranslated: true, timeoutMs: 30_000 });
+      await git.fetch("origin");
+      const out: { branch: string; message: string }[] = [];
+      for (const r of (await git.refsUnder("refs/remotes/origin/fr/")).slice(0, 200)) {
+        const shown = await runProcess(["git", "log", "-1", "--format=%B", r.sha], {
+          cwd: dir,
+          timeoutMs: 10_000,
+        });
+        const message = shown.stdout.slice(0, 4000);
+        if (!message.startsWith("Work in progress: ")) continue;
+        out.push({ branch: r.ref.replace(/^refs\/remotes\//, ""), message });
+      }
+      return out;
+    });
+  };
   const statusDaemon = opts.statusDaemon ?? opts.recoverSessions ?? opts.startServices !== false;
   const guideRefreshes = new Set<Promise<unknown>>();
   const statusBoard = new StatusBoard({
@@ -2865,6 +2896,13 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     ...(env.FORERUNNER_STATUS_BODY_MS?.trim()
       ? { bodyIntervalMs: Math.max(0, Number(env.FORERUNNER_STATUS_BODY_MS) || 0) }
       : {}),
+    // fixup-w8-status-read (W8-read-7): the lower writer's wait in a same-second tie.
+    ...(env.FORERUNNER_STATUS_SETTLE_MS?.trim()
+      ? { announceSettleMs: Math.max(0, Number(env.FORERUNNER_STATUS_SETTLE_MS) || 0) }
+      : {}),
+    // w8-status-read (W8-read-6): another Forerunner's work-in-progress commits on GitHub, read
+    // from this computer's copy after a fetch (read only: nothing is built on them).
+    wipNotes: (project) => readWipNotes(project),
   });
   docs.statusIssueState = (project) =>
     statusBoard.guideState(project as Pick<ProjectRow, "id" | "settings">);
@@ -3148,6 +3186,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     memory,
     docs,
     statusBoard,
+    // w8-status-read (W8-read-1, -2, -4, -5, -7): the status issue and the merged pull requests
+    // read at the session's start and before every task, with the configured host and token only
+    // (reads: no model money); wired where the status board is.
+    ...(statusBoardWired ? { githubStatus: statusBoard } : {}),
     // The merge of an accepted task, after its branch was checked against what it builds on
     // (dependent-branches): work that went away while it was reviewed voids the review.
     merge: dependentBranches.mergePort(merge),
@@ -3263,6 +3305,16 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // through the Agent SDK's tool server, on a subscription ('sites'); without it the intake
     // plans no task that needs the web (a subscription alone is not offered search either).
     webSpecialists: () => webFetchOn,
+    // w8-status-read (W8-read-3): GitHub's status read before the plan (inside the planning, so
+    // Add to never waits on GitHub): another Forerunner's announced and merged work, as data.
+    ...(statusBoardWired
+      ? {
+          githubStatus: async (project: ProjectRow) => {
+            const r = await statusBoard.readBoard(project, { wip: true });
+            return r.read ? { announced: r.read.announced, merged: r.read.merged } : null;
+          },
+        }
+      : {}),
     // "Approve and start" (design §3.3): the approved plan starts through the scheduler, only
     // while the services run (a one-shot writes the plan and starts nothing).
     ...(opts.startServices !== false
@@ -5841,6 +5893,15 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // Spec J.1, O.2 (ADR 0061): the principal's lessons and the project's doc sections
     // for the question, each under its token budget, in the volatile context.
     memory,
+    // w8-status-read (W8-read-8): recall's status kind reads the status issue and what was merged.
+    ...(statusBoardWired
+      ? {
+          githubStatus: async (projectId: string) => {
+            const project = await store.project.get(projectId);
+            return project ? (await statusBoard.readBoard(project)).read : null;
+          },
+        }
+      : {}),
     docsDirs: async (projectId) => {
       const project = await store.project.get(projectId);
       return project ? docs.docsDirsFor(project) : [];

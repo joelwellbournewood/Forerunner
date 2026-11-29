@@ -32,6 +32,7 @@ import type {
   MemoryPort,
   ParsedIntent,
 } from "../loop/ports.ts";
+import type { StoredStatusRead } from "../loop/status-board.ts";
 import {
   CHAT_THOROUGH_MAX_TOKENS,
   capEffort,
@@ -260,6 +261,12 @@ export interface ConversationDeps {
    * path; empty when it has none. Absent: no docs.
    */
   docsDirs?: (projectId: string) => Promise<readonly string[]>;
+  /**
+   * w8-status-read (W8-read-8): recall's `status` kind: the project's status issue and merged
+   * pull requests on GitHub, read with the configured host (GitHub text: data); null when not
+   * readable. Absent: the kind finds nothing.
+   */
+  githubStatus?: (projectId: string) => Promise<StoredStatusRead | null>;
   /**
    * The addresses of a repository project's pull requests that are open on the host now (L-17),
    * asked only when the model calls files_list (d1109-chat-guard: no turn waits on GitHub; the
@@ -1657,6 +1664,7 @@ export class ConversationAgent {
           ...(this.deps.chfPerUsd ? { chfPerUsd: this.deps.chfPerUsd } : {}),
           ...(this.deps.memory ? { memory: this.deps.memory } : {}),
           ...(this.deps.docsDirs ? { docsDirs: this.deps.docsDirs } : {}),
+          ...(this.deps.githubStatus ? { githubStatus: this.deps.githubStatus } : {}),
           ...(sizes ? { sizes } : {}),
           onStep: (l: string) => step(l),
         },

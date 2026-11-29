@@ -2048,3 +2048,18 @@ key resting, the Start dialog and the plan card name the tasks that wait for the
 only the work your subscription does. The session plan card of Assisted mode has the buttons
 Approve and Reject, each with what it does. A task that has spent nothing shows no amount on the
 Tasks tab.
+
+**Working with someone: what the other Forerunner is doing (2026-11-29).** Before it plans and
+before every task, your Forerunner reads the project's status issue on GitHub and what was merged
+there. A task whose files the other Forerunner says it works on is left to it, and the session page
+says so ("left to ada's Forerunner: announced on GitHub"); a task that shares only some files goes
+on, with a heads-up in the log and in your comment. A plan for a project you work on together
+leaves out what the other Forerunner announced or merged, and every task's instructions name what
+was merged since your last session. If both start the same files at once, one of the two keeps the
+work (the one GitHub recorded first; within the same second, one of them by a fixed order, after
+a wait of a few seconds); the other stops before doing anything and says so. An announcement counts
+only from someone with write access and only while GitHub shows its Forerunner was there lately
+(within the hour for work in progress, two weeks for paused work). Text on GitHub is only ever
+read as information: if it reads like an instruction, you get one Update saying so. If GitHub
+cannot be read, the work goes on and the session log says how old the last read is. Chat can tell
+you what the other Forerunner did, from the status issue and the merged pull requests.

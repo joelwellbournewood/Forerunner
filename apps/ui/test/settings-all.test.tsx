@@ -2,6 +2,7 @@ import { DESKTOP_ALLOWLIST_CONTROL } from "@forerunner/runtime/daemon/api-types"
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { statusIssueOfPlace } from "./fake-daemon.ts";
 import { createHarness, postedCalls, renderApp } from "./helpers.tsx";
 
 /**
@@ -368,5 +369,24 @@ describe("l4-github-link, run L4", () => {
     );
     const rows = await screen.findAllByTestId("setting-row");
     for (const r of rows) expect(r).not.toHaveTextContent("Status pull request");
+  });
+});
+
+/** w8-status-read, wave 8 (W8b-left-8): a take-over's status before its marker is merged. */
+describe("w8-status-read, wave 8: the take-over's status row (W8b-left-8)", () => {
+  it("a project that took the repository over, its marker not merged yet: the Status issue row says the take-over's sentence, never the other project's Work together advice", async () => {
+    const harness = createHarness();
+    harness.daemon.state.statusIssue.proj_atlas = statusIssueOfPlace({
+      kind: "other_project",
+      repo: "org/atlas",
+      projectName: "Kite club",
+      tookOver: true,
+    });
+    renderApp("/settings", harness);
+    const row = await rowFor("project.status_issue");
+    expect(row).toHaveTextContent(
+      "Status stays in the app until the take-over's docs pull request is merged; then it goes to the status issue.",
+    );
+    expect(row).not.toHaveTextContent("Work together");
   });
 });

@@ -53,6 +53,7 @@ import type { TokenIssuer } from "../enforcement/token.ts";
 import { boundedPlanEstimate, taskSizeFactor } from "../estimates/model.ts";
 import { guideFactsOf } from "../loop/guide.ts";
 import type { ProjectDocsPort } from "../loop/ports.ts";
+import { type AnnouncedWork, type MergedWork, planOnlyGitHubLines } from "../loop/status-read.ts";
 import {
   capEffort,
   DEFAULT_CEILING,
@@ -576,6 +577,15 @@ export interface IntakeDeps {
    * adds a planning rule: plan no task that needs the web. Absent: no rule.
    */
   webSpecialists?: () => boolean;
+  /**
+   * w8-status-read (W8-read-3, -4, -6): GitHub's status read before planning (inside the
+   * planning, so Add to never waits on GitHub): what another Forerunner announces on the
+   * project's status issue (working on, waiting to merge, paused, with its handoff) and what was
+   * merged on GitHub, as data for the plan-only form's block. Null, or absent: nothing read.
+   */
+  githubStatus?: (
+    project: ProjectRow,
+  ) => Promise<{ announced: AnnouncedWork[]; merged: MergedWork[] } | null>;
   /**
    * "Approve and start" (design §3.3): the approved plan's first session starts (or queues)
    * through the daemon's scheduler. Absent in a one-shot: the plan is written, nothing starts.
@@ -2396,7 +2406,14 @@ export class IntakeService {
       limit: 2000,
     });
     if (!tasks.length && !isTogether(project)) return null;
-    return { tasks: tasks.map((t) => ({ title: t.title, status: t.status })) };
+    // w8-status-read (W8-read-3): what another Forerunner announced or merged on GitHub joins
+    // the block, so the plan leaves it out; a read that fails adds nothing (never blocks).
+    const github = await this.deps.githubStatus?.(project).catch(() => null);
+    return {
+      tasks: tasks.map((t) => ({ title: t.title, status: t.status })),
+      ...(github ? { announced: github.announced, merged: github.merged } : {}),
+      now: this.deps.clock.now(),
+    };
   }
 
   private userMessage(
@@ -2435,7 +2452,7 @@ export class IntakeService {
     if (planOnly) {
       // OR-08: what the project already has, quoted as data (titles are the person's and the
       // agents' words), so the plan adds only new work.
-      lines.push("", ...alreadyInProjectBlock(planOnly.tasks));
+      lines.push("", ...alreadyInProjectBlock(planOnly.tasks, planOnly));
       lines.push("", "Plan only work that is not already in the project.");
     }
     lines.push("", "Reply with the JSON object now.");
@@ -3052,6 +3069,12 @@ function neutralizeMarkers(brief: string): string {
 /** d1109-onerepo-link (OR-08): what the plan-only form is told the project already has. */
 export interface PlanOnly {
   tasks: { title: string; status: string }[];
+  /** w8-status-read (W8-read-3): what another Forerunner announces on the status issue. */
+  announced?: AnnouncedWork[];
+  /** w8-status-read (W8-read-3, -4): what another Forerunner merged on GitHub. */
+  merged?: MergedWork[];
+  /** When the read was judged (a line's freshness is GitHub's time against this). */
+  now?: number;
 }
 
 /** At most this many of the project's tasks are listed for the plan-only form. */
@@ -3076,6 +3099,7 @@ const STATUS_IN_WORDS: Record<string, string> = {
  */
 export function alreadyInProjectBlock(
   tasks: readonly { title: string; status: string }[],
+  github: Pick<PlanOnly, "announced" | "merged" | "now"> = {},
 ): string[] {
   const shown = tasks.slice(0, PLAN_ONLY_LISTED);
   const more = tasks.length - shown.length;
@@ -3090,6 +3114,14 @@ export function alreadyInProjectBlock(
     "<<<TASKS",
     ...shown.map((t) => `- "${clean(t.title)}" (${STATUS_IN_WORDS[t.status] ?? t.status})`),
     ...(more > 0 ? [`and ${more} more`] : []),
+    // w8-status-read (W8-read-3): the announced and merged lines, each title cleaned as GitHub
+    // text (no double quote, the markers spaced out), at most ten of each (D-W8-38's freshness
+    // said on the line: a lapsed one reads "not seen since ...").
+    ...planOnlyGitHubLines(
+      github.announced ?? [],
+      github.merged ?? [],
+      github.now ?? Date.now(),
+    ).map(clean),
     "TASKS>>>",
   ];
 }

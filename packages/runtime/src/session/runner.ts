@@ -11,6 +11,7 @@ import {
 import {
   type AgentRow,
   type JsonObject,
+  type ProjectRow,
   SESSION_TRANSITIONS,
   type SessionRow,
   type StateStore,
@@ -64,7 +65,18 @@ import {
   type TaskReviewOutcome,
 } from "../loop/ports.ts";
 import { isCodeChange } from "../loop/project-checks.ts";
-import type { StatusBoardPort } from "../loop/status-board.ts";
+import type { StatusBoardPort, StatusRead } from "../loop/status-board.ts";
+import {
+  type AnnouncedWork,
+  announcedFirstLine,
+  briefGitHubSections,
+  headsUpLine,
+  leftToLine,
+  type MergedWork,
+  matchAnnounced,
+  statusNotReadLine,
+  statusReadLine,
+} from "../loop/status-read.ts";
 import { isSandboxNotReady } from "../sandbox/readiness.ts";
 import type { SchemaSyncPort } from "../update/sync.ts";
 import { decisionSentence, plainRows } from "../wiring/state-ports.ts";
@@ -555,6 +567,12 @@ export interface TaskExecutor {
     /** The person's note for this session (the Start dialog's), for every task's brief. */
     sessionNote?: string;
     /**
+     * w8-status-read (W8-read-4): what was merged on GitHub since this install's last session and
+     * what another Forerunner announces, as the brief's sections (`briefGitHubSections`: data,
+     * inside the untrusted-data envelope). Absent: nothing to say.
+     */
+    github?: string;
+    /**
      * Called for every model call and tool result of the task's run (design §4.14): the runner
      * counts the step and the spend on the session row and logs a step line while it runs.
      */
@@ -595,6 +613,30 @@ export interface TaskExecutor {
    * worktree is gone, it is on another branch), and the specialist runs again. Absent: no pass.
    */
   prepareReview?(task: TaskRow): Promise<{ worktree?: string } | null>;
+}
+
+/**
+ * w8-status-read: the status issue and the merged pull requests as the runner reads them (the
+ * daemon's `StatusBoard`). Every method never throws for GitHub's sake.
+ */
+export interface GitHubStatusPort {
+  /** One read of the project's status issue and merged pull requests (never throws). */
+  readBoard(project: ProjectRow): Promise<StatusRead>;
+  /** What was merged after this install's last session, of a read. */
+  mergedSince(projectId: string, read: StatusRead["read"]): MergedWork[];
+  /** The session ended having told its briefs what was merged up to `upTo`. */
+  markMergedSeen(projectId: string, upTo: string | null): void;
+  /** W8-read-7: announce a claimed task now; the other writer's earlier line, or null. */
+  announceFirst(
+    project: ProjectRow,
+    task: Pick<TaskRow, "id" | "title" | "outcome" | "acceptance_criteria">,
+  ): Promise<AnnouncedWork | null>;
+  /** D-W8-7: a task here shares some files with another writer's announcement. */
+  headsUp(
+    projectId: string,
+    taskId: string,
+    info: { title: string; login: string; files: string[] },
+  ): void;
 }
 
 /** The finding a review sent the work back for (W15-58): its first blocking one, else its first. */
@@ -879,6 +921,16 @@ export interface SessionRunnerDeps {
    * The session's spend never goes to it (the endedNote stays the app's).
    */
   statusBoard?: StatusBoardPort;
+  /**
+   * w8-status-read (W8-read-1, -2, -4, -5, -7; ADR 0117 amendment of 2026-11-29): GitHub's status
+   * read at the session's start (a checklist step after the git fetch, before the plan) and before
+   * every task: what another Forerunner announces on the status issue, by files (never by branch),
+   * and what was merged on GitHub. A task whose every file a fresh announcement names is left to
+   * that Forerunner; one that shares some gets a heads-up and goes on; two announcing at once keep
+   * the order GitHub stamped. Reads cost no model money and never block: a read that fails says
+   * why in the log and the work goes on with the last good read. Absent: nothing is read.
+   */
+  githubStatus?: GitHubStatusPort;
   /**
    * The merge of a reviewed pull request (spec J.9, ADR 0062): after an accepting review the
    * task's PR goes through the `merge_pr` tool behind the hooks; level 3 merges, below it the
@@ -1442,6 +1494,64 @@ export class SessionRunner {
     const leftPromise = new Set<string>();
     /** The run in flight and what the session had spent when it began (its remaining estimate). */
     let inFlight: { taskId: string; spentAtStart: number } | null = null;
+    // w8-status-read: the last read of GitHub's status this session, what its briefs were told was
+    // merged (the merged-since mark moves there at the end), and whether a failed read was said.
+    let githubRead: StatusRead | null = null;
+    let mergedToldUpTo: string | null = null;
+    let githubUnreadSaid = false;
+    const sayGitHubRead = async (read: StatusRead | null) => {
+      if (!read || read.none || !project || !this.deps.githubStatus) return;
+      if (!read.ok) {
+        if (githubUnreadSaid) return;
+        githubUnreadSaid = true;
+        await emit("github.status_unread", {
+          reason: read.reason,
+          lastAt: read.read?.at ?? null,
+          line: statusNotReadLine(
+            read.reason ?? "GitHub did not answer",
+            read.read?.at ?? null,
+            clock.now(),
+          ),
+        });
+        return;
+      }
+      const since = this.deps.githubStatus.mergedSince(project.id, read.read);
+      await emit("github.status_read", {
+        writers: read.read?.writers.map((w) => w.login) ?? [],
+        announced: read.read?.announced.length ?? 0,
+        merged: since.length,
+        line: statusReadLine(read.read?.announced ?? [], since.length, clock.now()),
+      });
+    };
+    // W8-read-4: every brief is told what was merged on GitHub since this install's last session
+    // and what another Forerunner announces, as data (D-W8-39); GitHub text that reads like an
+    // instruction is said in the log once (the person got its Update from the reader).
+    // W8b-left-3 (W8-write-4): a Claude credential wait is said on the status issue by the
+    // person's policy: the reset time when the session goes on by itself then, "waits for its
+    // person's answer" when they are asked first or must save a new credential.
+    const sayClaudeWait = (w: CredentialWait | null) => {
+      if (!project || !w) return;
+      this.deps.statusBoard?.claudeWaiting?.(
+        project.id,
+        w.ask || !w.until ? { kind: "ask" } : { kind: "wait", until: w.until },
+      );
+    };
+    let githubFlagSaid = false;
+    const githubBriefFor = (): { github?: string } => {
+      if (!project || !this.deps.githubStatus || !githubRead?.read) return {};
+      const merged = this.deps.githubStatus.mergedSince(project.id, githubRead.read);
+      const announced = githubRead.read.announced;
+      const text = briefGitHubSections(merged, announced, clock.now()).join("\n");
+      for (const m of merged)
+        if (!mergedToldUpTo || m.mergedAt > mergedToldUpTo) mergedToldUpTo = m.mergedAt;
+      if (!githubFlagSaid && [...merged, ...announced].some((x) => x.flagged)) {
+        githubFlagSaid = true;
+        void emit("github.flagged", {
+          line: "GitHub text that reads like an instruction went to the specialist as data only.",
+        });
+      }
+      return text ? { github: text } : {};
+    };
     let liveHandle: AdmitHandle | null = null;
     let unregisterLive: () => void = () => undefined;
     let brief: StateBrief | null = null;
@@ -1642,6 +1752,13 @@ export class SessionRunner {
       });
       // Next-session queue (spec J.2): the items the brief carried go to the tasks' briefs; they
       // are used up only by work that finished (design §4.7), at the session's end.
+      // w8-status-read (W8-read-5, D-W8-2: "read ... before planning and before every task"): the
+      // status issue and the merged pull requests, after the checklist and before the plan. A read
+      // that fails never blocks: the log says why, with the last good read's age.
+      if (project && this.deps.githubStatus) {
+        githubRead = await this.deps.githubStatus.readBoard(project).catch(() => null);
+        await sayGitHubRead(githubRead);
+      }
       await emit("peers.feed", {
         peers: feed.peers.map((p) => ({
           agentId: p.agentId,
@@ -2662,6 +2779,44 @@ export class SessionRunner {
             await emit("task.skipped", { taskId: item.taskId, reason: "peer_in_flight" });
             continue;
           }
+          // w8-status-read (W8-read-2, D-W8-7): GitHub's status read again before the claim; a
+          // task whose every file another Forerunner's fresh announcement names is left to it
+          // (its title quoted as data); some files shared, a heads-up and the work goes on. By
+          // files only: a task that names none, and a branch, never match.
+          let githubHeadsUp: { line: AnnouncedWork; files: string[] } | null = null;
+          if (project && this.deps.githubStatus) {
+            const read = await this.deps.githubStatus.readBoard(project).catch(() => null);
+            if (read && !read.none) {
+              githubRead = read;
+              if (!read.ok) await sayGitHubRead(read);
+            }
+            const files = planned
+              ? extractPathHints(
+                  `${planned.title}\n${planned.outcome}\n${planned.acceptance_criteria.join("\n")}`,
+                  5,
+                )
+              : [];
+            const match = matchAnnounced(
+              files,
+              githubRead?.read?.announced ?? [],
+              clock.now(),
+              item.title,
+            );
+            if (match?.kind === "all") {
+              skipped.push(item.taskId);
+              notAgain.add(item.taskId);
+              await emit("task.skipped", {
+                taskId: item.taskId,
+                title: item.title,
+                reason: "announced_on_github",
+                by: match.line.login,
+                announcedTitle: match.line.title,
+                line: leftToLine(item.title, match.line),
+              });
+              continue;
+            }
+            if (match?.kind === "some") githubHeadsUp = { line: match.line, files: match.files };
+          }
           // OP-0: a paused task this start took goes back to ready with its card closed, in one
           // transaction, as the session claims it; nothing is added to any budget.
           if (continuingIds.has(item.taskId)) {
@@ -2731,6 +2886,56 @@ export class SessionRunner {
               `session ${session.id} started work`,
               { agentId: agent.id },
             );
+          // w8-status-read (W8-read-7, D-W8-8): the claim is announced on GitHub now, before any
+          // work; when another Forerunner's announcement of the same files was stamped earlier by
+          // GitHub, this task stops before its first commit, goes back to ready for the next plan
+          // and is not counted as done. A heads-up for files shared with another's work goes in
+          // this writer's comment and the log.
+          if (project && this.deps.githubStatus) {
+            const first = await this.deps.githubStatus
+              .announceFirst(project, task)
+              .catch(() => null);
+            if (first) {
+              heldClaims.delete(task.id);
+              inFlight = null;
+              await store.task
+                .releaseClaim(task.id, agent.id, "another Forerunner announced it first")
+                .catch((e: unknown) =>
+                  this.logger.warn(
+                    "the claim of a task announced first elsewhere was not released",
+                    {
+                      taskId: task.id,
+                      error: errorMessage(e),
+                    },
+                  ),
+                );
+              skipped.push(task.id);
+              notAgain.add(task.id);
+              await emit("task.skipped", {
+                taskId: task.id,
+                title: task.title,
+                reason: "announced_first",
+                by: first.login,
+                announcedTitle: first.title,
+                line: announcedFirstLine(first),
+              });
+              continue;
+            }
+            if (githubHeadsUp) {
+              this.deps.githubStatus.headsUp(project.id, task.id, {
+                title: task.title,
+                login: githubHeadsUp.line.login,
+                files: githubHeadsUp.files,
+              });
+              await emit("github.heads_up", {
+                taskId: task.id,
+                title: task.title,
+                by: githubHeadsUp.line.login,
+                files: githubHeadsUp.files,
+                line: headsUpLine(task.title, githubHeadsUp.line, githubHeadsUp.files),
+              });
+            }
+          }
           // W15-27 (TR-15): a task whose last run finished and whose review a limit refused is
           // reviewed now, without running its specialist again, while its attempt and its work
           // are unchanged; anything else runs it again, as before. Before, the next session ran
@@ -2891,6 +3096,7 @@ export class SessionRunner {
                 heard: said.map(({ deliveredTo: _to, ...line }) => line),
                 ...(notes.length ? { notes } : {}),
                 ...(opts.note?.trim() ? { sessionNote: opts.note.trim() } : {}),
+                ...githubBriefFor(),
                 onStarted: ({ specialist, switched, continues, sourceKind }) => {
                   const startedAt = clock.nowIso();
                   steps = steps
@@ -3109,6 +3315,7 @@ export class SessionRunner {
               // skipped the queue, a task whose first choice could serve now included (the
               // leftovers of wave 7).
               credentialWait ??= result.credentialWait ?? null;
+              sayClaudeWait(credentialWait);
               waitedForCredential = true;
               skipped.push(task.id);
               notAgain.add(task.id);
@@ -3307,6 +3514,7 @@ export class SessionRunner {
                 // As a task a credential stopped (U-078): only this task waits, and the session
                 // goes on with the rest; it starts by itself once the credential serves.
                 credentialWait ??= wait;
+                sayClaudeWait(credentialWait);
                 waitedForCredential = true;
                 skipped.push(task.id);
                 continue;
@@ -4271,6 +4479,10 @@ export class SessionRunner {
         next: endState.readyNow.map((t) => t.title),
       });
     }
+    // w8-status-read (W8-read-4): the merged-since mark moves to what this session's briefs were
+    // told, so the next session names only what was merged after it (kept across a restart).
+    if (project && this.deps.githubStatus && mergedToldUpTo)
+      this.deps.githubStatus.markMergedSeen(project.id, mergedToldUpTo);
     // What the re-check before these writes read (spec E.4): ids and kinds, never the words
     // (another agent's message is data); `stopped_by` is the stop or pause this session ended
     // on, null when it ended for another reason. A session that ended on it also says what was

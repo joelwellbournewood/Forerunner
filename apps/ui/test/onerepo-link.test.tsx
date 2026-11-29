@@ -7,6 +7,7 @@ import {
   TAKE_OVER_UNDO_UNREADABLE,
 } from "../../../packages/runtime/src/sources/repository-words.ts";
 import { createClient } from "../src/api/client.ts";
+import { elsewhereFromRead } from "./fake-daemon.ts";
 import { createHarness, fetchFromApp, postedCalls, renderApp, testConfig } from "./helpers.tsx";
 
 /**
@@ -624,5 +625,72 @@ describe("l4-github-link, run L4", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByTestId("import-result")).toBeNull();
+  });
+});
+
+/**
+ * w8-status-read, wave 8 (W8-read-9): the New project offer when the only recent activity is a
+ * status issue comment of another login's Forerunner (the offer computed by the daemon's rule).
+ */
+describe("w8-status-read, wave 8: the offer reads the status issue's writers (W8-read-9)", () => {
+  const KITE = "01a1a000-0000-7000-8000-00000000c1ab";
+  const NOW = Date.parse("2026-11-24T09:00:00.000Z");
+  const read = (statusAt: string, login: string) => ({
+    marker: { project: KITE, name: "Kite club" },
+    markerUnreadable: false,
+    marked: [
+      {
+        number: 1,
+        ids: [KITE],
+        state: "closed" as const,
+        merged: true,
+        updatedAt: "2026-10-20T09:00:00.000Z",
+        authorLogin: "ada",
+      },
+    ],
+    login: "bob",
+    statusWriters: [{ id: KITE, login, at: statusAt }],
+  });
+
+  it("ada's status comment 3 days ago, her pull requests a month old: Work together and Cancel only, naming her day; only Bob's own comment: Take it over is offered too", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    harness.daemon.state.repositoryElsewhere["o/kite"] = elsewhereFromRead(
+      read("2026-11-21T09:00:00.000Z", "ada"),
+      NOW,
+    );
+    renderApp("/", harness);
+    await screen.findAllByTestId("project-card");
+    await user.click(screen.getByTestId("new-project"));
+    const dialog = await screen.findByTestId("new-project-dialog");
+    await user.type(within(dialog).getByLabelText("Name"), "Kites");
+    await user.type(within(dialog).getByLabelText(/Goal/), "Kites");
+    await user.type(within(dialog).getByLabelText(/Repository link/), "o/kite");
+    await user.click(within(dialog).getByTestId("create-project"));
+    const offer = await within(dialog).findByTestId("link-offer");
+    expect(within(offer).getByTestId("link-offer-sentence")).toHaveTextContent(
+      'o/kite is already the Forerunner project "Kite club"; another GitHub account worked on it on 21 Nov. One repository is one project, so work on it together here.',
+    );
+    expect(
+      within(offer)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Work together", "Cancel"]);
+    // Only this person's own Forerunner commented: Take it over stays, second.
+    harness.daemon.state.repositoryElsewhere["o/kite"] = elsewhereFromRead(
+      read("2026-11-21T09:00:00.000Z", "bob"),
+      NOW,
+    );
+    await user.click(within(offer).getByTestId("offer-cancel"));
+    await user.click(within(dialog).getByTestId("create-project"));
+    const again = await within(dialog).findByTestId("link-offer");
+    expect(within(again).getByTestId("link-offer-sentence")).toHaveTextContent(
+      'o/kite is already the Forerunner project "Kite club", which is not on this computer; last active on GitHub on 21 Nov, from your account. Work on it together, or take it over if nobody works on it any more.',
+    );
+    expect(
+      within(again)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Work together", "Take it over", "Cancel"]);
   });
 });

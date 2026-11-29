@@ -56,6 +56,24 @@ export interface IntakeInput {
    * later one wins where they differ. Empty for a plan from the brief alone.
    */
   changes?: readonly string[];
+  /**
+   * w8-status-read (W8-read-3): the titles the plan-only form's block says the project already
+   * has: its own tasks, and what another Forerunner announced or merged on GitHub. The stand-in
+   * leaves a task of the same title out, as a model told "Plan only work that is not already in
+   * the project" would.
+   */
+  leaveOut?: readonly string[];
+}
+
+/** The quoted titles of the plan-only form's block (`<<<TASKS ... TASKS>>>`), lowercased. */
+export function titlesInBlock(text: string): string[] {
+  const block = /<<<TASKS\n([\s\S]*?)\nTASKS>>>/.exec(text)?.[1] ?? "";
+  const out: string[] = [];
+  for (const line of block.split("\n")) {
+    const m = /^- (?:(?:Announced on GitHub by [^:]+|Merged on GitHub): )?"([^"]+)"/.exec(line);
+    if (m) out.push((m[1] as string).trim().toLowerCase());
+  }
+  return out;
 }
 
 /**
@@ -498,6 +516,15 @@ export function planFor(input: IntakeInput, opts: PlanOptions): PlanShape {
     goal: input.goal || input.brief,
   });
   tasks = asked.tasks;
+  // w8-status-read: what the project already has (or another Forerunner does) is left out.
+  const known = new Set((input.leaveOut ?? []).map((t) => t.toLowerCase()));
+  if (known.size) {
+    const kept = tasks.filter((t) => !known.has(t.title.toLowerCase()));
+    if (kept.length) {
+      const keys = new Set(kept.map((t) => t.key));
+      tasks = kept.map((t) => ({ ...t, dependsOn: t.dependsOn.filter((k) => keys.has(k)) }));
+    }
+  }
   if (opts.risk2.length)
     tasks = tasks.map((t) =>
       opts.risk2.some((n) => n && t.title.toLowerCase().includes(n.toLowerCase()))

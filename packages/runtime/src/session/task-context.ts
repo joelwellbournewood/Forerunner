@@ -331,7 +331,17 @@ export async function personContextOf(store: StateStore, task: TaskRow): Promise
 export async function taskContextBlock(
   store: StateStore,
   task: TaskRow,
-  opts: { sessionNote?: string | null; currentRunId?: string } = {},
+  opts: {
+    sessionNote?: string | null;
+    currentRunId?: string;
+    /**
+     * w8-status-read (W8-read-4, D-W8-39): the brief's GitHub sections the runner built from its
+     * read before this task (`briefGitHubSections`): what was merged on GitHub since this
+     * install's last session and what another Forerunner announces, inside the untrusted-data
+     * envelope. Absent or empty: no section.
+     */
+    github?: string | null;
+  } = {},
 ): Promise<string> {
   const out: string[] = [];
   const project = task.project_id ? await store.project.get(task.project_id) : undefined;
@@ -434,6 +444,7 @@ export async function taskContextBlock(
   // (`renderQueueNotes`), used up by work that finished (design §4.7). Before, the newest change
   // log row's `words_used` was quoted here as "The person's note on this task", and for a change
   // made in the app that is the button's label when nothing was typed ("Redo", "Edit <title>").
+  if (opts.github?.trim()) out.push(opts.github.trim());
   if (opts.sessionNote?.trim())
     out.push(
       "## Note for this session (from the person)",

@@ -921,7 +921,17 @@ function lineOf(type: string, p: Record<string, unknown>, chfPerUsd: number): st
     case "task.claims_released":
       return `Put ${count("count", "task")} back to ready: their claim had lapsed or no agent held it.`;
     case "task.skipped":
+      // w8-status-read (W8-read-2, -7): a task left to another Forerunner carries its own line
+      // (built from the parsed announcement: titles quoted, a login as the name).
+      if ((s("reason") === "announced_on_github" || s("reason") === "announced_first") && s("line"))
+        return s("line");
       return `Skipped a task: ${skipReason(s("reason"))}.`;
+    // w8-status-read (W8-read-5, D-W8-7): GitHub's status read, not read, a heads-up, flagged text.
+    case "github.status_read":
+    case "github.status_unread":
+    case "github.heads_up":
+    case "github.flagged":
+      return s("line") || "Read the status issue on GitHub.";
     // L4-github-110: the notes are given now, in the session that uses them (before: "Gave 1 note
     // for the next session to ..." at the start of the very session that ran the task).
     case "task.notes":

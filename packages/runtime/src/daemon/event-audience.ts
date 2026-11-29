@@ -96,6 +96,10 @@ export const PERSON_EVENT_TYPES: ReadonlySet<string> = new Set([
   "billing.switch",
   "billing.back",
   "peer.overlap",
+  // w8-status-read: GitHub's status not read (the work goes on), a heads-up, flagged GitHub text.
+  "github.status_unread",
+  "github.heads_up",
+  "github.flagged",
   "change",
   "chat.human",
   "chat.reply",
@@ -109,6 +113,12 @@ export const PERSON_EVENT_TYPES: ReadonlySet<string> = new Set([
  * and `couldNot` (the run said it could not do the work; the critic's line quotes it).
  */
 export function eventAudience(type: string, p: Record<string, unknown> = {}): EventAudience {
+  // w8-status-read (W8-read-2, -7): a task left to another Forerunner, or given up because its
+  // announcement was second, is said to the person; any other skip stays a detail.
+  if (type === "task.skipped")
+    return p.reason === "announced_on_github" || p.reason === "announced_first"
+      ? "person"
+      : "detail";
   if (!PERSON_EVENT_TYPES.has(type)) return "detail";
   // A run the person's own stop ended is told once, by the stop's line ("Stopped by you
   // during ..."), not again as a finished task.
