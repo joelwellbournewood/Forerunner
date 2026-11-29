@@ -231,13 +231,14 @@ export class FakeGitHost {
   setCollaboratorRole(repo: string, login: string, role: CollaboratorRole): void {
     const r = this.requireRepo(repo);
     if (!this.store.user(login)) throw new ForerunnerError("not_found", `user ${login} not found`);
-    const key = login.toLowerCase();
-    r.collaborators.delete(key);
-    r.readers.delete(key);
-    r.roleNames.delete(key);
-    if (role === "write" || role === "maintain" || role === "admin") r.collaborators.add(key);
-    else if (role === "read" || role === "triage") r.readers.add(key);
-    if (role !== "none") r.roleNames.set(key, role);
+    this.store.setRole(r, login, role);
+  }
+
+  /** w8-shared-repo (W8-repo-4): the invitations `login` has not answered yet, oldest first. */
+  invitationsOf(login: string): { id: number; repo: string; role: CollaboratorRole }[] {
+    return [...this.store.invitations.values()]
+      .filter((i) => i.invitee.toLowerCase() === login.toLowerCase())
+      .map((i) => ({ id: i.id, repo: i.repo.fullName, role: i.role }));
   }
 
   /**

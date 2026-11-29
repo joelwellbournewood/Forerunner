@@ -2756,3 +2756,65 @@ describe("w8-shared-repo, wave 8: the guide's words and its status fact", () => 
     }
   }, 300_000);
 });
+
+describe("w8-shared-repo, wave 8: repository access, the invitation (W8-repo-4)", () => {
+  it("http: Bob cannot see team/shared; Ada invites him on GitHub and he accepts; his Work together then makes the project and his first session opens his pull request; neither writes to the other's work", async () => {
+    const two = await composeTwo({ host: "http" });
+    try {
+      const { ada, bob } = two;
+      const host = two.http as FakeGitHost;
+      const made = await ada.client.createProject({
+        name: "Team site",
+        goal: "A small site for the team",
+        repos: ["team/shared"],
+      });
+      host.removeMember("team", "bob");
+      host.setCollaboratorRole("team/shared", "ada", "admin");
+      const body = {
+        name: "Bob's site",
+        goal: "The team's site",
+        repos: ["team/shared"],
+        switch: true,
+        together: { project: made.id },
+      };
+      expect((await refusalOf(bob.client.createProject(body))).message).toBe(
+        "Your GitHub key cannot see team/shared. Ask its owner to add you, then check the key's repositories in Settings.",
+      );
+      // On GitHub (the test as each person): Ada invites Bob with push, Bob accepts.
+      const call = (token: string, method: string, path: string, json?: unknown) =>
+        fetch(`${host.baseUrl}${path}`, {
+          method,
+          headers: {
+            authorization: `token ${token}`,
+            "content-type": "application/json",
+            accept: "application/vnd.github+json",
+          },
+          ...(json ? { body: JSON.stringify(json) } : {}),
+        });
+      const adaToken = host.createToken({ owner: "ada", kind: "classic", scopes: ["repo"] }).token;
+      const bobToken = host.createToken({ owner: "bob", kind: "classic", scopes: ["repo"] }).token;
+      const invited = await call(adaToken, "PUT", "/repos/team/shared/collaborators/bob", {
+        permission: "push",
+      });
+      expect(invited.status).toBe(201);
+      const [invitation] = host.invitationsOf("bob");
+      expect(invitation?.repo).toBe("team/shared");
+      const accepted = await call(
+        bobToken,
+        "PATCH",
+        `/user/repository_invitations/${invitation?.id}`,
+      );
+      expect(accepted.status).toBe(204);
+      const together = await bob.client.createProject(body);
+      expect(together.id).toBe(made.id);
+      const bobRun = await runOneTask(bob, two, made.id, "Write the about page in about.md");
+      expect(bobRun.pr?.authorLogin, await bobRun.statuses()).toBe("bob");
+      const adaPrs = (await two.pullRequests()).filter((p) => p.authorLogin === "ada");
+      expect(two.writesBy("bob").filter((w) => adaPrs.some((p) => p.number === w.number))).toEqual(
+        [],
+      );
+    } finally {
+      await two.close();
+    }
+  }, 240_000);
+});

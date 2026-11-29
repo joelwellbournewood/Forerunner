@@ -124,6 +124,9 @@ export type HostWriteAction =
   | "projects.item"
   | "app.token"
   | "graphql.mutation"
+  // w8-shared-repo (W8-repo-4, appended): a repository invitation and its answer.
+  | "collaborator.invite"
+  | "invitation.answer"
   | "other";
 
 /** One write a login made on the host. */
@@ -342,6 +345,7 @@ function repoRouteAction(method: string, rest: string): HostWriteAction {
   const post = method === "POST";
   const patch = method === "PATCH";
   const del = method === "DELETE";
+  if (/^\/collaborators\/[^/]+$/.test(rest) && method === "PUT") return "collaborator.invite";
   if (rest === "" && patch) return "repo.update";
   if (rest === "" && del) return "repo.delete";
   if (rest.startsWith("/contents/")) return del ? "file.delete" : "file";
@@ -400,7 +404,9 @@ export function writeOfRequest(
           ? "projects.item"
           : /^\/app\/installations\/\d+\/access_tokens$/.test(path)
             ? "app.token"
-            : "other";
+            : /^\/user\/repository_invitations\/\d+$/.test(path)
+              ? "invitation.answer"
+              : "other";
   return {
     login,
     action,

@@ -3575,3 +3575,9 @@ names it), 12 (an order in Ada's comment is quoted as `issue_comment` data, noth
   homes as new installs (the placeholder name, the agent "Agent") with a setup email each;
   `two-installs.test.ts` has "w8-shared-repo, wave 8: names", "... repository access" and "... the
   guide's words and its status fact".
+- The stand-in's repository invitation (W8-repo-4): `PUT /repos/:o/:r/collaborators/:login`
+  (`{ permission }`, an admin of the repository only; 201 with the invitation, 204 when the user
+  already has that access), `GET /user/repository_invitations`, `PATCH` (accept: the role applies
+  then) and `DELETE` (decline) `/user/repository_invitations/:id` (the invitee only); the admin
+  seam `invitationsOf(login)`, and `HostStore.setRole` as the one place a role is set. The
+  harness names the writes `collaborator.invite` and `invitation.answer`.

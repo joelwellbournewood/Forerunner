@@ -1998,3 +1998,69 @@ describe("w8-shared-repo, wave 8: GitHub's email privacy check (GH007) and a col
     },
   );
 });
+
+describe("w8-shared-repo, wave 8: a repository invitation the invitee accepts (W8-repo-4)", () => {
+  it("ada invites bob to her private repository with push: until he accepts he cannot see it; once he accepts he pushes; a non-admin cannot invite; a declined invitation gives nothing", async () => {
+    const root = await mkdtemp(join(tmpdir(), "fr-githost-invite-"));
+    const host = await FakeGitHost.start({ rootDir: root });
+    try {
+      host.createUser({ login: "ada" });
+      host.createUser({ login: "bob" });
+      host.createUser({ login: "carol" });
+      await host.createRepo({ owner: "ada", name: "shared", private: true });
+      const ada = host.createToken({ owner: "ada", kind: "classic", scopes: ["repo"] }).token;
+      const bob = host.createToken({ owner: "bob", kind: "classic", scopes: ["repo"] }).token;
+      const carol = host.createToken({ owner: "carol", kind: "classic", scopes: ["repo"] }).token;
+      const repoOf = (token: string) => api(host.baseUrl, "GET", "/repos/ada/shared", { token });
+      expect((await repoOf(bob)).status).toBe(404);
+      const invited = await api(host.baseUrl, "PUT", "/repos/ada/shared/collaborators/bob", {
+        token: ada,
+        body: { permission: "push" },
+      });
+      expect(invited.status).toBe(201);
+      expect(invited.json.permissions).toBe("write");
+      expect((invited.json.invitee as Json).login).toBe("bob");
+      // Not in before he accepts.
+      expect((await repoOf(bob)).status).toBe(404);
+      const mine = await api(host.baseUrl, "GET", "/user/repository_invitations", { token: bob });
+      expect(mine.list.map((i) => i.id)).toEqual([invited.json.id]);
+      // Only an admin invites; only the invitee answers.
+      expect(
+        (
+          await api(host.baseUrl, "PUT", "/repos/ada/shared/collaborators/carol", {
+            token: bob,
+            body: { permission: "push" },
+          })
+        ).status,
+      ).toBe(404);
+      expect(
+        (
+          await api(host.baseUrl, "PATCH", `/user/repository_invitations/${invited.json.id}`, {
+            token: carol,
+          })
+        ).status,
+      ).toBe(404);
+      const accepted = await api(
+        host.baseUrl,
+        "PATCH",
+        `/user/repository_invitations/${invited.json.id}`,
+        { token: bob },
+      );
+      expect(accepted.status).toBe(204);
+      expect((await repoOf(bob)).json.permissions).toMatchObject({ pull: true, push: true });
+      expect(host.invitationsOf("bob")).toEqual([]);
+      // A declined one gives nothing.
+      const second = await api(host.baseUrl, "PUT", "/repos/ada/shared/collaborators/carol", {
+        token: ada,
+        body: { permission: "pull" },
+      });
+      await api(host.baseUrl, "DELETE", `/user/repository_invitations/${second.json.id}`, {
+        token: carol,
+      });
+      expect((await repoOf(carol)).status).toBe(404);
+    } finally {
+      await host.stop();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
