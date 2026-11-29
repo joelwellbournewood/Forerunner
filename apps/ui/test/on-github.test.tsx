@@ -71,3 +71,100 @@ describe("w8-github-feed, wave 8: the 'On GitHub' block", () => {
     expect(within(peer).getByTestId("peer-claim")).toHaveTextContent("· in review");
   });
 });
+
+/**
+ * w8-feed-tail, wave 8 (W8d-left-32a): another Forerunner's pull request is never under "Your
+ * files" ('you' only for the person looking), and each pull request has one place: one the 'On
+ * GitHub' block lists (its author's status comment names it, with Open on GitHub) is not listed
+ * again as a row; one the block does not list (its author writes no status comment) is listed
+ * under its own heading, "ada's pull requests", outside "Your files": information only, Open on
+ * GitHub, no Merge. GET /projects/:id/pull-requests keeps its 'other' rows as before.
+ */
+describe("w8-feed-tail, wave 8: one place per pull request (W8d-left-32a)", () => {
+  const otherRow = (n: number, by: string, title: string) => ({
+    kind: "other" as const,
+    by,
+    taskId: null,
+    title,
+    number: n,
+    url: `https://github.test/team/shared/pull/${n}`,
+    branch: `fr/${by}-${n}`,
+    review: null,
+    merge: {
+      state: "blocked" as const,
+      canMerge: false,
+      sentence: `${by}'s Forerunner opened #${n}; ${by} merges it.`,
+      first: [],
+    },
+  });
+  const adaWriter = {
+    name: "ada's Forerunner",
+    login: "ada",
+    lapsed: null,
+    lines: [
+      {
+        kind: "waiting" as const,
+        text: '#3 "Write the about page in index.html" waits for ada to merge it.',
+        url: "https://github.test/team/shared/pull/3",
+      },
+    ],
+  };
+
+  it("a pull request the 'On GitHub' block lists is shown there only: no row of ada's under Your files, no second row anywhere", async () => {
+    const harness = createHarness();
+    harness.daemon.state.pullRequests.proj_atlas = {
+      waiting: [otherRow(3, "ada", "Write the about page in index.html")],
+      error: null,
+    };
+    harness.daemon.state.onGitHub = {
+      proj_atlas: { writers: [adaWriter], readLine: "Read from GitHub just now." },
+    };
+    renderApp("/projects/proj_atlas/summary", harness);
+    const block = await screen.findByTestId("on-github");
+    expect(within(block).getAllByTestId("on-github-line").map((l) => l.textContent)).toEqual([
+      '#3 "Write the about page in index.html" waits for ada to merge it.Open on GitHub',
+    ]);
+    const files = await screen.findByTestId("your-files");
+    await waitFor(() => expect(within(files).getByTestId("prs-none")).toBeInTheDocument());
+    expect(within(files).getByTestId("prs-none")).toHaveTextContent(
+      /^No pull request waits for you\.$/,
+    );
+    expect(files.textContent).not.toMatch(/ada|#3/);
+    expect(screen.queryByTestId("prs-other")).toBeNull();
+    expect(screen.queryAllByTestId("pr-other")).toEqual([]);
+    expect(screen.getAllByText(/#3/)).toHaveLength(1);
+  });
+
+  it("a pull request the block does not list (carol writes no status comment) is under its own heading \"carol's pull requests\" outside Your files, with Open on GitHub and its line, and no Merge", async () => {
+    const harness = createHarness();
+    harness.daemon.state.pullRequests.proj_atlas = {
+      waiting: [
+        otherRow(3, "ada", "Write the about page in index.html"),
+        otherRow(4, "carol", "Add the contact form"),
+      ],
+      error: null,
+    };
+    harness.daemon.state.onGitHub = {
+      proj_atlas: { writers: [adaWriter], readLine: "Read from GitHub just now." },
+    };
+    renderApp("/projects/proj_atlas/summary", harness);
+    const group = await screen.findByTestId("prs-other");
+    expect(group.dataset.login).toBe("carol");
+    expect(within(group).getByRole("heading")).toHaveTextContent(/^carol's pull requests$/);
+    const rows = within(group).getAllByTestId("pr-other");
+    expect(rows.map((r) => r.textContent)).toEqual([
+      '"Add the contact form" · pull request #4Open on GitHubcarol\'s Forerunner opened #4; carol merges it.',
+    ]);
+    expect(within(group).getByTestId("pr-other-link")).toHaveAttribute(
+      "href",
+      "https://github.test/team/shared/pull/4",
+    );
+    expect(within(group).queryByRole("button")).toBeNull();
+    const files = screen.getByTestId("your-files");
+    expect(files.contains(group)).toBe(false);
+    expect(files.textContent).not.toMatch(/carol|ada|#3|#4/);
+    // ada's #3 is in the block only.
+    expect(screen.getAllByTestId("prs-other")).toHaveLength(1);
+    expect(screen.getAllByText(/#3/)).toHaveLength(1);
+  });
+});

@@ -2105,7 +2105,8 @@ When someone else works on the same project with their own Forerunner, your Over
 now, its pull requests that wait for its person to merge them (with Open on GitHub), its paused
 work and its last session. It is read from GitHub about once a minute while you look at it; you
 never see their spending, and nothing there has a Merge or Stop: each person merges their own
-pull requests. Their pull requests are also listed under "Waiting for ada to merge". The first
+pull requests. A pull request of theirs that the block does not show (their Forerunner writes no
+status comment) is listed under "ada's pull requests", never under Your files. The first
 time their Forerunner appears, Updates says so once, and after each of their sessions Updates has
 one line about what it did. A pull request of theirs that waits for its Merge holds nothing: if
 your task changes the same files, your Forerunner says so in a heads-up line and goes on.
