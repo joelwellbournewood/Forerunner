@@ -3364,3 +3364,14 @@ Resume ('It is ready again: <clause>.') with the row's `readyClause` from GET
 /projects/:id/tasks (`preparedExplain` on the project's prepared context: 'it joins the running
 session if it fits', 'it runs at your next Start', ...). A view without it (an older daemon) keeps
 the fixed line. The fake daemon words the clause from its own sessions (`readyClauseOf`).
+
+fixup-w8-l4-leftovers-chat (W8b-left-14's rest): the other actions that make a task ready say the
+same, from `READY_STEMS`: Try again ('Back to ready; your note goes into the next attempt;
+<clause>.'), Go ahead without ('The specialist decides and says what it assumed; <clause>.', as
+the Inbox card's line), Redo ('Reopens it; the next attempt fixes what you say is wrong;
+<clause>.') and Reopen ('Brings it back as ready; <clause>.'). A line longer than a consequence
+line's 100 characters (design §5 rule 1) keeps its fixed words, which promise no start; a unit case
+in `test/tasks.test.tsx` checks every clause `preparedExplain` gives. The Inbox's person-questions
+card body names its decision record and where it is kept (`plannedQuestionsBody`, from the
+daemon); the fake daemon passes `recordPlace` (`recordPlaceOfFake`) and its person cards carry
+`decision_doc`.

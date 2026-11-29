@@ -174,10 +174,30 @@ export function actionExplain(
   if (ready && key === "make_ready") return `Ready to run: ${ready}.`;
   if (ready && key === "resume") return `It is ready again: ${ready}.`;
   const base = ACTIONS[key].explain;
+  // fixup-w8-l4-leftovers-chat (W8b-left-14's rest): the other actions that make a task ready say
+  // the same, each within the 100 characters of a consequence line (design §5 rule 1); one whose
+  // line would be longer keeps its own words, which promise no start.
+  const stem = ready ? READY_STEMS[key] : undefined;
+  if (stem) {
+    const line = `${stem}; ${ready}.`;
+    if (line.length <= 100) return line;
+  }
   if (key !== "cancel") return base;
   const work = cancelWorkLine(task);
   return work ? `${base} ${work}` : base;
 }
+
+/**
+ * The actions besides Make ready and Resume that make a task ready, with what each line says
+ * before the daemon's `readyClause` (W8b-left-14): "Back to ready; your note goes into the next
+ * attempt; it runs at your next Start."
+ */
+const READY_STEMS: Partial<Record<TaskActionKey, string>> = {
+  try_again: "Back to ready; your note goes into the next attempt",
+  go_ahead: "The specialist decides and says what it assumed",
+  redo: "Reopens it; the next attempt fixes what you say is wrong",
+  reopen: "Brings it back as ready",
+};
 
 /** The actions that open a form or a page instead of the confirm dialog. */
 export const FORM_ACTIONS: readonly TaskActionKey[] = [

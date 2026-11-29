@@ -36,8 +36,9 @@ test("Redo says what it does, posts the action with the note, and Undo puts it b
   await row.getByTestId("action-redo").click();
   const dialog = page.getByTestId("action-dialog");
   await expect(dialog).toContainText('Redo "Index the documentation pages"?');
+  // fixup-w8-l4-leftovers-chat (W8b-left-14): with what a ready task meets now.
   await expect(dialog.getByTestId("action-explain")).toHaveText(
-    "Reopens it; say what is wrong and the next attempt fixes it.",
+    "Reopens it; the next attempt fixes what you say is wrong; it runs at your next Start.",
   );
   await dialog.getByTestId("action-note").fill("The index misses the FAQ page");
   await dialog.getByTestId("confirm-action").click();

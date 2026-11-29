@@ -32027,6 +32027,25 @@ describe("w8-l4-leftovers-chat, wave 8: one wording for a stop at an outer limit
         '"Write the heron page" paused before the project\'s budget ran out',
       );
       expect(taskId).not.toBe("");
+      // fixup-w8-l4-leftovers-chat (W8b-left-22's rest): the Overview and the Start dialog read
+      // the same words, and no screen keeps the old 'at' sentence (the task's stored reason
+      // included).
+      const pid = shown?.projectId ?? "";
+      const summary = await a.client.projectSummary(pid);
+      expect(summary.next).toContain(
+        '"Write the heron page": Paused before the project\'s budget ran out',
+      );
+      const card = await a.client.project(pid);
+      expect(card.statusLine?.text).toBe('Waiting for you: "Write the heron page"');
+      const seen = JSON.stringify({
+        card,
+        summary,
+        start: await a.client.startCheck(pid),
+        rows: await a.client.tasks(pid),
+        task: await a.client.task(taskId),
+        inbox: shown,
+      });
+      expect(seen).not.toMatch(/paused at the project/i);
     } finally {
       await settleSessions(a.rt);
       await a.rt.close();
