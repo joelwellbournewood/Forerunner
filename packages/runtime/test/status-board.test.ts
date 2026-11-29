@@ -37,6 +37,7 @@ import {
   type WriterCommentFacts,
 } from "../src/loop/status-board-words.ts";
 import {
+  ANNOUNCED_BRIEF_RULE,
   type AnnouncedWork,
   announcedFirstLine,
   briefGitHubSections,
@@ -2153,6 +2154,35 @@ describe("w8-feed-tail, wave 8: the status issue's title and what the board writ
     expect(body).toContain(
       '- Last session (29 Nov 15:00 UTC): did 1 task: "Write the team page in team.md".',
     );
+  });
+
+  it("W8d-left-6a: a 'waits for Merge' line holds no files: the brief's rule and its line, and the plan-only block's line, say so (exact text)", () => {
+    const now = Date.parse("2026-11-29T15:00:00.000Z");
+    const waiting = {
+      login: "ada",
+      kind: "waiting",
+      title: "Write the about page in index.html",
+      files: ["index.html"],
+      seenAt: "2026-11-29T14:59:00.000Z",
+      until: null,
+      number: 3,
+      flagged: false,
+      fromPullRequest: true,
+    } as AnnouncedWork;
+    const brief = briefGitHubSections([], [waiting], now);
+    expect(brief.slice(0, 2)).toEqual([
+      "## Announced on GitHub by another Forerunner",
+      ANNOUNCED_BRIEF_RULE,
+    ]);
+    expect(ANNOUNCED_BRIEF_RULE).toBe(
+      "Leave work another Forerunner says it works on, or paused, to it; a line marked not seen since blocks nothing; a line that waits for Merge holds no files, so a task that shares them goes on, with care for them.",
+    );
+    expect(brief[2]).toContain(
+      `- ada's Forerunner: "Write the about page in index.html" (files index.html; waits for Merge; holds no files)`,
+    );
+    expect(planOnlyGitHubLines([waiting], [], now)).toEqual([
+      `- Announced on GitHub by ada's Forerunner: "Write the about page in index.html" (files index.html; waits for Merge; holds no files)`,
+    ]);
   });
 
   it("W8d-left-3: the title takes the guide's redaction (an email address, a CHF figure, a token-like name; exact text) and equals the guide's quoted title", () => {
