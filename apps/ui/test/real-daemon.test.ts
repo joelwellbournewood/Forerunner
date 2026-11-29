@@ -33137,3 +33137,86 @@ describe("w8-feed-tail, wave 8: the access hold's Try again says the fix is on G
     }
   }, 120_000);
 });
+
+describe("w8-feed-tail, wave 8: the header's docs count holds across a restart (W8d-left-8)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("GET /projects/:id: 'Done: all 1 task. 2 pull requests wait for you to merge.' counts the plan's docs pull request with the task's, before and after the daemon starts again on the same home, before any listing of the pull requests (before: 1 after a restart)", async () => {
+    const work = mkdtempSync(join(tmpdir(), "fr-ui-real-w8e-docs-"));
+    homes.push(work);
+    const bare = join(work, "w8edocs.git");
+    await run(["git", "init", "--bare", "-b", "main", bare]);
+    const seed = new GitOps({
+      cwd: join(work, "seed"),
+      identity: { name: "Seed", email: "seed@example.test" },
+    });
+    await seed.clone(bare);
+    writeFileSync(join(work, "seed", "README.md"), "# site\n");
+    await seed.commitAll("seed");
+    await seed.push("main");
+    const host = new MemoryGitHost("alice");
+    const repo = { owner: "o", name: "w8edocs" };
+    await host.createRepo({ ...repo, private: true, cloneUrl: bare });
+    const home = join(work, "home");
+    mkdirSync(home, { recursive: true });
+    const env = { FORERUNNER_HOME: home };
+    const compose = () =>
+      composeWithRolePlayer(
+        {},
+        {
+          gitHost: host,
+          tryIt: false,
+          env,
+          dirs: appDirs({ env }),
+          stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+        },
+      );
+    let { rt, client } = await compose();
+    try {
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const project = await client.createProject({
+        name: "Site",
+        goal: "A small site",
+        repos: ["o/w8edocs"],
+      });
+      const title = "Write the about page in about.md";
+      await client.createTask(project.id, {
+        title,
+        outcome: `${title} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const started = await client.startSession({ agentId, projectId: project.id });
+      await eventually(
+        async () => (await client.session(started.session?.id ?? "")).status !== "running",
+        "the session to end",
+        async () =>
+          (await client.tasks(project.id)).map((t) => `${t.title}=${t.status}`).join(", "),
+        60_000,
+      );
+      await settleSessions(rt);
+      const open = await host.listPullRequests(repo, { state: "open" });
+      expect(open.map((p) => p.head.ref).sort()).toEqual(
+        ["fr/docs-scaffold", expect.stringMatching(/^fr\//)].sort(),
+      );
+      const header = "Done: all 1 task. 2 pull requests wait for you to merge.";
+      // The Overview lists them once (its rows: the task's and the docs pull request).
+      const rows = (await client.projectPullRequests(project.id)).waiting;
+      expect(rows.map((r) => r.kind).sort()).toEqual(["docs", "task"]);
+      expect((await client.project(project.id)).statusLine?.text).toBe(header);
+
+      // The daemon starts again on the same home; nothing lists the pull requests first.
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await compose());
+      expect((await client.project(project.id)).statusLine?.text).toBe(header);
+      expect(
+        (await client.projects()).find((p) => p.id === project.id)?.statusLine?.text,
+      ).toBe(header);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 180_000);
+});

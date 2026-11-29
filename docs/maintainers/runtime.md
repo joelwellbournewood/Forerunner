@@ -10681,6 +10681,13 @@ brief's GitHub sections as a separate figure (see the area's report).
   "other"` row with `by` (its login) and 'ada's Forerunner opened #3; ada merges it.', no Merge,
   no Open this version, no Close (W8-feed-2, D-W8-12). `docsWaiting(projectId)` is the last
   listing's docs rows offered with Merge; the Done header counts them with the tasks' (W8a-left-8).
+  fixup-w8-feed-tail (W8d-left-8, 2026-11-29): the count is kept beside the project's files
+  (`<projectsRoot>/<id>/docs-waiting.json`, `DOCS_WAITING_FILE`, written only when it changes,
+  never a GitHub read of its own), so after a restart the header says "Done: all 5 tasks. 6 pull
+  requests wait for you to merge." before the Overview lists again (before: 5). Tests:
+  `apps/ui/test/real-daemon.test.ts` "the header's docs count holds across a restart" (a compose
+  twice) and `test/project.test.tsx` "w8-feed-tail, wave 8" (both headers' exact text; the fake
+  daemon passes its listing's docs count as `docsWaiting`).
 - `daemon/project-status.ts`: a task paused at a limit no answer lifts reads 'Waiting for you:
   "X" paused at the project's budget of CHF 0.06; raise it in Settings' with Open Settings
   (`outerLimitHold`, W8b-left-21). `views.ts` `mergedSinceLine` says a pull request closed

@@ -1101,3 +1101,101 @@ describe("l4-starts-carried, run L4", () => {
     );
   });
 });
+
+/**
+ * w8-feed-tail, wave 8 (W8d-left-8: W8a-left-8 and W8b-left-21's boundary cases): the project
+ * header in the daemon's words (the fake daemon's `projectStatusLine` with its listing's docs
+ * count, as the daemon's `docsWaiting`): the plan's docs pull request counts with the tasks', and
+ * a task paused at the project's budget says the limit with Open Settings (exact text).
+ */
+describe("w8-feed-tail, wave 8: the project header's counts and holds (W8d-left-8)", () => {
+  it("'Done: all 3 tasks. 1 pull request waits for you to merge.' counts the plan's docs pull request that waits for the person's Merge", async () => {
+    const harness = createHarness();
+    // Only this case's cards hold the project (the fixtures' open questions are dropped).
+    harness.daemon.state.requests = harness.daemon.state.requests.filter(
+      (r) => r.projectId !== "proj_atlas",
+    );
+    for (const t of harness.daemon.state.tasks.filter((x) => x.projectId === "proj_atlas")) {
+      t.status = "done";
+    }
+    harness.daemon.state.pullRequests.proj_atlas = {
+      waiting: [
+        {
+          kind: "docs",
+          taskId: null,
+          title: "The project's standard docs",
+          number: 5,
+          url: "https://example.test/org/atlas/pull/5",
+          branch: "fr/docs-scaffold-atlas",
+          review: null,
+          merge: { state: "ready", canMerge: true, sentence: null, first: [] },
+        },
+      ],
+      error: null,
+    };
+    renderApp("/projects/proj_atlas/summary", harness);
+    const done = harness.daemon.state.tasks.filter((x) => x.projectId === "proj_atlas").length;
+    expect(await screen.findByTestId("project-status")).toHaveTextContent(
+      `Done: all ${done} tasks. 1 pull request waits for you to merge.`,
+    );
+  });
+
+  it("a task paused at the project's budget: 'Waiting for you: raise the project's budget for \"Decide the versioning scheme\"' with Open Settings to Other settings", async () => {
+    const harness = createHarness();
+    // Only this case's cards hold the project (the fixtures' open questions are dropped).
+    harness.daemon.state.requests = harness.daemon.state.requests.filter(
+      (r) => r.projectId !== "proj_atlas",
+    );
+    const t3 = harness.daemon.state.tasks.find((t) => t.id === "task_3");
+    if (!t3) throw new Error("task_3");
+    t3.status = "needs_human";
+    t3.reason = "Paused before the project's budget ran out";
+    harness.daemon.state.requests.unshift({
+      id: "req_project_budget",
+      projectId: "proj_atlas",
+      projectName: "Atlas",
+      taskId: "task_3",
+      taskTitle: t3.title,
+      sessionId: "sess_1",
+      kind: "approval",
+      why: `"${t3.title}" paused before the project's budget ran out.`,
+      steps: [],
+      options: ["Cancel task"],
+      blocking: true,
+      risk: "medium",
+      changeCard: {
+        key: "task:budget_stop",
+        task_id: "task_3",
+        task_title: t3.title,
+        source: "project",
+        limit_usd_micro: 5_000_000,
+        spent_usd_micro: 4_990_000,
+        continue_usd_micro: null,
+        stopped_by: "budget",
+        done: "",
+        left: [],
+        chf_per_usd: 0.8,
+        applied_at: null,
+      },
+      status: "open",
+      answer: null,
+      createdAt: "2026-11-29T09:00:00.000Z",
+      version: 1,
+    } as never);
+    // No session runs on the project, so the header shows its action.
+    harness.daemon.state.sessions = harness.daemon.state.sessions.filter(
+      (x) => x.projectId !== "proj_atlas" || !["planned", "running", "paused"].includes(x.status),
+    );
+    renderApp("/projects/proj_atlas/summary", harness);
+    const status = await screen.findByTestId("project-status");
+    await waitFor(() =>
+      expect(status).toHaveTextContent(
+        `Waiting for you: raise the project's budget for "${t3.title}"`,
+      ),
+    );
+    const row = screen.getByTestId("project-status-row");
+    const link = within(row).getByRole("link", { name: "Open Settings" });
+    expect(link).toHaveAttribute("href", "/settings#other-settings");
+    expect(within(row).queryByRole("button", { name: "Answer" })).toBeNull();
+  });
+});

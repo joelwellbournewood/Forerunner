@@ -1,3 +1,5 @@
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import type { GitHost, PullRequestInfo, RepoRef } from "@forerunner/capabilities";
 import { ACCEPTED_WITHOUT_REVIEW } from "@forerunner/critic";
 import { errorMessage, ForerunnerError, isAbsolute, log, redact } from "@forerunner/platform";
@@ -139,6 +141,12 @@ export interface ProjectPullRequestsDeps {
    * never the project's while it names another project. Absent: not read.
    */
   copyMarker?: (projectId: string) => string | null;
+  /**
+   * fixup-w8-feed-tail (W8d-left-8): `<projectsRoot>/<project id>/` keeps the docs count of the
+   * last listing (`DOCS_WAITING_FILE`), so the header says the same after a restart before the
+   * Overview lists again. Absent: the count lives in memory only.
+   */
+  projectsRoot?: string;
   /**
    * L4-github-124 (a) (fixup-l4-github-merge): a pull request the pressed chain builds on that
    * the press read closed on GitHub (`DependentBranches.closedAtPress`): its record, row and
@@ -334,6 +342,9 @@ function mergeOfRecord(
  * after a restart too. A docs pull request merges as it is on GitHub now (`mergeAsIs`), never
  * unattended in either mode.
  */
+/** fixup-w8-feed-tail (W8d-left-8): the last listing's docs count, beside the project's files. */
+export const DOCS_WAITING_FILE = "docs-waiting.json";
+
 export class ProjectPullRequests {
   private readonly logger = log("pull-requests");
   private readonly running = new Set<Promise<unknown>>();
@@ -357,7 +368,45 @@ export class ProjectPullRequests {
    * listing, never a GitHub read of its own. 0 before any listing.
    */
   docsWaiting(projectId: string): number {
-    return this.docsOffered.get(projectId) ?? 0;
+    const known = this.docsOffered.get(projectId);
+    if (known !== undefined) return known;
+    // fixup-w8-feed-tail (W8d-left-8): after a restart, the last listing's count as kept (before:
+    // 0 until the Overview listed again, so the header said 5 where 6 waited).
+    const kept = this.readDocsWaiting(projectId);
+    this.docsOffered.set(projectId, kept);
+    return kept;
+  }
+
+  private docsWaitingFile(projectId: string): string | null {
+    const root = this.deps.projectsRoot;
+    return root ? join(root, projectId, DOCS_WAITING_FILE) : null;
+  }
+
+  private readDocsWaiting(projectId: string): number {
+    const f = this.docsWaitingFile(projectId);
+    if (!f || !existsSync(f)) return 0;
+    try {
+      const n = (JSON.parse(readFileSync(f, "utf8")) as { docsWaiting?: unknown }).docsWaiting;
+      return typeof n === "number" && Number.isInteger(n) && n >= 0 ? n : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  /** The listing's docs count, kept on disk when it changed (one small write, no GitHub read). */
+  private keepDocsWaiting(projectId: string, n: number): void {
+    if (this.docsWaiting(projectId) === n) return;
+    this.docsOffered.set(projectId, n);
+    const f = this.docsWaitingFile(projectId);
+    if (!f) return;
+    try {
+      mkdirSync(dirname(f), { recursive: true });
+      const tmp = `${f}.tmp`;
+      writeFileSync(tmp, `${JSON.stringify({ v: 1, docsWaiting: n })}\n`);
+      renameSync(tmp, f);
+    } catch (e) {
+      this.logger.warn("docs count not kept", { projectId, error: errorMessage(e) });
+    }
   }
 
   /**
@@ -655,7 +704,7 @@ export class ProjectPullRequests {
     }
     for (const [url] of this.docs) if (!prs.some((p) => p.htmlUrl === url)) this.docs.delete(url);
     await this.attachPreview(project.id, prs, rows);
-    this.docsOffered.set(
+    this.keepDocsWaiting(
       project.id,
       rows.filter((r) => r.kind === "docs" && r.merge?.canMerge !== false).length,
     );

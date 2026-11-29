@@ -2475,6 +2475,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         })),
       plan: state.intake[p.id]?.state ?? null,
       planError: state.intake[p.id]?.error ?? null,
+      // fixup-w8-feed-tail (W8d-left-8), as the daemon's `docsWaiting`: the docs pull requests its
+      // listing offers with Merge count in the header with the tasks' (kept across a restart).
+      docsWaiting: (state.pullRequests[p.id]?.waiting ?? []).filter(
+        (r) => r.kind === "docs" && r.merge?.canMerge !== false,
+      ).length,
       // U-078, as the daemon: a plan that waits for a credential, and tasks that wait for one.
       planWait: state.intake[p.id]?.wait
         ? {
