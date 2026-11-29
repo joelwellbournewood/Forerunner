@@ -1,0 +1,177 @@
+{
+ "area": "w8-l4-leftovers-chat",
+ "branch": "fix/w8-l4-leftovers-chat",
+ "head_sha": "c728ab38bacd3884091924521e1a2b21fcec4cf6",
+ "commits": [
+  {
+   "sha": "bf08d88",
+   "subject": "person questions: the card the person reads names its record, and it is kept in the app, not in the repository (W8a-left-11, W8a-left-24)"
+  },
+  {
+   "sha": "242969d",
+   "subject": "checks and money tests: a test folder's node:test script still runs; the never-cut cases the review asked for (W8b-left-9, W8b-left-15)"
+  },
+  {
+   "sha": "66647b1",
+   "subject": "tasks: Try again, Go ahead without, Redo and Reopen say what a ready task meets now; the retitled budget card on the Overview (W8b-left-14, W8b-left-22)"
+  },
+  {
+   "sha": "c728ab3",
+   "subject": "docs: the user guide says where a person finds the decision record, and the Tasks tab's ready lines (W8a-left-24, W8b-left-14)"
+  }
+ ],
+ "fixed": [
+  {
+   "problem": "Blocking 1 (W8a-left-24): the repository form of the record sentence was false. The card said the decision record was 'in this computer's copy of the repository'. The answers are written to Forerunner's own folder for the project (the workspace), and Files shows the copy (<worktrees>/docs/<id>), which does not hold the record. Sibling: a project linked to a folder had the same problem (the plain form read as if the record were in the person's folder). A second sibling: the Overview's Decisions list read only the first docs root that had docs/decisions, so on a repository whose copy has records of its own, the app's record was not listed.",
+   "u_ids": [
+    "W8a-left-24"
+   ],
+   "failing_test_before": "packages/runtime/test/person-questions-daemon.test.ts › 'w8-l4-leftovers-chat, wave 8: the card says which file its answers go to, and where' › 'W8a-left-24: on a repository project the card says the record is kept in the app on this computer, not in the repository; ... Decisions lists it and Docs opens it, and this computer's copy does not hold it'. With decision-views.ts at the fixer's head, Decisions listed only the copy's record. The old expectation was replaced (it asserted the false sentence). New: the linked-folder sibling and 'every form of the record sentence and of the card's body, as exact text'.",
+   "how": "New Node-free session/record-words.ts holds the words: recordWhere(record, place), recordWords (the stored why) and plannedQuestionsBody (the desktop body). person-questions.ts recordPlaceOf(project) returns 'repository', 'folder' or null. filePersonQuestions reads the place from the task's project when the caller gives none, so the sync, the executor, ask_person and the critic all say the same. New why: 'Your answers are written to the project's decision record (docs/decisions/<day>-project-decisions.md), kept in the app on this computer, not in the repository.' The folder form ends 'not in the folder you linked.' A project with its own folder keeps the plain form. decision-views.ts decisionRecords now lists the records of every docs root. The first root wins on a name, as the Docs route opens them.",
+   "check_in_the_app": "Bench (stand-in): on a project linked to a repository, approve a plan with a task for you. The Inbox card reads 'No specialist works on it: your answers are written to the project's decision record (docs/decisions/<today>-project-decisions.md), kept in the app on this computer, not in the repository, and the task is done.' Answer it. Files shows this computer's copy without that file. The Overview's Decisions shows your answers and 'Decision record: Project decisions'. Live check (session lead, real GitHub): the same on a real repository whose default branch already has docs/decisions from the merged doc set. Decisions lists both the repository's record and 'Project decisions'. On the phone Inbox the card's text carries the same place clause."
+  },
+  {
+   "problem": "Blocking 2 (W8a-left-11, never cut): the desktop Inbox card never named the record file or its place. Its body was the fixed sentence 'No specialist works on it: your answers are written to the project's decision record and the task is done.' Only the stored why, which the desktop does not render, had changed.",
+   "u_ids": [
+    "W8a-left-11"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts › 'w8-l4-leftovers-chat, wave 8: the record a question card names, on the card the person reads (W8a-left-11, W8a-left-24)' › 'GET /inbox: a person task's card body names its decision record and ... kept in the app on this computer, not in the repository; the same after a restart; the answers open from Decisions'. It failed with the source at the fixer's head: Received 'No specialist works on it: your answers are written to the project's decision record and the task is done.'",
+   "how": "request-words.ts questionsCard builds the planned body with plannedQuestionsBody(card.decision_doc, ctx.recordPlace). RequestWordsContext gains recordPlace, appended. views.ts requestContexts passes the place for task rows from recordPlaceOf. The fake daemon mirrors it (recordPlaceOfFake), and its person cards carry decision_doc. The composed executor-path case (no sync first) and the sync-path case now assert body, also after a compose twice on one home. New UI case: apps/ui/test/inbox.test.tsx 'w8-l4-leftovers-chat, wave 8: a question card for your own task names its decision record and where it is' covers a repository project and a project with its own folder.",
+   "check_in_the_app": "Bench screenshot /tmp/frbench/fixup-w8-l4-leftovers-chat/steps/02-w1-inbox-person-card.png shows the card text above. Answering it gives 'Done: Answers saved in the decision record; \"...\" is done.' (03). Files shows the copy with only Local only and README.md (04). The Overview's Decisions shows the answers and 'Decision record: Project decisions' (05). Quit and reopen the app: the card reads the same."
+  },
+  {
+   "problem": "Blocking 3a (W8b-left-15, never cut): the composed critic check from the Done line was missing. A regression beside it: the first fix dropped every script in test/, so a real test/clamp.js written with node:test was neither run nor named in the untested-files line.",
+   "u_ids": [
+    "W8b-left-15"
+   ],
+   "failing_test_before": "With project-checks.ts at the fixer's head: packages/runtime/test/try-plan.test.ts › 'w8-l4-leftovers-chat, wave 8: a script in test/ is a test by what it imports' (3 cases: test/clamp.js with node:test is run and the helper is not; tests/sum.mjs runs and tests/fixtures.mjs does not; test/clamp.ts is named and test/util.ts is not). Also packages/runtime/test/verification.test.ts › 'w8-l4-leftovers-chat, wave 8: a helper beside the tests does not hold the critic's check' › 'node --test names only the tests, passes in seconds, and the accept is not blocked'.",
+   "how": "loop/project-checks.ts: a script directly in test/, tests/ or __tests__/ is a test when its first 8 KiB import a test runner (folderTest). For the files node --test is given, that runner is node:test (nodeTestFiles). For the untested-files line, vitest, @jest/globals, mocha, ava, tap and uvu also count. Any other script there is a helper, as the W8b-left-15 decision says. The doc comments were corrected. The composed case runs the real process sandbox on test/a.test.js, test/clamp.js and a never-exiting test/server-helper.js. It runs `node --test test/a.test.js test/clamp.js`, the check passes, the task is done, and nothing names the helper.",
+   "check_in_the_app": "In a JavaScript project whose test/ folder has a.test.js, a node:test clamp.js and a server-helper.js that starts a server, run a session. The task's checks pass in seconds. Under See what was checked, the line reads 'node --test test/a.test.js test/clamp.js -> exit 0'."
+  },
+  {
+   "problem": "Blocking 3b (W8b-left-9 a, b part 2, never cut): the plan-card case branched on the stand-in's plan, so the mixed foot line was never asserted. The key-first resting edge of a review that meets the subscription's share had no case.",
+   "u_ids": [
+    "W8b-left-9"
+   ],
+   "failing_test_before": "None. These are test-only and pass on the fixer's code, because the behaviour is right. New: apps/ui/test/real-daemon.test.ts › 'w8-l4-leftovers-chat, wave 8: both foot lines under API key first, then subscription, each on a plan pinned to it' (2 cases). Also packages/runtime/test/critic-review-share.test.ts › 'w8-l4-leftovers-chat, wave 8: the key-first resting edge ...'.",
+   "how": "(a) A brief with a list gets the stand-in's full plan: the writer's scope (subscription), the coder's build and the tester's check (API key), and the writer's README (subscription). The test asserts the exact line 'Your API key is at its limit until HH:MM: your subscription does the work meanwhile. \"Build the first working version in src/main.js\" and 1 more wait for your API key.' A one-line web brief gives code tasks only, and the test asserts '... the work waits for it.' (b) Under key_then_subscription with the key resting, the review meets the share: a budget_exceeded run on the task. The result is no budget card and no ask card. The task is ready with the label 'Waits until 11:00 (your API key's limit)', the continuation reads 'Your session of 10:00 goes on by itself at 11:00.', and nothing calls the key. All of this holds after a compose twice. When the rest ends, the review goes on on the key and the task is done. shareGoesOn needed no fix, because withReviewWait keeps the key's limit as the wait.",
+   "check_in_the_app": "Live check (session lead): under 'API key first, then subscription' with the key at its limit and a plan with a writer's task and a coder's task (code tasks that need commands set to the API key), the plan card's foot line names the coder's task as waiting for the key. A review that meets the subscription's share while the key rests shows 'Waits until <time> (your API key's limit)', never a budget card."
+  },
+  {
+   "problem": "Non-blocking but never cut (W8b-left-14 rest): Try again, Go ahead without, Redo and Reopen kept fixed lines beside the daemon's readyClause. Resume had no exact-text UI case.",
+   "u_ids": [
+    "W8b-left-14"
+   ],
+   "failing_test_before": "apps/ui/test/tasks.test.tsx › 'w8-l4-leftovers-chat, wave 8: every action that makes a task ready says what it meets now'. The Try again, Go ahead and Redo cases fail on the fixed lines. The Resume cases are new coverage. The 100-character case covers every clause preparedExplain gives.",
+   "how": "apps/ui/src/lib/task-actions.ts READY_STEMS adds stems ending with '; <clause>.': try_again 'Back to ready; your note goes into the next attempt', go_ahead 'The specialist decides and says what it assumed' (as on the Inbox card), redo 'Reopens it; the next attempt fixes what you say is wrong', reopen 'Brings it back as ready'. A line longer than 100 characters (design section 5 rule 1) keeps its fixed words. Only Go ahead with 'it runs at your next Start once you allow sessions again' falls back.",
+   "check_in_the_app": "Bench: on a project with no session running, a failed task's Try again reads 'Back to ready; your note goes into the next attempt; it runs at your next Start.' and a draft's Make ready reads 'Ready to run: it runs at your next Start.' (/tmp/frbench/fixup-w8-l4-leftovers-chat/steps/08, 09). While a session runs, the lines end 'it joins the running session if it fits.'"
+  },
+  {
+   "problem": "Non-blocking but never cut (W8b-left-22 rest): there was no assertion on the Overview or the Start dialog after the retitle.",
+   "u_ids": [
+    "W8b-left-22"
+   ],
+   "failing_test_before": "None. Test-only; it passes on the fixer's code. Added to apps/ui/test/real-daemon.test.ts › 'W8b-left-22: an open budget card stored with the old at title ...'.",
+   "how": "After the compose twice, the case asserts the Overview summary's next line '\"Write the heron page\": Paused before the project's budget ran out' and the status line 'Waiting for you: \"Write the heron page\"'. It also checks that the project card, the summary, the start check, the Tasks rows, the drawer and the Inbox card hold no 'paused at the project'. The task's stored reason is replaced by the start's budget wake ('its limit has room again: ...') while budget is left, so the old reason does not reach a screen.",
+   "check_in_the_app": "With a budget card from an older version open and budget left, restart the app. The Inbox card, the Overview's next line and the Start dialog never say 'paused at the project's budget'."
+  }
+ ],
+ "not_done": [
+  {
+   "problem": "L4i-left-47, -50, -53, -57 and the cut-line items (L4i-left-38, -40, -41, -42, -43, -44, -46, -51, -55, -56, -60, -63; W8b-left-12, -13, -16), as in the fixer's report.",
+   "why": "This fixup covered only the reviewer's blocking findings and the rest of the never-cut items W8b-left-14 and -22. The fixer's reasons for these items still hold. L4i-left-60's recall part waits for w8-status-read."
+  },
+  {
+   "problem": "Chat's option line under W8b-left-14.",
+   "why": "W8b-left-14 names it, but the Tasks-tab lines are what show a fixed line. The chat's prepared lines (packages/runtime/src/session/prepared-work.ts:211, :218 and packages/commands/src/commands/task.ts:2239) are already worded from the prepared context."
+  },
+  {
+   "problem": "Injection suite and cargo.",
+   "why": "Not run. This fixup adds no channel from GitHub or model text into instructions; the new sentences are the app's own words. No file under apps/desktop changed."
+  }
+ ],
+ "validation": [
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm check",
+   "result": "exit 0 at c728ab3: lint, typecheck, unit tests (573 files, 6443 passed, 7 skipped), link check, secret scan. docs:check here said 'nothing was checked' because origin/main is not in the worktree."
+  },
+  {
+   "command": "pnpm docs:check --base claude/nifty-knuth-f9udt0",
+   "result": "ok (40 files)"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "exit 0: 5 files passed, 7 skipped; 30 tests passed, 83 skipped"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "exit 0: 13 files; 25 passed, 1 skipped"
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx vitest run --config vitest.config.ts",
+   "result": "exit 0: 108 files, 1619 tests passed"
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+   "result": "exit 0: 40 passed (1.4m)"
+  },
+  {
+   "command": "Failing-before runs (source reverted to fix/w8-l4-leftovers-chat, new tests kept)",
+   "result": "real-daemon record-card case failed (body without file or place); person-questions W8a-left-24 failed with decision-views.ts reverted (Decisions listed only the copy's record); try-plan 3 cases and the verification composed case failed with project-checks.ts reverted. All pass at the head."
+  },
+  {
+   "command": "Bench fixup-w8-l4-leftovers-chat (daemon 49361, UI 2961, --provider bench, --githost 49363, FORERUNNER_BENCH_PERSON=1, FORERUNNER_BENCH_FAIL=Broken)",
+   "result": "Walked W1 and W2 with 9 screenshots in /tmp/frbench/fixup-w8-l4-leftovers-chat/steps. W1, Club site on bench/seeded: the desktop card names docs/decisions/2026-11-29-project-decisions.md and says it is kept in the app, not in the repository. After answering: Files shows the copy (Local only, README.md) without the record, Decisions lists it, GET /docs/<record> has the answers, and the file is in the workspace. W2, Hours page: 'Ready to run: it runs at your next Start.' and 'Back to ready; your note goes into the next attempt; it runs at your next Start.' The bench is stopped and its home deleted."
+  },
+  {
+   "command": "git status --short; git grep -n '^<<<<<<< '",
+   "result": "empty; nothing uncommitted (playwright.local.config.ts is excluded)"
+  },
+  {
+   "command": "git branch -f fix/w8-l4-leftovers-chat HEAD",
+   "result": "fix/w8-l4-leftovers-chat = c728ab38bacd3884091924521e1a2b21fcec4cf6"
+  }
+ ],
+ "new_problems": [
+  "The Overview's 'Decision record: Project decisions' link (apps/ui/src/pages/project/DecisionsSection.tsx:104) only opens the Docs tab. The Docs tab has no row for a dated record and does not open it (bench step 07). GET /projects/:id/docs/<record> can serve it, but no screen opens it. This is pre-existing and outside this area's files. The user guide no longer says the record 'opens in Docs'. The Decisions section shows the questions and answers themselves.",
+  "decision-views.ts is no wave-8 area's file. Its decisionRecords was changed here as the sibling of W8a-left-24, so that 'kept in the app' points somewhere the person can see. The session lead should confirm that ownership."
+ ],
+ "notes_for_other_areas": [
+  "New module packages/runtime/src/session/record-words.ts (no Node): DECISION_DOC_DIR and namedDecisionRecord moved here and are re-exported from person-questions.ts. It holds recordWhere(record, place), recordWords(record, place?) and plannedQuestionsBody(record, place?). person-questions.ts onRepository was replaced by recordPlaceOf(project) => 'repository' | 'folder' | null. FilePersonQuestionsInput.repository was replaced by place, which is read from the project when absent; filePersonQuestions now takes Pick<StateStore,'humanRequest'|'project'>. LoopTaskExecutorDeps.decisionRecord now returns Promise<string>.",
+  "Sentences changed (old, then new). The record why's repository form was '... decision record (X) in this computer's copy of the repository.' and is now '... decision record (X), kept in the app on this computer, not in the repository.' Its folder form was '..., in this computer's copy of the repository.' and is now ', kept in the app on this computer, not in the repository.' A linked folder ends '..., kept in the app on this computer, not in the folder you linked.' The planned card body was 'No specialist works on it: your answers are written to the project's decision record and the task is done.' and is now 'No specialist works on it: your answers are written to the project's decision record (X)[, kept in the app on this computer, not in the repository,] and the task is done.'",
+  "RequestWordsContext.recordPlace (appended) is set by views.ts requestContexts for task rows; the fake daemon sets it through recordPlaceOfFake.",
+  "daemon/decision-views.ts decisionRecords lists the records of every docs root, the first root winning on a name, newest name first, at most 20.",
+  "loop/project-checks.ts: a script directly in test/, tests/ or __tests__/ is a test when it imports a test runner (node:test for node --test). New helpers: folderTest, nodeTestFiles, FOLDER_JS, FOLDER_ANY, NODE_TEST_IMPORT, ANY_TEST_IMPORT.",
+  "apps/ui/src/lib/task-actions.ts READY_STEMS. Old fixed lines, kept as fallbacks: 'Back to ready; your note goes into the next attempt.', 'Back to ready without your answers: the specialist decides and says what it assumed.', 'Reopens it; say what is wrong and the next attempt fixes it.', 'Brings it back as ready.' New lines with readyClause: '<stem>; <clause>.', where the Redo stem is now 'Reopens it; the next attempt fixes what you say is wrong'. Exact-text assertions of these lines in other areas must include the clause.",
+  "Suggested UPDATE-LOG line: 'A question card for a task of yours names the decision record your answers go to and, on a project linked to a repository or a folder, says the record is kept in the app on this computer, not there; the Overview's Decisions lists it beside the repository's records.'"
+ ],
+ "tests_changed_for_design": [
+  {
+   "test": "packages/runtime/test/person-questions-daemon.test.ts › w8-l4-leftovers-chat W8a-left-24 case and 'both forms of the record sentence'",
+   "why": "They asserted the false 'in this computer's copy of the repository' sentence. They now assert 'kept in the app on this computer, not in the repository', the body, Files, Decisions and Docs."
+  },
+  {
+   "test": "apps/ui/test/tasks.test.tsx › Reopen line ('Brings it back as ready.') and 'Redo on a done task sends what to fix'",
+   "why": "W8b-left-14: the lines now end with the daemon's clause ('...; it runs at your next Start.'). The Redo stem became 'Reopens it; the next attempt fixes what you say is wrong'."
+  },
+  {
+   "test": "apps/ui/e2e/project.spec.ts › 'Redo says what it does, posts the action with the note, and Undo puts it back'",
+   "why": "Same Redo line change (W8b-left-14)."
+  }
+ ],
+ "screenshots": {
+  "before": [
+   "/tmp/frbench/review-w8-l4-leftovers-chat/steps/03-w1b-inbox-person-card.png (reviewer's, fixer's head)",
+   "/tmp/frbench/review-w8-l4-leftovers-chat/steps/05-w1c-files-tab.png (reviewer's)"
+  ],
+  "after": [
+   "/tmp/frbench/fixup-w8-l4-leftovers-chat/steps/02-w1-inbox-person-card.png",
+   "/tmp/frbench/fixup-w8-l4-leftovers-chat/steps/03-w1-inbox-after-send.png",
+   "/tmp/frbench/fixup-w8-l4-leftovers-chat/steps/04-w1-files.png",
+   "/tmp/frbench/fixup-w8-l4-leftovers-chat/steps/05-w1-overview-decisions.png",
+   "/tmp/frbench/fixup-w8-l4-leftovers-chat/steps/07-w1-record-opened-from-overview.png",
+   "/tmp/frbench/fixup-w8-l4-leftovers-chat/steps/08-w2-make-ready-no-session.png",
+   "/tmp/frbench/fixup-w8-l4-leftovers-chat/steps/09-w2-try-again-no-session.png"
+  ]
+ }
+}

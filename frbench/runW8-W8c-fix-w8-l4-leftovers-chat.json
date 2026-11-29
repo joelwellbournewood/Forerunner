@@ -1,0 +1,264 @@
+{
+ "area": "w8-l4-leftovers-chat",
+ "branch": "fix/w8-l4-leftovers-chat",
+ "head_sha": "33afec2a570e368ea5e094bdc1722ae483ba75cd",
+ "commits": [
+  {
+   "sha": "1cd2190",
+   "subject": "task check: a wait folded into an add of the same set is refused in words and loop-checked (L4i-left-39)"
+  },
+  {
+   "sha": "5a0717b",
+   "subject": "inbox: the note given with an answer is queued as the person's (L4i-left-45)"
+  },
+  {
+   "sha": "ae5e6d0",
+   "subject": "sdk: the Claude Code subprocess gets only the environment names a run needs (L4i-left-52)"
+  },
+  {
+   "sha": "e92c782",
+   "subject": "person questions: the card names its record file on every path, and where it is (W8a-left-11, W8a-left-24)"
+  },
+  {
+   "sha": "b93eabe",
+   "subject": "money words: one wording for a stop at an outer limit, in the drawer and on cards filed before (W8b-left-10, W8b-left-22)"
+  },
+  {
+   "sha": "6aa548e",
+   "subject": "checks: a helper beside the tests is no test file (W8b-left-15, L4-money-107)"
+  },
+  {
+   "sha": "164e711",
+   "subject": "chat: a task the model worded is read back with the words it adds (W8b-left-11)"
+  },
+  {
+   "sha": "16ac7e2",
+   "subject": "tasks: Make ready and Resume say what a ready task meets now, from the daemon (W8b-left-14)"
+  },
+  {
+   "sha": "0bdb526",
+   "subject": "tests: the review's cost on the person's spend line, and 'completed with room' (W8b-left-9 b, c)"
+  },
+  {
+   "sha": "603259c",
+   "subject": "docs: w8-l4-leftovers-chat in runtime.md, apps.md, commands.md and the user guide"
+  },
+  {
+   "sha": "58095aa",
+   "subject": "ui tests: the W8b-left-10/-22/-14 real-daemon describe gives the stand-in its call log (typecheck)"
+  },
+  {
+   "sha": "61c07a3",
+   "subject": "tests: O.8's chat read-back names the outcome the model wrote (W8b-left-11, for the design)"
+  },
+  {
+   "sha": "33afec2",
+   "subject": "tasks: readyClause tolerates a world without the prepared-context port; phase 7's read-back (W8b-left-14, -11)"
+  }
+ ],
+ "fixed": [
+  {
+   "problem": "L4i-left-39: when the model's task check proposed a new task with an order (a wait) folded into that add, the wait was not checked. A name that was no task of the project and no add of the set, the new task itself, a cancelled task, or a loop through what the add comes before was dropped or kept without a word.",
+   "u_ids": [
+    "L4i-left-39"
+   ],
+   "failing_test_before": "packages/runtime/test/task-check.test.ts › 'w8-l4-leftovers-chat, wave 8: a wait folded into an add of the same set is refused in words (L4i-left-39)' (6 cases: unknown name, self-wait, cancelled, loop via add.before, loop through a later order of a stored task, and the right wait still folded in) plus the composed packages/runtime/test/session-task-list.test.ts › 'an order of a new task that names a task the project does not have is refused in words on the session page; the add is made with the waits it had'",
+   "how": "session/task-check.ts: the folded-order branch now checks each wait the way an order of a stored task is checked. An unknown name gives '\"X\" is no task of P', the new task's own key gives 'a task cannot wait for itself', a cancelled task gives '\"X\" is cancelled', and a loop gives '\"X\" would wait for itself through another task'. Each refusal leaves the add as it was. An accepted add's 'before' tasks are recorded as waits in the loop-check graph (deps keyed new:i), so a later order's loop through the new task is caught. The refusal reaches the session page's Details line as 'Left out: the order of \"X\": ...'.",
+   "check_in_the_app": "Run a session whose task check (stand-in or real model) proposes a new task that waits for a task name the project does not have. Open the session page from Sessions. The Details line reads 'Left out: the order of \"<name>\": \"<name>\" is no task of <project>'. On the Tasks tab the new task is there with only the waits it had."
+  },
+  {
+   "problem": "L4i-left-45: the note a person typed with Try again on a failed task's card, with an answer to the review-failed card, or with Continue on a budget card was queued as written by the agent, not the person.",
+   "u_ids": [
+    "L4i-left-45"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts › 'w8-l4-leftovers-chat, wave 8' › 'L4i-left-45: POST /requests/:id/answer: the note given with Try again on a failed task's card is queued as the person's, not the agent's' and '(sibling): the note given with Continue on a budget card is queued as the person's'",
+   "how": "session/findings.ts (both enqueues) and session/budget-card.ts (the Continue note) now queue with author_human: deps.humanId instead of author_agent, as chat's own note and POST /projects/:id/queue already did.",
+   "check_in_the_app": "In the Inbox, on a failed task's card, type a note and press Try again. Open the task's drawer on the Tasks tab, or the next session's brief: the note is shown as yours, not the agent's. Do the same with Continue on a budget card that is stuck."
+  },
+  {
+   "problem": "L4i-left-52 (security): the Claude Code subprocess, on both the Agent SDK driver and the subscription driver, inherited the host's whole environment after the deny-list scrub, including the host's own CLAUDE* and CCR_* names and toolchain names a run does not need.",
+   "u_ids": [
+    "L4i-left-52"
+   ],
+   "failing_test_before": "packages/runtime/test/sdk-driver.test.ts › 'w8-l4-leftovers-chat, wave 8: Claude Code runs with only the names it needs (L4i-left-52)' (claudeCodeEnv keeps/drops; 'the Agent SDK driver's subprocess gets none of the host's CLAUDE* or CCR_* names...'; 'with host commands (cc:Bash) ...') and packages/runtime/test/claude-code-provider.test.ts › 'no host CLAUDE* or CCR_* name, no toolchain name, reaches the subprocess; PATH and the token do'. Guard: packages/runtime/test/sandbox-process.test.ts › 'JAVA_HOME and PATH reach a command run in the process sandbox' (passes before and after).",
+   "how": "agent/sdk.ts adds claudeCodeEnv(env, { commands }), an allow-list. CLAUDE_CODE_RUN_ENV keeps paths, home, temp, terminal, the proxy and TLS-trust names and Windows system names in any case; the prefix rule keeps LC_*, XDG_* and git's numbered GIT_CONFIG_*. HOST_CLAUDE_ENV (/^(CLAUDE|CCR_)/i) drops the host's Claude names. scrubEnv then runs on what is left. With Claude Code's own Bash (opt-in host commands) the rest of the toolchain passes, but the host's Claude names are still dropped. The SDK driver and provider/claude-code.ts call it. sandbox/process.ts keeps scrubEnv alone, so a project's checks still see JAVA_HOME. The sandbox and hooks are not weakened.",
+   "check_in_the_app": "No screen shows this. Live check (owner, real Claude Code): with a host CLAUDE_CODE_* or CCR_* variable set, start a session on the subscription and on the API key behind the proxy with its CA. The run works, and the agent's environment (an 'env' command in a project with host commands on) lists no host CLAUDE*/CCR_* names."
+  },
+  {
+   "problem": "W8a-left-11 / W8a-left-24: a person-questions card filed by the executor's person-task path (a session reaching a person task before the approvals sync) did not name the decision record its answers go to. On a repository project, the card did not say the record is in this computer's copy of the repository.",
+   "u_ids": [
+    "W8a-left-11",
+    "W8a-left-24"
+   ],
+   "failing_test_before": "packages/runtime/test/person-questions-daemon.test.ts › 'w8-l4-leftovers-chat, wave 8: the card says which file its answers go to, and where (W8a-left-11, W8a-left-24)' › 'W8a-left-11: a session that reaches a person task before the approvals sync files the card that names the record; the answers land in it, also after a restart', 'W8a-left-24: on a repository project the card says the record is in this computer's copy of the repository, and the answers land there', 'both forms of the record sentence, as exact text'",
+   "how": "session/person-questions.ts: recordWords(record, repository) builds both forms of the record sentence, and onRepository(project) tells a repository project. The approvals sync passes repository. session/executor.ts: LoopTaskExecutorDeps.decisionRecord(projectId) gives { record, repository } to the person-task path. daemon/compose.ts wires it with decisionRecordForProject on the project's workspace.",
+   "check_in_the_app": "On a project linked to a GitHub repository, approve a plan with a task for you that has questions, and press Start. The Inbox question card names the decision record and says it is in this computer's copy of the repository. Answer it, open Files or the repository copy, and the answers are in that file. Quit and reopen the app, and the card still says the same."
+  },
+  {
+   "problem": "W8b-left-10 / W8b-left-22: a stop at an outer limit had two wordings. The task drawer's stopped review said the session 'ended before it ran out' after the spend had reached the project's budget. An open budget card filed before L4i-left-28 still said 'paused at ...' while budget was left.",
+   "u_ids": [
+    "W8b-left-10",
+    "W8b-left-22"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts › 'w8-l4-leftovers-chat, wave 8: one wording for a stop at an outer limit (W8b-left-10, W8b-left-22)' › 'W8b-left-10: GET /tasks/:id: the drawer's stopped review says the session stopped at the project's budget once its spend reached it, and ended before it ran out otherwise' and 'W8b-left-22: an open budget card stored with the old 'at' title while part of the budget is left reads 'paused before ... ran out' after the next start, in GET /inbox' (compose twice on one home)",
+   "how": "daemon/task-display.ts: reviewStopWords(task, stop, limitPassed) reads the session's outerLimitPassedOfHandoff and says 'the session stopped at <limit>' once the limit was passed. session/budget-card.ts: retitleOpenBudgetCards(store) rewords each open budget card from its own facts (budgetStopTitle), patching change_card.title and why. compose.ts calls it once at start, before the approvals sync.",
+   "check_in_the_app": "Let a session stop because its spend reached the project's budget, then open that task's drawer on the Tasks tab: the review line says the session stopped at the project's budget. With a budget card from an older version still open, restart the app: the Inbox card title reads 'paused before ... ran out', not 'paused at', while budget is left."
+  },
+  {
+   "problem": "W8b-left-15 (L4-money-107): a helper file beside the tests in test/ (for example a never-exiting server-helper.js) was handed to node --test as a test file, so the check hung until its timeout.",
+   "u_ids": [
+    "W8b-left-15"
+   ],
+   "failing_test_before": "packages/runtime/test/try-plan.test.ts › 'w8-l4-leftovers-chat, wave 8: a helper in test/ is not a test file (W8b-left-15)' › 'node --test names only test/a.test.js, not the never-exiting test/server-helper.js', 'a folder of helpers only has no node --test check', 'the check with a.test.js passes and the helper does not hold it to its timeout; a test that hangs still fails'",
+   "how": "loop/project-checks.ts: JS_TEST = /\\.(test|spec)\\.[cm]?js$/ picks the files handed to node --test. ANY_JS_TEST = /\\.(test|spec)\\.[cm]?[jt]sx?$/ is used for the untested-files line.",
+   "check_in_the_app": "In a JavaScript project whose test/ folder has a.test.js and a helper server-helper.js that starts a server, run a session. The task's checks pass in seconds instead of hanging until the timeout, and the session page names only test/a.test.js."
+  },
+  {
+   "problem": "W8b-left-11: when chat or voice added a task whose outcome and criteria the model wrote, the read-back asked only 'Add \"<title>\" to <project>?'. The person's Yes then covered words they never saw.",
+   "u_ids": [
+    "W8b-left-11"
+   ],
+   "failing_test_before": "packages/commands/test/executor.test.ts › 'w8-l4-leftovers-chat, wave 8: a task the model worded is read back with its words (W8b-left-11)' › 'the outcome and the criteria the person did not say are quoted, each cut at a whole sentence; the person's own are not; a draft keeps its clause'",
+   "how": "packages/commands/src/commands/task.ts: modelsWordsClause(params, ctx) is appended to the task.create ask when taskWordsAreModels. It adds ' It is to: \"<outcome cut at a whole sentence>\".' and ' Done when: \"<criterion>\"; ...' (up to three, then 'and N more'). The person's own words are not repeated. The draft clause stays.",
+   "check_in_the_app": "In chat say 'add a task for the about page' and let the model word it. The confirmation reads 'Add \"About page\" to <project>? It is to: \"...\". Done when: \"...\"'. Say Yes: the task is added with those words, and its drawer shows 'Added by you'."
+  },
+  {
+   "problem": "W8b-left-14: Make ready and Resume on the Tasks tab gave a fixed line ('the running session takes it if it fits, else your next Start') whatever the project's state was.",
+   "u_ids": [
+    "W8b-left-14"
+   ],
+   "failing_test_before": "apps/ui/test/tasks.test.tsx › 'Make ready and Resume say they start nothing: with no session running, your next Start runs it' and 'w8-l4-leftovers-chat: Make ready while a session of the project runs: it joins the running session if it fits'; apps/ui/test/real-daemon.test.ts › 'W8b-left-14: GET /projects/:id/tasks: each row says what a task made ready meets now; with no session running, the next Start'",
+   "how": "daemon/api-types.ts TaskView.readyClause (optional). server.ts projectTaskViews computes preparedExplain(rt.preparedContext?.(projectId)), with the port optional so worlds without it still serve. views.ts passes it on. apps/ui/src/lib/task-actions.ts actionExplain ends Make ready with 'Ready to run: <clause>.' and Resume with 'It is ready again: <clause>.'. A view without the clause keeps the fixed line. The fake daemon words it from its own sessions (readyClauseOf).",
+   "check_in_the_app": "On the Tasks tab with no session running, choose Make ready on a draft task: the line reads 'Ready to run: it runs at your next Start.' Start a session, then choose Make ready on another draft: the line reads 'Ready to run: it joins the running session if it fits.' Resume on a paused task reads the same way."
+  },
+  {
+   "problem": "W8b-left-9 (b, c): two never-cut money lines were tested more thinly than their acceptance asks: the review's cost on the person's spend line (GET /costs), and the 'completed with room' stop reason under the 'budget was used' condition.",
+   "u_ids": [
+    "W8b-left-9"
+   ],
+   "failing_test_before": "None. This is a test-only item: the new cases pass on the base too, because the behaviour was right; they guard it. packages/runtime/test/critic-review-share.test.ts (GET /costs byTask row holds work + review as one figure) and packages/runtime/test/session-status-words.test.ts › 'a session that completed with room left never says the budget was used; one with less than a centime left does'",
+   "how": "Added exact-text and figure assertions. No code change was needed.",
+   "check_in_the_app": "After a task whose critic review ran on the API key, open Costs: the task's row shows one figure that includes the review. After a session that completed with room left, the result says 'it did not fit this session's work budget after the tasks before it', not 'was used'."
+  }
+ ],
+ "not_done": [
+  {
+   "problem": "W8b-left-9 (a): real-daemon plan-card case pinning a writer+coder plan so both foot lines (subscription-only and the mixed 'Your API key is at ...' line) are asserted as exact text instead of branching on the stand-in's plan; also (b) part 2, the key-first resting edge (shareGoesOn).",
+   "why": "Needs the stand-in to produce a fixed mixed plan in the real-daemon world. I put the remaining time into the other never-cut items, which change behaviour, and their validation. This part is test-only coverage."
+  },
+  {
+   "problem": "W8b-left-22 rest: exact-text assertions of the retitled budget card on the Overview and in the Start dialog.",
+   "why": "The fix is asserted at GET /inbox after a restart (compose twice on one home), which is the card's source for every screen. The Overview and Start-dialog renders of the same title have no separate assertion yet."
+  },
+  {
+   "problem": "W8b-left-14 rest: Try again, Go ahead and Redo option lines, and chat's option line, still use their fixed wording; only Make ready and Resume read readyClause.",
+   "why": "Out of time. readyClause is now on every TaskView row, so the remaining lines can read it in a later area."
+  },
+  {
+   "problem": "L4i-left-47: settleProposal's compare-and-set returns 'skipped' on any version bump between list and update, unrelated writes included.",
+   "why": "Not reached in this run (middle priority, below the never-cut items, which took the run). Evidence: packages/runtime session suggestion sync still compares the whole version."
+  },
+  {
+   "problem": "L4i-left-50: the project page for an unknown id shows the daemon's 'project <id> not found' in its error banner.",
+   "why": "Not reached in this run (pre-existing; apps/ui/src/pages/ProjectPage.tsx renders project.error raw)."
+  },
+  {
+   "problem": "L4i-left-53: validZone still falls back to UTC for other callers, and scheduled jobs read the person's zone at start, not at each use.",
+   "why": "Not reached in this run (packages/runtime/src/session/credential-wait.ts validZone unchanged)."
+  },
+  {
+   "problem": "L4i-left-57: the Inbox shows 'Done: You answered \"Yes\".' and then the Update 'was not applied' for a refused card.",
+   "why": "Not reached in this run (words; pre-existing)."
+  },
+  {
+   "problem": "L4i-left-38, -40, -41, -42, -43, -44, -46, -51, -55, -56, -60, -63 (cut line).",
+   "why": "Cut line, below every never-cut and middle item. Not reached. L4i-left-60's recall parts also depend on w8-status-read's recall kind, which is not merged at base 5a2e43f."
+  },
+  {
+   "problem": "W8b-left-12 (Change the plan / Reject then Draft a new plan from an Add to brief plans from the first brief), W8b-left-13 (Quit while Add to drafts reads 'Planning was stopped'), W8b-left-16 (L4-money-108 test homes without settleSessions; L4-money-113 Left-to-do cut).",
+   "why": "Cut line (-13, -16, then -12). Not reached."
+  },
+  {
+   "problem": "Bench before/after walks and screenshots for this area; the injection suite.",
+   "why": "No bench was started. The changed boundaries are covered by real-daemon (createDaemonApp + createClient, compose twice on one home), composed runtime and UI tests. The injection suite was not run because this area adds no path for GitHub or model text into instructions."
+  }
+ ],
+ "validation": [
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm check",
+   "result": "green at 33afec2: lint, typecheck, unit tests (573 files, 6437 passed, 7 skipped), docs check, secret scan"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "exit 0 at 33afec2: 5 files passed, 7 skipped; 30 tests passed, 83 skipped"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "exit 0 at 33afec2: 13 files passed; 25 tests passed, 1 skipped"
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx vitest run --config vitest.config.ts",
+   "result": "exit 0 at 33afec2: 108 files, 1608 tests passed"
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+   "result": "exit 0: 40 passed (1.4m)"
+  },
+  {
+   "command": "git grep -n \"^<<<<<<< \"",
+   "result": "empty (exit 1)"
+  },
+  {
+   "command": "git status --short",
+   "result": "empty; nothing uncommitted (playwright.local.config.ts is excluded and not committed)"
+  },
+  {
+   "command": "git branch -f fix/w8-l4-leftovers-chat HEAD",
+   "result": "fix/w8-l4-leftovers-chat = 33afec2a570e368ea5e094bdc1722ae483ba75cd"
+  }
+ ],
+ "screenshots": {
+  "before": [],
+  "after": []
+ },
+ "new_problems": [
+  "Cargo (desktop shell) was not run in this area: no file under apps/desktop changed.",
+  "The phase 5 e2e gate's world composes a runtime without preparedContext. server.ts now calls it optionally (rt.preparedContext?.), so any other world without the port gets readyClause undefined and the UI's fixed line. A later area that relies on readyClause everywhere should give those worlds the port."
+ ],
+ "notes_for_other_areas": [
+  "agent/sdk.ts claudeCodeEnv(env, { commands }) is the env allow-list for every Claude Code subprocess (SDK driver and provider/claude-code.ts). Add a name to CLAUDE_CODE_RUN_ENV or CLAUDE_CODE_RUN_ENV_PREFIX only with a test in sdk-driver.test.ts; never pass process.env directly. sandbox/process.ts still uses scrubEnv alone.",
+  "session/person-questions.ts recordWords(record, repository) and onRepository(project) give the record sentence. LoopTaskExecutorDeps.decisionRecord(projectId) => { record, repository } is wired in compose.ts makeLoop.",
+  "session/budget-card.ts retitleOpenBudgetCards(store) runs once at compose start before syncApprovals and rewords open BUDGET_STOP_KEY cards from their facts.",
+  "daemon/task-display.ts reviewStopWords(task, sessionStop, limitPassed) says 'the session stopped at <limit>' when outerLimitPassedOfHandoff is true.",
+  "TaskView.readyClause (GET /projects/:id/tasks) = preparedExplain(rt.preparedContext(projectId)). UI actionExplain uses it for Make ready and Resume, and other option lines (Try again, Go ahead, Redo, chat) can use it too. The fake daemon has readyClauseOf(projectId).",
+  "task.create read-back for model-worded tasks now ends with ' It is to: \"...\".' and ' Done when: \"...\"; ...' (commands/task.ts modelsWordsClause). Exact-text read-back assertions in other areas must include this clause when the model wrote the outcome or criteria.",
+  "loop/project-checks.ts JS_TEST only matches *.test.js / *.spec.js (and .cjs/.mjs); ANY_JS_TEST adds ts/tsx/jsx for the untested-files line.",
+  "Live checks still owed: L4i-left-52 with a real Claude Code run behind the proxy and CA, on both drivers; W8b-left-11 with a real model wording a task in chat."
+ ],
+ "tests_changed_for_design": [
+  {
+   "test": "packages/commands/test/executor.test.ts › w8-together, wave 8: a new task said in chat ... read-back 'Add \"Write the FAQ\" to PharmaWatch?'",
+   "why": "W8b-left-11: a model-worded task's read-back now quotes the outcome and criteria the person did not say."
+  },
+  {
+   "test": "apps/ui/test/real-daemon.test.ts › w8-together chat read-back of a model-worded task",
+   "why": "W8b-left-11: same read-back clause added at the real daemon."
+  },
+  {
+   "test": "packages/runtime/test/closeout-conversation.test.ts › conversation agent close-out (spec O.8) 'Add \"Compare the three renderers\" to Game as a draft (no session picks it up)?'",
+   "why": "W8b-left-11: the draft read-back keeps its clause and now names the outcome the model wrote."
+  },
+  {
+   "test": "tests/e2e/scenarios/phase7-gate.integration.test.ts › phase 7 gate read-back `Add \"${TASK_TITLE}\" to Forerunner?`",
+   "why": "W8b-left-11: the read-back for a model-worded task includes the 'It is to' clause."
+  },
+  {
+   "test": "packages/runtime/test/try-plan.test.ts › L3-research-4: the files are named one by one",
+   "why": "W8b-left-15: only *.test.js/*.spec.js are test files now; the list no longer includes a helper beside them."
+  },
+  {
+   "test": "apps/ui/test/tasks.test.tsx › Make ready and Resume say they start nothing",
+   "why": "W8b-left-14: the fixed line 'the running session takes it if it fits, else your next Start' became the daemon's readyClause ('it runs at your next Start' with no session; 'it joins the running session if it fits' with one)."
+  }
+ ]
+}

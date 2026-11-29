@@ -1,0 +1,96 @@
+{
+ "verdict": "fix-needed",
+ "acceptance_walk": "Bench \"review-w8-l4-leftovers-chat\" (daemon 49351, UI 2951), run from the worktree at fix/w8-l4-leftovers-chat 33afec2. Setup: --provider bench, --githost 49353 (bench/seeded), FORERUNNER_BENCH_PERSON=1, FORERUNNER_BENCH_CHAT_OUTCOME=\"Write a short page about the opening hours. It lists the days and the times.\", FORERUNNER_BENCH_FAIL=Broken. Later I restarted the daemon with FORERUNNER_BENCH_DELAY_MS=2500. Screenshots are in /tmp/frbench/review-w8-l4-leftovers-chat/steps/, with a copy in /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/bench-steps/.\n\nW1, a repository project with a person question (W8a-left-11/-24). I created \"Club site\" on bench/seeded with an intake and approved the plan (01-w1-plan-card.png). The person card was filed. GET /inbox `why` reads: '... Your answers are written to the project's decision record (docs/decisions/2026-11-29-project-decisions.md) in this computer's copy of the repository. The task is then done.' The desktop Inbox card does not show that sentence (03-w1b-inbox-person-card.png). Its body is the fixed request-words.ts:568 text: 'No specialist works on it: your answers are written to the project's decision record and the task is done.' It names no file and no place. I typed two answers and pressed Send answers (04-w1c-inbox-after-send.png), then opened Files (05-w1c-files-tab.png). Files says 'This computer's copy of bench/seeded' at <home>/worktrees/docs/<id>, which lists only \"Local only/\" and README.md. The answers were written to <home>/data/projects/<id>/workspace/docs/decisions/2026-11-29-project-decisions.md, a different folder (I checked with find). So the new sentence sends the person to a folder that does not hold the record.\n\nW2, Make ready and Resume (W8b-left-14). With no session running, the Tasks tab showed 'Ready to run: it runs at your next Start.' (06-w2-make-ready-no-session.png). I pressed Start session and Start, and the session ran. Make ready on another draft then read 'Ready to run: it joins the running session if it fits.' (10-w2c-make-ready-while-running.png). After the session ended, without a reload, it read 'it runs at your next Start' again (11-w2c-make-ready-after-end-no-reload.png). This passes and matches the design.\n\nW3, chat read-back (W8b-left-11). I sent `tool: task_create {\"title\": \"Write the hours page\"}` with the outcome knob set. The read-back was 'Add \"Write the hours page\" to Club site? It is to: \"Write a short page about the opening hours. It lists the days and the times.\"' and nothing was added before Yes (12-w3-chat-readback.png). After \"yes\" the task was added with that outcome, and the drawer says 'Added by you' (13-w3-chat-after-yes.png). This passes.\n\nW4, Try again with a note (L4i-left-45). The task \"Broken link checker\" failed by injection, and its card offered Try again with a note field, Mark done anyway and Cancel task (14-w4-failed-card.png). I typed 'Check only the links on the home page.' and pressed Try again (16, 17). GET /projects/:id/queue has the note with humanId set to the person. The Overview's 'Note for the next session' lists it (19-w4b-overview-after-try-again.png). This passes.\n\nL4i-left-39 could not be walked: the stand-in's task check (testenv/src/bench/task-check-play.ts) never emits an order whose task is an add of the same reply. I relied on the composed test. W8b-left-10/-22 (budget stops, an old-form card across a restart) were not walked on the bench. They are covered by the real-daemon cases, which compose twice on one home.\n\nFailing before: I reverted the source files to claude/nifty-knuth-f9udt0 and kept the new tests. task-check.test.ts failed 5 of 6 new cases. session-task-list.test.ts failed the L4i-left-39 composed case. claude-code-provider.test.ts failed the L4i-left-52 case. real-daemon.test.ts failed 'L4i-left-45: ... Try again ...' when only findings.ts was reverted. Each passes at 33afec2.\n\nSuites at 33afec2, run one at a time under flock with the bench stopped:\n- pnpm check exits 0 (573 files, 6437 passed, 7 skipped).\n- docs:check --base claude/nifty-knuth-f9udt0: ok (34 files).\n- UI vitest: 108 files, 1608 passed.\n- pnpm test:e2e: 13 files, 25 passed, 1 skipped.\n- Playwright (local config): 40 passed.\n\nI stopped the bench with --clean (home removed), and the worktree is clean.",
+ "blocking": [
+  {
+   "issue": "W8a-left-24: the new repository form of the record sentence is false. The card says the decision record is 'in this computer's copy of the repository'. The answers are written to Forerunner's own project workspace (<data>/projects/<id>/workspace), not to the copy (<worktrees>/docs/<id>). The copy is what Files presents as 'This computer's copy of bench/seeded' (ADR 0113). The fixer's own test even asserts the file in rt.intake.workspaceDir under the comment 'This computer's copy: the project's workspace.'",
+   "where": "packages/runtime/src/session/person-questions.ts:542-551 (recordWords), packages/runtime/test/person-questions-daemon.test.ts (W8a-left-24 case), docs/user-guide.md (new bullet), docs/maintainers/runtime.md (new section)",
+   "evidence": "Bench steps 03 to 05. GET /inbox why: '...decision record (docs/decisions/2026-11-29-project-decisions.md) in this computer's copy of the repository.' Files tab (05-w1c-files-tab.png): 'This computer's copy of bench/seeded', folder .../home/worktrees/docs/01a226f6-..., entries ['Local only','README.md']. The record is at .../home/data/projects/01a226f6-.../workspace/docs/decisions/2026-11-29-project-decisions.md. docs.ts copyDir = join(worktreeRoot,'docs',id) and docsDirsFor lists the clone before the workspace. projectWorkspaceDir = <projectsRoot>/<id>/workspace. The item asked: 'the card says where the record is, in the app or in the repository'. The `why` is shown on the phone Inbox (apps/ui/src/mobile/screens/InboxScreen.tsx:130) and reaches the chat model's open-card facts (conversation/project-facts.ts:342). Design section 5 rule 9: no promises the code does not keep.",
+   "expected": "The sentence names where the record really is: Forerunner's own folder for the project on this computer, not the repository or its copy. Alternatively the answers are written where the sentence says. Assert the exact text, and assert at the boundary that the named file is (or is not) listed by GET /projects/:id/files for a repository project. Correct the user-guide bullet and the runtime.md section."
+  },
+  {
+   "issue": "W8a-left-11 (never cut): the record file and its place never reach the desktop Inbox card. The fix and its tests change only the request row's `why`. The desktop card body for a planned person question is a fixed sentence that names no file. The fixer's check_in_the_app step ('The Inbox question card names the decision record and says it is in this computer's copy of the repository') fails on screen.",
+   "where": "packages/runtime/src/daemon/request-words.ts:566-569 (questionsCard body); apps/ui/src/pages/InboxPage.tsx renders title and body, and `why` only as a fallback for a missing title",
+   "evidence": "03-w1b-inbox-person-card.png: the card reads '\"Decide where the page is published\" needs your answers / No specialist works on it: your answers are written to the project's decision record and the task is done.' It names no file and no place. The tests in person-questions-daemon.test.ts assert `card.why` from GET /inbox, which the desktop card does not render. That breaks validation rule 1: test what the person sees, at the boundary they use.",
+   "expected": "The Inbox card the person reads names the record file and where it is, as exact text, for both the sync path and the executor path. One option is a card body built from change_card.decision_doc plus a repository flag in request-words.ts. Add a real-daemon GET /inbox case asserting `body` (also after a compose twice) and a UI Inbox case."
+  },
+  {
+   "issue": "Never-cut items are partly unfinished, against the area's rule 'Never in not_done: W8b-left-9, -10, -11, -14, -15, -22'. W8b-left-9 (a) and (b part 2) are listed in not_done. W8b-left-15 is reported as fixed, but its Done line's composed critic check is missing and is not listed in not_done.",
+   "where": "apps/ui/test/real-daemon.test.ts (plan-card foot lines), packages/runtime/test/critic-review-share.test.ts (key-first resting edge), packages/runtime/test/try-plan.test.ts (W8b-left-15)",
+   "evidence": "Spec size field: 'Never in not_done: W8b-left-9, -10, -11, -14, -15, -22.' W8b-left-9 Done asks for the plan-card case pinned to a writer plus coder plan, with both foot lines as exact text, and a case for the key-first resting edge 'with review-refusal.ts' shareGoesOn fixed if it pauses at a budget'. That edge is a possible money bug that is still untested. The fixer's not_done says: 'I put the remaining time into the other never-cut items'. W8b-left-15 Done asks for 'a unit case and a composed critic check with test/a.test.js and a never-exiting test/server-helper.js: ... the accept is not blocked'. Only markerChecks unit cases and a direct run() of the argv exist, with no critic and no accept.",
+   "expected": "Add the pinned plan-card real-daemon case that asserts both foot lines. Add the key-first resting-edge case, and fix shareGoesOn if it fails. Add a composed critic case in which test/server-helper.js does not block the accept."
+  }
+ ],
+ "claims_checked": [
+  {
+   "claim": "L4i-left-39: a wait folded into an add is refused in words (unknown name, self, cancelled, loop) and loop-checked; the session page's Details line says what was left out",
+   "holds": true,
+   "note": "5 of 6 task-check cases and the composed session-task-list case fail on base sources and pass on the fix. The composed case asserts eventView text. Not walkable on the bench because the stand-in never folds an order into an add."
+  },
+  {
+   "claim": "L4i-left-45: the note given with Try again, with a review-failed answer, or with Continue on a budget card is queued as the person's",
+   "holds": true,
+   "note": "The real-daemon Try again case fails with findings.ts reverted. On the bench the queue row has humanId set. The review-failed path (syncInReviewCards) has no test of its own."
+  },
+  {
+   "claim": "L4i-left-52: claudeCodeEnv allow-list on both Claude Code drivers; the process sandbox keeps scrubEnv",
+   "holds": true,
+   "note": "The claude-code-provider case fails on base. sandbox/process.ts is unchanged and its JAVA_HOME case passes. Real Claude Code behind a proxy and CA remains a live check."
+  },
+  {
+   "claim": "W8a-left-11/-24: the card names its record file on every path, and where it is",
+   "holds": false,
+   "note": "Only the `why` field changed. The desktop card body names no file. The repository form says 'this computer's copy of the repository', but the file is in the workspace, not the copy (bench steps 03-05)."
+  },
+  {
+   "claim": "W8b-left-10: the drawer's stopped review says 'the session stopped at <limit>' once the spend reached it",
+   "holds": true,
+   "note": "The real-daemon GET /tasks/:id case covers both wordings. Not walked on the bench."
+  },
+  {
+   "claim": "W8b-left-22: open budget cards filed before L4i-left-28 are retitled once at start",
+   "holds": true,
+   "note": "Asserted in GET /inbox after a compose twice. The Overview reads the same RequestView title. The Start dialog's held sentence is built from card facts (outerLimitHold), not the title. The task's own reason (runner.ts:3626) keeps the old words."
+  },
+  {
+   "claim": "W8b-left-15: only *.test.js / *.spec.js go to node --test; a helper beside them no longer hangs the check",
+   "holds": true,
+   "note": "The unit cases pass. The composed critic check from the Done line is missing. Side effect: test/*.js real tests and test/*.ts are now neither run nor reported (probe below)."
+  },
+  {
+   "claim": "W8b-left-11: a model-worded task's read-back quotes the outcome and criteria the person did not say",
+   "holds": true,
+   "note": "Bench chat: 'Add \"Write the hours page\" to Club site? It is to: \"Write a short page about the opening hours. It lists the days and the times.\"'. Yes adds it, and the drawer says 'Added by you'."
+  },
+  {
+   "claim": "W8b-left-14: Make ready and Resume say what a ready task meets now, from the daemon",
+   "holds": true,
+   "note": "Bench, no session: 'Ready to run: it runs at your next Start.' While a session runs: 'it joins the running session if it fits.' After it ends, with no reload, the line is right again. The Resume line has no exact-text UI case."
+  },
+  {
+   "claim": "W8b-left-9 (b, c): review cost on GET /costs and 'completed with room' are tested",
+   "holds": true,
+   "note": "Test-only additions. They pass, and the behaviour was already right."
+  },
+  {
+   "claim": "Validation: pnpm check, test:integration, test:e2e, UI vitest and Playwright are green at 33afec2",
+   "holds": true,
+   "note": "I re-ran check, UI vitest, e2e and Playwright: all green. I did not re-run integration."
+  },
+  {
+   "claim": "A route change has a real-daemon case and the fake daemon changed in the same commit",
+   "holds": true,
+   "note": "16ac7e2 changes api-types, server.ts, fake-daemon.ts and real-daemon.test.ts together."
+  }
+ ],
+ "non_blocking": [
+  "Regression risk in neighbouring behaviour (W8b-left-15). ANY_JS_TEST also lost the test/ folder rule. I probed a folder with test/clamp.js (a node:test file) and test/util.ts and no package.json. On base: node --test runs test/clamp.js, and the review says 'the project has test files (test/util.ts) that no check ran: ...'. On the fix: no JavaScript check and no untested line at all. Real tests that do not follow the *.test.js naming are now dropped without a word. Consider keeping the folder rule in ANY_JS_TEST, or detecting a node:test import. The doc comments in packages/runtime/src/loop/project-checks.ts (about lines 256 and 505) still say test/ folder scripts count.",
+  "W8b-left-14 rest (Try again, Go ahead without, Redo and chat's option line) is in not_done although the item is never cut. Those lines promise nothing false. The Resume path ('It is ready again: ...') has no exact-text UI case. The fake daemon's readyClauseOf models only a running session of the project, not start_by_itself, continuation, quiet hours or stopped.",
+  "W8b-left-22 rest: no exact-text assertion yet on the Overview's Needs you or the Start dialog after the retitle. Both read the same title or the card's facts, so the risk is low. A sibling: the task's reason (runner.ts:3626 writes budgetStopTitle into task.reason) is not retitled, so check whether any screen shows it.",
+  "The fixer ran no bench before or after walks, though the acceptance asks for them. L4i-left-39 cannot be walked on the bench: the stand-in has no line that folds an order into an add. A small task-check-play rule for it would let the session lead see the 'Left out:' line live.",
+  "L4i-left-52 live check: claudeCodeEnv also drops NODE_OPTIONS, NODE_USE_SYSTEM_CA and the host's CLAUDE_CONFIG_DIR. On a machine that trusts a corporate CA through NODE_USE_SYSTEM_CA (not NODE_EXTRA_CA_CERTS), check that the subscription driver still reaches the API.",
+  "The read-back for model-worded tasks is now a question plus up to two more sentences ('It is to: ...', 'Done when: ...; and N more.'). The item asked for this, but voice reads it in full. Watch the length in the session lead's live check (W8b-left-40).",
+  "L4i-left-47, -50, -53 and -57 (middle items) and the cut-line items are in not_done with reasons. That is allowed by the acceptance's 'or in not_done with the evidence'. L4i-left-60's recall part rightly waits for w8-status-read.",
+  "Suggested live_check for the session lead after the fixes: on a project linked to a real GitHub repository, approve a plan with a person task. Read the Inbox card (desktop and phone), answer it, then open Files and the Overview's decision record link. The place the card names must be where the file is."
+ ]
+}

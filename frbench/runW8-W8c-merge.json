@@ -1,0 +1,74 @@
+{
+ "merged": [
+  "fix/w8-status-read (db300bd) as merge commit 9dbee64: no conflicts",
+  "fix/w8-l4-leftovers-chat (c728ab3) as merge commit 79b383b: conflicts resolved, see conflicts_resolved"
+ ],
+ "head_sha": "79b383b27affc57cb59ef3865ec3493f3d401752",
+ "pushed": true,
+ "conflicts_resolved": [
+  "apps/ui/test/fake-daemon.ts: an import conflict. I kept both sides in biome's order: preparedExplain from session/prepared-work (w8-l4-leftovers-chat), then activityOf from sources/repository-activity and the RepositoryRead type (w8-status-read). biome check is clean.",
+  "apps/ui/test/real-daemon.test.ts: both areas appended describe blocks at the end of the file (append-only test file). I kept both whole: the w8-status-read blocks ('the take-over's activity reads the status issue (W8-read-9)' and 'a take-over's status before its marker is merged (W8b-left-8)'), then 'w8-l4-leftovers-chat, wave 8'. The only change was adding the closing '});' between them.",
+  "docs/maintainers/apps.md, docs/maintainers/runtime.md, docs/user-guide.md: each area appended its own section at the same place. I kept both sections whole, w8-status-read first and then w8-l4-leftovers-chat (the merge order), with no wording changed.",
+  "git grep -n '^<<<<<<< ' finds nothing after the merges."
+ ],
+ "integration_fixes": [],
+ "validation": [
+  {
+   "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check",
+   "result": "exit 0. Lint: 40 warnings and 1 info, no errors. Path lint ok (1654 files). Typecheck ok. Unit tests: 573 files, 6459 passed, 7 skipped. docs-check ok (74 files) against origin/claude/nifty-knuth-f9udt0. Link check ok (215 files). Secret scan clean (2318 files)."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "exit 0: 5 files passed, 7 skipped; 30 tests passed, 83 skipped (Postgres and Docker cases, as expected)"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "exit 0: 13 files; 25 tests passed, 1 skipped"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm --filter @forerunner/live test",
+   "result": "exit 0: 11 files passed, 4 skipped; 63 tests passed, 17 skipped. FORERUNNER_LIVE was not set, so no live model calls were made."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+   "result": "exit 0: Failures: None. This includes the new record-014..017 and record-107/108 cases."
+  },
+  {
+   "command": "env -u FORERUNNER_ANTHROPIC_API_KEY -u FORERUNNER_TEST_GITHUB_TOKEN HOME=<empty dir> FORCE_COLOR=1 flock /tmp/frbench/heavy.lock pnpm test",
+   "result": "exit 0: 573 files, 6459 passed, 7 skipped (run as CI runs it: colour on, no git identity)"
+  },
+  {
+   "command": "cd apps/ui && env -u FORERUNNER_ANTHROPIC_API_KEY -u FORERUNNER_TEST_GITHUB_TOKEN HOME=<empty dir> FORCE_COLOR=1 flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+   "result": "exit 0: 108 files, 1631 tests passed"
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+   "result": "exit 0: 40 passed (1.3m). The local config is excluded from git (.git/info/exclude) and not committed."
+  },
+  {
+   "command": "cargo fmt --check / clippy / test in apps/desktop/src-tauri",
+   "result": "not run: neither area touched apps/desktop (git diff 5a2e43f..HEAD -- apps/desktop is empty)"
+  },
+  {
+   "command": "git grep -n '^<<<<<<< '",
+   "result": "nothing"
+  },
+  {
+   "command": "for c in $(git rev-list origin/claude/nifty-knuth-f9udt0..HEAD); do git cat-file commit $c | grep -q '^gpgsig' || echo unsigned $c; done",
+   "result": "printed nothing: all 33 commits are signed, including both merge commits"
+  },
+  {
+   "command": "git push -u origin claude/nifty-knuth-f9udt0",
+   "result": "5a2e43f..79b383b pushed (fast-forward) on the first try"
+  }
+ ],
+ "smoke": "Ran node scripts/bench/start.mjs --name merge-w36 --daemon-port 49370 --ui-port 2970 --fresh (provider bench, the live keys unset), then node scripts/bench/journeys/smoke.cjs merge-w36. Result: 25/25 checks passed, 0 findings, 0 recorded problems. Model calls: intake 1, specialist 9, critic 6, chat 1, USD 0.000. The journey script needed no change. I then ran node scripts/bench/stop.mjs --name merge-w36 --clean: no process left and the home was removed. The result is kept at /tmp/frbench/merge-w36/steps/smoke-result.json (copied to /tmp/frbench/merge-w36-validation/smoke-result.json). Validation logs are in /tmp/frbench/merge-w36-validation/.",
+ "problems_left": [
+  "Nothing the merge broke is left: every suite is green and no fix was needed after the merge.",
+  "Left open by the areas, as their reports say: w8-status-read fixup not_done. The estimate the person is shown does not count the brief's GitHub sections as an added figure; the session lead decides the mechanism. The session-start read calls readBoard without {wip:true}. Journey step 11 (bob-leaves-paused) and step 5 (bob-plan-leaves-out-ada) stay known.",
+  "Left open by the areas: w8-l4-leftovers-chat not_done. L4i-left-47, -50, -53 and -57 are not reached. The cut-line items L4i-left-38, -40 to -44, -46, -51, -55, -56, -60 and -63, and W8b-left-12, -13 and -16, are not reached either. L4i-left-60's recall part depended on w8-status-read's 'status' kind, which is now merged. Recall's golden set was not re-run against the 'status' kind as the sub-run note asks: chat-recall.test.ts passes in the merged unit suite, but there is no new golden-set case for it.",
+  "The new problems both areas named stay open. The widened ignore_previous injection rule (your/these/those/its) may flag benign phrasing on every channel. A Waiting for Merge line holds its files for 14 days, though the decisions name only Working on now (60 min) and Paused (14 days). The Overview's 'Decision record: Project decisions' link opens the Docs tab, which has no row for a dated record. decision-views.ts was changed by w8-l4-leftovers-chat although no wave-8 area owns it; the session lead should confirm that.",
+  "The session lead still owes these live checks: the check_in_the_app steps in both reports (real GitHub with two accounts for W8-read-1 to -9 and W8b-left-3 to -8; L4i-left-52 with real Claude Code behind the proxy and CA on both drivers; W8b-left-11 with a real model wording a task in chat).",
+  "FORERUNNER_ANTHROPIC_API_KEY and FORERUNNER_TEST_GITHUB_TOKEN are set in this environment. No repository code reads them. The pnpm check, integration, e2e, live dry-run and injection runs inherited them, but FORERUNNER_LIVE was unset, so no live call was made. The CI-like unit run, the UI vitest run and the bench ran with both keys unset."
+ ]
+}

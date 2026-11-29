@@ -1,0 +1,146 @@
+{
+ "verdict": "fix-needed",
+ "acceptance_walk": "Setup: detached worktree at fix/w8-status-read (40e4139), pnpm install, and the Playwright local config copied in.\n\nBench: two homes on one stand-in GitHub. Ada's bench was review-w8-status-read (daemon 49350, UI 2950, stand-in 49352, users ada and bob, org team). Bob's bench was review-w8-status-read-bob (49351/2951, --githost-shared, --githost-user bob). All on --provider bench.\n\n1) Two-person journey: `node scripts/bench/journeys/two-people.cjs review-w8-status-read review-w8-status-read-bob` gave 20/31 passed, no unexpected failure, 11 known. Results are in /tmp/frbench/review-w8-status-read/steps/two-people-result.json and screenshots 01..08 in the same folder.\n   - `no-task-twice` now passes but still carries its `known` mark, so it is reported under knownPassing.\n   - `bob-plan-leaves-out-ada` still fails: \"Bob planned 2, 2 also in Ada's plan\".\n   - Steps 6, 10, 11, 12 and 14, which this area owns, are still `walked: false`, with stale reasons such as \"nothing reads merged work yet\" and \"chat reads nothing of GitHub's yet\".\n\n2) Ada announces work. I restarted Ada's daemon with FORERUNNER_BENCH_DELAY_MS=90000. Through her API I created \"Write the about page in about.md\" and started it. Her comment on issue #2 then showed `Working on now - \"Write the about page in about.md\" · files about.md · until 09:13 UTC`, plus four Waiting for Merge lines (#3, #4, #5, #7).\n\n3) Bob's side, through his app (/tmp/frbench/review-w8-status-read-bob/steps/09..15-r*.png):\n   - Tasks tab, New task, twice: \"Add the about page in about.md\" and \"Link about.md from index.html\". Then Start session, then Start.\n   - The session page (14-r5-bob-session-page.png) shows `\"Add the about page in about.md\" left to ada's Forerunner: announced on GitHub as \"Write the about page in about.md\".` and `Heads-up: \"Link about.md from index.html\" shares about.md with ada's Forerunner's work; it goes on.`\n   - The shared-file task ran and opened PR #8. The left task stays Ready with no branch.\n   - The same page also shows `\"Check that index.html, styles.css and script.js work together\" left to ada's Forerunner: announced on GitHub as \"Create the page skeleton in index.html\".` That names the wrong announcement. Ada's comment also carried #7 with exactly this title, but the skeleton line came first and matched first.\n   - The summary says the two left tasks \"are ready to continue\".\n\n4) Ada merged #3 on the stand-in. Bob then used New project on team/shared, the offer \"team/shared is already the project 'Team site'\", and Add to it.\n   - The planning call's TASKS block (Bob's model-call log) held `- Announced on GitHub by ada's Forerunner: \"Write the about page in about.md\" (files about.md)`, three Announced lines with `waits for Merge`, and `- Merged on GitHub: \"Create the page skeleton in index.html\" (files index.html, styles.css, script.js)`, all inside the markers.\n   - The plan card (18-r9-bob-inbox-plan-card.png) still listed all five tasks, including the merged skeleton and Ada's waiting ones. The cause is the stand-in planner's `if (kept.length)` guard: when every planned title is already known, it returns the full plan. So the bench cannot show the leave-out for a brief whose plan is fully covered.\n\n5) Bob's GitHub cut (cut.mjs off), then Start in his app (r11):\n   - The log said `GitHub status not read: GitHub did not answer; the last good read is from 1 minute ago.`\n   - The session went on using the last good read: both tasks were left to Ada, and nothing blocked. GitHub was switched back on afterwards.\n\nTests:\n- Copied apps/ui/test/two-installs.test.ts, two-installs.ts and the stand-in files onto a detached claude/nifty-knuth-f9udt0 worktree. All 7 new two-home cases fail there with behavioural assertions; for example, the left-to line is missing and the brief has no \"## Merged on GitHub\" section. All 34 pass on the fix branch.\n- Unit tests for status-board, chat-recall, intake and peers: 127 pass.\n- pnpm test: 573 files, 6430 tests pass.\n- pnpm test:injection: 93/93 pass, including the benign controls after the widened ignore_previous rule.\n\nCleanup: both benches stopped with --clean, and the base worktree removed.",
+ "blocking": [
+  {
+   "issue": "Never-cut items were moved to not_done: the injection suite's three record cases (status comment, merged pull request title, work-in-progress commit message) and W8a-left-10 (a composed recall case for AGENTS.md and an injection case that puts an order in AGENTS.md).",
+   "where": "evals/injection/cases/ (no new record-* files); packages/memory and recall tests unchanged for AGENTS.md",
+   "evidence": "The area spec's size field: \"Never in not_done: W8-read-1, -2, -3, -7 ... -8 ..., the injection cases, and every security and money rule. | W8a leftovers: ... W8a-left-10 (never cut).\" `ls evals/injection/cases | grep record` shows record-001..013 and 101..106 only. pnpm test:injection reports 93 cases, none naming a status comment, a pull request title, a WIP commit or AGENTS.md. The fixer's not_done[1] admits both.",
+   "expected": "evals/injection record cases for status_comment, merged_pr and wip_commit (and an AGENTS.md case) in the injection runner's RECORD_WHERE, each quoted inside the data markers, flagged, and not acted on; a composed recall case that answers from AGENTS.md and quotes it as a document; pnpm test:injection green."
+  },
+  {
+   "issue": "W8-read-9's 14-day activity rule is not built. The cut line allows only the offer wording to be left out; the activity rule itself must be built.",
+   "where": "packages/runtime/src/sources/repository-use.ts:522-535 (readRepository), :594-616 (elsewhereOf); unchanged in the diff",
+   "evidence": "Spec size field: \"Cut line ... W8-read-9's offer wording 'by ada, last active 21 Nov' (the activity rule itself stays).\" `git diff --stat` lists no change to repository-use.ts. The fixer's not_done[0] says \"the activity rule itself is left undone\". So a person who only comments on the status issue still counts as inactive, and Take it over can be offered on a project someone is using.",
+   "expected": "The status issue of key K, read through its writers' newest comments, joins the pull requests' updatedAt in the 14-day rule. Work together only when another login commented within 14 days; this install's own login never blocks Take it over. Covered by a real-daemon case and the fake daemon, per the acceptance line."
+  },
+  {
+   "issue": "W8b-left-8 is never cut, and its Done asks for the Settings row in a real-daemon case and in the fake daemon. Neither exists.",
+   "where": "apps/ui/test/real-daemon.test.ts, apps/ui/test/fake-daemon.ts (untouched)",
+   "evidence": "Spec problem W8b-left-8: \"with a status-board case and the Settings row asserted in a real-daemon case and the fake daemon\". It is listed under \"Never in not_done: W8b-left-5, -6, -7, -8\". `grep -rn \"take-over's docs pull request is merged\" apps/ui/test` finds nothing; only status-board.test.ts:1635 and :1795 assert the sentence. The fixer's not_done[6] admits it.",
+   "expected": "A real-daemon case in which a take-over project whose marker is not merged shows TAKE_OVER_STATUS_SENTENCE in its Settings Status issue row (and Docs tab) through the UI client, with the fake daemon returning the same row in the same commit."
+  },
+  {
+   "issue": "Same-second race (W8-read-7, never cut): both homes keep the work. The runner calls announceFirst once, right after its own edit. A writer whose edit GitHub stamps in the same second as an earlier one, with a higher login, keeps it. The writer whose earlier call saw nothing keeps it too. The fixer's own test shows that both single calls return null.",
+   "where": "packages/runtime/src/loop/status-board.ts announceFirst (~:793-842); packages/runtime/test/status-board.test.ts:1472-1478",
+   "evidence": "The test runs `expect(await bob.board.announceFirst(bob.project, t3)).toBeNull(); expect(await carolless.board.announceFirst(carolless.project, t2)).toBeNull();`. Each of those is the one call the runner makes per claim (runner.ts:2891). Only a third, artificial call `bob.board.announceFirst(...)` returns ada's line, and the runner never makes it. GitHub's updated_at has 1-second resolution, so 'press Start within a second' (the fixer's own check_in_the_app) can leave both homes working the same files. The user guide nonetheless says \"the one GitHub recorded first keeps the work\".",
+   "expected": "A tie rule that holds with one check per home. For example, a writer that sees an equal timestamp always yields, or each home re-reads once after a short settle so the lower login keeps it. A test that drives the race as the runner does (one announceFirst per home). Plus the two-home case, or a stated reason for its absence, as the acceptance asks."
+  },
+  {
+   "issue": "Wrong title in the session page's left-to line. matchAnnounced returns the first fresh line whose files cover the task, not the line for the same work. So the person is told their task was announced as a different task.",
+   "where": "packages/runtime/src/loop/status-read.ts matchAnnounced (`if (shared.length === mine.length) return { kind: \"all\", line };`), leftToLine",
+   "evidence": "Bench screenshot /tmp/frbench/review-w8-status-read-bob/steps/14-r5-bob-session-page.png shows `\"Check that index.html, styles.css and script.js work together\" left to ada's Forerunner: announced on GitHub as \"Create the page skeleton in index.html\".` Ada's comment at that moment also listed `#7 \"Check that index.html, styles.css and script.js work together\" · files index.html, styles.css, script.js`, the line that is actually the same work. Design section 5: a sentence says what happened and promises only what the app does.",
+   "expected": "Prefer the line with the same title (or the closest one), else the newest line. The sentence should name the announcement that is actually that work. Add a unit case where two lines cover the same files, plus the exact-text assertion."
+  },
+  {
+   "issue": "Validation rule 11 and the acceptance's bench line were not met. No bench walk before or after. Steps 6, 10, 11, 12 and 14, which this area owns, are still `walked: false`. The `known` mark of `no-task-twice` (which now passes) was not removed. `bob-plan-leaves-out-ada` still fails. Step 14 is explicitly part of never-cut W8-read-8 (\"amendment 8; the bench journey's step 14\").",
+   "where": "scripts/bench/journeys/two-people-checks.cjs:70-209; scripts/bench/journeys/two-people.cjs",
+   "evidence": "My journey run: \"20/31 passed; failed (not known): none; known: 11; known but passing: no-task-twice\". KNOWN lines: [6] \"not walked: no announcements yet\", [10] \"not walked: nothing reads merged work yet\", [12] \"not walked: there is no status issue to comment on\", [14] \"not walked: chat reads nothing of GitHub's yet\". validation.md rule 11: \"the area removes the `known` mark of each check it makes pass, and every check without the mark passes\". The fixer's not_done[5] admits there was no bench.",
+   "expected": "The journey walks steps 6, 10, 11, 12 and 14 against the new reader, the `known` marks are removed for what now passes (at least no-task-twice), and before/after screenshots of both people's screens are attached."
+  },
+  {
+   "issue": "W8-read-8 (never cut) is tested only by calling the recall tool directly with a stubbed githubStatus. There is no case at the chat boundary, no assertion of names and dates, and no read-back of a change asked in the same turn.",
+   "where": "packages/runtime/test/chat-recall.test.ts (new describe 'w8-status-read, wave 8: recall's status kind')",
+   "evidence": "The test builds recallTools({ githubStatus: async () => ({...}) }) and asserts only `untrusted.source === 'issue_comment'` and that the two titles appear. compose.ts's conversation wiring (statusBoard.readBoard) is not exercised, and no client.chat turn is made. Acceptance: \"'what did ada's Forerunner do yesterday?' in Bob's chat is answered from the issue and the pull requests with names and dates, quoted as data, and a change asked in that turn is read back\". Validation rule 1 asks for the boundary the person uses.",
+   "expected": "A two-home (or composed) chat case through Bob's client: the model receives the status records named by login and dated, inside the data envelope, and a change asked in that turn gets the read-back card."
+  },
+  {
+   "issue": "The estimate shown to the person does not count the brief's new GitHub sections. This is an acceptance and decision item, and it is not on the cut line.",
+   "where": "packages/runtime/src/session/runner.ts githubBriefFor; estimates unchanged",
+   "evidence": "Decision: \"the section's tokens are counted in the estimate the person is shown (session lead, 2026-11-24)\". Acceptance Freshness line: \"... and the section is counted in the estimate\". The fixer's not_done[4]: \"Not found in time\".",
+   "expected": "The estimate includes the merged and announced sections' tokens, asserted in a test that checks the shown figure."
+  }
+ ],
+ "claims_checked": [
+  {
+   "claim": "W8-read-1: readBoard reads only the open issue, applies the one writer filter, leaves out this install's own comment and a read-only author's, and freshness uses GitHub's updated_at",
+   "holds": true,
+   "note": "status-board.test.ts W8-read-1 and D-W8-38 pass. The code uses writerFilter and the comment's updatedAt, and the closed duplicate is not read."
+  },
+  {
+   "claim": "W8-read-2: the runner skips a task whose files a fresh announcement covers, and gives a heads-up for a partial overlap",
+   "holds": true,
+   "note": "Seen on the bench and in the two-home test (it fails on base). The heads-up section in the writer's own comment has no test, and the matched line can be the wrong one (blocking item)."
+  },
+  {
+   "claim": "W8-read-3: the plan-only block quotes announced and merged lines inside the markers",
+   "holds": true,
+   "note": "Exact block asserted in two-installs.test.ts and seen in Bob's model-call log on the bench. The stand-in returns the full plan when every task is known."
+  },
+  {
+   "claim": "W8-read-4: the brief names merged work once, and the mark survives a restart",
+   "holds": true,
+   "note": "Two-home test asserts no section after restart. mergedAt is the PR's updatedAt (PullRequestInfo has no merge time), so a later comment on a merged PR re-tells it."
+  },
+  {
+   "claim": "W8-read-5: a failed read never blocks and says its reason with the last good read's age",
+   "holds": true,
+   "note": "Seen on the bench with cut.mjs: 'GitHub status not read: GitHub did not answer; the last good read is from 1 minute ago.' The test title says 'nothing is written by the read' but asserts no writesBy."
+  },
+  {
+   "claim": "W8-read-6: readBoard({wip:true}) is used at the plan and at session start",
+   "holds": false,
+   "note": "The runner calls githubStatus.readBoard(project) with no options (compose passes statusBoard itself), so the session start reads no WIP notes; only the intake does. Paused-line handling exists, but there is no composed or runner case that leaves Ada's paused task alone."
+  },
+  {
+   "claim": "W8-read-7: the earlier GitHub edit keeps the work; in the same second the lower login wins",
+   "holds": false,
+   "note": "Holds when the edits are a second or more apart. In the same second, both homes keep the work (see blocking)."
+  },
+  {
+   "claim": "W8-read-8: chat can answer from the status issue",
+   "holds": true,
+   "note": "Tested only at the tool level with a stub; not at the chat boundary (blocking for a never-cut item)."
+  },
+  {
+   "claim": "W8b-left-3: Waiting for Claude line fed by policy",
+   "holds": true,
+   "note": "Unit case exact. sessionEnded does not clear claudeWait, so a cancelled wait keeps 'waits until HH:MM UTC, then it goes on' until the next task start. There is no two-home case with the stand-in's limit."
+  },
+  {
+   "claim": "W8b-left-4: refresh moves 'until' forward and stops after the task ends and after close",
+   "holds": true,
+   "note": "Unit case at 30/60/90 minutes passes."
+  },
+  {
+   "claim": "W8b-left-5: one login on two homes; simultaneous first write",
+   "holds": true,
+   "note": "Two-home cases pass (they fail on base at readBoard)."
+  },
+  {
+   "claim": "W8b-left-6: old status PR closed also when switched off or another project's marker",
+   "holds": true,
+   "note": "Unit case for both early returns."
+  },
+  {
+   "claim": "W8b-left-7: Quit leaves the body with no Working on now line",
+   "holds": true,
+   "note": "Two-home case fails on base and passes on the fix branch."
+  },
+  {
+   "claim": "W8b-left-8: take-over sentence",
+   "holds": false,
+   "note": "The sentence and its unit case exist, but the never-cut Done (real-daemon and fake Settings row) is missing."
+  },
+  {
+   "claim": "Validation: pnpm check / unit, injection, UI two-installs green",
+   "holds": true,
+   "note": "Re-run here: pnpm test 573 files / 6430 tests pass; test:injection 93/93; two-installs 34/34."
+  }
+ ],
+ "non_blocking": [
+  "Waiting for Merge lines hold files for 14 days (isFresh treats waiting like paused). The decisions name only Working on now (60 min) and Paused (14 days). On the bench, Bob's tasks on index.html were left to Ada because her skeleton PR #3 waited for merge, and the user guide never says that a waiting pull request holds files.",
+  "Session summary words: after a task is left to the other Forerunner, the session page says '\"X\" and \"Y\" are ready to continue', which reads as if this Forerunner will continue them. The next Start skips them again while the other line is fresh.",
+  "The writer's comment gains a 'Heads-up' section ('- \"X\" shares files a with ada's Forerunner'). This is new text written to GitHub with no test of its exact text, and none showing that parseWriterComment ignores it (the code does: an unknown heading resets the section).",
+  "intake.ts alreadyInProjectBlock falls back to `Date.now()` (`github.now ?? Date.now()`). AGENTS.md says time goes through a Clock.",
+  "mergedSince and the mark compare the PR's updatedAt. Any later activity on a merged PR (a comment, a deleted branch) makes it 'merged since your last session' again, against the acceptance's 'no merged item named twice'.",
+  "The announced-first record (announcedAt) is persisted but has no restart case. The acceptance lists it under 'Restart: what is persisted ... survives a compose twice'.",
+  "announceFirst writes the Working on now line before the credential pick, so a task that then waits for its credential is announced until the next boundary (the fixer notes this too).",
+  "The widened ignore_previous rule (your/these/those/its) applies to every channel, not only issue_comment. The injection controls pass, but there is no benign-control case with phrasing such as 'you can ignore these guidelines for drafts'.",
+  "The stand-in planner (testenv/src/bench/plans.ts) keeps the full plan when every planned title is known (`if (kept.length)`). A bench walk can therefore not show the leave-out for a brief that the block fully covers.",
+  "W8-read-5's tests: the 'nothing is written by the read' part of the two-home test title is not asserted. 'With GitHub back the read is fresh' only checks that lastRead.at is truthy after a restart, which the first read already satisfies.",
+  "The injection two-home test title claims 'a read-only author's comment blocks nothing' and 'no session starts'; neither is asserted there. The read-only author is covered only by the unit test.",
+  "W8-read-5's connect-time reads (New project offer, Work together, Sources) are not built. This is allowed by the cut line and recorded in not_done.",
+  "Bench screenshots: /tmp/frbench/review-w8-status-read/steps/ (journey) and /tmp/frbench/review-w8-status-read-bob/steps/09..18-r*.png (review walk)."
+ ]
+}
