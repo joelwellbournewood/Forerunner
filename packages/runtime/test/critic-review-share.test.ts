@@ -136,6 +136,15 @@ describe("w8-l4-leftovers, wave 8: a critic review that meets the subscription's
     });
     expect(session?.spent_usd_micro ?? 0).toBeGreaterThanOrEqual(total);
     expect(w.sdkCalls.filter((c) => !c.provider)).toHaveLength(1);
+    // w8-l4-leftovers-chat (W8b-left-9 (b)): and on the person's spend line, GET /costs, the
+    // task's row counts the review on the key with the work (one figure for the task).
+    const costs = (
+      await req<{ byTask: { key: string; cost: { usdMicro: number } }[] }>(
+        `/costs?projectId=${project.id}`,
+      )
+    ).body;
+    const row = costs.byTask.find((b) => b.key === task.id);
+    expect(row?.cost.usdMicro).toBe(total);
     await settleSessions(rt);
     await rt.close();
   }, 90_000);

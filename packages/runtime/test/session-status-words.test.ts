@@ -157,6 +157,20 @@ describe("w8-l4-leftovers, wave 8: no 'budget used' sentence while room is left 
       'Left for next time: "About page" (about CHF 0.43); this session\'s CHF 5.00 was used.',
     );
   });
+
+  // w8-l4-leftovers-chat (W8b-left-9 (c)): a session that completed with room left goes through
+  // the same condition: no 'was used' while room is left, and 'was used' once less than a
+  // centime of its work budget is left.
+  it("a session that completed with room left never says the budget was used; one with less than a centime left does", () => {
+    const roomy = sessionResultLines(facts("completed", 3_700_000)).join("\n");
+    expect(roomy).toContain(
+      'Left for next time: "About page" (about CHF 0.43); it did not fit this session\'s work budget after the tasks before it.',
+    );
+    expect(roomy).not.toMatch(/was used/);
+    expect(sessionResultLines(facts("completed", 4_000)).join("\n")).toContain(
+      'Left for next time: "About page" (about CHF 0.43); this session\'s CHF 5.00 was used.',
+    );
+  });
 });
 
 describe("w8-l4-leftovers, wave 8: one wording for a task whose review waits (L4i-left-31)", () => {
