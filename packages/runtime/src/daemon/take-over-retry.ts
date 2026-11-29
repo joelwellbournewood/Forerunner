@@ -43,6 +43,13 @@ export interface TakeOverRetryDeps {
    * `RepositoryUse.locatorOf`), or null when it has none on GitHub.
    */
   locatorOf(project: ProjectRow): string | null;
+  /**
+   * w8-shared-repo (W8a-left-23): a take-over made with a brief whose plan's docs pull request
+   * could not be opened gets that pull request again, unchanged (`IntakeService.retryDocsPull
+   * Request`: the drafted doc set and the dated decision record), never the template scaffold;
+   * null when the project has no such plan. Absent: the scaffold, as before.
+   */
+  retryIntake?(project: ProjectRow): Promise<{ prUrl?: string | null; error?: string } | null>;
 }
 
 const running = new Set<string>();
@@ -95,6 +102,22 @@ export async function retryTakeOverDocs(
       return refused(TAKE_OVER_NOTHING_TO_RETRY);
     }
     const shown = locator ?? project.repos[0]?.trim() ?? "";
+    // W8a-left-23: the plan's own docs pull request first. Before, Try again ran the template
+    // scaffold, and the plan's drafted docs and its decision record stayed in the app only.
+    const intake = deps.retryIntake ? await deps.retryIntake(project).catch(() => null) : null;
+    if (intake) {
+      if (intake.prUrl) {
+        const n = Number(/\/pull\/(\d+)/.exec(intake.prUrl)?.[1]) || null;
+        logger.info("the plan's docs pull request opened on Try again", {
+          projectId: project.id,
+          pr: n,
+        });
+        return { state: "opened", sentence: takeOverRetryOpenedSentence(n), prUrl: intake.prUrl };
+      }
+      return refused(
+        takeOverRetryFailedSentence(shown, retryFailureOf(new Error(intake.error ?? ""))),
+      );
+    }
     let out: DocsScaffoldOutcome;
     try {
       out = await deps.scaffold(project);

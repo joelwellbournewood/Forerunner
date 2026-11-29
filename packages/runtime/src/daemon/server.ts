@@ -1302,6 +1302,13 @@ export function createDaemonApp(
         overviewOf: (p) => rt.repositoryUse.overviewOf(p),
         scaffold: async (p) => rt.docs.scaffoldProject(await rt.store.project.mustGet(p.id)),
         locatorOf: (p) => rt.repositoryUse.locatorOf(p),
+        // w8-shared-repo (W8a-left-23): the plan's own docs pull request, opened again unchanged.
+        retryIntake: async (p) => {
+          const out = await rt.intake.retryDocsPullRequest(p.id);
+          if (!out) return null;
+          if ("error" in out) return { error: out.error };
+          return { prUrl: "prUrl" in out ? (out.prUrl ?? null) : null };
+        },
       },
       project,
     );

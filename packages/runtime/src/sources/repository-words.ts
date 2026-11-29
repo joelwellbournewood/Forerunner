@@ -497,10 +497,12 @@ export type TakeOverRetryFailure = "blocked" | "branches" | "refused" | "unreach
  */
 export function takeOverRetryFailedSentence(locator: string, why: TakeOverRetryFailure): string {
   switch (why) {
+    // W8a-left-12: the other pull request or branch is not this project's (another person's or
+    // another Forerunner's work): the person asks whoever opened it, never closes or deletes it.
     case "blocked":
-      return `The docs pull request still could not be opened: another docs pull request is open on ${locator}; close it on GitHub, then try again.`;
+      return `The docs pull request still could not be opened: the docs pull request open on its branch on ${locator} is not this project's. Ask whoever opened it, then try again.`;
     case "branches":
-      return `The docs pull request still could not be opened: its branches on ${locator} hold another project's docs; delete fr/docs-scaffold on GitHub, then try again.`;
+      return `The docs pull request still could not be opened: every branch it can use on ${locator} holds docs that are not this project's. Ask whoever opened them, then try again.`;
     case "unreachable":
       return "The docs pull request still could not be opened: GitHub did not answer. Try again in a moment.";
     case "refused":

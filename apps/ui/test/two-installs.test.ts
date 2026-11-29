@@ -594,10 +594,30 @@ describe("w8-repo-guide, wave 8: a docs pull request this install did not open i
       await ada.restart();
       expect((await ada.client.project(took.id)).repositoryElsewhere).toMatchObject(line);
       // Try again opens the docs pull request that names the project, and the line goes.
+      // w8-shared-repo (W8a-left-23): it is the plan's own docs pull request, with the drafted
+      // doc set and the plan's dated decision record (before: the template scaffold on
+      // fr/docs-scaffold, and the plan's docs and record stayed in the app only).
       const again = await ada.client.retryTakeOver(took.id);
       expect(again.state, again.sentence).toBe("opened");
       const opened = (await two.pullRequests(oldRepo)).filter((p) => p.state === "open");
-      expect(opened.map((p) => [p.head.ref, p.authorLogin])).toEqual([["fr/docs-scaffold", "ada"]]);
+      expect(opened.map((p) => [p.head.ref.startsWith("fr/intake-"), p.authorLogin])).toEqual([
+        [true, "ada"],
+      ]);
+      expect(opened[0]?.title).toBe('docs: project doc set for "Old site again"');
+      const bare = (await two.memory?.getRepo(oldRepo))?.cloneUrl ?? "";
+      const files = (
+        await run([
+          "git",
+          "--git-dir",
+          bare,
+          "ls-tree",
+          "-r",
+          "--name-only",
+          opened[0]?.head.ref ?? "",
+        ])
+      ).stdout;
+      expect(files).toMatch(/^docs\/decisions\/\d{4}-\d{2}-\d{2}-[a-z0-9-]+\.md$/m);
+      expect(again.prUrl).toBe(opened[0]?.htmlUrl);
       expect((await ada.client.project(took.id)).repositoryElsewhere?.outcome).toBeUndefined();
     } finally {
       removeHomes([work]);

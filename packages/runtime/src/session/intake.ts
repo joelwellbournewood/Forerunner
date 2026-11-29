@@ -1191,6 +1191,48 @@ export class IntakeService {
     return rows.find((r) => keyOf(r) === key) ?? null;
   }
 
+  /**
+   * w8-shared-repo (W8a-left-23): the take-over's Try again on a project whose approved plan's
+   * docs pull request could not be opened: that pull request opened again, unchanged (the plan's
+   * drafted doc set and its dated decision record, the same branch and words), as the approval
+   * opened it, and its outcome recorded as the approval records it. Null when the project's
+   * latest plan card is no applied one whose docs went no further than this computer (the caller
+   * then runs the scaffold as before); never a second docs pull request.
+   */
+  async retryDocsPullRequest(
+    projectId: string,
+  ): Promise<IntakeDocsOutcome | { error: string } | null> {
+    const row = await this.latestFor(projectId);
+    const card = (row?.change_card ?? {}) as JsonObject;
+    if (!row || card.outcome !== "approved" || typeof card.applied_at !== "string") return null;
+    if ((card as { plan_only?: unknown }).plan_only === true) return null;
+    const was = card.docs as { error?: unknown; target?: unknown } | undefined;
+    const failed = !!was && (typeof was.error === "string" || was.target === "workspace");
+    if (!failed) return null;
+    const project = await this.deps.store.project.mustGet(projectId);
+    const repo = repoRefOf(project.repos[0]);
+    const parsed = IntakeProposalBody.safeParse(card.proposal);
+    if (!repo || !parsed.success) return null;
+    let docs: IntakeDocsOutcome | { error: string };
+    try {
+      docs = await this.writeDocsAsPullRequest(project, repo, parsed.data.docs, row.id);
+    } catch (e) {
+      docs = { error: redact(cut(errorMessage(e))) };
+      this.logger.warn("intake docs pull request not opened on Try again", {
+        projectId,
+        error: errorMessage(e),
+      });
+    }
+    if ("target" in docs && docs.target === "repository")
+      await this.deps.docs?.refreshCopy?.(project).catch(() => undefined);
+    await this.recordDocsOutcome(project, docs);
+    const after = await this.deps.store.humanRequest.mustGet(row.id);
+    await this.deps.store.humanRequest.patch(row.id, {
+      change_card: { ...(after.change_card ?? {}), docs: docs as unknown as JsonValue },
+    });
+    return docs;
+  }
+
   /** The latest intake of a project: the request, its outcome, where the docs went. */
   async status(projectId: string): Promise<IntakeStatus> {
     const project = await this.deps.store.project.mustGet(projectId);

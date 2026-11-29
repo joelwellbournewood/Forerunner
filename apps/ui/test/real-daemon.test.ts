@@ -36,7 +36,7 @@ import { createDaemonApp } from "@forerunner/runtime/daemon/server";
 import { planEstimateUsdMicro, reviewPartUsdMicro } from "@forerunner/runtime/estimates/model";
 import { handoverAgentId } from "@forerunner/runtime/jobs/handover";
 import { expireOrphanedCards } from "@forerunner/runtime/loop/answered-cards";
-import { projectWorkspaceDir } from "@forerunner/runtime/loop/docs";
+import { projectWorkspaceDir, scaffoldBranchesOf } from "@forerunner/runtime/loop/docs";
 import { fileLeftOpenRequest, headMovedSentence } from "@forerunner/runtime/loop/merge";
 import { evidenceRootOf, type TryPagesRequest } from "@forerunner/runtime/loop/try-it";
 import type { ModelRequest } from "@forerunner/runtime/provider/types";
@@ -32574,4 +32574,92 @@ describe("w8-shared-repo, wave 8: Work together without push access (W8-repo-1)"
       await rt.close();
     }
   });
+});
+
+describe("w8-shared-repo, wave 8: Try again never tells the person to close or delete another's work (W8a-left-12)", () => {
+  const KITE_ID = "01a1a000-0000-7000-8000-00000000d8a3";
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("POST /projects/:id/take-over/retry: every branch the docs pull request can use on o/kite holds a pull request another account opened: the answer says they are not this project's and to ask whoever opened them; nothing is closed, deleted, pushed or commented", async () => {
+    const work = mkdtempSync(join(tmpdir(), "fr-ui-real-w8d-retry-"));
+    homes.push(work);
+    const home = join(work, "home");
+    mkdirSync(home, { recursive: true });
+    const env = { FORERUNNER_HOME: home };
+    const host = new MemoryGitHost("alice");
+    const identity = { name: "Forerunner", email: "agent@example.test" };
+    const bare = join(work, "kite.git");
+    await run(["git", "init", "--bare", "-b", "main", bare]);
+    const seed = new GitOps({ cwd: join(work, "kite-seed"), identity });
+    await seed.clone(bare);
+    const files = {
+      "README.md": "# kite\n",
+      ".forerunner/project.json": `${JSON.stringify({ schema: 1, project: KITE_ID, name: "Kite club" }, null, 2)}\n`,
+    };
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(join(work, "kite-seed", ...path.split("/").slice(0, -1)), { recursive: true });
+      writeFileSync(join(work, "kite-seed", ...path.split("/")), text);
+    }
+    await seed.commitAll("seed");
+    await seed.push("main");
+    const repo = { owner: "o", name: "kite" };
+    await host.createRepo({ ...repo, private: true, cloneUrl: bare });
+    for (const [path, text] of Object.entries(files))
+      await host.putFile(repo, { path, content: text, message: "seed", branch: "main" });
+    const { rt, client } = await composeWithRolePlayer(
+      {},
+      {
+        gitHost: host,
+        tryIt: false,
+        env,
+        dirs: appDirs({ env }),
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      },
+    );
+    try {
+      // The take-over's docs pull request could not be opened at the press (GitHub refused the
+      // push), so nothing of it is on GitHub.
+      const hook = join(bare, "hooks", "pre-receive");
+      writeFileSync(hook, "#!/bin/sh\necho refused >&2\nexit 1\n", { mode: 0o755 });
+      const name = "Kite flyers";
+      const made = await client.createProject({
+        name,
+        goal: "Fly kites",
+        repos: ["o/kite"],
+        switch: true,
+        takeOver: { projects: [KITE_ID] },
+      });
+      rmSync(hook);
+      expect((await client.project(made.id)).repositoryElsewhere).toMatchObject({
+        outcome: "took_over_no_pull_request",
+      });
+      // Meanwhile Bob opened pull requests on every branch Kite flyers' docs could use (they
+      // name no project: a person's docs, or another Forerunner's that lost its mark).
+      const branches = scaffoldBranchesOf(await rt.store.project.mustGet(made.id));
+      for (const head of branches)
+        await host.openPullRequestAs(repo, "bob", { title: "docs: notes", body: "Notes.", head });
+      const writes = host.writes.length;
+      const answer = await client.retryTakeOver(made.id);
+      expect(answer).toEqual({
+        state: "refused",
+        sentence:
+          "The docs pull request still could not be opened: every branch it can use on o/kite holds docs that are not this project's. Ask whoever opened them, then try again.",
+        prUrl: null,
+      });
+      expect(answer.sentence).not.toMatch(/close|delete/i);
+      // Bob's pull requests are as they were; nothing of this install touched them.
+      expect(
+        (await host.listPullRequests(repo, { state: "all" })).map((p) => [p.authorLogin, p.state]),
+      ).toEqual(branches.map(() => ["bob", "open"]));
+      expect(
+        host.writes
+          .slice(writes)
+          .filter((w) => w.login === "alice" && /PullRequest|comment|review/i.test(w.op)),
+      ).toEqual([]);
+      await settleSessions(rt);
+    } finally {
+      await rt.close();
+    }
+  }, 180_000);
 });
