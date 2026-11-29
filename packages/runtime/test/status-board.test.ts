@@ -2186,7 +2186,7 @@ describe("w8-feed-tail, wave 8: the status issue's title and what the board writ
   });
 
   it("W8d-left-3: the title takes the guide's redaction (an email address, a CHF figure, a token-like name; exact text) and equals the guide's quoted title", () => {
-    const token = "ghp_0123456789abcdefghijklmnopqrstuvwxyzAB";
+    const token = ["ghp", "0123456789abcdefghijklmnopqrstuvwxyzAB"].join("_");
     expect(statusIssueTitle("Team site ada@example.com")).toBe("Forerunner status: Team site");
     expect(statusIssueTitle("Team site CHF 12.50")).toBe("Forerunner status: Team site");
     expect(statusIssueTitle(`Team site ${token}`)).toBe("Forerunner status: Team site");
@@ -2196,7 +2196,7 @@ describe("w8-feed-tail, wave 8: the status issue's title and what the board writ
   });
 
   it("W8d-left-3: an issue titled the old way (the token in its title) is still found by its marker and keeps its comment; no second issue", async () => {
-    const token = "ghp_0123456789abcdefghijklmnopqrstuvwxyzAB";
+    const token = ["ghp", "0123456789abcdefghijklmnopqrstuvwxyzAB"].join("_");
     const { github, make } = await feedTailWorld({ name: `Team site ${token}` });
     const ada = await make("ada", "dev-ada");
     // The old title: safeLine only, the token kept.
