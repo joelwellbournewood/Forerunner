@@ -2485,3 +2485,68 @@ describe("l4-starts-sessions, run L4: the crash Update offers Continue (L4-money
     expect(within(row).queryByTestId("message-continue")).toBeNull();
   });
 });
+
+describe("w8-l4-leftovers-chat, wave 8: a question card for your own task names its decision record and where it is (W8a-left-11, W8a-left-24)", () => {
+  // Bench review of 2026-11-29: the card read 'No specialist works on it: your answers are
+  // written to the project's decision record and the task is done.', with no file and no place,
+  // while only the phone's text named them.
+  const record = "docs/decisions/2026-11-29-project-decisions.md";
+  const personCard = (projectId: string, projectName: string) => ({
+    id: "req_person",
+    projectId,
+    projectName,
+    taskId: "task_1",
+    taskTitle: "Choose the domain",
+    sessionId: null,
+    kind: "decision",
+    why: '"Choose the domain" needs your answers.',
+    steps: ["Which domain should the site use?"],
+    options: ["Cancel the task"],
+    blocking: true,
+    risk: "low" as const,
+    changeCard: {
+      key: `${ANSWER_CARD_KEYS.personQuestionsPrefix}task_1`,
+      task_id: "task_1",
+      task_title: "Choose the domain",
+      questions: ["Which domain should the site use?"],
+      source: "planned",
+      on_answer: "done",
+      context: null,
+      decision_doc: record,
+      applied_at: null,
+    },
+    status: "open",
+    answer: null,
+    createdAt: "2026-11-29T09:00:00.000Z",
+    version: 1,
+  });
+  const bodyOf = async () => {
+    const form = await screen.findByTestId("person-questions");
+    const card = form.closest('[data-testid="request"]') as HTMLElement;
+    return within(card).getByTestId("request-body");
+  };
+
+  it("on a repository project: the record's file, kept in the app on this computer, not in the repository", async () => {
+    const harness = createHarness();
+    const atlas = harness.daemon.state.projects.find((p) => p.id === "proj_atlas");
+    expect(atlas?.repos).toEqual(["org/atlas"]);
+    harness.daemon.state.requests.unshift(personCard("proj_atlas", "Atlas"));
+    renderApp("/inbox", harness);
+    expect(await bodyOf()).toHaveTextContent(
+      `No specialist works on it: your answers are written to the project's decision record (${record}), kept in the app on this computer, not in the repository, and the task is done.`,
+    );
+  });
+
+  it("on a project with its own folder: the record's file, nothing about where else", async () => {
+    const harness = createHarness();
+    const own = harness.daemon.state.projects.find((p) => (p.repos ?? []).length === 0);
+    expect(own).toBeTruthy();
+    harness.daemon.state.requests.unshift(personCard(own?.id ?? "", own?.name ?? ""));
+    renderApp("/inbox", harness);
+    const body = await bodyOf();
+    expect(body).toHaveTextContent(
+      `No specialist works on it: your answers are written to the project's decision record (${record}) and the task is done.`,
+    );
+    expect(body).not.toHaveTextContent("kept in the app");
+  });
+});

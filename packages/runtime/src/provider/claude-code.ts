@@ -7,7 +7,7 @@ import {
   systemClock,
 } from "@forerunner/platform";
 import { z } from "zod";
-import { loadSdkQuery, type QueryLike, scrubEnv } from "../agent/sdk.ts";
+import { claudeCodeEnv, loadSdkQuery, type QueryLike } from "../agent/sdk.ts";
 import { SUBSCRIPTION_TOKEN_PREFIX } from "../setup/validators.ts";
 import { anthropicThinkingOff } from "./anthropic.ts";
 import {
@@ -257,7 +257,8 @@ export class ClaudeCodeProvider implements ModelProvider {
   ): Promise<Record<string, unknown>> {
     mkdirSync(this.opts.cwd, { recursive: true });
     const env: Record<string, string | undefined> = {
-      ...scrubEnv(process.env),
+      // L4i-left-52: only the names a Claude Code run needs (no tools of its own run here).
+      ...claudeCodeEnv(process.env),
       CLAUDE_CODE_OAUTH_TOKEN: token,
       CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(req.max_tokens),
       CLAUDE_AGENT_SDK_CLIENT_APP: this.opts.clientApp ?? "forerunner",

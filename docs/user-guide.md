@@ -2063,3 +2063,26 @@ only from someone with write access and only while GitHub shows its Forerunner w
 read as information: if it reads like an instruction, you get one Update saying so. If GitHub
 cannot be read, the work goes on and the session log says how old the last read is. Chat can tell
 you what the other Forerunner did, from the status issue and the merged pull requests.
+
+### What the agent proposes, your notes, and what a ready task meets (2026-11-29)
+
+- When the agent checks the task list during a session and one of its changes cannot be made
+  (it names a task the project does not have, or it would make a task wait for itself), the
+  session page says which change was left out and why.
+- A note you type with Try again or Continue in the Inbox is kept as yours.
+- When chat adds a task in words you did not say, its question quotes what the task is to do and
+  when it is done, so your Yes covers those words.
+- A question card for a task of yours names the decision record your answers are written to
+  ("docs/decisions/2026-11-29-project-decisions.md"). On a project linked to a repository or to
+  a folder of yours, it also says the record is kept in the app on this computer, not in the
+  repository or the folder you linked: Files shows this computer's copy of the repository (or
+  your folder), which does not hold it. Decisions on the Overview shows your answers and lists
+  the record beside the repository's own records.
+- On the Tasks tab, Try again, Go ahead without, Redo and Reopen say what happens now as Make
+  ready and Resume do ("...; it runs at your next Start.", or "...; it joins the running session
+  if it fits.").
+- On the Tasks tab, Make ready and Resume say what happens now: the running session takes the
+  task if it fits, or your next Start runs it.
+- When the critic checks a JavaScript project with Node's own test runner, it runs the files named
+  as tests (`a.test.js`) and the scripts in a test folder that use `node:test`; a helper there that
+  starts a server is not run, so it no longer holds the check until its time runs out.

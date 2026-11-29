@@ -108,36 +108,42 @@ export async function decisionViews(
   return out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-/** The decision records in the first docs root that has docs/decisions (newest name first). */
+/**
+ * The decision records in the project's docs roots (newest name first, at most 20), the first
+ * root winning on the same name, as the Docs route opens them (`docs-routes.ts` locate).
+ * fixup-w8-l4-leftovers-chat (W8a-left-24): every root, not only the first that has
+ * docs/decisions: a repository project whose copy has decision records of its own keeps the
+ * person's answers in the app's record (the workspace, `writeAnswersToDecisionDoc`), which the
+ * card says is kept in the app on this computer; before, the list showed only the copy's.
+ */
 function decisionRecords(
   roots: readonly string[],
 ): { path: string; title: string; updatedAt: string }[] {
+  const found = new Map<string, string>();
   for (const root of roots) {
     const dir = join(root, fromPosix("docs/decisions"));
     if (!existsSync(dir)) continue;
     let names: string[];
     try {
-      names = readdirSync(dir)
-        .filter((n) => n.endsWith(".md") && n.toLowerCase() !== "readme.md")
-        .sort()
-        .reverse();
+      names = readdirSync(dir).filter((n) => n.endsWith(".md") && n.toLowerCase() !== "readme.md");
     } catch {
       continue;
     }
-    return names.slice(0, 20).map((n) => {
-      const file = join(dir, n);
-      let title = n.replace(/\.md$/, "").replace(/^\d+-/, "").replace(/-/g, " ");
-      let updatedAt = new Date(0).toISOString();
-      try {
-        const head = readFileSync(file, "utf8").slice(0, 2000);
-        const h = /^#\s+(.+)$/m.exec(head);
-        if (h?.[1]) title = h[1].replace(/^\d+\s*[-:.]?\s*/, "").trim();
-        updatedAt = new Date(statSync(file).mtimeMs).toISOString();
-      } catch {
-        // an unreadable record keeps its file name as its title
-      }
-      return { path: `docs/decisions/${n}`, title, updatedAt };
-    });
+    for (const n of names) if (!found.has(n)) found.set(n, dir);
   }
-  return [];
+  const names = [...found.keys()].sort().reverse();
+  return names.slice(0, 20).map((n) => {
+    const file = join(found.get(n) as string, n);
+    let title = n.replace(/\.md$/, "").replace(/^\d+-/, "").replace(/-/g, " ");
+    let updatedAt = new Date(0).toISOString();
+    try {
+      const head = readFileSync(file, "utf8").slice(0, 2000);
+      const h = /^#\s+(.+)$/m.exec(head);
+      if (h?.[1]) title = h[1].replace(/^\d+\s*[-:.]?\s*/, "").trim();
+      updatedAt = new Date(statSync(file).mtimeMs).toISOString();
+    } catch {
+      // an unreadable record keeps its file name as its title
+    }
+    return { path: `docs/decisions/${n}`, title, updatedAt };
+  });
 }

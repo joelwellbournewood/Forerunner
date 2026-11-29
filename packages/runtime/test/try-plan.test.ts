@@ -729,7 +729,7 @@ describe("l3-handoff-checks, run L3", () => {
     expect(untestedFiles(root)).toBeNull();
   });
 
-  it("L3-research-4: the files are named one by one: test/ and __tests__/ scripts too, never a try's samples, node_modules or TypeScript", () => {
+  it("L3-research-4: the files are named one by one (test files only, not a helper beside them), never a try's samples, node_modules or TypeScript", () => {
     const root = folder({
       "src/clamp.js": "module.exports = (x) => x;\n",
       "test/clamp.test.mjs": "import test from 'node:test';\n",
@@ -745,7 +745,7 @@ describe("l3-handoff-checks, run L3", () => {
       "--test",
       "__tests__/b.spec.js",
       "test/clamp.test.mjs",
-      "test/helpers.cjs",
+      // w8-l4-leftovers-chat (W8b-left-15): a helper beside the tests is no test file.
     ]);
     // The TypeScript test is told, with what runs and what does not.
     expect(untestedFiles(root)).toBe(
@@ -851,4 +851,98 @@ describe("l3-handoff-checks, run L3", () => {
     expect(bad).toMatchObject({ result: { name: "node --test", passed: false, required: true } });
     expect("result" in bad ? bad.result.output : "").toMatch(/# fail 1/);
   }, 60_000);
+});
+
+/**
+ * w8-l4-leftovers-chat, wave 8 (W8b-left-15, L4-money-107; run L3's LL-7): a helper beside the
+ * tests (test/server-helper.js, which starts a server and never exits) was handed to `node
+ * --test` as a test file, because any script directly in test/ counted as one. The check hit
+ * its timeout and read as a failing check: the task could not be accepted and each try spent
+ * again. Only `*.test.js` and `*.spec.js` are test files there now; a real test that hangs
+ * still fails.
+ */
+describe("w8-l4-leftovers-chat, wave 8: a helper in test/ is not a test file (W8b-left-15)", () => {
+  it("node --test names only test/a.test.js, not the never-exiting test/server-helper.js", () => {
+    const root = folder({
+      "package.json": '{"scripts":{}}',
+      "test/a.test.js": "",
+      "test/server-helper.js": "require('http').createServer(() => {}).listen(0);",
+    });
+    const node = markerChecks(root).find((m) => m.name === "node --test");
+    expect(node?.candidates[0]?.argv).toEqual(["node", "--test", "test/a.test.js"]);
+    // Nor is the helper told as a test file no check runs.
+    expect(untestedFiles(root)).toBeNull();
+  });
+
+  it("a folder of helpers only has no node --test check", () => {
+    const root = folder({
+      "package.json": '{"scripts":{}}',
+      "test/server-helper.js": "require('http').createServer(() => {}).listen(0);",
+    });
+    expect(markerChecks(root).find((m) => m.name === "node --test")).toBeUndefined();
+  });
+
+  it("the check with a.test.js passes and the helper does not hold it to its timeout; a test that hangs still fails", async () => {
+    const root = folder({
+      "package.json": '{"scripts":{}}',
+      "test/a.test.js":
+        "const { test } = require('node:test'); test('adds', () => { if (1 + 1 !== 2) throw new Error('no'); });",
+      "test/server-helper.js": "require('http').createServer(() => {}).listen(0);",
+    });
+    const node = markerChecks(root).find((m) => m.name === "node --test");
+    const argv = node?.candidates[0]?.argv ?? [];
+    const ok = await run(argv, { cwd: root, timeoutMs: 20_000 });
+    expect(ok.code, ok.stderr).toBe(0);
+    const hang = folder({
+      "package.json": '{"scripts":{}}',
+      "test/hang.test.js":
+        "const { test } = require('node:test'); test('waits', { timeout: 500 }, () => new Promise(() => {}));",
+    });
+    const h = markerChecks(hang).find((m) => m.name === "node --test");
+    const bad = await run(h?.candidates[0]?.argv ?? [], {
+      cwd: hang,
+      timeoutMs: 20_000,
+      allowFailure: true,
+    });
+    expect(bad.code).not.toBe(0);
+  }, 60_000);
+});
+
+describe("w8-l4-leftovers-chat, wave 8: a script in test/ is a test by what it imports (W8b-left-15, the review's probe)", () => {
+  // The review of fix/w8-l4-leftovers-chat: with test/clamp.js (a node:test file named without
+  // ".test") and test/util.ts and no package.json, the base ran test/clamp.js and named
+  // test/util.ts; the first fix ran neither and named neither, so a real test was dropped
+  // without a word. A helper with no test runner in it stays out (W8b-left-15).
+  it("test/clamp.js that requires node:test is run; the never-exiting helper beside it is not", () => {
+    const root = folder({
+      "src/clamp.js": "module.exports = (x) => Math.min(1, Math.max(0, x));\n",
+      "test/clamp.js":
+        "const test = require('node:test');\nconst assert = require('node:assert');\ntest('clamps', () => assert.strictEqual(require('../src/clamp.js')(2), 1));\n",
+      "test/server-helper.js": "require('http').createServer(() => {}).listen(0);\n",
+    });
+    const node = markerChecks(root).find((m) => m.name === "node --test");
+    expect(node?.candidates[0]?.argv).toEqual(["node", "--test", "test/clamp.js"]);
+    expect(untestedFiles(root)).toBeNull();
+  });
+
+  it("an ES module in tests/ that imports node:test is run too; one that imports nothing of a runner is not", () => {
+    const root = folder({
+      "package.json": '{"scripts":{}}',
+      "tests/sum.mjs": "import { test } from 'node:test';\ntest('sums', () => {});\n",
+      "tests/fixtures.mjs": "export const rows = [1, 2, 3];\n",
+    });
+    const node = markerChecks(root).find((m) => m.name === "node --test");
+    expect(node?.candidates[0]?.argv).toEqual(["node", "--test", "tests/sum.mjs"]);
+  });
+
+  it("a TypeScript test in test/ is named as a test no check ran; a TypeScript helper there is not", () => {
+    const root = folder({
+      "test/util.ts": "export const one = 1;\n",
+      "test/clamp.ts": "import { test } from 'node:test';\ntest('clamps', () => {});\n",
+    });
+    expect(markerChecks(root).find((m) => m.name === "node --test")).toBeUndefined();
+    expect(untestedFiles(root)).toBe(
+      "the project has test files (test/clamp.ts) that no check ran: node --test runs only JavaScript files, and there is no package.json with a test script for these",
+    );
+  });
 });

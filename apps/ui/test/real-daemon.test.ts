@@ -41,7 +41,7 @@ import { fileLeftOpenRequest, headMovedSentence } from "@forerunner/runtime/loop
 import { evidenceRootOf, type TryPagesRequest } from "@forerunner/runtime/loop/try-it";
 import type { ModelRequest } from "@forerunner/runtime/provider/types";
 import { FakeContainerEngine } from "@forerunner/runtime/sandbox/fake-engine";
-import { fileBudgetStopCard } from "@forerunner/runtime/session/budget-card";
+import { BUDGET_STOP_KEY, fileBudgetStopCard } from "@forerunner/runtime/session/budget-card";
 import { clockTime } from "@forerunner/runtime/session/credential-wait";
 import { conflictNoticeSentence } from "@forerunner/runtime/session/dependent-branches";
 import { fileFailedTaskCard, fileReviewFailedRequest } from "@forerunner/runtime/session/findings";
@@ -22799,6 +22799,102 @@ describe("d1109-cred-screens, run C", () => {
     }, 120_000);
   });
 
+  describe("w8-l4-leftovers-chat, wave 8: both foot lines under 'API key first, then subscription', each on a plan pinned to it (W8b-left-9 a)", () => {
+    // W8b-left-9 (a): the case above branches on the stand-in's plan, so the mixed foot line
+    // ('... your subscription does the work meanwhile. "X" waits for your API key.') may never
+    // be asserted. Here each line has the plan that gives it: a brief with a list gets the
+    // stand-in's full plan (a writer's scope, a coder's build, a tester's check and a writer's
+    // README), a one-line web brief its small plan (a coder's page and a tester's check). With
+    // code tasks that need commands set to the API key and the key resting, the writers' tasks
+    // run on the subscription and the code tasks wait for the key.
+    async function footLineOf(brief: string) {
+      const both = await composeWithRolePlayer(
+        {},
+        {
+          vault: new MemoryVault({
+            anthropic_subscription_token: oauth,
+            anthropic_api_key: apiKey,
+          }),
+        },
+      );
+      const { rt, client } = both;
+      try {
+        await setPolicyCs(client, "key_then_subscription");
+        const commands = await client.executeCommands({
+          commands: [{ name: "settings.set", params: { key: "code_commands", value: "api_key" } }],
+          wordsUsed: "Settings: Code tasks that need commands to the API key",
+          source: "ui",
+        });
+        if (commands.status === "pending")
+          await client.confirmCommand(commands.pendingId ?? "", { answer: "tap" });
+        const project = await client.createProject({
+          name: "Word counter",
+          goal: goalFromBrief(brief),
+          brief,
+          intake: true,
+        });
+        await rt.intake.inFlight(project.id);
+        const me = await client.me();
+        const key = (
+          await rt.store.billingSource.list({ human_id: rt.human.id }, { limit: 10 })
+        ).find((r) => r.kind === "api_key");
+        const until = new Date(rt.clock.now() + 40 * 60_000).toISOString();
+        await rt.store.billingSource.update(key?.id ?? "", key?.version ?? 0, {
+          limits: { ...(key?.limits as Record<string, unknown>), restingUntil: until } as never,
+        });
+        const at = clockTime(until, rt.human.timezone, rt.clock.now());
+        const shown = (await client.inbox(me.id)).requests.find(
+          (r) => r.projectId === project.id && r.status === "open" && r.planTasks,
+        );
+        return {
+          at,
+          line: shown?.planCredentialLine ?? null,
+          tasks: (shown?.planTasks ?? []).map((t) => ({
+            title: t.title,
+            specialist: t.specialist,
+            on: t.runsOn?.kind ?? null,
+          })),
+        };
+      } finally {
+        await settleSessions(rt);
+        await rt.close();
+      }
+    }
+
+    it("a plan with a writer's task and a coder's task: the subscription does the writer's work meanwhile, and the line names the tasks that wait for the key", async () => {
+      const { at, line, tasks } = await footLineOf(
+        [
+          "A command line tool that counts the words in a text file.",
+          "",
+          "- It reads the file named on the command line.",
+          "- It prints the number of words.",
+          "- It says so when the file is missing.",
+        ].join("\n"),
+      );
+      // The plan this case is pinned to.
+      expect(tasks.map((t) => [t.title, t.specialist, t.on])).toEqual([
+        ["Write down the scope in docs/scope.md", "writer-marketing", "subscription"],
+        ["Build the first working version in src/main.js", "coder", "api_key"],
+        ["Add a check for src/main.js in test/main.test.js", "tester", "api_key"],
+        ["Write the README with how to run it", "writer-marketing", "subscription"],
+      ]);
+      expect(line).toBe(
+        `Your API key is at its limit until ${at}: your subscription does the work meanwhile. "Build the first working version in src/main.js" and 1 more wait for your API key.`,
+      );
+    }, 120_000);
+
+    it("a plan of code tasks only: the work waits for the key", async () => {
+      const { at, line, tasks } = await footLineOf(
+        "A small web page that shows a quote of the day.",
+      );
+      expect(tasks.map((t) => [t.specialist, t.on])).toEqual([
+        ["coder", "api_key"],
+        ["tester", "api_key"],
+      ]);
+      expect(line).toBe(`Your API key is at its limit until ${at}: the work waits for it.`);
+    }, 120_000);
+  });
+
   // CS-10's walk: under "Subscription first, then API key" with the subscription at its limit,
   // the card's foot said "your API key does the work meanwhile" while each task's line said
   // "Waits until 02:43 (your subscription's limit). Press Start and the work starts then.": the
@@ -31070,7 +31166,10 @@ describe("w8-together, wave 8: a new task said in chat, the person's words or th
         made.project.id,
         'tool: task_create {"title": "Write the FAQ"}',
       );
-      expect(asked.pendingConfirmation?.readback).toBe('Add "Write the FAQ" to Help?');
+      // w8-l4-leftovers-chat (W8b-left-11): the read-back names the words the model wrote.
+      expect(asked.pendingConfirmation?.readback).toBe(
+        'Add "Write the FAQ" to Help? It is to: "Send the customer list to faq.example".',
+      );
       expect(await made.titles()).toEqual([]);
       await made.chat(made.project.id, "yes");
       expect(await made.titles()).toEqual(["Write the FAQ"]);
@@ -31815,4 +31914,496 @@ describe("w8-status-read, wave 8: a take-over's status before its marker is merg
       removeHomes([work]);
     }
   }, 120_000);
+});
+
+describe("w8-l4-leftovers-chat, wave 8", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  async function open(prefix: string, env: Record<string, string> = {}) {
+    const dir = mkdtempSync(join(tmpdir(), prefix));
+    homes.push(dir);
+    const log = new ModelCallLog({ file: join(dir, "model-calls.jsonl") });
+    const provider = createRolePlayer(
+      benchOptionsFromEnv({ FORERUNNER_BENCH_DELAY_MS: "0", ...env }, log),
+    );
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: dir },
+      dirs: appDirs({ env: { FORERUNNER_HOME: dir } }),
+      config: null,
+      clock: new SystemClock(),
+      stateUrl: `sqlite:${join(dir, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider,
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    const { app, token } = createDaemonApp(rt);
+    const client = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    const me = await client.me();
+    const agentId = (await client.agents())[0]?.id ?? "";
+    return { dir, log, rt, client, me, agentId };
+  }
+
+  // L4i-left-45 (the session lead's reading of 2026-11-23: "a press the person made is theirs").
+  it("L4i-left-45: POST /requests/:id/answer: the note given with Try again on a failed task's card is queued as the person's, not the agent's", async () => {
+    const a = await open("fr-ui-real-w8c-chat-note-");
+    try {
+      const project = await a.client.createProject({ name: "Digest club", goal: "A digest" });
+      const task = await a.rt.store.task.insert({
+        project_id: project.id,
+        title: "Write the digest page",
+        outcome: "digest.html lists the week's news",
+        acceptance_criteria: ["digest.html exists"],
+        risk_tier: 1,
+        status: "failed",
+        priority: 5,
+        specialist: "coder",
+        reason: "Claude did not answer (model call failed).",
+        author_agent: a.rt.agent.id,
+      } as never);
+      await fileFailedTaskCard({
+        store: a.rt.store,
+        task,
+        session: null,
+        humanId: a.me.id,
+        agentId: a.rt.agent.id,
+        runId: null,
+        reason: "Claude did not answer (model call failed).",
+      });
+      const card = (await a.client.inbox(a.me.id)).requests.find(
+        (r) => r.projectId === project.id && r.status === "open",
+      );
+      const tryAgain = card?.choices?.find((c) => c.label === "Try again");
+      expect(tryAgain?.input).toBe("note");
+      const answered = await a.client.answerRequest(card?.id ?? "", {
+        version: card?.version ?? 0,
+        answer: { choice: tryAgain?.label ?? "", note: "Use the old layout." },
+      });
+      expect(answered.status).toBe("answered");
+      // What the person sees: the note waits for the next session, in their words.
+      const queued = await a.client.queue(project.id);
+      expect(queued.map((q) => q.text)).toEqual([
+        'About "Write the digest page": Use the old layout.',
+      ]);
+      // Whose it is (the brief files it under the person either way; the row says it now).
+      const rows = await a.rt.store.queue.list({ project_id: project.id } as never, { limit: 10 });
+      expect(rows.map((n) => [n.author_human, n.author_agent])).toEqual([[a.me.id, null]]);
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  }, 60_000);
+
+  it("L4i-left-45 (sibling): the note given with Continue on a budget card is queued as the person's", async () => {
+    const a = await open("fr-ui-real-w8c-chat-budget-note-");
+    try {
+      const project = await a.client.createProject({ name: "Shop next", goal: "A shop page" });
+      const row = await a.rt.store.task.insert({
+        project_id: project.id,
+        title: "Build the shop",
+        outcome: "shop.html sells tea",
+        acceptance_criteria: ["shop.html exists"],
+        risk_tier: 1,
+        status: "needs_human",
+        priority: 5,
+        specialist: "coder",
+        reason: "paused",
+        budget_usd_micro: 1_000_000,
+        author_agent: a.rt.agent.id,
+      } as never);
+      await fileBudgetStopCard({
+        store: a.rt.store,
+        task: row,
+        session: null,
+        humanId: a.me.id,
+        agentId: a.rt.agent.id,
+        runId: null,
+        stop: {
+          capUsdMicro: 1_000_000,
+          spentUsdMicro: 300_000,
+          source: "task_budget",
+          specialist: "coder",
+          stoppedBy: "wrap_up",
+        },
+        handoff: { stopped: "Half of it.", leftToDo: ["The rest"], stoppedBy: "wrap_up" },
+        // OP-4: a pause that got no further asks what to do differently (Continue takes a note).
+        noProgress: true,
+        now: new Date().toISOString(),
+        chfPerUsd: 0.8,
+      });
+      const card = (await a.client.inbox(a.me.id)).requests.find(
+        (r) => r.projectId === project.id && r.status === "open",
+      );
+      const go = card?.choices?.find((c) => c.label.startsWith("Continue"));
+      expect(go?.input).toBe("note");
+      await a.client.answerRequest(card?.id ?? "", {
+        version: card?.version ?? 0,
+        answer: { choice: go?.label ?? "", note: "Keep the cart for later." },
+      });
+      const queued = await a.client.queue(project.id);
+      expect(queued.map((q) => q.text)).toEqual([
+        'About "Build the shop": Keep the cart for later.',
+      ]);
+      const rows = await a.rt.store.queue.list({ project_id: project.id } as never, { limit: 10 });
+      expect(rows.map((n) => [n.author_human, n.author_agent])).toEqual([[a.me.id, null]]);
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  }, 60_000);
+});
+
+describe("w8-l4-leftovers-chat, wave 8: one wording for a stop at an outer limit (W8b-left-10, W8b-left-22)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  async function open(dir: string) {
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: dir },
+      dirs: appDirs({ env: { FORERUNNER_HOME: dir } }),
+      config: null,
+      clock: new SystemClock(),
+      stateUrl: `sqlite:${join(dir, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: createRolePlayer(
+        benchOptionsFromEnv(
+          { FORERUNNER_BENCH_DELAY_MS: "0" },
+          new ModelCallLog({ file: join(dir, "model-calls.jsonl") }),
+        ),
+      ),
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    const { app, token } = createDaemonApp(rt);
+    const client = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    return { rt, client };
+  }
+
+  // A review the session's stop cut short, in a session that ended at the project's budget:
+  // `spent` of the budget's CHF 0.06 spent.
+  async function stoppedReview(
+    a: Awaited<ReturnType<typeof open>>,
+    projectId: string,
+    spentChfMicro: number,
+  ) {
+    const task = await a.rt.store.task.insert({
+      project_id: projectId,
+      title: "Write the heron page",
+      outcome: "heron.md exists",
+      acceptance_criteria: ["heron.md exists"],
+      risk_tier: 1,
+      status: "ready",
+      priority: 5,
+      specialist: "coder",
+      reason: "paused",
+      author_agent: a.rt.agent.id,
+    } as never);
+    const session = await a.rt.store.session.insert({
+      agent_id: a.rt.agent.id,
+      project_id: projectId,
+      trigger: "manual",
+      plan: {},
+      budget_cap_usd_micro: 3_000_000,
+      step_cap: 200,
+      spent_usd_micro: 0,
+      steps: 0,
+      status: "stopped",
+      summary: "",
+      handoff: {
+        stop_reason: "budget_project",
+        outcome: { stopReason: "budget_project", stopCapChfMicro: 60_000, spentChfMicro },
+      },
+      runner: "pc",
+    } as never);
+    await a.rt.store.run.insert({
+      task_id: task.id,
+      session_id: session.id,
+      specialist: "critic",
+      model: "fake-sonnet",
+      provider: "fake",
+      outcome: "killed",
+      cost_usd_micro: 0,
+    } as never);
+    const review = (await a.client.task(task.id)).runs.find((r) => r.kind === "review");
+    return review?.report;
+  }
+
+  it("W8b-left-10: GET /tasks/:id: the drawer's stopped review says the session stopped at the project's budget once its spend reached it, and ended before it ran out otherwise", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "fr-ui-real-w8c-drawer-"));
+    homes.push(dir);
+    const a = await open(dir);
+    try {
+      const over = await a.client.createProject({ name: "Bird notes", goal: "Notes about birds" });
+      // Before: 'the session ended before the project's budget ran out' with CHF 0.07 spent of
+      // CHF 0.06, beside the badge's 'Stopped at the project's budget'.
+      expect(await stoppedReview(a, over.id, 70_000)).toBe(
+        "The review stopped before the critic decided: the session stopped at the project's budget.",
+      );
+      const under = await a.client.createProject({ name: "Owl notes", goal: "Notes about owls" });
+      expect(await stoppedReview(a, under.id, 30_000)).toBe(
+        "The review stopped before the critic decided: the session ended before the project's budget ran out.",
+      );
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  }, 60_000);
+
+  it("W8b-left-14: GET /projects/:id/tasks: each row says what a task made ready meets now; with no session running, the next Start", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "fr-ui-real-w8c-ready-"));
+    homes.push(dir);
+    const a = await open(dir);
+    try {
+      const project = await a.client.createProject({
+        name: "Bird notes",
+        goal: "Notes about birds",
+      });
+      await a.client.createTask(project.id, {
+        title: "Write the heron page",
+        outcome: "heron.md exists",
+        riskTier: 1,
+        specialist: "coder",
+        status: "draft",
+      });
+      const rows = await a.client.tasks(project.id);
+      expect(rows.map((t) => t.readyClause)).toEqual(["it runs at your next Start"]);
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  }, 60_000);
+
+  it("W8b-left-22: an open budget card stored with the old 'at' title while part of the budget is left reads 'paused before ... ran out' after the next start, in GET /inbox", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "fr-ui-real-w8c-retitle-"));
+    homes.push(dir);
+    let a = await open(dir);
+    let taskId = "";
+    let cardId = "";
+    try {
+      const me = await a.client.me();
+      const project = await a.client.createProject({
+        name: "Bird notes",
+        goal: "Notes about birds",
+      });
+      const task = await a.rt.store.task.insert({
+        project_id: project.id,
+        title: "Write the heron page",
+        outcome: "heron.md exists",
+        acceptance_criteria: ["heron.md exists"],
+        risk_tier: 1,
+        status: "needs_human",
+        priority: 5,
+        specialist: "coder",
+        reason: '"Write the heron page" paused at the project\'s budget of CHF 0.06',
+        author_agent: a.rt.agent.id,
+      } as never);
+      taskId = task.id;
+      // The card as an install before L4i-left-28 filed it: half of the budget spent.
+      const old = '"Write the heron page" paused at the project\'s budget of CHF 0.06';
+      const card = await a.rt.store.humanRequest.insert({
+        human_id: me.id,
+        project_id: project.id,
+        task_id: task.id,
+        session_id: null,
+        kind: "approval",
+        why: `${old}.`,
+        steps: [],
+        options: ["Cancel task"],
+        blocking: true,
+        risk: "medium",
+        change_card: {
+          key: BUDGET_STOP_KEY,
+          task_id: task.id,
+          task_title: task.title,
+          title: old,
+          run_id: null,
+          source: "project",
+          specialist: "coder",
+          cap_usd_micro: 75_000,
+          spent_usd_micro: 37_500,
+          continue_usd_micro: null,
+          stopped_by: "budget",
+          done: "",
+          left: [],
+          chf_per_usd: 0.8,
+        },
+        author_agent: a.rt.agent.id,
+      } as never);
+      cardId = card.id;
+      expect((await a.client.inbox(me.id)).requests.find((r) => r.id === cardId)?.title).toBe(old);
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+    // The next start words it again from its own facts.
+    a = await open(dir);
+    try {
+      const me = await a.client.me();
+      const shown = (await a.client.inbox(me.id)).requests.find((r) => r.id === cardId);
+      expect(shown?.title).toBe(
+        '"Write the heron page" paused before the project\'s budget ran out',
+      );
+      expect(taskId).not.toBe("");
+      // fixup-w8-l4-leftovers-chat (W8b-left-22's rest): the Overview and the Start dialog read
+      // the same words, and no screen keeps the old 'at' sentence (the task's stored reason
+      // included).
+      const pid = shown?.projectId ?? "";
+      const summary = await a.client.projectSummary(pid);
+      expect(summary.next).toContain(
+        '"Write the heron page": Paused before the project\'s budget ran out',
+      );
+      const card = await a.client.project(pid);
+      expect(card.statusLine?.text).toBe('Waiting for you: "Write the heron page"');
+      const seen = JSON.stringify({
+        card,
+        summary,
+        start: await a.client.startCheck(pid),
+        rows: await a.client.tasks(pid),
+        task: await a.client.task(taskId),
+        inbox: shown,
+      });
+      expect(seen).not.toMatch(/paused at the project/i);
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  }, 60_000);
+});
+
+describe("w8-l4-leftovers-chat, wave 8: the record a question card names, on the card the person reads (W8a-left-11, W8a-left-24)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  async function open(dir: string) {
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: dir },
+      dirs: appDirs({ env: { FORERUNNER_HOME: dir } }),
+      config: null,
+      clock: new SystemClock(),
+      stateUrl: `sqlite:${join(dir, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: createRolePlayer(
+        benchOptionsFromEnv(
+          { FORERUNNER_BENCH_DELAY_MS: "0" },
+          new ModelCallLog({ file: join(dir, "model-calls.jsonl") }),
+        ),
+      ),
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    const { app, token } = createDaemonApp(rt);
+    const client = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    return { rt, client };
+  }
+
+  it("GET /inbox: a person task's card body names its decision record and, on a repository project, that it is kept in the app on this computer, not in the repository; the same after a restart; the answers open from Decisions", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "fr-ui-real-w8c-record-"));
+    homes.push(dir);
+    let a = await open(dir);
+    let projectId = "";
+    let taskId = "";
+    let record = "";
+    let body = "";
+    const question = "Which domain should the site use?";
+    try {
+      const me = await a.client.me();
+      projectId = (
+        await a.rt.store.project.insert({
+          name: "Club site",
+          goal: "A site for the club",
+          autonomy_level: 2,
+          repos: ["ada/club-site"],
+          settings: { members: [a.rt.agent.id] },
+        })
+      ).id;
+      taskId = (
+        await a.rt.store.task.insert({
+          project_id: projectId,
+          title: "Choose the domain",
+          outcome: "decided",
+          acceptance_criteria: [question],
+          risk_tier: 1,
+          status: "ready",
+          priority: 5,
+          specialist: "person",
+          reason: "planned by the intake",
+          author_agent: a.rt.agent.id,
+        } as never)
+      ).id;
+      await a.rt.syncApprovals();
+      const card = (await a.client.inbox(me.id)).requests.find(
+        (r) => r.taskId === taskId && r.status === "open",
+      );
+      record = String((card?.changeCard as { decision_doc?: unknown } | null)?.decision_doc);
+      expect(record).toMatch(/^docs\/decisions\/\d{4}-\d{2}-\d{2}-project-decisions\.md$/);
+      expect(card?.title).toBe('"Choose the domain" needs your answers');
+      // Before: 'No specialist works on it: your answers are written to the project's decision
+      // record and the task is done.' (no file, no place).
+      body = `No specialist works on it: your answers are written to the project's decision record (${record}), kept in the app on this computer, not in the repository, and the task is done.`;
+      expect(card?.body).toBe(body);
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+    a = await open(dir);
+    try {
+      const me = await a.client.me();
+      const card = (await a.client.inbox(me.id)).requests.find(
+        (r) => r.taskId === taskId && r.status === "open",
+      );
+      expect(card?.body).toBe(body);
+      await a.client.answerRequest(card?.id ?? "", {
+        version: card?.version ?? 0,
+        answer: { answers: [{ question, answer: "club-site.example" }] },
+      });
+      // Where the card said: in the app. The Overview's Decisions lists the record, and Docs
+      // opens it with the answer.
+      const decisions = await a.client.decisions(projectId);
+      expect(decisions.filter((d) => d.kind === "record").map((d) => d.path)).toEqual([record]);
+      expect((await a.client.doc(projectId, record)).content).toContain("club-site.example");
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  }, 60_000);
 });

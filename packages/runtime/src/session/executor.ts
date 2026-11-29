@@ -384,6 +384,12 @@ export interface SdkExecutorDeps {
 export interface LoopTaskExecutorDeps {
   store: StateStore;
   clock: Clock;
+  /**
+   * W8a-left-11: the decision record a person task's card names (`decisionRecordForProject` on
+   * the project's workspace, as the approvals sync passes it); `filePersonQuestions` reads where
+   * it is kept from the project (W8a-left-24). Absent: the card names the decisions folder.
+   */
+  decisionRecord?: (projectId: string) => Promise<string>;
   tokens: TokenIssuer;
   driver: LoopAgentDriver;
   provider: ModelProvider;
@@ -923,12 +929,17 @@ export class LoopTaskExecutor implements TaskExecutor {
     // with the human") is never given to a specialist, which cannot ask: its questions go to
     // the Inbox and the task waits for the answers. Nothing runs and nothing is spent.
     if (isPersonTask(task, ctx.item.specialist)) {
+      // w8-l4-leftovers-chat (W8a-left-11): the card names the record its answers go to, as the
+      // approvals sync's card does; before, a session that reached the task first filed a card
+      // that named only the folder.
+      const record = await this.deps.decisionRecord?.(task.project_id).catch(() => null);
       const { request } = await filePersonQuestions(store, {
         task,
         humanId: token.claims.ownerHumanId,
         agentId: session.agent_id,
         sessionId: session.id,
         source: "planned",
+        ...(record ? { decisionRecord: record } : {}),
       });
       return {
         outcome: "needs_human",

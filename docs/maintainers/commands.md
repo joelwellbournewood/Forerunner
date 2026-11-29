@@ -1245,3 +1245,10 @@ l4-money-pause, run L4 (2026-11-22, L4-money-109): `SETTING_SPECS.session_reserv
   and waiting, a restart, the model's note and none, Cancel task still kept) and
   apps/ui/test/real-daemon.test.ts ('l4-chat-final, run L4' > 'fixup-l4-chat-final: POST /chat: ...
   Mark done anyway').
+
+## w8-l4-leftovers-chat (wave 8, 2026-11-29): task.create's read-back names the model's words
+
+When chat or voice adds a task whose words the model wrote (`taskWordsAreModels`), the read-back
+quotes what the person did not say: ' It is to: "<outcome, cut at a whole sentence>".' and
+' Done when: "<criterion>"; ...' (up to three, then 'and N more'), so the person's Yes covers the
+words the task is added with ('Added by you'). The draft clause stays.

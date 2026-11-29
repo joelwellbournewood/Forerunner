@@ -1208,3 +1208,55 @@ describe("l4-chat-carried, run L4: a kept suggestion is not filed again that ses
     expect((await open()).map((r) => r.id)).toEqual([other]);
   });
 });
+
+describe("w8-l4-leftovers-chat, wave 8: a wait folded into an add of the same set is never dropped without a word (L4i-left-39)", () => {
+  it("an order of a new task that names a task the project does not have is refused in words on the session page; the add is made with the waits it had", async () => {
+    const w = await world();
+    const index = await w.add("Write index.html and book.html", 0.2, { priority: 9 });
+    await w.add("Write styles.css and link it from every page", 0.1, { depends_on: [index.id] });
+    w.scripts.set("Write index.html and book.html", {
+      cost: 0.2,
+      report: "Wrote index.html.\nFor the task list: book.html was left undone.",
+    });
+    w.replies.push(
+      JSON.stringify({
+        changes: [
+          {
+            kind: "add",
+            title: "Write book.html",
+            outcome: "book.html has the booking form",
+            acceptanceCriteria: ["book.html exists"],
+            specialist: "coder",
+            after: ["Write index.html and book.html"],
+            why: "The report says book.html was left undone.",
+          },
+          {
+            kind: "order",
+            task: "Write book.html",
+            waitsFor: ["Write index.html and book.html", "Write the menu"],
+            why: "The booking page links the menu.",
+          },
+        ],
+        flagged: [],
+        why: "One page.",
+      }),
+    );
+    const r = await w.start(3);
+    const book = (await w.store.task.forProject(w.seeded.project)).find(
+      (t) => t.title === "Write book.html",
+    );
+    expect(book?.depends_on).toEqual([index.id]);
+    const seen = await w.lines(r);
+    expect(seen.find((l) => l.type === "session.task_checked")?.line).toMatch(
+      /^Checked the task list after "Write index\.html and book\.html": changed 1 task \(/,
+    );
+    // Before: the wait for "Write the menu" was dropped and nothing said so.
+    const row = (await w.store.event.list(r.sessionId)).find(
+      (e) => e.type === "session.task_check_left_out",
+    );
+    if (!row) throw new Error("no left-out line");
+    expect(eventView(row, 1).text).toBe(
+      'Left out: the order of "Write book.html": "Write the menu" is no task of Quote page.',
+    );
+  });
+});

@@ -318,3 +318,29 @@ describe("ProcessSandbox", () => {
     }
   });
 });
+
+/**
+ * w8-l4-leftovers-chat, wave 8 (L4i-left-52): the Claude Code drivers' allow-list is theirs
+ * only; the project's checks in the process sandbox still see their toolchain (scrubEnv alone).
+ */
+describe("w8-l4-leftovers-chat, wave 8: a project check in the process sandbox keeps its toolchain (L4i-left-52)", () => {
+  it("JAVA_HOME and PATH reach a command run in the process sandbox", async () => {
+    const worktree = await realpath(await mkdtemp(join(tmpdir(), "fr-psb-w8c-")));
+    const sb = await ProcessSandbox.create({
+      worktree,
+      limits: { timeoutMs: 20_000 },
+      network: { mode: "none" },
+      baseEnv: { PATH: process.env.PATH, JAVA_HOME: "/opt/jdk", CLAUDE_FOO: "1" },
+    });
+    try {
+      const r = await sb.run([NODE, "-e", "console.log(JSON.stringify(process.env))"]);
+      expect(r.code).toBe(0);
+      const env = JSON.parse(r.stdout) as Record<string, string>;
+      expect(env.JAVA_HOME).toBe("/opt/jdk");
+      expect(env.PATH).toBe(process.env.PATH);
+    } finally {
+      await sb.destroy();
+      await rm(worktree, { recursive: true, force: true });
+    }
+  });
+});

@@ -577,6 +577,13 @@ export const TaskView = z.object({
    * (the person's own moves, the plan's, the runner's) and from an older daemon.
    */
   agentChange: z.string().optional(),
+  /**
+   * w8-l4-leftovers-chat (W8b-left-14): what a task made ready now meets, as the Inbox's options
+   * say it (`preparedExplain` on the project's prepared context): "it joins the running session
+   * if it fits", "it runs at your next Start", ... The Tasks row's Make ready and Resume end with
+   * it. Absent from an older daemon (the row then keeps its fixed line).
+   */
+  readyClause: z.string().optional(),
 });
 export type TaskView = z.infer<typeof TaskView>;
 

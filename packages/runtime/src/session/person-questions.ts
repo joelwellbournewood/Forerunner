@@ -1,7 +1,15 @@
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { GitOps } from "@forerunner/capabilities/githost/git";
-import { type Clock, errorMessage, join, log, relative, toPosix } from "@forerunner/platform";
+import {
+  type Clock,
+  errorMessage,
+  isAbsolute,
+  join,
+  log,
+  relative,
+  toPosix,
+} from "@forerunner/platform";
 import type {
   HumanRequestRow,
   JsonObject,
@@ -21,6 +29,12 @@ import {
 } from "../wiring/request-answers.ts";
 import { answerApplied, markAnswer } from "./answer-mark.ts";
 import type { PreparePort } from "./prepared-work.ts";
+import {
+  DECISION_DOC_DIR,
+  namedDecisionRecord,
+  type RecordPlace,
+  recordWords,
+} from "./record-words.ts";
 import { answeredTaskIds, prepareAnswer, recordStart } from "./resume-work.ts";
 
 /**
@@ -66,8 +80,9 @@ export const PERSON_QUESTIONS_KEY_PREFIX = ANSWER_CARD_KEYS.personQuestionsPrefi
 export const PERSON_QUESTIONS_OPTIONS = [CANCEL_TASK_OPTION] as const;
 export const ASK_PERSON_TOOL = "ask_person";
 export const PERSON_ANSWERS_AUDIT_TOOL = "person.answers";
-/** Where the answers go, relative to the project's workspace (the intake's first decision). */
-export const DECISION_DOC_DIR = "docs/decisions";
+// Where the answers go, relative to the project's workspace (the intake's first decision), and
+// the card's record sentence: in record-words.ts, which the desktop card's words read too.
+export { DECISION_DOC_DIR, namedDecisionRecord, type RecordPlace, recordWords };
 /**
  * W8-guide-3 (D-W8-9): the decision record started for the answers when the workspace has none,
  * named by the day it is started (`<day>-project-decisions.md`): never a new `0001` file, so two
@@ -525,17 +540,26 @@ export function personQuestionsCardOf(
 }
 
 /**
- * W8-guide-3: where the card says the answers go: the record's real file when it is known
- * (`decisionRecordFor`), else the decisions folder; never the number a record no longer has.
+ * W8a-left-24 (fixup-w8-l4-leftovers-chat): where a project's decision record is, as the card
+ * says it (`record-words.ts`): a project on a repository ("owner/name" or its URL) or linked to
+ * a folder (an absolute path) keeps the record in the app on this computer, not there; null for
+ * a project with its own folder, where the record is in the folder Files shows.
  */
-function recordWords(record: string | null | undefined): string {
-  return record
-    ? `Your answers are written to the project's decision record (${record}).`
-    : `Your answers are written to the project's decision record in ${DECISION_DOC_DIR}.`;
+export function recordPlaceOf(
+  project: { repos: readonly string[] } | null | undefined,
+): RecordPlace | null {
+  const first = project?.repos[0]?.trim() ?? "";
+  if (!first) return null;
+  return isAbsolute(first) ? "folder" : "repository";
 }
 
-function whyFor(source: PersonQuestionsSource, title: string, record?: string | null): string {
-  const where = recordWords(record);
+function whyFor(
+  source: PersonQuestionsSource,
+  title: string,
+  record?: string | null,
+  place?: RecordPlace | null,
+): string {
+  const where = recordWords(record, place);
   switch (source) {
     case "planned":
       return `"${title}" needs your answers. No specialist works on it: answer the questions below. ${where} The task is then done.`;
@@ -564,6 +588,12 @@ export interface FilePersonQuestionsInput {
    * on the card; without it the card names the decisions folder.
    */
   decisionRecord?: string | null;
+  /**
+   * W8a-left-24: where the record is kept (`recordPlaceOf`); absent, it is read from the task's
+   * project, so every path (the approvals sync, the executor, the specialist's ask, the critic)
+   * says the same.
+   */
+  place?: RecordPlace | null;
 }
 
 /** The task's person-questions cards that are open, or answered and not applied yet. */
@@ -584,12 +614,16 @@ export async function pendingPersonQuestions(
  * applied for it (one card per task at a time).
  */
 export async function filePersonQuestions(
-  store: Pick<StateStore, "humanRequest">,
+  store: Pick<StateStore, "humanRequest" | "project">,
   input: FilePersonQuestionsInput,
 ): Promise<{ request: HumanRequestRow; reused: boolean }> {
   const { task } = input;
   const existing = (await pendingPersonQuestions(store, task.id))[0];
   if (existing) return { request: existing, reused: true };
+  const place =
+    input.place !== undefined
+      ? input.place
+      : recordPlaceOf(await store.project.get(task.project_id).catch(() => undefined));
   const asked = (input.questions ?? []).map(clean).filter((q) => q.length > 0);
   const questions = (asked.length ? asked : questionsForTask(task)).slice(0, MAX_PERSON_QUESTIONS);
   const card: PersonQuestionsCard = {
@@ -614,7 +648,7 @@ export async function filePersonQuestions(
     task_id: task.id,
     session_id: input.sessionId ?? null,
     kind: "decision",
-    why: whyFor(input.source, task.title, input.decisionRecord).slice(0, 4000),
+    why: whyFor(input.source, task.title, input.decisionRecord, place).slice(0, 4000),
     steps: questions,
     options: [...PERSON_QUESTIONS_OPTIONS],
     blocking: true,
@@ -905,18 +939,6 @@ async function existingDecisionDoc(workspace: string): Promise<string | null> {
 }
 
 /**
- * A decision record as a card names it, `docs/decisions/<name>.md` and nothing else (no other
- * folder, no `..`, not the folder's README); null for anything else, such as the bare folder an
- * older card or a specialist's card names.
- */
-export function namedDecisionRecord(record: string | null | undefined): string | null {
-  if (typeof record !== "string") return null;
-  const m = /^docs\/decisions\/([A-Za-z0-9][A-Za-z0-9._-]*\.md)$/.exec(record);
-  if (!m || m[1] === undefined || /^readme\.md$/i.test(m[1]) || m[1].includes("..")) return null;
-  return record;
-}
-
-/**
  * The repository-relative path of the project's decision record in `workspace`, as the Inbox
  * card names it (`decisions/…` of `decisionDocPath`): the file the answers will be written to.
  */
@@ -1114,6 +1136,7 @@ async function fileDueQuestions(deps: PersonQuestionsSyncDeps): Promise<number> 
   let filed = 0;
   const tasks = await store.task.list({ status: [...FILE_FROM] } as never, { limit: 2000 });
   const projects = new Map<string, boolean>();
+  const places = new Map<string, RecordPlace | null>();
   for (const task of tasks) {
     if (!isPersonTask(task)) continue;
     const mine =
@@ -1124,6 +1147,7 @@ async function fileDueQuestions(deps: PersonQuestionsSyncDeps): Promise<number> 
     if (!projects.has(task.project_id)) {
       const p = await store.project.get(task.project_id);
       projects.set(task.project_id, !!p && p.status === "active");
+      places.set(task.project_id, recordPlaceOf(p));
     }
     if (!projects.get(task.project_id)) continue;
     if ((await pendingPersonQuestions(store, task.id)).length) continue;
@@ -1143,6 +1167,7 @@ async function fileDueQuestions(deps: PersonQuestionsSyncDeps): Promise<number> 
             task.project_id,
             deps.clock.nowIso(),
           ).catch(() => null),
+          place: places.get(task.project_id) ?? null,
         });
         if (task.status === "ready")
           await tx.task.transition(

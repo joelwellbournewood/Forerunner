@@ -735,3 +735,126 @@ describe("d1116-budget-all, run C: the task check stays the session's spend", ()
     expect(await figures()).toEqual(before);
   });
 });
+
+/**
+ * w8-l4-leftovers-chat, wave 8 (L4i-left-39, L4b-left-2): an order of a task an earlier add of the
+ * same set makes is folded into that add (l4-selftasks-104). Before, the fold dropped a wait that
+ * named neither a task of the project nor an add of the set, or the new task itself, without a
+ * word, and the waits it kept were never checked for a loop with what the add comes before: the
+ * person never learnt that part of the model's proposal was left out. Each is refused in words
+ * now, as an order of a stored task is, and the add stays as it was.
+ */
+describe("w8-l4-leftovers-chat, wave 8: a wait folded into an add of the same set is refused in words (L4i-left-39)", () => {
+  async function fence(w: World, changes: unknown[]) {
+    const reply = readTaskCheckReply(JSON.stringify({ changes, flagged: [], why: "x" }));
+    if (!reply.ok) throw new Error(reply.reason);
+    return fenceTaskChanges(w.store, {
+      project: await w.store.project.mustGet(w.project),
+      reply: reply as Extract<TaskCheckReply, { ok: true }>,
+      notes: [],
+      addedThisSession: 0,
+      specialists: SPECIALISTS,
+    });
+  }
+  const why = "The report says so.";
+  const ADD = {
+    kind: "add",
+    title: "Check the links",
+    outcome: "Links open",
+    acceptanceCriteria: ["no 404"],
+    specialist: "coder",
+    after: ["Create the page"],
+    before: ["Publish"],
+    why,
+  };
+  const order = (waitsFor: string[]) => ({ kind: "order", task: "Check the links", waitsFor, why });
+
+  it("a wait that names no task and no add of the set is refused, and the add keeps its waits", async () => {
+    const w = await world();
+    const f = await fence(w, [ADD, order(["Create the page", "Write the menu"])]);
+    expect(f.changes.map((c) => c.change.kind)).toEqual(["add"]);
+    expect(f.changes[0]?.change).toMatchObject({ after: ["Create the page"] });
+    expect(f.refused).toEqual([
+      {
+        what: 'the order of "Check the links"',
+        reason: '"Write the menu" is no task of Quote page',
+      },
+    ]);
+  });
+
+  it("a wait for the new task itself is refused", async () => {
+    const w = await world();
+    const f = await fence(w, [ADD, order(["Check the links"])]);
+    expect(f.changes.map((c) => c.change.kind)).toEqual(["add"]);
+    expect(f.refused).toEqual([
+      { what: 'the order of "Check the links"', reason: "a task cannot wait for itself" },
+    ]);
+  });
+
+  it("a wait for a cancelled task is refused", async () => {
+    const w = await world();
+    await w.store.task.insert({
+      project_id: w.project,
+      title: "Old footer",
+      outcome: "x",
+      acceptance_criteria: [],
+      status: "cancelled",
+      specialist: "coder",
+      reason: "r",
+    });
+    const f = await fence(w, [ADD, order(["Old footer"])]);
+    expect(f.changes[0]?.change).toMatchObject({ after: ["Create the page"] });
+    expect(f.refused).toEqual([
+      { what: 'the order of "Check the links"', reason: '"Old footer" is cancelled' },
+    ]);
+  });
+
+  it("the loop check runs again: a wait for a task the add comes before is refused", async () => {
+    const w = await world();
+    // "Check the links" comes before "Publish"; waiting for "Publish" too would be a loop.
+    const f = await fence(w, [ADD, order(["Publish"])]);
+    expect(f.changes.map((c) => c.change.kind)).toEqual(["add"]);
+    expect(f.changes[0]?.change).toMatchObject({ after: ["Create the page"] });
+    expect(f.refused).toEqual([
+      {
+        what: 'the order of "Check the links"',
+        reason: '"Check the links" would wait for itself through another task',
+      },
+    ]);
+  });
+
+  it("a loop through a later order of a stored task is refused too (what the add comes before is a wait the check sees)", async () => {
+    const w = await world();
+    await w.store.task.insert({
+      project_id: w.project,
+      title: "Write the footer",
+      outcome: "x",
+      acceptance_criteria: [],
+      status: "ready",
+      specialist: "coder",
+      reason: "r",
+      author_agent: w.agent,
+    });
+    // "Check the links" waits for "Style the page" and comes before "Write the footer"; making
+    // "Style the page" wait for "Write the footer" closes a loop only through the new task.
+    const f = await fence(w, [
+      { ...ADD, after: ["Style the page"], before: ["Write the footer"] },
+      { kind: "order", task: "Style the page", waitsFor: ["Write the footer"], why },
+    ]);
+    expect(f.changes.map((c) => c.change.kind)).toEqual(["add"]);
+    expect(f.refused).toEqual([
+      {
+        what: 'the order of "Style the page"',
+        reason: '"Style the page" would wait for itself through another task',
+      },
+    ]);
+  });
+
+  it("a wait that is right is still folded in, as before", async () => {
+    const w = await world();
+    const f = await fence(w, [ADD, order(["Style the page"])]);
+    expect(f.refused).toEqual([]);
+    expect(f.changes).toHaveLength(1);
+    expect(f.changes[0]?.change).toMatchObject({ after: ["Create the page", "Style the page"] });
+  });
+});

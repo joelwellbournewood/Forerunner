@@ -52,8 +52,10 @@ import { CREDENTIAL_REFUSED_KEY, goesOnAtWords } from "../session/credential-wai
 import { runCapOf } from "../session/executor.ts";
 import { aboutWords, moneyWords } from "../session/money-words.ts";
 import { TASK_FILES_EVENT } from "../session/peers.ts";
+import { recordPlaceOf } from "../session/person-questions.ts";
 import type { PreparedContext } from "../session/prepared-work.ts";
 import { defaultRiskTier } from "../session/project-plan.ts";
+import type { RecordPlace } from "../session/record-words.ts";
 import {
   INTERRUPTED_STOP_REASON,
   INTERRUPTED_UPDATE_LEAD,
@@ -620,6 +622,8 @@ export function taskView(
     runOrder?: number;
     check?: TaskCheck | null;
     spentUsdMicro?: number;
+    /** W8b-left-14: what a task made ready meets now (`preparedExplain`). */
+    readyClause?: string;
   } = {},
 ): TaskView {
   const limit = specialistLimit?.(t.specialist ?? "coder");
@@ -657,6 +661,7 @@ export function taskView(
     ...(extra.runOrder !== undefined ? { runOrder: extra.runOrder } : {}),
     ...(extra.check !== undefined ? { check: extra.check } : {}),
     ...(agentChange ? { agentChange } : {}),
+    ...(extra.readyClause ? { readyClause: extra.readyClause } : {}),
   };
 }
 
@@ -1187,6 +1192,9 @@ export async function requestContexts(
   // L-20: which projects work on a repository (the plan card's line while Approve and start
   // writes its docs pull request).
   const onRepository = new Map<string, boolean>();
+  // fixup-w8-l4-leftovers-chat (W8a-left-24): what each project is linked to, for the record a
+  // person-questions card's body names (kept in the app, not in the repository or the folder).
+  const recordPlaces = new Map<string, RecordPlace | null>();
   // S-9: read once per project, for its open cards; l4-starts-sessions (L4-money-205): and for
   // an answered one whose line says what its answer prepared (a join is said only while a
   // session of the project runs).
@@ -1207,6 +1215,7 @@ export async function requestContexts(
       projects.set(r.project_id, p?.name ?? r.project_id);
       const first = p?.repos[0]?.trim() ?? "";
       onRepository.set(r.project_id, !!first && !isAbsolute(first));
+      recordPlaces.set(r.project_id, recordPlaceOf(p));
     }
     let tasks: TaskRow[] = [];
     if (r.task_id) {
@@ -1235,6 +1244,9 @@ export async function requestContexts(
         taskStatus: task?.status ?? null,
         waiting,
         movedByYou: !!task?.author_human && !task.author_agent,
+        ...(r.project_id && recordPlaces.get(r.project_id)
+          ? { recordPlace: recordPlaces.get(r.project_id) ?? null }
+          : {}),
         ...(budgetOpen && task ? { heldWork: await taskHeldWork(store, task) } : {}),
         ...(await preparedFor(r)),
       });

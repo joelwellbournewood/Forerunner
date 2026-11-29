@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "@forerunner/platform";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { QueryLike } from "../src/agent/sdk.ts";
 import { AnthropicMessagesProvider } from "../src/provider/anthropic.ts";
 import {
@@ -398,5 +398,41 @@ describe("l4-cred-engine, run L4: ClaudeCodeProvider reads the stream when the S
         resetAt: "2026-11-01T15:00:00.000Z",
       }),
     ]);
+  });
+});
+
+/**
+ * w8-l4-leftovers-chat, wave 8 (L4i-left-52): the subscription driver (the default credential)
+ * hands Claude Code only the names a run needs, as the Agent SDK driver does.
+ */
+describe("w8-l4-leftovers-chat, wave 8: the subscription driver's Claude Code gets only the names it needs (L4i-left-52)", () => {
+  it("no host CLAUDE* or CCR_* name, no toolchain name, reaches the subprocess; PATH and the token do", async () => {
+    const host = {
+      CLAUDE_FOO: "1",
+      CCR_BAR: "1",
+      CLAUDE_CODE_REMOTE: "true",
+      JAVA_HOME: "/opt/jdk",
+      NODE_OPTIONS: "--require /tmp/x.js",
+    };
+    for (const [k, v] of Object.entries(host)) vi.stubEnv(k, v);
+    try {
+      const { query, calls } = fake(async function* () {
+        yield ev({
+          type: "message_start",
+          message: { model: "claude-haiku-5-5", usage: { input_tokens: 1, output_tokens: 0 } },
+        });
+        yield ev({ type: "message_delta", delta: { stop_reason: "end_turn" }, usage: {} });
+        yield ev({ type: "message_stop" });
+      });
+      const p = new ClaudeCodeProvider({ token: async () => OAUTH, cwd: cwd(), query });
+      await p.complete(req());
+      const env = calls[0]?.options.env as Record<string, string | undefined>;
+      for (const k of Object.keys(host)) expect(env[k], k).toBeUndefined();
+      expect(env.PATH).toBe(process.env.PATH);
+      expect(env.CLAUDE_CODE_OAUTH_TOKEN).toBe(OAUTH);
+      expect(env.CLAUDE_CODE_MAX_OUTPUT_TOKENS).toBe("2048");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

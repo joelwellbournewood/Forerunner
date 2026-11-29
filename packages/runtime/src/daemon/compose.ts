@@ -243,6 +243,7 @@ import {
 } from "../session/billing.ts";
 import {
   type BudgetStopSyncResult,
+  retitleOpenBudgetCards,
   syncBudgetStopAnswers,
   wakeBudgetWaitsDetailed,
   wokenLine,
@@ -298,6 +299,7 @@ import { LiveSessions } from "../session/live-sessions.ts";
 import { aboutWords } from "../session/money-words.ts";
 import {
   askPersonTool,
+  decisionRecordForProject,
   type PersonQuestionsSyncResult,
   syncPersonQuestions,
 } from "../session/person-questions.ts";
@@ -2633,6 +2635,15 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     new LoopTaskExecutor({
       store,
       clock,
+      // W8a-left-11: a person task a session reaches first files the card the sync would: it
+      // names the record its answers go to (the project's workspace), and where it is.
+      decisionRecord: (projectId) =>
+        decisionRecordForProject(
+          store,
+          projectWorkspaceDir(dataAssets.projectsRoot, projectId),
+          projectId,
+          clock.nowIso(),
+        ),
       tokens,
       driver,
       provider: provider ?? unavailableProvider(),
@@ -6439,6 +6450,11 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         logger.warn("orphaned change cards not expired", { error: errorMessage(e) });
       });
     }
+    // W8b-left-22: an open budget card filed before L4i-left-28 is worded again from its own
+    // facts, so every screen that shows its title says what was spent (local writes only).
+    await retitleOpenBudgetCards(store).catch((e: unknown) => {
+      logger.warn("open budget cards not worded again", { error: errorMessage(e) });
+    });
     await syncApprovals();
     // An install upgraded from before the baseline rule (ADR 0089) closes the requests its
     // seeded baseline covers now, not at the next weekly run: local reads and writes only.

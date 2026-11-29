@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import type { EventSourceLike, StreamOptions } from "../src/api/sse.ts";
 import { formatChf } from "../src/lib/money.ts";
+import { actionExplain } from "../src/lib/task-actions.ts";
 import {
   AGENT_ONLY_STATUSES as UI_AGENT_ONLY,
   TASK_TRANSITIONS as UI_TRANSITIONS,
@@ -258,7 +259,10 @@ describe("Tasks tab (design §3.5)", () => {
 
   // d1109-starts-engine S-9 (ADR 0118): Make ready and Resume start no session; each says so.
   // Before: "A session will pick it up." and "It is ready again; the next session can run it."
-  it("Make ready and Resume say they start nothing: the running session takes it if it fits, else your next Start", async () => {
+  // w8-l4-leftovers-chat (W8b-left-14): the line is what a ready task meets now, from the
+  // daemon's prepared context: with no session of the project running it names the next Start
+  // (before: 'the running session takes it if it fits, else your next Start.' with none running).
+  it("Make ready and Resume say they start nothing: with no session running, your next Start runs it", async () => {
     const user = userEvent.setup();
     const harness = createHarness();
     addTask(harness, "t_draft2", "Sketch the import", { status: "draft", version: 1 });
@@ -266,9 +270,31 @@ describe("Tasks tab (design §3.5)", () => {
     await user.click(within(await rowOf("t_draft2")).getByTestId("action-make_ready"));
     const dialog = await screen.findByTestId("action-dialog");
     expect(within(dialog).getByTestId("action-explain")).toHaveTextContent(
-      "Ready to run: the running session takes it if it fits, else your next Start.",
+      "Ready to run: it runs at your next Start.",
     );
-    expect(dialog.textContent).not.toMatch(/will pick it up|a session starts/i);
+    expect(dialog.textContent).not.toMatch(/will pick it up|a session starts|running session/i);
+  });
+
+  it("w8-l4-leftovers-chat: Make ready while a session of the project runs: it joins the running session if it fits", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    addTask(harness, "t_draft3", "Sketch the export", { status: "draft", version: 1 });
+    const session = harness.daemon.state
+      .sessions[0] as (typeof harness.daemon.state.sessions)[number];
+    harness.daemon.state.sessions.push({
+      ...session,
+      id: "sess_ready_live",
+      projectId: "proj_atlas",
+      status: "running",
+      endedAt: null,
+      summary: "",
+    });
+    renderApp("/projects/proj_atlas/tasks", harness);
+    await user.click(within(await rowOf("t_draft3")).getByTestId("action-make_ready"));
+    const dialog = await screen.findByTestId("action-dialog");
+    expect(within(dialog).getByTestId("action-explain")).toHaveTextContent(
+      "Ready to run: it joins the running session if it fits.",
+    );
   });
 
   it("Pause says what it does, sends the action and the note, shows Paused by you, and Undo puts it back", async () => {
@@ -348,8 +374,9 @@ describe("Tasks tab (design §3.5)", () => {
     );
     await user.click(within(await rowOf("task_3")).getByTestId("action-reopen"));
     const reopen = await screen.findByTestId("action-dialog");
+    // fixup-w8-l4-leftovers-chat (W8b-left-14): with what a ready task meets now.
     expect(within(reopen).getByTestId("action-explain")).toHaveTextContent(
-      "Brings it back as ready.",
+      "Brings it back as ready; it runs at your next Start.",
     );
     await user.click(within(reopen).getByTestId("confirm-action"));
     await waitFor(async () =>
@@ -478,8 +505,9 @@ describe("Tasks tab (design §3.5)", () => {
     renderApp("/projects/proj_atlas/tasks", harness);
     await user.click(within(await rowOf("task_1")).getByTestId("action-redo"));
     const dialog = await screen.findByTestId("action-dialog");
+    // fixup-w8-l4-leftovers-chat (W8b-left-14): with what a ready task meets now.
     expect(within(dialog).getByTestId("action-explain")).toHaveTextContent(
-      "Reopens it; say what is wrong and the next attempt fixes it.",
+      "Reopens it; the next attempt fixes what you say is wrong; it runs at your next Start.",
     );
     await user.type(within(dialog).getByTestId("action-note"), "The index misses the FAQ page");
     await user.click(within(dialog).getByTestId("confirm-action"));
@@ -2402,5 +2430,120 @@ describe("l4-selftasks-carried, run L4: the reviewer's line names a file the wor
     );
     const asked = harness.daemon.state.gets.filter((p) => p === "/settings/models");
     expect(asked.length).toBeGreaterThan(0);
+  });
+});
+
+describe("w8-l4-leftovers-chat, wave 8: every action that makes a task ready says what it meets now (W8b-left-14)", () => {
+  // The review of fix/w8-l4-leftovers-chat: Resume had no exact-text case, and Try again, Go
+  // ahead without and Redo kept fixed lines beside the daemon's readyClause.
+  const runningSession = (harness: Harness) => {
+    const session = harness.daemon.state
+      .sessions[0] as (typeof harness.daemon.state.sessions)[number];
+    harness.daemon.state.sessions.push({
+      ...session,
+      id: "sess_ready_rest",
+      projectId: "proj_atlas",
+      status: "running",
+      endedAt: null,
+      summary: "",
+    });
+  };
+  const explainOf = async (user: ReturnType<typeof userEvent.setup>, id: string, key: string) => {
+    await user.click(within(await rowOf(id)).getByTestId(`action-${key}`));
+    const dialog = await screen.findByTestId("action-dialog");
+    return within(dialog).getByTestId("action-explain");
+  };
+
+  it("Resume on a task you paused: with no session running, your next Start runs it", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    addTask(harness, "t_paused_rest", "Paused one", { status: "needs_human" });
+    harness.daemon.state.taskMeta.pausedByPerson.add("t_paused_rest");
+    renderApp("/projects/proj_atlas/tasks", harness);
+    expect(await explainOf(user, "t_paused_rest", "resume")).toHaveTextContent(
+      "It is ready again: it runs at your next Start.",
+    );
+  });
+
+  it("Resume while a session of the project runs: it joins the running session if it fits", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    addTask(harness, "t_paused_live", "Paused two", { status: "needs_human" });
+    harness.daemon.state.taskMeta.pausedByPerson.add("t_paused_live");
+    runningSession(harness);
+    renderApp("/projects/proj_atlas/tasks", harness);
+    expect(await explainOf(user, "t_paused_live", "resume")).toHaveTextContent(
+      "It is ready again: it joins the running session if it fits.",
+    );
+  });
+
+  it("Try again on a failed task: the note goes into the next attempt, and the line says when it runs", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    addTask(harness, "t_failed_rest", "It failed", { status: "failed", reason: "no answer" });
+    renderApp("/projects/proj_atlas/tasks", harness);
+    expect(await explainOf(user, "t_failed_rest", "try_again")).toHaveTextContent(
+      "Back to ready; your note goes into the next attempt; it runs at your next Start.",
+    );
+  });
+
+  it("Try again while a session runs: it joins the running session if it fits", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    addTask(harness, "t_failed_live", "It failed too", { status: "failed", reason: "no answer" });
+    runningSession(harness);
+    renderApp("/projects/proj_atlas/tasks", harness);
+    expect(await explainOf(user, "t_failed_live", "try_again")).toHaveTextContent(
+      "Back to ready; your note goes into the next attempt; it joins the running session if it fits.",
+    );
+  });
+
+  it("Go ahead without: the specialist decides and says what it assumed, as on the Inbox card, and when it runs", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    addTask(harness, "t_ask_rest", "Decide where it is published", { status: "needs_human" });
+    harness.daemon.state.requests.push({
+      ...(harness.daemon.state.requests[0] as (typeof harness.daemon.state.requests)[number]),
+      id: "req_ask_rest",
+      taskId: "t_ask_rest",
+      projectId: "proj_atlas",
+      status: "open",
+      why: "Where should the page be published?",
+    });
+    renderApp("/projects/proj_atlas/tasks", harness);
+    expect(await explainOf(user, "t_ask_rest", "go_ahead")).toHaveTextContent(
+      "The specialist decides and says what it assumed; it runs at your next Start.",
+    );
+  });
+
+  it("each line stays within a consequence line's 100 characters, whatever the daemon says a ready task meets; a longer one keeps its own words", () => {
+    const clauses = [
+      "it joins the running session if it fits",
+      "it joins your session when it goes on, if it fits",
+      "it runs at your next Start once you allow sessions again",
+      "a session starts for it after your quiet hours",
+      "a session starts for it after the current one",
+      "a session starts for it by itself",
+      "it runs at your next Start",
+    ];
+    const task = { status: "failed", prUrl: null, display: undefined, reason: null } as never;
+    for (const readyClause of clauses)
+      for (const key of [
+        "make_ready",
+        "resume",
+        "try_again",
+        "go_ahead",
+        "redo",
+        "reopen",
+      ] as const) {
+        const line = actionExplain(key, { ...(task as object), readyClause } as never);
+        expect(line.length, `${key}: ${line}`).toBeLessThanOrEqual(100);
+      }
+    expect(
+      actionExplain("go_ahead", {
+        ...(task as object),
+        readyClause: "it runs at your next Start once you allow sessions again",
+      } as never),
+    ).toBe("Back to ready without your answers: the specialist decides and says what it assumed.");
   });
 });

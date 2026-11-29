@@ -10571,3 +10571,76 @@ writers' newest comments (`readRepository`'s `statusWriters`: a writer comment n
 author, who may write); an issue GitHub cannot read leaves the pull requests' rule as it was.
 The UI tests' fake builds its offer with the same function. The estimate does not add the
 brief's GitHub sections as a separate figure (see the area's report).
+
+## w8-l4-leftovers-chat (wave 8, 2026-11-29): the model's proposal, the person's notes, Claude Code's environment
+
+- **The fence's folded order (L4i-left-39, `session/task-check.ts`).** An order of a task an
+  earlier add of the same reply makes is folded into that add (l4-selftasks-104). Each of its
+  waits is now checked as an order of a stored task is: a name that is neither a task of the
+  project nor an add of the set ('"X" is no task of P'), the new task itself ('a task cannot
+  wait for itself'), a cancelled task ('"X" is cancelled') and a loop with what the add comes
+  before ('"X" would wait for itself through another task') are refused in words, and a refused
+  order leaves the add as it was. The add's `before` tasks are recorded as waits in the loop
+  check's graph, so a later order's loop through the new task is seen. The refusal reaches the
+  session page's Details line ('Left out: the order of "X": ...').
+- **The person's note is theirs (L4i-left-45).** The note given with Try again on a failed task's
+  card (`session/findings.ts`), with an answer of the review-failed card and with Continue on a
+  budget card (`session/budget-card.ts`) is queued with `author_human` (the person), as chat's own
+  note and POST /projects/:id/queue are.
+- **Claude Code's environment (L4i-left-52, `agent/sdk.ts`).** `claudeCodeEnv(env, { commands })`
+  keeps only the names a Claude Code run needs (`CLAUDE_CODE_RUN_ENV`: paths, home, temp,
+  locale, terminal, the proxy and TLS trust, Windows' system names in any case, git's numbered
+  config) and drops every host `CLAUDE*` and `CCR_*` name, then runs scrubEnv on what is left.
+  The Agent SDK driver calls it (with Claude Code's own Bash, the opt-in host commands, the rest
+  of the toolchain passes too) and so does the subscription driver (`provider/claude-code.ts`).
+  `sandbox/process.ts` keeps scrubEnv alone: a project's checks still see JAVA_HOME.
+- **The record a person-questions card names (W8a-left-11, -24, `session/record-words.ts`).**
+  The answers are always written to the record in the project's workspace
+  (`writeAnswersToDecisionDoc` on `projectWorkspaceDir`), whatever the project is linked to. The
+  words are in `session/record-words.ts` (no Node, read by the daemon and the UI's stand-in):
+  `recordWhere(record, place)`, `recordWords` (the card's stored `why`, which the phone's Inbox
+  and the chat's open-card facts read) and `plannedQuestionsBody` (the desktop card's body for
+  the person's own task, `daemon/request-words.ts` questionsCard, from `change_card.decision_doc`
+  and `RequestWordsContext.recordPlace`). `recordPlaceOf(project)` (`person-questions.ts`) is
+  "repository" for a project on a repository, "folder" for one linked to a folder, null for one
+  with its own folder; a linked project's card says the record is "kept in the app on this
+  computer, not in the repository" (or "not in the folder you linked"), since Files shows the
+  copy or the folder, which does not hold it. `filePersonQuestions` reads the place from the
+  task's project when the caller gives none, so the sync, the executor's person-task path, the
+  specialist's `ask_person` and the critic say the same; `views.ts` requestContexts passes the
+  place for the body when the card is shown. The executor's person-task path files the card with
+  `LoopTaskExecutorDeps.decisionRecord` (compose wires `decisionRecordForProject` on the
+  project's workspace), as the approvals sync does. fixup-w8-l4-leftovers-chat: before, the body
+  named neither file nor place, and the repository form of the `why` said "in this computer's copy
+  of the repository", a folder that does not hold the record. `daemon/decision-views.ts`
+  decisionRecords now lists the records of every docs root (the first root winning on a name,
+  as the Docs route opens them), so the Overview's Decisions shows the app's record beside a
+  repository copy's own records; before, only the first root that had docs/decisions was read.
+- **One wording for an outer-limit stop (W8b-left-10, -22).** `reviewStopWords(task, stop,
+  limitPassed)` (`daemon/task-display.ts`) reads the session's `outerLimitPassedOfHandoff`: 'the
+  session stopped at the project's budget' once the spend reached it. `retitleOpenBudgetCards`
+  (`session/budget-card.ts`, called once at compose before the approvals sync) words each open
+  budget card again from its own facts, so a card filed before L4i-left-28 no longer says
+  'paused at' with budget left.
+- **Test files for `node --test` (W8b-left-15, `loop/project-checks.ts`).** `*.test.js` and
+  `*.spec.js` (and their TypeScript forms for the untested-files line) are test files, and so is a
+  script directly in test/, tests/ or __tests__/ whose first 8 KiB import a test runner
+  (`folderTest`: `node:test` for the files `node --test` is given, `nodeTestFiles`; for the
+  untested-files line also vitest, @jest/globals, mocha, ava, tap or uvu). Any other script there
+  is a helper and is not handed to `node --test`: a never-exiting server helper held the check to
+  its timeout. fixup-w8-l4-leftovers-chat: the first fix dropped every script of a test folder,
+  so a real test/clamp.js written with node:test was neither run nor named; the import rule
+  keeps it. Tests: `try-plan.test.ts` and `verification.test.ts` "w8-l4-leftovers-chat, wave 8"
+  (the composed critic check: test/a.test.js, test/clamp.js and a never-exiting
+  test/server-helper.js; `node --test test/a.test.js test/clamp.js` passes in the task's
+  sandbox and the task is done).
+- **Never-cut money tests (W8b-left-9).** `apps/ui/test/real-daemon.test.ts` "w8-l4-leftovers-chat,
+  wave 8: both foot lines under 'API key first, then subscription'" pins each plan-card foot line
+  to the plan that gives it (a brief with a list: the writer's and coder's full plan, the mixed
+  line; a one-line web brief: code tasks only, "the work waits for it"). `critic-review-share.test.ts`
+  "the key-first resting edge" covers a review that meets the subscription's share while the key
+  rests under "API key first, then subscription": `withReviewWait` keeps the key's limit as the
+  wait (no budget card; the task "Waits until 11:00 (your API key's limit)"), the same after a
+  restart, and the review goes on on the key when its rest ends; `shareGoesOn` needed no change.
+- **What a ready task meets (W8b-left-14).** GET /projects/:id/tasks sends `readyClause` on each
+  row: `preparedExplain(rt.preparedContext(projectId))`, as the Inbox's options read it.

@@ -1649,3 +1649,92 @@ describe("l3-handoff-checks, run L3", () => {
     await w.close();
   }, 120_000);
 });
+
+/**
+ * w8-l4-leftovers-chat, wave 8 (W8b-left-15, L4-money-107; the review asked for the composed
+ * check): a project with test/a.test.js and a never-exiting test/server-helper.js beside it.
+ * Before, the critic's `node --test` was given the helper too: the check ran to its timeout,
+ * read as a failing check, the accept was blocked and each try spent again. Here the review runs
+ * in the task's sandbox (the real process sandbox, the real Node): `node --test` names only the
+ * tests (a test/clamp.js written with node:test is one of them, by what it imports), passes, and
+ * the task is done.
+ */
+describe("w8-l4-leftovers-chat, wave 8: a helper beside the tests does not hold the critic's check (W8b-left-15)", () => {
+  function recordingSandbox(leases: { ran: string[]; destroyed: () => boolean }[]) {
+    return {
+      open: async (req: { worktree: string }) => {
+        const sandbox = await ProcessSandbox.create({
+          worktree: req.worktree,
+          limits: { timeoutMs: 120_000 },
+          network: { mode: "none" },
+        });
+        let gone = false;
+        const lease = { ran: [] as string[], destroyed: () => gone };
+        const runIn = sandbox.run.bind(sandbox);
+        sandbox.run = async (argv, opts) => {
+          lease.ran.push(argv.join(" "));
+          return runIn(argv, opts);
+        };
+        const destroy = sandbox.destroy.bind(sandbox);
+        sandbox.destroy = async () => {
+          gone = true;
+          await destroy();
+        };
+        leases.push(lease);
+        return { sandbox, engine: "process", warnings: [] };
+      },
+    };
+  }
+
+  it("node --test names only the tests, passes in seconds, and the accept is not blocked", async () => {
+    const root = taskFolder({
+      "package.json": JSON.stringify({ name: "pond", scripts: {} }),
+      "src/clamp.js": "module.exports = (x) => Math.min(1, Math.max(0, x));\n",
+      "test/a.test.js": [
+        'const test = require("node:test");',
+        'const assert = require("node:assert");',
+        'test("adds", () => assert.strictEqual(1 + 1, 2));',
+        "",
+      ].join("\n"),
+      "test/clamp.js": [
+        'const test = require("node:test");',
+        'const assert = require("node:assert");',
+        'test("clamps", () => assert.strictEqual(require("../src/clamp.js")(2), 1));',
+        "",
+      ].join("\n"),
+      // A helper that starts a server and never exits (L3's LL-7).
+      "test/server-helper.js": 'require("node:http").createServer(() => {}).listen(0);\n',
+    });
+    const leases: { ran: string[]; destroyed: () => boolean }[] = [];
+    const w = await loopWorld({
+      diff: null,
+      replies: [submitReply({ grade: 90 }), closingReply()],
+      critic: { sandbox: recordingSandbox(leases), hasCommand: async () => true },
+    });
+    const task = await w.addTask("Add tests for the clamp", {
+      outcome: "test/a.test.js and test/clamp.js test src/clamp.js with Node's test runner",
+      acceptance_criteria: ["`node --test` passes"],
+      specialist: "tester",
+    });
+    const started = Date.now();
+    await w.start(w.runner(doneExecutor(w, { worktree: root, changedFiles: ["test/clamp.js"] })));
+    expect((await w.store.task.mustGet(task.id)).status).toBe("done");
+    expect(leases).toHaveLength(1);
+    expect(leases[0]?.ran).toContain(`${process.execPath} --test test/a.test.js test/clamp.js`);
+    expect(leases[0]?.ran.join("\n")).not.toContain("server-helper");
+    const review = await w.store.review.latestForTask(task.id);
+    const seen = verificationIn(review?.evidence);
+    expect(seen?.checks.map((c) => [c.name, c.passed])).toEqual([["node --test", true]]);
+    expect(seen?.checks[0]?.output).toMatch(
+      /^node --test test\/a\.test\.js test\/clamp\.js -> exit 0 in \d+ ms\n/,
+    );
+    expect(seen?.checks[0]?.output).toMatch(/# pass 2/);
+    expect(
+      (await w.store.finding.list({ task_id: task.id } as never)).map((f) => f.description),
+    ).not.toContain("Check failed: node --test");
+    // Not held to the check's timeout by the helper (the check's limit is minutes; this is
+    // seconds, with room for a slow Windows runner).
+    expect(Date.now() - started).toBeLessThan(60_000);
+    await w.close();
+  }, 120_000);
+});

@@ -203,6 +203,7 @@ async function syncInReviewCards(
           actor,
         );
         const note = answerNote(row.answer);
+        // L4i-left-45: the note typed with the answer is the person's.
         if (note)
           await store.queue.enqueue({
             project_id: ready.project_id,
@@ -211,7 +212,7 @@ async function syncInReviewCards(
             text: noteAboutTask(ready, note),
             priority: 8,
             status: "queued",
-            author_agent: deps.agentId ?? null,
+            author_human: deps.humanId,
           });
         out.reworked++;
       } else {
@@ -653,6 +654,8 @@ export async function syncSignoffAnswers(deps: {
             actor,
           );
           await tellOwner(tx, row, final);
+          // w8-l4-leftovers-chat (L4i-left-45; the session lead, 2026-11-23: "a press the person
+          // made is theirs"): the note typed with Try again is the person's, as chat's is.
           if (note)
             await tx.queue.enqueue({
               project_id: final.project_id,
@@ -661,7 +664,7 @@ export async function syncSignoffAnswers(deps: {
               text: noteAboutTask(final, note),
               priority: 8,
               status: "queued",
-              author_agent: deps.agentId ?? null,
+              author_human: deps.humanId,
             });
         } else {
           final = await tx.task.transition(

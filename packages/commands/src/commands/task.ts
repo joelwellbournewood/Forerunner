@@ -1073,6 +1073,49 @@ function createSentence(
   return `Added ${quote(p.title)} to ${projectName}${draftWords(p)}${parts.length ? `, ${parts.join(", ")}` : ""}.`;
 }
 
+/**
+ * w8-l4-leftovers-chat (W8b-left-11): what the model wrote for a new task that the person did
+ * not say, read back with it, so the person's Yes covers the words it adds ("Added by you"):
+ * the outcome (' It is to: "…".') and the criteria (' Done when: "…"; "…".', up to three, then
+ * "and N more"), each cut at a whole sentence. Empty when the person said them all, and outside
+ * chat and voice (nothing is read back there).
+ */
+function modelsWordsClause(
+  params: Pick<TaskCreateParams, "outcome" | "acceptance_criteria">,
+  ctx: CommandContext,
+): string {
+  if (ctx.source !== "chat" && ctx.source !== "voice") return "";
+  const theirs = (t: string) => t.trim().length > 0 && !notesPersons(ctx, t);
+  const said = (t: string) => {
+    const s = wholeSentences(t.replace(/\s+/g, " ").trim(), 160);
+    return `"${s}"`;
+  };
+  const end = (t: string) => (/[.!?]"$/.test(t) ? "" : ".");
+  let out = "";
+  if (theirs(params.outcome)) {
+    const s = said(params.outcome);
+    out += ` It is to: ${s}${end(s)}`;
+  }
+  const criteria = params.acceptance_criteria.filter(theirs);
+  if (criteria.length) {
+    const shown = criteria.slice(0, 3).map(said);
+    const more = criteria.length > 3 ? `; and ${criteria.length - 3} more` : "";
+    const last = more || (shown.at(-1) ?? "");
+    out += ` Done when: ${shown.join("; ")}${more}${more ? "." : end(last)}`;
+  }
+  return out;
+}
+
+/** `text` cut at the last whole sentence within `max` characters, else at a word with "…". */
+function wholeSentences(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const head = text.slice(0, max);
+  const stop = Math.max(head.lastIndexOf(". "), head.lastIndexOf("! "), head.lastIndexOf("? "));
+  if (stop > 0) return head.slice(0, stop + 1);
+  const space = head.lastIndexOf(" ");
+  return `${head.slice(0, space > 0 ? space : max - 1).trimEnd()}…`;
+}
+
 /** A draft's words in task.create's sentence and read-back; empty for a ready task. */
 const draftWords = (p: Pick<TaskCreateParams, "status">): string =>
   p.status === "draft" ? " as a draft (no session picks it up)" : "";
@@ -1131,7 +1174,7 @@ export const taskCreate: CommandDef<TaskCreateParams> = {
         beforeTitles.length
           ? `Add ${quote(params.title)} before ${namesList(beforeTitles)}?`
           : `Add ${quote(params.title)} to ${project.name}${draftWords(params)}?`
-      }${noFile}`,
+      }${modelsWordsClause(params, ctx)}${noFile}`,
       reversible: true,
       projectId: project.id,
       projectName: project.name,

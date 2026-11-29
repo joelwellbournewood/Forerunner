@@ -179,6 +179,49 @@ export function budgetStopTitle(
   }
 }
 
+/**
+ * w8-l4-leftovers-chat (W8b-left-22): an open budget card keeps the title it was filed with
+ * (`change_card.title` and its `why`), and every reader shows that stored title (the Inbox, the
+ * Overview's Needs you, the Start dialog's held sentence). A card filed before L4i-left-28 said
+ * '"X" paused at the project's budget of CHF 0.06' while part of the budget was left, the words
+ * L4i-left-28 called false. Once at the start, each open card is worded again from its own facts
+ * (`budgetStopTitle`, as a card filed now is); a card whose title is already right is left as it
+ * is. Returns how many were worded again.
+ */
+export async function retitleOpenBudgetCards(store: StateStore): Promise<number> {
+  const open = await store.humanRequest.list({ status: "open" } as never, { limit: 2000 });
+  let changed = 0;
+  for (const row of open) {
+    if (keyOf(row) !== BUDGET_STOP_KEY) continue;
+    const card = (row.change_card ?? {}) as JsonObject;
+    const old = typeof card.title === "string" ? card.title : null;
+    const taskTitle = typeof card.task_title === "string" ? card.task_title : null;
+    if (!old || !taskTitle || typeof card.source !== "string") continue;
+    const title = budgetStopTitle(
+      { title: taskTitle },
+      {
+        capUsdMicro: typeof card.cap_usd_micro === "number" ? card.cap_usd_micro : 0,
+        source: card.source as BudgetStop["source"],
+        specialist: typeof card.specialist === "string" ? card.specialist : "",
+        stoppedBy: card.stopped_by === "wrap_up" ? "wrap_up" : "budget",
+        ...(typeof card.spent_usd_micro === "number"
+          ? { spentUsdMicro: card.spent_usd_micro }
+          : {}),
+      },
+      typeof card.chf_per_usd === "number" ? card.chf_per_usd : DEFAULT_CHF_PER_USD,
+      { reviewWaits: card.review_waits === true },
+    );
+    if (title === old) continue;
+    await store.humanRequest.patch(row.id, {
+      change_card: { ...card, title } as JsonObject,
+      // The card's one sentence was its title; a longer one is left as it was written.
+      ...(row.why === `${old}.` ? { why: `${title}.` } : {}),
+    });
+    changed++;
+  }
+  return changed;
+}
+
 /** The first moment of the month after `nowIso` (UTC): when a month's cap and share reset. */
 export function nextMonthStart(nowIso: string): string {
   const d = new Date(nowIso);
@@ -427,6 +470,7 @@ export async function syncBudgetStopAnswers(deps: {
               : `you gave it ${chfText(more, rate)} more in the Inbox: it continues from where it stopped`,
             actor,
           );
+          // L4i-left-45: the note typed with Continue is the person's, as Try again's is.
           if (note)
             await tx.queue.enqueue({
               project_id: fresh.project_id,
@@ -435,7 +479,7 @@ export async function syncBudgetStopAnswers(deps: {
               text: noteAboutTask(fresh, note),
               priority: 8,
               status: "queued",
-              author_agent: deps.agentId,
+              author_human: deps.humanId,
             });
         });
         await finish("continue", { budget_usd_micro: budget, continued_usd_micro: more });

@@ -1,8 +1,9 @@
 import { ForerunnerError } from "@forerunner/platform";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
   CLAUDE_CODE_PROMPT_TOKENS,
+  claudeCodeEnv,
   type QueryLike,
   SDK_STOP_WAIT_MS,
   SdkAgentDriver,
@@ -1041,5 +1042,129 @@ describe("l4-cred-engine, run L4: one verdict per Claude Code stream, whether it
       message: "Claude Code reached its spending limit for this run",
       level: "run",
     });
+  });
+});
+
+/**
+ * w8-l4-leftovers-chat, wave 8 (L4i-left-52, L4a-left-9; the session lead's decision of
+ * 2026-11-24): the Claude Code subprocess gets only the environment names a run needs
+ * (`claudeCodeEnv`), with scrubEnv's deny-list after it. Before, every host name the deny-list
+ * did not know reached it: the host's own CLAUDE* and CCR_* variables (on a machine that runs
+ * Claude Code itself: CLAUDE_CODE_REMOTE, CLAUDE_CODE_SESSION_ID, CCR_*), NODE_OPTIONS and the
+ * rest. The process sandbox keeps scrubEnv alone (the project's checks keep their toolchain).
+ */
+describe("w8-l4-leftovers-chat, wave 8: Claude Code runs with only the names it needs (L4i-left-52)", () => {
+  const HOST = {
+    CLAUDE_FOO: "1",
+    CCR_BAR: "1",
+    CLAUDE_CODE_REMOTE: "true",
+    CLAUDE_CONFIG_DIR: "/elsewhere",
+    JAVA_HOME: "/opt/jdk",
+    NODE_OPTIONS: "--require /tmp/x.js",
+  };
+  const request = (h: ReturnType<typeof harness>, allowedTools = ["cc:Read"]) => ({
+    token: issue(h, { allowedTools, budgetUsdMicro: 2_500_000 }),
+    budget: budget("sess-1", 5_000_000, h.clock),
+    billingSourceId: "bs",
+    credential: { kind: "oauth_token" as const, value: "oat-value" },
+    model: "claude-sonnet-5-5",
+    systemPrompt: "s",
+    prompt: "p",
+    cwd: process.cwd(),
+    tools: registry(),
+    pricing: flatPricing,
+    timeoutMs: 60_000,
+  });
+
+  it("claudeCodeEnv keeps the names a run needs (paths, home, temp, locale, proxy, TLS trust, git's config) and drops the rest", () => {
+    const out = claudeCodeEnv({
+      PATH: "/bin",
+      HOME: "/h",
+      TMPDIR: "/tmp",
+      LANG: "de_CH.UTF-8",
+      LC_ALL: "de_CH.UTF-8",
+      TERM: "xterm",
+      HTTPS_PROXY: "http://proxy:3128",
+      no_proxy: "localhost",
+      NODE_EXTRA_CA_CERTS: "/etc/ca.pem",
+      GIT_CONFIG_COUNT: "1",
+      GIT_CONFIG_KEY_0: "core.autocrlf",
+      GIT_CONFIG_VALUE_0: "false",
+      // Windows spells its names its own way.
+      Path: "C:\\Windows",
+      SystemRoot: "C:\\Windows",
+      APPDATA: "C:\\Users\\J\\AppData\\Roaming",
+      "ProgramFiles(x86)": "C:\\Program Files (x86)",
+      ...HOST,
+      // The deny-list still runs after the allow-list.
+      HTTP_PROXY: "http://user:pw@proxy:3128",
+    });
+    expect(out).toEqual({
+      PATH: "/bin",
+      HOME: "/h",
+      TMPDIR: "/tmp",
+      LANG: "de_CH.UTF-8",
+      LC_ALL: "de_CH.UTF-8",
+      TERM: "xterm",
+      HTTPS_PROXY: "http://proxy:3128",
+      no_proxy: "localhost",
+      NODE_EXTRA_CA_CERTS: "/etc/ca.pem",
+      GIT_CONFIG_COUNT: "1",
+      GIT_CONFIG_KEY_0: "core.autocrlf",
+      GIT_CONFIG_VALUE_0: "false",
+      Path: "C:\\Windows",
+      SystemRoot: "C:\\Windows",
+      APPDATA: "C:\\Users\\J\\AppData\\Roaming",
+      "ProgramFiles(x86)": "C:\\Program Files (x86)",
+      HTTP_PROXY: "http://proxy:3128",
+    });
+  });
+
+  it("the Agent SDK driver's subprocess gets none of the host's CLAUDE* or CCR_* names, nor names a run does not need", async () => {
+    for (const [k, v] of Object.entries(HOST)) vi.stubEnv(k, v);
+    try {
+      const h = harness();
+      const { q, seen } = fakeQuery(() => [
+        { type: "result", subtype: "success", is_error: false },
+      ]);
+      const driver = new SdkAgentDriver({
+        hooks: h.hooks,
+        kill: h.kill,
+        clock: h.clock,
+        queryImpl: q,
+      });
+      await driver.run(request(h));
+      const env = seen[0]?.env as Record<string, string | undefined>;
+      for (const k of Object.keys(HOST)) expect(env[k], k).toBeUndefined();
+      expect(env.PATH).toBe(process.env.PATH);
+      expect(env.CLAUDE_CODE_OAUTH_TOKEN).toBe("oat-value");
+      expect(env.CLAUDE_CODE_DISABLE_WEB_FETCH).toBe("1");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("with host commands (cc:Bash) the commands keep their toolchain, still without the host's CLAUDE* and CCR_* names", async () => {
+    for (const [k, v] of Object.entries(HOST)) vi.stubEnv(k, v);
+    try {
+      const h = harness();
+      const { q, seen } = fakeQuery(() => [
+        { type: "result", subtype: "success", is_error: false },
+      ]);
+      const driver = new SdkAgentDriver({
+        hooks: h.hooks,
+        kill: h.kill,
+        clock: h.clock,
+        queryImpl: q,
+      });
+      await driver.run(request(h, ["cc:Read", "cc:Bash"]));
+      const env = seen[0]?.env as Record<string, string | undefined>;
+      expect(env.JAVA_HOME).toBe("/opt/jdk");
+      for (const k of ["CLAUDE_FOO", "CCR_BAR", "CLAUDE_CODE_REMOTE", "CLAUDE_CONFIG_DIR"])
+        expect(env[k], k).toBeUndefined();
+      expect(env.CLAUDE_CODE_OAUTH_TOKEN).toBe("oat-value");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

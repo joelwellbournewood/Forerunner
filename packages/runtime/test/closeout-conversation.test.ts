@@ -299,7 +299,8 @@ describe("conversation agent close-out (spec O.2, O.6, O.8)", () => {
     // was added at once.
     expect(asked.actions).toEqual([]);
     expect(asked.pendingConfirmation?.readback).toBe(
-      'Add "Compare the three renderers" to Game as a draft (no session picks it up)?',
+      // w8-l4-leftovers-chat (W8b-left-11): the read-back names the outcome the model wrote.
+      'Add "Compare the three renderers" to Game as a draft (no session picks it up)? It is to: "A short comparison with a recommendation".',
     );
     expect(await draftsNow()).toHaveLength(0);
     const res = await w.chat("yes");

@@ -1,4 +1,11 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { appDirs, join, SimulatedClock } from "@forerunner/platform";
 import type { TaskRow } from "@forerunner/state";
@@ -13,7 +20,10 @@ import {
   DECISION_DOC_DIR,
   DECISION_RECORD_MARK,
   DEFAULT_DECISION_DOC,
+  recordPlaceOf,
+  recordWords,
 } from "../src/session/person-questions.ts";
+import { plannedQuestionsBody } from "../src/session/record-words.ts";
 import { removeHomes, ScriptedProvider, type ScriptReply, settleSessions } from "./helpers.ts";
 import { closingReply, submitReply } from "./loop-helpers.ts";
 
@@ -715,4 +725,257 @@ describe("w8-repo-guide, wave 8: the Inbox answers go to the file the card names
       removeHomes([home]);
     }
   }, 120_000);
+});
+
+describe("w8-l4-leftovers-chat, wave 8: the card says which file its answers go to, and where (W8a-left-11, W8a-left-24)", () => {
+  type Req = Awaited<ReturnType<typeof compose>>["req"];
+  const inboxOf = async (req: Req) => (await (await req("/inbox")).json()) as { requests: Json[] };
+  const openCard = async (req: Req, taskId: string) =>
+    (await inboxOf(req)).requests.find((r) => r.taskId === taskId && r.status === "open");
+  const plannedWhy = (title: string, record: string) =>
+    `"${title}" needs your answers. No specialist works on it: answer the questions below. ${record} The task is then done.`;
+  const named = "docs/decisions/2026-10-31-project-decisions.md";
+  const personTask = (rt: RuntimeApp, projectId: string, title: string, question: string) =>
+    rt.store.task.insert({
+      project_id: projectId,
+      outcome: "decided",
+      risk_tier: 1,
+      status: "ready",
+      priority: 5,
+      budget_usd_micro: 1_000_000,
+      est_cost_usd_micro: 100_000,
+      reason: "planned by the intake",
+      author_agent: rt.agent.id,
+      title,
+      specialist: "person",
+      acceptance_criteria: [question],
+    } as never);
+  const answer = async (req: Req, card: Json, question: string, text: string) => {
+    const res = await req(`/requests/${card.id}/answer`, {
+      method: "POST",
+      body: JSON.stringify({
+        version: card.version,
+        answer: { answers: [{ question, answer: text }] },
+      }),
+    });
+    expect(res.status).toBe(200);
+  };
+
+  it("W8a-left-11: a session that reaches a person task before the approvals sync files the card that names the record, in the card's body too; the answers land in it, also after a restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-person-w8c-"));
+    const clock = new SimulatedClock("2026-10-31T09:00:00Z");
+    let { rt, req } = await compose(home, clock, provider(clock), { startServices: false });
+    try {
+      const projectId = (
+        await rt.store.project.insert({
+          name: "Site",
+          goal: "A site for the club",
+          autonomy_level: 2,
+          settings: { members: [rt.agent.id] },
+        })
+      ).id;
+      const question = "Which domain should the site use?";
+      const task = await personTask(rt, projectId, "Choose the domain", question);
+      // No sync first: the session's executor files the card.
+      const started = await req("/sessions", {
+        method: "POST",
+        body: JSON.stringify({ agentId: rt.agent.id, projectId, trigger: "manual" }),
+      });
+      expect(started.status).toBe(202);
+      const card = await waitFor(() => openCard(req, task.id));
+      expect(card.sessionId).toBeTruthy();
+      // Before: 'Your answers are written to the project's decision record in docs/decisions.'
+      expect(card.why).toBe(
+        plannedWhy(
+          "Choose the domain",
+          `Your answers are written to the project's decision record (${named}).`,
+        ),
+      );
+      // fixup-w8-l4-leftovers-chat: what the desktop card shows. Before: 'No specialist works
+      // on it: your answers are written to the project's decision record and the task is done.'
+      // (no file, whatever the why said).
+      expect(card.body).toBe(
+        `No specialist works on it: your answers are written to the project's decision record (${named}) and the task is done.`,
+      );
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, req } = await compose(home, clock, provider(clock), { startServices: false }));
+      const again = (await openCard(req, task.id)) as Json;
+      expect(again.why).toBe(card.why);
+      expect(again.body).toBe(card.body);
+      await answer(req, again, question, "club-site.example");
+      expect((await rt.store.task.mustGet(task.id)).status).toBe("done");
+      const text = readFileSync(
+        join(rt.intake.workspaceDir(projectId), ...named.split("/")),
+        "utf8",
+      );
+      expect(text).toContain("club-site.example");
+      // A project without a repository: the record is in the folder Files shows.
+      const files = (await (await req(`/projects/${projectId}/files`)).json()) as {
+        folder: string | null;
+        entries: { path: string }[];
+      };
+      expect(files.folder).toBe(rt.intake.workspaceDir(projectId));
+      expect(files.entries.map((e) => e.path)).toContain(named);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      removeHomes([home]);
+    }
+  }, 120_000);
+
+  it("W8a-left-24: on a repository project the card says the record is kept in the app on this computer, not in the repository; the answers land there, Decisions lists it and Docs opens it, and this computer's copy does not hold it", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-person-w8c-repo-"));
+    const clock = new SimulatedClock("2026-10-31T09:00:00Z");
+    let { rt, req } = await compose(home, clock, provider(clock), { startServices: false });
+    try {
+      const projectId = (
+        await rt.store.project.insert({
+          name: "Site",
+          goal: "A site for the club",
+          autonomy_level: 2,
+          repos: ["https://github.com/ada/club-site"],
+          settings: { members: [rt.agent.id] },
+        })
+      ).id;
+      // This computer's copy of the repository, with a decision record of its own (as after the
+      // plan's doc set was merged): Files shows this folder for the project.
+      const copy = rt.docs.copyDir(projectId);
+      mkdirSync(join(copy, ".git"), { recursive: true });
+      mkdirSync(join(copy, "docs", "decisions"), { recursive: true });
+      writeFileSync(
+        join(copy, "docs", "decisions", "2026-10-30-start-the-site.md"),
+        "# Start the site\n\nThe plan's first decision.\n",
+      );
+      const question = "Which domain should the site use?";
+      const task = await personTask(rt, projectId, "Choose the domain", question);
+      await rt.syncApprovals();
+      const card = (await openCard(req, task.id)) as Json;
+      // Before: '... decision record (docs/decisions/2026-10-31-project-decisions.md) in this
+      // computer's copy of the repository.', a folder that does not hold the record.
+      expect(card.why).toBe(
+        plannedWhy(
+          "Choose the domain",
+          `Your answers are written to the project's decision record (${named}), kept in the app on this computer, not in the repository.`,
+        ),
+      );
+      expect(card.body).toBe(
+        `No specialist works on it: your answers are written to the project's decision record (${named}), kept in the app on this computer, not in the repository, and the task is done.`,
+      );
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, req } = await compose(home, clock, provider(clock), { startServices: false }));
+      const again = (await openCard(req, task.id)) as Json;
+      expect(again.why).toBe(card.why);
+      expect(again.body).toBe(card.body);
+      await answer(req, again, question, "club-site.example");
+      // In the app: Forerunner's own folder for the project on this computer.
+      const text = readFileSync(
+        join(rt.intake.workspaceDir(projectId), ...named.split("/")),
+        "utf8",
+      );
+      expect(text).toContain("club-site.example");
+      // Not in this computer's copy, which is what Files shows for a repository project.
+      expect(existsSync(join(copy, ...named.split("/")))).toBe(false);
+      const files = (await (await req(`/projects/${projectId}/files`)).json()) as {
+        folder: string | null;
+        entries: { path: string }[];
+      };
+      expect(files.folder).toBe(copy);
+      expect(files.entries.map((e) => e.path)).not.toContain(named);
+      // Where the person finds it in the app: the Overview's Decisions lists it (beside the
+      // copy's own record; before, only the copy's), and Docs opens it with the answers.
+      const decisions = (await (await req(`/projects/${projectId}/decisions`)).json()) as Json[];
+      expect(
+        decisions
+          .filter((d) => d.kind === "record")
+          .map((d) => d.path)
+          .sort(),
+      ).toEqual(["docs/decisions/2026-10-30-start-the-site.md", named]);
+      const doc = (await (
+        await req(`/projects/${projectId}/docs/${encodeURIComponent(named)}`)
+      ).json()) as { content: string };
+      expect(doc.content).toContain("club-site.example");
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      removeHomes([home]);
+    }
+  }, 120_000);
+
+  it("W8a-left-24 (sibling): on a project linked to a folder the card says the record is kept in the app, not in the folder you linked; the answers land in the app's record", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-person-w8c-folder-"));
+    const linked = mkdtempSync(join(tmpdir(), "fr-person-w8c-linked-"));
+    const clock = new SimulatedClock("2026-10-31T09:00:00Z");
+    let { rt, req } = await compose(home, clock, provider(clock), { startServices: false });
+    try {
+      const projectId = (
+        await rt.store.project.insert({
+          name: "Notes",
+          goal: "Notes for the club",
+          autonomy_level: 2,
+          repos: [linked],
+          settings: { members: [rt.agent.id] },
+        })
+      ).id;
+      const question = "Which day is the meeting?";
+      const task = await personTask(rt, projectId, "Choose the day", question);
+      await rt.syncApprovals();
+      const card = (await openCard(req, task.id)) as Json;
+      expect(card.why).toBe(
+        plannedWhy(
+          "Choose the day",
+          `Your answers are written to the project's decision record (${named}), kept in the app on this computer, not in the folder you linked.`,
+        ),
+      );
+      expect(card.body).toBe(
+        `No specialist works on it: your answers are written to the project's decision record (${named}), kept in the app on this computer, not in the folder you linked, and the task is done.`,
+      );
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, req } = await compose(home, clock, provider(clock), { startServices: false }));
+      const again = (await openCard(req, task.id)) as Json;
+      expect(again.body).toBe(card.body);
+      await answer(req, again, question, "Tuesday");
+      expect(
+        readFileSync(join(rt.intake.workspaceDir(projectId), ...named.split("/")), "utf8"),
+      ).toContain("Tuesday");
+      expect(existsSync(join(linked, ...named.split("/")))).toBe(false);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      removeHomes([home, linked]);
+    }
+  }, 120_000);
+
+  it("every form of the record sentence and of the card's body, as exact text", () => {
+    expect(recordWords(named)).toBe(
+      `Your answers are written to the project's decision record (${named}).`,
+    );
+    expect(recordWords(named, "repository")).toBe(
+      `Your answers are written to the project's decision record (${named}), kept in the app on this computer, not in the repository.`,
+    );
+    expect(recordWords(named, "folder")).toBe(
+      `Your answers are written to the project's decision record (${named}), kept in the app on this computer, not in the folder you linked.`,
+    );
+    expect(recordWords(null)).toBe(
+      "Your answers are written to the project's decision record in docs/decisions.",
+    );
+    expect(recordWords(null, "repository")).toBe(
+      "Your answers are written to the project's decision record in docs/decisions, kept in the app on this computer, not in the repository.",
+    );
+    expect(plannedQuestionsBody(named)).toBe(
+      `No specialist works on it: your answers are written to the project's decision record (${named}) and the task is done.`,
+    );
+    expect(plannedQuestionsBody("docs/decisions")).toBe(
+      "No specialist works on it: your answers are written to the project's decision record in docs/decisions and the task is done.",
+    );
+    expect(plannedQuestionsBody(named, "repository")).toBe(
+      `No specialist works on it: your answers are written to the project's decision record (${named}), kept in the app on this computer, not in the repository, and the task is done.`,
+    );
+    expect(recordPlaceOf({ repos: [] })).toBeNull();
+    expect(recordPlaceOf({ repos: ["ada/club-site"] })).toBe("repository");
+    expect(recordPlaceOf({ repos: ["https://github.com/ada/club-site"] })).toBe("repository");
+    expect(recordPlaceOf({ repos: [tmpdir()] })).toBe("folder");
+  });
 });
