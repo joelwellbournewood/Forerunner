@@ -101,6 +101,8 @@ import {
   MirrorSyncView as MirrorSyncViewSchema,
   type ModelSettingsView,
   ModelSettingsView as ModelSettingsViewSchema,
+  type OnGitHubView,
+  OnGitHubView as OnGitHubViewSchema,
   type PairingStartView,
   PairingStartView as PairingStartViewSchema,
   type PeerFeedView,
@@ -340,6 +342,7 @@ export type {
   ModelWatchReportsView,
   ModelWatchReportView,
   ModelWatchRunView,
+  OnGitHubView,
   PairingStartView,
   PeerFeedView,
   PendingChangeView,
@@ -919,6 +922,8 @@ export interface DaemonClient {
    * (design §3.4 "Your files", ADR 0106); read from the git host when asked.
    */
   projectPullRequests(projectId: string, signal?: AbortSignal): Promise<ProjectPullRequestsView>;
+  /** w8-github-feed: the 'On GitHub' block (`GET /projects/:id/github`). */
+  onGitHub(projectId: string, signal?: AbortSignal): Promise<OnGitHubView>;
   /**
    * The person's Merge on the Overview (merge-in-app): answered at once, the merges then run in
    * dependency order in the daemon; read `projectPullRequests` again to follow them.
@@ -1462,6 +1467,8 @@ export function createClient(config: DaemonConfig, fetchImpl?: FetchLike): Daemo
         undefined,
         signal,
       ),
+    onGitHub: (projectId, signal) =>
+      get(routePath("onGitHub", { id: projectId }), OnGitHubViewSchema, undefined, signal),
     mergePullRequest: (projectId, number) =>
       post(
         routePath("mergePullRequest", { id: projectId, number: String(number) }),

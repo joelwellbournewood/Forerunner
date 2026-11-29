@@ -620,8 +620,14 @@ export interface TaskExecutor {
  * daemon's `StatusBoard`). Every method never throws for GitHub's sake.
  */
 export interface GitHubStatusPort {
-  /** One read of the project's status issue and merged pull requests (never throws). */
-  readBoard(project: ProjectRow): Promise<StatusRead>;
+  /**
+   * One read of the project's status issue and merged pull requests (never throws).
+   * w8-github-feed (W8c-left-2): `wip` also reads another Forerunner's work-in-progress notes
+   * (at the session's start; the read before every task makes no fetch).
+   */
+  readBoard(project: ProjectRow, opts?: { wip?: boolean }): Promise<StatusRead>;
+  /** w8-github-feed (W8c-left-4): a task this writer announced and does not work on now. */
+  withdraw?(projectId: string, taskId: string): void;
   /** What was merged after this install's last session, of a read. */
   mergedSince(projectId: string, read: StatusRead["read"]): MergedWork[];
   /** The session ended having told its briefs what was merged up to `upTo`. */
@@ -1499,6 +1505,10 @@ export class SessionRunner {
     let githubRead: StatusRead | null = null;
     let mergedToldUpTo: string | null = null;
     let githubUnreadSaid = false;
+    // w8-github-feed (W8c-left-7): the tasks this session left to another Forerunner (its
+    // announcement on GitHub covers them): said once by their left-to line, never as ready to
+    // continue here or as this writer's Next on GitHub.
+    const leftToOthers = new Map<string, { title: string; login: string }>();
     const sayGitHubRead = async (read: StatusRead | null) => {
       if (!read || read.none || !project || !this.deps.githubStatus) return;
       if (!read.ok) {
@@ -1756,7 +1766,11 @@ export class SessionRunner {
       // status issue and the merged pull requests, after the checklist and before the plan. A read
       // that fails never blocks: the log says why, with the last good read's age.
       if (project && this.deps.githubStatus) {
-        githubRead = await this.deps.githubStatus.readBoard(project).catch(() => null);
+        // W8c-left-2: the session's start also reads another Forerunner's work-in-progress
+        // notes (its paused task's "Where I stopped" and "Left to do", pushed to GitHub).
+        githubRead = await this.deps.githubStatus
+          .readBoard(project, { wip: true })
+          .catch(() => null);
         await sayGitHubRead(githubRead);
       }
       await emit("peers.feed", {
@@ -2805,6 +2819,7 @@ export class SessionRunner {
             if (match?.kind === "all") {
               skipped.push(item.taskId);
               notAgain.add(item.taskId);
+              leftToOthers.set(item.taskId, { title: item.title, login: match.line.login });
               await emit("task.skipped", {
                 taskId: item.taskId,
                 title: item.title,
@@ -2911,6 +2926,7 @@ export class SessionRunner {
                 );
               skipped.push(task.id);
               notAgain.add(task.id);
+              leftToOthers.set(task.id, { title: task.title, login: first.login });
               await emit("task.skipped", {
                 taskId: task.id,
                 title: task.title,
@@ -3316,6 +3332,9 @@ export class SessionRunner {
               // leftovers of wave 7).
               credentialWait ??= result.credentialWait ?? null;
               sayClaudeWait(credentialWait);
+              // W8c-left-4: its claim was announced before the credential pick; it does not
+              // work now, so its Working on now line goes from GitHub (holding no files).
+              if (project) this.deps.githubStatus?.withdraw?.(project.id, task.id);
               waitedForCredential = true;
               skipped.push(task.id);
               notAgain.add(task.id);
@@ -4247,8 +4266,20 @@ export class SessionRunner {
           }
         : {}),
       leftOver: endState.readyNow
-        .filter((t) => !leftOutIds.has(t.id))
+        .filter((t) => !leftOutIds.has(t.id) && !leftToOthers.has(t.id))
         .map((t) => ({ id: t.id, title: t.title })),
+      // W8c-left-7: what waits while another Forerunner works on it (never "ready to continue").
+      ...(endState.readyNow.some((t) => leftToOthers.has(t.id))
+        ? {
+            leftToOthers: endState.readyNow
+              .filter((t) => leftToOthers.has(t.id))
+              .map((t) => ({
+                id: t.id,
+                title: t.title,
+                by: leftToOthers.get(t.id)?.login ?? "",
+              })),
+          }
+        : {}),
       waiting: endState.waitingNow.map(waitingOf),
       waitingForDocker: waitingForSandbox
         .filter((t) => endState.readyNow.some((r) => r.id === t.id))
@@ -4437,7 +4468,7 @@ export class SessionRunner {
                 ...outcome.waiting.map((w) => `${w.title} (waits on ${w.waitsOn.join(" and ")})`),
                 ...outcome.waitingForDocker.map((t) => `${t.title} (waits for Docker)`),
               ],
-              next: endState.readyNow.map((t) => t.title),
+              next: endState.readyNow.filter((t) => !leftToOthers.has(t.id)).map((t) => t.title),
               note: endedNote,
             },
           });
@@ -4473,11 +4504,24 @@ export class SessionRunner {
     if (project && plan && stopReason !== "plan_awaiting_approval" && this.deps.statusBoard) {
       const items = plan.items;
       const titleOf = (id: string) => items.find((i) => i.taskId === id)?.title ?? null;
-      this.deps.statusBoard.sessionEnded(project.id, {
-        endedAt: clock.nowIso(),
-        done: completed.map(titleOf).filter((t): t is string => !!t),
-        next: endState.readyNow.map((t) => t.title),
-      });
+      this.deps.statusBoard.sessionEnded(
+        project.id,
+        {
+          endedAt: clock.nowIso(),
+          done: completed.map(titleOf).filter((t): t is string => !!t),
+          // W8c-left-7: a task left to another Forerunner is not this writer's Next on GitHub.
+          next: endState.readyNow.filter((t) => !leftToOthers.has(t.id)).map((t) => t.title),
+        },
+        // W8c-left-4: the Waiting for Claude line stays only while the session waits for it.
+        {
+          claudeWait:
+            waitedForCredential && credentialWait
+              ? credentialWait.ask || !credentialWait.until
+                ? { kind: "ask" }
+                : { kind: "wait", until: credentialWait.until }
+              : null,
+        },
+      );
     }
     // w8-status-read (W8-read-4): the merged-since mark moves to what this session's briefs were
     // told, so the next session names only what was merged after it (kept across a restart).

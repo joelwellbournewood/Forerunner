@@ -1895,7 +1895,9 @@ checks the installation and prints what is missing.
   GitHub a moment ago, the task of the closed one reads "Accepted · pull request closed" in Tasks
   right after your press.
 - In Costs, **Accepted** is counted against tries: a run that paused at its budget and the run
-  your Continue started are one try, so a task accepted after one Continue reads "1 / 1".
+  your Continue started are one try, so a task accepted after one Continue reads "1 / 1". A run
+  that paused and that you have not continued yet reads "1 waiting to go on" (2026-11-29), and
+  with a period a run counts in the period its cost falls in.
 - **Make one project** names the Status pull request setting and counts only the pull requests
   still open. After it, the kept project lists the other's open status pull request with Merge.
   The other project's page names it in the header, says where its files are and where its tasks
@@ -2086,3 +2088,15 @@ you what the other Forerunner did, from the status issue and the merged pull req
 - When the critic checks a JavaScript project with Node's own test runner, it runs the files named
   as tests (`a.test.js`) and the scripts in a test folder that use `node:test`; a helper there that
   starts a server is not run, so it no longer holds the check until its time runs out.
+
+### What the other Forerunner does (2026-11-29)
+
+When someone else works on the same project with their own Forerunner, your Overview shows an
+**On GitHub** block: their Forerunner by its GitHub name ("ada's Forerunner"), what it works on
+now, its pull requests that wait for its person to merge them (with Open on GitHub), its paused
+work and its last session. It is read from GitHub about once a minute while you look at it; you
+never see their spending, and nothing there has a Merge or Stop: each person merges their own
+pull requests. Their pull requests are also listed under "Waiting for ada to merge". The first
+time their Forerunner appears, Updates says so once, and after each of their sessions Updates has
+one line about what it did. A pull request of theirs that waits for its Merge holds nothing: if
+your task changes the same files, your Forerunner says so in a heads-up line and goes on.

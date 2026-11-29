@@ -3391,3 +3391,34 @@ in `test/tasks.test.tsx` checks every clause `preparedExplain` gives. The Inbox'
 card body names its decision record and where it is kept (`plannedQuestionsBody`, from the
 daemon); the fake daemon passes `recordPlace` (`recordPlaceOfFake`) and its person cards carry
 `decision_doc`.
+
+## The 'On GitHub' block and the other Forerunner's pull requests (w8-github-feed, wave 8, 2026-11-29)
+
+- `SummaryTab.tsx` `OnGitHub`: the Overview's 'On GitHub' block (`client.onGitHub`, `GET
+  /projects/:id/github`): each other Forerunner by name ("ada's Forerunner") with its lines in the
+  daemon's words and Open on GitHub where a line has a pull request; no buttons. It reads again
+  when the project card changes (the daemon's poller emits `project.changed` within about a
+  minute) and every `ON_GITHUB_POLL_MS` while shown. The fake daemon serves `state.onGitHub`.
+- `RepositoryFiles`: rows of `kind: "other"` are grouped under "Waiting for ada to merge" with
+  Open on GitHub and their sentence, never under "Waiting for you to merge"; the cancelled row's
+  Close shows its consequence as visible text (`pr-cancelled-close-explain`, L4i-left-10).
+- `lib/time.ts` `relativeTime`: a time ahead reads "in 30 min", "in 2 h", "tomorrow".
+- `PeersSection.tsx`: tasks by title (`peerTaskTitle`) and claim states in words
+  (`peerClaimWords`), never a task id or a stored status.
+- Tests: `test/on-github.test.tsx`, `test/time.test.ts`, `test/two-installs-feed.test.ts` (two
+  composed homes through the UI's client: the block, the information row, a refused Merge, no
+  write to the other's pull requests, one Updates line kept across a restart).
+
+## fixup-w8-github-feed (2026-11-29)
+
+- `pages/project/CostsTab.tsx` `acceptedWords`: the Accepted cell reads a try in progress
+  (`CostBucket.waiting`, W8b-left-23) as "1 waiting to go on", never "0 / 1 (0%)", and both
+  together as "2 / 3 (67%), 1 waiting to go on". The fixture's "Write the FAQ page" (task_faq)
+  is a paused run nobody continued (runs 1, tries 0, waiting 1); `project.test.tsx`
+  ("w8-github-feed, wave 8") reads it from the fake daemon.
+- `pages/project/SummaryTab.tsx`: when the 'On GitHub' block reads something new it sends
+  `ON_GITHUB_CHANGED` (a window event with the project id) and `RepositoryFiles` reads the pull
+  request rows again, so the other Forerunner's pull request shows under 'Waiting for ada to
+  merge' without a reload (W8-feed-4; before, only a reload or a version change re-read them).
+- `scripts/bench/journeys/two-people.cjs` `own-prs-only`: rows offered with Merge are each
+  person's own; the other's rows are information (kind "other", `by` its login, no Merge).

@@ -1,6 +1,13 @@
-import type { HumanRequestRow, SessionRow, StateStore, TaskRow } from "@forerunner/state";
+import type {
+  HumanRequestRow,
+  JsonObject,
+  SessionRow,
+  StateStore,
+  TaskRow,
+} from "@forerunner/state";
 import { waitHeadWords } from "../session/credential-wait.ts";
 import type { ProjectCard, TaskDisplay } from "./api-types.ts";
+import { outerLimitHold } from "./held-words.ts";
 import { TASK_PROPOSAL_KEY } from "./task-proposal-words.ts";
 import {
   cardKindOf,
@@ -57,6 +64,11 @@ export interface ProjectStatusInput {
   displays: ReadonlyMap<string, TaskDisplay>;
   /** The project's open Inbox cards for the person, oldest first. */
   cards: readonly Pick<HumanRequestRow, "id" | "task_id" | "change_card">[];
+  /**
+   * W8a-left-8: the docs pull requests the Overview's last listing offered with Merge (the same
+   * rows its "Waiting for you to merge" group shows; never another Forerunner's or a listed one).
+   */
+  docsWaiting?: number;
   /** The plan from the brief; `pending` waits for approval in the Inbox. */
   plan: PlanState;
   /** Why planning failed, in words (`summary_cache.intake.error`). */
@@ -334,6 +346,23 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
   if (asking.length > 0) {
     const only = asking.length === 1 ? asking[0] : undefined;
     const task = only?.task_id ? byId.get(only.task_id) : undefined;
+    // W8b-left-21 (L4i-left-29): a task paused at a limit no answer lifts (the project's budget,
+    // this month's cap, the share): the header says the limit and what changes it with Open
+    // Settings, as the Start dialog does (`heldBlocker`); before, "Waiting for you" with Answer
+    // led to a card whose only option was Cancel task. The hold follows the card's own words.
+    const hold = only ? outerLimitHold(only.change_card as JsonObject | null, () => null) : null;
+    if (task && hold) {
+      // fixup-w8-github-feed (design §5 rule 1): one sentence of at most 80 characters, the
+      // title fitted to the room left ('Waiting for you: raise the project's budget for "X"').
+      const raise = hold.raise.replace(/ in Settings$/, "").replace(/^R/, "r");
+      const head = `Waiting for you: ${raise} for `;
+      const room = Math.max(12, STATUS_MAX - head.length - 2);
+      return {
+        kind: "waiting",
+        text: fitStatus(`${head}"${shortTitle(task.title, room)}"`),
+        action: { kind: "link", label: "Open Settings", to: hold.to },
+      };
+    }
     // later #55: Answer opens the oldest card, as Home's Needs you rows do (`/inbox#card-<id>`).
     const oldest = asking[0];
     return {
@@ -547,7 +576,11 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
   if (total > 0 && done === total) {
     const labels = input.tasks.map((t) => input.displays.get(t.id)?.label ?? "");
     const takenOut = labels.filter((l) => /^Taken out in #\d+/.test(l)).length;
-    const toMerge = labels.filter((l) => l === WAITING_FOR_YOUR_MERGE).length;
+    // W8a-left-8: one rule for the header and the Overview's group: the task pull requests and
+    // the docs pull requests that wait for the person's Merge (before: tasks only, so the header
+    // said 5 while the group listed 6 with the plan's docs pull request).
+    const toMerge =
+      labels.filter((l) => l === WAITING_FOR_YOUR_MERGE).length + (input.docsWaiting ?? 0);
     // W15B-12: accepted work that waits on the person in another way (its folder, a conflict, a
     // closed pull request, one that could not be rebuilt, a failed check) counts too, said as
     // needing the person on the Overview, never as waiting to be merged. Before: "Done: all 2

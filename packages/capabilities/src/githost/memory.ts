@@ -270,6 +270,8 @@ export class MemoryGitHost implements GitHost {
     if (opts.state === "closed" || opts.merged) pr.state = "closed";
     if (opts.merged) pr.merged = true;
     if (opts.updatedAt) pr.updatedAt = opts.updatedAt;
+    // w8-github-feed (W8c-left-5): a merged one's merge time, as GitHub's `merged_at`.
+    if (opts.merged) pr.mergedAt = pr.updatedAt ?? this.now();
     return pr;
   }
 
@@ -487,6 +489,8 @@ export class MemoryGitHost implements GitHost {
       };
     pr.state = "closed";
     pr.merged = true;
+    // w8-github-feed (W8c-left-5): GitHub's `merged_at`, which later activity never moves.
+    pr.mergedAt = this.now();
     pr.mergeCommitSha = `${method}-${number}`;
     this.merges.push({ repo: this.key(repo), number, method, sha: opts.sha ?? null });
     this.wrote("mergePullRequest", repo, { number, detail: method });

@@ -49,6 +49,25 @@ export interface AnnouncedWork {
   fromCommit?: boolean;
   /** The line reads like an instruction (the injection scan flagged it). */
   flagged: boolean;
+  /**
+   * w8-github-feed (W8-feed-3): a Waiting for Merge line read from the other Forerunner's open
+   * pull request itself (its project and task marks, its author a writer of the issue), not from
+   * its comment: the comment may lag behind GitHub.
+   */
+  fromPullRequest?: boolean;
+  /** w8-github-feed: a Waiting for Merge line's pull request page on GitHub, when it is open. */
+  url?: string;
+}
+
+/**
+ * w8-github-feed (W8c-left-3, D-W8-38): whether a line holds its work now. Only Working on now
+ * (while fresh) and Paused (while its writer was seen) hold; a Waiting for Merge line holds
+ * nothing (the work is done and waits for its person's Merge): files it shares give a heads-up
+ * and the task goes on. Before, a waiting line held its files for 14 days, so Bob's tasks on
+ * index.html were left to Ada while her pull request waited for her Merge.
+ */
+export function holdsWork(line: Pick<AnnouncedWork, "kind" | "seenAt" | "until">, nowMs: number) {
+  return line.kind !== "waiting" && isFresh(line, nowMs);
 }
 
 /** The subject a work-in-progress commit starts with (`WIP_SUBJECT` in pr-executor.ts). */
@@ -90,7 +109,12 @@ export interface MergedWork {
   number: number;
   title: string;
   files: string[];
-  /** When it was merged (its `updated_at` on GitHub). */
+  /**
+   * When it was merged: GitHub's `merged_at` (w8-github-feed, W8c-left-5: before, its
+   * `updated_at`, which a comment, a label or a deleted branch moves later, so the next brief
+   * named it again and chat dated the merge by that later activity); `updated_at` only when
+   * GitHub gave no merge time.
+   */
   mergedAt: string;
   /** Who opened it (GitHub's login), when GitHub says. */
   login: string | null;
@@ -243,7 +267,8 @@ export function matchAnnounced(
     if (!line.files.length || !isFresh(line, nowMs)) continue;
     const shared = mine.filter((f) => line.files.some((g) => overlaps(f, g)));
     if (!shared.length) continue;
-    if (shared.length === mine.length) all.push(line);
+    // W8c-left-3: a Waiting for Merge line never leaves a task to its writer: a heads-up only.
+    if (shared.length === mine.length && holdsWork(line, nowMs)) all.push(line);
     else some.push({ line, files: shared });
   }
   // fixup-w8-status-read: when several lines cover the files, the one that is this work is named:
@@ -302,9 +327,47 @@ export function announcedFirstLine(line: Pick<AnnouncedWork, "login" | "title">)
   return `${forerunnerOf(line.login)} announced "${line.title}" first; nothing was done here.`;
 }
 
-/** The heads-up for files another Forerunner announces too (D-W8-7; exact text). */
-export function headsUpLine(title: string, line: Pick<AnnouncedWork, "login">, files: string[]) {
-  return `Heads-up: "${oneLine(title, 100)}" shares ${filesWords(files) || "files"} with ${forerunnerOf(line.login)}'s work; it goes on.`;
+/**
+ * The heads-up for files another Forerunner announces too (D-W8-7; exact text). W8c-left-3: for
+ * files of a pull request that waits for its person's Merge, the line names it: 'Heads-up: "X"
+ * shares index.html with ada's Forerunner's pull request #3, which waits for Merge; it goes on.'
+ */
+export function headsUpLine(
+  title: string,
+  line: Pick<AnnouncedWork, "login"> & Partial<Pick<AnnouncedWork, "kind" | "number">>,
+  files: string[],
+) {
+  const what =
+    line.kind === "waiting" && line.number !== undefined
+      ? `${forerunnerOf(line.login)}'s pull request #${line.number}, which waits for Merge`
+      : `${forerunnerOf(line.login)}'s work`;
+  return `Heads-up: "${oneLine(title, 100)}" shares ${filesWords(files) || "files"} with ${what}; it goes on.`;
+}
+
+/**
+ * w8-github-feed (W8-feed-5): another writer's Last session line read back strictly (the format
+ * of `lastSessionText`: 'Last session (24 Nov 21:05 UTC): did 2 tasks: "A" and "B". Next: "C".'),
+ * its titles cleaned (GitHub text: data); null for any other text.
+ */
+export function parseLastSessionLine(
+  line: string | null | undefined,
+): { stamp: string; doneCount: number; done: string[]; next: string[] } | null {
+  const m =
+    /^Last session \(([^)]{1,40})\): (?:finished no task|did (\d{1,4}) tasks?: (.*?))\.(?: Next: (.*)\.)?$/.exec(
+      (line ?? "").trim(),
+    );
+  if (!m) return null;
+  const titles = (part: string | undefined) =>
+    [...(part ?? "").matchAll(/"([^"]{1,200})"/g)]
+      .map((x) => cleanTitle(x[1] as string))
+      .filter(Boolean)
+      .slice(0, 5);
+  return {
+    stamp: m[1] as string,
+    doneCount: m[2] ? Number(m[2]) : 0,
+    done: titles(m[3]),
+    next: titles(m[4]),
+  };
 }
 
 /** Why GitHub's status could not be read, in words (from `issueRefusalOf`). */

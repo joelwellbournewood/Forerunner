@@ -2,6 +2,7 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { EventSourceLike, StreamOptions } from "../src/api/sse.ts";
+import { acceptedWords } from "../src/pages/project/CostsTab.tsx";
 import { milestonesFromTasks } from "../src/pages/project/PlanTab.tsx";
 import { money, PROJECTS, SUMMARIES, TASKS } from "./fixtures.ts";
 import { createHarness, type Harness, postedCalls, renderApp } from "./helpers.tsx";
@@ -948,6 +949,32 @@ describe("l4-github-merge, run L4", () => {
       screen.getAllByTitle("Accepted by the critic / tries; a run paused and continued is one try")
         .length,
     ).toBeGreaterThan(0);
+  });
+});
+
+describe("w8-github-feed, wave 8", () => {
+  it("W8b-left-23: a paused run no run continued yet reads '1 waiting to go on' on Costs, never '0 / 1 (0%)', as the daemon counts it", async () => {
+    renderApp("/projects/proj_atlas/costs");
+    const byTask = await screen.findByTestId("cost-by-task");
+    const cells = within(
+      within(byTask).getByText("Write the FAQ page").closest("tr") as HTMLElement,
+    )
+      .getAllByRole("cell")
+      .map((c) => c.textContent);
+    // Before: "0 / 1 (0%)" (tries read as runs) or "0 / 0 (0%)".
+    expect(cells).toEqual(["Write the FAQ page", "1", "1 waiting to go on", "—", "CHF 0.10"]);
+    // A bucket with tries and a try in progress says both.
+    expect(
+      acceptedWords({
+        key: "coder",
+        label: "the coder",
+        cost: { usdMicro: 1, chfMicro: 1 },
+        runs: 4,
+        accepted: 2,
+        tries: 3,
+        waiting: 1,
+      }),
+    ).toBe("2 / 3 (67%), 1 waiting to go on");
   });
 });
 

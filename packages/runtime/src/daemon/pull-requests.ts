@@ -1,4 +1,9 @@
-import type { GitHost, PullRequestInfo, RepoRef } from "@forerunner/capabilities";
+import {
+  type GitHost,
+  type PullRequestInfo,
+  type RepoRef,
+  readForerunnerMarker,
+} from "@forerunner/capabilities";
 import { ACCEPTED_WITHOUT_REVIEW } from "@forerunner/critic";
 import { errorMessage, ForerunnerError, isAbsolute, log, redact } from "@forerunner/platform";
 import type { MergeRecordRow, ProjectRow, StateStore, TaskRow } from "@forerunner/state";
@@ -197,6 +202,26 @@ const NO_CLICK: ReadonlySet<string> = new Set([
 const prName = (n: number) => `#${n}`;
 
 /**
+ * w8-github-feed (W8-feed-2): another Forerunner's pull request of the project: its marks name
+ * this project and a task (a task branch of that Forerunner's own task id); called only for a
+ * pull request no task row of this install matched.
+ */
+export function isOtherForerunnerPr(
+  project: Pick<ProjectRow, "id">,
+  pr: Pick<PullRequestInfo, "body">,
+): boolean {
+  const mark = readForerunnerMarker(pr.body ?? "");
+  return !!mark?.task && mark.project?.toLowerCase() === project.id.toLowerCase();
+}
+
+/** The row's line (exact text): "ada's Forerunner opened #3; ada merges it." */
+export function otherForerunnerSentence(by: string | null, n: number): string {
+  return by
+    ? `${by}'s Forerunner opened ${prName(n)}; ${by} merges it.`
+    : `Another Forerunner opened ${prName(n)}; its person merges it.`;
+}
+
+/**
  * L3-github-10: a cancelled task's pull request that is still open on GitHub, as its row says
  * it (the cancel's read-back and Yes line name it the same way, `cancel-words.ts`).
  */
@@ -321,6 +346,8 @@ function mergeOfRecord(
 export class ProjectPullRequests {
   private readonly logger = log("pull-requests");
   private readonly running = new Set<Promise<unknown>>();
+  /** W8a-left-8: the docs pull requests the last listing offered with Merge, by project. */
+  private readonly docsOffered = new Map<string, number>();
   /** A docs pull request's Merge (it has no record): its outcome until the row is gone. */
   private readonly docs = new Map<
     string,
@@ -331,6 +358,15 @@ export class ProjectPullRequests {
 
   async view(project: ProjectRow): Promise<ProjectPullRequestsView> {
     return (await this.read(project)).view;
+  }
+
+  /**
+   * W8a-left-8: how many of the project's docs pull requests the last listing offered with Merge
+   * (the Overview's "Waiting for you to merge" rows the header counts with the tasks'); from that
+   * listing, never a GitHub read of its own. 0 before any listing.
+   */
+  docsWaiting(projectId: string): number {
+    return this.docsOffered.get(projectId) ?? 0;
   }
 
   /**
@@ -502,6 +538,29 @@ export class ProjectPullRequests {
           // review read work that is gone, so it is not listed as reviewed by the critic.
           ...(ofThisPr?.last_outcome === "rebuilt_without" ? { rebuilt: true } : {}),
         });
+      } else if (isOtherForerunnerPr(project, pr)) {
+        // w8-github-feed (W8-feed-2, D-W8-12; the brief's 'Never'): another Forerunner's pull
+        // request of this project (its marks name the project and a task this install does not
+        // own): listed as information with Open on GitHub only. No Merge, no Open this version,
+        // no Close; the merge, the take-out, the conflict notices and the watcher act only
+        // through this install's task rows, so nothing here ever writes to it.
+        const by = pr.authorLogin ?? null;
+        rows.push({
+          kind: "other",
+          by,
+          taskId: null,
+          title: pr.title.replace(/\s+/g, " ").trim().slice(0, 200) || `Pull request #${pr.number}`,
+          number: pr.number,
+          url: pr.htmlUrl,
+          branch: pr.head.ref,
+          review: null,
+          merge: {
+            state: "blocked",
+            canMerge: false,
+            sentence: otherForerunnerSentence(by, pr.number),
+            first: [],
+          },
+        });
       } else if (isDocsBranch(pr.head.ref)) {
         // Only this project's docs PRs (L-16, W15-01): live, another project's stale scaffold PR
         // on the same repository was listed as "The project's standard docs", and another
@@ -603,6 +662,10 @@ export class ProjectPullRequests {
     }
     for (const [url] of this.docs) if (!prs.some((p) => p.htmlUrl === url)) this.docs.delete(url);
     await this.attachPreview(project.id, prs, rows);
+    this.docsOffered.set(
+      project.id,
+      rows.filter((r) => r.kind === "docs" && r.merge?.canMerge !== false).length,
+    );
     return { repository, waiting: rows, error: null, errorKind: null, mode: modeView };
   }
 
@@ -657,7 +720,12 @@ export class ProjectPullRequests {
     // does a docs pull request that names no project (`listed`, L4i-left-2).
     if (
       !view.waiting.some(
-        (r) => r.number === number && r.kind !== "cancelled" && r.kind !== "listed",
+        (r) =>
+          r.number === number &&
+          r.kind !== "cancelled" &&
+          r.kind !== "listed" &&
+          // w8-github-feed: another Forerunner's pull request is information only.
+          r.kind !== "other",
       )
     )
       return refused(

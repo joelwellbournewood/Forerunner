@@ -1531,6 +1531,7 @@ function toPr(r: Json): PullRequestInfo {
     // On an open pull request GitHub's merge_commit_sha is its test merge: only a merged one's is real.
     mergeCommitSha: merged && r.merge_commit_sha ? String(r.merge_commit_sha) : null,
     updatedAt: typeof r.updated_at === "string" ? r.updated_at : null,
+    mergedAt: merged && typeof r.merged_at === "string" ? r.merged_at : null,
     authorLogin:
       typeof (r.user as Json | undefined)?.login === "string"
         ? String((r.user as Json).login)

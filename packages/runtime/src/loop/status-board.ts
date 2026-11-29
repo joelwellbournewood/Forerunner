@@ -165,8 +165,20 @@ export interface StatusBoardState {
 export interface StoredStatusRead {
   at: string;
   issue: number | null;
-  /** The other writers that passed the one writer filter (D-W8-37), newest comment each. */
-  writers: { login: string; agentName: string; seenAt: string; flagged: boolean }[];
+  /**
+   * The other writers that passed the one writer filter (D-W8-37), newest comment each.
+   * w8-github-feed: with the writer key, the comment's Last session line and its Waiting for
+   * Claude line (GitHub text, cleaned; absent in a read kept before them).
+   */
+  writers: {
+    login: string;
+    agentName: string;
+    seenAt: string;
+    flagged: boolean;
+    writer?: string;
+    lastSession?: string | null;
+    waitsForClaude?: string | null;
+  }[];
   announced: AnnouncedWork[];
   merged: MergedWork[];
 }
@@ -260,7 +272,11 @@ export interface StatusBoardPort {
     task: Pick<TaskRow, "id" | "title" | "outcome" | "acceptance_criteria">,
   ): void;
   taskBoundary(projectId: string): void;
-  sessionEnded(projectId: string, last: LastSessionLine): void;
+  sessionEnded(
+    projectId: string,
+    last: LastSessionLine,
+    opts?: { claudeWait?: ClaudeWaitLine | null },
+  ): void;
   /**
    * W8b-left-3 (W8-write-4): the session meets a Claude credential wait by the person's policy
    * (`wait` with the reset time, or `ask`), or the wait ended (null).
@@ -302,6 +318,14 @@ export interface StatusBoardDeps {
    * `FORERUNNER_STATUS_SETTLE_MS`): long enough for the other writer to have read and withdrawn.
    */
   announceSettleMs?: number;
+  /**
+   * w8-github-feed (W8c-left-25): holds in `announceFirst`, tests only (absent in the app):
+   * phase "edit" before this writer's Working on now edit, phase "read" before its read of the
+   * other writers' lines (its own edit landed). The composed same-files race holds both homes
+   * there, so both pass their pre-claim reads before either edit lands and GitHub's stamps
+   * decide it, never the timing. `holdClaimReads` sets it on a running board.
+   */
+  claimReadHold?: (projectId: string, taskId: string, phase: "edit" | "read") => Promise<void>;
 }
 
 /** W8-read-7: the default wait of the lower writer in a same-second tie (see announceFirst). */
@@ -334,6 +358,12 @@ export class StatusBoard implements StatusBoardPort {
   private loginCache: { login: string; at: number } | null = null;
 
   constructor(private readonly deps: StatusBoardDeps) {}
+
+  /** W8c-left-25 (tests only): set or clear `claimReadHold` on this running board. */
+  private claimReadHold: StatusBoardDeps["claimReadHold"] | null = null;
+  holdClaimReads(hold: StatusBoardDeps["claimReadHold"] | null): void {
+    this.claimReadHold = hold ?? null;
+  }
 
   // ---------------------------------------------------------------------------------------
   // The runner's events
@@ -369,13 +399,23 @@ export class StatusBoard implements StatusBoardPort {
     this.schedule(projectId, { create: false, body: true, force: false });
   }
 
-  /** A session ended: its Last session line, Working on now cleared; the body is rebuilt. */
-  sessionEnded(projectId: string, last: LastSessionLine): void {
+  /**
+   * A session ended: its Last session line, Working on now cleared; the body is rebuilt.
+   * w8-github-feed (W8c-left-4): the Waiting for Claude line stays only when the session ended
+   * waiting for its credential (`opts.claudeWait`); before, a wait that ended or was cancelled
+   * kept 'waits until 22:40 UTC, then it goes on' on GitHub.
+   */
+  sessionEnded(
+    projectId: string,
+    last: LastSessionLine,
+    opts: { claudeWait?: ClaudeWaitLine | null } = {},
+  ): void {
     if (this.closed) return;
     this.update(projectId, (s) => {
       s.working = {};
       s.headsUp = {};
       s.announcedAt = {};
+      s.claudeWait = opts.claudeWait ?? null;
       s.lastSession = {
         endedAt: last.endedAt,
         done: [...last.done],
@@ -592,6 +632,9 @@ export class StatusBoard implements StatusBoardPort {
             agentName: cleanTitle(parsed.agentName, 60),
             seenAt: c.updatedAt,
             flagged,
+            writer: parsed.writer,
+            lastSession: parsed.lastSession ? parsed.lastSession.slice(0, 400) : null,
+            waitsForClaude: parsed.claude[0] ? cleanTitle(parsed.claude[0], 120) : null,
           });
           for (const kind of ["working", "waiting", "paused"] as const)
             for (const l of parsed[kind]) {
@@ -613,7 +656,18 @@ export class StatusBoard implements StatusBoardPort {
       // W8-read-6: a paused line's handoff from its work-in-progress commit on GitHub, when its
       // writer pushed it (read at the session's start and before a plan; reused before a task).
       await this.withWipHandoffs(project, announced, last, flags, opts.wip === true);
-      const merged = await this.readMerged(project, repo, host);
+      // w8-github-feed (W8-feed-3): the other writers' open pull requests of the project feed the
+      // overlap check and the 'On GitHub' block as Waiting for Merge lines (a heads-up only).
+      const open: AnnouncedWork[] = [];
+      const merged = await this.readMerged(project, repo, host, {
+        logins: new Set(writers.map((w) => w.login.toLowerCase())),
+        lines: open,
+      });
+      for (const line of open) {
+        const known = announced.find((a) => a.kind === "waiting" && a.number === line.number);
+        if (known) known.url = line.url;
+        else announced.push(line);
+      }
       // A Waiting for Merge line whose pull request GitHub already merged is merged work, said
       // once (the other writer's comment catches up at its next write).
       const mergedNumbers = new Set(merged.map((m) => m.number));
@@ -726,6 +780,7 @@ export class StatusBoard implements StatusBoardPort {
     project: ProjectRow,
     repo: RepoRef,
     host: GitHost,
+    open?: { logins: Set<string>; lines: AnnouncedWork[] },
   ): Promise<MergedWork[]> {
     const prs = await host.listPullRequests(repo, { state: "all", sort: "updated" });
     const tasks = await this.deps.store.task.list({ project_id: project.id }, { limit: 2000 });
@@ -733,10 +788,34 @@ export class StatusBoard implements StatusBoardPort {
     const urls = new Set(tasks.map((t) => t.pr_url).filter(Boolean));
     const out: MergedWork[] = [];
     for (const pr of prs) {
-      if (!pr.merged) continue;
       const mark = readForerunnerMarker(pr.body ?? "");
       if (mark?.project?.toLowerCase() !== project.id.toLowerCase() || !mark.task) continue;
       if (branches.has(pr.head.ref) || urls.has(pr.htmlUrl)) continue;
+      if (!pr.merged) {
+        // w8-github-feed (W8-feed-3): an open one of a writer of the issue (D-W8-37) waits for
+        // its person's Merge; its files are what its title and first paragraph name.
+        const author = (pr.authorLogin ?? "").toLowerCase();
+        if (open && pr.state === "open" && author && open.logins.has(author)) {
+          const first = (pr.body ?? "").replace(/\r\n?/g, "\n").split("\n\n")[0] ?? "";
+          open.lines.push({
+            login: pr.authorLogin as string,
+            kind: "waiting",
+            title: cleanTitle(pr.title) || "a pull request",
+            files: filesOf({
+              title: `${pr.title}\n${first}`,
+              outcome: "",
+              acceptance_criteria: [],
+            }),
+            seenAt: pr.updatedAt ?? this.deps.clock.nowIso(),
+            until: null,
+            number: pr.number,
+            flagged: scanForInjection(pr.title, "issue_comment").suspicious,
+            fromPullRequest: true,
+            url: pr.htmlUrl,
+          });
+        }
+        continue;
+      }
       // The files the task named (its title, outcome and criteria: the pull request's title, its
       // first paragraph and its criteria), as its Working on now line named them; never the report.
       const blocks = (pr.body ?? "").replace(/\r\n?/g, "\n").split("\n\n");
@@ -749,7 +828,7 @@ export class StatusBoard implements StatusBoardPort {
         number: pr.number,
         title: cleanTitle(pr.title) || "a pull request",
         files: filesOf({ title: named.join("\n"), outcome: "", acceptance_criteria: [] }),
-        mergedAt: pr.updatedAt ?? this.deps.clock.nowIso(),
+        mergedAt: pr.mergedAt ?? pr.updatedAt ?? this.deps.clock.nowIso(),
         login: pr.authorLogin ?? null,
         flagged: scanForInjection(pr.title, "issue_comment").suspicious,
       });
@@ -811,6 +890,8 @@ export class StatusBoard implements StatusBoardPort {
     task: Pick<TaskRow, "id" | "title" | "outcome" | "acceptance_criteria">,
   ): Promise<AnnouncedWork | null> {
     if (this.closed || !statusRepoOf(project) || !statusIssuePolicy(project).on) return null;
+    await (this.claimReadHold ?? this.deps.claimReadHold)?.(project.id, task.id, "edit");
+    if (this.closed) return null;
     this.update(project.id, (s) => {
       const since = this.deps.clock.nowIso();
       s.working[task.id] = {
@@ -852,6 +933,9 @@ export class StatusBoard implements StatusBoardPort {
       await this.slots.get(project.id)?.running;
       return line;
     };
+    // W8c-left-25: the composed same-files race holds this read until both homes' edits landed.
+    await (this.claimReadHold ?? this.deps.claimReadHold)?.(project.id, task.id, "read");
+    if (this.closed) return null;
     const read = await this.readBoard(project);
     if (!read.ok) return null;
     const lines = covering(read);
