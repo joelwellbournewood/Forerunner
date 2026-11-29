@@ -48,6 +48,7 @@ import { fileFailedTaskCard, fileReviewFailedRequest } from "@forerunner/runtime
 import { answersBlockFor } from "@forerunner/runtime/session/person-questions";
 import { isIntakeSession } from "@forerunner/runtime/session/recovery";
 import { fileTaskProposal } from "@forerunner/runtime/session/task-proposal";
+import { fileCannotRunCard } from "@forerunner/runtime/session/cannot-run-card";
 import { SECRET_NAMES } from "@forerunner/runtime/setup/wizard";
 import { MemoryVault } from "@forerunner/vault";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -33028,6 +33029,108 @@ describe("w8-shared-repo, wave 8: the app's Quit while a plan is drafted reads a
         text: "Planning failed: Forerunner closed before the plan from your brief was drafted",
         action: { kind: "retry", label: "Try again", to: null },
       });
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});
+
+describe("w8-feed-tail, wave 8: the access hold's Try again says the fix is on GitHub (W8d-left-4, -10)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("GET /inbox: a task whose account lost push access waits on its could-not-run card; Try again reads 'Tries again once you can push to o/kite on GitHub; ...', with the work kept '...; your next Start pushes the work already done, or does it again if this computer no longer has it.', and its Done line after the press says the same; never 'with Edit'", async () => {
+    const work = mkdtempSync(join(tmpdir(), "fr-ui-real-w8e-access-"));
+    homes.push(work);
+    const home = join(work, "home");
+    mkdirSync(home, { recursive: true });
+    const env = { FORERUNNER_HOME: home };
+    const host = new MemoryGitHost("alice");
+    const repo = { owner: "o", name: "kite" };
+    await host.createRepo({ ...repo, private: true });
+    const { rt, client } = await composeWithRolePlayer(
+      {},
+      {
+        gitHost: host,
+        tryIt: false,
+        env,
+        dirs: appDirs({ env }),
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      },
+    );
+    try {
+      const project = await rt.store.project.insert({
+        name: "Kite",
+        goal: "The club's site",
+        repos: ["o/kite"],
+        settings: { members: [rt.agent.id] },
+        author_human: rt.human.id,
+      });
+      const reason = "You can read o/kite but not push to it. Ask its owner to add you on GitHub.";
+      const held = async (title: string, keptBranch?: string) => {
+        const task = await rt.store.task.insert({
+          project_id: project.id,
+          title,
+          outcome: `${title} is done`,
+          acceptance_criteria: [],
+          risk_tier: 1,
+          status: "needs_human",
+          priority: 5,
+        });
+        await fileCannotRunCard({
+          store: rt.store,
+          task,
+          session: null,
+          humanId: rt.human.id,
+          agentId: rt.agent.id,
+          runId: null,
+          reason,
+          ...(keptBranch ? { keptBranch } : {}),
+        });
+        return task;
+      };
+      const writesBefore = host.writes.length;
+      const kept = await held("Write the about page in about.md", "fr/write-the-about-page");
+      const none = await held("Write the team page in team.md");
+      const me = await client.me();
+      const cardOf = async (taskId: string) =>
+        (await client.inbox(me.id)).requests.find(
+          (r) => r.taskId === taskId && r.status === "open",
+        );
+      const keptCard = await cardOf(kept.id);
+      expect(keptCard?.title).toBe('"Write the about page in about.md" could not run');
+      expect(keptCard?.body).toBe(reason);
+      expect((keptCard?.choices ?? []).map((c) => [c.label, c.explain])).toEqual([
+        [
+          "Try again",
+          "Tries again once you can push to o/kite on GitHub; your next Start pushes the work already done, or does it again if this computer no longer has it.",
+        ],
+        ["Cancel task", expect.any(String)],
+      ]);
+      const noneCard = await cardOf(none.id);
+      expect(noneCard?.choices?.[0]?.explain).toBe(
+        "Tries again once you can push to o/kite on GitHub; it runs at your next Start.",
+      );
+      expect(JSON.stringify([keptCard, noneCard])).not.toContain("with Edit");
+
+      // The press: its Done line follows the cause, as the Try again line did.
+      const answered = await client.answerRequest(keptCard?.id ?? "", {
+        version: keptCard?.version ?? 0,
+        answer: "Try again",
+      });
+      expect(answered.outcome).toBe(
+        'Trying "Write the about page in about.md" again: your next Start pushes the work already done.',
+      );
+      const answeredNone = await client.answerRequest(noneCard?.id ?? "", {
+        version: noneCard?.version ?? 0,
+        answer: "Try again",
+      });
+      expect(answeredNone.outcome).toBe(
+        'Trying "Write the team page in team.md" again: it runs at your next Start.',
+      );
+      // Nothing was written to GitHub by the cards or the presses.
+      expect(host.writes.slice(writesBefore)).toEqual([]);
     } finally {
       await settleSessions(rt);
       await rt.close();

@@ -1649,6 +1649,52 @@ export function statusIssueOfPlace(
   };
 }
 
+/**
+ * fixup-w8-feed-tail (W8d-left-4, -10): the could-not-run card of a task whose account lost push
+ * access, as the daemon's `fileCannotRunCard` stores it (`cause: "access"`, the repository and,
+ * when the run's finished work is kept, `kept_branch`); `/inbox` words it with the daemon's own
+ * `requestWords`, so its Try again line and its Done line are the daemon's.
+ */
+export function accessHoldCard(opts: {
+  id: string;
+  taskId: string;
+  taskTitle: string;
+  repository: string;
+  keptBranch?: string;
+}): HumanRequestView {
+  const reason = `You can read ${opts.repository} but not push to it. Ask its owner to add you on GitHub.`;
+  return {
+    id: opts.id,
+    projectId: "proj_atlas",
+    projectName: "Atlas",
+    taskId: opts.taskId,
+    taskTitle: opts.taskTitle,
+    sessionId: "sess_1",
+    kind: "approval",
+    why: `"${opts.taskTitle}" could not run. ${reason}`,
+    steps: [],
+    options: ["Try again", "Cancel task"],
+    blocking: true,
+    risk: "medium",
+    changeCard: {
+      key: "task:cannot_run",
+      task_id: opts.taskId,
+      task_title: opts.taskTitle,
+      title: `"${opts.taskTitle}" could not run`,
+      reason,
+      run_id: null,
+      applied_at: null,
+      cause: "access",
+      repository: opts.repository,
+      ...(opts.keptBranch ? { kept_branch: opts.keptBranch } : {}),
+    },
+    status: "open",
+    answer: null,
+    createdAt: "2026-11-29T09:00:00.000Z",
+    version: 1,
+  } as HumanRequestView;
+}
+
 export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   const token = options.token ?? randomBytes(16).toString("hex");
   const eventDelayMs = options.eventDelayMs ?? 150;

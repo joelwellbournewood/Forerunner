@@ -1052,7 +1052,13 @@ export class PrTaskExecutor implements TaskExecutor {
           ? await this.accessHoldOf(task)
           : null;
       if (hold)
-        return { outcome: "needs_human", summary: hold, costUsdMicro: 0, branch: held.branch };
+        return {
+          outcome: "needs_human",
+          summary: hold,
+          costUsdMicro: 0,
+          branch: held.branch,
+          workKept: true,
+        };
       rmSync(file, { force: true });
       return null;
     }
@@ -1530,7 +1536,13 @@ export class PrTaskExecutor implements TaskExecutor {
           summary: result.summary,
           changedFiles,
         });
-        return { outcome: "needs_human", summary: hold, costUsdMicro: result.costUsdMicro, branch };
+        return {
+          outcome: "needs_human",
+          summary: hold,
+          costUsdMicro: result.costUsdMicro,
+          branch,
+          workKept: true,
+        };
       }
       return {
         outcome: "failed",

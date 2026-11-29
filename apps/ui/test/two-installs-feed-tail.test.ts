@@ -212,7 +212,7 @@ describe("w8-feed-tail, wave 8: a refused push never makes you pay twice (W8d-le
       expect((card?.choices ?? []).map((c) => [c.label, c.explain])).toEqual([
         [
           "Try again",
-          "Tries again once you can push to team/shared on GitHub; your next Start pushes the work already done (it runs again only if its folder is gone).",
+          "Tries again once you can push to team/shared on GitHub; your next Start pushes the work already done, or does it again if this computer no longer has it.",
         ],
         ["Cancel task", expect.any(String)],
       ]);

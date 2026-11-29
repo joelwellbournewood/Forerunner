@@ -10811,3 +10811,12 @@ brief's GitHub sections as a separate figure (see the area's report).
 - **A refused push's card** (W8d-left-4, -10): `session/cannot-run-card.ts` files an access
   hold's `cause: "access"`, its `repository` and, when the run's finished work is kept,
   `kept_branch`; `daemon/request-words.ts` `cannotRunRetryExplain` gives the Try again line.
+  fixup-w8-feed-tail (2026-11-29): the kept form reads "Tries again once you can push to
+  team/shared on GitHub; your next Start pushes the work already done, or does it again if this
+  computer no longer has it." (before: "... (it runs again only if its folder is gone)."), and
+  the card's Done line after Try again follows the cause: 'Trying "X" again: your next Start
+  pushes the work already done.' (before: '...: it runs at your next Start.'). The runner passes
+  `keptBranch` when the executor's result says `workKept` (`TaskExecutionResult.workKept`),
+  so a push refused again, which costs nothing of its own, still names the kept work (before, only
+  a run with a cost did). Tests: `apps/ui/test/real-daemon.test.ts` and `test/inbox.test.tsx`
+  "w8-feed-tail, wave 8" (the fake daemon's `accessHoldCard`).
