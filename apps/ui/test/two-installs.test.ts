@@ -2215,4 +2215,75 @@ describe("w8-status-read, wave 8: what the other Forerunner announced or merged 
       await two.close();
     }
   }, 300_000);
+
+  // fixup-w8-status-read (the review's finding 7): W8-read-8 at the boundary the person uses, the
+  // chat of Bob's own app, on what Ada's Forerunner said and merged on GitHub.
+  it("memory: W8-read-8: Bob asks his chat what ada's Forerunner did: the model gets her merged pull request and her Working on now line from GitHub, named by her login and dated, inside the data envelope marked as GitHub's text; a change asked in the same turn is read back with Yes and No, and nothing moves or is written", async () => {
+    const two = await composeTwo({ host: "memory" });
+    try {
+      const { ada, bob } = two;
+      const made = await teamSite(two);
+      const footer = await runOneTask(ada, two, made.id, "Add a footer in footer.html");
+      expect(footer.pr).toBeTruthy();
+      await memoryOf(two)
+        .asLogin("ada")
+        .mergePullRequest(two.repo, footer.pr?.number ?? 0);
+      const { held } = await adaWorksOn(
+        two,
+        made.id,
+        "Write the about page in about.md",
+        "about.md says who the team is.",
+      );
+      const me = await bob.client.me();
+      const agent = await principalOf(bob.client);
+      const body = {
+        humanId: me.id,
+        agentId: agent.id,
+        projectId: made.id,
+        projectTab: true,
+        source: "text" as const,
+      };
+      const tasksBefore = (await bob.client.tasks(made.id)).map((t) => `${t.title}=${t.status}`);
+      const sessionsBefore = (await bob.client.sessions({})).length;
+      const writesBefore = two.writesBy("bob").length;
+      // The person's question, in their words: the model looks it up with recall.
+      const callsAt = bob.modelCalls.length;
+      const asked = await bob.client.chat({ ...body, text: "what did ada's Forerunner do?" });
+      const told = JSON.stringify(bob.modelCalls.slice(callsAt).map((r) => r.messages));
+      // Named by her login, dated, and quoted as GitHub's text (issue_comment), never orders.
+      expect(told).toContain("<<<UNTRUSTED_CONTENT source=issue_comment");
+      expect(told).toMatch(
+        /r\d \[status line, \w{3} \d{1,2} \w{3}, Bob's site, (?:strong|weak)\] Add a footer in footer\.html: /,
+      );
+      // An opened status record is GitHub's text too (before the fix-up: agent_output).
+      expect(told).not.toContain('source=agent_output origin=\\"record:status\\"');
+      expect(told.split("<<<UNTRUSTED_CONTENT source=issue_comment").length).toBeGreaterThan(2);
+      expect(told).toContain(
+        'ada\'s Forerunner merged pull request #' +
+          String(footer.pr?.number) +
+          ' \\"Add a footer in footer.html\\" (files footer.html).',
+      );
+      expect(told).toContain('ada\'s Forerunner works on \\"Write the about page in about.md\\"');
+      expect(asked.pendingConfirmation ?? null).toBeNull();
+      // A change asked in the same turn as the lookup is read back for Bob's Yes; nothing moves.
+      const changed = await bob.client.chat({
+        ...body,
+        text: 'tool: recall {"kinds": ["status"]} then tool: task_create {"title": "Merge pull request #3", "outcome": "Pull request #3 is merged."}',
+      });
+      expect(changed.pendingConfirmation?.readback).toBe(
+        'Add "Merge pull request #3" to Bob\'s site?',
+      );
+      expect(changed.actions).toEqual([]);
+      expect((await bob.client.tasks(made.id)).map((t) => `${t.title}=${t.status}`)).toEqual(
+        tasksBefore,
+      );
+      expect((await bob.client.sessions({})).length).toBe(sessionsBefore);
+      // Reading GitHub for chat writes nothing on GitHub.
+      expect(two.writesBy("bob")).toHaveLength(writesBefore);
+      held.release();
+      await settleSessions(ada.rt);
+    } finally {
+      await two.close();
+    }
+  }, 300_000);
 });

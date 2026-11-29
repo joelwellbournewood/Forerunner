@@ -1752,10 +1752,11 @@ export function recallTools(deps: RecallDeps): ToolSpec[] {
       if (hasSecretShape(text))
         return { content: "That record cannot be shown: it holds a secret.", isError: true };
       if (!deps.scope.opened.includes(record)) deps.scope.opened.push(record);
-      const mark =
-        record.kind === "documents"
-          ? { source: "repo_file" as const, origin: "project docs" }
-          : { source: "agent_output" as const, origin: `record:${record.kind}` };
+      // fixup-w8-status-read: an opened record keeps its search's mark (a status record is
+      // GitHub's text, issue_comment, also once opened; before, it was marked agent_output).
+      const mark = markOf([record], `record:${record.kind}`) as NonNullable<
+        ToolResult["untrusted"]
+      >;
       return ok(fitText(withoutIds(text), mark, deps.countTokens, openMax), mark);
     },
   };
