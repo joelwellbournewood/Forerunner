@@ -2048,3 +2048,16 @@ key resting, the Start dialog and the plan card name the tasks that wait for the
 only the work your subscription does. The session plan card of Assisted mode has the buttons
 Approve and Reject, each with what it does. A task that has spent nothing shows no amount on the
 Tasks tab.
+
+### What the agent proposes, your notes, and what a ready task meets (2026-11-29)
+
+- When the agent checks the task list during a session and one of its changes cannot be made
+  (it names a task the project does not have, or it would make a task wait for itself), the
+  session page says which change was left out and why.
+- A note you type with Try again or Continue in the Inbox is kept as yours.
+- When chat adds a task in words you did not say, its question quotes what the task is to do and
+  when it is done, so your Yes covers those words.
+- A question card for a repository project says the answers are written to the decision record
+  in this computer's copy of the repository.
+- On the Tasks tab, Make ready and Resume say what happens now: the running session takes the
+  task if it fits, or your next Start runs it.

@@ -3356,3 +3356,11 @@ the guide); the harness is unchanged.
   UI shows them as they come (L4i-left-32, `runtime.md`). The real-daemon cases are under
   "w8-l4-leftovers, wave 8" in `test/real-daemon.test.ts`; no route or field changed, so the fake
   daemon is unchanged.
+
+## w8-l4-leftovers-chat (wave 8, 2026-11-29): Make ready and Resume read the daemon's clause
+
+`actionExplain` (apps/ui/src/lib/task-actions.ts) ends Make ready ('Ready to run: <clause>.') and
+Resume ('It is ready again: <clause>.') with the row's `readyClause` from GET
+/projects/:id/tasks (`preparedExplain` on the project's prepared context: 'it joins the running
+session if it fits', 'it runs at your next Start', ...). A view without it (an older daemon) keeps
+the fixed line. The fake daemon words the clause from its own sessions (`readyClauseOf`).

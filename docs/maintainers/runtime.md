@@ -10500,3 +10500,42 @@ parser `parseWriterComment`, which w8-status-read's reader uses).
 - Tests: `session-status-words.test.ts`, `budget-pause.test.ts`, `oversize-pause.test.ts`,
   `w8-l4-leftovers.test.ts`, `task-budget-all.test.ts` and `session-list.test.ts` "w8-l4-leftovers,
   wave 8", and `apps/ui/test/real-daemon.test.ts` "w8-l4-leftovers, wave 8".
+
+## w8-l4-leftovers-chat (wave 8, 2026-11-29): the model's proposal, the person's notes, Claude Code's environment
+
+- **The fence's folded order (L4i-left-39, `session/task-check.ts`).** An order of a task an
+  earlier add of the same reply makes is folded into that add (l4-selftasks-104). Each of its
+  waits is now checked as an order of a stored task is: a name that is neither a task of the
+  project nor an add of the set ('"X" is no task of P'), the new task itself ('a task cannot
+  wait for itself'), a cancelled task ('"X" is cancelled') and a loop with what the add comes
+  before ('"X" would wait for itself through another task') are refused in words, and a refused
+  order leaves the add as it was. The add's `before` tasks are recorded as waits in the loop
+  check's graph, so a later order's loop through the new task is seen. The refusal reaches the
+  session page's Details line ('Left out: the order of "X": ...').
+- **The person's note is theirs (L4i-left-45).** The note given with Try again on a failed task's
+  card (`session/findings.ts`), with an answer of the review-failed card and with Continue on a
+  budget card (`session/budget-card.ts`) is queued with `author_human` (the person), as chat's own
+  note and POST /projects/:id/queue are.
+- **Claude Code's environment (L4i-left-52, `agent/sdk.ts`).** `claudeCodeEnv(env, { commands })`
+  keeps only the names a Claude Code run needs (`CLAUDE_CODE_RUN_ENV`: paths, home, temp,
+  locale, terminal, the proxy and TLS trust, Windows' system names in any case, git's numbered
+  config) and drops every host `CLAUDE*` and `CCR_*` name, then runs scrubEnv on what is left.
+  The Agent SDK driver calls it (with Claude Code's own Bash, the opt-in host commands, the rest
+  of the toolchain passes too) and so does the subscription driver (`provider/claude-code.ts`).
+  `sandbox/process.ts` keeps scrubEnv alone: a project's checks still see JAVA_HOME.
+- **The record a person-questions card names (W8a-left-11, -24, `session/person-questions.ts`).**
+  `recordWords(record, repository)` sets both forms of the card's record sentence; a repository
+  project's card says the record is "in this computer's copy of the repository". The executor's
+  person-task path files the card with `LoopTaskExecutorDeps.decisionRecord` (compose wires
+  `decisionRecordForProject` on the project's workspace), as the approvals sync does.
+- **One wording for an outer-limit stop (W8b-left-10, -22).** `reviewStopWords(task, stop,
+  limitPassed)` (`daemon/task-display.ts`) reads the session's `outerLimitPassedOfHandoff`: 'the
+  session stopped at the project's budget' once the spend reached it. `retitleOpenBudgetCards`
+  (`session/budget-card.ts`, called once at compose before the approvals sync) words each open
+  budget card again from its own facts, so a card filed before L4i-left-28 no longer says
+  'paused at' with budget left.
+- **Test files for `node --test` (W8b-left-15, `loop/project-checks.ts`).** Only `*.test.js` and
+  `*.spec.js` (and their TypeScript forms for the untested-files line) are test files; a helper
+  beside them in test/ is not handed to `node --test`.
+- **What a ready task meets (W8b-left-14).** GET /projects/:id/tasks sends `readyClause` on each
+  row: `preparedExplain(rt.preparedContext(projectId))`, as the Inbox's options read it.
