@@ -335,7 +335,18 @@ export class GitHubFeed {
       }
       const key = `${login}:${w.writer ?? ""}`;
       const last = parseLastSessionLine(w.lastSession);
-      const stamp = last?.stamp ?? null;
+      // fixup-w8-github-feed: a session is its line, not its minute: two sessions ended in the
+      // same minute (the stamp's precision) are two lines; an edit that keeps the line is none.
+      // A record kept as the stamp alone (before this) still counts as told for that line.
+      const stamp = last
+        ? `${last.stamp}|${last.doneCount}|${last.done.join("|")}|${last.next.join("|")}`
+        : null;
+      if (last && st.sessions[key] === last.stamp) {
+        this.save(project.id, (s) => {
+          s.sessions[key] = stamp;
+        });
+        continue;
+      }
       if (!(key in st.sessions)) {
         // First sight of this writer: its last session is what it was; later ones are told.
         this.save(project.id, (s) => {

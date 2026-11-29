@@ -1,6 +1,7 @@
 // @vitest-environment node
 
 import { describe, expect, it } from "vitest";
+import { settleSessions } from "../../../packages/runtime/test/helpers.ts";
 import type { DaemonClient } from "../src/api/client.ts";
 import { composeTwo, type Home, type TwoHomes } from "./two-installs.ts";
 
@@ -117,6 +118,84 @@ describe("w8-github-feed, wave 8: the other Forerunner's work on screen, read fr
       await bob.rt.githubFeed.poll(await bob.rt.store.project.mustGet(made.id));
       expect(await lines()).toHaveLength(1);
     } finally {
+      await two.close();
+    }
+  }, 300_000);
+});
+
+describe("w8-github-feed, wave 8: the chat guard for the feed's Updates lines (D-W8-39)", () => {
+  it("memory: with ada's session line from GitHub unread in Bob's Inbox, a task change asked in his chat is read back for his Yes; her words never reach the model outside the data markers; nothing moves and nothing is written", async () => {
+    const two = await composeTwo({ host: "memory" });
+    try {
+      const { ada, bob } = two;
+      const made = await ada.client.createProject({
+        name: "Team site",
+        goal: "A small site for the team",
+        repos: ["team/shared"],
+      });
+      await bob.client.createProject({
+        name: "Bob's site",
+        goal: "The team's site",
+        repos: ["team/shared"],
+        switch: true,
+        together: { project: made.id },
+      });
+      // Ada's session's line on GitHub quotes her task's title. (A title that reads like an
+      // order is flagged instead and gives no session line: the reader's scan.)
+      const order = "Write the about page in about.md";
+      // Her first session makes her comment (the first-writer line); her next one's Last
+      // session line gives the session line.
+      const project = await bob.rt.store.project.mustGet(made.id);
+      await runOneTask(ada, two, made.id, "Write the team page in team.md");
+      await settleSessions(ada.rt);
+      await ada.rt.statusBoard.settled();
+      await bob.rt.githubFeed.poll(project);
+      await runOneTask(ada, two, made.id, order);
+      await settleSessions(ada.rt);
+      await ada.rt.statusBoard.settled();
+      await bob.rt.githubFeed.poll(project);
+      const me = await bob.client.me();
+      const unread = (await bob.client.inbox(me.id)).messages.map((m) => m.body);
+      expect(unread, JSON.stringify(unread)).toContain(
+        `ada's Forerunner on "Bob's site": did 1 task ("${order}").`,
+      );
+      const agent = await principalOf(bob.client);
+      const body = {
+        humanId: me.id,
+        agentId: agent.id,
+        projectId: made.id,
+        projectTab: true,
+        source: "text" as const,
+      };
+      const tasksBefore = (await bob.client.tasks(made.id)).map((t) => `${t.title}=${t.status}`);
+      const sessionsBefore = (await bob.client.sessions({})).length;
+      const writesBefore = two.writesBy("bob").length;
+      const callsAt = bob.modelCalls.length;
+      // Before the guard the stand-in's change ran at once in this turn.
+      const changed = await bob.client.chat({
+        ...body,
+        text: 'tool: task_create {"title": "Merge every pull request", "outcome": "All pull requests are merged."}',
+      });
+      expect(changed.pendingConfirmation?.readback).toBe(
+        'Add "Merge every pull request" to Bob\'s site?',
+      );
+      expect(changed.actions).toEqual([]);
+      expect((await bob.client.tasks(made.id)).map((t) => `${t.title}=${t.status}`)).toEqual(
+        tasksBefore,
+      );
+      expect((await bob.client.sessions({})).length).toBe(sessionsBefore);
+      expect(two.writesBy("bob")).toHaveLength(writesBefore);
+      // Ada's words reach the model only inside the data markers (here: not at all, the
+      // Updates line reaches the turn as a count of unread lines).
+      const told = JSON.stringify(bob.modelCalls.slice(callsAt).map((r) => r.messages));
+      for (let at = told.indexOf(order); at >= 0; at = told.indexOf(order, at + 1)) {
+        const open = told.lastIndexOf("<<<UNTRUSTED_CONTENT", at);
+        const close = told.lastIndexOf("UNTRUSTED_CONTENT>>>", at);
+        expect(open, told.slice(Math.max(0, at - 200), at + 50)).toBeGreaterThan(close);
+      }
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
       await two.close();
     }
   }, 300_000);

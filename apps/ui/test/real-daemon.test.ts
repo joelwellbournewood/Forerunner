@@ -32453,3 +32453,79 @@ describe("w8-l4-leftovers-chat, wave 8: the record a question card names, on the
     }
   }, 60_000);
 });
+
+describe("w8-github-feed, wave 8: GET /projects/:id/github against the real daemon", () => {
+  // Validation rule 3: the route the Overview's 'On GitHub' block reads, through the UI's client,
+  // beside the fake daemon's route (fake-daemon.ts "/projects/:id/github").
+  it("the block is empty with no other Forerunner, an unknown project is a 404, and the route itself makes no GitHub call", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-github-"));
+    const clock = new SimulatedClock("2026-11-29T08:00:00Z");
+    const github = new MemoryGitHost("ada");
+    await github.createRepo({ owner: "team", name: "shared", private: true });
+    const calls: string[] = [];
+    const counted = new Proxy(github, {
+      get(target, prop) {
+        const value = Reflect.get(target, prop);
+        if (typeof value !== "function") return value;
+        return (...args: unknown[]) => {
+          calls.push(String(prop));
+          return (value as (...a: unknown[]) => unknown).apply(target, args);
+        };
+      },
+    });
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl: "sqlite::memory:",
+      vault: new MemoryVault(),
+      provider: new ScriptedProvider([{ text: "Done for today." }], clock),
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      gitHost: counted as never,
+    });
+    try {
+      const { app, token } = createDaemonApp(rt);
+      const client = createClient(
+        {
+          baseUrl: "http://daemon.test",
+          token,
+          source: "env",
+          installId: null,
+          platform: null,
+          shellVersion: null,
+        },
+        (input, init) => Promise.resolve(app.request(input, init)),
+      );
+      const plain = await client.createProject({ name: "Notes", goal: "Notes for me" });
+      expect(await client.onGitHub(plain.id)).toEqual({ writers: [], readLine: null });
+      const shared = await client.createProject({
+        name: "Team site",
+        goal: "A site",
+        repos: ["team/shared"],
+      });
+      const before = calls.length;
+      expect(await client.onGitHub(shared.id)).toEqual({ writers: [], readLine: null });
+      // The route answers from the status board's last good read; the read a shown block
+      // starts (the poller's "shown" read) only reads: nothing is written on GitHub.
+      await rt.githubFeed.close();
+      expect(
+        calls
+          .slice(before)
+          .filter((c) =>
+            /^(create|update|merge|close|comment|delete|put|pin|add|remove|set)/.test(c),
+          ),
+      ).toEqual([]);
+      await expect(client.onGitHub("01a1a000-0000-7000-8000-000000000000")).rejects.toMatchObject({
+        status: 404,
+      });
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      await removeHomes([home]);
+    }
+  }, 120_000);
+});

@@ -10709,3 +10709,10 @@ brief's GitHub sections as a separate figure (see the area's report).
   between the announcement and the first commit keeps the first time (status-issue.json): the
   next claim keeps the work and the later writer stops (`status-board.test.ts`). A Quit clears
   the record on purpose with the Working on now line (W8b-left-7): the task no longer runs.
+- `daemon/github-feed.ts` `tellNew`: the other Forerunner's session is its Last session line, not
+  its minute: two sessions that end in the same minute (the stamp's precision) give two Updates
+  lines; an edit that keeps the line gives none. A record kept as the stamp alone still counts as
+  told. Tests: `apps/ui/test/two-installs-feed.test.ts` ("the chat guard for the feed's Updates
+  lines": with ada's session line unread in Bob's Inbox, a task change asked in his chat is read
+  back; fails without agent.ts's `GITHUB_FEED_LINE_RE` guard) and `apps/ui/test/real-daemon.test.ts`
+  ("GET /projects/:id/github against the real daemon": empty block, 404, nothing written).
