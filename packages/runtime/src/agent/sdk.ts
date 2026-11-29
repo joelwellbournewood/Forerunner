@@ -549,7 +549,8 @@ export class SdkAgentDriver {
       // The subscription's token only (refused above otherwise); the session's extra variables
       // (the Headroom proxy) never carry another way to authenticate.
       const env: Record<string, string | undefined> = {
-        ...scrubEnv(process.env),
+        // L4i-left-52: only the names a run needs (with Claude Code's own Bash, its toolchain).
+        ...claudeCodeEnv(process.env, { commands: ccTools.includes("Bash") }),
         CLAUDE_CODE_OAUTH_TOKEN: req.credential.value,
         // 'sites': Claude Code's own page reader off; pages go through Forerunner's reader.
         CLAUDE_CODE_DISABLE_WEB_FETCH: "1",
@@ -1518,6 +1519,90 @@ export function scrubGitConfigEnv(env: NodeJS.ProcessEnv): Record<string, string
  */
 const CLAUDE_CODE_AUTH_ENV =
   /^(ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN|ANTHROPIC_FOUNDRY_API_KEY|CLAUDE_CODE_OAUTH_TOKEN|CLAUDE_CODE_OAUTH_REFRESH_TOKEN|CLAUDE_CODE_SESSION_ACCESS_TOKEN|CLAUDE_CODE_GATEWAY_TOKEN|CLAUDE_CODE_HOST_AUTH_ENV_VAR|CLAUDE_CODE_USE_[A-Z_]+|CLAUDE_CODE_[A-Z_]*FILE_DESCRIPTOR|CLAUDE_CODE_API_KEY_HELPER_TTL_MS)$/i;
+
+/**
+ * w8-l4-leftovers-chat (L4i-left-52; the session lead's decision of 2026-11-24): the names a
+ * Claude Code run needs from the host, by name (any case: Windows spells `Path`, `SystemRoot`):
+ * where programs, the home folder and temporary files are, the locale and terminal, how to reach
+ * the API (the proxy and the TLS trust it needs) and git's config set.
+ */
+const CLAUDE_CODE_RUN_ENV = new Set(
+  [
+    "PATH",
+    "PATHEXT",
+    "HOME",
+    "USERPROFILE",
+    "HOMEDRIVE",
+    "HOMEPATH",
+    "USER",
+    "USERNAME",
+    "LOGNAME",
+    "SHELL",
+    "COMSPEC",
+    "SYSTEMROOT",
+    "SYSTEMDRIVE",
+    "WINDIR",
+    "TEMP",
+    "TMP",
+    "TMPDIR",
+    "APPDATA",
+    "LOCALAPPDATA",
+    "PROGRAMDATA",
+    "PROGRAMFILES",
+    "PROGRAMFILES(X86)",
+    "PROGRAMW6432",
+    "COMMONPROGRAMFILES",
+    "COMMONPROGRAMFILES(X86)",
+    "ALLUSERSPROFILE",
+    "PUBLIC",
+    "OS",
+    "PROCESSOR_ARCHITECTURE",
+    "NUMBER_OF_PROCESSORS",
+    "COMPUTERNAME",
+    "USERDOMAIN",
+    "LANG",
+    "LANGUAGE",
+    "TZ",
+    "TERM",
+    "HTTP_PROXY",
+    "HTTPS_PROXY",
+    "NO_PROXY",
+    "ALL_PROXY",
+    "NODE_EXTRA_CA_CERTS",
+    "SSL_CERT_FILE",
+    "SSL_CERT_DIR",
+  ].map((n) => n.toUpperCase()),
+);
+/** Name families a run needs: the locale's parts, the XDG folders, git's numbered config. */
+const CLAUDE_CODE_RUN_ENV_PREFIX = /^(LC_|XDG_|GIT_CONFIG_(COUNT$|KEY_\d+$|VALUE_\d+$))/i;
+/** The host's own Claude Code and cloud-session variables: never a run's, whatever else passes. */
+const HOST_CLAUDE_ENV = /^(CLAUDE|CCR_)/i;
+
+/**
+ * The environment of a Claude Code subprocess (the Agent SDK driver and the subscription
+ * driver): only the names a run needs (`CLAUDE_CODE_RUN_ENV`), then scrubEnv's deny-list and
+ * value checks on what is left, so a credential under an allowed name still goes. With host
+ * commands (`commands`: the run may use Claude Code's own Bash, `FORERUNNER_SDK_HOST_COMMANDS`)
+ * the commands keep the rest of the toolchain (JAVA_HOME and the like) as the process sandbox
+ * does, still without the host's CLAUDE* and CCR_* names. The process sandbox keeps scrubEnv
+ * alone (`sandbox/process.ts`), so the project's checks see their toolchain.
+ */
+export function claudeCodeEnv(
+  env: NodeJS.ProcessEnv,
+  opts: { commands?: boolean } = {},
+): Record<string, string | undefined> {
+  const kept: NodeJS.ProcessEnv = {};
+  for (const [k, v] of Object.entries(env)) {
+    if (HOST_CLAUDE_ENV.test(k)) continue;
+    if (
+      opts.commands ||
+      CLAUDE_CODE_RUN_ENV.has(k.toUpperCase()) ||
+      CLAUDE_CODE_RUN_ENV_PREFIX.test(k)
+    )
+      kept[k] = v;
+  }
+  return scrubEnv(kept);
+}
 
 /** Extra subprocess variables (the session's proxy settings) with every way to authenticate taken out. */
 export function withoutClaudeCodeAuth(env: Record<string, string>): Record<string, string> {

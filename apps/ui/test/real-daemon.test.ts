@@ -31653,7 +31653,9 @@ describe("w8-l4-leftovers-chat, wave 8", () => {
       expect(answered.status).toBe("answered");
       // What the person sees: the note waits for the next session, in their words.
       const queued = await a.client.queue(project.id);
-      expect(queued.map((q) => q.text)).toEqual(['About "Write the digest page": Use the old layout.']);
+      expect(queued.map((q) => q.text)).toEqual([
+        'About "Write the digest page": Use the old layout.',
+      ]);
       // Whose it is (the brief files it under the person either way; the row says it now).
       const rows = await a.rt.store.queue.list({ project_id: project.id } as never, { limit: 10 });
       expect(rows.map((n) => [n.author_human, n.author_agent])).toEqual([[a.me.id, null]]);
@@ -31710,7 +31712,9 @@ describe("w8-l4-leftovers-chat, wave 8", () => {
         answer: { choice: go?.label ?? "", note: "Keep the cart for later." },
       });
       const queued = await a.client.queue(project.id);
-      expect(queued.map((q) => q.text)).toEqual(['About "Build the shop": Keep the cart for later.']);
+      expect(queued.map((q) => q.text)).toEqual([
+        'About "Build the shop": Keep the cart for later.',
+      ]);
       const rows = await a.rt.store.queue.list({ project_id: project.id } as never, { limit: 10 });
       expect(rows.map((n) => [n.author_human, n.author_agent])).toEqual([[a.me.id, null]]);
     } finally {
