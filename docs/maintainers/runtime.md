@@ -10784,3 +10784,30 @@ brief's GitHub sections as a separate figure (see the area's report).
   after Reject draft from it again. **A Quit** while a plan is drafted (its stop's reason is
   `QUIT_REASON`) reads "Forerunner closed before the plan from your brief was drafted.", as a
   crash does, never "Planning was stopped before it finished." (W8c-left-13).
+
+
+## w8-feed-tail (2026-11-29): whose pull request it is, what GitHub shows after a merge
+
+- **One rule for another Forerunner's pull request** (W8d-left-2, D-W8-37):
+  `loop/status-read.ts` `isOtherForerunnerPr(project, pr, repo, roleOf)` serves the Overview's
+  listing (`daemon/pull-requests.ts`, the `other` rows) and the reader's Waiting for Merge lines
+  (`StatusBoard.readMerged`, which also keeps its writers-of-the-issue filter). It counts a pull
+  request only when its marks name the project and a task and its author has write, maintain or
+  admin by `getRepoPermission` (`cachedRoles`: once per login per read, a refused read counting
+  as none). `authorAssociation` NONE and a head in another repository (a fork) are dropped
+  before the read; neither ever grants.
+- **The project's name on GitHub** (W8d-left-3): `status-board-words.ts` `githubNameOf` is the
+  one redaction (`redact`, then `safeLine`) for the status issue's title and the guide
+  (`guideNameOf` calls it). An issue titled the old way is still found by its marker.
+- **A merge outside a session** (W8d-left-13): `StatusBoard.merged(projectId)` schedules one
+  comment write (the merge record drops its Waiting for Merge line); `compose.ts` wires it to
+  `merge.onMerged`, which the person's Merge, the retry pass, the start resume and
+  dependent-branches' merged-on-host step all reach. `mergeAsIs` fires no `onMerged` and needs
+  none (a docs pull request has no Waiting for Merge line). W8d-left-14: the body's trailing
+  rebuild is kept (`bodyWanted` and its timer); a case shows the body follows within
+  `bodyIntervalMs` plus a tick after a session's end.
+- **The brief's announced lines** (W8d-left-6a, D-W8-38): `ANNOUNCED_BRIEF_RULE` and the
+  waiting line's '; waits for Merge; holds no files' (brief and plan-only block).
+- **A refused push's card** (W8d-left-4, -10): `session/cannot-run-card.ts` files an access
+  hold's `cause: "access"`, its `repository` and, when the run's finished work is kept,
+  `kept_branch`; `daemon/request-words.ts` `cannotRunRetryExplain` gives the Try again line.

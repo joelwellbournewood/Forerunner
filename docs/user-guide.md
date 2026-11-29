@@ -1863,6 +1863,15 @@ Settings → **Your agent**: type a new name (one line, up to 60 characters) and
 app, notifications, the agent's commits and its email signature use it at once, the phone within
 30 seconds; its projects, sessions and memory stay with it.
 
+### Working together: what can be trusted (2026-11-29)
+
+Your Overview lists another Forerunner's pull request only when the GitHub account that opened
+it can write to the repository; a pull request from a fork, or from someone who can only read,
+is never shown as another Forerunner's work. When GitHub refuses a push because your access was
+lowered, the task waits on a card; once you can push again, Try again and your next Start push
+the work already done, without doing it again. After a merge, your status comment on GitHub
+drops the pull request's "Waiting for Merge" line at once.
+
 ## Where things live
 
 Configuration, the vault, memory and data stay in your user profile (`fr dirs` prints the
