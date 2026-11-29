@@ -2072,6 +2072,89 @@ describe("w8-feed-tail, wave 8: the status issue's title and what the board writ
     return { clock, github, make };
   }
 
+  /** Bob's task waiting for his Merge as #7 (its record queued), his comment written. */
+  async function bobWaiting(w: Awaited<ReturnType<typeof feedTailWorld>>) {
+    const bob = await w.make("bob", "dev-bob");
+    const t = await bob.store.task.insert({
+      project_id: K,
+      title: "Write the team page in team.md",
+      status: "in_progress",
+    });
+    bob.board.taskStarted(K, t);
+    await bob.board.settled();
+    const agentId = (await bob.store.agent.list({}, { limit: 5 }))[0]?.id;
+    await bob.store.task.patch(t.id, { status: "done" } as never);
+    await bob.store.mergeRecord.insert({
+      task_id: t.id,
+      project_id: K,
+      agent_id: agentId,
+      pr_number: 7,
+      pr_url: "https://github.test/team/shared/pull/7",
+      reviewed_head_sha: "a".repeat(40),
+      state: "queued",
+      approval: "none",
+      last_outcome: null,
+    } as never);
+    bob.board.sessionEnded(K, {
+      endedAt: w.clock.nowIso(),
+      done: ["Write the team page in team.md"],
+      next: [],
+    });
+    await bob.board.settled();
+    return { bob, task: t };
+  }
+
+  const bobComment = async (github: MemoryGitHost) =>
+    (await github.listIssueComments(REPO, 1)).comments.find((c) => c.author === "bob")?.body ?? "";
+
+  it("W8d-left-13: a merge recorded outside a session drops its Waiting for Merge line from the comment with one comment edit (merged()), and writes nothing with the status issue off", async () => {
+    const w = await feedTailWorld();
+    const { bob, task } = await bobWaiting(w);
+    expect(await bobComment(w.github)).toContain(
+      'Waiting for Merge\n- #7 "Write the team page in team.md" · files team.md',
+    );
+    const edits = () =>
+      w.github.writesBy("bob").filter((x) => x.op === "updateIssueComment").length;
+    const before = edits();
+    const rec = await bob.store.mergeRecord.forTask(task.id);
+    await bob.store.mergeRecord.patch(rec?.id as string, { state: "merged" } as never);
+    bob.board.merged(K);
+    await bob.board.settled();
+    expect(await bobComment(w.github)).not.toContain("Waiting for Merge");
+    expect(edits()).toBe(before + 1);
+    // With the switch off, a merge writes nothing.
+    await bob.store.project.patch(K, { settings: { status_issue: false } } as never);
+    const writes = w.github.writesBy("bob").length;
+    bob.board.merged(K);
+    await bob.board.settled();
+    expect(w.github.writesBy("bob").length).toBe(writes);
+  });
+
+  it("W8d-left-14: after Bob's session ends, within the body's interval plus one tick the issue body's part for him equals his comment (no Working on now line, his waiting line, his last session), also while Ada writes too", async () => {
+    const w = await feedTailWorld({ bodyIntervalMs: 30_000 });
+    const ada = await w.make("ada", "dev-ada");
+    const at = await ada.store.task.insert({
+      project_id: K,
+      title: "Add a footer to footer.html",
+      status: "in_progress",
+    });
+    ada.board.taskStarted(K, at);
+    await ada.board.settled();
+    const { bob } = await bobWaiting(w);
+    void bob;
+    const comment = await bobComment(w.github);
+    expect(comment).not.toContain("Working on now");
+    await w.clock.advance(30_000 + 1_000);
+    await ada.board.settled();
+    await bob.board.settled();
+    const body = (await w.github.getIssue(REPO, 1)).body;
+    expect(body).not.toContain('Working on now: "Write the team page in team.md"');
+    expect(body).toContain('- Waiting for Merge: #7 "Write the team page in team.md"');
+    expect(body).toContain(
+      '- Last session (29 Nov 15:00 UTC): did 1 task: "Write the team page in team.md".',
+    );
+  });
+
   it("W8d-left-3: the title takes the guide's redaction (an email address, a CHF figure, a token-like name; exact text) and equals the guide's quoted title", () => {
     const token = "ghp_0123456789abcdefghijklmnopqrstuvwxyzAB";
     expect(statusIssueTitle("Team site ada@example.com")).toBe("Forerunner status: Team site");

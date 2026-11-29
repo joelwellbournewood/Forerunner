@@ -250,3 +250,75 @@ describe("w8-feed-tail, wave 8: a refused push never makes you pay twice (W8d-le
     }
   }, 300_000);
 });
+
+describe("w8-feed-tail, wave 8: what your Forerunner writes on GitHub follows a merge (W8d-left-13)", () => {
+  it("memory: Bob's pull request is merged on GitHub with no session running and the watcher records it (merged-on-host): his status comment drops its Waiting for Merge line (one comment edit by bob), and neither home writes to the other's pull requests", async () => {
+    const two = await composeTwo({ host: "memory" });
+    try {
+      const { bob } = two;
+      const host = two.memory;
+      if (!host) throw new Error("memory host");
+      const made = await teamSite(two);
+      const title = "Write the team page in team.md";
+      await bob.client.createTask(made.id, {
+        title,
+        outcome: `${title} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const statuses = async () =>
+        (await bob.client.tasks(made.id)).map((t) => `${t.title}=${t.status}`).join(", ");
+      await startAndWait(bob, made.id, statuses);
+      await bob.rt.statusBoard.settled();
+      const pr = (await two.pullRequests()).find(
+        (p) => p.authorLogin === "bob" && p.title === title,
+      );
+      expect(pr, await statuses()).toBeDefined();
+      const issue = (await host.listIssues(two.repo, { state: "all" })).find((i) =>
+        i.title.startsWith("Forerunner status:"),
+      );
+      const bobComment = async () =>
+        (await host.listIssueComments(two.repo, issue?.number ?? 0)).comments.find(
+          (c) => c.author === "bob",
+        )?.body ?? "";
+      expect(await bobComment()).toContain(`- #${pr?.number} "${title}"`);
+      const edits = () => two.writesBy("bob").filter((w) => w.action === "comment.update").length;
+      const before = edits();
+      // Bob merges it on GitHub's page; his Forerunner's watcher sees it at its next poll (the
+      // merge is recorded through merge.merged, heard by onMerged like the person's Merge).
+      // (The two homes run no watcher; its merged-on-host step is done here as
+      // dependent-branches.ts mergedOnHost does it: the record moves to merged, merge.merged.)
+      await host.asLogin("bob").mergePullRequest(two.repo, pr?.number ?? 0);
+      const row = (await bob.rt.store.task.list({ project_id: made.id } as never)).find(
+        (t) => t.title === title,
+      );
+      const record = await bob.rt.store.mergeRecord.forTask(row?.id ?? "");
+      if (!row || !record) throw new Error(`no merge record: ${await statuses()}`);
+      const done = await bob.rt.store.mergeRecord.move(record.id, "merged", {
+        merge_sha: null,
+        method: "merge",
+        sentence: "",
+        last_outcome: "merged_on_host",
+      });
+      await bob.rt.merge.merged({ task: row, record: done, mergeSha: null, method: "merge" });
+      // At once (no later timer: the body's trailing rebuild would write it 30 s on anyway).
+      await bob.rt.statusBoard.settled();
+      expect(await bobComment()).not.toContain("Waiting for Merge");
+      expect(edits()).toBe(before + 1);
+      const prs = await two.pullRequests();
+      for (const [login, other] of [
+        ["ada", "bob"],
+        ["bob", "ada"],
+      ] as const) {
+        const theirs = prs.filter((p) => p.authorLogin === other).map((p) => p.number);
+        expect(two.writesBy(login).filter((w) => w.number && theirs.includes(w.number))).toEqual(
+          [],
+        );
+      }
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});

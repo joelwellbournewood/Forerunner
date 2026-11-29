@@ -426,6 +426,19 @@ export class StatusBoard implements StatusBoardPort {
     this.schedule(projectId, { create: true, body: true, force: false });
   }
 
+  /**
+   * W8d-left-13 (w8-feed-tail): a merge recorded outside a session (the person's Merge on the
+   * Overview, its retry, the resume at the daemon's start, a merge seen on GitHub; all heard
+   * through `merge.onMerged`): one comment write through the pending-write path, whose facts
+   * (the merge record) drop its Waiting for Merge line, and the body after it. Before, the
+   * comment said the pull request waits for Merge until the next session. Nothing is written
+   * when the project's status issue is off (`write` reads the switch).
+   */
+  merged(projectId: string): void {
+    if (this.closed) return;
+    this.schedule(projectId, { create: false, body: true, force: false });
+  }
+
   /** Send what waits for GitHub (after a restart, or when a screen asks where the status is). */
   resume(projectId: string): void {
     if (this.closed) return;

@@ -3034,6 +3034,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     cardsClosed: () => events.emit("inbox", {}),
   });
   merge.onMerged((e) => dependentBranches.dependencyMerged(e));
+  // W8d-left-13 (w8-feed-tail): this writer's status comment follows a merge made outside a
+  // session (its Waiting for Merge line goes), never waiting for the next session's end.
+  merge.onMerged(({ task }) => statusBoard.merged(task.project_id));
   // L3-github-1 (R-lock): the person's Merge, a card's Merge and the retry check the branch
   // against what it builds on right before they merge, as the session's merge port does.
   merge.checkBranchesWith((task, o) => dependentBranches.checkBeforeMerge(task, o));
