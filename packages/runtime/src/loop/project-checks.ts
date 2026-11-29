@@ -325,9 +325,12 @@ function pythonTestFiles(root: string): string[] {
 }
 
 /** A JavaScript test file `node --test` runs as it is (no build step): `.js`, `.mjs`, `.cjs`. */
-const JS_TEST = /\.(test|spec)\.[cm]?js$|^(test|tests|__tests__)\/[^/]+\.[cm]?js$/;
+// w8-l4-leftovers-chat (W8b-left-15, L4-money-107): only `*.test.js` and `*.spec.js`; a script
+// beside them in test/ is a helper (one that starts a server and never exits held the check to
+// its timeout, read as a failing check, so the task could not be accepted).
+const JS_TEST = /\.(test|spec)\.[cm]?js$/;
 /** Any test file of a JavaScript or TypeScript project (`untestedFiles`). */
-const ANY_JS_TEST = /\.(test|spec)\.[cm]?[jt]sx?$|^(test|tests|__tests__)\/[^/]+\.[cm]?[jt]s$/;
+const ANY_JS_TEST = /\.(test|spec)\.[cm]?[jt]sx?$/;
 /** At most this many test files are named to `node --test` (the command line stays short). */
 const MAX_NODE_TEST_FILES = 100;
 

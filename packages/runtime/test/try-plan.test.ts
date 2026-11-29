@@ -729,7 +729,7 @@ describe("l3-handoff-checks, run L3", () => {
     expect(untestedFiles(root)).toBeNull();
   });
 
-  it("L3-research-4: the files are named one by one: test/ and __tests__/ scripts too, never a try's samples, node_modules or TypeScript", () => {
+  it("L3-research-4: the files are named one by one (test files only, not a helper beside them), never a try's samples, node_modules or TypeScript", () => {
     const root = folder({
       "src/clamp.js": "module.exports = (x) => x;\n",
       "test/clamp.test.mjs": "import test from 'node:test';\n",
@@ -745,7 +745,7 @@ describe("l3-handoff-checks, run L3", () => {
       "--test",
       "__tests__/b.spec.js",
       "test/clamp.test.mjs",
-      "test/helpers.cjs",
+      // w8-l4-leftovers-chat (W8b-left-15): a helper beside the tests is no test file.
     ]);
     // The TypeScript test is told, with what runs and what does not.
     expect(untestedFiles(root)).toBe(
@@ -850,5 +850,60 @@ describe("l3-handoff-checks, run L3", () => {
     });
     expect(bad).toMatchObject({ result: { name: "node --test", passed: false, required: true } });
     expect("result" in bad ? bad.result.output : "").toMatch(/# fail 1/);
+  }, 60_000);
+});
+
+/**
+ * w8-l4-leftovers-chat, wave 8 (W8b-left-15, L4-money-107; run L3's LL-7): a helper beside the
+ * tests (test/server-helper.js, which starts a server and never exits) was handed to `node
+ * --test` as a test file, because any script directly in test/ counted as one. The check hit
+ * its timeout and read as a failing check: the task could not be accepted and each try spent
+ * again. Only `*.test.js` and `*.spec.js` are test files there now; a real test that hangs
+ * still fails.
+ */
+describe("w8-l4-leftovers-chat, wave 8: a helper in test/ is not a test file (W8b-left-15)", () => {
+  it("node --test names only test/a.test.js, not the never-exiting test/server-helper.js", () => {
+    const root = folder({
+      "package.json": '{"scripts":{}}',
+      "test/a.test.js": "",
+      "test/server-helper.js": "require('http').createServer(() => {}).listen(0);",
+    });
+    const node = markerChecks(root).find((m) => m.name === "node --test");
+    expect(node?.candidates[0]?.argv).toEqual(["node", "--test", "test/a.test.js"]);
+    // Nor is the helper told as a test file no check runs.
+    expect(untestedFiles(root)).toBeNull();
+  });
+
+  it("a folder of helpers only has no node --test check", () => {
+    const root = folder({
+      "package.json": '{"scripts":{}}',
+      "test/server-helper.js": "require('http').createServer(() => {}).listen(0);",
+    });
+    expect(markerChecks(root).find((m) => m.name === "node --test")).toBeUndefined();
+  });
+
+  it("the check with a.test.js passes and the helper does not hold it to its timeout; a test that hangs still fails", async () => {
+    const root = folder({
+      "package.json": '{"scripts":{}}',
+      "test/a.test.js":
+        "const { test } = require('node:test'); test('adds', () => { if (1 + 1 !== 2) throw new Error('no'); });",
+      "test/server-helper.js": "require('http').createServer(() => {}).listen(0);",
+    });
+    const node = markerChecks(root).find((m) => m.name === "node --test");
+    const argv = node?.candidates[0]?.argv ?? [];
+    const ok = await run(argv, { cwd: root, timeoutMs: 20_000 });
+    expect(ok.code, ok.stderr).toBe(0);
+    const hang = folder({
+      "package.json": '{"scripts":{}}',
+      "test/hang.test.js":
+        "const { test } = require('node:test'); test('waits', { timeout: 500 }, () => new Promise(() => {}));",
+    });
+    const h = markerChecks(hang).find((m) => m.name === "node --test");
+    const bad = await run(h?.candidates[0]?.argv ?? [], {
+      cwd: hang,
+      timeoutMs: 20_000,
+      allowFailure: true,
+    });
+    expect(bad.code).not.toBe(0);
   }, 60_000);
 });
