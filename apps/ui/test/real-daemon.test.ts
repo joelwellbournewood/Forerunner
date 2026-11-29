@@ -32684,3 +32684,231 @@ describe("w8-shared-repo, wave 8: Try again never tells the person to close or d
     }
   }, 180_000);
 });
+
+describe("w8-shared-repo, wave 8: Change the plan and Draft a new plan keep the brief the plan came from (W8c-left-12)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  /** The stand-in model on `dir`'s call log, with every planning call kept. */
+  function planningOn(dir: string) {
+    const asked: ModelRequest[] = [];
+    const player = createRolePlayer(
+      benchOptionsFromEnv(
+        { FORERUNNER_BENCH_DELAY_MS: "0" },
+        new ModelCallLog({ file: join(dir, "model-calls.jsonl") }),
+      ),
+    );
+    const plain = player.stream.bind(player);
+    player.stream = (req) => {
+      if (detectRole(req).role === "intake")
+        asked.push({ ...req, messages: structuredClone(req.messages) });
+      return plain(req);
+    };
+    return { player, asked };
+  }
+  async function open(dir: string, provider: ReturnType<typeof createRolePlayer>) {
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: dir },
+      dirs: appDirs({ env: { FORERUNNER_HOME: dir } }),
+      config: null,
+      clock: new SystemClock(),
+      stateUrl: `sqlite:${join(dir, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider,
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    const { app, token } = createDaemonApp(rt);
+    const client = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    return { rt, client };
+  }
+  const openPlan = async (client: DaemonClient, projectId: string) => {
+    const me = await client.me();
+    const card = (await client.inbox(me.id)).requests.find(
+      (r) => r.projectId === projectId && r.status === "open",
+    );
+    if (!card) throw new Error("no plan card");
+    return card;
+  };
+  const FIRST = "A club site with a calendar of the matches.";
+  const ADDED = "Add a members-only page with the minutes of each meeting.";
+
+  for (const how of ["Change the plan", "Reject, then Draft a new plan"] as const) {
+    it(`Add to it with brief B, then ${how}: the planning call carries B, never the first brief, also after the daemon starts again`, async () => {
+      const dir = mkdtempSync(join(tmpdir(), "fr-ui-real-w8d-brief-"));
+      homes.push(dir);
+      let seen = planningOn(dir);
+      let { rt, client } = await open(dir, seen.player);
+      let clubId = "";
+      try {
+        const club = await client.createProject({
+          name: "Club",
+          goal: "A club site",
+          brief: FIRST,
+        });
+        clubId = club.id;
+        await client.proposeIntakeInBackground(club.id, { brief: ADDED });
+        await rt.intake.inFlight(club.id)?.catch(() => undefined);
+        expect(JSON.stringify(seen.asked.at(-1)?.messages)).toContain(ADDED);
+      } finally {
+        await settleSessions(rt);
+        await rt.close();
+      }
+      // The daemon starts again before the answer: the brief is kept on the card.
+      seen = planningOn(dir);
+      ({ rt, client } = await open(dir, seen.player));
+      try {
+        const card = await openPlan(client, clubId);
+        if (how === "Change the plan") {
+          await client.answerRequest(card.id, {
+            version: card.version,
+            answer: { choice: "Change the plan", text: "Only one page for the minutes." },
+          });
+        } else {
+          await client.answerRequest(card.id, { version: card.version, answer: "Reject" });
+          expect((await client.intakeStatus(clubId)).state).toBe("rejected");
+          await client.retryIntake(clubId);
+        }
+        await rt.intake.inFlight(clubId)?.catch(() => undefined);
+        expect(seen.asked).toHaveLength(1);
+        const told = JSON.stringify(seen.asked[0]?.messages);
+        // Before: the first brief (the project's), and the person's own Add to brief was gone.
+        expect(told).toContain(ADDED);
+        expect(told).not.toContain(FIRST);
+        if (how === "Change the plan") expect(told).toContain("Only one page for the minutes.");
+        expect((await client.intakeStatus(clubId)).state).toBe("pending");
+      } finally {
+        await settleSessions(rt);
+        await rt.close();
+      }
+    }, 120_000);
+  }
+});
+
+describe("w8-shared-repo, wave 8: the app's Quit while a plan is drafted reads as the daemon closing, not as a Stop (W8c-left-13)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("POST /shutdown while the plan of an Add to brief is drafted: after the start the banner and the project's line say 'Forerunner closed before the plan from your brief was drafted', never 'Planning was stopped', with Try again", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "fr-ui-real-w8d-quit-"));
+    homes.push(dir);
+    const player = createRolePlayer(
+      benchOptionsFromEnv(
+        { FORERUNNER_BENCH_DELAY_MS: "0" },
+        new ModelCallLog({ file: join(dir, "model-calls.jsonl") }),
+      ),
+    );
+    // The planning call waits until the Quit stops it (its abort signal ends the call, as a
+    // real provider's request ends).
+    let atModel: () => void = () => undefined;
+    const reached = new Promise<void>((r) => {
+      atModel = r;
+    });
+    const plain = player.stream.bind(player);
+    player.stream = (req) => {
+      if (detectRole(req).role !== "intake") return plain(req);
+      atModel();
+      return {
+        [Symbol.asyncIterator]: () => ({
+          next: () =>
+            new Promise<IteratorResult<never>>((_resolve, reject) => {
+              const stop = () => reject(req.signal?.reason ?? new Error("aborted"));
+              if (req.signal?.aborted) stop();
+              else req.signal?.addEventListener("abort", stop, { once: true });
+            }),
+        }),
+      };
+    };
+    const open = async (provider: ReturnType<typeof createRolePlayer>) => {
+      const rt = await composeRuntime({
+        env: { FORERUNNER_HOME: dir },
+        dirs: appDirs({ env: { FORERUNNER_HOME: dir } }),
+        config: null,
+        clock: new SystemClock(),
+        stateUrl: `sqlite:${join(dir, "state.sqlite")}`,
+        vault: new MemoryVault(),
+        provider,
+        registryDir: REGISTRY,
+        identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+        appVersion: "0.0.0-ui-contract",
+        sandboxDetection: NO_ENGINE,
+        startServices: false,
+      });
+      const { app, token } = createDaemonApp(rt, { onShutdown: () => undefined });
+      const client = createClient(
+        {
+          baseUrl: "http://daemon.test",
+          token,
+          source: "env",
+          installId: null,
+          platform: null,
+          shellVersion: null,
+        },
+        (input, init) => Promise.resolve(app.request(input, init)),
+      );
+      return { rt, client, app, token };
+    };
+    let { rt, client, app, token } = await open(player);
+    let projectId = "";
+    try {
+      const project = await client.createProject({
+        name: "Shop",
+        goal: "A shop",
+        brief: "A shop for the village market.",
+      });
+      projectId = project.id;
+      await client.proposeIntakeInBackground(project.id, {
+        brief: "A shop page with three products and a contact form.",
+      });
+      await reached;
+      // The desktop shell's Quit.
+      const res = await app.request("/shutdown", {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(res.status).toBe(202);
+      await rt.intake.inFlight(project.id)?.catch(() => undefined);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+    ({ rt, client, app, token } = await open(
+      createRolePlayer(
+        benchOptionsFromEnv(
+          { FORERUNNER_BENCH_DELAY_MS: "0" },
+          new ModelCallLog({ file: join(dir, "model-calls.jsonl") }),
+        ),
+      ),
+    ));
+    try {
+      const status = await client.intakeStatus(projectId);
+      expect(status.state).toBe("failed");
+      expect(status.error).toBe("Forerunner closed before the plan from your brief was drafted.");
+      expect(planningFailedLine(status.error)).toBe(
+        "Planning failed: Forerunner closed before the plan from your brief was drafted.",
+      );
+      const card = (await client.projects()).find((p) => p.id === projectId);
+      expect(card?.statusLine).toEqual({
+        kind: "planning_failed",
+        text: "Planning failed: Forerunner closed before the plan from your brief was drafted",
+        action: { kind: "retry", label: "Try again", to: null },
+      });
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});

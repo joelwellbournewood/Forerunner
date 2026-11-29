@@ -120,6 +120,7 @@ import {
   shapeProjectPlan,
 } from "./project-plan.ts";
 import { recordStart, type StartPort, startForPerson } from "./resume-work.ts";
+import { QUIT_REASON } from "./stop-words.ts";
 import { failureWords } from "./task-context.ts";
 
 /**
@@ -1074,7 +1075,11 @@ export function intakeFailureWords(e: unknown): string {
     case "budget_exceeded":
       return "Planning used up the budget it was given.";
     case "killed":
-      return "Planning was stopped before it finished.";
+      // w8-shared-repo (W8c-left-13): the app's Quit (its stop's reason) is no Stop the person
+      // pressed: it reads as the crash does, and Try again drafts from the same brief.
+      return message.includes(QUIT_REASON)
+        ? DRAFT_LOST_WORDS
+        : "Planning was stopped before it finished.";
     case "validation": {
       // The cause in words, as the reader found it (`readIntakeReply`): before, every refused
       // reply read "missing parts" (live check of 2026-11-01: a field was too long).
@@ -1538,16 +1543,34 @@ export class IntakeService {
         : undefined;
     const changes = changesAskedOn(changed?.change_card as JsonObject | undefined);
     const read = planRead(changed?.change_card as JsonObject | undefined);
+    // W8c-left-12: the brief the latest plan was drafted from (its card keeps it): a Draft a new
+    // plan after Reject, or a Change the plan drafted again, plans from it, never from the
+    // project's first brief.
+    const latest = current.requestId
+      ? await this.deps.store.humanRequest.get(current.requestId).catch(() => undefined)
+      : undefined;
+    const cardBrief = (latest?.change_card as { brief?: unknown } | null | undefined)?.brief;
     // w8-together fix-up (review blocking 3): a draft from a brief that failed, waited or was
     // cut off by a Quit (Add to it's) is drafted again from that brief, which its record keeps.
     // The record is newer than any card (it goes once one is filed), so it wins over an earlier
     // card's changes. Before, Try again drafted from the project's first brief.
     const project = await this.deps.store.project.get(projectId).catch(() => undefined);
     const record = (project?.summary_cache as { intake?: JsonObject } | undefined)?.intake;
-    const brief = typeof record?.brief === "string" ? record.brief : undefined;
+    const brief =
+      typeof record?.brief === "string"
+        ? record.brief
+        : typeof cardBrief === "string"
+          ? cardBrief
+          : undefined;
     void this.enqueue(
       projectId,
-      brief !== undefined ? { brief } : changes.length ? { changes, read } : {},
+      typeof record?.brief === "string"
+        ? { brief: record.brief }
+        : changes.length
+          ? { changes, read, ...(brief !== undefined ? { brief } : {}) }
+          : brief !== undefined
+            ? { brief }
+            : {},
     ).catch(() => undefined);
     return this.status(projectId);
   }
@@ -1871,6 +1894,10 @@ export class IntakeService {
         brief_truncated: truncated,
         // The person's changes this plan was drafted with, in order ("Change the plan").
         ...(changes.length ? { changes } : {}),
+        // w8-shared-repo (W8c-left-12): the brief it was drafted from when the person gave one
+        // (Add to it's), so Change the plan and Draft a new plan draft from it again, never from
+        // the project's first brief.
+        ...(opts.brief !== undefined ? { brief: opts.brief } : {}),
         // d1109-onerepo-link (OR-08): the plan-only form: its approval writes no document, so the
         // card names no place documents go (the review of the fix: the Inbox said "the docs go to
         // the project's repository as a pull request" for a plan that writes none).
@@ -2568,7 +2595,12 @@ export class IntakeService {
             input_summary: cut(`intake request ${row.id}: the person asked for changes`),
             result_summary: cut("nothing from the proposal written; a new plan is drafted"),
           });
-          void this.enqueue(project.id, { changes, read: planRead(card) }).catch(() => undefined);
+          // W8c-left-12: from the brief the plan was drafted from (kept on its card).
+          void this.enqueue(project.id, {
+            changes,
+            read: planRead(card),
+            ...(typeof card.brief === "string" ? { brief: card.brief } : {}),
+          }).catch(() => undefined);
           out.rejected++;
         }
         continue;

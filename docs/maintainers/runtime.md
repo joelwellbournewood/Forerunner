@@ -10702,3 +10702,8 @@ brief's GitHub sections as a separate figure (see the area's report).
   with how a second person gets in: "To work on it with someone, add them on GitHub under the
   repository's Settings, Collaborators." (the account) or "..., give them write access in the
   organization team on GitHub, or add them under the repository's Settings, Collaborators."
+- **The intake keeps its brief** (W8c-left-12): an intake card stores the brief it was drafted
+  from (`change_card.brief`, when one was given: Add to it's); Change the plan and Draft a new plan
+  after Reject draft from it again. **A Quit** while a plan is drafted (its stop's reason is
+  `QUIT_REASON`) reads "Forerunner closed before the plan from your brief was drafted.", as a
+  crash does, never "Planning was stopped before it finished." (W8c-left-13).
