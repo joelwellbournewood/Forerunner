@@ -430,7 +430,13 @@ export class StatusBoard implements StatusBoardPort {
         : await this.deps.store.project.list({}, { limit: 1000 }).catch(() => []);
     for (const p of projects) {
       const s = this.read(p.id);
-      if (Object.keys(s.working).length === 0) continue;
+      // W8b-left-7: a body rebuild that waits on its interval (the session's end asked for one a
+      // moment ago) is made now, within the close's window.
+      if (Object.keys(s.working).length === 0) {
+        if (s.bodyWanted)
+          this.schedule(p.id, { create: false, body: true, force: false, now: true });
+        continue;
+      }
       this.update(p.id, (st) => {
         st.working = {};
         st.headsUp = {};
@@ -439,7 +445,7 @@ export class StatusBoard implements StatusBoardPort {
       // W8b-left-7: the body is rebuilt with the cleared lines, within the close's window (its
       // 30-second interval does not hold while closing), so it no longer says this Forerunner
       // works on something it does not.
-      this.schedule(p.id, { create: false, body: true, force: false });
+      this.schedule(p.id, { create: false, body: true, force: false, now: true });
     }
     this.closing = true;
     this.closed = true;
@@ -585,7 +591,7 @@ export class StatusBoard implements StatusBoardPort {
                 announced.push({
                   ...line,
                   writer: parsed.writer,
-                  flagged: line.flagged || flagged,
+                  flagged: line.flagged,
                 });
             }
           if (flagged)
@@ -599,6 +605,14 @@ export class StatusBoard implements StatusBoardPort {
       // writer pushed it (read at the session's start and before a plan; reused before a task).
       await this.withWipHandoffs(project, announced, last, flags, opts.wip === true);
       const merged = await this.readMerged(project, repo, host);
+      // A Waiting for Merge line whose pull request GitHub already merged is merged work, said
+      // once (the other writer's comment catches up at its next write).
+      const mergedNumbers = new Set(merged.map((m) => m.number));
+      for (let i = announced.length - 1; i >= 0; i--) {
+        const l = announced[i];
+        if (l?.kind === "waiting" && l.number !== undefined && mergedNumbers.has(l.number))
+          announced.splice(i, 1);
+      }
       for (const m of merged)
         if (m.flagged)
           flags.push({ key: `pr:${m.number}`, body: flaggedPullRequestUpdate(m.number) });
