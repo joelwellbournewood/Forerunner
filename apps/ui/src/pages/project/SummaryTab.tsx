@@ -59,6 +59,7 @@ export function SummaryTab({ projectId, project }: { projectId: string; project?
       <ProjectCards projectId={projectId} />
       <WorkingNow projectId={projectId} />
       <SummaryCard projectId={projectId} project={project} />
+      <OnGitHub projectId={projectId} project={project} />
       <RepositoryElsewhere projectId={projectId} project={project} />
       {project?.guideStopped ? (
         // W8a-left-22: the daemon's one line when the guide could not go out on GitHub.
@@ -73,6 +74,75 @@ export function SummaryTab({ projectId, project }: { projectId: string; project?
       {closed ? null : <QueueSection projectId={projectId} />}
       <PeersSection projectId={projectId} />
     </div>
+  );
+}
+
+/** How often the 'On GitHub' block reads again while it is shown (the poller's fallback). */
+export const ON_GITHUB_POLL_MS = 60_000;
+
+/**
+ * w8-github-feed (W8-feed-1, -4): the 'On GitHub' block, what the other Forerunners of the
+ * project say on its status issue and their pull requests, as information: each line in the
+ * daemon's words, with Open on GitHub where it has a pull request; never Merge, Stop or a page of
+ * this app, and never a word of their spend. It reads again when the project changes (the
+ * daemon's poller says so within about a minute) and every minute while it is shown.
+ */
+function OnGitHub({ projectId, project }: { projectId: string; project?: ProjectCard }) {
+  const client = useClient();
+  const view = useAsync((signal) => client.onGitHub(projectId, signal), [client, projectId]);
+  const { reload } = view;
+  useEffect(() => {
+    if (project) reload();
+  }, [project, reload]);
+  useEffect(() => {
+    const t = setInterval(() => reload(), ON_GITHUB_POLL_MS);
+    return () => clearInterval(t);
+  }, [reload]);
+  const writers = view.data?.writers ?? [];
+  if (writers.length === 0) return null;
+  return (
+    <section data-testid="on-github" aria-labelledby="on-github-title">
+      <h2 id="on-github-title" className="font-semibold">
+        On GitHub
+      </h2>
+      <div className="mt-1 space-y-2 text-sm">
+        {writers.map((w) => (
+          <div key={`${w.login}:${w.name}`} data-testid="on-github-writer" data-login={w.login}>
+            <p className="font-medium" data-testid="on-github-name">
+              {w.name}
+              {w.lapsed ? (
+                <span className="font-normal text-neutral-500"> · {w.lapsed}</span>
+              ) : null}
+            </p>
+            <ul className="space-y-0.5">
+              {withKeys(w.lines.map((l) => l.text)).map(({ text, key }, i) => {
+                const line = w.lines[i];
+                return (
+                  <li
+                    key={key}
+                    data-testid="on-github-line"
+                    data-kind={line?.kind}
+                    className="flex flex-wrap items-center gap-2"
+                  >
+                    <span>{text}</span>
+                    {line?.url ? (
+                      <ExternalLink href={line.url} variant="inline" testId="on-github-open">
+                        Open on GitHub
+                      </ExternalLink>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+        {view.data?.readLine ? (
+          <p className="text-xs text-neutral-500" data-testid="on-github-read">
+            {view.data.readLine}
+          </p>
+        ) : null}
+      </div>
+    </section>
   );
 }
 
@@ -661,9 +731,15 @@ function RepositoryFiles({
   // with Open and no Merge; it waits for no merge.
   // fixup-w8-repo-guide (L4i-left-2): a docs pull request that names no project waits for no
   // Merge either; it is listed apart, as information, under "Also open on GitHub".
-  const waiting = rowsListed.filter((pr) => pr.kind !== "cancelled" && pr.kind !== "listed");
+  // w8-github-feed (W8-feed-2): another Forerunner's pull requests are information, grouped by
+  // whose they are ("Waiting for ada to merge"), with Open on GitHub only.
+  const waiting = rowsListed.filter(
+    (pr) => pr.kind !== "cancelled" && pr.kind !== "listed" && pr.kind !== "other",
+  );
   const leftOpen = rowsListed.filter((pr) => pr.kind === "cancelled");
   const alsoOpen = rowsListed.filter((pr) => pr.kind === "listed");
+  const others = rowsListed.filter((pr) => pr.kind === "other");
+  const otherLogins = [...new Set(others.map((pr) => pr.by ?? "another person"))];
   const inFlight = (pr: ProjectPullRequestView) =>
     pr.merge?.state === "merging" || pr.merge?.state === "queued";
   // A row that changes without the person (it waits for checks, its own or those of one it merges
@@ -950,6 +1026,13 @@ function RepositoryFiles({
                   >
                     {closing === pr.number ? "Closing…" : "Close"}
                   </Button>
+                  {/* L4i-left-10: Close's consequence as visible text beside the button. */}
+                  <span
+                    className="basis-full text-xs text-neutral-600 dark:text-neutral-400"
+                    data-testid="pr-cancelled-close-explain"
+                  >
+                    {CLOSE_PULL_REQUEST_EXPLAIN}
+                  </span>
                   {closeAnswer && !closeAnswer.closed && closeAnswer.number === pr.number ? (
                     <span
                       className="basis-full text-xs text-red-700 dark:text-red-300"
@@ -964,6 +1047,38 @@ function RepositoryFiles({
             </ul>
           </div>
         ) : null}
+        {otherLogins.map((login) => (
+          <div key={login} data-testid="prs-other" data-login={login}>
+            <h3 className="font-medium">Waiting for {login} to merge</h3>
+            <ul className="space-y-0.5">
+              {others
+                .filter((pr) => (pr.by ?? "another person") === login)
+                .map((pr) => (
+                  <li
+                    key={pr.number}
+                    data-testid="pr-other"
+                    data-number={pr.number}
+                    className="flex flex-wrap items-center gap-2"
+                  >
+                    <span>
+                      "{pr.title}" · pull request #{pr.number}
+                    </span>
+                    <ExternalLink href={pr.url} variant="inline" testId="pr-other-link">
+                      Open on GitHub
+                    </ExternalLink>
+                    {pr.merge?.sentence ? (
+                      <span
+                        className="basis-full text-xs text-neutral-600 dark:text-neutral-400"
+                        data-testid="pr-other-sentence"
+                      >
+                        {pr.merge.sentence}
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+            </ul>
+          </div>
+        ))}
         {alsoOpen.length > 0 ? (
           // fixup-w8-repo-guide (L4i-left-2): another person's or another Forerunner's docs pull
           // request that names no project, as information only: Open, its one line, no Merge

@@ -20,6 +20,7 @@ import {
 } from "../agent/loop.ts";
 import { ToolRegistry, type ToolSpec } from "../agent/tools.ts";
 import { layoutSystem, volatilePreamble } from "../context/cache-layout.ts";
+import { GITHUB_FEED_LINE_RE } from "../daemon/github-feed.ts";
 import { LOCAL_BUDGET_SOURCE, SessionBudget } from "../enforcement/budget.ts";
 import type { KillSwitch } from "../enforcement/killswitch.ts";
 import type { TokenIssuer } from "../enforcement/token.ts";
@@ -3238,6 +3239,10 @@ export class ConversationAgent {
       const scan = scanForInjection(card.line, "agent_output");
       if (scan.suspicious) flagged.push({ where: "card", rules: scan.matches.map((m) => m.rule) });
     }
+    // w8-github-feed (D-W8-39; the owner's answer 2 of 2026-11-17, "keep asking first"): an
+    // unread Updates line of the GitHub feed quotes another Forerunner's words from GitHub, so
+    // a turn whose facts carry one reads every change back too.
+    if (unread.some((m) => GITHUB_FEED_LINE_RE.test(m.body))) recordsRead = true;
     // d1109-chat-guard: the facts of a project this person may read only (`scopeOf`); a turn
     // sent with another person's project (the chat route does not check it) gets none of its
     // tasks, results, files or documents.

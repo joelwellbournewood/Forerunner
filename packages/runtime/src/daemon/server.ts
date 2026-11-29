@@ -143,6 +143,7 @@ import {
   type MirrorRunView,
   MirrorSyncBody,
   type MirrorSyncPendingView,
+  type OnGitHubView,
   PERFORMANCE_DEFAULT_DAYS,
   PERFORMANCE_MAX_DAYS,
   type PeerFeedView,
@@ -1090,6 +1091,8 @@ export function createDaemonApp(
       stopped: rt.kill.isFrozen({ agentId: rt.agent.id }),
       // W15-67: the ready line names a credential wait now, kept or not (as the Start check).
       credentialWaitNow: (projectId) => rt.billing.waits.now(projectId),
+      // W8a-left-8: the docs pull requests the last listing offered with Merge (no GitHub call).
+      docsWaiting: (projectId) => rt.pullRequests.docsWaiting(projectId),
       // OR-07 (d1109-onerepo-link): the repository is also a project not on this computer.
       repositoryElsewhere: (project) => rt.repositoryUse.overviewOf(project),
       // OJ-01 (d1109-onerepo-join): other projects here on the same repository or folder.
@@ -2912,6 +2915,13 @@ export function createDaemonApp(
       return c.json(view, 202);
     }
     return c.json(r.result satisfies MirrorRunView);
+  });
+
+  // w8-github-feed (W8-feed-1): the 'On GitHub' block, from the last read of GitHub (no GitHub
+  // call here); the project counts as shown, so the feed reads it again within about a minute.
+  app.get("/projects/:id/github", async (c) => {
+    const project = await rt.store.project.mustGet(c.req.param("id"));
+    return c.json(rt.githubFeed.view(project) satisfies OnGitHubView);
   });
 
   app.get("/projects/:id/peers", async (c) => {

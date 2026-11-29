@@ -3391,3 +3391,20 @@ in `test/tasks.test.tsx` checks every clause `preparedExplain` gives. The Inbox'
 card body names its decision record and where it is kept (`plannedQuestionsBody`, from the
 daemon); the fake daemon passes `recordPlace` (`recordPlaceOfFake`) and its person cards carry
 `decision_doc`.
+
+## The 'On GitHub' block and the other Forerunner's pull requests (w8-github-feed, wave 8, 2026-11-29)
+
+- `SummaryTab.tsx` `OnGitHub`: the Overview's 'On GitHub' block (`client.onGitHub`, `GET
+  /projects/:id/github`): each other Forerunner by name ("ada's Forerunner") with its lines in the
+  daemon's words and Open on GitHub where a line has a pull request; no buttons. It reads again
+  when the project card changes (the daemon's poller emits `project.changed` within about a
+  minute) and every `ON_GITHUB_POLL_MS` while shown. The fake daemon serves `state.onGitHub`.
+- `RepositoryFiles`: rows of `kind: "other"` are grouped under "Waiting for ada to merge" with
+  Open on GitHub and their sentence, never under "Waiting for you to merge"; the cancelled row's
+  Close shows its consequence as visible text (`pr-cancelled-close-explain`, L4i-left-10).
+- `lib/time.ts` `relativeTime`: a time ahead reads "in 30 min", "in 2 h", "tomorrow".
+- `PeersSection.tsx`: tasks by title (`peerTaskTitle`) and claim states in words
+  (`peerClaimWords`), never a task id or a stored status.
+- Tests: `test/on-github.test.tsx`, `test/time.test.ts`, `test/two-installs-feed.test.ts` (two
+  composed homes through the UI's client: the block, the information row, a refused Merge, no
+  write to the other's pull requests, one Updates line kept across a restart).

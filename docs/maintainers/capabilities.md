@@ -1152,3 +1152,7 @@ Projects mirror (`githost/projects-mirror.ts`) no longer creates or writes the `
 an item's body no longer says "Cost": no money reaches GitHub. `TaskMirrorExtras` has no cost
 any more and `itemFor` reads no ledger. A board an earlier version made keeps its old `cost`
 field (and the values in it) until the person deletes the field on GitHub.
+
+## Pull requests: the merge time (w8-github-feed, 2026-11-29)
+
+`PullRequestInfo.mergedAt` is GitHub's `merged_at` (the REST adapter, the memory host at its merge and `openPullRequestAs`); later activity on a merged pull request never moves it. The status reader dates merged work by it.

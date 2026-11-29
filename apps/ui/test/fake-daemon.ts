@@ -849,6 +849,8 @@ export interface FakeDaemonState {
       closedDependency?: { taskId: string; number: number };
     }
   >;
+  /** w8-github-feed: the 'On GitHub' block by project (`GET /projects/:id/github`). */
+  onGitHub?: Record<string, import("../src/api/client.ts").OnGitHubView>;
   /** How many times `GET /projects/:id/pull-requests` was read, by project (the Overview's polling). */
   pullRequestReads: Record<string, number>;
   /**
@@ -3788,6 +3790,14 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     }
     return c.json(DECISIONS.filter((d) => d.projectId === id));
   });
+  // w8-github-feed: the 'On GitHub' block, as the real daemon's GET /projects/:id/github.
+  app.get("/projects/:id/github", (c) => {
+    const id = c.req.param("id");
+    if (!state.projects.some((p) => p.id === id))
+      return errorBody(c, 404, "not_found", "no such project");
+    return c.json(state.onGitHub?.[id] ?? { writers: [], readLine: null });
+  });
+
   app.get("/projects/:id/peers", (c) => {
     const id = c.req.param("id");
     if (!state.projects.some((p) => p.id === id)) {

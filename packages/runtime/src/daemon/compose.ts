@@ -439,6 +439,7 @@ import { WebSearchMarks } from "../wiring/web-search.ts";
 import type { RunningView, SpeakStartedView } from "./api-types.ts";
 import { conversationSessionId } from "./conversation-session.ts";
 import { createProjectRecord, scaffoldProjectDocs } from "./create-project.ts";
+import { GitHubFeed } from "./github-feed.ts";
 import { PLACEHOLDER_HUMAN_NAME } from "./human-name.ts";
 import {
   bindInstallHuman,
@@ -1115,6 +1116,11 @@ export interface RuntimeApp {
    * request closed (`closeOwnStatusPullRequest`, the one GitHub write w8-together's join makes).
    */
   statusBoard: StatusBoard;
+  /**
+   * w8-github-feed: the other Forerunner's work from GitHub (the 'On GitHub' block, its poller and
+   * the Updates lines); closed with the runtime, so nothing of it runs after Quit.
+   */
+  githubFeed: GitHubFeed;
   /**
    * The merge of a reviewed PR after an accepting review (spec J.9, ADR 0062): one `merge_pr`
    * call through the daemon's hooks; the project's merge mode or the person's Merge decides, no
@@ -4589,6 +4595,29 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         : "once its Claude credential is back";
     return { found, when, words, at };
   };
+  // w8-github-feed (W8-feed-1, -4, -5, -6): the other Forerunner's work from GitHub, read with the
+  // configured host and token only (the status board's reader), polled while the daemon runs.
+  const githubFeed = new GitHubFeed({
+    store,
+    clock,
+    board: statusBoard,
+    projectsRoot: dataAssets.projectsRoot,
+    changed: (projectId) => events.emit("project", { id: projectId }),
+    tell: async (projectId, body) => {
+      await store.message.send({
+        from_agent_id: principal.id,
+        to_human_id: human.id,
+        project_id: projectId,
+        type: "info",
+        body,
+        requires_ack: false,
+        author_agent: principal.id,
+      });
+      events.emit("inbox", {});
+    },
+    pollMs: Math.max(1000, Number(env.FORERUNNER_GITHUB_POLL_MS?.trim() || "") || 60_000),
+  });
+  if (statusDaemon && statusBoardWired) githubFeed.start();
   const continuations: RuntimeApp["continuations"] = {
     waiting: async (projectId) => {
       const kept = await keptWait(projectId);
@@ -4607,10 +4636,17 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         (await store.project.get(projectId).catch(() => undefined))?.name ?? "the project";
       return `A session of ${name} starts ${when}.`;
     },
-    cancel: async (projectId) => dropKeptStart(store, projectId),
+    // w8-github-feed (W8c-left-4): a cancelled wait leaves no Waiting for Claude line on GitHub.
+    cancel: async (projectId) => {
+      const dropped = await dropKeptStart(store, projectId);
+      statusBoard.claudeWaiting(projectId, null);
+      return dropped;
+    },
     dropAll: async () => {
-      for (const p of await store.project.list({}, { limit: 1000 }))
+      for (const p of await store.project.list({}, { limit: 1000 })) {
         await dropKeptStart(store, p.id);
+        statusBoard.claudeWaiting(p.id, null);
+      }
     },
     keepStart: async (projectId, agentId, opts) => {
       // Only where the Start check says "Press Start and the work starts then" (TR-2): the
@@ -6676,6 +6712,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     privateMemory: privateStore,
     docs,
     statusBoard,
+    githubFeed,
     merge,
     dependentBranches,
     pullRequests,
@@ -6774,6 +6811,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       githostWatcher?.stop();
       // w8-status-write: Quit clears this install's Working on now lines, best effort; then
       // nothing of the writer runs.
+      // w8-github-feed: nothing of the poller runs after Quit.
+      await githubFeed.close();
       await statusBoard.close({ clearWorking: statusDaemon });
       await Promise.allSettled([...guideRefreshes]);
       // A Merge pressed in the app finishes its call before the store closes (merge-in-app);

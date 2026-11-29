@@ -163,3 +163,31 @@ and stops refreshing once the task's row no longer runs (W8b-left-4), rebuilds t
 and at the daemon's start when a rebuild waited on its interval (W8b-left-7), and a take-over whose
 marker is not on the default branch yet says "Status stays in the app until the take-over's docs
 pull request is merged; then it goes to the status issue." (W8b-left-8).
+
+## Amendment, 2026-11-29 (w8-github-feed, wave 8): the other Forerunner on screen, and F.6 across Forerunners
+
+- **What the person sees.** The Overview gains an 'On GitHub' block: each other Forerunner whose
+  comment passes the one writer filter (D-W8-37), named by its login ("ada's Forerunner"), with
+  what it works on now (and when its announcement ends), its pull requests waiting for its
+  person's Merge (Open on GitHub), its paused work, its Waiting for Claude line, its last session
+  and what it merged lately. The block is information only: no Merge, no Stop, no page of this app,
+  never a spend (the comment carries none). Each Forerunner merges its own (D-W8-12): the other's
+  open pull requests of the project are listed under "Waiting for ada to merge" with 'ada's
+  Forerunner opened #3; ada merges it.'; the merge, the take-out, the conflict notices and the
+  watcher keep acting only through this install's task rows.
+- **Freshness.** Read from the status board's last good read; the daemon reads again every minute
+  while a screen shows the block and every five minutes for any other project worked on with
+  another Forerunner, with GitHub's ETag reads; a change is one `project.changed` frame. Reading
+  GitHub costs no model money and starts nothing. Nothing of the poller runs after Quit.
+- **Updates (D-W8-14).** One line the first time another login's comment appears ('bob's
+  Forerunner works on "Team site" too: its work shows under On GitHub.'), at most once per login;
+  one line per session of the other Forerunner, from its Last session line ('ada's Forerunner on
+  "Team site": did 2 tasks ("A", "B"). Next: "C".'); kept across a restart; no card, no
+  notification. A chat turn whose facts carry one of these unread lines reads every change back
+  (D-W8-39).
+- **F.6 across Forerunners.** The other's open pull requests of the project (its marks; its author
+  a writer of the issue) join its comment's Waiting for Merge lines as the overlap check's second
+  input. A Waiting for Merge line holds nothing: files it shares give a heads-up ('Heads-up: "X"
+  shares index.html with ada's Forerunner's pull request #3, which waits for Merge; it goes on.')
+  and the task runs (W8c-left-3; the decisions name only Working on now and Paused as holding,
+  D-W8-38). A merged pull request is dated by GitHub's merge time, not its last activity.

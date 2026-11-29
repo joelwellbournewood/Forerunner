@@ -1610,7 +1610,13 @@ export const ProjectPullRequestView = z.object({
    * request #N", with Open and no Merge (`merge.canMerge` false, the sentence says it names no
    * project); it waits for no merge and nothing is written to it.
    */
-  kind: z.enum(["task", "docs", "take_out", "cancelled", "listed"]),
+  kind: z.enum(["task", "docs", "take_out", "cancelled", "listed", "other"]),
+  /**
+   * w8-github-feed (W8-feed-2, D-W8-12): for `other`, the GitHub login whose Forerunner opened it
+   * (the project's mark with a task mark this install does not own): information with Open on
+   * GitHub only, never Merge, Stop or a page of this app; each Forerunner merges its own.
+   */
+  by: z.string().nullable().optional(),
   taskId: z.string().nullable(),
   /**
    * The task's title, or what the docs PR holds in words; for `listed`, "Docs pull request #N"
@@ -1671,6 +1677,31 @@ export const ProjectPullRequestView = z.object({
   rebuilt: z.boolean().optional(),
 });
 export type ProjectPullRequestView = z.infer<typeof ProjectPullRequestView>;
+
+/**
+ * `GET /projects/:id/github` (w8-github-feed, W8-feed-1): the 'On GitHub' block, what the other
+ * Forerunners of the project say on its status issue and their pull requests, read from GitHub
+ * (the status board's last good read; asking marks the project as shown, so it is read again
+ * within about a minute). Names, never ids; titles quoted as data; no spend.
+ */
+export const OnGitHubView = z.object({
+  writers: z.array(
+    z.object({
+      name: z.string(),
+      login: z.string(),
+      lapsed: z.string().nullable(),
+      lines: z.array(
+        z.object({
+          kind: z.enum(["working", "waiting", "paused", "claude", "last", "merged"]),
+          text: z.string(),
+          url: z.string().nullable(),
+        }),
+      ),
+    }),
+  ),
+  readLine: z.string().nullable(),
+});
+export type OnGitHubView = z.infer<typeof OnGitHubView>;
 
 /**
  * `POST /tasks/:id/take-out` (merged-actions): "Take this work out" on a merged task, a pull
@@ -3853,6 +3884,8 @@ export const DAEMON_ROUTES = {
   doc: "GET /projects/:id/docs/:path (DocContentView: one doc of the set or a decision record docs/decisions/<name>.md, the path URL-encoded; 404 for a path outside them or a doc not written yet)",
   projectFiles:
     "GET /projects/:id/files (ProjectFilesView: the project's folder on this computer and its files and folders, read-only, without .git and node_modules; folder null before anything was written; for a repository project `copy` says when this computer's copy was last brought to what is merged and names its Local only folder with its line, ADR 0113; design §3.10)",
+  onGitHub:
+    "GET /projects/:id/github (OnGitHubView: the other Forerunners of the project as its status issue and their pull requests say, from the last read of GitHub; the project counts as shown, so it is read again within about a minute; w8-github-feed)",
   projectPullRequests:
     "GET /projects/:id/pull-requests (ProjectPullRequestsView: the linked repository with its page and the open pull requests that wait for the person: each done task's, with who checked it (review: critic, you or none), and Forerunner's docs PRs (review null), read from the git host when asked; error in words when the host does not answer; repository null without one; ADR 0106)",
   mergePullRequest:

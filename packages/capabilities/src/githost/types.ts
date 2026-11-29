@@ -57,6 +57,11 @@ export interface PullRequestInfo {
    */
   updatedAt?: string | null;
   authorLogin?: string | null;
+  /**
+   * w8-github-feed (W8c-left-5): when a merged pull request was merged (GitHub's `merged_at`),
+   * which later activity on it never moves; null or absent when it is not merged.
+   */
+  mergedAt?: string | null;
 }
 
 /**

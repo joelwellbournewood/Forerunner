@@ -10644,3 +10644,45 @@ brief's GitHub sections as a separate figure (see the area's report).
   restart, and the review goes on on the key when its rest ends; `shareGoesOn` needed no change.
 - **What a ready task meets (W8b-left-14).** GET /projects/:id/tasks sends `readyClause` on each
   row: `preparedExplain(rt.preparedContext(projectId))`, as the Inbox's options read it.
+
+## The other Forerunner on screen, read from GitHub (w8-github-feed, wave 8, 2026-11-29)
+
+- `daemon/github-feed.ts` (`GitHubFeed`, `rt.githubFeed`): the 'On GitHub' block and its poller.
+  One source: the status board's reader (`StatusBoard.readBoard`), whose last good read is kept
+  in status-issue.json, so `GET /projects/:id/github` (`view`) makes no GitHub call. Asking for
+  the block marks the project as shown; the poller (started by a daemon, `statusDaemon`) reads a
+  shown project every minute and any other project worked on together or with another writer
+  every five minutes (`FORERUNNER_GITHUB_POLL_MS` sets the tick). The issue, its comments and the
+  permission reads are GitHub's ETag reads (w8-issue-host); a change of what the block shows is
+  one `project` event (the `/events` stream's `project.changed`). `close()` runs before the
+  status board's close, so nothing of the poller runs after Quit.
+- The Updates lines (W8-feed-5, -6; D-W8-14): `firstWriterLine` once per login, and
+  `otherSessionLine` once per session of the other writer (its comment's Last session line,
+  parsed strictly by `parseLastSessionLine`), both kept in `github-feed.json` beside the board's
+  file, so a restart tells nothing again. No spend: the comment carries none.
+  `GITHUB_FEED_LINE_RE` marks them for chat: an unread one makes the turn read every change back
+  (`conversation/agent.ts`, D-W8-39).
+- The reader (`StoredStatusRead.writers`) now keeps each writer's key, its Last session line and
+  its Waiting for Claude line; the other writers' open pull requests of the project (its marks,
+  the author a writer of the issue) are Waiting for Merge lines (`fromPullRequest`, with `url`),
+  so they feed the overlap check as a heads-up and the block.
+- W8c-left-3: `holdsWork` (status-read.ts): only Working on now (fresh) and Paused (writer seen)
+  hold work; a Waiting for Merge line on every file of a task gives a heads-up ('Heads-up: "X"
+  shares index.html with ada's Forerunner's pull request #3, which waits for Merge; it goes on.')
+  and the task runs. W8c-left-5: `MergedWork.mergedAt` is GitHub's `merged_at`
+  (`PullRequestInfo.mergedAt`), so later activity on a merged pull request never names it again.
+  W8c-left-4: `sessionEnded(…, { claudeWait })` keeps the Waiting for Claude line only while the
+  session waits; `continuations.cancel` and Stop all clear it; a task that waits for its
+  credential withdraws its Working on now line (`GitHubStatusPort.withdraw`). W8c-left-2: the
+  session's start reads with `{ wip: true }`. W8c-left-7: tasks left to another Forerunner are
+  `LastSessionOutcome.leftToOthers` ('"X" waits while ada's Forerunner works on it.'), never
+  ready to continue nor this writer's Next on GitHub.
+- `daemon/pull-requests.ts`: another Forerunner's pull request of the project is a `kind:
+  "other"` row with `by` (its login) and 'ada's Forerunner opened #3; ada merges it.', no Merge,
+  no Open this version, no Close (W8-feed-2, D-W8-12). `docsWaiting(projectId)` is the last
+  listing's docs rows offered with Merge; the Done header counts them with the tasks' (W8a-left-8).
+- `daemon/project-status.ts`: a task paused at a limit no answer lifts reads 'Waiting for you:
+  "X" paused at the project's budget of CHF 0.06; raise it in Settings' with Open Settings
+  (`outerLimitHold`, W8b-left-21). `views.ts` `mergedSinceLine` says a pull request closed
+  without merging ('Since then: #4 was closed without merging.', L4i-left-9).
+- `session/peers.ts`: an accepted task whose pull request waits for Merge counts as open.

@@ -2086,3 +2086,15 @@ you what the other Forerunner did, from the status issue and the merged pull req
 - When the critic checks a JavaScript project with Node's own test runner, it runs the files named
   as tests (`a.test.js`) and the scripts in a test folder that use `node:test`; a helper there that
   starts a server is not run, so it no longer holds the check until its time runs out.
+
+### What the other Forerunner does (2026-11-29)
+
+When someone else works on the same project with their own Forerunner, your Overview shows an
+**On GitHub** block: their Forerunner by its GitHub name ("ada's Forerunner"), what it works on
+now, its pull requests that wait for its person to merge them (with Open on GitHub), its paused
+work and its last session. It is read from GitHub about once a minute while you look at it; you
+never see their spending, and nothing there has a Merge or Stop: each person merges their own
+pull requests. Their pull requests are also listed under "Waiting for ada to merge". The first
+time their Forerunner appears, Updates says so once, and after each of their sessions Updates has
+one line about what it did. A pull request of theirs that waits for its Merge holds nothing: if
+your task changes the same files, your Forerunner says so in a heads-up line and goes on.

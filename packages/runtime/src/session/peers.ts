@@ -6,6 +6,7 @@
  */
 import type { Clock } from "@forerunner/platform";
 import { appliedVersions, type StateStore, type TaskRow } from "@forerunner/state";
+import { isClosedRecord } from "../loop/merge-mode.ts";
 import type { SchemaSyncPort } from "../update/sync.ts";
 
 export interface PeerClaim {
@@ -126,14 +127,19 @@ export async function buildPeerFeed(input: PeerFeedInput): Promise<PeerFeed> {
         status: t.status,
         expiresAt: t.claim_expires ?? null,
       }));
-    const openPullRequests: PeerPullRequest[] = projectTasks
-      .filter(
-        (t) =>
-          t.pr_url &&
-          t.status === "in_review" &&
-          (t.owner_agent_id === pid || t.author_agent === pid || t.claimed_by === pid),
-      )
-      .map((t) => ({ taskId: t.id, title: t.title, url: t.pr_url as string }));
+    // w8-github-feed (W8-feed-3): an accepted task whose pull request waits for its person's
+    // Merge is open too (before: only in_review counted, so with "you press Merge" every
+    // accepted task waited unseen); one merged or closed on GitHub is not.
+    const openPullRequests: PeerPullRequest[] = [];
+    for (const t of projectTasks) {
+      if (!t.pr_url || (t.status !== "in_review" && t.status !== "done")) continue;
+      if (!(t.owner_agent_id === pid || t.author_agent === pid || t.claimed_by === pid)) continue;
+      if (t.status === "done") {
+        const r = await store.mergeRecord.forTask(t.id).catch(() => undefined);
+        if (!r || r.state === "merged" || isClosedRecord(r)) continue;
+      }
+      openPullRequests.push({ taskId: t.id, title: t.title, url: t.pr_url });
+    }
     const sessions = await store.session.list(
       (projectId ? { agent_id: pid, project_id: projectId } : { agent_id: pid }) as never,
       { orderBy: "created_at desc", limit: input.sessionsPerPeer ?? 3 },

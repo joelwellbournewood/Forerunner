@@ -1,8 +1,30 @@
+import type { PeerFeedView } from "../../api/client.ts";
 import { ExternalLink } from "../../components/ExternalLink.tsx";
-import { Badge, Button, ErrorBanner, Loading, statusTone } from "../../components/ui.tsx";
+import { Badge, Button, ErrorBanner, Loading } from "../../components/ui.tsx";
 import { formatDateTime, relativeTime } from "../../lib/time.ts";
 import { useAsync } from "../../lib/use-async.ts";
 import { useClient } from "../../store/context.tsx";
+
+type Peer = PeerFeedView["peers"][number];
+
+/**
+ * w8-github-feed (W8-feed-7, walk C-22; design §5: names, not ids, no raw states): a task the feed
+ * names by its id is shown by its title (from the peer's claims or pull requests), never the id.
+ */
+export function peerTaskTitle(peer: Peer, taskId: string): string {
+  const named =
+    peer.activeClaims.find((c) => c.taskId === taskId)?.title ??
+    peer.openPullRequests.find((p) => p.taskId === taskId)?.title;
+  return named ? `"${named}"` : "a task";
+}
+
+/** A claim's state in words (never the stored status). */
+export function peerClaimWords(status: string): string {
+  if (status === "in_review") return "in review";
+  if (status === "claimed" || status === "in_progress") return "working on it";
+  if (status === "needs_human") return "waits for its person";
+  return "claimed";
+}
 
 /** Peers feed (spec F.6): what the other agents on the project are doing. */
 export function PeersSection({ projectId }: { projectId: string }) {
@@ -56,7 +78,8 @@ export function PeersSection({ projectId }: { projectId: string }) {
                   <ul className="space-y-0.5">
                     {p.activeClaims.map((c) => (
                       <li key={c.taskId} data-testid="peer-claim">
-                        <Badge tone={statusTone(c.status)}>{c.status}</Badge> {c.title}
+                        "{c.title}"{" "}
+                        <span className="text-neutral-500">· {peerClaimWords(c.status)}</span>
                         {c.expiresAt ? (
                           <span className="text-neutral-500">
                             {" "}
@@ -93,7 +116,10 @@ export function PeersSection({ projectId }: { projectId: string }) {
                       <span className="text-neutral-500">({relativeTime(p.lastHandoff.at)})</span>
                     </p>
                     {p.lastHandoff.inFlight.length > 0 ? (
-                      <p>In flight: {p.lastHandoff.inFlight.join(", ")}</p>
+                      <p>
+                        In flight:{" "}
+                        {p.lastHandoff.inFlight.map((id) => peerTaskTitle(p, id)).join(", ")}
+                      </p>
                     ) : null}
                     {p.lastHandoff.blocked.length > 0 ? (
                       <p>Blocked: {p.lastHandoff.blocked.join(", ")}</p>
@@ -112,7 +138,7 @@ export function PeersSection({ projectId }: { projectId: string }) {
                   <dd>
                     {Object.entries(p.inFlightFiles).map(([taskId, files]) => (
                       <p key={taskId} data-testid="peer-files">
-                        <span className="font-mono">{taskId}</span>: {files.join(", ")}
+                        {peerTaskTitle(p, taskId)}: {files.join(", ")}
                       </p>
                     ))}
                   </dd>

@@ -101,11 +101,16 @@ export function formatTime(iso: string | null | undefined, timeZone?: string): s
   return d.toLocaleTimeString("en-GB", { ...HH_MM, ...zoneOf(timeZone) });
 }
 
-/** "3 min ago", "2 h ago", "yesterday"; `now` is injectable for tests. */
+/**
+ * "3 min ago", "2 h ago", "yesterday"; a time ahead reads "in 30 min", "in 2 h", "tomorrow"
+ * (w8-github-feed, W8-feed-7: before, every time was clamped to the past, so an announcement's
+ * "until" 30 minutes ahead read "just now"). `now` is injectable for tests.
+ */
 export function relativeTime(iso: string | null | undefined, now = Date.now()): string {
   if (!iso) return "never";
   const t = new Date(iso).getTime();
   if (Number.isNaN(t)) return iso;
+  if (t - now >= 15_000) return aheadWords(t - now, iso);
   const diff = Math.max(0, now - t);
   const s = Math.round(diff / 1000);
   if (s < 45) return "just now";
@@ -116,6 +121,20 @@ export function relativeTime(iso: string | null | undefined, now = Date.now()): 
   const d = Math.round(h / 24);
   if (d === 1) return "yesterday";
   if (d < 30) return `${d} days ago`;
+  return formatDateTime(iso);
+}
+
+/** A time `ahead` ms from now: "in under a minute", "in 30 min", "in 2 h", "tomorrow". */
+function aheadWords(ahead: number, iso: string): string {
+  const s = Math.round(ahead / 1000);
+  if (s < 45) return "in under a minute";
+  const m = Math.round(s / 60);
+  if (m < 60) return `in ${m} min`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `in ${h} h`;
+  const d = Math.round(h / 24);
+  if (d === 1) return "tomorrow";
+  if (d < 30) return `in ${d} days`;
   return formatDateTime(iso);
 }
 

@@ -2,6 +2,7 @@ import { formatChf } from "@forerunner/billing";
 import type { StateStore, TaskRow, WaitingTask } from "@forerunner/state";
 import { leftOutSentence, waitsForNextSessionSentence } from "../daemon/oversize-words.ts";
 import { plainReason } from "../daemon/task-words.ts";
+import { forerunnerOf } from "../loop/status-read.ts";
 import { aboutWords, moneyWords, moneyWordsFirst } from "./money-words.ts";
 import { namesOf } from "./recovery.ts";
 import {
@@ -38,6 +39,12 @@ export interface LastSessionOutcome {
   needsYou: NamedTask[];
   /** Ready tasks the session did not get to (the budget, a stop), or that became ready late. */
   leftOver: NamedTask[];
+  /**
+   * w8-github-feed (W8c-left-7): ready tasks left to another Forerunner, whose announcement on
+   * GitHub covers them (`by`, its GitHub login): they wait while it works on them, and the next
+   * Start leaves them too while its line is fresh. Never in `leftOver`.
+   */
+  leftToOthers?: (NamedTask & { by: string })[];
   /**
    * Tasks that wait on another one that is not done, with what they wait on; `waitsOnIds` the
    * ids of those tasks (fixup-l4-selftasks-chat: the result names which wait on a decision; an
@@ -267,6 +274,19 @@ const lowerFirst = (s: string) =>
 const noDot = (s: string) => s.trim().replace(/[.\s]+$/, "");
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 const titlesOf = (l: readonly NamedTask[]) => l.map((t) => t.title);
+
+/**
+ * w8-github-feed (W8c-left-7; exact text): '"X" waits while ada's Forerunner works on it.' /
+ * '"X" and "Y" wait while ada's Forerunner works on them.', one line per other Forerunner.
+ */
+export function leftToOthersLines(list: readonly (NamedTask & { by: string })[]): string[] {
+  const byLogin = new Map<string, NamedTask[]>();
+  for (const t of list) byLogin.set(t.by, [...(byLogin.get(t.by) ?? []), t]);
+  return [...byLogin].map(
+    ([by, tasks]) =>
+      `${namesOf(titlesOf(tasks))} ${plural(tasks.length, "waits", "wait")} while ${forerunnerOf(by || "another person")} works on ${tasks.length === 1 ? "it" : "them"}.`,
+  );
+}
 
 /**
  * How the session ended, in words, or "" when it simply ran out of work. A pause at an outer
@@ -562,14 +582,18 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
           ...why,
         ];
       }
-      if (why.length) return why;
+      // W8c-left-7: the tasks left to another Forerunner wait while it works on them (before:
+      // '... are ready to continue.', which the next Start did not do while its line was fresh).
+      const others = leftToOthersLines(o.leftToOthers ?? []);
+      if (why.length) return [...why, ...others];
       // Ready tasks that wait for a credential are said by the wait's sentence, not as ready
       // to continue (U-078: they start by themselves).
       if (o.leftOver.length && !o.credentialWait)
         return [
           `${namesOf(titlesOf(o.leftOver))} ${plural(o.leftOver.length, "is", "are")} ready to continue.`,
+          ...others,
         ];
-      return [];
+      return others;
     },
   },
   {

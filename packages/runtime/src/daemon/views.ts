@@ -26,7 +26,7 @@ import type {
   TaskRow,
 } from "@forerunner/state";
 import { ENTITIES, type EntityDef, Repository } from "@forerunner/state";
-import { MERGED_THROUGH, throughNumberOf } from "../loop/merge-mode.ts";
+import { isClosedRecord, MERGED_THROUGH, throughNumberOf } from "../loop/merge-mode.ts";
 import {
   capEffort,
   DEFAULT_LADDER,
@@ -211,6 +211,8 @@ export interface ProjectCardFacts {
     /** l4-cred-screens (L4-creds-26): under "ask", the stop in a few words; Start asks first. */
     askFirst?: string;
   } | null>;
+  /** W8a-left-8: the docs pull requests the last listing offered with Merge (no GitHub call). */
+  docsWaiting?: (projectId: string) => number;
   /** OR-07: the Overview's line about the repository (`RepositoryUse.overviewOf`). */
   repositoryElsewhere?: (project: ProjectRow) => Promise<ProjectCard["repositoryElsewhere"]>;
   /** OJ-01 (d1109-onerepo-join): the projects here on the same link (`sharesRepositoryWith`). */
@@ -292,6 +294,7 @@ export async function projectCard(
     planWait: "wait" in plan ? (plan.wait ?? null) : null,
     credentialWait: ctx.credentialWait ?? null,
     credentialWaitNow: waitNow,
+    docsWaiting: facts?.docsWaiting?.(p.id) ?? 0,
     hasModel: facts?.hasModel ?? null,
     stopped: facts?.stopped ?? null,
     working,
@@ -426,9 +429,17 @@ async function mergedSinceLine(store: StateStore, handoff: unknown): Promise<str
   // L4e-left-6 (l4-github-carried): a pull request closed on GitHub whose change reached main
   // through another's merge is not "merged"; it is said as what happened to it.
   const through: string[] = [];
+  // L4i-left-9: a pull request the session left that was closed without merging since (Close
+  // on the Overview, a Cancel, a close on GitHub) is said as what happened to it; before,
+  // "Left 2 reviewed pull requests for you to merge." stood with no word of the closed one.
+  const closed: number[] = [];
   for (const m of merges as { task_id?: unknown; status?: unknown }[]) {
     if (typeof m?.task_id !== "string" || m.status === "merged") continue;
     const record = await store.mergeRecord.forTask(m.task_id).catch(() => undefined);
+    if (record && record.state !== "merged" && isClosedRecord(record) && record.pr_number) {
+      closed.push(record.pr_number);
+      continue;
+    }
     if (record?.state !== "merged" || !record.pr_number) continue;
     if (record.last_outcome === MERGED_THROUGH) {
       const via = throughNumberOf(record);
@@ -439,13 +450,21 @@ async function mergedSinceLine(store: StateStore, handoff: unknown): Promise<str
       );
     } else numbers.push(record.pr_number);
   }
-  if (!numbers.length && !through.length) return [];
-  const names = [...new Set(numbers)].sort((a, b) => a - b).map((n) => `#${n}`);
-  const list =
-    names.length <= 1
+  if (!numbers.length && !through.length && !closed.length) return [];
+  const listOf = (ns: number[]) => {
+    const names = [...new Set(ns)].sort((a, b) => a - b).map((n) => `#${n}`);
+    return names.length <= 1
       ? (names[0] ?? "")
       : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-  const said = [...(names.length ? [`merged ${list}.`] : []), ...through].join(" ");
+  };
+  const closedWords = closed.length
+    ? `${listOf(closed)} ${new Set(closed).size === 1 ? "was" : "were"} closed without merging.`
+    : "";
+  const said = [
+    ...(numbers.length ? [`merged ${listOf(numbers)}.`] : []),
+    ...through,
+    ...(closedWords ? [closedWords] : []),
+  ].join(" ");
   return [`Since then: ${said}`];
 }
 
