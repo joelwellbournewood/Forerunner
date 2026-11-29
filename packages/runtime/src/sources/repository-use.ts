@@ -835,6 +835,11 @@ export interface TogetherJoinFacts {
   revive: ProjectRow | null;
   /** The name is repository text: data for chat (ADR 0114). */
   untrusted: { source: "repo_file"; origin: string };
+  /**
+   * w8-shared-repo (W8b-left-25): the default branch's marker names the repository's project, so
+   * the project here writes no status issue on it (D-W8-45) and the dialog names none for it.
+   */
+  markerIsTheirs?: boolean;
 }
 
 /** What a creation may go on with once the link is checked. */
@@ -1416,6 +1421,7 @@ export class RepositoryUse {
           locator: repo.locator,
           revive: row,
           untrusted,
+          markerIsTheirs: read.marker?.project === row.id,
         };
       }
       case "elsewhere": {
@@ -1433,6 +1439,7 @@ export class RepositoryUse {
           locator: repo.locator,
           revive: null,
           untrusted,
+          markerIsTheirs: read.marker?.project === id,
         };
       }
     }

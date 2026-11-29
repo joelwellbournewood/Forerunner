@@ -242,12 +242,31 @@ export function togetherJoinAsk(site: string, kite: string): string {
   return `Work on "${kite}" together: move the tasks, plan and cards of "${site}" into it? Changes has its Undo.`;
 }
 
-/** OJ-11: the sentence of the together join's Undo; a closed pull request stays closed. */
-export function togetherUndoneSentence(site: string, oldStatusPr: number | null): string {
+/**
+ * OJ-11: the sentence of the together join's Undo; a closed pull request stays closed.
+ * w8-shared-repo (W8b-left-26): it says that the together project left this computer and that
+ * the repository's project stays as it is on GitHub (before: '"Site" is its own project again.',
+ * and the person saw the together project gone only in the project switcher).
+ */
+export function togetherUndoneSentence(
+  site: string,
+  oldStatusPr: number | null,
+  together?: string | null,
+): string {
+  const left = together
+    ? `"${together}" left this computer and stays as it is on GitHub`
+    : "the project worked on together left this computer and stays as it is on GitHub";
   return oldStatusPr === null
-    ? `"${site}" is its own project again.`
-    : `"${site}" is its own project again; its old status pull request #${oldStatusPr} stays closed on GitHub.`;
+    ? `"${site}" is its own project again; ${left}.`
+    : `"${site}" is its own project again; ${left}, where the old status pull request #${oldStatusPr} stays closed.`;
 }
+
+/**
+ * w8-shared-repo (W8b-left-26): the name a together project's row takes once its join is undone
+ * (it left this computer; the repository's project stays on GitHub), so the Changes rows that
+ * name it never read as if that project were removed: "Kite club (left this computer)".
+ */
+export const TOGETHER_LEFT_LABEL = "left this computer";
 
 /**
  * OJ-11: the Undo refusal (a fragment the screens complete) while the together project has work

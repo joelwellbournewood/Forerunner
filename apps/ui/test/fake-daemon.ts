@@ -105,6 +105,7 @@ import {
   joinUndoneSentence,
   OPEN_ON_A_CLOSED_PROJECT,
   sessionsBeforeJoinSentence,
+  TOGETHER_LEFT_LABEL,
   togetherGithubLine,
   togetherJoinAsk,
   togetherJoinedSentence,
@@ -8611,6 +8612,13 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         };
         for (const closedId of Object.keys(after.moved ?? {}))
           if (togetherBefore.line) state.repositoryOverview[closedId] = togetherBefore.line;
+        // As the daemon (W8b-left-26): its rows say it left this computer, never "(removed)".
+        const keptRow = state.projects.find((p) => p.id === keptId);
+        if (keptRow)
+          state.removedProjects[keptId] = {
+            name: `${keptRow.name} (${TOGETHER_LEFT_LABEL})`,
+            was: keptRow.name,
+          };
         state.projects.splice(
           0,
           state.projects.length,
@@ -8691,10 +8699,15 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       const joinAfter = (Array.isArray(entry.after) ? entry.after[0] : entry.after) as {
         together?: boolean;
         oldStatusPr?: number | null;
+        keep?: { name?: string };
       } | null;
       sentence =
         joinAfter?.together === true && closed[0]
-          ? togetherUndoneSentence(closed[0], joinAfter.oldStatusPr ?? null)
+          ? togetherUndoneSentence(
+              closed[0],
+              joinAfter.oldStatusPr ?? null,
+              joinAfter.keep?.name ?? null,
+            )
           : joinUndoneSentence(closed);
     }
     // As the daemon (U-061): a cancel is undone by reopening, a creation by cancelling.

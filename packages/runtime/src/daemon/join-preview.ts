@@ -1,7 +1,7 @@
 import { DEFAULT_SESSION_CAP_CHF, formatChf } from "@forerunner/billing";
 import type { ProjectRow, StateStore, TaskRow } from "@forerunner/state";
 import { isClosedRecord, MERGE_MODE_WORDS, mergeModeOf } from "../loop/merge-mode.ts";
-import { statusIssuePolicy } from "../loop/status-board-words.ts";
+import { type StatusPlace, statusIssuePolicy } from "../loop/status-board-words.ts";
 import { moneyWords } from "../session/money-words.ts";
 import { startPendingOf } from "../session/prepared-work.ts";
 import {
@@ -73,6 +73,32 @@ export interface JoinDeps {
    * (`StatusBoard.findOwnStatusPullRequest`), its number or null; throws what GitHub throws.
    */
   oldStatusPr?(project: ProjectRow): Promise<number | null>;
+  /**
+   * w8-shared-repo (W8b-left-25): where the project's status is now, as the status board says
+   * (`StatusBoard.place`), for the dialog's Status line. Absent: no Status line.
+   */
+  statusPlace?(project: ProjectRow): StatusPlace;
+}
+
+/**
+ * w8-shared-repo (W8b-left-25): the dialog's line of where a project's status is, from the
+ * board's place: "Status: issue #12 on GitHub", "Status: the status issue on GitHub" (not written
+ * yet, or GitHub did not answer), "Status: in the app"; none for a project whose repository's
+ * marker names another project (it writes no status issue, D-W8-45). Before, "Status issue: On"
+ * named the switch, which said Site had a status issue it does not have.
+ */
+export function statusFactLine(place: StatusPlace): string | null {
+  switch (place.kind) {
+    case "on":
+      return `Status: issue #${place.issue} on GitHub`;
+    case "not_yet":
+    case "waiting":
+      return "Status: the status issue on GitHub";
+    case "other_project":
+      return null;
+    default:
+      return "Status: in the app";
+  }
 }
 
 /** The repository or folder two or more projects here share, with them oldest first. */
@@ -327,6 +353,9 @@ async function openPullRequests(store: StateStore, tasks: readonly TaskRow[]): P
   return n;
 }
 
+/** The status issue switch's name among the settings the dialog compares. */
+const STATUS_ISSUE_LABEL = "Status issue";
+
 /** One project's lines in the dialog, and its settings as the dialog compares them. */
 async function projectFacts(
   deps: JoinDeps,
@@ -349,7 +378,7 @@ async function projectFacts(
       : []),
     // w8-status-write: the status issue's switch (the status pull request went; amendment 2).
     ...(onRepository(deps, p)
-      ? [{ label: "Status issue", value: statusIssuePolicy(p).on ? "On" : "Off" }]
+      ? [{ label: STATUS_ISSUE_LABEL, value: statusIssuePolicy(p).on ? "On" : "Off" }]
       : []),
     {
       label: "Research reads",
@@ -364,6 +393,10 @@ async function projectFacts(
         : done
           ? `${plural(done, "task")} done`
           : "No tasks yet";
+  // W8b-left-25: the Status line says where the status is (the board's place), not the switch;
+  // a project that writes none has none. The switch stays in `own` for the settings it compares.
+  const status =
+    onRepository(deps, p) && deps.statusPlace ? statusFactLine(deps.statusPlace(p)) : null;
   return {
     own,
     view: {
@@ -373,8 +406,15 @@ async function projectFacts(
       lines: [
         taskWords,
         ...(prs ? [plural(prs, "open pull request")] : []),
-        `Spent so far: ${chfWords(spent.chf_micro)}`,
-        ...own.map((s) => `${s.label}: ${s.value}`),
+        // W8b-left-25 (design section 5 rule 5): no zero figure.
+        ...(spent.chf_micro > 0 ? [`Spent so far: ${chfWords(spent.chf_micro)}`] : []),
+        ...own.flatMap((s) =>
+          s.label === STATUS_ISSUE_LABEL && deps.statusPlace
+            ? status
+              ? [status]
+              : []
+            : [`${s.label}: ${s.value}`],
+        ),
       ],
     },
   };
@@ -392,23 +432,33 @@ export async function togetherPreview(
   deps: JoinDeps,
   project: ProjectRow,
 ): Promise<JoinPreviewView> {
-  const facts = await projectFacts(deps, project, deps.chfPerUsd());
   let refusal = await togetherJoinRefusal(deps, project);
   let name: string | null = null;
   let id: string | null = null;
   let oldPr: number | null = null;
+  let theirs = false;
   if (!refusal) {
     try {
       const read = await (deps.togetherFacts?.(project.id) ??
         Promise.reject(new Error("no GitHub")));
       name = await togetherNameFor(deps.store, read.name, project, read.revive);
       id = read.id;
+      theirs = read.markerIsTheirs === true;
       oldPr = (await deps.oldStatusPr?.(project)) ?? null;
     } catch (e) {
       // A refusal in words (the repository's answer); anything else is GitHub not answering.
       refusal = isLinkRefusal(e) ? e.message : TOGETHER_UNREADABLE;
     }
   }
+  // W8b-left-25: a project whose repository's marker names the other Forerunner's project writes
+  // no status issue (D-W8-45), whatever the board saw so far: its facts name none.
+  const facts = await projectFacts(
+    theirs && deps.statusPlace
+      ? { ...deps, statusPlace: () => ({ kind: "other_project", repo: "", projectName: name }) }
+      : deps,
+    project,
+    deps.chfPerUsd(),
+  );
   return {
     projectId: project.id,
     shared: null,

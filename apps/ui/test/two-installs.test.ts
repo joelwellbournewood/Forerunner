@@ -1467,8 +1467,9 @@ describe("w8-together, wave 8: join together", () => {
       expect(change?.sentence).toBe(done.sentence);
       const undone = await bob.client.undoChange(change?.id ?? "");
       expect(undone.status, undone.reason).toBe("done");
+      // w8-shared-repo (W8b-left-26): the together project left this computer, as said.
       expect(undone.sentence).toBe(
-        `"Site" is its own project again; its old status pull request #${pr.number} stays closed on GitHub.`,
+        `"Site" is its own project again; "Kite club" left this computer and stays as it is on GitHub, where the old status pull request #${pr.number} stays closed.`,
       );
       const back = await bob.client.project(site.id);
       expect(back.joinedInto ?? null).toBeNull();

@@ -4916,6 +4916,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     togetherFacts: (projectId) => repositoryUse.togetherJoinFacts(projectId),
     oldStatusPr: async (project) =>
       (await statusBoard.findOwnStatusPullRequest(project))?.number ?? null,
+    // w8-shared-repo (W8b-left-25): where each project's status is, for the dialog's line.
+    statusPlace: (project) => statusBoard.place(project),
   };
   const credentialWaits: RuntimeApp["billing"]["waits"] = {
     wake: async () => {

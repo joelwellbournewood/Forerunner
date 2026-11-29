@@ -19895,12 +19895,12 @@ describe("d1109-onerepo-join, run C", () => {
           together: false,
           lines: [
             "1 open task",
-            "Spent so far: CHF 0.00",
+            // w8-shared-repo (W8b-left-25): no zero figure ("Spent so far: CHF 0.00" before),
+            // and where the status is, from the board's place ("Status issue: On" before).
             "Budget per session: CHF 5.00",
             "Project budget: no project budget",
             "Who merges: Merge automatically after review",
-            // w8-status-write: the status issue's switch is named (the status pull request went).
-            "Status issue: On",
+            "Status: the status issue on GitHub",
             "Research reads: any public website",
           ],
         },
@@ -19915,7 +19915,7 @@ describe("d1109-onerepo-join, run C", () => {
             "Budget per session: CHF 5.00",
             "Project budget: no project budget",
             "Who merges: You press Merge",
-            "Status issue: On",
+            "Status: the status issue on GitHub",
             "Research reads: any public website",
           ],
         },
@@ -27116,8 +27116,11 @@ describe("l4-github-merge, run L4", () => {
       // Before: "2 open pull requests" (the closed one counted).
       expect(kiteLines).toContain("2 tasks done");
       expect(kiteLines).toContain("1 open pull request");
-      expect(kiteLines).toContain("Status issue: Off");
-      expect(preview.projects.find((p) => p.id === site.id)?.lines).toContain("Status issue: On");
+      // w8-shared-repo (W8b-left-25): where the status is ("Status issue: Off"/"On" before).
+      expect(kiteLines).toContain("Status: in the app");
+      expect(preview.projects.find((p) => p.id === site.id)?.lines).toContain(
+        "Status: the status issue on GitHub",
+      );
       // Before: [] (four settings only).
       expect(preview.ifKept[site.id]?.settings).toContain(
         'Status issue: the setting of "Site" applies to the moved work: on.',
@@ -30886,9 +30889,14 @@ describe("w8-together, wave 8: Work together for a project already here (OJ-11)"
       );
       const undone = await client.undoChange(change?.id ?? "");
       expect(undone.status, undone.reason).toBe("done");
+      // w8-shared-repo (W8b-left-26): it says the together project left this computer.
       expect(undone.sentence).toBe(
-        `"Site" is its own project again; its old status pull request #${old.number} stays closed on GitHub.`,
+        `"Site" is its own project again; "Kite club" left this computer and stays as it is on GitHub, where the old status pull request #${old.number} stays closed.`,
       );
+      // Its Changes rows say it left this computer, never "(removed)".
+      const rows = (await client.changes({ limit: 20 })).map((c) => c.projectName);
+      expect(rows).toContain("Kite club (left this computer)");
+      expect(rows.filter((n) => /\(removed/.test(n ?? ""))).toEqual([]);
       expect((await client.tasks(site.id)).map((t) => t.id).sort()).toEqual([a.id, b.id].sort());
       expect((await client.project(site.id)).repos).toEqual(["o/kite"]);
       expect((await client.projects()).some((p) => p.id === KITE_ID)).toBe(false);
@@ -32569,6 +32577,19 @@ describe("w8-shared-repo, wave 8: Work together without push access (W8-repo-1)"
       host.setCollaboratorRole(repo, "alice", "read");
       expect((await client.togetherPreview(site.id)).together?.refusal).toBe(readOnly);
       expect(host.writes.length).toBe(writes);
+      // W8b-left-25: with write access the dialog's facts for "Site", whose repository's marker
+      // names Kite club (so it writes no status issue), name no status issue and no zero spend
+      // (before: "Status issue: On" and "Spent so far: CHF 0.00").
+      host.setCollaboratorRole(repo, "alice", "write");
+      const preview = await client.togetherPreview(site.id);
+      expect(preview.together?.refusal).toBeNull();
+      expect(preview.projects.find((p) => p.id === site.id)?.lines).toEqual([
+        "No tasks yet",
+        "Budget per session: CHF 5.00",
+        "Project budget: no project budget",
+        "Who merges: You press Merge",
+        "Research reads: any public website",
+      ]);
     } finally {
       await settleSessions(rt);
       await rt.close();
