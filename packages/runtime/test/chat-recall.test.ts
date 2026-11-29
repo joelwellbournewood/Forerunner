@@ -509,6 +509,7 @@ describe("d1109-chat-recall, run C: CR-1 the tools' skeleton", () => {
                 "documents",
                 "changes",
                 "spending",
+                "status",
               ]),
             )
             .optional(),
@@ -1991,6 +1992,67 @@ describe("l4-github-carried, run L4", () => {
       `Closed, but its change reached main through #22: "Add the footer" ${url(21)}`,
     );
     expect(facts).not.toMatch(/Merged: [^\n]*Add the footer/);
+    await w.store.close();
+  });
+});
+
+describe("w8-status-read, wave 8: recall's status kind (W8-read-8)", () => {
+  it("what another Forerunner said on the status issue and merged on GitHub is found, named by its login, and marked as GitHub's text (issue_comment); nothing without a read", async () => {
+    const w = await setup();
+    const { recallTools, RecallScope } = await import("../src/conversation/recall.ts");
+    const yesterday = new Date(w.clock.now() - 24 * 60 * 60_000).toISOString();
+    const deps = {
+      store: w.store,
+      humanId: w.human,
+      agent: await w.store.agent.mustGet(w.alice),
+      projectId: w.quote,
+      timeZone: "Europe/Zurich",
+      nowMs: w.clock.now(),
+      line: "what did ada's Forerunner do yesterday?",
+      countTokens: (t: string) => w.provider.countTokens(t),
+    };
+    const [recall] = recallTools({
+      ...deps,
+      scope: new RecallScope(),
+      githubStatus: async () => ({
+        at: yesterday,
+        issue: 1,
+        writers: [{ login: "ada", agentName: "Ada's agent", seenAt: yesterday, flagged: false }],
+        announced: [
+          {
+            login: "ada",
+            kind: "working",
+            title: "Write the about page in about.md",
+            files: ["about.md"],
+            seenAt: yesterday,
+            until: yesterday,
+            flagged: false,
+          },
+        ],
+        merged: [
+          {
+            number: 4,
+            title: "Add a footer",
+            files: ["footer.html"],
+            mergedAt: yesterday,
+            login: "ada",
+            flagged: false,
+          },
+        ],
+      }),
+    });
+    const out = (await recall?.execute({ kinds: ["status"] } as never, {} as never)) as {
+      content: string;
+      untrusted?: { source: string };
+    };
+    expect(out.untrusted?.source).toBe("issue_comment");
+    expect(out.content).toContain("Write the about page in about.md");
+    expect(out.content).toContain("Add a footer");
+    const [none] = recallTools({ ...deps, scope: new RecallScope() });
+    const empty = (await none?.execute({ kinds: ["status"] } as never, {} as never)) as {
+      content: string;
+    };
+    expect(empty.content).not.toContain("Add a footer");
     await w.store.close();
   });
 });

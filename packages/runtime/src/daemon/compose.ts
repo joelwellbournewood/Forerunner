@@ -5889,6 +5889,15 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // Spec J.1, O.2 (ADR 0061): the principal's lessons and the project's doc sections
     // for the question, each under its token budget, in the volatile context.
     memory,
+    // w8-status-read (W8-read-8): recall's status kind reads the status issue and what was merged.
+    ...(statusBoardWired
+      ? {
+          githubStatus: async (projectId: string) => {
+            const project = await store.project.get(projectId);
+            return project ? (await statusBoard.readBoard(project)).read : null;
+          },
+        }
+      : {}),
     docsDirs: async (projectId) => {
       const project = await store.project.get(projectId);
       return project ? docs.docsDirsFor(project) : [];

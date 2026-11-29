@@ -37,6 +37,8 @@ import { requestViews, stillBlocked, taskView } from "../daemon/views.ts";
 import { wrapUntrusted } from "../injection/scan.ts";
 import { MERGED_THROUGH, mergeModeOf, throughNumberOf } from "../loop/merge-mode.ts";
 import type { MemoryPort } from "../loop/ports.ts";
+import type { StoredStatusRead } from "../loop/status-board.ts";
+import { forerunnerOf } from "../loop/status-read.ts";
 import { moneyWords } from "../session/money-words.ts";
 import { ANSWER_CARD_KEYS, isChatOnlyCard } from "../wiring/request-answers.ts";
 import { decisionPairs } from "../wiring/state-ports.ts";
@@ -114,6 +116,7 @@ const KIND_WORD: Record<RecallKind, string> = {
   documents: "document",
   changes: "change",
   spending: "spending",
+  status: "status line",
 };
 
 const KIND_PLURAL: Record<RecallKind, string> = {
@@ -126,6 +129,7 @@ const KIND_PLURAL: Record<RecallKind, string> = {
   documents: "documents",
   changes: "changes",
   spending: "spending",
+  status: "the status issue and pull requests on GitHub",
 };
 
 /** One record a search can find. */
@@ -205,6 +209,11 @@ export interface RecallDeps {
   chfPerUsd?: () => number;
   memory?: Pick<MemoryPort, "recall">;
   docsDirs?: (projectId: string) => Promise<readonly string[]>;
+  /**
+   * w8-status-read (W8-read-8): the project's status issue and merged pull requests on GitHub,
+   * read with the configured host and token (no model money); null when not readable.
+   */
+  githubStatus?: (projectId: string) => Promise<StoredStatusRead | null>;
   /** The pass's sizes (d1109-chat-depth passes larger ones for its thorough pass). */
   sizes?: { searchTokens?: number; openTokens?: number };
   onStep?: (line: string) => void;
@@ -1063,6 +1072,59 @@ async function documentHits(
   return { records: out, bound: null };
 }
 
+/**
+ * w8-status-read (W8-read-8, amendment 8): what another Forerunner of the project says on its
+ * status issue (each announced line, dated by its comment's GitHub time, named by its login) and
+ * what it merged on GitHub (each pull request's title, by its merge time), as records chat can
+ * find by date and words ("what did ada's Forerunner do yesterday?"). GitHub text: the records
+ * are quoted as data (the result's mark is issue_comment), never instructions.
+ */
+async function statusHits(
+  c: KindContext,
+): Promise<{ records: RecallRecord[]; bound: string | null }> {
+  const out: RecallRecord[] = [];
+  for (const p of c.projects) {
+    c.deps.scope.reads++;
+    const read = await c.deps.githubStatus?.(p.id).catch(() => null);
+    if (!read) continue;
+    for (const [i, l] of read.announced.entries()) {
+      const what =
+        l.kind === "working" ? "works on" : l.kind === "waiting" ? "waits to merge" : "paused";
+      const body = `${forerunnerOf(l.login)} ${what} "${l.title}"${l.files.length ? ` (files ${l.files.join(", ")})` : ""}${l.done ? `; done: ${l.done}` : ""}${l.left?.length ? `; left: ${l.left.join("; ")}` : ""}.`;
+      out.push({
+        kind: "status",
+        key: `status:${p.id}:a${i}`,
+        at: l.seenAt,
+        projectId: p.id,
+        projectName: p.name,
+        title: l.title,
+        earlier: [],
+        body,
+        who: forerunnerOf(l.login),
+        open: async () => body,
+        link: null,
+      });
+    }
+    for (const m of read.merged) {
+      const body = `${m.login ? forerunnerOf(m.login) : "Another Forerunner"} merged pull request #${m.number} "${m.title}"${m.files.length ? ` (files ${m.files.join(", ")})` : ""}.`;
+      out.push({
+        kind: "status",
+        key: `status:${p.id}:m${m.number}`,
+        at: m.mergedAt,
+        projectId: p.id,
+        projectName: p.name,
+        title: m.title,
+        earlier: [],
+        body,
+        who: m.login ? forerunnerOf(m.login) : null,
+        open: async () => body,
+        link: null,
+      });
+    }
+  }
+  return { records: out, bound: null };
+}
+
 /** A document of the project by its path, or the refusal (never a file outside the doc set). */
 export async function documentByPath(
   deps: Pick<RecallDeps, "docsDirs" | "countTokens">,
@@ -1467,6 +1529,8 @@ function candidates(
           return changeHits(ctx);
         case "spending":
           return spendingHits(ctx, input);
+        case "status":
+          return statusHits(ctx);
       }
     };
     found = read().catch(() => ({ records: [], bound: null }));
@@ -1512,6 +1576,9 @@ function lookedThrough(
 function markOf(records: readonly RecallRecord[], origin: string): ToolResult["untrusted"] {
   if (records.length && records.every((r) => r.kind === "documents"))
     return { source: "repo_file", origin: "project docs" };
+  // w8-status-read: GitHub's text (another Forerunner's comment, a pull request's title).
+  if (records.some((r) => r.kind === "status"))
+    return { source: "issue_comment", origin: "the status issue and pull requests on GitHub" };
   return { source: "agent_output", origin };
 }
 
