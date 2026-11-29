@@ -3356,3 +3356,8 @@ the guide); the harness is unchanged.
   UI shows them as they come (L4i-left-32, `runtime.md`). The real-daemon cases are under
   "w8-l4-leftovers, wave 8" in `test/real-daemon.test.ts`; no route or field changed, so the fake
   daemon is unchanged.
+
+**w8-status-read (2026-11-29), two-home harness:** `composeTwo` takes an optional `logins` map
+(memory host only): `{ bob: "ada" }` runs Bob's home as the GitHub login ada, one person on two
+computers (W8b-left-5). Default: each person's own login, as before. The 'w8-status-read, wave 8'
+describe block in `two-installs.test.ts` drives both homes through the UI's client.
