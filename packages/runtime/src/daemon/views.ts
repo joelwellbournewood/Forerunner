@@ -1425,6 +1425,7 @@ export async function costView(
         runs: b.entries ?? b.count ?? 0,
         accepted: null as number | null,
         tries: undefined as number | undefined,
+        waiting: undefined as number | undefined,
       }),
     );
   };
@@ -1453,6 +1454,7 @@ export async function costView(
           runs: b.entries,
           accepted: null as number | null,
           tries: undefined as number | undefined,
+          waiting: undefined as number | undefined,
         }));
         const here = new Set(whole.map((b) => b.key));
         return [...whole, ...ledgerByTask.filter((b) => !here.has(b.key))].sort(
@@ -1478,7 +1480,7 @@ export async function costView(
         cost: money(s.usdMicro, chfPerUsd),
         runs: s.runs,
         accepted: s.accepted,
-        ...(s.accepted === null ? {} : { tries: s.tries }),
+        ...(s.accepted === null ? {} : { tries: s.tries, waiting: s.waiting }),
       }))
     : ledgerBySpecialist;
   // "Runs" counts runs, not ledger entries (one per model call): "1 / 3 accepted" compares
@@ -1498,6 +1500,7 @@ export async function costView(
       b.runs = facts.runsByTask.get(b.key) ?? 0;
       b.accepted = facts.acceptedRunsByTask.get(b.key) ?? 0;
       b.tries = facts.triesByTask.get(b.key) ?? b.runs;
+      b.waiting = facts.waitingByTask.get(b.key) ?? 0;
     } else if (b.key === "(none)")
       // l4-selftasks-114 (live check 4, L4-l3-17): a project whose only spend outside its tasks
       // is the task check reads it as that, not "Planning and chat".
@@ -1514,7 +1517,8 @@ export async function costView(
     if (work) {
       b.runs = work;
       b.accepted = facts.acceptedRunsByModel.get(b.key) ?? 0;
-      b.tries = facts.triesByModel.get(b.key) ?? work;
+      b.tries = facts.triesByModel.get(b.key) ?? 0;
+      b.waiting = facts.waitingByModel.get(b.key) ?? 0;
     } else {
       b.runs = facts.allRunsByModel.get(b.key) ?? b.runs;
       b.accepted = null;
@@ -1620,25 +1624,59 @@ export async function costView(
  * the accepted ones (the last work run before each accepting review) and its tries: a work run
  * that paused (its budget, the session's wrap-up) and that a later work run of the same task
  * continued is one try with that run (ADR 0112 point 5: a paused run is no failed try).
+ *
+ * W8b-left-23 (the session lead's rule of 2026-11-24, one rule for GET /costs): a run counts in
+ * the period its cost falls in (a ledger row of it inside the period, as the specialist's and
+ * the model's sums read it; a run with no row by when it started), never by its start alone; and
+ * a paused run that no run continued yet (before the period's end) is one try in progress,
+ * `waiting` ("1 waiting to go on"), never a try the critic did not accept ("0 / 1 (0%)"). A task
+ * that ended (done, cancelled, failed) after its last pause has no try waiting: that paused run
+ * is a try of its own.
  */
 export async function taskRunFacts(
-  store: Pick<StateStore, "run" | "review">,
+  store: Pick<StateStore, "run" | "review" | "costLedger" | "task">,
   taskIds: readonly string[],
   f: { from?: string; to?: string } = {},
 ): Promise<{
-  byTask: Map<string, { runs: number; tries: number; accepted: number }>;
+  byTask: Map<string, { runs: number; tries: number; accepted: number; waiting: number }>;
   accepted: Set<string>;
   continued: Set<string>;
+  /** W8b-left-23: paused runs no run continued yet, one try in progress each. */
+  waiting: Set<string>;
+  /** W8b-left-23: the runs whose cost falls in the period. */
+  counted: Set<string>;
 }> {
-  const byTask = new Map<string, { runs: number; tries: number; accepted: number }>();
+  const byTask = new Map<
+    string,
+    { runs: number; tries: number; accepted: number; waiting: number }
+  >();
   const accepted = new Set<string>();
   const continued = new Set<string>();
+  const waiting = new Set<string>();
+  const counted = new Set<string>();
+  const inside = (at: string) => (!f.from || at >= f.from) && (!f.to || at < f.to);
   for (const id of taskIds) {
     const all = (await store.run.forTask(id))
       .filter((r) => r.specialist !== "critic")
       .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+    // When each run's cost fell: the times of its ledger rows, wherever they are booked.
+    const costAt = new Map<string, string[]>();
+    if (all.length)
+      for (const e of await store.costLedger.list({ task_id: id } as never, { limit: 20_000 }))
+        if (e.run_id) costAt.set(e.run_id, [...(costAt.get(e.run_id) ?? []), e.occurred_at]);
+    const counts = (r: RunRow) => {
+      const at = costAt.get(r.id);
+      return at?.length ? at.some(inside) : inside(r.created_at);
+    };
+    const ended = ["done", "cancelled", "failed"].includes(
+      (await store.task.get(id))?.status ?? "",
+    );
     all.forEach((r, i) => {
-      if (r.outcome === "paused" && i < all.length - 1) continued.add(r.id);
+      if (r.outcome !== "paused") return;
+      const next = all[i + 1];
+      if (next && (!f.to || next.created_at < f.to)) continued.add(r.id);
+      // Continued only after the period's end: in the period, the try still waited to go on.
+      else if (next || !ended) waiting.add(r.id);
     });
     const reviews = (await store.review.forTask(id, { limit: 200 })).filter(
       (r) => r.verdict === "accept",
@@ -1648,20 +1686,19 @@ export async function taskRunFacts(
       const before = all.filter((r) => r.created_at <= rv.created_at).at(-1);
       if (before && !accepted.has(before.id)) {
         accepted.add(before.id);
-        if ((!f.from || before.created_at >= f.from) && (!f.to || before.created_at < f.to))
-          ok += 1;
+        if (counts(before)) ok += 1;
       }
     }
-    const work = all.filter(
-      (r) => (!f.from || r.created_at >= f.from) && (!f.to || r.created_at < f.to),
-    );
+    const work = all.filter(counts);
+    for (const r of work) counted.add(r.id);
     byTask.set(id, {
       runs: work.length,
-      tries: work.filter((r) => !continued.has(r.id)).length,
+      tries: work.filter((r) => !continued.has(r.id) && !waiting.has(r.id)).length,
       accepted: ok,
+      waiting: work.filter((r) => waiting.has(r.id)).length,
     });
   }
-  return { byTask, accepted, continued };
+  return { byTask, accepted, continued, waiting, counted };
 }
 
 /** What the cost view adds to the ledger's sums: names, specialists, accepted runs, period. */
@@ -1679,10 +1716,14 @@ async function costFacts(
     runs: number;
     accepted: number | null;
     tries: number;
+    waiting: number;
   }[];
   /** L4-money-301: tries per task and per model (`taskRunFacts`). */
   triesByTask: Map<string, number>;
   triesByModel: Map<string, number>;
+  /** W8b-left-23: tries in progress (paused runs no run continued yet), per task and model. */
+  waitingByTask: Map<string, number>;
+  waitingByModel: Map<string, number>;
   acceptedRunsByTask: Map<string, number>;
   acceptedRunsByModel: Map<string, number>;
   /** The specialists of the spend outside any task (l4-selftasks-114). */
@@ -1719,18 +1760,29 @@ async function costFacts(
   const own = await taskRunFacts(store, [...tasks.keys()], f);
   const accepted = own.accepted;
   const continued = own.continued;
+  const waiting = own.waiting;
+  const waitingByTask = new Map([...own.byTask].map(([id, t]) => [id, t.waiting]));
   const runsByTaskOwn = new Map([...own.byTask].map(([id, t]) => [id, t.runs]));
   const triesByTask = new Map([...own.byTask].map(([id, t]) => [id, t.tries]));
   const acceptedRunsByTask = new Map([...own.byTask].map(([id, t]) => [id, t.accepted]));
   const acceptedRunsByModel = new Map<string, number>();
   for (const id of accepted) {
+    // W8b-left-23: an accepted run counts in the period its cost falls in, as its task's does.
+    if (!own.counted.has(id)) continue;
     const r = runs.get(id) ?? (await store.run.get(id));
     if (!r) continue;
     acceptedRunsByModel.set(r.model, (acceptedRunsByModel.get(r.model) ?? 0) + 1);
   }
   const specialists = new Map<
     string,
-    { usdMicro: number; runs: Set<string>; entries: number; accepted: number; tries: number }
+    {
+      usdMicro: number;
+      runs: Set<string>;
+      entries: number;
+      accepted: number;
+      tries: number;
+      waiting: number;
+    }
   >();
   for (const e of entries) {
     const run = e.run_id ? runs.get(e.run_id) : undefined;
@@ -1741,13 +1793,15 @@ async function costFacts(
       entries: 0,
       accepted: 0,
       tries: 0,
+      waiting: 0,
     };
     s.usdMicro += e.usd_micro;
     s.entries += 1;
     if (e.run_id && !s.runs.has(e.run_id)) {
       s.runs.add(e.run_id);
       if (accepted.has(e.run_id)) s.accepted += 1;
-      if (!continued.has(e.run_id)) s.tries += 1;
+      if (waiting.has(e.run_id)) s.waiting += 1;
+      else if (!continued.has(e.run_id)) s.tries += 1;
     }
     specialists.set(key, s);
   }
@@ -1763,12 +1817,15 @@ async function costFacts(
   const runsByTask = runsByTaskOwn;
   const runsByModel = new Map<string, number>();
   const triesByModel = new Map<string, number>();
+  const waitingByModel = new Map<string, number>();
   const allRunsByModel = new Map<string, number>();
   for (const r of runs.values()) {
     allRunsByModel.set(r.model, (allRunsByModel.get(r.model) ?? 0) + 1);
     if (!notWork(r.specialist ?? "(none)")) {
       runsByModel.set(r.model, (runsByModel.get(r.model) ?? 0) + 1);
-      if (!continued.has(r.id)) triesByModel.set(r.model, (triesByModel.get(r.model) ?? 0) + 1);
+      if (waiting.has(r.id)) waitingByModel.set(r.model, (waitingByModel.get(r.model) ?? 0) + 1);
+      else if (!continued.has(r.id))
+        triesByModel.set(r.model, (triesByModel.get(r.model) ?? 0) + 1);
     }
   }
   const bySpecialist = [...specialists.entries()]
@@ -1790,6 +1847,7 @@ async function costFacts(
       runs: s.runs.size || s.entries,
       accepted: notWork(key) ? null : s.accepted,
       tries: s.runs.size ? s.tries : s.entries,
+      waiting: s.waiting,
     }))
     .sort((a, b) => b.usdMicro - a.usdMicro || a.key.localeCompare(b.key));
   const times = entries.map((e) => e.occurred_at).sort();
@@ -1809,6 +1867,8 @@ async function costFacts(
     runsByModel,
     triesByTask,
     triesByModel,
+    waitingByTask,
+    waitingByModel,
     allRunsByModel,
     first: times[0] ?? null,
     last: times.at(-1) ?? null,

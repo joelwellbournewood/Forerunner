@@ -600,6 +600,17 @@ export const COSTS: Record<string, CostView> = {
         accepted: 1,
         tries: 1,
       },
+      // W8b-left-23, as the daemon's costView: a run that paused and that no run continued yet
+      // is one try in progress (waiting), not a try the critic did not accept.
+      {
+        key: "task_faq",
+        label: "Write the FAQ page",
+        cost: money(120_000),
+        runs: 1,
+        accepted: 0,
+        tries: 0,
+        waiting: 1,
+      },
     ],
     byProject: [
       { key: "proj_atlas", label: "Atlas", cost: money(31_250_000), runs: 30, accepted: 7 },

@@ -1184,6 +1184,12 @@ export const CostBucket = z.object({
    * against it. Absent from an older service (the screens then read `runs`).
    */
   tries: z.number().int().optional(),
+  /**
+   * W8b-left-23: the tries in progress, a paused run that no run continued yet (before the
+   * period's end): read as "1 waiting to go on", never as a try the critic did not accept
+   * ("0 / 1 (0%)"). Left out of `tries`. Absent from an older service.
+   */
+  waiting: z.number().int().optional(),
 });
 export const CostView = z.object({
   totals: Money,

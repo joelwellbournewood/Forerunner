@@ -1895,7 +1895,9 @@ checks the installation and prints what is missing.
   GitHub a moment ago, the task of the closed one reads "Accepted · pull request closed" in Tasks
   right after your press.
 - In Costs, **Accepted** is counted against tries: a run that paused at its budget and the run
-  your Continue started are one try, so a task accepted after one Continue reads "1 / 1".
+  your Continue started are one try, so a task accepted after one Continue reads "1 / 1". A run
+  that paused and that you have not continued yet reads "1 waiting to go on" (2026-11-29), and
+  with a period a run counts in the period its cost falls in.
 - **Make one project** names the Status pull request setting and counts only the pull requests
   still open. After it, the kept project lists the other's open status pull request with Merge.
   The other project's page names it in the header, says where its files are and where its tasks

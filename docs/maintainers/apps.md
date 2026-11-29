@@ -3408,3 +3408,11 @@ daemon); the fake daemon passes `recordPlace` (`recordPlaceOfFake`) and its pers
 - Tests: `test/on-github.test.tsx`, `test/time.test.ts`, `test/two-installs-feed.test.ts` (two
   composed homes through the UI's client: the block, the information row, a refused Merge, no
   write to the other's pull requests, one Updates line kept across a restart).
+
+## fixup-w8-github-feed (2026-11-29)
+
+- `pages/project/CostsTab.tsx` `acceptedWords`: the Accepted cell reads a try in progress
+  (`CostBucket.waiting`, W8b-left-23) as "1 waiting to go on", never "0 / 1 (0%)", and both
+  together as "2 / 3 (67%), 1 waiting to go on". The fixture's "Write the FAQ page" (task_faq)
+  is a paused run nobody continued (runs 1, tries 0, waiting 1); `project.test.tsx`
+  ("w8-github-feed, wave 8") reads it from the fake daemon.

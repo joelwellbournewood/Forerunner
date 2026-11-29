@@ -10686,3 +10686,15 @@ brief's GitHub sections as a separate figure (see the area's report).
   (`outerLimitHold`, W8b-left-21). `views.ts` `mergedSinceLine` says a pull request closed
   without merging ('Since then: #4 was closed without merging.', L4i-left-9).
 - `session/peers.ts`: an accepted task whose pull request waits for Merge counts as open.
+
+## fixup-w8-github-feed (2026-11-29)
+
+- `daemon/views.ts` `taskRunFacts` holds Costs' one rule for runs and tries (W8b-left-23, the
+  session lead's rule of 2026-11-24): a run counts in the period its cost falls in (a ledger row
+  of it inside the period, as the specialist's and the model's sums read it; a run with no row by
+  when it started), and a paused run that no run continued yet (before the period's end) is one
+  try in progress, `CostBucket.waiting`, left out of `tries`. A task that ended (done, cancelled,
+  failed) after its last pause has none waiting. `costFacts` gives `waiting` to By task, By
+  specialist and By model, and an accepted run counts in its own period only. Tests:
+  `test/views.test.ts` ("Costs' one rule for runs and tries"), `apps/ui/test/real-daemon.test.ts`
+  (the L4-money-301 case, with and without a period).

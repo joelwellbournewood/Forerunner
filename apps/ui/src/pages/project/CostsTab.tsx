@@ -23,6 +23,21 @@ export function costPerAccepted(bucket: Bucket): Bucket["cost"] | null {
   };
 }
 
+/**
+ * The Accepted cell (L4-money-301, W8b-left-23): accepted against the tries, and a paused run
+ * that no run continued yet as a try in progress ("1 waiting to go on"), never "0 / 1 (0%)".
+ * The daemon's costView counts them (one rule for GET /costs); an older daemon gives runs only.
+ */
+export function acceptedWords(bucket: Bucket): string {
+  if (bucket.accepted === null) return "—";
+  const tries = bucket.tries ?? bucket.runs;
+  const waiting = bucket.waiting ?? 0;
+  const wait = waiting > 0 ? `${waiting} waiting to go on` : "";
+  if (tries <= 0) return wait || "—";
+  const figure = `${bucket.accepted} / ${tries} (${Math.round((bucket.accepted / tries) * 100)}%)`;
+  return wait ? `${figure}, ${wait}` : figure;
+}
+
 function BucketTable({ title, rows, testId }: { title: string; rows: Bucket[]; testId: string }) {
   return (
     <div data-testid={testId}>
@@ -52,13 +67,7 @@ function BucketTable({ title, rows, testId }: { title: string; rows: Bucket[]; t
                 <tr key={r.key} className="border-t border-neutral-100 dark:border-neutral-800">
                   <td className="py-1 pr-2">{r.label}</td>
                   <td className="py-1 pr-2">{r.runs}</td>
-                  <td className="py-1 pr-2">
-                    {r.accepted === null
-                      ? "—"
-                      : // L4-money-301: against the tries (a paused run a later run continued is
-                        // one try with it); an older daemon gives runs only.
-                        `${r.accepted} / ${r.tries ?? r.runs} (${Math.round((r.accepted / Math.max(1, r.tries ?? r.runs)) * 100)}%)`}
-                  </td>
+                  <td className="py-1 pr-2">{acceptedWords(r)}</td>
                   <td className="py-1 pr-2 text-right" data-testid="cost-per-accepted">
                     {per ? <Money value={per} /> : "—"}
                   </td>

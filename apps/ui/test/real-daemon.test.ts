@@ -2546,7 +2546,35 @@ describe("the UI client against the real daemon: the task drawer after a session
     expect(paused.runs.filter((r) => r.kind === "work").map((r) => r.outcome)).toEqual(["Paused"]);
     // Before Continue: one run, paused, never reviewed.
     const before = await client.costs({ projectId: project.id });
-    expect(before.byTask.find((b) => b.key === task.id)).toMatchObject({ runs: 1, accepted: 0 });
+    // W8b-left-23 (the session lead's rule): the paused run no run continued yet is one try in
+    // progress, never a try the critic did not accept ("0 / 1 (0%)" before), for its task, its
+    // specialist and its model alike.
+    expect(before.byTask.find((b) => b.key === task.id)).toMatchObject({
+      runs: 1,
+      accepted: 0,
+      tries: 0,
+      waiting: 1,
+    });
+    expect(before.bySpecialist.find((b) => b.key === "coder")).toMatchObject({
+      runs: 1,
+      accepted: 0,
+      tries: 0,
+      waiting: 1,
+    });
+    expect(
+      before.byModel.filter((b) => b.accepted !== null).map((b) => [b.runs, b.tries, b.waiting]),
+    ).toEqual([[1, 0, 1]]);
+    // W8b-left-23 with a period: a period that ends before the Continue still reads the try
+    // in progress; one that starts after it does not count the paused run.
+    // The daemon's own time (this describe's clock is not the wall clock): just after the
+    // paused run's last ledger row, which is the period's end Costs reads without a filter.
+    expect(before.to).not.toBe("");
+    const pausedAt = new Date(new Date(before.to).getTime() + 1).toISOString();
+    expect(
+      (await client.costs({ projectId: project.id, to: pausedAt })).byTask.find(
+        (b) => b.key === task.id,
+      ),
+    ).toMatchObject({ runs: 1, tries: 0, waiting: 1 });
     // Continue, as the Inbox sends it: a session starts at once and the run goes on.
     const me = await client.me();
     const card = (await client.inbox(me.id)).requests.find(
@@ -2592,6 +2620,19 @@ describe("the UI client against the real daemon: the task drawer after a session
     expect(critic?.tries).toBeUndefined();
     const models = costs.byModel.filter((b) => b.accepted !== null);
     expect(models.map((b) => [b.runs, b.accepted, b.tries])).toEqual([[2, 1, 1]]);
+    expect(costs.byTask.find((b) => b.key === task.id)?.waiting).toBe(0);
+    // W8b-left-23: from the Continue on, the period holds the run that continued (its cost
+    // falls there) and its accepted review; the pause before it waited in the earlier period.
+    expect(
+      (await client.costs({ projectId: project.id, from: pausedAt })).byTask.find(
+        (b) => b.key === task.id,
+      ),
+    ).toMatchObject({ runs: 1, accepted: 1, tries: 1, waiting: 0 });
+    expect(
+      (await client.costs({ projectId: project.id, to: pausedAt })).byTask.find(
+        (b) => b.key === task.id,
+      ),
+    ).toMatchObject({ runs: 1, accepted: 0, tries: 0, waiting: 1 });
     // No CHF figure moves: each grouping still adds up to the project's total.
     const sum = (rows: readonly { cost: { usdMicro: number } }[]) =>
       rows.reduce((n, b) => n + b.cost.usdMicro, 0);
