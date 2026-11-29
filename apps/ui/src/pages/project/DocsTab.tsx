@@ -1,5 +1,6 @@
 import { TOGETHER_DOCS_KEPT_BY } from "@forerunner/runtime/sources/repository-words";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
 import type { ProjectCard } from "../../api/client.ts";
 import { ExternalLink } from "../../components/ExternalLink.tsx";
 import { RouteMissing } from "../../components/RouteMissing.tsx";
@@ -19,7 +20,32 @@ import { TakeOverTryAgain } from "./TakeOverTryAgain.tsx";
 export function DocsTab({ projectId, project }: { projectId: string; project?: ProjectCard }) {
   const client = useClient();
   const docs = useAsync((signal) => client.docs(projectId, signal), [client, projectId]);
-  const [selected, setSelected] = useState<string | null>(null);
+  // w8-shared-repo (W8c-left-14): `?doc=<path>` opens that doc (the Overview's decision record
+  // link), and the decision records the app keeps are listed under the doc set, as the
+  // decisions route lists them (decision-views.ts decisionRecords: the first docs root wins on
+  // a name; the doc route opens it from the same root).
+  const [params, setParams] = useSearchParams();
+  const asked = params.get("doc");
+  const [selected, setSelected] = useState<string | null>(asked);
+  useEffect(() => {
+    if (asked) setSelected(asked);
+  }, [asked]);
+  const decisions = useAsync((signal) => client.decisions(projectId, signal), [client, projectId]);
+  const records = (decisions.data ?? []).filter(
+    (d): d is typeof d & { path: string } => d.kind === "record" && !!d.path,
+  );
+  const close = () => {
+    setSelected(null);
+    if (asked)
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete("doc");
+          return next;
+        },
+        { replace: true },
+      );
+  };
   // L4e-left-1: what Try again opened, kept once the line it stood beside is gone.
   const [reopened, setReopened] = useState<string | null>(null);
   const content = useAsync(
@@ -159,6 +185,26 @@ export function DocsTab({ projectId, project }: { projectId: string; project?: P
           </tbody>
         </table>
       )}
+      {records.length > 0 ? (
+        <p className="text-sm" data-testid="doc-records">
+          {"Decision records: "}
+          {records.map((r, i) => (
+            <span key={r.id}>
+              {i > 0 ? ", " : ""}
+              <button
+                type="button"
+                className="text-blue-700 hover:underline dark:text-blue-300"
+                onClick={() => setSelected(r.path)}
+                data-testid="doc-record-open"
+                data-path={r.path}
+              >
+                {r.question}
+              </button>{" "}
+              <span className="font-mono text-xs text-neutral-500">({r.path})</span>
+            </span>
+          ))}
+        </p>
+      ) : null}
       {selected ? (
         <section
           className="rounded border border-neutral-200 p-3 dark:border-neutral-800"
@@ -172,7 +218,7 @@ export function DocsTab({ projectId, project }: { projectId: string; project?: P
                 updated {formatDateTime(content.data.updatedAt)}
               </span>
             ) : null}
-            <Button variant="ghost" className="ml-auto" onClick={() => setSelected(null)}>
+            <Button variant="ghost" className="ml-auto" onClick={close}>
               Close
             </Button>
           </div>

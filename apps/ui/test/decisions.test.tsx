@@ -56,3 +56,36 @@ describe("Overview: decisions in plain words", () => {
     expect(screen.getAllByTestId("decision")).toHaveLength(DECISIONS_SHOWN + 2);
   });
 });
+
+/**
+ * w8-shared-repo (W8c-left-14): the Overview's "Decision record: ..." link opened only the Docs
+ * tab, which had no row for the record and did not open it, although the daemon serves it
+ * (GET /projects/:id/docs/<record>) and the question card says the record is kept in the app
+ * on this computer. Now the Docs tab lists the records the app keeps (as the decisions route
+ * lists them) and the Overview's link opens that record in the Docs reader.
+ */
+describe("w8-shared-repo, wave 8: the decision record opens from the Overview", () => {
+  it("the Overview's record link opens the record in Docs, which lists the records the app keeps", async () => {
+    const user = userEvent.setup();
+    renderApp("/projects/proj_atlas/summary");
+    const section = await screen.findByTestId("decisions");
+    await user.click(within(section).getByTestId("decision-record"));
+    const content = await screen.findByTestId("doc-content");
+    expect(within(content).getByText("docs/decisions/0001-static-search.md")).toBeInTheDocument();
+    expect(
+      await within(content).findByText(/Use a static search index built at deploy time\./),
+    ).toBeInTheDocument();
+    const records = screen.getByTestId("doc-records");
+    expect(records).toHaveTextContent(
+      "Decision records: Static search index (docs/decisions/0001-static-search.md)",
+    );
+    await user.click(within(content).getByRole("button", { name: "Close" }));
+    expect(screen.queryByTestId("doc-content")).toBeNull();
+    await user.click(within(records).getByTestId("doc-record-open"));
+    expect(
+      await within(await screen.findByTestId("doc-content")).findByText(
+        /Use a static search index built at deploy time\./,
+      ),
+    ).toBeInTheDocument();
+  });
+});

@@ -3402,3 +3402,11 @@ daemon does, refuses Work together on a repository in `state.repositoryAccess` (
 with the access sentences, and names a together project whose join was undone "<name> (left
 this computer)". The two-home harness takes `setup: { names: false, emails }` (a new install's
 names, the setup email), appended.
+
+The Docs tab (W8c-left-14) opens the doc named by `?doc=<path>` and lists the decision records
+the app keeps under the doc set (`doc-records`, each a `doc-record-open` button with its path),
+read from `GET /projects/:id/decisions` (`kind: "record"`, as decision-views.ts decisionRecords
+lists them, the first docs root winning on a name). The Overview's "Decision record: ..." link
+(`decision-record`) goes to `/projects/<id>/docs?doc=<record path>`, so it opens the record, not
+only the tab; Close drops `?doc=`. The fake daemon serves the fixture record
+(`docs/decisions/0001-static-search.md`) through `GET /projects/:id/docs/:path`.

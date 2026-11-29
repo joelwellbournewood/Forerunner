@@ -2116,3 +2116,5 @@ you what the other Forerunner did, from the status issue and the merged pull req
   example "Status: issue #12 on GitHub", or none for a project that writes none), and no longer
   shows a spend of CHF 0.00. Undo of a together join says that the together project left this
   computer and stays as it is on GitHub.
+- **Decision records.** The Overview's "Decision record: ..." link opens that record in Docs, and
+  Docs lists the decision records the app keeps under the doc set ("Decision records: ...").
