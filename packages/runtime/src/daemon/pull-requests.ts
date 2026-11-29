@@ -1,9 +1,4 @@
-import {
-  type GitHost,
-  type PullRequestInfo,
-  type RepoRef,
-  readForerunnerMarker,
-} from "@forerunner/capabilities";
+import type { GitHost, PullRequestInfo, RepoRef } from "@forerunner/capabilities";
 import { ACCEPTED_WITHOUT_REVIEW } from "@forerunner/critic";
 import { errorMessage, ForerunnerError, isAbsolute, log, redact } from "@forerunner/platform";
 import type { MergeRecordRow, ProjectRow, StateStore, TaskRow } from "@forerunner/state";
@@ -22,6 +17,7 @@ import {
   mergesAfterSentence,
   owedMergeWait,
 } from "../loop/merge-mode.ts";
+import { cachedRoles, isOtherForerunnerPr } from "../loop/status-read.ts";
 import type { TaskTakeOut } from "../loop/take-out.ts";
 import { ACCEPTED_AT_SIGNOFF } from "../session/findings.ts";
 import type {
@@ -202,17 +198,12 @@ const NO_CLICK: ReadonlySet<string> = new Set([
 const prName = (n: number) => `#${n}`;
 
 /**
- * w8-github-feed (W8-feed-2): another Forerunner's pull request of the project: its marks name
- * this project and a task (a task branch of that Forerunner's own task id); called only for a
- * pull request no task row of this install matched.
+ * w8-github-feed (W8-feed-2): another Forerunner's pull request of the project is the reader's
+ * one rule (W8d-left-2, `loop/status-read.ts`): its marks name this project and a task, and its
+ * author has write access by `getRepoPermission`; called only for a pull request no task row of
+ * this install matched.
  */
-export function isOtherForerunnerPr(
-  project: Pick<ProjectRow, "id">,
-  pr: Pick<PullRequestInfo, "body">,
-): boolean {
-  const mark = readForerunnerMarker(pr.body ?? "");
-  return !!mark?.task && mark.project?.toLowerCase() === project.id.toLowerCase();
-}
+export { isOtherForerunnerPr };
 
 /** The row's line (exact text): "ada's Forerunner opened #3; ada merges it." */
 export function otherForerunnerSentence(by: string | null, n: number): string {
@@ -445,6 +436,8 @@ export class ProjectPullRequests {
     const tasks = await store.task.list({ project_id: project.id } as never, { limit: 2000 });
     const byId = new Map(tasks.map((t) => [t.id, t]));
     const rows: ProjectPullRequestView[] = [];
+    // W8d-left-2: whose pull request it is, read once per login per listing (fails closed).
+    const roleOf = cachedRoles((login) => host.getRepoPermission(ref, login));
     const taskOfRow = new Map<number, TaskRow>();
     // merged-actions: the take-outs that wait, by their pull request's number; one no longer
     // open on the host is settled (merged or closed) first.
@@ -538,7 +531,7 @@ export class ProjectPullRequests {
           // review read work that is gone, so it is not listed as reviewed by the critic.
           ...(ofThisPr?.last_outcome === "rebuilt_without" ? { rebuilt: true } : {}),
         });
-      } else if (isOtherForerunnerPr(project, pr)) {
+      } else if (await isOtherForerunnerPr(project, pr, ref, roleOf)) {
         // w8-github-feed (W8-feed-2, D-W8-12; the brief's 'Never'): another Forerunner's pull
         // request of this project (its marks name the project and a task this install does not
         // own): listed as information with Open on GitHub only. No Merge, no Open this version,

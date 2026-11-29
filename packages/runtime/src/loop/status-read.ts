@@ -12,6 +12,13 @@
  * Announcements are announcements, never locks (D-W8-6): a line holds work only while GitHub's own
  * time says its writer is there (D-W8-38); the writer's clock or text never extends a hold.
  */
+import {
+  hasWriteAccess,
+  type PullRequestInfo,
+  type RepoRef,
+  type RepoRole,
+  readForerunnerMarker,
+} from "@forerunner/capabilities";
 import { scanForInjection, wrapUntrusted } from "../injection/scan.ts";
 import { filesWords, oneLine, safeLine, utcClock } from "./status-board-words.ts";
 
@@ -552,4 +559,63 @@ export function briefGitHubSections(
     );
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Whose pull request it is (W8d-left-2, D-W8-37)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * W8d-left-2 (w8-feed-tail, D-W8-37): the one rule for another Forerunner's pull request of the
+ * project, which the Overview's listing (`ProjectPullRequests`) and the reader's Waiting for
+ * Merge lines (`StatusBoard.readMerged`) both use: its marks name the project and a task, and the
+ * account that opened it has write access by `getRepoPermission` (write, maintain or admin; a
+ * refused read counts as none). The author association and the head repository only pre-filter:
+ * a NONE author, or a head in a repository other than this one (a fork: Forerunner pushes its
+ * task branches to the repository itself), is dropped before the read; neither ever grants
+ * (MEMBER is any member of the organisation, COLLABORATOR includes the read role, and a head
+ * branch of the repository says who could push it, not who wrote the body and its marks).
+ */
+export async function isOtherForerunnerPr(
+  project: { id: string },
+  pr: Pick<PullRequestInfo, "body" | "authorLogin" | "authorAssociation" | "headRepo">,
+  repo: RepoRef,
+  roleOf: (login: string) => Promise<RepoRole>,
+): Promise<boolean> {
+  const mark = readForerunnerMarker(pr.body ?? "");
+  if (!mark?.task || mark.project?.toLowerCase() !== project.id.toLowerCase()) return false;
+  const author = pr.authorLogin ?? "";
+  if (!author) return false;
+  if (pr.authorAssociation === "NONE") return false;
+  if (
+    pr.headRepo !== undefined &&
+    (pr.headRepo ?? "").toLowerCase() !== `${repo.owner}/${repo.name}`.toLowerCase()
+  )
+    return false;
+  let role: RepoRole = "none";
+  try {
+    role = await roleOf(author);
+  } catch {
+    role = "none";
+  }
+  return hasWriteAccess(role);
+}
+
+/**
+ * The role reader the rule above takes: `getRepoPermission` once per login per read (a refused
+ * read counts as none, so it fails closed).
+ */
+export function cachedRoles(
+  read: (login: string) => Promise<RepoRole>,
+): (login: string) => Promise<RepoRole> {
+  const seen = new Map<string, Promise<RepoRole>>();
+  return (login) => {
+    const k = login.toLowerCase();
+    let p = seen.get(k);
+    if (!p) {
+      p = read(login).catch(() => "none" as RepoRole);
+      seen.set(k, p);
+    }
+    return p;
+  };
 }

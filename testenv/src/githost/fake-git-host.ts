@@ -371,6 +371,39 @@ export class FakeGitHost {
   }
 
   /**
+   * w8-feed-tail (W8d-left-2): `user` opens a pull request from a branch of its fork
+   * (`<user>/<name>`), as anyone who can read a public repository may on GitHub. The fork's
+   * commit is kept on a branch of the stand-in's repository (`fork/<user>/<branch>`), as GitHub
+   * keeps a fork pull request's head under the base's `refs/pull`; the API names the fork as the
+   * head's repository and the author association GitHub derives.
+   */
+  async openForkPull(
+    repo: string | { owner: string; name: string },
+    input: {
+      user: string;
+      title: string;
+      body: string;
+      files: Record<string, string>;
+      branch?: string;
+    },
+  ): Promise<{ number: number; headRepo: string }> {
+    const r = this.requireRepo(repo);
+    const ref = `fork/${input.user}/${input.branch ?? "patch-1"}`;
+    await this.ops.commitFiles(r, ref, input.files, input.title, input.user);
+    const issue = await this.ops.openPull(r, {
+      title: input.title,
+      body: input.body,
+      head: ref,
+      base: r.defaultBranch,
+      draft: false,
+      user: input.user,
+    });
+    const headRepo = `${input.user}/${r.name}`;
+    issue.pull.headRepo = headRepo;
+    return { number: issue.number, headRepo };
+  }
+
+  /**
    * The repository's merge settings, as its Settings page sets them (`allow_merge_commit`,
    * `allow_squash_merge`, `allow_rebase_merge`).
    */

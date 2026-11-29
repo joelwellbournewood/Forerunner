@@ -53,6 +53,7 @@ import {
   flaggedCommitUpdate,
   flaggedPullRequestUpdate,
   isFresh,
+  isOtherForerunnerPr,
   type MergedWork,
   notReadReason,
   parseAnnouncedLine,
@@ -662,6 +663,7 @@ export class StatusBoard implements StatusBoardPort {
       const merged = await this.readMerged(project, repo, host, {
         logins: new Set(writers.map((w) => w.login.toLowerCase())),
         lines: open,
+        roleOf: this.roles(host, repo, login),
       });
       for (const line of open) {
         const known = announced.find((a) => a.kind === "waiting" && a.number === line.number);
@@ -780,7 +782,11 @@ export class StatusBoard implements StatusBoardPort {
     project: ProjectRow,
     repo: RepoRef,
     host: GitHost,
-    open?: { logins: Set<string>; lines: AnnouncedWork[] },
+    open?: {
+      logins: Set<string>;
+      lines: AnnouncedWork[];
+      roleOf: (login: string) => Promise<RepoRole>;
+    },
   ): Promise<MergedWork[]> {
     const prs = await host.listPullRequests(repo, { state: "all", sort: "updated" });
     const tasks = await this.deps.store.task.list({ project_id: project.id }, { limit: 2000 });
@@ -793,9 +799,17 @@ export class StatusBoard implements StatusBoardPort {
       if (branches.has(pr.head.ref) || urls.has(pr.htmlUrl)) continue;
       if (!pr.merged) {
         // w8-github-feed (W8-feed-3): an open one of a writer of the issue (D-W8-37) waits for
-        // its person's Merge; its files are what its title and first paragraph name.
+        // its person's Merge; its files are what its title and first paragraph name. W8d-left-2:
+        // only by the one rule the Overview's listing uses (its author has write access by
+        // getRepoPermission; a fork or a NONE author is dropped first, and nothing grants).
         const author = (pr.authorLogin ?? "").toLowerCase();
-        if (open && pr.state === "open" && author && open.logins.has(author)) {
+        if (
+          open &&
+          pr.state === "open" &&
+          author &&
+          open.logins.has(author) &&
+          (await isOtherForerunnerPr(project, pr, repo, open.roleOf))
+        ) {
           const first = (pr.body ?? "").replace(/\r\n?/g, "\n").split("\n\n")[0] ?? "";
           open.lines.push({
             login: pr.authorLogin as string,

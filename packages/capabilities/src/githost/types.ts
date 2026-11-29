@@ -62,6 +62,16 @@ export interface PullRequestInfo {
    * which later activity on it never moves; null or absent when it is not merged.
    */
   mergedAt?: string | null;
+  /**
+   * w8-feed-tail (W8d-left-2): GitHub's `author_association` of the account that opened it, and
+   * the full name of the repository its head branch is in (`head.repo.full_name`; null when that
+   * repository is gone). Only a first filter for another Forerunner's pull request: a NONE author
+   * or a head in another repository (a fork) may be dropped before the permission read, and
+   * neither ever grants (write access is `getRepoPermission`, D-W8-37). Absent when the host did
+   * not say.
+   */
+  authorAssociation?: AuthorAssociation;
+  headRepo?: string | null;
 }
 
 /**
