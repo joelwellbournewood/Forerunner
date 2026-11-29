@@ -32324,7 +32324,7 @@ describe("w8-l4-leftovers-chat, wave 8: one wording for a stop at an outer limit
       // w8-github-feed (W8b-left-21): a task paused at a limit no answer lifts says the limit and
       // what changes it, as the Start dialog does (before: 'Waiting for you: "..."' with Answer).
       expect(card.statusLine?.text).toBe(
-        'Waiting for you: "Write the heron page" paused before the project\'s budget ran out; raise it in Settings',
+        'Waiting for you: raise the project\'s budget for "Write the heron page"',
       );
       expect(card.statusLine?.action).toMatchObject({ label: "Open Settings" });
       const seen = JSON.stringify({

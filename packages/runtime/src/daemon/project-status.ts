@@ -351,12 +351,18 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
     // Settings, as the Start dialog does (`heldBlocker`); before, "Waiting for you" with Answer
     // led to a card whose only option was Cancel task. The hold follows the card's own words.
     const hold = only ? outerLimitHold(only.change_card as JsonObject | null, () => null) : null;
-    if (task && hold)
+    if (task && hold) {
+      // fixup-w8-github-feed (design §5 rule 1): one sentence of at most 80 characters, the
+      // title fitted to the room left ('Waiting for you: raise the project's budget for "X"').
+      const raise = hold.raise.replace(/ in Settings$/, "").replace(/^R/, "r");
+      const head = `Waiting for you: ${raise} for `;
+      const room = Math.max(12, STATUS_MAX - head.length - 2);
       return {
         kind: "waiting",
-        text: `Waiting for you: "${shortTitle(task.title)}" ${hold.clause}`,
+        text: fitStatus(`${head}"${shortTitle(task.title, room)}"`),
         action: { kind: "link", label: "Open Settings", to: hold.to },
       };
+    }
     // later #55: Answer opens the oldest card, as Home's Needs you rows do (`/inbox#card-<id>`).
     const oldest = asking[0];
     return {

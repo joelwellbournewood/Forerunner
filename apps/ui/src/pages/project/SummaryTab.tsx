@@ -87,10 +87,26 @@ export const ON_GITHUB_POLL_MS = 60_000;
  * this app, and never a word of their spend. It reads again when the project changes (the
  * daemon's poller says so within about a minute) and every minute while it is shown.
  */
+/**
+ * fixup-w8-github-feed (W8-feed-4): the 'On GitHub' block read something new (the other
+ * Forerunner's lines changed): the pull request rows of the same Overview read again, so the
+ * other's pull request is listed under 'Waiting for <login> to merge' without a reload.
+ */
+export const ON_GITHUB_CHANGED = "forerunner:on-github-changed";
+
 function OnGitHub({ projectId, project }: { projectId: string; project?: ProjectCard }) {
   const client = useClient();
   const view = useAsync((signal) => client.onGitHub(projectId, signal), [client, projectId]);
   const { reload } = view;
+  const seen = useRef<string | null>(null);
+  const stamp = view.data ? JSON.stringify(view.data.writers) : null;
+  useEffect(() => {
+    if (stamp === null) return;
+    const before = seen.current;
+    seen.current = stamp;
+    if (before !== null && before !== stamp)
+      window.dispatchEvent(new CustomEvent(ON_GITHUB_CHANGED, { detail: { projectId } }));
+  }, [stamp, projectId]);
   useEffect(() => {
     if (project) reload();
   }, [project, reload]);
@@ -706,6 +722,14 @@ function RepositoryFiles({
   useEffect(() => {
     if (version) reload();
   }, [version, reload]);
+  // fixup-w8-github-feed (W8-feed-4): the block's read of GitHub changed: read the rows again.
+  useEffect(() => {
+    const on = (e: Event) => {
+      if ((e as CustomEvent<{ projectId?: string }>).detail?.projectId === projectId) reload();
+    };
+    window.addEventListener(ON_GITHUB_CHANGED, on);
+    return () => window.removeEventListener(ON_GITHUB_CHANGED, on);
+  }, [projectId, reload]);
   // l4-github-carried (the bench walk of L4e-left-1): Try again that opened the take-over's docs
   // pull request changes the card's repository line, not the summary: read the list again then,
   // so the new pull request is listed at once (before: "No pull request waits for you." until a

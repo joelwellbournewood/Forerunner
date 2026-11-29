@@ -3416,3 +3416,9 @@ daemon); the fake daemon passes `recordPlace` (`recordPlaceOfFake`) and its pers
   together as "2 / 3 (67%), 1 waiting to go on". The fixture's "Write the FAQ page" (task_faq)
   is a paused run nobody continued (runs 1, tries 0, waiting 1); `project.test.tsx`
   ("w8-github-feed, wave 8") reads it from the fake daemon.
+- `pages/project/SummaryTab.tsx`: when the 'On GitHub' block reads something new it sends
+  `ON_GITHUB_CHANGED` (a window event with the project id) and `RepositoryFiles` reads the pull
+  request rows again, so the other Forerunner's pull request shows under 'Waiting for ada to
+  merge' without a reload (W8-feed-4; before, only a reload or a version change re-read them).
+- `scripts/bench/journeys/two-people.cjs` `own-prs-only`: rows offered with Merge are each
+  person's own; the other's rows are information (kind "other", `by` its login, no Merge).

@@ -10716,3 +10716,8 @@ brief's GitHub sections as a separate figure (see the area's report).
   lines": with ada's session line unread in Bob's Inbox, a task change asked in his chat is read
   back; fails without agent.ts's `GITHUB_FEED_LINE_RE` guard) and `apps/ui/test/real-daemon.test.ts`
   ("GET /projects/:id/github against the real daemon": empty block, 404, nothing written).
+- `daemon/project-status.ts`: the held-task header is one sentence within 80 characters (design
+  §5 rule 1): 'Waiting for you: raise the project's budget for "Write the heron page"' with Open
+  Settings (also "raise the monthly cap", "raise the share"), the title fitted to the room left
+  (before: 104 characters, 'Waiting for you: "X" paused before the project's budget ran out;
+  raise it in Settings').

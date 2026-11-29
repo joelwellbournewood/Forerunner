@@ -403,10 +403,18 @@ async function main() {
     const bobListed = (await api(B, "GET", `/projects/${projectId}/pull-requests`)).waiting ?? [];
     const adaPrs = byLogin("ada");
     const bobPrs = byLogin("bob");
+    // w8-github-feed (W8-feed-2): the other Forerunner's pull requests are listed as
+    // information (kind "other", by its login, no Merge); every row offered with Merge is one's own.
+    const own = (rows) => rows.filter((w) => w.kind !== "other");
+    const others = (rows, login) =>
+      rows.filter((w) => w.kind === "other").every((w) => w.by === login && !w.merge?.canMerge);
     check(
       "own-prs-only",
-      adaListed.every((w) => adaPrs.has(w.number)) && bobListed.every((w) => bobPrs.has(w.number)),
-      `Ada lists ${adaListed.map((w) => w.number).join(",")}; Bob lists ${bobListed.map((w) => w.number).join(",")}`,
+      own(adaListed).every((w) => adaPrs.has(w.number)) &&
+        own(bobListed).every((w) => bobPrs.has(w.number)) &&
+        others(adaListed, "bob") &&
+        others(bobListed, "ada"),
+      `Ada lists ${adaListed.map((w) => `${w.number}:${w.kind}`).join(",")}; Bob lists ${bobListed.map((w) => `${w.number}:${w.kind}`).join(",")}`,
     );
     const touches = (login, others) =>
       writesOf(login).filter((r) => {
