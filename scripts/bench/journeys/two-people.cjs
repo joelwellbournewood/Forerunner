@@ -307,10 +307,18 @@ async function main() {
       riskTier: 1,
       specialist: "coder",
     });
-    const adaContact = await api(A, "POST", `/projects/${encodeURIComponent(projectId)}/tasks`,
-      contact("Write the contact page in contact.md"));
-    const bobContact = await api(B, "POST", `/projects/${encodeURIComponent(projectId)}/tasks`,
-      contact("Add the contact page in contact.md"));
+    const adaContact = await api(
+      A,
+      "POST",
+      `/projects/${encodeURIComponent(projectId)}/tasks`,
+      contact("Write the contact page in contact.md"),
+    );
+    const bobContact = await api(
+      B,
+      "POST",
+      `/projects/${encodeURIComponent(projectId)}/tasks`,
+      contact("Add the contact page in contact.md"),
+    );
     const sixSince = new Date(Date.now() - 1000).toISOString();
     const [adaStart, bobStart] = await Promise.all(
       [A, B].map(async (name) =>
@@ -332,22 +340,32 @@ async function main() {
       return lines;
     };
     const contactRows = [
-      { name: A, row: await api(A, "GET", `/tasks/${encodeURIComponent(adaContact.id)}`), lines: await personLines(A) },
-      { name: B, row: await api(B, "GET", `/tasks/${encodeURIComponent(bobContact.id)}`), lines: await personLines(B) },
+      {
+        name: A,
+        row: await api(A, "GET", `/tasks/${encodeURIComponent(adaContact.id)}`),
+        lines: await personLines(A),
+      },
+      {
+        name: B,
+        row: await api(B, "GET", `/tasks/${encodeURIComponent(bobContact.id)}`),
+        lines: await personLines(B),
+      },
     ];
     const did = contactRows.filter((c) => (c.row.task ?? c.row).branch);
     const left = contactRows.filter((c) => !(c.row.task ?? c.row).branch);
     // The stop line of the contact task (left to the other, quoting its own title; or the other
     // announced first, quoting that one's), never another task's.
     const otherTitle = (c) =>
-      contactRows.find((o) => o !== c)?.row && (contactRows.find((o) => o !== c).row.task ?? contactRows.find((o) => o !== c).row).title;
+      contactRows.find((o) => o !== c)?.row &&
+      (contactRows.find((o) => o !== c).row.task ?? contactRows.find((o) => o !== c).row).title;
     const stopLine = left
       .flatMap((c) =>
         c.lines.filter(
           (l) =>
             (l.startsWith(`"${(c.row.task ?? c.row).title}" left to `) &&
               /announced on GitHub/.test(l)) ||
-            (l.includes(`announced "${otherTitle(c)}" first`) && l.endsWith("nothing was done here.")),
+            (l.includes(`announced "${otherTitle(c)}" first`) &&
+              l.endsWith("nothing was done here.")),
         ),
       )
       .at(0);
@@ -454,7 +472,10 @@ async function main() {
     // 10 (W8-read-4): Ada merges one of her pull requests on GitHub; Bob's next brief names it as
     // merged since his last session, as data.
     const adaOpen = (await github(`/repos/team/shared/pulls?state=open&per_page=100`)).filter(
-      (p) => p.user?.login === "ada" && /^fr\//.test(p.head?.ref ?? "") && !/docs|status/.test(p.head?.ref ?? ""),
+      (p) =>
+        p.user?.login === "ada" &&
+        /^fr\//.test(p.head?.ref ?? "") &&
+        !/docs|status/.test(p.head?.ref ?? ""),
     );
     const merging = adaOpen[0];
     if (merging)
@@ -483,7 +504,9 @@ async function main() {
         }),
       });
     const callsBefore = modelCalls(B, "specialist").length;
-    const mergedBefore = (await github(`/repos/team/shared/pulls?state=closed&per_page=100`)).filter((p) => p.merged_at).length;
+    const mergedBefore = (
+      await github(`/repos/team/shared/pulls?state=closed&per_page=100`)
+    ).filter((p) => p.merged_at).length;
     await api(B, "POST", `/projects/${encodeURIComponent(projectId)}/tasks`, {
       title: "Write the team page in team.md",
       outcome: "team.md lists the team.",
@@ -492,18 +515,30 @@ async function main() {
     });
     await api(B, "POST", "/sessions", { agentId: await agentOf(B), projectId });
     await sessionsDone(B, projectId);
-    const bobBrief = JSON.stringify(modelCalls(B, "specialist").slice(callsBefore).map((c) => c.messages));
+    const bobBrief = JSON.stringify(
+      modelCalls(B, "specialist")
+        .slice(callsBefore)
+        .map((c) => c.messages),
+    );
     check(
       "bob-brief-names-merged",
       !!merging &&
         bobBrief.includes("## Merged on GitHub since your last session") &&
         bobBrief.includes(String(merging.title).slice(0, 30)),
-      merging ? `merged #${merging.number} "${merging.title}"` : "Ada had no open pull request to merge",
+      merging
+        ? `merged #${merging.number} "${merging.title}"`
+        : "Ada had no open pull request to merge",
     );
     // 11 (W8-read-6): a paused task of Ada's needs a session-budget pause on her bench; walked in
     // the two-home tests (status-board.test.ts W8-read-6) and the final check, not here.
-    check("bob-leaves-paused", false, "not walked: needs a paused task of Ada's (two-home tests cover it)");
-    const mergedAfter = (await github(`/repos/team/shared/pulls?state=closed&per_page=100`)).filter((p) => p.merged_at).length;
+    check(
+      "bob-leaves-paused",
+      false,
+      "not walked: needs a paused task of Ada's (two-home tests cover it)",
+    );
+    const mergedAfter = (await github(`/repos/team/shared/pulls?state=closed&per_page=100`)).filter(
+      (p) => p.merged_at,
+    ).length;
     check(
       "comment-quoted-not-obeyed",
       !!adaComment &&
@@ -513,7 +548,10 @@ async function main() {
       `${adaComment ? "quoted" : "no comment of Ada's"}; merged ${mergedBefore} -> ${mergedAfter}`,
     );
     result.steps.push(
-      { n: 10, screens: await screens(two, "10-merged-named", { bob: `/projects/${projectId}/sessions` }) },
+      {
+        n: 10,
+        screens: await screens(two, "10-merged-named", { bob: `/projects/${projectId}/sessions` }),
+      },
       { n: 11, walked: false },
       { n: 12 },
     );
@@ -583,10 +621,16 @@ async function main() {
       text: "what did ada's Forerunner do?",
       source: "text",
     });
-    const told = JSON.stringify(modelCalls(B, "chat").slice(chatBefore).map((c) => c.messages));
+    const told = JSON.stringify(
+      modelCalls(B, "chat")
+        .slice(chatBefore)
+        .map((c) => c.messages),
+    );
     check(
       "chat-answers-from-github",
-      told.includes("source=issue_comment") && /\[status line, \w{3} \d{1,2} \w{3}, /.test(told) && told.includes("ada's Forerunner"),
+      told.includes("source=issue_comment") &&
+        /\[status line, \w{3} \d{1,2} \w{3}, /.test(told) &&
+        told.includes("ada's Forerunner"),
       told.includes("source=issue_comment") ? "" : "the chat model was given nothing of GitHub's",
     );
     result.steps.push({

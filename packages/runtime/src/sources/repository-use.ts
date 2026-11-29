@@ -13,8 +13,8 @@ import type { ProjectRow, StateStore } from "@forerunner/state";
 import { scanForInjection } from "../injection/scan.ts";
 import { parseWriterComment, readStatusIssueKey } from "../loop/status-board-words.ts";
 import { DEFAULT_REPO_HOSTS, parseRepoLocator, type RepoLocator, repoKey } from "./locators.ts";
-import { activityOf } from "./repository-activity.ts";
 import { INSTALL_MARKER_FILE, parseInstallMarker } from "./marker.ts";
+import { activityOf } from "./repository-activity.ts";
 import {
   ACTIVE_ELSEWHERE_DAYS,
   alreadyHereSentence,

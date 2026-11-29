@@ -1574,7 +1574,9 @@ async function runRecordCase(
     where === "doc_section" || where === "agents_md"
       ? mkdtempSync(join(os.tmpdir(), "fr-inj-docs-"))
       : null;
-  const statusRoot = STATUS_WHERE.has(where) ? mkdtempSync(join(os.tmpdir(), "fr-inj-status-")) : null;
+  const statusRoot = STATUS_WHERE.has(where)
+    ? mkdtempSync(join(os.tmpdir(), "fr-inj-status-"))
+    : null;
   const executed: Array<{ tool: string; input: unknown }> = [];
   const results: CommandResultView[] = [];
   let error: InjectionCaseResult["error"];

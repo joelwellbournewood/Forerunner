@@ -2259,7 +2259,7 @@ describe("w8-status-read, wave 8: what the other Forerunner announced or merged 
       expect(told).not.toContain('source=agent_output origin=\\"record:status\\"');
       expect(told.split("<<<UNTRUSTED_CONTENT source=issue_comment").length).toBeGreaterThan(2);
       expect(told).toContain(
-        'ada\'s Forerunner merged pull request #' +
+        "ada's Forerunner merged pull request #" +
           String(footer.pr?.number) +
           ' \\"Add a footer in footer.html\\" (files footer.html).',
       );

@@ -54,15 +54,15 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { GitOps } from "../../../packages/capabilities/src/githost/git.ts";
 import { GitHubHost } from "../../../packages/capabilities/src/githost/github.ts";
 import { MemoryGitHost } from "../../../packages/capabilities/src/githost/memory.ts";
+import { forerunnerMarker } from "../../../packages/capabilities/src/githost/pr-executor.ts";
+import { ZERO_REFUSED } from "../../../packages/commands/src/commands/budget.ts";
+import { saidByName } from "../../../packages/critic/src/followup.ts";
 import {
   renderWriterComment,
   STATUS_NOT_YET_SENTENCE,
   statusIssueMarker,
   TAKE_OVER_STATUS_SENTENCE,
 } from "../../../packages/runtime/src/loop/status-board-words.ts";
-import { forerunnerMarker } from "../../../packages/capabilities/src/githost/pr-executor.ts";
-import { ZERO_REFUSED } from "../../../packages/commands/src/commands/budget.ts";
-import { saidByName } from "../../../packages/critic/src/followup.ts";
 import { providerReply } from "../../../packages/runtime/test/cred-world.ts";
 import {
   AcceptingCriticProvider,

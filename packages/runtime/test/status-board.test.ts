@@ -1705,9 +1705,19 @@ describe("w8-status-read, wave 8: the reader, the order of two announcements and
       '"Check that index.html, styles.css and script.js work together" left to ada\'s Forerunner: announced on GitHub.',
     );
     // No line has the same title: the closest one by its words.
-    const close = matchAnnounced(files, [skeleton, check], now, "Check that the three files work together");
+    const close = matchAnnounced(
+      files,
+      [skeleton, check],
+      now,
+      "Check that the three files work together",
+    );
     expect(close).toMatchObject({ kind: "all", line: { title: check.title } });
-    expect(leftToLine("Check that the three files work together", (close as { line: AnnouncedWork }).line)).toBe(
+    expect(
+      leftToLine(
+        "Check that the three files work together",
+        (close as { line: AnnouncedWork }).line,
+      ),
+    ).toBe(
       '"Check that the three files work together" left to ada\'s Forerunner: announced on GitHub as "Check that index.html, styles.css and script.js work together".',
     );
     // No words in common: the newest line (GitHub's time).

@@ -12,7 +12,11 @@ import { ACTIVE_ELSEWHERE_DAYS } from "./repository-words.ts";
 
 /** The parts of one repository read the rule looks at. */
 export interface ActivityRead {
-  marked: readonly { ids: readonly string[]; updatedAt: string | null; authorLogin: string | null }[];
+  marked: readonly {
+    ids: readonly string[];
+    updatedAt: string | null;
+    authorLogin: string | null;
+  }[];
   statusWriters?: readonly { id: string; login: string; at: string }[];
   /** This install's GitHub login, or null when the host did not say. */
   login: string | null;
