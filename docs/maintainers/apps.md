@@ -3361,3 +3361,14 @@ the guide); the harness is unchanged.
 (memory host only): `{ bob: "ada" }` runs Bob's home as the GitHub login ada, one person on two
 computers (W8b-left-5). Default: each person's own login, as before. The 'w8-status-read, wave 8'
 describe block in `two-installs.test.ts` drives both homes through the UI's client.
+
+**w8-status-read fix-up (2026-11-29), the fake daemon:** `elsewhereFromRead(read, nowMs)`
+builds the New project offer from a repository read with the daemon's own rule
+(`sources/repository-activity.ts`), so a test seeds `state.repositoryElsewhere` from a read
+(marked pull requests, status issue writers) instead of a hand-made offer;
+`statusIssueOfPlace(place)` gives a status place's Settings sentence and Docs note in the
+daemon's words (`statusPlaceSentence`, `docsStatusNote`), for `state.statusIssue`. Cases:
+`onerepo-link.test.tsx` and `settings-all.test.tsx` ('w8-status-read, wave 8'), and the
+real-daemon describes 'the take-over's activity reads the status issue (W8-read-9)' and 'a
+take-over's status before its marker is merged (W8b-left-8)'. `two-installs.test.ts` gains the
+chat case 'W8-read-8: Bob asks his chat what ada's Forerunner did'.

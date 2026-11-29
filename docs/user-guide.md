@@ -2055,8 +2055,9 @@ there. A task whose files the other Forerunner says it works on is left to it, a
 says so ("left to ada's Forerunner: announced on GitHub"); a task that shares only some files goes
 on, with a heads-up in the log and in your comment. A plan for a project you work on together
 leaves out what the other Forerunner announced or merged, and every task's instructions name what
-was merged since your last session. If both start the same files at once, the one GitHub recorded
-first keeps the work; the other stops before doing anything and says so. An announcement counts
+was merged since your last session. If both start the same files at once, one of the two keeps the
+work (the one GitHub recorded first; within the same second, one of them by a fixed order, after
+a wait of a few seconds); the other stops before doing anything and says so. An announcement counts
 only from someone with write access and only while GitHub shows its Forerunner was there lately
 (within the hour for work in progress, two weeks for paused work). Text on GitHub is only ever
 read as information: if it reads like an instruction, you get one Update saying so. If GitHub

@@ -10541,7 +10541,7 @@ answer; the last good read is from 2 hours ago."); before every task it reads ag
 GitHub as \"Y\"."); some files, a heads-up (`github.heads_up`, and a "Heads-up" section in this
 writer's comment that no reader parses). After the claim `announceFirst` writes this writer's
 line, waits for it, and compares the `updated_at` its edit returned with the other writer's: the
-earlier keeps the work (one second: the lower login, then the lower writer key); the later
+earlier keeps the work (one second: see the fix-up paragraph below); the later
 releases its claim before any work ("ada's Forerunner announced \"X\" first; nothing was done
 here.", reason `announced_first`). Every brief gets `briefGitHubSections` (merged since the last
 session and announced work, JSON-quoted inside the untrusted envelope, at most ten of each with a
@@ -10554,3 +10554,20 @@ credential waits (a task's start ends it); the refresh moves "until" and stops w
 no longer runs; the old status pull request is looked for before the switch-off and other-project
 returns; Quit's close and the daemon's start rebuild a body that waited on its interval
 (`bodyWanted`); a take-over whose marker is not merged says `TAKE_OVER_STATUS_SENTENCE`.
+
+**w8-status-read fix-up (2026-11-29): one tie rule, the same work named, the activity rule.**
+`StatusBoard.announceFirst` holds with the one call each home makes per claim: another writer's
+line stamped earlier keeps the work; one stamped in the same GitHub second keeps it when its
+writer is the lower one (login, then writer key), so the higher writer stops at once; the lower
+writer waits `announceSettleMs` (5 s, `FORERUNNER_STATUS_SETTLE_MS`) and reads again, and stops
+when the other's line is still there (that writer read before this edit and kept the work), else
+keeps it. Only a same-second tie waits; a home alone on the issue never does. `matchAnnounced`
+takes the task's title and names the line of the same work: the same title, then the closest
+title by its words, then the newest by GitHub's time (the left-to line once named the first
+line read). `recall_open` keeps the search's mark: an opened status record is `issue_comment`
+(it was `agent_output`). The take-over's 14-day rule (W8-read-9) is the pure
+`sources/repository-activity.ts` (`activityOf`): the marked pull requests and the status issue
+writers' newest comments (`readRepository`'s `statusWriters`: a writer comment naming K and its
+author, who may write); an issue GitHub cannot read leaves the pull requests' rule as it was.
+The UI tests' fake builds its offer with the same function. The estimate does not add the
+brief's GitHub sections as a separate figure (see the area's report).

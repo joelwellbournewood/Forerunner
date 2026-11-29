@@ -518,3 +518,15 @@ edit GitHub stamped earlier keeps the work, the later stops before any work (D-W
 and every brief see announced and merged work as data inside the data markers, at most ten of
 each (D-W8-39). The take-over's activity rule still reads pull requests only (W8-read-9 not built
 in this area: see its report).
+
+## Amendment, 2026-11-29 (w8-status-read fix-up): the tie, the activity rule
+
+Two announcements GitHub stamps in the same second: each home makes one check per claim; the
+higher writer (login, then writer key) that sees the other's line with its own time stops; the
+lower one waits a few seconds and reads again, and stops only when the other's line is still
+there (the other read first and kept it). Exactly one keeps the work in every order. The
+take-over's 14-day rule (W8-read-9, amendment 3) now reads the status issue: the newest writer
+comment of each author who may write joins the pull requests' times; this install's own login
+never blocks Take it over; an issue that cannot be read leaves the pull requests' rule. The offer
+names the day of the last activity in the existing sentences; the wording "by ada, last active
+21 Nov" stays on the cut line.
