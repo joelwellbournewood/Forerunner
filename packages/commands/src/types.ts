@@ -198,7 +198,13 @@ export interface RepoCommandPort {
     private: boolean;
     humanId: string;
     agentId: string | null;
-  }): Promise<{ fullName: string; htmlUrl: string; files: number }>;
+  }): Promise<{
+    fullName: string;
+    htmlUrl: string;
+    files: number;
+    /** w8-shared-repo (W8-repo-3): how a second person gets in on GitHub, one line; "" none. */
+    secondPerson?: string;
+  }>;
 }
 
 /** The memory the registry writes to: the runtime's `MemoryLoop` behind `memoryCommandPort`. */

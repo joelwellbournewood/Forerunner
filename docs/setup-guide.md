@@ -27,8 +27,9 @@ short:
   newer). macOS is best effort and not covered here.
 - An Anthropic API key or a Claude subscription (`claude setup-token`), for the models.
 - A GitHub account with a fine-grained personal access token for the repositories your agent
-  will work on. It needs **Contents: read and write** and **Pull requests: read and write** on
-  those repositories (details in First run, step 2).
+  will work on. It needs **Contents: read and write**, **Pull requests: read and write** and
+  **Issues: read and write** (for the project's status issue) on those repositories (details in
+  First run, step 2).
 - For tasks that get a full review (risk tier 2 and above): Docker Desktop (Windows, with
   **Linux containers**) or Docker/Podman (Linux), and disk for the sandbox image (a download
   of a gigabyte or more; Settings shows the exact size). Those tasks run their tests and
@@ -107,7 +108,11 @@ document) is not sent and not shown: copy it again in one piece. When the check 
 Anthropic or GitHub it says why: the address was not found (no internet), the connection was
 refused, or a proxy or antivirus that inspects HTTPS stands in between.
 
-1. **Welcome.** Your name and time zone (used for the daily schedule and summaries).
+1. **Welcome.** Your name, your agent's name and your time zone (used for the daily schedule and
+   summaries). The agent's name starts as "<your first name>'s agent" and follows your name until
+   you type one of your own. It appears on GitHub, in its commits and its status comment; you can
+   change it here or later in Settings. Its commits carry your GitHub account's noreply address,
+   never the email you gave the setup.
 2. **Claude.** Choose how you pay for Claude:
    - **API key** (simplest): click **Get an API key**, sign in to the Claude Console, click
      "Create Key", copy it and paste it into the box (or click **Paste**). It starts with
@@ -132,7 +137,7 @@ refused, or a proxy or antivirus that inspects HTTPS stands in between.
    | --- | --- | --- |
    | Contents | Read and write | Clone, create branches, push commits. Without it your agent can only read; the check warns. |
    | Pull requests | Read and write | Open, update and comment on pull requests. |
-   | Issues | Read and write | Comments and the project mirror. |
+   | Issues | Read and write | The project's pinned status issue, where each Forerunner on the project keeps its own comment; also comments and the project mirror. |
    | Commit statuses | Read | CI results reported as commit statuses (read before a merge at autonomy level 3). |
    | Metadata | Read | Set by GitHub automatically. |
 

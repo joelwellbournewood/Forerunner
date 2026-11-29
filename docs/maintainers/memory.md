@@ -553,3 +553,14 @@ in `tests/e2e` once the critic wiring lands; the sketch here is its unit-level s
 - A row whose text fails lint is still served by `recall` (reported in `touchFailures`) and
   only refused when it carries a credential shape (`excluded`); the memory view should list both
   so the human can fix or delete the row.
+
+## w8-shared-repo (wave 8, 2026-11-29): the guide keeps a person's bytes
+
+`applyGuide` and `applyGuideImport` keep every byte of an existing `AGENTS.md` or `CLAUDE.md`
+outside Forerunner's part (their trailing line breaks included) and write the part, or the
+import line, in the file's own line ending (`lineEndingOf`: its most common one); before, both
+normalised the file to LF and a CRLF file showed as wholly changed (W8a-left-21). `scaffoldDocs`
+compares byte for byte, so a second run reports such a file unchanged. `renderGuidePart`'s merge
+line says whose pull requests it means: "- The person who made this project presses Merge in
+Forerunner for the pull requests its Forerunner opens." and "- The Forerunner that made this
+project merges the pull requests it opens itself once its critic accepted them." (W8a-left-32).

@@ -301,6 +301,11 @@ describe("a repository for a project without one (U-037)", () => {
       expect(confirmed.status).toBe("done");
       expect(await hostHas("alice/recipe-box")).toBe(true);
       expect((await rt.store.project.mustGet(id)).repos).toEqual(["alice/recipe-box"]);
+      // w8-shared-repo (W8-repo-3): made in the account; the line says how a second person gets
+      // in on GitHub (before: nothing said it).
+      expect(confirmed.sentence).toBe(
+        "Created the private GitHub repository alice/recipe-box under your GitHub account alice for Recipe Box, pushed its workspace (11 files) as the first commit and linked it to the project. To work on it with someone, add them on GitHub under the repository's Settings, Collaborators.",
+      );
       // A second one for the same project is refused with the reason: it has one now.
       const again = await json(
         await req("/commands/execute", {
@@ -708,6 +713,40 @@ describe("a repository for a project without one (U-037)", () => {
         "withdrawn",
       );
       expect(await messagesText()).not.toMatch(/was not applied|was not created/);
+    },
+    REPO_WORK_MS,
+  );
+
+  it(
+    "w8-shared-repo (W8-repo-3): with an organization named on the card it is made there, and the line says how a second person gets in through the organization",
+    async () => {
+      host.createOrg({ login: "team", members: ["alice"] });
+      const { id } = await projectWithCodeWork("Team Board");
+      const res = await req("/commands/execute", {
+        method: "POST",
+        body: JSON.stringify({
+          commands: [
+            { name: "repo.create", params: { project: id, private: true, owner: "team" } },
+          ],
+          source: "ui",
+          projectId: id,
+          wordsUsed: "Create a repository (project page)",
+        }),
+      });
+      const pending = await json(res);
+      expect(pending.status).toBe("pending");
+      const confirmed = await json(
+        await req(`/commands/${String(pending.pendingId)}/confirm`, {
+          method: "POST",
+          body: JSON.stringify({ answer: "tap" }),
+        }),
+      );
+      expect(confirmed.status).toBe("done");
+      expect(await hostHas("team/team-board")).toBe(true);
+      expect((await rt.store.project.mustGet(id)).repos).toEqual(["team/team-board"]);
+      expect(String(confirmed.sentence)).toMatch(
+        /^Created the private GitHub repository team\/team-board under the organization team for Team Board, pushed its workspace \(\d+ files?\) as the first commit and linked it to the project\. To work on it with someone, give them write access in the organization team on GitHub, or add them under the repository's Settings, Collaborators\.$/,
+      );
     },
     REPO_WORK_MS,
   );

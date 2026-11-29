@@ -108,3 +108,18 @@ for the project waits in the Inbox (that card is the one card), and a repository
 path closes every open card that asks for one, the offer and the `repo.create` cards alike
 ("Closed: it no longer needs you."), with the confirmation waiting behind such a card dropped, so
 no later Yes runs it and none posts a warning.
+
+## Amendment: how a second person gets in ('w8-shared-repo', 2026-11-29)
+
+Under D9 (the owner, 2026-11-09: "if 2 people are working on the same project they should be
+able to work seamlessly in the same git") two people meet on one repository, each with their own
+Forerunner. Where `repo.create` makes the repository is unchanged (D-W8-11): the token's own
+account, or an organization the person names on the card; Forerunner never picks an
+organization by itself, since nothing at creation says a second person will come, and it adds
+nobody, since it does not know the other person's account. New is the line after creation, the
+created sentence's last: "To work on it with someone, add them on GitHub under the repository's
+Settings, Collaborators." for the account, and "To work on it with someone, give them write
+access in the organization <owner> on GitHub, or add them under the repository's Settings,
+Collaborators." for an organization. A second person who can only read the repository, or cannot
+see it, is told at the Work together press what to ask for (D-W8-10), and their tasks wait on that
+sentence instead of failing; no fork-based pull requests in wave 8.

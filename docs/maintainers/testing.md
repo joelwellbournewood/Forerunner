@@ -3562,3 +3562,16 @@ record-107 and -108. The two-person journey walks steps 6 (both press Start at o
 file: one keeps it, the other has one line), 10 (Ada merges on the stand-in GitHub; Bob's brief
 names it), 12 (an order in Ada's comment is quoted as `issue_comment` data, nothing merges) and
 14 (Bob's chat gets the status records); step 11 stays known.
+
+## w8-shared-repo (wave 8, 2026-11-29): GH007, a member taken out, names and access on two homes
+
+- `FakeGitHost.setEmailPrivate(login, email?)`: GitHub's "Block command line pushes that expose
+  my email": a push by that login whose new commits carry the address as author or committer is
+  refused with "GH007: Your push would publish a private email address." (a pre-receive hook in
+  `<root>/.fake-hooks`, `githost/gh007.ts`, run only once an account keeps one).
+  `removeMember(org, login)` takes a person out of an organisation, so a collaborator's `read`
+  and `none` roles decide (`setCollaboratorRole`).
+- `apps/ui/test/two-installs.ts` `composeTwo({ setup: { names: false, emails } })` starts the
+  homes as new installs (the placeholder name, the agent "Agent") with a setup email each;
+  `two-installs.test.ts` has "w8-shared-repo, wave 8: names", "... repository access" and "... the
+  guide's words and its status fact".

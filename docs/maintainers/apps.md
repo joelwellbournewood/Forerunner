@@ -3391,3 +3391,14 @@ in `test/tasks.test.tsx` checks every clause `preparedExplain` gives. The Inbox'
 card body names its decision record and where it is kept (`plannedQuestionsBody`, from the
 daemon); the fake daemon passes `recordPlace` (`recordPlaceOfFake`) and its person cards carry
 `decision_doc`.
+
+## w8-shared-repo (wave 8, 2026-11-29): the profile step names the agent
+
+The setup assistant's Welcome step has "Your agent's name" (`setup-agent-name`), filled with
+"<first name>'s agent" as the person types their name until they type one of their own, with
+the daemon's `agentNameLine` under it (`setup-agent-name-line`); Continue sends `agentName`.
+The fake daemon answers `GET /setup` and `POST /setup/profile` with the principal's name as the
+daemon does, refuses Work together on a repository in `state.repositoryAccess` (`read`, `none`)
+with the access sentences, and names a together project whose join was undone "<name> (left
+this computer)". The two-home harness takes `setup: { names: false, emails }` (a new install's
+names, the setup email), appended.
