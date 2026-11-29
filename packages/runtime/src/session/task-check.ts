@@ -1113,23 +1113,53 @@ export async function fenceTaskChanges(store: StateStore, input: FenceInput): Pr
       case "order": {
         // l4-selftasks-104: an order of a task an earlier add of this set makes is folded into
         // that add (it waits for these too), so the person reads one change for it.
+        // w8-l4-leftovers-chat (L4i-left-39): each wait is checked as an order of a stored task is
+        // (before, a name neither stored nor added, the new task itself or a cancelled task was
+        // dropped or kept without a word, and the kept waits were never checked for a loop with
+        // what the add comes before); a refused order leaves the add as it was.
         const own = pending.get(change.task.trim());
         if (own) {
           const add = changes[own.index];
           if (add?.change.kind === "add") {
-            const extra = change.waitsFor.filter((w) => {
+            const ids: string[] = [];
+            const extra: string[] = [];
+            const extraRefs: { title: string; index: number }[] = [];
+            let bad: string | null = null;
+            for (const w of change.waitsFor) {
               const n = named(w);
-              return typeof n !== "string" && !("pending" in n && n.pending.key === own.key);
-            });
-            add.change.after = [...new Set([...add.change.after, ...extra])];
-            for (const w of extra) {
-              const n = named(w);
-              if (typeof n !== "string" && "pending" in n)
-                add.refs = [
-                  ...(add.refs ?? []),
-                  { title: n.pending.title, index: n.pending.index },
-                ];
+              if (typeof n === "string") bad = n;
+              else if ("pending" in n) {
+                if (n.pending.key === own.key) bad = "a task cannot wait for itself";
+                else {
+                  ids.push(n.pending.key);
+                  extra.push(w.trim());
+                  extraRefs.push({ title: n.pending.title, index: n.pending.index });
+                }
+              } else if (n.row.status === "cancelled") bad = `"${n.row.title}" is cancelled`;
+              else {
+                ids.push(n.row.id);
+                extra.push(n.row.title);
+              }
             }
+            if (bad) {
+              refused.push({ what, reason: bad });
+              continue;
+            }
+            const previous = deps.get(own.key) ?? [];
+            const next = [...new Set([...previous, ...ids])];
+            const reach = waitsOnAll(next);
+            if (reach.has(own.key) || add.taskIds.some((id) => reach.has(id))) {
+              refused.push({
+                what,
+                reason: `"${own.title}" would wait for itself through another task`,
+              });
+              continue;
+            }
+            deps.set(own.key, next);
+            add.change.after = [...new Set([...add.change.after, ...extra])];
+            for (const r of extraRefs)
+              if (!(add.refs ?? []).some((x) => x.index === r.index))
+                add.refs = [...(add.refs ?? []), r];
           }
           continue;
         }
@@ -1210,12 +1240,13 @@ export async function fenceTaskChanges(store: StateStore, input: FenceInput): Pr
       if (text && readsLikeInstruction(text))
         ask("a change the agent wrote reads like an instruction", text);
     newTasks += made;
-    if (change.kind === "add")
-      pending.set(change.title.trim(), {
-        index: changes.length,
-        key: `new:${changes.length}`,
-        title: change.title.trim(),
-      });
+    if (change.kind === "add") {
+      const key = `new:${changes.length}`;
+      pending.set(change.title.trim(), { index: changes.length, key, title: change.title.trim() });
+      // L4i-left-39: what the add comes before waits for it, so a later order's loop check
+      // sees the way through the new task.
+      for (const id of taskIds) deps.set(id, [...(deps.get(id) ?? []), key]);
+    }
     changes.push({
       change: kept,
       taskIds,
