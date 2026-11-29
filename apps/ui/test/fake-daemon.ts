@@ -1057,6 +1057,17 @@ function repositoryOf(
   return { fullName: first, url: `https://github.com/${first}` };
 }
 
+/**
+ * fixup-w8-l4-leftovers-chat (W8a-left-24), as the daemon's `recordPlaceOf`: what a project is
+ * linked to, for the record sentence of a person-questions card: an absolute path is a folder
+ * the person linked, anything else in `repos[0]` a repository; null for none.
+ */
+function recordPlaceOfFake(repos: readonly string[] | undefined): "repository" | "folder" | null {
+  const first = repos?.[0]?.trim() ?? "";
+  if (!first) return null;
+  return /^(\/|[A-Za-z]:[\\/]|\\\\)/.test(first) ? "folder" : "repository";
+}
+
 /** The stand-in's scripted session lines that stand for what a person follows (design §3.7). */
 const SCRIPTED_PERSON_TYPES = new Set([
   "task.claimed",
@@ -1838,6 +1849,16 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         // L-20 (polish-words): the plan card says the docs pull request while Approve works.
         ...(repositoryOf(state.projects.find((p) => p.id === r.projectId)?.repos ?? [])
           ? { projectRepository: true }
+          : {}),
+        // fixup-w8-l4-leftovers-chat (W8a-left-11, -24), as the daemon's `recordPlaceOf`: a
+        // person-questions card's body says its decision record is kept in the app, not in the
+        // repository (or the folder you linked), for a project linked to one.
+        ...(recordPlaceOfFake(state.projects.find((p) => p.id === r.projectId)?.repos)
+          ? {
+              recordPlace: recordPlaceOfFake(
+                state.projects.find((p) => p.id === r.projectId)?.repos,
+              ),
+            }
           : {}),
         // W15-56: as the daemon's `taskHeldWork`, an open budget card's task holds work only
         // when its run wrote some (a test adds it to `taskMeta.heldWork`).
@@ -3188,6 +3209,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           source: "planned",
           on_answer: "done",
           context: null,
+          // As the daemon (W8-guide-3): the record its answers go to, named by the day.
+          decision_doc: `docs/decisions/${new Date().toISOString().slice(0, 10)}-project-decisions.md`,
           applied_at: null,
         },
         status: "open",

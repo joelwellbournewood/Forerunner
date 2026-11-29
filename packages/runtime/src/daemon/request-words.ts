@@ -13,6 +13,7 @@ import {
   preparedClause,
   preparedExplain,
 } from "../session/prepared-work.ts";
+import { plannedQuestionsBody, type RecordPlace } from "../session/record-words.ts";
 import {
   ANSWER_CARD_KEYS,
   blockedFindingsAnswer,
@@ -181,6 +182,13 @@ export interface RequestWordsContext {
   stopped?: boolean;
   /** The person's quiet hours hold a start they did not press now (S-1). */
   quiet?: boolean;
+  /**
+   * fixup-w8-l4-leftovers-chat (W8a-left-11, -24): what the card's project is linked to, read
+   * when the card is shown (`recordPlaceOf`): a person-questions card's body says where its
+   * decision record is kept (in the app on this computer, not in the repository or the folder
+   * you linked). Absent: a project with its own folder, where the record is in that folder.
+   */
+  recordPlace?: RecordPlace | null;
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -565,7 +573,9 @@ function questionsCard(card: JsonObject, ctx: RequestWordsContext): RequestWords
   const body =
     [
       planned
-        ? "No specialist works on it: your answers are written to the project's decision record and the task is done."
+        ? // W8a-left-11 (fixup-w8-l4-leftovers-chat): the record's file, as the card filed it
+          // (`decision_doc`), and where it is kept; before, the card named neither.
+          plannedQuestionsBody(str(card.decision_doc), ctx.recordPlace)
         : context
           ? `The specialist said: "${cutWords(context.replace(/"/g, "'"), 160)}"`
           : "The specialist needs your answers before it can go on.",

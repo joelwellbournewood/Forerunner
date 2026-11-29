@@ -31937,3 +31937,114 @@ describe("w8-l4-leftovers-chat, wave 8: one wording for a stop at an outer limit
     }
   }, 60_000);
 });
+
+describe("w8-l4-leftovers-chat, wave 8: the record a question card names, on the card the person reads (W8a-left-11, W8a-left-24)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  async function open(dir: string) {
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: dir },
+      dirs: appDirs({ env: { FORERUNNER_HOME: dir } }),
+      config: null,
+      clock: new SystemClock(),
+      stateUrl: `sqlite:${join(dir, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: createRolePlayer(
+        benchOptionsFromEnv(
+          { FORERUNNER_BENCH_DELAY_MS: "0" },
+          new ModelCallLog({ file: join(dir, "model-calls.jsonl") }),
+        ),
+      ),
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    const { app, token } = createDaemonApp(rt);
+    const client = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    return { rt, client };
+  }
+
+  it("GET /inbox: a person task's card body names its decision record and, on a repository project, that it is kept in the app on this computer, not in the repository; the same after a restart; the answers open from Decisions", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "fr-ui-real-w8c-record-"));
+    homes.push(dir);
+    let a = await open(dir);
+    let projectId = "";
+    let taskId = "";
+    let record = "";
+    let body = "";
+    const question = "Which domain should the site use?";
+    try {
+      const me = await a.client.me();
+      projectId = (
+        await a.rt.store.project.insert({
+          name: "Club site",
+          goal: "A site for the club",
+          autonomy_level: 2,
+          repos: ["ada/club-site"],
+          settings: { members: [a.rt.agent.id] },
+        })
+      ).id;
+      taskId = (
+        await a.rt.store.task.insert({
+          project_id: projectId,
+          title: "Choose the domain",
+          outcome: "decided",
+          acceptance_criteria: [question],
+          risk_tier: 1,
+          status: "ready",
+          priority: 5,
+          specialist: "person",
+          reason: "planned by the intake",
+          author_agent: a.rt.agent.id,
+        } as never)
+      ).id;
+      await a.rt.syncApprovals();
+      const card = (await a.client.inbox(me.id)).requests.find(
+        (r) => r.taskId === taskId && r.status === "open",
+      );
+      record = String((card?.changeCard as { decision_doc?: unknown } | null)?.decision_doc);
+      expect(record).toMatch(/^docs\/decisions\/\d{4}-\d{2}-\d{2}-project-decisions\.md$/);
+      expect(card?.title).toBe('"Choose the domain" needs your answers');
+      // Before: 'No specialist works on it: your answers are written to the project's decision
+      // record and the task is done.' (no file, no place).
+      body = `No specialist works on it: your answers are written to the project's decision record (${record}), kept in the app on this computer, not in the repository, and the task is done.`;
+      expect(card?.body).toBe(body);
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+    a = await open(dir);
+    try {
+      const me = await a.client.me();
+      const card = (await a.client.inbox(me.id)).requests.find(
+        (r) => r.taskId === taskId && r.status === "open",
+      );
+      expect(card?.body).toBe(body);
+      await a.client.answerRequest(card?.id ?? "", {
+        version: card?.version ?? 0,
+        answer: { answers: [{ question, answer: "club-site.example" }] },
+      });
+      // Where the card said: in the app. The Overview's Decisions lists the record, and Docs
+      // opens it with the answer.
+      const decisions = await a.client.decisions(projectId);
+      expect(decisions.filter((d) => d.kind === "record").map((d) => d.path)).toEqual([record]);
+      expect((await a.client.doc(projectId, record)).content).toContain("club-site.example");
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  }, 60_000);
+});

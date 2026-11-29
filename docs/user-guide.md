@@ -2057,7 +2057,11 @@ Tasks tab.
 - A note you type with Try again or Continue in the Inbox is kept as yours.
 - When chat adds a task in words you did not say, its question quotes what the task is to do and
   when it is done, so your Yes covers those words.
-- A question card for a repository project says the answers are written to the decision record
-  in this computer's copy of the repository.
+- A question card for a task of yours names the decision record your answers are written to
+  ("docs/decisions/2026-11-29-project-decisions.md"). On a project linked to a repository or to
+  a folder of yours, it also says the record is kept in the app on this computer, not in the
+  repository or the folder you linked: Files shows this computer's copy of the repository (or
+  your folder), which does not hold it. Decisions on the Overview lists it beside the
+  repository's own records, and it opens in Docs.
 - On the Tasks tab, Make ready and Resume say what happens now: the running session takes the
   task if it fits, or your next Start runs it.

@@ -10523,11 +10523,28 @@ parser `parseWriterComment`, which w8-status-read's reader uses).
   The Agent SDK driver calls it (with Claude Code's own Bash, the opt-in host commands, the rest
   of the toolchain passes too) and so does the subscription driver (`provider/claude-code.ts`).
   `sandbox/process.ts` keeps scrubEnv alone: a project's checks still see JAVA_HOME.
-- **The record a person-questions card names (W8a-left-11, -24, `session/person-questions.ts`).**
-  `recordWords(record, repository)` sets both forms of the card's record sentence; a repository
-  project's card says the record is "in this computer's copy of the repository". The executor's
-  person-task path files the card with `LoopTaskExecutorDeps.decisionRecord` (compose wires
-  `decisionRecordForProject` on the project's workspace), as the approvals sync does.
+- **The record a person-questions card names (W8a-left-11, -24, `session/record-words.ts`).**
+  The answers are always written to the record in the project's workspace
+  (`writeAnswersToDecisionDoc` on `projectWorkspaceDir`), whatever the project is linked to. The
+  words are in `session/record-words.ts` (no Node, read by the daemon and the UI's stand-in):
+  `recordWhere(record, place)`, `recordWords` (the card's stored `why`, which the phone's Inbox
+  and the chat's open-card facts read) and `plannedQuestionsBody` (the desktop card's body for
+  the person's own task, `daemon/request-words.ts` questionsCard, from `change_card.decision_doc`
+  and `RequestWordsContext.recordPlace`). `recordPlaceOf(project)` (`person-questions.ts`) is
+  "repository" for a project on a repository, "folder" for one linked to a folder, null for one
+  with its own folder; a linked project's card says the record is "kept in the app on this
+  computer, not in the repository" (or "not in the folder you linked"), since Files shows the
+  copy or the folder, which does not hold it. `filePersonQuestions` reads the place from the
+  task's project when the caller gives none, so the sync, the executor's person-task path, the
+  specialist's `ask_person` and the critic say the same; `views.ts` requestContexts passes the
+  place for the body when the card is shown. The executor's person-task path files the card with
+  `LoopTaskExecutorDeps.decisionRecord` (compose wires `decisionRecordForProject` on the
+  project's workspace), as the approvals sync does. fixup-w8-l4-leftovers-chat: before, the body
+  named neither file nor place, and the repository form of the `why` said "in this computer's copy
+  of the repository", a folder that does not hold the record. `daemon/decision-views.ts`
+  decisionRecords now lists the records of every docs root (the first root winning on a name,
+  as the Docs route opens them), so the Overview's Decisions shows the app's record beside a
+  repository copy's own records; before, only the first root that had docs/decisions was read.
 - **One wording for an outer-limit stop (W8b-left-10, -22).** `reviewStopWords(task, stop,
   limitPassed)` (`daemon/task-display.ts`) reads the session's `outerLimitPassedOfHandoff`: 'the
   session stopped at the project's budget' once the spend reached it. `retitleOpenBudgetCards`

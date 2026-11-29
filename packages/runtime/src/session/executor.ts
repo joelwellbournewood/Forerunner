@@ -386,10 +386,10 @@ export interface LoopTaskExecutorDeps {
   clock: Clock;
   /**
    * W8a-left-11: the decision record a person task's card names (`decisionRecordForProject` on
-   * the project's workspace, as the approvals sync passes it) and whether the project is on a
-   * repository (W8a-left-24). Absent: the card names the decisions folder.
+   * the project's workspace, as the approvals sync passes it); `filePersonQuestions` reads where
+   * it is kept from the project (W8a-left-24). Absent: the card names the decisions folder.
    */
-  decisionRecord?: (projectId: string) => Promise<{ record: string; repository: boolean }>;
+  decisionRecord?: (projectId: string) => Promise<string>;
   tokens: TokenIssuer;
   driver: LoopAgentDriver;
   provider: ModelProvider;
@@ -939,7 +939,7 @@ export class LoopTaskExecutor implements TaskExecutor {
         agentId: session.agent_id,
         sessionId: session.id,
         source: "planned",
-        ...(record ? { decisionRecord: record.record, repository: record.repository } : {}),
+        ...(record ? { decisionRecord: record } : {}),
       });
       return {
         outcome: "needs_human",
