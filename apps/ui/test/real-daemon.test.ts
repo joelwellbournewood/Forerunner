@@ -56,7 +56,9 @@ import { GitHubHost } from "../../../packages/capabilities/src/githost/github.ts
 import { MemoryGitHost } from "../../../packages/capabilities/src/githost/memory.ts";
 import {
   renderWriterComment,
+  STATUS_NOT_YET_SENTENCE,
   statusIssueMarker,
+  TAKE_OVER_STATUS_SENTENCE,
 } from "../../../packages/runtime/src/loop/status-board-words.ts";
 import { forerunnerMarker } from "../../../packages/capabilities/src/githost/pr-executor.ts";
 import { ZERO_REFUSED } from "../../../packages/commands/src/commands/budget.ts";
@@ -31729,6 +31731,85 @@ describe("w8-status-read, wave 8: the take-over's activity reads the status issu
         host.listIssues = listIssues;
       }
       expect(await client.projects()).toHaveLength(before);
+    } finally {
+      await rt.close();
+      removeHomes([work]);
+    }
+  }, 120_000);
+});
+
+/**
+ * w8-status-read, wave 8 (W8b-left-8): a project that took the repository over writes no status
+ * issue until its own marker is on the default branch (W8-write-9), and Settings and the Docs tab
+ * say so in its own sentence, not the other project's "Work together" advice.
+ */
+describe("w8-status-read, wave 8: a take-over's status before its marker is merged (W8b-left-8)", () => {
+  const KITE_ID = "01a1a000-0000-7000-8000-00000000c1ab";
+  const daysAgo = (n: number) =>
+    new Date(Date.parse("2026-03-05T08:00:00Z") - n * 24 * 3600_000).toISOString();
+
+  it("Take it over on o/kite, whose marker still names Kite club: Settings' Status issue row and the Docs tab's Status row say the take-over's sentence, also after the daemon starts again; nothing is written on GitHub for the status", async () => {
+    const host = new MemoryGitHost("alice");
+    const repo = { owner: "o", name: "kite" };
+    await host.createRepo({ ...repo, private: true });
+    await host.putFile(repo, {
+      path: ".forerunner/project.json",
+      content: `${JSON.stringify({ schema: 1, project: KITE_ID, name: "Kite club" }, null, 2)}\n`,
+      message: "marker",
+      branch: "main",
+    });
+    await host.openPullRequestAs(repo, "bob", {
+      title: "Write the page",
+      body: `Work.\n\n<!-- forerunner:pr project=${KITE_ID} task=t1 -->`,
+      head: "fr/page",
+      updatedAt: daysAgo(20),
+    });
+    const work = mkdtempSync(join(tmpdir(), "fr-ui-real-takeover-status-"));
+    const home = join(work, "home");
+    mkdirSync(home, { recursive: true });
+    const env = { FORERUNNER_HOME: home };
+    const compose = () =>
+      composeWithRolePlayer(
+        {},
+        {
+          gitHost: host,
+          tryIt: false,
+          env,
+          dirs: appDirs({ env }),
+          stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+        },
+      );
+    let { rt, client } = await compose();
+    try {
+      const made = await client.createProject({
+        name: "Kite here",
+        goal: "Kites",
+        repos: ["o/kite"],
+        switch: true,
+        takeOver: { projects: [KITE_ID] },
+      });
+      const statusRow = async () =>
+        (await client.settings()).find(
+          (s) => s.key === "project.status_issue" && s.scopeId === made.id,
+        );
+      const docsRow = async () =>
+        (await client.docs(made.id)).find((d) => d.path === "docs/status.md");
+      expect((await statusRow())?.description).toContain(STATUS_NOT_YET_SENTENCE);
+      // The first status write (a session's end) reads the default branch's marker: still the
+      // other project's, because the take-over's docs pull request is not merged.
+      rt.statusBoard.sessionEnded(made.id, { endedAt: daysAgo(0), done: [], next: [] });
+      await rt.statusBoard.settled();
+      const check = async () => {
+        expect((await statusRow())?.description).toContain(TAKE_OVER_STATUS_SENTENCE);
+        expect((await statusRow())?.description).not.toContain("Work together");
+        expect((await docsRow())?.note).toBe(TAKE_OVER_STATUS_SENTENCE);
+      };
+      await check();
+      // No status issue and no comment on the repository.
+      expect(host.writesBy("alice").filter((w) => /Issue/.test(w.op))).toEqual([]);
+      await rt.close();
+      ({ rt, client } = await compose());
+      await check();
     } finally {
       await rt.close();
       removeHomes([work]);

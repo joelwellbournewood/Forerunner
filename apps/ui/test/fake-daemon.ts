@@ -114,9 +114,12 @@ import {
 } from "@forerunner/runtime/daemon/pull-request-close-words";
 import { reviewPartUsdMicro } from "@forerunner/runtime/estimates/model";
 import {
+  docsStatusNote,
   STATUS_ISSUE_EFFECT,
   STATUS_NOT_YET_SENTENCE,
+  type StatusPlace,
   statusIssueRowWords,
+  statusPlaceSentence,
   statusSwitchedOffSentence,
 } from "@forerunner/runtime/loop/status-board-words";
 import { draftingPlanSentence, openPlanSentence } from "@forerunner/runtime/session/intake-words";
@@ -1600,6 +1603,22 @@ export function elsewhereFromRead(read: RepositoryRead, nowMs: number): Elsewher
     otherAccount,
     canWorkTogether: ids.length === 1,
     canTakeOver: !otherAccount,
+  };
+}
+
+/**
+ * w8-status-read (W8b-left-8): the Settings sentence and the Docs note of a status place, in the
+ * daemon's own words (`statusPlaceSentence`, `docsStatusNote`), for `state.statusIssue[id]`.
+ */
+export function statusIssueOfPlace(
+  place: StatusPlace,
+  lastClock: string | null = null,
+  isPublic: boolean | null = null,
+): { sentence: string | null; docsNote: string | null; public: boolean | null } {
+  return {
+    sentence: statusPlaceSentence(place, lastClock),
+    docsNote: docsStatusNote(place, lastClock),
+    public: isPublic,
   };
 }
 
