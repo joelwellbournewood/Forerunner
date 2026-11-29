@@ -12,6 +12,7 @@ import {
   joinUndoMerging,
   joinUndoneSentence,
   joinUndoRunning,
+  TOGETHER_LEFT_LABEL,
   TOGETHER_ONE_PROJECT,
   togetherJoinAsk,
   togetherJoinedSentence,
@@ -206,9 +207,9 @@ interface RevivedBefore {
   settings: JsonObject;
 }
 
-async function freedName(store: StateStore, name: string): Promise<string> {
+async function freedName(store: StateStore, name: string, label = "removed"): Promise<string> {
   for (let n = 1; ; n++) {
-    const candidate = n === 1 ? `${name} (removed)` : `${name} (removed ${n})`;
+    const candidate = n === 1 ? `${name} (${label})` : `${name} (${label} ${n})`;
     if (!(await store.project.byName(candidate))) return candidate;
   }
 }
@@ -732,7 +733,8 @@ export const projectJoin: CommandDef<ProjectJoinParams> = {
           await tx.project.update(keep.id, keep.version, {
             status: "archived",
             active: false,
-            name: await freedName(tx, keep.name),
+            // W8b-left-26: it left this computer; it was not removed (on GitHub it stays).
+            name: await freedName(tx, keep.name, TOGETHER_LEFT_LABEL),
             settings: { ...settings, [REMOVED_NAME_KEY]: keep.name },
             ...author,
           });
@@ -747,6 +749,9 @@ export const projectJoin: CommandDef<ProjectJoinParams> = {
       return togetherUndoneSentence(
         names[0],
         typeof a.oldStatusPr === "number" ? a.oldStatusPr : null,
+        typeof asObject(a.keep ?? null).name === "string"
+          ? String(asObject(a.keep ?? null).name)
+          : null,
       );
     return joinUndoneSentence(names);
   },

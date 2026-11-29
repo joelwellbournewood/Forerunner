@@ -1901,6 +1901,12 @@ export const DOC_CONTENTS: Record<string, DocContentView> = {
     content: "# Architecture\n\nStatic site; search index built at deploy time.\n",
     updatedAt: "2026-10-05T20:00:00.000Z",
   },
+  // w8-shared-repo (W8c-left-14): the decision record the Overview's link opens in Docs.
+  "docs/decisions/0001-static-search.md": {
+    path: "docs/decisions/0001-static-search.md",
+    content: "# 0001 Static search index\n\nUse a static search index built at deploy time.\n",
+    updatedAt: "2026-10-17T08:00:00.000Z",
+  },
 };
 
 /**

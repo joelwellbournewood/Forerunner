@@ -166,7 +166,13 @@ export const repoCreate: CommandDef<RepoCreateParams> = {
     return {
       before: { repos: project.repos },
       after: { repo: created.fullName, url: created.htmlUrl, files: created.files },
-      sentence: sentenceOf({ ...preview, fullName: created.fullName }, created.files),
+      // w8-shared-repo (W8-repo-3): with the line of how a second person gets in on GitHub.
+      sentence: [
+        sentenceOf({ ...preview, fullName: created.fullName }, created.files),
+        created.secondPerson,
+      ]
+        .filter(Boolean)
+        .join(" "),
       projectId: project.id,
       reversible: false,
     };

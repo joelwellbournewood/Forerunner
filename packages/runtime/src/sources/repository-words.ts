@@ -310,6 +310,34 @@ export function configuredWebHost(hosts: readonly string[]): string {
 export const TOGETHER_UNREADABLE =
   "GitHub did not answer, so the project cannot be checked. Try again.";
 
+/**
+ * w8-shared-repo (W8-repo-1, D-W8-10): what this install's GitHub account may do on a repository
+ * (`repositoryAccessOf`): `write` pushes, `read` sees it and cannot push, `none` cannot see it,
+ * `unknown` when GitHub did not say.
+ */
+export type RepositoryAccess = "write" | "read" | "none" | "unknown";
+
+/** D-W8-10 (exact text): a repository this account can read and not push to. */
+export function readOnlyAccessSentence(locator: string): string {
+  return `You can read ${locator} but not push to it. Ask its owner to add you on GitHub.`;
+}
+
+/** D-W8-10 (exact text): a repository this account's token cannot see. */
+export function noAccessSentence(locator: string): string {
+  return `Your GitHub key cannot see ${locator}. Ask its owner to add you, then check the key's repositories in Settings.`;
+}
+
+/**
+ * D-W8-10: the one sentence of what to ask for, by the access; null when this install may push
+ * or GitHub did not say (the press and the task then go on as before, and GitHub's own answer
+ * at the push decides).
+ */
+export function accessSentence(locator: string, access: RepositoryAccess): string | null {
+  if (access === "read") return readOnlyAccessSentence(locator);
+  if (access === "none") return noAccessSentence(locator);
+  return null;
+}
+
 /** OR-15: Work together on a folder. */
 export function togetherFolderSentence(locator: string | null): string {
   return locator
@@ -352,7 +380,11 @@ export type LinkRefusalCause =
   | "repository_used_elsewhere"
   | "other_host"
   | "together_refused"
-  | "github_unreadable";
+  | "github_unreadable"
+  /** w8-shared-repo (W8-repo-1): this account can read the repository and not push to it. */
+  | "github_read_only"
+  /** w8-shared-repo (W8-repo-1): this account's token cannot see the repository. */
+  | "github_no_access";
 
 /** The offer's facts the refusal carries (the person never sees an id; the buttons use them). */
 export interface LinkRefusalDetails {
@@ -379,7 +411,9 @@ export function isLinkRefusalCause(cause: unknown): cause is LinkRefusalCause {
     cause === "repository_used_elsewhere" ||
     cause === "other_host" ||
     cause === "together_refused" ||
-    cause === "github_unreadable"
+    cause === "github_unreadable" ||
+    cause === "github_read_only" ||
+    cause === "github_no_access"
   );
 }
 
@@ -463,10 +497,12 @@ export type TakeOverRetryFailure = "blocked" | "branches" | "refused" | "unreach
  */
 export function takeOverRetryFailedSentence(locator: string, why: TakeOverRetryFailure): string {
   switch (why) {
+    // W8a-left-12: the other pull request or branch is not this project's (another person's or
+    // another Forerunner's work): the person asks whoever opened it, never closes or deletes it.
     case "blocked":
-      return `The docs pull request still could not be opened: another docs pull request is open on ${locator}; close it on GitHub, then try again.`;
+      return `The docs pull request still could not be opened: the docs pull request open on its branch on ${locator} is not this project's. Ask whoever opened it, then try again.`;
     case "branches":
-      return `The docs pull request still could not be opened: its branches on ${locator} hold another project's docs; delete fr/docs-scaffold on GitHub, then try again.`;
+      return `The docs pull request still could not be opened: every branch it can use on ${locator} holds docs that are not this project's. Ask whoever opened them, then try again.`;
     case "unreachable":
       return "The docs pull request still could not be opened: GitHub did not answer. Try again in a moment.";
     case "refused":

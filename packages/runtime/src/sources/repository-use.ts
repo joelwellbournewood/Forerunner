@@ -14,9 +14,11 @@ import { scanForInjection } from "../injection/scan.ts";
 import { parseWriterComment, readStatusIssueKey } from "../loop/status-board-words.ts";
 import { DEFAULT_REPO_HOSTS, parseRepoLocator, type RepoLocator, repoKey } from "./locators.ts";
 import { INSTALL_MARKER_FILE, parseInstallMarker } from "./marker.ts";
+import { repositoryAccessOf } from "./repository-access.ts";
 import { activityOf } from "./repository-activity.ts";
 import {
   ACTIVE_ELSEWHERE_DAYS,
+  accessSentence,
   alreadyHereSentence,
   alsoElsewhereSentence,
   CHAT_TOGETHER_HINT,
@@ -833,6 +835,11 @@ export interface TogetherJoinFacts {
   revive: ProjectRow | null;
   /** The name is repository text: data for chat (ADR 0114). */
   untrusted: { source: "repo_file"; origin: string };
+  /**
+   * w8-shared-repo (W8b-left-25): the default branch's marker names the repository's project, so
+   * the project here writes no status issue on it (D-W8-45) and the dialog names none for it.
+   */
+  markerIsTheirs?: boolean;
 }
 
 /** What a creation may go on with once the link is checked. */
@@ -1055,6 +1062,10 @@ export class RepositoryUse {
     };
     const locator = repoLink.repo.locator;
     const host = await this.host();
+    // w8-shared-repo (W8-repo-1, D-W8-10): Work together with a repository this account cannot
+    // push to (or cannot see) says in one sentence what to ask for, before anything is made;
+    // before, the first failure was git's or GitHub's own words, or "GitHub did not answer".
+    if (opts.together && host) await this.refuseWithoutPush(host, ref, locator);
     let read: RepositoryRead | null = null;
     if (host) {
       try {
@@ -1127,6 +1138,41 @@ export class RepositoryUse {
         throw await this.elsewhereRefusal(locator, e, opts);
       }
     }
+  }
+
+  /**
+   * w8-shared-repo (W8-repo-1, D-W8-10): a refusal in one sentence when this account can read the
+   * repository and not push to it, or cannot see it; nothing when it may push or GitHub did not
+   * say (the press then goes on as before: its own read decides).
+   */
+  private async refuseWithoutPush(host: GitHost, ref: RepoRef, locator: string): Promise<void> {
+    const access = await within(
+      repositoryAccessOf(host, ref),
+      this.deps.readWaitMs ?? READ_WAIT_MS,
+    ).catch(() => "unknown" as const);
+    const sentence = accessSentence(locator, access);
+    if (sentence)
+      throw linkRefusal(sentence, {
+        cause: access === "read" ? "github_read_only" : "github_no_access",
+      });
+  }
+
+  /**
+   * w8-shared-repo (W8-repo-1, D-W8-10): before a task's clone or push, the one sentence of what
+   * this install's account must ask for on the project's GitHub repository (it can only read it,
+   * or cannot see it), or null: it may push, the project has no GitHub repository, there is no
+   * GitHub to ask, or GitHub did not say. The task waits on it instead of failing.
+   */
+  async accessHold(project: Pick<ProjectRow, "repos">): Promise<string | null> {
+    const repo = this.repositoryOf(project);
+    if (!repo) return null;
+    const host = await this.host();
+    if (!host) return null;
+    const access = await within(
+      repositoryAccessOf(host, repo.ref),
+      this.deps.readWaitMs ?? READ_WAIT_MS,
+    ).catch(() => "unknown" as const);
+    return accessSentence(repo.locator, access);
   }
 
   /** The project's GitHub repository, as the index keys it; null for a folder or none. */
@@ -1322,6 +1368,8 @@ export class RepositoryUse {
     const repo = this.repositoryOf(project);
     if (!repo) throw linkRefusal(togetherFolderSentence(null), { cause: "together_refused" });
     const host = await this.host();
+    // w8-shared-repo (W8-repo-1): the Overview's Work together press, as New project's.
+    if (host) await this.refuseWithoutPush(host, repo.ref, repo.locator);
     let read: RepositoryRead | null = null;
     if (host) read = await this.readRepo(host, repo.ref).catch(() => null);
     if (!read) throw linkRefusal(TOGETHER_UNREADABLE, { cause: "github_unreadable" });
@@ -1373,6 +1421,7 @@ export class RepositoryUse {
           locator: repo.locator,
           revive: row,
           untrusted,
+          markerIsTheirs: read.marker?.project === row.id,
         };
       }
       case "elsewhere": {
@@ -1390,6 +1439,7 @@ export class RepositoryUse {
           locator: repo.locator,
           revive: null,
           untrusted,
+          markerIsTheirs: read.marker?.project === id,
         };
       }
     }

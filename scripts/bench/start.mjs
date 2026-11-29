@@ -3,7 +3,7 @@
 //   node scripts/bench/start.mjs --name <n> --daemon-port <p> --ui-port <u>
 //        [--provider bench|fake|bench-live|bench-api|none] [--api-key refused|limited|ok] [--subscription] [--home <dir>] [--fresh] [--env KEY=VAL ...]
 //        [--githost <port> [--users ada,bob[,carol]] [--org team] [--members ada,bob]
-//                          [--collaborators carol=write|read|none] [--githost-in-setup]]
+//                          [--collaborators carol=admin|write|read|none] [--githost-in-setup]]
 //        [--githost-shared <bench>] [--githost-user <login>]
 // Two people (w8-two-homes): the first bench starts the stand-in with users and an
 // organisation, the second uses it (--githost-shared) with its own login (--githost-user);

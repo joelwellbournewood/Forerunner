@@ -139,6 +139,18 @@ export interface RepoCreatorDeps {
 const NO_TOKEN =
   "Creating a repository uses your GitHub token, and none is set: add one in the setup assistant (the GitHub step), then try again.";
 
+/**
+ * w8-shared-repo (W8-repo-3, D-W8-11): the line after "Create the repository" that says how a
+ * second person gets in on GitHub (exact text per case). Forerunner adds nobody itself: it does
+ * not know the other person's account, and where it creates is unchanged (the token's own
+ * account, or the organization named on the card).
+ */
+export function secondPersonLine(accountKind: "account" | "organization", owner: string): string {
+  return accountKind === "organization"
+    ? `To work on it with someone, give them write access in the organization ${owner} on GitHub, or add them under the repository's Settings, Collaborators.`
+    : "To work on it with someone, add them on GitHub under the repository's Settings, Collaborators.";
+}
+
 export class RepoCreator implements RepoCommandPort {
   private readonly logger = log("repo-create");
   private readonly linkedListeners = new Set<(projectId: string) => Promise<unknown>>();
@@ -188,7 +200,7 @@ export class RepoCreator implements RepoCommandPort {
     private: boolean;
     humanId: string;
     agentId: string | null;
-  }): Promise<{ fullName: string; htmlUrl: string; files: number }> {
+  }): Promise<{ fullName: string; htmlUrl: string; files: number; secondPerson: string }> {
     const { store } = this.deps;
     const preview = await this.preview(req);
     const project = await store.project.mustGet(req.projectId);
@@ -240,7 +252,12 @@ export class RepoCreator implements RepoCommandPort {
       repo: info.fullName,
       files,
     });
-    return { fullName: info.fullName, htmlUrl: info.htmlUrl, files };
+    return {
+      fullName: info.fullName,
+      htmlUrl: info.htmlUrl,
+      files,
+      secondPerson: secondPersonLine(preview.accountKind, preview.owner),
+    };
   }
 
   /**

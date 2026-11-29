@@ -1925,3 +1925,142 @@ describe("w8-status-write, wave 8: the stand-in's repository-wide comment list a
     expect(role.json.role_name).toBe("write");
   });
 });
+
+describe("w8-shared-repo, wave 8: GitHub's email privacy check (GH007) and a collaborator's access", () => {
+  it.skipIf(backend ? false : "git http-backend not found next to git --exec-path")(
+    "a push whose commit carries an address bob keeps private is refused in GitHub's words and lands nothing; the same work with his noreply address goes through; ada's pushes are not checked",
+    async () => {
+      const root = await mkdtemp(join(tmpdir(), "fr-githost-gh007-"));
+      const work = await mkdtemp(join(tmpdir(), "fr-githost-gh007-work-"));
+      const host = await FakeGitHost.start({ rootDir: root });
+      try {
+        host.createUser({ login: "ada" });
+        host.createUser({ login: "bob", email: "bob@example.com" });
+        host.createOrg({ login: "team", members: ["ada", "bob"] });
+        await host.createRepo({
+          owner: "team",
+          name: "shared",
+          private: true,
+          initialFiles: { "README.md": "# shared\n" },
+        });
+        const bob = host.createToken({ owner: "bob", kind: "classic", scopes: ["repo"] });
+        host.setEmailPrivate("bob");
+        const clone = join(work, "bob");
+        await gitIn(work, "clone", "--quiet", host.cloneUrl("team/shared", bob.token), clone);
+        const commitAs = async (email: string, file: string) => {
+          await writeFile(join(clone, file), `${file}\n`);
+          await gitIn(clone, "add", file);
+          await run(
+            [
+              "git",
+              "-c",
+              "user.name=Bob's agent (Forerunner)",
+              "-c",
+              `user.email=${email}`,
+              "commit",
+              "--quiet",
+              "-m",
+              `Add ${file}`,
+            ],
+            { cwd: clone, env: { ...process.env, ...gitEnv } },
+          );
+        };
+        await gitIn(clone, "checkout", "--quiet", "-b", "fr/about");
+        await commitAs("bob@example.com", "about.md");
+        const refused = await run(["git", ...gitUser, "push", "origin", "fr/about"], {
+          cwd: clone,
+          env: { ...process.env, ...gitEnv },
+          allowFailure: true,
+        });
+        expect(refused.code).not.toBe(0);
+        expect(refused.stderr).toContain(
+          "remote: error: GH007: Your push would publish a private email address.",
+        );
+        await host.settle();
+        const shared = host.store.repo("team", "shared");
+        expect((await shared?.git.branches())?.map((b) => b.name)).toEqual(["main"]);
+
+        // The same work committed with his noreply address goes through.
+        const bobId = host.store.user("bob")?.id;
+        await gitIn(clone, "reset", "--quiet", "--hard", "origin/main");
+        await commitAs(`${bobId}+bob@users.noreply.github.com`, "about.md");
+        await gitIn(clone, "push", "--quiet", "origin", "fr/about");
+        await host.settle();
+        expect((await shared?.git.branches())?.map((b) => b.name).sort()).toEqual([
+          "fr/about",
+          "main",
+        ]);
+      } finally {
+        await host.stop();
+        await rm(root, { recursive: true, force: true });
+        await rm(work, { recursive: true, force: true });
+      }
+    },
+  );
+});
+
+describe("w8-shared-repo, wave 8: a repository invitation the invitee accepts (W8-repo-4)", () => {
+  it("ada invites bob to her private repository with push: until he accepts he cannot see it; once he accepts he pushes; a non-admin cannot invite; a declined invitation gives nothing", async () => {
+    const root = await mkdtemp(join(tmpdir(), "fr-githost-invite-"));
+    const host = await FakeGitHost.start({ rootDir: root });
+    try {
+      host.createUser({ login: "ada" });
+      host.createUser({ login: "bob" });
+      host.createUser({ login: "carol" });
+      await host.createRepo({ owner: "ada", name: "shared", private: true });
+      const ada = host.createToken({ owner: "ada", kind: "classic", scopes: ["repo"] }).token;
+      const bob = host.createToken({ owner: "bob", kind: "classic", scopes: ["repo"] }).token;
+      const carol = host.createToken({ owner: "carol", kind: "classic", scopes: ["repo"] }).token;
+      const repoOf = (token: string) => api(host.baseUrl, "GET", "/repos/ada/shared", { token });
+      expect((await repoOf(bob)).status).toBe(404);
+      const invited = await api(host.baseUrl, "PUT", "/repos/ada/shared/collaborators/bob", {
+        token: ada,
+        body: { permission: "push" },
+      });
+      expect(invited.status).toBe(201);
+      expect(invited.json.permissions).toBe("write");
+      expect((invited.json.invitee as Json).login).toBe("bob");
+      // Not in before he accepts.
+      expect((await repoOf(bob)).status).toBe(404);
+      const mine = await api(host.baseUrl, "GET", "/user/repository_invitations", { token: bob });
+      expect(mine.list.map((i) => i.id)).toEqual([invited.json.id]);
+      // Only an admin invites; only the invitee answers.
+      expect(
+        (
+          await api(host.baseUrl, "PUT", "/repos/ada/shared/collaborators/carol", {
+            token: bob,
+            body: { permission: "push" },
+          })
+        ).status,
+      ).toBe(404);
+      expect(
+        (
+          await api(host.baseUrl, "PATCH", `/user/repository_invitations/${invited.json.id}`, {
+            token: carol,
+          })
+        ).status,
+      ).toBe(404);
+      const accepted = await api(
+        host.baseUrl,
+        "PATCH",
+        `/user/repository_invitations/${invited.json.id}`,
+        { token: bob },
+      );
+      expect(accepted.status).toBe(204);
+      expect((await repoOf(bob)).json.permissions).toMatchObject({ pull: true, push: true });
+      expect(host.invitationsOf("bob")).toEqual([]);
+      // A declined one gives nothing.
+      const second = await api(host.baseUrl, "PUT", "/repos/ada/shared/collaborators/carol", {
+        token: ada,
+        body: { permission: "pull" },
+      });
+      await api(host.baseUrl, "DELETE", `/user/repository_invitations/${second.json.id}`, {
+        token: carol,
+      });
+      expect((await repoOf(carol)).status).toBe(404);
+    } finally {
+      await host.stop();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});

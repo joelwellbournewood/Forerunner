@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { existsSync as fileExists, mkdirSync } from "node:fs";
 import {
@@ -436,6 +437,7 @@ import {
   webSearchListsResolver,
 } from "../wiring/web-ports.ts";
 import { WebSearchMarks } from "../wiring/web-search.ts";
+import { CommitEmail, commitAuthorName, defaultAgentName } from "./agent-name.ts";
 import type { RunningView, SpeakStartedView } from "./api-types.ts";
 import { conversationSessionId } from "./conversation-session.ts";
 import { createProjectRecord, scaffoldProjectDocs } from "./create-project.ts";
@@ -1780,10 +1782,16 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       { details: { agentId: wantedAgentId, humanId: human.id } },
     );
   }
+  // w8-shared-repo (W8-repo-2, W8a-left-13; D-W8-41): the agent's default name is the person's
+  // ("Ada's agent", from the name the setup gave), or "Agent" while the person has none (the
+  // placeholder "me" and the computer's account name name no one on GitHub); never "Alice" for
+  // everyone. A name the caller or FORERUNNER_AGENT_NAME gives is kept.
+  const namedAgent = opts.identity?.agentName ?? env.FORERUNNER_AGENT_NAME;
+  const setupName = opts.identity?.humanName ?? config?.humanName ?? null;
   const agent =
     picked ??
     (await store.agent.insert({
-      name: opts.identity?.agentName ?? env.FORERUNNER_AGENT_NAME ?? "Alice",
+      name: namedAgent ?? defaultAgentName(setupName),
       owner_human_id: human.id,
       model_config: {},
       memory_location: join(dirs.data, "memory", "agents"),
@@ -2747,11 +2755,27 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   };
   // Read per command (`GitOps` passes `-c user.name=` on every call): a rename from Settings
   // (U-025) is the author of the next commit.
+  // w8-shared-repo (W8-repo-2, D-W8-36): the author is the agent's name, and the author and
+  // committer email the token account's GitHub noreply address ("<id>+<login>@users.noreply.
+  // github.com"), read once per token before the first commit (`ready`), else
+  // "forerunner@localhost"; the setup email (human.email) never goes into a commit.
+  const commitEmail = new CommitEmail({
+    account: async () => (opts.gitHost || (await githubTokenNow()) ? await gitHost.whoAmI() : null),
+    tokenKey: async () => {
+      if (opts.gitHost) return "injected";
+      const token = await githubTokenNow();
+      return token ? createHash("sha256").update(token).digest("hex").slice(0, 16) : null;
+    },
+    now: () => clock.now(),
+  });
   const gitIdentity = {
     get name() {
-      return `${principal.name} (Forerunner)`;
+      return commitAuthorName(principal.name);
     },
-    email: human.email || "forerunner@localhost",
+    get email() {
+      return commitEmail.current();
+    },
+    ready: () => commitEmail.refresh(),
   };
   const prExecutor = (withMemory: boolean) =>
     new PrTaskExecutor({
@@ -2784,6 +2808,12 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       worktreeRoot: dirs.worktrees,
       token: githubTokenNow,
       identity: gitIdentity,
+      // w8-shared-repo (W8-repo-1, D-W8-10): a repository this account can only read, or cannot
+      // see, is said in one sentence before the clone and at a refused push; the task waits.
+      accessHold: async (task) => {
+        const project = await store.project.get(task.project_id);
+        return project ? repositoryUse.accessHold(project) : null;
+      },
       // merged-copy (ADR 0113): the project's Local only folder, in its copy on this computer,
       // goes into each run's worktree and back after it.
       localOnlyFor: async (task) => {
@@ -4922,6 +4952,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     togetherFacts: (projectId) => repositoryUse.togetherJoinFacts(projectId),
     oldStatusPr: async (project) =>
       (await statusBoard.findOwnStatusPullRequest(project))?.number ?? null,
+    // w8-shared-repo (W8b-left-25): where each project's status is, for the dialog's line.
+    statusPlace: (project) => statusBoard.place(project),
   };
   const credentialWaits: RuntimeApp["billing"]["waits"] = {
     wake: async () => {
@@ -5475,6 +5507,20 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       projectCreated: async (projectId) => {
         const project = await store.project.get(projectId);
         if (project) void scaffoldProjectDocs({ docs }, project);
+      },
+      // w8-shared-repo (W8b-left-24): the status issue switch (Settings, chat, its Undo) brings
+      // the guide's status fact up to date at once, the call the board's state change makes
+      // (`onStateChange`), in the background so the press does not wait for a push; the board's
+      // next write then finds the guide current (one docs pull request, never two).
+      statusIssueChanged: async (projectId) => {
+        const p = (async () => {
+          const project = await store.project.get(projectId);
+          if (project) await docs.refreshGuide(project);
+        })().catch((e: unknown) =>
+          logger.warn("repository guide not refreshed", { projectId, error: errorMessage(e) }),
+        );
+        guideRefreshes.add(p);
+        void p.finally(() => guideRefreshes.delete(p));
       },
       // d1109-onerepo-link (ADR 0117): project.create by chat, voice or the palette is refused on
       // a link another project uses, before its read-back; the answer says how to work on it

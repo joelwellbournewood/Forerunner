@@ -17,6 +17,13 @@ export const SetupStatusView = z.object({
   /** The app opens the assistant: not complete, and not finished or closed before. */
   showAssistant: z.boolean(),
   name: z.string(),
+  /**
+   * w8-shared-repo (W8-repo-2, D-W8-41): the agent's name the profile step shows: the one it has,
+   * or, while that is a default no one chose, the default of the person's name ("Ada's agent").
+   */
+  agentName: z.string(),
+  /** The profile step's line under the agent's name: it is public on GitHub (exact text). */
+  agentNameLine: z.string(),
   timezone: z.string(),
   credentials: SetupCredentialsView,
   /** A credential was stored after this daemon started; `finish` restarts it to use it. */
@@ -57,6 +64,11 @@ export type SetupFinishView = z.infer<typeof SetupFinishView>;
 export const SetupProfileBody = z.object({
   name: z.string().trim().min(1).max(80).optional(),
   timezone: z.string().trim().min(1).max(64).optional(),
+  /**
+   * w8-shared-repo (W8-repo-2): the agent's name as the profile step's field holds it; checked as
+   * Settings' rename checks it. Without it a default name follows the person's new name.
+   */
+  agentName: z.string().trim().min(1).max(200).optional(),
 });
 export type SetupProfileBody = z.infer<typeof SetupProfileBody>;
 
@@ -81,7 +93,7 @@ export const SETUP_ROUTES = {
   setupStatus:
     "GET /setup (SetupStatusView: which credentials the vault holds, whether the app opens the setup assistant, the name and time zone, the links to create each credential; ADR 0092)",
   setupProfile:
-    "POST /setup/profile { name?, timezone? } (SetupStatusView: config.json and the human row; 400 validation for an unknown IANA time zone)",
+    "POST /setup/profile { name?, timezone?, agentName? } (SetupStatusView: config.json and the human row; the agent's name (agentName, checked as the rename is), or, while the agent's name is a default no one chose, the default of the new name; 400 validation for an unknown IANA time zone or a name the rename refuses)",
   setupAnthropic:
     "POST /setup/anthropic { value } (SetupCheckView: an Anthropic API key checked with GET /v1/models, or a sk-ant-oat… subscription token checked for its format, as `fr setup` does; stored in the vault by name only when it passes; the value is never echoed; one setup.credential audit row with the name; 400 validation for a GitHub token)",
   setupGitHub:

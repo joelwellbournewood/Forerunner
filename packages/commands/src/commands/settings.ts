@@ -9,7 +9,7 @@ import {
   moneyRank,
   type PricingTable,
 } from "@forerunner/billing";
-import { ForerunnerError } from "@forerunner/platform";
+import { errorMessage, ForerunnerError, log } from "@forerunner/platform";
 // The module path, not the package index: the index imports this package back (a cycle).
 import { AUTONOMY_NAMES, type AutonomyLevel } from "@forerunner/runtime/enforcement/autonomy";
 import {
@@ -1151,6 +1151,18 @@ async function write(
   }
 }
 
+/** w8-shared-repo (W8b-left-24): the port's call, logged and never failing the setting. */
+async function statusIssueChanged(ctx: CommandContext, projectId: string): Promise<void> {
+  try {
+    await ctx.ports.statusIssueChanged?.(projectId);
+  } catch (e) {
+    log("commands").warn("the repository guide's status fact not refreshed", {
+      projectId,
+      error: errorMessage(e),
+    });
+  }
+}
+
 export const settingsSet: CommandDef<SettingsSetParams> = {
   name: "settings.set",
   // W15-29: each key with its value's shape, so the chat model can fill `value` (before: the key
@@ -1197,6 +1209,9 @@ export const settingsSet: CommandDef<SettingsSetParams> = {
     const t = await target(p, ctx);
     refuseNoChange(t);
     await write(ctx, t.spec, t.project?.id ?? null, t.value);
+    // w8-shared-repo (W8b-left-24): the guide's status fact follows the switch at once.
+    if (t.spec.key === STATUS_ISSUE_SETTING && t.project)
+      await statusIssueChanged(ctx, t.project.id);
     // CE-13: an Undo puts the stored value back (unset: the reading in force before), never the
     // value read from older settings.
     const before =
@@ -1244,6 +1259,8 @@ export const settingsSet: CommandDef<SettingsSetParams> = {
     if (typeof b.key !== "string") return;
     const spec = settingSpec(b.key);
     await write(ctx, spec, typeof b.project_id === "string" ? b.project_id : null, b.value ?? null);
+    if (spec.key === STATUS_ISSUE_SETTING && typeof b.project_id === "string")
+      await statusIssueChanged(ctx, b.project_id);
   },
   // W15-34: an undo that waits for a yes asks as the change would ("Put web pages research may
   // read for Reading rules back to any public website? Research reads …"), from the row alone.

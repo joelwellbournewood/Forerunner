@@ -14,8 +14,11 @@ describe("w8-two-homes, wave 8: MemoryGitHost per-login views", () => {
     const ada = new MemoryGitHost("ada");
     await ada.createRepo({ ...repo, private: true });
     const bob = ada.asLogin("bob");
-    expect(await ada.whoAmI()).toEqual({ login: "ada" });
-    expect(await bob.whoAmI()).toEqual({ login: "bob" });
+    // w8-shared-repo (D-W8-36): whoAmI also answers the account's numeric id, as GitHub's
+    // GET /user does (the noreply commit address is built from it); each login its own.
+    expect(await ada.whoAmI()).toEqual({ login: "ada", id: ada.userIdOf("ada") });
+    expect(await bob.whoAmI()).toEqual({ login: "bob", id: ada.userIdOf("bob") });
+    expect(ada.userIdOf("ada")).not.toBe(ada.userIdOf("bob"));
 
     const pr = await bob.createPullRequest(repo, {
       title: "Add the about page",

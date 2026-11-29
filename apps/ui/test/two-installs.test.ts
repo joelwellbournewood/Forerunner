@@ -14,6 +14,7 @@ import {
 } from "../../../packages/runtime/src/loop/status-board-words.ts";
 import { removeHomes, settleSessions } from "../../../packages/runtime/test/helpers.ts";
 import { detectRole } from "../../../testenv/src/bench/roles.ts";
+import type { FakeGitHost } from "../../../testenv/src/githost/fake-git-host.ts";
 import { ApiError, type DaemonClient } from "../src/api/client.ts";
 import {
   composeTwo,
@@ -600,10 +601,30 @@ describe("w8-repo-guide, wave 8: a docs pull request this install did not open i
       await ada.restart();
       expect((await ada.client.project(took.id)).repositoryElsewhere).toMatchObject(line);
       // Try again opens the docs pull request that names the project, and the line goes.
+      // w8-shared-repo (W8a-left-23): it is the plan's own docs pull request, with the drafted
+      // doc set and the plan's dated decision record (before: the template scaffold on
+      // fr/docs-scaffold, and the plan's docs and record stayed in the app only).
       const again = await ada.client.retryTakeOver(took.id);
       expect(again.state, again.sentence).toBe("opened");
       const opened = (await two.pullRequests(oldRepo)).filter((p) => p.state === "open");
-      expect(opened.map((p) => [p.head.ref, p.authorLogin])).toEqual([["fr/docs-scaffold", "ada"]]);
+      expect(opened.map((p) => [p.head.ref.startsWith("fr/intake-"), p.authorLogin])).toEqual([
+        [true, "ada"],
+      ]);
+      expect(opened[0]?.title).toBe('docs: project doc set for "Old site again"');
+      const bare = (await two.memory?.getRepo(oldRepo))?.cloneUrl ?? "";
+      const files = (
+        await run([
+          "git",
+          "--git-dir",
+          bare,
+          "ls-tree",
+          "-r",
+          "--name-only",
+          opened[0]?.head.ref ?? "",
+        ])
+      ).stdout;
+      expect(files).toMatch(/^docs\/decisions\/\d{4}-\d{2}-\d{2}-[a-z0-9-]+\.md$/m);
+      expect(again.prUrl).toBe(opened[0]?.htmlUrl);
       expect((await ada.client.project(took.id)).repositoryElsewhere?.outcome).toBeUndefined();
     } finally {
       removeHomes([work]);
@@ -641,7 +662,7 @@ describe("w8-repo-guide, wave 8: the guide is written by the Forerunner that mad
   const WORK_TOGETHER =
     'This repository is the Forerunner project "Team site". To work on it with Forerunner, link this repository in your own Forerunner and choose Work together; do not start a second project on it.';
   const AFTER_REVIEW =
-    "- The Forerunner that made this project merges its pull requests itself once its critic accepted them.";
+    "- The Forerunner that made this project merges the pull requests it opens itself once its critic accepted them.";
 
   /** A file on a branch of the stand-in's bare repository, or null. */
   async function show(bare: string, ref: string, path: string): Promise<string | null> {
@@ -684,7 +705,7 @@ describe("w8-repo-guide, wave 8: the guide is written by the Forerunner that mad
       const agents = (await show(bare, "fr/docs-scaffold", "AGENTS.md")) ?? "";
       expect(agents).toContain(WORK_TOGETHER);
       expect(agents).toContain(
-        "- The person who made this project presses Merge in Forerunner for its pull requests.",
+        "- The person who made this project presses Merge in Forerunner for the pull requests its Forerunner opens.",
       );
       expect(agents).toContain("- Never push to `main`.");
       expect(await show(bare, "fr/docs-scaffold", "CLAUDE.md")).toBe("@AGENTS.md\n");
@@ -1453,8 +1474,9 @@ describe("w8-together, wave 8: join together", () => {
       expect(change?.sentence).toBe(done.sentence);
       const undone = await bob.client.undoChange(change?.id ?? "");
       expect(undone.status, undone.reason).toBe("done");
+      // w8-shared-repo (W8b-left-26): the together project left this computer, as said.
       expect(undone.sentence).toBe(
-        `"Site" is its own project again; its old status pull request #${pr.number} stays closed on GitHub.`,
+        `"Site" is its own project again; "Kite club" left this computer and stays as it is on GitHub, where the old status pull request #${pr.number} stays closed.`,
       );
       const back = await bob.client.project(site.id);
       expect(back.joinedInto ?? null).toBeNull();
@@ -1713,7 +1735,7 @@ describe("w8-together, wave 8: join together", () => {
         ["fr/docs-scaffold-kite-club", "ada"],
       ]);
       expect(await show(bare, "fr/docs-scaffold-kite-club", "AGENTS.md")).toContain(
-        "merges its pull requests itself once its critic accepted them.",
+        "merges the pull requests it opens itself once its critic accepted them.",
       );
       expect(onBobs()).toEqual([]);
       expect(await headOf(bare, "fr/docs-scaffold")).toBe(bobsHead);
@@ -2420,4 +2442,513 @@ describe("w8-github-feed, wave 8: the same-files race through two homes (W8c-lef
   it("memory: both comments already exist and Ada's is the older one; Bob announces first: Ada stops (the comment's created time is never the order)", async () => {
     await race("bob", { olderComments: true });
   }, 300_000);
+});
+
+describe("w8-shared-repo, wave 8: names", () => {
+  /** Every commit on `ref` that is not on main, read from the stand-in's own repository. */
+  async function commitsOn(two: TwoHomes, ref: string) {
+    const repo = two.http?.store.repo(two.repo.owner, two.repo.name);
+    if (!repo) throw new Error("no stand-in repository");
+    return repo.git.log([`refs/heads/${ref}`, "^refs/heads/main"]);
+  }
+
+  it("http: W8-repo-2: Ada and Bob set up through the setup assistant: their agents are 'Ada's agent' and 'Bob's agent' with the profile line; their commits on team/shared carry those two names and each login's noreply address as author and committer, never the setup email, also after a restart; both accounts keep their email private and both pushes pass (GH007)", async () => {
+    const two = await composeTwo({
+      host: "http",
+      setup: { names: false, emails: { ada: "ada@example.com", bob: "bob@example.com" } },
+    });
+    try {
+      const { ada, bob } = two;
+      const host = two.http as FakeGitHost;
+      // GitHub's "Block command line pushes that expose my email", on both accounts.
+      host.setEmailPrivate("ada", "ada@example.com");
+      host.setEmailPrivate("bob", "bob@example.com");
+      const line =
+        "Your agent's name appears on GitHub, in its commits and its status comment; change it here or later in Settings.";
+      for (const [home, name, agentName] of [
+        [ada, "Ada Lovelace", "Ada's agent"],
+        [bob, "Bob Ross", "Bob's agent"],
+      ] as const) {
+        const before = await home.client.setupStatus();
+        expect(before.agentNameLine).toBe(line);
+        // Before the person names themselves the agent names no one.
+        expect(before.agentName).toBe("Agent");
+        const after = await home.client.setupProfile({ name, timezone: "Europe/Zurich" });
+        expect(after.agentName).toBe(agentName);
+        expect((await principalOf(home.client)).name).toBe(agentName);
+      }
+
+      const made = await ada.client.createProject({
+        name: "Team site",
+        goal: "A small site for the team",
+        repos: ["team/shared"],
+      });
+      await bob.client.createProject({
+        name: "Bob's site",
+        goal: "The team's site",
+        repos: ["team/shared"],
+        switch: true,
+        together: { project: made.id },
+      });
+      const adaRun = await runOneTask(ada, two, made.id, "Write the contact page in contact.md");
+      expect(adaRun.pr, await adaRun.statuses()).toBeDefined();
+      const bobRun = await runOneTask(bob, two, made.id, "Write the about page in about.md");
+      // Before: Bob's push carried bob@example.com and GitHub refused it (GH007): no pull request.
+      expect(bobRun.pr, await bobRun.statuses()).toBeDefined();
+
+      const idOf = (login: string) => host.store.user(login)?.id as number;
+      const expected = (login: string, agentName: string) => ({
+        author: `${agentName} (Forerunner)`,
+        email: `${idOf(login)}+${login}@users.noreply.github.com`,
+      });
+      const seen = async (ref: string) =>
+        (await commitsOn(two, ref)).map((c) => ({
+          author: c.author.name,
+          email: c.author.email,
+          committer: c.committer.email,
+        }));
+      const adaCommits = await seen(adaRun.pr?.head.ref as string);
+      expect(adaCommits.length).toBeGreaterThan(0);
+      for (const c of adaCommits) {
+        expect({ author: c.author, email: c.email }).toEqual(expected("ada", "Ada's agent"));
+        expect(c.committer).toBe(expected("ada", "Ada's agent").email);
+      }
+      const bobCommits = await seen(bobRun.pr?.head.ref as string);
+      expect(bobCommits.length).toBeGreaterThan(0);
+      for (const c of bobCommits) {
+        expect({ author: c.author, email: c.email }).toEqual(expected("bob", "Bob's agent"));
+        expect(c.committer).toBe(expected("bob", "Bob's agent").email);
+      }
+      // No commit anywhere on GitHub carries a setup email (Ada's docs pull request included).
+      const all = (await host.store.repo("team", "shared")?.git.log(["--all"])) ?? [];
+      expect(
+        all.filter((c) => /example\.com/.test(`${c.author.email} ${c.committer.email}`)),
+      ).toEqual([]);
+
+      // Bob's daemon starts again: the same name, and his next commit the same address.
+      await bob.restart();
+      expect((await principalOf(bob.client)).name).toBe("Bob's agent");
+      expect((await bob.client.setupStatus()).agentName).toBe("Bob's agent");
+      const again = await runOneTask(bob, two, made.id, "Write the team page in team.md");
+      expect(again.pr, await again.statuses()).toBeDefined();
+      for (const c of await seen(again.pr?.head.ref as string))
+        expect({ author: c.author, email: c.email }).toEqual(expected("bob", "Bob's agent"));
+    } finally {
+      await two.close();
+    }
+  }, 300_000);
+
+  it("memory: W8a-left-13: Bob skips the name step: his agent is 'Agent', and neither his commits' author nor his status comment names the placeholder 'me'; a name he gives his agent is kept by a later name change", async () => {
+    const two = await composeTwo({ host: "memory", setup: { names: false } });
+    try {
+      const { ada, bob } = two;
+      await ada.client.setupProfile({ name: "Ada" });
+      const made = await ada.client.createProject({
+        name: "Team site",
+        goal: "A small site for the team",
+        repos: ["team/shared"],
+      });
+      await bob.client.createProject({
+        name: "Bob's site",
+        goal: "The team's site",
+        repos: ["team/shared"],
+        switch: true,
+        together: { project: made.id },
+      });
+      expect((await bob.client.me()).name).toBe("me");
+      expect((await principalOf(bob.client)).name).toBe("Agent");
+      const bobRun = await runOneTask(bob, two, made.id, "Write the about page in about.md");
+      expect(bobRun.pr, await bobRun.statuses()).toBeDefined();
+      const memory = two.memory as MemoryGitHost;
+      const cloneUrl = (await memory.getRepo(two.repo)).cloneUrl;
+      const log = await run(
+        [
+          "git",
+          "log",
+          "--format=%an <%ae> / %cn <%ce>",
+          `refs/heads/${bobRun.pr?.head.ref}`,
+          "^refs/heads/main",
+        ],
+        { cwd: cloneUrl },
+      );
+      const lines = log.stdout.trim().split("\n").filter(Boolean);
+      expect(lines.length).toBeGreaterThan(0);
+      const who = `Agent (Forerunner) <${memory.userIdOf("bob")}+bob@users.noreply.github.com>`;
+      for (const l of lines) expect(l).toBe(`${who} / ${who}`);
+      await bob.rt.statusBoard.settled();
+      const issue = (await memory.listIssues(two.repo, { state: "open" })).find(
+        (i) => readStatusIssueKey(i.body) === made.id,
+      );
+      const comments = issue
+        ? (await memory.listIssueComments(two.repo, issue.number)).comments
+        : [];
+      const bobs = comments.filter((c) => c.author === "bob");
+      expect(bobs).toHaveLength(1);
+      expect(bobs[0]?.body).toContain("**Agent (Forerunner)** · bob · updated ");
+      expect(bobs[0]?.body).not.toMatch(/\bme\b/);
+
+      // A name Bob gives his agent is kept when he names himself again later.
+      await bob.client.setupProfile({ name: "Bob", agentName: "Kite" });
+      await bob.client.setupProfile({ name: "Robert" });
+      expect((await principalOf(bob.client)).name).toBe("Kite");
+      await settleSessions(bob.rt);
+    } finally {
+      await two.close();
+    }
+  }, 240_000);
+});
+
+describe("w8-shared-repo, wave 8: repository access", () => {
+  const READ_ONLY =
+    "You can read team/shared but not push to it. Ask its owner to add you on GitHub.";
+  const NO_ACCESS =
+    "Your GitHub key cannot see team/shared. Ask its owner to add you, then check the key's repositories in Settings.";
+  const pushesBy = (two: TwoHomes, login: string) =>
+    two
+      .writesBy(login)
+      .filter((w) => ["push", "pull_request.create", "pull_request.update"].includes(w.action));
+
+  it("http: W8-repo-1, -4: Bob with read only, then with no access to team/shared: his Work together answers one sentence of what to ask for (not GitHub's or git's words, not 'GitHub did not answer'), nothing is made and nothing written; once he can push it works", async () => {
+    const two = await composeTwo({ host: "http" });
+    try {
+      const { ada, bob } = two;
+      const host = two.http as FakeGitHost;
+      const made = await ada.client.createProject({
+        name: "Team site",
+        goal: "A small site for the team",
+        repos: ["team/shared"],
+      });
+      // Bob leaves the organisation and keeps a read role on the repository.
+      host.removeMember("team", "bob");
+      host.setCollaboratorRole("team/shared", "bob", "read");
+      const body = {
+        name: "Bob's site",
+        goal: "The team's site",
+        repos: ["team/shared"],
+        switch: true,
+        together: { project: made.id },
+      };
+      const readOnly = await refusalOf(bob.client.createProject(body));
+      expect(readOnly).toMatchObject({
+        status: 409,
+        message: READ_ONLY,
+        details: { cause: "github_read_only" },
+      });
+      // No access at all: the token cannot see it (GitHub answers 404).
+      host.setCollaboratorRole("team/shared", "bob", "none");
+      const none = await refusalOf(bob.client.createProject(body));
+      expect(none).toMatchObject({
+        status: 409,
+        message: NO_ACCESS,
+        details: { cause: "github_no_access" },
+      });
+      expect((await bob.client.projects()).map((p) => p.id)).not.toContain(made.id);
+      expect(two.writesBy("bob")).toEqual([]);
+      // Write access: Work together makes the project.
+      host.setCollaboratorRole("team/shared", "bob", "write");
+      const together = await bob.client.createProject(body);
+      expect(together.id).toBe(made.id);
+    } finally {
+      await two.close();
+    }
+  }, 240_000);
+
+  it("http: W8-repo-1: Bob's read-only access before his first task's clone: the task waits on one card with the sentence (Try again, Cancel task), no task fails, nothing is pushed and no model is called for it; once he can push, Try again and his next session push and open its pull request", async () => {
+    const two = await composeTwo({ host: "http" });
+    try {
+      const { ada, bob } = two;
+      const host = two.http as FakeGitHost;
+      const made = await ada.client.createProject({
+        name: "Team site",
+        goal: "A small site for the team",
+        repos: ["team/shared"],
+      });
+      await bob.client.createProject({
+        name: "Bob's site",
+        goal: "The team's site",
+        repos: ["team/shared"],
+        switch: true,
+        together: { project: made.id },
+      });
+      host.removeMember("team", "bob");
+      host.setCollaboratorRole("team/shared", "bob", "read");
+      const callsBefore = bob.modelCalls.length;
+      const waited = await runOneTask(bob, two, made.id, "Write the about page in about.md");
+      expect(waited.task.status, await waited.statuses()).toBe("needs_human");
+      expect(waited.pr).toBeUndefined();
+      expect(pushesBy(two, "bob")).toEqual([]);
+      // No model call was made for the task (the read is GitHub's and costs no model money).
+      expect(
+        bob.modelCalls
+          .slice(callsBefore)
+          .filter((c) => JSON.stringify(c.messages).includes("Write the about page")),
+      ).toEqual([]);
+      const me = await bob.client.me();
+      const card = (await bob.client.inbox(me.id)).requests.find(
+        (r) => r.taskId === waited.task.id && r.status === "open",
+      );
+      expect(card?.title).toBe('"Write the about page in about.md" could not run');
+      expect(card?.body).toContain(READ_ONLY);
+      expect((card?.choices ?? []).map((c) => c.label)).toEqual(["Try again", "Cancel task"]);
+      expect((await bob.client.tasks(made.id)).filter((t) => t.status === "failed")).toEqual([]);
+
+      // Ada gives Bob write access; his Try again and his next session open the pull request.
+      host.setCollaboratorRole("team/shared", "bob", "write");
+      await bob.client.answerRequest(card?.id ?? "", {
+        version: card?.version ?? 0,
+        answer: "Try again",
+      });
+      const agent = await principalOf(bob.client);
+      const started = await bob.client.startSession({ agentId: agent.id, projectId: made.id });
+      const sessionId = started.session?.id ?? "";
+      await until(
+        "Bob's session after Try again to end",
+        async () => !sessionId || (await bob.client.session(sessionId)).status !== "running",
+        waited.statuses,
+      );
+      await settleSessions(bob.rt);
+      const row = await bob.rt.store.task.mustGet(waited.task.id);
+      const pr = (await two.pullRequests()).find((p) => p.head.ref === row.branch);
+      expect(pr?.authorLogin, await waited.statuses()).toBe("bob");
+    } finally {
+      await two.close();
+    }
+  }, 300_000);
+
+  it("http: W8-repo-1: GitHub refuses the push because Bob's access was lowered to read during the run: the task waits on the sentence instead of failing with git's words", async () => {
+    const two = await composeTwo({ host: "http" });
+    try {
+      const { ada, bob } = two;
+      const host = two.http as FakeGitHost;
+      const made = await ada.client.createProject({
+        name: "Team site",
+        goal: "A small site for the team",
+        repos: ["team/shared"],
+      });
+      await bob.client.createProject({
+        name: "Bob's site",
+        goal: "The team's site",
+        repos: ["team/shared"],
+        switch: true,
+        together: { project: made.id },
+      });
+      // Lowered while the specialist works: the clone went through, GitHub refuses the push.
+      const held = bob.holdModelCalls((r) =>
+        JSON.stringify(r.messages).includes("Write the about"),
+      );
+      const runP = runOneTask(bob, two, made.id, "Write the about page in about.md");
+      await held.waiting;
+      host.removeMember("team", "bob");
+      host.setCollaboratorRole("team/shared", "bob", "read");
+      held.release();
+      const waited = await runP;
+      expect(waited.task.status, await waited.statuses()).toBe("needs_human");
+      expect(waited.pr).toBeUndefined();
+      const me = await bob.client.me();
+      const card = (await bob.client.inbox(me.id)).requests.find(
+        (r) => r.taskId === waited.task.id && r.status === "open",
+      );
+      expect(card?.body).toContain(READ_ONLY);
+      expect(card?.body).not.toMatch(/remote:|fatal:|403|Write access to repository not granted/);
+    } finally {
+      await two.close();
+    }
+  }, 240_000);
+});
+
+describe("w8-shared-repo, wave 8: the guide's words and its status fact", () => {
+  const SWITCHED_OFF =
+    "- Status: the Forerunner that made this project keeps its status in the app; its status issue is switched off for this project, so it announces nothing on GitHub.";
+  const switchStatus = async (home: Home, projectId: string, value: boolean) => {
+    const r = await home.client.executeCommands({
+      commands: [
+        { name: "settings.set", params: { key: "status_issue", value, project: projectId } },
+      ],
+      source: "ui",
+      projectId,
+      confirm: "tap",
+    });
+    expect(r.status).toBe("done");
+    return r;
+  };
+  const agentsOn = async (two: TwoHomes, branch: string) => {
+    const bare = (await two.memory?.getRepo(two.repo))?.cloneUrl ?? "";
+    return (
+      await run(["git", "--git-dir", bare, "show", `${branch}:AGENTS.md`], { allowFailure: true })
+    ).stdout;
+  };
+  const commentsOn = async (two: TwoHomes, n: number) =>
+    (await (two.memory as MemoryGitHost).listPullRequestComments(two.repo, n)).map((c) => c.body);
+
+  it("memory: W8b-left-24, W8a-left-20: switching the status issue off reaches the guide at the switch, on the open docs pull request with one comment that says what changed; its Undo puts it back the same way; the next session's end finds it current: one docs pull request, never a second", async () => {
+    const two = await composeTwo({ host: "memory" });
+    try {
+      const { ada } = two;
+      const made = await ada.client.createProject({
+        name: "Team site",
+        goal: "A small site for the team",
+        repos: ["team/shared"],
+      });
+      const docsPrs = async () =>
+        (await two.pullRequests()).filter((p) => /^fr\/(docs-scaffold|intake)/.test(p.head.ref));
+      const [scaffold] = await docsPrs();
+      expect(scaffold?.title).toBe("docs: add the standard project docs");
+      expect(scaffold?.body).not.toContain("spec G.5");
+      expect(scaffold?.body).toContain(
+        'The standard project docs for "Team site", from templates for the files the repository lacked:',
+      );
+      expect(scaffold?.body).toContain(
+        'The repository guide for "Team site", from the project\'s facts:\n- AGENTS.md\n- CLAUDE.md',
+      );
+      const n = scaffold?.number ?? 0;
+      const branch = scaffold?.head.ref ?? "";
+      expect(await commentsOn(two, n)).toEqual([]);
+      // Off: at the press, before any session, the open docs pull request's guide says so.
+      const off = await switchStatus(ada, made.id, false);
+      await until(
+        "the guide's refresh after the switch",
+        async () => (await commentsOn(two, n)).length > 0,
+        async () => JSON.stringify(await commentsOn(two, n)),
+      );
+      expect(await agentsOn(two, branch)).toContain(SWITCHED_OFF);
+      const [comment] = await commentsOn(two, n);
+      expect(
+        comment?.startsWith(
+          'Updated the repository guide for "Team site":\n- AGENTS.md\n\nWhat changed in Forerunner\'s part of AGENTS.md:\n> ',
+        ),
+      ).toBe(true);
+      expect(comment).toContain(`> ${SWITCHED_OFF}`);
+      expect((await docsPrs()).map((p) => p.number)).toEqual([n]);
+      // The board's next write and the session's end find the guide current: no second docs
+      // pull request and no second comment.
+      await runOneTask(ada, two, made.id, "Write the about page in about.md");
+      await ada.rt.statusBoard.settled();
+      await settleSessions(ada.rt);
+      expect(await commentsOn(two, n)).toHaveLength(1);
+      expect((await docsPrs()).map((p) => p.number)).toEqual([n]);
+      // Undo of the switch: the guide is back on, with its one comment.
+      expect(off.changeLogId).toBeTruthy();
+      await ada.client.undoChange(off.changeLogId ?? "");
+      await until(
+        "the guide's refresh after the Undo",
+        async () => (await commentsOn(two, n)).length > 1,
+        async () => JSON.stringify(await commentsOn(two, n)),
+      );
+      expect(await agentsOn(two, branch)).toContain(
+        '- Status: the pinned issue "Forerunner status: Team site" on GitHub.',
+      );
+      expect((await docsPrs()).map((p) => p.number)).toEqual([n]);
+    } finally {
+      await two.close();
+    }
+  }, 300_000);
+
+  it("memory: W8b-left-24: while the intake's docs pull request is open, a switch off updates its guide there with one comment, and no scaffold pull request is opened", async () => {
+    const two = await composeTwo({ host: "memory" });
+    try {
+      const { ada } = two;
+      const made = await ada.client.createProject({
+        name: "Team site",
+        goal: "A small site for the team",
+        repos: ["team/shared"],
+        brief: "A one-page site for the team: plain HTML and CSS.",
+        intake: true,
+      });
+      await ada.rt.intake.inFlight(made.id);
+      const me = await ada.client.me();
+      const card = (await ada.client.inbox(me.id)).requests.find(
+        (r) => r.projectId === made.id && r.status === "open",
+      );
+      if (!card) throw new Error("no plan card");
+      await ada.client.answerRequest(card.id, {
+        version: card.version,
+        answer: "Approve and start",
+      });
+      await settleSessions(ada.rt);
+      await ada.rt.statusBoard.settled();
+      const docsPrs = async () =>
+        (await two.pullRequests()).filter((p) => /^fr\/(docs-scaffold|intake)/.test(p.head.ref));
+      const intake = (await docsPrs()).find((p) => p.head.ref.startsWith("fr/intake-"));
+      expect(intake?.state).toBe("open");
+      expect(intake?.body).toContain(
+        "The repository guide, from the project's facts: AGENTS.md, CLAUDE.md",
+      );
+      expect(intake?.body).not.toMatch(/From the templates: [^\n]*AGENTS\.md/);
+      const n = intake?.number ?? 0;
+      const before = (await commentsOn(two, n)).length;
+      await switchStatus(ada, made.id, false);
+      await until(
+        "the intake pull request's guide after the switch",
+        async () => (await commentsOn(two, n)).length > before,
+        async () => JSON.stringify(await commentsOn(two, n)),
+      );
+      expect(await agentsOn(two, intake?.head.ref ?? "")).toContain(SWITCHED_OFF);
+      expect((await commentsOn(two, n)).length).toBe(before + 1);
+      expect((await docsPrs()).map((p) => p.number)).toEqual([n]);
+    } finally {
+      await two.close();
+    }
+  }, 300_000);
+});
+
+describe("w8-shared-repo, wave 8: repository access, the invitation (W8-repo-4)", () => {
+  it("http: Bob cannot see team/shared; Ada invites him on GitHub and he accepts; his Work together then makes the project and his first session opens his pull request; neither writes to the other's work", async () => {
+    const two = await composeTwo({ host: "http" });
+    try {
+      const { ada, bob } = two;
+      const host = two.http as FakeGitHost;
+      const made = await ada.client.createProject({
+        name: "Team site",
+        goal: "A small site for the team",
+        repos: ["team/shared"],
+      });
+      host.removeMember("team", "bob");
+      host.setCollaboratorRole("team/shared", "ada", "admin");
+      const body = {
+        name: "Bob's site",
+        goal: "The team's site",
+        repos: ["team/shared"],
+        switch: true,
+        together: { project: made.id },
+      };
+      expect((await refusalOf(bob.client.createProject(body))).message).toBe(
+        "Your GitHub key cannot see team/shared. Ask its owner to add you, then check the key's repositories in Settings.",
+      );
+      // On GitHub (the test as each person): Ada invites Bob with push, Bob accepts.
+      const call = (token: string, method: string, path: string, json?: unknown) =>
+        fetch(`${host.baseUrl}${path}`, {
+          method,
+          headers: {
+            authorization: `token ${token}`,
+            "content-type": "application/json",
+            accept: "application/vnd.github+json",
+          },
+          ...(json ? { body: JSON.stringify(json) } : {}),
+        });
+      const adaToken = host.createToken({ owner: "ada", kind: "classic", scopes: ["repo"] }).token;
+      const bobToken = host.createToken({ owner: "bob", kind: "classic", scopes: ["repo"] }).token;
+      const invited = await call(adaToken, "PUT", "/repos/team/shared/collaborators/bob", {
+        permission: "push",
+      });
+      expect(invited.status).toBe(201);
+      const [invitation] = host.invitationsOf("bob");
+      expect(invitation?.repo).toBe("team/shared");
+      const accepted = await call(
+        bobToken,
+        "PATCH",
+        `/user/repository_invitations/${invitation?.id}`,
+      );
+      expect(accepted.status).toBe(204);
+      const together = await bob.client.createProject(body);
+      expect(together.id).toBe(made.id);
+      const bobRun = await runOneTask(bob, two, made.id, "Write the about page in about.md");
+      expect(bobRun.pr?.authorLogin, await bobRun.statuses()).toBe("bob");
+      const adaPrs = (await two.pullRequests()).filter((p) => p.authorLogin === "ada");
+      expect(two.writesBy("bob").filter((w) => adaPrs.some((p) => p.number === w.number))).toEqual(
+        [],
+      );
+    } finally {
+      await two.close();
+    }
+  }, 240_000);
 });

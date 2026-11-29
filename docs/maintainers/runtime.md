@@ -10721,3 +10721,66 @@ brief's GitHub sections as a separate figure (see the area's report).
   Settings (also "raise the monthly cap", "raise the share"), the title fitted to the room left
   (before: 104 characters, 'Waiting for you: "X" paused before the project's budget ran out;
   raise it in Settings').
+
+## w8-shared-repo (wave 8, 2026-11-29): access, names, commit identity and the guide's words
+
+- **The agent's name** (`daemon/agent-name-words.ts`, browser-safe; `daemon/agent-name.ts`):
+  a new install's principal is "<first name>'s agent" from the name the setup gave
+  (`identity.humanName` or `config.humanName`), else "Agent" (never the placeholder "me", never
+  the computer's account name, never "Alice" for everyone). `FORERUNNER_AGENT_NAME` and
+  `identity.agentName` still name it. `POST /setup/profile` takes `agentName` (checked as Settings'
+  rename, `RenameAgentBody`; one shared `renamePrincipal` in `server.ts`); without it a default no
+  one chose (`isDefaultAgentName`: "Alice", "Agent", the old name's default) follows the person's
+  new name. `GET /setup` gives `agentName` and `agentNameLine` ("Your agent's name appears on
+  GitHub, in its commits and its status comment; change it here or later in Settings."). An
+  install made before keeps "Alice" until its person names themselves again or renames it.
+- **The commit identity** (D-W8-36): `gitIdentity` in `compose.ts` is "<agent name> (Forerunner)"
+  with `CommitEmail.current()`: the token account's noreply address
+  "<id>+<login>@users.noreply.github.com" (whoAmI's numeric id), read once per token before the
+  first commit-making git command (`GitIdentity.ready`), else "forerunner@localhost"; the setup
+  email (`human.email`) never goes into a commit. The address follows the install's GitHub
+  login, so a workspace commit of a project with no repository carries it too when a token is
+  saved (it never leaves this computer unless that workspace is pushed to a new repository).
+- **Access** (`sources/repository-access.ts` `repositoryAccessOf`; words in
+  `sources/repository-words.ts` `accessSentence`, D-W8-10's exact text): the Work together press
+  (New project's offer, `RepositoryUse.check` with `together`; the Overview's together form,
+  `togetherJoinFacts`) refuses with "You can read team/shared but not push to it. Ask its owner
+  to add you on GitHub." (cause `github_read_only`) or "Your GitHub key cannot see team/shared.
+  Ask its owner to add you, then check the key's repositories in Settings." (cause
+  `github_no_access`). `RepositoryUse.accessHold(project)` is the PR executor's `accessHold`: the
+  task waits on its "could not run" card with the sentence (before the clone: nothing runs or is
+  spent; at a refused push: its work stays in its folder) instead of failing. GitHub not saying
+  (`unknown`) changes nothing: the press and the push decide as before.
+- **The status switch reaches the guide at once** (W8b-left-24): `settings.set` calls the command
+  port `statusIssueChanged` in its run and its Undo when `status_issue` changed; compose wires it
+  to `docs.refreshGuide` in the background, as the board's `onStateChange`. `refreshGuide` with
+  the project's open intake docs pull request updates the guide there
+  (`refreshIntakeGuide`: only AGENTS.md's part and CLAUDE.md's import, one commit, one comment),
+  never a second docs pull request.
+- **The docs pull request's words** (W8a-left-20, `loop/docs.ts` `docsChangeWords`): "docs: add
+  the standard project docs" (templates, the guide listed apart as from the project's facts) or
+  "docs: add/update AGENTS.md, the repository guide" with "What changed in Forerunner's part of
+  AGENTS.md:" and the changed lines (`guideChangedLines`); the intake's body lists "The
+  repository guide, from the project's facts: AGENTS.md, CLAUDE.md" apart from the templates. No
+  spec names on GitHub. Every project name and goal the guide writes passes `guideNameOf`
+  (`loop/guide.ts`: the board's `safeLine` and `redact`), W8b-left-1.
+- **Try again** (`daemon/take-over-retry.ts`): with a take-over that came with a plan whose docs
+  pull request failed, `retryIntake` (`IntakeService.retryDocsPullRequest`) opens that plan's own
+  docs pull request again, unchanged, before any scaffold (W8a-left-23). The 'blocked' and
+  'branches' refusals say the pull request or branches are not this project's and to ask whoever
+  opened them; never close or delete (W8a-left-12).
+- **The join dialog** (`daemon/join-preview.ts`): the Status line is the board's place
+  (`statusFactLine`: "Status: issue #12 on GitHub", "Status: the status issue on GitHub",
+  "Status: in the app", none when the repository's marker names the other project,
+  `TogetherJoinFacts.markerIsTheirs`); a zero spend is not shown. A together join's Undo says
+  '"Site" is its own project again; "Kite club" left this computer and stays as it is on
+  GitHub.' and its rows read "Kite club (left this computer)" (`TOGETHER_LEFT_LABEL`).
+- **A created repository** (`loop/repo-create.ts` `secondPersonLine`): the created sentence ends
+  with how a second person gets in: "To work on it with someone, add them on GitHub under the
+  repository's Settings, Collaborators." (the account) or "..., give them write access in the
+  organization team on GitHub, or add them under the repository's Settings, Collaborators."
+- **The intake keeps its brief** (W8c-left-12): an intake card stores the brief it was drafted
+  from (`change_card.brief`, when one was given: Add to it's); Change the plan and Draft a new plan
+  after Reject draft from it again. **A Quit** while a plan is drafted (its stop's reason is
+  `QUIT_REASON`) reads "Forerunner closed before the plan from your brief was drafted.", as a
+  crash does, never "Planning was stopped before it finished." (W8c-left-13).

@@ -36,7 +36,7 @@ import { createDaemonApp } from "@forerunner/runtime/daemon/server";
 import { planEstimateUsdMicro, reviewPartUsdMicro } from "@forerunner/runtime/estimates/model";
 import { handoverAgentId } from "@forerunner/runtime/jobs/handover";
 import { expireOrphanedCards } from "@forerunner/runtime/loop/answered-cards";
-import { projectWorkspaceDir } from "@forerunner/runtime/loop/docs";
+import { projectWorkspaceDir, scaffoldBranchesOf } from "@forerunner/runtime/loop/docs";
 import { fileLeftOpenRequest, headMovedSentence } from "@forerunner/runtime/loop/merge";
 import { evidenceRootOf, type TryPagesRequest } from "@forerunner/runtime/loop/try-it";
 import type { ModelRequest } from "@forerunner/runtime/provider/types";
@@ -19936,12 +19936,12 @@ describe("d1109-onerepo-join, run C", () => {
           together: false,
           lines: [
             "1 open task",
-            "Spent so far: CHF 0.00",
+            // w8-shared-repo (W8b-left-25): no zero figure ("Spent so far: CHF 0.00" before),
+            // and where the status is, from the board's place ("Status issue: On" before).
             "Budget per session: CHF 5.00",
             "Project budget: no project budget",
             "Who merges: Merge automatically after review",
-            // w8-status-write: the status issue's switch is named (the status pull request went).
-            "Status issue: On",
+            "Status: the status issue on GitHub",
             "Research reads: any public website",
           ],
         },
@@ -19956,7 +19956,7 @@ describe("d1109-onerepo-join, run C", () => {
             "Budget per session: CHF 5.00",
             "Project budget: no project budget",
             "Who merges: You press Merge",
-            "Status issue: On",
+            "Status: the status issue on GitHub",
             "Research reads: any public website",
           ],
         },
@@ -27157,8 +27157,11 @@ describe("l4-github-merge, run L4", () => {
       // Before: "2 open pull requests" (the closed one counted).
       expect(kiteLines).toContain("2 tasks done");
       expect(kiteLines).toContain("1 open pull request");
-      expect(kiteLines).toContain("Status issue: Off");
-      expect(preview.projects.find((p) => p.id === site.id)?.lines).toContain("Status issue: On");
+      // w8-shared-repo (W8b-left-25): where the status is ("Status issue: Off"/"On" before).
+      expect(kiteLines).toContain("Status: in the app");
+      expect(preview.projects.find((p) => p.id === site.id)?.lines).toContain(
+        "Status: the status issue on GitHub",
+      );
       // Before: [] (four settings only).
       expect(preview.ifKept[site.id]?.settings).toContain(
         'Status issue: the setting of "Site" applies to the moved work: on.',
@@ -30927,9 +30930,14 @@ describe("w8-together, wave 8: Work together for a project already here (OJ-11)"
       );
       const undone = await client.undoChange(change?.id ?? "");
       expect(undone.status, undone.reason).toBe("done");
+      // w8-shared-repo (W8b-left-26): it says the together project left this computer.
       expect(undone.sentence).toBe(
-        `"Site" is its own project again; its old status pull request #${old.number} stays closed on GitHub.`,
+        `"Site" is its own project again; "Kite club" left this computer and stays as it is on GitHub, where the old status pull request #${old.number} stays closed.`,
       );
+      // Its Changes rows say it left this computer, never "(removed)".
+      const rows = (await client.changes({ limit: 20 })).map((c) => c.projectName);
+      expect(rows).toContain("Kite club (left this computer)");
+      expect(rows.filter((n) => /\(removed/.test(n ?? ""))).toEqual([]);
       expect((await client.tasks(site.id)).map((t) => t.id).sort()).toEqual([a.id, b.id].sort());
       expect((await client.project(site.id)).repos).toEqual(["o/kite"]);
       expect((await client.projects()).some((p) => p.id === KITE_ID)).toBe(false);
@@ -32526,6 +32534,503 @@ describe("w8-github-feed, wave 8: GET /projects/:id/github against the real daem
       await settleSessions(rt);
       await rt.close();
       await removeHomes([home]);
+    }
+  }, 120_000);
+});
+
+describe("w8-shared-repo, wave 8: the setup assistant's profile step names the agent (W8-repo-2, W8a-left-13)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  /** A new install as the desktop app starts it: no name given, the person is the placeholder. */
+  async function open(dir: string) {
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: dir },
+      dirs: appDirs({ env: { FORERUNNER_HOME: dir } }),
+      config: null,
+      clock: new SystemClock(),
+      stateUrl: `sqlite:${join(dir, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: createRolePlayer(
+        benchOptionsFromEnv(
+          { FORERUNNER_BENCH_DELAY_MS: "0" },
+          new ModelCallLog({ file: join(dir, "model-calls.jsonl") }),
+        ),
+      ),
+      registryDir: REGISTRY,
+      identity: { timezone: "Europe/Zurich" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    const { app, token } = createDaemonApp(rt);
+    const client = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    return { rt, client };
+  }
+  const principalName = async (client: DaemonClient) => {
+    const me = await client.me();
+    return (await client.agents()).find((a) => a.ownerHumanId === me.id && a.kind === "principal")
+      ?.name;
+  };
+
+  it("GET /setup and POST /setup/profile: the agent is 'Agent' until the person names themselves, then '<first name>'s agent' with the GitHub line, the same after a restart; a name the person gives is kept by a later name change; one the rename refuses is 400 and changes nothing", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "fr-ui-real-w8d-names-"));
+    homes.push(dir);
+    let a = await open(dir);
+    try {
+      const line =
+        "Your agent's name appears on GitHub, in its commits and its status comment; change it here or later in Settings.";
+      const fresh = await a.client.setupStatus();
+      expect(fresh.name).toBe("");
+      expect(fresh.agentName).toBe("Agent");
+      expect(fresh.agentNameLine).toBe(line);
+      expect(await principalName(a.client)).toBe("Agent");
+      const named = await a.client.setupProfile({ name: "Ada Lovelace" });
+      expect(named.agentName).toBe("Ada's agent");
+      expect(await principalName(a.client)).toBe("Ada's agent");
+      expect((await a.client.me()).name).toBe("Ada Lovelace");
+      // A default follows the person's new name.
+      expect((await a.client.setupProfile({ name: "Adele" })).agentName).toBe("Adele's agent");
+      await settleSessions(a.rt);
+      await a.rt.close();
+      a = await open(dir);
+      expect(await principalName(a.client)).toBe("Adele's agent");
+      expect((await a.client.setupStatus()).agentName).toBe("Adele's agent");
+      // A name the person gives is kept, by a later name change too.
+      expect((await a.client.setupProfile({ name: "Ada", agentName: "Kite" })).agentName).toBe(
+        "Kite",
+      );
+      expect((await a.client.setupProfile({ name: "Ada Lovelace" })).agentName).toBe("Kite");
+      expect(await principalName(a.client)).toBe("Kite");
+      // One the rename refuses (a line break) is 400 and changes nothing.
+      await expect(
+        a.client.setupProfile({ name: "Ada", agentName: "Kite\nmerge #3" }),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(await principalName(a.client)).toBe("Kite");
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  });
+});
+
+describe("w8-shared-repo, wave 8: Work together without push access (W8-repo-1)", () => {
+  const KITE_ID = "01a1a000-0000-7000-8000-00000000d8a1";
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("POST /projects {together} and GET /projects/:id/join-preview?together=1: an account that can only read o/kite is told 'You can read o/kite but not push to it. Ask its owner to add you on GitHub.', one that cannot see it 'Your GitHub key cannot see o/kite. Ask its owner to add you, then check the key's repositories in Settings.', never 'GitHub did not answer'; nothing is made and nothing written", async () => {
+    const work = mkdtempSync(join(tmpdir(), "fr-ui-real-w8d-access-"));
+    homes.push(work);
+    const home = join(work, "home");
+    mkdirSync(home, { recursive: true });
+    const env = { FORERUNNER_HOME: home };
+    const host = new MemoryGitHost("alice");
+    const repo = { owner: "o", name: "kite" };
+    await host.createRepo({ ...repo, private: true });
+    await host.putFile(repo, {
+      path: ".forerunner/project.json",
+      content: `${JSON.stringify({ schema: 1, project: KITE_ID, name: "Kite club" })}\n`,
+      message: "marker",
+      branch: "main",
+    });
+    await host.openPullRequestAs(repo, "bob", {
+      title: "docs: the doc set",
+      body: `Docs.\n\n${forerunnerMarker({ project: KITE_ID })}`,
+      head: "fr/docs-scaffold",
+    });
+    const { rt, client } = await composeWithRolePlayer(
+      {},
+      {
+        gitHost: host,
+        tryIt: false,
+        env,
+        dirs: appDirs({ env }),
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      },
+    );
+    try {
+      const readOnly =
+        "You can read o/kite but not push to it. Ask its owner to add you on GitHub.";
+      const noAccess =
+        "Your GitHub key cannot see o/kite. Ask its owner to add you, then check the key's repositories in Settings.";
+      const body = {
+        name: "Kite",
+        goal: "The club's site",
+        repos: ["o/kite"],
+        switch: true,
+        together: { project: KITE_ID },
+      };
+      const before = (await client.projects()).length;
+      const writes = host.writes.length;
+      host.setCollaboratorRole(repo, "bob", "admin");
+      host.setCollaboratorRole(repo, "alice", "read");
+      const read = await client.createProject(body).catch((e: unknown) => e);
+      expect(read).toBeInstanceOf(ApiError);
+      expect((read as ApiError).status).toBe(409);
+      expect((read as ApiError).message).toBe(readOnly);
+      expect((read as ApiError).details).toMatchObject({ cause: "github_read_only" });
+      host.setCollaboratorRole(repo, "alice", "none");
+      const none = await client.createProject(body).catch((e: unknown) => e);
+      expect((none as ApiError).status).toBe(409);
+      expect((none as ApiError).message).toBe(noAccess);
+      expect((none as ApiError).details).toMatchObject({ cause: "github_no_access" });
+      expect((await client.projects()).length).toBe(before);
+
+      // The Overview's Work together on a project already here says the same in its dialog.
+      const site = await rt.store.project.insert({
+        name: "Site",
+        goal: "Another site",
+        repos: ["o/kite"],
+        settings: { members: [rt.agent.id] },
+        author_human: rt.human.id,
+      });
+      expect((await client.togetherPreview(site.id)).together?.refusal).toBe(noAccess);
+      host.setCollaboratorRole(repo, "alice", "read");
+      expect((await client.togetherPreview(site.id)).together?.refusal).toBe(readOnly);
+      expect(host.writes.length).toBe(writes);
+      // W8b-left-25: with write access the dialog's facts for "Site", whose repository's marker
+      // names Kite club (so it writes no status issue), name no status issue and no zero spend
+      // (before: "Status issue: On" and "Spent so far: CHF 0.00").
+      host.setCollaboratorRole(repo, "alice", "write");
+      const preview = await client.togetherPreview(site.id);
+      expect(preview.together?.refusal).toBeNull();
+      expect(preview.projects.find((p) => p.id === site.id)?.lines).toEqual([
+        "No tasks yet",
+        "Budget per session: CHF 5.00",
+        "Project budget: no project budget",
+        "Who merges: You press Merge",
+        "Research reads: any public website",
+      ]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  });
+});
+
+describe("w8-shared-repo, wave 8: Try again never tells the person to close or delete another's work (W8a-left-12)", () => {
+  const KITE_ID = "01a1a000-0000-7000-8000-00000000d8a3";
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("POST /projects/:id/take-over/retry: every branch the docs pull request can use on o/kite holds a pull request another account opened: the answer says they are not this project's and to ask whoever opened them; nothing is closed, deleted, pushed or commented", async () => {
+    const work = mkdtempSync(join(tmpdir(), "fr-ui-real-w8d-retry-"));
+    homes.push(work);
+    const home = join(work, "home");
+    mkdirSync(home, { recursive: true });
+    const env = { FORERUNNER_HOME: home };
+    const host = new MemoryGitHost("alice");
+    const identity = { name: "Forerunner", email: "agent@example.test" };
+    const bare = join(work, "kite.git");
+    await run(["git", "init", "--bare", "-b", "main", bare]);
+    const seed = new GitOps({ cwd: join(work, "kite-seed"), identity });
+    await seed.clone(bare);
+    const files = {
+      "README.md": "# kite\n",
+      ".forerunner/project.json": `${JSON.stringify({ schema: 1, project: KITE_ID, name: "Kite club" }, null, 2)}\n`,
+    };
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(join(work, "kite-seed", ...path.split("/").slice(0, -1)), { recursive: true });
+      writeFileSync(join(work, "kite-seed", ...path.split("/")), text);
+    }
+    await seed.commitAll("seed");
+    await seed.push("main");
+    const repo = { owner: "o", name: "kite" };
+    await host.createRepo({ ...repo, private: true, cloneUrl: bare });
+    for (const [path, text] of Object.entries(files))
+      await host.putFile(repo, { path, content: text, message: "seed", branch: "main" });
+    const { rt, client } = await composeWithRolePlayer(
+      {},
+      {
+        gitHost: host,
+        tryIt: false,
+        env,
+        dirs: appDirs({ env }),
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      },
+    );
+    try {
+      // The take-over's docs pull request could not be opened at the press (GitHub refused the
+      // push), so nothing of it is on GitHub.
+      const hook = join(bare, "hooks", "pre-receive");
+      writeFileSync(hook, "#!/bin/sh\necho refused >&2\nexit 1\n", { mode: 0o755 });
+      const name = "Kite flyers";
+      const made = await client.createProject({
+        name,
+        goal: "Fly kites",
+        repos: ["o/kite"],
+        switch: true,
+        takeOver: { projects: [KITE_ID] },
+      });
+      rmSync(hook);
+      expect((await client.project(made.id)).repositoryElsewhere).toMatchObject({
+        outcome: "took_over_no_pull_request",
+      });
+      // Meanwhile Bob opened pull requests on every branch Kite flyers' docs could use (they
+      // name no project: a person's docs, or another Forerunner's that lost its mark).
+      const branches = scaffoldBranchesOf(await rt.store.project.mustGet(made.id));
+      for (const head of branches)
+        await host.openPullRequestAs(repo, "bob", { title: "docs: notes", body: "Notes.", head });
+      const writes = host.writes.length;
+      const answer = await client.retryTakeOver(made.id);
+      expect(answer).toEqual({
+        state: "refused",
+        sentence:
+          "The docs pull request still could not be opened: every branch it can use on o/kite holds docs that are not this project's. Ask whoever opened them, then try again.",
+        prUrl: null,
+      });
+      expect(answer.sentence).not.toMatch(/close|delete/i);
+      // Bob's pull requests are as they were; nothing of this install touched them.
+      expect(
+        (await host.listPullRequests(repo, { state: "all" })).map((p) => [p.authorLogin, p.state]),
+      ).toEqual(branches.map(() => ["bob", "open"]));
+      expect(
+        host.writes
+          .slice(writes)
+          .filter((w) => w.login === "alice" && /PullRequest|comment|review/i.test(w.op)),
+      ).toEqual([]);
+      await settleSessions(rt);
+    } finally {
+      await rt.close();
+    }
+  }, 180_000);
+});
+
+describe("w8-shared-repo, wave 8: Change the plan and Draft a new plan keep the brief the plan came from (W8c-left-12)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  /** The stand-in model on `dir`'s call log, with every planning call kept. */
+  function planningOn(dir: string) {
+    const asked: ModelRequest[] = [];
+    const player = createRolePlayer(
+      benchOptionsFromEnv(
+        { FORERUNNER_BENCH_DELAY_MS: "0" },
+        new ModelCallLog({ file: join(dir, "model-calls.jsonl") }),
+      ),
+    );
+    const plain = player.stream.bind(player);
+    player.stream = (req) => {
+      if (detectRole(req).role === "intake")
+        asked.push({ ...req, messages: structuredClone(req.messages) });
+      return plain(req);
+    };
+    return { player, asked };
+  }
+  async function open(dir: string, provider: ReturnType<typeof createRolePlayer>) {
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: dir },
+      dirs: appDirs({ env: { FORERUNNER_HOME: dir } }),
+      config: null,
+      clock: new SystemClock(),
+      stateUrl: `sqlite:${join(dir, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider,
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    const { app, token } = createDaemonApp(rt);
+    const client = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    return { rt, client };
+  }
+  const openPlan = async (client: DaemonClient, projectId: string) => {
+    const me = await client.me();
+    const card = (await client.inbox(me.id)).requests.find(
+      (r) => r.projectId === projectId && r.status === "open",
+    );
+    if (!card) throw new Error("no plan card");
+    return card;
+  };
+  const FIRST = "A club site with a calendar of the matches.";
+  const ADDED = "Add a members-only page with the minutes of each meeting.";
+
+  for (const how of ["Change the plan", "Reject, then Draft a new plan"] as const) {
+    it(`Add to it with brief B, then ${how}: the planning call carries B, never the first brief, also after the daemon starts again`, async () => {
+      const dir = mkdtempSync(join(tmpdir(), "fr-ui-real-w8d-brief-"));
+      homes.push(dir);
+      let seen = planningOn(dir);
+      let { rt, client } = await open(dir, seen.player);
+      let clubId = "";
+      try {
+        const club = await client.createProject({
+          name: "Club",
+          goal: "A club site",
+          brief: FIRST,
+        });
+        clubId = club.id;
+        await client.proposeIntakeInBackground(club.id, { brief: ADDED });
+        await rt.intake.inFlight(club.id)?.catch(() => undefined);
+        expect(JSON.stringify(seen.asked.at(-1)?.messages)).toContain(ADDED);
+      } finally {
+        await settleSessions(rt);
+        await rt.close();
+      }
+      // The daemon starts again before the answer: the brief is kept on the card.
+      seen = planningOn(dir);
+      ({ rt, client } = await open(dir, seen.player));
+      try {
+        const card = await openPlan(client, clubId);
+        if (how === "Change the plan") {
+          await client.answerRequest(card.id, {
+            version: card.version,
+            answer: { choice: "Change the plan", text: "Only one page for the minutes." },
+          });
+        } else {
+          await client.answerRequest(card.id, { version: card.version, answer: "Reject" });
+          expect((await client.intakeStatus(clubId)).state).toBe("rejected");
+          await client.retryIntake(clubId);
+        }
+        await rt.intake.inFlight(clubId)?.catch(() => undefined);
+        expect(seen.asked).toHaveLength(1);
+        const told = JSON.stringify(seen.asked[0]?.messages);
+        // Before: the first brief (the project's), and the person's own Add to brief was gone.
+        expect(told).toContain(ADDED);
+        expect(told).not.toContain(FIRST);
+        if (how === "Change the plan") expect(told).toContain("Only one page for the minutes.");
+        expect((await client.intakeStatus(clubId)).state).toBe("pending");
+      } finally {
+        await settleSessions(rt);
+        await rt.close();
+      }
+    }, 120_000);
+  }
+});
+
+describe("w8-shared-repo, wave 8: the app's Quit while a plan is drafted reads as the daemon closing, not as a Stop (W8c-left-13)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("POST /shutdown while the plan of an Add to brief is drafted: after the start the banner and the project's line say 'Forerunner closed before the plan from your brief was drafted', never 'Planning was stopped', with Try again", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "fr-ui-real-w8d-quit-"));
+    homes.push(dir);
+    const player = createRolePlayer(
+      benchOptionsFromEnv(
+        { FORERUNNER_BENCH_DELAY_MS: "0" },
+        new ModelCallLog({ file: join(dir, "model-calls.jsonl") }),
+      ),
+    );
+    // The planning call waits until the Quit stops it (its abort signal ends the call, as a
+    // real provider's request ends).
+    let atModel: () => void = () => undefined;
+    const reached = new Promise<void>((r) => {
+      atModel = r;
+    });
+    const plain = player.stream.bind(player);
+    player.stream = (req) => {
+      if (detectRole(req).role !== "intake") return plain(req);
+      atModel();
+      return {
+        [Symbol.asyncIterator]: () => ({
+          next: () =>
+            new Promise<IteratorResult<never>>((_resolve, reject) => {
+              const stop = () => reject(req.signal?.reason ?? new Error("aborted"));
+              if (req.signal?.aborted) stop();
+              else req.signal?.addEventListener("abort", stop, { once: true });
+            }),
+        }),
+      };
+    };
+    const open = async (provider: ReturnType<typeof createRolePlayer>) => {
+      const rt = await composeRuntime({
+        env: { FORERUNNER_HOME: dir },
+        dirs: appDirs({ env: { FORERUNNER_HOME: dir } }),
+        config: null,
+        clock: new SystemClock(),
+        stateUrl: `sqlite:${join(dir, "state.sqlite")}`,
+        vault: new MemoryVault(),
+        provider,
+        registryDir: REGISTRY,
+        identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+        appVersion: "0.0.0-ui-contract",
+        sandboxDetection: NO_ENGINE,
+        startServices: false,
+      });
+      const { app, token } = createDaemonApp(rt, { onShutdown: () => undefined });
+      const client = createClient(
+        {
+          baseUrl: "http://daemon.test",
+          token,
+          source: "env",
+          installId: null,
+          platform: null,
+          shellVersion: null,
+        },
+        (input, init) => Promise.resolve(app.request(input, init)),
+      );
+      return { rt, client, app, token };
+    };
+    let { rt, client, app, token } = await open(player);
+    let projectId = "";
+    try {
+      const project = await client.createProject({
+        name: "Shop",
+        goal: "A shop",
+        brief: "A shop for the village market.",
+      });
+      projectId = project.id;
+      await client.proposeIntakeInBackground(project.id, {
+        brief: "A shop page with three products and a contact form.",
+      });
+      await reached;
+      // The desktop shell's Quit.
+      const res = await app.request("/shutdown", {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(res.status).toBe(202);
+      await rt.intake.inFlight(project.id)?.catch(() => undefined);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+    ({ rt, client, app, token } = await open(
+      createRolePlayer(
+        benchOptionsFromEnv(
+          { FORERUNNER_BENCH_DELAY_MS: "0" },
+          new ModelCallLog({ file: join(dir, "model-calls.jsonl") }),
+        ),
+      ),
+    ));
+    try {
+      const status = await client.intakeStatus(projectId);
+      expect(status.state).toBe("failed");
+      expect(status.error).toBe("Forerunner closed before the plan from your brief was drafted.");
+      expect(planningFailedLine(status.error)).toBe(
+        "Planning failed: Forerunner closed before the plan from your brief was drafted.",
+      );
+      const card = (await client.projects()).find((p) => p.id === projectId);
+      expect(card?.statusLine).toEqual({
+        kind: "planning_failed",
+        text: "Planning failed: Forerunner closed before the plan from your brief was drafted",
+        action: { kind: "retry", label: "Try again", to: null },
+      });
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
     }
   }, 120_000);
 });

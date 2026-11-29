@@ -100,8 +100,13 @@ export function DecisionsSection({ projectId }: { projectId: string }) {
           {records.map((r, i) => (
             <span key={r.id}>
               {i > 0 ? ", " : ""}
+              {/* W8c-left-14: the link opens the record itself in Docs, not only the tab. */}
               <Link
-                to={`/projects/${encodeURIComponent(projectId)}/docs`}
+                to={
+                  r.path
+                    ? `/projects/${encodeURIComponent(projectId)}/docs?doc=${encodeURIComponent(r.path)}`
+                    : `/projects/${encodeURIComponent(projectId)}/docs`
+                }
                 className="text-blue-700 hover:underline dark:text-blue-300"
                 title={r.path ?? undefined}
                 data-testid="decision-record"

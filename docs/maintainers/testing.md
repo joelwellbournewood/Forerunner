@@ -2444,10 +2444,12 @@ pnpm exec tsx scripts/handover-live.ts --profile <name> --repo <owner/name> [--b
   `FORERUNNER_HOME` is a file, ENOTDIR) is `refused`, and a home that cannot be created or
   marked is `error`, both exit 2.
 - The run opens two pull requests on the repository.
-  - The doc set scaffold. The first accept opens `docs: scaffold the standard project doc set`
-    whenever the repository lacks a standard doc or `.forerunner/project.json` (spec G.5).
-    Forerunner's own repository has no `.forerunner/project.json`, so its first run opens this
-    PR. This happens on `--dry-run` too, so a dry run against GitHub is not offline; point
+  - The doc set scaffold. The first accept opens a docs pull request whenever the repository
+    lacks a standard doc or `.forerunner/project.json` (spec G.5): `docs: add the standard
+    project docs` when a standard doc was missing (w8-shared-repo's words; it read `docs:
+    scaffold the standard project doc set` before), else `docs: add AGENTS.md, the repository
+    guide` or `docs: update the project's docs`. Forerunner's own repository has no
+    `.forerunner/project.json`, so its first run opens this PR. This happens on `--dry-run` too, so a dry run against GitHub is not offline; point
     `FORERUNNER_GITHUB_API` at the fake git host for an offline one. Reruns reuse the project
     and do not accept again.
   - The handover PR, opened by the job's session.
@@ -3569,3 +3571,22 @@ rows (kind "other", `by` its login, no Merge) and every row offered with Merge a
 composed same-files race uses `holdClaimRace` (appended to `apps/ui/test/two-installs.ts`), which
 holds both homes in `StatusBoard.announceFirst` (`holdClaimReads`, tests only) so GitHub's stamps,
 not the timing, decide which home keeps the work.
+
+## w8-shared-repo (wave 8, 2026-11-29): GH007, a member taken out, names and access on two homes
+
+- `FakeGitHost.setEmailPrivate(login, email?)`: GitHub's "Block command line pushes that expose
+  my email": a push by that login whose new commits carry the address as author or committer is
+  refused with "GH007: Your push would publish a private email address." (a pre-receive hook in
+  `<root>/.fake-hooks`, `githost/gh007.ts`, run only once an account keeps one).
+  `removeMember(org, login)` takes a person out of an organisation, so a collaborator's `read`
+  and `none` roles decide (`setCollaboratorRole`).
+- `apps/ui/test/two-installs.ts` `composeTwo({ setup: { names: false, emails } })` starts the
+  homes as new installs (the placeholder name, the agent "Agent") with a setup email each;
+  `two-installs.test.ts` has "w8-shared-repo, wave 8: names", "... repository access" and "... the
+  guide's words and its status fact".
+- The stand-in's repository invitation (W8-repo-4): `PUT /repos/:o/:r/collaborators/:login`
+  (`{ permission }`, an admin of the repository only; 201 with the invitation, 204 when the user
+  already has that access), `GET /user/repository_invitations`, `PATCH` (accept: the role applies
+  then) and `DELETE` (decline) `/user/repository_invitations/:id` (the invitee only); the admin
+  seam `invitationsOf(login)`, and `HostStore.setRole` as the one place a role is set. The
+  harness names the writes `collaborator.invite` and `invitation.answer`.

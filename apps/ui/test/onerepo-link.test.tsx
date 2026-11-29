@@ -694,3 +694,40 @@ describe("w8-status-read, wave 8: the offer reads the status issue's writers (W8
     ).toEqual(["Work together", "Take it over", "Cancel"]);
   });
 });
+
+describe("w8-shared-repo, wave 8: Work together without push access (W8-repo-1)", () => {
+  const KITE = "01a1a000-0000-7000-8000-00000000d8a2";
+  for (const [access, sentence] of [
+    ["read", "You can read o/kite but not push to it. Ask its owner to add you on GitHub."],
+    [
+      "none",
+      "Your GitHub key cannot see o/kite. Ask its owner to add you, then check the key's repositories in Settings.",
+    ],
+  ] as const) {
+    it(`Work together on a repository this account ${access === "read" ? "can only read" : "cannot see"}: the dialog says the one sentence of what to ask for and nothing is made`, async () => {
+      const user = userEvent.setup();
+      const harness = createHarness();
+      harness.daemon.state.repositoryElsewhere["o/kite"] = {
+        ids: [KITE],
+        name: "Kite club",
+        lastActive: { at: "2026-11-03T09:00:00.000Z", own: false },
+        otherAccount: null,
+        canWorkTogether: true,
+        canTakeOver: false,
+      };
+      harness.daemon.state.repositoryAccess["o/kite"] = access;
+      renderApp("/", harness);
+      await screen.findAllByTestId("project-card");
+      await user.click(screen.getByTestId("new-project"));
+      const dialog = await screen.findByTestId("new-project-dialog");
+      await user.type(within(dialog).getByLabelText("Name"), "Kites");
+      await user.type(within(dialog).getByLabelText(/Goal/), "Kites");
+      await user.type(within(dialog).getByLabelText(/Repository link/), "o/kite");
+      await user.click(within(dialog).getByTestId("create-project"));
+      const offer = await within(dialog).findByTestId("link-offer");
+      await user.click(within(offer).getByTestId("offer-together"));
+      expect(await within(dialog).findByText(sentence)).toBeInTheDocument();
+      expect(harness.daemon.state.projects.find((p) => p.id === KITE)).toBeUndefined();
+    });
+  }
+});

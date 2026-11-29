@@ -152,8 +152,9 @@ describe("w8-two-homes, wave 8: state read from /me before it answers", () => {
     await user.type(zone, "America/New_York");
     await user.click(screen.getByTestId("setup-next"));
     await waitFor(() =>
+      // w8-shared-repo (W8-repo-2): Continue also sends the agent's name the step shows.
       expect(postedCalls(harness, "/setup/profile").map((c) => c.body)).toEqual([
-        { name: "Alice", timezone: "America/New_York" },
+        { name: "Alice", timezone: "America/New_York", agentName: "Alice's agent" },
       ]),
     );
     await waitFor(() => expect(harness.store.getState().me?.timezone).toBe("America/New_York"));

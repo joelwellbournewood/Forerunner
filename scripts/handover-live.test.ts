@@ -465,7 +465,7 @@ describe.skipIf(!gitBackend)("handover-live on the fake git host and the fake pr
     });
     const pulls = (await res.json()) as { number: number; title: string; state: string }[];
     expect(pulls.map((p) => p.title)).toEqual(
-      expect.arrayContaining(["docs: scaffold the standard project doc set"]),
+      expect.arrayContaining(["docs: add the standard project docs"]),
     );
     // The handover PR is open: the merge was refused, never done behind the human's back.
     expect(pulls.find((p) => String(p.number) === pr?.[2])?.state).toBe("open");

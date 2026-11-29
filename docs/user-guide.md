@@ -2100,3 +2100,35 @@ pull requests. Their pull requests are also listed under "Waiting for ada to mer
 time their Forerunner appears, Updates says so once, and after each of their sessions Updates has
 one line about what it did. A pull request of theirs that waits for its Merge holds nothing: if
 your task changes the same files, your Forerunner says so in a heads-up line and goes on.
+
+### Working with someone: access, names and what goes on GitHub (2026-11-29)
+
+- **Your agent's name.** The setup assistant names your agent after you ("Ada's agent") until you
+  type a name of your own; before you give your name it is "Agent". The name appears on GitHub, in
+  its commits and its status comment, so the other person can tell your Forerunner's work from
+  theirs. Change it in the setup assistant or under Settings → Your agent.
+- **No email in commits.** Every commit your Forerunner pushes carries your GitHub account's
+  noreply address (`<number>+<login>@users.noreply.github.com`), never the email you gave the
+  setup, so it also goes through when your GitHub account keeps its email private.
+- **Without write access.** If your GitHub account can only read the repository, Work together
+  says "You can read team/shared but not push to it. Ask its owner to add you on GitHub."; if your
+  GitHub key cannot see it, "Your GitHub key cannot see team/shared. Ask its owner to add you, then
+  check the key's repositories in Settings." A task of a project whose repository you can no longer
+  push to waits on its card with the same sentence instead of failing; once you have write access,
+  press Try again on the card and your next session pushes and opens its pull request.
+- **A repository you create.** After Create the repository, one line says how a second person gets
+  in: add them on GitHub under the repository's Settings, Collaborators (or, in an organization,
+  give them write access there). Forerunner adds nobody itself.
+- **The guide on GitHub.** A docs pull request now says what it does: "docs: add the standard
+  project docs" for the first doc set, "docs: update AGENTS.md, the repository guide" with the
+  lines that changed when only the guide changes. Your own text in AGENTS.md or CLAUDE.md keeps its
+  bytes, Windows line endings included. Switching the status issue off updates the guide at once,
+  also on an open plan's docs pull request. Try again on a take-over never asks you to close or
+  delete someone else's pull request or branch: it says they are not this project's and to ask
+  whoever opened them.
+- **Make one project and Work together.** The dialog says where each project's status is (for
+  example "Status: issue #12 on GitHub", or none for a project that writes none), and no longer
+  shows a spend of CHF 0.00. Undo of a together join says that the together project left this
+  computer and stays as it is on GitHub.
+- **Decision records.** The Overview's "Decision record: ..." link opens that record in Docs, and
+  Docs lists the decision records the app keeps under the doc set ("Decision records: ...").

@@ -32,6 +32,7 @@ import {
   type ReviewCommentInfo,
   type ReviewInfo,
   type UpsertItemResult,
+  type WhoAmI,
 } from "./types.ts";
 
 /**
@@ -143,6 +144,11 @@ interface MemoryHostWorld {
    * a member has to the organisation's repositories (GitHub's base permission).
    */
   orgs: Map<string, { members: Set<string>; basePermission: "none" | "read" | "write" }>;
+  /**
+   * w8-shared-repo: each account's numeric id (GitHub's `id`, by lower-case login), given the
+   * first time a view answers `whoAmI` in that order, or set with `setUserId`.
+   */
+  userIds: Map<string, number>;
 }
 
 export class MemoryGitHost implements GitHost {
@@ -220,6 +226,7 @@ export class MemoryGitHost implements GitHost {
           writes: [],
           now: () => new Date().toISOString(),
           orgs: new Map(),
+          userIds: new Map(),
         };
   }
 
@@ -290,12 +297,39 @@ export class MemoryGitHost implements GitHost {
     return repo;
   }
 
-  async whoAmI(): Promise<{ login: string }> {
-    return { login: this.login };
+  async whoAmI(): Promise<WhoAmI> {
+    return { login: this.login, id: this.userIdOf(this.login) };
+  }
+
+  /**
+   * Test seam (w8-shared-repo): an account's numeric id, as GitHub's `GET /user` gives it; the
+   * first one asked for gets 90001, the next 90002, unless `setUserId` named it.
+   */
+  userIdOf(login: string): number {
+    const key = login.toLowerCase();
+    let id = this.world.userIds.get(key);
+    if (id === undefined) {
+      id = 90_001 + this.world.userIds.size;
+      this.world.userIds.set(key, id);
+    }
+    return id;
+  }
+
+  /** Test seam (w8-shared-repo): the numeric id `whoAmI` answers for `login`. */
+  setUserId(login: string, id: number): void {
+    this.world.userIds.set(login.toLowerCase(), id);
   }
 
   async getRepo(repo: RepoRef): Promise<RepoInfo> {
     const r = this.repo(repo);
+    // w8-shared-repo (W8-repo-1, -4): a repository that follows roles answers each login with its
+    // own access, as GitHub's `permissions` do; one the login has no role on is not there.
+    let permissions = r.permissions;
+    if (this.governed(r)) {
+      const role = this.roleOn(r, this.login);
+      if (role === "none") throw refused("not_found", `repo ${this.key(repo)} not found`);
+      permissions = { pull: true, push: hasWriteAccess(role), admin: role === "admin" };
+    }
     return {
       owner: r.owner,
       name: r.name,
@@ -304,7 +338,7 @@ export class MemoryGitHost implements GitHost {
       private: r.private,
       htmlUrl: r.htmlUrl,
       cloneUrl: r.cloneUrl,
-      permissions: r.permissions,
+      permissions,
       allowMergeCommit: r.allowMergeCommit,
       ...(r.id !== undefined ? { id: r.id } : {}),
       hasIssues: r.hasIssues,

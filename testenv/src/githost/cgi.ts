@@ -19,6 +19,11 @@ export interface CgiRequest {
   remoteUser: string | null;
   serverName: string;
   serverPort: string;
+  /**
+   * w8-shared-repo (GH007): the hooks folder `receive-pack` runs, as GitHub's own checks on a
+   * push (`core.hooksPath`); none by default.
+   */
+  hooksPath?: string;
 }
 
 export interface CgiResponse {
@@ -47,6 +52,14 @@ export function cgiEnvironment(req: CgiRequest): NodeJS.ProcessEnv {
     REMOTE_HOST: "127.0.0.1",
   };
   if (req.remoteUser) env.REMOTE_USER = req.remoteUser;
+  if (req.hooksPath) {
+    // One more GIT_CONFIG_* entry after the parent's own (`gitEnv` keeps those).
+    const parsed = Number.parseInt(process.env.GIT_CONFIG_COUNT ?? "", 10);
+    const n = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    env.GIT_CONFIG_COUNT = String(n + 1);
+    env[`GIT_CONFIG_KEY_${n}`] = "core.hooksPath";
+    env[`GIT_CONFIG_VALUE_${n}`] = req.hooksPath.replace(/\\/g, "/");
+  }
   const contentType = req.headers.get("content-type");
   if (contentType) env.CONTENT_TYPE = contentType;
   if (req.body) env.CONTENT_LENGTH = String(req.body.byteLength);

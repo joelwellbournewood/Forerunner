@@ -146,6 +146,12 @@ function basicCredential(token: string): string {
 export interface GitIdentity {
   name: string;
   email: string;
+  /**
+   * w8-shared-repo (D-W8-36): run before each command that writes a commit, so a name or email
+   * read from elsewhere (the GitHub account's noreply address) is current when git reads them.
+   * It never throws: a failed read leaves the fallback in place.
+   */
+  ready?: () => Promise<void>;
 }
 
 export interface GitOpsOptions {
@@ -287,6 +293,8 @@ export class GitOps {
       Object.assign(env, gitConfigEnv(env, scope.key, tokenAuthHeader(this.opts.auth.token)));
     }
     const runner = this.opts.runner ?? run;
+    if (this.opts.identity?.ready && COMMIT_MAKERS.has(args[0] ?? ""))
+      await this.opts.identity.ready().catch(() => undefined);
     const name = await this.fallbackName(args);
     try {
       return await runner([...this.base(), ...name, ...args], {

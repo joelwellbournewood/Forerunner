@@ -308,6 +308,21 @@ export class HostStore {
   >();
   readonly events: HostEvent[] = [];
   readonly requests: RequestLogEntry[] = [];
+  /**
+   * w8-shared-repo (W8-repo-4): repository invitations not yet accepted or declined, by id: the
+   * role the invitee gets once they accept (`PUT /repos/:o/:r/collaborators/:login`).
+   */
+  readonly invitations = new Map<
+    number,
+    {
+      id: number;
+      repo: RepoRecord;
+      invitee: string;
+      inviter: string;
+      role: CollaboratorRole;
+      createdAt: string;
+    }
+  >();
   /** Set by the host once it listens. */
   baseUrl = "http://127.0.0.1";
   onEvent: ((repo: RepoRecord, event: HostEvent) => void) | null = null;
@@ -366,6 +381,20 @@ export class HostStore {
    * the owning organisation's base permission for a member; anyone reads a public repository;
    * else none. Null when there is no such user.
    */
+  /**
+   * A collaborator's role on one repository, as its Settings -> Collaborators sets it: `write`
+   * (and `maintain`, `admin`) pushes, `read` (and `triage`) reads, `none` removes the person.
+   */
+  setRole(repo: RepoRecord, login: string, role: CollaboratorRole): void {
+    const key = login.toLowerCase();
+    repo.collaborators.delete(key);
+    repo.readers.delete(key);
+    repo.roleNames.delete(key);
+    if (role === "write" || role === "maintain" || role === "admin") repo.collaborators.add(key);
+    else if (role === "read" || role === "triage") repo.readers.add(key);
+    if (role !== "none") repo.roleNames.set(key, role);
+  }
+
   roleOf(repo: RepoRecord, login: string): CollaboratorRole | null {
     const user = this.user(login);
     if (!user) return null;

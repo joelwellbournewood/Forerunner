@@ -3422,3 +3422,22 @@ daemon); the fake daemon passes `recordPlace` (`recordPlaceOfFake`) and its pers
   merge' without a reload (W8-feed-4; before, only a reload or a version change re-read them).
 - `scripts/bench/journeys/two-people.cjs` `own-prs-only`: rows offered with Merge are each
   person's own; the other's rows are information (kind "other", `by` its login, no Merge).
+
+## w8-shared-repo (wave 8, 2026-11-29): the profile step names the agent
+
+The setup assistant's Welcome step has "Your agent's name" (`setup-agent-name`), filled with
+"<first name>'s agent" as the person types their name until they type one of their own, with
+the daemon's `agentNameLine` under it (`setup-agent-name-line`); Continue sends `agentName`.
+The fake daemon answers `GET /setup` and `POST /setup/profile` with the principal's name as the
+daemon does, refuses Work together on a repository in `state.repositoryAccess` (`read`, `none`)
+with the access sentences, and names a together project whose join was undone "<name> (left
+this computer)". The two-home harness takes `setup: { names: false, emails }` (a new install's
+names, the setup email), appended.
+
+The Docs tab (W8c-left-14) opens the doc named by `?doc=<path>` and lists the decision records
+the app keeps under the doc set (`doc-records`, each a `doc-record-open` button with its path),
+read from `GET /projects/:id/decisions` (`kind: "record"`, as decision-views.ts decisionRecords
+lists them, the first docs root winning on a name). The Overview's "Decision record: ..." link
+(`decision-record`) goes to `/projects/<id>/docs?doc=<record path>`, so it opens the record, not
+only the tab; Close drops `?doc=`. The fake daemon serves the fixture record
+(`docs/decisions/0001-static-search.md`) through `GET /projects/:id/docs/:path`.

@@ -1252,3 +1252,13 @@ When chat or voice adds a task whose words the model wrote (`taskWordsAreModels`
 quotes what the person did not say: ' It is to: "<outcome, cut at a whole sentence>".' and
 ' Done when: "<criterion>"; ...' (up to three, then 'and N more'), so the person's Yes covers the
 words the task is added with ('Added by you'). The draft clause stays.
+
+## w8-shared-repo (wave 8, 2026-11-29): the status switch's port, the together Undo, repo.create's line
+
+- `CommandPorts.statusIssueChanged(projectId)`: `settings.set` calls it after its run and its
+  Undo when `status_issue` changed (logged, never failing the setting); the daemon refreshes
+  the repository guide at once (W8b-left-24).
+- `project.join`'s together Undo names the together project as left this computer
+  (`togetherUndoneSentence(site, oldStatusPr, together)`), and its freed row's name is
+  "<name> (left this computer)" (`freedName(store, name, TOGETHER_LEFT_LABEL)`), W8b-left-26.
+- `repo.create`'s sentence ends with the port's `secondPerson` line (W8-repo-3).

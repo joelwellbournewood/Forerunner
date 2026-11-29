@@ -470,7 +470,7 @@ describe("w8-together, wave 8: Work together for a project already here (OJ-11, 
     );
     const undone = await harness.client.undoChange(row?.id ?? "");
     expect(undone.sentence).toBe(
-      '"Atlas" is its own project again; its old status pull request #4 stays closed on GitHub.',
+      '"Atlas" is its own project again; "Kite club" left this computer and stays as it is on GitHub, where the old status pull request #4 stays closed.',
     );
     expect(harness.daemon.state.repositoryOverview.proj_atlas?.canWorkTogether).toBe(true);
   });

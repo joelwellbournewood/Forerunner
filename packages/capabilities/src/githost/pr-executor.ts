@@ -32,7 +32,7 @@ import {
   TRY_DIR,
   underNeverPushed,
 } from "./local-only.ts";
-import { pushFailedWords } from "./push-words.ts";
+import { pushFailedWords, pushFailure } from "./push-words.ts";
 import type { GitHost, MergeMethod, PullRequestInfo, RepoRef } from "./types.ts";
 // A worktree a step works in now: a rebuild never touches one that a run, a resolved conflict,
 // another rebuild or the merge step is using (`inWorktree` waits for it, `tryWorktree` skips).
@@ -134,6 +134,14 @@ export interface PrTaskExecutorDeps {
   /** The person's token, or a function that reads it for each task (U-082). */
   token?: GitTokenSource;
   identity?: { name: string; email: string };
+  /**
+   * w8-shared-repo (W8-repo-1, D-W8-10): before a task's clone and again when GitHub refuses its
+   * push, the one sentence of what this install's GitHub account must ask for on the task's
+   * repository (it can only read it, or cannot see it), or null. With a sentence the task waits
+   * on it (`needs_human`, its card's Try again once access is given) instead of failing; before a
+   * clone nothing runs, so nothing is spent.
+   */
+  accessHold?: (task: TaskRow) => Promise<string | null>;
   /** Branch naming; default fr/<task-id-prefix>-<slug>. */
   branchFor?: (task: TaskRow) => string;
   /**
@@ -955,6 +963,10 @@ export class PrTaskExecutor implements TaskExecutor {
       // Tasks without a repository or a workspace run the inner executor as is.
       return this.deps.inner.execute(ctx);
     }
+    // w8-shared-repo (W8-repo-1): a repository this account cannot push to (or see) is said in one
+    // sentence of what to ask for, before anything is cloned or run.
+    const hold = await this.accessHoldOf(task);
+    if (hold) return { outcome: "needs_human", summary: hold, costUsdMicro: 0 };
     const dir = join(this.deps.worktreeRoot, safeSegment(task.id));
     // A rebuild of this task's branch (a dependency merged, closed or redone) waits for the run.
     return inWorktree(dir, async () => {
@@ -967,6 +979,18 @@ export class PrTaskExecutor implements TaskExecutor {
       } finally {
         this.localOnlyWords.delete(task.id);
       }
+    });
+  }
+
+  /** The access sentence of the task's repository, or null (`accessHold`; never throws). */
+  private async accessHoldOf(task: TaskRow): Promise<string | null> {
+    if (!this.deps.accessHold) return null;
+    return this.deps.accessHold(task).catch((e: unknown) => {
+      this.logger.warn("access to the task's repository not read", {
+        taskId: task.id,
+        error: errorMessage(e),
+      });
+      return null;
     });
   }
 
@@ -1379,6 +1403,15 @@ export class PrTaskExecutor implements TaskExecutor {
         defaultBranch: target.base,
       });
     } catch (e) {
+      // w8-shared-repo (W8-repo-1, D-W8-10): GitHub refused the push because this account may
+      // not push there (any more): the task waits on the one sentence of what to ask for, its
+      // work kept in its folder, instead of failing with git's words.
+      const hold =
+        !isNeverPushed(e) && pushFailure(e).kind === "refused"
+          ? await this.accessHoldOf(task)
+          : null;
+      if (hold)
+        return { outcome: "needs_human", summary: hold, costUsdMicro: result.costUsdMicro, branch };
       return {
         outcome: "failed",
         // merged-copy: the push guard's own sentence (a forced add of a Local only file).

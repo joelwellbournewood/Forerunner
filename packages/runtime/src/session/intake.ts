@@ -51,7 +51,7 @@ import { withoutIds } from "../daemon/task-words.ts";
 import { SessionBudget } from "../enforcement/budget.ts";
 import type { TokenIssuer } from "../enforcement/token.ts";
 import { boundedPlanEstimate, taskSizeFactor } from "../estimates/model.ts";
-import { guideFactsOf } from "../loop/guide.ts";
+import { guideFactsOf, guideNameOf } from "../loop/guide.ts";
 import type { ProjectDocsPort } from "../loop/ports.ts";
 import { type AnnouncedWork, type MergedWork, planOnlyGitHubLines } from "../loop/status-read.ts";
 import {
@@ -120,6 +120,7 @@ import {
   shapeProjectPlan,
 } from "./project-plan.ts";
 import { recordStart, type StartPort, startForPerson } from "./resume-work.ts";
+import { QUIT_REASON } from "./stop-words.ts";
 import { failureWords } from "./task-context.ts";
 
 /**
@@ -1074,7 +1075,11 @@ export function intakeFailureWords(e: unknown): string {
     case "budget_exceeded":
       return "Planning used up the budget it was given.";
     case "killed":
-      return "Planning was stopped before it finished.";
+      // w8-shared-repo (W8c-left-13): the app's Quit (its stop's reason) is no Stop the person
+      // pressed: it reads as the crash does, and Try again drafts from the same brief.
+      return message.includes(QUIT_REASON)
+        ? DRAFT_LOST_WORDS
+        : "Planning was stopped before it finished.";
     case "validation": {
       // The cause in words, as the reader found it (`readIntakeReply`): before, every refused
       // reply read "missing parts" (live check of 2026-11-01: a field was too long).
@@ -1189,6 +1194,48 @@ export class IntakeService {
       },
     );
     return rows.find((r) => keyOf(r) === key) ?? null;
+  }
+
+  /**
+   * w8-shared-repo (W8a-left-23): the take-over's Try again on a project whose approved plan's
+   * docs pull request could not be opened: that pull request opened again, unchanged (the plan's
+   * drafted doc set and its dated decision record, the same branch and words), as the approval
+   * opened it, and its outcome recorded as the approval records it. Null when the project's
+   * latest plan card is no applied one whose docs went no further than this computer (the caller
+   * then runs the scaffold as before); never a second docs pull request.
+   */
+  async retryDocsPullRequest(
+    projectId: string,
+  ): Promise<IntakeDocsOutcome | { error: string } | null> {
+    const row = await this.latestFor(projectId);
+    const card = (row?.change_card ?? {}) as JsonObject;
+    if (!row || card.outcome !== "approved" || typeof card.applied_at !== "string") return null;
+    if ((card as { plan_only?: unknown }).plan_only === true) return null;
+    const was = card.docs as { error?: unknown; target?: unknown } | undefined;
+    const failed = !!was && (typeof was.error === "string" || was.target === "workspace");
+    if (!failed) return null;
+    const project = await this.deps.store.project.mustGet(projectId);
+    const repo = repoRefOf(project.repos[0]);
+    const parsed = IntakeProposalBody.safeParse(card.proposal);
+    if (!repo || !parsed.success) return null;
+    let docs: IntakeDocsOutcome | { error: string };
+    try {
+      docs = await this.writeDocsAsPullRequest(project, repo, parsed.data.docs, row.id);
+    } catch (e) {
+      docs = { error: redact(cut(errorMessage(e))) };
+      this.logger.warn("intake docs pull request not opened on Try again", {
+        projectId,
+        error: errorMessage(e),
+      });
+    }
+    if ("target" in docs && docs.target === "repository")
+      await this.deps.docs?.refreshCopy?.(project).catch(() => undefined);
+    await this.recordDocsOutcome(project, docs);
+    const after = await this.deps.store.humanRequest.mustGet(row.id);
+    await this.deps.store.humanRequest.patch(row.id, {
+      change_card: { ...(after.change_card ?? {}), docs: docs as unknown as JsonValue },
+    });
+    return docs;
   }
 
   /** The latest intake of a project: the request, its outcome, where the docs went. */
@@ -1496,16 +1543,34 @@ export class IntakeService {
         : undefined;
     const changes = changesAskedOn(changed?.change_card as JsonObject | undefined);
     const read = planRead(changed?.change_card as JsonObject | undefined);
+    // W8c-left-12: the brief the latest plan was drafted from (its card keeps it): a Draft a new
+    // plan after Reject, or a Change the plan drafted again, plans from it, never from the
+    // project's first brief.
+    const latest = current.requestId
+      ? await this.deps.store.humanRequest.get(current.requestId).catch(() => undefined)
+      : undefined;
+    const cardBrief = (latest?.change_card as { brief?: unknown } | null | undefined)?.brief;
     // w8-together fix-up (review blocking 3): a draft from a brief that failed, waited or was
     // cut off by a Quit (Add to it's) is drafted again from that brief, which its record keeps.
     // The record is newer than any card (it goes once one is filed), so it wins over an earlier
     // card's changes. Before, Try again drafted from the project's first brief.
     const project = await this.deps.store.project.get(projectId).catch(() => undefined);
     const record = (project?.summary_cache as { intake?: JsonObject } | undefined)?.intake;
-    const brief = typeof record?.brief === "string" ? record.brief : undefined;
+    const brief =
+      typeof record?.brief === "string"
+        ? record.brief
+        : typeof cardBrief === "string"
+          ? cardBrief
+          : undefined;
     void this.enqueue(
       projectId,
-      brief !== undefined ? { brief } : changes.length ? { changes, read } : {},
+      typeof record?.brief === "string"
+        ? { brief: record.brief }
+        : changes.length
+          ? { changes, read, ...(brief !== undefined ? { brief } : {}) }
+          : brief !== undefined
+            ? { brief }
+            : {},
     ).catch(() => undefined);
     return this.status(projectId);
   }
@@ -1829,6 +1894,10 @@ export class IntakeService {
         brief_truncated: truncated,
         // The person's changes this plan was drafted with, in order ("Change the plan").
         ...(changes.length ? { changes } : {}),
+        // w8-shared-repo (W8c-left-12): the brief it was drafted from when the person gave one
+        // (Add to it's), so Change the plan and Draft a new plan draft from it again, never from
+        // the project's first brief.
+        ...(opts.brief !== undefined ? { brief: opts.brief } : {}),
         // d1109-onerepo-link (OR-08): the plan-only form: its approval writes no document, so the
         // card names no place documents go (the review of the fix: the Inbox said "the docs go to
         // the project's repository as a pull request" for a plan that writes none).
@@ -2526,7 +2595,12 @@ export class IntakeService {
             input_summary: cut(`intake request ${row.id}: the person asked for changes`),
             result_summary: cut("nothing from the proposal written; a new plan is drafted"),
           });
-          void this.enqueue(project.id, { changes, read: planRead(card) }).catch(() => undefined);
+          // W8c-left-12: from the brief the plan was drafted from (kept on its card).
+          void this.enqueue(project.id, {
+            changes,
+            read: planRead(card),
+            ...(typeof card.brief === "string" ? { brief: card.brief } : {}),
+          }).catch(() => undefined);
           out.rejected++;
         }
         continue;
@@ -2908,15 +2982,22 @@ export class IntakeService {
     // opened). Never the default branch.
     const onHost = await git.hasRef(`origin/${branch}`);
     await git.push(branch, { force: onHost, defaultBranch: info.defaultBranch });
+    // W8a-left-20, W8b-left-1: the guide is rendered from the project's facts, not from a
+    // template, so it is listed apart; the name is the one the guide and the board write.
+    const name = guideNameOf(project.name);
+    const isGuide = (p: string) => p === "AGENTS.md" || p === "CLAUDE.md";
+    const guideFiles = [...r.written, ...r.scaffolded].filter(isGuide);
     const pr = await host.createPullRequest(repo, {
-      title: `docs: project doc set for ${project.name}`,
+      title: `docs: project doc set for "${name}"`,
       body: `The standard doc set drafted from the project brief by Forerunner.\n\nDrafted: ${
-        r.written.join(", ") || "none"
-      }\nFrom the templates: ${r.scaffolded.join(", ") || "none"}\nKept as they were: ${
-        r.kept.join(", ") || "none"
-      }${
+        r.written.filter((p) => !isGuide(p)).join(", ") || "none"
+      }\nFrom the templates: ${r.scaffolded.filter((p) => !isGuide(p)).join(", ") || "none"}${
+        guideFiles.length
+          ? `\nThe repository guide, from the project's facts: ${guideFiles.join(", ")}`
+          : ""
+      }\nKept as they were: ${r.kept.join(", ") || "none"}${
         // d1109-onerepo-link: a take-over's docs pull request says whose the repository is now.
-        r.marker.status === "replaced" ? `\n\n${tookOverLine(r.marker.was.name, project.name)}` : ""
+        r.marker.status === "replaced" ? `\n\n${tookOverLine(r.marker.was.name, name)}` : ""
       }\n\nOpened by Forerunner.\n\n${
         // L4-github-111: the hidden mark names the project (the branch no longer carries its id).
         forerunnerMarker({ project: project.id })

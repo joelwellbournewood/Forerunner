@@ -35,6 +35,8 @@ import {
   WORKSPACE_IDENTITY,
 } from "@forerunner/capabilities";
 import {
+  applyGuide,
+  applyGuideImport,
   GUIDE_FILE,
   GUIDE_IMPORT_FILE,
   GUIDE_IMPORT_LINE,
@@ -68,7 +70,7 @@ import {
 } from "../sources/marker.ts";
 import { RepositoryIndex, tookOverLine } from "../sources/repository-use.ts";
 import { isTogether, projectIdsOf, tookOverOf } from "../sources/repository-words.ts";
-import { guideFactsOf, guideKeyOf } from "./guide.ts";
+import { guideFactsOf, guideKeyOf, guideNameOf } from "./guide.ts";
 import type {
   DocsScaffoldOutcome,
   ProjectDocsPort,
@@ -1100,6 +1102,9 @@ export class ProjectDocs implements ProjectDocsPort {
     const rebuilt = existingPr
       ? await this.rebuildForTakeOver(project, target, git, dir, branch)
       : false;
+    // W8a-left-20: Forerunner's part of the guide as the branch had it, so the words below say
+    // what changed in it.
+    const guideBefore = readGuidePart(dir);
     // W8-guide-1: the guide rendered from its facts (this copy's checks, the default branch).
     const res = await scaffoldDocs(dir, {
       ...info,
@@ -1120,18 +1125,27 @@ export class ProjectDocs implements ProjectDocsPort {
     // An open scaffold PR is this project's here (`foreign` above, W15-01): its docs PR.
     let prUrl = existingPr ? existingPr.htmlUrl : null;
     if (written.length || removed.length) {
-      const list = [
-        ...written.map((p) => `- ${p}`),
-        ...removed.map((p) => `- ${p} (taken out)`),
-      ].join("\n");
+      const name = guideNameOf(project.name);
       const markerNote =
         marker.status === "created"
-          ? `\n\n\`${marker.path}\` marks the repository as managed by a Forerunner project (spec A.4); a source scan by any install reads it.`
+          ? `\n\n\`${marker.path}\` marks the repository as a Forerunner project's; any install that links it reads it.`
           : marker.status === "replaced"
-            ? `\n\n${tookOverLine(marker.was.name, project.name)}`
+            ? `\n\n${tookOverLine(marker.was.name, name)}`
             : "";
-      const guideNote = guideWords(res, removed);
-      await git.commitAll(`docs: scaffold the standard doc set\n\n${list}`);
+      // W8a-left-20: the words say what this pull request does (the missing docs from templates,
+      // or the repository guide brought up to date with what changed in it), never the first
+      // scaffold's words for a refresh, and no internal spec names on GitHub.
+      const words = docsChangeWords({
+        name,
+        res,
+        written,
+        removed,
+        markerPath:
+          marker.status === "created" || marker.status === "replaced" ? marker.path : null,
+        guideChanges: guideChangedLines(guideBefore, readGuidePart(dir)),
+      });
+      const notes = `${markerNote}${guideWords(res, removed)}`;
+      await git.commitAll(`${words.title}\n\n${words.list}`);
       // D-L4-24: a branch this project owns that GitHub already has (a merged or closed pull
       // request's, or the open one rebuilt) is replaced with a lease on the head just fetched;
       // never the default branch (GitOps refuses), never a branch of another's.
@@ -1144,14 +1158,14 @@ export class ProjectDocs implements ProjectDocsPort {
           target.repo,
           existingPr.number,
           rebuilt
-            ? `Rebuilt on ${target.base} for project ${project.name}:\n${list}${markerNote}${guideNote}`
-            : `Added the missing standard docs for project ${project.name}:\n${list}${markerNote}${guideNote}`,
+            ? `Rebuilt on ${target.base} for "${name}":\n${words.list}${notes}`
+            : `${words.comment}${notes}`,
         );
       } else {
         const pr = await this.deps.host.createPullRequest(target.repo, {
-          title: "docs: scaffold the standard project doc set",
+          title: words.title,
           // The project it is for in the hidden mark (W15-01, W15-08), never as visible text.
-          body: `Standard project docs for ${project.name} (spec G.5), written from templates for the files the repository lacked:\n${list}${markerNote}${guideNote}\n\nExisting files were left as they are${res.existing.length ? ` (${res.existing.join(", ")})` : ""}. Opened by Forerunner.\n\n${docsPrMarker(project)}`,
+          body: `${words.body}${notes}\n\nExisting files were left as they are${res.existing.length ? ` (${res.existing.join(", ")})` : ""}. Opened by Forerunner.\n\n${docsPrMarker(project)}`,
           head: branch,
           base: target.base,
         });
@@ -1382,9 +1396,15 @@ export class ProjectDocs implements ProjectDocsPort {
       return none;
     }
     // The intake's docs pull request carries the guide while it is open (`writeDocSet`).
+    // W8b-left-24: a changed fact (the status issue switched off, say) reaches it there, with one
+    // comment, as an open scaffold pull request's guide does; never a second docs pull request.
+    // Before, the refresh returned here, and that pull request's AGENTS.md kept telling agents to
+    // read and announce in a status issue this Forerunner no longer writes until it merged.
     const open = await this.deps.host.listPullRequests(target.repo, { state: "open" });
-    if (open.some((pr) => /^fr\/intake-.+-docs$/.test(pr.head.ref) && isProjectDocsPr(project, pr)))
-      return none;
+    const intakePr = open.find(
+      (pr) => /^fr\/intake-.+-docs$/.test(pr.head.ref) && isProjectDocsPr(project, pr),
+    );
+    if (intakePr) return this.refreshIntakeGuide(project, target, intakePr);
     let after: string | null = null;
     const out = await this.withCopy(project.id, async () => {
       const res = await this.scaffoldInCopy(project, target);
@@ -1411,6 +1431,82 @@ export class ProjectDocs implements ProjectDocsPort {
       stopped: out.stopped ?? null,
     });
     return { changed, prUrl: out.prUrl ?? null };
+  }
+
+  /**
+   * W8b-left-24: the guide on the project's own open intake docs pull request brought up to date
+   * with the facts (only `AGENTS.md`'s Forerunner part and `CLAUDE.md`'s import; nothing else of
+   * the doc set changes), pushed to that pull request's branch with one comment saying what
+   * changed; the facts' key is recorded so the board's next write finds the guide current.
+   */
+  private async refreshIntakeGuide(
+    project: ProjectRow,
+    target: ProjectRepoTarget,
+    pr: PullRequestInfo,
+  ): Promise<{ changed: boolean; prUrl: string | null }> {
+    const branch = pr.head.ref;
+    const changed = await this.withCopy(project.id, async () => {
+      const out = await this.checkout(project, target, branch, {
+        ours: (p) => p.number === pr.number,
+        fresh: async () => false,
+      });
+      const { git, dir } = out;
+      try {
+        if (out.foreign || !out.existingPr) return false;
+        const facts = guideFactsOf(project, {
+          statusIssue: this.statusIssueState,
+          dir,
+          defaultBranch: target.base,
+        });
+        const before = readGuidePart(dir);
+        const res: ScaffoldResult = { created: [], existing: [], updated: [], removed: [] };
+        for (const [file, next] of [
+          [GUIDE_FILE, (was: string | null) => applyGuide(was, facts)],
+          [GUIDE_IMPORT_FILE, (was: string | null) => applyGuideImport(was)],
+        ] as const) {
+          const abs = join(dir, fromPosix(file));
+          const was = existsSync(abs) ? readFileSync(abs, "utf8") : null;
+          const text = next(was);
+          if (text === was) continue;
+          writeFileSync(abs, text, "utf8");
+          (was === null ? res.created : (res.updated as string[])).push(file);
+        }
+        const written = [...res.created, ...(res.updated ?? [])];
+        if (!written.length) return false;
+        const words = docsChangeWords({
+          name: guideNameOf(project.name),
+          res,
+          written,
+          removed: [],
+          markerPath: null,
+          guideChanges: guideChangedLines(before, readGuidePart(dir)),
+        });
+        await git.commitAll(`${words.title}\n\n${words.list}`);
+        await git.push(branch, { defaultBranch: target.base });
+        await this.deps.host.commentOnPullRequest(target.repo, pr.number, words.comment);
+        return true;
+      } finally {
+        await this.settle(git, dir, target).catch((err: unknown) =>
+          this.logger.warn("this computer's copy was not put back on the default branch", {
+            projectId: project.id,
+            error: errorMessage(err),
+          }),
+        );
+      }
+    });
+    const docs = ((await this.deps.store.project.get(project.id))?.summary_cache?.docs ??
+      {}) as Record<string, unknown>;
+    await this.record(project, {
+      ...docs,
+      guide_key: this.guideKeyIn(project, target.base),
+      guide_at: this.deps.clock.nowIso(),
+    });
+    this.logger.info("repository guide checked on the intake's docs pull request", {
+      projectId: project.id,
+      prUrl: pr.htmlUrl,
+      changed,
+    });
+    return { changed, prUrl: pr.htmlUrl };
   }
 
   /** The key of the guide's facts as this computer's copy (on `base`) gives them now. */
@@ -1797,6 +1893,100 @@ function guideWords(res: ScaffoldResult, removed: readonly string[]): string {
       "`docs/status.md` was Forerunner's untouched template, so it is taken out: the status is kept in Forerunner, not in the repository.",
     );
   return parts.length ? `\n\n${parts.join("\n\n")}` : "";
+}
+
+/** Forerunner's part of `AGENTS.md` in `dir`, or null (no file, or no part in it). */
+function readGuidePart(dir: string): string | null {
+  try {
+    return guidePartOf(readFileSync(join(dir, GUIDE_FILE), "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * W8a-left-20: the lines of Forerunner's guide part that are new or changed since `before` (its
+ * marks and blank lines left out), at most ten; none for a guide that had no part before.
+ */
+export function guideChangedLines(before: string | null, after: string | null): string[] {
+  if (before === null || after === null) return [];
+  const old = new Set(before.split("\n").map((l) => l.trim()));
+  return after
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l && !old.has(l) && !l.startsWith("<!--"))
+    .slice(0, 10);
+}
+
+/**
+ * W8a-left-20 (exact text, both people read it on GitHub): the title, commit list, body and the
+ * comment on an open pull request of the doc set Forerunner writes, by what it does. The missing
+ * standard docs from templates: "docs: add the standard project docs", the guide listed apart as
+ * rendered from the project's facts. Only the guide: "docs: add AGENTS.md, the repository guide"
+ * for a new one, "docs: update AGENTS.md, the repository guide" with the lines of Forerunner's
+ * part that changed. Never "scaffold" for a refresh, and no internal spec names. `name` is the
+ * project's name as the guide writes it (`guideNameOf`: no address, figure or token).
+ */
+export function docsChangeWords(input: {
+  name: string;
+  res: ScaffoldResult;
+  written: readonly string[];
+  removed: readonly string[];
+  markerPath: string | null;
+  guideChanges: readonly string[];
+}): { title: string; list: string; body: string; comment: string } {
+  const guide = new Set<string>([GUIDE_FILE, GUIDE_IMPORT_FILE]);
+  const fromTemplates = input.res.created.filter((p) => !guide.has(p));
+  const guideFiles = input.written.filter((p) => guide.has(p));
+  const others = input.written.filter(
+    (p) => !guide.has(p) && !fromTemplates.includes(p) && p !== input.markerPath,
+  );
+  const items = (paths: readonly string[]) => paths.map((p) => `- ${p}`).join("\n");
+  const list = [
+    ...input.written.map((p) => `- ${p}`),
+    ...input.removed.map((p) => `- ${p} (taken out)`),
+  ].join("\n");
+  const guideNew = input.res.created.includes(GUIDE_FILE);
+  const parts: string[] = [];
+  let title: string;
+  let comment: string;
+  if (fromTemplates.length) {
+    title = "docs: add the standard project docs";
+    parts.push(
+      `The standard project docs for "${input.name}", from templates for the files the repository lacked:\n${items(fromTemplates)}`,
+    );
+    comment = `Added the missing standard docs for "${input.name}":\n${list}`;
+  } else if (guideFiles.length) {
+    title = guideNew
+      ? "docs: add AGENTS.md, the repository guide"
+      : "docs: update AGENTS.md, the repository guide";
+    comment = guideNew
+      ? `Added the repository guide for "${input.name}":\n${list}`
+      : `Updated the repository guide for "${input.name}":\n${list}`;
+  } else {
+    title = "docs: update the project's docs";
+    comment = `Updated the project's docs for "${input.name}":\n${list}`;
+  }
+  if (guideFiles.length)
+    parts.push(
+      guideNew || fromTemplates.length
+        ? `The repository guide for "${input.name}", from the project's facts:\n${items(guideFiles)}`
+        : `The repository guide for "${input.name}" follows the project's facts again:\n${items(guideFiles)}`,
+    );
+  if (input.guideChanges.length) {
+    const changed = `What changed in Forerunner's part of AGENTS.md:\n${input.guideChanges.map((l) => `> ${l}`).join("\n")}`;
+    parts.push(changed);
+    if (!fromTemplates.length) comment = `${comment}\n\n${changed}`;
+  }
+  if (others.length || input.markerPath || input.removed.length)
+    parts.push(
+      [
+        ...others.map((p) => `- ${p}`),
+        ...(input.markerPath ? [`- ${input.markerPath}`] : []),
+        ...input.removed.map((p) => `- ${p} (taken out)`),
+      ].join("\n"),
+    );
+  return { title, list, body: parts.join("\n\n"), comment };
 }
 
 /** Whether `dir` holds the guide these facts give: Forerunner's part as rendered, and the import. */

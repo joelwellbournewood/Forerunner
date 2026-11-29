@@ -1156,3 +1156,15 @@ field (and the values in it) until the person deletes the field on GitHub.
 ## Pull requests: the merge time (w8-github-feed, 2026-11-29)
 
 `PullRequestInfo.mergedAt` is GitHub's `merged_at` (the REST adapter, the memory host at its merge and `openPullRequestAs`); later activity on a merged pull request never moves it. The status reader dates merged work by it.
+
+## w8-shared-repo (wave 8, 2026-11-29): whoAmI's id, each login's permissions, access at the push
+
+- `GitHost.whoAmI()` returns `WhoAmI` `{ login, id? }`: GitHub's numeric account id names the
+  noreply address of every commit (D-W8-36). `MemoryGitHost` gives each login an id
+  (`userIdOf`, 90001 first; `setUserId`), and a repository that follows roles answers `getRepo`
+  with that login's own `permissions` (404 for a login with none), as GitHub does.
+- `GitIdentity.ready()` (git.ts) runs before each command that writes a commit, so a name or
+  email read from elsewhere is current when git reads it; it never throws.
+- `PrTaskExecutorDeps.accessHold(task)`: before the clone, and when GitHub refuses the push
+  (`pushFailure` kind `refused`), the sentence of what to ask for; the task then waits
+  (`needs_human`) instead of failing (W8-repo-1).

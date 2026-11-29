@@ -198,7 +198,13 @@ export interface RepoCommandPort {
     private: boolean;
     humanId: string;
     agentId: string | null;
-  }): Promise<{ fullName: string; htmlUrl: string; files: number }>;
+  }): Promise<{
+    fullName: string;
+    htmlUrl: string;
+    files: number;
+    /** w8-shared-repo (W8-repo-3): how a second person gets in on GitHub, one line; "" none. */
+    secondPerson?: string;
+  }>;
 }
 
 /** The memory the registry writes to: the runtime's `MemoryLoop` behind `memoryCommandPort`. */
@@ -318,6 +324,14 @@ export interface CommandPorts {
    * logs one that throws; the creation never fails on it.
    */
   projectCreated?(projectId: string): Promise<void>;
+  /**
+   * w8-shared-repo (W8b-left-24): `settings.set` changed a project's status issue switch
+   * (`status_issue`), in its run or its Undo: the daemon brings the repository guide's status
+   * fact up to date at once (`ProjectDocs.refreshGuide`), so AGENTS.md on GitHub never tells
+   * the other person's agents to read and announce in a status issue this Forerunner no longer
+   * writes. The command awaits the hook and logs one that throws; the setting never fails on it.
+   */
+  statusIssueChanged?(projectId: string): Promise<void>;
   /**
    * W15-36: the New project dialog's creation, as `POST /projects` makes it (the brief, the
    * plan from the brief or the standard doc set, the members): given for one call by that route,

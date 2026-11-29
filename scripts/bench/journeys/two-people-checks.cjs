@@ -19,7 +19,6 @@ const STEPS = [
       {
         id: "agent-names-differ",
         name: "the two agents' names differ without a rename",
-        known: true,
         owner: "w8-shared-repo",
       },
     ],

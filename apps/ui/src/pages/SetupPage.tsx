@@ -1,3 +1,4 @@
+import { defaultAgentName } from "@forerunner/runtime/daemon/agent-name-words";
 import { type ClipboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import {
@@ -287,6 +288,10 @@ export function SetupPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [step, setStep] = useState<Step>("Welcome");
   const [name, setName] = useState("");
+  // w8-shared-repo (W8-repo-2, D-W8-41): the agent's name follows the person's ("Ada's agent")
+  // until the person types one of their own.
+  const [agentName, setAgentName] = useState("");
+  const [agentEdited, setAgentEdited] = useState(false);
   const [timezone, setTimezone] = useState("");
   const [claudeMode, setClaudeMode] = useState<"key" | "subscription">("key");
   // Which saved Claude credentials Anthropic refused (from the credential order): saved, but
@@ -321,6 +326,8 @@ export function SetupPage() {
       (s) => {
         setStatus(s);
         setName(s.name);
+        setAgentName(s.agentName);
+        setAgentEdited(s.agentName !== defaultAgentName(s.name));
         setTimezone(s.timezone && s.timezone !== "UTC" ? s.timezone : localTimezone());
         if (!picked.current) {
           picked.current = true;
@@ -449,8 +456,29 @@ export function SetupPage() {
               data-testid="setup-name"
               className={INPUT_CLASS}
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (!agentEdited) setAgentName(defaultAgentName(e.target.value));
+              }}
             />
+          </label>
+          <label className="block text-sm">
+            <span className="mb-1 block font-medium">Your agent's name</span>
+            <input
+              data-testid="setup-agent-name"
+              className={INPUT_CLASS}
+              value={agentName}
+              onChange={(e) => {
+                setAgentName(e.target.value);
+                setAgentEdited(true);
+              }}
+            />
+            <span
+              data-testid="setup-agent-name-line"
+              className="mt-1 block text-xs text-neutral-500 dark:text-neutral-400"
+            >
+              {status.agentNameLine}
+            </span>
           </label>
           <label className="block text-sm">
             <span className="mb-1 block font-medium">Time zone</span>
@@ -474,7 +502,11 @@ export function SetupPage() {
               data-testid="setup-next"
               onClick={async () => {
                 const s = await run(() =>
-                  client.setupProfile({ name: name.trim(), timezone: timezone.trim() }),
+                  client.setupProfile({
+                    name: name.trim(),
+                    timezone: timezone.trim(),
+                    ...(agentName.trim() ? { agentName: agentName.trim() } : {}),
+                  }),
                 );
                 if (s) {
                   setStatus(s);

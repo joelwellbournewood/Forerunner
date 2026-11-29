@@ -9,7 +9,8 @@
 //   team/shared   one commit (README.md) on main
 //   team/empty    no commit
 // (without --org the first user's <login>/shared and <login>/empty). --collaborators
-// carol=write,dave=read sets a role on the shared repository (write, read or none).
+// carol=write,dave=read sets a role on the shared repository (write, read or none; admin, for a
+// person who invites another under the repository's Settings, Collaborators: w8-shared-repo).
 // Run with tsx; writes { url, token, login, repos, users, org } to --out and serves until it is
 // ended. `token` and `login` are the first user's (the single-user shape, kept).
 //   node --import tsx scripts/bench/githost-server.ts --root <dir> --port <p> --out <file>
@@ -76,11 +77,11 @@ if (users.length === 0) {
   const roles = Object.fromEntries(
     list(optional("collaborators")).map((pair) => {
       const [login, role] = pair.split("=");
-      if (!login || !["write", "read", "none"].includes(role ?? "")) {
-        console.error(`--collaborators expects login=write|read|none (got ${pair})`);
+      if (!login || !["admin", "write", "read", "none"].includes(role ?? "")) {
+        console.error(`--collaborators expects login=admin|write|read|none (got ${pair})`);
         process.exit(2);
       }
-      return [login, role as "write" | "read" | "none"];
+      return [login, role as "admin" | "write" | "read" | "none"];
     }),
   );
   const owner = org ?? (users[0] as string);
