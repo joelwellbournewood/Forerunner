@@ -14,6 +14,7 @@ import {
 } from "../../../packages/runtime/src/loop/status-board-words.ts";
 import { removeHomes, settleSessions } from "../../../packages/runtime/test/helpers.ts";
 import { detectRole } from "../../../testenv/src/bench/roles.ts";
+import type { FakeGitHost } from "../../../testenv/src/githost/fake-git-host.ts";
 import { ApiError, type DaemonClient } from "../src/api/client.ts";
 import {
   composeTwo,
@@ -2286,4 +2287,158 @@ describe("w8-status-read, wave 8: what the other Forerunner announced or merged 
       await two.close();
     }
   }, 300_000);
+});
+
+describe("w8-shared-repo, wave 8: names", () => {
+  /** Every commit on `ref` that is not on main, read from the stand-in's own repository. */
+  async function commitsOn(two: TwoHomes, ref: string) {
+    const repo = two.http?.store.repo(two.repo.owner, two.repo.name);
+    if (!repo) throw new Error("no stand-in repository");
+    return repo.git.log([`refs/heads/${ref}`, "^refs/heads/main"]);
+  }
+
+  it("http: W8-repo-2: Ada and Bob set up through the setup assistant: their agents are 'Ada's agent' and 'Bob's agent' with the profile line; their commits on team/shared carry those two names and each login's noreply address as author and committer, never the setup email, also after a restart; both accounts keep their email private and both pushes pass (GH007)", async () => {
+    const two = await composeTwo({
+      host: "http",
+      setup: { names: false, emails: { ada: "ada@example.com", bob: "bob@example.com" } },
+    });
+    try {
+      const { ada, bob } = two;
+      const host = two.http as FakeGitHost;
+      // GitHub's "Block command line pushes that expose my email", on both accounts.
+      host.setEmailPrivate("ada", "ada@example.com");
+      host.setEmailPrivate("bob", "bob@example.com");
+      const line =
+        "Your agent's name appears on GitHub, in its commits and its status comment; change it here or later in Settings.";
+      for (const [home, name, agentName] of [
+        [ada, "Ada Lovelace", "Ada's agent"],
+        [bob, "Bob Ross", "Bob's agent"],
+      ] as const) {
+        const before = await home.client.setupStatus();
+        expect(before.agentNameLine).toBe(line);
+        // Before the person names themselves the agent names no one.
+        expect(before.agentName).toBe("Agent");
+        const after = await home.client.setupProfile({ name, timezone: "Europe/Zurich" });
+        expect(after.agentName).toBe(agentName);
+        expect((await principalOf(home.client)).name).toBe(agentName);
+      }
+
+      const made = await ada.client.createProject({
+        name: "Team site",
+        goal: "A small site for the team",
+        repos: ["team/shared"],
+      });
+      await bob.client.createProject({
+        name: "Bob's site",
+        goal: "The team's site",
+        repos: ["team/shared"],
+        switch: true,
+        together: { project: made.id },
+      });
+      const adaRun = await runOneTask(ada, two, made.id, "Write the contact page in contact.md");
+      expect(adaRun.pr, await adaRun.statuses()).toBeDefined();
+      const bobRun = await runOneTask(bob, two, made.id, "Write the about page in about.md");
+      // Before: Bob's push carried bob@example.com and GitHub refused it (GH007): no pull request.
+      expect(bobRun.pr, await bobRun.statuses()).toBeDefined();
+
+      const idOf = (login: string) => host.store.user(login)?.id as number;
+      const expected = (login: string, agentName: string) => ({
+        author: `${agentName} (Forerunner)`,
+        email: `${idOf(login)}+${login}@users.noreply.github.com`,
+      });
+      const seen = async (ref: string) =>
+        (await commitsOn(two, ref)).map((c) => ({
+          author: c.author.name,
+          email: c.author.email,
+          committer: c.committer.email,
+        }));
+      const adaCommits = await seen(adaRun.pr?.head.ref as string);
+      expect(adaCommits.length).toBeGreaterThan(0);
+      for (const c of adaCommits) {
+        expect({ author: c.author, email: c.email }).toEqual(expected("ada", "Ada's agent"));
+        expect(c.committer).toBe(expected("ada", "Ada's agent").email);
+      }
+      const bobCommits = await seen(bobRun.pr?.head.ref as string);
+      expect(bobCommits.length).toBeGreaterThan(0);
+      for (const c of bobCommits) {
+        expect({ author: c.author, email: c.email }).toEqual(expected("bob", "Bob's agent"));
+        expect(c.committer).toBe(expected("bob", "Bob's agent").email);
+      }
+      // No commit anywhere on GitHub carries a setup email (Ada's docs pull request included).
+      const all = (await host.store.repo("team", "shared")?.git.log(["--all"])) ?? [];
+      expect(
+        all.filter((c) => /example\.com/.test(`${c.author.email} ${c.committer.email}`)),
+      ).toEqual([]);
+
+      // Bob's daemon starts again: the same name, and his next commit the same address.
+      await bob.restart();
+      expect((await principalOf(bob.client)).name).toBe("Bob's agent");
+      expect((await bob.client.setupStatus()).agentName).toBe("Bob's agent");
+      const again = await runOneTask(bob, two, made.id, "Write the team page in team.md");
+      expect(again.pr, await again.statuses()).toBeDefined();
+      for (const c of await seen(again.pr?.head.ref as string))
+        expect({ author: c.author, email: c.email }).toEqual(expected("bob", "Bob's agent"));
+    } finally {
+      await two.close();
+    }
+  }, 300_000);
+
+  it("memory: W8a-left-13: Bob skips the name step: his agent is 'Agent', and neither his commits' author nor his status comment names the placeholder 'me'; a name he gives his agent is kept by a later name change", async () => {
+    const two = await composeTwo({ host: "memory", setup: { names: false } });
+    try {
+      const { ada, bob } = two;
+      await ada.client.setupProfile({ name: "Ada" });
+      const made = await ada.client.createProject({
+        name: "Team site",
+        goal: "A small site for the team",
+        repos: ["team/shared"],
+      });
+      await bob.client.createProject({
+        name: "Bob's site",
+        goal: "The team's site",
+        repos: ["team/shared"],
+        switch: true,
+        together: { project: made.id },
+      });
+      expect((await bob.client.me()).name).toBe("me");
+      expect((await principalOf(bob.client)).name).toBe("Agent");
+      const bobRun = await runOneTask(bob, two, made.id, "Write the about page in about.md");
+      expect(bobRun.pr, await bobRun.statuses()).toBeDefined();
+      const memory = two.memory as MemoryGitHost;
+      const cloneUrl = (await memory.getRepo(two.repo)).cloneUrl;
+      const log = await run(
+        [
+          "git",
+          "log",
+          "--format=%an <%ae> / %cn <%ce>",
+          `refs/heads/${bobRun.pr?.head.ref}`,
+          "^refs/heads/main",
+        ],
+        { cwd: cloneUrl },
+      );
+      const lines = log.stdout.trim().split("\n").filter(Boolean);
+      expect(lines.length).toBeGreaterThan(0);
+      const who = `Agent (Forerunner) <${memory.userIdOf("bob")}+bob@users.noreply.github.com>`;
+      for (const l of lines) expect(l).toBe(`${who} / ${who}`);
+      await bob.rt.statusBoard.settled();
+      const issue = (await memory.listIssues(two.repo, { state: "open" })).find(
+        (i) => readStatusIssueKey(i.body) === made.id,
+      );
+      const comments = issue
+        ? (await memory.listIssueComments(two.repo, issue.number)).comments
+        : [];
+      const bobs = comments.filter((c) => c.author === "bob");
+      expect(bobs).toHaveLength(1);
+      expect(bobs[0]?.body).toContain("**Agent (Forerunner)** · bob · updated ");
+      expect(bobs[0]?.body).not.toMatch(/\bme\b/);
+
+      // A name Bob gives his agent is kept when he names himself again later.
+      await bob.client.setupProfile({ name: "Bob", agentName: "Kite" });
+      await bob.client.setupProfile({ name: "Robert" });
+      expect((await principalOf(bob.client)).name).toBe("Kite");
+      await settleSessions(bob.rt);
+    } finally {
+      await two.close();
+    }
+  }, 240_000);
 });

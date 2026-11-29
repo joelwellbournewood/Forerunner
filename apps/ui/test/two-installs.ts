@@ -193,6 +193,14 @@ export interface ComposeTwoOptions {
    * person's own login, as before.
    */
   logins?: Partial<Record<PersonKey, string>>;
+  /**
+   * w8-shared-repo (appended, W8-repo-2, W8a-left-13): the homes start as a new install does,
+   * with no name given (`names: false`: the person is the placeholder and the agent gets its
+   * default until the setup assistant's profile step names them), and `emails` as the setup email
+   * each person gave (`fr setup --email`). Default: each person's and agent's name, no email, as
+   * before.
+   */
+  setup?: { names?: false; emails?: Partial<Record<PersonKey, string>> };
 }
 
 /** What a refused connection to GitHub throws through `GitHubHost` (its `send`). */
@@ -484,9 +492,11 @@ export async function composeTwo(opts: ComposeTwoOptions): Promise<TwoHomes> {
         provider: model.provider,
         registryDir: REGISTRY,
         identity: {
-          humanName: person.humanName,
+          ...(opts.setup?.names === false
+            ? {}
+            : { humanName: person.humanName, agentName: person.agentName }),
           timezone: "Europe/Zurich",
-          agentName: person.agentName,
+          ...(opts.setup?.emails?.[key] ? { email: opts.setup.emails[key] } : {}),
         },
         appVersion: "0.0.0-two-homes",
         sandboxDetection: NO_ENGINE,

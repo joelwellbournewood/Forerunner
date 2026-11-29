@@ -102,8 +102,9 @@ describe("setup assistant", () => {
     await user.type(screen.getByTestId("setup-timezone"), "Europe/Zurich");
     await user.click(screen.getByTestId("setup-next"));
     await screen.findByTestId("setup-anthropic-input");
+    // w8-shared-repo (W8-repo-2): the agent's name follows the person's and goes with it.
     expect(postedCalls(harness, "/setup/profile").map((c) => c.body)).toEqual([
-      { name: "Joel", timezone: "Europe/Zurich" },
+      { name: "Joel", timezone: "Europe/Zurich", agentName: "Joel's agent" },
     ]);
     // The link to the Claude Console leaves the app.
     expect(screen.getByTestId("setup-anthropic-link")).toHaveAttribute(
@@ -332,5 +333,57 @@ describe("setup assistant", () => {
     expect(both).not.toHaveTextContent("Until Claude is connected");
     expect(both).not.toHaveTextContent("Without GitHub");
     expect(screen.queryByTestId("setup-done-missing")).toBeNull();
+  });
+});
+
+describe("w8-shared-repo, wave 8: the profile step names the agent (W8-repo-2)", () => {
+  const LINE =
+    "Your agent's name appears on GitHub, in its commits and its status comment; change it here or later in Settings.";
+
+  it("the agent's name follows the name the person types ('Ada's agent'), says it appears on GitHub, and Continue sends it", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness({ setup: { ...FRESH.setup, name: "" } });
+    renderApp("/", harness);
+    await screen.findByTestId("setup-page");
+    expect(screen.getByTestId("setup-agent-name")).toHaveValue("Agent");
+    expect(screen.getByTestId("setup-agent-name-line")).toHaveTextContent(LINE);
+    await user.type(screen.getByTestId("setup-name"), "Ada Lovelace");
+    expect(screen.getByTestId("setup-agent-name")).toHaveValue("Ada's agent");
+    await user.click(screen.getByTestId("setup-next"));
+    await screen.findByTestId("setup-anthropic-input");
+    expect(postedCalls(harness, "/setup/profile").map((c) => c.body)).toEqual([
+      { name: "Ada Lovelace", timezone: "UTC", agentName: "Ada's agent" },
+    ]);
+    const principal = harness.daemon.state.agents.find((a) => a.kind === "principal");
+    expect(principal?.name).toBe("Ada's agent");
+  });
+
+  it("a name the person types for the agent stops following theirs and is sent as typed", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness({ setup: { ...FRESH.setup, name: "" } });
+    renderApp("/", harness);
+    await screen.findByTestId("setup-page");
+    await user.clear(screen.getByTestId("setup-agent-name"));
+    await user.type(screen.getByTestId("setup-agent-name"), "Kite");
+    await user.type(screen.getByTestId("setup-name"), "Ada");
+    expect(screen.getByTestId("setup-agent-name")).toHaveValue("Kite");
+    await user.click(screen.getByTestId("setup-next"));
+    await screen.findByTestId("setup-anthropic-input");
+    expect(postedCalls(harness, "/setup/profile").map((c) => c.body)).toEqual([
+      { name: "Ada", timezone: "UTC", agentName: "Kite" },
+    ]);
+  });
+
+  it("an agent the person named before keeps its name in the field when they rename themselves", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness({ setup: { ...FRESH.setup, name: "Ada" } });
+    const principal = harness.daemon.state.agents.find((a) => a.kind === "principal");
+    if (principal) principal.name = "Kite";
+    renderApp("/", harness);
+    await screen.findByTestId("setup-page");
+    expect(screen.getByTestId("setup-agent-name")).toHaveValue("Kite");
+    await user.clear(screen.getByTestId("setup-name"));
+    await user.type(screen.getByTestId("setup-name"), "Adele");
+    expect(screen.getByTestId("setup-agent-name")).toHaveValue("Kite");
   });
 });

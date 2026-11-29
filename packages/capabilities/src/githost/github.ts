@@ -56,6 +56,7 @@ import {
   type ReviewInfo,
   roleOf,
   type UpsertItemResult,
+  type WhoAmI,
 } from "./types.ts";
 
 /**
@@ -416,9 +417,11 @@ export class GitHubHost implements GitHost {
     return `/repos/${encodeURIComponent(r.owner)}/${encodeURIComponent(r.name)}`;
   }
 
-  async whoAmI(): Promise<{ login: string }> {
+  async whoAmI(): Promise<WhoAmI> {
     const u = await this.request<Json>("GET", "/user");
-    return { login: String(u.login) };
+    // w8-shared-repo (D-W8-36): the numeric id names the account's noreply address.
+    const id = typeof u.id === "number" && Number.isSafeInteger(u.id) && u.id > 0 ? u.id : null;
+    return { login: String(u.login), ...(id !== null ? { id } : {}) };
   }
 
   async getRepo(repo: RepoRef): Promise<RepoInfo> {

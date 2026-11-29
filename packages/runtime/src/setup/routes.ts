@@ -11,6 +11,11 @@ import type { Vault } from "@forerunner/vault";
 import { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { z } from "zod";
+import {
+  AGENT_NAME_GITHUB_LINE,
+  defaultAgentName,
+  isDefaultAgentName,
+} from "../daemon/agent-name.ts";
 import { shownHumanName } from "../daemon/human-name.ts";
 import type { Restarter } from "../update/ports.ts";
 import {
@@ -42,7 +47,7 @@ import {
  * by the provider and the git host and needs no restart (U-049). The app finishes the assistant
  * when it is left another way too.
  *   GET  /setup                             -> SetupStatusView
- *   POST /setup/profile   { name?, timezone? } -> SetupStatusView
+ *   POST /setup/profile   { name?, timezone?, agentName? } -> SetupStatusView
  *   POST /setup/anthropic { value }          -> SetupCheckView (API key, or sk-ant-oat… token)
  *   POST /setup/github    { token, repos? }   -> SetupCheckView
  *   POST /setup/finish                       -> { status, restarting }
@@ -65,6 +70,11 @@ export interface SetupRoutesDeps {
   onClaudeCredentialSaved?: (kind: "api_key" | "subscription") => Promise<unknown>;
   /** Restart delay after `finish` answered (tests pass 0). */
   restartDelayMs?: number;
+  /**
+   * w8-shared-repo (W8-repo-2, D-W8-41): the person's principal agent, whose name the profile step
+   * shows and sets (`rename` checks it as Settings' rename does and throws 'validation').
+   */
+  agent?: { name: () => Promise<string>; rename: (name: string) => Promise<void> };
 }
 
 /** GitHub's form for a fine-grained token with Forerunner's permissions filled in. */
@@ -142,11 +152,16 @@ export function createSetupRoutes(deps: SetupRoutesDeps): Hono {
     const before = await startedWith;
     const complete =
       credentials.github && (credentials.anthropicApiKey || credentials.subscription);
+    const shown = shownHumanName(human?.name ?? config?.humanName ?? "");
+    const agentNow = deps.agent ? await deps.agent.name().catch(() => "") : "";
     return {
       complete,
       showAssistant: !complete && !config?.setupAcknowledgedAt,
       // The placeholder is not a name to prefill (U-077: the field read "me").
-      name: shownHumanName(human?.name ?? config?.humanName ?? ""),
+      name: shown,
+      // w8-shared-repo: a default no one chose shows as the default of the person's name.
+      agentName: isDefaultAgentName(agentNow, human?.name) ? defaultAgentName(shown) : agentNow,
+      agentNameLine: AGENT_NAME_GITHUB_LINE,
       timezone: human?.timezone ?? config?.timezone ?? "UTC",
       credentials,
       // TR-10: a subscription saved while the daemon runs with an API key is served at once
@@ -205,12 +220,30 @@ export function createSetupRoutes(deps: SetupRoutesDeps): Hono {
   app.post("/setup/profile", async (c) => {
     const parsed = ProfileBody.safeParse(await c.req.json().catch(() => ({})));
     if (!parsed.success) return c.json(badBody(parsed.error), 400);
-    const { name, timezone } = parsed.data;
+    const { name, timezone, agentName } = parsed.data;
     if (timezone !== undefined && !isTimezone(timezone)) {
       return c.json(
         { code: "validation", message: `unknown time zone: ${timezone}`, details: {} },
         400,
       );
+    }
+    // w8-shared-repo (W8-repo-2, D-W8-41): the agent's name the field holds; without one, a
+    // default no one chose follows the person's new name ("Ada's agent"); a chosen one is kept.
+    const before = (await deps.store.human.get(deps.humanId))?.name ?? null;
+    if (deps.agent) {
+      const current = await deps.agent.name();
+      const wanted =
+        agentName ??
+        (name !== undefined && isDefaultAgentName(current, before) ? defaultAgentName(name) : null);
+      if (wanted && wanted !== current) {
+        try {
+          await deps.agent.rename(wanted);
+        } catch (e) {
+          if (isForerunnerError(e) && e.code === "validation")
+            return c.json({ code: "validation", message: e.message, details: {} }, 400);
+          throw e;
+        }
+      }
     }
     await setup({
       ...(name !== undefined ? { humanName: name } : {}),

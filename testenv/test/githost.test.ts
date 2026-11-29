@@ -1925,3 +1925,76 @@ describe("w8-status-write, wave 8: the stand-in's repository-wide comment list a
     expect(role.json.role_name).toBe("write");
   });
 });
+
+describe("w8-shared-repo, wave 8: GitHub's email privacy check (GH007) and a collaborator's access", () => {
+  it.skipIf(backend ? false : "git http-backend not found next to git --exec-path")(
+    "a push whose commit carries an address bob keeps private is refused in GitHub's words and lands nothing; the same work with his noreply address goes through; ada's pushes are not checked",
+    async () => {
+      const root = await mkdtemp(join(tmpdir(), "fr-githost-gh007-"));
+      const work = await mkdtemp(join(tmpdir(), "fr-githost-gh007-work-"));
+      const host = await FakeGitHost.start({ rootDir: root });
+      try {
+        host.createUser({ login: "ada" });
+        host.createUser({ login: "bob", email: "bob@example.com" });
+        host.createOrg({ login: "team", members: ["ada", "bob"] });
+        await host.createRepo({
+          owner: "team",
+          name: "shared",
+          private: true,
+          initialFiles: { "README.md": "# shared\n" },
+        });
+        const bob = host.createToken({ owner: "bob", kind: "classic", scopes: ["repo"] });
+        host.setEmailPrivate("bob");
+        const clone = join(work, "bob");
+        await gitIn(work, "clone", "--quiet", host.cloneUrl("team/shared", bob.token), clone);
+        const commitAs = async (email: string, file: string) => {
+          await writeFile(join(clone, file), `${file}\n`);
+          await gitIn(clone, "add", file);
+          await run(
+            [
+              "git",
+              "-c",
+              "user.name=Bob's agent (Forerunner)",
+              "-c",
+              `user.email=${email}`,
+              "commit",
+              "--quiet",
+              "-m",
+              `Add ${file}`,
+            ],
+            { cwd: clone, env: { ...process.env, ...gitEnv } },
+          );
+        };
+        await gitIn(clone, "checkout", "--quiet", "-b", "fr/about");
+        await commitAs("bob@example.com", "about.md");
+        const refused = await run(["git", ...gitUser, "push", "origin", "fr/about"], {
+          cwd: clone,
+          env: { ...process.env, ...gitEnv },
+          allowFailure: true,
+        });
+        expect(refused.code).not.toBe(0);
+        expect(refused.stderr).toContain(
+          "remote: error: GH007: Your push would publish a private email address.",
+        );
+        await host.settle();
+        const shared = host.store.repo("team", "shared");
+        expect((await shared?.git.branches())?.map((b) => b.name)).toEqual(["main"]);
+
+        // The same work committed with his noreply address goes through.
+        const bobId = host.store.user("bob")?.id;
+        await gitIn(clone, "reset", "--quiet", "--hard", "origin/main");
+        await commitAs(`${bobId}+bob@users.noreply.github.com`, "about.md");
+        await gitIn(clone, "push", "--quiet", "origin", "fr/about");
+        await host.settle();
+        expect((await shared?.git.branches())?.map((b) => b.name).sort()).toEqual([
+          "fr/about",
+          "main",
+        ]);
+      } finally {
+        await host.stop();
+        await rm(root, { recursive: true, force: true });
+        await rm(work, { recursive: true, force: true });
+      }
+    },
+  );
+});

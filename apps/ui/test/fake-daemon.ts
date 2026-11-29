@@ -1,4 +1,9 @@
 import { randomBytes } from "node:crypto";
+import {
+  AGENT_NAME_GITHUB_LINE,
+  defaultAgentName,
+  isDefaultAgentName,
+} from "@forerunner/runtime/daemon/agent-name-words";
 import type {
   AgentView,
   BillingOrderKind,
@@ -8918,6 +8923,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     complete: true,
     showAssistant: false,
     name: me.name,
+    agentName: "",
+    agentNameLine: AGENT_NAME_GITHUB_LINE,
     timezone: me.timezone,
     credentials: { github: true, anthropicApiKey: true, subscription: false },
     restartNeeded: false,
@@ -8945,18 +8952,46 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       // leftovers7-tailrun TR-10: a subscription saved beside an API key is served at once.
       (c.subscription && !setupStartedWith.subscription && !setupStartedWith.anthropicApiKey);
   };
-  app.get("/setup", (c) => c.json(setup));
+  // w8-shared-repo (W8-repo-2), as setup/routes.ts: the principal's name, or the default of the
+  // person's name while it is a default no one chose.
+  const principalHere = () =>
+    state.agents.find((a) => a.ownerHumanId === me.id && a.kind === "principal");
+  const setupView = (): SetupStatusView => {
+    const now = principalHere()?.name ?? "";
+    return {
+      ...setup,
+      agentName: isDefaultAgentName(now, me.name) ? defaultAgentName(setup.name) : now,
+    };
+  };
+  app.get("/setup", (c) => c.json(setupView()));
   app.post("/setup/profile", async (c) => {
-    const body = (await c.req.json().catch(() => ({}))) as { name?: string; timezone?: string };
+    const body = (await c.req.json().catch(() => ({}))) as {
+      name?: string;
+      timezone?: string;
+      agentName?: string;
+    };
     if (body.timezone === "Mars/Olympus") {
       return errorBody(c, 400, "validation", `unknown time zone: ${body.timezone}`);
+    }
+    const agent = principalHere();
+    const wanted =
+      body.agentName?.trim() ||
+      (body.name && agent && isDefaultAgentName(agent.name, me.name)
+        ? defaultAgentName(body.name)
+        : null);
+    if (agent && wanted && wanted !== agent.name) {
+      const parsed = RenameAgentBody.safeParse({ name: wanted });
+      if (!parsed.success)
+        return errorBody(c, 400, "validation", parsed.error.issues[0]?.message ?? "bad name");
+      agent.name = parsed.data.name;
+      emit("agent.changed", { id: agent.id, name: agent.name });
     }
     if (body.name) setup.name = body.name;
     if (body.timezone) setup.timezone = body.timezone;
     // As the daemon: the human row too, so `/me` names the person so (Settings → Your name).
     if (body.name) me.name = body.name;
     if (body.timezone) me.timezone = body.timezone;
-    return c.json(setup);
+    return c.json(setupView());
   });
   app.post("/setup/anthropic", async (c) => {
     const { value = "" } = (await c.req.json().catch(() => ({}))) as { value?: string };
@@ -8982,7 +9017,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       kind: subscription ? "subscription" : "api_key",
       summary: ok ? "Key works; 12 models visible." : "Anthropic rejected the key (401).",
       problems: ok ? [] : ["The key is invalid or revoked."],
-      status: setup,
+      status: setupView(),
     });
   });
   /**
@@ -9068,7 +9103,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         : "GitHub rejected the token (401).",
       problems: ok ? warnings : ["The token is invalid, expired or revoked."],
       ...(ok ? { login: "joel", repos } : {}),
-      status: setup,
+      status: setupView(),
     });
   });
   // Settings -> Claude subscription allowance (U-052), mirroring
@@ -9373,7 +9408,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     setup.restartNeeded = false;
     // The restarted daemon starts with what the vault holds now.
     Object.assign(setupStartedWith, setup.credentials);
-    return c.json({ status: setup, restarting });
+    return c.json({ status: setupView(), restarting });
   });
 
   // Settings -> Devices (spec R.2): the daemon's /devices routes, mirroring

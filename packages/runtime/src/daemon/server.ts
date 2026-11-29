@@ -13,6 +13,7 @@ import {
   redact,
 } from "@forerunner/platform";
 import type {
+  AgentRow,
   LessonStatus,
   MilestoneRow,
   ProjectRow,
@@ -106,6 +107,7 @@ import { sessionPausePorts } from "../wiring/session-ports.ts";
 import { DecisionLog, StateAudit } from "../wiring/state-ports.ts";
 import { moveLegacyBlocks, WEB_ACCESS_SETTING } from "../wiring/web-access.ts";
 import { ModelWatchUpdates, RegistryConnectorCatalog } from "./adapters.ts";
+import { AGENT_RENAME_AUDIT_TOOL } from "./agent-name.ts";
 import {
   AnswerOfferBody,
   AnswerRequestBody,
@@ -282,7 +284,7 @@ export const SHUTDOWN_DELAY_MS = 100;
 export const INBOX_ANSWERED_KEPT = 20;
 
 /** `tool` of the audit row `POST /agents/:id/rename` writes (U-025): the old and new name. */
-export const AGENT_RENAME_AUDIT_TOOL = "agent.rename";
+export { AGENT_RENAME_AUDIT_TOOL };
 
 /**
  * How long `RunningDaemon.stop()` waits for in-flight responses after the SSE streams were
@@ -884,6 +886,19 @@ export function createDaemonApp(
       ...(rt.fetchImpl ? { fetchImpl: rt.fetchImpl } : {}),
       // U-078: a new key or sign-in ends its refusal and starts the work that waited for it.
       onClaudeCredentialSaved: (kind) => rt.billing.waits.credentialSaved(kind),
+      // w8-shared-repo (W8-repo-2): the profile step names the agent, as Settings' rename does.
+      agent: {
+        name: async () => (await rt.store.agent.get(rt.agent.id))?.name ?? rt.agent.name,
+        rename: async (name) => {
+          const parsed = RenameAgentBody.safeParse({ name });
+          if (!parsed.success)
+            throw new ForerunnerError(
+              "validation",
+              parsed.error.issues[0]?.message ?? "the agent needs a name",
+            );
+          await renamePrincipal(await rt.store.agent.mustGet(rt.agent.id), parsed.data.name);
+        },
+      },
     }),
   );
   // Settings -> Claude subscription allowance (U-052): CHF in, USD stored as the runtime reads it.
@@ -948,7 +963,16 @@ export function createDaemonApp(
         { details: { agentId: existing.id, kind: existing.kind } },
       );
     const { name } = await parse(c, RenameAgentBody);
-    if (name === existing.name) return c.json(agentView(existing));
+    return c.json(agentView(await renamePrincipal(existing, name)));
+  });
+
+  /**
+   * The rename of the person's principal agent (U-025), shared by Settings' rename and the setup
+   * assistant's profile step (w8-shared-repo, W8-repo-2): another of the person's agents with the
+   * name refuses it; the update and its audit row are one write; `rt.agent` takes the name.
+   */
+  const renamePrincipal = async (existing: AgentRow, name: string): Promise<AgentRow> => {
+    if (name === existing.name) return existing;
     const wanted = name.toLowerCase();
     const taken = (await rt.store.agent.forOwner(rt.human.id)).find(
       (a) => a.id !== existing.id && a.name.toLowerCase() === wanted,
@@ -976,8 +1000,8 @@ export function createDaemonApp(
     });
     if (renamed.id === rt.agent.id) rt.agent.name = renamed.name;
     rt.events.emit("agent", { id: renamed.id, name: renamed.name });
-    return c.json(agentView(renamed));
-  });
+    return renamed;
+  };
 
   // A project's card with its status sentence (design §2): the sandbox's readiness, the plan
   // from the brief and the folder its files are in.

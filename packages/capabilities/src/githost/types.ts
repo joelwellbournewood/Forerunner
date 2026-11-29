@@ -443,10 +443,21 @@ export interface UpsertItemResult {
   created: boolean;
 }
 
+/** The token's account (`GitHost.whoAmI`). */
+export interface WhoAmI {
+  login: string;
+  /** GitHub's numeric account id; absent when the host does not give one. */
+  id?: number;
+}
+
 export interface GitHost {
   readonly kind: "github" | "gitlab" | "git";
   readonly baseUrl: string;
-  whoAmI(): Promise<{ login: string }>;
+  /**
+   * The token's account: its login and, where the host gives one (GitHub's `id`), its numeric id
+   * (w8-shared-repo, D-W8-36: the commit email is `<id>+<login>@users.noreply.github.com`).
+   */
+  whoAmI(): Promise<WhoAmI>;
   getRepo(repo: RepoRef): Promise<RepoInfo>;
   /**
    * Repositories of an organisation (`org`), the public ones of a user (`user`) or every one

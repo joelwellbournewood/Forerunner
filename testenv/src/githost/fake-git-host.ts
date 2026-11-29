@@ -5,11 +5,13 @@
  * signatures and an admin API for seeding. See docs/maintainers/testing.md, "Fake git host".
  */
 import { createHash } from "node:crypto";
+import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
 import {
   type Clock,
   errorMessage,
   ForerunnerError,
+  join,
   log,
   redact,
   systemClock,
@@ -25,6 +27,7 @@ import {
   type TokenRecord,
 } from "./auth.ts";
 import { handleGitHttp } from "./cgi.ts";
+import { gh007PreReceiveHook } from "./gh007.ts";
 import { locateHttpBackend } from "./git.ts";
 import { type AuthContext, DOCS_URL, type HostContext, type HostEnv, HttpError } from "./http.ts";
 import { LOGIN_NAME, RepoOps } from "./ops.ts";
@@ -98,6 +101,11 @@ export class FakeGitHost {
   private readonly pending = new Set<Promise<unknown>>();
   private server: Server | null = null;
   private httpBackend: string | null = null;
+  /**
+   * w8-shared-repo (W8-repo-2): the addresses each account keeps private with GitHub's "Block
+   * command line pushes that expose my email", by lower-case login (`setEmailPrivate`).
+   */
+  private readonly privateEmails = new Map<string, Set<string>>();
   private requestCounter = 0;
   private baseUrlValue = "";
 
@@ -220,6 +228,36 @@ export class FakeGitHost {
     if (role === "write" || role === "maintain" || role === "admin") r.collaborators.add(key);
     else if (role === "read" || role === "triage") r.readers.add(key);
     if (role !== "none") r.roleNames.set(key, role);
+  }
+
+  /**
+   * GitHub's "Keep my email addresses private" with "Block command line pushes that expose my
+   * email" (w8-shared-repo, W8-repo-2): a push by `login` whose new commits carry `email` (the
+   * account's own address when not given) as author or committer is refused as GitHub refuses
+   * it, "GH007: Your push would publish a private email address.", and nothing of it lands. A
+   * commit with the account's noreply address goes through.
+   */
+  setEmailPrivate(login: string, email?: string): void {
+    const user = this.store.user(login);
+    if (!user) throw new ForerunnerError("not_found", `user ${login} not found`);
+    const key = login.toLowerCase();
+    const set = this.privateEmails.get(key) ?? new Set<string>();
+    set.add((email ?? user.email).toLowerCase());
+    this.privateEmails.set(key, set);
+    const dir = this.hooksDir();
+    mkdirSync(dir, { recursive: true });
+    const lines = [...this.privateEmails].flatMap(([l, emails]) =>
+      [...emails].map((e) => `${l} ${e}`),
+    );
+    writeFileSync(join(dir, "private-emails"), `${lines.join("\n")}\n`);
+    const hook = join(dir, "pre-receive");
+    writeFileSync(hook, gh007PreReceiveHook(join(dir, "private-emails").replace(/\\/g, "/")));
+    chmodSync(hook, 0o755);
+  }
+
+  /** Where the stand-in's git hooks live (beside the repositories, never one of them). */
+  private hooksDir(): string {
+    return join(this.rootDir, ".fake-hooks");
   }
 
   /** The repository's "Issues" setting (`has_issues`; w8-issue-host): off, issue routes are 410. */
@@ -780,6 +818,8 @@ export class FakeGitHost {
       remoteUser: auth.login,
       serverName: url.hostname,
       serverPort: url.port,
+      // w8-shared-repo (GH007): the email privacy check runs only once an account keeps one.
+      ...(isWrite && this.privateEmails.size > 0 ? { hooksPath: this.hooksDir() } : {}),
     });
     if (before) {
       const pusher = auth.login ?? repo.owner;

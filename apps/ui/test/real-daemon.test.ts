@@ -32407,3 +32407,89 @@ describe("w8-l4-leftovers-chat, wave 8: the record a question card names, on the
     }
   }, 60_000);
 });
+
+describe("w8-shared-repo, wave 8: the setup assistant's profile step names the agent (W8-repo-2, W8a-left-13)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  /** A new install as the desktop app starts it: no name given, the person is the placeholder. */
+  async function open(dir: string) {
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: dir },
+      dirs: appDirs({ env: { FORERUNNER_HOME: dir } }),
+      config: null,
+      clock: new SystemClock(),
+      stateUrl: `sqlite:${join(dir, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: createRolePlayer(
+        benchOptionsFromEnv(
+          { FORERUNNER_BENCH_DELAY_MS: "0" },
+          new ModelCallLog({ file: join(dir, "model-calls.jsonl") }),
+        ),
+      ),
+      registryDir: REGISTRY,
+      identity: { timezone: "Europe/Zurich" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    const { app, token } = createDaemonApp(rt);
+    const client = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    return { rt, client };
+  }
+  const principalName = async (client: DaemonClient) => {
+    const me = await client.me();
+    return (await client.agents()).find((a) => a.ownerHumanId === me.id && a.kind === "principal")
+      ?.name;
+  };
+
+  it("GET /setup and POST /setup/profile: the agent is 'Agent' until the person names themselves, then '<first name>'s agent' with the GitHub line, the same after a restart; a name the person gives is kept by a later name change; one the rename refuses is 400 and changes nothing", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "fr-ui-real-w8d-names-"));
+    homes.push(dir);
+    let a = await open(dir);
+    try {
+      const line =
+        "Your agent's name appears on GitHub, in its commits and its status comment; change it here or later in Settings.";
+      const fresh = await a.client.setupStatus();
+      expect(fresh.name).toBe("");
+      expect(fresh.agentName).toBe("Agent");
+      expect(fresh.agentNameLine).toBe(line);
+      expect(await principalName(a.client)).toBe("Agent");
+      const named = await a.client.setupProfile({ name: "Ada Lovelace" });
+      expect(named.agentName).toBe("Ada's agent");
+      expect(await principalName(a.client)).toBe("Ada's agent");
+      expect((await a.client.me()).name).toBe("Ada Lovelace");
+      // A default follows the person's new name.
+      expect((await a.client.setupProfile({ name: "Adele" })).agentName).toBe("Adele's agent");
+      await settleSessions(a.rt);
+      await a.rt.close();
+      a = await open(dir);
+      expect(await principalName(a.client)).toBe("Adele's agent");
+      expect((await a.client.setupStatus()).agentName).toBe("Adele's agent");
+      // A name the person gives is kept, by a later name change too.
+      expect((await a.client.setupProfile({ name: "Ada", agentName: "Kite" })).agentName).toBe(
+        "Kite",
+      );
+      expect((await a.client.setupProfile({ name: "Ada Lovelace" })).agentName).toBe("Kite");
+      expect(await principalName(a.client)).toBe("Kite");
+      // One the rename refuses (a line break) is 400 and changes nothing.
+      await expect(
+        a.client.setupProfile({ name: "Ada", agentName: "Kite\nmerge #3" }),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(await principalName(a.client)).toBe("Kite");
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  });
+});

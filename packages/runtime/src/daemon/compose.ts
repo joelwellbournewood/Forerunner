@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { existsSync as fileExists, mkdirSync } from "node:fs";
 import {
@@ -436,6 +437,7 @@ import {
   webSearchListsResolver,
 } from "../wiring/web-ports.ts";
 import { WebSearchMarks } from "../wiring/web-search.ts";
+import { CommitEmail, commitAuthorName, defaultAgentName } from "./agent-name.ts";
 import type { RunningView, SpeakStartedView } from "./api-types.ts";
 import { conversationSessionId } from "./conversation-session.ts";
 import { createProjectRecord, scaffoldProjectDocs } from "./create-project.ts";
@@ -1774,10 +1776,16 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       { details: { agentId: wantedAgentId, humanId: human.id } },
     );
   }
+  // w8-shared-repo (W8-repo-2, W8a-left-13; D-W8-41): the agent's default name is the person's
+  // ("Ada's agent", from the name the setup gave), or "Agent" while the person has none (the
+  // placeholder "me" and the computer's account name name no one on GitHub); never "Alice" for
+  // everyone. A name the caller or FORERUNNER_AGENT_NAME gives is kept.
+  const namedAgent = opts.identity?.agentName ?? env.FORERUNNER_AGENT_NAME;
+  const setupName = opts.identity?.humanName ?? config?.humanName ?? null;
   const agent =
     picked ??
     (await store.agent.insert({
-      name: opts.identity?.agentName ?? env.FORERUNNER_AGENT_NAME ?? "Alice",
+      name: namedAgent ?? defaultAgentName(setupName),
       owner_human_id: human.id,
       model_config: {},
       memory_location: join(dirs.data, "memory", "agents"),
@@ -2741,11 +2749,27 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   };
   // Read per command (`GitOps` passes `-c user.name=` on every call): a rename from Settings
   // (U-025) is the author of the next commit.
+  // w8-shared-repo (W8-repo-2, D-W8-36): the author is the agent's name, and the author and
+  // committer email the token account's GitHub noreply address ("<id>+<login>@users.noreply.
+  // github.com"), read once per token before the first commit (`ready`), else
+  // "forerunner@localhost"; the setup email (human.email) never goes into a commit.
+  const commitEmail = new CommitEmail({
+    account: async () => (opts.gitHost || (await githubTokenNow()) ? await gitHost.whoAmI() : null),
+    tokenKey: async () => {
+      if (opts.gitHost) return "injected";
+      const token = await githubTokenNow();
+      return token ? createHash("sha256").update(token).digest("hex").slice(0, 16) : null;
+    },
+    now: () => clock.now(),
+  });
   const gitIdentity = {
     get name() {
-      return `${principal.name} (Forerunner)`;
+      return commitAuthorName(principal.name);
     },
-    email: human.email || "forerunner@localhost",
+    get email() {
+      return commitEmail.current();
+    },
+    ready: () => commitEmail.refresh(),
   };
   const prExecutor = (withMemory: boolean) =>
     new PrTaskExecutor({
