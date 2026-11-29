@@ -31831,6 +31831,30 @@ describe("w8-l4-leftovers-chat, wave 8: one wording for a stop at an outer limit
     }
   }, 60_000);
 
+  it("W8b-left-14: GET /projects/:id/tasks: each row says what a task made ready meets now; with no session running, the next Start", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "fr-ui-real-w8c-ready-"));
+    homes.push(dir);
+    const a = await open(dir);
+    try {
+      const project = await a.client.createProject({
+        name: "Bird notes",
+        goal: "Notes about birds",
+      });
+      await a.client.createTask(project.id, {
+        title: "Write the heron page",
+        outcome: "heron.md exists",
+        riskTier: 1,
+        specialist: "coder",
+        status: "draft",
+      });
+      const rows = await a.client.tasks(project.id);
+      expect(rows.map((t) => t.readyClause)).toEqual(["it runs at your next Start"]);
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  }, 60_000);
+
   it("W8b-left-22: an open budget card stored with the old 'at' title while part of the budget is left reads 'paused before ... ran out' after the next start, in GET /inbox", async () => {
     const dir = mkdtempSync(join(tmpdir(), "fr-ui-real-w8c-retitle-"));
     homes.push(dir);

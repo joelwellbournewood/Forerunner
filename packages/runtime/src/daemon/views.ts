@@ -620,6 +620,8 @@ export function taskView(
     runOrder?: number;
     check?: TaskCheck | null;
     spentUsdMicro?: number;
+    /** W8b-left-14: what a task made ready meets now (`preparedExplain`). */
+    readyClause?: string;
   } = {},
 ): TaskView {
   const limit = specialistLimit?.(t.specialist ?? "coder");
@@ -657,6 +659,7 @@ export function taskView(
     ...(extra.runOrder !== undefined ? { runOrder: extra.runOrder } : {}),
     ...(extra.check !== undefined ? { check: extra.check } : {}),
     ...(agentChange ? { agentChange } : {}),
+    ...(extra.readyClause ? { readyClause: extra.readyClause } : {}),
   };
 }
 

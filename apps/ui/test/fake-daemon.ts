@@ -120,6 +120,7 @@ import {
   statusSwitchedOffSentence,
 } from "@forerunner/runtime/loop/status-board-words";
 import { draftingPlanSentence, openPlanSentence } from "@forerunner/runtime/session/intake-words";
+import { preparedExplain } from "@forerunner/runtime/session/prepared-work";
 import {
   type Elsewhere,
   elsewhereSentence,
@@ -3002,10 +3003,20 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         check: { label: tried ? ("Reviewed and tried" as const) : ("Reviewed" as const), tried },
       };
     });
+  // w8-l4-leftovers-chat (W8b-left-14): what a task made ready meets now, as the daemon's
+  // `preparedExplain` words it: a running session of the project, else the next Start.
+  const readyClauseOf = (projectId: string) =>
+    preparedExplain({
+      running: state.sessions.some(
+        (s) => s.projectId === projectId && (s.status === "running" || s.status === "planned"),
+      )
+        ? "this_project"
+        : null,
+    });
   const taskViewsOf = (projectId: string) =>
     withChecks(
       projectTaskViews(state.tasks, projectId, state.requests, sandboxReady(), state.taskMeta),
-    );
+    ).map((t) => ({ ...t, readyClause: readyClauseOf(projectId) }));
   const viewOf = (task: TaskView): TaskView =>
     taskViewsOf(task.projectId).find((v) => v.id === task.id) ?? task;
   /** The task as the screen showed it, or the daemon's 409 naming what it is now. */

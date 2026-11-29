@@ -258,7 +258,10 @@ describe("Tasks tab (design §3.5)", () => {
 
   // d1109-starts-engine S-9 (ADR 0118): Make ready and Resume start no session; each says so.
   // Before: "A session will pick it up." and "It is ready again; the next session can run it."
-  it("Make ready and Resume say they start nothing: the running session takes it if it fits, else your next Start", async () => {
+  // w8-l4-leftovers-chat (W8b-left-14): the line is what a ready task meets now, from the
+  // daemon's prepared context: with no session of the project running it names the next Start
+  // (before: 'the running session takes it if it fits, else your next Start.' with none running).
+  it("Make ready and Resume say they start nothing: with no session running, your next Start runs it", async () => {
     const user = userEvent.setup();
     const harness = createHarness();
     addTask(harness, "t_draft2", "Sketch the import", { status: "draft", version: 1 });
@@ -266,9 +269,31 @@ describe("Tasks tab (design §3.5)", () => {
     await user.click(within(await rowOf("t_draft2")).getByTestId("action-make_ready"));
     const dialog = await screen.findByTestId("action-dialog");
     expect(within(dialog).getByTestId("action-explain")).toHaveTextContent(
-      "Ready to run: the running session takes it if it fits, else your next Start.",
+      "Ready to run: it runs at your next Start.",
     );
-    expect(dialog.textContent).not.toMatch(/will pick it up|a session starts/i);
+    expect(dialog.textContent).not.toMatch(/will pick it up|a session starts|running session/i);
+  });
+
+  it("w8-l4-leftovers-chat: Make ready while a session of the project runs: it joins the running session if it fits", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    addTask(harness, "t_draft3", "Sketch the export", { status: "draft", version: 1 });
+    const session = harness.daemon.state
+      .sessions[0] as (typeof harness.daemon.state.sessions)[number];
+    harness.daemon.state.sessions.push({
+      ...session,
+      id: "sess_ready_live",
+      projectId: "proj_atlas",
+      status: "running",
+      endedAt: null,
+      summary: "",
+    });
+    renderApp("/projects/proj_atlas/tasks", harness);
+    await user.click(within(await rowOf("t_draft3")).getByTestId("action-make_ready"));
+    const dialog = await screen.findByTestId("action-dialog");
+    expect(within(dialog).getByTestId("action-explain")).toHaveTextContent(
+      "Ready to run: it joins the running session if it fits.",
+    );
   });
 
   it("Pause says what it does, sends the action and the note, shows Paused by you, and Undo puts it back", async () => {

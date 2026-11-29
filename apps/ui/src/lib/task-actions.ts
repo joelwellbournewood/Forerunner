@@ -164,8 +164,15 @@ export function cancelWorkLine(
  */
 export function actionExplain(
   key: TaskActionKey,
-  task: Pick<TaskView, "status" | "prUrl" | "display" | "reason">,
+  task: Pick<TaskView, "status" | "prUrl" | "display" | "reason"> &
+    Partial<Pick<TaskView, "readyClause">>,
 ): string {
+  // w8-l4-leftovers-chat (W8b-left-14): Make ready and Resume say what a ready task meets now,
+  // from the daemon (a running session, the person's next Start, the hands-off setting), as the
+  // Inbox's options do; before, a fixed line named a running session that did not exist.
+  const ready = task.readyClause?.trim();
+  if (ready && key === "make_ready") return `Ready to run: ${ready}.`;
+  if (ready && key === "resume") return `It is ready again: ${ready}.`;
   const base = ACTIONS[key].explain;
   if (key !== "cancel") return base;
   const work = cancelWorkLine(task);

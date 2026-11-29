@@ -54,7 +54,7 @@ import { sessionSwitches, switchSpend } from "../session/credential-switch.ts";
 import { CREDENTIAL_WAIT_STOP } from "../session/credential-wait.ts";
 import { buildPeerFeed } from "../session/peers.ts";
 import { isPersonTask } from "../session/person-questions.ts";
-import { startPendingOf } from "../session/prepared-work.ts";
+import { type PreparedContext, preparedExplain, startPendingOf } from "../session/prepared-work.ts";
 import {
   applyProjectPlan,
   describeMilestoneChange,
@@ -1339,12 +1339,17 @@ export function createDaemonApp(
         .filter((b) => b.key !== null && b.entries > 0)
         .map((b) => [b.key as string, b.usd_micro]),
     );
+    // W8b-left-14: what a task made ready meets now, read once for the project (read-only).
+    const readyClause = preparedExplain(
+      await rt.preparedContext(projectId).catch(() => ({}) as PreparedContext),
+    );
     return runOrder(rows).map((t, i) =>
       taskView(t, chf(), specialistLimit, {
         display: taskDisplay(t, ctx),
         runOrder: i,
         check: taskCheck(t, ctx.reviews?.get(t.id)),
         ...(booked.has(t.id) ? { spentUsdMicro: booked.get(t.id) } : {}),
+        readyClause,
       }),
     );
   };
