@@ -13,6 +13,7 @@ import {
   DECISION_DOC_DIR,
   DECISION_RECORD_MARK,
   DEFAULT_DECISION_DOC,
+  recordWords,
 } from "../src/session/person-questions.ts";
 import { removeHomes, ScriptedProvider, type ScriptReply, settleSessions } from "./helpers.ts";
 import { closingReply, submitReply } from "./loop-helpers.ts";
@@ -715,4 +716,148 @@ describe("w8-repo-guide, wave 8: the Inbox answers go to the file the card names
       removeHomes([home]);
     }
   }, 120_000);
+});
+
+describe("w8-l4-leftovers-chat, wave 8: the card says which file its answers go to, and where (W8a-left-11, W8a-left-24)", () => {
+  type Req = Awaited<ReturnType<typeof compose>>["req"];
+  const inboxOf = async (req: Req) => (await (await req("/inbox")).json()) as { requests: Json[] };
+  const openCard = async (req: Req, taskId: string) =>
+    (await inboxOf(req)).requests.find((r) => r.taskId === taskId && r.status === "open");
+  const plannedWhy = (title: string, record: string) =>
+    `"${title}" needs your answers. No specialist works on it: answer the questions below. ${record} The task is then done.`;
+  const named = "docs/decisions/2026-10-31-project-decisions.md";
+  const personTask = (rt: RuntimeApp, projectId: string, title: string, question: string) =>
+    rt.store.task.insert({
+      project_id: projectId,
+      outcome: "decided",
+      risk_tier: 1,
+      status: "ready",
+      priority: 5,
+      budget_usd_micro: 1_000_000,
+      est_cost_usd_micro: 100_000,
+      reason: "planned by the intake",
+      author_agent: rt.agent.id,
+      title,
+      specialist: "person",
+      acceptance_criteria: [question],
+    } as never);
+  const answer = async (req: Req, card: Json, question: string, text: string) => {
+    const res = await req(`/requests/${card.id}/answer`, {
+      method: "POST",
+      body: JSON.stringify({
+        version: card.version,
+        answer: { answers: [{ question, answer: text }] },
+      }),
+    });
+    expect(res.status).toBe(200);
+  };
+
+  it("W8a-left-11: a session that reaches a person task before the approvals sync files the card that names the record; the answers land in it, also after a restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-person-w8c-"));
+    const clock = new SimulatedClock("2026-10-31T09:00:00Z");
+    let { rt, req } = await compose(home, clock, provider(clock), { startServices: false });
+    try {
+      const projectId = (
+        await rt.store.project.insert({
+          name: "Site",
+          goal: "A site for the club",
+          autonomy_level: 2,
+          settings: { members: [rt.agent.id] },
+        })
+      ).id;
+      const question = "Which domain should the site use?";
+      const task = await personTask(rt, projectId, "Choose the domain", question);
+      // No sync first: the session's executor files the card.
+      const started = await req("/sessions", {
+        method: "POST",
+        body: JSON.stringify({ agentId: rt.agent.id, projectId, trigger: "manual" }),
+      });
+      expect(started.status).toBe(202);
+      const card = await waitFor(() => openCard(req, task.id));
+      expect(card.sessionId).toBeTruthy();
+      // Before: 'Your answers are written to the project's decision record in docs/decisions.'
+      expect(card.why).toBe(
+        plannedWhy(
+          "Choose the domain",
+          `Your answers are written to the project's decision record (${named}).`,
+        ),
+      );
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, req } = await compose(home, clock, provider(clock), { startServices: false }));
+      const again = (await openCard(req, task.id)) as Json;
+      expect(again.why).toBe(card.why);
+      await answer(req, again, question, "club-site.example");
+      expect((await rt.store.task.mustGet(task.id)).status).toBe("done");
+      const text = readFileSync(
+        join(rt.intake.workspaceDir(projectId), ...named.split("/")),
+        "utf8",
+      );
+      expect(text).toContain("club-site.example");
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      removeHomes([home]);
+    }
+  }, 120_000);
+
+  it("W8a-left-24: on a repository project the card says the record is in this computer's copy of the repository, and the answers land there", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-person-w8c-repo-"));
+    const clock = new SimulatedClock("2026-10-31T09:00:00Z");
+    let { rt, req } = await compose(home, clock, provider(clock), { startServices: false });
+    try {
+      const projectId = (
+        await rt.store.project.insert({
+          name: "Site",
+          goal: "A site for the club",
+          autonomy_level: 2,
+          repos: ["https://github.com/ada/club-site"],
+          settings: { members: [rt.agent.id] },
+        })
+      ).id;
+      const question = "Which domain should the site use?";
+      const task = await personTask(rt, projectId, "Choose the domain", question);
+      await rt.syncApprovals();
+      const card = (await openCard(req, task.id)) as Json;
+      // Before: '... decision record (docs/decisions/2026-10-31-project-decisions.md).', which
+      // reads like a file in the repository on GitHub.
+      expect(card.why).toBe(
+        plannedWhy(
+          "Choose the domain",
+          `Your answers are written to the project's decision record (${named}) in this computer's copy of the repository.`,
+        ),
+      );
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, req } = await compose(home, clock, provider(clock), { startServices: false }));
+      const again = (await openCard(req, task.id)) as Json;
+      expect(again.why).toBe(card.why);
+      await answer(req, again, question, "club-site.example");
+      // This computer's copy: the project's workspace.
+      const text = readFileSync(
+        join(rt.intake.workspaceDir(projectId), ...named.split("/")),
+        "utf8",
+      );
+      expect(text).toContain("club-site.example");
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      removeHomes([home]);
+    }
+  }, 120_000);
+
+  it("both forms of the record sentence, as exact text", () => {
+    expect(recordWords(named)).toBe(
+      `Your answers are written to the project's decision record (${named}).`,
+    );
+    expect(recordWords(named, true)).toBe(
+      `Your answers are written to the project's decision record (${named}) in this computer's copy of the repository.`,
+    );
+    expect(recordWords(null)).toBe(
+      "Your answers are written to the project's decision record in docs/decisions.",
+    );
+    expect(recordWords(null, true)).toBe(
+      "Your answers are written to the project's decision record in docs/decisions, in this computer's copy of the repository.",
+    );
+  });
 });

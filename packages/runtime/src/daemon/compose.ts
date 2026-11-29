@@ -294,6 +294,8 @@ import { LiveSessions } from "../session/live-sessions.ts";
 import { aboutWords } from "../session/money-words.ts";
 import {
   askPersonTool,
+  decisionRecordForProject,
+  onRepository,
   type PersonQuestionsSyncResult,
   syncPersonQuestions,
 } from "../session/person-questions.ts";
@@ -2629,6 +2631,17 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     new LoopTaskExecutor({
       store,
       clock,
+      // W8a-left-11: a person task a session reaches first files the card the sync would: it
+      // names the record its answers go to (the project's workspace), and where it is.
+      decisionRecord: async (projectId) => ({
+        record: await decisionRecordForProject(
+          store,
+          projectWorkspaceDir(dataAssets.projectsRoot, projectId),
+          projectId,
+          clock.nowIso(),
+        ),
+        repository: onRepository(await store.project.get(projectId)),
+      }),
       tokens,
       driver,
       provider: provider ?? unavailableProvider(),

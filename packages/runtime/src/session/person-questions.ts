@@ -1,7 +1,15 @@
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { GitOps } from "@forerunner/capabilities/githost/git";
-import { type Clock, errorMessage, join, log, relative, toPosix } from "@forerunner/platform";
+import {
+  type Clock,
+  errorMessage,
+  isAbsolute,
+  join,
+  log,
+  relative,
+  toPosix,
+} from "@forerunner/platform";
 import type {
   HumanRequestRow,
   JsonObject,
@@ -527,15 +535,34 @@ export function personQuestionsCardOf(
 /**
  * W8-guide-3: where the card says the answers go: the record's real file when it is known
  * (`decisionRecordFor`), else the decisions folder; never the number a record no longer has.
+ * w8-l4-leftovers-chat (W8a-left-24): for a repository project the record is in this computer's
+ * copy of the repository (the workspace `writeAnswersToDecisionDoc` writes to), not on GitHub,
+ * and the card says so. Both forms are set here (W8a-left-11 reached the folder form).
  */
-function recordWords(record: string | null | undefined): string {
-  return record
-    ? `Your answers are written to the project's decision record (${record}).`
+export function recordWords(record: string | null | undefined, repository = false): string {
+  const copy = "this computer's copy of the repository";
+  if (record)
+    return repository
+      ? `Your answers are written to the project's decision record (${record}) in ${copy}.`
+      : `Your answers are written to the project's decision record (${record}).`;
+  return repository
+    ? `Your answers are written to the project's decision record in ${DECISION_DOC_DIR}, in ${copy}.`
     : `Your answers are written to the project's decision record in ${DECISION_DOC_DIR}.`;
 }
 
-function whyFor(source: PersonQuestionsSource, title: string, record?: string | null): string {
-  const where = recordWords(record);
+/** W8a-left-24: a project linked to a repository on a host (a folder project's is a path). */
+export function onRepository(project: { repos: readonly string[] } | null | undefined): boolean {
+  const first = project?.repos[0]?.trim() ?? "";
+  return !!first && !isAbsolute(first);
+}
+
+function whyFor(
+  source: PersonQuestionsSource,
+  title: string,
+  record?: string | null,
+  repository = false,
+): string {
+  const where = recordWords(record, repository);
   switch (source) {
     case "planned":
       return `"${title}" needs your answers. No specialist works on it: answer the questions below. ${where} The task is then done.`;
@@ -564,6 +591,8 @@ export interface FilePersonQuestionsInput {
    * on the card; without it the card names the decisions folder.
    */
   decisionRecord?: string | null;
+  /** W8a-left-24: the project is on a repository: the card says the record is in its copy. */
+  repository?: boolean;
 }
 
 /** The task's person-questions cards that are open, or answered and not applied yet. */
@@ -614,7 +643,7 @@ export async function filePersonQuestions(
     task_id: task.id,
     session_id: input.sessionId ?? null,
     kind: "decision",
-    why: whyFor(input.source, task.title, input.decisionRecord).slice(0, 4000),
+    why: whyFor(input.source, task.title, input.decisionRecord, input.repository).slice(0, 4000),
     steps: questions,
     options: [...PERSON_QUESTIONS_OPTIONS],
     blocking: true,
@@ -1114,6 +1143,7 @@ async function fileDueQuestions(deps: PersonQuestionsSyncDeps): Promise<number> 
   let filed = 0;
   const tasks = await store.task.list({ status: [...FILE_FROM] } as never, { limit: 2000 });
   const projects = new Map<string, boolean>();
+  const onRepo = new Map<string, boolean>();
   for (const task of tasks) {
     if (!isPersonTask(task)) continue;
     const mine =
@@ -1124,6 +1154,7 @@ async function fileDueQuestions(deps: PersonQuestionsSyncDeps): Promise<number> 
     if (!projects.has(task.project_id)) {
       const p = await store.project.get(task.project_id);
       projects.set(task.project_id, !!p && p.status === "active");
+      onRepo.set(task.project_id, onRepository(p));
     }
     if (!projects.get(task.project_id)) continue;
     if ((await pendingPersonQuestions(store, task.id)).length) continue;
@@ -1143,6 +1174,7 @@ async function fileDueQuestions(deps: PersonQuestionsSyncDeps): Promise<number> 
             task.project_id,
             deps.clock.nowIso(),
           ).catch(() => null),
+          repository: onRepo.get(task.project_id) === true,
         });
         if (task.status === "ready")
           await tx.task.transition(
