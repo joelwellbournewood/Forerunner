@@ -1442,6 +1442,48 @@ describe("w8-status-read, wave 8: the reader, the order of two announcements and
     expect(notSeenSinceWords(paused.seenAt, clock.now())).toBe("not seen since 24 Nov");
   });
 
+  it("w8-github-feed (W8c-left-25): the announced-first time survives a crash restart between the announcement and the first commit: the later writer stops, this one keeps the work", async () => {
+    const { clock, make } = await world();
+    const ada = await make("ada", "dev-ada", "Ada's agent");
+    const bob = await make("bob", "dev-bob", "Bob's agent");
+    const adaTask = await task(ada.store, "Write the footer in footer.html");
+    expect(await ada.board.announceFirst(ada.project, adaTask)).toBeNull();
+    await ada.board.settled();
+    // Ada's daemon dies before her first commit (no close: status-issue.json keeps what it had).
+    const again = ada.remake();
+    await clock.advance(2000);
+    // Bob announces the same files after her; his read of her line waits (held), so his line is
+    // on GitHub while her next claim reads it.
+    let bobReads: () => void = () => undefined;
+    const bobRead = new Promise<void>((resolve) => {
+      bobReads = resolve;
+    });
+    let bobEdited: () => void = () => undefined;
+    const bobLanded = new Promise<void>((resolve) => {
+      bobEdited = resolve;
+    });
+    bob.board.holdClaimReads(async (_p, _t, phase) => {
+      if (phase !== "read") return;
+      bobEdited();
+      await bobRead;
+    });
+    const bobTask = await task(bob.store, "Add the footer in footer.html");
+    const bobFirst = bob.board.announceFirst(bob.project, bobTask);
+    await bobLanded;
+    // Ada's next claim of the same task (her session goes on) reads Bob's later line: with her
+    // first time kept she keeps the work (before the fix of a lost record she would stop).
+    await clock.advance(2000);
+    expect(await again.announceFirst(ada.project, adaTask)).toBeNull();
+    await again.settled();
+    bobReads();
+    expect(await bobFirst).toMatchObject({
+      login: "ada",
+      title: "Write the footer in footer.html",
+    });
+    await bob.board.settled();
+    await again.close();
+  });
+
   it("W8-read-7: two announce the same files a second apart: GitHub's earlier edit keeps it, the later one stops and its line goes; both comments older, the older comment's writer announcing second stops (never the created time); one second, the lower login keeps it", async () => {
     const { clock, github, make } = await world();
     const ada = await make("ada", "dev-ada", "Ada's agent");

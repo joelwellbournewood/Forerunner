@@ -318,6 +318,14 @@ export interface StatusBoardDeps {
    * `FORERUNNER_STATUS_SETTLE_MS`): long enough for the other writer to have read and withdrawn.
    */
   announceSettleMs?: number;
+  /**
+   * w8-github-feed (W8c-left-25): holds in `announceFirst`, tests only (absent in the app):
+   * phase "edit" before this writer's Working on now edit, phase "read" before its read of the
+   * other writers' lines (its own edit landed). The composed same-files race holds both homes
+   * there, so both pass their pre-claim reads before either edit lands and GitHub's stamps
+   * decide it, never the timing. `holdClaimReads` sets it on a running board.
+   */
+  claimReadHold?: (projectId: string, taskId: string, phase: "edit" | "read") => Promise<void>;
 }
 
 /** W8-read-7: the default wait of the lower writer in a same-second tie (see announceFirst). */
@@ -350,6 +358,12 @@ export class StatusBoard implements StatusBoardPort {
   private loginCache: { login: string; at: number } | null = null;
 
   constructor(private readonly deps: StatusBoardDeps) {}
+
+  /** W8c-left-25 (tests only): set or clear `claimReadHold` on this running board. */
+  private claimReadHold: StatusBoardDeps["claimReadHold"] | null = null;
+  holdClaimReads(hold: StatusBoardDeps["claimReadHold"] | null): void {
+    this.claimReadHold = hold ?? null;
+  }
 
   // ---------------------------------------------------------------------------------------
   // The runner's events
@@ -876,6 +890,8 @@ export class StatusBoard implements StatusBoardPort {
     task: Pick<TaskRow, "id" | "title" | "outcome" | "acceptance_criteria">,
   ): Promise<AnnouncedWork | null> {
     if (this.closed || !statusRepoOf(project) || !statusIssuePolicy(project).on) return null;
+    await (this.claimReadHold ?? this.deps.claimReadHold)?.(project.id, task.id, "edit");
+    if (this.closed) return null;
     this.update(project.id, (s) => {
       const since = this.deps.clock.nowIso();
       s.working[task.id] = {
@@ -917,6 +933,9 @@ export class StatusBoard implements StatusBoardPort {
       await this.slots.get(project.id)?.running;
       return line;
     };
+    // W8c-left-25: the composed same-files race holds this read until both homes' edits landed.
+    await (this.claimReadHold ?? this.deps.claimReadHold)?.(project.id, task.id, "read");
+    if (this.closed) return null;
     const read = await this.readBoard(project);
     if (!read.ok) return null;
     const lines = covering(read);

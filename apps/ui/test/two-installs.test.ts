@@ -19,6 +19,7 @@ import {
   composeTwo,
   followDefaultBranch,
   type Home,
+  holdClaimRace,
   MEMORY_ACTIONS,
   seedBranch,
   type TwoHomes,
@@ -2291,5 +2292,132 @@ describe("w8-status-read, wave 8: what the other Forerunner announced or merged 
     } finally {
       await two.close();
     }
+  }, 300_000);
+});
+
+describe("w8-github-feed, wave 8: the same-files race through two homes (W8c-left-25)", () => {
+  const TITLES = {
+    ada: "Write the about page in about.md",
+    bob: "Add the about page in about.md",
+  } as const;
+  async function teamSite(two: TwoHomes) {
+    const made = await two.ada.client.createProject({
+      name: "Team site",
+      goal: "A small site for the team",
+      repos: ["team/shared"],
+    });
+    await two.bob.client.createProject({
+      name: "Bob's site",
+      goal: "The team's site",
+      repos: ["team/shared"],
+      switch: true,
+      together: { project: made.id },
+    });
+    return made;
+  }
+  async function start(home: Home, projectId: string) {
+    const agent = await principalOf(home.client);
+    const started = await home.client.startSession({ agentId: agent.id, projectId });
+    const sessionId = started.session?.id ?? "";
+    expect(sessionId).not.toBe("");
+    return sessionId;
+  }
+  async function ended(home: Home, projectId: string, sessionId: string) {
+    await until(
+      `${home.humanName}'s session to end`,
+      async () => (await home.client.session(sessionId)).status !== "running",
+      async () =>
+        (await home.client.tasks(projectId)).map((t) => `${t.title}=${t.status}`).join(", "),
+    );
+    await settleSessions(home.rt);
+    await home.rt.statusBoard.settled();
+  }
+  const personLines = async (home: Home, sessionId: string) =>
+    (await home.client.sessionEvents(sessionId))
+      .filter((e) => e.audience === "person")
+      .map((e) => e.text);
+
+  /**
+   * Both homes start a session of a task on about.md; both pass the read before the task with
+   * no line to see; `first`'s Working on now edit lands before the other's. Exactly one keeps
+   * the work: the one GitHub stamped first. The other stops with one exact line, does nothing
+   * and opens nothing; neither writes to the other's pull request.
+   */
+  async function race(first: "ada" | "bob", opts: { olderComments?: boolean } = {}) {
+    const two = await composeTwo({ host: "memory" });
+    let release: () => void = () => undefined;
+    try {
+      const made = await teamSite(two);
+      if (opts.olderComments) {
+        // Both comments exist from earlier sessions; Ada's is the older one.
+        for (const home of [two.ada, two.bob]) {
+          await home.client.createTask(made.id, {
+            title: `Write the ${home.key} page in ${home.key}.md`,
+            outcome: `${home.key}.md exists.`,
+            riskTier: 1,
+            specialist: "coder",
+          });
+          await ended(home, made.id, await start(home, made.id));
+        }
+      }
+      for (const home of [two.ada, two.bob])
+        await home.client.createTask(made.id, {
+          title: TITLES[home.key],
+          outcome: "about.md says who the team is.",
+          riskTier: 1,
+          specialist: "coder",
+        });
+      const hold = holdClaimRace(two, first);
+      release = hold.release;
+      const other = first === "ada" ? "bob" : "ada";
+      const firstSession = await start(two[first], made.id);
+      const otherSession = await start(two[other], made.id);
+      await until(
+        "both edits to land in the order asked",
+        async () => hold.landed.length === 2,
+        async () => `arrived ${[...hold.arrived].join(",")}; landed ${hold.landed.join(",")}`,
+      );
+      expect(hold.landed).toEqual([first, other]);
+      await ended(two[first], made.id, firstSession);
+      await ended(two[other], made.id, otherSession);
+      // Exactly one home did the work: one pull request for about.md on the host, the first's.
+      const about = (await two.pullRequests()).filter((p) => p.title.includes("about page"));
+      expect(about.map((p) => [p.title, p.authorLogin])).toEqual([[TITLES[first], first]]);
+      // The other stopped with one line, did nothing and left its task ready.
+      const lines = await personLines(two[other], otherSession);
+      expect(lines).toContain(
+        `${first}'s Forerunner announced "${TITLES[first]}" first; nothing was done here.`,
+      );
+      const stopped = (await two[other].client.tasks(made.id)).find(
+        (t) => t.title === TITLES[other],
+      );
+      expect(stopped?.status).toBe("ready");
+      // Neither wrote to the other's pull requests.
+      const prs = await two.pullRequests();
+      for (const [login, theirs] of [
+        [first, other],
+        [other, first],
+      ] as const) {
+        const numbers = prs.filter((p) => p.authorLogin === theirs).map((p) => p.number);
+        expect(two.writesBy(login).filter((w) => w.number && numbers.includes(w.number))).toEqual(
+          [],
+        );
+      }
+    } finally {
+      release();
+      await two.close();
+    }
+  }
+
+  it("memory: Ada's edit lands first: her Forerunner keeps the work, Bob's stops with one line and opens nothing", async () => {
+    await race("ada");
+  }, 300_000);
+
+  it("memory: Bob's edit lands first: his Forerunner keeps the work, Ada's stops with one line and opens nothing", async () => {
+    await race("bob");
+  }, 300_000);
+
+  it("memory: both comments already exist and Ada's is the older one; Bob announces first: Ada stops (the comment's created time is never the order)", async () => {
+    await race("bob", { olderComments: true });
   }, 300_000);
 });

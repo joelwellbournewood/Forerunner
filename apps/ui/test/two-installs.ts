@@ -690,3 +690,52 @@ export async function followDefaultBranch(home: Home, projectId: string): Promis
   const project = await home.rt.store.project.mustGet(projectId);
   await home.rt.docs.refreshCopy(project);
 }
+
+/**
+ * w8-github-feed (W8c-left-25, appended): the same-files race made deterministic. Both homes'
+ * `StatusBoard.announceFirst` wait before their Working on now edit until both got there (both
+ * passed the read before the task, seeing no line), then `first`'s edit lands, then the
+ * other's; their reads of each other's lines wait until both edits landed. GitHub's stamps then
+ * decide, never the timing. `landed` is the order the edits landed in; `release` lets every
+ * hold go. Set it again after a restart (it lives on the running board).
+ */
+export function holdClaimRace(
+  two: TwoHomes,
+  first: PersonKey,
+): { arrived: Set<PersonKey>; landed: PersonKey[]; release(): void } {
+  const gate = () => {
+    let open: () => void = () => undefined;
+    const done = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    return { done, open };
+  };
+  const arrived = new Set<PersonKey>();
+  const landed: PersonKey[] = [];
+  const bothArrived = gate();
+  const firstLanded = gate();
+  const bothLanded = gate();
+  for (const home of [two.ada, two.bob])
+    home.rt.statusBoard.holdClaimReads(async (_projectId, _taskId, phase) => {
+      if (phase === "edit") {
+        arrived.add(home.key);
+        if (arrived.size >= 2) bothArrived.open();
+        await bothArrived.done;
+        if (home.key !== first) await firstLanded.done;
+        return;
+      }
+      if (!landed.includes(home.key)) landed.push(home.key);
+      if (home.key === first) firstLanded.open();
+      if (landed.length >= 2) bothLanded.open();
+      await bothLanded.done;
+    });
+  return {
+    arrived,
+    landed,
+    release: () => {
+      bothArrived.open();
+      firstLanded.open();
+      bothLanded.open();
+    },
+  };
+}

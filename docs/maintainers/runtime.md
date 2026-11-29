@@ -10698,3 +10698,14 @@ brief's GitHub sections as a separate figure (see the area's report).
   specialist and By model, and an accepted run counts in its own period only. Tests:
   `test/views.test.ts` ("Costs' one rule for runs and tries"), `apps/ui/test/real-daemon.test.ts`
   (the L4-money-301 case, with and without a period).
+- `loop/status-board.ts`: `StatusBoardDeps.claimReadHold` and `StatusBoard.holdClaimReads`
+  (W8c-left-25, tests only, absent in the app) hold `announceFirst` before its Working on now
+  edit (phase "edit") and before its read of the other writers' lines (phase "read"). The
+  composed same-files race (`apps/ui/test/two-installs.test.ts`, "the same-files race through
+  two homes", with `holdClaimRace` appended to `two-installs.ts`) holds both homes there, so both
+  pass the read before the task seeing no line and GitHub's stamps decide: in both orders and in
+  the older-comment case exactly one home keeps the work (one pull request on the host) and the
+  other's session says "ada's Forerunner announced \"X\" first; nothing was done here.". A crash
+  between the announcement and the first commit keeps the first time (status-issue.json): the
+  next claim keeps the work and the later writer stops (`status-board.test.ts`). A Quit clears
+  the record on purpose with the Working on now line (W8b-left-7): the task no longer runs.
