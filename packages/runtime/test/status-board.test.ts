@@ -9,6 +9,7 @@ import {
 import { ForerunnerError, join, SimulatedClock } from "@forerunner/platform";
 import { openStore, type ProjectRow, type StateStore } from "@forerunner/state";
 import { afterEach, describe, expect, it } from "vitest";
+import { guideNameOf } from "../src/loop/guide.ts";
 import {
   StatusBoard,
   statusIssuePolicy,
@@ -28,7 +29,9 @@ import {
   renderWriterComment,
   STATUS_BODY_LEAD,
   type StatusPlace,
+  statusIssueMarker,
   statusIssueRowWords,
+  statusIssueTitle,
   statusPlaceSentence,
   TAKE_OVER_STATUS_SENTENCE,
   type WriterCommentFacts,
@@ -1995,5 +1998,123 @@ describe("w8-status-read, wave 8: the words the planner, a brief and the log are
         } as never),
       ),
     ).toEqual({ title: "Move the menu", done: "Half done", left: ["Style it"], flagged: false });
+  });
+});
+
+describe("w8-feed-tail, wave 8: the status issue's title and what the board writes after a merge or a session's end", () => {
+  const dirs: string[] = [];
+  const stores: StateStore[] = [];
+  afterEach(async () => {
+    for (const s of stores.splice(0)) await s.close().catch(() => undefined);
+    removeHomes(dirs.splice(0));
+  });
+
+  /** One writer's board on a stand-in GitHub where ada and bob write (the writer describe's world). */
+  async function feedTailWorld(opts: { name?: string; bodyIntervalMs?: number } = {}) {
+    const clock = new SimulatedClock("2026-11-29T15:00:00.000Z");
+    const github = new MemoryGitHost("github-setup");
+    github.now = () => clock.nowIso();
+    await github.createRepo({ ...REPO, private: true });
+    github.setCollaboratorRole(REPO, "github-setup", "admin");
+    github.setCollaboratorRole(REPO, "ada", "write");
+    github.setCollaboratorRole(REPO, "bob", "write");
+    const make = async (login: string, device: string) => {
+      const root = mkdtempSync(join(tmpdir(), `fr-feedtail-${login}-`));
+      dirs.push(root);
+      const store = await openStore({ url: "sqlite::memory:", clock });
+      stores.push(store);
+      const human = await store.human.insert({
+        name: login,
+        email: `${login}@example.test`,
+        timezone: "UTC",
+        notify_prefs: {},
+        default_autonomy: 2,
+        monthly_cap_usd_micro: 150_000_000,
+        locale: "en",
+      });
+      await store.agent.insert({
+        name: `${login}'s agent`,
+        owner_human_id: human.id,
+        model_config: {},
+        memory_location: "local",
+        status: "active",
+        kind: "principal",
+      });
+      const project = await store.project.insert({
+        id: K,
+        name: opts.name ?? "Team site",
+        goal: "A small site",
+        repos: ["team/shared"],
+        stage: "build",
+        status: "active",
+        budget_usd_micro: 50_000_000,
+        autonomy_level: 2,
+        summary_cache: {},
+        data_assets: [],
+        settings: {},
+        small_project_mode: false,
+        active: true,
+      });
+      const host = github.asLogin(login);
+      const mk = () =>
+        new StatusBoard({
+          store,
+          clock,
+          host: async () => host,
+          writerId: () => device,
+          agentName: async () => `${login}'s agent`,
+          projectsRoot: join(root, "projects"),
+          tell: async () => undefined,
+          bodyIntervalMs: opts.bodyIntervalMs ?? 0,
+        });
+      return { login, store, host, project, board: mk(), remake: mk };
+    };
+    return { clock, github, make };
+  }
+
+  it("W8d-left-3: the title takes the guide's redaction (an email address, a CHF figure, a token-like name; exact text) and equals the guide's quoted title", () => {
+    const token = "ghp_0123456789abcdefghijklmnopqrstuvwxyzAB";
+    expect(statusIssueTitle("Team site ada@example.com")).toBe("Forerunner status: Team site");
+    expect(statusIssueTitle("Team site CHF 12.50")).toBe("Forerunner status: Team site");
+    expect(statusIssueTitle(`Team site ${token}`)).toBe("Forerunner status: Team site");
+    expect(statusIssueTitle(token)).toBe("Forerunner status: a project");
+    for (const name of [`Team site ${token}`, "Team site ada@example.com", "Plain"])
+      expect(statusIssueTitle(name)).toBe(`Forerunner status: ${guideNameOf(name)}`);
+  });
+
+  it("W8d-left-3: an issue titled the old way (the token in its title) is still found by its marker and keeps its comment; no second issue", async () => {
+    const token = "ghp_0123456789abcdefghijklmnopqrstuvwxyzAB";
+    const { github, make } = await feedTailWorld({ name: `Team site ${token}` });
+    const ada = await make("ada", "dev-ada");
+    // The old title: safeLine only, the token kept.
+    const old = await github.asLogin("ada").createIssue(REPO, {
+      title: `Forerunner status: Team site ${token}`,
+      body: `${statusIssueMarker(K)}\n`,
+    });
+    const task = await ada.store.task.insert({
+      project_id: K,
+      title: "Add a footer to footer.html",
+      status: "in_progress",
+    });
+    ada.board.taskStarted(K, task);
+    await ada.board.settled();
+    const issues = await github.listIssues(REPO, { state: "all" });
+    expect(issues.map((i) => i.number)).toEqual([old.number]);
+    expect(
+      (await github.listIssueComments(REPO, old.number)).comments.map((c) => c.author),
+    ).toEqual(["ada"]);
+    // A new issue (none there yet) never carries the token.
+    const { github: fresh, make: makeFresh } = await feedTailWorld({ name: `Team site ${token}` });
+    const bob = await makeFresh("bob", "dev-bob");
+    const t2 = await bob.store.task.insert({
+      project_id: K,
+      title: "Write about.md",
+      status: "in_progress",
+    });
+    bob.board.taskStarted(K, t2);
+    await bob.board.settled();
+    expect((await fresh.listIssues(REPO, { state: "all" })).map((i) => i.title)).toEqual([
+      "Forerunner status: Team site",
+    ]);
   });
 });

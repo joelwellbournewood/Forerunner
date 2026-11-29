@@ -1,3 +1,5 @@
+import { redact } from "@forerunner/platform";
+
 /**
  * The status issue's words (w8-status-write, ADR 0122; the owner's status design of 2026-11-02:
  * "GitHub issue page only: one pinned issue per project ('Forerunner status: <project>', hidden
@@ -47,9 +49,20 @@ export const STATUS_ISSUE_EFFECT = {
 /** How long a Working on now line says the task holds its files (the decision: now + 90 min). */
 export const WORKING_HOLD_MS = 90 * 60_000;
 
-/** The issue's title (the project's name redacted too: it is on GitHub). */
+/**
+ * W8d-left-3 (w8-feed-tail): the project's name as everything Forerunner writes on GitHub names
+ * it, the status issue's title and the guide alike (`guideNameOf` is this function): `safeLine`
+ * (no email address, no money figure, an @mention without its @) after `redact` took out a
+ * token-like string. Before, the title took `safeLine` only, so a token-like string in a
+ * project's name reached the issue's title and the guide's quoted title no longer equalled it.
+ */
+export function githubNameOf(name: string): string {
+  return safeLine(redact(name).replace(/\[REDACTED\]/g, " "), 80).trim();
+}
+
+/** The issue's title (the project's name redacted as the guide's: it is on GitHub). */
 export function statusIssueTitle(projectName: string): string {
-  return `Forerunner status: ${safeLine(projectName, 80) || "a project"}`;
+  return `Forerunner status: ${githubNameOf(projectName) || "a project"}`;
 }
 
 /** The issue body's first line: the project id K, hidden. */
