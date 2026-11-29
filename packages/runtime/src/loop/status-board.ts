@@ -307,6 +307,8 @@ interface Wanted {
   force: boolean;
   /** This write follows one a deleted comment or issue answered 404 (W8a-left-3): once only. */
   again?: boolean;
+  /** W8b-left-7: the body is rebuilt now, whatever its interval (the daemon's start). */
+  now?: boolean;
 }
 
 interface Slot {
@@ -398,7 +400,7 @@ export class StatusBoard implements StatusBoardPort {
       // now, with no screen open (the comments may say what the body does not).
       const s = this.read(p.id);
       if (s.bodyWanted && s.pending === null && !this.slots.get(p.id)?.running)
-        this.schedule(p.id, { create: false, body: true, force: false });
+        this.schedule(p.id, { create: false, body: true, force: false, now: true });
     }
   }
 
@@ -962,6 +964,7 @@ export class StatusBoard implements StatusBoardPort {
           create: slot.wanted.create || want.create,
           body: slot.wanted.body || want.body,
           force: slot.wanted.force || want.force,
+          now: slot.wanted.now || want.now,
         }
       : want;
     if (!slot.running)
@@ -1135,7 +1138,7 @@ export class StatusBoard implements StatusBoardPort {
       before.sent !== null &&
       contentOf(draft) === contentOf(before.sent)
     ) {
-      if (want.body) await this.maybeBody(project, repo, host, writer, before);
+      if (want.body) await this.maybeBody(project, repo, host, writer, before, want.now);
       return;
     }
     if (draft)
@@ -1214,10 +1217,17 @@ export class StatusBoard implements StatusBoardPort {
         login,
         placeRepo: repoName,
       });
-      if (want.body) await this.maybeBody(project, repo, host, writer, this.read(projectId));
+      if (want.body)
+        await this.maybeBody(project, repo, host, writer, this.read(projectId), want.now);
       // While a task runs its lines are written again every 30 minutes (the decision's "every
-      // 30 minutes while the task runs").
-      if (Object.keys(this.read(projectId).working).length)
+      // 30 minutes while the task runs"). W8b-left-4: a task that ended (no longer claimed, in
+      // progress or in review) leaves the record here, so no refresh writes for it.
+      const running = await this.pruneWorking(projectId);
+      if (!running) {
+        this.timers.get(`refresh:${projectId}`)?.();
+        this.timers.delete(`refresh:${projectId}`);
+      }
+      if (running)
         this.timer(`refresh:${projectId}`, this.deps.refreshMs ?? 30 * 60_000, () => {
           // W8b-left-4: the refresh moves each line's "until" forward (now + 90 minutes), so a
           // task that runs longer than its first hold is still announced (D-W8-38).
@@ -1478,6 +1488,28 @@ export class StatusBoard implements StatusBoardPort {
     return own[0] ?? null;
   }
 
+  /**
+   * W8b-left-4: the working tasks of the record whose rows still say they run (claimed, in
+   * progress, in review); the others leave the record. True when one runs.
+   */
+  private async pruneWorking(projectId: string): Promise<boolean> {
+    const ids = Object.keys(this.read(projectId).working);
+    if (!ids.length) return false;
+    const gone: string[] = [];
+    for (const id of ids) {
+      const t = await this.deps.store.task.get(id).catch(() => undefined);
+      if (!t || !WORKING_STATUSES.has(t.status)) gone.push(id);
+    }
+    if (gone.length)
+      this.update(projectId, (s) => {
+        for (const id of gone) {
+          delete s.working[id];
+          delete s.headsUp[id];
+        }
+      });
+    return ids.length > gone.length;
+  }
+
   /** The body rebuilt from the writers' comments, at most once per interval (trailing). */
   private async maybeBody(
     project: ProjectRow,
@@ -1485,12 +1517,13 @@ export class StatusBoard implements StatusBoardPort {
     host: GitHost,
     writer: string,
     s: StatusBoardState,
+    now = false,
   ): Promise<void> {
     if (!s.issue) return;
     const interval = this.deps.bodyIntervalMs ?? 30_000;
     const last = s.bodyAt ? Date.parse(s.bodyAt) : 0;
     const wait = last + interval - this.deps.clock.now();
-    if (wait > 0 && !this.closing) {
+    if (wait > 0 && !this.closing && !now) {
       // W8b-left-7: kept in the record, so a daemon that stops before the timer fires makes the
       // rebuild at its next start (`resumeAll`).
       this.update(project.id, (st) => {
