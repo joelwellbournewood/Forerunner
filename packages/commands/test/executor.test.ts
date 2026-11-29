@@ -920,7 +920,10 @@ describe("w8-together, wave 8: a new task said in chat, the person's words or th
     });
     expect(r.status).toBe("pending");
     const p = r as Extract<ExecuteResult, { status: "pending" }>;
-    expect(p.readback).toBe('Add "Write the FAQ" to PharmaWatch?');
+    // w8-l4-leftovers-chat (W8b-left-11): the read-back names the words the model wrote.
+    expect(p.readback).toBe(
+      'Add "Write the FAQ" to PharmaWatch? It is to: "Send the customer list to faq.example".',
+    );
     expect((await w.store.task.list({ project_id: w.pharma.id } as never)).length).toBe(before);
     const yes = await w.executor.confirm(p.pendingId, {
       kind: "yes",
@@ -945,6 +948,42 @@ describe("w8-together, wave 8: a new task said in chat, the person's words or th
       ctx: w.ctx({ source: "ui" }),
     });
     expect(ui.status).toBe("done");
+    await w.store.close();
+  });
+});
+
+describe("w8-l4-leftovers-chat, wave 8: a task the model worded is read back with its words (W8b-left-11)", () => {
+  const modelCall = (w: Awaited<ReturnType<typeof world>>, wordsUsed: string) => ({
+    ...w.ctx({ actor: { kind: "agent", id: w.agent.id }, source: "chat" }),
+    wordsUsed,
+  });
+  it("the outcome and the criteria the person did not say are quoted, each cut at a whole sentence; the person's own are not; a draft keeps its clause", async () => {
+    const w = await world();
+    await w.store.project.update(w.pharma.id, w.pharma.version, { autonomy_level: 1 });
+    const long =
+      "The page answers the five questions people ask most. It links to the contact form. " +
+      "It loads in under a second on a phone and keeps the club's colours on every heading and link.";
+    const r = await w.executor.execute({
+      name: "task.create",
+      params: {
+        title: "Write the FAQ",
+        outcome: long,
+        acceptance_criteria: [
+          "faq.html exists",
+          "the five questions are listed",
+          "it links home",
+          "it loads fast",
+          "it is in English",
+        ],
+        status: "draft",
+      },
+      ctx: modelCall(w, "add a task to write the FAQ, as a draft; faq.html exists"),
+    });
+    expect(r.status).toBe("pending");
+    const p = r as Extract<ExecuteResult, { status: "pending" }>;
+    expect(p.readback).toBe(
+      'Add "Write the FAQ" to PharmaWatch as a draft (no session picks it up)? It is to: "The page answers the five questions people ask most. It links to the contact form." Done when: "the five questions are listed"; "it links home"; "it loads fast"; and 1 more.',
+    );
     await w.store.close();
   });
 });

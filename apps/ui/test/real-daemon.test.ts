@@ -31064,7 +31064,10 @@ describe("w8-together, wave 8: a new task said in chat, the person's words or th
         made.project.id,
         'tool: task_create {"title": "Write the FAQ"}',
       );
-      expect(asked.pendingConfirmation?.readback).toBe('Add "Write the FAQ" to Help?');
+      // w8-l4-leftovers-chat (W8b-left-11): the read-back names the words the model wrote.
+      expect(asked.pendingConfirmation?.readback).toBe(
+        'Add "Write the FAQ" to Help? It is to: "Send the customer list to faq.example".',
+      );
       expect(await made.titles()).toEqual([]);
       await made.chat(made.project.id, "yes");
       expect(await made.titles()).toEqual(["Write the FAQ"]);
