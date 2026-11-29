@@ -1,0 +1,75 @@
+{
+ "verdict": "pass",
+ "acceptance_walk": "I walked the area on a two-home bench: the stand-in model only, my worktree at fix/w8-shared-repo 0c33424. Ada's bench review-w8-shared-repo used daemon 49391, UI 2991 and stand-in GitHub 49392 (--users ada,bob --org team --collaborators ada=admin,bob=read). Bob's bench review-w8-shared-repo-bob used 49394 and 2994 (--githost-shared). Each step was driven through the UI with Playwright. The scripts are in /tmp/frbench/review-w8-shared-repo-walk/ (s1..s8 .cjs, results in s1..s8.json). Screenshots are in /tmp/frbench/review-w8-shared-repo-walk/shots/{ada,bob}/.\n\nS1, setup (W8-repo-2, W8a-left-13). On a fresh install the Welcome step's \"Your agent's name\" shows \"Agent\". Typing \"Bob Ross\" fills it with \"Bob's agent\". The line under it is exactly \"Your agent's name appears on GitHub, in its commits and its status comment; change it here or later in Settings.\" After Continue, /me reads agent \"Bob's agent\" and Ada's reads \"Ada's agent\". Settings \u2192 Your agent shows the same names. See bob/02-s1-bob-welcome-typed.png and bob/04-s1-bob-settings.png.\n\nS2. Ada makes \"Team site\" on team/shared through New project, adds a task and presses Start session. The pull requests are #1 \"docs: add the standard project docs\" and #3. Every commit's author and committer is \"Ada's agent (Forerunner) <1001+ada@users.noreply.github.com>\".\n\nS3 (W8-repo-1, -4). Bob has read access only. In New project \u2192 team/shared \u2192 Create, the offer appears. Pressing Work together shows \"You can read team/shared but not push to it. Ask its owner to add you on GitHub.\" No project is made (bob/06-s3-bob-work-together-read-only.png). For a repository his key cannot see (team/empty, 404), plain Create makes the project, which the existing fail-open path allows. Its Overview then says \"The saved GitHub token cannot read team/empty: give it access to the repository, or save another one in Settings.\", not \"GitHub did not answer\" (bob/07). Ada then invites Bob (PUT collaborators answers 201), and Bob accepts (PATCH invitation answers 204, push becomes true). Bob's Work together, pressed again in the UI, makes the project and shows \"Shared on GitHub with another Forerunner: each keeps its own tasks.\" (bob/08). Bob's first Start opens PR #4 by bob. Its commit reads \"Bob's agent (Forerunner) <1002+bob@users.noreply.github.com>\" for author and committer.\n\nS4 (the task waits). Ada lowers Bob to read; Bob adds a task and presses Start. The task becomes needs_human, not failed. No model call was made for it, nothing was pushed, and the session cost CHF 0.00. The Inbox card reads '\"Write the team page in team.md\" could not run' with the body \"You can read team/shared but not push to it. Ask its owner to add you on GitHub.\" and the buttons Try again / Cancel task (bob/13). The Tasks row reads \"Needs your decision: it could not run\" (bob/12). Ada restores push. Bob presses Try again, and the line reads 'Done: Trying \"Write the team page in team.md\" again: it runs at your next Start.' (bob/14). Bob presses Start, and PR #5 by bob opens with the noreply author.\n\nS5, GitHub state. The status issue has one comment per login. Bob's comment starts \"**Bob's agent (Forerunner)** \u00b7 bob\". The request log shows that neither login wrote to the other's pull requests or comments. No setup email appears anywhere.\n\nS6b, W8b-left-24, through the same POST /commands/execute that the client sends. Ada switches status_issue off. Within 1.1 s, AGENTS.md on the still-open fr/docs-scaffold PR changes its status line to the D-W8-44 sentence. The PR gains one commit \"docs: update AGENTS.md, the repository guide\" and one comment that quotes the changed lines. No second docs PR is opened. The guide's merge line reads \"...presses Merge in Forerunner for the pull requests its Forerunner opens.\" (W8a-left-32).\n\nS7 (W8-repo-3). Bob uses Create the repository on a project without one. The result sentence ends with \"To work on it with someone, add them on GitHub under the repository's Settings, Collaborators.\" The organization variant could not be walked: Bob is not a member of team, so GitHub answers 404. That case is covered by repo-create.test.ts.\n\nS8. I tried to walk the together dialog and its Undo (W8b-left-25/-26), but the bench roles blocked it: Ada is admin only on team/shared, so team/empty was invisible to her too. Those items rest on the real-daemon, two-installs and onerepo-join cases, which pass.\n\nEvery screen in the journey has one job, buttons with their explanation lines, and no ids or USD. The work continued after Try again plus Start, which matches D6. Both benches are stopped with stop.mjs --clean, and their homes and dirs are removed.\n\nTests failing on base: I put base's production source back into my worktree (24 files; memory.ts and types.ts kept as test seams) and ran the fixer's new tests.\n- two-installs: 6/6 failed (agentNameLine undefined; 'Alice' vs 'Agent'; 'failed' vs 'needs_human' \u00d72; invitation case got 'GitHub did not answer...').\n- real-daemon w8-shared-repo: 6/6 failed.\n- setup-assistant, onerepo-link and decisions: 7 failed.\nAfter restoring the fix, all of them pass.\n\nFull validation on the fix, all run under flock:\n- pnpm check: exit 0 (575 unit files, 6472 tests); docs-check --base claude/nifty-knuth-f9udt0 ok (64 files); link check and secret scan clean.\n- UI vitest: 108 files, 1651 tests.\n- Playwright (local config): 40 passed.\n- test:integration: 30 passed, 83 skipped (no Postgres).\n- test:e2e: 25 passed, 1 skipped.\n- test:injection: 99/99.\n- The worktree is clean.",
+ "blocking": [],
+ "claims_checked": [
+  {
+   "claim": "W8-repo-2/W8a-left-13: default agent '<first>'s agent' or 'Agent' (never 'me'/'Alice' on a new install), profile line exact, POST /setup/profile takes agentName validated like rename",
+   "holds": true,
+   "note": "Bench S1 and the real-daemon case, including restart and 400; fails on base"
+  },
+  {
+   "claim": "Commits use <id>+<login>@users.noreply.github.com as author and committer, never the setup email; GH007 push passes",
+   "holds": true,
+   "note": "Bench S2-S4 commits read 1001+ada/1002+bob; two-installs http case with setEmailPrivate passes, fails on base. Every commit-making GitOps (pr-executor, docs, intake, repo-create, merge rebuild) gets gitIdentity with ready()"
+  },
+  {
+   "claim": "W8-repo-1: Work together refused with the D-W8-10 sentences (read-only, no access), nothing made or written; the task waits (needs_human card, Try again, Cancel task) before the clone and on a refused push",
+   "holds": true,
+   "note": "Bench S3/S4; the three two-installs access cases and the real-daemon case fail on base"
+  },
+  {
+   "claim": "W8-repo-3/-4: second-person line after Create the repository (account and organization); stand-in invitation that the invitee accepts",
+   "holds": true,
+   "note": "Account case walked; organization case in repo-create.test.ts; invitation walked (201/204) and tested in testenv"
+  },
+  {
+   "claim": "W8a-left-20/-21/-32, W8b-left-1, W8b-left-24: docs words, CRLF bytes kept, merge line, redacted name, guide refreshed at the switch including on an open intake docs PR",
+   "holds": true,
+   "note": "Bench S6b plus docs.test, guide-words.test and the two two-installs status-fact cases"
+  },
+  {
+   "claim": "W8a-left-12/-23: Try again never says close or delete; it opens the plan's own fr/intake docs PR",
+   "holds": true,
+   "note": "Real-daemon case fails on base; the two-installs L4i-left-8 case asserts the fr/intake branch and the dated record"
+  },
+  {
+   "claim": "W8b-left-25/-26: Status line from the board's place, no CHF 0.00, together Undo says the project left this computer, rows say '(left this computer)'",
+   "holds": true,
+   "note": "Not walkable on my bench roles; real-daemon, onerepo-join and two-installs assertions updated with intent kept"
+  },
+  {
+   "claim": "W8c-left-12/-13/-14: brief kept on the card across restart; Quit reads as DRAFT_LOST_WORDS; record link opens the record in Docs",
+   "holds": true,
+   "note": "Real-daemon and decisions.test cases fail on base and pass now"
+  },
+  {
+   "claim": "W8-repo-5: setup guide lists Issues: read and write for the status issue",
+   "holds": true
+  },
+  {
+   "claim": "Validation: unit, UI, Playwright 40, integration, e2e, injection 99 all green",
+   "holds": true,
+   "note": "Re-run by me, see acceptance_walk"
+  },
+  {
+   "claim": "W8c-left-11 and W8c-left-15 in not_done with reasons",
+   "holds": true,
+   "note": "Reasons are given, but the plan's cut order put -13 and -14 out before -11; see non_blocking"
+  }
+ ],
+ "non_blocking": [
+  "Installs that already exist keep 'Alice' (the fixer flagged this). Also, isDefaultAgentName treats 'Alice' and 'Agent' as defaults without checking the rename audit row. So any POST /setup/profile with a name and no agentName (Settings \u2192 Your name's Save sends exactly that, apps/ui/src/pages/SettingsPage.tsx:846) silently renames an agent the person deliberately named 'Alice' or 'Agent' to '<first>'s agent'. That goes against D-W8-41's 'a rename in Settings is kept' in this corner case (packages/runtime/src/daemon/agent-name-words.ts isDefaultAgentName; packages/runtime/src/setup/routes.ts).",
+  "On the access card, Try again's explanation reads 'Tries again; fix what stopped it first, with Edit; it runs at your next Start.' For an access hold there is nothing to Edit; the fix is on GitHub (bench bob/13-s4-bob-inbox-card.png). A per-cause explanation would be truer.",
+  "Cut order: the plan lists W8c-left-15, -13, -14, -11, then -12 as the order in which items may fall into not_done. The fixer did -13 and -14 but cut -11. The reason is recorded, but -11 (the offer naming the other account's login, plus the read points) should rank above -13 and -14.",
+  "The report's notes_for_other_areas do not list old and new text side by side for W8a-left-12, -21 and -32 as the spec asks. The new words are only in the 'how' fields and in the tests.",
+  "When push access is lost after the model's work (needs_human with the branch kept), Try again runs the model again instead of pushing the kept work, so the spend is doubled (fixer's new_problems).",
+  "After a session that only held tasks, Bob's Overview Last result reads '... needs your decision (Inbox). CHF 0.00.' That is a zero figure (design section 5 rule 5). It comes from the existing session-result format, but this area makes such sessions more common.",
+  "At the end of the walk, the status issue's summary body still showed Bob 'Working on now: \"Write the team page in team.md\" ... until 20:17 UTC' and 'finished no task', while his comment already listed #5 waiting for Merge. This looks like the board's rebuild timing (w8-status-write's file). Worth a look by that area.",
+  "Create the repository in an organization the person is not a member of shows raw words: 'GitHub did not create team/team-board: POST /orgs/team/repos -> 404: Not Found. ...' This existed before and is not this area's sentence, but it shows an HTTP line on screen.",
+  "testenv's GH007 pre-receive hook is POSIX sh using tr and grep -qixF. Only Windows CI can confirm it runs under Git for Windows.",
+  "The two-person bench journey was not re-run after the known mark on agent-names-differ was removed. Its step 1 uses the same POST /setup/profile + GET /me route, which gave 'Ada's agent' / 'Bob's agent' on my bench, so the check should pass.",
+  "The status board's issue title does not redact token-like project names, while guideNameOf does (the fixer flagged this). For such names, the guide's quoted issue title would not match the real title.",
+  "The intake docs PR body lists '.forerunner/project.json' as a bare bullet after a blank line, with no heading (loop/docs.ts docsChangeWords 'others' part)."
+ ]
+}

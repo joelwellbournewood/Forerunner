@@ -193,6 +193,64 @@
     "runW8-W8c-merge.json problems_left[5]"
    ],
    "still_open_evidence": "Notes only."
+  },
+  {
+   "id": "W8d-left-30",
+   "target": "session-lead",
+   "severity": "words",
+   "never_cut": false,
+   "text": "Suggested lines for the session lead's CHANGELOG and UPDATE-LOG (areas only propose them): w8-github-feed's fix: 'Your Overview shows what the other person's Forerunner does on the project, read from GitHub about once a minute: what it works on, its pull requests waiting for its person's Merge (information only) and its last session; Updates says once when it first appears and once per session of it.'; its fix-up: 'Costs counts a run in the period its cost falls in, and a paused run you have not continued yet reads \"1 waiting to go on\" instead of a failed try.'. w8-shared-repo's report proposes none; its person-facing changes are each agent's own default name ('Bob's agent') and the noreply commit address, the one-sentence refusal and the waiting task without push access, the second-person line after Create the repository, and the guide's words and line endings. Old and new text the w8-shared-repo report did not set side by side (review non_blocking[3]): W8a-left-12, old '... another docs pull request is open on <repo>; close it on GitHub, then try again.' and '... its branches on <repo> hold another project's docs; delete fr/docs-scaffold on GitHub, then try again.', new 'The docs pull request still could not be opened: the docs pull request open on its branch on <repo> is not this project's. Ask whoever opened it, then try again.' and '... every branch it can use on <repo> holds docs that are not this project's. Ask whoever opened them, then try again.'; W8a-left-32, old '- The person who made this project presses Merge in Forerunner for its pull requests.', new '... presses Merge in Forerunner for the pull requests its Forerunner opens.' (and '... merges the pull requests it opens itself ...'); W8a-left-21 changed no sentence (a person's CRLF files keep their bytes). The held header, old 'Waiting for you: \"X\" paused before the project's budget ran out; raise it in Settings', new 'Waiting for you: raise the project's budget for \"X\"' (and 'raise the monthly cap for', 'raise the share for').",
+   "sources": [
+    "runW8-W8d-fix-w8-github-feed.json notes_for_other_areas[6]",
+    "runW8-W8d-fixup-w8-github-feed.json notes_for_other_areas[2]",
+    "runW8-W8d-fixup-w8-github-feed.json notes_for_other_areas[5]",
+    "runW8-W8d-fix-w8-shared-repo.json fixed",
+    "runW8-W8d-review-w8-shared-repo.json non_blocking[3]"
+   ],
+   "still_open_evidence": "Lines to place; nothing in the code to change."
+  },
+  {
+   "id": "W8d-left-31",
+   "target": "session-lead",
+   "severity": "tests",
+   "never_cut": false,
+   "text": "Live, real-GitHub and Windows checks the session lead owes for W8d (the stand-ins cannot show them): (1) two real GitHub accounts on one repository (final check F-W8-1), following the fix and fix-up check_in_the_app steps: the 'On GitHub' block within about a minute with no reload; the other's pull request as an information row with no write from this account; the heads-up on a waiting pull request's file; a comment on a merged pull request named in no later brief; the Waiting for Claude line gone after a Cancel; '\"X\" waits while ada's Forerunner works on it.'; both pressing Start within one second on one file opening exactly one pull request; (2) a real account with 'Keep my email addresses private' and 'Block command line pushes that expose my email' on: the push succeeds (no GH007) with the <id>+<login>@users.noreply.github.com author; (3) a real read-only collaborator refused at Work together with the D-W8-10 sentence, push access lost while a task is queued, and an invitation accepted on GitHub; (4) Costs reading '1 waiting to go on' for a task paused at its budget and not continued; (5) Windows CI at e156a1d (CI 344 and the Desktop app workflow 98, pending): testenv's GH007 pre-receive hook is POSIX sh using tr and grep -qixF and only Git for Windows can confirm it runs; the github-feed timing case (W8d-left-16) is the other Windows risk.",
+   "sources": [
+    "runW8-W8d-fix-w8-github-feed.json fixed (check_in_the_app)",
+    "runW8-W8d-fixup-w8-github-feed.json fixed (check_in_the_app)",
+    "runW8-W8d-fix-w8-shared-repo.json fixed (check_in_the_app, Live check)",
+    "runW8-W8d-review-w8-shared-repo.json non_blocking[8]",
+    "runW8-W8d-merge.json problems_left[1]"
+   ],
+   "still_open_evidence": "No live or Windows run is recorded for W8d: the merge ran Linux suites and the bench smoke only, with FORERUNNER_LIVE unset."
+  },
+  {
+   "id": "W8d-left-32",
+   "target": "session-lead",
+   "severity": "words",
+   "never_cut": false,
+   "text": "A call for the session lead (design section 5 rule 10, one place per fact): Ada's #4 is said twice on Bob's Overview, as a 'Waiting for ada to merge' row and again in the 'On GitHub' block, both with Open on GitHub, because W8-feed-1 and W8-feed-2's spec asked for both. The other half of the reviewer's note (Ada's rows sit under the heading 'Your files') is not a choice: it is W8d-left-32a, never cut, in w8-feed-tail. Default, which w8-feed-tail builds in W8d-left-32a if no answer arrives before W8e starts: one place per pull request: a pull request the 'On GitHub' block lists (with Open on GitHub) is not listed again as a row; one the block does not list (its author writes no status comment) stays a row, under its own heading outside 'Your files'; GET /projects/:id/pull-requests keeps its 'other' rows unchanged. Done: before W8e starts the session lead keeps the default, keeps both (and says why in the UPDATE-LOG) or names another place.",
+   "sources": [
+    "runW8-W8d-review-w8-github-feed.json non_blocking[1]",
+    "checker finding W8d-left-32 (a default for the duplicate)"
+   ],
+   "still_open_evidence": "At e156a1d SummaryTab.tsx renders both the OnGitHub block's waiting line and the RepositoryFiles 'other' row (:1074-1076) for the same pull request."
+  },
+  {
+   "id": "W8d-left-33",
+   "target": "session-lead",
+   "severity": "polish",
+   "never_cut": false,
+   "text": "History-only notes from W8d, no change asked: the bench's --collaborators admin role leaves that login out of the stand-in org's member list (testenv githost-server.ts members default: users without a role), as a real repository admin need not be an org member, worth knowing for later journeys; the fixer's claim that GET /projects/:id/github makes no GitHub call was wrong (corrected by the fix-up, now W8d-left-12); W8b-left-23's Costs rule was built on the session lead's decision of 2026-11-24 (views.ts taskRunFacts); a Quit clears announcedAt with the Working on now line on purpose (W8b-left-7), so 'survives a restart' holds for a crash only; w8-shared-repo did W8c-left-13 and -14 before -11 against the plan's cut order because -13 shared the intake test setup with -12 (the reason is recorded; -11 is W8d-left-19); the reviewers' bench evidence is in /tmp/frbench/review-w8-github-feed/steps/ and /tmp/frbench/review-w8-shared-repo-walk/shots/, the fixer's in /tmp/frbench/fix-w8-shared-repo/{before,after}/, and the merge's smoke in /tmp/frbench/merge-w37-logs/.",
+   "sources": [
+    "runW8-W8d-fix-w8-shared-repo.json new_problems[4]",
+    "runW8-W8d-fixup-w8-github-feed.json fixed[4]",
+    "runW8-W8d-fixup-w8-github-feed.json fixed[1]",
+    "runW8-W8d-review-w8-shared-repo.json non_blocking[2]",
+    "runW8-W8d-review-w8-github-feed.json acceptance_walk",
+    "runW8-W8d-merge.json smoke"
+   ],
+   "still_open_evidence": "Notes only."
   }
  ]
 }

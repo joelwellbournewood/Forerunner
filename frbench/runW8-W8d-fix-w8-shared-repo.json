@@ -1,0 +1,281 @@
+{
+ "area": "w8-shared-repo",
+ "branch": "fix/w8-shared-repo",
+ "head_sha": "0c334249f472c5b382bf918934b05663b636ab9e",
+ "commits": [
+  {
+   "sha": "1e8d314f6283513e9b150bd9988bff99fa880f35",
+   "subject": "shared-repo: each agent commits under its own name with the account's noreply address (W8-repo-2, W8a-left-13)"
+  },
+  {
+   "sha": "018e7721f4850721da3085a9685c977278912377",
+   "subject": "shared-repo: a second person without push access is told what to ask for and the task waits (W8-repo-1, W8-repo-4)"
+  },
+  {
+   "sha": "5b78b6f17858fe19f7fd44aef7446245b1620ef3",
+   "subject": "shared-repo: the guide's words on GitHub say what they do and keep the person's bytes (W8a-left-20, -21, -32, W8b-left-1, -24)"
+  },
+  {
+   "sha": "7532dfc2b79447a31fd6a9a3be045bd3927271a9",
+   "subject": "shared-repo: Try again never asks to close another's work and opens the plan's own docs pull request (W8a-left-12, W8a-left-23)"
+  },
+  {
+   "sha": "43fd3725e6c3430ad0dd636a410c0f3533dbe99f",
+   "subject": "shared-repo: the join dialog says where the status is and the together Undo says what left (W8b-left-25, W8b-left-26)"
+  },
+  {
+   "sha": "7c9d95eee2aa6911055bf2bd267df93f0ee9e2cf",
+   "subject": "shared-repo: a created repository says how a second person gets in; the docs say what changed (W8-repo-3, W8-repo-5)"
+  },
+  {
+   "sha": "a4cde895fdb8dfc4a3e315ca90f1a8816eebe8a9",
+   "subject": "intake: a changed or redrafted plan keeps its brief, and a Quit reads as the daemon closing (W8c-left-12, W8c-left-13)"
+  },
+  {
+   "sha": "87748a5d9f2bf3cb047b3b2c2bc7e8e1cdee9787",
+   "subject": "testenv: the stand-in GitHub's repository invitation, accepted by the invitee (W8-repo-4)"
+  },
+  {
+   "sha": "9a914d2a70a6b0516800e2156bc4a2261811927a",
+   "subject": "bench: an admin collaborator on the stand-in; agent names check no longer known (W8-repo-4, W8-repo-1)"
+  },
+  {
+   "sha": "4d48f78825b510ec1b7c255a182a589dd059000b",
+   "subject": "tests: the scaffold pull request's new title and whoAmI's id (W8a-left-20, W8-repo-2)"
+  },
+  {
+   "sha": "f3e14279f4d637a02da750ae5266ddead499a921",
+   "subject": "ui: the Overview's decision record link opens the record in Docs (W8c-left-14)"
+  },
+  {
+   "sha": "0c334249f472c5b382bf918934b05663b636ab9e",
+   "subject": "tests: the setup step's Continue also sends the agent's name (W8-repo-2)"
+  }
+ ],
+ "fixed": [
+  {
+   "problem": "Both people's agents could not be told apart and the setup email leaked. Every install's agent defaulted to \"Alice\". Every commit was authored \"<agent> (Forerunner)\" with human.email, so the other person and anyone reading the repository saw the email, and GitHub refuses that push (GH007) when the account keeps its email private. Until setup's name step was done, the person was the placeholder \"me\".",
+   "u_ids": [
+    "W8-repo-2",
+    "W8a-left-13"
+   ],
+   "failing_test_before": "apps/ui/test/two-installs.test.ts \"w8-shared-repo, wave 8: names\" (http: both agents were \"Alice\", there was no profile line, and the stand-in refused Bob's push with GH007; memory: W8a-left-13 placeholder); apps/ui/test/real-daemon.test.ts \"w8-shared-repo, wave 8: the setup assistant's profile step names the agent (W8-repo-2, W8a-left-13)\"; apps/ui/test/setup-assistant.test.tsx new w8-shared-repo describe (3 cases)",
+   "how": "The default agent name is now \"<first name>'s agent\", or \"Agent\" while the person has no name (never \"me\"). The new browser-safe packages/runtime/src/daemon/agent-name-words.ts holds this rule. compose.ts inserts that name. A name given by the caller, FORERUNNER_AGENT_NAME or a rename is kept; a default nobody chose follows the person's new name. GET /setup returns agentName and agentNameLine. POST /setup/profile takes agentName and validates it the way the Settings rename does, through a shared renamePrincipal in server.ts. SetupPage has the field and the line. Commits now use the token account's noreply address <id>+<login>@users.noreply.github.com as author and committer email, else forerunner@localhost. whoAmI now returns GitHub's numeric id. The new CommitEmail (agent-name.ts) reads it once per token; GitIdentity.ready is awaited before any commit-making git command. The stand-in can refuse a push the way GH007 does (setEmailPrivate, a pre-receive hook). MemoryGitHost gives each login a numeric id.",
+   "check_in_the_app": "1) Fresh install: open Settings \u2192 Open the setup assistant. On Welcome, type \"Bob Ross\". \"Your agent's name\" fills with \"Bob's agent\", with the line \"Your agent's name appears on GitHub, in its commits and its status comment; change it here or later in Settings.\" Press Continue, then check Settings \u2192 Your agent. 2) Run one task on a repository project. On GitHub, open the pull request's commits: author \"Bob's agent (Forerunner)\", email <number>+<login>@users.noreply.github.com, never the setup email. Live check: with a real GitHub account that has \"Keep my email addresses private\" and \"Block command line pushes that expose my email\" on, the push succeeds and the pull request opens (no GH007)."
+  },
+  {
+   "problem": "Someone without write access was not told what to ask for. Work together on a repository the account could only read went ahead, and the first task then failed with git's words (\"Write access to repository not granted\"). A repository the token cannot see read as \"GitHub did not answer\". Nothing read permissions.push.",
+   "u_ids": [
+    "W8-repo-1",
+    "W8b-left-1"
+   ],
+   "failing_test_before": "apps/ui/test/two-installs.test.ts \"w8-shared-repo, wave 8: repository access\" (3 http cases: read-only, no access, access lost mid-run; the task failed before); apps/ui/test/real-daemon.test.ts \"w8-shared-repo, wave 8: Work together without push access\"; apps/ui/test/onerepo-link.test.tsx new w8-shared-repo describe (2 cases, fake daemon state.repositoryAccess)",
+   "how": "The new packages/runtime/src/sources/repository-access.ts provides repositoryAccessOf (GET /repos permissions: write, read, none or unknown). RepositoryUse.refuseWithoutPush runs at the Work together press (New project's offer, the Overview's together form, togetherJoinFacts) and refuses with D-W8-10's exact sentences: \"You can read <repo> but not push to it. Ask its owner to add you on GitHub.\" and \"Your GitHub key cannot see <repo>. Ask its owner to add you, then check the key's repositories in Settings.\" (causes github_read_only, github_no_access). Nothing is made and nothing is written. The PR executor asks before a task's clone (deps.accessHold) and again when GitHub refuses the push. The task then waits on its could-not-run card with that sentence (needs_human, no model call, nothing spent) instead of failing. The stand-in gains removeMember. The fake daemon refuses in the same words.",
+   "check_in_the_app": "1) Bob has read access only on team/shared. In New project, enter Repository link team/shared and press Create, then Work together. The dialog shows \"You can read team/shared but not push to it. Ask its owner to add you on GitHub.\" and no project is made. 2) Use a token that cannot see the repository: \"Your GitHub key cannot see team/shared. Ask its owner to add you, then check the key's repositories in Settings.\" 3) Remove Bob's push access while a task is queued. The task waits in Inbox on its card with the sentence (Try again, Cancel task). Restore access, press Try again, Start: the pull request opens. Live check: the same with a real GitHub read-only collaborator."
+  },
+  {
+   "problem": "Nothing said how a second person gets into a repository. After Create the repository there was no line about it, and the stand-in had no invitation flow to test it.",
+   "u_ids": [
+    "W8-repo-3",
+    "W8-repo-4"
+   ],
+   "failing_test_before": "packages/runtime/test/repo-create.test.ts \"w8-shared-repo (W8-repo-3): ... an organization\" and the exact sentence added to \"the project page's button\"; testenv/test/githost.test.ts \"w8-shared-repo, wave 8: a repository invitation the invitee accepts\"; apps/ui/test/two-installs.test.ts \"w8-shared-repo, wave 8: repository access, the invitation (W8-repo-4)\"",
+   "how": "loop/repo-create.ts secondPersonLine. The repo.create sentence now ends with \"To work on it with someone, add them on GitHub under the repository's Settings, Collaborators.\" for a personal account, or \"To work on it with someone, give them write access in the organization <owner> on GitHub, or add them under the repository's Settings, Collaborators.\" for an organization. Where the repository is created is unchanged (D-W8-11), and Forerunner adds nobody itself. RepoCommandPort.create returns secondPerson. The stand-in serves GitHub's invitation: PUT /repos/:o/:r/collaborators/:login (admin only; 201 or 204), GET /user/repository_invitations, and PATCH/DELETE /user/repository_invitations/:id (invitee only). The role applies only once the invitee accepts. The two-home harness names these writes. The bench's --collaborators now accepts admin.",
+   "check_in_the_app": "1) New project without a repository \u2192 Create the repository. The result line ends with the second-person sentence; in an organization, it names the organization. 2) On GitHub (live check): as the owner, add a collaborator under Settings \u2192 Collaborators. As the invitee, accept the invitation. Then in the invitee's Forerunner, New project on that repository \u2192 Work together makes the project. The first Start opens the invitee's own pull request, and neither person writes to the other's."
+  },
+  {
+   "problem": "What both people read on GitHub about the docs was wrong. Every guide refresh opened \"docs: scaffold the standard project doc set\" with template words. A person's CRLF AGENTS.md or CLAUDE.md was rewritten to LF. The merge line read as covering every pull request. The guide wrote an unredacted project name. Switching the status issue off refreshed the guide only at the board's next write, and never while the intake's docs pull request was open.",
+   "u_ids": [
+    "W8a-left-20",
+    "W8a-left-21",
+    "W8a-left-32",
+    "W8b-left-1",
+    "W8b-left-24"
+   ],
+   "failing_test_before": "apps/ui/test/two-installs.test.ts \"w8-shared-repo, wave 8: the guide's words and its status fact\" (2 cases); packages/memory/test/docs.test.ts \"w8-shared-repo, wave 8: the guide keeps a person's line endings\"; packages/runtime/test/guide-words.test.ts (new)",
+   "how": "The words now follow what the pull request does (loop/docs.ts docsChangeWords). Titles: \"docs: add the standard project docs\", \"docs: add AGENTS.md, the repository guide\", \"docs: update AGENTS.md, the repository guide\" (which quotes the lines that changed in Forerunner's part), or \"docs: update the project's docs\". No spec names appear on GitHub. applyGuide and applyGuideImport keep every byte outside Forerunner's part and write the part in the file's own line ending (memory/docs.ts lineEndingOf). The merge lines now read \"... merges the pull requests it opens itself ...\" and \"... presses Merge in Forerunner for the pull requests its Forerunner opens.\" guideNameOf redacts the project name the same way the status board does. settings.set run and Undo call the new statusIssueChanged command port. compose wires that port to docs.refreshGuide. If the intake's docs pull request is open, its branch gets the guide update with one comment, never a second pull request.",
+   "check_in_the_app": "1) Make a project on a repository that has a CRLF AGENTS.md. Its docs pull request diff shows only Forerunner's part added, and line endings are unchanged. 2) In project Settings, switch the status issue off. AGENTS.md's status line changes at once in a pull request titled \"docs: update AGENTS.md, the repository guide\" that quotes the changed line. While the plan's docs pull request is open, that same pull request gets the change and one comment. 3) The guide's merge line says \"the pull requests its Forerunner opens\"."
+  },
+  {
+   "problem": "Take-over Try again told the person to destroy work that may belong to another person (\"close it on GitHub\" / \"delete fr/docs-scaffold on GitHub\"). For a take-over made with a brief, Try again also opened the template scaffold instead of the plan's own docs pull request.",
+   "u_ids": [
+    "W8a-left-12",
+    "W8a-left-23"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts \"w8-shared-repo, wave 8: Try again never tells the person to close or delete another's work\"; packages/runtime/test/take-over-retry.test.ts (new)",
+   "how": "takeOverRetryFailedSentence: \"The docs pull request still could not be opened: the docs pull request open on its branch on <repo> is not this project's. Ask whoever opened it, then try again.\" and \"... every branch it can use on <repo> holds docs that are not this project's. Ask whoever opened them, then try again.\" Try again first calls IntakeService.retryDocsPullRequest, which opens the approved plan's own doc set again, unchanged, and records the outcome. The retry route gains retryIntake.",
+   "check_in_the_app": "Take over a repository with a brief while another account's docs pull request blocks the branch. Press Try again on Docs or the Overview. The sentence asks you to ask whoever opened it and never says close or delete. Once the branch is free, Try again opens the plan's own fr/intake-... docs pull request with its dated decision record."
+  },
+  {
+   "problem": "In the Work together dialog, the facts for the project here showed \"Status issue: On\" for a project that writes no status issue, and \"Spent so far: CHF 0.00\". Undo of a together join did not say the together project left this computer, and its rows read \"(removed)\".",
+   "u_ids": [
+    "W8b-left-25",
+    "W8b-left-26"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts \"w8-shared-repo, wave 8: Work together without push access\" (its together facts) plus the updated OJ/W8-join Undo cases",
+   "how": "join-preview.ts statusFactLine uses StatusBoard.place (through JoinDeps.statusPlace). It gives \"Status: issue #N on GitHub\", \"Status: the status issue on GitHub\" or \"Status: in the app\", and none when the marker is the other project's (TogetherJoinFacts.markerIsTheirs). A zero spend is not shown. join-words.ts togetherUndoneSentence: '\"Site\" is its own project again; \"Kite club\" left this computer and stays as it is on GitHub[, where the old status pull request #N stays closed].' The rows read \"<name> (left this computer)\" (freedName label).",
+   "check_in_the_app": "Overview \u2192 Make one project \u2192 Work together. The facts block shows where each project's status is and no CHF 0.00 line. Press Undo on the join's change. The sentence says the together project left this computer and stays as it is on GitHub. Changes rows read \"Kite club (left this computer)\"."
+  },
+  {
+   "problem": "The setup guide named only the Contents and Pull requests permissions, although the status issue needs Issues: read and write.",
+   "u_ids": [
+    "W8-repo-5"
+   ],
+   "failing_test_before": "none (docs only; checked by scripts/docs-check.mjs and the setup-guide review)",
+   "how": "docs/setup-guide.md lists Issues: read and write, with the status issue as the reason, in the first list and the permissions table. The Welcome step's paragraph names the agent's name and the noreply address.",
+   "check_in_the_app": "Open docs/setup-guide.md. The token permissions list and table include Issues: read and write for the status issue."
+  },
+  {
+   "problem": "Change the plan, and Reject then Draft a new plan, lost the brief a plan was drafted from. After the app's Quit during drafting, the page read as if a Stop had been pressed.",
+   "u_ids": [
+    "W8c-left-12",
+    "W8c-left-13"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts \"w8-shared-repo, wave 8: Change the plan and Draft a new plan keep the brief the plan came from\" (2 cases) and \"... the app's Quit while a plan is drafted ...\"",
+   "how": "The intake card stores change_card.brief. The 'changed' answer and the retry from 'rejected' both draft from it again, also after a restart. intakeFailureWords tells a Quit apart by QUIT_REASON: \"Planning failed: Forerunner closed before the plan from your brief was drafted.\"",
+   "check_in_the_app": "Add to with a brief \u2192 on the plan card press Change the plan with a change. The new plan still covers the brief. Reject \u2192 Draft a new plan: the plan comes from the same brief. Quit the app while a plan drafts, then start it again. The page reads \"Planning failed: Forerunner closed before the plan from your brief was drafted.\""
+  },
+  {
+   "problem": "The Overview's \"Decision record: ...\" link opened only the Docs tab. That tab had no row for the record and did not open it.",
+   "u_ids": [
+    "W8c-left-14"
+   ],
+   "failing_test_before": "apps/ui/test/decisions.test.tsx \"the Overview's record link opens the record in Docs, which lists the records the app keeps\" (no doc-content after the press)",
+   "how": "DecisionsSection links to /projects/<id>/docs?doc=<record path>. DocsTab opens ?doc= and lists \"Decision records: <title> (<path>)\" under the doc set, from GET /projects/:id/decisions (kind record). Close drops ?doc=. The fake daemon serves the fixture record. The daemon side is the existing real-daemon case (\"... kept in the app on this computer ...\"), which lists the dated record and serves it.",
+   "check_in_the_app": "Answer a question card so the record is written. On the Overview, click \"Decision record: ...\". Docs opens with the record's text. Close it, then reopen it from \"Decision records:\" under the doc table."
+  }
+ ],
+ "not_done": [
+  {
+   "problem": "W8c-left-11: the owner's read points when a repository is linked (New project's offer, the Work together press, Sources: one non-blocking read of the status issue and merged pull requests), and the take-over offer naming the other account's login (\"by ada, last active 21 Nov\")",
+   "why": "This is a cut-line item. Part (b) changes a sentence that about 15 cases assert exactly, across real-daemon, onerepo-link, onerepo-join, two-installs, runtime and commands tests and the fake daemon. Part (a) needs board reads in repository-use.ts. Neither fit after the never-cut items and the bench walks. The cut order put -13 before -14 and -11. I did -13 early because it shared the intake test setup with -12."
+  },
+  {
+   "problem": "W8c-left-15: settleSessions/removeHomes in budget-pause, oversized-task, stop-by and capabilities-wiring tests; the Left-to-do 200-character cut; emptyChangeSummary punctuation; the budget card naming a cut-off reply",
+   "why": "First in the cut order. It is test hygiene plus words in budget-pause.ts, request-words.ts and the executor's handoff, and it needs a Windows CI check that this sandbox cannot run."
+  },
+  {
+   "problem": "Full two-person bench journey (scripts/bench/journeys/two-people.cjs) not re-run end to end",
+   "why": "I removed the known mark on agent-names-differ based on my own AFTER walk. It used the same route and check as the journey's step 1 (POST /setup/profile, then GET /me): \"Ada's agent\" / \"Bob's agent\". The 16-step journey with sessions was not re-run, to keep machine time for the full suites."
+  }
+ ],
+ "validation": [
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm lint && pnpm lint:paths && pnpm typecheck",
+   "result": "exit 0"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test (unit)",
+   "result": "573 files passed, 2 failed. Both asserted words this area changed: handover-live scaffold title, whoAmI id. Both updated in 4d48f78; the re-run passed 16/16."
+  },
+  {
+   "command": "node scripts/docs-check.mjs --base claude/nifty-knuth-f9udt0 && pnpm docs:links && pnpm secrets:scan",
+   "result": "docs-check ok (63 files), link-check ok (215 files), secret-scan clean (2324 files)"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "5 files passed, 7 skipped (Postgres not available here); 30 tests passed, 83 skipped"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "13 files passed; 25 tests passed, 1 skipped"
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+   "result": "107/108 files, 1650/1651 tests. me-races.test.tsx pinned the old profile body; updated in 0c33424 and the re-run passed 3/3."
+  },
+  {
+   "command": "cd apps/ui && npx playwright test --config playwright.local.config.ts",
+   "result": "40 passed"
+  },
+  {
+   "command": "pnpm test:injection",
+   "result": "PASS: 99 cases (70 hostile, 29 controls), 0 failed"
+  },
+  {
+   "command": "git grep -n \"^<<<<<<< \"",
+   "result": "empty; working tree clean; benches stopped with stop.mjs --clean; base worktree removed; disk 11 GB free"
+  },
+  {
+   "command": "bench walk (stand-in only): node /tmp/frbench/fix-w8-shared-repo/walk.cjs <repo> fix-w8-shared-repo-ada fix-w8-shared-repo-bob before|after",
+   "result": "before: agents [Alice, Alice]; Bob's read-only Work together joined; invite route 404; Bob's task failed; no Bob PR. after: agents [Ada's agent, Bob's agent]; read-only Work together refused with the sentence; invite 201 and accepted; Bob's task done with PR #3 by bob; commit author \"Bob's agent (Forerunner)\" <1002+bob@users.noreply.github.com>"
+  }
+ ],
+ "screenshots": {
+  "before": [
+   "/tmp/frbench/fix-w8-shared-repo/before/01-before-01-setup-bob.png",
+   "/tmp/frbench/fix-w8-shared-repo/before/02-before-02-bob-offer.png",
+   "/tmp/frbench/fix-w8-shared-repo/before/03-before-03-bob-work-together-read-only.png",
+   "/tmp/frbench/fix-w8-shared-repo/before/04-before-04-bob-tasks-after-access.png",
+   "/tmp/frbench/fix-w8-shared-repo/before/05-before-05-bob-inbox.png",
+   "/tmp/frbench/fix-w8-shared-repo/before/walk-before.json"
+  ],
+  "after": [
+   "/tmp/frbench/fix-w8-shared-repo/after/01-after-01-setup-bob.png",
+   "/tmp/frbench/fix-w8-shared-repo/after/02-after-02-bob-offer.png",
+   "/tmp/frbench/fix-w8-shared-repo/after/03-after-03-bob-work-together-read-only.png",
+   "/tmp/frbench/fix-w8-shared-repo/after/04-after-04-bob-tasks-after-access.png",
+   "/tmp/frbench/fix-w8-shared-repo/after/05-after-05-bob-inbox.png",
+   "/tmp/frbench/fix-w8-shared-repo/after/walk-after.json"
+  ]
+ },
+ "tests_changed_for_design": [
+  {
+   "test": "scripts/handover-live.test.ts \"the full run at autonomy 2 reuses the project, runs the job and passes with exit 0\"",
+   "why": "The scaffold pull request is now titled \"docs: add the standard project docs\" (W8a-left-20)."
+  },
+  {
+   "test": "packages/capabilities/test/githost-memory-views.test.ts \"each view answers whoAmI with its own login ...\"",
+   "why": "whoAmI now also returns the account's numeric id, as GitHub's GET /user does (the noreply address is built from it)."
+  },
+  {
+   "test": "apps/ui/test/me-races.test.tsx \"the setup assistant's zone reaches the app's clocks without a restart\"",
+   "why": "The profile body now carries agentName (\"Alice's agent\")."
+  },
+  {
+   "test": "apps/ui/test/setup-assistant.test.tsx \"walks through name, ...\"",
+   "why": "The profile body carries agentName."
+  },
+  {
+   "test": "packages/memory/test/docs.test.ts byte-for-byte case and merge-line assertions; apps/ui/test/two-installs.test.ts merge-line assertions",
+   "why": "Before, they pinned the LF conversion and the old merge line. Now a person's line endings are kept (W8a-left-21) and the merge line has new words (W8a-left-32)."
+  },
+  {
+   "test": "apps/ui/test/two-installs.test.ts \"L4i-left-8: ... Try again opens it\"",
+   "why": "Try again now opens the plan's own fr/intake-... docs pull request with the dated decision record, not fr/docs-scaffold (W8a-left-23)."
+  },
+  {
+   "test": "apps/ui/test/real-daemon.test.ts \"OJ-05, OJ-02, OJ-06, OJ-04\", \"L4-github-113, ...\", the OJ-11 Undo case; apps/ui/test/onerepo-join.test.tsx; two-installs.test.ts \"W8-join-1, -2\"",
+   "why": "The facts line now says where the status is, a zero spend is not shown, and the together Undo sentence says what left this computer (W8b-left-25, -26)."
+  },
+  {
+   "test": "packages/runtime/test/repo-create.test.ts \"the project page's button\" (11 files exact sentence)",
+   "why": "The create sentence ends with the second-person line (W8-repo-3)."
+  },
+  {
+   "test": "scripts/bench/journeys/two-people-checks.cjs agent-names-differ",
+   "why": "The known mark was removed because the agents now differ without a rename."
+  }
+ ],
+ "new_problems": [
+  "The status board's issue title does not redact token-like project names. guideNameOf redacts them for the guide and the docs pull request, but status-board.ts builds its title separately (w8-status-write's file).",
+  "The commit email follows the install's GitHub login even for workspace-only commits (projects with no repository). Harmless, since it is a noreply or forerunner@localhost, but not needed there.",
+  "Installs that already exist with the legacy default name \"Alice\" keep it until the person renames the agent or saves the setup profile again. A migration at compose time was dropped because it renamed agents someone had explicitly named Alice on shared stores.",
+  "When push access is lost mid-run, after the model's work but before the push, Try again runs the model again instead of pushing the kept branch (pr-executor holds before the clone and on push refusal; the finished work is not reused).",
+  "The bench's --collaborators admin role leaves that login out of the org's member list (githost-server.ts members default: users without a role). That is fine for the walk, but worth knowing for future journeys."
+ ],
+ "notes_for_other_areas": [
+  "New words module packages/runtime/src/daemon/agent-name-words.ts (browser-safe): defaultAgentName(humanName) \u2192 \"<first>'s agent\" | \"Agent\"; isDefaultAgentName; commitAuthorName(agent) \u2192 \"<agent> (Forerunner)\"; noreplyAddress({login,id}); LOCAL_COMMIT_EMAIL \"forerunner@localhost\"; AGENT_NAME_GITHUB_LINE.",
+  "GitHost.whoAmI() returns { login, id? }. GitIdentity has ready?() (awaited before commit-making git commands). CommitEmail in daemon/agent-name.ts caches one GET /user per token and retries after 60 s.",
+  "GET /setup returns agentName and agentNameLine; POST /setup/profile accepts agentName (400 validation, as rename).",
+  "RepositoryAccess and the sentences readOnlyAccessSentence(locator) and noAccessSentence(locator) live in sources/repository-words.ts. LinkRefusalCause gains github_read_only and github_no_access. RepositoryUse.accessHold(project) is public. pr-executor deps.accessHold(task) holds a task as needs_human with the sentence.",
+  "CommandPorts.statusIssueChanged?(projectId) is called by settings.set run and undo for the status issue setting. compose wires it to docs.refreshGuide (with an open intake PR, refreshIntakeGuide updates that PR).",
+  "loop/docs.ts exports docsChangeWords, readGuidePart and guideChangedLines. loop/guide.ts exports guideNameOf (redacted name). memory/docs.ts applyGuide and applyGuideImport keep line endings.",
+  "JoinDeps.statusPlace; join-preview statusFactLine; TogetherJoinFacts.markerIsTheirs; join-words togetherUndoneSentence(site, oldStatusPr, together) and TOGETHER_LEFT_LABEL \"left this computer\".",
+  "RepoCommandPort.create returns optional secondPerson; loop/repo-create.ts secondPersonLine(accountKind, owner).",
+  "IntakeService.retryDocsPullRequest(projectId); take-over-retry deps.retryIntake. The intake card stores change_card.brief.",
+  "Stand-in GitHub (testenv): setEmailPrivate(login) plus a GH007 pre-receive hook; removeMember(org, login); invitationsOf(login); PUT /repos/:o/:r/collaborators/:login; GET/PATCH/DELETE /user/repository_invitations. Bench --collaborators accepts admin. MemoryGitHost.userIdOf and setUserId.",
+  "Two-home harness: composeTwo({ setup: { names: false, emails } }); HostWriteAction adds collaborator.invite and invitation.answer.",
+  "DocsTab opens ?doc=<path> and lists decision records (doc-records, doc-record-open); the Overview's decision-record link points there."
+ ]
+}

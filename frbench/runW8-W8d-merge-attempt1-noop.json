@@ -1,0 +1,51 @@
+{
+ "merged": [],
+ "head_sha": "79b383b27affc57cb59ef3865ec3493f3d401752",
+ "pushed": false,
+ "conflicts_resolved": [],
+ "integration_fixes": [],
+ "validation": [
+  {
+   "command": "git status; git rev-parse HEAD origin/claude/nifty-knuth-f9udt0 (main checkout /home/user/Forerunner)",
+   "result": "On claude/nifty-knuth-f9udt0 with a clean tree. HEAD and origin are both 79b383b (the W8c merge, already validated and pushed by the previous merge, CI green). Nothing was merged, so nothing changed."
+  },
+  {
+   "command": "git branch -a | grep w8; git worktree list",
+   "result": "fix/w8-github-feed exists (f829b6a, 0540a09 on top of 79b383b, both signed). Its worktree /home/user/Forerunner/.claude/worktrees/wf_028deb88-6e0-1 is clean. fix/w8-shared-repo does not exist: that area was never started."
+  },
+  {
+   "command": "Fix agent's own logs for fix/w8-github-feed (/tmp/frbench/fix-w8-github-feed-*.log)",
+   "result": "pnpm check at f829b6a: lint, path lint, typecheck and unit tests passed (574 files, 6466 passed, 7 skipped). The docs check did nothing: no base in the worktree. The secret scan crashed because --base claude/nifty-knuth-f9udt0 was passed as a path, so the run exited 1. pnpm test:integration passed (30 passed, 83 skipped). pnpm test:e2e passed (25 passed, 1 skipped). The UI suite first failed 3 tests in 2 files; it passed after 0540a09 (111 files, 1637 tests). Playwright passed (40). The fix agent never ran pnpm test:injection, the live harness tests or the CI-like environment runs."
+  },
+  {
+   "command": "cd <feed worktree> && node scripts/docs-check.mjs --base 79b383b",
+   "result": "ok (32 files). Run by me, read-only."
+  },
+  {
+   "command": "cd <feed worktree> && node scripts/secret-scan.mjs",
+   "result": "clean (2323 files). Run by me, read-only."
+  },
+  {
+   "command": "pnpm check / test:integration / test:e2e / live harness / test:injection / unit and UI suites in CI env / Playwright / cargo on the main checkout",
+   "result": "Not run: no merge happened, so HEAD is the already-validated, pushed 79b383b. No area touched apps/desktop."
+  },
+  {
+   "command": "for c in $(git rev-list origin/claude/nifty-knuth-f9udt0..HEAD); do ... grep -q '^gpgsig' || echo unsigned $c; done",
+   "result": "Printed nothing. There are 0 commits ahead of origin."
+  },
+  {
+   "command": "git grep -n '^<<<<<<< '",
+   "result": "Nothing found."
+  }
+ ],
+ "smoke": "Not run. Nothing was merged, so the merged result is still 79b383b, which passed the merge-w36 smoke (25/25) when W8c was merged. I started no bench, so there is nothing to stop or delete.",
+ "problems_left": [
+  "I did not merge w8-github-feed. Its branch fix/w8-github-feed (f829b6a, 0540a09) holds real, mostly green work but is not complete, and the area has no report, review or fixup. The fix agent's own task list shows '#392 w8-github-feed: never-cut core (W8-feed-1/2/3, W8c-left-2..7, -25, W8a-left-8, W8b-left-21/-23)' still in progress and '#393 poller, Updates lines, time, leftovers, docs, validation, report' still pending. It stopped at about 14:56 UTC without a report.",
+  "w8-github-feed, never-cut items with no trace in the branch: (1) W8c-left-25: no composed same-second race cases, no older-comment case and no announcedAt restart case. Neither apps/ui/test/two-installs.test.ts beyond one assertion update nor packages/runtime/test/status-board.test.ts changed. (2) W8b-left-23 (money): views.ts taskRunFacts and costFacts are untouched.",
+  "w8-github-feed, acceptance and validation rules not met: (a) the new route GET /projects/:id/github has a fake-daemon change but no apps/ui/test/real-daemon.test.ts case (rule 3). It is reached only through the composed two-installs-feed test. (b) Chat guard D-W8-39: agent.ts sets recordsRead when an unread message matches GITHUB_FEED_LINE_RE, but no composed chat case asserts the read-back. quotesOthersWords (project-facts.ts) and the change_card.source 'github' marking are not done. (c) The new channel (Updates lines quoting GitHub text) has no case in pnpm test:injection, and evals is unchanged. (d) W8-feed-4 has no UI cases for the Overview, Talk and the Pull requests rows following a frame without a reload, and sse.test.ts is unchanged. (e) W8c-left-2 changed readBoard to {wip:true}, but its two-home paused-work case and bench step 11 are missing. (f) There were no bench walks before or after and no two-people journey screenshots.",
+  "w8-github-feed, items not reached (cut-line or minor, need evidence in a not_done list): L4i-left-12, L4i-left-13, W8b-left-17, -18, -19, W8c-left-8, -9, -10. The commit message names W8-feed-1 to -7, W8c-left-2 to -7, W8a-left-8, W8b-left-21 and L4i-left-9 and -10 as done.",
+  "w8-github-feed, done and verified: 0540a09 rewrote two earlier areas' assertions. The w8-two-homes harness case 'each lists only its own pull requests' now asserts the own rows plus the other Forerunner's information row. The W8b-left-22 real-daemon case now asserts the held header's new words. Both changes follow the area's design (the other's pull requests as information; W8b-left-21's words) and keep their intent, but no reviewer has checked them.",
+  "w8-shared-repo was not merged because no fix/w8-shared-repo branch exists. As the second sequential area of W8d it was never started, so all its items (W8-repo-1 to -5, W8a-left-12, -13, -20, -21, -23, -32, W8b-left-1, -24, -25, -26, W8c-left-11 to -15) are open. W8a-left-12, -20, -21 and W8b-left-24, -25 are never cut.",
+  "Suggested next step for the session lead: resume w8-github-feed from fix/w8-github-feed (its tests pass at 0540a09 except for suites never run). Finish W8c-left-25, W8b-left-23, the real-daemon case for GET /projects/:id/github, the composed chat-guard case and the injection case. Then run review and fixup, then w8-shared-repo, then a W8d merge. When resuming, run pnpm check with DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 as an environment variable: the fix agent passed --base to pnpm check, which only reached secret-scan and crashed it."
+ ]
+}

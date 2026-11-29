@@ -1,0 +1,81 @@
+{
+ "merged": [
+  "fix/w8-github-feed (eb85d26) as merge commit e952cd3: the 'On GitHub' block, the other Forerunner's pull requests listed for information only, the poller, Updates lines, the Costs rule for tries and runs (W8b-left-23), the same-files race through two homes, the held header within 80 characters",
+  "fix/w8-shared-repo (0c33424) as merge commit e156a1d: the agent's default name, commits with the noreply address, refusal and wait when there is no push access, the stand-in's invitation, the guide's words and line endings, Try again wording, the together facts and Undo, the intake keeping its brief, decision records in Docs"
+ ],
+ "head_sha": "e156a1d197f81f4366e66c5a7c67964f9600cdd7",
+ "pushed": true,
+ "validation": [
+  {
+   "command": "git grep -n '^<<<<<<< '",
+   "result": "nothing found"
+  },
+  {
+   "command": "pnpm install --frozen-lockfile",
+   "result": "done, lockfile unchanged"
+  },
+  {
+   "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check",
+   "result": "exit 0. lint: 41 warnings, no errors. lint:paths ok (1665 files). typecheck green. Unit: 576 files, 6482 passed, 7 skipped. docs-check ok (89 files), link-check ok (215 files), secret-scan clean (2329 files)."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "exit 0: 5 files passed, 7 skipped; 30 tests passed, 83 skipped (Postgres cases skip without FORERUNNER_TEST_PG)"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "exit 0: 13 files; 25 passed, 1 skipped"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm --filter @forerunner/live test (FORERUNNER_LIVE and both live credentials unset)",
+   "result": "exit 0: 11 files passed, 4 skipped; 63 tests passed, 17 skipped"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+   "result": "exit 0: PASS, 99 cases (70 hostile, 29 controls), 0 failed"
+  },
+  {
+   "command": "FORCE_COLOR=1 HOME=<empty dir> flock /tmp/frbench/heavy.lock pnpm test:unit",
+   "result": "exit 0: 576 files, 6482 passed, 7 skipped"
+  },
+  {
+   "command": "cd apps/ui && FORCE_COLOR=1 HOME=<empty dir> flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+   "result": "exit 0: 111 files, 1663 passed"
+  },
+  {
+   "command": "FORCE_COLOR=1 HOME=<empty dir> pnpm --filter @forerunner/approvals-web test",
+   "result": "exit 0: 11 files, 59 passed"
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+   "result": "40 passed (1.6m)"
+  },
+  {
+   "command": "pnpm secrets:scan --logs",
+   "result": "clean"
+  },
+  {
+   "command": "cargo fmt --check / clippy / test in apps/desktop/src-tauri",
+   "result": "not run: neither area touched apps/desktop (git diff 79b383b..HEAD -- apps/desktop is empty)"
+  },
+  {
+   "command": "signature check over origin/claude/nifty-knuth-f9udt0..HEAD (21 commits)",
+   "result": "printed nothing: every commit is signed, both merge commits included"
+  },
+  {
+   "command": "git push -u origin claude/nifty-knuth-f9udt0",
+   "result": "79b383b..e156a1d pushed on the first try; origin now equals local HEAD"
+  }
+ ],
+ "problems_left": [
+  "Nothing broke in the merge; nothing is left broken. The areas' own open items still stand. w8-github-feed fixup not_done: UI cases for the pull request rows and Talk following a feed frame without a reload; W8c-left-2's composed paused-work case and bench step 11; the two-home cases for W8c-left-3, -4 (c), -5 and -6 (a)/(b); boundary tests for W8a-left-8 and a UI case for W8b-left-21; L4i-left-9/-10 tests; L4i-left-12, -13, W8b-left-17/-18/-19, W8c-left-8/-9/-10; the two-bench journey walk and removing that area's known marks. w8-shared-repo not_done: W8c-left-11, W8c-left-15, and a full re-run of the two-person journey.",
+  "Problems the areas reported, still open: listPullRequests is not a conditional (ETag) read. GitHubFeed.view() starts a read-only readBoard on any repository project's Overview and ignores the status-issue off switch. isOtherForerunnerPr does not check write access, so a forged fork PR on a public repository would be listed. The status issue title does not redact token-like project names. Try again after access is lost mid-run runs the model again instead of pushing the kept branch. Existing installs keep the name 'Alice'. Settings' name Save can rename an agent someone deliberately named 'Alice' or 'Agent'. The testenv GH007 hook is POSIX sh, so only Windows CI can confirm it."
+ ],
+ "conflicts_resolved": [
+  "apps/ui/test/real-daemon.test.ts: both areas appended describe blocks at the end of the file. I kept both, w8-github-feed's 'GET /projects/:id/github against the real daemon' first, then the w8-shared-repo blocks. Line count checks out: base 32409 + 122 + 505 = 33036.",
+  "apps/ui/test/two-installs.test.ts: both areas appended at the end. I kept w8-github-feed's 'the same-files race through two homes (W8c-left-25)', then w8-shared-repo's 'names', 'repository access' and 'the guide's words and its status fact' blocks. Base 2289 + 134 + 531 = 2954 lines. Both import additions (holdClaimRace, scaffoldBranchesOf) merged on their own.",
+  "docs/maintainers/apps.md, capabilities.md, runtime.md, testing.md and docs/user-guide.md: each area appended its own dated section in the same place. I kept both sections, w8-github-feed's first, with a blank line between."
+ ],
+ "integration_fixes": [],
+ "smoke": "Ran scripts/bench/start.mjs --name merge-w37 --daemon-port 49410 --ui-port 3010 --fresh (provider bench), then journeys/smoke.cjs merge-w37. Result: 25/25 checks passed, 0 findings, 0 recorded problems. Model calls: intake 1, specialist 9, critic 6, chat 1. The journey script needed no change. Bench stopped with stop.mjs --clean: no process left, home removed, only steps/ and bench.json kept. The result is copied to /tmp/frbench/merge-w37-logs/smoke-result.json. All validation logs are in /tmp/frbench/merge-w37-logs/."
+}

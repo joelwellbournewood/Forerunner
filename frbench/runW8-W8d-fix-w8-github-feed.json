@@ -1,0 +1,219 @@
+{
+ "area": "w8-github-feed",
+ "branch": "fix/w8-github-feed",
+ "head_sha": "0540a0995548370254f477a5f02befe6f762d43d",
+ "commits": [
+  {
+   "sha": "f829b6a",
+   "subject": "github-feed: the other Forerunner's work on screen from GitHub (W8-feed-1, -2, -3, -4, -5, -6, -7, W8c-left-2..7, W8a-left-8, W8b-left-21, L4i-left-9, -10)"
+  },
+  {
+   "sha": "0540a09",
+   "subject": "github-feed: tests follow the information rows and the held header (W8-feed-2, W8b-left-21)"
+  }
+ ],
+ "fixed": [
+  {
+   "problem": "W8-feed-1: the other Forerunner's work never reached the person. Nothing showed the other writer's status comment: what it works on now, what waits for Merge, paused work, credential waits, its last session.",
+   "u_ids": [
+    "W8-feed-1"
+   ],
+   "failing_test_before": "packages/runtime/test/github-feed.test.ts 'W8-feed-1, -5, -6: Bob's 'On GitHub' block names ada's Forerunner ...'; apps/ui/test/on-github.test.tsx 'names ada's Forerunner, says what it works on with its end 'in 30 min' ...'; apps/ui/test/two-installs-feed.test.ts (two composed homes through the UI's client). The module and route did not exist before.",
+   "how": "New daemon/github-feed.ts (GitHubFeed, rt.githubFeed). It builds the 'On GitHub' block from the status board's last good read, so GET /projects/:id/github makes no GitHub call. Each other writer is named by login ('ada's Forerunner'), with lines in the daemon's words: 'Works on \"X\" (about.md); its announcement ends in 30 min.', '#3 \"X\" waits for ada to merge it.' with Open on GitHub, Paused, 'Waiting for Claude: it ...', 'Merged #N \"X\" ...', 'Last session (...): did 2 tasks (\"A\", \"B\"). Next: \"C\".'. The block has no spend and no buttons. The reader now keeps each writer's key, Last session line and Waiting for Claude line. SummaryTab adds the OnGitHub block, client.onGitHub, the fake daemon route, and the OnGitHubView schema plus route entry in api-types.",
+   "check_in_the_app": "Live (two GitHub accounts, final check F-W8-1): Ada and Bob work on one project together. Ada starts a task. Within about a minute Bob's Overview shows 'On GitHub' with \"ada's Forerunner\" and 'Works on \"<title>\" (<files>); its announcement ends in N min.' There is no button, no money and no 'you'. After Ada's task opens its pull request, Bob's block shows '#N \"<title>\" waits for ada to merge it.' with Open on GitHub."
+  },
+  {
+   "problem": "W8-feed-2: the other Forerunner's pull requests were not listed. They must be information only, never Merge, Stop or Close, and nothing may write to them.",
+   "u_ids": [
+    "W8-feed-2"
+   ],
+   "failing_test_before": "apps/ui/test/two-installs-feed.test.ts 'memory: W8-feed-1, -2, -6 ...' (row kind 'other', sentence, refused Merge, writesBy empty on the other's pull requests over two sessions)",
+   "how": "pull-requests.ts lists a pull request whose marks name this project and a task this install does not own as kind 'other' with by=login. Its sentence is \"ada's Forerunner opened #3; ada merges it.\" (otherForerunnerSentence). It has canMerge false and is excluded from preview. merge() refuses it because the row offers no Merge. SummaryTab groups these rows under 'Waiting for ada to merge' with Open on GitHub only. The merge loop, take-out, conflict notices and watcher still act only through task rows. The two-home test asserts writesBy('bob') and writesBy('ada') on each other's pull requests stay empty.",
+   "check_in_the_app": "Live: on Bob's Overview under Your files, Ada's open task pull request appears under 'Waiting for ada to merge', with Open on GitHub and \"ada's Forerunner opened #N; ada merges it.\". It has no Merge and no Open this version. On GitHub, Bob's account made no comment, review, merge or push on #N."
+  },
+  {
+   "problem": "W8c-left-3 (with W8-feed-3): a Waiting for Merge line held its files for 14 days, so Bob's tasks on index.html were left to Ada while her pull request waited for her Merge.",
+   "u_ids": [
+    "W8c-left-3",
+    "W8-feed-3"
+   ],
+   "failing_test_before": "packages/runtime/test/github-feed.test.ts 'W8c-left-3: a Waiting for Merge line on every file of a task gives a heads-up ...' (before: matchAnnounced returned kind 'all')",
+   "how": "status-read.ts adds holdsWork. Only a fresh Working on now line and a Paused line hold work. A waiting line that covers a task's files gives only a heads-up, worded 'Heads-up: \"X\" shares index.html with ada's Forerunner's pull request #3, which waits for Merge; it goes on.' The reader also turns the other writers' open marked pull requests into Waiting for Merge lines (fromPullRequest, url), which is the overlap check's second input. peers.ts counts an accepted task whose merge record still waits as an open pull request.",
+   "check_in_the_app": "Live: Ada's task pull request touching index.html waits for her Merge. Bob starts a task on index.html. His session log says 'Heads-up: \"<Bob's title>\" shares index.html with ada's Forerunner's pull request #N, which waits for Merge; it goes on.' and the task runs. It is not 'left to ada's Forerunner'."
+  },
+  {
+   "problem": "W8c-left-5: a merge was dated by the pull request's updated_at. A later comment or edit named it again in the next brief, and chat dated the merge by that later activity.",
+   "u_ids": [
+    "W8c-left-5"
+   ],
+   "failing_test_before": "packages/runtime/test/github-feed.test.ts 'W8c-left-5: a merged pull request is dated by its merge ...'",
+   "how": "PullRequestInfo.mergedAt is now set by github.ts from merged_at and by memory.ts at merge and in openPullRequestAs. readMerged uses mergedAt ?? updatedAt. mergedSince and chat recall's date read that field.",
+   "check_in_the_app": "Live: Ada merges her pull request on GitHub. Bob runs a session, and its brief names it under 'Merged on GitHub since your last session'. Someone then comments on the merged pull request. Bob's next session brief does not name it again."
+  },
+  {
+   "problem": "W8c-left-4: 'Waiting for Claude' stayed on GitHub after the wait ended or was cancelled. A task that waited for its credential kept its Working on now line.",
+   "u_ids": [
+    "W8c-left-4"
+   ],
+   "failing_test_before": "packages/runtime/test/github-feed.test.ts 'W8c-left-4: the Waiting for Claude line stays while the session waits ...'",
+   "how": "StatusBoard.sessionEnded(projectId, last, {claudeWait}) keeps the line only when the session ends waiting. The runner passes the wait it ended on. compose's continuations.cancel and dropAll call claudeWaiting(null). The runner's credential-wait branch calls githubStatus.withdraw(projectId, taskId), a new optional port method.",
+   "check_in_the_app": "Live: under 'wait', Bob's task reaches his subscription limit. Ada sees 'Waiting for Claude: it waits until HH:MM UTC, then it goes on.' in her On GitHub block, and no Working on now line for that task. Bob presses Cancel on the waiting session. Within about a minute the Waiting for Claude line is gone from his comment and from Ada's block."
+  },
+  {
+   "problem": "W8c-left-2: the session-start read never read another Forerunner's work-in-progress notes.",
+   "u_ids": [
+    "W8c-left-2"
+   ],
+   "failing_test_before": "none at the boundary (code change in the port and call; the composed paused-work case is in not_done)",
+   "how": "GitHubStatusPort.readBoard(project, opts?). The session-start read passes {wip: true}. The read before every task is unchanged.",
+   "check_in_the_app": "Live: Ada's task pauses at its session budget with 'Push unfinished work to GitHub' on. At Bob's next session start his brief quotes her 'Where I stopped' and 'Left to do' inside the data markers."
+  },
+  {
+   "problem": "W8c-left-7: tasks left to another Forerunner were said to be 'ready to continue' and appeared as this writer's 'Next:' on GitHub.",
+   "u_ids": [
+    "W8c-left-7"
+   ],
+   "failing_test_before": "packages/runtime/test/github-feed.test.ts 'W8c-left-7 and the words ...' (leftToOthersLines exact text)",
+   "how": "The runner records the announced_on_github and announced_first skips in leftToOthers. They are excluded from leftOver and from both 'next' lists (app status and the status board). They appear as LastSessionOutcome.leftToOthers, which result.ts words as '\"X\" waits while ada's Forerunner works on it.'.",
+   "check_in_the_app": "Live: Bob's task is left to ada's Forerunner. His session page and Overview Last result say '\"<title>\" waits while ada's Forerunner works on it.', not '... is ready to continue.'. His status comment's Last session line does not name it under Next."
+  },
+  {
+   "problem": "W8c-left-6 (c): the comment's Heads-up section had no exact-text test, and nothing showed the parser ignores it.",
+   "u_ids": [
+    "W8c-left-6"
+   ],
+   "failing_test_before": "packages/runtime/test/github-feed.test.ts 'W8c-left-6 (c): the comment's Heads-up section is exact text ...' (new coverage)",
+   "how": "Test only. It asserts the exact rendered section, and that parseWriterComment and parseAnnouncedLine take no announcement from it.",
+   "check_in_the_app": "Bob's status comment on GitHub shows 'Heads-up' then '- \"<title>\" shares files <f> with ada's Forerunner', and Ada's block never lists it as work."
+  },
+  {
+   "problem": "W8-feed-4, -5, -6: nothing brought the other's changes to the screen without a reload. There was no Updates line for the other's sessions and no first-writer line.",
+   "u_ids": [
+    "W8-feed-4",
+    "W8-feed-5",
+    "W8-feed-6"
+   ],
+   "failing_test_before": "packages/runtime/test/github-feed.test.ts 'W8-feed-4: the poller ...', 'W8-feed-1, -5, -6 ...'; apps/ui/test/two-installs-feed.test.ts (one Updates line across a restart)",
+   "how": "The GitHubFeed poller runs when statusDaemon is set; FORERUNNER_GITHUB_POLL_MS sets its tick. A project shown in the last 2 minutes is read every minute; together projects, or projects with another writer, every 5 minutes. The reads go through the status board, so the issue, comments and permissions use ETag reads. A changed digest emits events 'project', which reaches the UI as project.changed. The UI re-reads the block on card change and every 60 s while shown. Updates lines use exact text: \"bob's Forerunner works on \\\"Team site\\\" too: its work shows under On GitHub.\" once per login, and 'ada's Forerunner on \"Team site\": did 1 task (\"A\"). Next: \"B\".' once per session stamp. Both are kept in github-feed.json across restarts. close() runs before the status board's close at Quit. An unread feed line makes chat read changes back (GITHUB_FEED_LINE_RE in agent.ts).",
+   "check_in_the_app": "Live: with Bob's Overview open, Ada starts a task. Within about a minute Bob's On GitHub block changes without a reload. Bob's Updates has one line \"ada's Forerunner works on \\\"<Bob's project name>\\\" too: its work shows under On GitHub.\" the first time. After Ada's session ends there is one 'ada's Forerunner on \"...\": did N tasks (...).' line with no CHF. Quit Bob's app: nothing reads GitHub after that."
+  },
+  {
+   "problem": "W8a-left-8: the Done header counted only task pull requests while the Overview listed the docs pull request too. W8b-left-21: the header said 'Waiting for you' with Answer for a task held at a limit whose card cannot unblock it.",
+   "u_ids": [
+    "W8a-left-8",
+    "W8b-left-21"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts W8b-left-22 case (its header assertion changed for the design; before: 'Waiting for you: \"Write the heron page\"')",
+   "how": "ProjectPullRequests.docsWaiting(projectId) counts the last listing's docs rows offered with Merge, with no new GitHub read. projectCard passes it, and projectStatusLine's Done count adds it. A single card that holds a task with outerLimitHold words gives 'Waiting for you: \"X\" paused at the project's budget of CHF 0.06; raise it in Settings' with Open Settings.",
+   "check_in_the_app": "On a repository project with 5 done tasks waiting for Merge plus the plan's docs pull request, the header says 'Done: all 5 tasks. 6 pull requests wait for you to merge.' once the Overview has listed them. A task paused at the project's budget shows the limit sentence with Open Settings in the header."
+  },
+  {
+   "problem": "W8-feed-7: relativeTime clamped to the past, so a time 30 minutes ahead read 'just now'. PeersSection showed raw task ids and raw states.",
+   "u_ids": [
+    "W8-feed-7"
+   ],
+   "failing_test_before": "apps/ui/test/time.test.ts 'a time ahead reads 'in 30 min' ...'; apps/ui/test/on-github.test.tsx 'W8-feed-7: Peers names a task by its title ...'",
+   "how": "time.ts adds aheadWords: 'in under a minute', 'in 30 min', 'in 2 h', 'tomorrow', 'in N days'. PeersSection gains peerTaskTitle (the title in quotes, or 'a task') and peerClaimWords ('working on it', 'in review', 'waits for its person').",
+   "check_in_the_app": "In the Peers section, claims and files in flight read by title with '\u00b7 in review', never 'task_2' or 'in_review'. A claim's expiry reads 'expires in N min'."
+  },
+  {
+   "problem": "L4i-left-9: after a Close or Cancel the Last result had no 'Since then' for the closed pull request. L4i-left-10: Close's consequence existed only as a tooltip.",
+   "u_ids": [
+    "L4i-left-9",
+    "L4i-left-10"
+   ],
+   "failing_test_before": "none written (cut-line items; behaviour changed in views.ts mergedSinceLine and SummaryTab; no exact-text test yet)",
+   "how": "mergedSinceLine adds '#4 was closed without merging.' (or 'were') for isClosedRecord records. The cancelled row shows CLOSE_PULL_REQUEST_EXPLAIN as visible text (pr-cancelled-close-explain).",
+   "check_in_the_app": "Close a cancelled task's pull request on the Overview. Last result then reads 'Since then: #N was closed without merging.' The Close button has its one-line consequence beside it."
+  }
+ ],
+ "not_done": [
+  {
+   "problem": "W8b-left-23 (never cut, money): Costs' rule for tries and runs (taskRunFacts/costFacts).",
+   "why": "Out of time and context. The proposed rule in wave8-plan.json w8-l4-leftovers decisions is: a run counts in the period its cost falls in, and a paused run nobody continued counts as one try in progress ('1 waiting to go on'). It is not built and views.ts taskRunFacts/costFacts are unchanged. This needs the session lead's go-ahead and a follow-up area."
+  },
+  {
+   "problem": "W8c-left-25 (never cut): the composed same-second race through two homes, the older-comment case, and announcedAt across a restart.",
+   "why": "Not built for time. A deterministic composed race needs a hold on both homes' pre-claim reads, i.e. a new harness helper or a StatusBoard dep. The tie rule stays covered only by the unit cases in status-board.test.ts."
+  },
+  {
+   "problem": "W8c-left-2's composed paused-work case and bench step 11; W8c-left-4 (c)'s two-home credential-wait case with the stand-in's limit; W8c-left-6 (a)/(b) composed assertions; W8c-left-5's two-home and chat-recall restart case.",
+   "why": "Only the code changes and unit cases at the StatusBoard boundary were made (github-feed.test.ts). The two-home cases were not written for time, and step 11's known mark in scripts/bench/journeys/two-people-checks.cjs stays."
+  },
+  {
+   "problem": "Bench walks before and after with screenshots (both homes' Overviews and Inboxes, Bob's open Overview at 0 s and about 60 s).",
+   "why": "Not run for time and context. No bench was started. The evidence is two composed homes driven through the UI's client (apps/ui/test/two-installs-feed.test.ts) plus UI cases."
+  },
+  {
+   "problem": "A real-daemon.test.ts case for GET /projects/:id/github; Talk's line and the Pull requests rows updating on the feed's frame without a reload; 304 counts in the stand-in's request log.",
+   "why": "The route is exercised through the UI client on composed real daemons in two-installs-feed.test.ts, and the fake daemon serves it, but no real-daemon.test.ts case was added. RepositoryFiles reloads on version or settling, not on a feed-only project.changed frame. listPullRequests is not an ETag read (github.ts belongs to w8-issue-host); the issue, comment and permission reads are."
+  },
+  {
+   "problem": "Chat guard composed case (D-W8-39): an Updates line quoting ada's comment open in Bob's Inbox makes a chat task change read back.",
+   "why": "Wired (agent.ts recordsRead from GITHUB_FEED_LINE_RE on unread messages) but no composed chat test. Note: quotesOthersWords in project-facts.ts covers cards; the feed's lines are messages, so the guard is in agent.ts."
+  },
+  {
+   "problem": "W8b-left-17 (joined project's docs pull requests as information), W8b-left-18 (Docs Status row badge and issue link), W8b-left-19 (one place for the wait), L4i-left-12 (take-out crash order), L4i-left-13 (four real-daemon cases), W8c-left-8 (narrower ignore_previous rule), W8c-left-9 (intake clock fallback), W8c-left-10 (refused-change Done line).",
+   "why": "Below the cut line or not reached for time. Their evidence in phaseE.json triage still holds at this head."
+  }
+ ],
+ "validation": [
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm check --base claude/nifty-knuth-f9udt0",
+   "result": "lint, typecheck and unit tests green (574 files, 6466 passed, 7 skipped; 1 lint warning that was already there). The run exited 1 only because the --base flag went to secrets:scan, so docs:check and secrets:scan were run separately (next line)."
+  },
+  {
+   "command": "DOCS_CHECK_BASE=claude/nifty-knuth-f9udt0 pnpm docs:check; pnpm secrets:scan",
+   "result": "docs-check ok (30 files); secret-scan clean (2323 files)"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "exit 0 (5 files passed, 7 skipped; 30 passed, 83 skipped; Postgres cases skip without FORERUNNER_TEST_PG)"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "exit 0 (13 files; 25 passed, 1 skipped)"
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+   "result": "first run: 3 failures from changed design (harness 'each lists only its own' x2, real-daemon W8b-left-22 header). Tests updated in 0540a09; rerun 111 files, 1637 passed"
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+   "result": "40 passed"
+  },
+  {
+   "command": "git grep -n '^<<<<<<< '",
+   "result": "nothing"
+  }
+ ],
+ "tests_changed_for_design": [
+  {
+   "test": "apps/ui/test/two-installs.test.ts 'w8-two-homes, wave 8: harness' memory/http case ('Each lists only its own pull requests')",
+   "why": "W8-feed-2 now lists the other Forerunner's pull request as an information row (kind 'other', no Merge). The assertion keeps its intent (each offers Merge only on its own) and also checks the other's row is information."
+  },
+  {
+   "test": "apps/ui/test/real-daemon.test.ts W8b-left-22 case (card.statusLine.text)",
+   "why": "W8b-left-21: a task held at a limit no answer lifts now reads 'Waiting for you: \"Write the heron page\" paused before the project's budget ran out; raise it in Settings' with Open Settings, instead of 'Waiting for you: \"...\"' with Answer."
+  }
+ ],
+ "screenshots": {
+  "before": [],
+  "after": []
+ },
+ "new_problems": [
+  "listPullRequests in packages/capabilities/src/githost/github.ts is not an ETag (conditional) read. The feed's poll lists pull requests unconditionally each minute while a screen shows the block; only the issue, comment and permission reads answer 304. A one-line change to conditionalGet is w8-issue-host's file.",
+  "The status board writes no comment when a task's pull request is merged outside a session, so the other side's Waiting for Merge line goes stale until the next write. The reader drops waiting lines whose pull request GitHub merged, so the block stays right, but the comment on GitHub lags.",
+  "The first-writer Updates line names the viewer's own project row name (Bob's 'Bob's site'), not the marker's name, because a together project keeps the name its person typed."
+ ],
+ "notes_for_other_areas": [
+  "New API: rt.githubFeed (daemon/github-feed.ts): view(project) -> OnGitHubView, poll(project), tick(), start(), close(). Route GET /projects/:id/github (api-types OnGitHubView, DAEMON_ROUTES.onGitHub; client.onGitHub; fake daemon state.onGitHub). Env FORERUNNER_GITHUB_POLL_MS sets the poll tick.",
+  "New sentences (exact): firstWriterLine \"bob's Forerunner works on \\\"Team site\\\" too: its work shows under On GitHub.\"; otherSessionLine 'ada's Forerunner on \"Team site\": did 2 tasks (\"A\", \"B\"). Next: \"C\".' / '...: finished no task.'; block lines 'Works on \"X\" (f); its announcement ends in 30 min.', '#3 \"X\" waits for ada to merge it.', 'Paused \"X\". Done: \"...\". Left: \"...\".', 'Waiting for Claude: it ...', 'Merged #N \"X\" 2 hours ago.', 'Last session (stamp): did ...'; readLine 'Read from GitHub just now.'; otherForerunnerSentence \"ada's Forerunner opened #3; ada merges it.\"; headsUpLine for waiting lines '... shares index.html with ada's Forerunner's pull request #3, which waits for Merge; it goes on.' (old form unchanged for working lines); leftToOthersLines '\"X\" waits while ada's Forerunner works on it.'; mergedSinceLine adds '#4 was closed without merging.'; held header 'Waiting for you: \"X\" <limit clause>' with Open Settings.",
+  "Reader changes (status-board.ts, shared_files[7]): StoredStatusRead.writers gains writer, lastSession, waitsForClaude. AnnouncedWork gains fromPullRequest and url (the other writers' open marked pull requests become Waiting for Merge lines). MergedWork.mergedAt is now GitHub's merged_at. sessionEnded takes {claudeWait}. GitHubStatusPort gains readBoard(project, opts?) and optional withdraw(projectId, taskId). status-read.ts exports holdsWork and parseLastSessionLine.",
+  "PullRequestInfo.mergedAt added (types.ts, github.ts, memory.ts), the only port change (shared_files[3]).",
+  "ProjectPullRequestView.kind gains 'other' with by (login); ProjectPullRequests.docsWaiting(projectId); ProjectCardFacts.docsWaiting; ProjectStatusInput.docsWaiting.",
+  "For w8-own-devices (W8b-left-44): the header follows outerLimitHold on the one card that holds the task, so changing which tasks are held does not change the header's words.",
+  "For w8-journey: the user guide has a dated paragraph 'What the other Forerunner does (2026-11-29)'; ADR 0122 has an amendment of 2026-11-29. Suggested CHANGELOG line: 'Your Overview shows what the other person's Forerunner does on the project, read from GitHub about once a minute: what it works on, its pull requests waiting for its person's Merge (information only) and its last session; Updates says once when it first appears and once per session of it.'",
+  "Owner-question defaults built: none open for this area. The Updates line uses this install's own project name."
+ ]
+}

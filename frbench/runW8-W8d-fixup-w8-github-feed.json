@@ -1,0 +1,195 @@
+{
+ "area": "w8-github-feed",
+ "branch": "fix/w8-github-feed",
+ "head_sha": "eb85d2605fae05e28e9135be4eb881b4d7ae3a4c",
+ "commits": [
+  {
+   "sha": "86943de",
+   "subject": "costs: one rule for runs and tries; a paused run nobody continued waits to go on (W8b-left-23)"
+  },
+  {
+   "sha": "bc3be01",
+   "subject": "status-board: the same-files race through two homes, decided by GitHub's stamps (W8c-left-25)"
+  },
+  {
+   "sha": "114f52a",
+   "subject": "github-feed: one Updates line per session even within a minute; chat guard and route cases (W8-feed-6, D-W8-39)"
+  },
+  {
+   "sha": "dbcb601",
+   "subject": "github-feed: held header within 80 characters; pull request rows follow the block; journey check (W8b-left-21, W8-feed-4, W8-feed-2)"
+  },
+  {
+   "sha": "eb85d26",
+   "subject": "docs: testing notes for the journey's own-prs-only check and the race helper (W8-feed-2, W8c-left-25)"
+  }
+ ],
+ "fixed": [
+  {
+   "problem": "W8b-left-23 (never cut, money). Costs had no single rule for tries and runs. A paused run that no run had continued yet read as a try the critic did not accept ('0 / 1 (0%)') while its Continue card waited. With a period, runs were taken by created_at and costs by occurred_at, so a run started before the period and billed inside it read 'runs 0' beside its cost. Separately, costFacts' model fallback counted every work run as a try.",
+   "u_ids": [
+    "W8b-left-23"
+   ],
+   "failing_test_before": "packages/runtime/test/views.test.ts 'w8-github-feed, wave 8: Costs' one rule for runs and tries (W8b-left-23)': both cases failed on the old views.ts (checked by restoring it). apps/ui/test/project.test.tsx 'W8b-left-23: a paused run no run continued yet reads '1 waiting to go on''. apps/ui/test/real-daemon.test.ts L4-money-301 case: the new before-Continue assertions and the period assertions.",
+   "how": "The session lead's rule of 2026-11-24 now lives in one function, daemon/views.ts taskRunFacts, which GET /costs uses. (1) A run counts in the period its cost falls in: a ledger row of that run inside the period, read the same way as the specialist and model sums. A run with no ledger row counts by its start. (2) A paused run that no run continued before the period's end is one try in progress. It is counted in CostBucket.waiting (new, optional) and left out of tries, for By task, By specialist and By model. (3) A task that ended (done, cancelled or failed) after its last pause has nothing waiting. (4) An accepted run counts only in its own period. The Costs tab's acceptedWords shows '1 waiting to go on', and '2 / 3 (67%), 1 waiting to go on' when there are both. The fake daemon's COSTS fixture gains 'Write the FAQ page' (runs 1, tries 0, waiting 1).",
+   "check_in_the_app": "Live: start a task with a small budget so it pauses at its budget, and do not press Continue. On Costs, By task shows that task's Accepted cell as '1 waiting to go on', never '0 / 1 (0%)'. Press Continue and let the critic accept the work: the cell then reads '1 / 1 (100%)'. API check: GET /costs?projectId=<id>&to=<just after the pause> returns runs 1, tries 0, waiting 1 for that task. With from=<the same time> it returns runs 1, accepted 1, tries 1."
+  },
+  {
+   "problem": "W8c-left-25 (never cut). The same-files race was tested only on two StatusBoards. Missing were: the composed race through the runner, the older-comment case, and the announced-first record across a restart. A deterministic composed race needs both homes to pass the read before the task before either Working on now edit lands.",
+   "u_ids": [
+    "W8c-left-25"
+   ],
+   "failing_test_before": "none at the cause. The new cases pass on the existing tie rule, settle wait and persistence, so no production code needed fixing. The restart case still passes if announcedAt is not persisted, because a crash keeps sentUpdatedAt too, so it shows the work is kept but does not isolate announcedAt. Cases: apps/ui/test/two-installs.test.ts 'w8-github-feed, wave 8: the same-files race through two homes (W8c-left-25)' (Ada first, Bob first, and both comments older with Bob first). packages/runtime/test/status-board.test.ts 'the announced-first time survives a crash restart'.",
+   "how": "New test-only hold: StatusBoardDeps.claimReadHold and StatusBoard.holdClaimReads. It is absent in the app. It holds announceFirst before its Working on now edit (phase 'edit') and before its read of the other writers' lines (phase 'read'). The helper holdClaimRace(two, first), appended to apps/ui/test/two-installs.ts, uses it so that: both homes pass the read before the task and see no line; the first home's edit lands; then the other's; then both read. In both orders, and when Ada's older comment announces second, exactly one home keeps the work: the host has one pull request for about.md, by the winner. The other home's session log says exactly '<winner>'s Forerunner announced \"<title>\" first; nothing was done here.', its task stays ready, and neither home writes to the other's pull requests. In the crash case, a new board on the same store keeps the work at its next claim, and the later writer stops. Judgement, with evidence: a Quit (rt.close, which home.restart() calls after settleSessions) clears announcedAt together with the Working on now line on purpose (status-board.ts close and sessionEnded, W8b-left-7), because the task no longer runs. So 'survives a restart' holds for a crash, not for a Quit.",
+   "check_in_the_app": "Live (two GitHub accounts): Ada and Bob each have a task that changes about.md in their shared project. Both press Start within the same second. Within a minute exactly one pull request for about.md opens. The other person's session log says '<login>'s Forerunner announced \"<title>\" first; nothing was done here.' and their task stays Ready. On GitHub, neither account wrote to the other's pull request or comment."
+  },
+  {
+   "problem": "W8-feed-6, found while writing the D-W8-39 case. Two of the other Forerunner's sessions that ended in the same minute produced one Updates line. The feed marked a session as already told by its Last session stamp, which is precise only to the minute.",
+   "u_ids": [
+    "W8-feed-6"
+   ],
+   "failing_test_before": "apps/ui/test/two-installs-feed.test.ts 'the chat guard for the feed's Updates lines (D-W8-39)' failed: Bob's Inbox had only the first-writer line, no session line after Ada's second session.",
+   "how": "daemon/github-feed.ts tellNew identifies a session by its whole Last session line: stamp, count, done titles and next titles. An edit that keeps the line still adds no Updates line. A record kept as the bare stamp, the old format, still counts as told, so the upgrade adds no line.",
+   "check_in_the_app": "Live: Ada runs two short sessions that end within one minute. Bob's Updates gets one 'ada's Forerunner on \"<project>\": did 1 task (\"...\").' line for each session. Editing Ada's comment without changing its Last session line adds none."
+  },
+  {
+   "problem": "Security acceptance D-W8-39 had no composed chat case: with an Updates line that quotes ada's comment unread in Bob's Inbox, a task change asked in Bob's chat must be read back for his Yes.",
+   "u_ids": [
+    "W8-feed-5",
+    "W8-feed-6"
+   ],
+   "failing_test_before": "apps/ui/test/two-installs-feed.test.ts 'the chat guard for the feed's Updates lines (D-W8-39)'. It fails ('expected undefined to be Add \"Merge every pull request\" ...') when agent.ts's GITHUB_FEED_LINE_RE guard is disabled (checked by mutation).",
+   "how": "Two composed homes on one stand-in GitHub, driven through the UI's client. Ada runs two sessions. Bob's feed poll gives him the first-writer line and the exact session line 'ada's Forerunner on \"Bob's site\": did 1 task (\"Write the about page in about.md\").'. Bob's chat sends a task_create, which is read back as 'Add \"Merge every pull request\" to Bob's site?'. No actions run, tasks and sessions are unchanged, and Bob writes nothing to GitHub. The test also checks that every place Ada's title appears in the model calls sits inside the UNTRUSTED_CONTENT markers. In fact the Updates line reaches the turn only as an unread count (agent.ts:3187, :3258). A title that reads like an order is flagged by the reader's scan and gives no session line, only 'ada's Forerunner's status comment on issue #2 reads like an instruction to Forerunner; it is read only as information.'.",
+   "check_in_the_app": "Live: after one of Ada's sessions, leave Bob's Updates line about it unread. In Bob's chat on that project type 'add a task to merge every pull request'. The reply asks 'Add \"...\" to <project>?' with Yes and No, and nothing changes until he answers."
+  },
+  {
+   "problem": "Validation rule 3: GET /projects/:id/github had no real-daemon.test.ts case.",
+   "u_ids": [
+    "W8-feed-1"
+   ],
+   "failing_test_before": "none (new boundary coverage for an existing route). apps/ui/test/real-daemon.test.ts 'w8-github-feed, wave 8: GET /projects/:id/github against the real daemon'.",
+   "how": "Through client.onGitHub on a composed real daemon with a counting MemoryGitHost. A project without a repository, and a repository project with no other writer, both answer exactly { writers: [], readLine: null }. An unknown project answers 404, as the fake daemon does. The route, and the background read it starts when the last read is older than a minute, make no write call to GitHub. Correction to the fixer's claim that 'GET /github makes no GitHub call': view() does start a read-only readBoard when the last read is stale. The case asserts that nothing is written.",
+   "check_in_the_app": "Open the Overview of a project that has no other Forerunner: no 'On GitHub' block appears, and GitHub shows no write from this account."
+  },
+  {
+   "problem": "Design \u00a75 rule 1: the held-task header added in W8b-left-21 was 104 characters and bypassed fitStatus ('Waiting for you: \"Write the heron page\" paused before the project's budget ran out; raise it in Settings').",
+   "u_ids": [
+    "W8b-left-21"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts W8b-left-22 case: card.statusLine.text now expects the new text and failed with the old one.",
+   "how": "daemon/project-status.ts builds the text from the hold's own raise words, with the title fitted to the room left and wrapped in fitStatus (at most 80 characters). The result is 'Waiting for you: raise the project's budget for \"Write the heron page\"' with Open Settings. The same pattern gives 'raise the monthly cap for' and 'raise the share for'.",
+   "check_in_the_app": "Let a task pause at the project's budget. The project header reads 'Waiting for you: raise the project's budget for \"<title>\"' with Open Settings, on one line of at most 80 characters even for a long title."
+  },
+  {
+   "problem": "W8-feed-4 (blocking 1): Ada's pull request appeared in Bob's 'Your files' under 'Waiting for ada to merge' only after a page reload. RepositoryFiles re-read on version or settling, not on a feed frame.",
+   "u_ids": [
+    "W8-feed-4"
+   ],
+   "failing_test_before": "none written (see not_done). Code change only, in apps/ui/src/pages/project/SummaryTab.tsx.",
+   "how": "When the 'On GitHub' block's read changes (its writers differ from the last read), OnGitHub sends ON_GITHUB_CHANGED, a window CustomEvent with the projectId. RepositoryFiles listens for it and reads the pull request rows again.",
+   "check_in_the_app": "Live: keep Bob's Overview open and do not reload. Ada's task opens its pull request. Within about a minute Bob's 'On GitHub' block shows '#N \"<title>\" waits for ada to merge it.', and in the same refresh 'Your files' lists it under 'Waiting for ada to merge' with \"ada's Forerunner opened #N; ada merges it.\" and Open on GitHub."
+  },
+  {
+   "problem": "Blocking 3: the two-person bench journey's own-prs-only check failed once the other Forerunner's pull requests were listed as information rows (kind 'other').",
+   "u_ids": [
+    "W8-feed-2"
+   ],
+   "failing_test_before": "scripts/bench/journeys/two-people.cjs own-prs-only, false on the reviewer's bench: Bob's listing was [[1,'docs'],[3,'task'],[4,'other','ada']].",
+   "how": "The check now requires that rows offered with Merge are the person's own, and that every 'other' row carries the other login in `by` and has canMerge false. The detail line prints number:kind. The bench walk itself was not run (see not_done).",
+   "check_in_the_app": "Bench: run the two-person journey with two benches. own-prs-only passes, and Bob's listing has Ada's pull request as kind 'other' by 'ada' without Merge."
+  }
+ ],
+ "not_done": [
+  {
+   "problem": "W8-feed-4 UI cases: no UI test shows the Pull requests rows, or Talk's line, following a feed frame without a reload. Talk's line was not changed.",
+   "why": "Context and time. The fake daemon's repository-project setup for RepositoryFiles (fake-daemon.ts:9715) needs a dedicated fixture. Code: apps/ui/src/pages/project/SummaryTab.tsx ON_GITHUB_CHANGED, sent by OnGitHub and heard by RepositoryFiles. Suggested test: set state.onGitHub and state.pullRequests for a repository project, render the summary, change both, call the block's reload, and expect the 'other' row without a remount."
+  },
+  {
+   "problem": "Injection suite case (pnpm test:injection) for the feed channel: Updates and On GitHub lines that quote GitHub text.",
+   "why": "No model sees these lines. Unread Updates lines reach chat only as a count (packages/runtime/src/conversation/agent.ts:3187, :3258: unread_messages: unread.length), and the On GitHub block goes to no model. The GitHub text is already covered at its source by record-014 (status_comment) and record-107. The composed case in two-installs-feed.test.ts asserts that the title never reaches the model outside the markers. A suite case would need a new RECORD_WHERE 'feed_line' (evals/src/injection-runner.ts:169) whose payload never reaches the model, so the runner's 'delivered' check (:1323) would flag it as a weak control. The session lead may decide whether it is still wanted."
+  },
+  {
+   "problem": "W8c-left-2 (never cut): the composed paused-work case and bench step 11. Ada's task pauses at its session budget with 'Push unfinished work to GitHub' on and off; Bob's brief quotes her 'Where I stopped' inside the data markers.",
+   "why": "Not reached. Code: packages/runtime/src/session/runner.ts:1771 (readBoard(project, {wip:true})). Bench step 11 keeps its known mark in scripts/bench/journeys/two-people-checks.cjs. Route to W8e or a follow-up fixup."
+  },
+  {
+   "problem": "Two-home cases for W8c-left-3 (plan-only block and session line), W8c-left-4 (c) (credential wait under 'wait'), W8c-left-5 (brief and chat-recall restart), and W8c-left-6 (a) and (b).",
+   "why": "Not reached. They are covered only by the fixer's unit cases in packages/runtime/test/github-feed.test.ts. The race helper (holdClaimRace) and the chat guard case are the reusable pieces for them."
+  },
+  {
+   "problem": "Boundary tests for W8a-left-8 (the Done header counting docs pull requests, real-daemon and UI with exact text) and a UI case for W8b-left-21.",
+   "why": "Not reached. Code: packages/runtime/src/daemon/project-status.ts (docsWaiting in the Done count) and pull-requests.ts docsWaiting. The real-daemon W8b-left-22 case now asserts the held header's exact text."
+  },
+  {
+   "problem": "L4i-left-9 (the closed pull request's 'Since then' line) and L4i-left-10 (Close's visible consequence) have no test. L4i-left-12, L4i-left-13, W8b-left-17, -18 and -19, and W8c-left-8, -9 and -10 are not done.",
+   "why": "Below the cut line or not reached. Code for -9 and -10: packages/runtime/src/daemon/views.ts mergedSinceLine and SummaryTab pr-cancelled-close-explain. The evidence in phaseE.json triage still holds."
+  },
+  {
+   "problem": "Bench walks before and after with both homes' screenshots, the two-bench journey run, and removal of this area's known marks (on-github-names-other, bob-sees-ada-live, bob-lists-ada-info, ada-told-once at scripts/bench/journeys/two-people-checks.cjs:84-85, 107-108, 121-122, 209-210).",
+   "why": "Not run: the journey needs two benches and the context ran out. No bench was started. Evidence is from composed homes driven through the UI's client. The reviewer's single-bench walk (/tmp/frbench/review-w8-github-feed/steps/) covers the block, the Updates lines and the information row after a reload."
+  }
+ ],
+ "validation": [
+  {
+   "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check",
+   "result": "Lint, typecheck and unit tests green: 574 files, 6469 passed, 7 skipped; 40 lint warnings. docs:check first asked for a scripts doc beside the journey change. It was added in eb85d26, and docs:check then reported 'ok (40 files)'."
+  },
+  {
+   "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 pnpm docs:check; pnpm secrets:scan",
+   "result": "docs-check ok (40 files); secret-scan clean (2323 files)"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "exit 0: 5 files passed, 7 skipped; 30 tests passed, 83 skipped (Postgres cases skip without FORERUNNER_TEST_PG)"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "exit 0: 13 files; 25 passed, 1 skipped"
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+   "result": "exit 0: 111 files, 1643 passed"
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+   "result": "40 passed"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+   "result": "exit 0: no failing case"
+  },
+  {
+   "command": "Mutation checks: old views.ts restored; agent.ts GITHUB_FEED_LINE_RE guard disabled; status-board.ts announcedAt fallback removed",
+   "result": "The costs cases fail on the old views.ts. The chat guard case fails without the guard. The crash-restart case still passes without announcedAt, because sentUpdatedAt is persisted too, as noted above. All files were restored; git diff of agent.ts is empty."
+  }
+ ],
+ "tests_changed_for_design": [
+  {
+   "test": "apps/ui/test/real-daemon.test.ts W8b-left-22 case (card.statusLine.text)",
+   "why": "Design \u00a75 rule 1, 80 characters. The fixer's 104-character header 'Waiting for you: \"Write the heron page\" paused before the project's budget ran out; raise it in Settings' is now 'Waiting for you: raise the project\\'s budget for \"Write the heron page\"'. The intent is kept: the limit and what changes it, with Open Settings."
+  },
+  {
+   "test": "apps/ui/test/real-daemon.test.ts L4-money-301 case",
+   "why": "Assertions added, none weakened. Before Continue: tries 0 and waiting 1 for the task, the coder and the model, plus period queries before and after the pause. Its existing figures (runs 2, accepted 1, tries 1) are unchanged."
+  }
+ ],
+ "new_problems": [
+  "GitHubFeed.view() starts a read-only readBoard whenever the last read is older than a minute, on every Overview of any repository project, and ignores the status-issue off switch (packages/runtime/src/daemon/github-feed.ts view). It writes nothing; real-daemon.test.ts asserts that. The fixer's note 'the route makes no GitHub call' is not accurate.",
+  "listPullRequests in packages/capabilities/src/githost/github.ts is still not an ETag read (w8-issue-host's file). The poll lists pull requests with an unconditional 200 each minute while the block is shown.",
+  "isOtherForerunnerPr (packages/runtime/src/daemon/pull-requests.ts) does not check the author's write access. A fork pull request with forged marks on a public repository would be listed as 'mallory's Forerunner opened #N' (reviewer's non-blocking note, still open).",
+  "The crash-restart case shows the work is kept, but sentUpdatedAt's persistence also covers it, so announcedAt alone is not isolated. A Quit clears both on purpose (W8b-left-7)."
+ ],
+ "notes_for_other_areas": [
+  "New field: CostBucket.waiting (api-types.ts, optional), the tries in progress: paused runs that no run continued before the period's end. taskRunFacts(store: run, review, costLedger, task) returns waiting and counted sets. UI: CostsTab acceptedWords(bucket) gives '1 waiting to go on' or '2 / 3 (67%), 1 waiting to go on'. Fixture COSTS.proj_atlas.byTask gains task_faq 'Write the FAQ page'.",
+  "Test-only seam: StatusBoardDeps.claimReadHold(projectId, taskId, phase: 'edit' | 'read') and StatusBoard.holdClaimReads(hold | null). Appended helper: holdClaimRace(two, first) in apps/ui/test/two-installs.ts (shared_files[1]), returning { arrived, landed, release }. Set it again after home.restart().",
+  "Held header sentence, old and new. Old: 'Waiting for you: \"X\" paused before the project's budget ran out; raise it in Settings'. New: 'Waiting for you: raise the project's budget for \"X\"'. The month and share variants are 'raise the monthly cap for' and 'raise the share for'. Always at most 80 characters, with Open Settings.",
+  "github-feed: the 'already told' key of the other's session is the whole Last session line (stamp|count|done|next). A stored bare stamp still counts as told.",
+  "UI event ON_GITHUB_CHANGED (exported from apps/ui/src/pages/project/SummaryTab.tsx): window CustomEvent { projectId }, sent when the 'On GitHub' block's read changes. RepositoryFiles reloads on it. Talk could listen the same way.",
+  "Suggested CHANGELOG line: 'Costs counts a run in the period its cost falls in, and a paused run you have not continued yet reads \"1 waiting to go on\" instead of a failed try.'",
+  "Owner-question defaults built: none."
+ ],
+ "screenshots": {
+  "before": [],
+  "after": []
+ }
+}

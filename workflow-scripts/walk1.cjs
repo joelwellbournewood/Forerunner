@@ -1,29 +1,34 @@
-// Review walk for w8-status-read: Ada works on about.md; Bob, in his app, adds two tasks and
-// presses Start; his session page should say the first is left to Ada and the second gets a heads-up.
-"use strict";
-const R = require("/home/user/Forerunner/.claude/worktrees/wf_d8d47626-344-2/scripts/bench/recorder.cjs");
-const A = "review-w8-status-read";
-const B = "review-w8-status-read-bob";
+// Review walk, part 1: Bob's project on team/shared with one task run to its pull request.
+const R = require("/home/user/Forerunner/.claude/worktrees/wf_028deb88-6e0-2/scripts/bench/recorder.cjs");
+const fs = require("node:fs");
+const N = "review-w8-github-feed";
+const out = "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/walk-state.json";
 
 (async () => {
-  const projects = await R.api(A, "GET", "/projects");
-  const list = Array.isArray(projects) ? projects : projects.projects;
-  const team = list.find((p) => p.name === "Team site");
-  console.log("project", team.id);
-  // Ada: one task naming about.md, started (her specialist reply waits 90 s).
-  const t = await R.api(A, "POST", `/projects/${team.id}/tasks`, {
-    title: "Write the about page in about.md",
-    outcome: "about.md says who the team is.",
+  const made = await R.api(N, "POST", "/projects", {
+    name: "Team site",
+    goal: "A small site for the team",
+    repos: ["team/shared"],
+    switch: true,
+  });
+  const pid = made.id;
+  console.log("project", pid);
+  const me = await R.api(N, "GET", "/me");
+  const t1 = await R.api(N, "POST", `/projects/${encodeURIComponent(pid)}/tasks`, {
+    title: "Write the team page in team.md",
+    outcome: "team.md lists who is on the team",
     riskTier: 1,
     specialist: "coder",
   });
-  console.log("ada task", t.id ?? t.task?.id);
-  const s = await R.startSession(A, team.id, "review walk: Ada works on about.md");
-  console.log("ada session", JSON.stringify(s).slice(0, 200));
-  // Wait for Ada's Working on now line on GitHub (the stand-in's issue comments).
-  const gh = JSON.parse(require("fs").readFileSync(`/tmp/frbench/${A}/githost.json`, "utf8"));
-  console.log("githost keys", Object.keys(gh));
-  require("fs").writeFileSync("/tmp/frbench/review-w8-status-read/walk1-project.json", JSON.stringify({ id: team.id, session: s }));
+  console.log("task", t1.id ?? t1.task?.id);
+  const started = await R.startSession(N, pid);
+  const sid = started.session?.id ?? started.id;
+  console.log("session", sid);
+  const s = await R.waitForSession(N, sid, 300_000);
+  console.log("session ended", s.status);
+  const tasks = await R.api(N, "GET", `/projects/${encodeURIComponent(pid)}/tasks`);
+  console.log(tasks.map((t) => `${t.title}=${t.status}`).join(", "));
+  fs.writeFileSync(out, JSON.stringify({ pid, sid, agentId: me.agent?.id }, null, 2));
 })().catch((e) => {
   console.error(e);
   process.exit(1);

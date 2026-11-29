@@ -1,35 +1,59 @@
-// Review walk for w8-status-read (W8-read-5): Bob's GitHub cut; he presses Start in his app; the
-// session page says GitHub's status was not read, with the last good read's age, and goes on.
-"use strict";
-const fs = require("fs");
-const { execFileSync } = require("child_process");
-const R = require("/home/user/Forerunner/.claude/worktrees/wf_d8d47626-344-2/scripts/bench/recorder.cjs");
-const B = "review-w8-status-read-bob";
-const repo = "/home/user/Forerunner/.claude/worktrees/wf_d8d47626-344-2";
-const project = JSON.parse(fs.readFileSync("/tmp/frbench/review-w8-status-read/walk1-project.json", "utf8"));
+// Review walk, part 4: Ada works on about.md again (same session stamp: no new Updates line);
+// Bob adds "Add the menu to index.html" (shares index.html with Ada's waiting #4: heads-up, runs)
+// and "Write the about page in about.md" (Ada's fresh Working on now line covers it: left to her),
+// starts a session, and reads his session page, his Overview and his status comment.
+const R = require("/home/user/Forerunner/.claude/worktrees/wf_028deb88-6e0-2/scripts/bench/recorder.cjs");
+const fs = require("node:fs");
+const { execFileSync } = require("node:child_process");
+const N = "review-w8-github-feed";
+const S = "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad";
+const state = JSON.parse(fs.readFileSync(`${S}/walk-state.json`, "utf8"));
+const TSX = "/home/user/Forerunner/.claude/worktrees/wf_028deb88-6e0-2/node_modules/.bin/tsx";
+const ada = (step) =>
+  execFileSync(TSX, [`${S}/ada.ts`, step], {
+    encoding: "utf8",
+    cwd: "/home/user/Forerunner/.claude/worktrees/wf_028deb88-6e0-2",
+  });
 
 (async () => {
-  console.log(execFileSync("node", [`${repo}/scripts/bench/cut.mjs`, B, "github", "off"], { encoding: "utf8" }));
-  const { browser, page } = await R.openApp(B);
+  console.log(ada("working-again"));
+  const pid = state.pid;
+  for (const title of ["Add the menu to index.html", "Write the about page in about.md"]) {
+    const t = await R.api(N, "POST", `/projects/${encodeURIComponent(pid)}/tasks`, {
+      title,
+      outcome: `${title} is done`,
+      riskTier: 1,
+      specialist: "coder",
+    });
+    console.log("task", title, t.id ?? t.task?.id);
+  }
+  const started = await R.startSession(N, pid);
+  const sid = started.session?.id ?? started.id;
+  console.log("session", sid);
+  const s = await R.waitForSession(N, sid, 300_000);
+  console.log("ended", s.status);
+  const tasks = await R.api(N, "GET", `/projects/${encodeURIComponent(pid)}/tasks`);
+  console.log(tasks.map((t) => `${t.title}=${t.status}`).join(" | "));
+  const { browser, page } = await R.openApp(N);
   try {
-    await page.goto(`${R.bench(B).uiUrl}/projects/${project.id}/tasks`);
-    await page.waitForTimeout(2000);
-    await page.getByTestId("start-session").first().click();
-    await page.getByTestId("start-session-dialog").waitFor();
-    await R.step(page, "r10-bob-start-github-cut");
-    await page.getByTestId("confirm-start-session").click();
-    await page.waitForTimeout(2000);
-    const sessions = await R.api(B, "GET", `/sessions?projectId=${project.id}`);
-    const list = Array.isArray(sessions) ? sessions : sessions.sessions ?? [];
-    const latest = list.sort((a, b) => String(b.startedAt ?? b.started_at).localeCompare(String(a.startedAt ?? a.started_at)))[0];
-    await R.waitForSession(B, latest.id, 600_000);
-    await page.goto(`${R.bench(B).uiUrl}/sessions/${latest.id}`);
+    const ui = R.bench(N).uiUrl.replace(/\/$/, "");
+    await page.goto(`${ui}/sessions/${sid}`);
     await page.waitForTimeout(3000);
-    const text = await R.step(page, "r11-bob-session-github-cut");
-    console.log("=== session page ===\n" + text.split("\n").slice(14).join("\n"));
+    const details = page.getByRole("button", { name: /Details/ });
+    if (await details.count()) await details.first().click().catch(() => undefined);
+    await page.waitForTimeout(1000);
+    const sp = await R.step(page, "bob-session-2", { fullPage: true });
+    fs.writeFileSync(`${S}/session2.txt`, sp ?? "");
+    await page.goto(`${ui}/projects/${pid}`);
+    await page.waitForTimeout(4000);
+    const ov = await R.step(page, "bob-overview-after-session-2", { fullPage: true });
+    fs.writeFileSync(`${S}/overview-s2.txt`, ov ?? "");
+    await page.goto(`${ui}/inbox`);
+    await page.waitForTimeout(3000);
+    const ib = await R.step(page, "bob-inbox-after-session-2", { fullPage: true });
+    fs.writeFileSync(`${S}/inbox-3.txt`, ib ?? "");
   } finally {
     await browser.close();
-    console.log(execFileSync("node", [`${repo}/scripts/bench/cut.mjs`, B, "github", "on"], { encoding: "utf8" }));
   }
 })().catch((e) => {
   console.error(e);

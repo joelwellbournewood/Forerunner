@@ -1,0 +1,2 @@
+ui exit 0
+pw exit 0
