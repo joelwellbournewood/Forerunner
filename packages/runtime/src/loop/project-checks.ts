@@ -253,8 +253,9 @@ function isDir(p: string): boolean {
  * - Rust (`Cargo.toml`): `cargo test --offline`;
  * - Go (`go.mod`): `go test ./...` with the module proxy off.
  *
- * - JavaScript (test files `*.test.js` / `*.spec.js`, `.mjs` and `.cjs` too, or the scripts of
- *   a `test/`, `tests/` or `__tests__/` folder) when the folder has no package.json, or one whose
+ * - JavaScript (test files `*.test.js` / `*.spec.js`, `.mjs` and `.cjs` too, or a script of a
+ *   `test/`, `tests/` or `__tests__/` folder that imports `node:test`; any other script there is a
+ *   helper, W8b-left-15) when the folder has no package.json, or one whose
  *   scripts name no real test and that has no dependencies: `node --test <the files>`, Node's
  *   own runner (L3-research-4, live check 3: a tester's node:test file and the README's `node
  *   --test` were never run, as Python's unittest is without a pyproject).
@@ -325,12 +326,44 @@ function pythonTestFiles(root: string): string[] {
 }
 
 /** A JavaScript test file `node --test` runs as it is (no build step): `.js`, `.mjs`, `.cjs`. */
-// w8-l4-leftovers-chat (W8b-left-15, L4-money-107): only `*.test.js` and `*.spec.js`; a script
+// w8-l4-leftovers-chat (W8b-left-15, L4-money-107): `*.test.js` and `*.spec.js`; a script
 // beside them in test/ is a helper (one that starts a server and never exits held the check to
-// its timeout, read as a failing check, so the task could not be accepted).
+// its timeout, read as a failing check, so the task could not be accepted) unless it is a test
+// by what it imports (`folderTest`).
 const JS_TEST = /\.(test|spec)\.[cm]?js$/;
 /** Any test file of a JavaScript or TypeScript project (`untestedFiles`). */
 const ANY_JS_TEST = /\.(test|spec)\.[cm]?[jt]sx?$/;
+/** A script directly in a test folder: a test only by what it imports (`folderTest`). */
+const FOLDER_JS = /^(test|tests|__tests__)\/[^/]+\.[cm]?js$/;
+const FOLDER_ANY = /^(test|tests|__tests__)\/[^/]+\.[cm]?[jt]sx?$/;
+/** Node's own test runner, imported or required (`node --test` runs such a file). */
+const NODE_TEST_IMPORT =
+  /\bfrom\s*["']node:test["']|\brequire\(\s*["']node:test["']\s*\)|\bimport\(\s*["']node:test["']\s*\)/;
+/** A test runner any test file of the folder may import (`untestedFiles`). */
+const ANY_TEST_IMPORT =
+  /\bfrom\s*["'](?:node:test|vitest|@jest\/globals|mocha|ava|tap|uvu)["']|\brequire\(\s*["'](?:node:test|vitest|@jest\/globals|mocha|ava|tap|uvu)["']\s*\)/;
+
+/**
+ * fixup-w8-l4-leftovers-chat (W8b-left-15, the review's probe): a script directly in test/,
+ * tests/ or __tests__/ is a test file when its first 8 KiB import a test runner (`node:test` for
+ * the files `node --test` is given). Before the fix any script there was handed to `node --test`
+ * (a never-exiting server helper held the check to its timeout); after the first fix none was,
+ * so a real `test/clamp.js` written with `node:test` was neither run nor named.
+ */
+function folderTest(root: string, file: string, imports: RegExp): boolean {
+  try {
+    return imports.test(readFileSync(join(root, file), "utf8").slice(0, 8192));
+  } catch {
+    return false;
+  }
+}
+
+/** The JavaScript files `node --test` is given: named as tests, or a test folder's tests. */
+function nodeTestFiles(root: string, files: readonly string[]): string[] {
+  return files.filter(
+    (f) => JS_TEST.test(f) || (FOLDER_JS.test(f) && folderTest(root, f, NODE_TEST_IMPORT)),
+  );
+}
 /** At most this many test files are named to `node --test` (the command line stays short). */
 const MAX_NODE_TEST_FILES = 100;
 
@@ -470,7 +503,7 @@ export function markerChecks(root: string | undefined): MarkerCheck[] {
   // L3-research-4: JavaScript tests with no test script to run them: Node's own runner, on the
   // files by name (a try's samples, node_modules and TypeScript stay out; the run is the same
   // every time).
-  const jsTests = projectFileList(root, 400).filter((f) => JS_TEST.test(f));
+  const jsTests = nodeTestFiles(root, projectFileList(root, 400));
   if (jsTests.length && nodeTestApplies(readPackageJson(root)))
     out.push({
       name: "node --test",
@@ -502,7 +535,8 @@ export function markerChecks(root: string | undefined): MarkerCheck[] {
 
 /**
  * JavaScript and TypeScript test files no check runs (C-3): the folder has `*.test.js` /
- * `*.spec.js` files (TypeScript and JSX too) or a `test/` / `__tests__/` folder of scripts, and
+ * `*.spec.js` files (TypeScript and JSX too) or scripts in a `test/` / `__tests__/` folder that
+ * import a test runner (a helper there is not a test file, W8b-left-15), and
  * no test script runs them. The review says so instead of saying nothing. The JavaScript files
  * `node --test` runs (`markerChecks`, L3-research-4) are not among them: before, a folder with no
  * package.json was told "there is no package.json to run them" while its README said `node
@@ -511,12 +545,16 @@ export function markerChecks(root: string | undefined): MarkerCheck[] {
  */
 export function untestedFiles(root: string | undefined): string | null {
   if (!root || !isDir(root)) return null;
-  const all = projectFileList(root, 400).filter((f) => ANY_JS_TEST.test(f));
+  const listed = projectFileList(root, 400);
+  const all = listed.filter(
+    (f) => ANY_JS_TEST.test(f) || (FOLDER_ANY.test(f) && folderTest(root, f, ANY_TEST_IMPORT)),
+  );
   if (!all.length) return null;
   const pkg = readPackageJson(root);
   if (pkg && pkg !== "unreadable" && realScript("test", pkg.scripts?.test)) return null;
   const byNode = nodeTestApplies(pkg);
-  const files = byNode ? all.filter((f) => !JS_TEST.test(f)) : all;
+  const run = new Set(byNode ? nodeTestFiles(root, all) : []);
+  const files = all.filter((f) => !run.has(f));
   if (!files.length) return null;
   // W15-50: true now (design §5 rule 4): a folder with no package.json is told so, never that
   // "its package.json" names no test script (live check 2, RUN-13).

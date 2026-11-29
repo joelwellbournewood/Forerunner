@@ -907,3 +907,42 @@ describe("w8-l4-leftovers-chat, wave 8: a helper in test/ is not a test file (W8
     expect(bad.code).not.toBe(0);
   }, 60_000);
 });
+
+describe("w8-l4-leftovers-chat, wave 8: a script in test/ is a test by what it imports (W8b-left-15, the review's probe)", () => {
+  // The review of fix/w8-l4-leftovers-chat: with test/clamp.js (a node:test file named without
+  // ".test") and test/util.ts and no package.json, the base ran test/clamp.js and named
+  // test/util.ts; the first fix ran neither and named neither, so a real test was dropped
+  // without a word. A helper with no test runner in it stays out (W8b-left-15).
+  it("test/clamp.js that requires node:test is run; the never-exiting helper beside it is not", () => {
+    const root = folder({
+      "src/clamp.js": "module.exports = (x) => Math.min(1, Math.max(0, x));\n",
+      "test/clamp.js":
+        "const test = require('node:test');\nconst assert = require('node:assert');\ntest('clamps', () => assert.strictEqual(require('../src/clamp.js')(2), 1));\n",
+      "test/server-helper.js": "require('http').createServer(() => {}).listen(0);\n",
+    });
+    const node = markerChecks(root).find((m) => m.name === "node --test");
+    expect(node?.candidates[0]?.argv).toEqual(["node", "--test", "test/clamp.js"]);
+    expect(untestedFiles(root)).toBeNull();
+  });
+
+  it("an ES module in tests/ that imports node:test is run too; one that imports nothing of a runner is not", () => {
+    const root = folder({
+      "package.json": '{"scripts":{}}',
+      "tests/sum.mjs": "import { test } from 'node:test';\ntest('sums', () => {});\n",
+      "tests/fixtures.mjs": "export const rows = [1, 2, 3];\n",
+    });
+    const node = markerChecks(root).find((m) => m.name === "node --test");
+    expect(node?.candidates[0]?.argv).toEqual(["node", "--test", "tests/sum.mjs"]);
+  });
+
+  it("a TypeScript test in test/ is named as a test no check ran; a TypeScript helper there is not", () => {
+    const root = folder({
+      "test/util.ts": "export const one = 1;\n",
+      "test/clamp.ts": "import { test } from 'node:test';\ntest('clamps', () => {});\n",
+    });
+    expect(markerChecks(root).find((m) => m.name === "node --test")).toBeUndefined();
+    expect(untestedFiles(root)).toBe(
+      "the project has test files (test/clamp.ts) that no check ran: node --test runs only JavaScript files, and there is no package.json with a test script for these",
+    );
+  });
+});

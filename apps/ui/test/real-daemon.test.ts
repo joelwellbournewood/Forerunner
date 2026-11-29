@@ -22793,6 +22793,102 @@ describe("d1109-cred-screens, run C", () => {
     }, 120_000);
   });
 
+  describe("w8-l4-leftovers-chat, wave 8: both foot lines under 'API key first, then subscription', each on a plan pinned to it (W8b-left-9 a)", () => {
+    // W8b-left-9 (a): the case above branches on the stand-in's plan, so the mixed foot line
+    // ('... your subscription does the work meanwhile. "X" waits for your API key.') may never
+    // be asserted. Here each line has the plan that gives it: a brief with a list gets the
+    // stand-in's full plan (a writer's scope, a coder's build, a tester's check and a writer's
+    // README), a one-line web brief its small plan (a coder's page and a tester's check). With
+    // code tasks that need commands set to the API key and the key resting, the writers' tasks
+    // run on the subscription and the code tasks wait for the key.
+    async function footLineOf(brief: string) {
+      const both = await composeWithRolePlayer(
+        {},
+        {
+          vault: new MemoryVault({
+            anthropic_subscription_token: oauth,
+            anthropic_api_key: apiKey,
+          }),
+        },
+      );
+      const { rt, client } = both;
+      try {
+        await setPolicyCs(client, "key_then_subscription");
+        const commands = await client.executeCommands({
+          commands: [{ name: "settings.set", params: { key: "code_commands", value: "api_key" } }],
+          wordsUsed: "Settings: Code tasks that need commands to the API key",
+          source: "ui",
+        });
+        if (commands.status === "pending")
+          await client.confirmCommand(commands.pendingId ?? "", { answer: "tap" });
+        const project = await client.createProject({
+          name: "Word counter",
+          goal: goalFromBrief(brief),
+          brief,
+          intake: true,
+        });
+        await rt.intake.inFlight(project.id);
+        const me = await client.me();
+        const key = (
+          await rt.store.billingSource.list({ human_id: rt.human.id }, { limit: 10 })
+        ).find((r) => r.kind === "api_key");
+        const until = new Date(rt.clock.now() + 40 * 60_000).toISOString();
+        await rt.store.billingSource.update(key?.id ?? "", key?.version ?? 0, {
+          limits: { ...(key?.limits as Record<string, unknown>), restingUntil: until } as never,
+        });
+        const at = clockTime(until, rt.human.timezone, rt.clock.now());
+        const shown = (await client.inbox(me.id)).requests.find(
+          (r) => r.projectId === project.id && r.status === "open" && r.planTasks,
+        );
+        return {
+          at,
+          line: shown?.planCredentialLine ?? null,
+          tasks: (shown?.planTasks ?? []).map((t) => ({
+            title: t.title,
+            specialist: t.specialist,
+            on: t.runsOn?.kind ?? null,
+          })),
+        };
+      } finally {
+        await settleSessions(rt);
+        await rt.close();
+      }
+    }
+
+    it("a plan with a writer's task and a coder's task: the subscription does the writer's work meanwhile, and the line names the tasks that wait for the key", async () => {
+      const { at, line, tasks } = await footLineOf(
+        [
+          "A command line tool that counts the words in a text file.",
+          "",
+          "- It reads the file named on the command line.",
+          "- It prints the number of words.",
+          "- It says so when the file is missing.",
+        ].join("\n"),
+      );
+      // The plan this case is pinned to.
+      expect(tasks.map((t) => [t.title, t.specialist, t.on])).toEqual([
+        ["Write down the scope in docs/scope.md", "writer-marketing", "subscription"],
+        ["Build the first working version in src/main.js", "coder", "api_key"],
+        ["Add a check for src/main.js in test/main.test.js", "tester", "api_key"],
+        ["Write the README with how to run it", "writer-marketing", "subscription"],
+      ]);
+      expect(line).toBe(
+        `Your API key is at its limit until ${at}: your subscription does the work meanwhile. "Build the first working version in src/main.js" and 1 more wait for your API key.`,
+      );
+    }, 120_000);
+
+    it("a plan of code tasks only: the work waits for the key", async () => {
+      const { at, line, tasks } = await footLineOf(
+        "A small web page that shows a quote of the day.",
+      );
+      expect(tasks.map((t) => [t.specialist, t.on])).toEqual([
+        ["coder", "api_key"],
+        ["tester", "api_key"],
+      ]);
+      expect(line).toBe(`Your API key is at its limit until ${at}: the work waits for it.`);
+    }, 120_000);
+  });
+
   // CS-10's walk: under "Subscription first, then API key" with the subscription at its limit,
   // the card's foot said "your API key does the work meanwhile" while each task's line said
   // "Waits until 02:43 (your subscription's limit). Press Start and the work starts then.": the

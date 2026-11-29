@@ -10551,8 +10551,25 @@ parser `parseWriterComment`, which w8-status-read's reader uses).
   (`session/budget-card.ts`, called once at compose before the approvals sync) words each open
   budget card again from its own facts, so a card filed before L4i-left-28 no longer says
   'paused at' with budget left.
-- **Test files for `node --test` (W8b-left-15, `loop/project-checks.ts`).** Only `*.test.js` and
-  `*.spec.js` (and their TypeScript forms for the untested-files line) are test files; a helper
-  beside them in test/ is not handed to `node --test`.
+- **Test files for `node --test` (W8b-left-15, `loop/project-checks.ts`).** `*.test.js` and
+  `*.spec.js` (and their TypeScript forms for the untested-files line) are test files, and so is a
+  script directly in test/, tests/ or __tests__/ whose first 8 KiB import a test runner
+  (`folderTest`: `node:test` for the files `node --test` is given, `nodeTestFiles`; for the
+  untested-files line also vitest, @jest/globals, mocha, ava, tap or uvu). Any other script there
+  is a helper and is not handed to `node --test`: a never-exiting server helper held the check to
+  its timeout. fixup-w8-l4-leftovers-chat: the first fix dropped every script of a test folder,
+  so a real test/clamp.js written with node:test was neither run nor named; the import rule
+  keeps it. Tests: `try-plan.test.ts` and `verification.test.ts` "w8-l4-leftovers-chat, wave 8"
+  (the composed critic check: test/a.test.js, test/clamp.js and a never-exiting
+  test/server-helper.js; `node --test test/a.test.js test/clamp.js` passes in the task's
+  sandbox and the task is done).
+- **Never-cut money tests (W8b-left-9).** `apps/ui/test/real-daemon.test.ts` "w8-l4-leftovers-chat,
+  wave 8: both foot lines under 'API key first, then subscription'" pins each plan-card foot line
+  to the plan that gives it (a brief with a list: the writer's and coder's full plan, the mixed
+  line; a one-line web brief: code tasks only, "the work waits for it"). `critic-review-share.test.ts`
+  "the key-first resting edge" covers a review that meets the subscription's share while the key
+  rests under "API key first, then subscription": `withReviewWait` keeps the key's limit as the
+  wait (no budget card; the task "Waits until 11:00 (your API key's limit)"), the same after a
+  restart, and the review goes on on the key when its rest ends; `shareGoesOn` needed no change.
 - **What a ready task meets (W8b-left-14).** GET /projects/:id/tasks sends `readyClause` on each
   row: `preparedExplain(rt.preparedContext(projectId))`, as the Inbox's options read it.

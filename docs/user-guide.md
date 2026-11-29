@@ -2065,3 +2065,6 @@ Tasks tab.
   repository's own records, and it opens in Docs.
 - On the Tasks tab, Make ready and Resume say what happens now: the running session takes the
   task if it fits, or your next Start runs it.
+- When the critic checks a JavaScript project with Node's own test runner, it runs the files named
+  as tests (`a.test.js`) and the scripts in a test folder that use `node:test`; a helper there that
+  starts a server is not run, so it no longer holds the check until its time runs out.

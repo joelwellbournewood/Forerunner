@@ -261,3 +261,76 @@ describe("w8-l4-leftovers, wave 8: a critic review that meets the subscription's
     await rt.close();
   }, 90_000);
 });
+
+describe("w8-l4-leftovers-chat, wave 8: the key-first resting edge of a review that meets the subscription's share (W8b-left-9 b)", () => {
+  // W8b-left-9 (b): under "API key first, then subscription" with the key resting, the work and
+  // its review run on the subscription; when the review meets the subscription's share,
+  // shareGoesOn's peek names the subscription, so it does not go on, and a share refusal with
+  // no credential wait would come back as the old budget pause ("its review waits for room in
+  // your Claude subscription's share", waiting for the 1st). The person's policy says what
+  // happens: the work waits for the key, which serves again at the end of its rest.
+  it("under 'API key first, then subscription' with the key resting: no budget card; the task waits for the key, which nothing calls before its rest ends; after a restart too", async () => {
+    const {
+      w,
+      rt: first,
+      req: req1,
+      clock,
+    } = await world("key_then_subscription", "fr-review-share-keyfirst-");
+    let rt = first;
+    let req = req1;
+    const key = (await rt.store.billingSource.list({ human_id: rt.human.id }, { limit: 10 })).find(
+      (s) => s.kind === "api_key",
+    );
+    const rest = new Date(clock.now() + 60 * 60_000).toISOString();
+    await updateSourceLimits(rt.store, key?.id ?? "", (l) => ({ ...l, restingUntil: rest }));
+    const { project, tasks } = await seedProject(rt, "Pond notes", ["Write notes/pond.md"]);
+    await startByDialog(req, rt, project.id);
+    await settleSessions(rt);
+    // The review met the share: its next call was refused at the plan level.
+    const runs = await rt.store.run.forTask(tasks[0]?.id ?? "");
+    expect(runs.some((r) => r.outcome === "budget_exceeded")).toBe(true);
+    const held = async () => {
+      expect(await cards(rt, BUDGET_STOP_KEY), "never the old budget pause").toEqual([]);
+      expect(await cards(rt, CREDENTIAL_ASK_KEY)).toEqual([]);
+      const task = await rt.store.task.mustGet(tasks[0]?.id ?? "");
+      expect(task.status).toBe("ready");
+      const rows = (await req<TaskView[]>(`/projects/${project.id}/tasks`)).body;
+      expect(rows.map((r) => r.display?.label)).toEqual([
+        "Waits until 11:00 (your API key's limit)",
+      ]);
+      const inbox = (await req<InboxView>("/inbox")).body;
+      expect(
+        inbox.requests.filter((r) => r.status === "open" && /budget|room in/i.test(r.title ?? "")),
+      ).toEqual([]);
+      expect(await rt.continuations.waiting(project.id)).toBe(
+        "Your session of 10:00 goes on by itself at 11:00.",
+      );
+      expect(w.keyCalls(), "nothing calls the key while it rests").toHaveLength(0);
+    };
+    await held();
+    const workRuns = w.sdkCalls.filter((c) => !c.provider).length;
+    expect(workRuns).toBe(1);
+
+    // Composed again while the key rests: the same hold, nothing moves, no card.
+    await settleSessions(rt);
+    await rt.close();
+    ({ rt, req } = await w.compose());
+    await rt.billing.waits.wake();
+    await settleSessions(rt);
+    await held();
+    expect(w.sdkCalls.filter((c) => !c.provider)).toHaveLength(workRuns);
+
+    // The key's rest ends: the session goes on by itself and the review is made on the key.
+    await clock.advance(61 * 60_000);
+    await rt.billing.waits.wake();
+    await until("the task to be done once its review went on on the key", async () => {
+      await settleSessions(rt);
+      const t = await rt.store.task.mustGet(tasks[0]?.id ?? "");
+      return t.status === "done" ? null : `${t.status}: ${t.reason}`;
+    });
+    expect(w.keyCalls().length, "the review went on on the key").toBeGreaterThan(0);
+    expect(await cards(rt, BUDGET_STOP_KEY)).toEqual([]);
+    await settleSessions(rt);
+    await rt.close();
+  }, 120_000);
+});
