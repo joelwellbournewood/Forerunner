@@ -296,7 +296,16 @@ export interface StatusBoardDeps {
    * built on. Absent: a paused line's handoff is the comment's own.
    */
   wipNotes?: (project: ProjectRow) => Promise<{ branch: string; message: string }[]>;
+  /**
+   * fixup-w8-status-read (W8-read-7): how long the lower of two writers whose edits GitHub
+   * stamped in the same second waits before it reads again (default 5 s,
+   * `FORERUNNER_STATUS_SETTLE_MS`): long enough for the other writer to have read and withdrawn.
+   */
+  announceSettleMs?: number;
 }
+
+/** W8-read-7: the default wait of the lower writer in a same-second tie (see announceFirst). */
+export const ANNOUNCE_SETTLE_MS = 5_000;
 
 interface Wanted {
   /** The issue may be opened now (a task's start or a session's end). */
@@ -785,10 +794,17 @@ export class StatusBoard implements StatusBoardPort {
    * W8-read-7 (brief question 4's default, D-W8-8): this writer announces a task it claimed (its
    * Working on now line, written now and waited for) and compares the GitHub time its own edit
    * returned with the other writers' fresh lines on every file of the task: the announcement
-   * GitHub stamped earlier keeps the work (two stamped in the same second: the lower login, then
-   * the lower writer key), never the comment's created time. Returns the other writer's line when
-   * it was first (this writer's line is then taken back, and nothing was done), else null. Any
-   * failure (GitHub out, the switch off, no comment written) returns null: it never blocks.
+   * GitHub stamped earlier keeps the work, never the comment's created time. Returns the other
+   * writer's line when that writer keeps it (this writer's line is then taken back, and nothing
+   * was done), else null. Any failure (GitHub out, the switch off, no comment written) returns
+   * null: it never blocks.
+   *
+   * fixup-w8-status-read: GitHub stamps an edit to the second, so two edits can carry the same
+   * time, and the home that read first may not have seen the other's edit and kept the work. With
+   * the one call each home makes per claim, exactly one keeps it: the higher writer (login, then
+   * writer key) that sees the other's line with its own time stops at once; the lower one waits a
+   * few seconds (`announceSettleMs`) and reads again: the other's line still there means the other
+   * read first and kept it, so this one stops; gone means the other stopped, so this one keeps it.
    */
   async announceFirst(
     project: ProjectRow,
@@ -816,25 +832,50 @@ export class StatusBoard implements StatusBoardPort {
     });
     const files = filesOf(task);
     if (!files.length) return null;
-    const read = await this.readBoard(project);
-    if (!read.ok) return null;
     const me = (s.login ?? "").toLowerCase();
     const writer = this.deps.writerId();
     const myKey = writer ? writerKeyOf(writer, project.id) : "";
-    const now = this.deps.clock.now();
-    for (const line of read.read?.announced ?? []) {
-      if (line.kind !== "working" || !isFresh(line, now)) continue;
-      if (!files.every((f) => line.files.some((g) => pathsOverlap(f, g)))) continue;
-      const earlier =
-        line.seenAt < mine ||
-        (line.seenAt === mine &&
-          (line.login.toLowerCase() < me ||
-            (line.login.toLowerCase() === me && (line.writer ?? "") < myKey)));
-      if (!earlier) continue;
+    const sameWriter = (a: AnnouncedWork, b: AnnouncedWork) =>
+      a.login.toLowerCase() === b.login.toLowerCase() && (a.writer ?? "") === (b.writer ?? "");
+    const covering = (read: StatusRead): AnnouncedWork[] => {
+      const now = this.deps.clock.now();
+      return (read.read?.announced ?? []).filter(
+        (line) =>
+          line.kind === "working" &&
+          isFresh(line, now) &&
+          !(line.login.toLowerCase() === me && (line.writer ?? "") === myKey) &&
+          files.every((f) => line.files.some((g) => pathsOverlap(f, g))),
+      );
+    };
+    const giveUp = async (line: AnnouncedWork) => {
       this.withdraw(project.id, task.id);
+      await this.slots.get(project.id)?.running;
       return line;
-    }
-    return null;
+    };
+    const read = await this.readBoard(project);
+    if (!read.ok) return null;
+    const lines = covering(read);
+    const earlier = lines.find((line) => line.seenAt < mine);
+    if (earlier) return giveUp(earlier);
+    const ties = lines.filter((line) => line.seenAt === mine);
+    const lower = ties.find(
+      (line) =>
+        line.login.toLowerCase() < me ||
+        (line.login.toLowerCase() === me && (line.writer ?? "") < myKey),
+    );
+    if (lower) return giveUp(lower);
+    if (!ties.length) return null;
+    // This writer is the lower of a same-second tie: the other stops when it saw this line; when
+    // it read before this edit landed, it kept the work, and its line is still there.
+    await this.deps.clock.sleep(this.deps.announceSettleMs ?? ANNOUNCE_SETTLE_MS);
+    if (this.closed) return null;
+    const again = await this.readBoard(project);
+    if (!again.ok) return null;
+    const after = covering(again);
+    const kept =
+      after.find((line) => ties.some((t) => sameWriter(t, line))) ??
+      after.find((line) => line.seenAt < mine);
+    return kept ? giveUp(kept) : null;
   }
 
   /** A task this writer announced and gave up (W8-read-7): its line goes from the comment. */

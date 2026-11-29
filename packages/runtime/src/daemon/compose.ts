@@ -2896,6 +2896,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     ...(env.FORERUNNER_STATUS_BODY_MS?.trim()
       ? { bodyIntervalMs: Math.max(0, Number(env.FORERUNNER_STATUS_BODY_MS) || 0) }
       : {}),
+    // fixup-w8-status-read (W8-read-7): the lower writer's wait in a same-second tie.
+    ...(env.FORERUNNER_STATUS_SETTLE_MS?.trim()
+      ? { announceSettleMs: Math.max(0, Number(env.FORERUNNER_STATUS_SETTLE_MS) || 0) }
+      : {}),
     // w8-status-read (W8-read-6): another Forerunner's work-in-progress commits on GitHub, read
     // from this computer's copy after a fetch (read only: nothing is built on them).
     wipNotes: (project) => readWipNotes(project),

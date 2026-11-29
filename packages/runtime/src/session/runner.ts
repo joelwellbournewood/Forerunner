@@ -2796,7 +2796,12 @@ export class SessionRunner {
                   5,
                 )
               : [];
-            const match = matchAnnounced(files, githubRead?.read?.announced ?? [], clock.now());
+            const match = matchAnnounced(
+              files,
+              githubRead?.read?.announced ?? [],
+              clock.now(),
+              item.title,
+            );
             if (match?.kind === "all") {
               skipped.push(item.taskId);
               notAgain.add(item.taskId);

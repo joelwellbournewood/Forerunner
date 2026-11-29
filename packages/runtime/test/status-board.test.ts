@@ -1469,13 +1469,20 @@ describe("w8-status-read, wave 8: the reader, the order of two announcements and
     expect(bobComment?.body).toContain('Working on now\n- "Add the footer in footer.html"');
     // Bob, asked again after Ada's edit, keeps it (his edit was the earlier one).
     expect(await bob.board.announceFirst(bob.project, bobTask)).toBeNull();
-    // Within one second: the lower login keeps it.
+    // Within one second (fixup-w8-status-read): bob's check ran before the edit of ada's second
+    // computer and kept it; ada's, the lower login, sees the same time, waits, reads again, finds
+    // bob's line still there and stops. One call each, as the runner makes them.
     const carolless = await make("ada", "dev-ada-2", "Ada's laptop");
     const t2 = await task(carolless.store, "Style the footer in footer.css");
     const t3 = await task(bob.store, "Polish footer.css");
     expect(await bob.board.announceFirst(bob.project, t3)).toBeNull();
-    expect(await carolless.board.announceFirst(carolless.project, t2)).toBeNull();
-    expect(await bob.board.announceFirst(bob.project, t3)).toMatchObject({ login: "ada" });
+    const laptop = carolless.board.announceFirst(carolless.project, t2);
+    let over = false;
+    void laptop.finally(() => {
+      over = true;
+    });
+    for (let i = 0; i < 30 && !over; i++) await clock.advance(500);
+    expect(await laptop).toMatchObject({ login: "bob", title: "Polish footer.css" });
   });
 
   it("W8b-left-3: the Waiting for Claude line per policy, exact: wait gives the reset time, ask gives the person's answer, none gives no line; a task's start ends it", async () => {
@@ -1664,6 +1671,122 @@ describe("w8-status-read, wave 8: the reader, the order of two announcements and
     await started.settled();
     expect(started.read(K).bodyWanted).toBe(false);
     expect(await issueBody()).toContain('- Working on now: "Write the map in map.html"');
+  });
+
+  // fixup-w8-status-read (the review's finding 5): two fresh lines both cover a task's files; the
+  // left-to line names the announcement of the same work, never merely the first line read.
+  it("fixup W8-read-2: two fresh lines cover a task's files: the left-to line names the one with the same title, else the closest title, else the newest", () => {
+    const now = Date.parse("2026-11-24T21:10:00.000Z");
+    const line = (title: string, files: string[], seenAt: string): AnnouncedWork => ({
+      login: "ada",
+      kind: "working",
+      title,
+      files,
+      seenAt,
+      until: "2026-11-24T22:30:00.000Z",
+      flagged: false,
+    });
+    const skeleton = line(
+      "Create the page skeleton in index.html",
+      ["index.html", "styles.css", "script.js"],
+      "2026-11-24T21:00:00.000Z",
+    );
+    const check = line(
+      "Check that index.html, styles.css and script.js work together",
+      ["index.html", "styles.css", "script.js"],
+      "2026-11-24T20:59:00.000Z",
+    );
+    const files = ["index.html", "styles.css", "script.js"];
+    const title = "Check that index.html, styles.css and script.js work together";
+    // The bench's case: the skeleton line comes first in Ada's comment; the same work is #7's.
+    const same = matchAnnounced(files, [skeleton, check], now, title);
+    expect(same).toMatchObject({ kind: "all", line: { title } });
+    expect(leftToLine(title, (same as { line: AnnouncedWork }).line)).toBe(
+      '"Check that index.html, styles.css and script.js work together" left to ada\'s Forerunner: announced on GitHub.',
+    );
+    // No line has the same title: the closest one by its words.
+    const close = matchAnnounced(files, [skeleton, check], now, "Check that the three files work together");
+    expect(close).toMatchObject({ kind: "all", line: { title: check.title } });
+    expect(leftToLine("Check that the three files work together", (close as { line: AnnouncedWork }).line)).toBe(
+      '"Check that the three files work together" left to ada\'s Forerunner: announced on GitHub as "Check that index.html, styles.css and script.js work together".',
+    );
+    // No words in common: the newest line (GitHub's time).
+    const newest = matchAnnounced(files, [check, skeleton], now, "Tidy");
+    expect(newest).toMatchObject({ kind: "all", line: { title: skeleton.title } });
+    // A partial overlap prefers the same way.
+    const some = matchAnnounced(["index.html", "about.md"], [skeleton, check], now, title);
+    expect(some).toMatchObject({ kind: "some", line: { title }, files: ["index.html"] });
+  });
+
+  // fixup-w8-status-read (the review's finding 4): W8-read-7's order holds with the one
+  // announceFirst each home makes per claim, as the runner calls it, also when GitHub stamps both
+  // edits in the same second and one home's whole check ran before the other's edit.
+  it("fixup W8-read-7: two homes stamped in the same second, one announceFirst each, in every order: exactly one keeps the work (the lower login), the other stops with one line and its line goes", async () => {
+    const run = async (order: "bob-first" | "ada-first" | "together") => {
+      const { clock, github, make } = await world();
+      const ada = await make("ada", "dev-ada", "Ada's agent");
+      const bob = await make("bob", "dev-bob", "Bob's agent");
+      // Both comments exist from earlier sessions.
+      ada.board.sessionEnded(K, { endedAt: clock.nowIso(), done: [], next: [] });
+      await ada.board.settled();
+      bob.board.sessionEnded(K, { endedAt: clock.nowIso(), done: [], next: [] });
+      await bob.board.settled();
+      await clock.advance(60_000);
+      const adaTask = await task(ada.store, "Write the footer in footer.html");
+      const bobTask = await task(bob.store, "Add the footer in footer.html");
+      // A call that waits on the clock (the settle) finishes while the clock moves on.
+      const done = async <T>(p: Promise<T>): Promise<T> => {
+        let over = false;
+        void p.finally(() => {
+          over = true;
+        });
+        for (let i = 0; i < 60 && !over; i++) {
+          await new Promise<void>((r) => setImmediate(r));
+          if (!over) await clock.advance(500);
+        }
+        return p;
+      };
+      let adaFirst: AnnouncedWork | null;
+      let bobFirst: AnnouncedWork | null;
+      if (order === "bob-first") {
+        // Bob's whole check runs before Ada's edit, in the same GitHub second.
+        bobFirst = await bob.board.announceFirst(bob.project, bobTask);
+        adaFirst = await done(ada.board.announceFirst(ada.project, adaTask));
+      } else if (order === "ada-first") {
+        adaFirst = await ada.board.announceFirst(ada.project, adaTask);
+        bobFirst = await done(bob.board.announceFirst(bob.project, bobTask));
+      } else {
+        [adaFirst, bobFirst] = await done(
+          Promise.all([
+            ada.board.announceFirst(ada.project, adaTask),
+            bob.board.announceFirst(bob.project, bobTask),
+          ]),
+        );
+      }
+      await ada.board.settled();
+      await bob.board.settled();
+      const comments = await commentsOn(github, 1);
+      const working = comments.filter((c) => String(c.body).includes("Working on now"));
+      return { adaFirst, bobFirst, working: working.map((c) => c.author) };
+    };
+    for (const order of ["bob-first", "ada-first", "together"] as const) {
+      const r = await run(order);
+      // Exactly one keeps it, and only its comment still announces the files.
+      expect([r.adaFirst === null, r.bobFirst === null].filter(Boolean), order).toHaveLength(1);
+      const stopped = (r.adaFirst ?? r.bobFirst) as AnnouncedWork;
+      const kept = r.adaFirst ? "bob" : "ada";
+      expect(r.working, order).toEqual([kept]);
+      expect(stopped.login, order).toBe(kept);
+      expect(announcedFirstLine(stopped), order).toBe(
+        kept === "ada"
+          ? 'ada\'s Forerunner announced "Write the footer in footer.html" first; nothing was done here.'
+          : 'bob\'s Forerunner announced "Add the footer in footer.html" first; nothing was done here.',
+      );
+      // A home whose whole check ran before the other's edit could not see it and kept the work:
+      // the other stops, whichever login is lower (the lower one waits, reads again, and stops).
+      if (order === "bob-first") expect(kept).toBe("bob");
+      if (order === "ada-first") expect(kept).toBe("ada");
+    }
   });
 });
 

@@ -233,18 +233,58 @@ export function matchAnnounced(
   files: readonly string[],
   lines: readonly AnnouncedWork[],
   nowMs: number,
+  title?: string,
 ): AnnouncedMatch | null {
   const mine = files.filter((f) => norm(f));
   if (!mine.length) return null;
-  let some: AnnouncedMatch | null = null;
+  const all: AnnouncedWork[] = [];
+  const some: { line: AnnouncedWork; files: string[] }[] = [];
   for (const line of lines) {
     if (!line.files.length || !isFresh(line, nowMs)) continue;
     const shared = mine.filter((f) => line.files.some((g) => overlaps(f, g)));
     if (!shared.length) continue;
-    if (shared.length === mine.length) return { kind: "all", line };
-    some ??= { kind: "some", line, files: shared };
+    if (shared.length === mine.length) all.push(line);
+    else some.push({ line, files: shared });
   }
-  return some;
+  // fixup-w8-status-read: when several lines cover the files, the one that is this work is named:
+  // the same title first, then the closest title by its words, then the newest by GitHub's time.
+  const best = <T>(xs: T[], lineOf: (x: T) => AnnouncedWork): T | undefined =>
+    [...xs].sort((a, b) => {
+      const la = lineOf(a);
+      const lb = lineOf(b);
+      return (
+        titleCloseness(title, lb) - titleCloseness(title, la) ||
+        Date.parse(lb.seenAt) - Date.parse(la.seenAt)
+      );
+    })[0];
+  const whole = best(all, (l) => l);
+  if (whole) return { kind: "all", line: whole };
+  const part = best(some, (x) => x.line);
+  return part ? { kind: "some", line: part.line, files: part.files } : null;
+}
+
+function titleWords(text: string): Set<string> {
+  return new Set(
+    text
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}.]+/u)
+      .map((w) => w.replace(/^\.+|\.+$/g, ""))
+      .filter((w) => w.length > 2),
+  );
+}
+
+/** 2 for the same title; else the share of words the two titles have in common (0 to 1). */
+function titleCloseness(title: string | undefined, line: Pick<AnnouncedWork, "title">): number {
+  if (!title) return 0;
+  const a = title.trim().toLowerCase();
+  const b = line.title.trim().toLowerCase();
+  if (a && a === b) return 2;
+  const x = titleWords(a);
+  const y = titleWords(b);
+  if (!x.size || !y.size) return 0;
+  let common = 0;
+  for (const w of x) if (y.has(w)) common++;
+  return common / new Set([...x, ...y]).size;
 }
 
 // ---------------------------------------------------------------------------------------------
