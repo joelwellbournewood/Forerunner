@@ -446,8 +446,9 @@ export class MemoryGitHost implements GitHost {
       draft: opts.draft ?? false,
       updatedAt: this.now(),
       authorLogin: this.login,
-      // w8-feed-tail (W8d-left-2): as GitHub says it at the opening (a first filter only).
-      authorAssociation: this.associationOn(r, this.login),
+      // w8-feed-tail (W8d-left-2): as GitHub says it at the opening (a first filter only). A
+      // repository that declares no roles is open to every login: no association is said then.
+      ...(this.governed(r) ? { authorAssociation: this.associationOn(r, this.login) } : {}),
       headRepo: r.fullName,
     };
     r.prs.push(pr);
