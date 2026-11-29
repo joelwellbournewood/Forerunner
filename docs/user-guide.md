@@ -2061,8 +2061,11 @@ Tasks tab.
   ("docs/decisions/2026-11-29-project-decisions.md"). On a project linked to a repository or to
   a folder of yours, it also says the record is kept in the app on this computer, not in the
   repository or the folder you linked: Files shows this computer's copy of the repository (or
-  your folder), which does not hold it. Decisions on the Overview lists it beside the
-  repository's own records, and it opens in Docs.
+  your folder), which does not hold it. Decisions on the Overview shows your answers and lists
+  the record beside the repository's own records.
+- On the Tasks tab, Try again, Go ahead without, Redo and Reopen say what happens now as Make
+  ready and Resume do ("...; it runs at your next Start.", or "...; it joins the running session
+  if it fits.").
 - On the Tasks tab, Make ready and Resume say what happens now: the running session takes the
   task if it fits, or your next Start runs it.
 - When the critic checks a JavaScript project with Node's own test runner, it runs the files named
