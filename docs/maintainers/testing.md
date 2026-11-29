@@ -2444,10 +2444,12 @@ pnpm exec tsx scripts/handover-live.ts --profile <name> --repo <owner/name> [--b
   `FORERUNNER_HOME` is a file, ENOTDIR) is `refused`, and a home that cannot be created or
   marked is `error`, both exit 2.
 - The run opens two pull requests on the repository.
-  - The doc set scaffold. The first accept opens `docs: scaffold the standard project doc set`
-    whenever the repository lacks a standard doc or `.forerunner/project.json` (spec G.5).
-    Forerunner's own repository has no `.forerunner/project.json`, so its first run opens this
-    PR. This happens on `--dry-run` too, so a dry run against GitHub is not offline; point
+  - The doc set scaffold. The first accept opens a docs pull request whenever the repository
+    lacks a standard doc or `.forerunner/project.json` (spec G.5): `docs: add the standard
+    project docs` when a standard doc was missing (w8-shared-repo's words; it read `docs:
+    scaffold the standard project doc set` before), else `docs: add AGENTS.md, the repository
+    guide` or `docs: update the project's docs`. Forerunner's own repository has no
+    `.forerunner/project.json`, so its first run opens this PR. This happens on `--dry-run` too, so a dry run against GitHub is not offline; point
     `FORERUNNER_GITHUB_API` at the fake git host for an offline one. Reruns reuse the project
     and do not accept again.
   - The handover PR, opened by the job's session.
