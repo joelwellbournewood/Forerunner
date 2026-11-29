@@ -31739,7 +31739,12 @@ describe("w8-l4-leftovers-chat, wave 8: one wording for a stop at an outer limit
       clock: new SystemClock(),
       stateUrl: `sqlite:${join(dir, "state.sqlite")}`,
       vault: new MemoryVault(),
-      provider: createRolePlayer(benchOptionsFromEnv({ FORERUNNER_BENCH_DELAY_MS: "0" })),
+      provider: createRolePlayer(
+        benchOptionsFromEnv(
+          { FORERUNNER_BENCH_DELAY_MS: "0" },
+          new ModelCallLog({ file: join(dir, "model-calls.jsonl") }),
+        ),
+      ),
       registryDir: REGISTRY,
       identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
       appVersion: "0.0.0-ui-contract",
