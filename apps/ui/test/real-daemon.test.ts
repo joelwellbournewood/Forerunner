@@ -32493,3 +32493,85 @@ describe("w8-shared-repo, wave 8: the setup assistant's profile step names the a
     }
   });
 });
+
+describe("w8-shared-repo, wave 8: Work together without push access (W8-repo-1)", () => {
+  const KITE_ID = "01a1a000-0000-7000-8000-00000000d8a1";
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("POST /projects {together} and GET /projects/:id/join-preview?together=1: an account that can only read o/kite is told 'You can read o/kite but not push to it. Ask its owner to add you on GitHub.', one that cannot see it 'Your GitHub key cannot see o/kite. Ask its owner to add you, then check the key's repositories in Settings.', never 'GitHub did not answer'; nothing is made and nothing written", async () => {
+    const work = mkdtempSync(join(tmpdir(), "fr-ui-real-w8d-access-"));
+    homes.push(work);
+    const home = join(work, "home");
+    mkdirSync(home, { recursive: true });
+    const env = { FORERUNNER_HOME: home };
+    const host = new MemoryGitHost("alice");
+    const repo = { owner: "o", name: "kite" };
+    await host.createRepo({ ...repo, private: true });
+    await host.putFile(repo, {
+      path: ".forerunner/project.json",
+      content: `${JSON.stringify({ schema: 1, project: KITE_ID, name: "Kite club" })}\n`,
+      message: "marker",
+      branch: "main",
+    });
+    await host.openPullRequestAs(repo, "bob", {
+      title: "docs: the doc set",
+      body: `Docs.\n\n${forerunnerMarker({ project: KITE_ID })}`,
+      head: "fr/docs-scaffold",
+    });
+    const { rt, client } = await composeWithRolePlayer(
+      {},
+      {
+        gitHost: host,
+        tryIt: false,
+        env,
+        dirs: appDirs({ env }),
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      },
+    );
+    try {
+      const readOnly =
+        "You can read o/kite but not push to it. Ask its owner to add you on GitHub.";
+      const noAccess =
+        "Your GitHub key cannot see o/kite. Ask its owner to add you, then check the key's repositories in Settings.";
+      const body = {
+        name: "Kite",
+        goal: "The club's site",
+        repos: ["o/kite"],
+        switch: true,
+        together: { project: KITE_ID },
+      };
+      const before = (await client.projects()).length;
+      const writes = host.writes.length;
+      host.setCollaboratorRole(repo, "bob", "admin");
+      host.setCollaboratorRole(repo, "alice", "read");
+      const read = await client.createProject(body).catch((e: unknown) => e);
+      expect(read).toBeInstanceOf(ApiError);
+      expect((read as ApiError).status).toBe(409);
+      expect((read as ApiError).message).toBe(readOnly);
+      expect((read as ApiError).details).toMatchObject({ cause: "github_read_only" });
+      host.setCollaboratorRole(repo, "alice", "none");
+      const none = await client.createProject(body).catch((e: unknown) => e);
+      expect((none as ApiError).status).toBe(409);
+      expect((none as ApiError).message).toBe(noAccess);
+      expect((none as ApiError).details).toMatchObject({ cause: "github_no_access" });
+      expect((await client.projects()).length).toBe(before);
+
+      // The Overview's Work together on a project already here says the same in its dialog.
+      const site = await rt.store.project.insert({
+        name: "Site",
+        goal: "Another site",
+        repos: ["o/kite"],
+        settings: { members: [rt.agent.id] },
+        author_human: rt.human.id,
+      });
+      expect((await client.togetherPreview(site.id)).together?.refusal).toBe(noAccess);
+      host.setCollaboratorRole(repo, "alice", "read");
+      expect((await client.togetherPreview(site.id)).together?.refusal).toBe(readOnly);
+      expect(host.writes.length).toBe(writes);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  });
+});

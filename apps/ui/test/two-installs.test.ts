@@ -2442,3 +2442,161 @@ describe("w8-shared-repo, wave 8: names", () => {
     }
   }, 240_000);
 });
+
+describe("w8-shared-repo, wave 8: repository access", () => {
+  const READ_ONLY =
+    "You can read team/shared but not push to it. Ask its owner to add you on GitHub.";
+  const NO_ACCESS =
+    "Your GitHub key cannot see team/shared. Ask its owner to add you, then check the key's repositories in Settings.";
+  const pushesBy = (two: TwoHomes, login: string) =>
+    two
+      .writesBy(login)
+      .filter((w) => ["push", "pull_request.create", "pull_request.update"].includes(w.action));
+
+  it("http: W8-repo-1, -4: Bob with read only, then with no access to team/shared: his Work together answers one sentence of what to ask for (not GitHub's or git's words, not 'GitHub did not answer'), nothing is made and nothing written; once he can push it works", async () => {
+    const two = await composeTwo({ host: "http" });
+    try {
+      const { ada, bob } = two;
+      const host = two.http as FakeGitHost;
+      const made = await ada.client.createProject({
+        name: "Team site",
+        goal: "A small site for the team",
+        repos: ["team/shared"],
+      });
+      // Bob leaves the organisation and keeps a read role on the repository.
+      host.removeMember("team", "bob");
+      host.setCollaboratorRole("team/shared", "bob", "read");
+      const body = {
+        name: "Bob's site",
+        goal: "The team's site",
+        repos: ["team/shared"],
+        switch: true,
+        together: { project: made.id },
+      };
+      const readOnly = await refusalOf(bob.client.createProject(body));
+      expect(readOnly).toMatchObject({
+        status: 409,
+        message: READ_ONLY,
+        details: { cause: "github_read_only" },
+      });
+      // No access at all: the token cannot see it (GitHub answers 404).
+      host.setCollaboratorRole("team/shared", "bob", "none");
+      const none = await refusalOf(bob.client.createProject(body));
+      expect(none).toMatchObject({
+        status: 409,
+        message: NO_ACCESS,
+        details: { cause: "github_no_access" },
+      });
+      expect((await bob.client.projects()).map((p) => p.id)).not.toContain(made.id);
+      expect(two.writesBy("bob")).toEqual([]);
+      // Write access: Work together makes the project.
+      host.setCollaboratorRole("team/shared", "bob", "write");
+      const together = await bob.client.createProject(body);
+      expect(together.id).toBe(made.id);
+    } finally {
+      await two.close();
+    }
+  }, 240_000);
+
+  it("http: W8-repo-1: Bob's read-only access before his first task's clone: the task waits on one card with the sentence (Try again, Cancel task), no task fails, nothing is pushed and no model is called for it; once he can push, Try again and his next session push and open its pull request", async () => {
+    const two = await composeTwo({ host: "http" });
+    try {
+      const { ada, bob } = two;
+      const host = two.http as FakeGitHost;
+      const made = await ada.client.createProject({
+        name: "Team site",
+        goal: "A small site for the team",
+        repos: ["team/shared"],
+      });
+      await bob.client.createProject({
+        name: "Bob's site",
+        goal: "The team's site",
+        repos: ["team/shared"],
+        switch: true,
+        together: { project: made.id },
+      });
+      host.removeMember("team", "bob");
+      host.setCollaboratorRole("team/shared", "bob", "read");
+      const callsBefore = bob.modelCalls.length;
+      const waited = await runOneTask(bob, two, made.id, "Write the about page in about.md");
+      expect(waited.task.status, await waited.statuses()).toBe("needs_human");
+      expect(waited.pr).toBeUndefined();
+      expect(pushesBy(two, "bob")).toEqual([]);
+      // No model call was made for the task (the read is GitHub's and costs no model money).
+      expect(
+        bob.modelCalls
+          .slice(callsBefore)
+          .filter((c) => JSON.stringify(c.messages).includes("Write the about page")),
+      ).toEqual([]);
+      const me = await bob.client.me();
+      const card = (await bob.client.inbox(me.id)).requests.find(
+        (r) => r.taskId === waited.task.id && r.status === "open",
+      );
+      expect(card?.title).toBe('"Write the about page in about.md" could not run');
+      expect(card?.body).toContain(READ_ONLY);
+      expect((card?.choices ?? []).map((c) => c.label)).toEqual(["Try again", "Cancel task"]);
+      expect((await bob.client.tasks(made.id)).filter((t) => t.status === "failed")).toEqual([]);
+
+      // Ada gives Bob write access; his Try again and his next session open the pull request.
+      host.setCollaboratorRole("team/shared", "bob", "write");
+      await bob.client.answerRequest(card?.id ?? "", {
+        version: card?.version ?? 0,
+        answer: "Try again",
+      });
+      const agent = await principalOf(bob.client);
+      const started = await bob.client.startSession({ agentId: agent.id, projectId: made.id });
+      const sessionId = started.session?.id ?? "";
+      await until(
+        "Bob's session after Try again to end",
+        async () => !sessionId || (await bob.client.session(sessionId)).status !== "running",
+        waited.statuses,
+      );
+      await settleSessions(bob.rt);
+      const row = await bob.rt.store.task.mustGet(waited.task.id);
+      const pr = (await two.pullRequests()).find((p) => p.head.ref === row.branch);
+      expect(pr?.authorLogin, await waited.statuses()).toBe("bob");
+    } finally {
+      await two.close();
+    }
+  }, 300_000);
+
+  it("http: W8-repo-1: GitHub refuses the push because Bob's access was lowered to read during the run: the task waits on the sentence instead of failing with git's words", async () => {
+    const two = await composeTwo({ host: "http" });
+    try {
+      const { ada, bob } = two;
+      const host = two.http as FakeGitHost;
+      const made = await ada.client.createProject({
+        name: "Team site",
+        goal: "A small site for the team",
+        repos: ["team/shared"],
+      });
+      await bob.client.createProject({
+        name: "Bob's site",
+        goal: "The team's site",
+        repos: ["team/shared"],
+        switch: true,
+        together: { project: made.id },
+      });
+      // Lowered while the specialist works: the clone went through, GitHub refuses the push.
+      const held = bob.holdModelCalls((r) =>
+        JSON.stringify(r.messages).includes("Write the about"),
+      );
+      const runP = runOneTask(bob, two, made.id, "Write the about page in about.md");
+      await held.waiting;
+      host.removeMember("team", "bob");
+      host.setCollaboratorRole("team/shared", "bob", "read");
+      held.release();
+      const waited = await runP;
+      expect(waited.task.status, await waited.statuses()).toBe("needs_human");
+      expect(waited.pr).toBeUndefined();
+      const me = await bob.client.me();
+      const card = (await bob.client.inbox(me.id)).requests.find(
+        (r) => r.taskId === waited.task.id && r.status === "open",
+      );
+      expect(card?.body).toContain(READ_ONLY);
+      expect(card?.body).not.toMatch(/remote:|fatal:|403|Write access to repository not granted/);
+    } finally {
+      await two.close();
+    }
+  }, 240_000);
+});

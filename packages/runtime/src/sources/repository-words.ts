@@ -310,6 +310,34 @@ export function configuredWebHost(hosts: readonly string[]): string {
 export const TOGETHER_UNREADABLE =
   "GitHub did not answer, so the project cannot be checked. Try again.";
 
+/**
+ * w8-shared-repo (W8-repo-1, D-W8-10): what this install's GitHub account may do on a repository
+ * (`repositoryAccessOf`): `write` pushes, `read` sees it and cannot push, `none` cannot see it,
+ * `unknown` when GitHub did not say.
+ */
+export type RepositoryAccess = "write" | "read" | "none" | "unknown";
+
+/** D-W8-10 (exact text): a repository this account can read and not push to. */
+export function readOnlyAccessSentence(locator: string): string {
+  return `You can read ${locator} but not push to it. Ask its owner to add you on GitHub.`;
+}
+
+/** D-W8-10 (exact text): a repository this account's token cannot see. */
+export function noAccessSentence(locator: string): string {
+  return `Your GitHub key cannot see ${locator}. Ask its owner to add you, then check the key's repositories in Settings.`;
+}
+
+/**
+ * D-W8-10: the one sentence of what to ask for, by the access; null when this install may push
+ * or GitHub did not say (the press and the task then go on as before, and GitHub's own answer
+ * at the push decides).
+ */
+export function accessSentence(locator: string, access: RepositoryAccess): string | null {
+  if (access === "read") return readOnlyAccessSentence(locator);
+  if (access === "none") return noAccessSentence(locator);
+  return null;
+}
+
 /** OR-15: Work together on a folder. */
 export function togetherFolderSentence(locator: string | null): string {
   return locator
@@ -352,7 +380,11 @@ export type LinkRefusalCause =
   | "repository_used_elsewhere"
   | "other_host"
   | "together_refused"
-  | "github_unreadable";
+  | "github_unreadable"
+  /** w8-shared-repo (W8-repo-1): this account can read the repository and not push to it. */
+  | "github_read_only"
+  /** w8-shared-repo (W8-repo-1): this account's token cannot see the repository. */
+  | "github_no_access";
 
 /** The offer's facts the refusal carries (the person never sees an id; the buttons use them). */
 export interface LinkRefusalDetails {
@@ -379,7 +411,9 @@ export function isLinkRefusalCause(cause: unknown): cause is LinkRefusalCause {
     cause === "repository_used_elsewhere" ||
     cause === "other_host" ||
     cause === "together_refused" ||
-    cause === "github_unreadable"
+    cause === "github_unreadable" ||
+    cause === "github_read_only" ||
+    cause === "github_no_access"
   );
 }
 

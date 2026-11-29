@@ -132,12 +132,14 @@ import { preparedExplain } from "@forerunner/runtime/session/prepared-work";
 import { activityOf } from "@forerunner/runtime/sources/repository-activity";
 import type { RepositoryRead } from "@forerunner/runtime/sources/repository-use";
 import {
+  accessSentence,
   type Elsewhere,
   elsewhereSentence,
   GUIDE_BRANCHES_TAKEN_LINE,
   inUseSentence,
   nothingToTakeOverSentence,
   otherHostSentence,
+  type RepositoryAccess,
   TAKE_OVER_NO_REPOSITORY,
   TAKE_OVER_NOT_TAKEN,
   TAKE_OVER_NOTHING_TO_RETRY,
@@ -726,6 +728,11 @@ export interface FakeDaemonState {
   oldStatusPr: Record<string, number>;
   /** OJ-11: per project id, a refusal of the together form (GitHub not answering, ...). */
   togetherRefusal: Record<string, string>;
+  /**
+   * w8-shared-repo (W8-repo-1): per repository locator (`o/n`), this account's access when it
+   * cannot push (`read`) or cannot see it (`none`); Work together is refused with its sentence.
+   */
+  repositoryAccess: Record<string, RepositoryAccess>;
   /**
    * W8a-left-22: per project id, the guide's last run stopped because every scaffold branch is
    * someone else's (the daemon's `summary_cache.docs.guide_stopped`); the card's line.
@@ -1683,6 +1690,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     joinPreviews: {},
     oldStatusPr: {},
     togetherRefusal: {},
+    repositoryAccess: {},
     guideStopped: {},
     holdDrafting: {},
     finishDrafting: {},
@@ -2035,6 +2043,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     state.joinPreviews = {};
     state.oldStatusPr = {};
     state.togetherRefusal = {};
+    state.repositoryAccess = {};
     state.guideStopped = {};
     state.holdDrafting = {};
     state.finishDrafting = {};
@@ -2540,6 +2549,13 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       const inUse = linkInUse(entry);
       if (inUse) return refuse(inUse.message, inUse.details);
       const repo = r.kind === "repo" ? r : null;
+      // w8-shared-repo (W8-repo-1), as `RepositoryUse.check`: Work together without push.
+      const access = repo ? state.repositoryAccess[repo.locator] : undefined;
+      const accessWords = repo && access ? accessSentence(repo.locator, access) : null;
+      if (parsed.data.together && accessWords)
+        return refuse(accessWords, {
+          cause: access === "read" ? "github_read_only" : "github_no_access",
+        });
       const e = repo ? state.repositoryElsewhere[repo.locator] : undefined;
       if (repo && e) {
         const together = parsed.data.together?.project;

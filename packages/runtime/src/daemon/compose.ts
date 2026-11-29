@@ -2802,6 +2802,12 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       worktreeRoot: dirs.worktrees,
       token: githubTokenNow,
       identity: gitIdentity,
+      // w8-shared-repo (W8-repo-1, D-W8-10): a repository this account can only read, or cannot
+      // see, is said in one sentence before the clone and at a refused push; the task waits.
+      accessHold: async (task) => {
+        const project = await store.project.get(task.project_id);
+        return project ? repositoryUse.accessHold(project) : null;
+      },
       // merged-copy (ADR 0113): the project's Local only folder, in its copy on this computer,
       // goes into each run's worktree and back after it.
       localOnlyFor: async (task) => {

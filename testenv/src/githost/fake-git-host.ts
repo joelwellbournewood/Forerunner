@@ -205,6 +205,16 @@ export class FakeGitHost {
     o.members.add(login.toLowerCase());
   }
 
+  /**
+   * Takes `login` out of the organisation (w8-shared-repo, W8-repo-4): its repositories then give
+   * the person only what a collaborator role on them gives (`setCollaboratorRole`).
+   */
+  removeMember(org: string, login: string): void {
+    const o = this.store.user(org);
+    if (o?.type !== "Organization") throw new ForerunnerError("not_found", `org ${org} not found`);
+    o.members.delete(login.toLowerCase());
+  }
+
   addCollaborator(repo: string, login: string): void {
     this.setCollaboratorRole(repo, login, "write");
   }
