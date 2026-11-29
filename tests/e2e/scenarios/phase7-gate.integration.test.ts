@@ -216,7 +216,10 @@ describe("phase 7 gate: a UI change ships as an update both users install; a bro
     // first in one line and nothing is filed before J's yes. Before the rule it acted at once.
     expect(reply.question).toBeNull();
     expect(reply.actions).toEqual([]);
-    expect(reply.pendingConfirmation?.readback).toBe(`Add "${TASK_TITLE}" to Forerunner?`);
+    // w8-l4-leftovers-chat (W8b-left-11): the read-back quotes the words the model wrote.
+    expect(reply.pendingConfirmation?.readback).toBe(
+      `Add "${TASK_TITLE}" to Forerunner? It is to: "The inbox badge counts only the open items that block a session (${BADGE_FILE})." Done when: "${BADGE_FILE} counts open items with blocking true only"; "the InboxItem shape is unchanged".`,
+    );
     expect(await w.store.task.forProject(w.project.id)).toHaveLength(0);
     const yes = await agent.chat({
       humanId: w.j.id,

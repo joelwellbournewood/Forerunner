@@ -1340,8 +1340,9 @@ export function createDaemonApp(
         .map((b) => [b.key as string, b.usd_micro]),
     );
     // W8b-left-14: what a task made ready meets now, read once for the project (read-only).
+    // A test world without the port (the e2e worlds) reads the next Start's words.
     const readyClause = preparedExplain(
-      await rt.preparedContext(projectId).catch(() => ({}) as PreparedContext),
+      (await rt.preparedContext?.(projectId).catch(() => undefined)) ?? ({} as PreparedContext),
     );
     return runOrder(rows).map((t, i) =>
       taskView(t, chf(), specialistLimit, {
