@@ -2,11 +2,11 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { UNFINISHED_WORK_RULES } from "@forerunner/capabilities";
 import type { GuideFacts, StatusIssueState } from "@forerunner/memory";
-import { join } from "@forerunner/platform";
+import { join, redact } from "@forerunner/platform";
 import type { JsonObject, ProjectRow } from "@forerunner/state";
 import { mergeModeOf } from "./merge-mode.ts";
 import { PROJECT_SCRIPTS } from "./project-checks.ts";
-import { statusIssuePolicy } from "./status-board-words.ts";
+import { redactQuoted, safeLine, statusIssuePolicy } from "./status-board-words.ts";
 
 /**
  * The repository guide's facts (W8-guide-1, ADR 0121; the owner's decision of 2026-11-02:
@@ -35,6 +35,18 @@ export function guideStatusIssueState(
 ): StatusIssueState {
   if (!statusIssuePolicy(project).on) return "switched_off";
   return board?.(project) ?? "on";
+}
+
+/**
+ * W8b-left-1: the project's name as everything Forerunner writes on GitHub about its docs names
+ * it (the guide's title, its lines and the status issue's title in it, the docs pull request's
+ * words): redacted as the status board redacts the name it writes (`safeLine`: no email address,
+ * no money figure, an @mention without its @), and a token-like string taken out too. Before, the
+ * guide wrote the name as typed while the board redacted it, so an address in a project's name
+ * reached AGENTS.md on GitHub.
+ */
+export function guideNameOf(name: string): string {
+  return safeLine(redact(name).replace(/\[REDACTED\]/g, " "), 80).trim();
 }
 
 /** The project's `settings.checks` commands as one line each (`argv` joined by spaces). */
@@ -95,8 +107,12 @@ export function guideFactsOf(
   },
 ): GuideFacts {
   return {
-    name: project.name,
-    goal: project.goal ?? null,
+    // W8b-left-1: the name as the board writes it on GitHub, never as typed.
+    name: guideNameOf(project.name),
+    // Its sibling (validation rule 8): the goal, the person's words on GitHub too, redacted alike.
+    goal: project.goal
+      ? redactQuoted(redact(project.goal).replace(/\[REDACTED\]/g, " ")) || null
+      : null,
     repository:
       opts.defaultBranch === null
         ? null

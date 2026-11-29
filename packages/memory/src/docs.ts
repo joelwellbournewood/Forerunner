@@ -239,7 +239,9 @@ export async function scaffoldDocs(repoDir: string, project: ProjectInfo): Promi
       const was = await readOrNull(abs);
       const next = doc === GUIDE_FILE ? applyGuide(was, project.guide) : applyGuideImport(was);
       if (was === null) out.created.push(rel);
-      else if (normalizeNewlines(was) !== next) out.updated?.push(rel);
+      // W8a-left-21: compared byte for byte, as written: a CRLF file the guide already holds is
+      // unchanged, never "updated" for its line endings.
+      else if (was !== next) out.updated?.push(rel);
       else {
         out.existing.push(rel);
         continue;
@@ -353,9 +355,12 @@ export function renderGuidePart(f: GuideFacts): string {
       `- Never push to ${code(branch)}. Do each piece of work on its own branch and open a pull request.`,
       "- Branches that start with `fr/` are Forerunner's work; use a prefix of your own.",
       "- Each Forerunner merges its own pull requests; leave the others' to them.",
+      // W8a-left-32: whose pull requests the line means (before: "its pull requests", read as
+      // every pull request of the project, so an agent of the other Forerunner was told that this
+      // one merges its work).
       repo.mergedBy === "after_review"
-        ? "- The Forerunner that made this project merges its pull requests itself once its critic accepted them."
-        : "- The person who made this project presses Merge in Forerunner for its pull requests.",
+        ? "- The Forerunner that made this project merges the pull requests it opens itself once its critic accepted them."
+        : "- The person who made this project presses Merge in Forerunner for the pull requests its Forerunner opens.",
       "- Merge commits only, and do not rebase a branch that holds merged-in work.",
       '- "Builds on #4 (not merged yet)" in a pull request means: merge #4 first.',
     );
@@ -401,25 +406,54 @@ export function guidePartOf(text: string): string | null {
 }
 
 /**
+ * W8a-left-21: the line ending a person's file uses, by its most common one ("\r\n" when CRLF
+ * lines are as many as LF lines or more; "\n" for a file with none).
+ */
+export function lineEndingOf(text: string): "\r\n" | "\n" {
+  const crlf = (text.match(/\r\n/g) ?? []).length;
+  if (crlf === 0) return "\n";
+  const lf = (text.match(/\n/g) ?? []).length - crlf;
+  return crlf >= lf ? "\r\n" : "\n";
+}
+
+/** `text` (written with "\n") in the line ending `eol`. */
+function inLineEnding(text: string, eol: "\r\n" | "\n"): string {
+  return eol === "\n" ? text : text.replace(/\r?\n/g, eol);
+}
+
+/**
  * The next text of `AGENTS.md`: a new file is the project's title and Forerunner's part; an
  * existing one keeps the person's text byte for byte, with Forerunner's part appended (no
- * marks yet) or replaced between its marks.
+ * marks yet) or replaced between its marks. W8a-left-21: the part is written in the file's own
+ * line ending, and nothing outside it changes (before, a CRLF file came back as LF, so the whole
+ * file showed as changed in Forerunner's docs pull request).
  */
 export function applyGuide(existing: string | null, f: GuideFacts): string {
-  const part = renderGuidePart(f);
-  if (existing === null) return `# ${guideLine(f.name) || "Project"}\n\n${part}`;
-  const t = normalizeNewlines(existing);
-  const old = guidePartOf(t);
-  if (old !== null) return t.replace(old, part);
-  return `${t.replace(/\n*$/, "")}\n\n${part}`;
+  if (existing === null) return `# ${guideLine(f.name) || "Project"}\n\n${renderGuidePart(f)}`;
+  const eol = lineEndingOf(existing);
+  const part = inLineEnding(renderGuidePart(f), eol);
+  const start = existing.indexOf(GUIDE_START);
+  const end = start < 0 ? -1 : existing.indexOf(GUIDE_END, start + GUIDE_START.length);
+  if (start >= 0 && end >= 0) {
+    const nl = existing.indexOf("\n", end);
+    const after = nl < 0 ? existing.length : nl + 1;
+    return `${existing.slice(0, start)}${part}${existing.slice(after)}`;
+  }
+  // Appended after one blank line; the person's bytes, their trailing line breaks included, stay.
+  const gap = /(\r?\n){2}$/.test(existing) ? "" : /\r?\n$/.test(existing) ? eol : eol + eol;
+  return `${existing}${gap}${part}`;
 }
 
 /** The next text of `CLAUDE.md`: the import line alone, or as the first line of one without it. */
 export function applyGuideImport(existing: string | null): string {
   if (existing === null) return `${GUIDE_IMPORT_LINE}\n`;
-  const t = normalizeNewlines(existing);
-  if (t.split("\n").some((l) => l.trim() === GUIDE_IMPORT_LINE)) return t;
-  return `${GUIDE_IMPORT_LINE}\n${t}`;
+  if (
+    normalizeNewlines(existing)
+      .split("\n")
+      .some((l) => l.trim() === GUIDE_IMPORT_LINE)
+  )
+    return existing;
+  return `${GUIDE_IMPORT_LINE}${lineEndingOf(existing)}${existing}`;
 }
 
 // ---------------------------------------------------------------------------------------

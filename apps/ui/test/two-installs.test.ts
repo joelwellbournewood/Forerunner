@@ -635,7 +635,7 @@ describe("w8-repo-guide, wave 8: the guide is written by the Forerunner that mad
   const WORK_TOGETHER =
     'This repository is the Forerunner project "Team site". To work on it with Forerunner, link this repository in your own Forerunner and choose Work together; do not start a second project on it.';
   const AFTER_REVIEW =
-    "- The Forerunner that made this project merges its pull requests itself once its critic accepted them.";
+    "- The Forerunner that made this project merges the pull requests it opens itself once its critic accepted them.";
 
   /** A file on a branch of the stand-in's bare repository, or null. */
   async function show(bare: string, ref: string, path: string): Promise<string | null> {
@@ -678,7 +678,7 @@ describe("w8-repo-guide, wave 8: the guide is written by the Forerunner that mad
       const agents = (await show(bare, "fr/docs-scaffold", "AGENTS.md")) ?? "";
       expect(agents).toContain(WORK_TOGETHER);
       expect(agents).toContain(
-        "- The person who made this project presses Merge in Forerunner for its pull requests.",
+        "- The person who made this project presses Merge in Forerunner for the pull requests its Forerunner opens.",
       );
       expect(agents).toContain("- Never push to `main`.");
       expect(await show(bare, "fr/docs-scaffold", "CLAUDE.md")).toBe("@AGENTS.md\n");
@@ -1707,7 +1707,7 @@ describe("w8-together, wave 8: join together", () => {
         ["fr/docs-scaffold-kite-club", "ada"],
       ]);
       expect(await show(bare, "fr/docs-scaffold-kite-club", "AGENTS.md")).toContain(
-        "merges its pull requests itself once its critic accepted them.",
+        "merges the pull requests it opens itself once its critic accepted them.",
       );
       expect(onBobs()).toEqual([]);
       expect(await headOf(bare, "fr/docs-scaffold")).toBe(bobsHead);
@@ -2599,4 +2599,139 @@ describe("w8-shared-repo, wave 8: repository access", () => {
       await two.close();
     }
   }, 240_000);
+});
+
+describe("w8-shared-repo, wave 8: the guide's words and its status fact", () => {
+  const SWITCHED_OFF =
+    "- Status: the Forerunner that made this project keeps its status in the app; its status issue is switched off for this project, so it announces nothing on GitHub.";
+  const switchStatus = async (home: Home, projectId: string, value: boolean) => {
+    const r = await home.client.executeCommands({
+      commands: [
+        { name: "settings.set", params: { key: "status_issue", value, project: projectId } },
+      ],
+      source: "ui",
+      projectId,
+      confirm: "tap",
+    });
+    expect(r.status).toBe("done");
+    return r;
+  };
+  const agentsOn = async (two: TwoHomes, branch: string) => {
+    const bare = (await two.memory?.getRepo(two.repo))?.cloneUrl ?? "";
+    return (
+      await run(["git", "--git-dir", bare, "show", `${branch}:AGENTS.md`], { allowFailure: true })
+    ).stdout;
+  };
+  const commentsOn = async (two: TwoHomes, n: number) =>
+    (await (two.memory as MemoryGitHost).listPullRequestComments(two.repo, n)).map((c) => c.body);
+
+  it("memory: W8b-left-24, W8a-left-20: switching the status issue off reaches the guide at the switch, on the open docs pull request with one comment that says what changed; its Undo puts it back the same way; the next session's end finds it current: one docs pull request, never a second", async () => {
+    const two = await composeTwo({ host: "memory" });
+    try {
+      const { ada } = two;
+      const made = await ada.client.createProject({
+        name: "Team site",
+        goal: "A small site for the team",
+        repos: ["team/shared"],
+      });
+      const docsPrs = async () =>
+        (await two.pullRequests()).filter((p) => /^fr\/(docs-scaffold|intake)/.test(p.head.ref));
+      const [scaffold] = await docsPrs();
+      expect(scaffold?.title).toBe("docs: add the standard project docs");
+      expect(scaffold?.body).not.toContain("spec G.5");
+      expect(scaffold?.body).toContain(
+        'The standard project docs for "Team site", from templates for the files the repository lacked:',
+      );
+      expect(scaffold?.body).toContain(
+        'The repository guide for "Team site", from the project\'s facts:\n- AGENTS.md\n- CLAUDE.md',
+      );
+      const n = scaffold?.number ?? 0;
+      const branch = scaffold?.head.ref ?? "";
+      expect(await commentsOn(two, n)).toEqual([]);
+      // Off: at the press, before any session, the open docs pull request's guide says so.
+      const off = await switchStatus(ada, made.id, false);
+      await until(
+        "the guide's refresh after the switch",
+        async () => (await commentsOn(two, n)).length > 0,
+        async () => JSON.stringify(await commentsOn(two, n)),
+      );
+      expect(await agentsOn(two, branch)).toContain(SWITCHED_OFF);
+      const [comment] = await commentsOn(two, n);
+      expect(
+        comment?.startsWith(
+          'Updated the repository guide for "Team site":\n- AGENTS.md\n\nWhat changed in Forerunner\'s part of AGENTS.md:\n> ',
+        ),
+      ).toBe(true);
+      expect(comment).toContain(`> ${SWITCHED_OFF}`);
+      expect((await docsPrs()).map((p) => p.number)).toEqual([n]);
+      // The board's next write and the session's end find the guide current: no second docs
+      // pull request and no second comment.
+      await runOneTask(ada, two, made.id, "Write the about page in about.md");
+      await ada.rt.statusBoard.settled();
+      await settleSessions(ada.rt);
+      expect(await commentsOn(two, n)).toHaveLength(1);
+      expect((await docsPrs()).map((p) => p.number)).toEqual([n]);
+      // Undo of the switch: the guide is back on, with its one comment.
+      expect(off.changeLogId).toBeTruthy();
+      await ada.client.undoChange(off.changeLogId ?? "");
+      await until(
+        "the guide's refresh after the Undo",
+        async () => (await commentsOn(two, n)).length > 1,
+        async () => JSON.stringify(await commentsOn(two, n)),
+      );
+      expect(await agentsOn(two, branch)).toContain(
+        '- Status: the pinned issue "Forerunner status: Team site" on GitHub.',
+      );
+      expect((await docsPrs()).map((p) => p.number)).toEqual([n]);
+    } finally {
+      await two.close();
+    }
+  }, 300_000);
+
+  it("memory: W8b-left-24: while the intake's docs pull request is open, a switch off updates its guide there with one comment, and no scaffold pull request is opened", async () => {
+    const two = await composeTwo({ host: "memory" });
+    try {
+      const { ada } = two;
+      const made = await ada.client.createProject({
+        name: "Team site",
+        goal: "A small site for the team",
+        repos: ["team/shared"],
+        brief: "A one-page site for the team: plain HTML and CSS.",
+        intake: true,
+      });
+      await ada.rt.intake.inFlight(made.id);
+      const me = await ada.client.me();
+      const card = (await ada.client.inbox(me.id)).requests.find(
+        (r) => r.projectId === made.id && r.status === "open",
+      );
+      if (!card) throw new Error("no plan card");
+      await ada.client.answerRequest(card.id, {
+        version: card.version,
+        answer: "Approve and start",
+      });
+      await settleSessions(ada.rt);
+      await ada.rt.statusBoard.settled();
+      const docsPrs = async () =>
+        (await two.pullRequests()).filter((p) => /^fr\/(docs-scaffold|intake)/.test(p.head.ref));
+      const intake = (await docsPrs()).find((p) => p.head.ref.startsWith("fr/intake-"));
+      expect(intake?.state).toBe("open");
+      expect(intake?.body).toContain(
+        "The repository guide, from the project's facts: AGENTS.md, CLAUDE.md",
+      );
+      expect(intake?.body).not.toMatch(/From the templates: [^\n]*AGENTS\.md/);
+      const n = intake?.number ?? 0;
+      const before = (await commentsOn(two, n)).length;
+      await switchStatus(ada, made.id, false);
+      await until(
+        "the intake pull request's guide after the switch",
+        async () => (await commentsOn(two, n)).length > before,
+        async () => JSON.stringify(await commentsOn(two, n)),
+      );
+      expect(await agentsOn(two, intake?.head.ref ?? "")).toContain(SWITCHED_OFF);
+      expect((await commentsOn(two, n)).length).toBe(before + 1);
+      expect((await docsPrs()).map((p) => p.number)).toEqual([n]);
+    } finally {
+      await two.close();
+    }
+  }, 300_000);
 });

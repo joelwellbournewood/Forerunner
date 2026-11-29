@@ -319,6 +319,14 @@ export interface CommandPorts {
    */
   projectCreated?(projectId: string): Promise<void>;
   /**
+   * w8-shared-repo (W8b-left-24): `settings.set` changed a project's status issue switch
+   * (`status_issue`), in its run or its Undo: the daemon brings the repository guide's status
+   * fact up to date at once (`ProjectDocs.refreshGuide`), so AGENTS.md on GitHub never tells
+   * the other person's agents to read and announce in a status issue this Forerunner no longer
+   * writes. The command awaits the hook and logs one that throws; the setting never fails on it.
+   */
+  statusIssueChanged?(projectId: string): Promise<void>;
+  /**
    * W15-36: the New project dialog's creation, as `POST /projects` makes it (the brief, the
    * plan from the brief or the standard doc set, the members): given for one call by that route,
    * so the dialog's create is one `project.create` with one Changes row. Absent: the command

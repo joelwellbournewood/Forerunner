@@ -13,6 +13,7 @@ import {
   type GuideFacts,
   guidePartOf,
   isGuideDoc,
+  lineEndingOf,
   MAINTAINED_BY,
   MAX_STATUS_SESSIONS,
   parseDocFrontmatter,
@@ -373,7 +374,7 @@ describe("the repository guide (W8-guide-1, ADR 0121)", () => {
       "- Each Forerunner merges its own pull requests; leave the others' to them.",
     );
     expect(part).toContain(
-      "- The person who made this project presses Merge in Forerunner for its pull requests.",
+      "- The person who made this project presses Merge in Forerunner for the pull requests its Forerunner opens.",
     );
     expect(part).toContain("Run these before you open a pull request:\n\n- `npm run test`");
     expect(part).toContain(
@@ -397,7 +398,7 @@ describe("the repository guide (W8-guide-1, ADR 0121)", () => {
       }),
     );
     expect(auto).toContain(
-      "- The Forerunner that made this project merges its pull requests itself once its critic accepted them.",
+      "- The Forerunner that made this project merges the pull requests it opens itself once its critic accepted them.",
     );
     expect(auto).toContain("- Never push to `trunk`.");
     expect(auto).toContain("This project names no checks yet.");
@@ -437,12 +438,14 @@ describe("the repository guide (W8-guide-1, ADR 0121)", () => {
   });
 
   it("keeps an existing AGENTS.md byte for byte with Forerunner's part appended, then replaces only that part; CLAUDE.md gets the import once", async () => {
+    // w8-shared-repo (W8a-left-21): the person's bytes stay as they are, their CRLF line
+    // included (before: "# Our rules\n\nUse tabs.\n\n", the file normalised to LF).
     const mine = "# Our rules\r\n\nUse tabs.\n";
     const first = applyGuide(mine, facts());
-    expect(first.startsWith("# Our rules\n\nUse tabs.\n\n")).toBe(true);
+    expect(first.startsWith("# Our rules\r\n\nUse tabs.\n\n")).toBe(true);
     expect(guidePartOf(first)).toBe(renderGuidePart(facts()));
     const next = applyGuide(first, facts({ goal: "A new goal" }));
-    expect(next.startsWith("# Our rules\n\nUse tabs.\n\n")).toBe(true);
+    expect(next.startsWith("# Our rules\r\n\nUse tabs.\n\n")).toBe(true);
     expect(guidePartOf(next)).toBe(renderGuidePart(facts({ goal: "A new goal" })));
     expect(applyGuide(next, facts({ goal: "A new goal" }))).toBe(next);
     expect(applyGuide(null, facts())).toBe(`# Team site\n\n${renderGuidePart(facts())}`);
@@ -455,7 +458,7 @@ describe("the repository guide (W8-guide-1, ADR 0121)", () => {
     const res = await scaffoldDocs(repo, { name: "Team site", guide: facts() });
     expect(res.updated).toEqual(["AGENTS.md", "CLAUDE.md"]);
     expect(await read("CLAUDE.md")).toBe("@AGENTS.md\nBe brief.\n");
-    expect((await read("AGENTS.md")).startsWith("# Our rules\n\nUse tabs.\n\n")).toBe(true);
+    expect((await read("AGENTS.md")).startsWith("# Our rules\r\n\nUse tabs.\n\n")).toBe(true);
     const again = await scaffoldDocs(repo, { name: "Team site", guide: facts() });
     expect(again.updated).toEqual([]);
     expect(again.created).toEqual([]);
@@ -477,5 +480,53 @@ describe("the repository guide (W8-guide-1, ADR 0121)", () => {
     const kept = await scaffoldDocs(repo, { name: "X", guide: facts() });
     expect(kept.removed).toEqual([]);
     expect(await read("docs/status.md")).toBe("# Status\n\nWe ship on Fridays.\n");
+  });
+});
+
+describe("w8-shared-repo, wave 8: the guide keeps a person's line endings (W8a-left-21)", () => {
+  let repo: string;
+  beforeEach(async () => {
+    repo = await mkdtemp(join(tmpdir(), "fr-guide-eol-"));
+  });
+  afterEach(async () => {
+    await rm(repo, { recursive: true, force: true });
+  });
+  const read = (f: string) => readFile(join(repo, f), "utf8");
+
+  for (const [label, eol] of [
+    ["CRLF", "\r\n"],
+    ["LF", "\n"],
+  ] as const) {
+    it(`a person's ${label} AGENTS.md and CLAUDE.md keep every byte outside Forerunner's part, the part is written in the file's line ending, and a second scaffold run reports them unchanged`, async () => {
+      const mine = ["# Our rules", "", "Use tabs.", "Keep lines short.", ""].join(eol);
+      const claude = ["Be brief.", "Answer in English.", ""].join(eol);
+      await writeFile(join(repo, "AGENTS.md"), mine, "utf8");
+      await writeFile(join(repo, "CLAUDE.md"), claude, "utf8");
+      const res = await scaffoldDocs(repo, { name: "Team site", guide: facts() });
+      expect(res.updated).toEqual(["AGENTS.md", "CLAUDE.md"]);
+      const agents = await read("AGENTS.md");
+      const part = renderGuidePart(facts()).replace(/\n/g, eol);
+      expect(agents).toBe(`${mine}${eol}${part}`);
+      expect(await read("CLAUDE.md")).toBe(`@AGENTS.md${eol}${claude}`);
+      // No line of the file is in the other line ending.
+      if (eol === "\r\n") expect(agents.replace(/\r\n/g, "")).not.toContain("\n");
+      else expect(agents).not.toContain("\r");
+      // A changed fact replaces only the part, in the same line ending.
+      const next = applyGuide(agents, facts({ goal: "A new goal" }));
+      expect(next).toBe(
+        `${mine}${eol}${renderGuidePart(facts({ goal: "A new goal" })).replace(/\n/g, eol)}`,
+      );
+      const again = await scaffoldDocs(repo, { name: "Team site", guide: facts() });
+      expect(again.updated).toEqual([]);
+      expect(again.existing).toContain("AGENTS.md");
+      expect(await read("AGENTS.md")).toBe(agents);
+    });
+  }
+
+  it("lineEndingOf reads a file's most common line ending", () => {
+    expect(lineEndingOf("a\r\nb\r\n")).toBe("\r\n");
+    expect(lineEndingOf("a\nb\n")).toBe("\n");
+    expect(lineEndingOf("one line")).toBe("\n");
+    expect(lineEndingOf("# Our rules\r\n\nUse tabs.\n")).toBe("\n");
   });
 });

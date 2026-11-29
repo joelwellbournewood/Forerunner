@@ -51,7 +51,7 @@ import { withoutIds } from "../daemon/task-words.ts";
 import { SessionBudget } from "../enforcement/budget.ts";
 import type { TokenIssuer } from "../enforcement/token.ts";
 import { boundedPlanEstimate, taskSizeFactor } from "../estimates/model.ts";
-import { guideFactsOf } from "../loop/guide.ts";
+import { guideFactsOf, guideNameOf } from "../loop/guide.ts";
 import type { ProjectDocsPort } from "../loop/ports.ts";
 import { type AnnouncedWork, type MergedWork, planOnlyGitHubLines } from "../loop/status-read.ts";
 import {
@@ -2908,15 +2908,22 @@ export class IntakeService {
     // opened). Never the default branch.
     const onHost = await git.hasRef(`origin/${branch}`);
     await git.push(branch, { force: onHost, defaultBranch: info.defaultBranch });
+    // W8a-left-20, W8b-left-1: the guide is rendered from the project's facts, not from a
+    // template, so it is listed apart; the name is the one the guide and the board write.
+    const name = guideNameOf(project.name);
+    const isGuide = (p: string) => p === "AGENTS.md" || p === "CLAUDE.md";
+    const guideFiles = [...r.written, ...r.scaffolded].filter(isGuide);
     const pr = await host.createPullRequest(repo, {
-      title: `docs: project doc set for ${project.name}`,
+      title: `docs: project doc set for "${name}"`,
       body: `The standard doc set drafted from the project brief by Forerunner.\n\nDrafted: ${
-        r.written.join(", ") || "none"
-      }\nFrom the templates: ${r.scaffolded.join(", ") || "none"}\nKept as they were: ${
-        r.kept.join(", ") || "none"
-      }${
+        r.written.filter((p) => !isGuide(p)).join(", ") || "none"
+      }\nFrom the templates: ${r.scaffolded.filter((p) => !isGuide(p)).join(", ") || "none"}${
+        guideFiles.length
+          ? `\nThe repository guide, from the project's facts: ${guideFiles.join(", ")}`
+          : ""
+      }\nKept as they were: ${r.kept.join(", ") || "none"}${
         // d1109-onerepo-link: a take-over's docs pull request says whose the repository is now.
-        r.marker.status === "replaced" ? `\n\n${tookOverLine(r.marker.was.name, project.name)}` : ""
+        r.marker.status === "replaced" ? `\n\n${tookOverLine(r.marker.was.name, name)}` : ""
       }\n\nOpened by Forerunner.\n\n${
         // L4-github-111: the hidden mark names the project (the branch no longer carries its id).
         forerunnerMarker({ project: project.id })

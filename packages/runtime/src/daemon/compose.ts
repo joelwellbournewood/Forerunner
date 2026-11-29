@@ -5470,6 +5470,20 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         const project = await store.project.get(projectId);
         if (project) void scaffoldProjectDocs({ docs }, project);
       },
+      // w8-shared-repo (W8b-left-24): the status issue switch (Settings, chat, its Undo) brings
+      // the guide's status fact up to date at once, the call the board's state change makes
+      // (`onStateChange`), in the background so the press does not wait for a push; the board's
+      // next write then finds the guide current (one docs pull request, never two).
+      statusIssueChanged: async (projectId) => {
+        const p = (async () => {
+          const project = await store.project.get(projectId);
+          if (project) await docs.refreshGuide(project);
+        })().catch((e: unknown) =>
+          logger.warn("repository guide not refreshed", { projectId, error: errorMessage(e) }),
+        );
+        guideRefreshes.add(p);
+        void p.finally(() => guideRefreshes.delete(p));
+      },
       // d1109-onerepo-link (ADR 0117): project.create by chat, voice or the palette is refused on
       // a link another project uses, before its read-back; the answer says how to work on it
       // together. w8-together (W8-join-4): `together: true` reads the repository's project from
