@@ -1,0 +1,76 @@
+{
+ "verdict": "fix-needed",
+ "acceptance_walk": "Worktree detached at fix/w8-own-devices (9c9fbcc), checked out from base b059e8b, which is the w8-start-money fix-up. I reviewed only this area's 9 commits (b059e8b..9c9fbcc). The diff against claude/nifty-knuth-f9udt0 also carries the three earlier W8e areas, which are not merged yet.\n\nBench, provider bench, ports 49433/3033:\n(1) Started bench A (review-w8-own-devices) with --fresh. Set the name to Ada through POST /setup/profile and pressed \"Set up later\". Settings shows Ada. Screenshots: /tmp/frbench/review-w8-own-devices/steps/01-ada-first.png and 02-ada-settings.png. A wrote install-human.json with Ada's id.\n(2) Stopped A and kept its home. Started bench B (review-w8-own-devices-bob) with --fresh and --env FORERUNNER_STATE_URL=sqlite:<A's home>/data/state.sqlite. The fixer said the bench cannot do this, but start.mjs's --env option does it.\n- B's `fr daemon` served the refused daemon. Its log says \"start refused: this computer points at another person's data\".\n- GET /health answers 200 with refused {code: identity_foreign, sentence} and the store address it was pointed at.\n- GET /setup, POST /setup/profile {name: Bob}, GET /projects and GET /me each answer 409 with exactly \"This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together.\"\n- In the browser, the window shows only that sentence in an amber panel where every page would be, on / and on /settings. Screenshot: /tmp/frbench/review-w8-own-devices/steps/03-bob-refused.png.\n(3) Stopped B and started A again without --fresh. GET /me is still Ada, with the same agent (\"Ada's agent\").\n(4) Live check of W8-own-9 on A's daemon:\n- PUT /projects/:id/settings {session_cap_usd_micro: 99000000} answers 403 approval_required: \"The session budget is changed in Settings (or with budget.set), which asks a yes before it goes up.\"\n- PUT {intake_budget_usd_micro: 99000000} answers 200 and is stored (see non_blocking).\nBoth benches stopped and their homes deleted.\n\nTests:\n- Ran the area's runtime and service tests at 9c9fbcc: compose-identity, refused-daemon, settings-route, calibration-job and state-api push, 56 passed.\n- Failing first: put back the pre-fix sources (identity.ts, compose.ts, server.ts, calibration.ts, fanout.ts, errors.ts at b059e8b) and kept the new tests. 11 cases fail: compose-identity ×7, calibration stopped ×1, push ended-before ×3. The real-daemon cases -t \"w8-own-devices\" also fail, 8 of 9: every PUT refusal got 200 instead of 403. Restored the sources afterwards; the worktree is clean.\n- The full UI vitest suite at 9c9fbcc (the fixer did not re-run it after its last commit): 114 files, 1705 passed.\n- tsc --noEmit on apps/ui: clean.\n- Not re-run here: pnpm check, test:integration, test:e2e and Playwright. The fixer reports them green, and this area's last two commits only touch docs and one test file.",
+ "blocking": [
+  {
+   "issue": "W8-own-4 is not built. It is never cut, a money item, and on this area's 'Never in not_done' list. Nothing exists for it: no claimed_device column, no migration 0011, no claim/renewClaim/transition check of the runtime that holds the claim, no task watch that stops a run whose claim was lost, no claim-lost.test.ts, and no suite.ts cases with FORERUNNER_TEST_PG.",
+   "where": "packages/runtime/src/session/runner.ts:2786 (renewClaim error still swallowed); packages/state/src/repos/task.ts:139-192 (claim/renewClaim by agent id only); packages/state/src/migrations (no 0011)",
+   "evidence": "The fixer lists it in not_done: 'Not reached ... It is the largest remaining never-cut item and needs its own area or fix-up; migration 0011 is still free.' ADR 0123 also defers it ('Not decided here (left for the areas after w8-own-devices)'). The area spec says: 'Never in not_done: W8-own-1, W8-own-2, W8-own-4, W8-own-9, W8b-left-31, W8b-left-37, W8c-left-16 ... this area does not count on a fix-up for any never-cut item.'",
+   "expected": "The acceptance line for W8-own-4: one person's two runtimes on one store with distinct device ids and the same agent. A's claim lapses and B claims the task. A's run then stops within one watch tick, writes task.claim_lost, and moves and pushes nothing. A's renewClaim and transition are refused even though the agent id matches. This holds on SQLite and on Postgres (suite.ts with FORERUNNER_TEST_PG; migration 0011 keeps existing claims), and survives a compose twice."
+  },
+  {
+   "issue": "W8c-left-16 is not built. It is never cut. No real-daemon case answers the review-failed card with a note through POST /requests/:id/answer and checks author_human is the bound human with no author_agent, also after a compose twice.",
+   "where": "apps/ui/test/real-daemon.test.ts (no such case); packages/runtime/src/session/findings.ts REVIEW_FAILED_KEY path",
+   "evidence": "The fixer lists it in not_done ('Not reached for the same reason'). The acceptance says W8c-left-16 is 'done before any cut-line item'.",
+   "expected": "A real-daemon case at the person's boundary: the review-failed card answered with a note through POST /requests/:id/answer. The queued item carries author_human equal to the install's bound human and no author_agent, and still does after a second compose."
+  },
+  {
+   "issue": "W8b-left-31 is only partly done. It is never cut. The stopped outcome is tested on the job's own return value and store row only. There is no compose-twice (restart) case for the stored outcome, and nothing drives it through the person's Stop (POST /sessions/:id/stop leading to running.stopCalibration). The Sessions row text is checked by calling sessionStatusText directly, not read from the Sessions list route.",
+   "where": "packages/runtime/test/calibration-job.test.ts (new case 'a check the person stopped ...'); packages/runtime/src/daemon/server.ts:2489 (stopCalibration branch untested by this area)",
+   "evidence": "The fixer's not_done says: 'W8b-left-31's compose-twice half and the run bar Stop at the daemon boundary ... not across a second compose or through POST /sessions/:id/stop.' The acceptance requires 'a compose-twice case and the Sessions row's exact text'. Validation rule 4: persisted state is tested across a restart. Rule 1: test at the boundary the person uses.",
+   "expected": "A composed case: start the monthly check, press Stop through POST /sessions/:id/stop, compose again, and the Sessions list route shows the row as 'Stopped by you' (never failed), with no failure notice and the next check still due."
+  }
+ ],
+ "claims_checked": [
+  {
+   "claim": "W8-own-1/W8-own-2: a second install with no selector, or with an email or recorded id that names nobody, is refused as identity_foreign in the exact sentence. Nothing is bound, renamed or created, and the person's own other device still binds by FORERUNNER_HUMAN.",
+   "holds": true,
+   "note": "The compose-identity w8 describe passes and fails on the pre-fix code (7 cases). Confirmed on the bench: B pointed at A's store was refused, and A still holds one human named Ada. The 'only' branch binds only with the install-human.json record, or on the install's own default store when there is no record."
+  },
+  {
+   "claim": "The refused daemon answers /health with refused, answers every other route (setup state and Save included) with 409 and the sentence, and the Shell shows the sentence in place of every page.",
+   "holds": true,
+   "note": "Seen on the bench through the real `fr daemon` (cli/main.ts catch) and in the browser (03-bob-refused.png). Real-daemon and fake-daemon cases exist, and the fake was changed in the same commit."
+  },
+  {
+   "claim": "W8-own-9: PUT /projects/:id/settings refuses every SETTING_SPECS key and budget.set's five keys with 403 in words naming the command, writes nothing, and the mirror and sandbox switches still save. The fake daemon shares the module.",
+   "holds": true,
+   "note": "Real-daemon cases for 7 keys fail before the fix with 200 and pass after it. Confirmed live on the bench. It does not assert 'writes no change row' directly; a refusal thrown before the write implies it. See non_blocking for intake_budget_usd_micro."
+  },
+  {
+   "claim": "W8b-left-37: the phone's budget-stop push says 'Session ended before its limit' and 'A session ended before ... ran out.' below the limit, and keeps the old title and bodies at the limit.",
+   "holds": true,
+   "note": "The push.test.ts ended-before cases fail on the pre-fix fanout.ts and pass now. fanout.outerLimitPassed matches stop-words.ts outerLimitPassed. The handoff carries outcome and stop_reason in the same row write."
+  },
+  {
+   "claim": "W8b-left-31: a monthly check the person stopped is recorded as stopped (stop_reason you, summary 'Stopped by you during the critic's monthly check.'), sends no failure notice, and the next one runs.",
+   "holds": true,
+   "note": "Holds at the job level, and the test fails before the fix. The compose-twice and route halves are missing (blocking item 3)."
+  },
+  {
+   "claim": "Sibling fixes: scripts/handover-live.ts and four two-installs.test.ts cases now set the handover and merge_mode through settings.set. The UI suite was not fully re-run after 9c9fbcc.",
+   "holds": true,
+   "note": "I ran the full UI suite at 9c9fbcc: 1705 passed. tsc on apps/ui is clean. The changed two-installs cases keep their assertions."
+  },
+  {
+   "claim": "The bench cannot point a second home at another home's store, so the bench walk was not done.",
+   "holds": false,
+   "note": "scripts/bench/start.mjs --env FORERUNNER_STATE_URL=sqlite:<other home>/data/state.sqlite does it. I walked it, so the fixer's before/after bench walk was possible."
+  },
+  {
+   "claim": "W8-own-4 and W8c-left-16 are in not_done with a reason.",
+   "holds": true,
+   "note": "They are listed, but both are never cut, and the spec forbids them in not_done (blocking)."
+  }
+ ],
+ "non_blocking": [
+  "Sibling of W8-own-9 (validation rule 8): `intake_budget_usd_micro` stays writable through PUT /projects/:id/settings. It is the planning call's hard per-call cap (packages/runtime/src/session/intake.ts:2005) and no command owns it. Live on the bench, PUT {intake_budget_usd_micro: 99000000} answered 200 and stored USD 99 per planning call. The monthly cap still bounds the spend. `members` and `took_over` (ownership and take-over records) are also writable through the raw route. Consider refusing money keys that no command owns too, or listing them in the ADR.",
+  "W8-own-1's acceptance says 'POST /setup/profile never renames a human this install did not create'. No guard was added in setup/routes.ts. A second person is kept out because the whole daemon refuses. The person's own second device that binds by FORERUNNER_HUMAN or humanId can still rename the human through the setup assistant, and no test covers that path. Probably the intended behaviour (same person), but the literal line is not built.",
+  "On the refused screen the header still shows the green 'connected' badge, the project picker, Talk and Ctrl+K. Each leads back to the same sentence, so nothing breaks, but 'connected' over a refused start reads oddly. The refused /health also puts the sentence into sandbox.reason, so anything that shows the sandbox reason would repeat it.",
+  "Upgrade path: an existing install with no install-human.json, no humanId or humanEmail in config.json, and a store url that differs from its default sqlite path (for example its own Postgres store) is now refused as another person's data. Usually harmless, because compose's rememberBoundHuman writes config.humanId on earlier starts, but not covered by a test.",
+  "GET /health on a composed daemon still says stateUrl 'sqlite' while FORERUNNER_STATE_URL points elsewhere (bench A showed \"stateUrl\":\"sqlite\"). This is W8-own-3, above the cut line, and in not_done.",
+  "ADR 0123 lists its amendments to ADRs 0082, 0024 and 0041, and its note on 0009, but those ADRs carry no dated amendment line pointing to 0123. The round's rule asks for dated amendments appended to the amended ADRs.",
+  "All cut-line items and the above-cut items W8-own-3, W8-own-5 and L4i-left-11 (with W8a-left-17) are in not_done with the reason 'not reached'. That is allowed for cut-line items. The above-cut items are not never-cut but were planned before the cut line.",
+  "The user guide says 'Your own second computer joins your data only when its settings name you (your id, ...)'. The app shows the person no id anywhere, so 'your id' is not something they can follow. 'The email your Forerunner has' alone would do."
+ ]
+}

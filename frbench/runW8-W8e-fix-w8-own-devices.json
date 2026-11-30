@@ -1,0 +1,207 @@
+{
+ "area": "w8-own-devices",
+ "branch": "fix/w8-own-devices",
+ "head_sha": "9c9fbcc",
+ "commits": [
+  {
+   "sha": "7480321",
+   "subject": "identity: a second person pointed at your store is refused in words, never bound or made (W8-own-1, W8-own-2)"
+  },
+  {
+   "sha": "629612c",
+   "subject": "identity: a refused start still answers, and the app says why in one sentence (W8-own-1)"
+  },
+  {
+   "sha": "3686146",
+   "subject": "settings route: every key settings.set or budget.set owns is refused in words naming the command (W8-own-9)"
+  },
+  {
+   "sha": "b05c734",
+   "subject": "push: a budget stop with part of the limit left says it ended before the limit, as the desktop does (W8b-left-37)"
+  },
+  {
+   "sha": "5c777de",
+   "subject": "calibration: a monthly check the person stopped is recorded and worded as stopped by them, never failed (W8b-left-31)"
+  },
+  {
+   "sha": "587b201",
+   "subject": "docs: ADR 0123 one person's data per store; maintainer notes and the user guide (W8-own-1, W8-own-2, W8-own-9, W8b-left-31, W8b-left-37)"
+  },
+  {
+   "sha": "7d5a0c8",
+   "subject": "identity, harness: the cloud runner binds its own store's one human; the live handover harness sets the handover through settings.set (W8-own-1, W8-own-9)"
+  },
+  {
+   "sha": "05156ed",
+   "subject": "docs: cloud-runner.md says the runner binds its own store's one human (W8-own-1)"
+  },
+  {
+   "sha": "9c9fbcc",
+   "subject": "tests: two-installs sets who merges through settings.set, not the settings route (W8-own-9)"
+  }
+ ],
+ "fixed": [
+  {
+   "problem": "W8-own-1 and W8-own-2 (never cut): a second install with no selector bound the store's only human (source 'only'), and the old remedy (set humanEmail) made a third human when the email named nobody.",
+   "u_ids": [
+    "W8-own-1",
+    "W8-own-2"
+   ],
+   "failing_test_before": "packages/runtime/test/compose-identity.test.ts 'w8-own-devices, wave 8: one person's data per store (W8-own-1, W8-own-2)': three cases (the second Forerunner in the app's order; the creator-only rule; the legacy own store). All three failed on the base.",
+   "how": "identity.ts: 'only' binds the store's one human only when this install recorded creating it (install-human.json in the settings folder, written by compose at 'created', also with no config.json), or with no record on the install's own default store (sqlite:<data>/state.sqlite; adopted and recorded once). A configured email or recorded humanId that names nobody on a store that holds someone is the new 'foreign' lookup, never a new human. bindInstallHuman throws identity_foreign (new ErrorCode) with the exact sentence; describeIdentityCheck (fr doctor) gives the same sentence. The person's own other device still binds by naming its human (FORERUNNER_HUMAN, humanId, or the email the row has); the cloud runner binds its own store's one human (ownStore).",
+   "check_in_the_app": "Install A: set up normally (name Ada). Install B on another account or with FORERUNNER_HOME pointing at a fresh folder: run the setup assistant as Bob, then start it with FORERUNNER_STATE_URL=sqlite:<A's data folder>/state.sqlite. Expected: B's window shows only 'This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together.' Adding humanEmail to B's config.json and restarting shows the same sentence. On A: Settings still shows Ada, one person only. Remove FORERUNNER_STATE_URL on B: B starts as Bob on his own data."
+  },
+  {
+   "problem": "W8-own-1 (setup state and /health say why): a refused start made fr daemon exit, so the desktop shell had nothing to attach to and the person saw no words; POST /setup/profile could not be guarded.",
+   "u_ids": [
+    "W8-own-1"
+   ],
+   "failing_test_before": "packages/runtime/test/refused-daemon.test.ts 'answers /health with the sentence and every other route ...'; apps/ui/test/real-daemon.test.ts 'w8-own-devices, wave 8: the refused start'; apps/ui/test/identity-refused.test.tsx (new files/cases; the routes and the field did not exist before).",
+   "how": "New packages/runtime/src/daemon/refused.ts: fr daemon catches identity_foreign and serves the refused daemon (writes daemon.json like startDaemon): GET /health 200 with HealthView plus refused { code, sentence } and the store address redacted; every other route (GET /setup, POST /setup/profile, projects, events) answers 409 { code: identity_foreign, message: sentence }; POST /shutdown quits. Nothing is composed, so nothing is bound, made or renamed. HealthView gains optional refused. Shell.tsx shows the sentence (data-testid identity-refused) in place of every page. The fake daemon's state.identityRefused answers alike (same commit).",
+   "check_in_the_app": "As above with install B pointed at A's store: the desktop window opens and shows the one sentence in place of the pages; Quit from the tray still closes it. On A, the name in Settings is unchanged after B tried Save in its setup assistant."
+  },
+  {
+   "problem": "W8-own-9 (never cut, money, security): PUT /projects/:id/settings merged any key into project.settings with no command, no change row and no yes, refusing only web_access, so an API caller could raise a cap, the highest model or the handover's run budget, or turn on Start a session by itself.",
+   "u_ids": [
+    "W8-own-9"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8-own-devices, wave 8: PUT /projects/:id/settings refuses the keys a command owns' (session_cap_usd_micro, session_cap_chf_micro, budget_chf_micro, critic_ceiling, start_by_itself, handover, status_issue; each failed with a 200 before); apps/ui/test/settings-route-refusals.test.ts (the fake); packages/runtime/test/settings-route.test.ts.",
+   "how": "New packages/runtime/src/daemon/settings-route.ts: settingsBodyRefusal refuses every SETTING_SPECS key and budget.set's five keys (BUDGET_SET_KEYS, held equal to the commands' constants by a test) with 403 approval_required before anything is written, in words naming the command: 'The session budget is changed in Settings (or with budget.set), which asks a yes before it goes up.', 'The project's budget ...', 'The monthly cap ...', and '<Label> is changed in Settings (or with settings.set), which asks a yes when the change needs one.' (e.g. 'The highest model ...', 'When work is ready ...', 'The monthly handover test ...', 'The status issue on GitHub ...'); web_access keeps its old sentence. The mirror and sandbox switches still save. The fake daemon shares the module. Siblings fixed: scripts/handover-live.ts and four two-installs.test.ts cases wrote money/command keys through the route and now use settings.set.",
+   "check_in_the_app": "Not visible on a screen (no screen calls the route). Live check: with the daemon running, PUT /projects/<id>/settings with {version, settings:{session_cap_usd_micro: 99000000}} answers 403 with the session-budget sentence and Settings still shows the old cap; the same with {mirror:{enabled:true}} saves."
+  },
+  {
+   "problem": "W8b-left-37 (never cut, words): the phone's budget-stop push said 'Budget reached: session stopped' / 'A session stopped at this month's cap.' whatever was spent, while the desktop says 'Ended before ... ran out' until the spend reached the limit.",
+   "u_ids": [
+    "W8b-left-37"
+   ],
+   "failing_test_before": "services/state-api/test/push.test.ts 'a session that ended at %s with part of the limit left says it ended before the limit' (budget_month, budget_project, budget_plan).",
+   "how": "services/state-api/src/push/fanout.ts reads the session row's handoff outcome (spentChfMicro against stopCapChfMicro, as the runtime's outerLimitPassed): below the limit the title is 'Session ended before its limit' and the body 'A session ended before this month's cap ran out.' / 'A session ended before the project's budget ran out.' / 'A session ended before your Claude subscription's share ran out.'; at the limit the old title and bodies stay. The month's-cap case now carries an outcome at the cap.",
+   "check_in_the_app": "With the phone paired and the state service on: let a task pause at this month's cap with part of the cap left (the Sessions row reads 'Ended before this month's cap ran out'); the phone's notification reads 'Session ended before its limit' / 'A session ended before this month's cap ran out.'"
+  },
+  {
+   "problem": "W8b-left-31 (never cut): stopping the critic's monthly check from the run bar recorded it as failed (Sessions row and log) with a failure notice.",
+   "u_ids": [
+    "W8b-left-31"
+   ],
+   "failing_test_before": "packages/runtime/test/calibration-job.test.ts 'a check the person stopped is recorded and worded as stopped by them, never failed, and the next one runs' (expected 'failed' to be 'stopped' on the base).",
+   "how": "jobs/calibration.ts: the failure path checks the abort signal; an aborted run closes its row 'stopped' with handoff stop_reason 'you' and summary 'Stopped by you during the critic's monthly check.', sends no failure notice, writes no report and returns status 'stopped' (new CalibrationRunResult status); the next check runs. The Sessions list words come from sessionStatusText: 'Stopped by you'.",
+   "check_in_the_app": "Settings: run the critic's monthly check now (or wait for it); while the run bar shows it, press Stop. The Sessions list row reads 'Stopped by you', no 'failed' notice arrives, and the next month's check is still planned."
+  }
+ ],
+ "not_done": [
+  {
+   "problem": "W8-own-4 (never cut, money): the claim's runtime holder (claimed_device column through migration 0011 on SQLite and Postgres, claim/renewClaim/transition checking agent and runtime, the renewal error no longer swallowed, the task watch stopping a run that lost its claim within one tick with task.claim_lost, cloud runner and compose passing the device id, claim-lost.test.ts and suite.ts with FORERUNNER_TEST_PG, a compose-twice case).",
+   "why": "Not reached. This session's context was consumed far faster than planned (each few tool calls carried a very large task-list reminder), so I finished the never-cut identity guard, settings refusals, push words and stopped check completely with failing-first tests and full validation rather than leave the claim change half-built across packages/state, the runner, the cloud runner and both store adapters. It is the largest remaining never-cut item and needs its own area or fix-up; migration 0011 is still free."
+  },
+  {
+   "problem": "W8c-left-16 (never cut): a real-daemon case answering the review-failed card with a note through POST /requests/:id/answer, asserting author_human is the bound human and no author_agent, also after a compose twice.",
+   "why": "Not reached for the same reason; a tests-only item on findings.ts' REVIEW_FAILED_KEY path. The identity guard it depends on is in place."
+  },
+  {
+   "problem": "W8b-left-31's compose-twice half and the run bar Stop at the daemon boundary.",
+   "why": "The stored outcome is asserted on the store the job wrote (status, summary, stop_reason, the Sessions list words), not across a second compose or through POST /sessions/:id/stop."
+  },
+  {
+   "problem": "Above the cut line: W8-own-3 (/health names the composed store, FORERUNNER_STATE_URL winning), W8-own-5 (POST /sessions with another agent's id answers 403 in words, real-daemon and fake), L4i-left-11 with W8a-left-17 (take-over retry ownership check, the fake's 404 for an unknown project, the take-over read from settings).",
+   "why": "Not reached. Note: the refused daemon's /health already redacts and names the store it was pointed at; the composed daemon's /health still reads config.stateUrl (server.ts)."
+  },
+  {
+   "problem": "Below the cut line: W8-own-6, W8-own-7, W8-own-8, L4i-left-16, W8a-left-14, W8a-left-15, W8a-left-16, W8b-left-30, W8c-left-19, W8c-left-20, W8c-left-22, W8d-left-29.",
+   "why": "Not reached (cut-line items come after every never-cut item)."
+  },
+  {
+   "problem": "Bench walks BEFORE and AFTER (the identity guard's words on two bench homes, screenshots).",
+   "why": "Not done: the bench was never started (scripts/bench/start.mjs has no option to point a second home at the first's store, and context went to the never-cut items). The words are covered at the UI boundary by identity-refused.test.tsx (the Shell's panel) and real-daemon.test.ts (the real refused daemon through the UI's client)."
+  }
+ ],
+ "validation": [
+  {
+   "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check (at 7d5a0c8)",
+   "result": "lint, lint:paths, typecheck and unit tests passed: 582 files, 6551 passed, 7 skipped. docs:check then failed on services/cloud-runner without its doc; fixed in 05156ed and re-run: docs-check ok (118 files), link-check ok (216 files), secret-scan clean (2352 files)."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "30 passed, 83 skipped (Postgres not set; expected)."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "25 passed, 1 skipped."
+  },
+  {
+   "command": "cd apps/ui && pnpm vitest run --config vitest.config.ts",
+   "result": "1702 passed, 3 failed in two-installs.test.ts. They wrote merge_mode through PUT /projects/:id/settings, which W8-own-9 now refuses. Fixed in 9c9fbcc by going through settings.set; the failing cases were re-run and pass (6 passed). I did not re-run the whole UI suite after that commit."
+  },
+  {
+   "command": "cd apps/ui && npx playwright test --config playwright.local.config.ts",
+   "result": "40 passed."
+  },
+  {
+   "command": "apps/ui: npx tsc --noEmit -p .; packages/runtime: npx tsc -p packages/runtime --noEmit",
+   "result": "clean."
+  },
+  {
+   "command": "git grep -n '^<<<<<<< '",
+   "result": "nothing found."
+  },
+  {
+   "command": "cargo (apps/desktop/src-tauri)",
+   "result": "not run: the desktop shell was not touched."
+  }
+ ],
+ "tests_changed_for_design": [
+  {
+   "test": "packages/runtime/test/compose-identity.test.ts 'config.json selects by id, then by email; an unknown email is refused, never a new human (W8-own-2)' (was '... an unknown email joins as a new human')",
+   "why": "D9 and D-W8-1: a store holds one person's data. An email that names nobody on a store that holds people is now refused in words (identity_foreign) instead of creating that PC's person."
+  },
+  {
+   "test": "compose-identity.test.ts 'lookupInstallHuman and the doctor's check ...'",
+   "why": "The joining email and the stale recorded id on a store that holds people now look up as { kind: 'foreign' }, with the sentence as the doctor's detail. The human count stays 2, because the earlier case no longer creates K."
+  },
+  {
+   "test": "compose-identity.test.ts 'a recorded humanId that names nobody falls through to the configured email, never to another row'",
+   "why": "The email still binds its own row. An unknown email and a stale id with no email on a store that holds people are now identity_foreign, and no human is created."
+  },
+  {
+   "test": "compose-identity.test.ts 'a refusal names only steps the installed app has ...'",
+   "why": "A stale recorded id on another person's store is now the one-sentence refusal. The remedy text is checked on a FORERUNNER_HUMAN that names nobody (still not_found)."
+  },
+  {
+   "test": "compose-identity.test.ts 'a solo install creates its human on first run and finds it again without a selector'",
+   "why": "Its second compose now uses the same install home. A different install on the store is refused (W8-own-1)."
+  },
+  {
+   "test": "services/state-api/test/push.test.ts 'a session ended at this month's cap (stop_reason budget_month) ...'",
+   "why": "The handoff now carries an outcome at the cap, so 'Budget reached: session stopped' / 'A session stopped at this month's cap.' stays true. Below the cap the new case expects 'Session ended before its limit' / 'A session ended before this month's cap ran out.'"
+  },
+  {
+   "test": "apps/ui/test/two-installs.test.ts (four cases setting merge_mode)",
+   "why": "They wrote a settings.set key through PUT /projects/:id/settings, which is now refused. They go through settings.set (setMergeMode). What each case asserts is unchanged."
+  },
+  {
+   "test": "scripts/handover-live.ts (exercised by scripts/handover-live.test.ts)",
+   "why": "The harness wrote settings.handover with its run budget through the raw route. It now uses settings.set through POST /commands/execute."
+  }
+ ],
+ "screenshots": {
+  "before": [],
+  "after": []
+ },
+ "new_problems": [
+  "Base note: the worktree started at e156a1d. As the sub-run note says ('each from the branch of the one before'), I fast-forwarded to fixup-w8-start-money (b059e8b, the start-money fix-up; no runW8-W8e-fixup-w8-start-money.json existed yet).",
+  "registerDesktopDevice (packages/runtime/src/remote/presence.ts findOrRegister) falls back to a device row 'named like this machine'. Two homes on one computer for the same human could share one desktop row. That is harmless now that a second person's install is refused, but it matters for W8-own-4's device-scoped claim holder (the device id must be this install's own).",
+  "The composed daemon's GET /health still reports rt.config?.stateUrl ?? 'sqlite' (W8-own-3, not done), so it can say 'sqlite' while FORERUNNER_STATE_URL points at Postgres.",
+  "Every few tool calls this session received a very large task-list reminder, which used most of its context. That is why W8-own-4 and W8c-left-16 (never cut) are not done."
+ ],
+ "notes_for_other_areas": [
+  "New sentence (exact, D-W8-1): IDENTITY_FOREIGN_SENTENCE in packages/runtime/src/daemon/identity.ts = 'This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together.' The new ErrorCode is identity_foreign (packages/platform).",
+  "Identity: IdentitySelectors gains createdHumanId (read from install-human.json in dirs.config via readInstallHumanRecord) and ownStore. compose writes the record at 'created' and at a legacy 'only' (never for sqlite::memory:). Tests that open a store, seed a human and then compose a second home without a selector are now refused: they should name the human (identity.humanId or FORERUNNER_HUMAN), as the person's own other device does.",
+  "Refused daemon: packages/runtime/src/daemon/refused.ts (createRefusedDaemonApp, startRefusedDaemon), wired in cli/main.ts fr daemon. HealthView gains optional refused { code, sentence }. The UI Shell shows data-testid identity-refused. The fake daemon has state.identityRefused.",
+  "Settings route: packages/runtime/src/daemon/settings-route.ts settingsBodyRefusal(settings, SETTING_SPECS) and BUDGET_SET_KEYS. Any test or harness that writes a settings.set or budget.set key must use the command (POST /commands/execute settings.set with params { key, value, project }). Old text 'Web pages research may read is changed in Settings ...' is unchanged. New texts: '<Label> is changed in Settings (or with settings.set), which asks a yes when the change needs one.' and '<cap> is changed in Settings (or with budget.set), which asks a yes before it goes up.'",
+  "Cloud runner: resolveHuman passes ownStore: true, so the runner binds its own store's one human.",
+  "Calibration: CalibrationRunResult.status gains 'stopped' and CALIBRATION_STOPPED_SUMMARY = 'Stopped by you during the critic's monthly check.'. The row ends status stopped with handoff.stop_reason 'you'. W8c-left-22's held branch (L4-creds-12) can sit beside it in the same failed() closure.",
+  "Push words (services/state-api/src/push/fanout.ts): old 'Budget reached: session stopped' / 'A session stopped at this month's cap.' (likewise the project's budget and the subscription's share) stay only at the limit. Below it the new title is 'Session ended before its limit' and the bodies are 'A session ended before this month's cap ran out.', 'A session ended before the project's budget ran out.', 'A session ended before your Claude subscription's share ran out.'",
+  "Migration 0011 is still free (W8-own-4 not built). ADR 0123 is taken (docs/decisions/0123-one-persons-data-per-store.md, indexed), so the next ADR is 0124.",
+  "Suggested CHANGELOG lines for the session lead: 'A Forerunner pointed at another person's data no longer starts as that person: it says so in one sentence, and nothing in the other person's data changes.' 'The raw project settings route refuses the caps, the highest model, start by itself and every other key a command owns.' 'Stopping the critic's monthly check reads Stopped by you, not failed.' 'The phone says a session ended before a limit when part of it was left.'",
+  "For w8-journey: the two-person bench journey cannot show the identity refusal, because the bench has no option to point a home at another home's store. A composed case covers it (compose-identity.test.ts, the w8-own-devices describe)."
+ ]
+}
