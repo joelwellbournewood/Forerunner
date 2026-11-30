@@ -165,3 +165,8 @@ real time while nothing is pending, so real IO is never overtaken by simulated t
   therefore outlive the command; the runner no longer waits for it, and the output such a
   grandchild writes after the kill is dropped.
 - Wayland: desktop control is limited to what the xdg-desktop-portal allows.
+
+## identity_foreign (w8-own-devices, 2026-11-30)
+
+`ErrorCode` gains `identity_foreign`: an install pointed at a store that holds another person's
+Forerunner data (ADR 0123). Its message is the one sentence the app shows.

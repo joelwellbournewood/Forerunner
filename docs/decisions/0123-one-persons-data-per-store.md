@@ -1,0 +1,67 @@
+# 0123. One person's data per store, and what a store refuses
+
+- Status: accepted (2026-11-30, wave 8 sub-run W8e, area w8-own-devices)
+- Deciders: the owner (D9 of 2026-11-09), the session lead (D-W8-1, D-W8-43)
+- Amends: ADR 0082 (install identity), ADR 0024 (the state service), ADR 0041 item 4; notes ADR 0009
+
+## Context
+
+The owner's decision D9 (2026-11-09, ~20:05 UTC): "if multiple people will be running it they
+will be using their own api and subscription and running it on their pc." Every person runs their
+own Forerunner on their own computer; two people on one repository meet on GitHub, never in one
+database. The shared-store mode is decided no (D-W8-1) and is never asked again.
+
+Before this ADR an install with no selector bound the store's only human (`only`, ADR 0082), so
+a second person pointed at someone's store (FORERUNNER_STATE_URL, `stateUrl` in config.json)
+silently became that person, and the setup assistant's Save renamed her. The refusal's remedy
+("set humanEmail") created a third human when the email named nobody. `PUT
+/projects/:id/settings` merged any key into `project.settings`, so an API caller could raise a
+cap or the highest model past `budget.set` and `settings.set`.
+
+## Decision
+
+1. **`only` never binds a human this install did not create.** The creating install records the
+   human's id in its own settings folder at first start (`install-human.json`, next to
+   config.json, also when no config.json exists). The store's one human binds without a selector
+   only when it is the recorded one, or, with no record at all, on the install's own default
+   store (`sqlite:<data>/state.sqlite`, an install from before the record; it is recorded then).
+2. **A store that holds someone never gains a person by a lookup.** A configured email or a
+   recorded id that names nobody on a store that holds someone is the same refusal; a new human
+   is created only on an empty store.
+3. **The refusal is one sentence**, `identity_foreign`: "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together." `fr doctor`'s identity line
+   says it before any start.
+4. **A refused start still answers.** `fr daemon` serves the refused daemon
+   (`packages/runtime/src/daemon/refused.ts`): `GET /health` carries `refused { code, sentence }`
+   (the store address redacted as on a running daemon), every other route (the setup state, the
+   setup assistant's Save, the projects, the events) answers 409 with the sentence, and `POST
+   /shutdown` quits. Nothing is composed, so nothing is bound, made or renamed. The app shows the
+   sentence in place of every page.
+5. **The person's own other device binds by naming its human** (FORERUNNER_HUMAN, config.json's
+   `humanId`, or the email the row has), as ADR 0082 said; the cloud runner passes the human it
+   resolved.
+6. **`PUT /projects/:id/settings` refuses every key a command owns** (D-W8-43): every
+   `settings.set` key (SETTING_SPECS) and `budget.set`'s five keys, 403 `approval_required` in
+   words naming the command ("The session budget is changed in Settings (or with budget.set),
+   which asks a yes before it goes up."), before anything is written. The mirror and sandbox
+   switches still save.
+7. **A monthly check the person stopped is stopped, not failed**: the row ends `stopped` with
+   `stop_reason` "you" ("Stopped by you" in the Sessions list), no failure notice, nothing written.
+8. **The phone's budget-stop push follows the desktop's rule**: "Ended before ... ran out" while
+   part of the outer limit is left, "Stopped at" only once the session's spend reached it.
+
+## Amendments
+
+- ADR 0082: `only` as above; the remedy text names "the email your own row in this store has".
+- ADR 0024: the state service serves one person's devices (the phone, the cloud runner); it is
+  not a meeting place for two people.
+- ADR 0041 item 4: rows of another human on a store are now only a legacy shared store's; the
+  settings.members and shared_with readers stay (harmless on one person's store).
+- ADR 0009 (note): the install id is the writer identity on GitHub; its publicKey never leaves
+  the computer.
+
+## Not decided here (left for the areas after w8-own-devices)
+
+The claim's runtime holder (W8-own-4: a `claimed_device` column through the next free migration,
+0011, claim/renewClaim/transition checking agent and runtime, the watch stopping a run that lost
+its claim) and a session belonging to the install that runs it (W8-own-6: Stop and pause end a
+row as dead only when it is this install's device's) are not built yet; see the area's report.
