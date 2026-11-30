@@ -3509,3 +3509,15 @@ ada's pull request #7 to be merged.', 'Ready: 1 task waits for ada's pull reques
 Cases using them: two-installs-feed-tail.test.ts, 'what the other person reads while your work
 waits for Claude (W8e-left-1)' and 'a merge outside a session clears your Waiting for Merge line
 (W8e-left-59)'.
+
+## The fake daemon's start check and the month's cap (w8f-start-money, 2026-11-30)
+
+- `FakeDaemonOptions.monthLeftUsdMicro` (default `FAKE_MONTH_LEFT_USD_MICRO`): what is left of
+  the month's cap. `GET /projects/:id/start-check` without a budget and `POST /sessions` without
+  one answer `monthPause` in the daemon's words (`monthPauseSentence`, daemon/start-words.ts); a
+  larger named budget is refused as before.
+- The start-check branch reads `state.heldByOthers` (and `state.heldWhy`): a held ready task is
+  not counted, run or priced, and when nothing else runs the blocker is the daemon's
+  (`heldByOthersSentence`) with `holds: "others"`, so the dialog shows no "Give your agent work
+  first" beside it.
+- The "When work is ready" row's description is the daemon's `startByItselfDescription`.

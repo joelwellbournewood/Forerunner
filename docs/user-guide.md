@@ -2277,3 +2277,16 @@ When you stop the critic's monthly check from the run bar, the Sessions list say
 you", not that it failed, and next month's check runs as planned. On your phone, a session that
 paused before this month's cap, the project's budget or your subscription's share ran out says it
 "ended before" that limit; "stopped at" means the limit was reached.
+
+Before a start you are told what the month's cap will do to it (2026-11-30). A start you give a
+budget (the Start dialog, chat, the phone, Approve and start, Continue on a card) is refused when
+that budget is more than what is left of your monthly cap, and says so. A start that names no
+budget (for example one sent through the API) still starts, and its answer says "This month's
+cap has CHF 1.60 left: the work pauses there until you raise the cap or the month ends." A Start
+you kept for the credential's reset that the cap then refuses says on the project "Not started at
+10:02: this month's cap has CHF 2.40 left" until the next session starts.
+
+The Start dialog counts and prices only the work your Forerunner can run: a task the other
+person's Forerunner works on now (its line on GitHub) is left out, and when it is the only one,
+the dialog says '"Write the about page in about.md" waits while ada's Forerunner works on it.'
+with no Start.

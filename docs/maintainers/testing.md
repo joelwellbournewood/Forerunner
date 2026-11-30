@@ -3634,3 +3634,12 @@ runs its services so the GitHost watcher is compose's own. The stand-in GitHub's
 requests carry `merged: true` (`PullRequestInfo.state` stays "closed"); wait for that, not for
 a "merged" state. A merge pressed through the client answers "queued" and runs in the
 background: wait on GitHub, then for the board's write.
+
+# Scenario 10 with each person's own subscription (w8f-start-money, 2026-11-30)
+
+tests/e2e/scenarios/10-two-people.scenario.test.ts has one appended describe (W8e-left-10) on
+`composeTwo({ host: "http", credentials: { ada: { mode: "subscription", policy: "ask" }, bob:
+{ ... } } })`: Ada's limit files "Use your API key until HH:MM?" in her Inbox only, her yes
+stands on her credential row only (`credentialPolicy().grant`), Bob's own limit still asks him,
+and no write by either login names the key, the card or a figure. The scenario's header note
+that the ask card has no stand-in path predates this option.
