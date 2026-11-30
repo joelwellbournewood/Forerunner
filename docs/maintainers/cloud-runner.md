@@ -503,3 +503,10 @@ on a real host and a real mailbox is pending the items in `docs/status/BLOCKERS.
   once something wrote `runner-vault-key-<runner>` into its secure store. A device without the
   key shows the card read-only. One
   unlock against a real runner host has not been run (BLOCKERS S.12).
+
+## The runner binds its own store's human (w8-own-devices, 2026-11-30, ADR 0123)
+
+`resolveHuman` binds the store's one human with `ownStore: true`: the runner is deployed for its
+owner's own store, so that human is its own. A desktop install pointed at someone else's store is
+refused in words (`identity_foreign`); `FORERUNNER_RUNNER_HUMAN` still names the human when the
+store holds more than one.
