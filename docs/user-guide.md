@@ -2285,7 +2285,9 @@ Your data and your devices stay yours (2026-11-30):
   "This session runs on your cloud runner, not on this computer, so it keeps running."
 - Each Forerunner on one computer has a device of its own, so two of them never take each
   other's tasks.
-- A Forerunner that used its own database before this version finds your data there again.
+- A Forerunner that used its own database before this version finds your data there again, and
+  you can change your name there; on a computer that started on that database later, you change
+  it on the first one.
 - A task another of your devices claimed and left behind is back in the Start dialog's count once
   its claim lapses, a review included.
 - A session Forerunner finds interrupted when it starts again ends at the last moment it worked,

@@ -34984,6 +34984,105 @@ describe("w8f-own-devices, wave 8: POST /setup/profile never renames a human thi
       await again.close();
     }
   }, 60_000);
+
+  // fixup-w8f-own-devices (review finding 2, W8e-left-32's sibling): her own computer from before
+  // the record, on a store of its own that is not its default one (her own Postgres; a second
+  // sqlite file stands in) and bound only by its own device row there, was told its name is
+  // changed "on your other computer" (there was none) and saved nothing, at every start. The
+  // computer whose desktop row is her first on that store made her and renames her; her laptop,
+  // whose row there came later, still renames nobody.
+  it("her own computer from before the record, on its own store, renames her; her laptop that ran there later does not", async () => {
+    const homeA = mkdtempSync(join(tmpdir(), "fr-ui-profile-own-a-"));
+    const homeB = mkdtempSync(join(tmpdir(), "fr-ui-profile-own-b-"));
+    const homeDb = mkdtempSync(join(tmpdir(), "fr-ui-profile-own-db-"));
+    homes.push(homeA, homeB, homeDb);
+    const ownStore = `sqlite:${join(homeDb, "own.sqlite")}`;
+    const compose = (home: string, extra: Partial<ComposeOptions>) => {
+      const clock = new SimulatedClock("2026-11-30T08:00:00Z");
+      return composeRuntime({
+        env: { FORERUNNER_HOME: home },
+        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+        config: null,
+        clock,
+        stateUrl: ownStore,
+        vault: new MemoryVault(),
+        provider: new ScriptedProvider([{ text: "ok" }], clock),
+        registryDir: REGISTRY,
+        appVersion: "0.0.0-ui-contract",
+        sandboxDetection: NO_ENGINE,
+        startServices: false,
+        ...extra,
+      });
+    };
+    const clientOf = (rt: RuntimeApp) => {
+      const { app, token } = createDaemonApp(rt);
+      return createClient(
+        {
+          baseUrl: "http://daemon.test",
+          token,
+          source: "env",
+          installId: null,
+          platform: null,
+          shellVersion: null,
+        },
+        (input, init) => Promise.resolve(app.request(input, init)),
+      );
+    };
+    // Her computer made Ada on its own store and registered itself there; then the record is
+    // gone (an install from before it).
+    const made = await compose(homeA, {
+      identity: { humanName: "Ada", agentName: "Alice" },
+      remote: { enabled: true, deviceName: "ada-desk" },
+    });
+    const adaId = made.human.id;
+    await made.close();
+    rmSync(join(appDirs({ env: { FORERUNNER_HOME: homeA } }).config, "install-human.json"), {
+      force: true,
+    });
+    // Her laptop ran on that store later, named for that start, and registered its own row.
+    const laptopFirst = await compose(homeB, {
+      env: { FORERUNNER_HOME: homeB, FORERUNNER_HUMAN: adaId },
+      remote: { enabled: true, deviceName: "ada-laptop" },
+    });
+    expect(laptopFirst.human.id).toBe(adaId);
+    await laptopFirst.close();
+
+    // Her own computer, bound by nothing but its own device row there: Save renames her.
+    const desk = await compose(homeA, { remote: { enabled: true, deviceName: "ada-desk" } });
+    try {
+      expect(desk.identity).toEqual({ humanId: adaId, source: "only", selector: null });
+      const saved = await clientOf(desk).setupProfile({ name: "Ada Lovelace" });
+      expect(saved.name).toBe("Ada Lovelace");
+      expect((await clientOf(desk).me()).name).toBe("Ada Lovelace");
+    } finally {
+      await desk.close();
+    }
+    // Her laptop, bound the same way through its own later row: refused in words, nothing saved.
+    const laptop = await compose(homeB, { remote: { enabled: true, deviceName: "ada-laptop" } });
+    try {
+      expect(laptop.identity).toEqual({ humanId: adaId, source: "only", selector: null });
+      const fromLaptop = clientOf(laptop);
+      const refused = await fromLaptop.setupProfile({ name: "Ada L." }).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(refused).toMatchObject({ status: 403 });
+      expect(describeError(refused)).toBe(
+        "This computer uses Forerunner data made on your other computer, so your name is changed there.",
+      );
+      expect((await fromLaptop.me()).name).toBe("Ada Lovelace");
+    } finally {
+      await laptop.close();
+    }
+    // After a restart her own computer still renames her: nothing about it was one start's.
+    const deskAgain = await compose(homeA, { remote: { enabled: true, deviceName: "ada-desk" } });
+    try {
+      expect((await clientOf(deskAgain).setupProfile({ name: "Ada" })).name).toBe("Ada");
+      expect((await deskAgain.store.human.mustGet(adaId)).name).toBe("Ada");
+    } finally {
+      await deskAgain.close();
+    }
+  }, 60_000);
 });
 
 // w8f-own-devices, wave 8 (W8e-left-26, never cut): the desktop's crash recovery and Stop now /

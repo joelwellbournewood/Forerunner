@@ -11219,12 +11219,22 @@ and composes again.
 - `remote/presence.ts` `registerDesktopDevice` (W8e-left-30): the row is the install's own (its
   identity file), never one matched by name; tests: device-per-install.test.ts (two homes of one
   person on one computer: two rows, a claim one holds refused to the other, a restart) and
-  remote-presence.test.ts (a missing or stale identity file registers its own row).
+  remote-presence.test.ts (a missing or stale identity file registers its own row; a revoked row,
+  the identity file's own included, is never reused: a fresh row replaces it in the file).
 - `daemon/identity.ts` `IdentitySelectors.ranHereAs` and `remote/presence.ts` `readDesktopDeviceKey`
   (W8e-left-32): without an install record and off the default store, compose reads the owner of
   the install's own desktop device row on the store; `lookupInstallHuman`'s `only` binds that
-  human (no record is written for it). `humanMadeHere` counts a bind from config.json's humanId or
-  email as made here. Tests: compose-identity.test.ts "w8f-own-devices, wave 8".
+  human (no record is written for it). Tests: compose-identity.test.ts "w8f-own-devices, wave 8".
+- `daemon/identity.ts` `firstDesktopOf` (fixup-w8f-own-devices, W8e-left-25 with W8e-left-32):
+  without a record and off the default store, `humanMadeHere` reads whose desktop row was the
+  human's first on the store (oldest by created_at, revoked rows included): this install's own
+  live row (its identity file's key) is the computer that made them and renames them however it
+  binds; another install's row means this one did not, also when bound by config.json's humanId.
+  Only where the human has no desktop row there does the source decide (config.json's humanId or
+  email counts, the caller and FORERUNNER_HUMAN do not). Tests: compose-identity.test.ts (the
+  device-row bind renames, also after a restart and by FORERUNNER_HUMAN; the laptop with a later
+  row renames nobody by its row or config.json) and real-daemon.test.ts (the same through the
+  UI's client, W8e-left-25's describe).
 - `GET /health` `stateUrl` (W8e-left-27): `RuntimeApp.stateUrl`, the store compose opened
   (`opts.stateUrl`, FORERUNNER_STATE_URL, config.json's, the default file), redacted; before, config
   .json's or "sqlite". The fake daemon's `state.stateUrl` answers alike. Tests: real-daemon.test.ts

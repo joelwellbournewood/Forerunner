@@ -463,6 +463,7 @@ import { heldByOthersWhy } from "./held-by-others.ts";
 import { PLACEHOLDER_HUMAN_NAME } from "./human-name.ts";
 import {
   bindInstallHuman,
+  firstDesktopOf,
   humanMadeHere,
   type InstallIdentity,
   installIdentitySelectors,
@@ -1044,9 +1045,10 @@ export interface RuntimeApp {
   identity: InstallIdentity;
   /**
    * w8f-own-devices (W8e-left-25): this install made the human (`humanMadeHere`: created at this
-   * start, named by the install's record, or, with no record, bound on its own default store or
-   * from its own config.json). False on the person's other device pointed at a store another
-   * install made for this start (the caller, FORERUNNER_HUMAN): `POST /setup/profile` then
+   * start, named by the install's record, or, with no record, bound on its own default store;
+   * off it, its own desktop row is the human's first on the store, or, where the human has no
+   * desktop row there, it is bound from its own config.json). False on the person's other
+   * device, whose row on that store came later, however it binds: `POST /setup/profile` then
    * renames nobody.
    */
   humanMadeHere: boolean;
@@ -1766,9 +1768,11 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   const recordedHuman = readInstallHumanRecord(dirs);
   const ownStore = stateUrl === defaultStateUrl || stateUrl === "sqlite::memory:";
   let ranHereAs: string | undefined;
-  if (recordedHuman === undefined && !ownStore) {
-    const key = readDesktopDeviceKey(dirs);
-    const row = key ? await store.device.byPublicKey(key).catch(() => undefined) : undefined;
+  // The install's own device key, read only where the store's rows are the evidence (no record,
+  // not its own default store); firstDesktopOf reads it again below.
+  const ownDeviceKey = recordedHuman === undefined && !ownStore ? readDesktopDeviceKey(dirs) : null;
+  if (ownDeviceKey) {
+    const row = await store.device.byPublicKey(ownDeviceKey).catch(() => undefined);
     if (row && !row.revoked && row.kind === "desktop") ranHereAs = row.owner_human_id;
   }
   const identitySelectors = installIdentitySelectors({
@@ -1811,8 +1815,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   logger.info("install identity", { humanId: human.id, source: identity.source });
   // The creating install records its human at first start (W8-own-1's hardening), and an
   // install from before the record adopts the one human of its own default store once.
-  // W8e-left-32: one bound only by its device row on another store records nothing (it ran
-  // there as that human; that is not making it).
+  // W8e-left-32: one bound only by its device row on another store records nothing; whether it
+  // made the human is read from the store's desktop rows at every start (humanMadeHere below).
   if (
     (identity.source === "created" || (identity.source === "only" && ownStore)) &&
     stateUrl !== "sqlite::memory:"
@@ -1826,10 +1830,18 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   }
   // w8f-own-devices (W8e-left-25): whether this install made the human; the person's other
   // device, bound by a selector to a store another install made, renames nobody in setup.
+  // fixup-w8f-own-devices: without a record and off its own default store, the human's first
+  // desktop row on the store says which computer made them (identity.ts firstDesktopOf).
+  const recordedNow = readInstallHumanRecord(dirs);
+  const firstDesktop =
+    identity.source !== "created" && recordedNow === undefined && !ownStore
+      ? await firstDesktopOf(store, human.id, ownDeviceKey)
+      : undefined;
   const madeHere = humanMadeHere({
     identity,
-    recordedHumanId: readInstallHumanRecord(dirs),
+    recordedHumanId: recordedNow,
     ownStore,
+    firstDesktop,
   });
   /**
    * l4-cred-engine L4-creds-3: the person's time zone as stored now, for a sentence that names a

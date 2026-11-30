@@ -139,3 +139,20 @@ the cloud runner's live session row as interrupted. See the area's report.
   at that store (no record, no device row there) is still refused in D-W8-1's words. `humanMadeHere`
   also counts an install bound from its own config.json (humanId or email) as the one that made
   the human; a start pointed at the store by the caller or FORERUNNER_HUMAN does not.
+
+## Amendment 2026-11-30 (fixup-w8f-own-devices): the computer that made the human
+
+- W8e-left-25 with W8e-left-32: without an install record and off the install's own default store,
+  the human's first desktop device row on the store says which computer made them
+  (`identity.ts` `firstDesktopOf`, read by compose before the row is registered again): every
+  desktop app registers its row at each start, so the first one is the computer whose first start
+  made the human. `humanMadeHere` is true when that row is this install's own live row (the one
+  its identity file names), false when it is another install's (or this install's, revoked),
+  however this start binds (its own device row, config.json's humanId or email,
+  FORERUNNER_HUMAN, the caller). Only where the human has no desktop row on the store does the
+  bind's source decide, as amended above (config.json counts, the caller and FORERUNNER_HUMAN do
+  not). Before, an install from before the record on its own Postgres, bound only by its own
+  device row, had its own rename refused with a sentence naming an "other computer" that did not
+  exist, at every start; and the person's other computer, once bound through its own later row,
+  had config.json's humanId recorded and could rename from its next start. The guard's line and
+  its sentence are unchanged.

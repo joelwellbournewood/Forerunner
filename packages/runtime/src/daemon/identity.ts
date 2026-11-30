@@ -107,21 +107,61 @@ export const NAME_MADE_ELSEWHERE_SENTENCE =
   "This computer uses Forerunner data made on your other computer, so your name is changed there.";
 
 /**
+ * Whose desktop device row was the human's first on the store: "this" when it is this install's
+ * own live row (the one its identity file in the settings folder names), "other" when it is
+ * another install's (or this install's, revoked), undefined when the human has no desktop row
+ * there. Every desktop app registers its row at each start (compose), so the human's first row
+ * is the computer that made them (fixup-w8f-own-devices).
+ */
+export type FirstDesktop = "this" | "other";
+
+/** Read `FirstDesktop` for a human on a store, given this install's own device key (or null). */
+export async function firstDesktopOf(
+  store: { device: Pick<StateStore["device"], "list"> },
+  humanId: string,
+  ownDeviceKey: string | null,
+): Promise<FirstDesktop | undefined> {
+  // The repository lists oldest first (created_at, then id); revoked rows count, so a revoked
+  // first row never hands "first" to a later computer.
+  const [first] = await store.device.list(
+    { owner_human_id: humanId, kind: "desktop" },
+    { limit: 1 },
+  );
+  if (!first) return undefined;
+  return ownDeviceKey !== null && first.public_key === ownDeviceKey && !first.revoked
+    ? "this"
+    : "other";
+}
+
+/**
  * Whether the install made the human it bound (`RuntimeApp.humanMadeHere`): created at this
- * start, named by the install's record, or, with no record, bound on the install's own store.
+ * start, named by the install's record, or, with no record, bound on the install's own default
+ * store; off it, the human's first desktop row on the store decides (`firstDesktop`), and only
+ * when the human has none there does the bind's source.
  */
 export function humanMadeHere(input: {
   identity: Pick<InstallIdentity, "humanId" | "source">;
   recordedHumanId: string | undefined;
   ownStore: boolean;
+  /** Read only without a record and off the install's own default store (`firstDesktopOf`). */
+  firstDesktop?: FirstDesktop | undefined;
 }): boolean {
   if (input.identity.source === "created") return true;
   if (input.recordedHumanId !== undefined) return input.recordedHumanId === input.identity.humanId;
-  // W8e-left-32: an install from before the record, bound from its own settings (config.json's
-  // humanId, which its earlier binds recorded, or its email), made the human on its own store;
-  // a start pointed at the store for this start only (the caller, FORERUNNER_HUMAN) or bound
-  // only by its device row there did not.
-  return input.ownStore || input.identity.source === "config" || input.identity.source === "email";
+  if (input.ownStore) return true;
+  // fixup-w8f-own-devices (review finding 2): an install from before the record on a store of
+  // its own (its own Postgres) whose row is the human's first there made them, however this
+  // start binds (its own device row, config.json, FORERUNNER_HUMAN): before, a bind through its
+  // device row read false and its own rename was refused with a sentence naming an "other
+  // computer" that did not exist. The person's other computer, whose row came later, made
+  // nobody, also when bound by config.json's humanId (which an app start records after a bind
+  // through its device row).
+  if (input.firstDesktop !== undefined) return input.firstDesktop === "this";
+  // W8e-left-32: no desktop row of the human on the store at all (a store no desktop app ran on
+  // as them): bound from the install's own settings (config.json's humanId, which its earlier
+  // binds recorded, or its email) counts as made here; a start pointed at the store for this
+  // start only (the caller, FORERUNNER_HUMAN) does not.
+  return input.identity.source === "config" || input.identity.source === "email";
 }
 
 /** The selectors in precedence order; the first one present decides. */
