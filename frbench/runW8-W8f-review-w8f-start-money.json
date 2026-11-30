@@ -1,0 +1,88 @@
+{
+ "verdict": "fix-needed",
+ "acceptance_walk": "I checked out fix/w8f-start-money (7ada699, detached) in /home/user/Forerunner/.claude/worktrees/wf_639b5613-dc5-5 and ran pnpm install. The area's own commits are f36df9a..7ada699; f36df9a is the w8f-feed-nc head, so its fixup is included.\n\nBench \"review-w8f-start-money\" (--provider bench, ports 49471/3071, --fresh, started from my worktree). Screenshots are in /tmp/frbench/review-w8f-start-money/steps/.\n\n1. Project \"Garden club\" with two ready coder tasks. I set the monthly cap to CHF 1.60 with budget.set, the same command Settings sends.\n   - GET /projects/:id/start-check without a budget returned monthPause \"This month's cap has CHF 1.60 left: the work pauses there until you raise the cap or the month ends.\" with blocked null.\n   - Asked with the project's budget (6,250,000 USD micro), monthPause was null.\n   - In the Start dialog (02-rv-02-start-dialog-cap-lowered.png) the CHF 5.00 budget is prefilled and the dialog says \"That is more than what is left of your monthly cap (CHF 1.60).\" Start is disabled. This is the kind-1 refusal, as specified.\n2. POST /sessions without a budget answered result \"started\" and carried the same monthPause sentence, then I pressed Stop all (POST /kill). The stopped bar shows (03-rv-03-stopped-bar.png). I pressed \"Continue where it stopped\".\n   - The bar ran GET start-check with no budget, which returns the pause sentence, then POST /sessions with no budget.\n   - A session started at once with the CHF 5.00 project budget while CHF 1.60 was left. 04-rv-04-after-continue.png shows \"The coder works on ...\". 05-rv-05-after-continue-later.png shows \"Done: all 2 tasks\".\n   - No word about the month's cap appeared anywhere on screen (blocking 1).\n3. Project \"Quote page\". Settings, Advanced: the \"When work is ready\" row reads \"Wait for my Start (the default), or Start a session by itself when work you make ready on Quote page can run; tasks already ready wait for your Start, and nothing starts in your quiet hours or while sessions are stopped\" (09-rv-09-settings-advanced-when-work-is-ready.png).\n   - I turned the setting on (settings.set, then yes). In the Tasks drawer I used \"Change what it waits for\" and ticked the README task (07-rv-07, 08-rv-08).\n   - The line reads '\"Write the FAQ in faq.md\" now waits for \"Write the README in README.md\". It runs after it is done, at your next Start or in a session that new work you make ready starts.'\n   - Sessions before and after: 0 and 0. Nothing started.\n4. I stopped the bench and removed its home with stop.mjs --clean.\n\nThe held-by-others path (W8e-left-94) needs two homes, so I checked it with the composed two-home and real-daemon cases instead of a two-bench walk. The missed kept start (W8e-left-9) needs a credential reset, which the plain stand-in bench cannot play, so I checked it with a temporary composed probe: I appended a case to start-gate.test.ts locally, ran it, then restored the file with git checkout.\n\nFailing first. I reverted the area's 13 source files to f36df9a locally, kept the new words-only modules, ran the tests, then restored. The worktree is clean at 7ada699.\n- real-daemon -t w8f-start-money: 4 of 6 fail (W8e-left-13, W8e-left-8 kind 2 \"expected undefined\", W8e-left-94 \"expected 2 to be 1\", W8e-left-12 old text). The kind-1 case and W8e-left-11 pass, as the fixer said.\n- two-installs-feed-tail -t W8e-left-94|W8e-left-43: 3 fail (expected 1 to be +0; expected 2 to be 1; the W8e-left-43 refusal).\n- start-gate -t W8e-left-9: fails with \"Ready: 1 task waits for your Start\".\n\nOn the fix, all pass:\n- runtime/commands/cloud-runner named tests: 75/75.\n- The area's UI cases: 13 plus the tasks.test.tsx case.\n- e2e scenario 10: 2/2.\n- Full UI vitest suite: 114 files, 1735 passed.\n- pnpm test: 584 files, 6572 passed, 7 skipped.\n- pnpm lint, pnpm typecheck and docs:check (base claude/nifty-knuth-f9udt0) are clean.\n\nNot run: Playwright (no apps/ui/src file changed in this area), test:integration, test:injection, the live harness. The fixer reports those green.",
+ "blocking": [
+  {
+   "issue": "W8e-left-8 (never cut; session lead's decision (b): \"every start path SAYS before the start that the month's cap will pause the work, with an exact-text test per path\"): the UI's own start that names no budget, the stopped bar's \"Continue where it stopped\", never shows the pause sentence. It starts a session above what is left of the month's cap with no word to the person, which is the original W8e-left-8 problem on a person-facing path.",
+   "where": "apps/ui/src/shell/ShellBars.tsx:72-87 (StoppedBar reads client.startCheck(id) with no budget, ignores check.monthPause, then client.startSession with no budget and ignores started.monthPause); docs/decisions/0118-who-starts-a-session.md amendment table, which lists this path as kind 2 and says it is told before the start",
+   "evidence": "Bench walk: cap set to CHF 1.60 left, project session budget CHF 5.00. GET start-check without a budget returned \"This month's cap has CHF 1.60 left: the work pauses there until you raise the cap or the month ends.\" I pressed Stop all, then \"Continue where it stopped\". A session started at once, and no sentence about the cap appeared (/tmp/frbench/review-w8f-start-money/steps/03-rv-03-stopped-bar.png, 04-rv-04-after-continue.png, 05-rv-05-after-continue-later.png). The fixer lists this exact gap in new_problems[0] (\"the bar unmounts and the sentence is never shown\") instead of fixing it or putting it in not_done with a failing case, as never-cut items require. No UI or real-daemon case covers this path. The user guide paragraph (\"A start that names no budget (for example one sent through the API) still starts, and its answer says ...\") therefore promises the sentence for a path that does not say it.",
+   "expected": "Either the stopped bar says the month's cap sentence before it starts a session (for example, shows each stopped project's monthPause from the start check beside \"Continue where it stopped\", or keeps the bar's error/notice line with the answer's monthPause visible to the person), with a UI case through the fake daemon (monthLeftUsdMicro) and a real-daemon case asserting the exact text. Or, if the fixer judges this out of scope, it goes to not_done with a failing case and the evidence. Fix the ADR table row and the user-guide paragraph to match what the app does."
+  },
+  {
+   "issue": "W8e-left-9's new project line and Next line are not true when shown (design section 5 rule 4, \"True now. Computed when written or shown\"). The words are captured once at the reset and stored in summary_cache. They keep saying \"this month's cap has CHF 2.40 left\" after the person raises the cap, and after the month turns, until some later session of the project starts. The area set out to remove a false sentence after a money refusal, and this one is a new false sentence of the same class.",
+   "where": "packages/runtime/src/session/start-missed.ts:29-41 (startMissedWords freezes leftChf), compose.ts missKeptStart (~5206-5245, noteStartMissed), server.ts:1112-1114 and project-status.ts:463 (shown as the project's line, before Stuck), views.ts:639 (first Next line); dropStartMissed only in startSession (compose.ts ~4301)",
+   "evidence": "Temporary composed probe, a copy of the fixer's W8e-left-9 case on one compose (appended to start-gate.test.ts locally, run, then restored with git checkout). After the reset: line \"Not started at 10:02: this month's cap has CHF 2.40 left\", Next \"Your Start at 10:02 did not run: this month's cap has CHF 2.40 left, less than its CHF 4.00 budget.\", start-check monthLeft chfMicro 2,400,000. Then I raised monthly_cap_usd_micro to 500,000,000. GET start-check now gives monthLeft chfMicro 400,000,000, but GET /projects/:id statusLine and /summary next[0] still say \"this month's cap has CHF 2.40 left\". No test covers raising the cap or the next start clearing the words.",
+   "expected": "The words are computed when shown, or the record is dropped or refreshed when the cap changes or the month turns. For example, store only the time and the budget, and read what is left now: say nothing once the budget fits, and keep the missed fact without a stale figure. Add a composed case that raises the cap (and one that crosses the month) and reads the line and Next through the routes, and a case that the next start clears them. A restart case already exists."
+  }
+ ],
+ "claims_checked": [
+  {
+   "claim": "W8e-left-8: a start that names no budget is told the month's cap pauses it (start-check without a budget, POST /sessions' answer, the phone's plain start row); a named budget is refused",
+   "holds": false,
+   "note": "Holds for the API, start-check and phone plain row. The real-daemon kind-2 case fails at base with \"expected undefined\", and the bench GET and POST return the exact sentence. The kind-1 refusal holds on the bench Start dialog. It does not hold for the UI's own kind-2 path, \"Continue where it stopped\" (blocking 1). The mobile UI case was not built; the reason given (no phone screen sends a plain start; the phone's Start is a session.start plan envelope measured at the project's budget through personStart) checks out in code (apps/ui/src/mobile/store.tsx and compose.ts:3514 personStart)."
+  },
+  {
+   "claim": "W8e-left-23: the phone's plain start runs the start check once (checkStart replaces startRefused + keepStart)",
+   "holds": true,
+   "note": "watcher.ts runStart asks checkStart once and calls keep() on that same answer after kill.resume(). keep() reads frozen() at call time, so the behaviour is the same as before. The remote-watcher.test change is mechanical and keeps its assertions."
+  },
+  {
+   "claim": "W8e-left-94: the start check leaves out and does not price tasks another Forerunner's work holds; held-only gives the held sentence with no Start, and POST /sessions refuses with it; no GitHub call",
+   "holds": true,
+   "note": "Two-home memory cases and the real-daemon case fail at base and pass on the fix. The two-home case asserts writesBy(\"bob\") is unchanged. The fake daemon changed in the same commit, with project.test.tsx UI cases. The W8e-left-43 test change (the second Start is now refused instead of starting a session that runs nothing) follows this item's spec (\"POST /sessions refuses with the same sentence\") and keeps the one-coder-run and no-session assertions, so it is not weakened."
+  },
+  {
+   "claim": "W8e-left-9: a kept start the month's cap refuses at its reset is dropped with one log line, and the project's line and Next say it did not start and why; survives a restart",
+   "holds": false,
+   "note": "The reset path works. The case fails at base (\"Ready: 1 task waits for your Start\") and passes on the fix, including the restart. But the words go stale after the cap is raised (blocking 2). The onGrant money-refusal sibling (compose.ts ~6079) still drops a kept start with no words. There is no real-daemon or fake-daemon case for the new status kind, and no case for the clearing on the next start."
+  },
+  {
+   "claim": "W8e-left-12: Settings' 'When work is ready' row says tasks already ready wait for your Start",
+   "holds": true,
+   "note": "The real-daemon case fails at base on the old text. Bench Settings → Advanced shows the new text. startByItselfDescription is the one source for the daemon and the fake."
+  },
+  {
+   "claim": "W8e-left-10: scenario 10 asserts each person's ask card and yes stay in their own Forerunner, nothing on GitHub",
+   "holds": true,
+   "note": "The appended describe passes (e2e scenario 10, 2/2). The grant is read through credentialPolicy() rather than GET /settings and the billing limits the spec named, but each person's own row is still checked."
+  },
+  {
+   "claim": "W8e-left-11: the start line's figure equals the plan card's with a learned estimate",
+   "holds": true,
+   "note": "The case passes. It compares payload numbers (session.promised estimateUsdMicro against the sum of planTasks), not the visible \"It promised N tasks, about CHF X.\" text. Its \"changed from the plan card's\" branch can never fire because no such sentence exists in packages/runtime/src."
+  },
+  {
+   "claim": "W8e-left-14: failed plan or answer start warnings name the project or task, never the request id or tool",
+   "holds": true,
+   "note": "Unit cases assert the exact text and that the id is absent. The spec's real-daemon GET /inbox case is missing: the start-gate case reads store.message.list."
+  },
+  {
+   "claim": "W8e-left-13: with 'Start a session by itself' on, a dependency change promises no start for an already-ready task and names what does start",
+   "holds": true,
+   "note": "The commands and real-daemon cases fail at base. On the bench, the line shows and no session starts. The long-name fallback line is 118 characters, over the 100-character rule."
+  },
+  {
+   "claim": "Below-the-cut items W8e-left-15..22 are in not_done with a reason",
+   "holds": true,
+   "note": "All eight are listed as below the cut line and not reached, each with its place in the code. The cut line allows this."
+  },
+  {
+   "claim": "Validation: pnpm check, UI vitest suite, e2e green",
+   "holds": true,
+   "note": "Rerun here: pnpm test 6572 passed; UI suite 1735 passed; lint, typecheck and docs:check clean; e2e scenario 10 green."
+  }
+ ],
+ "non_blocking": [
+  "Validation rule 3: commit 1bc709f changes what GET /projects/:id (statusLine kind 'missed') and GET /projects/:id/summary (next[0]) return. It adds neither a real-daemon.test.ts case through the UI's client nor a fake-daemon mirror; only the composed start-gate case reads them, through w.get.",
+  "Rule 8 sibling: the onGrant money refusal (compose.ts ~6079-6089, 'credential back') still drops a kept start with no project words. The missed line also says what went wrong but not what to do (section 5 rule 8; no Settings link, action null). It also takes priority over Stuck and other lines for as long as it is stored.",
+  "W8e-left-14: the spec asked for a real-daemon GET /inbox case; the tests read the store instead. The late-answer warning quotes the full task title without shortTitle. Both warnings stay three sentences, e.g. 'The plan you approved for X could not be started: That is more than ... Give the session less, or raise the cap in Settings. Start the agent by hand; ...'. There is a doc typo 'the the' in late-approval.ts warnStartFailed.",
+  "W8e-left-13 words: the fallback in afterDependenciesLine with the hands-off clause, 'It runs after the tasks it waits for are done, at your next Start or in a session that new work you make ready starts.', is 118 characters. That breaks the function's own 100-character rule and section 5 rule 1, and it appears whenever the named line is too long. 'in a session that new work you make ready starts' is hard to read at a glance. The fake daemon still says 'It runs at your next Start.' for a task newly runnable with hands-off on, where the daemon keeps the prepared session line.",
+  "'Your session did not go on at 10:02: this month's cap has CHF 2.40 left, less than its CHF 4.00 budget.' is 103 characters.",
+  "W8e-left-11 case: it asserts numbers, not the visible start line. The 'or says it changed' branch tests a sentence the code never produces.",
+  "W8e-left-8: the ADR 0118 amendment lists each path by file, without the line numbers the item asked for.",
+  "Fake daemon POST /sessions computes monthPause from FAKE_SESSION_CAP_USD_MICRO, not the project's session budget, so it differs from the daemon for a project with its own budget.",
+  "No bench BEFORE screenshots (the fixer says so). The bench walk covered no held-by-others two-home path; the composed two-home cases cover it.",
+  "The kind-1 Start dialog shows the shorter inline 'That is more than what is left of your monthly cap (CHF 1.60).' without 'Give the session less, or raise the cap in Settings.' This was already so before the area.",
+  "Live check for the session lead (F-W8-2): (a) with the cap below the project budget, press Stop all then 'Continue where it stopped' and see whether any cap sentence shows (it does not today); (b) keep a 'Start at HH:MM' start, lower the cap, wait for the reset, read the project line, then raise the cap and read the line again (it still shows the old figure today)."
+ ]
+}
