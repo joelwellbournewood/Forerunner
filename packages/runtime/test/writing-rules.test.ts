@@ -1096,7 +1096,10 @@ function possessiveAfterQuote(line: string): boolean {
     /"\$\{[^}]+\}"['\u2019]s\b/,
     /\\"\$\{[^}]+\}\\"['\u2019]s\b/,
     /\u201c\$\{[^}]+\}\u201d['\u2019]s\b/,
-    /\$\{quoted(?:Title)?\((?:(?!\$\{).)*\)\}['\u2019]s\b/,
+    // fixup-w8-journey: also `q` (daemon/request-words.ts) and `quote` (@forerunner/commands'
+    // shared.ts), which add the quotation marks; session/task-context.ts' own `quote` adds none,
+    // so a line there would be a false find to look at, never a miss.
+    /\$\{(?:quoted(?:Title)?|q|quote)\((?:(?!\$\{).)*\)\}['\u2019]s\b/,
     /\$\{JSON\.stringify\((?:(?!\$\{).)*\)\}['\u2019]s\b/,
     /\+\s*'"\\?'s\b/,
   ].some((re) => re.test(line));
@@ -1116,6 +1119,10 @@ describe("w8-journey, wave 8: the possessive sweep catches every form (L4i-left-
       `\`\u201c${d}{title}\u201d\u2019s card\``,
       `\`"${d}{title}"\u2019s card\``,
       `'the project "' + name + '"\\'s'`,
+      // fixup-w8-journey (review of w8-journey): the two other helpers that add the quotation
+      // marks, request-words.ts' `q` and @forerunner/commands' `quote`.
+      `\`${d}{q(t.title)}'s review\``,
+      `\`${d}{quote(project.name, 40)}'s status\``,
     ];
     for (const line of caught) expect(possessiveAfterQuote(line), line).toBe(true);
     const plain = [
