@@ -11058,3 +11058,27 @@ The critic's monthly check: `calibrate()` (packages/critic) now hands its signal
 review context, so Stop now ends the review in flight; packages/runtime/test/
 calibration-stop-route.test.ts drives the stop through POST /sessions/:id/stop, reads GET /sessions
 and composes again.
+
+## The other person's work never costs you twice (w8f-feed-nc, 2026-11-30)
+
+- **The same work waiting for Merge** (W8e-left-6). A Waiting for Merge line still holds no
+  files (D-W8-38), but a ready task whose every file is in another Forerunner's fresh waiting
+  line under the same title is that work: the runner leaves it before its claim
+  (`sameWorkWaiting`, `loop/status-read.ts`), with one session-log line, and Next says
+  '"X" waits for bob's pull request #7, which does the same work.' A task that only shares
+  files goes on with the heads-up, as before.
+- **Files only the other's open pull request has** (W8e-left-43). Before its claim, a task
+  whose failed try's open findings (or its kept reason) name files a fresh waiting line of
+  another Forerunner has waits for that pull request (`needsOthersFiles`): one paid try at most.
+  The wait is kept in the task's reason (`needsFilesReason`, read back by `needsFilesOf`), so it
+  survives a restart; Next says '"X" waits for ada's pull request #5 to be merged.' When the
+  reader sees the pull request merged (its waiting line dropped), the task is ready again.
+- `daemon/held-by-others.ts` `heldByOthersWhy` gives why each held task waits (working,
+  same_work, needs_files, with the pull request's number); `heldByOthers` (the login only) is
+  derived from it, so the Start dialog's count and Next agree. Next and the Ready line
+  (`project-status.ts`) name the pull request; the skips' reasons `same_work_waiting` and
+  `waits_for_pull_request` are person lines (`event-audience.ts` `LEFT_TO_OTHERS_REASONS`).
+- **Which announcement keeps the work** (W8e-left-5, ADR 0122 amended): `announceFirst` dates
+  each covering Working on now line by the first revision of its comment that carried it
+  (`GitHost.listIssueCommentEdits`, GitHub's own stamps; `AnnouncedWork.commentId`), never by
+  the comment's last edit or a time the writer wrote. The same-second tie rule stays.

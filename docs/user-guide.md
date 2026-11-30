@@ -1972,6 +1972,22 @@ other person's Forerunner works on now reads "waits while ada's Forerunner works
 Next, and the project's Ready line does not count it, since your Start leaves it to them while
 their line is fresh.
 
+### Working together: nothing is paid for twice (2026-11-30)
+
+- When the other person's pull request already does the same task (the same title and files)
+  and waits for their Merge, your Forerunner leaves your copy of the task alone. Next says, for
+  example, "Write the about page in about.md" waits for bob's pull request #7, which does the
+  same work.
+- When a task of yours fails once because it needs files that are only in the other person's
+  open pull request, it waits for that pull request instead of trying again: Next says, for
+  example, "Show a random quote on every load in script.js" waits for ada's pull request #5 to
+  be merged. Once it is merged, the task is ready again.
+- When you both announce the same file within moments, the announcement GitHub recorded first
+  keeps the work; the other stops before any work and its log says so.
+- When GitHub refused your push and you get your access back, Try again and your next Start push
+  the work already done (brought up to date with what was merged meanwhile) without paying for it
+  again. If the two conflict, you get the conflict card instead.
+
 ## Where things live
 
 Configuration, the vault, memory and data stay in your user profile (`fr dirs` prints the
