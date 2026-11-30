@@ -901,7 +901,7 @@ async function main() {
     const asCard = adaInbox.cards.filter((c) => c.includes("works on")).length;
     result.steps.push({
       n: 15,
-      screens: await screens(two, "15-ada-told", { ada: "/updates" }),
+      screens: await screens(two, "15-ada-told", { ada: "/inbox" }),
     });
 
     const runsOf = async (name) =>

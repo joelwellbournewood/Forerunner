@@ -178,7 +178,7 @@ const STEPS = [
       },
       {
         id: "status-sent-once",
-        name: "with GitHub back, Bob's status comment says his offline task, and he still has one comment",
+        name: "with GitHub back, what waited is sent once: one edit of Bob's one status comment",
       },
     ],
   },
@@ -228,9 +228,8 @@ function privateOnGithub(text) {
   const found = [];
   if (/\b(CHF|USD|EUR)\s?\d|[$€]\s?\d/i.test(t)) found.push("a money figure");
   const emails = (t.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) ?? []).filter(
-    // A login's noreply address on GitHub, or on the stand-in (its merge commits on the website).
-    (e) =>
-      !/@users\.noreply\.(github\.com|fake-git-host)$/i.test(e) && e !== "forerunner@localhost",
+    // A login's noreply address (GitHub's, or the stand-in's for its merges on the website).
+    (e) => !/@users\.noreply\./i.test(e) && e !== "forerunner@localhost",
   );
   if (emails.length) found.push("an email address");
   if (/(^|[\s(])@[A-Za-z0-9-]{1,39}\b/.test(t)) found.push("an @mention");
