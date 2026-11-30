@@ -24757,7 +24757,7 @@ describe("l4-chat-depth, run L4", () => {
       );
       const yes = await a.chat(project.id, "yes");
       expect(yes.reply).toMatch(
-        /^(?:Started a session on Garden club|A session on Garden club starts after the one running now) \(up to CHF 1\.00\)\.$/,
+        /^(?:Started a session on Garden club|A session of Garden club starts after the one running now) \(up to CHF 1\.00\)\.$/,
       );
       const rows = await a.client.changes({ projectId: project.id, limit: 5 });
       expect(rows.map((r) => r.sentence).join("\n")).toContain("(up to CHF 1.00)");

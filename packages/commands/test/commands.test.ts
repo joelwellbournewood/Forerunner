@@ -1841,3 +1841,31 @@ describe("l4-chat-depth, run L4: chat_ask_above keeps its value and its meaning 
     await w.store.close();
   });
 });
+
+describe("w8-start-money, wave 8: the start sentences say 'A session of X' (L4i-left-35)", () => {
+  it("a start that waits behind the running session or for the end of quiet hours says 'A session of PharmaWatch ...'", async () => {
+    const w = await world();
+    const said: string[] = [];
+    for (const outcome of ["queued", "deferred"] as const) {
+      w.ports.startSession = async (req) => {
+        w.ports.starts.push(req);
+        return { sessionId: undefined, startId: `start-${outcome}`, outcome };
+      };
+      const asked = await w.executor.execute({
+        name: "session.start",
+        params: { budgetChf: 1 },
+        ctx: w.ctx(),
+      });
+      const r = await w.executor.confirmByText((asked as { pendingId: string }).pendingId, "yes", {
+        kind: "human",
+        id: w.human.id,
+      });
+      said.push(String((r as { sentence?: string }).sentence));
+    }
+    expect(said).toEqual([
+      "A session of PharmaWatch starts after the one running now (up to CHF 1.00).",
+      "A session of PharmaWatch starts when your quiet hours end (up to CHF 1.00).",
+    ]);
+    await w.store.close();
+  });
+});

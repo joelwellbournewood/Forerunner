@@ -251,7 +251,7 @@ describe("steering by chat (design §3.9)", () => {
     );
     const yes = await say("yes");
     expect(yes.reply).toMatch(
-      /^(?:Started a session on Quote page|A session on Quote page starts after the one running now) \(up to CHF [\d.]+\)\.$/,
+      /^(?:Started a session on Quote page|A session of Quote page starts after the one running now) \(up to CHF [\d.]+\)\.$/,
     );
     expect(yes.reply).not.toContain("Undo.");
   });
