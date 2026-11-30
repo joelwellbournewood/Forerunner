@@ -1863,6 +1863,19 @@ Settings → **Your agent**: type a new name (one line, up to 60 characters) and
 app, notifications, the agent's commits and its email signature use it at once, the phone within
 30 seconds; its projects, sessions and memory stay with it.
 
+### Every Start says the same (2026-11-30)
+
+A start you ask for is checked the same way wherever you press it: the Start dialog, chat, your
+phone, Approve and start on a plan card and Continue on a budget card. A start above what is
+left of your monthly cap, with nothing to run, or while your session already waits to go on
+starts nothing and says why in the Start dialog's words; on your phone the row reads "not done
+on your PC" with that sentence, and Stop all stays on if it was on. A plan card or budget card
+whose start was refused says so on its answered line ("no session started. That is more than
+what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in
+Settings."). A start nobody pressed at that moment (a project that starts by itself, a Start
+kept for a reset) never starts above what is left of your monthly cap; its work waits for your
+next Start.
+
 ### Names, money and words you can rely on (2026-11-30)
 
 - A name you give your agent stays, whatever it is ("Alice" and "Agent" too): saving your own

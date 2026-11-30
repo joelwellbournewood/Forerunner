@@ -237,7 +237,19 @@ export interface RemoteCommandDeps {
    * anything moves (the Claude credential its work needs was refused: the Start dialog's
    * sentence), or null. Asked before the start lifts Stop all, so a refused start lifts nothing.
    */
-  startRefused?: (projectId: string) => Promise<string | null>;
+  startRefused?: (
+    projectId: string,
+    opts?: { budgetUsdMicro?: number | undefined },
+  ) => Promise<string | null>;
+  /**
+   * w8-start-money (L4i-left-1): "Start at 15:40": when the Claude credential the work needs
+   * rests and nothing is kept for the project, the phone's start is kept for the reset as the
+   * Start dialog's is; its sentence, or null (the start goes ahead now).
+   */
+  keepStart?: (
+    projectId: string,
+    opts?: { budgetUsdMicro?: number | undefined },
+  ) => Promise<string | null>;
   /** The command registry in the loop: plans, pauses and the answers to pending cards. */
   commands: Pick<CommandLoop, "compose" | "confirm" | "cancel" | "pending" | "activeProject">;
   /** One conversation turn for `kind: "chat"`; null when no model credential is configured. */
@@ -784,12 +796,19 @@ export class RemoteCommandWatcher {
         `forbidden: agent ${params.agentId} is not this PC's agent`,
       );
     }
-    // l4-starts-carried (fixup): a start refused in words (a refused Claude credential) fails the
-    // row with that sentence and lifts nothing.
-    const refused = params.projectId ? await this.deps.startRefused?.(params.projectId) : null;
+    // l4-starts-carried (fixup), w8-start-money (L4i-left-1): a start the one start check refuses
+    // (a refused Claude credential, a budget above what is left of the month's cap, nothing to
+    // run, the project's session already waiting to go on) fails the row with the sentence the
+    // Start dialog says, and lifts nothing.
+    const budget = params.budgetUsdMicro ? { budgetUsdMicro: params.budgetUsdMicro } : {};
+    const refused = params.projectId
+      ? await this.deps.startRefused?.(params.projectId, budget)
+      : null;
     if (refused) throw new ForerunnerError("validation", refused);
     // A start after a kill lifts the freeze: the human asked for work explicitly.
     this.deps.kill.resume();
+    const kept = params.projectId ? await this.deps.keepStart?.(params.projectId, budget) : null;
+    if (kept) return { ok: true, result: { kind: "start", result: "kept", sentence: kept } };
     const entry = await this.deps.start({
       agentId: this.deps.agentId,
       projectId: params.projectId,

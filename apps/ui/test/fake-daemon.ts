@@ -4153,6 +4153,15 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           ? `${resting.startsAt}.`
           : nothingRunsYetSentence(resting.text),
       );
+    // w8-start-money (L4i-left-1), as the daemon's one start check: a budget above what is left
+    // of the month's cap is refused in words (409).
+    if ((parsed.data.budgetUsdMicro ?? 0) > FAKE_MONTH_LEFT_USD_MICRO)
+      return errorBody(
+        c,
+        409,
+        "validation",
+        `That is more than what is left of your monthly cap (${formatChf(Math.round(FAKE_MONTH_LEFT_USD_MICRO * 0.8))}). Give the session less, or raise the cap in Settings.`,
+      );
     const at = resting?.startable ? fakeResetAt(resting.text) : null;
     if (parsed.data.projectId && resting && at) {
       const project = state.projects.find((p) => p.id === parsed.data.projectId);

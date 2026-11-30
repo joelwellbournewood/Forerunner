@@ -3456,3 +3456,15 @@ the session spent nothing on (design section 5 rule 5; before, the row of a task
 on the access hold read "CHF 0.00" beside a summary that names no money). The running task's
 figure appears with its first booked call. Test: `test/sessions-tab.test.tsx` "w8-carried-tail,
 wave 8".
+
+## w8-start-money (wave 8, sub-run W8e, 2026-11-30): the phone row says a refused start
+
+- The phone's Remote screen (`mobile/screens/RemoteScreen.tsx`) shows a change the PC refused as
+  "not done on your PC" with the PC's sentence under it (`m-result-refused`, `refusalOf` reads
+  the row's `error`): a Start the one start check refuses (L4i-left-1, ADR 0118 amendment of
+  2026-11-30) reads "That is more than what is left of your monthly cap (CHF 1.60). Give the
+  session less, or raise the cap in Settings." and offers no Undo. The fake state service's
+  simulated PC refuses a session start in the daemon's words with `pcRefusesStart`
+  (`apps/ui/test/fake-state-service.ts`); test `apps/ui/test/mobile-remote.test.tsx`
+  "w8-start-money, wave 8". The fake daemon's `POST /sessions` refuses a budget above
+  `FAKE_MONTH_LEFT_USD_MICRO` with the daemon's 409 sentence.

@@ -10904,3 +10904,34 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   record-014 to -017 stay flagged; new cases record-018, record-019 (the colon) and record-020
   (the full stop) are flagged, and the benign controls record-109 (status comment), web-041 and
   email-020 stay clean. Tests: `test/w8-carried-tail.test.ts` and `pnpm test:injection`.
+
+## w8-start-money (wave 8, sub-run W8e, 2026-11-30): one start check, one price
+
+- **The one start check** (L4i-left-1, D-W8-21; [ADR 0118](../decisions/0118-who-starts-a-session.md)
+  amendment of 2026-11-30): `daemon/start-gate.ts` (`createStartGate`, `RuntimeApp.startGate`)
+  holds the refusals every start the person pressed passes, in `POST /sessions`' order:
+  `prelude` (the limit wake, Continue's rest "That session used its whole budget: start a new
+  one to go on.", the removed project), `refusals` (the refused credential unless
+  `yesForOther`, one wait per project, a budget above what is left of the month's cap, nothing
+  to run through `blocked`, the Start dialog's blocker reading), `keep` ("Start at 15:40") and
+  `moneyRefusal` (the removed project and the month's cap, silent, for the starts nobody
+  pressed, measured at the start's budget or else the project's session budget; one log line
+  "a start nobody pressed did not start"). Callers: `POST /sessions` (`prelude`, its Use API key
+  branch, `refusals`, `keep`), chat's `CommandPorts.startBlocked` (`check`, then `blocked` for
+  Stop all and no model), the phone's `RemoteCommandWatcher.runStart` (`startRefused` asks
+  `refusalOf` with `evenStopped` before Stop all is lifted; `keepStart` keeps it for the reset),
+  `personStart` in `compose.ts` for Approve and start (`IntakeService`'s `start`) and Continue on
+  a budget card (`syncBudgetStops`' `start`): a refusal throws with `details.startRefused`, and
+  `startForPerson` (`session/resume-work.ts`) records `start: "refused"` with `start_refused` on
+  the card, which `request-words.ts` `startWords` says ("no session started. That is more
+  than ..."). `quietStart` (prepared work, the plan-approval sync), the hands-off sweep, a kept
+  start firing at the reset (dropped with `dropKeptStart`) and the resume after a credential
+  came back ask `moneyRefusal`; `startSession` asks it for every start whose `by` is not
+  `person` (a schedule, a continuation, a late answer). `rt.startCheck` and `refusedStart` read
+  one composed check (`startCheckNow`, with the critic's review call). A person's start that
+  names no budget is not refused for the month's cap (the model calls' cap pauses its work,
+  ADR 0112). Tests: `test/start-gate.test.ts` (the phone, POST /sessions and chat above the
+  month's cap, with nothing to run and while the session waits; the phone's kept start across
+  a restart; a kept start firing and a hands-off start above the cap; Continue on a budget card),
+  `apps/ui/test/real-daemon.test.ts` "w8-start-money, wave 8" (POST /sessions and the phone row;
+  Approve and start), `apps/ui/test/mobile-remote.test.tsx` (the phone row's refusal line).

@@ -33518,3 +33518,103 @@ describe("w8-carried-tail, wave 8: your agent keeps the name you gave it (W8d-le
     }
   });
 });
+
+describe("w8-start-money, wave 8: the one start check (L4i-left-1)", () => {
+  // L4i-left-1 (money): the phone's start went straight to the scheduler and skipped POST
+  // /sessions' refusals. Now both ask the one start check, and a start without a budget is
+  // measured at the project's session budget (the one it would run with).
+  it("POST /sessions above the month's cap and the phone's start with the same budget refuse in one sentence; nothing runs", async () => {
+    const { rt, client } = await composeWithRolePlayer(
+      {},
+      {
+        remote: { enabled: true, pollMs: 3_600_000, heartbeatMs: 3_600_000, deviceName: "J's PC" },
+      },
+    );
+    try {
+      const agentId = rt.agent.id;
+      const project = await client.createProject({ name: "Capped", goal: "Stay in the cap" });
+      await client.createTask(project.id, {
+        title: "Write the note",
+        outcome: "the note is written",
+        acceptanceCriteria: [],
+        riskTier: 0,
+        priority: "medium",
+        status: "ready",
+        budgetUsdMicro: 0,
+      });
+      await rt.store.human.patch(rt.human.id, { monthly_cap_usd_micro: 2_000_000 } as never);
+      const said =
+        "That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.";
+      const refusal = (p: Promise<unknown>) =>
+        p.then(
+          () => null,
+          (e: unknown) => (e instanceof ApiError ? e.message : String(e)),
+        );
+      expect(
+        await refusal(
+          client.startSession({
+            agentId,
+            projectId: project.id,
+            trigger: "manual",
+            budgetUsdMicro: 5_000_000,
+          }),
+        ),
+      ).toBe(said);
+      const phone = await rt.store.device.register({
+        owner_human_id: rt.human.id,
+        name: "J's phone",
+        platform: "android",
+        public_key: ["pk-", "R".repeat(40)].join(""), // not-a-secret
+        kind: "phone",
+      });
+      const row = await rt.store.remoteCommand.enqueue({
+        device_id: phone.id,
+        target: "pc",
+        command: "start",
+        params: { projectId: project.id, budgetUsdMicro: 5_000_000 } as never,
+      });
+      await rt.remote.watcher?.drain();
+      const done = await rt.store.remoteCommand.mustGet(row.id);
+      expect(done.status).toBe("failed");
+      expect((done.result as { error?: string }).error).toBe(said);
+      expect(await client.sessions({ projectId: project.id })).toEqual([]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  });
+
+  it("Approve and start above the month's cap writes the tasks and starts nothing; the plan card's answered line says why in the start check's words", async () => {
+    const { rt, client } = await composeWithRolePlayer({});
+    try {
+      await rt.store.human.patch(rt.human.id, { monthly_cap_usd_micro: 2_000_000 } as never);
+      const brief = "A page that shows a random quote";
+      const project = await client.createProject({
+        name: "Capped quote",
+        goal: goalFromBrief(brief),
+        brief,
+        intake: true,
+      });
+      await rt.intake.inFlight(project.id);
+      const me = await client.me();
+      const card = (await client.inbox(me.id)).requests.find(
+        (r) => r.projectId === project.id && r.status === "open",
+      );
+      if (!card) throw new Error("no plan card");
+      await client.answerRequest(card.id, { version: card.version, answer: "Approve and start" });
+      const after = (await client.inbox(me.id)).requests.find((r) => r.id === card.id);
+      expect(after?.outcome).toBe(
+        "Plan approved: 2 tasks written; no session started. That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.",
+      );
+      expect((await client.tasks(project.id)).map((t) => t.status)).toEqual(["ready", "ready"]);
+      // The planning call has a session row of its own; no work session started.
+      const work = (await rt.store.session.forProject(project.id)).filter(
+        (x) => !isIntakeSession(x),
+      );
+      expect(work).toEqual([]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  });
+});

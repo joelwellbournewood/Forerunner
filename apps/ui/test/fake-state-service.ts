@@ -55,6 +55,12 @@ export interface FakeStateOptions {
   uploadMaxBytes?: number;
   /** The simulated PC has no voice (no STT/TTS pair): voice turns fail with `unavailable`. */
   voiceUnavailable?: boolean;
+  /**
+   * w8-start-money (L4i-left-1): the simulated PC refuses a session start in the daemon's words
+   * (its one start check: a budget above what is left of the month's cap, nothing to run, the
+   * project's session already waiting): the row fails with this sentence and nothing starts.
+   */
+  pcRefusesStart?: string | null;
 }
 
 /** A failure the simulated PC reports as a failed command. */
@@ -698,6 +704,8 @@ export function createFakeStateService(options: FakeStateOptions = {}) {
           for (const p of state.projects) p.active = p.id === projectId;
         }
         if (step.name === "session.start") {
+          // As the PC's one start check: a refused start fails the row with its sentence.
+          if (options.pcRefusesStart) throw new FakePcError("validation", options.pcRefusesStart);
           const pid = typeof step.params.project === "string" ? step.params.project : projectId;
           const budgetChf = typeof step.params.budgetChf === "number" ? step.params.budgetChf : 5;
           const session = sessionFor(
@@ -735,6 +743,9 @@ export function createFakeStateService(options: FakeStateOptions = {}) {
       }
       return { executed, sessionId, changeLogId: nextId("change"), undoOf: params.undoOf ?? null };
     }
+    // A plain start (the approvals web's shape) passes the same check on the PC.
+    if (row.command === "start" && options.pcRefusesStart)
+      throw new FakePcError("validation", options.pcRefusesStart);
     if (row.command === "kill" || row.command === "stop") {
       for (const s of state.sessions) {
         if (s.status === "running") {

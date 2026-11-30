@@ -416,7 +416,13 @@ export function answerWords(answer: unknown): string | null {
  * person's own start (Approve and start, Continue) and the cards answered before run C, the
  * start's outcome ("a session started").
  */
-function startWords(start: unknown, by?: unknown): string | null {
+function startWords(start: unknown, by?: unknown, refused?: unknown): string | null {
+  // w8-start-money (L4i-left-1): the person's start the one start check refused, in its words
+  // (a budget above what is left of the month's cap, a refused Claude credential, one wait).
+  if (start === "refused")
+    return typeof refused === "string" && refused.trim()
+      ? `no session started. ${refused.trim().replace(/\.$/, "")}`
+      : "no session started";
   if (isPreparedOutcome(start) || by === "hands_off") return preparedClause(start, by);
   if (start === "started") return "a session started";
   if (start === "queued") return "it runs after the current session";
@@ -515,7 +521,7 @@ function afterDoneWords(
 ): string | null {
   const handsOff = card.start_by === "hands_off";
   if (!isPreparedOutcome(card.start) && !handsOff) return null;
-  const started = startWords(card.start, card.start_by);
+  const started = startWords(card.start, card.start_by, card.start_refused);
   if (!started) return null;
   if (ctx.waiting && ctx.waiting.length === 0) return null;
   if (handsOff) return started.replace(/\bfor it\b/, `for ${subject}`);
@@ -526,7 +532,7 @@ function afterDoneWords(
 
 function retryOutcome(card: JsonObject, ctx: RequestWordsContext, verdict: boolean): string | null {
   const task = q(ctx.taskTitle ?? "the task");
-  const started = startWords(card.start, card.start_by);
+  const started = startWords(card.start, card.start_by, card.start_refused);
   switch (card.outcome) {
     case "revise":
     case "rework":
@@ -624,7 +630,7 @@ function questionsCard(card: JsonObject, ctx: RequestWordsContext): RequestWords
 
 function questionsOutcome(card: JsonObject, ctx: RequestWordsContext): string | null {
   const task = q(ctx.taskTitle ?? str(card.task_title) ?? "the task");
-  const started = startWords(card.start, card.start_by);
+  const started = startWords(card.start, card.start_by, card.start_refused);
   const outcome = str(card.outcome);
   if (outcome === "cancelled") return `${task} was cancelled.`;
   if (outcome === "task_moved_on")
@@ -768,7 +774,7 @@ function workWaitsOnPerson(card: JsonObject): boolean {
 }
 
 function intakeOutcome(card: JsonObject): string | null {
-  const started = startWords(card.start, card.start_by);
+  const started = startWords(card.start, card.start_by, card.start_refused);
   if (card.outcome === "approved") {
     const n = Array.isArray(card.task_ids) ? card.task_ids.length : null;
     // W15-61: one task is "it" ("1 task written; working on it"; live: "working on them").
@@ -1130,7 +1136,7 @@ function cancelPausedExplain(waiting: readonly string[], heldWork?: boolean): st
 
 function budgetOutcome(card: JsonObject, ctx: RequestWordsContext): string | null {
   const task = q(ctx.taskTitle ?? str(card.task_title) ?? "the task");
-  const started = startWords(card.start, card.start_by);
+  const started = startWords(card.start, card.start_by, card.start_refused);
   switch (card.outcome) {
     case "continue": {
       // d1109-oversize-pause (OP-4): Continue on the question at an outer limit adds no money
@@ -1256,7 +1262,7 @@ function cannotRunCard(
 
 function cannotRunOutcome(card: JsonObject, ctx: RequestWordsContext): string | null {
   const task = q(ctx.taskTitle ?? str(card.task_title) ?? "the task");
-  const started = startWords(card.start, card.start_by);
+  const started = startWords(card.start, card.start_by, card.start_refused);
   switch (card.outcome) {
     case "retry":
       // fixup-w8-feed-tail (W8d-left-4, -10): an access hold's kept work is pushed, not run
@@ -1466,7 +1472,7 @@ function mergeLeftOpenOutcome(card: JsonObject): string | null {
   // S-2: the Redo prepared the task; its card says what became of it, and a card answered
   // before run C (no `start`) only that the task is ready again.
   if (card.outcome === "redone") {
-    const next = startWords(card.start, card.start_by);
+    const next = startWords(card.start, card.start_by, card.start_refused);
     return next ? `Redone: the task is ready again; ${next}.` : "Redone: the task is ready again.";
   }
   return null;
@@ -1857,7 +1863,8 @@ function rebaseConflictCard(
 function rebaseConflictOutcome(card: JsonObject, ctx: RequestWordsContext): string | null {
   const task = q(ctx.taskTitle ?? str(card.task_title) ?? "The task");
   const base = str(card.base) ?? "main";
-  const started = startWords(card.start, card.start_by) ?? "the next session runs it";
+  const started =
+    startWords(card.start, card.start_by, card.start_refused) ?? "the next session runs it";
   if (card.outcome === "resolved") return `${task} goes on with your resolution: ${started}.`;
   if (card.outcome === "dropped") return `${task} is done again from ${base}: ${started}.`;
   if (card.outcome === "cancelled") return `${task} was cancelled.`;
