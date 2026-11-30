@@ -34450,3 +34450,81 @@ describe("w8f-start-money, wave 8: the 'When work is ready' row says the tasks r
     }
   });
 });
+
+/**
+ * w8f-start-money, wave 8 (W8e-left-11; W8b-left-27's never-cut line "a start line whose working
+ * estimate differs from the card's either matches it or says it changed"): with a learned
+ * estimate (a first session taught the coder's ratio), the plan card's figure from GET /inbox and
+ * the session's start line ("It promised 2 tasks, about CHF X.") from GET /sessions/:id/events
+ * are one figure; a start line that repriced silently fails here.
+ */
+describe("w8f-start-money, wave 8: the start line's figure is the plan card's (W8e-left-11)", () => {
+  it("learned estimate: Approve and start's promise equals the plan card's tasks, read through GET /inbox and GET /sessions/:id/events", async () => {
+    const { rt, client } = await composeWithRolePlayer({});
+    try {
+      const agentId = rt.agent.id;
+      // A first session teaches the coder's ratio: the estimate is learned from then on.
+      const first = await client.createProject({ name: "Teach", goal: "One page" });
+      await client.createTask(first.id, {
+        title: "Write the header in header.html",
+        outcome: "header.html is written",
+        acceptanceCriteria: ["header.html exists"],
+        riskTier: 0,
+        priority: "medium",
+        status: "ready",
+        budgetUsdMicro: 0,
+      });
+      const taught = await client.startSession({ agentId, projectId: first.id, trigger: "manual" });
+      const taughtId = taught.session?.id ?? "";
+      const end = Date.now() + 60_000;
+      while ((await client.session(taughtId)).status === "running") {
+        if (Date.now() > end) throw new Error("the teaching session did not end in 60 s");
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      await settleSessions(rt);
+      // Learned from the first session's run (its ratio), no longer the registry's default.
+      expect(["learned", "calibrated"]).toContain(
+        rt.estimates.estimate({
+          specialist: "coder",
+          risk_tier: 1,
+          outcome: "a page is written",
+          acceptance_criteria: ["it exists"],
+        }).basis,
+      );
+      const brief = "A page that shows a random quote";
+      const project = await client.createProject({
+        name: "Quote learned",
+        goal: goalFromBrief(brief),
+        brief,
+        intake: true,
+      });
+      await rt.intake.inFlight(project.id);
+      const me = await client.me();
+      const card = (await client.inbox(me.id)).requests.find(
+        (r) => r.projectId === project.id && r.status === "open",
+      );
+      if (!card?.planTasks) throw new Error("no plan card");
+      const cardFigure = card.planTasks.reduce((sum, t) => sum + (t.estimateUsdMicro ?? 0), 0);
+      expect(cardFigure).toBeGreaterThan(0);
+      await client.answerRequest(card.id, { version: card.version, answer: "Approve and start" });
+      await settleSessions(rt);
+      const sessions = (await rt.store.session.forProject(project.id)).filter(
+        (x) => !isIntakeSession(x),
+      );
+      expect(sessions).toHaveLength(1);
+      const events = await client.sessionEvents(sessions[0]?.id ?? "");
+      const promised = events.find((e) => e.type === "session.promised");
+      const promisedFigure = Number(
+        (promised?.payload as { estimateUsdMicro?: unknown } | undefined)?.estimateUsdMicro,
+      );
+      // One figure: the start line says the card's, or says it changed from it.
+      const changed = events.some((e) =>
+        /changed from the plan card's/.test(JSON.stringify(e.payload ?? {})),
+      );
+      if (!changed) expect(promisedFigure).toBe(cardFigure);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});
