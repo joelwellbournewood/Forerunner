@@ -1152,15 +1152,24 @@ function errorBody(c: Context, status: 400 | 401 | 403 | 404 | 409, code: string
 
 /**
  * l4-chat-depth (L4-chat-207), as `task.dependencies` says it: when a ready task runs after a
- * change to what it waits for (the fake runs no session, so the next Start).
+ * change to what it waits for (the fake runs no session, so the next Start). w8f-start-money
+ * (W8e-left-13): with "Start a session by itself" on, a task that could run before the change, or
+ * still waits, runs "at your next Start or in a session that new work you make ready starts".
  */
-function fakeDependenciesNextLine(tasks: readonly TaskView[], task: TaskView): string {
+function fakeDependenciesNextLine(
+  tasks: readonly TaskView[],
+  task: TaskView,
+  handsOff: { byItself: boolean; wasRunnable: boolean } = { byItself: false, wasRunnable: false },
+): string {
   if (task.status !== "ready") return "";
   const deps = task.dependsOn
     .map((id) => tasks.find((t) => t.id === id))
     .filter((t): t is TaskView => !!t);
   const undone = deps.filter((d) => d.status !== "done");
-  if (!undone.length) return " It runs at your next Start.";
+  const when = handsOff.byItself
+    ? "at your next Start or in a session that new work you make ready starts"
+    : "at your next Start";
+  if (!undone.length) return ` It runs ${handsOff.wasRunnable ? when : "at your next Start"}.`;
   const one = undone.length === 1;
   const who =
     undone.length === deps.length
@@ -1168,7 +1177,8 @@ function fakeDependenciesNextLine(tasks: readonly TaskView[], task: TaskView): s
         ? "it is"
         : "they are"
       : `${undone.map((d) => `"${d.title}"`).join(" and ")} ${one ? "is" : "are"}`;
-  return ` It runs after ${who} done, at your next Start.`;
+  const line = `It runs after ${who} done, ${when}.`;
+  return ` ${line.length <= 100 ? line : `It runs after the tasks it waits for are done, ${when}.`}`;
 }
 
 /**
@@ -3804,6 +3814,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     if (!deps.ok) return errorBody(c, 409, "conflict", deps.message);
     if (parsed.data.version !== task.version) return stale(c, task);
     const before = task.dependsOn;
+    // W8e-left-13: whether it could run before the change (the daemon's `wasRunnable`).
+    const wasRunnable = before.every(
+      (id) => (state.tasks.find((t) => t.id === id)?.status ?? "done") === "done",
+    );
     task.dependsOn = deps.ids;
     task.reason = parsed.data.reason ?? parsed.data.note ?? "What it waits for changed by you";
     touch(task);
@@ -3826,7 +3840,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       projectId: task.projectId,
       source: "ui",
       wordsUsed: parsed.data.reason ?? parsed.data.note ?? "Change what it waits for",
-      sentence: `${titles.length ? `"${task.title}" now waits for ${list}.` : `"${task.title}" waits for no other task now.`}${fakeDependenciesNextLine(state.tasks, task)}${noteId ? " Your note goes into its next brief." : ""}`,
+      sentence: `${titles.length ? `"${task.title}" now waits for ${list}.` : `"${task.title}" waits for no other task now.`}${fakeDependenciesNextLine(state.tasks, task, { byItself: state.settingValues[`start_by_itself:${task.projectId}`] === true, wasRunnable })}${noteId ? " Your note goes into its next brief." : ""}`,
       reversible: true,
     });
     return c.json(changeOf(task, entry));

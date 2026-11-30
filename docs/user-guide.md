@@ -2290,3 +2290,8 @@ The Start dialog counts and prices only the work your Forerunner can run: a task
 person's Forerunner works on now (its line on GitHub) is left out, and when it is the only one,
 the dialog says '"Write the about page in about.md" waits while ada's Forerunner works on it.'
 with no Start.
+
+With "Start a session by itself" on, changing what a ready task waits for starts no session for it
+(2026-11-30): its line says "It runs at your next Start or in a session that new work you make
+ready starts." Only work you make ready starts a session by itself; removing the last unfinished
+task it waited for is such work.

@@ -24679,6 +24679,62 @@ describe("l4-chat-depth, run L4", () => {
       await a.rt.close();
     }
   }, 60_000);
+  // w8f-start-money, wave 8 (W8e-left-13; W8b-left-28's answer, L4b-left-9): with "Start a
+  // session by itself" on, a dependency change on a task ready already said "A session started
+  // for it (...)" (the wasRunnable path) while none started; and the line of one that still
+  // waits never named what does start a session (new work the person makes ready).
+  it("w8f-start-money (W8e-left-13): POST /chat and POST /tasks/:id/dependencies with 'Start a session by itself' on: the line promises no start for a task ready already and names what does start", async () => {
+    const a = await open("fr-ui-real-w8f-start-money-13-");
+    try {
+      const project = await a.client.createProject({ name: "Garden club", goal: "A page" });
+      const readme = await a.client.createTask(project.id, {
+        title: "Write the README",
+        outcome: "README.md says what the page is",
+      });
+      const faq = await a.client.createTask(project.id, {
+        title: "Write the FAQ",
+        outcome: "faq.md answers three questions",
+      });
+      const on = await a.client.executeCommands({
+        commands: [
+          {
+            name: "settings.set",
+            params: { key: "start_by_itself", value: true, project: project.id },
+          },
+        ],
+        source: "ui",
+      });
+      expect((await a.client.confirmCommand(on.pendingId ?? "", { answer: "yes" })).status).toBe(
+        "done",
+      );
+      const asked = await a.chat(project.id, "make the FAQ task depend on the README task");
+      expect(asked.pendingConfirmation?.readback).toBe(
+        'Make "Write the FAQ" wait for "Write the README"?',
+      );
+      const yes = await a.chat(project.id, "yes");
+      expect(yes.reply).toBe(
+        '"Write the FAQ" now waits for "Write the README". It runs after it is done, at your next Start or in a session that new work you make ready starts.',
+      );
+      // The README is done (seeded); the drawer's "Change what it waits for", nothing ticked:
+      // the FAQ could run before and still can, so nothing starts and none is promised.
+      await a.rt.store.task.patch(readme.id, { status: "done" });
+      const before = (await a.rt.store.session.forProject(project.id)).length;
+      const now = (await a.client.tasks(project.id)).find((t) => t.id === faq.id);
+      const own = await a.client.setTaskDependencies(faq.id, {
+        version: now?.version ?? 0,
+        dependsOn: [],
+      });
+      expect(own.change?.sentence).toBe(
+        '"Write the FAQ" waits for no other task now. It runs at your next Start or in a session that new work you make ready starts.',
+      );
+      expect(a.rt.scheduler.isActive(a.agentId)).toBe(false);
+      expect(a.rt.scheduler.pendingFor(a.agentId)).toBeUndefined();
+      expect((await a.rt.store.session.forProject(project.id)).length).toBe(before);
+      await settleSessions(a.rt);
+    } finally {
+      await a.rt.close();
+    }
+  }, 60_000);
   // L4-chat-204 (C4L-13): a project closed by Make one project still took new work from the
   // plan route and the Data tab.
   it("POST /projects/:closed/plan and the Data tab's Add and Import on a joined project: 409 with the joined sentence, nothing written", async () => {

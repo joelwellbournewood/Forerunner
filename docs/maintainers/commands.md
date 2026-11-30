@@ -1279,3 +1279,22 @@ words the task is added with ('Added by you'). The draft clause stays.
   `CommandLoop.compose` passes it for the phone's own Start (its plan envelope), which lifts
   Stop all only once `session.start` passed all its refusals (runtime.md "The phone's own Start
   lifts Stop all only once it passed"); chat and voice never pass it.
+
+## w8f-start-money (wave 8, sub-run W8f, 2026-11-30)
+
+- **`task.dependencies` with "Start a session by itself" on** (W8e-left-13; W8b-left-28's answer,
+  L4b-left-9, which w8-journey did not take): `previewWork` answers the hands-off line ("A session
+  started for it (this project starts by itself when work is ready).") for a ready task, but a
+  dependency change that does not make the task newly runnable prepares nothing, so no session
+  starts. `dependenciesNextLine` now says, for a task that could run before the change and still
+  can, "It runs at your next Start or in a session that new work you make ready starts."
+  (before: the false "A session started for it ..."), and `afterDependenciesLine` for one that
+  still waits, "It runs after it is done, at your next Start or in a session that new work you
+  make ready starts." (before: "..., at your next Start.", which never named what does start a
+  session). A change that makes the task runnable is work made ready: `withNextLine` prepares it
+  and the setting's session line stands. The Settings row's description and the yes say the same
+  (`startByItselfDescription`, `startByItselfEffect`). Tests: `test/l4-chat-depth.test.ts`
+  "W8e-left-13" (three cases), apps/ui real-daemon "w8f-start-money (W8e-left-13)" (chat and the
+  drawer), tasks.test.tsx through the fake daemon (`fakeDependenciesNextLine`).
+- The warnings of a plan's or an answer's failed start (runtime, W8e-left-14) name the project or
+  the task, never the request's id.
