@@ -7,9 +7,15 @@
 // fixes; w8-journey ends with none left"). A known check that passes is reported, so its mark
 // goes. `walked: false`: the journey cannot walk the step yet (the feature does not exist);
 // its checks are recorded as not passing with the reason. w8-journey (W8-journey-5, 2026-11-30):
-// no check is known and every step is walked; the steps' checks follow the 16 steps of the
-// area's acceptance, and the money and privacy search (W8-journey-6) runs last over everything
-// the journey wrote to GitHub, commits included.
+// no check is known and every step is walked; the money and privacy search (W8-journey-6) runs
+// last over everything the journey wrote to GitHub, commits included. The checks cover what each
+// step lists below, not every sub-point of the acceptance's 16 steps (fixup-w8-journey, the
+// review): not checked here are step 2's six tasks with a dependency (the stand-in plans five),
+// step 8's dependent branch holding its dependency's unmerged commits, step 9's Working on now
+// lines coming and going with the body rebuilt, step 10's conflict notice on Bob's pull request,
+// step 11's planner leaving the paused task (only Bob's runner is checked) and step 12's flag
+// reaching Ada with no setting changed (the journey edits Ada's own comment, so the flag
+// reaches Bob). Those are in the composed tests of their areas.
 "use strict";
 
 const STEPS = [
