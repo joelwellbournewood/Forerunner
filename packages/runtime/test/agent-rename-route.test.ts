@@ -129,15 +129,22 @@ describe("POST /agents/:id/rename (U-025)", () => {
     expect(agents.find((a) => a.id === agentId)?.name).toBe("Robin");
     const row = await rt.store.agent.mustGet(agentId);
     expect(row).toMatchObject({ name: "Robin", version: 3, author_human: humanId });
+    // w8-carried-tail (W8d-left-15): the caller named the agent "Alice" when it was made, which
+    // is recorded as a choice ('(new) -> "Alice"') so a later start without the name keeps it;
+    // each rename then adds exactly one row.
     const audits = await renameAudits();
-    expect(audits.map((a) => a.input_summary)).toEqual(['"Alice" -> "Bob"', '"Bob" -> "Robin"']);
+    expect(audits.map((a) => a.input_summary)).toEqual([
+      '(new) -> "Alice"',
+      '"Alice" -> "Bob"',
+      '"Bob" -> "Robin"',
+    ]);
     expect(audits.every((a) => a.agent_id === agentId && a.human_id === humanId)).toBe(true);
     // The same name again changes nothing: no write, no audit row.
     const same = await rename(agentId, { name: "Robin" });
     expect(same.status).toBe(200);
     expect(((await same.json()) as Json).name).toBe("Robin");
     expect((await rt.store.agent.mustGet(agentId)).version).toBe(3);
-    expect(await renameAudits()).toHaveLength(2);
+    expect(await renameAudits()).toHaveLength(3);
   });
 
   it("refuses another human's agent with 403 before reading the body, and an unknown one with 404", async () => {
