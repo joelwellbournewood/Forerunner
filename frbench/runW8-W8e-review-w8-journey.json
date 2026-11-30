@@ -1,0 +1,91 @@
+{
+ "verdict": "fix-needed",
+ "acceptance_walk": "I set up a detached worktree at fix/w8-journey (e8f91ee), ran pnpm install --frozen-lockfile and copied the Playwright local config. Then I started two fresh benches on one stand-in GitHub using the stand-in model only:\n- Ada: review-w8-journey, ports 49434/3034, githost 49436, users ada,bob, org team, --env FORERUNNER_BENCH_LONG=Write the guide for members.\n- Bob: review-w8-journey-bob, ports 49435/3035, --githost-shared review-w8-journey --githost-user bob.\n\nI ran node scripts/bench/journeys/two-people.cjs review-w8-journey review-w8-journey-bob. Result: 35/35 passed, known 0, exit 0 (log /tmp/frbench/review-w8-journey-walk.log). This matches the fixer's after-walk.\n\nScreenshots I looked at (in /tmp/frbench/review-w8-journey{,-bob}/steps/):\n- Bob 03-03-work-together-bob.png: the Overview has 'Shared on GitHub with another Forerunner: each keeps its own tasks.' and \"ada's pull requests\" with Open on GitHub and no Merge.\n- Bob 06-06-same-file-bob.png: 'ada's Forerunner announced \"Write the contact page in contact.md\" first; nothing was done here.' Ada 06-06-same-file-ada.png shows she did the task and opened PR #9.\n- Bob 07-07-live-bob.png: the open Overview's On GitHub block lists Ada's FAQ task 54 s after her session, with no reload. Every row has Open on GitHub and none has Merge. The line reads 'Last session (30 Nov 11:57 UTC): did 1 task ...'.\n- Ada 09-11-paused-ada.png: \"Paused before its budget ran out\" for \"Write the guide for members\".\n- Bob 11-13-github-off-bob.png: Docs reads 'Status on GitHub: last updated 11:58; it updates when GitHub answers.'\n- Ada 12-15-ada-told-ada.png: Inbox Updates has 'bob's Forerunner works on \"Team site\" too: its work shows under On GitHub.' once, not as a card. The Continue/Cancel card for the paused task has one-line explanations.\n- Bob 12-14-chat-github-bob.png: chat answers from the record.\n\nThese screens fit design §3.4/§3.8 and the §5 rules: names not ids, CHF only, one place per fact.\n\nI also walked, as a person in Bob's app (scratchpad script tz-walk.cjs):\n- Settings > Advanced > \"Status issue on GitHub\" > Change: the dialog title reads 'Change \"Status issue on GitHub\" for Team site' (18-tz-02-status-dialog.png).\n- The user guide's time zone path: Settings > Open the setup assistant (under Accounts and keys) > Back (one press) > Time zone > Continue. /me.timezone changed from UTC to Asia/Tokyo (20-tz-04-first-step.png). Settings has no Time zone row.\n\nBoth benches were stopped with stop.mjs --clean (no process left; homes removed, steps kept).\n\nTests I ran:\n- Scenario 10 passes on the fix (29 s). It fails with a4669a9's stand-in planner and on claude/nifty-knuth-f9udt0 (e156a1d), both at 10-two-people.scenario.test.ts:213 (\"Create the page skeleton in index.html\" offered again).\n- testenv bench-role-player \"W8c-left-24\" fails with a4669a9's plans.ts and passes on the fix.\n- settings-all \"w8-journey\" fails with a4669a9's SettingsPage ('Change quiet hours') and passes on the fix.\n- writing-rules, bench-role-player and bench-scripts: 3 files, 106 passed.\n- pnpm test:e2e: 14 files, 26 passed, 1 skipped.\n- UI vitest: 114 files, 1707 passed.\n- Playwright local config: 40 passed.\n- pnpm typecheck: ok, including the scenario under apps/ui/tsconfig.json.\n- pnpm lint: 41 warnings, none in this area's files.\n- docs:check (DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0): ok (155). docs:links: ok (216).\n\nAll 8 area commits carry gpgsig headers and the session trailer.",
+ "blocking": [
+  {
+   "issue": "W8-journey-7 is reported as fixed, but scenario 10 asserts only one of the four things its acceptance line names per person (credential policy). Grants, the ask card and Continue are not asserted, and the report has no not_done entry for them.",
+   "where": "tests/e2e/scenarios/10-two-people.scenario.test.ts:338-385",
+   "evidence": "Acceptance line: 'W8-journey-7: a task larger than one session paused at Ada's is not run by Bob's; Bob's task check changes only his own tasks and never Ada's announced work; each person's credential policy, grants, ask card and Continue stay their own (asserted in scenario 10).' The scenario sets Bob's credential_policy and checks that both homes read their own policy. There is no grep hit for 'grant' in the file. No assertion checks that Ada's Continue card for 'Write the guide for members' is only in Ada's Inbox, or that an ask card or grant of one home never shows in the other. The task-check part is covered only structurally: Ada's tasks are absent from Bob's store, and LONG is not among Bob's titles. The report's fixed entry lists W8-journey-7 without these gaps.",
+   "expected": "Either add the per-person assertions through the client to scenario 10:\n- Ada's Inbox holds the paused task's card with Continue, and Bob's Inbox has no card naming \"Write the guide for members\".\n- Bob's credential read-back card (when pending) is in Bob's Inbox only, and Ada's Inbox has no such card.\n- If a grant or ask card can be triggered on the stand-in, check that it stays in its own home.\nOr move the parts that are not asserted (grants, ask card, and the task check beyond the structural check) to not_done with the reason. The report must not claim W8-journey-7 fixed as a whole."
+  }
+ ],
+ "claims_checked": [
+  {
+   "claim": "W8-journey-1: scenario 10 exists, passes through the UI client on two composed homes with a restart of each and GitHub off for Bob, and is red on the BEFORE code",
+   "holds": true,
+   "note": "Passes in 29 s. Red at :213 both with a4669a9's stand-in planner and on e156a1d. The red-before comes from the stand-in planner; no app code changed."
+  },
+  {
+   "claim": "W8-journey-5 / W8c-left-24: two-person bench journey 35/35, known 0, every step walked",
+   "holds": true,
+   "note": "My own walk on two fresh benches: 35/35, exit 0. The stand-in planner case is red on base and green on the fix."
+  },
+  {
+   "claim": "W8-journey-6: search of every PR, issue, comment and commit author/committer for money, emails and @mentions; neither store holds the other's data",
+   "holds": true,
+   "note": "The GitHub search holds in both scenario 10 and the bench. The store part is partial: the bench byte-searches SQLite for ids and Ada's chat line (a meaningful check, with a positive control). Scenario 10's chat check is vacuous, and no credential or budget check exists. Neither home sets a setup email (see non_blocking)."
+  },
+  {
+   "claim": "W8-journey-7: Ada's paused task left to her; each person's credential policy, grants, ask card and Continue their own (scenario 10)",
+   "holds": false,
+   "note": "Only the paused task and credential_policy are asserted. See blocking."
+  },
+  {
+   "claim": "W8b-left-33: the change dialog title keeps the label as written, in quotes",
+   "holds": true,
+   "note": "The UI test fails with base SettingsPage ('Change quiet hours'). On the bench: 'Change \"Status issue on GitHub\" for Team site'. Updated assertions keep their intent."
+  },
+  {
+   "claim": "W8a-left-25: the user guide names the real time zone path",
+   "holds": true,
+   "note": "Walked on the bench: Open the setup assistant > Back > Time zone > Continue; /me.timezone changed."
+  },
+  {
+   "claim": "W8b-left-42: the three quotes of the review-pause line read as reviewPausedWords gives",
+   "holds": true,
+   "note": "The user guide, runtime.md:3360 and the doc comment match budget-pause.ts:470 and budget-pause.test.ts:922. ADR 0112:266 still has the old line (non_blocking)."
+  },
+  {
+   "claim": "W8b-left-36: the user guide tells the person about the old cost field and how to delete it",
+   "holds": true
+  },
+  {
+   "claim": "W8-journey-4: the person docs no longer promise shared-store two-person behaviour; the setup guide quotes the refusal word for word",
+   "holds": true,
+   "note": "The quote matches packages/runtime/src/daemon/identity.ts:35. docs:check passes."
+  },
+  {
+   "claim": "W8a-left-18: README and harness say the cut is API only; the journey asserts only that",
+   "holds": true
+  },
+  {
+   "claim": "L4i-left-66: the possessive sweep catches every quoted-name form",
+   "holds": true,
+   "note": "The listed forms are covered and the sweep finds none in the source. Helper forms ${q(x)}'s and ${quote(x)}'s are not covered (non_blocking)."
+  },
+  {
+   "claim": "W8-journey-2: F.1-F.7 proposed text with evidence in the report",
+   "holds": true,
+   "note": "The polling cadence (60 s shown / 5 min otherwise) matches github-feed.ts:45-47."
+  },
+  {
+   "claim": "Full validation green",
+   "holds": true,
+   "note": "Re-ran e2e, the UI suite, Playwright, typecheck, lint, docs:check and links: all green."
+  }
+ ],
+ "non_blocking": [
+  "Scenario 10's store check is weaker than its comment says. `bob.client.conversation(made.id)` can never contain ADA_CHAT, because Ada wrote it in her private project, so that check is vacuous. Budgets and credentials are not checked, although the comment says 'Neither store holds the other's person, agent, install, budgets or chat'. The bench's SQLite byte search covers ids and chat with a positive control.",
+  "Neither scenario 10 nor the bench gives either person a setup email: composeTwo's setup.emails is unused, and the bench posts only {name}. So the email part of the W8-journey-6 search cannot catch a personal-email leak. W8d's two-installs.test.ts:2509 covers that separately. Passing setup.emails in scenario 10 is cheap.",
+  "privateIn and privateOnGithub accept any address containing '@users.noreply.' (commit e8f91ee). The acceptance allows only the logins' noreply addresses and forerunner@localhost; a check by login would be exact.",
+  "The L4i-left-66 sweep misses quote helpers other than quoted/quotedTitle. request-words.ts:266 `q` and session/task-context.ts:77 `quote` both add quotation marks, so `${q(x)}'s` would pass. There is no current violation.",
+  "docs/decisions/0112-a-budget-stop-is-a-clean-pause.md:266 still quotes the old review-pause line (a sibling of W8b-left-42). A dated amendment would keep it true. runtime.md:3443 is a historical quote and is fine.",
+  "Several acceptance sub-points of the 16 steps are not checks in the bench journey:\n- step 2: 6 tasks with a dependency (the stand-in gave 5)\n- step 8: the dependent branch contains its dependency's unmerged commits\n- step 9: 'Working on now' lines appear and go, and the body is rebuilt\n- step 10: Bob's conflicting PR gets the conflict notice\n- step 11: Bob's planner leaves the paused task (only his runner is checked)\n- step 12: 'flagged to Ada; no setting changed' (the bench edits Ada's own comment, so the flag reaches Bob)\nThe README and checks header now say the checks 'follow the 16 steps of the area's acceptance', which overstates this.",
+  "scripts/bench-scripts.test.ts does not lock the end state. A test that no check is `known` and no step is `walked: false` would stop a known mark from coming back silently.",
+  "The bench journey acts through daemon routes, not clicks, as w8-two-homes designed it; the acceptance says 'through the UI only'. Steps 7 and 8 read the open pages, and every step has screenshots of both apps.",
+  "Scenario 10 has three weak spots:\n- The same-file race is asserted only on the internal `branch` field (validation rule 2); the visible stop line is checked only on the bench.\n- 'his work goes on' with GitHub off is asserted as status !== 'ready'.\n- Bob's first proposeIntake of Ada's own brief is `.catch(() => null)`. Planning fails ('the plan has no task'), so 'offers none of them again' is checked on an empty Inbox; the red-before evidence still holds. This matches the fixer's new_problem 2.",
+  "Neighbouring screens owned by other areas, seen on the bench:\n- 06-06-same-file-bob.png: a session that did nothing shows 'Spent of this session's budget CHF 0.00 of CHF 5.00 (0%)', which conflicts with W8d-left-20's 'names no money on its page'.\n- 07-07-live-bob.png: Next says '\"Add the contact page in contact.md\" waits while ada's Forerunner works on it.' while Ada's task already waits for Merge.\n- 12-15-ada-told-ada.png: Ada got no Updates line for any of Bob's sessions during the walk. The journey checks the per-session line only on Bob's side, and the user guide's step 5 promises it both ways (likely the 5-minute idle poll).",
+  "Confirmed on my walk: the fixer's new_problem 3. Bob's 'Show a random quote on every load in script.js' was tried 4 times and failed, because the files it builds on exist only in Ada's unmerged PRs (05-05-both-plan-bob.png). Worth watching in F-W8-2, since the tries cost money.",
+  "Suggested live_check for the session lead (F-W8-2): walk the user guide's 'How two people work on one repository' steps 1-7 on two PCs. Also check that Ada's Updates get a line after each of Bob's sessions, not only Bob's side."
+ ]
+}
