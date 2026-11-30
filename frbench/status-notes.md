@@ -293,3 +293,9 @@
 21:11 W8f check-in 9: fixup w8f-start-money done 4cb058c (2 blocking + 1 sibling fixed; signed). fix:w8f-own-devices started (dc5-7).
 21:52 W8f check-in 10: fix:w8f-own-devices running, 10 signed commits to ffb92f1 (never-cut -24,-25,-26,-28,-29,-30,-32 + -27,-31,-33). Dashboard v91.
 22:35 W8f check-in 11: fix w8f-own-devices done c5bb2e1 (11 fixed, all 7 never-cut; 3 edge not_done). review running (dc5-8).
+
+## 2026-11-30 23:25 UTC, W8f check-in 12
+- review:w8f-own-devices done: fix-needed, 2 blocking (deleted revoked-device test; own pre-record install refused rename with a false "other computer" sentence). Saved runW8-W8f-review-w8f-own-devices.json. Fixup running in wf_639b5613-dc5-9 (fixup-w8f-own-devices at e293764, 2 commits, signed). dc5-8 removed.
+- Non-blocking to class after the fixup report: NB1 (lapseClaims moves in_review back to ready during a live review: money, never cut), NB2 (W8e-left-26 'so it keeps running' when the other device is dead: false sentence, never cut) -> w8g-never-cut.json if the fixup leaves them. NB3 (agent name/zone from second device) -> session lead (phase G notes). NB4 ('vm','vm' rows) -> W8g leftovers routing.
+- Wall-clock test flake (fails 21:00-23:00 UTC): 10-two-people.scenario.test.ts:690, two-installs-feed-tail.test.ts:1200/:1331. Added as W8f-flake-1 to w8f-journey (phaseE.json problems + triage, do first; backup phaseE.json.bak-flake). The journey fixer reads phaseE.json at start.
+- Usage 50% at 22:36. Disk 9.5 GB free. Dashboard v93.

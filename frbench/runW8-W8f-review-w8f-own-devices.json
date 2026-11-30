@@ -1,0 +1,89 @@
+{
+ "verdict": "fix-needed",
+ "acceptance_walk": "I checked out fix/w8f-own-devices (c5bb2e1) detached and ran pnpm install. The area's own diff is 4cb058c..c5bb2e1, since fix/w8f-start-money is its base. I used the stand-in only (--provider bench), on daemon port 49472 and UI port 3072, with one bench running at a time.\n\n1) Ada's first home (review-w8f-own-devices-ada, --fresh): I typed \"Ada\" in the setup assistant's \"Your name\" field and pressed Continue (/me then read name Ada, agent \"Ada's agent\"). I restarted the home with --env FORERUNNER_BENCH_DELAY_MS=600000, created the project \"Club site\" with the task \"Fix the menu\", and started a session. The coder started the task (task.started 22:36:05.99, task.step 22:36:06.009). I then killed the daemon and its supervisor with SIGKILL (PIDs 18284 and 18291) to simulate a crash.\n\n2) Second home pointed at Ada's store (--fresh, --env FORERUNNER_STATE_URL=sqlite:<Ada home>/data/state.sqlite), steps 01-03:\n- /health stateUrl named Ada's store, refused.code was identity_foreign, and sandbox.reason was \"Not checked.\".\n- The screen showed only the brand \"Forerunner\", the red badge \"not connected to your data\" and the sentence once.\n- There was no picker, nav, Talk, palette, settings or menu toggle (count 0 each). Ctrl+K opened no palette, \"g i\" did not navigate, and going straight to /settings still showed only the sentence.\n- Screenshot: /tmp/frbench/review-w8f-own-devices/steps/01-refused-screen.png. It matches the design: one job, one sentence, nothing that leads back to it.\n\n3) Second home restarted with FORERUNNER_HUMAN=<Ada's id>, steps 04-13:\n- /me read Ada, with its own desktop device row (01a22e9a…, distinct from Ada's 01a22e98…). /devices listed two desktop rows, both named \"vm\" (W8e-left-30).\n- Ada's crashed session was not ended by this home's recovery. The Sessions list, Home (\"Working now · Club site · the coder works on \"Fix the menu\"\") and the run bar all showed it as working.\n- Setup assistant: typing \"Ada Lovelace\" and pressing Continue showed \"This computer uses Forerunner data made on your other computer, so your name is changed there.\" /me still read Ada.\n- Settings > Your name > \"Ada Lovelace\" > Save showed the same sentence in your-name-error, and the name stayed (09-second-your-name.png).\n- Session page > Stop now > confirm showed the red banner \"This session runs on your other computer, not on this one, so it keeps running.\" The status still read Working and the row stayed running (13-second-after-stop.png). POST /pause answered 409 with the same sentence.\n- PUT /projects/:id/settings answered 403 with the three new sentences for intake_budget_usd_micro, members and took_over.\n- POST /sessions with agentId \"no-such-agent\" answered 403: \"That agent is not one of yours, so no session starts for it.\"\n\n4) Ada's first home restarted (W8e-left-34 and W8e-left-26 on its own device):\n- Its recovery ended its own row at endedAt 22:36:06.009 (the last moment it worked, not the 22:39 restart). The session.ended line was at 22:36:06.\n- The Sessions row read \"22:36 · under a minute · Interrupted: Forerunner closed · CHF 0.00\".\n- The Inbox Update \"Your last session was interrupted when Forerunner closed. \"Fix the menu\" is ready again.\" still offered Continue (\"Opens Start with the rest of your last session and the CHF 5.00 left of its budget.\").\n\nBoth benches were stopped with --clean and their homes removed. Copies of the screenshots are in /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/shots/.\n\nValidation on c5bb2e1:\n- DOCS_CHECK_BASE=claude/nifty-knuth-f9udt0 pnpm check: green (587 files, 6582 passed, 7 skipped; docs and secret scan clean).\n- UI vitest: 1762 passed, 2 failed. Both failures are w8f-feed-nc's wall-clock cases in two-installs-feed-tail.test.ts:1200 and :1331 (\"until 01:54\" vs \"until Tue 1 Dec, 01:54\", run at 23:00 UTC), as the fixer reported. They are not this area's.\n- Playwright (local config): 40 passed.\n- pnpm test:e2e: 14 files, 27 passed, 1 skipped (run after midnight Zurich time, so scenario 10's flake did not trigger).\n\nFail-before checks: I reverted the 12 source files to 4cb058c with the tests kept from c5bb2e1.\n- All 15 changed-behaviour real-daemon cases failed: 8 settings keys, setup/profile, cloud-runner Stop, other-computer row, POST /sessions agent, take-over retry, /health store, refused /health. The two that pass at base (the shared_with case and the third, own-desktop recovery case) assert behaviour that was already right.\n- remote-presence, lapsed-claims-start, interrupted-end-time and settings-route all failed on behaviour.\n- device-per-install and the W8e-left-32 compose cases failed only on the new API (sessionDeviceId is not a function).\n- Restored with git checkout HEAD -- . The worktree is clean.",
+ "blocking": [
+  {
+   "issue": "A test was weakened with no design reason: the remote-presence case that proved a revoked desktop row is never adopted again was deleted, and nothing else covers that behaviour.",
+   "where": "packages/runtime/test/remote-presence.test.ts:61-92 (code it covered: packages/runtime/src/remote/presence.ts:81)",
+   "evidence": "At 4cb058c the case adopted `existing` through the identity file, revoked it (`await store.device.revoke(existing.id, …)`), registered again and asserted `expect(fresh.id).not.toBe(existing.id); expect(fresh.revoked).toBe(false)`. Commit 331e546 removed the revoke step and `expect(fresh.revoked).toBe(false)` and now asserts that the identity-file row is reused (`expect(fresh.id).toBe(byName.id)`). The guard still exists (`existing && !existing.revoked && existing.owner_human_id === humanId`). No other test of registerDesktopDevice revokes a row: the grep finds only remote-presence and device-per-install, and neither revokes. W8e-left-30's design reason (no adoption by name) covers the changed `toBe(existing.id)` line. It does not cover dropping the revoked-row case. A revoked desktop row coming back on that install's next start is a security regression that no test would now catch.",
+   "expected": "Keep the revoked case in the new shape. After `byName` is registered and named by the identity file, revoke it, call registerDesktopDevice again, and assert a fresh row (id differs from byName, revoked false) that the identity file now names."
+  },
+  {
+   "issue": "W8e-left-32 (never cut): the install the item is about now binds its own human, but it cannot rename that human. It reads a false refusal that names an \"other computer\" that does not exist. This consequence is not in not_done.",
+   "where": "packages/runtime/src/daemon/identity.ts:113-124 (humanMadeHere), packages/runtime/src/daemon/compose.ts:1829",
+   "evidence": "Reviewer probe (temporary test, since removed). One home made Ada on its own non-default store (a second sqlite file standing in for its own Postgres, remote enabled). I removed install-human.json and composed again with no selector, so it was bound only through its own device row (ranHereAs). Result: identity source 'only', bound true, humanMadeHere false. POST /setup/profile {name:'Ada Lovelace'} then answered 403 {\"code\":\"tool_not_allowed\",\"message\":\"This computer uses Forerunner data made on your other computer, so your name is changed there.\"} on the person's only computer. The code does this on purpose: humanMadeHere returns `ownStore || source==='config' || source==='email'`, and the comment says a device-row bind 'did not' make the human. No install record is written for that bind, so the refusal repeats on every start. The fixer's not_done covers the opposite limit (a config.json-bound second device may rename) and the no-evidence refusal, not this one. The compose-identity W8e-left-32 device-row case asserts the bind but not humanMadeHere or the rename.",
+   "expected": "Pick one. (a) Count a bind through the install's own device row on its own store as made here, or record it, so the person's own install renames itself. Add a compose-identity case that asserts setupProfile succeeds after that bind. (b) If it must stay refused because a pre-record second device cannot be told apart, put that judgment and the proof case in not_done for the session lead (as the spec requires for a never-cut line judged wrong), and do not show a sentence asserting an 'other computer' the app cannot know exists."
+  }
+ ],
+ "claims_checked": [
+  {
+   "claim": "W8e-left-24: PUT /projects/:id/settings refuses intake_budget_usd_micro, members and the link history in words and writes nothing; the fake answers alike; ADR 0123 amendment.",
+   "holds": true,
+   "note": "The real-daemon cases fail at the base (8 keys answered 200) and pass now. On the bench PUT answered 403 with each sentence. settings-route-refusals.test.ts covers the fake. The ADR amendment is dated and appended."
+  },
+  {
+   "claim": "W8e-left-25: POST /setup/profile never renames a human this install did not make; second-device proof case; fake in step.",
+   "holds": true,
+   "note": "Bench: second home bound by FORERUNNER_HUMAN; both the setup step and Settings show the sentence and /me stays Ada. The real-daemon case fails at the base, but first on the internal humanMadeHere field. Caveat: the person's own W8e-left-32 device-row install is also refused (see blocking)."
+  },
+  {
+   "claim": "W8e-left-26: a session the cloud runner or another computer runs is never ended on this one; Stop/pause say where it runs; exact Sessions-row text.",
+   "holds": true,
+   "note": "Real-daemon cases fail at the base (Stop answered 200; device_id null). Bench: a crashed first home's row stayed Working on the second home and Stop showed the other-computer sentence; when the first home restarted, its own row was ended."
+  },
+  {
+   "claim": "W8e-left-28: POST /sessions refuses another person's or an unknown agent with 403 in words before the prelude.",
+   "holds": true,
+   "note": "Fails at the base and passes now; bench 403 with the exact sentence. The fake guard sits first in its branch."
+  },
+  {
+   "claim": "W8e-left-29: take-over retry refuses another person's project; the fake answers 404 for unknown projects and reads took_over.",
+   "holds": true,
+   "note": "Fails at the base (Bob's project answered 200); own-devices-routes.test.ts mirrors it."
+  },
+  {
+   "claim": "W8e-left-30: one device id per install, never a row matched by name.",
+   "holds": true,
+   "note": "remote-presence fails at the base on behaviour; the bench shows two desktop rows. But the revoked-row assertion was dropped (blocking)."
+  },
+  {
+   "claim": "W8e-left-32: an install from before the record on its own store binds its own human, never the refusal.",
+   "holds": false,
+   "note": "The bind holds, but the device-row bind gets humanMadeHere false, so its own rename is refused with a false 'other computer' sentence (probe)."
+  },
+  {
+   "claim": "W8e-left-27: /health names the store compose opened, redacted.",
+   "holds": true,
+   "note": "The real-daemon case fails at the base ('sqlite'); the bench shows Ada's store path on the second home."
+  },
+  {
+   "claim": "W8e-left-31: refused screen says 'not connected to your data', offers nothing, and sandbox.reason has no copy.",
+   "holds": true,
+   "note": "Bench screenshot 01-refused-screen.png; Ctrl+K and go-to keys inert; the identity-refused UI test passes."
+  },
+  {
+   "claim": "W8e-left-33: the start check releases lapsed claims, including in_review, before counting.",
+   "holds": true,
+   "note": "lapsed-claims-start fails at the base (counted 0). See the non-blocking note about live reviews."
+  },
+  {
+   "claim": "W8e-left-34: an interrupted session ends when it last worked; Continue still offered.",
+   "holds": true,
+   "note": "Bench: endedAt 22:36:06.009 against a 22:39 restart; the Sessions row and Inbox Continue are correct. interrupted-end-time fails at the base."
+  },
+  {
+   "claim": "Validation: pnpm check green, Playwright 40, UI suite failures only wall-clock flakes from w8f-feed-nc.",
+   "holds": true,
+   "note": "Reproduced: check green, Playwright 40 passed, UI suite 2 failures (two-installs-feed-tail.test.ts:1200/:1331, 'until Tue 1 Dec, 01:54'), e2e 27 passed / 1 skipped at 23:10 UTC."
+  }
+ ],
+ "non_blocking": [
+  "W8e-left-33 risk: lapseClaims can move an in_review task back to ready while a live review on this computer still holds it. The runner stops renewing the claim when the run ends (runner.ts:3177/3350, `renew()` in finally), so the claim can expire during a long critic stage (tier-0 check commands can take 10 min each, plus a 10-min deep review). Any start check (GET start-check, POST /sessions, the phone, start-by-itself) would then restoreStatus it to ready. In my probe the stand-in critic timed out at 3 min first, so I could not demonstrate it end to end. Suggest skipping tasks with a live run or review in this process, or keeping the claim renewed through the review.",
+  "W8e-left-26 words: on the bench the 'other computer' was actually dead (crashed). The second home still showed its session as Working, with a growing minute count, and Stop said '...so it keeps running.' That claim is not true when the other device is gone, and nothing on this computer can end the row until that device starts again. Run-bar 'Stop all' ('Stops every running session now') also leaves that row listed as working. Consider wording that does not promise it runs, or using the device's last_seen.",
+  "Sibling of W8e-left-25: the person's agent name (setup agentName and Settings > Your agent, which saves via the rename route) and the time zone can still be changed from the second device without notice. The fixer says this is deliberate; name it for the session lead.",
+  "Settings > Devices now lists two desktop rows with the same host name ('vm', 'vm'); only 'current' tells them apart.",
+  "device-per-install.test.ts and the W8e-left-25 real-daemon case fail at the base first on new internals (sessionDeviceId(), humanMadeHere) rather than on the person-visible behaviour. Both assert the visible result afterwards, and remote-presence covers the device behaviour, so this is acceptable.",
+  "Fixer-reported leftovers confirmed by reading: jobs/calibration.ts rows carry no device id; session.ended event created_at still holds the restart time; the refused screen still requests /setup, /me and /agents. The wall-clock flakes are in w8f-start-money's and w8f-feed-nc's tests.",
+  "Owner's words for the decision built here (owner-decisions 2026-11-09, answer 1): \"if multiple people will be running it they will be using their own api and subscription and running it on their pc.\" The area builds the 'own PC, own data' side. Nothing it writes goes to GitHub, and none of the new sentences carry money, ids or chat."
+ ]
+}
