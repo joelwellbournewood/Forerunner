@@ -437,7 +437,15 @@ import {
   webSearchListsResolver,
 } from "../wiring/web-ports.ts";
 import { WebSearchMarks } from "../wiring/web-search.ts";
-import { CommitEmail, commitAuthorName, defaultAgentName } from "./agent-name.ts";
+import {
+  AGENT_NAME_FOLLOWS_MARK,
+  AGENT_RENAME_AUDIT_TOOL,
+  agentNameRecord,
+  CommitEmail,
+  commitAuthorName,
+  defaultAgentName,
+  isDefaultAgentName,
+} from "./agent-name.ts";
 import type { RunningView, SpeakStartedView } from "./api-types.ts";
 import { conversationSessionId } from "./conversation-session.ts";
 import { createProjectRecord, scaffoldProjectDocs } from "./create-project.ts";
@@ -1788,7 +1796,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // everyone. A name the caller or FORERUNNER_AGENT_NAME gives is kept.
   const namedAgent = opts.identity?.agentName ?? env.FORERUNNER_AGENT_NAME;
   const setupName = opts.identity?.humanName ?? config?.humanName ?? null;
-  const agent =
+  let agent =
     picked ??
     (await store.agent.insert({
       name: namedAgent ?? defaultAgentName(setupName),
@@ -1798,6 +1806,42 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       status: "active",
       kind: "principal",
     }));
+  // w8-carried-tail (W8d-left-15): an install from before the default name keeps "Alice" until
+  // the person renamed it or saved their name; now a default nobody chose (no rename record of a
+  // choice: "Alice", "Agent", or a name Forerunner made follow the person's) follows the person's
+  // name here too. A name the caller, FORERUNNER_AGENT_NAME or the person chose is never replaced
+  // (the rename record says so: a person who named the agent "Alice" in Settings keeps it).
+  if (picked && !namedAgent) {
+    const record = await agentNameRecord(store, picked, env.FORERUNNER_AGENT_NAME);
+    const wanted = defaultAgentName(human.name);
+    const taken = principals.some(
+      (p) => p.id !== picked.id && p.name.toLowerCase() === wanted.toLowerCase(),
+    );
+    if (!taken && wanted !== picked.name && isDefaultAgentName(picked.name, undefined, record)) {
+      agent = await store
+        .transaction(async (tx) => {
+          const after = await tx.agent.update(picked.id, picked.version, {
+            name: wanted,
+            author_human: human.id,
+          });
+          await tx.auditLog.append({
+            tool: AGENT_RENAME_AUDIT_TOOL,
+            allowed: true,
+            human_id: human.id,
+            agent_id: after.id,
+            input_summary: redactLogText(
+              `${JSON.stringify(picked.name)} -> ${JSON.stringify(wanted)}`,
+            ),
+            result_summary: `version ${after.version}; ${AGENT_NAME_FOLLOWS_MARK}`,
+          });
+          return after;
+        })
+        .catch((e: unknown) => {
+          logger.warn("the agent's default name was not updated", { error: errorMessage(e) });
+          return picked;
+        });
+    }
+  }
   // The principal as this process shows it (`RuntimeApp.agent`): a rename from Settings
   // (U-025) updates `name` in place, so nothing below keeps a copy of the name it started with.
   const principal: RuntimeApp["agent"] = { id: agent.id, name: agent.name };

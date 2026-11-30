@@ -13,6 +13,7 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { z } from "zod";
 import {
   AGENT_NAME_GITHUB_LINE,
+  type AgentNameRecord,
   defaultAgentName,
   isDefaultAgentName,
 } from "../daemon/agent-name.ts";
@@ -74,7 +75,16 @@ export interface SetupRoutesDeps {
    * w8-shared-repo (W8-repo-2, D-W8-41): the person's principal agent, whose name the profile step
    * shows and sets (`rename` checks it as Settings' rename does and throws 'validation').
    */
-  agent?: { name: () => Promise<string>; rename: (name: string) => Promise<void> };
+  agent?: {
+    name: () => Promise<string>;
+    /**
+     * w8-carried-tail (W8d-left-15): the rename record (`AgentNameRecord`): a name the person or
+     * FORERUNNER_AGENT_NAME chose is never replaced by a default.
+     */
+    record?: () => Promise<AgentNameRecord>;
+    /** `how`: "default" for a follow of the person's name, recorded so; else the person chose it. */
+    rename: (name: string, how?: "chosen" | "default") => Promise<void>;
+  };
 }
 
 /** GitHub's form for a fine-grained token with Forerunner's permissions filled in. */
@@ -154,13 +164,16 @@ export function createSetupRoutes(deps: SetupRoutesDeps): Hono {
       credentials.github && (credentials.anthropicApiKey || credentials.subscription);
     const shown = shownHumanName(human?.name ?? config?.humanName ?? "");
     const agentNow = deps.agent ? await deps.agent.name().catch(() => "") : "";
+    const record = (await deps.agent?.record?.().catch(() => null)) ?? null;
     return {
       complete,
       showAssistant: !complete && !config?.setupAcknowledgedAt,
       // The placeholder is not a name to prefill (U-077: the field read "me").
       name: shown,
       // w8-shared-repo: a default no one chose shows as the default of the person's name.
-      agentName: isDefaultAgentName(agentNow, human?.name) ? defaultAgentName(shown) : agentNow,
+      agentName: isDefaultAgentName(agentNow, human?.name, record)
+        ? defaultAgentName(shown)
+        : agentNow,
       agentNameLine: AGENT_NAME_GITHUB_LINE,
       timezone: human?.timezone ?? config?.timezone ?? "UTC",
       credentials,
@@ -232,12 +245,24 @@ export function createSetupRoutes(deps: SetupRoutesDeps): Hono {
     const before = (await deps.store.human.get(deps.humanId))?.name ?? null;
     if (deps.agent) {
       const current = await deps.agent.name();
+      const record = (await deps.agent.record?.().catch(() => null)) ?? null;
+      // w8-carried-tail (W8d-left-15): one rule, read from the rename record: a name the person
+      // or FORERUNNER_AGENT_NAME chose is never replaced (before, Settings' Save of the person's
+      // name alone renamed an agent they had named "Alice" or "Agent"); the field's own default,
+      // sent back unchanged (the setup step's Continue sends it), stays a default.
+      const sentDefault =
+        agentName !== undefined && agentName.trim() === defaultAgentName(name ?? before);
       const wanted =
         agentName ??
-        (name !== undefined && isDefaultAgentName(current, before) ? defaultAgentName(name) : null);
+        (name !== undefined && isDefaultAgentName(current, before, record)
+          ? defaultAgentName(name)
+          : null);
       if (wanted && wanted !== current) {
         try {
-          await deps.agent.rename(wanted);
+          await deps.agent.rename(
+            wanted,
+            agentName === undefined || sentDefault ? "default" : "chosen",
+          );
         } catch (e) {
           if (isForerunnerError(e) && e.code === "validation")
             return c.json({ code: "validation", message: e.message, details: {} }, 400);

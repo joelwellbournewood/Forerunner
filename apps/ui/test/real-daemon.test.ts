@@ -33317,3 +33317,122 @@ describe("w8-carried-tail, wave 8", () => {
     }
   }, 120_000);
 });
+
+describe("w8-carried-tail, wave 8: your agent keeps the name you gave it (W8d-left-15)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  /** An install as the desktop app starts it (no agent name given), with `env` beside its home. */
+  async function open(dir: string, env: Record<string, string> = {}) {
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: dir, ...env },
+      dirs: appDirs({ env: { FORERUNNER_HOME: dir } }),
+      config: null,
+      clock: new SystemClock(),
+      stateUrl: `sqlite:${join(dir, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: createRolePlayer(
+        benchOptionsFromEnv(
+          { FORERUNNER_BENCH_DELAY_MS: "0" },
+          new ModelCallLog({ file: join(dir, "model-calls.jsonl") }),
+        ),
+      ),
+      registryDir: REGISTRY,
+      identity: { timezone: "Europe/Zurich" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    const { app, token } = createDaemonApp(rt);
+    const client = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    return { rt, client };
+  }
+  const principalOf = async (client: DaemonClient) => {
+    const me = await client.me();
+    const agent = (await client.agents()).find(
+      (a) => a.ownerHumanId === me.id && a.kind === "principal",
+    );
+    if (!agent) throw new Error("no principal agent");
+    return agent;
+  };
+
+  // Before: isDefaultAgentName treated "Alice" and "Agent" as defaults without reading the rename
+  // record, so Settings' Your name Save (POST /setup/profile with a name and no agentName)
+  // renamed an agent the person had named "Alice" to "Ada's agent", against "a rename in
+  // Settings is kept"; the name is on GitHub in commits and the status comment.
+  it("POST /agents/:id/rename to 'Alice', then Settings' Save of the name (POST /setup/profile {name}): the agent stays 'Alice', after a restart too; GET /setup shows 'Alice'; the same for 'Agent'", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "fr-ui-real-w8ct-alice-"));
+    homes.push(dir);
+    let a = await open(dir);
+    try {
+      expect((await a.client.setupProfile({ name: "Ada Lovelace" })).agentName).toBe("Ada's agent");
+      const agent = await principalOf(a.client);
+      expect((await a.client.renameAgent(agent.id, "Alice")).name).toBe("Alice");
+      // Settings, Your name: Save sends the name alone.
+      expect((await a.client.setupProfile({ name: "Ada" })).agentName).toBe("Alice");
+      expect((await principalOf(a.client)).name).toBe("Alice");
+      await settleSessions(a.rt);
+      await a.rt.close();
+      a = await open(dir);
+      expect((await principalOf(a.client)).name).toBe("Alice");
+      expect((await a.client.setupStatus()).agentName).toBe("Alice");
+      expect((await a.client.setupProfile({ name: "Ada Byron" })).agentName).toBe("Alice");
+      // "Agent", the neutral default's word, chosen in Settings, is kept the same way.
+      await a.client.renameAgent(agent.id, "Agent");
+      expect((await a.client.setupProfile({ name: "Ada" })).agentName).toBe("Agent");
+      expect((await principalOf(a.client)).name).toBe("Agent");
+      // The field's own default sent back unchanged (the setup step's Continue) stays a default:
+      // the next name change makes it follow again.
+      await a.client.setupProfile({ name: "Ada", agentName: "Ada's agent" });
+      expect((await a.client.setupProfile({ name: "Bob" })).agentName).toBe("Bob's agent");
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  });
+
+  it("an install from before the default name: its agent 'Alice' (no rename record) becomes '<first>'s agent' when the daemon starts, and at the next profile Save; FORERUNNER_AGENT_NAME's name is never replaced", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "fr-ui-real-w8ct-legacy-"));
+    homes.push(dir);
+    let a = await open(dir);
+    try {
+      await a.client.setupProfile({ name: "Ada Lovelace" });
+      // As every install had it before w8-shared-repo: "Alice", set without a rename record.
+      const legacy = async () => {
+        const row = await a.rt.store.agent.mustGet(a.rt.agent.id);
+        await a.rt.store.agent.update(row.id, row.version, { name: "Alice" });
+      };
+      await legacy();
+      await settleSessions(a.rt);
+      await a.rt.close();
+      a = await open(dir);
+      expect((await principalOf(a.client)).name).toBe("Ada's agent");
+      expect((await a.client.setupStatus()).agentName).toBe("Ada's agent");
+      // A later name change makes the default follow again (the compose's rename was its own).
+      expect((await a.client.setupProfile({ name: "Adele" })).agentName).toBe("Adele's agent");
+      await legacy();
+      expect((await a.client.setupProfile({ name: "Ada" })).agentName).toBe("Ada's agent");
+      await settleSessions(a.rt);
+      await a.rt.close();
+      // FORERUNNER_AGENT_NAME chose "Agent": neither the start nor a Save replaces it.
+      const other = mkdtempSync(join(tmpdir(), "fr-ui-real-w8ct-env-"));
+      homes.push(other);
+      a = await open(other, { FORERUNNER_AGENT_NAME: "Agent" });
+      expect((await a.client.setupProfile({ name: "Ada" })).agentName).toBe("Agent");
+      expect((await principalOf(a.client)).name).toBe("Agent");
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  });
+});

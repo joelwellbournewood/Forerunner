@@ -10852,3 +10852,17 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   an Update (`NOT_NEWS`), and `sessionResultLines(f, told)` never adds it. Tests:
   `test/w8-carried-tail.test.ts` and `apps/ui/test/real-daemon.test.ts` "w8-carried-tail, wave
   8" (the access-held session's Last result through the client).
+- **Your agent keeps the name you gave it** (W8d-left-15, D-W8-41): one rule, read from the
+  principal's rename record (`agent-name.ts` `agentNameRecord`: the last `agent.rename` audit
+  row; a row whose result carries `AGENT_NAME_FOLLOWS_MARK` is Forerunner's own follow of the
+  person's name, any other a choice; a name equal to FORERUNNER_AGENT_NAME is chosen).
+  `isDefaultAgentName(name, humanName, record)`: "chosen" is never replaced, "default" follows,
+  no record falls back to the names ("Alice", "Agent", the old default). Settings' rename and a
+  name typed at the profile step are choices; the field's own default sent back unchanged (the
+  setup step's Continue) stays a default. `compose.ts` makes a default nobody chose, the legacy
+  "Alice" included, follow the person's name when the daemon starts (never with a caller's or
+  FORERUNNER_AGENT_NAME's name, never onto another principal's name). POST /setup/profile's
+  guard (a human this install did not create) stays w8-own-devices'. The fake daemon keeps the
+  same record (`agentNameRecords`). Tests: `apps/ui/test/real-daemon.test.ts` "w8-carried-tail,
+  wave 8: your agent keeps the name you gave it" (a deliberate "Alice" and "Agent" across
+  Settings' Save and a restart; a legacy "Alice" that becomes "Ada's agent" at the start).

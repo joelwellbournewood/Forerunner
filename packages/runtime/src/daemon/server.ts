@@ -107,7 +107,7 @@ import { sessionPausePorts } from "../wiring/session-ports.ts";
 import { DecisionLog, StateAudit } from "../wiring/state-ports.ts";
 import { moveLegacyBlocks, WEB_ACCESS_SETTING } from "../wiring/web-access.ts";
 import { ModelWatchUpdates, RegistryConnectorCatalog } from "./adapters.ts";
-import { AGENT_RENAME_AUDIT_TOOL } from "./agent-name.ts";
+import { AGENT_NAME_FOLLOWS_MARK, AGENT_RENAME_AUDIT_TOOL, agentNameRecord } from "./agent-name.ts";
 import {
   AnswerOfferBody,
   AnswerRequestBody,
@@ -891,14 +891,23 @@ export function createDaemonApp(
       // w8-shared-repo (W8-repo-2): the profile step names the agent, as Settings' rename does.
       agent: {
         name: async () => (await rt.store.agent.get(rt.agent.id))?.name ?? rt.agent.name,
-        rename: async (name) => {
+        // w8-carried-tail (W8d-left-15): whether the person (or FORERUNNER_AGENT_NAME) chose it.
+        record: async () => {
+          const row = await rt.store.agent.get(rt.agent.id);
+          return agentNameRecord(
+            rt.store,
+            { id: rt.agent.id, name: row?.name ?? rt.agent.name },
+            rt.env.FORERUNNER_AGENT_NAME,
+          );
+        },
+        rename: async (name, how) => {
           const parsed = RenameAgentBody.safeParse({ name });
           if (!parsed.success)
             throw new ForerunnerError(
               "validation",
               parsed.error.issues[0]?.message ?? "the agent needs a name",
             );
-          await renamePrincipal(await rt.store.agent.mustGet(rt.agent.id), parsed.data.name);
+          await renamePrincipal(await rt.store.agent.mustGet(rt.agent.id), parsed.data.name, how);
         },
       },
     }),
@@ -973,7 +982,14 @@ export function createDaemonApp(
    * assistant's profile step (w8-shared-repo, W8-repo-2): another of the person's agents with the
    * name refuses it; the update and its audit row are one write; `rt.agent` takes the name.
    */
-  const renamePrincipal = async (existing: AgentRow, name: string): Promise<AgentRow> => {
+  // w8-carried-tail (W8d-left-15): `how` is the rename record its audit row keeps: "default" for
+  // Forerunner's own follow of the person's name, so a later Save of the name knows the person
+  // never chose it; every other rename was chosen and is kept.
+  const renamePrincipal = async (
+    existing: AgentRow,
+    name: string,
+    how: "chosen" | "default" = "chosen",
+  ): Promise<AgentRow> => {
     if (name === existing.name) return existing;
     const wanted = name.toLowerCase();
     const taken = (await rt.store.agent.forOwner(rt.human.id)).find(
@@ -996,7 +1012,10 @@ export function createDaemonApp(
         human_id: rt.human.id,
         agent_id: after.id,
         input_summary: redact(`${JSON.stringify(existing.name)} -> ${JSON.stringify(after.name)}`),
-        result_summary: `version ${after.version}`,
+        result_summary:
+          how === "default"
+            ? `version ${after.version}; ${AGENT_NAME_FOLLOWS_MARK}`
+            : `version ${after.version}`,
       });
       return after;
     });
