@@ -175,17 +175,13 @@ function auditLate(
 /**
  * The warning the human gets when the follow-up of their answer could not be started.
  * w8f-start-money (W8e-left-14; design section 5, names not ids): it names the task (or the
- * project), never the request's id or the tool's name (the audit row keeps both).
+ * the answer alone), never the request's id or the tool's name (the audit row keeps both).
  */
 async function warnStartFailed(deps: LateApprovalDeps, row: HumanRequestRow, error: string) {
   const task = row.task_id
     ? await deps.store.task.get(row.task_id).catch(() => undefined)
     : undefined;
-  const project =
-    !task && row.project_id
-      ? await deps.store.project.get(row.project_id).catch(() => undefined)
-      : undefined;
-  const on = task ? ` on "${task.title}"` : project ? ` on ${project.name}` : "";
+  const on = task ? ` on "${task.title}"` : "";
   await deps.store.message.send({
     from_agent_id: deps.agentId,
     to_human_id: deps.humanId,
