@@ -366,8 +366,15 @@ describe("cloud runner", () => {
     });
     const warnings = (
       await w.store.message.inbox({ humanId: w.seed.human.id }, { limit: 50 })
-    ).filter((m) => m.type === "warning" && m.body.includes(plan.id));
+    ).filter((m) => m.type === "warning" && m.project_id === world_.seed.project.id);
     expect(warnings).toHaveLength(1);
+    // w8f-start-money (W8e-left-14): the warning names the project, never the request's id.
+    expect(warnings[0]?.body).toMatch(
+      new RegExp(
+        `^The plan you approved for ${w.seed.project.name} could not be started: .*is already working in another session.*\\. Start the agent by hand; it will propose the plan again\\.$`,
+      ),
+    );
+    expect(warnings[0]?.body).not.toContain(plan.id);
     expect((await w.store.task.mustGet(task.id)).status).toBe("ready");
   });
 
