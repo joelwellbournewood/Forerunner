@@ -651,6 +651,36 @@ describe("w8-feed-tail, wave 8: merged pull requests are dated by when they merg
  * w8f-feed-nc, wave 8 (W8f, appended): what the other person's Forerunner does reaches you as it
  * is and never costs you twice.
  */
+
+/**
+ * fixup-w8f-feed-nc (blocking 1): a task a Start left because it waits for the other's pull
+ * request is said with Next's sentence wherever the session's result is read: the Overview's Last
+ * result (`projectSummary.lastSession.summary`), the Session page's summary (`session().summary`)
+ * and the Inbox Update of the session (GET /inbox messages); none says the other works on it.
+ */
+async function expectSaidOnce(home: Home, projectId: string, sessionId: string, said: string) {
+  const last = (await home.client.projectSummary(projectId)).lastSession?.summary ?? "";
+  expect(
+    last.split("\n").filter((l) => l.startsWith(said)),
+    last,
+  ).toHaveLength(1);
+  expect(last).not.toContain("works on it");
+  const page = (await home.client.session(sessionId)).summary ?? "";
+  expect(
+    page.split("\n").filter((l) => l.startsWith(said)),
+    page,
+  ).toHaveLength(1);
+  expect(page).not.toContain("works on it");
+  const me = await home.client.me();
+  const updates = (await home.client.inbox(me.id)).messages
+    .filter((m) => m.projectId === projectId)
+    .map((m) => m.body);
+  expect(
+    updates.filter((b) => b.includes(said)),
+    updates.join(" | "),
+  ).toHaveLength(1);
+  expect(updates.join(" | ")).not.toContain("works on it");
+}
 describe("w8f-feed-nc, wave 8: a kept push is brought up to date and never paid again (W8e-left-4)", () => {
   const title = "Write the about page in about.md";
 
@@ -859,6 +889,9 @@ describe("w8f-feed-nc, wave 8: the same work waiting for the other's Merge is no
       expect((await ada.client.project(made.id)).statusLine?.text).toBe(
         `Ready: 1 task waits for bob's pull request #${bobPr.number}`,
       );
+      // fixup-w8f-feed-nc (blocking 1): her Last result, the Session page's summary and the
+      // Inbox Update say the same sentence, never that bob's Forerunner works on it.
+      await expectSaidOnce(ada, made.id, sessionId, said);
       for (const [login, other] of [
         ["ada", "bob"],
         ["bob", "ada"],
@@ -958,6 +991,9 @@ describe("w8f-feed-nc, wave 8: a task that needs the other's unmerged files wait
       expect((await bob.client.project(made.id)).statusLine?.text).toBe(
         `Ready: 1 task waits for ada's pull request #${adaPr.number}`,
       );
+      // fixup-w8f-feed-nc (blocking 1): his Last result, the Session page's summary and the
+      // Inbox Update say the same sentence, never that ada's Forerunner works on it.
+      await expectSaidOnce(bob, made.id, sessionId, said);
       // Kept across a restart (the reason holds the files); a Start pays for no other try.
       await bob.restart();
       await bob.rt.statusBoard.readBoard(await bob.rt.store.project.mustGet(made.id));

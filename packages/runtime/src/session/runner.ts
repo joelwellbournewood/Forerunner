@@ -1571,7 +1571,12 @@ export class SessionRunner {
     // w8-github-feed (W8c-left-7): the tasks this session left to another Forerunner (its
     // announcement on GitHub covers them): said once by their left-to line, never as ready to
     // continue here or as this writer's Next on GitHub.
-    const leftToOthers = new Map<string, { title: string; login: string }>();
+    // fixup-w8f-feed-nc (blocking 1): with why and the pull request when the task waits for
+    // another Forerunner's pull request (W8e-left-6, -43), so the result says what Next says.
+    const leftToOthers = new Map<
+      string,
+      { title: string; login: string; why?: "same_work" | "needs_files"; number?: number }
+    >();
     const sayGitHubRead = async (read: StatusRead | null) => {
       if (!read || read.none || !project || !this.deps.githubStatus) return;
       if (!read.ok) {
@@ -2910,7 +2915,12 @@ export class SessionRunner {
             if (waitFor) {
               skipped.push(item.taskId);
               notAgain.add(item.taskId);
-              leftToOthers.set(item.taskId, { title: item.title, login: waitFor.login });
+              leftToOthers.set(item.taskId, {
+                title: item.title,
+                login: waitFor.login,
+                why: same ? "same_work" : "needs_files",
+                ...(waitFor.number !== undefined ? { number: waitFor.number } : {}),
+              });
               await emit("task.skipped", {
                 taskId: item.taskId,
                 title: item.title,
@@ -4458,11 +4468,16 @@ export class SessionRunner {
         ? {
             leftToOthers: endState.readyNow
               .filter((t) => leftToOthers.has(t.id))
-              .map((t) => ({
-                id: t.id,
-                title: t.title,
-                by: leftToOthers.get(t.id)?.login ?? "",
-              })),
+              .map((t) => {
+                const left = leftToOthers.get(t.id);
+                return {
+                  id: t.id,
+                  title: t.title,
+                  by: left?.login ?? "",
+                  ...(left?.why ? { why: left.why } : {}),
+                  ...(left?.number !== undefined ? { number: left.number } : {}),
+                };
+              }),
           }
         : {}),
       waiting: endState.waitingNow.map(waitingOf),

@@ -317,6 +317,25 @@ describe("w8-github-feed, wave 8: what the other Forerunner does, read from GitH
     expect(leftToOthersLines([{ id: "a", title: "Add the about page", by: "ada" }])).toEqual([
       '"Add the about page" waits while ada\'s Forerunner works on it.',
     ]);
+    // fixup-w8f-feed-nc (blocking 1): a task that waits for the other's pull request is said with
+    // Next's sentence, never "works on it" (her pull request only waits for its Merge).
+    expect(
+      leftToOthersLines([
+        { id: "a", title: "Add the about page", by: "ada" },
+        {
+          id: "b",
+          title: "Write the about page in about.md",
+          by: "bob",
+          why: "same_work",
+          number: 3,
+        },
+        { id: "c", title: "Show a quote in script.js", by: "ada", why: "needs_files", number: 4 },
+      ]),
+    ).toEqual([
+      '"Add the about page" waits while ada\'s Forerunner works on it.',
+      '"Write the about page in about.md" waits for bob\'s pull request #3, which does the same work.',
+      '"Show a quote in script.js" waits for ada\'s pull request #4 to be merged.',
+    ]);
     expect(firstWriterLine("bob", "Team site")).toBe(
       'bob\'s Forerunner works on "Team site" too: its work shows under On GitHub.',
     );
