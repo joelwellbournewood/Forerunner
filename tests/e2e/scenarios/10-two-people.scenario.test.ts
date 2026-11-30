@@ -12,10 +12,20 @@
  * UI's own client); the stores are read only to check that nothing of one person is in the other's.
  * Inside it: a restart of each home, and GitHub unreachable for Bob's home only.
  *
+ * W8-journey-7 per person (fixup-w8-journey; amendment 12: "the credential policy, its grants and
+ * the ask card are each person's own; the agent's task check changes only its own Forerunner's
+ * tasks and never the other Forerunner's announced work; a Continue spends only its presser's
+ * budget"): Bob's "fix the tasks" naming Ada's announced task reads and changes only his own list;
+ * his credential policy's read-back card is in his Inbox only; Ada's paused task's card (Continue,
+ * Cancel task) is in her Inbox only, and her Continue raises her task's budget and her spend, never
+ * Bob's. The ask card and its grant need a Claude subscription at its limit, which the stand-in
+ * has no path for (scripts/bench/README.md, API mode): they are per home in
+ * packages/runtime/test/credential-ask.test.ts and the real-daemon CS-3 case, and live in F-W8-2.
+ *
  * Waits never rely on how long real work takes: each waits for the state it names (at most 60 s
  * per wait, with what it saw), and every session is let go and settled before the homes close.
  */
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, run } from "@forerunner/platform";
 import { describe, expect, it } from "vitest";
@@ -24,6 +34,7 @@ import { composeTwo, type Home, type TwoHomes } from "../../../apps/ui/test/two-
 import { readStatusIssueKey } from "../../../packages/runtime/src/loop/status-board-words.ts";
 import { removeHomes, settleSessions } from "../../../packages/runtime/test/helpers.ts";
 import { detectRole } from "../../../testenv/src/bench/roles.ts";
+import { readCheckRequest } from "../../../testenv/src/bench/task-check-play.ts";
 
 const BRIEF =
   "A small static site for the team: a home page, an about page and a contact page; plain HTML and CSS; no build step";
@@ -32,6 +43,8 @@ const TOGETHER_LINE = "Shared on GitHub with another Forerunner: each keeps its 
 /** Ada's task larger than its budget: the stand-in writes one part per call until the wrap-up. */
 const LONG = "Write the guide for members";
 const ADA_CHAT = "Note for me only: the private quarterly budget idea";
+const ADA_EMAIL = "ada.lovelace@example.com";
+const BOB_EMAIL = "bob.builder@example.org";
 const ISSUE_TITLE = "Forerunner status: Team site";
 /** A UUID or a 16-hex writer key, outside the hidden marker lines (D-W8-35). */
 const RAW_ID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b|\b[0-9a-f]{16}\b/i;
@@ -102,13 +115,16 @@ const visible = (text: string) =>
     .filter((l) => !/^<!-- \/?forerunner:[\w-]+.*-->$/.test(l.trim()))
     .join("\n");
 
-/** Money, an email address (other than the noreply ones) or an @mention (D-W8-36). */
+/**
+ * Money, an email address or an @mention (D-W8-36). The one address allowed is ada's or bob's
+ * noreply address (GitHub's, or the stand-in's for its merges on the website; fixup-w8-journey:
+ * before, any login's noreply address passed).
+ */
 function privateIn(text: string): string[] {
   const found: string[] = [];
   if (/\b(CHF|USD|EUR)\s?\d|[$€]\s?\d/i.test(text)) found.push("a money figure");
   const emails = (text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) ?? []).filter(
-    // A login's noreply address (GitHub's, or the stand-in's for its merges on the website).
-    (e) => !/@users\.noreply\./i.test(e) && e !== "forerunner@localhost",
+    (e) => !/^(?:\d+\+)?(?:ada|bob)@users\.noreply\./i.test(e) && e !== "forerunner@localhost",
   );
   if (emails.length) found.push(`an email address (${emails.join(", ")})`);
   if (/(^|[\s(])@[A-Za-z0-9-]{1,39}\b/.test(text)) found.push("an @mention");
@@ -117,13 +133,20 @@ function privateIn(text: string): string[] {
 
 describe("w8-journey, wave 8: scenario 10, two people, two Forerunners, one repository", () => {
   it("Ada and Bob each run their own Forerunner on team/shared: Bob works together without a write to GitHub, plans around Ada's announced work, both race for one file and one keeps it; each home restarts and keeps its person, project and comment; Bob's GitHub goes away and comes back; Ada's paused task is left to her; nothing private or about money reaches GitHub; neither store holds the other's data", async () => {
-    const two = await composeTwo({ host: "http", bench: { ada: { FORERUNNER_BENCH_LONG: LONG } } });
+    const two = await composeTwo({
+      host: "http",
+      bench: { ada: { FORERUNNER_BENCH_LONG: LONG } },
+      // Each person gave their own email at setup (`fr setup --email`), so the search at the end
+      // would find one written to GitHub (fixup-w8-journey).
+      setup: { emails: { ada: ADA_EMAIL, bob: BOB_EMAIL } },
+    });
     const { ada, bob } = two;
     const homes = [ada.home, bob.home];
     try {
       // 1 Set up: each Forerunner greets its own person; the agents' names and installs differ.
       const [adaMe, bobMe] = [await ada.client.me(), await bob.client.me()];
       expect([adaMe.name, bobMe.name]).toEqual(["Ada", "Bob"]);
+      expect([adaMe.email, bobMe.email]).toEqual([ADA_EMAIL, BOB_EMAIL]);
       expect(adaMe.desktopDeviceId).toBeTruthy();
       expect(adaMe.desktopDeviceId).not.toBe(bobMe.desktopDeviceId);
       const [adaAgent, bobAgent] = [await principalOf(ada.client), await principalOf(bob.client)];
@@ -278,6 +301,59 @@ describe("w8-journey, wave 8: scenario 10, two people, two Forerunners, one repo
       const readyRow = (await bob.client.tasks(made.id)).find((t) => t.id === ready.id);
       expect(readyRow?.readyClause).toBe("it runs at your next Start");
 
+      // W8-journey-7 (fixup-w8-journey; D7 per person): Bob asks his agent in chat to fix the
+      // tasks and names one of Ada's announced tasks beside his own ready one. His agent's task
+      // check (one planning call on his stand-in) reads his own task list only; it changes his
+      // task and nothing of Ada's, in either home, and Ada's Forerunner makes no call for it.
+      const theirs = adaWaiting[0]?.title ?? "";
+      const adaRows = async () =>
+        JSON.stringify(
+          (await ada.client.tasks(made.id)).map((t) => [t.id, t.title, t.status, t.priority]),
+        );
+      const adaRowsBefore = await adaRows();
+      const adaChangesBefore = (await ada.client.changes({ projectId: made.id })).length;
+      const adaCallsBefore = ada.modelCalls.length;
+      const checkAt = bob.modelCalls.length;
+      const fixed = await bob.client.chat({
+        humanId: bobMe.id,
+        agentId: bobAgent.id,
+        projectId: made.id,
+        projectTab: true,
+        text: `fix the tasks: "${theirs}" is urgent; "${ready.title}" is urgent`,
+        source: "text",
+      });
+      const checks = bob.modelCalls
+        .slice(checkAt)
+        .filter((r) => detectRole(r).role === "task_check");
+      expect(checks.length, fixed.reply).toBe(1);
+      const listed = readCheckRequest(checks[0] as (typeof checks)[number]).tasks.map(
+        (t) => t.title,
+      );
+      expect(listed).toContain(ready.title);
+      for (const t of adaTasks) expect(listed).not.toContain(t.title);
+      // Bob's task is his own (he made it), so the change is read back for his yes; nothing is
+      // read back about Ada's task, and Ada's Forerunner has nothing waiting.
+      expect(fixed.reply).toBe(`Change "${ready.title}": priority to High?`);
+      expect(fixed.pendingConfirmation?.readback ?? "").not.toContain(theirs);
+      expect(await ada.client.pendingCommands()).toEqual([]);
+      const yes = await bob.client.chat({
+        humanId: bobMe.id,
+        agentId: bobAgent.id,
+        projectId: made.id,
+        projectTab: true,
+        text: "yes",
+        source: "text",
+      });
+      expect(
+        (await bob.client.tasks(made.id)).find((t) => t.id === ready.id)?.priority,
+        yes.reply,
+      ).toBe("high");
+      const bobChanges = (await bob.client.changes({ projectId: made.id })).map((r) => r.sentence);
+      expect(bobChanges.filter((s) => s.includes(theirs))).toEqual([]);
+      expect(await adaRows()).toBe(adaRowsBefore);
+      expect((await ada.client.changes({ projectId: made.id })).length).toBe(adaChangesBefore);
+      expect(ada.modelCalls.length).toBe(adaCallsBefore);
+
       // Status issue: one open issue, pinned, with the marker; one comment per install, by its
       // login, with no money and no raw id.
       const board = await statusIssue(two);
@@ -326,20 +402,22 @@ describe("w8-journey, wave 8: scenario 10, two people, two Forerunners, one repo
         source: "ui",
       });
       // A change of which credential pays first is read back for the person's yes (Settings
-      // asks it the same way); Bob says yes on his own card.
-      if (policy.status === "pending") {
-        const me = await bob.client.me();
-        const card = (await bob.client.inbox(me.id)).requests.find(
+      // asks it the same way): the card is in Bob's Inbox only, Bob says yes on it, and Ada's
+      // Inbox never holds it (fixup-w8-journey, W8-journey-7: each person's read-back card).
+      const policyCards = async (home: Home) =>
+        (await home.client.inbox((await home.client.me()).id)).requests.filter(
           (r) =>
             r.status === "open" && JSON.stringify(r.changeCard ?? {}).includes("credential_policy"),
         );
-        const yes = card?.options.find((o) => o === "yes");
-        expect(yes, JSON.stringify(card)).toBeTruthy();
-        await bob.client.answerRequest(card?.id ?? "", {
-          version: card?.version ?? 0,
-          answer: yes ?? "",
-        });
-      }
+      expect(policy.status).toBe("pending");
+      const [policyCard] = await policyCards(bob);
+      expect(policyCard?.options, JSON.stringify(policyCard)).toContain("yes");
+      expect(await policyCards(ada)).toEqual([]);
+      await bob.client.answerRequest(policyCard?.id ?? "", {
+        version: policyCard?.version ?? 0,
+        answer: "yes",
+      });
+      expect(await policyCards(bob)).toEqual([]);
       const policyOf = async (client: DaemonClient) => (await client.credentialPolicy()).selected;
       expect(await policyOf(ada.client)).toBe("subscription_then_wait");
       const briefAt = bob.modelCalls.length;
@@ -354,6 +432,43 @@ describe("w8-journey, wave 8: scenario 10, two people, two Forerunners, one repo
       expect((await bob.client.tasks(made.id)).map((t) => t.title)).not.toContain(LONG);
       expect(await policyOf(bob.client)).toBe("subscription_then_ask");
       expect(await policyOf(ada.client)).toBe("subscription_then_wait");
+
+      // fixup-w8-journey (W8-journey-7; the D5 to D7 amendment: "a Continue spends only its
+      // presser's budget"): Ada's paused task asks Ada only. Her Inbox holds its one card with
+      // Continue and Cancel task; Bob's Inbox holds nothing about it. Ada presses Continue: her
+      // session goes on with it and her spend grows; Bob's spend and Inbox stay as they were.
+      const cardsAbout = async (home: Home, title: string) =>
+        (await home.client.inbox((await home.client.me()).id)).requests.filter(
+          (r) => r.status === "open" && JSON.stringify(r).includes(title),
+        );
+      const pauseCards = (await cardsAbout(ada, LONG)).filter((r) => r.taskId === guide.id);
+      expect(pauseCards.length, JSON.stringify(await cardsAbout(ada, LONG))).toBe(1);
+      const pauseCard = pauseCards[0];
+      const goOn = pauseCard?.options.find((o) => /^Continue \(CHF \d+\.\d\d more\)$/.test(o));
+      expect(goOn, JSON.stringify(pauseCard?.options)).toBeTruthy();
+      expect(pauseCard?.options).toContain("Cancel task");
+      expect(await cardsAbout(bob, LONG)).toEqual([]);
+      const spentBy = async (home: Home) => (await home.client.costs()).totals.usdMicro;
+      const [adaSpent, bobSpent] = [await spentBy(ada), await spentBy(bob)];
+      const guideBudget = async (home: Home) =>
+        (await home.rt.store.task.get(guide.id))?.budget_usd_micro ?? null;
+      const adaBudgetBefore = await guideBudget(ada);
+      const answered = await ada.client.answerRequest(pauseCard?.id ?? "", {
+        version: pauseCard?.version ?? 0,
+        answer: goOn ?? "",
+      });
+      expect(answered.status, JSON.stringify(answered)).toBe("answered");
+      // Continue raised the budget of Ada's task in her own home only.
+      expect(await guideBudget(ada)).toBeGreaterThan(adaBudgetBefore ?? 0);
+      expect(await guideBudget(bob)).toBeNull();
+      // The harness composes each home without its background services (as for Approve and
+      // start above), so Continue starts no session here; Ada presses Start, and her session
+      // goes on with her task. With the services (`fr daemon`) Continue starts it at once.
+      await startAndWait(ada, made.id);
+      expect(await spentBy(ada)).toBeGreaterThan(adaSpent);
+      expect(await spentBy(bob)).toBe(bobSpent);
+      expect(await cardsAbout(bob, LONG)).toEqual([]);
+      expect((await bob.client.tasks(made.id)).map((t) => t.title)).not.toContain(LONG);
 
       // A restart of each home: each keeps its own person, the together project and its comment;
       // nothing runs by itself afterwards.
@@ -472,8 +587,29 @@ describe("w8-journey, wave 8: scenario 10, two people, two Forerunners, one repo
       // W8-journey-7: no task of Ada's is in Bob's store, so nothing in his home (his runner, his
       // task check, his chat) can change one; her announced work reached him only as data.
       for (const t of adaTasks) expect(await bob.rt.store.task.get(t.id)).toBeFalsy();
-      const bobChat = JSON.stringify(await bob.client.conversation(made.id).catch(() => []));
-      expect(bobChat).not.toContain(ADA_CHAT);
+      // fixup-w8-journey (W8-journey-6): each home's SQLite files, read as bytes, hold none of the
+      // other person's ids, setup email, chat or private project; Ada's own files hold her chat
+      // and email (the search finds what is there). Before, the chat check read Bob's
+      // conversation of the together project, where Ada's line could never be.
+      const storeBytes = (home: Home) =>
+        readdirSync(home.home)
+          .filter((f) => /^state\.sqlite/.test(f))
+          .map((f) => readFileSync(join(home.home, f)).toString("latin1"))
+          .join("");
+      const [adaStore, bobStore] = [storeBytes(ada), storeBytes(bob)];
+      expect(adaStore).toContain(ADA_CHAT);
+      expect(adaStore).toContain(ADA_EMAIL);
+      expect(bobStore).toContain(BOB_EMAIL);
+      const ofAda = [adaMe.id, adaAgent.id, adaMe.desktopDeviceId, adaPrivate.id];
+      const ofBob = [bobMe.id, bobAgent.id, bobMe.desktopDeviceId];
+      expect(
+        [...ofAda, ADA_CHAT, ADA_EMAIL].filter((x) => !!x && bobStore.includes(x)),
+        "Ada's data in Bob's store",
+      ).toEqual([]);
+      expect(
+        [...ofBob, BOB_EMAIL].filter((x) => !!x && adaStore.includes(x)),
+        "Bob's data in Ada's store",
+      ).toEqual([]);
     } finally {
       await settleSessions(ada.rt).catch(() => undefined);
       await settleSessions(bob.rt).catch(() => undefined);
