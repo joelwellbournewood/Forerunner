@@ -86,6 +86,30 @@ async function runOneTask(home: Home, two: TwoHomes, projectId: string, title: s
   return { task: row, pr, sessionId, statuses };
 }
 
+/** w8-own-devices (W8-own-9): "Who merges accepted work" through settings.set, the Settings row's command. */
+async function setMergeMode(
+  client: {
+    executeCommands: (body: {
+      commands: { name: string; params: Record<string, unknown> }[];
+      source: "ui";
+      projectId: string;
+      confirm: "tap";
+    }) => Promise<{ status: string }>;
+  },
+  projectId: string,
+  mode: string,
+): Promise<void> {
+  const r = await client.executeCommands({
+    commands: [
+      { name: "settings.set", params: { key: "merge_mode", value: mode, project: projectId } },
+    ],
+    source: "ui",
+    projectId,
+    confirm: "tap",
+  });
+  expect(r.status).toBe("done");
+}
+
 describe("w8-two-homes, wave 8: harness", () => {
   for (const kind of ["memory", "http"] as const) {
     it(`${kind}: Ada makes "Team site" on team/shared, Bob works on it together; the pull request Bob's first task opens carries bob; neither writes to the other's pull requests; each home keeps its own install id; Bob's restart keeps the project and its id`, async () => {
@@ -763,11 +787,9 @@ describe("w8-repo-guide, wave 8: the guide is written by the Forerunner that mad
 
       // Bob changes a fact of his own project, runs a second session and starts again: still
       // no doc set, marker or guide from his home, and no write to the docs branch.
-      const bobRow = await bob.rt.store.project.mustGet(made.id);
-      await bob.client.updateProjectSettings(made.id, {
-        version: bobRow.version,
-        settings: { merge_mode: "after_review" },
-      });
+      // w8-own-devices (W8-own-9): who merges is changed with settings.set, as the Settings
+      // row does; PUT /projects/:id/settings refuses a key a command owns.
+      await setMergeMode(bob.client, made.id, "after_review");
       const bobAgain = await runOneTask(bob, two, made.id, "Write the contact page in contact.md");
       expect(bobAgain.pr, await bobAgain.statuses()).toBeDefined();
       await bob.restart();
@@ -812,11 +834,9 @@ describe("w8-repo-guide, wave 8: the guide is written by the Forerunner that mad
 
       // 4. Ada changes a fact (who merges): her next session's end opens exactly one docs pull
       // request with the new sentence; after her daemon starts again, none more.
-      const adaRow = await ada.rt.store.project.mustGet(made.id);
-      await ada.client.updateProjectSettings(made.id, {
-        version: adaRow.version,
-        settings: { merge_mode: "after_review" },
-      });
+      // w8-own-devices (W8-own-9): who merges is changed with settings.set, as the Settings
+      // row does; PUT /projects/:id/settings refuses a key a command owns.
+      await setMergeMode(ada.client, made.id, "after_review");
       await runOneTask(ada, two, made.id, "Write the team page in team.md");
       const guidePrs = async () =>
         (await two.pullRequests()).filter(
@@ -1723,11 +1743,9 @@ describe("w8-together, wave 8: join together", () => {
       // A scaffold run (as a take-over's Try again runs it), then a fact Ada changes (who
       // merges) and the guide's refresh at her session's end.
       await ada.rt.docs.scaffoldProject(await ada.rt.store.project.mustGet(kite.id));
-      const row = await ada.rt.store.project.mustGet(kite.id);
-      await ada.client.updateProjectSettings(kite.id, {
-        version: row.version,
-        settings: { merge_mode: "after_review" },
-      });
+      // w8-own-devices (W8-own-9): who merges is changed with settings.set, as the Settings
+      // row does; PUT /projects/:id/settings refuses a key a command owns.
+      await setMergeMode(ada.client, kite.id, "after_review");
       const refreshed = await ada.rt.docs.refreshGuide(await ada.rt.store.project.mustGet(kite.id));
       expect(refreshed.changed).toBe(true);
       const opened = await adaDocsPrs();
@@ -1788,11 +1806,9 @@ describe("w8-together, wave 8: join together", () => {
         prs.push(await bobsDocsPr(two, branch, { "docs/notes.md": `# Notes\n\n${branch}\n` }));
       const heads = await Promise.all(branches.map((b) => headOf(bare, b)));
       const before = two.writesBy("ada").length;
-      const row = await ada.rt.store.project.mustGet(kite.id);
-      await ada.client.updateProjectSettings(kite.id, {
-        version: row.version,
-        settings: { merge_mode: "after_review" },
-      });
+      // w8-own-devices (W8-own-9): who merges is changed with settings.set, as the Settings
+      // row does; PUT /projects/:id/settings refuses a key a command owns.
+      await setMergeMode(ada.client, kite.id, "after_review");
       const out = await ada.rt.docs.refreshGuide(await ada.rt.store.project.mustGet(kite.id));
       expect(out).toEqual({ changed: false, prUrl: null });
       expect(
