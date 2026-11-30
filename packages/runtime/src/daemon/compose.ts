@@ -10,13 +10,11 @@ import {
   CostLedger,
   credentialPolicyOf,
   FixedRateSource,
-  formatChf,
   grantOf,
   loadPricing,
   PRICING_FILE_NAME,
   type PricingTable,
   type RateSource,
-  usdToChfMicro,
   WEB_SEARCH_RESULT_TOKENS,
   WEB_SEARCH_USD_MICRO,
 } from "@forerunner/billing";
@@ -341,7 +339,7 @@ import {
   startCheck,
   waitingWorkUsdMicro,
 } from "../session/start-check.ts";
-import { dropStartMissed, noteStartMissed, startMissedWords } from "../session/start-missed.ts";
+import { dropStartMissed, noteStartMissed } from "../session/start-missed.ts";
 import { taskReasonForStop } from "../session/stop-words.ts";
 import { type TaskCheckDeps, callsOf as taskChangeCalls } from "../session/task-check.ts";
 import { fileTaskProposal, syncTaskProposals } from "../session/task-proposal.ts";
@@ -5202,11 +5200,15 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
    * (`moneyRefusal`), and the project's line and Next say it did not start and why until its next
    * session starts (`noteStartMissed`). Before, it was dropped with the log line only, and the
    * project's line went back to "Ready: 1 task waits for your Start" with no word of why.
+   * fixup-w8f-start-money: only the fact is recorded (when, whose, the budget); the words are
+   * computed when shown from what is left then (`startMissedNow`, server.ts). The resume after a
+   * credential came back (`onGrant`, caller "credential back") goes through here too.
    */
   const missKeptStart = async (
     projectId: string,
     agentId: string,
-    kept: { by: string; budgetUsdMicro?: number | undefined },
+    kept: { by?: string | undefined; budgetUsdMicro?: number | undefined },
+    caller?: string,
   ): Promise<boolean> => {
     const gate = startGateNow();
     const why = await gate.moneyRefusal(
@@ -5215,26 +5217,23 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         projectId,
         ...(kept.budgetUsdMicro ? { budgetUsdMicro: kept.budgetUsdMicro } : {}),
       },
-      kept.by === "continuation" ? "continuation" : "kept start",
+      caller ?? (kept.by === "continuation" ? "continuation" : "kept start"),
     );
     if (!why) return false;
     await dropKeptStart(store, projectId).catch(() => undefined);
     const project = await store.project.get(projectId).catch(() => undefined);
     const left = await gate.monthLeftUsdMicro().catch(() => null);
-    if (project && left !== null && !removedProjectRefusal(project)) {
-      const budget =
-        kept.budgetUsdMicro ??
+    const budget = project
+      ? (kept.budgetUsdMicro ??
         sessionCapFromSettings(project.settings, clock.now(), DEFAULT_SESSION_CAP_USD_MICRO)
-          .usdMicro;
-      const rate = chfPerUsd();
+          .usdMicro)
+      : 0;
+    // Only the month's cap's refusal is said this way (a removed project says nothing).
+    if (project && left !== null && budget > left && !removedProjectRefusal(project)) {
       await noteStartMissed(store, projectId, {
         at: clock.nowIso(),
-        ...startMissedWords({
-          continuation: kept.by === "continuation",
-          at: clockTime(clock.nowIso(), await zoneNow(), clock.now()),
-          leftChf: formatChf(usdToChfMicro(left, rate)),
-          budgetChf: formatChf(usdToChfMicro(budget, rate)),
-        }),
+        continuation: kept.by === "continuation",
+        budgetUsdMicro: budget,
       }).catch((e: unknown) =>
         logger.warn("the start that did not run was not recorded", { error: errorMessage(e) }),
       );
@@ -6075,20 +6074,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
             // fixup-w8-start-money: a refused one is left out, as a kept start firing at its
             // reset is (the card's line then says the waiting work runs at the next Start, which
             // holds: nothing goes on by itself at the reset either).
-            if (
-              await startGateNow().moneyRefusal(
-                {
-                  agentId: kept.entry.agentId,
-                  projectId,
-                  ...(kept.kept.budgetUsdMicro ? { budgetUsdMicro: kept.kept.budgetUsdMicro } : {}),
-                },
-                "credential back",
-              )
-            ) {
-              await dropKeptStart(store, projectId).catch(() => undefined);
-              events.emit("project", { id: projectId });
+            // fixup-w8f-start-money (rule 8 sibling of W8e-left-9): its project's line and Next
+            // say it did not start and why, as the wake's own refusal does.
+            if (await missKeptStart(projectId, kept.entry.agentId, kept.kept, "credential back"))
               continue;
-            }
             const start = await scheduler.requestStart({
               agentId: kept.entry.agentId,
               projectId,

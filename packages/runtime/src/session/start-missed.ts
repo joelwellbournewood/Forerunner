@@ -1,13 +1,20 @@
 /**
  * w8f-start-money (W8e-left-9): a start kept for later that the month's cap refused when its
  * time came. The wake drops the kept start (no session, no money) and records here, on the
- * project's `summary_cache`, what the project's line and the Overview's Next say until the next
- * session of the project starts: that it did not start and why. Before, the wake's own path left
- * the kept start in place and the project kept saying "A session of X starts at 15:00." after
- * 15:00. Persisted, so a restart says the same.
+ * project's `summary_cache`, the fact: when it was due, whose start it was and the budget it
+ * would have run with. The project's line and the Overview's Next say it did not start and why
+ * until the next session of the project starts. Persisted, so a restart says the same.
+ *
+ * fixup-w8f-start-money (the review of w8f-start-money, design §5 rule 4 "True now. Computed when
+ * written or shown"): only the fact is stored; the words are computed when shown, from what is
+ * left of the month's cap at that moment (`startMissedNow`). Before, the words were written once
+ * at the reset and kept saying "this month's cap has CHF 2.40 left" after the person raised the
+ * cap, and after the month turned.
  */
 import { ForerunnerError } from "@forerunner/platform";
 import type { JsonObject, ProjectRow, StateStore } from "@forerunner/state";
+import { startMissedWords } from "../daemon/start-words.ts";
+import { clockTime } from "./credential-wait.ts";
 
 /** The key on `project.summary_cache` of a kept start the month's cap refused. */
 export const START_MISSED_KEY = "start_missed";
@@ -15,29 +22,10 @@ export const START_MISSED_KEY = "start_missed";
 export interface StartMissed {
   /** When the start was due (ISO). */
   at: string;
-  /** The project's status line (at most 80 characters). */
-  status: string;
-  /** The first line of the Overview's Next, one sentence. */
-  next: string;
-}
-
-/**
- * The words of a kept start (or the person's session waiting to go on) the month's cap refused at
- * its time, exact text: `at` is the clock time in the person's zone, the figures as `formatChf`
- * writes them.
- */
-export function startMissedWords(o: {
+  /** The person's session waiting to go on (else a Start kept for the reset). */
   continuation: boolean;
-  at: string;
-  leftChf: string;
-  budgetChf: string;
-}): Pick<StartMissed, "status" | "next"> {
-  return {
-    status: `Not started at ${o.at}: this month's cap has ${o.leftChf} left`,
-    next: o.continuation
-      ? `Your session did not go on at ${o.at}: this month's cap has ${o.leftChf} left, less than its ${o.budgetChf} budget.`
-      : `Your Start at ${o.at} did not run: this month's cap has ${o.leftChf} left, less than its ${o.budgetChf} budget.`,
-  };
+  /** The budget it would have run with, which the month's cap refused (USD micro). */
+  budgetUsdMicro: number;
 }
 
 /** A project's kept start the month's cap refused, read-only; null when none. */
@@ -46,10 +34,37 @@ export function startMissedOf(
 ): StartMissed | null {
   const raw = (project?.summary_cache as JsonObject | undefined)?.[START_MISSED_KEY];
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const { at, status, next } = raw as Record<string, unknown>;
-  return typeof at === "string" && typeof status === "string" && typeof next === "string"
-    ? { at, status, next }
+  const { at, continuation, budgetUsdMicro } = raw as Record<string, unknown>;
+  return typeof at === "string" &&
+    typeof budgetUsdMicro === "number" &&
+    Number.isFinite(budgetUsdMicro)
+    ? { at, continuation: continuation === true, budgetUsdMicro }
     : null;
+}
+
+/**
+ * The words of a missed start now (exact text in `startMissedWords`): with what is left of the
+ * month's cap now below its budget, the line and Next name the figure left now; once the budget
+ * fits (the cap was raised, or the month turned), no line, and Next keeps the missed fact with
+ * no figure. `leftUsdMicro` null: no cap now, so it fits.
+ */
+export function startMissedNow(
+  missed: StartMissed,
+  o: {
+    leftUsdMicro: number | null;
+    chfPerUsd: number;
+    timezone: string | undefined;
+    nowMs: number;
+    formatChf: (usdMicro: number) => string;
+  },
+): { status: string | null; next: string } {
+  const short = o.leftUsdMicro !== null && missed.budgetUsdMicro > o.leftUsdMicro;
+  return startMissedWords({
+    continuation: missed.continuation,
+    at: clockTime(missed.at, o.timezone, o.nowMs),
+    leftChf: short && o.leftUsdMicro !== null ? o.formatChf(o.leftUsdMicro) : null,
+    budgetChf: o.formatChf(missed.budgetUsdMicro),
+  });
 }
 
 /** Change `summary_cache` with the version check (a write another beat is read again). */

@@ -11140,10 +11140,11 @@ and composes again.
   "others"`; `POST /sessions` refuses with that sentence (rule 7).
 - W8e-left-9: the credential wake's money refusal for a kept start or continuation
   (`missKeptStart`, compose.ts) drops it with its one log line and records on the project's
-  `summary_cache` (`start_missed`, session/start-missed.ts) the line "Not started at 10:02: this
-  month's cap has CHF 2.40 left" (`StartsWait` kind `missed`, project-status.ts) and the first
-  Next line "Your Start at 10:02 did not run: this month's cap has CHF 2.40 left, less than its
-  CHF 4.00 budget." (views.ts). The next start of the project clears it (`dropStartMissed` in
+  `summary_cache` (`start_missed`, session/start-missed.ts) the fact behind the line "Not
+  started at 10:02: this month's cap has CHF 2.40 left" (`StartsWait` kind `missed`,
+  project-status.ts) and the first Next line "Your Start at 10:02 did not run: this month's cap
+  has CHF 2.40 left, below its CHF 4.00 budget." (views.ts; the words are computed when read,
+  see the fixup section below). The next start of the project clears it (`dropStartMissed` in
   compose's start path). It survives a restart. In tests, `SimulatedClock.set` is async: await it,
   or the scheduler's ticks never reach the reset.
 - W8e-left-12: the Settings row "When work is ready" reads `startByItselfDescription(name)`
@@ -11163,3 +11164,15 @@ and composes again.
   project Continue would start now (work to run, no blocker but Stop all: `startGate.blocked`
   with `evenStopped`), `startGate.monthPause`'s sentence. A project kept for a credential's reset
   is left out: its kept start is measured when its time comes (`missKeptStart`), not paused.
+- A missed kept start (W8e-left-9) is stored as a fact only: `start_missed` on `summary_cache`
+  holds `{ at, continuation, budgetUsdMicro }` (session/start-missed.ts). The words are computed
+  when read (`startMissedNow`, words in `startMissedWords`, daemon/start-words.ts) by
+  `missedWordsOf` in server.ts, for `GET /projects/:id`'s status line (`StartsWait` kind
+  `missed`) and `GET /projects/:id/summary`'s first Next line (`projectSummary`'s
+  `startMissedNext` fact): while what is left of the month's cap now is below the budget, "Not
+  started at 10:02: this month's cap has CHF 2.40 left" and "Your Start at 10:02 did not run:
+  this month's cap has CHF 2.40 left, below its CHF 4.00 budget." with the figure left now; once
+  it fits (the cap raised, the month turned), no line, and Next says "Your Start at 10:02 did not
+  run: the month's cap had too little left then." The resume after a credential came back
+  (`onGrant`, caller "credential back") records it through `missKeptStart` too. Before, the words
+  were stored at the reset and kept their figure after the cap was raised or the month turned.

@@ -48,3 +48,28 @@ export function heldByOthersSentence(held: readonly HeldStartTask[]): string {
     ? `${head} wait while ${who} ${logins.length === 1 ? "works" : "work"} on them.`
     : `${head} wait for ${who}.`;
 }
+
+/**
+ * w8f-start-money (W8e-left-9), fixup-w8f-start-money: what the project's line and the Overview's
+ * Next say of a kept start (or the person's session waiting to go on) the month's cap refused at
+ * its time `at` (a clock time in the person's zone), computed when shown. `leftChf`: what is left
+ * of the month's cap NOW while that is still below its budget (`budgetChf`); null once the budget
+ * fits (the cap was raised, or the month turned): no line then, and Next keeps the missed fact
+ * with no figure.
+ */
+export function startMissedWords(o: {
+  continuation: boolean;
+  at: string;
+  leftChf: string | null;
+  budgetChf: string;
+}): { status: string | null; next: string } {
+  const head = o.continuation
+    ? `Your session did not go on at ${o.at}`
+    : `Your Start at ${o.at} did not run`;
+  if (o.leftChf === null)
+    return { status: null, next: `${head}: the month's cap had too little left then.` };
+  return {
+    status: `Not started at ${o.at}: this month's cap has ${o.leftChf} left`,
+    next: `${head}: this month's cap has ${o.leftChf} left, below its ${o.budgetChf} budget.`,
+  };
+}

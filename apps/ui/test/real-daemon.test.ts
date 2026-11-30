@@ -56,6 +56,7 @@ import { fileFailedTaskCard, fileReviewFailedRequest } from "@forerunner/runtime
 import { answersBlockFor } from "@forerunner/runtime/session/person-questions";
 import { isIntakeSession } from "@forerunner/runtime/session/recovery";
 import { keepPending } from "@forerunner/runtime/session/review-pending";
+import { noteStartMissed } from "@forerunner/runtime/session/start-missed";
 import { fileTaskProposal } from "@forerunner/runtime/session/task-proposal";
 import { SECRET_NAMES } from "@forerunner/runtime/setup/wizard";
 import { MemoryVault } from "@forerunner/vault";
@@ -34716,6 +34717,80 @@ describe("fixup-w8f-start-money, wave 8: GET /kill says the month's cap before C
         monthPause: null,
       });
       await stopAll(started.session?.id ?? "");
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 90_000);
+});
+
+/**
+ * fixup-w8f-start-money, wave 8 (W8e-left-9, the review of w8f-start-money): GET /projects/:id's
+ * status line and GET /projects/:id/summary's Next say a kept start the month's cap refused at its
+ * time in words computed when read, through the UI's client: the figure left now; once the person
+ * raises the cap in Settings, no line and a Next with no figure; the next start clears both.
+ * Before, the words were stored at the reset and kept their old figure. The wake that records the
+ * fact is the composed case in packages/runtime/test/start-gate.test.ts; the fact is seeded here.
+ */
+describe("fixup-w8f-start-money, wave 8: a missed kept start's line and Next are true when read (W8e-left-9)", () => {
+  it("GET /projects/:id and /summary name what is left now; raised in Settings, the line goes and Next keeps the fact with no figure; the next start clears it", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, {});
+    try {
+      const agentId = rt.agent.id;
+      const project = await client.createProject({ name: "Missed start", goal: "Stay in the cap" });
+      await client.createTask(project.id, {
+        title: "Write the note",
+        outcome: "the note is written",
+        acceptanceCriteria: [],
+        riskTier: 0,
+        priority: "medium",
+        status: "ready",
+        budgetUsdMicro: 0,
+      });
+      // CHF 1.60 left (USD 2.00 cap); the Start kept for 10:02 had a CHF 4.00 budget.
+      await rt.store.human.patch(rt.human.id, { monthly_cap_usd_micro: 2_000_000 } as never);
+      const at = "2026-10-31T09:02:00.000Z";
+      await noteStartMissed(rt.store, project.id, {
+        at,
+        continuation: false,
+        budgetUsdMicro: 5_000_000,
+      });
+      const tz = rt.human.timezone;
+      const when = clockTime(at, tz, Date.now());
+      expect((await client.project(project.id)).statusLine?.text).toBe(
+        `Not started at ${when}: this month's cap has CHF 1.60 left`,
+      );
+      expect((await client.projectSummary(project.id)).next[0]).toBe(
+        `Your Start at ${when} did not run: this month's cap has CHF 1.60 left, below its CHF 4.00 budget.`,
+      );
+      // Raised as Settings raises it: this computer's OK.
+      const raise = await client.executeCommands({
+        commands: [{ name: "budget.set", params: { scope: "month", amountChf: 80 } }],
+        source: "ui",
+      });
+      expect(raise.status).toBe("pending");
+      expect(
+        (await client.confirmCommand(raise.pendingId ?? "", { answer: "device" })).status,
+      ).toBe("done");
+      const card = await client.project(project.id);
+      expect(card.statusLine?.text).not.toContain("Not started");
+      const next = (await client.projectSummary(project.id)).next;
+      expect(next[0]).toBe(
+        `Your Start at ${when} did not run: the month's cap had too little left then.`,
+      );
+      expect(JSON.stringify(next)).not.toContain("CHF 1.60");
+      // The next start of the project clears it.
+      const started = await client.startSession({
+        agentId,
+        projectId: project.id,
+        trigger: "manual",
+      });
+      expect(started.result).toBe("started");
+      await settleSessions(rt);
+      expect((await client.projectSummary(project.id)).next.join(" ")).not.toContain("did not run");
+      expect((await client.project(project.id)).statusLine?.text ?? "").not.toContain(
+        "Not started",
+      );
     } finally {
       await settleSessions(rt);
       await rt.close();

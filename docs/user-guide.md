@@ -2285,7 +2285,9 @@ budget still starts and says before it starts "This month's cap has CHF 1.60 lef
 pauses there until you raise the cap or the month ends.": the stopped bar says it beside
 "Continue where it stopped", and a start sent through the API gets it in its answer. A Start
 you kept for the credential's reset that the cap then refuses says on the project "Not started at
-10:02: this month's cap has CHF 2.40 left" until the next session starts.
+10:02: this month's cap has CHF 2.40 left", with what is left at the moment you look; once you
+raise the cap or the month turns, the line goes and Overview's Next still says "Your Start at
+10:02 did not run: the month's cap had too little left then." until the next session starts.
 
 The Start dialog counts and prices only the work your Forerunner can run: a task the other
 person's Forerunner works on now (its line on GitHub) is left out, and when it is the only one,

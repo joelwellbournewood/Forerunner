@@ -861,7 +861,7 @@ describe("w8f-start-money, wave 8: a kept start the month's cap refuses at its r
     expect(await w.rt.continuations.waiting(project.id)).toBeNull();
     const line = "Not started at 10:02: this month's cap has CHF 2.40 left";
     const next =
-      "Your Start at 10:02 did not run: this month's cap has CHF 2.40 left, less than its CHF 4.00 budget.";
+      "Your Start at 10:02 did not run: this month's cap has CHF 2.40 left, below its CHF 4.00 budget.";
     const card = await w.get<{ statusLine?: { text: string } }>(`/projects/${project.id}`);
     expect(card.json.statusLine?.text).toBe(line);
     const summary = await w.get<{ next: string[] }>(`/projects/${project.id}/summary`);
@@ -877,5 +877,127 @@ describe("w8f-start-money, wave 8: a kept start the month's cap refuses at its r
     expect(
       (await again.get<{ next: string[] }>(`/projects/${project.id}/summary`)).json.next[0],
     ).toBe(next);
+  });
+});
+
+/**
+ * fixup-w8f-start-money (W8e-left-9, the review of w8f-start-money): the words of a kept start the
+ * month's cap refused at its reset are computed when shown (design §5 rule 4), from what is left
+ * of the cap at that moment. Before, they were written once at the reset and kept saying "this
+ * month's cap has CHF 2.40 left" after the person raised the cap, and after the month turned,
+ * until the project's next session started. One compose, the simulated clock.
+ */
+describe("fixup-w8f-start-money, wave 8: a missed kept start's words are true when shown (W8e-left-9)", () => {
+  const LINE = (left: string) => `Not started at 10:02: this month's cap has ${left} left`;
+  const NEXT = (left: string) =>
+    `Your Start at 10:02 did not run: this month's cap has ${left} left, below its CHF 4.00 budget.`;
+
+  /** A Start kept for the reset (10:02 in Zurich by default) that the month's cap refuses then. */
+  async function missedAtReset(
+    capUsdMicro: number,
+    spentUsdMicro = 0,
+    times = {
+      start: START,
+      reset: "2026-10-31T09:02:00.000Z",
+      tick: "2026-10-31T09:03:00Z",
+    },
+  ) {
+    const clock = new SimulatedClock(times.start);
+    const w = await compose({ clock });
+    const { project } = await changelog(w.rt);
+    const sub = (await w.rt.store.billingSource.list({} as never, { limit: 20 })).find(
+      (s) => s.kind === "subscription",
+    );
+    if (!sub) throw new Error("no subscription source");
+    await w.rt.store.billingSource.patch(sub.id, {
+      limits: { ...sub.limits, restingUntil: times.reset },
+    });
+    const kept = await pressStart(w, project.id, BUDGET);
+    expect(kept.json.result).toBe("kept");
+    if (spentUsdMicro > 0)
+      await w.rt.store.costLedger.record({
+        human_id: w.rt.human.id,
+        agent_id: w.rt.agent.id,
+        billing_source_id: sub.id,
+        kind: "api",
+        usd_micro: spentUsdMicro,
+        chf_micro: Math.round(spentUsdMicro * 0.8),
+        rate_chf_per_usd: 0.8,
+        model: "claude-sonnet-5-5",
+        tokens_in: 0,
+        tokens_out: 0,
+        cache_read_tokens: 0,
+        cache_write_tokens: 0,
+        occurred_at: w.rt.clock.nowIso(),
+      } as never);
+    await w.rt.store.human.patch(w.rt.human.id, { monthly_cap_usd_micro: capUsdMicro } as never);
+    await clock.set(Date.parse(times.tick));
+    await w.rt.scheduler.tick();
+    await settleSessions(w.rt);
+    expect(await sessionsOf(w.rt, project.id)).toEqual([]);
+    const shown = async () => ({
+      line: (await w.get<{ statusLine?: { text: string } }>(`/projects/${project.id}`)).json
+        .statusLine?.text,
+      next: (await w.get<{ next: string[] }>(`/projects/${project.id}/summary`)).json.next,
+    });
+    return { w, clock, project, shown };
+  }
+
+  it("the cap changes after the reset: the figure is what is left now; raised in Settings above the budget, the line goes back to Ready and Next keeps the missed fact with no figure; the next start clears it", async () => {
+    // USD 3.00 cap, nothing spent: CHF 2.40 left, less than the start's CHF 4.00.
+    const { w, project, shown } = await missedAtReset(3_000_000);
+    let now = await shown();
+    expect(now.line).toBe(LINE("CHF 2.40"));
+    expect(now.next[0]).toBe(NEXT("CHF 2.40"));
+    // A cap moved since: the figure is the one left now.
+    await w.rt.store.human.patch(w.rt.human.id, { monthly_cap_usd_micro: 4_000_000 } as never);
+    now = await shown();
+    expect(now.line).toBe(LINE("CHF 3.20"));
+    expect(now.next[0]).toBe(NEXT("CHF 3.20"));
+    // Raised as Settings raises it (this computer's OK): CHF 80.00, more than the budget.
+    const raise = await w.post<{ status: string; pendingId?: string }>("/commands/execute", {
+      commands: [{ name: "budget.set", params: { scope: "month", amountChf: 80 } }],
+      source: "ui",
+    });
+    expect(raise.json.status).toBe("pending");
+    const ok = await w.post<{ status: string }>(`/commands/${raise.json.pendingId}/confirm`, {
+      answer: "device",
+    });
+    expect(ok.json.status).toBe("done");
+    now = await shown();
+    expect(now.line).toBe("Ready: 1 task waits for your Start");
+    expect(now.next[0]).toBe(
+      "Your Start at 10:02 did not run: the month's cap had too little left then.",
+    );
+    expect(JSON.stringify(now)).not.toContain("CHF 2.40");
+    // The next start of the project clears it.
+    const started = await pressStart(w, project.id, BUDGET);
+    expect(["started", "queued"]).toContain(started.json.result);
+    await settleSessions(w.rt);
+    now = await shown();
+    expect(now.line).not.toContain("Not started");
+    expect(now.next.join(" ")).not.toContain("did not run");
+  });
+
+  it("the month turns after the reset: what is left is the new month's, so the line names no old figure and Next keeps the missed fact", async () => {
+    // USD 6.00 cap with USD 3.00 spent in October: CHF 2.40 left, less than the CHF 4.00 budget.
+    // The reset is minutes before the month's end (the cap's month is UTC's; 00:52 in Zurich).
+    const { clock, shown } = await missedAtReset(6_000_000, 3_000_000, {
+      start: "2026-10-31T23:50:00Z",
+      reset: "2026-10-31T23:52:00.000Z",
+      tick: "2026-10-31T23:53:00Z",
+    });
+    let now = await shown();
+    expect(now.line).toBe("Not started at 00:52: this month's cap has CHF 2.40 left");
+    expect(now.next[0]).toBe(
+      "Your Start at 00:52 did not run: this month's cap has CHF 2.40 left, below its CHF 4.00 budget.",
+    );
+    // November: the whole cap (CHF 4.80) is left, more than the budget.
+    await clock.set(Date.parse("2026-11-01T00:05:00Z"));
+    now = await shown();
+    expect(now.line).toBe("Ready: 1 task waits for your Start");
+    expect(now.next[0]).toBe(
+      "Your Start at 00:52 did not run: the month's cap had too little left then.",
+    );
   });
 });

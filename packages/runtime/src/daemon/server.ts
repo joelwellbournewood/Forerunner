@@ -65,7 +65,7 @@ import {
 import { endDeadSession, isIntakeSession, namesOf } from "../session/recovery.ts";
 import { defaultPeers } from "../session/runner.ts";
 import { inFlightWork, waitingWorkUsdMicro } from "../session/start-check.ts";
-import { startMissedOf } from "../session/start-missed.ts";
+import { startMissedNow, startMissedOf } from "../session/start-missed.ts";
 import {
   QUIT_REASON,
   STOP_ALL_REASON,
@@ -1110,11 +1110,30 @@ export function createDaemonApp(
     const project = await rt.store.project.get(projectId).catch(() => undefined);
     if (held || (startPendingOf(project) && rt.quietHours.isQuiet(rt.clock.now())))
       return { kind: "held" };
-    // w8f-start-money (W8e-left-9): a kept start the month's cap refused at its time.
-    const missed = startMissedOf(project);
-    if (missed) return { kind: "missed", head: missed.status };
+    // w8f-start-money (W8e-left-9): a kept start the month's cap refused at its time, while what
+    // is left now is still below its budget (fixup: computed when shown, `missedWordsOf`).
+    const missed = await missedWordsOf(project);
+    if (missed?.status) return { kind: "missed", head: missed.status };
     return null;
   };
+  /**
+   * fixup-w8f-start-money (design §5 rule 4): the words of a kept start the month's cap refused,
+   * computed now from what is left of the cap now, in the person's zone (`startMissedNow`).
+   */
+  async function missedWordsOf(
+    project: ProjectRow | undefined,
+  ): Promise<{ status: string | null; next: string } | null> {
+    const missed = startMissedOf(project);
+    if (!missed) return null;
+    const rate = chf();
+    return startMissedNow(missed, {
+      leftUsdMicro: await rt.startGate.monthLeftUsdMicro().catch(() => null),
+      chfPerUsd: rate,
+      timezone: (await rt.store.human.get(rt.human.id).catch(() => undefined))?.timezone,
+      nowMs: rt.clock.now(),
+      formatChf: (usd) => formatChf(usdToChfMicro(usd, rate)),
+    });
+  }
   const projectCardOf = (
     id: string,
     plan?: { state: "drafting" | "pending" | null; error: string | null },
@@ -1363,15 +1382,19 @@ export function createDaemonApp(
       .filter(Boolean);
     return c.json(await joinPreview(rt.joinDeps, project, withIds));
   });
-  app.get("/projects/:id/summary", async (c) =>
-    c.json(
+  app.get("/projects/:id/summary", async (c) => {
+    // fixup-w8f-start-money: a missed kept start's Next line, computed when shown.
+    const project = await rt.store.project.get(c.req.param("id")).catch(() => undefined);
+    const missed = await missedWordsOf(project);
+    return c.json(
       await projectSummary(rt.store, c.req.param("id"), chf(), {
         sandboxReady: sandboxNow(),
         heldByOthers: heldByOthersNow,
         heldWhy: heldWhyNow,
+        startMissedNext: missed?.next ?? null,
       }),
-    ),
-  );
+    );
+  });
 
   // A runnable specialist's per-run limit (registry `max_budget_usd`): a task's cap without a
   // budget of its own (U-042).
