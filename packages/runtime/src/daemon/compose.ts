@@ -459,6 +459,8 @@ import {
   type InstallIdentity,
   installIdentitySelectors,
   pickPrincipal,
+  readInstallHumanRecord,
+  writeInstallHumanRecord,
 } from "./identity.ts";
 import { type JoinDeps, joinRefusal, togetherJoinRefusal } from "./join-preview.ts";
 import { oversizedWarning } from "./oversize-view.ts";
@@ -1693,11 +1695,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   const dirs = opts.dirs ?? appDirs({ env });
   const config = opts.config === undefined ? readConfig(dirs) : opts.config;
   const clock = opts.clock ?? systemClock;
-  const stateUrl =
-    opts.stateUrl ??
-    env.FORERUNNER_STATE_URL ??
-    config?.stateUrl ??
-    `sqlite:${join(dirs.data, "state.sqlite")}`;
+  const defaultStateUrl = `sqlite:${join(dirs.data, "state.sqlite")}`;
+  const stateUrl = opts.stateUrl ?? env.FORERUNNER_STATE_URL ?? config?.stateUrl ?? defaultStateUrl;
   const store = await openStore({ url: stateUrl, clock });
   // Private memory stays on this PC (spec "never leave that PC", ADR 0002): next to a shared
   // state the agent_private scope lives in a local index; the shared store never sees it.
@@ -1720,11 +1719,18 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // config.json's id, then its email), never the store's first row: on a shared store that row
   // is another person. Created on first run only when nothing names one and the store holds
   // none (or none with the configured email); several humans and no selector refuse the start.
+  // w8-own-devices (W8-own-1, W8-own-2; D9): a store holds one person's data. The human this
+  // install created is recorded in its own settings folder, and `only` binds the store's one
+  // human only when it is that one (or, with no record, on the install's own default store);
+  // anything else is another person's Forerunner data, refused in words before anything is
+  // written.
   const identitySelectors = installIdentitySelectors({
     humanId: opts.identity?.humanId,
     email: opts.identity?.email,
     env,
     config,
+    createdHumanId: readInstallHumanRecord(dirs),
+    ownStore: stateUrl === defaultStateUrl || stateUrl === "sqlite::memory:",
   });
   let human: HumanRow;
   let identity: InstallIdentity;
@@ -1755,6 +1761,19 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     throw e;
   }
   logger.info("install identity", { humanId: human.id, source: identity.source });
+  // The creating install records its human at first start (W8-own-1's hardening), and an
+  // install from before the record adopts the one human of its own default store once.
+  if (
+    (identity.source === "created" || identity.source === "only") &&
+    stateUrl !== "sqlite::memory:"
+  ) {
+    try {
+      if (writeInstallHumanRecord(dirs, human.id))
+        logger.info("install identity recorded in the settings folder", { humanId: human.id });
+    } catch (e) {
+      logger.warn("install identity not recorded", { error: errorMessage(e) });
+    }
+  }
   /**
    * l4-cred-engine L4-creds-3: the person's time zone as stored now, for a sentence that names a
    * time (a zone changed in Settings applies at once; the composed row keeps the one at start).

@@ -19,6 +19,11 @@ export type ErrorCode =
   | "version_conflict"
   | "not_found"
   | "identity_ambiguous"
+  /**
+   * w8-own-devices (W8-own-1, D-W8-1): this install points at a store that holds another
+   * person's Forerunner data (a human it did not create and no selector names); refused in words.
+   */
+  | "identity_foreign"
   | "validation"
   | "brief_incomplete"
   | "findings_open"

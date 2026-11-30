@@ -174,7 +174,7 @@ describe("install identity on a shared store", () => {
     expect(await store.human.count()).toBe(humans);
   });
 
-  it("config.json selects by id, then by email; an unknown email joins as a new human", async () => {
+  it("config.json selects by id, then by email; an unknown email is refused, never a new human (W8-own-2)", async () => {
     const byId = await compose(home("fr-identity-cfg-id-"), shared, clock, {
       config: minimalConfig(shared, { humanId: mId, humanEmail: "j@example.test" }),
     });
@@ -189,24 +189,21 @@ describe("install identity on a shared store", () => {
     expect(byEmail.human.id).toBe(jId);
     expect(byEmail.identity).toEqual({ humanId: jId, source: "email", selector: "J@EXAMPLE.test" });
 
-    // The joining PC: its email matches nobody, so its own human is created with it; the
-    // next start finds that row again instead of creating another.
+    // w8-own-devices (W8-own-2, D9): a PC whose email matches nobody used to "join" as a new
+    // human on the store; a store holds one person's data now, so it is refused in words and
+    // nothing is made (a second person uses their own Forerunner and Work together).
     const cfg = minimalConfig(shared, { humanName: "K", humanEmail: "k@example.test" });
-    const joined = await compose(home("fr-identity-cfg-join-"), shared, clock, { config: cfg });
-    open.push(joined);
-    expect(joined.identity.source).toBe("created");
-    const k = await store.human.mustGet(joined.human.id);
-    expect(k.name).toBe("K");
-    expect(k.email).toBe("k@example.test");
-    expect(k.id).not.toBe(jId);
-    expect(k.id).not.toBe(mId);
-    expect(await store.human.count()).toBe(3);
-    const rejoined = await compose(home("fr-identity-cfg-join2-"), shared, clock, { config: cfg });
-    open.push(rejoined);
-    expect(rejoined.human.id).toBe(k.id);
-    expect(rejoined.identity.source).toBe("email");
-    expect(rejoined.agent.id).toBe(joined.agent.id);
-    expect(await store.human.count()).toBe(3);
+    const joined = await compose(home("fr-identity-cfg-join-"), shared, clock, {
+      config: cfg,
+    }).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(code(joined)).toBe("identity_foreign");
+    expect((joined as Error).message).toBe(
+      "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together.",
+    );
+    expect(await store.human.count()).toBe(2);
   });
 
   it("the environment selector wins over config.json", async () => {
@@ -272,7 +269,7 @@ describe("install identity on a shared store", () => {
     expect(ambiguous.kind).toBe("ambiguous");
     const check = describeIdentityCheck(ambiguous);
     expect(check.ok).toBe(false);
-    expect(check.detail).toContain("3 humans");
+    expect(check.detail).toContain("2 humans");
     expect(check.detail).toContain(HUMAN_ENV);
     expect(check.detail).toContain("j@example.test");
 
@@ -288,19 +285,21 @@ describe("install identity on a shared store", () => {
       store,
       installIdentitySelectors({ env, config: minimalConfig(shared, { humanEmail: "z@x.test" }) }),
     );
-    expect(joining).toEqual({ kind: "none", email: "z@x.test", humans: 3 });
-    const joinCheck = describeIdentityCheck(joining);
-    expect(joinCheck.ok).toBe(true);
-    expect(joinCheck.detail).toContain("z@x.test");
-    expect(joinCheck.detail).toContain("first start");
+    // W8-own-2: an email that names nobody on a store that holds people is no new human.
+    expect(joining).toEqual({ kind: "foreign", humans: 2, why: "email" });
+    expect(describeIdentityCheck(joining)).toEqual({
+      ok: false,
+      detail:
+        "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together.",
+    });
 
     const missing = await lookupInstallHuman(
       store,
       installIdentitySelectors({ env, config: minimalConfig(shared, { humanId: "ghost" }) }),
     );
-    expect(missing).toEqual({ kind: "not_found", selector: "ghost", source: "config" });
+    expect(missing).toEqual({ kind: "foreign", humans: 2, why: "config" });
     expect(describeIdentityCheck(missing).ok).toBe(false);
-    expect(await store.human.count()).toBe(3);
+    expect(await store.human.count()).toBe(2);
   });
 
   it("a refused start closes the private memory index it opened", async () => {
@@ -333,19 +332,18 @@ describe("install identity on a shared store", () => {
       humanEmail: "k2@example.test",
       humanId: "stale-from-sqlite",
     });
-    const joined = await compose(home("fr-identity-stale-join-"), shared, clock, { config: cfg });
-    open.push(joined);
-    expect(joined.identity.source).toBe("created");
-    expect(joined.identity.staleConfigHumanId).toBe("stale-from-sqlite");
-    expect((await store.human.mustGet(joined.human.id)).email).toBe("k2@example.test");
-    expect([jId, mId]).not.toContain(joined.human.id);
-    expect(await store.human.count()).toBe(humans + 1);
+    // w8-own-devices (W8-own-2): an email that names nobody here makes no new human on a store
+    // that holds people; the start is refused in words instead.
+    await expect(
+      compose(home("fr-identity-stale-join-"), shared, clock, { config: cfg }),
+    ).rejects.toSatisfy((e: unknown) => code(e) === "identity_foreign");
+    expect(await store.human.count()).toBe(humans);
     // Without an email the stale id stays a refusal: nothing names this install's human.
     await expect(
       compose(home("fr-identity-stale-none-"), shared, clock, {
         config: minimalConfig(shared, { humanId: "stale-from-sqlite" }),
       }),
-    ).rejects.toSatisfy((e: unknown) => code(e) === "not_found");
+    ).rejects.toSatisfy((e: unknown) => code(e) === "identity_foreign");
     // FORERUNNER_HUMAN is given per start and stays strict.
     await expect(
       compose(home("fr-identity-stale-env-"), shared, clock, {
@@ -353,7 +351,7 @@ describe("install identity on a shared store", () => {
         config: minimalConfig(shared, { humanEmail: "m@example.test" }),
       }),
     ).rejects.toSatisfy((e: unknown) => code(e) === "not_found");
-    expect(await store.human.count()).toBe(humans + 1);
+    expect(await store.human.count()).toBe(humans);
     // fr doctor says what the next start does, naming the stale id.
     const lookup = await lookupInstallHuman(
       store,
@@ -406,10 +404,21 @@ describe("install identity on a shared store", () => {
     ).toEqual({ kind: "none", email: null, humans: 0 });
   });
   it("a refusal names only steps the installed app has, never an fr command (U-050)", async () => {
-    // A recorded id that names nobody on a store that holds other people (a shared store):
-    // still refused, since nothing names this install's human, but in words a person can follow.
-    const refused = await compose(home("fr-identity-refusal-words-"), shared, clock, {
+    // A recorded id that names nobody on a store that holds other people: another person's
+    // data, refused in one sentence a person can follow (W8-own-2).
+    const foreign = await compose(home("fr-identity-refusal-words-"), shared, clock, {
       config: minimalConfig(shared, { humanId: "stale-from-elsewhere" }),
+    }).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(code(foreign)).toBe("identity_foreign");
+    expect((foreign as Error).message).toBe(
+      "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together.",
+    );
+    // A FORERUNNER_HUMAN that names nobody stays not_found, with steps the installed app has.
+    const refused = await compose(home("fr-identity-refusal-env-"), shared, clock, {
+      env: { [HUMAN_ENV]: "stale-from-elsewhere" },
     }).then(
       () => null,
       (e: unknown) => e,
@@ -437,13 +446,16 @@ describe("install identity on a single-human store", () => {
 
   it("a solo install creates its human on first run and finds it again without a selector", async () => {
     const solo = `sqlite:${join(home("fr-identity-solo-"), "state.sqlite")}`;
-    const first = await compose(home("fr-identity-solo-a-"), solo, clock, {
+    // w8-own-devices (W8-own-1): only the install that created the human finds it without a
+    // selector (its record); before, any second install on the store bound it as "the only".
+    const soloHome = home("fr-identity-solo-a-");
+    const first = await compose(soloHome, solo, clock, {
       identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
     });
     open.push(first);
     expect(first.identity).toEqual({ humanId: first.human.id, source: "created", selector: null });
     expect(first.human.name).toBe("J");
-    const second = await compose(home("fr-identity-solo-b-"), solo, clock);
+    const second = await compose(soloHome, solo, clock);
     open.push(second);
     expect(second.human.id).toBe(first.human.id);
     expect(second.agent.id).toBe(first.agent.id);
@@ -573,5 +585,157 @@ describe("install identity on a single-human store", () => {
     await expect(
       runSetup(new MemoryVault(), { nonInteractive: true, dirs, env, humanEmail: "not-an-email" }),
     ).rejects.toSatisfy((e: unknown) => code(e) === "validation");
+  });
+});
+
+describe("w8-own-devices, wave 8: one person's data per store (W8-own-1, W8-own-2)", () => {
+  // D9 (D-W8-1): every person runs their own Forerunner on their own computer; a second person
+  // pointed at someone's store is refused in words, never bound as the store's one human, never
+  // renamed into it, and following the words never makes a third person there.
+  const clock = new SimulatedClock("2026-11-30T08:00:00Z");
+  const open: RuntimeApp[] = [];
+  afterAll(async () => {
+    for (const rt of open) await rt.close();
+  });
+
+  /** An install in the app's order: the setup assistant's config.json, no store url option. */
+  function installAt(prefix: string, config: Partial<SetupConfig>) {
+    const installHome = home(prefix);
+    const env = { FORERUNNER_HOME: installHome };
+    const dirs = appDirs({ env });
+    mkdirSync(dirs.config, { recursive: true });
+    mkdirSync(dirs.data, { recursive: true });
+    const ownStore = `sqlite:${join(dirs.data, "state.sqlite")}`;
+    writeFileSync(configPath(dirs), `${JSON.stringify(minimalConfig(ownStore, config))}\n`);
+    const start = (extraEnv: Record<string, string> = {}) =>
+      compose(installHome, ownStore, clock, {
+        stateUrl: undefined,
+        config: undefined,
+        env: { FORERUNNER_HOME: installHome, ...extraEnv },
+      });
+    return { installHome, dirs, ownStore, start };
+  }
+
+  const refusal = (e: unknown) => ({
+    code: code(e),
+    message: e instanceof Error ? e.message : String(e),
+  });
+
+  it("a second Forerunner pointed at Ada's data is refused in words; nothing is renamed or made, and Ada's own devices still bind", async () => {
+    const ada = installAt("fr-own-ada-", { humanName: "Ada" });
+    const first = await ada.start();
+    expect(first.identity.source).toBe("created");
+    const adaId = first.human.id;
+    const adaAgent = first.agent.id;
+    await first.close();
+
+    // Bob's own Forerunner, set up with his name (the setup assistant records no email), and
+    // FORERUNNER_STATE_URL pointed at Ada's store.
+    const bob = installAt("fr-own-bob-", { humanName: "Bob" });
+    const refused = await bob.start({ FORERUNNER_STATE_URL: ada.ownStore }).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(refusal(refused)).toEqual({
+      code: "identity_foreign",
+      message:
+        "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together.",
+    });
+    const adaStore = await openStore({ url: ada.ownStore, clock });
+    try {
+      expect(await adaStore.human.count()).toBe(1);
+      expect((await adaStore.human.mustGet(adaId)).name).toBe("Ada");
+      expect((await adaStore.agent.principals(adaId)).map((a) => a.id)).toEqual([adaAgent]);
+      // Bob's settings record nobody: the refusal wrote nothing anywhere.
+      expect((JSON.parse(readFileSync(configPath(bob.dirs), "utf8")) as SetupConfig).humanId).toBe(
+        undefined,
+      );
+      expect(existsSync(join(bob.dirs.config, "install-human.json"))).toBe(false);
+
+      // Following the old remedy (an email in config.json) never makes a third person: it is
+      // the same refusal, and Ada's store still holds Ada alone.
+      const cfg = JSON.parse(readFileSync(configPath(bob.dirs), "utf8")) as SetupConfig;
+      writeFileSync(
+        configPath(bob.dirs),
+        `${JSON.stringify({ ...cfg, humanEmail: "bob@example.test" })}\n`,
+      );
+      const byEmail = await bob.start({ FORERUNNER_STATE_URL: ada.ownStore }).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(refusal(byEmail).code).toBe("identity_foreign");
+      expect(await adaStore.human.count()).toBe(1);
+      // fr doctor says the same sentence before any start.
+      const check = describeIdentityCheck(
+        await lookupInstallHuman(
+          adaStore,
+          installIdentitySelectors({ env: {}, config: { ...cfg, humanEmail: undefined } }),
+        ),
+      );
+      expect(check).toEqual({
+        ok: false,
+        detail:
+          "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together.",
+      });
+
+      // Following the words (his own Forerunner): his own store, his own person; Ada's unchanged.
+      writeFileSync(configPath(bob.dirs), `${JSON.stringify(cfg)}\n`);
+      const own = await bob.start();
+      open.push(own);
+      expect(own.identity.source).toBe("created");
+      expect(own.human.name).toBe("Bob");
+      expect(await own.store.human.count()).toBe(1);
+      expect(await adaStore.human.count()).toBe(1);
+
+      // Ada's own second computer names her and binds; her own restart binds by its record.
+      const second = await compose(home("fr-own-ada-laptop-"), ada.ownStore, clock, {
+        env: { [HUMAN_ENV]: adaId },
+      });
+      open.push(second);
+      expect(second.human.id).toBe(adaId);
+      expect(second.agent.id).toBe(adaAgent);
+      const again = await ada.start();
+      open.push(again);
+      expect(again.human.id).toBe(adaId);
+      expect(await adaStore.human.count()).toBe(1);
+    } finally {
+      await adaStore.close();
+    }
+  });
+
+  it("the store's one human binds without a selector only for the install that created it", async () => {
+    const shared = `sqlite:${join(home("fr-own-only-"), "state.sqlite")}`;
+    const creatorHome = home("fr-own-only-a-");
+    const first = await compose(creatorHome, shared, clock, { identity: { humanName: "Ada" } });
+    expect(first.identity.source).toBe("created");
+    await first.close();
+    // Another install with no settings at all, handed the same store: not "the only human".
+    const other = await compose(home("fr-own-only-b-"), shared, clock).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(refusal(other).code).toBe("identity_foreign");
+    // The creator's own restart binds it again, from the record in its settings folder.
+    const back = await compose(creatorHome, shared, clock);
+    open.push(back);
+    expect(back.identity).toEqual({ humanId: first.human.id, source: "only", selector: null });
+    expect(await back.store.human.count()).toBe(1);
+  });
+
+  it("an install from before the record still binds the one human of its own default store and records it", async () => {
+    const installHome = home("fr-own-legacy-");
+    const env = { FORERUNNER_HOME: installHome };
+    const dirs = appDirs({ env });
+    mkdirSync(dirs.data, { recursive: true });
+    const ownStore = `sqlite:${join(dirs.data, "state.sqlite")}`;
+    const seeded = await openStore({ url: ownStore, clock });
+    const ada = await seeded.human.insert({ name: "Ada", email: "", ...HUMAN });
+    await seeded.close();
+    const rt = await compose(installHome, ownStore, clock);
+    open.push(rt);
+    expect(rt.identity).toEqual({ humanId: ada.id, source: "only", selector: null });
+    expect(
+      JSON.parse(readFileSync(join(dirs.config, "install-human.json"), "utf8")) as unknown,
+    ).toEqual({ humanId: ada.id });
   });
 });
