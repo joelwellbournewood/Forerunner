@@ -113,7 +113,7 @@ the cloud runner's live session row as interrupted. See the area's report.
   written here."). `shared_with` stays refused as `settings.set`'s key. The keys and words are
   `RECORD_KEYS` in `packages/runtime/src/daemon/settings-route.ts`, shared with the fake daemon.
 - W8e-left-25: `POST /setup/profile` never renames a human this install did not make. Compose
-  records `InstallIdentity.madeHere` (`humanMadeHere`: created at this start, named by the
+  records `RuntimeApp.humanMadeHere` (`humanMadeHere`: created at this start, named by the
   install's record, or with no record bound on its own default store); on the person's other
   device, bound by a selector to a store another install made, a new name is refused before
   anything is written: "This computer uses Forerunner data made on your other computer, so your
@@ -131,3 +131,11 @@ the cloud runner's live session row as interrupted. See the area's report.
   one computer get two device rows and the device-scoped claim holder tells them apart (a claim one
   holds is refused to the other). A lost identity file leaves its old row to be removed in Settings
   → Devices.
+- W8e-left-32: an install from before the record on a store of its own that is not its default
+  SQLite file (its own Postgres), with no humanId or humanEmail in config.json, binds its own human
+  by its own device row there (`IdentitySelectors.ranHereAs`: the owner of the row its identity
+  file names; compose reads it only without a record and off the default store), never the
+  refusal as another person's data; such a bind writes no install record. A fresh install pointed
+  at that store (no record, no device row there) is still refused in D-W8-1's words. `humanMadeHere`
+  also counts an install bound from its own config.json (humanId or email) as the one that made
+  the human; a start pointed at the store by the caller or FORERUNNER_HUMAN does not.

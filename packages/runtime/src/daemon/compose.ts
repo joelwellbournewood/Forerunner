@@ -225,7 +225,12 @@ import {
 import { canonicalSpecialistName } from "../registry/specialist-names.ts";
 import { WEB_FETCH_TOOL, writesNoFile } from "../registry/tools.ts";
 import { CLAUDE_CODE_PREFIX } from "../registry/types.ts";
-import { DesktopPresence, RemoteCommandWatcher, registerDesktopDevice } from "../remote/index.ts";
+import {
+  DesktopPresence,
+  RemoteCommandWatcher,
+  readDesktopDeviceKey,
+  registerDesktopDevice,
+} from "../remote/index.ts";
 import type { EngineDetection } from "../sandbox/detect.ts";
 import type { RunFn, WhichFn } from "../sandbox/types.ts";
 import {
@@ -1038,6 +1043,14 @@ export interface RuntimeApp {
   /** How `human` was chosen (ADR 0082): the selector and where it came from. */
   identity: InstallIdentity;
   /**
+   * w8f-own-devices (W8e-left-25): this install made the human (`humanMadeHere`: created at this
+   * start, named by the install's record, or, with no record, bound on its own default store or
+   * from its own config.json). False on the person's other device pointed at a store another
+   * install made for this start (the caller, FORERUNNER_HUMAN): `POST /setup/profile` then
+   * renames nobody.
+   */
+  humanMadeHere: boolean;
+  /**
    * w8f-own-devices (W8e-left-26): the device row this runtime's sessions name (the desktop's
    * row once registered, the cloud runner's `runner` row), null without one. Stop now, Stop
    * after this task and the crash recovery end as dead only a row of this device
@@ -1740,13 +1753,25 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // human only when it is that one (or, with no record, on the install's own default store);
   // anything else is another person's Forerunner data, refused in words before anything is
   // written.
+  // w8f-own-devices (W8e-left-32): an install from before the record on a store of its own that is
+  // not its default one (its own Postgres) is known by its own device row there (the row its
+  // identity file names): that row's human is its own, never refused as another person's data.
+  const recordedHuman = readInstallHumanRecord(dirs);
+  const ownStore = stateUrl === defaultStateUrl || stateUrl === "sqlite::memory:";
+  let ranHereAs: string | undefined;
+  if (recordedHuman === undefined && !ownStore) {
+    const key = readDesktopDeviceKey(dirs);
+    const row = key ? await store.device.byPublicKey(key).catch(() => undefined) : undefined;
+    if (row && !row.revoked && row.kind === "desktop") ranHereAs = row.owner_human_id;
+  }
   const identitySelectors = installIdentitySelectors({
     humanId: opts.identity?.humanId,
     email: opts.identity?.email,
     env,
     config,
-    createdHumanId: readInstallHumanRecord(dirs),
-    ownStore: stateUrl === defaultStateUrl || stateUrl === "sqlite::memory:",
+    createdHumanId: recordedHuman,
+    ownStore,
+    ranHereAs,
   });
   let human: HumanRow;
   let identity: InstallIdentity;
@@ -1779,8 +1804,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   logger.info("install identity", { humanId: human.id, source: identity.source });
   // The creating install records its human at first start (W8-own-1's hardening), and an
   // install from before the record adopts the one human of its own default store once.
+  // W8e-left-32: one bound only by its device row on another store records nothing (it ran
+  // there as that human; that is not making it).
   if (
-    (identity.source === "created" || identity.source === "only") &&
+    (identity.source === "created" || (identity.source === "only" && ownStore)) &&
     stateUrl !== "sqlite::memory:"
   ) {
     try {
@@ -1792,14 +1819,11 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   }
   // w8f-own-devices (W8e-left-25): whether this install made the human; the person's other
   // device, bound by a selector to a store another install made, renames nobody in setup.
-  identity = {
-    ...identity,
-    madeHere: humanMadeHere({
-      identity,
-      recordedHumanId: readInstallHumanRecord(dirs),
-      ownStore: identitySelectors.ownStore === true,
-    }),
-  };
+  const madeHere = humanMadeHere({
+    identity,
+    recordedHumanId: readInstallHumanRecord(dirs),
+    ownStore,
+  });
   /**
    * l4-cred-engine L4-creds-3: the person's time zone as stored now, for a sentence that names a
    * time (a zone changed in Settings applies at once; the composed row keeps the one at start).
@@ -7086,6 +7110,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     gitHost,
     human: { id: human.id, name: human.name, timezone: human.timezone },
     identity,
+    humanMadeHere: madeHere,
     sessionDeviceId: () => claimHolder.deviceId,
     agent: principal,
     billingSourceId,

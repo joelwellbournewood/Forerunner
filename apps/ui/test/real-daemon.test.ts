@@ -34944,7 +34944,7 @@ describe("w8f-own-devices, wave 8: POST /setup/profile never renames a human thi
       identity: { humanName: "Ada", agentName: "Alice" },
     });
     const adaId = first.human.id;
-    expect(first.identity.madeHere).toBe(true);
+    expect(first.humanMadeHere).toBe(true);
     await first.close();
     // Her second computer points at that store and is bound to her by id.
     const second = await compose(homeB, {
@@ -34953,7 +34953,7 @@ describe("w8f-own-devices, wave 8: POST /setup/profile never renames a human thi
     });
     try {
       expect(second.human.id).toBe(adaId);
-      expect(second.identity.madeHere).toBe(false);
+      expect(second.humanMadeHere).toBe(false);
       const fromSecond = clientOf(second);
       const refused = await fromSecond.setupProfile({ name: "Ada Lovelace" }).then(
         () => null,
@@ -34976,7 +34976,7 @@ describe("w8f-own-devices, wave 8: POST /setup/profile never renames a human thi
     const again = await compose(homeA, { stateUrl: storeOfA });
     try {
       expect(again.human.id).toBe(adaId);
-      expect(again.identity.madeHere).toBe(true);
+      expect(again.humanMadeHere).toBe(true);
       const saved = await clientOf(again).setupProfile({ name: "Ada Lovelace" });
       expect(saved.name).toBe("Ada Lovelace");
       expect((await again.store.human.mustGet(adaId)).name).toBe("Ada Lovelace");

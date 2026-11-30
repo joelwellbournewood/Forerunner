@@ -97,13 +97,6 @@ export interface InstallIdentity {
    * re-records the human it bound. Absent otherwise.
    */
   staleConfigHumanId?: string;
-  /**
-   * w8f-own-devices (W8e-left-25): this install made the human (it was created at this start,
-   * the install's record names it, or, with no record, the store is the install's own default
-   * store, as `only` reads it). False on the person's other device bound by a selector to a
-   * store another install made: `POST /setup/profile` then renames nobody. Absent: true.
-   */
-  madeHere?: boolean;
 }
 
 /**
@@ -114,7 +107,7 @@ export const NAME_MADE_ELSEWHERE_SENTENCE =
   "This computer uses Forerunner data made on your other computer, so your name is changed there.";
 
 /**
- * Whether the install made the human it bound (`InstallIdentity.madeHere`): created at this
+ * Whether the install made the human it bound (`RuntimeApp.humanMadeHere`): created at this
  * start, named by the install's record, or, with no record, bound on the install's own store.
  */
 export function humanMadeHere(input: {
@@ -124,7 +117,11 @@ export function humanMadeHere(input: {
 }): boolean {
   if (input.identity.source === "created") return true;
   if (input.recordedHumanId !== undefined) return input.recordedHumanId === input.identity.humanId;
-  return input.ownStore;
+  // W8e-left-32: an install from before the record, bound from its own settings (config.json's
+  // humanId, which its earlier binds recorded, or its email), made the human on its own store;
+  // a start pointed at the store for this start only (the caller, FORERUNNER_HUMAN) or bound
+  // only by its device row there did not.
+  return input.ownStore || input.identity.source === "config" || input.identity.source === "email";
 }
 
 /** The selectors in precedence order; the first one present decides. */
@@ -147,6 +144,13 @@ export interface IdentitySelectors {
    * record, its one human is this install's (an install from before the record).
    */
   ownStore?: boolean;
+  /**
+   * w8f-own-devices (W8e-left-32): without a record, the human whose desktop device row on this
+   * store is this install's own (the row its identity file in the settings folder names): the
+   * install ran on this store as that human before (its own Postgres store, from before the
+   * record), so `only` binds them. Not a selector.
+   */
+  ranHereAs?: string;
 }
 
 export type HumanSummary = Pick<HumanRow, "id" | "name" | "email">;
@@ -201,6 +205,8 @@ export function installIdentitySelectors(input: {
   createdHumanId?: string;
   /** The store is this install's own default store. */
   ownStore?: boolean;
+  /** The owner of this install's own desktop device row on the store (W8e-left-32). */
+  ranHereAs?: string;
 }): IdentitySelectors {
   const present = (v: string | undefined): string | undefined => {
     const t = v?.trim();
@@ -213,6 +219,7 @@ export function installIdentitySelectors(input: {
     email: present(input.email) ?? present(input.config?.humanEmail),
     ...(present(input.createdHumanId) ? { createdHumanId: present(input.createdHumanId) } : {}),
     ...(input.ownStore ? { ownStore: true } : {}),
+    ...(present(input.ranHereAs) ? { ranHereAs: present(input.ranHereAs) } : {}),
   };
 }
 
@@ -286,9 +293,12 @@ export async function lookupInstallHuman(
     const [only] = await store.human.list(undefined, { limit: 1 });
     // W8-own-1: the store's one human binds only when this install created it (its record), or,
     // with no record at all, when the store is the install's own default store.
+    // W8e-left-32: or, with no record, when this install's own device row there is that human's.
     const mine =
       only !== undefined &&
-      (sel.createdHumanId !== undefined ? sel.createdHumanId === only.id : sel.ownStore === true);
+      (sel.createdHumanId !== undefined
+        ? sel.createdHumanId === only.id
+        : sel.ownStore === true || sel.ranHereAs === only.id);
     if (only && mine) return { kind: "bound", human: only, source: "only", selector: null };
     if (only) return { kind: "foreign", humans: 1, why: "only" };
   }

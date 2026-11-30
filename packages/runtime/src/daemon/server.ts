@@ -883,7 +883,7 @@ export function createDaemonApp(
       store: rt.store,
       humanId: rt.human.id,
       // w8f-own-devices (W8e-left-25): the person's other device renames nobody in setup.
-      humanMadeHere: rt.identity.madeHere !== false,
+      humanMadeHere: rt.humanMadeHere,
       appVersion: rt.appVersion,
       restarter: rt.restarter,
       ...(rt.fetchImpl ? { fetchImpl: rt.fetchImpl } : {}),

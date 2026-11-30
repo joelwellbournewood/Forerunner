@@ -74,7 +74,7 @@ export interface SetupRoutesDeps {
   restartDelayMs?: number;
   /**
    * w8f-own-devices (W8e-left-25): false when this install did not make the human
-   * (`InstallIdentity.madeHere`): the profile step then refuses a new name in words
+   * (`RuntimeApp.humanMadeHere`): the profile step then refuses a new name in words
    * (NAME_MADE_ELSEWHERE_SENTENCE) and writes nothing. Absent: true.
    */
   humanMadeHere?: boolean;

@@ -739,3 +739,65 @@ describe("w8-own-devices, wave 8: one person's data per store (W8-own-1, W8-own-
     ).toEqual({ humanId: ada.id });
   });
 });
+
+describe("w8f-own-devices, wave 8: an install from before the record on a store of its own binds its own human (W8e-left-32)", () => {
+  // The identity guard's upgrade path: an install with no install-human.json, no humanId or
+  // humanEmail in config.json and a store other than its default SQLite path (its own Postgres;
+  // a second sqlite file stands in for it, ADR 0024) was refused as another person's data.
+  const clock = new SimulatedClock("2026-11-30T08:00:00Z");
+  const open: RuntimeApp[] = [];
+  afterAll(async () => {
+    for (const rt of open) await rt.close();
+  });
+
+  /** The install's earlier life on its own store: it made Ada and registered this computer. */
+  async function earlierLife(prefix: string) {
+    const installHome = home(prefix);
+    const storeUrl = `sqlite:${join(home(`${prefix}data-`), "own.sqlite")}`;
+    const remote = { enabled: true, deviceName: "ada-laptop" };
+    const first = await compose(installHome, storeUrl, clock, {
+      identity: { humanName: "Ada" },
+      remote,
+    });
+    const ada = first.human.id;
+    const deviceId = first.sessionDeviceId();
+    await first.close();
+    // From before the record: no install-human.json.
+    const dirs = appDirs({ env: { FORERUNNER_HOME: installHome } });
+    rmSync(join(dirs.config, "install-human.json"), { force: true });
+    return { installHome, storeUrl, remote, ada, deviceId, dirs };
+  }
+
+  it("no record and no selector: its own device row on the store binds its own human, never the refusal", async () => {
+    const was = await earlierLife("fr-own-pg-");
+    const again = await compose(was.installHome, was.storeUrl, clock, { remote: was.remote });
+    open.push(again);
+    expect(again.human.id).toBe(was.ada);
+    expect(again.identity).toEqual({ humanId: was.ada, source: "only", selector: null });
+    expect(again.sessionDeviceId()).toBe(was.deviceId);
+    expect(await again.store.human.count()).toBe(1);
+  });
+
+  it("bound from config.json's humanId, as its earlier starts recorded it: bound, and its own name is its to change", async () => {
+    const was = await earlierLife("fr-own-pg-cfg-");
+    const again = await compose(was.installHome, was.storeUrl, clock, {
+      config: minimalConfig(was.storeUrl, { humanId: was.ada }),
+    });
+    open.push(again);
+    expect(again.identity).toEqual({ humanId: was.ada, source: "config", selector: was.ada });
+    expect(again.humanMadeHere).toBe(true);
+  });
+
+  it("a fresh install pointed at that store (no record, no device row there) is still refused in D-W8-1's words", async () => {
+    const was = await earlierLife("fr-own-pg-other-");
+    const stranger = home("fr-own-pg-stranger-");
+    const refused = await compose(stranger, was.storeUrl, clock).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(code(refused)).toBe("identity_foreign");
+    expect((refused as Error).message).toBe(
+      "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together.",
+    );
+  });
+});

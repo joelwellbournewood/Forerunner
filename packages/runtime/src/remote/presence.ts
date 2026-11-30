@@ -47,6 +47,15 @@ function readIdentity(file: string): string | null {
   }
 }
 
+/**
+ * w8f-own-devices (W8e-left-32): the public key of this install's own desktop device row (its
+ * identity file in the settings folder), or null when it has none yet. A row under this key on a
+ * store is this install's own: compose reads whose it is when the install has no record.
+ */
+export function readDesktopDeviceKey(dirs: Pick<AppDirs, "config">): string | null {
+  return readIdentity(join(dirs.config, DESKTOP_DEVICE_FILE_NAME));
+}
+
 function writeIdentity(dirs: Pick<AppDirs, "config">, file: string, publicKey: string): void {
   mkdirSync(dirs.config, { recursive: true });
   writeFileSync(file, JSON.stringify({ kind: "desktop", publicKey }, null, 2), { mode: 0o600 });
