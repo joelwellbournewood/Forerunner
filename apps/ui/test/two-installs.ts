@@ -25,7 +25,9 @@
  * - `home.githubOff()` / `home.githubOn()`: GitHub unreachable for that home only: every call of
  *   its GitHub client fails as a refused connection does (`provider_error`, "GitHub API
  *   unreachable at ..."); the other home is unaffected. Git over HTTP (`http`) and the bare
- *   repositories (`memory`) are not cut: the bench's `cut.mjs` cuts the whole connection.
+ *   repositories (`memory`) are not cut; neither is git on the bench, whose `cut.mjs` closes the
+ *   home's API proxy only (W8a-left-18: the stand-in's clone URL is its own address, so a git
+ *   fetch or push during a cut still reaches it; the journey asserts the API cut only).
  * - `home.holdModelCalls(when)`: hold that home's model calls matching `when` until `release()`
  *   (as scenario 04's holds), so a test can freeze a session mid-task.
  * - `home.quit()` / `home.start()` (fixup-w8-status-write): the desktop shell's Quit, `POST

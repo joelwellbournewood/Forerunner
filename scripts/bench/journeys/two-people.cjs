@@ -10,12 +10,15 @@
 // It walks every step of w8-journey's list (two-people-checks.cjs) with both apps open
 // (recorder openTwo): screens of both people at each step, in each bench's steps/. The actions
 // go through the daemon routes the UI calls (POST /projects, the intake, the Inbox answer,
-// POST /sessions); the checks read the routes and the stand-in GitHub's request log. Checks
-// marked `known` are D9's gaps on this code; the result (Ada's steps/two-people-result.json)
-// lists them with the area that removes each mark. Exit 0 when every check that is not known
-// passes; 1 otherwise.
+// POST /sessions); the checks read the routes, the open pages and the stand-in GitHub's request
+// log. w8-journey (W8-journey-5, 2026-11-30): no check is known any more; Ada's bench runs with
+// the stand-in's long task (step 11), so start it with
+//   --env "FORERUNNER_BENCH_LONG=Write the guide for members"
+// The result is Ada's steps/two-people-result.json. Exit 0 when every check passes; 1
+// otherwise.
 "use strict";
 const { spawnSync } = require("node:child_process");
+const os = require("node:os");
 const fs = require("node:fs");
 const path = require("node:path");
 const {
@@ -43,6 +46,12 @@ const BRIEF =
 const PROJECT = "Team site";
 const GOAL = "A small site for the team";
 const TOGETHER_LINE = "Shared on GitHub with another Forerunner: each keeps its own tasks.";
+/** Ada's long task (the stand-in writes one part per call until the wrap-up: step 11). */
+const LONG = "Write the guide for members";
+/** Ada's chat line in her private project (W8-journey-6: chat never reaches GitHub or Bob). */
+const ADA_CHAT = "Note for me only: the private quarterly budget idea";
+/** A UUID or a 16-hex writer key: never in a line a person reads (D-W8-35). */
+const RAW_ID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b|\b[0-9a-f]{16}\b/i;
 
 const declared = new Map(allChecks().map((c) => [c.id, c]));
 const result = {
@@ -144,6 +153,45 @@ const titlesOf = async (name, projectId) =>
     title: t.title,
     status: t.status,
   }));
+
+/** The titles of a login's status comment's lines ('- "X" ...'), every section. */
+async function announcedOf(login) {
+  const issue = (await github("/repos/team/shared/issues?state=open")).find(
+    (i) => !i.pull_request && i.title === `Forerunner status: ${PROJECT}`,
+  );
+  if (!issue) return [];
+  const comments = await github(`/repos/team/shared/issues/${issue.number}/comments?per_page=100`);
+  const body = comments.find((c) => c.user?.login === login)?.body ?? "";
+  return [...String(body).matchAll(/^- (?:#\d+ )?"([^"]+)"/gm)].map((m) => m[1]);
+}
+
+/** Every status comment of the project's open status issue, by login: [{id, body}]. */
+async function statusIssueComments() {
+  const issue = (await github("/repos/team/shared/issues?state=open")).find(
+    (i) => !i.pull_request && i.title === `Forerunner status: ${PROJECT}`,
+  );
+  if (!issue) return { issue: null, comments: [] };
+  return {
+    issue,
+    comments: await github(`/repos/team/shared/issues/${issue.number}/comments?per_page=100`),
+  };
+}
+
+/** The text a model call was given (its messages, strings joined). */
+const callText = (rec) =>
+  (rec?.messages ?? [])
+    .map((m) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content)))
+    .join("\n");
+
+/** The person's Updates lines (Inbox messages) and open cards of a bench. */
+async function inboxOf(name) {
+  const me = await api(name, "GET", "/me");
+  const inbox = await api(name, "GET", `/inbox?humanId=${encodeURIComponent(me.id)}`);
+  return {
+    lines: (inbox.messages ?? []).map((m) => String(m.body ?? "")),
+    cards: (inbox.requests ?? []).map((r) => `${r.title ?? ""}\n${r.body ?? ""}`),
+  };
+}
 
 async function main() {
   const two = await openTwo(A, B);
@@ -250,7 +298,18 @@ async function main() {
     });
 
     // 4 Nothing private crosses.
-    await api(A, "POST", "/projects", { name: "Ada private", goal: "Notes for Ada only" });
+    const adaPrivate = await api(A, "POST", "/projects", {
+      name: "Ada private",
+      goal: "Notes for Ada only",
+    });
+    await api(A, "POST", "/chat", {
+      humanId: adaMe.id,
+      agentId: (await api(A, "GET", "/agents"))[0]?.id,
+      projectId: adaPrivate.id,
+      projectTab: true,
+      text: ADA_CHAT,
+      source: "text",
+    }).catch((e) => result.notes.push(`Ada's private chat line: ${e.message}`));
     const bobProjects = await api(B, "GET", "/projects");
     check(
       "private-project-not-on-bob",
@@ -259,11 +318,37 @@ async function main() {
     );
     result.steps.push({ n: 4, screens: await screens(two, "04-private", { ada: "/", bob: "/" }) });
 
-    // 5 Both plan: Bob's plan-only plan in the together project, then both sessions run.
+    // 5 Both plan (W8-read-3, W8c-left-24): Bob plans once Ada's work is announced in her
+    // status comment (her first session has ended: each task she did waits for her Merge), so
+    // his planner's block quotes her announced work inside the data markers and his plan leaves
+    // it out; his brief adds a random quote, which is his own work. Before, Bob planned while
+    // Ada's tasks were only planned (nothing of hers on GitHub yet: an announcement is written
+    // when a task starts) and the check compared his plan with her whole plan, which the
+    // decisions do not promise (announcements, not locks: D-W8-6; the planner leaves announced
+    // work out: W8-read-3). Work not yet announced is the runner's (step 6).
+    await sessionsDone(A, projectId);
+    const adaWaiting = async () =>
+      (await titlesOf(A, projectId)).filter((t) => ["done", "in_review"].includes(t.status));
+    await until(
+      async () => {
+        const said = new Set((await announcedOf("ada")).map((t) => t.toLowerCase()));
+        const theirs = await adaWaiting();
+        return theirs.length && theirs.every((t) => said.has(t.title.toLowerCase())) ? true : null;
+      },
+      180_000,
+      2000,
+      "Ada's done tasks in her status comment",
+    );
+    const intakeCalls = modelCalls(B, "intake").length;
     const bobIntake = await api(B, "POST", `/projects/${encodeURIComponent(projectId)}/intake`, {
-      brief: BRIEF,
+      brief: `${BRIEF}; a random quote on the home page`,
     });
     const bobPlan = await intakePlan(B, projectId);
+    const bobBlock = callText(modelCalls(B, "intake").slice(intakeCalls).at(-1));
+    const insideBlock = /<<<TASKS\n([\s\S]*?)\nTASKS>>>/.exec(bobBlock)?.[1] ?? "";
+    const announcedToBob = [
+      ...insideBlock.matchAll(/^- Announced on GitHub by ada's Forerunner: "([^"]+)"/gm),
+    ].map((m) => m[1]);
     await approve(B, bobPlan.requestId ?? bobIntake.requestId);
     await sessionsDone(A, projectId);
     await sessionsDone(B, projectId);
@@ -271,10 +356,12 @@ async function main() {
     const bobDone = await titlesOf(B, projectId);
     const adaTitles = new Set(adaDone.map((t) => t.title.toLowerCase()));
     const overlap = bobDone.filter((t) => adaTitles.has(t.title.toLowerCase()));
+    const bobTitles = new Set(bobDone.map((t) => t.title.toLowerCase()));
+    const leftIn = announcedToBob.filter((t) => bobTitles.has(t.toLowerCase()));
     check(
       "bob-plan-leaves-out-ada",
-      bobDone.length > 0 && overlap.length === 0,
-      `Bob planned ${bobDone.length}, ${overlap.length} also in Ada's plan: ${overlap.map((t) => `"${t.title}"`).join(", ")}`,
+      announcedToBob.length > 0 && bobDone.length > 0 && leftIn.length === 0,
+      `${announcedToBob.length} of Ada's tasks announced to Bob's planner as data (${announcedToBob.map((t) => `"${t}"`).join(", ")}); his plan of ${bobDone.length} has ${leftIn.length} of them`,
     );
     const doneTwice = overlap.filter(
       (t) =>
@@ -282,13 +369,44 @@ async function main() {
         adaDone.some((a) => a.title.toLowerCase() === t.title.toLowerCase() && a.status === "done"),
     );
     check("no-task-twice", doneTwice.length === 0, `${doneTwice.length} done by both`);
-    const bobView = JSON.stringify(
-      await api(B, "GET", `/projects/${encodeURIComponent(projectId)}`),
-    );
+    // W8-feed-1: each 'On GitHub' block names the other's Forerunner, with titles and no ids,
+    // read from GitHub within about a minute of the block being shown.
+    const otherIn = async (name, login) => {
+      const view = await api(name, "GET", `/projects/${encodeURIComponent(projectId)}/github`);
+      const w = view.writers.find((x) => x.login === login);
+      return w?.lines.length ? w : null;
+    };
+    const adaInBob = await until(
+      () => otherIn(B, "ada"),
+      150_000,
+      2000,
+      "Ada in Bob's block",
+    ).catch(() => null);
+    const bobInAda = await until(
+      () => otherIn(A, "bob"),
+      150_000,
+      2000,
+      "Bob in Ada's block",
+    ).catch(() => null);
+    const blockLines = [...(adaInBob?.lines ?? []), ...(bobInAda?.lines ?? [])];
+    const working = blockLines.filter((l) => l.kind === "working");
     check(
       "on-github-names-other",
-      /Ada/.test(bobView),
-      /Ada/.test(bobView) ? "" : "Bob's project view names nothing of Ada's",
+      adaInBob?.name === "ada's Forerunner" &&
+        bobInAda?.name === "bob's Forerunner" &&
+        blockLines
+          .filter((l) => ["working", "waiting", "paused", "merged"].includes(l.kind))
+          .every((l) => /"[^"]+"/.test(l.text)) &&
+        !blockLines.some((l) => RAW_ID.test(l.text)) &&
+        working.every((l) =>
+          /its announcement ends in (\d+ min|\d+ h|under a minute)\.$|, not seen since /.test(
+            l.text,
+          ),
+        ),
+      `Bob's block: ${adaInBob?.name ?? "none"} (${adaInBob?.lines.length ?? 0} lines); Ada's: ${bobInAda?.name ?? "none"} (${bobInAda?.lines.length ?? 0}); ${blockLines
+        .map((l) => l.text)
+        .join(" | ")
+        .slice(0, 400)}`,
     );
     result.steps.push({
       n: 5,
@@ -301,11 +419,15 @@ async function main() {
     // 6 (w8-status-read, W8-read-2, -7): both press Start at once on a task naming the same file.
     // Exactly one home does it; the other leaves it with one line and no branch.
     const agentOf = async (name) => (await api(name, "GET", "/agents"))[0]?.id;
+    // High priority: each session takes its contact task first, so the two claims meet (before,
+    // Bob's session took a task left from step 5 first and Ada's contact page waited for Merge by
+    // then: a Waiting for Merge line holds no files, so both did it, W8c-left-3).
     const contact = (title) => ({
       title,
       outcome: "contact.md says how to reach the team.",
       riskTier: 1,
       specialist: "coder",
+      priority: "high",
     });
     const adaContact = await api(
       A,
@@ -382,18 +504,52 @@ async function main() {
       }),
     });
 
-    // 7 Live: Ada's done tasks on Bob's Overview.
-    const adaFinished = adaDone.filter((t) => t.status === "done").map((t) => t.title);
+    // 7 Live (W8-feed-1, -4, -5): with Bob's Overview open, Ada's agent finishes a task; Bob's
+    // 'On GitHub' block shows it without a reload, and after her session one Updates line says it.
+    await two.b.page.goto(`${bob.uiUrl}/projects/${projectId}`, { waitUntil: "domcontentloaded" });
+    await skipSetup(two.b.page).catch(() => undefined);
+    const LIVE = "Write the FAQ page in faq.md";
+    const sessionLine = (l) => l.startsWith(`ada's Forerunner on "${PROJECT}": `);
+    const linesBefore = (await inboxOf(B)).lines.filter(sessionLine).length;
+    await api(A, "POST", `/projects/${encodeURIComponent(projectId)}/tasks`, {
+      title: LIVE,
+      outcome: "faq.md answers the team's questions.",
+      riskTier: 1,
+      specialist: "coder",
+      priority: "high",
+    });
+    await api(A, "POST", "/sessions", { agentId: await agentOf(A), projectId });
+    await sessionsDone(A, projectId);
+    const t0 = Date.now();
+    const shown = await until(
+      async () => {
+        const text = await two.b.page
+          .locator('[data-testid="on-github"]')
+          .innerText()
+          .catch(() => "");
+        return text.includes(LIVE) ? text : null;
+      },
+      120_000,
+      2000,
+      "Ada's finished task in Bob's open 'On GitHub' block",
+    ).catch(() => null);
+    const seconds = Math.round((Date.now() - t0) / 1000);
+    const toldBob = await until(
+      async () => {
+        const n = (await inboxOf(B)).lines.filter(sessionLine).length;
+        return n > linesBefore ? n : null;
+      },
+      120_000,
+      2000,
+      "the Updates line of Ada's session on Bob's side",
+    ).catch(() => linesBefore);
     check(
       "bob-sees-ada-live",
-      adaFinished.some((title) => bobView.includes(title)) &&
-        !bobDone.some((t) => adaFinished.includes(t.title)),
-      `${adaFinished.length} of Ada's tasks done; Bob's view names none of them as Ada's`,
+      !!shown && toldBob === linesBefore + 1,
+      `${shown ? `shown ${seconds} s after her session ended, no reload` : "not shown in 120 s"}; Updates lines of her sessions ${linesBefore} -> ${toldBob}`,
     );
-    result.steps.push({
-      n: 7,
-      screens: await screens(two, "07-live", { bob: `/projects/${projectId}` }),
-    });
+    await step(two.b.page, "07-live-bob", { settleMs: 2000 });
+    result.steps.push({ n: 7, screens: ["bob: 07-live"] });
 
     // 8 Pull requests.
     const all = await github("/repos/team/shared/pulls?state=all");
@@ -427,17 +583,21 @@ async function main() {
       crossed.length === 0,
       crossed.map((r) => `${r.login} ${r.method} ${r.path}`).join("; "),
     );
+    // W8-feed-2: Ada's waiting pull requests are information on Bob's Overview: listed (the block
+    // or "ada's pull requests") with Open on GitHub, and no Merge beside them.
+    const adaInfo = bobListed.filter((w) => w.kind === "other" && adaPrs.has(w.number));
+    await two.b.page.goto(`${bob.uiUrl}/projects/${projectId}`, { waitUntil: "domcontentloaded" });
+    await two.b.page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => undefined);
+    const infoAreas = two.b.page.locator('[data-testid="on-github"], [data-testid="prs-other"]');
+    const merges = await infoAreas.getByRole("button", { name: "Merge" }).count();
+    const opens = await infoAreas.getByText("Open on GitHub").count();
     check(
       "bob-lists-ada-info",
-      bobListed.some((w) => adaPrs.has(w.number)),
-      "Bob's list holds none of Ada's pull requests",
-    );
-    const github_ = all.map((p) => `${p.title}\n${p.body ?? ""}`).join("\n");
-    const leaked = privateOnGithub(github_);
-    check(
-      "nothing-private-on-github",
-      leaked.length === 0,
-      leaked.length ? leaked.join(", ") : `${all.length} pull requests read`,
+      adaInfo.length > 0 &&
+        adaInfo.every((w) => w.by === "ada" && !w.merge?.canMerge) &&
+        merges === 0 &&
+        opens > 0,
+      `Bob's list holds ${adaInfo.length} of Ada's ${adaPrs.size} pull requests as hers; on screen ${opens} Open on GitHub, ${merges} Merge`,
     );
     result.steps.push({
       n: 8,
@@ -475,6 +635,7 @@ async function main() {
       commentAuthors.join(",") === "ada,bob" && privateText.length === 0,
       `comments by ${commentAuthors.join(", ") || "nobody"}; ${privateText.length} with money or an id`,
     );
+    const idsAt9 = Object.fromEntries(statusComments.map((c) => [c.user?.login, c.id]));
     result.steps.push({ n: 9 });
 
     // 10 (W8-read-4): Ada merges one of her pull requests on GitHub; Bob's next brief names it as
@@ -537,13 +698,6 @@ async function main() {
         ? `merged #${merging.number} "${merging.title}"`
         : "Ada had no open pull request to merge",
     );
-    // 11 (W8-read-6): a paused task of Ada's needs a session-budget pause on her bench; walked in
-    // the two-home tests (status-board.test.ts W8-read-6) and the final check, not here.
-    check(
-      "bob-leaves-paused",
-      false,
-      "not walked: needs a paused task of Ada's (two-home tests cover it)",
-    );
     const mergedAfter = (await github(`/repos/team/shared/pulls?state=closed&per_page=100`)).filter(
       (p) => p.merged_at,
     ).length;
@@ -560,9 +714,74 @@ async function main() {
         n: 10,
         screens: await screens(two, "10-merged-named", { bob: `/projects/${projectId}/sessions` }),
       },
-      { n: 11, walked: false },
       { n: 12 },
     );
+
+    // 11 (W8-read-6, W8d-left-5): a task larger than its budget pauses in Ada's home with 'Push
+    // unfinished work to GitHub' on (the stand-in's long task, FORERUNNER_BENCH_LONG on Ada's
+    // bench); Bob's next session leaves it, his brief quotes her paused line and its handoff as
+    // data, and its branch with her unfinished work is on GitHub.
+    await api(A, "POST", "/commands/execute", {
+      commands: [
+        {
+          name: "settings.set",
+          params: { key: "push_unfinished_work", value: true, project: projectId },
+        },
+      ],
+      source: "ui",
+    });
+    const guide = await api(A, "POST", `/projects/${encodeURIComponent(projectId)}/tasks`, {
+      title: LONG,
+      outcome: "members.md explains the club to members",
+      acceptanceCriteria: ["members.md exists"],
+      priority: "high",
+      riskTier: 1,
+      specialist: "coder",
+      budgetUsdMicro: 45_000,
+    });
+    await api(A, "POST", "/sessions", { agentId: await agentOf(A), projectId });
+    await sessionsDone(A, projectId);
+    const guideRow = (await api(A, "GET", `/projects/${encodeURIComponent(projectId)}/tasks`)).find(
+      (t) => t.id === guide.id,
+    );
+    await until(
+      async () => ((await announcedOf("ada")).includes(LONG) ? true : null),
+      120_000,
+      2000,
+      "Ada's paused line in her status comment",
+    ).catch(() => null);
+    const specialistAt = modelCalls(B, "specialist").length;
+    await api(B, "POST", `/projects/${encodeURIComponent(projectId)}/tasks`, {
+      title: "Write the news page in news.md",
+      outcome: "news.md lists the team's news",
+      riskTier: 1,
+      specialist: "coder",
+      priority: "high",
+    });
+    await api(B, "POST", "/sessions", { agentId: await agentOf(B), projectId });
+    await sessionsDone(B, projectId);
+    const bobNewsBrief = modelCalls(B, "specialist").slice(specialistAt).map(callText).join("\n");
+    const branches = (await github("/repos/team/shared/branches?per_page=100")).map((b) => b.name);
+    const guideBranch = (await api(A, "GET", `/tasks/${encodeURIComponent(guide.id)}`)).task
+      ?.branch;
+    const bobHasGuide = (await titlesOf(B, projectId)).some((t) => t.title === LONG);
+    check(
+      "bob-leaves-paused",
+      /^Paused/.test(guideRow?.display?.label ?? "") &&
+        bobNewsBrief.includes(`- ada's Forerunner: ${JSON.stringify(LONG)}`) &&
+        /paused\); done: "/.test(bobNewsBrief) &&
+        !bobHasGuide &&
+        !!guideBranch &&
+        branches.includes(guideBranch),
+      `Ada's row "${guideRow?.display?.label ?? "?"}"; Bob's brief ${bobNewsBrief.includes(JSON.stringify(LONG)) ? "quotes" : "does not quote"} it; Bob ${bobHasGuide ? "has" : "has no"} such task; branch ${guideBranch ?? "none"} ${branches.includes(guideBranch) ? "on GitHub" : "not on GitHub"}`,
+    );
+    result.steps.push({
+      n: 11,
+      screens: await screens(two, "11-paused", {
+        ada: `/projects/${projectId}/tasks`,
+        bob: `/projects/${projectId}`,
+      }),
+    });
 
     // 13 GitHub unreachable for Bob only.
     const cut = (state) =>
@@ -615,6 +834,35 @@ async function main() {
     await apiRaw(B, "GET", `/projects/${projectId}/pull-requests`);
     await new Promise((r) => setTimeout(r, 500));
     check("cut-on-restores", on.status === 0 && reads("bob") > bobAgain, on.stdout.trim());
+    // The status write that waited goes out once GitHub answers: Bob's one comment names his
+    // offline task (Waiting for Merge or his Last session), and no second comment of his exists.
+    // Bob opens his Docs tab, as a person looks where the status is: the status write that waited
+    // while GitHub was away is sent once (one edit of his one comment), never twice.
+    const commentEdits = () =>
+      writesOf("bob").filter((r) => r.method === "PATCH" && /\/issues\/comments\/\d+$/.test(r.path))
+        .length;
+    const editsAt = commentEdits();
+    const docsTab = () => apiRaw(B, "GET", `/projects/${encodeURIComponent(projectId)}/docs`);
+    const sent = await until(
+      async () => {
+        await docsTab();
+        return commentEdits() > editsAt ? true : null;
+      },
+      150_000,
+      2000,
+      "Bob's status comment edit after GitHub came back",
+    ).catch(() => false);
+    await docsTab();
+    await new Promise((r) => setTimeout(r, 5000));
+    await docsTab();
+    const bobComments = (await statusIssueComments()).comments.filter(
+      (c) => c.user?.login === "bob",
+    );
+    check(
+      "status-sent-once",
+      sent === true && commentEdits() === editsAt + 1 && bobComments.length === 1,
+      `${commentEdits() - editsAt} edits of his comment after GitHub came back; ${bobComments.length} comments of his`,
+    );
     result.steps.push({ n: 13, screens: bobOffline });
 
     // 14 (W8-read-8): Bob asks his chat what Ada's Forerunner did; the model is given her status
@@ -645,9 +893,24 @@ async function main() {
       n: 14,
       screens: await screens(two, "14-chat-github", { bob: `/projects/${projectId}/chat` }),
     });
-    // 15: w8-github-feed's (Ada told once about Bob's comment).
-    check("ada-told-once", false, "not walked: w8-github-feed's");
-    result.steps.push({ n: 15, walked: false });
+    // 15 (W8-feed-6, D-W8-14): Ada's Updates said once, the first time Bob's comment appeared,
+    // that his Forerunner works on the project too; never a card (checked again after step 16).
+    const FIRST = `bob's Forerunner works on "${PROJECT}" too: its work shows under On GitHub.`;
+    const adaInbox = await inboxOf(A);
+    const toldBefore = adaInbox.lines.filter((l) => l === FIRST).length;
+    const asCard = adaInbox.cards.filter((c) => c.includes("works on")).length;
+    result.steps.push({
+      n: 15,
+      screens: await screens(two, "15-ada-told", { ada: "/updates" }),
+    });
+
+    const runsOf = async (name) =>
+      (await api(name, "GET", `/projects/${encodeURIComponent(projectId)}/runs?limit=200`)).length;
+    const doneBefore = {
+      A: (await titlesOf(A, projectId)).map((t) => `${t.title}=${t.status}`).sort(),
+      B: (await titlesOf(B, projectId)).map((t) => `${t.title}=${t.status}`).sort(),
+    };
+    const runsBefore = { A: await runsOf(A), B: await runsOf(B) };
 
     // 16 Restart both daemons.
     for (const name of [A, B]) {
@@ -658,7 +921,15 @@ async function main() {
       );
       if (r.status !== 0) result.notes.push(`restart of ${name}: ${r.stderr.slice(-400)}`);
     }
-    const [a2, b2] = [await api(A, "GET", "/me"), await api(B, "GET", "/me")];
+    // A restarted daemon answers once it listens again (its token is new: the recorder reads it).
+    const meAgain = (name) =>
+      until(
+        () => api(name, "GET", "/me").catch(() => null),
+        120_000,
+        1000,
+        `${name} after restart`,
+      );
+    const [a2, b2] = [await meAgain(A), await meAgain(B)];
     check(
       "restart-keeps-people",
       a2.name === "Ada" && b2.name === "Bob",
@@ -670,7 +941,117 @@ async function main() {
       again.id === projectId && again.repositoryElsewhere?.kind === "together",
       again.repositoryElsewhere?.kind ?? "no line",
     );
+    // Each home's status comment is the one it wrote at step 9: edited in place by every later
+    // session (steps 10 to 13) and kept across the restart.
+    await new Promise((r) => setTimeout(r, 15_000));
+    const idsNow = Object.fromEntries(
+      (await statusIssueComments()).comments.map((c) => [c.user?.login, c.id]),
+    );
+    check(
+      "comment-ids-kept",
+      !!idsAt9.ada && !!idsAt9.bob && idsNow.ada === idsAt9.ada && idsNow.bob === idsAt9.bob,
+      `ada ${idsAt9.ada} -> ${idsNow.ada}; bob ${idsAt9.bob} -> ${idsNow.bob}`,
+    );
+    // Nothing runs by itself after the restart (no session starts unless the person said so).
+    const doneAfter = {
+      A: (await titlesOf(A, projectId)).map((t) => `${t.title}=${t.status}`).sort(),
+      B: (await titlesOf(B, projectId)).map((t) => `${t.title}=${t.status}`).sort(),
+    };
+    const runsAfter = { A: await runsOf(A), B: await runsOf(B) };
+    check(
+      "no-task-run-again",
+      runsAfter.A === runsBefore.A &&
+        runsAfter.B === runsBefore.B &&
+        JSON.stringify(doneAfter) === JSON.stringify(doneBefore),
+      `runs ada ${runsBefore.A} -> ${runsAfter.A}, bob ${runsBefore.B} -> ${runsAfter.B}`,
+    );
+    const toldAfter = (await inboxOf(A)).lines.filter((l) => l === FIRST).length;
+    check(
+      "ada-told-once",
+      toldBefore === 1 && toldAfter === 1 && asCard === 0,
+      `${toldBefore} line before the restart, ${toldAfter} after; ${asCard} cards`,
+    );
     result.steps.push({ n: 16 });
+
+    // 4, read last (W8-journey-6, D-W8-36, the money rule): everything the journey wrote to
+    // GitHub, every pull request, issue and comment and the author and committer of every commit
+    // of every branch, holds no money figure, no email address but the noreply ones, no @mention,
+    // nothing of Ada's private project and nothing of her chat.
+    const allPrs = await github("/repos/team/shared/pulls?state=all&per_page=100");
+    const allIssues = (await github("/repos/team/shared/issues?state=all&per_page=100")).filter(
+      (i) => !i.pull_request,
+    );
+    const texts = [
+      ...allPrs.map((p) => `${p.title}\n${p.body ?? ""}`),
+      ...allIssues.map((i) => `${i.title}\n${i.body ?? ""}`),
+    ];
+    for (const i of allIssues)
+      for (const c of await github(`/repos/team/shared/issues/${i.number}/comments?per_page=100`))
+        texts.push(String(c.body ?? ""));
+    const mirror = fs.mkdtempSync(path.join(os.tmpdir(), "fr-journey-git-"));
+    const cloneUrl = new URL(`${githostInfo.url}/team/shared.git`);
+    cloneUrl.username = "x-access-token";
+    cloneUrl.password = readToken;
+    const cloned = spawnSync("git", ["clone", "--quiet", "--mirror", cloneUrl.toString(), mirror], {
+      encoding: "utf8",
+    });
+    // Every pushed commit, without the stand-in's own first commit (the organisation's README).
+    const roots = spawnSync("git", ["-C", mirror, "rev-list", "--max-parents=0", "--all"], {
+      encoding: "utf8",
+    })
+      .stdout.split("\n")
+      .filter(Boolean)
+      .map((sha) => `^${sha}`);
+    const people = spawnSync(
+      "git",
+      ["-C", mirror, "log", "--all", ...roots, "--format=%an <%ae>%n%cn <%ce>"],
+      { encoding: "utf8" },
+    ).stdout;
+    fs.rmSync(mirror, { recursive: true, force: true });
+    const commitPeople = [...new Set(people.split("\n").filter(Boolean))];
+    texts.push(commitPeople.join("\n"));
+    const leaked = privateOnGithub(texts.join("\n"));
+    if (texts.some((t) => t.includes("Ada private") || t.includes(ADA_CHAT)))
+      leaked.push("Ada's private project or chat");
+    check(
+      "nothing-private-on-github",
+      cloned.status === 0 && commitPeople.length > 0 && leaked.length === 0,
+      `${allPrs.length} pull requests, ${allIssues.length} issues, ${texts.length - allPrs.length - allIssues.length - 1} comments, commit people: ${commitPeople.join("; ")}${leaked.length ? `; found ${leaked.join(", ")}` : ""}`,
+    );
+    // Neither home's store (its SQLite files, read as bytes) holds the other's person, agent,
+    // install or chat: each person's data stays in their own Forerunner (D9).
+    const storeBytes = (b) =>
+      fs
+        .readdirSync(path.join(b.home, "data"))
+        .filter((f) => /^state\.sqlite/.test(f))
+        .map((f) => fs.readFileSync(path.join(b.home, "data", f)).toString("latin1"))
+        .join("");
+    const [adaStore, bobStore] = [storeBytes(ada), storeBytes(bob)];
+    const [a3, b3] = [await api(A, "GET", "/me"), await api(B, "GET", "/me")];
+    const storeCrossed = [
+      ...[a3.id, a3.agent?.id, a3.desktopDeviceId, ADA_CHAT]
+        .filter(Boolean)
+        .filter((x) => bobStore.includes(x))
+        .map((x) => `Ada's ${x === ADA_CHAT ? "chat" : "id"} in Bob's store`),
+      ...[b3.id, b3.agent?.id, b3.desktopDeviceId]
+        .filter(Boolean)
+        .filter((x) => adaStore.includes(x))
+        .map(() => "Bob's id in Ada's store"),
+    ];
+    check(
+      "stores-hold-own-rows",
+      adaStore.length > 0 &&
+        bobStore.length > 0 &&
+        adaStore.includes(ADA_CHAT) &&
+        storeCrossed.length === 0,
+      storeCrossed.length
+        ? storeCrossed.join(", ")
+        : "each store holds only its own person, agent, install and chat",
+    );
+  } catch (e) {
+    // Said at once: closing the two apps below can take a while.
+    out(`stopped at a step: ${e.stack ?? e.message}`);
+    throw e;
   } finally {
     await two.close();
   }

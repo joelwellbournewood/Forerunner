@@ -107,7 +107,9 @@ function privateIn(text: string): string[] {
   const found: string[] = [];
   if (/\b(CHF|USD|EUR)\s?\d|[$€]\s?\d/i.test(text)) found.push("a money figure");
   const emails = (text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) ?? []).filter(
-    (e) => !/@users\.noreply\.github\.com$/i.test(e) && e !== "forerunner@localhost",
+    // A login's noreply address on GitHub, or on the stand-in (its merge commits on the website).
+    (e) =>
+      !/@users\.noreply\.(github\.com|fake-git-host)$/i.test(e) && e !== "forerunner@localhost",
   );
   if (emails.length) found.push(`an email address (${emails.join(", ")})`);
   if (/(^|[\s(])@[A-Za-z0-9-]{1,39}\b/.test(text)) found.push("an @mention");
