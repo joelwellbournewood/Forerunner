@@ -445,6 +445,8 @@ import {
   commitAuthorName,
   defaultAgentName,
   isDefaultAgentName,
+  LEGACY_DEFAULT_AGENT_NAME,
+  NEUTRAL_AGENT_NAME,
 } from "./agent-name.ts";
 import type { RunningView, SpeakStartedView } from "./api-types.ts";
 import { conversationSessionId } from "./conversation-session.ts";
@@ -1827,9 +1829,19 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // choice: "Alice", "Agent", or a name Forerunner made follow the person's) follows the person's
   // name here too. A name the caller, FORERUNNER_AGENT_NAME or the person chose is never replaced
   // (the rename record says so: a person who named the agent "Alice" in Settings keeps it).
+  // fixup-w8-carried-tail: only a name the person gave counts (the setup assistant's profile
+  // step and Settings' Your name write it to config.json; the caller's identity); `human.name` of
+  // an install whose person never named themselves is the computer's account name ("JSmith"),
+  // which names no one on GitHub. Without a given name the legacy "Alice" becomes "Agent" and
+  // any other name stays as it is.
   if (picked && !namedAgent) {
     const record = await agentNameRecord(store, picked, env.FORERUNNER_AGENT_NAME);
-    const wanted = defaultAgentName(human.name);
+    const wanted =
+      setupName !== null
+        ? defaultAgentName(setupName)
+        : picked.name.trim() === LEGACY_DEFAULT_AGENT_NAME && record === null
+          ? NEUTRAL_AGENT_NAME
+          : picked.name;
     const taken = principals.some(
       (p) => p.id !== picked.id && p.name.toLowerCase() === wanted.toLowerCase(),
     );

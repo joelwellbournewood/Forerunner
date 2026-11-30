@@ -33322,12 +33322,28 @@ describe("w8-carried-tail, wave 8: your agent keeps the name you gave it (W8d-le
   const homes: string[] = [];
   afterAll(() => removeHomes(homes));
 
-  /** An install as the desktop app starts it (no agent name given), with `env` beside its home. */
-  async function open(dir: string, env: Record<string, string> = {}) {
+  /**
+   * An install as the desktop app starts it (no agent name given), with `env` beside its home and
+   * `humanName` as its config.json holds the name the person gave (the profile step writes it).
+   */
+  async function open(dir: string, env: Record<string, string> = {}, humanName?: string) {
     const rt = await composeRuntime({
       env: { FORERUNNER_HOME: dir, ...env },
       dirs: appDirs({ env: { FORERUNNER_HOME: dir } }),
-      config: null,
+      config:
+        humanName === undefined
+          ? null
+          : {
+              version: 1,
+              profile: "default",
+              timezone: "Europe/Zurich",
+              githubApiBase: "http://gh.test",
+              anthropicApiBase: "http://an.test",
+              repos: [],
+              credentials: { github: false, anthropic: false, anthropicSubscription: false },
+              stateUrl: `sqlite:${join(dir, "state.sqlite")}`,
+              humanName,
+            },
       clock: new SystemClock(),
       stateUrl: `sqlite:${join(dir, "state.sqlite")}`,
       vault: new MemoryVault(),
@@ -33406,16 +33422,21 @@ describe("w8-carried-tail, wave 8: your agent keeps the name you gave it (W8d-le
     homes.push(dir);
     let a = await open(dir);
     try {
-      await a.client.setupProfile({ name: "Ada Lovelace" });
-      // As every install had it before w8-shared-repo: "Alice", set without a rename record.
+      // As every install had it before w8-shared-repo: "Alice", set without a rename record, and
+      // the person's name from its profile step (that build renamed no agent there; its
+      // config.json holds the name, read at the next start).
       const legacy = async () => {
         const row = await a.rt.store.agent.mustGet(a.rt.agent.id);
         await a.rt.store.agent.update(row.id, row.version, { name: "Alice" });
       };
       await legacy();
+      await a.rt.store.human.patch(a.rt.human.id, { name: "Ada Lovelace" });
+      expect(
+        await a.rt.store.auditLog.list({ agentId: a.rt.agent.id, tool: "agent.rename" }),
+      ).toEqual([]);
       await settleSessions(a.rt);
       await a.rt.close();
-      a = await open(dir);
+      a = await open(dir, {}, "Ada Lovelace");
       expect((await principalOf(a.client)).name).toBe("Ada's agent");
       expect((await a.client.setupStatus()).agentName).toBe("Ada's agent");
       // A later name change makes the default follow again (the compose's rename was its own).
@@ -33430,6 +33451,55 @@ describe("w8-carried-tail, wave 8: your agent keeps the name you gave it (W8d-le
       a = await open(other, { FORERUNNER_AGENT_NAME: "Agent" });
       expect((await a.client.setupProfile({ name: "Ada" })).agentName).toBe("Agent");
       expect((await principalOf(a.client)).name).toBe("Agent");
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  });
+
+  // fixup-w8-carried-tail (review finding 1): the start's follow used `human.name`, which on an
+  // install whose person never named themselves is the computer's account name (USERNAME/USER;
+  // the desktop app passes its environment through), so a fresh install's "Agent" read
+  // "JSmith's agent" after the first restart, and that name is the commit author on GitHub.
+  it("a fresh install whose person never named themselves (setup skipped; the account name is JSmith): the agent stays 'Agent' across restarts; the legacy 'Alice' becomes 'Agent'; a name from the profile step is kept", async () => {
+    const accountEnv = { USERNAME: "JSmith", USER: "jsmith" };
+    const dir = mkdtempSync(join(tmpdir(), "fr-ui-real-w8ct-account-"));
+    homes.push(dir);
+    let a = await open(dir, accountEnv);
+    try {
+      expect((await a.client.me()).name).toBe("JSmith");
+      expect((await principalOf(a.client)).name).toBe("Agent");
+      await settleSessions(a.rt);
+      await a.rt.close();
+      a = await open(dir, accountEnv);
+      expect((await principalOf(a.client)).name).toBe("Agent");
+      await settleSessions(a.rt);
+      await a.rt.close();
+      a = await open(dir, accountEnv);
+      expect((await principalOf(a.client)).name).toBe("Agent");
+      // The profile step's fields: the account name is offered as the person's name and the
+      // agent's field shows its default beside it; nothing is renamed until the person saves.
+      const shown = await a.client.setupStatus();
+      expect([shown.name, shown.agentName]).toEqual(["JSmith", "JSmith's agent"]);
+      expect((await principalOf(a.client)).name).toBe("Agent");
+      // An install from before the default name, with no name given: "Alice" becomes "Agent".
+      const row = await a.rt.store.agent.mustGet(a.rt.agent.id);
+      await a.rt.store.agent.update(row.id, row.version, { name: "Alice" });
+      await settleSessions(a.rt);
+      await a.rt.close();
+      a = await open(dir, accountEnv);
+      expect((await principalOf(a.client)).name).toBe("Agent");
+      // The person names themselves: the default follows, and stays across restarts.
+      expect((await a.client.setupProfile({ name: "Jane Smith" })).agentName).toBe("Jane's agent");
+      await settleSessions(a.rt);
+      await a.rt.close();
+      a = await open(dir, accountEnv);
+      expect((await principalOf(a.client)).name).toBe("Jane's agent");
+      await settleSessions(a.rt);
+      await a.rt.close();
+      a = await open(dir, accountEnv, "Jane Smith");
+      expect((await principalOf(a.client)).name).toBe("Jane's agent");
+      expect((await a.client.setupStatus()).agentName).toBe("Jane's agent");
     } finally {
       await settleSessions(a.rt);
       await a.rt.close();

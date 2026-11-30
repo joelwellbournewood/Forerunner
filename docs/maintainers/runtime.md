@@ -10861,11 +10861,20 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   name typed at the profile step are choices; the field's own default sent back unchanged (the
   setup step's Continue) stays a default. `compose.ts` makes a default nobody chose, the legacy
   "Alice" included, follow the person's name when the daemon starts (never with a caller's or
-  FORERUNNER_AGENT_NAME's name, never onto another principal's name). POST /setup/profile's
+  FORERUNNER_AGENT_NAME's name, never onto another principal's name). Only a name the person
+  gave counts there (`setupName`: the caller's `identity.humanName`, else config.json's
+  `humanName`, which the profile step and Settings' Your name write): `human.name` of an install
+  whose person never named themselves is the computer's account name (USERNAME/USER, which the
+  desktop app passes through), and the fix-up's review found a fresh install's "Agent" reading
+  "JSmith's agent" after its first restart. Without a given name the legacy "Alice" becomes
+  "Agent" and any other name stays (a followed default is never taken back to "Agent").
+  POST /setup/profile's
   guard (a human this install did not create) stays w8-own-devices'. The fake daemon keeps the
   same record (`agentNameRecords`). Tests: `apps/ui/test/real-daemon.test.ts` "w8-carried-tail,
   wave 8: your agent keeps the name you gave it" (a deliberate "Alice" and "Agent" across
-  Settings' Save and a restart; a legacy "Alice" that becomes "Ada's agent" at the start).
+  Settings' Save and a restart; a legacy "Alice" that becomes "Ada's agent" at the start; an
+  install with USERNAME=JSmith and no name given keeps "Agent" across restarts) and
+  `test/w8-carried-tail.test.ts` "the agent's default follows only a name you gave".
 - **No HTTP line on a screen** (W8d-left-27, design section 5 rule 8): `loop/repo-create.ts`
   `createRefusedSentence(preview, error)`: a 404 or 403 from an organization's repository route
   reads "Your GitHub account cannot create repositories in the organization club. Ask an owner of

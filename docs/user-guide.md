@@ -1866,9 +1866,10 @@ app, notifications, the agent's commits and its email signature use it at once, 
 ### Names, money and words you can rely on (2026-11-30)
 
 - A name you give your agent stays, whatever it is ("Alice" and "Agent" too): saving your own
-  name under **Your name** no longer replaces it. An agent you never named follows your name
-  ("Ada's agent"); an install from before still called "Alice" takes your name the next time
-  Forerunner starts.
+  name under **Your name** no longer replaces it. An agent you never named follows the name you
+  give at setup or under **Your name** ("Ada's agent"), and is called "Agent" until you give one
+  (never after your computer's account name); an install from before still called "Alice"
+  takes your name, or "Agent", the next time Forerunner starts.
 - A session that spent nothing shows no money: its **Last result** says what happened (for
   example '"Write the about page" needs your decision (Inbox).') and no "CHF 0.00". One that did
   nothing at all reads "Nothing ran."
