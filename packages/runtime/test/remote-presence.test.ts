@@ -11,8 +11,9 @@ import {
 
 /**
  * The daemon's `desktop` device row and its heartbeat (ADR 0033 item 9, ADR 0041): registered
- * once per install (the identity file under the config dir, else by name, else fresh) and
- * refreshed on the configured interval so the cloud runner's PC-wins rule sees a working PC.
+ * once per install (the identity file under the config dir, else fresh; never a row matched by
+ * name, and never a revoked one) and refreshed on the configured interval so the cloud runner's
+ * PC-wins rule sees a working PC.
  */
 let store: StateStore;
 let clock: SimulatedClock;
@@ -90,6 +91,26 @@ describe("registerDesktopDevice", () => {
     });
     expect(fresh.id).toBe(byName.id);
     expect(fresh.id).not.toBe(existing.id);
+    // A revoked row is never reused, even the one the identity file names: a fresh one takes its
+    // place and the identity file names the new row from then on.
+    await store.device.revoke(byName.id, (await store.device.mustGet(byName.id)).version);
+    const afterRevoke = await registerDesktopDevice({
+      store,
+      dirs,
+      humanId,
+      name: "J's PC",
+      platform: "linux",
+    });
+    expect(afterRevoke.id).not.toBe(byName.id);
+    expect(afterRevoke.id).not.toBe(existing.id);
+    expect(afterRevoke.revoked).toBe(false);
+    expect(JSON.parse(readFileSync(join(dirs.config, DESKTOP_DEVICE_FILE_NAME), "utf8"))).toEqual({
+      kind: "desktop",
+      publicKey: afterRevoke.public_key,
+    });
+    expect(
+      (await registerDesktopDevice({ store, dirs, humanId, name: "J's PC", platform: "linux" })).id,
+    ).toBe(afterRevoke.id);
     // Another human's row under the same key is never adopted.
     const other = (await store.human.insert({ name: "B", email: "b@example.test" })).id;
     const theirs = await registerDesktopDevice({
@@ -99,7 +120,7 @@ describe("registerDesktopDevice", () => {
       name: "J's PC",
       platform: "linux",
     });
-    expect(theirs.id).not.toBe(fresh.id);
+    expect(theirs.id).not.toBe(afterRevoke.id);
     expect(theirs.owner_human_id).toBe(other);
   });
 });
