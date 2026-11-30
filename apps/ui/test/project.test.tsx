@@ -1199,3 +1199,61 @@ describe("w8-feed-tail, wave 8: the project header's counts and holds (W8d-left-
     expect(within(row).queryByRole("button", { name: "Answer" })).toBeNull();
   });
 });
+
+/**
+ * w8-feed-tail, wave 8 (W8d-left-9): a ready task another Forerunner's fresh line holds is
+ * skipped by a Start while the line is fresh, so the Overview's Next says it waits, and the Ready
+ * line does not count it (the fake daemon's `heldByOthers`, as the daemon's from the board's last
+ * read). Before: '"X": Ready' and 'Ready: 1 task waits for your Start', inviting a Start that
+ * skips it.
+ */
+describe("w8-feed-tail, wave 8: a ready task held by another Forerunner (W8d-left-9)", () => {
+  const setUp = (held: Record<string, string>, ready: string[]) => {
+    const harness = createHarness();
+    harness.daemon.state.requests = harness.daemon.state.requests.filter(
+      (r) => r.projectId !== "proj_atlas",
+    );
+    harness.daemon.state.sessions = harness.daemon.state.sessions.filter(
+      (x) => x.projectId !== "proj_atlas" || !["planned", "running", "paused"].includes(x.status),
+    );
+    for (const t of harness.daemon.state.tasks.filter((x) => x.projectId === "proj_atlas")) {
+      t.status = ready.includes(t.id) ? "ready" : "done";
+      t.dependsOn = [];
+    }
+    harness.daemon.state.heldByOthers = { proj_atlas: held };
+    return harness;
+  };
+  const titleOf = (h: Harness, id: string) =>
+    h.daemon.state.tasks.find((t) => t.id === id)?.title ?? "";
+
+  it("every ready task held: Next reads '\"X\" waits while ada's Forerunner works on it.' and the header 'Ready: 1 task waits while ada's Forerunner works on it', with no Continue", async () => {
+    const harness = setUp({ task_3: "ada" }, ["task_3"]);
+    renderApp("/projects/proj_atlas/summary", harness);
+    const status = await screen.findByTestId("project-status");
+    await waitFor(() =>
+      expect(status.textContent).toBe("Ready: 1 task waits while ada's Forerunner works on it"),
+    );
+    expect(status.textContent?.length ?? 0).toBeLessThanOrEqual(80);
+    const row = screen.getByTestId("project-status-row");
+    expect(within(row).queryByRole("button", { name: "Continue" })).toBeNull();
+    const next = await screen.findByTestId("next");
+    expect(within(next).getAllByRole("listitem").map((l) => l.textContent)).toEqual([
+      `"${titleOf(harness, "task_3")}" waits while ada's Forerunner works on it.`,
+    ]);
+  });
+
+  it("one of two ready tasks held: the header counts the other only, 'Ready: 1 task waits for your Start', and Next says which one waits", async () => {
+    const harness = setUp({ task_3: "ada" }, ["task_3", "task_1"]);
+    renderApp("/projects/proj_atlas/summary", harness);
+    const status = await screen.findByTestId("project-status");
+    await waitFor(() => expect(status.textContent).toBe("Ready: 1 task waits for your Start"));
+    const next = await screen.findByTestId("next");
+    const lines = within(next)
+      .getAllByRole("listitem")
+      .map((l) => l.textContent);
+    expect(lines).toContain(
+      `"${titleOf(harness, "task_3")}" waits while ada's Forerunner works on it.`,
+    );
+    expect(lines).toContain(`"${titleOf(harness, "task_1")}": Ready`);
+  });
+});

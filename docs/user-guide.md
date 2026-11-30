@@ -1871,7 +1871,10 @@ is never shown as another Forerunner's work. When GitHub refuses a push because 
 lowered, the task waits on a card; once you can push again, Try again and your next Start push
 the work already done, without doing it again (only if this computer no longer has that work
 does it run again, and the card says so before you press). After a merge, your status comment on GitHub
-drops the pull request's "Waiting for Merge" line at once.
+drops the pull request's "Waiting for Merge" line at once. A ready task of yours whose files the
+other person's Forerunner works on now reads "waits while ada's Forerunner works on it" under
+Next, and the project's Ready line does not count it, since your Start leaves it to them while
+their line is fresh.
 
 ## Where things live
 

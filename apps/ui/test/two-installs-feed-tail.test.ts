@@ -322,3 +322,65 @@ describe("w8-feed-tail, wave 8: what your Forerunner writes on GitHub follows a 
     }
   }, 300_000);
 });
+
+describe("w8-feed-tail, wave 8: a ready task another Forerunner works on waits, in Next and the Ready line (W8d-left-9)", () => {
+  it("memory: Ada's session works on 'Write the about page in about.md' (her fresh Working on now line); Bob's same ready task reads '\"Write the about page in about.md\" waits while ada's Forerunner works on it.' in his Overview's Next and 'Ready: 1 task waits while ada's Forerunner works on it' in his header, from his board's last read; neither home writes to the other's work", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { ada, bob } = two;
+    let release: (() => void) | null = null;
+    try {
+      const made = await teamSite(two);
+      const title = "Write the about page in about.md";
+      await ada.client.createTask(made.id, {
+        title,
+        outcome: `${title} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const held = ada.holdModelCalls(
+        (r) => detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(title),
+      );
+      release = () => held.release();
+      const agent = await principalOf(ada.client);
+      await ada.client.startSession({ agentId: agent.id, projectId: made.id });
+      // Her claim is announced on GitHub before any work; the specialist waits here.
+      await held.waiting;
+      await ada.rt.statusBoard.settled();
+      await bob.client.createTask(made.id, {
+        title,
+        outcome: `${title} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const bobProject = await bob.rt.store.project.mustGet(made.id);
+      const read = await bob.rt.statusBoard.readBoard(bobProject);
+      expect(
+        (read.read?.announced ?? []).map((l) => [l.login, l.kind, l.title, l.files]),
+      ).toContainEqual(["ada", "working", title, ["about.md"]]);
+      const writesBefore = two.writesBy("bob").length;
+      // Through the UI's client, as the Overview reads them.
+      const summary = await bob.client.projectSummary(made.id);
+      expect(summary.next).toEqual([`"${title}" waits while ada's Forerunner works on it.`]);
+      const card = await bob.client.project(made.id);
+      expect(card.statusLine?.text).toBe("Ready: 1 task waits while ada's Forerunner works on it");
+      expect(card.statusLine?.action ?? null).toBeNull();
+      // Reading them writes nothing and asks GitHub nothing new.
+      expect(two.writesBy("bob").length).toBe(writesBefore);
+    } finally {
+      release?.();
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      const prs = await two.pullRequests();
+      for (const [login, other] of [
+        ["ada", "bob"],
+        ["bob", "ada"],
+      ] as const) {
+        const theirs = prs.filter((p) => p.authorLogin === other).map((p) => p.number);
+        expect(two.writesBy(login).filter((w) => w.number && theirs.includes(w.number))).toEqual(
+          [],
+        );
+      }
+      await two.close();
+    }
+  }, 300_000);
+});

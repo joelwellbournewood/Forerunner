@@ -189,6 +189,7 @@ import { createCredentialPolicyRoutes } from "./credential-policy-routes.ts";
 import { resultSwitchLine, sessionSwitchLine } from "./credential-policy-view.ts";
 import { planCredentialLine, startCredential } from "./credential-start.ts";
 import { decisionViews } from "./decision-views.ts";
+import { heldByOthers } from "./held-by-others.ts";
 import { createDocsRoutes } from "./docs-routes.ts";
 import { heldDependency } from "./held-words.ts";
 import { joinPreview, sharesRepositoryWith, togetherPreview } from "./join-preview.ts";
@@ -1015,6 +1016,16 @@ export function createDaemonApp(
     }
   };
   /**
+   * fixup-w8-feed-tail (W8d-left-9): the ready tasks another Forerunner's fresh line holds, from
+   * the status board's last good read (no GitHub call), for Next and the Ready line.
+   */
+  const heldByOthersNow = (projectId: string, tasks: readonly TaskRow[]) =>
+    heldByOthers(
+      tasks,
+      rt.statusBoard.read(projectId).lastRead?.announced ?? [],
+      rt.clock.now(),
+    );
+  /**
    * d1109-run-visible (V-3): what waits to start for a project, for its status sentence: the
    * person's session kept to go on after its credential wait (the wait's own words), a Start kept
    * for the reset, a person start waiting behind another project's session, a hands-off start
@@ -1117,6 +1128,8 @@ export function createDaemonApp(
       credentialWaitNow: (projectId) => rt.billing.waits.now(projectId),
       // W8a-left-8: the docs pull requests the last listing offered with Merge (no GitHub call).
       docsWaiting: (projectId) => rt.pullRequests.docsWaiting(projectId),
+      // fixup-w8-feed-tail (W8d-left-9): ready tasks another Forerunner's fresh line holds.
+      heldByOthers: heldByOthersNow,
       // OR-07 (d1109-onerepo-link): the repository is also a project not on this computer.
       repositoryElsewhere: (project) => rt.repositoryUse.overviewOf(project),
       // OJ-01 (d1109-onerepo-join): other projects here on the same repository or folder.
@@ -1334,7 +1347,10 @@ export function createDaemonApp(
   });
   app.get("/projects/:id/summary", async (c) =>
     c.json(
-      await projectSummary(rt.store, c.req.param("id"), chf(), { sandboxReady: sandboxNow() }),
+      await projectSummary(rt.store, c.req.param("id"), chf(), {
+        sandboxReady: sandboxNow(),
+        heldByOthers: heldByOthersNow,
+      }),
     ),
   );
 

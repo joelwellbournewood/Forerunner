@@ -213,6 +213,14 @@ export interface ProjectCardFacts {
   } | null>;
   /** W8a-left-8: the docs pull requests the last listing offered with Merge (no GitHub call). */
   docsWaiting?: (projectId: string) => number;
+  /**
+   * fixup-w8-feed-tail (W8d-left-9): the ready tasks another Forerunner's fresh line holds, task
+   * id to its login, from the status board's last read (`heldByOthers`; no GitHub call).
+   */
+  heldByOthers?: (
+    projectId: string,
+    tasks: readonly TaskRow[],
+  ) => ReadonlyMap<string, string>;
   /** OR-07: the Overview's line about the repository (`RepositoryUse.overviewOf`). */
   repositoryElsewhere?: (project: ProjectRow) => Promise<ProjectCard["repositoryElsewhere"]>;
   /** OJ-01 (d1109-onerepo-join): the projects here on the same link (`sharesRepositoryWith`). */
@@ -295,6 +303,7 @@ export async function projectCard(
     credentialWait: ctx.credentialWait ?? null,
     credentialWaitNow: waitNow,
     docsWaiting: facts?.docsWaiting?.(p.id) ?? 0,
+    heldByOthers: facts?.heldByOthers?.(p.id, tasks as TaskRow[]) ?? new Map(),
     hasModel: facts?.hasModel ?? null,
     stopped: facts?.stopped ?? null,
     working,
@@ -502,7 +511,7 @@ export async function projectSummary(
   store: StateStore,
   projectId: string,
   chfPerUsd: number,
-  facts?: Pick<ProjectCardFacts, "sandboxReady">,
+  facts?: Pick<ProjectCardFacts, "sandboxReady" | "heldByOthers">,
 ): Promise<ProjectSummary> {
   const p = await store.project.mustGet(projectId);
   const s = p.summary_cache as {
@@ -542,8 +551,13 @@ export async function projectSummary(
   // with its status in words, at most three, then "and N more".
   const tasks = await store.task.list({ project_id: p.id } as never, { limit: 2000 });
   const ctx = await loadTaskDisplayContext(store, tasks, facts?.sandboxReady ?? null);
+  const held = facts?.heldByOthers?.(p.id, tasks) ?? new Map<string, string>();
   const nextLines = overviewNext(
-    runOrder(tasks).map((task) => ({ task, display: taskDisplay(task, ctx) })),
+    runOrder(tasks).map((task) => ({
+      task,
+      display: taskDisplay(task, ctx),
+      heldBy: held.get(task.id) ?? null,
+    })),
   );
   // Design §3.4 "Your files": the files the last session changed.
   const changedFiles: string[] = [];

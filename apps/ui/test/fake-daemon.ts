@@ -864,6 +864,12 @@ export interface FakeDaemonState {
   >;
   /** w8-github-feed: the 'On GitHub' block by project (`GET /projects/:id/github`). */
   onGitHub?: Record<string, import("../src/api/client.ts").OnGitHubView>;
+  /**
+   * fixup-w8-feed-tail (W8d-left-9), as the daemon's `heldByOthers`: per project, the ready
+   * tasks another Forerunner's fresh line holds (task id to its login); Next and the Ready line
+   * say they wait while it works on them. A test sets it.
+   */
+  heldByOthers?: Record<string, Record<string, string>>;
   /** How many times `GET /projects/:id/pull-requests` was read, by project (the Overview's polling). */
   pullRequestReads: Record<string, number>;
   /**
@@ -2480,6 +2486,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       docsWaiting: (state.pullRequests[p.id]?.waiting ?? []).filter(
         (r) => r.kind === "docs" && r.merge?.canMerge !== false,
       ).length,
+      heldByOthers: new Map(Object.entries(state.heldByOthers?.[p.id] ?? {})),
       // U-078, as the daemon: a plan that waits for a credential, and tasks that wait for one.
       planWait: state.intake[p.id]?.wait
         ? {
@@ -2999,6 +3006,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         (t) => ({
           task: { title: t.title, status: t.status as never },
           display: t.display as NonNullable<TaskView["display"]>,
+          heldBy: state.heldByOthers?.[id]?.[t.id] ?? null,
         }),
       ),
     );

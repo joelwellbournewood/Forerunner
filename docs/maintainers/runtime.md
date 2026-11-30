@@ -10688,6 +10688,18 @@ brief's GitHub sections as a separate figure (see the area's report).
   `apps/ui/test/real-daemon.test.ts` "the header's docs count holds across a restart" (a compose
   twice) and `test/project.test.tsx` "w8-feed-tail, wave 8" (both headers' exact text; the fake
   daemon passes its listing's docs count as `docsWaiting`).
+- `daemon/held-by-others.ts` (fixup-w8-feed-tail, W8d-left-9, 2026-11-29): `heldByOthers` reads
+  the status board's last good read (no GitHub call) with the runner's own rule (the task's path
+  hints, `matchAnnounced`'s `all`; a Waiting for Merge line holds nothing) and gives the ready
+  tasks another Forerunner's fresh line holds, task id to login. `server.ts` passes it to the
+  project card (`ProjectCardFacts.heldByOthers`) and the summary: `overviewNext` words such a task
+  '"Write the about page in about.md" waits while ada's Forerunner works on it.' (`heldWords`;
+  before '"...": Ready'), and the Ready line leaves it out of 'Ready: N tasks wait for your
+  Start'; when every ready task is held it says 'Ready: 1 task waits while ada's Forerunner works
+  on it' (several logins: 'while other Forerunners work on them'), at most 80 characters, with no
+  Continue. `session/runner.ts` is unchanged; the Start dialog's own count is w8-start-money's.
+  Tests: `apps/ui/test/two-installs-feed-tail.test.ts` "W8d-left-9" (two homes through the UI's
+  client), `test/project.test.tsx` "w8-feed-tail, wave 8" (the fake daemon's `heldByOthers`).
 - `daemon/project-status.ts`: a task paused at a limit no answer lifts reads 'Waiting for you:
   "X" paused at the project's budget of CHF 0.06; raise it in Settings' with Open Settings
   (`outerLimitHold`, W8b-left-21). `views.ts` `mergedSinceLine` says a pull request closed
