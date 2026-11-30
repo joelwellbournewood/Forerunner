@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import { forerunnerMarker } from "../../../packages/capabilities/src/githost/pr-executor.ts";
+import { ANNOUNCED_BRIEF_RULE } from "../../../packages/runtime/src/loop/status-read.ts";
 import { settleSessions } from "../../../packages/runtime/test/helpers.ts";
 import { detectRole } from "../../../testenv/src/bench/roles.ts";
 import type { FakeGitHost } from "../../../testenv/src/githost/fake-git-host.ts";
@@ -380,6 +381,96 @@ describe("w8-feed-tail, wave 8: a ready task another Forerunner works on waits, 
           [],
         );
       }
+      await two.close();
+    }
+  }, 300_000);
+});
+
+describe("w8-feed-tail, wave 8: a pull request that waits for Merge holds no files, two homes (W8d-left-6a)", () => {
+  it("memory: Ada's pull request on index.html waits for her Merge; Bob's task on index.html runs with the heads-up in his session log, his brief says the waiting line holds no files (exact text), and his plan-only block says the same, with his plan keeping its tasks", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { ada, bob } = two;
+    try {
+      const made = await teamSite(two);
+      const adaTitle = "Write the about page in index.html";
+      await ada.client.createTask(made.id, {
+        title: adaTitle,
+        outcome: `${adaTitle} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndWait(ada, made.id, async () => "ada's session");
+      await ada.rt.statusBoard.settled();
+      const adaPr = (await two.pullRequests()).find(
+        (p) => p.authorLogin === "ada" && p.title === adaTitle,
+      );
+      expect(adaPr).toBeDefined();
+      const bobTitle = "Write the contact section in index.html";
+      await bob.client.createTask(made.id, {
+        title: bobTitle,
+        outcome: `${bobTitle} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const callsAt = bob.modelCalls.length;
+      const statuses = async () =>
+        (await bob.client.tasks(made.id)).map((t) => `${t.title}=${t.status}`).join(", ");
+      const sessionId = await startAndWait(bob, made.id, statuses);
+      // His task ran beside Ada's waiting pull request.
+      const row = (await bob.client.tasks(made.id)).find((t) => t.title === bobTitle);
+      expect(["in_review", "done"], await statuses()).toContain(row?.status);
+      const lines = (await bob.client.sessionEvents(sessionId))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(lines).toContain(
+        `Heads-up: "${bobTitle}" shares index.html with ada's Forerunner's pull request #${adaPr?.number}, which waits for Merge; it goes on.`,
+      );
+      // His brief, as the specialist received it (exact text, inside the data markers).
+      const brief = JSON.stringify(
+        bob.modelCalls.slice(callsAt).find((r) => detectRole(r).role === "specialist")?.messages,
+      );
+      const q = (text: string) => JSON.stringify(text).slice(1, -1);
+      expect(brief).toContain(q(ANNOUNCED_BRIEF_RULE));
+      expect(brief).toContain(
+        q(`- ada's Forerunner: "${adaTitle}" (files index.html; waits for Merge; holds no files)`),
+      );
+      expect(brief).not.toContain("leave it to them");
+      // His plan-only block says the same, and his plan keeps its tasks.
+      const before = bob.modelCalls.length;
+      const proposal = await bob.client.proposeIntake(made.id, {
+        brief: "A one-page site for the team.",
+      });
+      const intake = bob.modelCalls.slice(before).find((r) => detectRole(r).role === "intake");
+      const text = JSON.stringify(intake?.messages ?? "");
+      const block = /<<<TASKS\\n([\s\S]*?)\\nTASKS>>>/.exec(text)?.[1]?.split("\\n") ?? [];
+      expect(block.filter((l) => l.includes("Announced on GitHub"))).toEqual([
+        q(
+          `- Announced on GitHub by ada's Forerunner: "${adaTitle}" (files index.html; waits for Merge; holds no files)`,
+        ),
+      ]);
+      // The stand-in leaves out only a task of a title the block names (as a model told "Plan
+      // only work that is not already in the project"), so its plan keeps its work on
+      // index.html beside Ada's waiting pull request; the real model reads the words (live check).
+      const me = await bob.client.me();
+      const card = (await bob.client.inbox(me.id)).requests.find(
+        (r) => r.id === proposal.requestId,
+      );
+      expect(proposal.summary.tasks).toBeGreaterThan(0);
+      expect(JSON.stringify(card)).toMatch(/index\.html/);
+      // Neither home wrote to the other's work.
+      const prs = await two.pullRequests();
+      for (const [login, other] of [
+        ["ada", "bob"],
+        ["bob", "ada"],
+      ] as const) {
+        const theirs = prs.filter((p) => p.authorLogin === other).map((p) => p.number);
+        expect(two.writesBy(login).filter((w) => w.number && theirs.includes(w.number))).toEqual(
+          [],
+        );
+      }
+    } finally {
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
       await two.close();
     }
   }, 300_000);
