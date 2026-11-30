@@ -217,10 +217,7 @@ export interface ProjectCardFacts {
    * fixup-w8-feed-tail (W8d-left-9): the ready tasks another Forerunner's fresh line holds, task
    * id to its login, from the status board's last read (`heldByOthers`; no GitHub call).
    */
-  heldByOthers?: (
-    projectId: string,
-    tasks: readonly TaskRow[],
-  ) => ReadonlyMap<string, string>;
+  heldByOthers?: (projectId: string, tasks: readonly TaskRow[]) => ReadonlyMap<string, string>;
   /** OR-07: the Overview's line about the repository (`RepositoryUse.overviewOf`). */
   repositoryElsewhere?: (project: ProjectRow) => Promise<ProjectCard["repositoryElsewhere"]>;
   /** OJ-01 (d1109-onerepo-join): the projects here on the same link (`sharesRepositoryWith`). */

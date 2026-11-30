@@ -556,11 +556,13 @@ describe("w8-feed-tail, wave 8: a paused task's handoff reaches the other person
         );
         // His session did his own task and left hers alone.
         const tasks = await bob.client.tasks(made.id);
-        expect(tasks.map((t) => t.title), await statuses()).not.toContain(title);
         expect(
-          ["in_review", "done"],
+          tasks.map((t) => t.title),
           await statuses(),
-        ).toContain(tasks.find((t) => t.title === "Write the news page in news.md")?.status);
+        ).not.toContain(title);
+        expect(["in_review", "done"], await statuses()).toContain(
+          tasks.find((t) => t.title === "Write the news page in news.md")?.status,
+        );
         // Neither home wrote to the other's work.
         const prs = await two.pullRequests();
         for (const [login, other] of [
@@ -568,9 +570,9 @@ describe("w8-feed-tail, wave 8: a paused task's handoff reaches the other person
           ["bob", "ada"],
         ] as const) {
           const theirs = prs.filter((p) => p.authorLogin === other).map((p) => p.number);
-          expect(
-            two.writesBy(login).filter((w) => w.number && theirs.includes(w.number)),
-          ).toEqual([]);
+          expect(two.writesBy(login).filter((w) => w.number && theirs.includes(w.number))).toEqual(
+            [],
+          );
         }
       } finally {
         await settleSessions(ada.rt);

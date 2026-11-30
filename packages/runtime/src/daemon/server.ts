@@ -189,8 +189,8 @@ import { createCredentialPolicyRoutes } from "./credential-policy-routes.ts";
 import { resultSwitchLine, sessionSwitchLine } from "./credential-policy-view.ts";
 import { planCredentialLine, startCredential } from "./credential-start.ts";
 import { decisionViews } from "./decision-views.ts";
-import { heldByOthers } from "./held-by-others.ts";
 import { createDocsRoutes } from "./docs-routes.ts";
+import { heldByOthers } from "./held-by-others.ts";
 import { heldDependency } from "./held-words.ts";
 import { joinPreview, sharesRepositoryWith, togetherPreview } from "./join-preview.ts";
 import { joinedIntoOf } from "./join-words.ts";
@@ -1020,11 +1020,7 @@ export function createDaemonApp(
    * the status board's last good read (no GitHub call), for Next and the Ready line.
    */
   const heldByOthersNow = (projectId: string, tasks: readonly TaskRow[]) =>
-    heldByOthers(
-      tasks,
-      rt.statusBoard.read(projectId).lastRead?.announced ?? [],
-      rt.clock.now(),
-    );
+    heldByOthers(tasks, rt.statusBoard.read(projectId).lastRead?.announced ?? [], rt.clock.now());
   /**
    * d1109-run-visible (V-3): what waits to start for a project, for its status sentence: the
    * person's session kept to go on after its credential wait (the wait's own words), a Start kept

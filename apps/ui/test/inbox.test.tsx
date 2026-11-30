@@ -9,8 +9,8 @@ import {
   sortMessages,
   sortRequests,
 } from "../src/pages/InboxPage.tsx";
-import { MESSAGES, money, REQUESTS } from "./fixtures.ts";
 import { accessHoldCard } from "./fake-daemon.ts";
+import { MESSAGES, money, REQUESTS } from "./fixtures.ts";
 import { createHarness, postedCalls, renderApp } from "./helpers.tsx";
 
 describe("Inbox", () => {

@@ -121,9 +121,11 @@ describe("w8-feed-tail, wave 8: one place per pull request (W8d-left-32a)", () =
     };
     renderApp("/projects/proj_atlas/summary", harness);
     const block = await screen.findByTestId("on-github");
-    expect(within(block).getAllByTestId("on-github-line").map((l) => l.textContent)).toEqual([
-      '#3 "Write the about page in index.html" waits for ada to merge it.Open on GitHub',
-    ]);
+    expect(
+      within(block)
+        .getAllByTestId("on-github-line")
+        .map((l) => l.textContent),
+    ).toEqual(['#3 "Write the about page in index.html" waits for ada to merge it.Open on GitHub']);
     const files = await screen.findByTestId("your-files");
     await waitFor(() => expect(within(files).getByTestId("prs-none")).toBeInTheDocument());
     expect(within(files).getByTestId("prs-none")).toHaveTextContent(
@@ -135,7 +137,7 @@ describe("w8-feed-tail, wave 8: one place per pull request (W8d-left-32a)", () =
     expect(screen.getAllByText(/#3/)).toHaveLength(1);
   });
 
-  it("a pull request the block does not list (carol writes no status comment) is under its own heading \"carol's pull requests\" outside Your files, with Open on GitHub and its line, and no Merge", async () => {
+  it('a pull request the block does not list (carol writes no status comment) is under its own heading "carol\'s pull requests" outside Your files, with Open on GitHub and its line, and no Merge', async () => {
     const harness = createHarness();
     harness.daemon.state.pullRequests.proj_atlas = {
       waiting: [

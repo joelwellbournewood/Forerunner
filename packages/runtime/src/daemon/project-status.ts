@@ -696,14 +696,12 @@ export function overviewNext(
   const open = items
     .filter(({ task }) => task.status !== "done" && task.status !== "cancelled")
     .sort((a, b) => NEXT_RANK[a.display.key] - NEXT_RANK[b.display.key]);
-  const lines = open
-    .slice(0, NEXT_LINES)
-    .map(({ task, display, heldBy }) =>
-      // fixup-w8-feed-tail (W8d-left-9): before, '"X": Ready', inviting a Start that skips it.
-      heldBy && display.key === "ready"
-        ? heldWords(task.title, heldBy)
-        : `"${shortTitle(task.title, 60)}": ${display.label}`,
-    );
+  const lines = open.slice(0, NEXT_LINES).map(({ task, display, heldBy }) =>
+    // fixup-w8-feed-tail (W8d-left-9): before, '"X": Ready', inviting a Start that skips it.
+    heldBy && display.key === "ready"
+      ? heldWords(task.title, heldBy)
+      : `"${shortTitle(task.title, 60)}": ${display.label}`,
+  );
   if (open.length > NEXT_LINES) lines.push(`and ${open.length - NEXT_LINES} more`);
   return lines;
 }

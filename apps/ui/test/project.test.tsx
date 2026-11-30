@@ -1237,9 +1237,11 @@ describe("w8-feed-tail, wave 8: a ready task held by another Forerunner (W8d-lef
     const row = screen.getByTestId("project-status-row");
     expect(within(row).queryByRole("button", { name: "Continue" })).toBeNull();
     const next = await screen.findByTestId("next");
-    expect(within(next).getAllByRole("listitem").map((l) => l.textContent)).toEqual([
-      `"${titleOf(harness, "task_3")}" waits while ada's Forerunner works on it.`,
-    ]);
+    expect(
+      within(next)
+        .getAllByRole("listitem")
+        .map((l) => l.textContent),
+    ).toEqual([`"${titleOf(harness, "task_3")}" waits while ada's Forerunner works on it.`]);
   });
 
   it("one of two ready tasks held: the header counts the other only, 'Ready: 1 task waits for your Start', and Next says which one waits", async () => {

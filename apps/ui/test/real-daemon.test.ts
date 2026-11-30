@@ -42,13 +42,13 @@ import { evidenceRootOf, type TryPagesRequest } from "@forerunner/runtime/loop/t
 import type { ModelRequest } from "@forerunner/runtime/provider/types";
 import { FakeContainerEngine } from "@forerunner/runtime/sandbox/fake-engine";
 import { BUDGET_STOP_KEY, fileBudgetStopCard } from "@forerunner/runtime/session/budget-card";
+import { fileCannotRunCard } from "@forerunner/runtime/session/cannot-run-card";
 import { clockTime } from "@forerunner/runtime/session/credential-wait";
 import { conflictNoticeSentence } from "@forerunner/runtime/session/dependent-branches";
 import { fileFailedTaskCard, fileReviewFailedRequest } from "@forerunner/runtime/session/findings";
 import { answersBlockFor } from "@forerunner/runtime/session/person-questions";
 import { isIntakeSession } from "@forerunner/runtime/session/recovery";
 import { fileTaskProposal } from "@forerunner/runtime/session/task-proposal";
-import { fileCannotRunCard } from "@forerunner/runtime/session/cannot-run-card";
 import { SECRET_NAMES } from "@forerunner/runtime/setup/wizard";
 import { MemoryVault } from "@forerunner/vault";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -33211,9 +33211,9 @@ describe("w8-feed-tail, wave 8: the header's docs count holds across a restart (
       await rt.close();
       ({ rt, client } = await compose());
       expect((await client.project(project.id)).statusLine?.text).toBe(header);
-      expect(
-        (await client.projects()).find((p) => p.id === project.id)?.statusLine?.text,
-      ).toBe(header);
+      expect((await client.projects()).find((p) => p.id === project.id)?.statusLine?.text).toBe(
+        header,
+      );
     } finally {
       await settleSessions(rt);
       await rt.close();
