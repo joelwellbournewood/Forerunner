@@ -2676,7 +2676,14 @@ export function createDaemonApp(
           ? {
               estimate: {
                 project: planProject,
-                of: (t) => planEstimateUsdMicro(rt.estimates, t as TaskRow),
+                // W8c-left-1: with the brief's GitHub sections, as the Start dialog prices it.
+                of: (t) =>
+                  planEstimateUsdMicro(
+                    rt.estimates,
+                    t as TaskRow,
+                    null,
+                    rt.githubBriefTokens(planProject.id),
+                  ),
               },
               // D4 (d1109-oversize-start): the project's session work budget, as the Start
               // dialog's default: a task larger than it is noted under the task.

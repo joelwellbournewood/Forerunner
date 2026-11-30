@@ -10959,3 +10959,20 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   one review-waits card, L4-money-303), else its calls fit the room. Test:
   `test/task-budget-all.test.ts` "W8b-left-44"; `test/budget-pause.test.ts`'s project-budget
   review case now finds no refused critic Run row.
+- **The brief's GitHub sections in the estimate** (W8c-left-1, the session lead's decision of
+  2026-11-24): `EstimateInput.githubTokens` (the tokens of `briefGitHubSections` over the
+  project's last good status read, `githubSectionsTokens`: about four characters a token) is
+  priced once per task at the work model's input price (`GITHUB_SECTION_USD_MICRO_PER_TOKEN`,
+  USD 3 per million), unscaled by the learned ratio (`EstimateResult.githubUsdMicro`). One
+  reading, `githubTokensNow` in `compose.ts` (`RuntimeApp.githubBriefTokens`), feeds the plan
+  card (`GET /inbox`'s `estimate.of`), the Start dialog (`startCheck`'s `githubTokens`) and the
+  runner (`StaticPlanner`'s third argument: `priceNow`, the plan items and the pause's estimate
+  left). Each work run whose brief carried the sections keeps their tokens on its Run row
+  (`GITHUB_BRIEF_ARTIFACT_KEY`, `keepGithubBrief` in `runner.ts`), and `tallyRun`/`workCostOf`
+  take their price out of the work's cost when a sample is folded (live and after a restart),
+  so a learned ratio does not count them twice. No migration: the Run row's artifacts hold it.
+  Tests: `test/estimates-github.test.ts` (the price, the fold, cold start and learned) and
+  `apps/ui/test/real-daemon.test.ts` "w8-start-money, wave 8" (ten merged and ten announced
+  lines on the last read: the plan card's figures grow by exactly the sections' price and the
+  Start dialog shows the same). The fake daemon has no status read, so its figures stay as
+  they are.

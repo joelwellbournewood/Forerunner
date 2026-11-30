@@ -1266,10 +1266,17 @@ describe("w8-start-money, wave 8: one price for a review that waits (W8b-left-2,
 
   it("W8b-left-27: with a learned estimate that a task of the session teaches again while it runs, the promise's CHF figure and the session review's estimate are one figure, read through GET /sessions/:id/events, also after a restart", async () => {
     const w = world([
-      ...codes("Write the header", "header.html", [{ input_tokens: 4_000, output_tokens: 1_500 }]),
-      ...codes("Write the menu", "menu.html", [{ input_tokens: 4_000, output_tokens: 1_500 }]),
+      ...codes("Write the header", "header.html", [
+        { input_tokens: 4_000, output_tokens: 1_500 },
+        { input_tokens: 1_000, output_tokens: 300 },
+      ]),
+      ...codes("Write the menu", "menu.html", [
+        { input_tokens: 4_000, output_tokens: 1_500 },
+        { input_tokens: 1_000, output_tokens: 300 },
+      ]),
       ...codes("Write the about page", "about.html", [
         { input_tokens: 4_000, output_tokens: 1_500 },
+        { input_tokens: 1_000, output_tokens: 300 },
       ]),
     ]);
     const h = home();

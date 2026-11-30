@@ -33,11 +33,17 @@ import {
 } from "@forerunner/runtime/daemon/compose";
 import { createProjectRecord } from "@forerunner/runtime/daemon/create-project";
 import { createDaemonApp } from "@forerunner/runtime/daemon/server";
-import { planEstimateUsdMicro, reviewPartUsdMicro } from "@forerunner/runtime/estimates/model";
+import {
+  githubSectionsTokens,
+  githubSectionsUsdMicro,
+  planEstimateUsdMicro,
+  reviewPartUsdMicro,
+} from "@forerunner/runtime/estimates/model";
 import { handoverAgentId } from "@forerunner/runtime/jobs/handover";
 import { expireOrphanedCards } from "@forerunner/runtime/loop/answered-cards";
 import { projectWorkspaceDir, scaffoldBranchesOf } from "@forerunner/runtime/loop/docs";
 import { fileLeftOpenRequest, headMovedSentence } from "@forerunner/runtime/loop/merge";
+import { briefGitHubSections } from "@forerunner/runtime/loop/status-read";
 import { evidenceRootOf, type TryPagesRequest } from "@forerunner/runtime/loop/try-it";
 import type { ModelRequest } from "@forerunner/runtime/provider/types";
 import { FakeContainerEngine } from "@forerunner/runtime/sandbox/fake-engine";
@@ -33675,6 +33681,80 @@ describe("w8-start-money, wave 8: the one start check (L4i-left-1)", () => {
       ]);
       expect(estimate.reviewUsdMicro).toBeGreaterThan(0);
       expect(estimate.reviewUsdMicro).toBeLessThan(estimate.usdMicro);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  });
+
+  // W8c-left-1 (money): the brief's GitHub sections ('## Merged on GitHub since your last session',
+  // '## Announced on GitHub by another Forerunner') are counted in each task's figure: the plan
+  // card and the Start dialog show the same figure, larger by exactly the sections' price.
+  it("the plan card and GET /projects/:id/start-check count the brief's GitHub sections from the last status read, one figure on both", async () => {
+    const { rt, client } = await composeWithRolePlayer(
+      {},
+      { gitHost: new MemoryGitHost(), startServices: false },
+    );
+    try {
+      const brief = "A page that shows a random quote";
+      const project = await client.createProject({
+        name: "Quote with GitHub",
+        goal: goalFromBrief(brief),
+        brief,
+        intake: true,
+      });
+      await rt.intake.inFlight(project.id);
+      const me = await client.me();
+      const cardOf = async () =>
+        (await client.inbox(me.id)).requests.find(
+          (r) => r.projectId === project.id && r.status === "open",
+        );
+      const before = await cardOf();
+      if (!before?.planTasks) throw new Error("no plan card");
+      const now = rt.clock.now();
+      const at = (m: number) => new Date(now - m * 60_000).toISOString();
+      const merged = Array.from({ length: 10 }, (_, i) => ({
+        number: 100 + i,
+        title: `Merged page ${i + 1}`,
+        files: [`pages/merged-${i + 1}.html`],
+        mergedAt: at(60 + i),
+        login: "ada",
+        flagged: false,
+      }));
+      const announced = Array.from({ length: 10 }, (_, i) => ({
+        login: "ada",
+        kind: "working" as const,
+        title: `Ada's page ${i + 1}`,
+        files: [`pages/ada-${i + 1}.html`],
+        seenAt: at(5),
+        until: null,
+        flagged: false,
+      }));
+      const record = join(rt.dirs.data, "projects", project.id, "status-issue.json");
+      mkdirSync(join(record, ".."), { recursive: true });
+      writeFileSync(
+        record,
+        JSON.stringify({ lastRead: { at: at(1), issue: 1, writers: [], announced, merged } }),
+      );
+      const tokens = githubSectionsTokens(
+        briefGitHubSections(merged, announced as never, now).join("\n"),
+      );
+      expect(rt.githubBriefTokens(project.id)).toBe(tokens);
+      const sections = githubSectionsUsdMicro(tokens);
+      expect(sections).toBeGreaterThan(0);
+      const after = await cardOf();
+      const figures = (c: typeof after) =>
+        (c?.planTasks ?? []).map((t) => t.estimateUsdMicro ?? 0).filter((f) => f > 0);
+      expect(figures(after)).toEqual(figures(before).map((f) => f + sections));
+      // Approve and start (no services here: no session starts): the Start dialog shows the
+      // card's figures.
+      await client.answerRequest(after?.id ?? "", {
+        version: after?.version ?? 0,
+        answer: "Approve and start",
+      });
+      const check = await client.startCheck(project.id);
+      const shown = [...check.runnable, ...check.later].map((t) => t.estimate.usdMicro).sort();
+      expect(shown).toEqual([...figures(after)].sort());
     } finally {
       await settleSessions(rt);
       await rt.close();

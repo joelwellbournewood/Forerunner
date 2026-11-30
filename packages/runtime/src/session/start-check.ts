@@ -244,12 +244,19 @@ export async function startCheck(
     sandbox?: Pick<SandboxGate, "check">;
     /** C4b-left-5: one critic call's worst case at a task's review tier (the runner's `W`). */
     reviewCallUsdMicro?: (task: TaskRow, specialist?: string) => Promise<{ worstUsdMicro: number }>;
+    /**
+     * w8-start-money (W8c-left-1): the tokens of the brief's GitHub sections a task of the project
+     * would be given now (the runner's `githubBriefFor` over the last good status read), priced
+     * into each task's figure as the runner prices it. Absent: 0.
+     */
+    githubTokens?: (projectId: string) => number;
   },
   projectId: string,
   sessionBudgetUsdMicro: number,
   reserveShare = DEFAULT_RESERVE_SHARE,
 ): Promise<StartCheck> {
   const { store, estimates } = deps;
+  const githubTokens = deps.githubTokens?.(projectId) ?? 0;
   const fallback = deps.defaultEstimateUsdMicro ?? 500_000;
   // d1109-oversize-pause (OP-0, "continue next time"): a task paused at a session's budget (or
   // at its specialist's limit) with progress is one the start takes in its turn, as the runner's
@@ -291,7 +298,7 @@ export async function startCheck(
       if (review !== null) return review;
     }
     return estimates
-      ? planEstimateUsdMicro(estimates, t, kept)
+      ? planEstimateUsdMicro(estimates, t, kept, githubTokens)
       : withinTaskBudget(
           estimateLeftUsdMicro(t.est_cost_usd_micro || t.budget_usd_micro || fallback, kept)
             .usdMicro,

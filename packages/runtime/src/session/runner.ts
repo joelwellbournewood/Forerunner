@@ -41,6 +41,8 @@ import type { SignedToken, TokenIssuer } from "../enforcement/token.ts";
 import {
   type EstimatePort,
   estimateLeftUsdMicro,
+  GITHUB_BRIEF_ARTIFACT_KEY,
+  githubSectionsTokens,
   KEPT_WORK_OUTCOMES,
   type KeptWork,
   keptWorkFor,
@@ -3122,6 +3124,8 @@ export class SessionRunner {
               text: stepLine(step),
             });
           };
+          // W8c-left-1: the GitHub sections this brief carries, kept on its work run below.
+          const githubBrief = kept ? {} : githubBriefFor();
           try {
             result =
               kept ??
@@ -3135,7 +3139,7 @@ export class SessionRunner {
                 heard: said.map(({ deliveredTo: _to, ...line }) => line),
                 ...(notes.length ? { notes } : {}),
                 ...(opts.note?.trim() ? { sessionNote: opts.note.trim() } : {}),
-                ...githubBriefFor(),
+                ...githubBrief,
                 onStarted: ({ specialist, switched, continues, sourceKind }) => {
                   const startedAt = clock.nowIso();
                   steps = steps
@@ -3222,6 +3226,10 @@ export class SessionRunner {
             unregisterTask();
             controller.signal.removeEventListener("abort", onSessionAbort);
           }
+          // w8-start-money (W8c-left-1): the GitHub sections this run's brief carried are kept on
+          // its Run row, so the sample's fold takes their price out of what the work cost.
+          if (githubBrief.github && result.runId)
+            await keepGithubBrief(store, result.runId, githubSectionsTokens(githubBrief.github));
           // An executor that never said it started (a person's task, a test's executor) is
           // started now, before its end; a task whose credential pick waited before any run
           // never started, and its wait's line says so.
@@ -6016,8 +6024,15 @@ export class StaticPlanner implements Planner {
   constructor(
     private readonly defaultEstimateUsdMicro = 500_000,
     private readonly estimates?: EstimatePort,
+    /**
+     * w8-start-money (W8c-left-1): the tokens of the brief's GitHub sections a task of the
+     * project would be given now, priced into its figure as the Start dialog and the plan card
+     * price it. Absent: 0.
+     */
+    private readonly githubTokens?: (projectId: string) => number,
   ) {}
   wholeEstimateOf(t: TaskRow): number {
+    const githubTokens = this.githubTokens?.(t.project_id) ?? 0;
     return this.estimates
       ? this.estimates.estimate({
           specialist: t.specialist,
@@ -6026,6 +6041,7 @@ export class StaticPlanner implements Planner {
           budget_usd_micro: t.budget_usd_micro,
           outcome: t.outcome,
           acceptance_criteria: t.acceptance_criteria,
+          ...(githubTokens ? { githubTokens } : {}),
         }).usdMicro
       : t.est_cost_usd_micro || t.budget_usd_micro || this.defaultEstimateUsdMicro;
   }
@@ -6084,6 +6100,22 @@ export class StaticPlanner implements Planner {
         : `${items.length} ready ${items.length === 1 ? "task" : "tasks"} in priority order`,
     };
   }
+}
+
+/**
+ * w8-start-money (W8c-left-1): keeps the tokens of the GitHub sections a work run's brief carried
+ * on its Run row (`GITHUB_BRIEF_ARTIFACT_KEY`). A failure only leaves the sample with the sections'
+ * price in it, as before.
+ */
+async function keepGithubBrief(store: StateStore, runId: string, tokens: number): Promise<void> {
+  if (!(tokens > 0)) return;
+  const run = await store.run.get(runId).catch(() => undefined);
+  if (!run) return;
+  await store.run
+    .patch(runId, {
+      artifacts: [...(run.artifacts ?? []), { [GITHUB_BRIEF_ARTIFACT_KEY]: { tokens } }] as never,
+    })
+    .catch(() => undefined);
 }
 
 /** OP-7: `{ checksFail }` of a budget card's `kept_checks` when a check failed, else {}. */

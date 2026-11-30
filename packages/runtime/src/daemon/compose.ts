@@ -108,7 +108,7 @@ import { clearKillRequest, KillFileWatcher, writeKillRequest } from "../enforcem
 import { KillSwitch } from "../enforcement/killswitch.ts";
 import type { CapDecision, CapScope, CapsBilling, CapsPort } from "../enforcement/ports.ts";
 import { TokenIssuer } from "../enforcement/token.ts";
-import { EstimateModel } from "../estimates/model.ts";
+import { EstimateModel, githubSectionsTokens } from "../estimates/model.ts";
 import { HumanRequestExtensionApprovals } from "../extensions/approvals.ts";
 import { catalogUrlFromEnv, ExtensionCatalog, loadBuiltinCatalog } from "../extensions/catalog.ts";
 import { ExtensionGate, GatedEnforcementHooks } from "../extensions/gate.ts";
@@ -154,6 +154,7 @@ import {
 import { MERGE_PR_TOOL, ReviewedPrMerge } from "../loop/merge.ts";
 import { RepoCreator, RepoProposals } from "../loop/repo-create.ts";
 import { StatusBoard } from "../loop/status-board.ts";
+import { briefGitHubSections } from "../loop/status-read.ts";
 import { TaskTakeOut } from "../loop/take-out.ts";
 import { evidenceRootOf, keepOnlyThisTry, type TryItPort } from "../loop/try-it.ts";
 import { LoopEvalRunner } from "../models/eval-runner.ts";
@@ -927,6 +928,11 @@ export interface RuntimeApp {
    * passes (`start-gate.ts`): POST /sessions, chat, the phone, Approve and start, Continue.
    */
   readonly startGate: StartGate;
+  /**
+   * w8-start-money (W8c-left-1): the tokens of the brief's GitHub sections a task of the project
+   * would be given now (the plan card prices them as the Start dialog and the runner do).
+   */
+  githubBriefTokens(projectId: string): number;
   /**
    * PM intake (spec A.2, ADR 0055): the brief as one proposal in the inbox (plan, doc set,
    * first-session plan), applied on the approving answer by `syncApprovals`.
@@ -3246,6 +3252,23 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
               .map((d) => ({ name: d.name, tools: [...(d.allowed_tools ?? [])] })),
         }
       : null;
+  /**
+   * w8-start-money (W8c-left-1): the tokens of the brief's GitHub sections a task of the project
+   * would be given now: `briefGitHubSections` over the project's last good status read, as the
+   * runner's `githubBriefFor` builds them. One figure for the plan card, the Start dialog and the
+   * runner's price; 0 without a status board or a read.
+   */
+  const githubTokensNow = (projectId: string): number => {
+    if (!statusBoardWired) return 0;
+    const read = statusBoard.read(projectId).lastRead;
+    if (!read) return 0;
+    const text = briefGitHubSections(
+      statusBoard.mergedSince(projectId, read),
+      read.announced,
+      clock.now(),
+    ).join("\n");
+    return githubSectionsTokens(text);
+  };
   const runnerDeps: Omit<SessionRunnerDeps, "planner"> = {
     store,
     clock,
@@ -3373,7 +3396,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   };
   const runner = new SessionRunner({
     ...runnerDeps,
-    planner: new StaticPlanner(500_000, estimates),
+    planner: new StaticPlanner(500_000, estimates, (projectId) => githubTokensNow(projectId)),
   });
 
   // PM intake (spec A.2, ADR 0055): one planning-rung call through the loop driver and the
@@ -4150,6 +4173,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         sandbox: sandbox.gate,
         // C4b-left-5: one critic call's worst case, as the runner keeps room for it.
         reviewCallUsdMicro: (task, specialist) => critic.reviewCallUsdMicro(task, specialist),
+        // W8c-left-1: the brief's GitHub sections, as the runner prices them.
+        githubTokens: (id) => githubTokensNow(id),
       },
       project.id,
       cap,
@@ -6930,6 +6955,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     get startGate() {
       return startGateNow();
     },
+    githubBriefTokens: (projectId) => githubTokensNow(projectId),
     scheduler,
     quietHours,
     continuations,
