@@ -64,6 +64,11 @@ export interface AnnouncedWork {
   fromPullRequest?: boolean;
   /** w8-github-feed: a Waiting for Merge line's pull request page on GitHub, when it is open. */
   url?: string;
+  /**
+   * w8f-feed-nc (W8e-left-5): the id of the comment the line was read from, so the reader can ask
+   * GitHub when that comment first carried it (`listIssueCommentEdits`).
+   */
+  commentId?: number;
 }
 
 /**

@@ -2356,3 +2356,137 @@ describe("w8f-feed-nc, wave 8: the same work and the files only another's pull r
     );
   });
 });
+
+describe("w8f-feed-nc, wave 8: the announcement GitHub stamped first keeps the work, read from the comment's edits (W8e-left-5)", () => {
+  // The two-board world of the w8-status-read describe above (its own copy: describes are append-only).
+  const dirs: string[] = [];
+  const stores: StateStore[] = [];
+  afterEach(async () => {
+    for (const s of stores.splice(0)) await s.close().catch(() => undefined);
+    removeHomes(dirs.splice(0));
+  });
+
+  async function world(opts: { project?: Partial<ProjectRow>; bodyIntervalMs?: number } = {}) {
+    const clock = new SimulatedClock("2026-11-24T21:00:00.000Z");
+    const github = new MemoryGitHost("github-setup");
+    github.now = () => clock.nowIso();
+    await github.createRepo({ ...REPO, private: true });
+    github.setCollaboratorRole(REPO, "github-setup", "admin");
+    github.setCollaboratorRole(REPO, "ada", "write");
+    github.setCollaboratorRole(REPO, "bob", "write");
+    github.setCollaboratorRole(REPO, "carol", "read");
+    const make = async (login: string, device: string, agentName: string) => {
+      const root = mkdtempSync(join(tmpdir(), `fr-status-read-${login}-`));
+      dirs.push(root);
+      const store = await openStore({ url: "sqlite::memory:", clock });
+      stores.push(store);
+      const human = await store.human.insert({
+        name: login,
+        email: `${login}@example.test`,
+        timezone: "UTC",
+        notify_prefs: {},
+        default_autonomy: 2,
+        monthly_cap_usd_micro: 150_000_000,
+        locale: "en",
+      });
+      const agent = await store.agent.insert({
+        name: agentName,
+        owner_human_id: human.id,
+        model_config: {},
+        memory_location: "local",
+        status: "active",
+        kind: "principal",
+      });
+      const project = await store.project.insert({
+        id: K,
+        name: "Team site",
+        goal: "A small site",
+        repos: ["team/shared"],
+        stage: "build",
+        status: "active",
+        budget_usd_micro: 50_000_000,
+        autonomy_level: 2,
+        summary_cache: {},
+        data_assets: [],
+        settings: {},
+        small_project_mode: false,
+        active: true,
+        ...(opts.project ?? {}),
+      });
+      const host = github.asLogin(login);
+      const told: string[] = [];
+      const board = () =>
+        new StatusBoard({
+          store,
+          clock,
+          host: async () => host,
+          writerId: () => device,
+          agentName: async () => agentName,
+          projectsRoot: join(root, "projects"),
+          tell: async (_p, body) => {
+            told.push(body);
+          },
+          bodyIntervalMs: opts.bodyIntervalMs ?? 0,
+        });
+      return { login, store, host, told, project, agent, board: board(), remake: board };
+    };
+    return { clock, github, make };
+  }
+
+  const task = (store: StateStore, title: string, outcome = `${title} is done`) =>
+    store.task.insert({ project_id: K, title, outcome, status: "in_progress" });
+  const commentsOn = async (host: MemoryGitHost, n: number) =>
+    (await host.listIssueComments(REPO, n)).comments;
+
+  it("Ada announces footer.html, Bob the same file after her, and Ada's comment is rewritten (another of her tasks starts) before Bob's read: Bob stops with the visible line and his line goes, Ada keeps it; exactly one home keeps the work, by GitHub's stamps only", async () => {
+    const { clock, github, make } = await world();
+    const ada = await make("ada", "dev-ada", "Ada's agent");
+    const bob = await make("bob", "dev-bob", "Bob's agent");
+    const adaTask = await task(ada.store, "Write the footer in footer.html");
+    expect(await ada.board.announceFirst(ada.project, adaTask)).toBeNull();
+    await ada.board.settled();
+    await clock.advance(2000);
+    let bobReads: () => void = () => undefined;
+    const bobRead = new Promise<void>((resolve) => {
+      bobReads = resolve;
+    });
+    let bobEdited: () => void = () => undefined;
+    const bobLanded = new Promise<void>((resolve) => {
+      bobEdited = resolve;
+    });
+    bob.board.holdClaimReads(async (_p, _t, phase) => {
+      if (phase !== "read") return;
+      bobEdited();
+      await bobRead;
+    });
+    const bobTask = await task(bob.store, "Add the footer in footer.html");
+    const bobFirst = bob.board.announceFirst(bob.project, bobTask);
+    await bobLanded;
+    const bobComment = (await commentsOn(github, 1)).find((c) => c.author === "bob");
+    await clock.advance(2000);
+    ada.board.taskStarted(K, await task(ada.store, "Write the header in header.html"));
+    await ada.board.settled();
+    const adaComment = (await commentsOn(github, 1)).find((c) => c.author === "ada");
+    expect(Date.parse(String(adaComment?.updatedAt))).toBeGreaterThan(
+      Date.parse(String(bobComment?.updatedAt)),
+    );
+    // Bob's read now goes on: Ada's line is dated by the edit that first carried it.
+    bobReads();
+    const first = await bobFirst;
+    expect(first).toMatchObject({ login: "ada", title: "Write the footer in footer.html" });
+    expect(announcedFirstLine(first as AnnouncedWork)).toBe(
+      'ada\'s Forerunner announced "Write the footer in footer.html" first; nothing was done here.',
+    );
+    await bob.board.settled();
+    const bobAfter = (await commentsOn(github, 1)).find((c) => c.author === "bob");
+    expect(bobAfter?.body ?? "").not.toContain("Add the footer in footer.html");
+    // Ada, asked again, keeps it.
+    await clock.advance(2000);
+    expect(await ada.board.announceFirst(ada.project, adaTask)).toBeNull();
+    await ada.board.settled();
+    const adaAfter = (await commentsOn(github, 1)).find((c) => c.author === "ada");
+    expect(adaAfter?.body).toContain('- "Write the footer in footer.html"');
+    await ada.board.close();
+    await bob.board.close();
+  });
+});

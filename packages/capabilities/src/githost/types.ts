@@ -616,6 +616,13 @@ export interface GitHost {
    */
   updateIssueComment(repo: RepoRef, id: number, body: string): Promise<IssueCommentInfo>;
   /**
+   * w8f-feed-nc (W8e-left-5): an issue comment's revisions with the times GitHub stamped them,
+   * oldest first: its creation, then each edit (GraphQL's `userContentEdits`). The status
+   * reader dates another writer's announcement by the first revision that carried it, never by
+   * the comment's last edit or the writer's own text. Optional: a host without it gives none.
+   */
+  listIssueCommentEdits?(repo: RepoRef, id: number): Promise<{ at: string; body: string }[]>;
+  /**
    * Pin the issue (GitHub pins only through the GraphQL `pinIssue` mutation on the issue's node
    * id): `pinned` (now or already), `limit` when the repository's three pins are taken (nothing
    * is unpinned), `forbidden` when the token may not pin.

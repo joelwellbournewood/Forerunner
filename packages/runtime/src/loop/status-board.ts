@@ -658,6 +658,7 @@ export class StatusBoard implements StatusBoardPort {
                   ...line,
                   writer: parsed.writer,
                   flagged: line.flagged,
+                  commentId: c.id,
                 });
             }
           if (flagged)
@@ -965,7 +966,7 @@ export class StatusBoard implements StatusBoardPort {
     if (this.closed) return null;
     const read = await this.readBoard(project);
     if (!read.ok) return null;
-    const lines = covering(read);
+    const lines = await this.stampedFirst(project, covering(read));
     const earlier = lines.find((line) => line.seenAt < mine);
     if (earlier) return giveUp(earlier);
     const ties = lines.filter((line) => line.seenAt === mine);
@@ -982,11 +983,57 @@ export class StatusBoard implements StatusBoardPort {
     if (this.closed) return null;
     const again = await this.readBoard(project);
     if (!again.ok) return null;
-    const after = covering(again);
+    const after = await this.stampedFirst(project, covering(again));
     const kept =
       after.find((line) => ties.some((t) => sameWriter(t, line))) ??
       after.find((line) => line.seenAt < mine);
     return kept ? giveUp(kept) : null;
+  }
+
+  /**
+   * w8f-feed-nc (W8e-left-5, D-W8-8, D-W8-38): the other writers' covering Working on now lines,
+   * each dated by the time GitHub stamped the first revision of its comment that carried it (the
+   * comment's edit history), never by the comment's last edit (another of that writer's tasks
+   * starting moves it) nor by any time the writer wrote. Before, Ada's line read at her
+   * comment's later edit lost to Bob's later announcement, while Ada kept the work by her own
+   * stamp: both worked on the same file. A host without the history, or a failed read, keeps
+   * the comment's time (as before).
+   */
+  private async stampedFirst(
+    project: ProjectRow,
+    lines: AnnouncedWork[],
+  ): Promise<AnnouncedWork[]> {
+    const repo = statusRepoOf(project);
+    if (!lines.length || !repo) return lines;
+    const host = await this.deps.host().catch(() => null);
+    const edits = host?.listIssueCommentEdits?.bind(host);
+    if (!edits) return lines;
+    const byComment = new Map<number, Promise<{ at: string; body: string }[] | null>>();
+    return Promise.all(
+      lines.map(async (line) => {
+        if (line.commentId === undefined) return line;
+        let revisions = byComment.get(line.commentId);
+        if (!revisions) {
+          revisions = edits(repo, line.commentId).catch(() => null);
+          byComment.set(line.commentId, revisions);
+        }
+        for (const r of [...((await revisions) ?? [])].sort((a, b) => a.at.localeCompare(b.at))) {
+          const parsed = parseWriterComment(r.body);
+          if (!parsed || (parsed.writer ?? "") !== (line.writer ?? "")) continue;
+          const carried = parsed.working.some((text) => {
+            const l = parseAnnouncedLine("working", text, line.login, r.at);
+            return (
+              !!l &&
+              l.title.trim().toLowerCase() === line.title.trim().toLowerCase() &&
+              l.files.length === line.files.length &&
+              l.files.every((f) => line.files.includes(f))
+            );
+          });
+          if (carried) return r.at < line.seenAt ? { ...line, seenAt: r.at } : line;
+        }
+        return line;
+      }),
+    );
   }
 
   /** A task this writer announced and gave up (W8-read-7): its line goes from the comment. */

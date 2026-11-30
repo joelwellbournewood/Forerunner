@@ -131,6 +131,8 @@ export interface MemoryHostWrite {
 /** What every login's view of one host shares: one GitHub, seen by several accounts. */
 interface MemoryHostWorld {
   repos: Map<string, Repo>;
+  /** W8e-left-5: each edited comment's revisions (the creation first), by comment id. */
+  commentEdits?: Map<number, { at: string; body: string }[]>;
   projects: Map<string, MemoryProject>;
   nextId: number;
   nextRepoId: number;
@@ -931,10 +933,31 @@ export class MemoryGitHost implements GitHost {
       !hasWriteAccess(this.roleOn(r, this.login))
     )
       throw refused("tool_not_allowed", "Resource not accessible by personal access token");
+    const before = {
+      at: found.comment.updatedAt ?? found.comment.createdAt,
+      body: found.comment.body,
+    };
     found.comment.body = markAgentText(body);
     found.comment.updatedAt = this.now();
+    // W8e-left-5: the revisions GitHub keeps (GraphQL's userContentEdits), the creation first.
+    this.world.commentEdits ??= new Map();
+    const edits = this.world.commentEdits.get(id) ?? [before];
+    edits.push({ at: found.comment.updatedAt, body: found.comment.body });
+    this.world.commentEdits.set(id, edits);
     this.wrote("updateIssueComment", repo, { number: found.number, detail: String(id) });
     return this.issueComment(r, found.number, found.comment);
+  }
+
+  /** W8e-left-5: the comment's revisions with their stamped times, oldest first. */
+  async listIssueCommentEdits(repo: RepoRef, id: number): Promise<{ at: string; body: string }[]> {
+    const r = this.seen(repo);
+    const found = this.commentById(r, id);
+    if (!found) throw refused("not_found", `comment ${id} not found`);
+    this.issuesOn(r, found.number);
+    const edits = this.world.commentEdits?.get(id);
+    return edits
+      ? edits.map((e) => ({ ...e }))
+      : [{ at: found.comment.createdAt, body: found.comment.body }];
   }
 
   async pinIssue(repo: RepoRef, number: number): Promise<PinResult> {
