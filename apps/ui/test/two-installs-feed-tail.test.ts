@@ -475,3 +475,108 @@ describe("w8-feed-tail, wave 8: a pull request that waits for Merge holds no fil
     }
   }, 300_000);
 });
+
+describe("w8-feed-tail, wave 8: a paused task's handoff reaches the other person's next brief (W8d-left-5)", () => {
+  /** Ada's guide pauses at its budget (the stand-in writes one part per call until the wrap-up). */
+  async function adaPauses(two: TwoHomes, projectId: string, pushUnfinished: boolean) {
+    const { ada } = two;
+    const turned = await ada.client.executeCommands({
+      commands: [
+        {
+          name: "settings.set",
+          params: { key: "push_unfinished_work", value: pushUnfinished, project: projectId },
+        },
+      ],
+      source: "ui",
+    });
+    expect(turned.status).toBe("done");
+    const title = "Write the guide for members";
+    const task = await ada.client.createTask(projectId, {
+      title,
+      outcome: "members.md explains the club to members",
+      acceptanceCriteria: ["members.md exists"],
+      priority: "medium",
+      status: "ready",
+      dependsOn: [],
+      budgetUsdMicro: 45_000,
+      specialist: "coder",
+      riskTier: 1,
+    });
+    const statuses = async () =>
+      (await ada.client.tasks(projectId)).map((t) => `${t.title}=${t.status}`).join(", ");
+    await startAndWait(ada, projectId, statuses);
+    await ada.rt.statusBoard.settled();
+    const view = (await ada.client.tasks(projectId)).find((t) => t.id === task.id);
+    expect(view?.display?.label, await statuses()).toMatch(/^Paused/);
+    return { title, task };
+  }
+  /** Bob's next session: one task of his own; his specialist's brief as it received it. */
+  async function bobsBrief(two: TwoHomes, projectId: string) {
+    const { bob } = two;
+    await bob.client.createTask(projectId, {
+      title: "Write the news page in news.md",
+      outcome: "news.md lists the club's news",
+      riskTier: 1,
+      specialist: "coder",
+    });
+    const callsAt = bob.modelCalls.length;
+    const statuses = async () =>
+      (await bob.client.tasks(projectId)).map((t) => `${t.title}=${t.status}`).join(", ");
+    await startAndWait(bob, projectId, statuses);
+    const brief = JSON.stringify(
+      bob.modelCalls.slice(callsAt).find((r) => detectRole(r).role === "specialist")?.messages,
+    );
+    return { brief, statuses };
+  }
+
+  it("memory: Ada's task pauses at its budget ('Push unfinished work to GitHub' on, then off); Bob's next brief quotes her paused line and its handoff (done and left) inside the data markers, exact text; his session leaves her paused task alone and neither home writes to the other's work", async () => {
+    for (const pushUnfinished of [true, false]) {
+      const two = await composeTwo({
+        host: "memory",
+        bench: { ada: { FORERUNNER_BENCH_LONG: "Write the guide for members" } },
+      });
+      const { ada, bob } = two;
+      try {
+        const made = await teamSite(two);
+        const { title } = await adaPauses(two, made.id, pushUnfinished);
+        const { brief, statuses } = await bobsBrief(two, made.id);
+        const q = (text: string) => JSON.stringify(text).slice(1, -1);
+        const start = brief.indexOf("<<<UNTRUSTED_CONTENT");
+        const end = brief.indexOf("UNTRUSTED_CONTENT>>>");
+        const inside = brief.slice(start, end);
+        expect(start, brief.slice(0, 400)).toBeGreaterThanOrEqual(0);
+        const paused = `- ada's Forerunner: ${JSON.stringify(title)} (no files named; paused)`;
+        // Her handoff, quoted as data. Her status comment's Paused line carries it whatever the
+        // setting (pausedLineText); with the setting on, her work-in-progress commit's notes,
+        // read at Bob's session start (`readBoard(project, { wip: true })`), say the same here.
+        const handoff =
+          '; done: "members.md has 8 parts."; left: ["write the rest of members.md","check members.md against the criteria"]';
+        expect(inside, `push unfinished work ${pushUnfinished}`).toContain(
+          q(`${paused}${handoff}\n`),
+        );
+        // His session did his own task and left hers alone.
+        const tasks = await bob.client.tasks(made.id);
+        expect(tasks.map((t) => t.title), await statuses()).not.toContain(title);
+        expect(
+          ["in_review", "done"],
+          await statuses(),
+        ).toContain(tasks.find((t) => t.title === "Write the news page in news.md")?.status);
+        // Neither home wrote to the other's work.
+        const prs = await two.pullRequests();
+        for (const [login, other] of [
+          ["ada", "bob"],
+          ["bob", "ada"],
+        ] as const) {
+          const theirs = prs.filter((p) => p.authorLogin === other).map((p) => p.number);
+          expect(
+            two.writesBy(login).filter((w) => w.number && theirs.includes(w.number)),
+          ).toEqual([]);
+        }
+      } finally {
+        await settleSessions(ada.rt);
+        await settleSessions(bob.rt);
+        await two.close();
+      }
+    }
+  }, 600_000);
+});
