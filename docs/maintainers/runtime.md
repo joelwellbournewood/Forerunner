@@ -11019,3 +11019,41 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
 - **GET /inbox reads one start check per plan card** (L4i-left-61): the plan card's work budget
   comes from one `rt.startCheck` per card (`workBudgetOf`; before, two, each pricing every
   ready task, on every poll). Test: `apps/ui/test/real-daemon.test.ts` "w8-start-money, wave 8".
+
+## One person's data per store (w8-own-devices, 2026-11-30, ADR 0123)
+
+- `daemon/identity.ts`: `lookupInstallHuman` binds the store's one human without a selector only
+  when the install recorded creating it (`INSTALL_HUMAN_FILE`, `install-human.json` in the
+  settings folder, written by compose at `created`) or, with no record, on the install's own
+  default store (`ownStore`). Anything else is the `foreign` lookup and `identity_foreign` with
+  `IDENTITY_FOREIGN_SENTENCE`; an email or recorded id that names nobody on a store that holds
+  someone is `foreign` too, never a new human. `sqlite::memory:` stores write no record.
+- `daemon/refused.ts`: what `fr daemon` serves when compose refuses with `identity_foreign`:
+  `/health` with `refused`, 409 with the sentence everywhere else, `POST /shutdown`. The UI's
+  Shell shows `health.refused.sentence` in place of the pages; the fake daemon's
+  `state.identityRefused` answers alike.
+- `daemon/settings-route.ts`: `PUT /projects/:id/settings` refuses every SETTING_SPECS key and
+  `budget.set`'s keys (`BUDGET_SET_KEYS`, held equal to the commands' constants by
+  settings-route.test.ts) in words naming the command; the fake daemon shares the module.
+- `jobs/calibration.ts`: an aborted run closes `stopped` with `stop_reason` "you"
+  (`CALIBRATION_STOPPED_SUMMARY`), returns `status: "stopped"`, sends no failure notice.
+
+## A claim names the runtime that holds it (w8-own-devices fix-up, 2026-11-30, ADR 0123)
+
+W8-own-4. `SessionRunnerDeps.claimDevice()` is this runtime's device row (compose's
+`claimHolder`: `opts.claimDeviceId`, which the cloud runner sets to its `runner` row, else the
+desktop's row once `registerDesktopDevice` ran, else null). The runner passes it to `task.claim`,
+`renewClaim` (a refused renewal stops the task through the kill switch; other errors are logged
+and retried), `releaseClaim` and the `expectedHolder` of the transitions it makes from the claimed
+and in-progress states; `watchTask` stops a run whose row is held by another runtime. After the
+run returns, a task in ready, claimed or in_progress that this runtime no longer holds is left
+untouched (no patch, no transition, no push) and the session emits `task.claim_lost` with
+`{ taskId, title, holder: "runner" | "computer" | null, branch?, line }`; `describeEvent` shows
+`line` (`claimLostLine` in session/runner.ts). Quit's claim release (compose's kill hook) and
+`recoverInterruptedSessions` (`claimDeviceId`) give back only this runtime's claims. Tests:
+packages/runtime/test/claim-lost.test.ts (two runtimes, one store, two clocks; a restart case).
+
+The critic's monthly check: `calibrate()` (packages/critic) now hands its signal to the critic's
+review context, so Stop now ends the review in flight; packages/runtime/test/
+calibration-stop-route.test.ts drives the stop through POST /sessions/:id/stop, reads GET /sessions
+and composes again.

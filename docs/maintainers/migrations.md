@@ -210,3 +210,10 @@ Since l4-starts-sessions (run L4, L4-money-201) the rule also reads `plan.starte
 - `migrate` holds one transaction for all pending migrations. A very long backfill on Postgres
   blocks writers for its duration; split such work into a migration that adds the column and a
   background job that fills it.
+
+## 0011 task-claim-device (2026-11-30, w8-own-devices, ADR 0123)
+
+Adds `task.claimed_device` (TEXT, nullable, no foreign key: a removed device row must not block a
+task) on SQLite and Postgres. Existing claims keep their holder and read NULL. Tests:
+schema.test.ts and migrations.integration.test.ts ('migrates a v10 store to v11 keeping every
+claim'), the conformance suite's two-devices case (SQLite and FORERUNNER_TEST_PG).

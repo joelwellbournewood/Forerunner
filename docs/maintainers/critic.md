@@ -843,3 +843,9 @@ drift at tier 2+), D.20 (Opus fast mode reaches the project's Opus reviews on an
 source, `fast-mode.test.ts`), D.5 and D.19 (the critic's own Run row: model, effort, prompt version,
 tokens, cost, first-token time and total time as whole milliseconds; a refused row audited and
 logged, never silent).
+
+## Calibration passes its stop to the review in flight (2026-11-30, w8-own-devices fix-up)
+
+`calibrate({ signal })` puts the signal into the review context it gives `critic.review`, so the
+run bar's Stop on the monthly check ends the critic's current call instead of waiting for it (and
+paying for it); before, the signal was read only between eval tasks.

@@ -2186,3 +2186,21 @@ your task changes the same files, your Forerunner says so in a heads-up line and
   computer and stays as it is on GitHub.
 - **Decision records.** The Overview's "Decision record: ..." link opens that record in Docs, and
   Docs lists the decision records the app keeps under the doc set ("Decision records: ...").
+
+### Your Forerunner's data is yours alone (2026-11-30)
+
+Each person runs their own Forerunner with their own data. If a computer's settings point at
+another person's Forerunner data, Forerunner does not start as that person: it shows "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together."
+Nothing in the other person's data is changed. To work with someone on one repository, use your
+own Forerunner, link the repository and choose Work together. Your own second computer joins your
+data only when its settings name you by the email your Forerunner has.
+
+If your computer sleeps while it works on a task and your cloud runner takes the task over, your
+computer stops that work when it wakes, says so in the session's log ("taken over by your cloud
+runner while this computer was away"), and moves and pushes nothing; the task stays with the
+runner.
+
+When you stop the critic's monthly check from the run bar, the Sessions list says "Stopped by
+you", not that it failed, and next month's check runs as planned. On your phone, a session that
+paused before this month's cap, the project's budget or your subscription's share ran out says it
+"ended before" that limit; "stopped at" means the limit was reached.

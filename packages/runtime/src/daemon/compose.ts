@@ -459,6 +459,8 @@ import {
   type InstallIdentity,
   installIdentitySelectors,
   pickPrincipal,
+  readInstallHumanRecord,
+  writeInstallHumanRecord,
 } from "./identity.ts";
 import { type JoinDeps, joinRefusal, togetherJoinRefusal } from "./join-preview.ts";
 import { oversizedWarning } from "./oversize-view.ts";
@@ -498,6 +500,12 @@ export interface ComposeOptions {
   config?: SetupConfig | null;
   clock?: Clock;
   stateUrl?: string;
+  /**
+   * w8-own-devices (W8-own-4, ADR 0123): the device row this runtime claims tasks as. The cloud
+   * runner passes its own `runner` row; without it the desktop's row (registered below when the
+   * daemon runs its services, remote control or the status board) is used, else none (null).
+   */
+  claimDeviceId?: string;
   /**
    * The private memory index (ADR 0083): a `sqlite:` URL, or null for none. Default
    * `privateIndexUrl(stateUrl, dirs)`: none for a `sqlite:` state, `<data>/memory/private.sqlite`
@@ -1693,11 +1701,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   const dirs = opts.dirs ?? appDirs({ env });
   const config = opts.config === undefined ? readConfig(dirs) : opts.config;
   const clock = opts.clock ?? systemClock;
-  const stateUrl =
-    opts.stateUrl ??
-    env.FORERUNNER_STATE_URL ??
-    config?.stateUrl ??
-    `sqlite:${join(dirs.data, "state.sqlite")}`;
+  const defaultStateUrl = `sqlite:${join(dirs.data, "state.sqlite")}`;
+  const stateUrl = opts.stateUrl ?? env.FORERUNNER_STATE_URL ?? config?.stateUrl ?? defaultStateUrl;
   const store = await openStore({ url: stateUrl, clock });
   // Private memory stays on this PC (spec "never leave that PC", ADR 0002): next to a shared
   // state the agent_private scope lives in a local index; the shared store never sees it.
@@ -1720,11 +1725,18 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // config.json's id, then its email), never the store's first row: on a shared store that row
   // is another person. Created on first run only when nothing names one and the store holds
   // none (or none with the configured email); several humans and no selector refuse the start.
+  // w8-own-devices (W8-own-1, W8-own-2; D9): a store holds one person's data. The human this
+  // install created is recorded in its own settings folder, and `only` binds the store's one
+  // human only when it is that one (or, with no record, on the install's own default store);
+  // anything else is another person's Forerunner data, refused in words before anything is
+  // written.
   const identitySelectors = installIdentitySelectors({
     humanId: opts.identity?.humanId,
     email: opts.identity?.email,
     env,
     config,
+    createdHumanId: readInstallHumanRecord(dirs),
+    ownStore: stateUrl === defaultStateUrl || stateUrl === "sqlite::memory:",
   });
   let human: HumanRow;
   let identity: InstallIdentity;
@@ -1755,6 +1767,19 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     throw e;
   }
   logger.info("install identity", { humanId: human.id, source: identity.source });
+  // The creating install records its human at first start (W8-own-1's hardening), and an
+  // install from before the record adopts the one human of its own default store once.
+  if (
+    (identity.source === "created" || identity.source === "only") &&
+    stateUrl !== "sqlite::memory:"
+  ) {
+    try {
+      if (writeInstallHumanRecord(dirs, human.id))
+        logger.info("install identity recorded in the settings folder", { humanId: human.id });
+    } catch (e) {
+      logger.warn("install identity not recorded", { error: errorMessage(e) });
+    }
+  }
   /**
    * l4-cred-engine L4-creds-3: the person's time zone as stored now, for a sentence that names a
    * time (a zone changed in Settings applies at once; the composed row keeps the one at start).
@@ -2188,11 +2213,16 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       const own = (await store.agent.forOwner(human.id, { limit: 100 })).map((a) => a.id);
       const agents =
         scope === "all" ? own : scope.agentId && own.includes(scope.agentId) ? [scope.agentId] : [];
+      // W8-own-4: and only the claims this runtime holds: the person's cloud runner runs as
+      // the same agent, and its claims are its own runs', which this stop neither stopped nor
+      // can stop.
       for (const id of agents)
-        for (const t of await store.task.claimedBy(id))
+        for (const t of await store.task.claimedBy(id)) {
+          if (t.claimed_device && t.claimed_device !== claimHolder.deviceId) continue;
           await store.task
-            .releaseClaim(t.id, id, taskReasonForStop(by ?? "stop_all"))
+            .releaseClaim(t.id, id, taskReasonForStop(by ?? "stop_all"), t.claimed_device ?? null)
             .catch(() => undefined);
+        }
     },
     // Whatever lifts the kill (Resume in the header or the tray, a start from the phone, a
     // plan that starts a session) also removes `kill.json`, so the next start does not apply
@@ -3269,7 +3299,11 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     ).join("\n");
     return githubSectionsTokens(text);
   };
+  // W8-own-4: the device a claim names beside the agent; the desktop's row is known only once
+  // it is registered (below), so the runner reads it at each claim.
+  const claimHolder: { deviceId: string | null } = { deviceId: opts.claimDeviceId ?? null };
   const runnerDeps: Omit<SessionRunnerDeps, "planner"> = {
+    claimDevice: () => claimHolder.deviceId,
     store,
     clock,
     tokens,
@@ -6557,6 +6591,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       wrapPublicKey: wrapKey.publicKey,
     });
     sharedSecretService.installId = remoteDevice.id;
+    if (opts.claimDeviceId === undefined) claimHolder.deviceId = remoteDevice.id;
     sharedSecrets.bind({
       deviceId: remoteDevice.id,
       // Read from the vault at every unwrap: the vault is the only holder of the private key.
@@ -6762,6 +6797,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         agentIds: (await store.agent.forOwner(human.id, { limit: 100 })).map((a) => a.id),
         humanId: human.id,
         principalId: agent.id,
+        claimDeviceId: claimHolder.deviceId,
         isLive: (sessionId) => kill.activeCount({ sessionId }) > 0,
         chfPerUsd,
       }).catch((e: unknown) => {

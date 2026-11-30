@@ -128,6 +128,7 @@ function rowOf(t: TaskView, meta: FakeTaskMeta): TaskRow {
     pr_url: t.prUrl,
     branch: t.branch,
     reason: t.reason,
+    claimed_device: null,
     created_at: new Date(Date.UTC(2026, 0, 1) + added * 1000).toISOString(),
     updated_at: t.updatedAt,
     author_agent: paused ? null : "agent_alice",

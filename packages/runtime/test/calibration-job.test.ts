@@ -29,6 +29,7 @@ import {
 } from "../src/jobs/calibration.ts";
 import type { Notification, NotificationRecord } from "../src/notifications/types.ts";
 import { loadRegistry } from "../src/registry/index.ts";
+import { sessionStatusText } from "../src/session/stop-words.ts";
 import { Scheduler } from "../src/session/triggers.ts";
 import { closingReply, loopWorld, submitReply } from "./loop-helpers.ts";
 
@@ -378,6 +379,59 @@ describe("monthly critic calibration job (H.7)", () => {
       });
       // A second run the same month is not blocked by the failure (nothing was written).
       expect((await job.run()).status).toBe("failed");
+    } finally {
+      await w.close();
+    }
+  });
+
+  // w8-own-devices, wave 8 (W8b-left-31): a check the person stopped (the run bar's Stop aborts
+  // the job's signal) closed through `failed`, so the Sessions list said it failed.
+  it("a check the person stopped is recorded and worded as stopped by them, never failed, and the next one runs", async () => {
+    const w = await loopWorld({
+      replies: [
+        submitReply({}, { when: { lastUserIncludes: "# Review request" }, times: 10 }),
+        closingReply(),
+      ],
+    });
+    const outDir = tempDir();
+    const notifier = new FakeNotifier();
+    const stop = new AbortController();
+    try {
+      const job = new CalibrationJob({
+        store: w.store,
+        clock: w.clock,
+        tokens: w.tokens,
+        critic: w.critic.service,
+        registry: REGISTRY,
+        evals: {
+          // The person presses Stop while the check runs its first eval set.
+          runEvalSet: (...args: Parameters<typeof runEvalSet>) => {
+            stop.abort();
+            return runEvalSet(...args);
+          },
+          expectedOutputDriver,
+          loadEvalSet: (dir) => (dir.endsWith("coder") ? [evalTask(1)] : []),
+        },
+        outDir,
+        notifier,
+        humanId: w.human,
+        agentId: w.alice,
+        criticAgentId: w.criticAgent,
+        settings: async () => ({ ...DEFAULT_CALIBRATION_SETTINGS, specialists: ["coder"] }),
+      });
+      const r = await job.run({ signal: stop.signal });
+      expect(r.status).toBe("stopped");
+      expect(r.notificationId).toBeNull();
+      expect(notifier.sent).toEqual([]);
+      expect(readdirSync(outDir)).toEqual([]);
+      const session = await w.store.session.mustGet(r.sessionId as string);
+      expect(session.status).toBe("stopped");
+      expect(session.summary).toBe("Stopped by you during the critic's monthly check.");
+      expect((session.handoff as { stop_reason?: string }).stop_reason).toBe("you");
+      // The Sessions list's words for the stored row.
+      expect(sessionStatusText(session.status, "you")).toBe("Stopped by you");
+      // Nothing was written, so the check still runs (this month, as next month).
+      expect((await job.run()).status).not.toBe("skipped");
     } finally {
       await w.close();
     }

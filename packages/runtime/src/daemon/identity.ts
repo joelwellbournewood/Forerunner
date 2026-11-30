@@ -1,4 +1,5 @@
-import { ForerunnerError } from "@forerunner/platform";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { type AppDirs, ForerunnerError, join } from "@forerunner/platform";
 import type { AgentRow, HumanRow, StateStore } from "@forerunner/state";
 import type { SetupConfig } from "../setup/wizard.ts";
 
@@ -14,7 +15,55 @@ import type { SetupConfig } from "../setup/wizard.ts";
  * Without any of these the store must hold at most one human: none is the first run (the
  * human is created), one is a solo install, more is `identity_ambiguous` and the daemon does
  * not start. The store's dialect plays no part: two profiles can share one `sqlite:` file.
+ *
+ * w8-own-devices (W8-own-1, W8-own-2; D9, D-W8-1, ADR 0123): a store holds one person's data.
+ * `only` never binds a human this install did not create: the creating install records the
+ * human's id in its own settings folder at first start (`INSTALL_HUMAN_FILE`), and without that
+ * record only the install's own default store (`sqlite:<data>/state.sqlite`, an install from
+ * before the record) counts as its own. A second person pointed at someone's store is refused
+ * in words (`IDENTITY_FOREIGN_SENTENCE`), and no path through the lookup creates a human on a
+ * store that already holds one: an email that names nobody there is the same refusal, never a
+ * third human. The person's own other device binds by naming its human (an id or the email the
+ * row has), as before.
  */
+
+/**
+ * D-W8-1's words, the one sentence the setup state and `/health` give when this install points
+ * at another person's Forerunner data (exact text tested).
+ */
+export const IDENTITY_FOREIGN_SENTENCE =
+  "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together.";
+
+/** The file in the install's settings folder that names the human this install created. */
+export const INSTALL_HUMAN_FILE = "install-human.json";
+
+/** The human this install recorded as its own (created here), or undefined. */
+export function readInstallHumanRecord(dirs: Pick<AppDirs, "config">): string | undefined {
+  const file = join(dirs.config, INSTALL_HUMAN_FILE);
+  if (!existsSync(file)) return undefined;
+  try {
+    const parsed = JSON.parse(readFileSync(file, "utf8")) as { humanId?: unknown };
+    return typeof parsed.humanId === "string" && parsed.humanId.trim() !== ""
+      ? parsed.humanId.trim()
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Record the human this install created (or adopted on its own default store); true when written. */
+export function writeInstallHumanRecord(dirs: Pick<AppDirs, "config">, humanId: string): boolean {
+  if (readInstallHumanRecord(dirs) === humanId) return false;
+  mkdirSync(dirs.config, { recursive: true });
+  writeFileSync(
+    join(dirs.config, INSTALL_HUMAN_FILE),
+    `${JSON.stringify({ humanId }, null, 2)}\n`,
+    {
+      mode: 0o600,
+    },
+  );
+  return true;
+}
 
 /** `FORERUNNER_HUMAN`: the human this start binds to, as an id or an email; ahead of `config.json`. */
 export const HUMAN_ENV = "FORERUNNER_HUMAN";
@@ -60,6 +109,16 @@ export interface IdentitySelectors {
   configHumanId?: string;
   /** An email that finds the human, else names the one created on first run. */
   email?: string;
+  /**
+   * w8-own-devices (W8-own-1): the human this install recorded creating (`INSTALL_HUMAN_FILE`).
+   * Not a selector: it only lets `only` bind the store's one human when it is this one.
+   */
+  createdHumanId?: string;
+  /**
+   * The store is this install's own default store (`sqlite:<data>/state.sqlite`): without a
+   * record, its one human is this install's (an install from before the record).
+   */
+  ownStore?: boolean;
 }
 
 export type HumanSummary = Pick<HumanRow, "id" | "name" | "email">;
@@ -95,7 +154,14 @@ export type InstallHumanLookup =
   /** Several humans and no selector: refused. `rows` lists up to AMBIGUITY_LIST_LIMIT of them. */
   | { kind: "ambiguous"; humans: number; rows: HumanSummary[] }
   /** A selector that names nobody. */
-  | { kind: "not_found"; selector: string; source: "option" | "env" | "config" };
+  | { kind: "not_found"; selector: string; source: "option" | "env" | "config" }
+  /**
+   * w8-own-devices (W8-own-1, W8-own-2): the store holds another person's data and nothing names
+   * this install's human there: `only` (one human this install did not create), `email` (the
+   * configured email names nobody on a store that holds someone) or `config` (the recorded id
+   * names nobody on a store that holds someone). Refused in IDENTITY_FOREIGN_SENTENCE's words.
+   */
+  | { kind: "foreign"; humans: number; why: "only" | "email" | "config" };
 
 /** The selectors of one start from the composition inputs: the caller's, the environment's, `config.json`'s. */
 export function installIdentitySelectors(input: {
@@ -103,6 +169,10 @@ export function installIdentitySelectors(input: {
   email?: string;
   env?: NodeJS.ProcessEnv;
   config?: SetupConfig | null;
+  /** The human this install recorded creating (`readInstallHumanRecord`). */
+  createdHumanId?: string;
+  /** The store is this install's own default store. */
+  ownStore?: boolean;
 }): IdentitySelectors {
   const present = (v: string | undefined): string | undefined => {
     const t = v?.trim();
@@ -113,6 +183,8 @@ export function installIdentitySelectors(input: {
     env: present(input.env?.[HUMAN_ENV]),
     configHumanId: present(input.config?.humanId),
     email: present(input.email) ?? present(input.config?.humanEmail),
+    ...(present(input.createdHumanId) ? { createdHumanId: present(input.createdHumanId) } : {}),
+    ...(input.ownStore ? { ownStore: true } : {}),
   };
 }
 
@@ -161,9 +233,11 @@ export async function lookupInstallHuman(
     if (!configuredEmail) {
       // U-050: the recorded human is gone with the data folder; an empty store is this
       // install's own, so it starts again rather than refusing until a file is edited.
-      if ((await store.human.count()) === 0)
-        return { kind: "none", email: null, humans: 0, staleConfigHumanId: selector };
-      return { kind: "not_found", selector, source };
+      const held = await store.human.count();
+      if (held === 0) return { kind: "none", email: null, humans: 0, staleConfigHumanId: selector };
+      // W8-own-2: the recorded id names nobody on a store that holds someone: another person's
+      // data, refused in words (the old remedy, an email, made a third human there).
+      return { kind: "foreign", humans: held, why: "config" };
     }
     stale = { staleConfigHumanId: selector };
   }
@@ -172,13 +246,23 @@ export async function lookupInstallHuman(
     if (row) {
       return { kind: "bound", human: row, source: "email", selector: configuredEmail, ...stale };
     }
-    return { kind: "none", email: configuredEmail, humans: await store.human.count(), ...stale };
+    // W8-own-2: an email that names nobody creates the install's human only on an empty store;
+    // on a store that holds someone it would be a second (or third) person there, never made.
+    const held = await store.human.count();
+    if (held > 0) return { kind: "foreign", humans: held, why: "email" };
+    return { kind: "none", email: configuredEmail, humans: 0, ...stale };
   }
   const humans = await store.human.count();
   if (humans === 0) return { kind: "none", email: null, humans: 0 };
   if (humans === 1) {
     const [only] = await store.human.list(undefined, { limit: 1 });
-    if (only) return { kind: "bound", human: only, source: "only", selector: null };
+    // W8-own-1: the store's one human binds only when this install created it (its record), or,
+    // with no record at all, when the store is the install's own default store.
+    const mine =
+      only !== undefined &&
+      (sel.createdHumanId !== undefined ? sel.createdHumanId === only.id : sel.ownStore === true);
+    if (only && mine) return { kind: "bound", human: only, source: "only", selector: null };
+    if (only) return { kind: "foreign", humans: 1, why: "only" };
   }
   const rows = await store.human.list(undefined, { limit: AMBIGUITY_LIST_LIMIT });
   return { kind: "ambiguous", humans, rows: rows.map(summary) };
@@ -201,7 +285,7 @@ function describeHuman(h: HumanSummary): string {
  * The ways out of an ambiguous or missing binding, in steps the installed app has (U-050: it
  * has no `fr` command): the environment variable, or `config.json` in the settings folder.
  */
-export const IDENTITY_REMEDY = `set the environment variable ${HUMAN_ENV} to your id or email, or in config.json in Forerunner's settings folder (Windows: %APPDATA%\\forerunner\\config; Linux: ~/.config/forerunner) set "humanEmail" to your email address; then start Forerunner again`;
+export const IDENTITY_REMEDY = `set the environment variable ${HUMAN_ENV} to your id or email, or in config.json in Forerunner's settings folder (Windows: %APPDATA%\\forerunner\\config; Linux: ~/.config/forerunner) set "humanEmail" to the email your own row in this store has; then start Forerunner again`;
 
 /** What `fr doctor` adds to the remedy: the same through the command line of a source checkout. */
 export const IDENTITY_REMEDY_CLI = "or run fr setup --human-id <id> or fr setup --email <address>";
@@ -252,6 +336,10 @@ export async function bindInstallHuman(
         `no human with id or email ${lookup.selector} (from ${SOURCE_LABEL[lookup.source]}); ${IDENTITY_REMEDY}`,
         { details: { selector: lookup.selector, source: lookup.source } },
       );
+    case "foreign":
+      throw new ForerunnerError("identity_foreign", IDENTITY_FOREIGN_SENTENCE, {
+        details: { humans: lookup.humans, why: lookup.why },
+      });
   }
 }
 
@@ -293,6 +381,8 @@ export function describeIdentityCheck(lookup: InstallHumanLookup): { ok: boolean
         ok: false,
         detail: `no human with id or email ${lookup.selector} (from ${SOURCE_LABEL[lookup.source]}): ${IDENTITY_REMEDY} (${IDENTITY_REMEDY_CLI})`,
       };
+    case "foreign":
+      return { ok: false, detail: IDENTITY_FOREIGN_SENTENCE };
   }
 }
 

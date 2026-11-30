@@ -8,9 +8,38 @@ import type { FindingRepo } from "./review.ts";
 
 export type ClaimResult =
   | { ok: true; task: TaskRow }
-  | { ok: false; reason: "held_by"; holder: string; expires: string | null }
+  | {
+      ok: false;
+      reason: "held_by";
+      holder: string;
+      /** The device row of the runtime holding it (W8-own-4); null for a claim with none. */
+      holderDevice: string | null;
+      expires: string | null;
+    }
   | { ok: false; reason: "not_claimable"; status: TaskStatus }
   | { ok: false; reason: "version_conflict"; version: number };
+
+/**
+ * w8-own-devices (W8-own-4, D-W8-42, ADR 0123): a claim's holder is the agent AND the runtime
+ * that holds it (`claimed_device`, the device row of the desktop or the cloud runner), because
+ * one person's desktop and cloud runner run as the same principal agent. A runtime with no
+ * device row of its own holds with `null`. `undefined` (a caller that names no runtime: a
+ * person's stop, a test) checks the agent only.
+ */
+export type ClaimDevice = string | null | undefined;
+
+/** SQL that matches the row's `claimed_device` to one parameter, NULL equal to NULL. */
+const SAME_DEVICE_SQL = `COALESCE("claimed_device", '') = COALESCE(?, '')`;
+
+/** True when `row` is held by `agentId` from `deviceId` (`undefined`: the agent alone). */
+export function heldBy(
+  row: Pick<TaskRow, "claimed_by" | "claimed_device">,
+  agentId: string,
+  deviceId: ClaimDevice,
+): boolean {
+  if (row.claimed_by !== agentId) return false;
+  return deviceId === undefined || (row.claimed_device ?? null) === (deviceId ?? null);
+}
 
 /** States in which a claim may be held. */
 const CLAIMABLE: readonly TaskStatus[] = ["ready", "claimed", "in_progress"];
@@ -120,37 +149,43 @@ export class TaskRepo extends Repository<TaskRow> {
 
   /**
    * Claim in ONE atomic update: succeeds when the task is unclaimed, held by the same
-   * agent, or the previous claim has expired, and the task is ready / claimed / in_progress.
-   * A ready task becomes claimed; an in_progress task keeps its status (re-claim by holder).
+   * agent from the same runtime (`opts.deviceId`, W8-own-4), or the previous claim has expired,
+   * and the task is ready / claimed / in_progress. A ready task becomes claimed; an in_progress
+   * task keeps its status (re-claim by holder). The claim records the runtime's device row
+   * (`claimed_device`, NULL without one): the same agent on another of the person's devices
+   * cannot take a live claim, only a lapsed one.
    */
   async claim(
     taskId: string,
     agentId: string,
     ttlMs: number,
     now: number = this.clock.now(),
-    opts: { expectedVersion?: number; reason?: string } = {},
+    opts: { expectedVersion?: number; reason?: string; deviceId?: string | null } = {},
   ): Promise<ClaimResult> {
+    const deviceId = opts.deviceId ?? null;
     const nowIso = new Date(now).toISOString();
     const expires = new Date(now + Math.max(0, ttlMs)).toISOString();
     const versionSql = opts.expectedVersion === undefined ? "" : ' AND "version" = ?';
     const versionParams = opts.expectedVersion === undefined ? [] : [opts.expectedVersion];
     const rows = await this.rows(
       `UPDATE ${this.qt}
-         SET "claimed_by" = ?, "claim_expires" = ?,
+         SET "claimed_by" = ?, "claimed_device" = ?, "claim_expires" = ?,
              "status" = CASE WHEN "status" = 'ready' THEN 'claimed' ELSE "status" END,
              "updated_at" = ?, "version" = "version" + 1, "author_agent" = ?, "reason" = ?
        WHERE "id" = ?
-         AND ("claimed_by" IS NULL OR "claimed_by" = ? OR "claim_expires" IS NULL OR "claim_expires" < ?)
+         AND ("claimed_by" IS NULL OR ("claimed_by" = ? AND ${SAME_DEVICE_SQL}) OR "claim_expires" IS NULL OR "claim_expires" < ?)
          AND "status" IN ('ready', 'claimed', 'in_progress')${versionSql}
        RETURNING *`,
       [
         agentId,
+        deviceId,
         expires,
         this.clock.nowIso(),
         agentId,
         opts.reason ?? "claimed",
         taskId,
         agentId,
+        deviceId,
         nowIso,
         ...versionParams,
       ],
@@ -167,46 +202,80 @@ export class TaskRepo extends Repository<TaskRow> {
       ok: false,
       reason: "held_by",
       holder: current.claimed_by ?? "",
+      holderDevice: current.claimed_device ?? null,
       expires: current.claim_expires,
     };
   }
 
-  /** Extend the holder's claim. Throws claim_conflict when `agentId` is not the holder. */
+  /**
+   * Extend the holder's claim. Throws claim_conflict when `agentId` from `deviceId` (W8-own-4;
+   * `undefined` checks the agent alone) is not the holder: another of the person's runtimes took
+   * the claim after it lapsed, although the agent id is the same.
+   */
   async renewClaim(
     taskId: string,
     agentId: string,
     ttlMs: number,
     now: number = this.clock.now(),
+    deviceId?: ClaimDevice,
   ): Promise<TaskRow> {
     const expires = new Date(now + Math.max(0, ttlMs)).toISOString();
+    const deviceSql = deviceId === undefined ? "" : ` AND ${SAME_DEVICE_SQL}`;
     const [row] = await this.updateWhere(
       { claim_expires: expires },
-      `"id" = ? AND "claimed_by" = ? AND "status" IN ('claimed', 'in_progress')`,
-      [taskId, agentId],
+      `"id" = ? AND "claimed_by" = ?${deviceSql} AND "status" IN ('claimed', 'in_progress')`,
+      deviceId === undefined ? [taskId, agentId] : [taskId, agentId, deviceId],
     );
     if (row) return row;
     const current = await this.mustGet(taskId);
     throw new ForerunnerError("claim_conflict", `task ${taskId} is not held by ${agentId}`, {
-      details: { taskId, holder: current.claimed_by, status: current.status },
+      details: {
+        taskId,
+        holder: current.claimed_by,
+        holderDevice: current.claimed_device ?? null,
+        status: current.status,
+      },
     });
   }
 
-  /** Give the claim back; a claimed or in_progress task returns to ready. */
-  async releaseClaim(taskId: string, agentId: string, reason = "claim released"): Promise<TaskRow> {
+  /**
+   * Give the claim back; a claimed or in_progress task returns to ready. With `deviceId`
+   * (W8-own-4) only the claim this runtime holds is given back, never the same agent's claim
+   * on another of the person's devices.
+   */
+  async releaseClaim(
+    taskId: string,
+    agentId: string,
+    reason = "claim released",
+    deviceId?: ClaimDevice,
+  ): Promise<TaskRow> {
+    const deviceSql = deviceId === undefined ? "" : ` AND ${SAME_DEVICE_SQL}`;
     const rows = await this.rows(
       `UPDATE ${this.qt}
-         SET "claimed_by" = NULL, "claim_expires" = NULL,
+         SET "claimed_by" = NULL, "claimed_device" = NULL, "claim_expires" = NULL,
              "status" = CASE WHEN "status" IN ('claimed', 'in_progress') THEN 'ready' ELSE "status" END,
              "updated_at" = ?, "version" = "version" + 1, "author_agent" = ?, "reason" = ?
-       WHERE "id" = ? AND "claimed_by" = ?
+       WHERE "id" = ? AND "claimed_by" = ?${deviceSql}
        RETURNING *`,
-      [this.clock.nowIso(), agentId, reason, taskId, agentId],
+      [
+        this.clock.nowIso(),
+        agentId,
+        reason,
+        taskId,
+        agentId,
+        ...(deviceId === undefined ? [] : [deviceId]),
+      ],
     );
     const row = rows[0];
     if (row) return row;
     const current = await this.mustGet(taskId);
     throw new ForerunnerError("claim_conflict", `task ${taskId} is not held by ${agentId}`, {
-      details: { taskId, holder: current.claimed_by, status: current.status },
+      details: {
+        taskId,
+        holder: current.claimed_by,
+        holderDevice: current.claimed_device ?? null,
+        status: current.status,
+      },
     });
   }
 
@@ -217,7 +286,7 @@ export class TaskRepo extends Repository<TaskRow> {
   async expireClaims(now: number = this.clock.now()): Promise<TaskRow[]> {
     const lapsed = await this.rows(
       `UPDATE ${this.qt}
-         SET "claimed_by" = NULL, "claim_expires" = NULL, "status" = 'ready',
+         SET "claimed_by" = NULL, "claimed_device" = NULL, "claim_expires" = NULL, "status" = 'ready',
              "updated_at" = ?, "version" = "version" + 1, "reason" = 'claim expired'
        WHERE "claimed_by" IS NOT NULL AND "claim_expires" < ? AND "status" IN ('claimed', 'in_progress')
        RETURNING *`,
@@ -239,6 +308,11 @@ export class TaskRepo extends Repository<TaskRow> {
    * Move along the workflow graph with optimistic concurrency. Closing to done is refused
    * with ForerunnerError("findings_open") while open findings exist. Leaving an active state
    * clears the claim; failed -> ready counts an attempt.
+   *
+   * `opts.expectedHolder` (W8-own-4): a runtime's move of a task it claimed names itself, the
+   * agent and its device row; the move is refused with claim_conflict when the task is held by
+   * anyone else, the same agent on another of the person's devices included. The version check
+   * makes the read and the write one step: a claim taken in between bumps the version.
    */
   async transition(
     id: string,
@@ -246,8 +320,20 @@ export class TaskRepo extends Repository<TaskRow> {
     to: TaskStatus,
     reason: string,
     actor: Actor = {},
+    opts: { expectedHolder?: { agentId: string; deviceId: string | null } } = {},
   ): Promise<TaskRow> {
     const current = await this.mustGet(id);
+    const holder = opts.expectedHolder;
+    if (holder && !heldBy(current, holder.agentId, holder.deviceId)) {
+      throw new ForerunnerError("claim_conflict", `task ${id} is not held by ${holder.agentId}`, {
+        details: {
+          taskId: id,
+          holder: current.claimed_by,
+          holderDevice: current.claimed_device ?? null,
+          status: current.status,
+        },
+      });
+    }
     assertTransition(TASK_TRANSITIONS, "task", current.status, to);
     if (actor.humanId && !actor.agentId && AGENT_ONLY_STATUSES.includes(to)) {
       throw new ForerunnerError(
@@ -272,6 +358,7 @@ export class TaskRepo extends Repository<TaskRow> {
     };
     if (!KEEPS_CLAIM.includes(to)) {
       patch.claimed_by = null;
+      patch.claimed_device = null;
       patch.claim_expires = null;
     }
     if (current.status === "failed" && to === "ready") patch.attempt = current.attempt + 1;
@@ -303,6 +390,7 @@ export class TaskRepo extends Repository<TaskRow> {
       status: reopenTarget(previous),
       reason,
       claimed_by: null,
+      claimed_device: null,
       claim_expires: null,
       author_agent: actor.agentId ?? null,
       author_human: actor.humanId ?? null,
@@ -341,6 +429,7 @@ export class TaskRepo extends Repository<TaskRow> {
       status: to,
       reason,
       claimed_by: null,
+      claimed_device: null,
       claim_expires: null,
       ...(current.status === "failed" && to === "ready" ? { attempt: current.attempt + 1 } : {}),
       ...(to === "failed" && opts.attempt !== undefined && opts.attempt >= 0

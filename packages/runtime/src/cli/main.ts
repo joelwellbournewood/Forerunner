@@ -17,6 +17,7 @@ import {
   appDirs,
   errorMessage,
   ForerunnerError,
+  isForerunnerError,
   join,
   log,
   osFacts,
@@ -358,13 +359,44 @@ export function buildProgram(deps: CliDeps = {}): Command {
           await (keep ?? runtime)?.close();
         }, EXIT_DEADLINE_MS).then(() => process.exit(code));
       };
-      const rt = await openRuntime({
-        exit,
-        ...(injected ? { provider: injected } : {}),
-        ...(standIn ? { fetchImpl: standIn } : {}),
-        // 'sites': the page reader's loopback seam, for the scripted bench modes only.
-        ...(webReadLoopbackFor(opts.provider) ? { webReadLoopback: true } : {}),
-      });
+      let rt: RuntimeApp;
+      try {
+        rt = await openRuntime({
+          exit,
+          ...(injected ? { provider: injected } : {}),
+          ...(standIn ? { fetchImpl: standIn } : {}),
+          // 'sites': the page reader's loopback seam, for the scripted bench modes only.
+          ...(webReadLoopbackFor(opts.provider) ? { webReadLoopback: true } : {}),
+        });
+      } catch (e) {
+        // w8-own-devices (W8-own-1, D-W8-1): a start refused because this computer points at
+        // another person's data still answers, so the app can say why in one sentence; nothing
+        // was composed, bound, made or renamed.
+        if (!isForerunnerError(e) || e.code !== "identity_foreign") throw e;
+        const { startRefusedDaemon } = await import("../daemon/refused.ts");
+        const dirs = appDirs({ env });
+        const config = readConfig(dirs);
+        const refused = await startRefusedDaemon({
+          dirs,
+          appVersion,
+          profile: config?.profile ?? "default",
+          stateUrl:
+            env.FORERUNNER_STATE_URL ??
+            config?.stateUrl ??
+            `sqlite:${join(dirs.data, "state.sqlite")}`,
+          sentence: e.message,
+          port: opts.port ? Number(opts.port) : undefined,
+          onShutdown: () => process.exit(0),
+        });
+        out(`Forerunner daemon listening on ${refused.url} (start refused: ${e.message})`);
+        const stopRefused = async () => {
+          await refused.stop();
+          process.exit(0);
+        };
+        process.on("SIGINT", stopRefused);
+        process.on("SIGTERM", stopRefused);
+        return;
+      }
       // Quit in the desktop shell (U-018, ADR 0094) asks over HTTP, which works the same on
       // Windows, where a process started without a console gets no SIGTERM.
       let shutdown: () => Promise<void> = async () => exit(0);

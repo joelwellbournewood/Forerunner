@@ -61,6 +61,12 @@ export interface RecoveryDeps {
   isLive?: (sessionId: string) => boolean;
   /** This daemon's device row, when it has one: a row another device ran is left alone. */
   deviceId?: string | null;
+  /**
+   * W8-own-4: the device row this runtime claims tasks as. A dead session's claim is released
+   * only when this runtime holds it: the same agent's claim on another of the person's devices
+   * (the cloud runner) belongs to a run this install never had.
+   */
+  claimDeviceId?: string | null;
   /** The day's CHF per USD, the rate the session page converts with (else the built-in one). */
   chfPerUsd?: () => number;
 }
@@ -84,7 +90,13 @@ export function isIntakeSession(s: Pick<SessionRow, "plan">): boolean {
 export async function endDeadSession(
   deps: Pick<RecoveryDeps, "store" | "clock" | "chfPerUsd">,
   row: SessionRow,
-  opts: { stopReason: string; taskReason: string; summary?: (titles: string[]) => string },
+  opts: {
+    stopReason: string;
+    taskReason: string;
+    summary?: (titles: string[]) => string;
+    /** W8-own-4: release only the claims this runtime holds (see RecoveryDeps.claimDeviceId). */
+    claimDeviceId?: string | null;
+  },
 ): Promise<{ session: SessionRow; tasks: TaskRow[] } | null> {
   const { store, clock } = deps;
   const logger = log("session-recovery");
@@ -105,7 +117,11 @@ export async function endDeadSession(
     (await store.run.forSession(row.id)).map((r) => r.task_id).filter((id): id is string => !!id),
   );
   const held = (await store.task.claimedBy(row.agent_id)).filter(
-    (t) => runTaskIds.has(t.id) || !row.project_id || t.project_id === row.project_id,
+    (t) =>
+      (runTaskIds.has(t.id) || !row.project_id || t.project_id === row.project_id) &&
+      (!t.claimed_device ||
+        opts.claimDeviceId === undefined ||
+        t.claimed_device === opts.claimDeviceId),
   );
   // And a task its runs worked on that was being reviewed, claimed or not (L-1, live check of
   // phase C): Quit stops every run and releases every claim (`POST /shutdown`), and releasing
@@ -123,7 +139,12 @@ export async function endDeadSession(
   for (const t of [...held, ...reviewing]) {
     try {
       const released = t.claimed_by
-        ? await store.task.releaseClaim(t.id, row.agent_id, opts.taskReason)
+        ? await store.task.releaseClaim(
+            t.id,
+            row.agent_id,
+            opts.taskReason,
+            t.claimed_device ?? null,
+          )
         : t;
       const back = await reviewBackToReady(store, released, row.agent_id, opts.taskReason);
       if (back) tasks.push(back);
@@ -296,6 +317,7 @@ export async function recoverInterruptedSessions(deps: RecoveryDeps): Promise<Re
         const ended = await endDeadSession(deps, s, {
           stopReason: INTERRUPTED_STOP_REASON,
           taskReason: INTERRUPTED_TASK_REASON,
+          claimDeviceId: deps.claimDeviceId,
         });
         if (ended) out.push(ended);
       } catch (e) {

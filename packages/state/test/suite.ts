@@ -463,6 +463,110 @@ export function defineStateSuite(target: SuiteTarget): void {
         expect(await store.task.expireClaims()).toHaveLength(0);
       });
 
+      it("w8-own-devices, wave 8: one agent on two of the person's devices: a live claim stays its runtime's; renew, release and a move from the other are refused (W8-own-4)", async () => {
+        const t = await readyTask("two devices");
+        const desk = { agentId: s.alice.id, deviceId: "dev-desk" };
+        const run = { agentId: s.alice.id, deviceId: "dev-runner" };
+        const a = await store.task.claim(t.id, s.alice.id, 60_000, clock.now(), {
+          deviceId: desk.deviceId,
+        });
+        if (!a.ok) throw new Error("claim failed");
+        expect(a.task.claimed_device).toBe("dev-desk");
+        const working = await store.task.transition(
+          a.task.id,
+          a.task.version,
+          "in_progress",
+          "working",
+          { agentId: s.alice.id },
+          { expectedHolder: desk },
+        );
+        // The same agent from the cloud runner cannot take the desktop's live claim.
+        const early = await store.task.claim(t.id, s.alice.id, 60_000, clock.now(), {
+          deviceId: run.deviceId,
+        });
+        expect(early).toMatchObject({
+          ok: false,
+          reason: "held_by",
+          holder: s.alice.id,
+          holderDevice: "dev-desk",
+        });
+        expect((await store.task.mustGet(t.id)).version).toBe(working.version);
+        await store.task.renewClaim(t.id, s.alice.id, 60_000, clock.now(), desk.deviceId);
+        // The desktop sleeps past the claim; the runner takes the lapsed claim.
+        await clock.advance(61_000);
+        const taken = await store.task.claim(t.id, s.alice.id, 60_000, clock.now(), {
+          deviceId: run.deviceId,
+        });
+        if (!taken.ok) throw new Error("the runner could not take the lapsed claim");
+        expect(taken.task).toMatchObject({
+          status: "in_progress",
+          claimed_by: s.alice.id,
+          claimed_device: "dev-runner",
+        });
+        // The desktop wakes: its renewal, its release and its move are refused although the
+        // agent id matches, and the task stays the runner's.
+        const renew = await expectCode(
+          store.task.renewClaim(t.id, s.alice.id, 60_000, clock.now(), desk.deviceId),
+          "claim_conflict",
+        );
+        expect(renew.details).toMatchObject({ holder: s.alice.id, holderDevice: "dev-runner" });
+        await expectCode(
+          store.task.releaseClaim(t.id, s.alice.id, "the desktop let go", desk.deviceId),
+          "claim_conflict",
+        );
+        const now = await store.task.mustGet(t.id);
+        await expectCode(
+          store.task.transition(
+            now.id,
+            now.version,
+            "in_review",
+            "the desktop's run ended",
+            { agentId: s.alice.id },
+            { expectedHolder: desk },
+          ),
+          "claim_conflict",
+        );
+        expect((await store.task.claim(t.id, s.alice.id, 60_000, clock.now(), desk)).ok).toBe(
+          false,
+        );
+        expect(await store.task.mustGet(t.id)).toMatchObject({
+          status: "in_progress",
+          claimed_by: s.alice.id,
+          claimed_device: "dev-runner",
+          version: now.version,
+        });
+        // The holder moves it; leaving the active states clears the device with the claim.
+        const review = await store.task.transition(
+          now.id,
+          now.version,
+          "in_review",
+          "the runner's run ended",
+          { agentId: s.alice.id },
+          { expectedHolder: run },
+        );
+        expect(review.claimed_device).toBe("dev-runner");
+        const failed = await store.task.transition(
+          review.id,
+          review.version,
+          "failed",
+          "review failed",
+          { agentId: s.alice.id },
+          { expectedHolder: run },
+        );
+        expect(failed).toMatchObject({ claimed_by: null, claimed_device: null });
+        // A lapsed claim expired by the sweep and a released one read no device either.
+        const other = await readyTask("two devices, swept");
+        await store.task.claim(other.id, s.alice.id, 60_000, clock.now(), desk);
+        await clock.advance(61_000);
+        expect((await store.task.expireClaims()).map((x) => x.claimed_device)).toEqual([null]);
+        const third = await readyTask("two devices, released");
+        await store.task.claim(third.id, s.alice.id, 60_000, clock.now(), run);
+        expect(
+          (await store.task.releaseClaim(third.id, s.alice.id, "done here", run.deviceId))
+            .claimed_device,
+        ).toBeNull();
+      });
+
       it("a person cannot move a task to claimed or in_progress; a claimed task nobody holds goes back to ready (U-013)", async () => {
         const t = await readyTask("clicked claim");
         const err = await expectCode(

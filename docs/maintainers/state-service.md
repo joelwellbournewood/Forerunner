@@ -460,3 +460,12 @@ the store's B.5 insert guard refuses without them.
   names the caller in the audit rows. An install is trusted with the store it writes directly;
   the confidentiality boundary is the wrapping (a blob opens only on the install it was made
   for), and the device paths (phones, the approvals web) are the ones the service enforces.
+
+## Budget-stop push words (w8-own-devices, W8b-left-37, 2026-11-30)
+
+`push/fanout.ts` reads the session row's handoff outcome (`spentChfMicro` against
+`stopCapChfMicro`, as the runtime's `outerLimitPassed`): an outer-limit stop with part of the
+limit left is titled "Session ended before its limit" with "A session ended before this month's
+cap ran out." (the project's budget, your Claude subscription's share alike); at the limit the
+old "Budget reached: session stopped" / "A session stopped at ..." stay. The state service
+serves one person's own devices (ADR 0123 amends ADR 0024): it is not where two people meet.

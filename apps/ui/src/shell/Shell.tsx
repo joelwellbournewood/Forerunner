@@ -482,7 +482,19 @@ export function Shell() {
           ) : null}
           {/* Cloud runner auto-unlock inside the window this computer set (ADR 0068). */}
           <RunnerAutoUnlock />
-          <Outlet />
+          {/* w8-own-devices (W8-own-1, D-W8-1): a start refused because this computer points at
+              another person's Forerunner data says so in one sentence, in place of every page. */}
+          {connection.health?.refused ? (
+            <div
+              role="alert"
+              data-testid="identity-refused"
+              className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
+            >
+              {connection.health.refused.sentence}
+            </div>
+          ) : (
+            <Outlet />
+          )}
         </main>
         <CommandPalette
           open={paletteOpen}

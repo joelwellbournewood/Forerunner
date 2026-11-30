@@ -2351,6 +2351,12 @@ export const HealthView = z.object({
   sync: SyncHealth.optional(),
   /** d1109-run-visible: what runs now in the run indicator's words (absent from an older daemon). */
   running: RunningHealth.nullable().optional(),
+  /**
+   * w8-own-devices (W8-own-1, D-W8-1): this install's start was refused because the computer
+   * points at another person's Forerunner data; `sentence` is the one line the app shows.
+   * Absent on every daemon that composed.
+   */
+  refused: z.object({ code: z.string(), sentence: z.string() }).optional(),
 });
 export type HealthView = z.infer<typeof HealthView>;
 

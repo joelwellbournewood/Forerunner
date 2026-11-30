@@ -955,6 +955,12 @@ function lineOf(type: string, p: Record<string, unknown>, chfPerUsd: number): st
       );
     case "task.claims_released":
       return `Put ${count("count", "task")} back to ready: their claim had lapsed or no agent held it.`;
+    // w8-own-devices (W8-own-4): another of the person's runtimes took the task over.
+    case "task.claim_lost":
+      return (
+        s("line") ||
+        "Stopped a task another of your devices took over. Nothing was moved or pushed."
+      );
     case "task.skipped":
       // w8-status-read (W8-read-2, -7): a task left to another Forerunner carries its own line
       // (built from the parsed announcement: titles quoted, a login as the name).

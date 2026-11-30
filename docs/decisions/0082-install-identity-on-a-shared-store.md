@@ -129,3 +129,7 @@ resolve to other people's rows: the P0 by hand.
    the daemon's first start will, over an empty store, prefixed "no store yet".
 5. A refused start closes the private memory index it opened (ADR 0083) together with the
    store.
+
+## Amendment 2026-11-30 (ADR 0123)
+
+- 2026-11-30 (ADR 0123): `only` binds only a human this install created; a second person on a store is refused in words; a claim names the runtime that holds it (migration 0011).

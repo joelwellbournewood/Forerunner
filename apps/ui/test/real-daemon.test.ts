@@ -32,6 +32,7 @@ import {
   type RuntimeApp,
 } from "@forerunner/runtime/daemon/compose";
 import { createProjectRecord } from "@forerunner/runtime/daemon/create-project";
+import { createRefusedDaemonApp } from "@forerunner/runtime/daemon/refused";
 import { createDaemonApp } from "@forerunner/runtime/daemon/server";
 import {
   githubSectionsTokens,
@@ -94,7 +95,13 @@ import {
 } from "../../../testenv/src/provider/messages-api.ts";
 import { type ScriptedReply, textReply, toolReply } from "../../../testenv/src/provider/replies.ts";
 import { streamChat } from "../src/api/chat-stream.ts";
-import { ApiError, createClient, type DaemonClient, isRouteMissing } from "../src/api/client.ts";
+import {
+  ApiError,
+  createClient,
+  type DaemonClient,
+  describeError,
+  isRouteMissing,
+} from "../src/api/client.ts";
 import { followSandboxPull } from "../src/api/sandbox.ts";
 import { readSseStream } from "../src/api/sse.ts";
 import { chfToMicro, formatChf, formatMoney } from "../src/lib/money.ts";
@@ -33822,4 +33829,320 @@ describe("w8-start-money, wave 8: the one start check (L4i-left-1)", () => {
       await rt.close();
     }
   });
+});
+
+// w8-own-devices, wave 8 (W8-own-1, D-W8-1): a second Forerunner pointed at another person's
+// store does not compose; the refused daemon answers the UI's client in one sentence: /health
+// carries it, and the setup state and the setup assistant's Save are refused in it.
+describe("w8-own-devices, wave 8: the refused start", () => {
+  it("the client reads the refusal from /health and meets the same sentence on the setup routes", async () => {
+    const sentence =
+      "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together.";
+    const adaHome = mkdtempSync(join(tmpdir(), "fr-ui-refused-ada-"));
+    const adaStore = `sqlite:${join(adaHome, "state.sqlite")}`;
+    const clock = new SimulatedClock("2026-11-30T09:00:00Z");
+    const composeAt = (home: string) =>
+      composeRuntime({
+        env: { FORERUNNER_HOME: home },
+        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+        config: null,
+        clock,
+        stateUrl: adaStore,
+        vault: new MemoryVault(),
+        provider: new ScriptedProvider([{ text: "ok" }], clock),
+        registryDir: REGISTRY,
+        identity: { humanName: "Ada" },
+        appVersion: "0.0.0-ui-contract",
+        sandboxDetection: NO_ENGINE,
+        startServices: false,
+      });
+    const ada = await composeAt(adaHome);
+    const adaId = ada.human.id;
+    await ada.close();
+    const bobHome = mkdtempSync(join(tmpdir(), "fr-ui-refused-bob-"));
+    const refusal = await composeAt(bobHome).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect((refusal as Error).message).toBe(sentence);
+    const { app, token } = createRefusedDaemonApp({
+      dirs: appDirs({ env: { FORERUNNER_HOME: bobHome } }),
+      appVersion: "0.0.0-ui-contract",
+      profile: "default",
+      stateUrl: adaStore,
+      sentence: (refusal as Error).message,
+      clock,
+    });
+    const refused = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    expect((await refused.health()).refused).toEqual({ code: "identity_foreign", sentence });
+    expect(describeError(await refused.setupStatus().catch((e: unknown) => e))).toBe(sentence);
+    expect(
+      describeError(await refused.setupProfile({ name: "Bob" }).catch((e: unknown) => e)),
+    ).toBe(sentence);
+    const again = await composeAt(adaHome);
+    expect(again.human.id).toBe(adaId);
+    expect((await again.store.human.mustGet(adaId)).name).toBe("Ada");
+    expect(await again.store.human.count()).toBe(1);
+    await again.close();
+  });
+});
+
+// w8-own-devices, wave 8 (W8-own-9, D-W8-43): PUT /projects/:id/settings merged any key into
+// project.settings with no command, no change row and no yes; every key settings.set or
+// budget.set owns is refused in words naming the command, and nothing is written.
+describe("w8-own-devices, wave 8: PUT /projects/:id/settings refuses the keys a command owns", () => {
+  let rt: RuntimeApp;
+  let client: DaemonClient;
+  beforeAll(async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-settings-route-"));
+    const clock = new SimulatedClock("2026-11-30T08:00:00Z");
+    rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl: "sqlite::memory:",
+      vault: new MemoryVault(),
+      provider: new ScriptedProvider([{ text: "ok" }], clock),
+      registryDir: REGISTRY,
+      identity: { humanName: "Ada", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    const { app, token } = createDaemonApp(rt);
+    client = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+  }, 60_000);
+  afterAll(async () => {
+    await rt?.close();
+  });
+
+  const cases: [string, unknown, string][] = [
+    [
+      "session_cap_usd_micro",
+      50_000_000,
+      "The session budget is changed in Settings (or with budget.set), which asks a yes before it goes up.",
+    ],
+    [
+      "session_cap_chf_micro",
+      40_000_000,
+      "The session budget is changed in Settings (or with budget.set), which asks a yes before it goes up.",
+    ],
+    [
+      "budget_chf_micro",
+      400_000_000,
+      "The project's budget is changed in Settings (or with budget.set), which asks a yes before it goes up.",
+    ],
+    [
+      "critic_ceiling",
+      "opus",
+      "The highest model is changed in Settings (or with settings.set), which asks a yes when the change needs one.",
+    ],
+    [
+      "start_by_itself",
+      true,
+      "When work is ready is changed in Settings (or with settings.set), which asks a yes when the change needs one.",
+    ],
+    [
+      "handover",
+      { enabled: true, budget_usd_micro: 90_000_000 },
+      "The monthly handover test is changed in Settings (or with settings.set), which asks a yes when the change needs one.",
+    ],
+    [
+      "status_issue",
+      { enabled: false },
+      "The status issue on GitHub is changed in Settings (or with settings.set), which asks a yes when the change needs one.",
+    ],
+  ];
+
+  it.each(cases)(
+    "refuses %s in words naming its command and writes nothing",
+    async (key, value, words) => {
+      const project = await client.createProject({ name: `Caps ${key}`, goal: "Keep the caps" });
+      const before = await rt.store.project.mustGet(project.id);
+      const refused = await client
+        .updateProjectSettings(project.id, { version: before.version, settings: { [key]: value } })
+        .then(
+          () => null,
+          (e: unknown) => e,
+        );
+      expect(refused).toMatchObject({ status: 403 });
+      expect(describeError(refused)).toBe(words);
+      const after = await rt.store.project.mustGet(project.id);
+      expect(after.version).toBe(before.version);
+      expect(after.settings).toEqual(before.settings);
+      // A key a command owns in a body with an allowed one: the whole write is refused.
+      const mixed = await client
+        .updateProjectSettings(project.id, {
+          version: before.version,
+          settings: { mirror: { enabled: false }, [key]: value },
+        })
+        .then(
+          () => null,
+          (e: unknown) => e,
+        );
+      expect(describeError(mixed)).toBe(words);
+      expect((await rt.store.project.mustGet(project.id)).version).toBe(before.version);
+    },
+  );
+
+  it("the mirror and sandbox switches still save", async () => {
+    const project = await client.createProject({ name: "Switches", goal: "Mirror it" });
+    const before = await rt.store.project.mustGet(project.id);
+    const put = await client.updateProjectSettings(project.id, {
+      version: before.version,
+      settings: { mirror: { enabled: false }, sandbox: { network: "none" } },
+    });
+    expect(put.version).toBe(before.version + 1);
+    const stored = (await rt.store.project.mustGet(project.id)).settings as Record<string, unknown>;
+    expect(stored.mirror).toEqual({ enabled: false });
+    expect(stored.sandbox).toEqual({ network: "none" });
+  });
+});
+
+// W8c-left-16 (L4i-left-45, never cut): the third path of the person's note, the review-failed
+// card (findings.ts syncInReviewCards with REVIEW_FAILED_KEY), at the person's boundary: the note
+// typed with Try again is queued as the install's bound human's, never the agent's, and stays so
+// after the daemon starts again (validation rule 4).
+describe("w8-own-devices, wave 8: the review-failed card's note is the person's (W8c-left-16)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  async function compose(dir: string) {
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: dir },
+      dirs: appDirs({ env: { FORERUNNER_HOME: dir } }),
+      config: null,
+      clock: new SystemClock(),
+      stateUrl: `sqlite:${join(dir, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: createRolePlayer(
+        benchOptionsFromEnv(
+          { FORERUNNER_BENCH_DELAY_MS: "0" },
+          new ModelCallLog({ file: join(dir, "model-calls.jsonl") }),
+        ),
+      ),
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    const { app, token } = createDaemonApp(rt);
+    const client = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    return { rt, client, me: await client.me() };
+  }
+
+  it("Try again with a note on the review-failed card queues the note as the bound human's, across two restarts", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "fr-ui-real-w8-own-review-note-"));
+    homes.push(dir);
+    const first = await compose(dir);
+    let projectId = "";
+    let taskId = "";
+    try {
+      const project = await first.client.createProject({ name: "Review club", goal: "A page" });
+      projectId = project.id;
+      const task = await first.rt.store.task.insert({
+        project_id: project.id,
+        title: "Write the Contact page",
+        outcome: "contact.html says how to reach the club",
+        acceptance_criteria: ["contact.html exists"],
+        risk_tier: 1,
+        status: "in_review",
+        priority: 5,
+        specialist: "coder",
+        reason: "Wrote contact.html.",
+        author_agent: first.rt.agent.id,
+      } as never);
+      taskId = task.id;
+      await fileReviewFailedRequest({
+        store: first.rt.store,
+        task,
+        session: null,
+        humanId: first.me.id,
+        agentId: first.rt.agent.id,
+        runId: null,
+        error: "the critic's model did not answer",
+      });
+    } finally {
+      await settleSessions(first.rt);
+      await first.rt.close();
+    }
+
+    // The daemon starts again; the person answers the card it shows.
+    const second = await compose(dir);
+    try {
+      expect(second.me.id).toBe(first.me.id);
+      const card = (await second.client.inbox(second.me.id)).requests.find(
+        (r) => r.projectId === projectId && r.status === "open",
+      );
+      expect(card?.why).toBe(
+        '"Write the Contact page" could not be reviewed. The critic failed (the critic\'s model did not answer), so nobody checked the work.',
+      );
+      const tryAgain = card?.choices?.find((c) => c.label === "Try again");
+      expect(tryAgain?.input).toBe("note");
+      const answered = await second.client.answerRequest(card?.id ?? "", {
+        version: card?.version ?? 0,
+        answer: { choice: tryAgain?.label ?? "", note: "Keep the phone number at the top." },
+      });
+      expect(answered.status).toBe("answered");
+      expect((await second.rt.store.task.mustGet(taskId)).status).toBe("ready");
+      const queued = await second.client.queue(projectId);
+      expect(queued.map((q) => q.text)).toEqual([
+        'About "Write the Contact page": Keep the phone number at the top.',
+      ]);
+      const rows = await second.rt.store.queue.list({ project_id: projectId } as never, {
+        limit: 10,
+      });
+      expect(rows.map((n) => [n.author_human, n.author_agent])).toEqual([[second.me.id, null]]);
+    } finally {
+      await settleSessions(second.rt);
+      await second.rt.close();
+    }
+
+    // And once more: the note is still the person's.
+    const third = await compose(dir);
+    try {
+      const rows = await third.rt.store.queue.list({ project_id: projectId } as never, {
+        limit: 10,
+      });
+      expect(rows.map((n) => [n.author_human, n.author_agent])).toEqual([[first.me.id, null]]);
+      expect((await third.client.queue(projectId)).map((q) => q.text)).toEqual([
+        'About "Write the Contact page": Keep the phone number at the top.',
+      ]);
+    } finally {
+      await settleSessions(third.rt);
+      await third.rt.close();
+    }
+  }, 90_000);
 });

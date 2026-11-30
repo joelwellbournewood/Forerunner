@@ -225,12 +225,18 @@ function pricingForProvider(provider: ModelProvider, modelId: string): RunPricin
  * human: the desktop setup does.
  */
 async function resolveHuman(store: StateStore, selector: string | undefined): Promise<HumanRow> {
-  const { human } = await bindInstallHuman(store, { humanId: selector }, async () => {
-    throw new ForerunnerError(
-      "not_found",
-      "the shared state has no human yet; run the desktop setup first",
-    );
-  });
+  // w8-own-devices (ADR 0123): the runner is deployed for its owner's own store, so the store's
+  // one human is its own (`ownStore`); a desktop install pointed at someone's store is refused.
+  const { human } = await bindInstallHuman(
+    store,
+    { humanId: selector, ownStore: true },
+    async () => {
+      throw new ForerunnerError(
+        "not_found",
+        "the shared state has no human yet; run the desktop setup first",
+      );
+    },
+  );
   return human;
 }
 
@@ -388,6 +394,10 @@ export async function startCloudRunner(deps: CloudRunnerDeps): Promise<CloudRunn
       config: null,
       clock,
       stateUrl: config.stateUrl,
+      // w8-own-devices (W8-own-4, ADR 0123): the runner claims tasks as its own device row, so
+      // the person's desktop, which runs as the same agent, never renews, moves or pushes a
+      // task the runner took over (and the runner never one the desktop holds).
+      claimDeviceId: device.id,
       vault,
       provider: deps.provider,
       // The runtime's own calls (the critic, planning) are routed as cloud work (ADR 0100): a

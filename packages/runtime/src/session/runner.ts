@@ -10,12 +10,14 @@ import {
 } from "@forerunner/platform";
 import {
   type AgentRow,
+  heldBy,
   type JsonObject,
   type ProjectRow,
   SESSION_TRANSITIONS,
   type SessionRow,
   type StateStore,
   type TaskRow,
+  type TaskStatus,
   type WaitingTask,
 } from "@forerunner/state";
 import type { ContextManager, ContextSessionEnd } from "../context/manager.ts";
@@ -999,6 +1001,37 @@ export interface SessionRunnerDeps {
    * own transition route stops it at once (`KillSwitch.stopTask`).
    */
   taskWatchMs?: number;
+  /**
+   * w8-own-devices (W8-own-4, ADR 0123): the device row of this runtime (the desktop's or the
+   * cloud runner's), read at each claim. A claim names it beside the agent, because one person's
+   * desktop and cloud runner run as the same agent; the renewal, the task watch, the release and
+   * the moves after a run check it. Absent or null: a runtime with no device row of its own.
+   */
+  claimDevice?: () => string | null;
+}
+
+/**
+ * W8-own-4: the line the session log shows when another of the person's runtimes took a task's
+ * lapsed claim while this one was away (its desktop slept). Names, never ids: the holder by the
+ * kind of its device, the branch only when the run left work on one.
+ */
+/** Statuses in which a claim is held or can be taken (a task the run left in one is not its own). */
+const CLAIM_STATUSES: readonly TaskStatus[] = ["ready", "claimed", "in_progress"];
+
+export function claimLostLine(
+  title: string,
+  holder: "runner" | "computer" | null,
+  branch: string | null,
+): string {
+  const who =
+    holder === "runner"
+      ? `"${title}" was taken over by your cloud runner while this computer was away.`
+      : holder === "computer"
+        ? `"${title}" was taken over by your other computer while this computer was away.`
+        : `"${title}" went back to the task list while this computer was away.`;
+  return branch
+    ? `${who} Its work stays on branch ${branch}; nothing was moved or pushed.`
+    : `${who} Nothing was moved or pushed.`;
 }
 
 /** Share of a session's cap kept for reviews; the plan is cut to the rest (`cutPlanToBudget`). */
@@ -1605,7 +1638,10 @@ export class SessionRunner {
     const releaseIfHeld = async (taskId: string, reason: string) => {
       heldClaims.delete(taskId);
       const t = await store.task.get(taskId);
-      if (t?.claimed_by === agent.id) await store.task.releaseClaim(taskId, agent.id, reason);
+      // W8-own-4: only the claim this runtime holds, never the same agent's on another device.
+      const device = this.claimDevice();
+      if (t && heldBy(t, agent.id, device))
+        await store.task.releaseClaim(taskId, agent.id, reason, device);
     };
     const releaseAll = async (reason: string) => {
       for (const id of [...heldClaims]) {
@@ -2882,6 +2918,7 @@ export class SessionRunner {
           }
           const claim = await store.task.claim(item.taskId, agent.id, claimTtlMs, clock.now(), {
             reason: `session ${session.id}`,
+            deviceId: this.claimDevice(),
           });
           if (!claim.ok) {
             skipped.push(item.taskId);
@@ -2891,7 +2928,9 @@ export class SessionRunner {
               reason: claim.reason,
               holder: claim.reason === "held_by" ? claim.holder : undefined,
             });
-            if (claim.reason === "held_by") {
+            // W8-own-4: held by this same agent on another of the person's devices (the cloud
+            // runner): no note to itself.
+            if (claim.reason === "held_by" && claim.holder !== agent.id) {
               await store.message.send({
                 from_agent_id: agent.id,
                 to_agent_id: claim.holder,
@@ -2925,6 +2964,7 @@ export class SessionRunner {
               "in_progress",
               `session ${session.id} started work`,
               { agentId: agent.id },
+              { expectedHolder: { agentId: agent.id, deviceId: this.claimDevice() } },
             );
           // w8-status-read (W8-read-7, D-W8-8): the claim is announced on GitHub now, before any
           // work; when another Forerunner's announcement of the same files was stamped earlier by
@@ -2939,7 +2979,12 @@ export class SessionRunner {
               heldClaims.delete(task.id);
               inFlight = null;
               await store.task
-                .releaseClaim(task.id, agent.id, "another Forerunner announced it first")
+                .releaseClaim(
+                  task.id,
+                  agent.id,
+                  "another Forerunner announced it first",
+                  this.claimDevice(),
+                )
                 .catch((e: unknown) =>
                   this.logger.warn(
                     "the claim of a task announced first elsewhere was not released",
@@ -3047,14 +3092,37 @@ export class SessionRunner {
           // one-shot timer would let a long task's claim lapse and a peer take the task.
           const renewEveryMs = Math.max(1000, Math.floor(claimTtlMs / 6));
           let cancelRenew: () => void = () => undefined;
+          let renewing = true;
+          // W8-own-4: a renewal refused as claim_conflict means another of the person's runtimes
+          // holds the task now (the same agent from another device, after this one's claim
+          // lapsed): this run stops at once and moves and pushes nothing. Before, the error was
+          // swallowed and the run went on spending on a task someone else was doing.
           const scheduleRenew = () => {
-            cancelRenew = clock.setTimeout(function tick() {
-              void store.task.renewClaim(task.id, agent.id, claimTtlMs).catch(() => undefined);
-              scheduleRenew();
+            if (!renewing) return;
+            cancelRenew = clock.setTimeout(() => {
+              void store.task
+                .renewClaim(task.id, agent.id, claimTtlMs, clock.now(), this.claimDevice())
+                .then(
+                  () => scheduleRenew(),
+                  (e: unknown) => {
+                    if (isForerunnerError(e, "claim_conflict")) {
+                      if (renewing) this.deps.kill.stopTask(task.id, "its claim was taken over");
+                      return;
+                    }
+                    this.logger.warn("claim renewal failed", {
+                      taskId: task.id,
+                      error: errorMessage(e),
+                    });
+                    scheduleRenew();
+                  },
+                );
             }, renewEveryMs);
           };
           scheduleRenew();
-          const renew = () => cancelRenew();
+          const renew = () => {
+            renewing = false;
+            cancelRenew();
+          };
           // What the human said since the last task started reaches this task's brief (spec
           // O.9): read now, between the tasks, and given to this task alone.
           // The review-only pass writes no brief: what was said waits for a run.
@@ -3081,7 +3149,10 @@ export class SessionRunner {
             controller: taskController,
             label: `task ${task.id} of session ${session.id}`,
           });
-          const stopWatch = this.watchTask(task.id, taskController.signal);
+          const stopWatch = this.watchTask(task.id, taskController.signal, {
+            agentId: agent.id,
+            deviceId: this.claimDevice(),
+          });
           // The queue's notes for this task (U-038): those naming it, or naming no task.
           const notes = kept ? [] : notesForTask(brief.queue.items, task, [...knownTasks.values()]);
           for (const n of notes) notesGiven.set(n.id, [...(notesGiven.get(n.id) ?? []), task.id]);
@@ -3242,6 +3313,48 @@ export class SessionRunner {
           const rest = (result.costUsdMicro ?? 0) - bookedLive;
           if (rest > 0) await store.task.addCost(task.id, rest);
           task = await store.task.mustGet(task.id);
+          // w8-own-devices (W8-own-4): another of the person's runtimes holds the task now (its
+          // claim lapsed while this computer was away and the cloud runner took it), or it went
+          // back to the list: the task is not this run's any more. Nothing is moved, patched or
+          // pushed; the log says so in one line; the task is left to its holder. A claim this
+          // install gave back itself (Stop all, Quit: the session's own stop) is no lost claim:
+          // its stop words stand.
+          const lostClaim =
+            !controller.signal.aborted &&
+            CLAIM_STATUSES.includes(task.status) &&
+            (task.claimed_by
+              ? !heldBy(task, agent.id, this.claimDevice())
+              : task.reason === "claim expired");
+          if (lostClaim) {
+            heldClaims.delete(task.id);
+            inFlight = null;
+            runningTask = null;
+            skipped.push(task.id);
+            notAgain.add(task.id);
+            const holderDevice = task.claimed_device
+              ? await store.device.get(task.claimed_device).catch(() => undefined)
+              : undefined;
+            const holder = task.claimed_by
+              ? holderDevice?.kind === "runner"
+                ? "runner"
+                : "computer"
+              : null;
+            const branch = result.branch ?? task.branch ?? null;
+            this.logger.info(
+              "the task's claim was taken over while it ran; nothing moved or pushed",
+              {
+                taskId: task.id,
+              },
+            );
+            await emit("task.claim_lost", {
+              taskId: task.id,
+              title: task.title,
+              holder,
+              ...(branch ? { branch } : {}),
+              line: claimLostLine(task.title, holder, branch),
+            });
+            continue;
+          }
           await store.task.patch(task.id, {
             ...(result.prUrl ? { pr_url: result.prUrl } : {}),
             ...(result.branch ? { branch: result.branch } : {}),
@@ -3405,6 +3518,7 @@ export class SessionRunner {
               "in_review",
               "automated checks passed",
               { agentId: agent.id },
+              { expectedHolder: { agentId: agent.id, deviceId: this.claimDevice() } },
             );
             const t2 = await store.task.mustGet(task.id);
             try {
@@ -3458,6 +3572,7 @@ export class SessionRunner {
                 "in_review",
                 result.summary.slice(0, 200),
                 { agentId: agent.id },
+                { expectedHolder: { agentId: agent.id, deviceId: this.claimDevice() } },
               );
             } catch (e) {
               // Moved by a person after its run returned and before it went to review (a
@@ -3884,6 +3999,7 @@ export class SessionRunner {
                 ? `${budgetStopTitle(task, result.budgetStop, rate)}.`
                 : plainStopReason(result.summary, 200, 1),
               { agentId: agent.id },
+              { expectedHolder: { agentId: agent.id, deviceId: this.claimDevice() } },
             );
             needsHuman.push(task.id);
             // Design §3.8: every task a run leaves waiting has one card, so the result's "needs
@@ -3991,6 +4107,7 @@ export class SessionRunner {
               "failed",
               result.summary.slice(0, 200),
               { agentId: agent.id },
+              { expectedHolder: { agentId: agent.id, deviceId: this.claimDevice() } },
             );
             failed.push(task.id);
             // Design §3.8, §4.4: a failed task gets one card (Try again, Mark done anyway,
@@ -5025,13 +5142,22 @@ export class SessionRunner {
     };
   }
 
+  /** This runtime's device row for its claims (W8-own-4); null without one. */
+  private claimDevice(): string | null {
+    return this.deps.claimDevice?.() ?? null;
+  }
+
   /**
    * The watch of a running task's row (U-039): every `taskWatchMs` the row is read, and a task
    * no longer `in_progress` (a person moved it through the phone, Chat or another device's
    * daemon) has its runs stopped through the kill switch, which aborts `signal`'s controller
    * too. Returns the function that ends the watch; nothing is scheduled after it is called.
    */
-  private watchTask(taskId: string, signal: AbortSignal): () => void {
+  private watchTask(
+    taskId: string,
+    signal: AbortSignal,
+    holder?: { agentId: string; deviceId: string | null },
+  ): () => void {
     const { store, clock, kill } = this.deps;
     const every = Math.max(1, this.deps.taskWatchMs ?? DEFAULT_TASK_WATCH_MS);
     let watching = true;
@@ -5044,6 +5170,12 @@ export class SessionRunner {
             if (!watching || signal.aborted) return;
             if (row && row.status !== "in_progress") {
               kill.stopTask(taskId, `task moved to ${row.status} while it ran`);
+              return;
+            }
+            // W8-own-4: in progress but held by another of the person's runtimes (the same
+            // agent from another device took the lapsed claim): stopped within this tick.
+            if (row && holder && !heldBy(row, holder.agentId, holder.deviceId)) {
+              kill.stopTask(taskId, "its claim was taken over while it ran");
               return;
             }
             schedule();

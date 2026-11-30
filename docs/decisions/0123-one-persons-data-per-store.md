@@ -1,0 +1,103 @@
+# 0123 — One person's data per store, and what a store refuses
+
+Date: 2026-11-30
+Status: accepted
+
+Deciders: the owner (D9 of 2026-11-09), the session lead (D-W8-1, D-W8-43). Amends ADR 0082
+(install identity), ADR 0024 (the state service) and ADR 0041 item 4; notes ADR 0009. Wave 8
+sub-run W8e, area w8-own-devices.
+
+## Context
+
+The owner's decision D9 (2026-11-09, ~20:05 UTC): "if multiple people will be running it they
+will be using their own api and subscription and running it on their pc." Every person runs their
+own Forerunner on their own computer; two people on one repository meet on GitHub, never in one
+database. The shared-store mode is decided no (D-W8-1) and is never asked again.
+
+Before this ADR an install with no selector bound the store's only human (`only`, ADR 0082), so
+a second person pointed at someone's store (FORERUNNER_STATE_URL, `stateUrl` in config.json)
+silently became that person, and the setup assistant's Save renamed her. The refusal's remedy
+("set humanEmail") created a third human when the email named nobody. `PUT
+/projects/:id/settings` merged any key into `project.settings`, so an API caller could raise a
+cap or the highest model past `budget.set` and `settings.set`.
+
+## Decision
+
+1. **`only` never binds a human this install did not create.** The creating install records the
+   human's id in its own settings folder at first start (`install-human.json`, next to
+   config.json, also when no config.json exists). The store's one human binds without a selector
+   only when it is the recorded one, or, with no record at all, on the install's own default
+   store (`sqlite:<data>/state.sqlite`, an install from before the record; it is recorded then).
+2. **A store that holds someone never gains a person by a lookup.** A configured email or a
+   recorded id that names nobody on a store that holds someone is the same refusal; a new human
+   is created only on an empty store.
+3. **The refusal is one sentence**, `identity_foreign`: "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together." `fr doctor`'s identity line
+   says it before any start.
+4. **A refused start still answers.** `fr daemon` serves the refused daemon
+   (`packages/runtime/src/daemon/refused.ts`): `GET /health` carries `refused { code, sentence }`
+   (the store address redacted as on a running daemon), every other route (the setup state, the
+   setup assistant's Save, the projects, the events) answers 409 with the sentence, and `POST
+   /shutdown` quits. Nothing is composed, so nothing is bound, made or renamed. The app shows the
+   sentence in place of every page.
+5. **The person's own other device binds by naming its human** (FORERUNNER_HUMAN, config.json's
+   `humanId`, or the email the row has), as ADR 0082 said; the cloud runner passes the human it
+   resolved.
+6. **`PUT /projects/:id/settings` refuses every key a command owns** (D-W8-43): every
+   `settings.set` key (SETTING_SPECS) and `budget.set`'s five keys, 403 `approval_required` in
+   words naming the command ("The session budget is changed in Settings (or with budget.set),
+   which asks a yes before it goes up."), before anything is written. The mirror and sandbox
+   switches still save.
+7. **A monthly check the person stopped is stopped, not failed**: the row ends `stopped` with
+   `stop_reason` "you" ("Stopped by you" in the Sessions list), no failure notice, nothing written.
+8. **The phone's budget-stop push follows the desktop's rule**: "Ended before ... ran out" while
+   part of the outer limit is left, "Stopped at" only once the session's spend reached it.
+
+## Consequences
+
+- A second person's Forerunner pointed at someone's store is refused in words before anything
+  is written; following the words never makes a person there.
+- The person's own second desktop must name its human (FORERUNNER_HUMAN or config.json); the
+  cloud runner binds its store's one human (it is deployed for its owner's own store).
+- A caller of `PUT /projects/:id/settings` (the live handover harness was one) sets a money key
+  through `settings.set` or `budget.set`, as the Settings screen does.
+
+## Alternatives considered
+
+- A shared-store mode for two people: decided no (D-W8-1), never asked again.
+- Refusing `only` everywhere: an install from before the record would stop on its own store.
+- Exiting the daemon on a refused start: the desktop shell then has nothing to attach to and
+  the person sees no words.
+
+## Amendments
+
+- ADR 0082: `only` as above; the remedy text names "the email your own row in this store has".
+- ADR 0024: the state service serves one person's devices (the phone, the cloud runner); it is
+  not a meeting place for two people.
+- ADR 0041 item 4: rows of another human on a store are now only a legacy shared store's; the
+  settings.members and shared_with readers stay (harmless on one person's store).
+- ADR 0009 (note): the install id is the writer identity on GitHub; its publicKey never leaves
+  the computer.
+
+## Amendment 2026-11-30 (fix-up of w8-own-devices): a claim names the runtime that holds it
+
+W8-own-4, D-W8-42. One person's desktop and cloud runner run as the same principal agent, so a
+claim by agent alone could not tell them apart: the desktop, waking after its claim lapsed and the
+runner took the task, renewed it, kept running and could move and push the runner's task. Now:
+
+- Migration 0011 adds `task.claimed_device`: the device row of the runtime holding the claim (the
+  desktop's row, or the cloud runner's own `runner` row), NULL for a runtime with no device row
+  and for a claim written before 0011, which keeps its holder.
+- `claim` writes it and lets the same agent reclaim only from the same device or after a lapse;
+  `renewClaim`, `releaseClaim` and `transition`'s `expectedHolder` check agent and device; the
+  runner's renewal (no longer swallowed) and its task watch stop a run whose claim another
+  runtime holds within one tick; the run then moves, patches and pushes nothing and the session
+  log says one line: '"X" was taken over by your cloud runner while this computer was away.
+  Nothing was moved or pushed.' (with "Its work stays on branch ..." when the run left a branch).
+- Quit and the crash recovery give back only this runtime's claims.
+
+## Not decided here (left for the areas after w8-own-devices)
+
+A session belonging to the install that runs it (W8-own-6: Stop and pause end a row as dead only
+when it is this install's device's, and the crash recovery ends only this install's rows) is not
+built yet; the claim above keeps the task safe meanwhile, but a desktop's recovery can still end
+the cloud runner's live session row as interrupted. See the area's report.

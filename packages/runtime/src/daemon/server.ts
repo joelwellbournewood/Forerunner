@@ -2,7 +2,7 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { formatChf, usdToChfMicro } from "@forerunner/billing";
 import { email as agentEmail, cloudflare, desktop, web } from "@forerunner/capabilities";
-import { removedProjectRefusal } from "@forerunner/commands";
+import { removedProjectRefusal, SETTING_SPECS } from "@forerunner/commands";
 import {
   type ErrorCode,
   errorMessage,
@@ -105,7 +105,7 @@ import { DESKTOP_INDICATOR_EVENT, type DesktopIndicatorPayload } from "../wiring
 import { assertAnswerAccepted, isChatOnlyCard, NOT_AN_OPTION } from "../wiring/request-answers.ts";
 import { sessionPausePorts } from "../wiring/session-ports.ts";
 import { DecisionLog, StateAudit } from "../wiring/state-ports.ts";
-import { moveLegacyBlocks, WEB_ACCESS_SETTING } from "../wiring/web-access.ts";
+import { moveLegacyBlocks } from "../wiring/web-access.ts";
 import { ModelWatchUpdates, RegistryConnectorCatalog } from "./adapters.ts";
 import { AGENT_NAME_FOLLOWS_MARK, AGENT_RENAME_AUDIT_TOOL, agentNameRecord } from "./agent-name.ts";
 import {
@@ -217,6 +217,7 @@ import {
   sessionSpends,
   sessionTasksView,
 } from "./session-list.ts";
+import { settingsBodyRefusal } from "./settings-route.ts";
 import { settingsView } from "./settings-view.ts";
 import { CLIENT_HEADER, isShellStream, isSpeechPlayerStream } from "./shells.ts";
 import { heldFacts, runsWork } from "./start-blocked.ts";
@@ -2824,12 +2825,14 @@ export function createDaemonApp(
     const current = await rt.store.project.mustGet(c.req.param("id"));
     // 'sites': "Web pages research may read" goes through `settings.set`, which asks a yes
     // before a change widens what research reads; this route would skip that.
-    if (Object.hasOwn(body.settings, WEB_ACCESS_SETTING))
-      throw new ForerunnerError(
-        "approval_required",
-        "Web pages research may read is changed in Settings (or with settings.set), which asks a yes before a change lets research read more.",
-        { details: { key: WEB_ACCESS_SETTING, command: "settings.set" } },
-      );
+    // w8-own-devices (W8-own-9, D-W8-43): so does every other key `settings.set` or `budget.set`
+    // owns (the caps, the highest model, start by itself, the handover's run budget, the status
+    // issue's switch): refused in words naming the command, before anything is written.
+    const refusedKey = settingsBodyRefusal(body.settings, SETTING_SPECS);
+    if (refusedKey)
+      throw new ForerunnerError("approval_required", refusedKey.message, {
+        details: { key: refusedKey.key, command: refusedKey.command },
+      });
     let merged: Record<string, unknown> = { ...(current.settings as Record<string, unknown>) };
     for (const [k, v] of Object.entries(body.settings)) {
       const prev = merged[k];

@@ -137,8 +137,16 @@ export interface CalibrationDrift {
   passRatePoints: number | null;
 }
 
+/**
+ * w8-own-devices (W8b-left-31): the summary of a monthly check the person stopped (the run bar's
+ * Stop); its row ends `stopped` with `stop_reason` "you", so the Sessions list says "Stopped by
+ * you", never "failed".
+ */
+export const CALIBRATION_STOPPED_SUMMARY = "Stopped by you during the critic's monthly check.";
+
 export interface CalibrationRunResult {
-  status: "ran" | "skipped" | "failed";
+  /** `stopped`: the person stopped the check (W8b-left-31); nothing was written, the next one runs. */
+  status: "ran" | "skipped" | "failed" | "stopped";
   reason?: string;
   monthKey: string;
   report: CalibrationReport | null;
@@ -340,6 +348,39 @@ export class CalibrationJob {
       budgetUsdMicro: settings.budgetUsdMicro,
     });
     const failed = async (reason: string): Promise<CalibrationRunResult> => {
+      // W8b-left-31: a run the person stopped (the abort reached the reviews, which ended as
+      // not completed) is recorded and worded as stopped by them, never as a failure, and no
+      // failure notice is sent; nothing is written, so the next check runs as planned.
+      if (opts.signal?.aborted) {
+        const spent = budget.snapshot().sessionSpentUsdMicro;
+        this.logger.info("calibration stopped by the person", { sessionId: session.id });
+        await this.close(session.id, "stopped", CALIBRATION_STOPPED_SUMMARY, spent, "you");
+        await store.auditLog.append({
+          session_id: session.id,
+          run_id: null,
+          agent_id: this.deps.criticAgentId,
+          human_id: this.deps.humanId,
+          tool: CALIBRATION_AUDIT_TOOL,
+          input_summary: input,
+          result_summary: "",
+          allowed: false,
+          denied_reason: "stopped by you",
+          cost_usd_micro: spent,
+          occurred_at: clock.nowIso(),
+          token_id: sessionToken.claims.id,
+          author_agent: this.deps.criticAgentId,
+        });
+        return {
+          status: "stopped",
+          reason: "stopped by you",
+          monthKey,
+          report: null,
+          previous,
+          drift: null,
+          sessionId: session.id,
+          notificationId: null,
+        };
+      }
       this.logger.error("calibration failed", { sessionId: session.id, error: reason });
       await this.close(session.id, "failed", reason, budget.snapshot().sessionSpentUsdMicro);
       await store.auditLog.append({
@@ -493,9 +534,11 @@ export class CalibrationJob {
 
   private async close(
     sessionId: string,
-    status: "completed" | "failed",
+    status: "completed" | "failed" | "stopped",
     summary: string,
     spentUsdMicro: number,
+    /** W8b-left-31: the handoff's stop reason ("you" for the person's Stop). */
+    stopReason?: string,
   ): Promise<void> {
     try {
       const row = await this.deps.store.session.mustGet(sessionId);
@@ -504,6 +547,16 @@ export class CalibrationJob {
         summary,
         spent_usd_micro: spentUsdMicro,
         ended_at: this.deps.clock.nowIso(),
+        ...(stopReason
+          ? {
+              handoff: {
+                ...((row.handoff && typeof row.handoff === "object" && !Array.isArray(row.handoff)
+                  ? row.handoff
+                  : {}) as Record<string, never>),
+                stop_reason: stopReason,
+              },
+            }
+          : {}),
       });
     } catch (e) {
       this.logger.warn("could not close the calibration session", {
