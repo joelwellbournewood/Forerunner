@@ -212,6 +212,7 @@ import {
 } from "@forerunner/runtime/daemon/project-status";
 import { requestWords, resetDay } from "@forerunner/runtime/daemon/request-words";
 import { runText, startOfferOf, stopChoices } from "@forerunner/runtime/daemon/run-words";
+import { monthPauseSentence } from "@forerunner/runtime/daemon/start-gate";
 import {
   quoted,
   TAKE_OUT_NOTICE_PREFIX,
@@ -372,6 +373,12 @@ export interface RecordedCall {
 }
 
 export interface FakeDaemonOptions {
+  /**
+   * w8f-start-money (W8e-left-8): what is left of the month's cap, in USD micro (default
+   * `FAKE_MONTH_LEFT_USD_MICRO`). Below the project's session budget, a start that names no
+   * budget is told the cap pauses its work (`monthPause`), as the daemon's one start check says.
+   */
+  monthLeftUsdMicro?: number;
   /** The daemon has no usable voice provider: a speak start answers 503 with the reason. */
   voiceUnavailable?: boolean;
   /** Bearer token the fake expects; random when omitted. */
@@ -1314,6 +1321,21 @@ function fakeHeld(
   return { needsYou: needsYou ?? paused, held };
 }
 
+/**
+ * w8f-start-money (W8e-left-8), as the daemon's `startGate.monthPause`: a start that names no
+ * budget whose session budget is above what is left of the month's cap is told the cap pauses
+ * its work there; null for a start that names a budget (a larger one is refused).
+ */
+function fakeMonthPause(
+  budgetUsdMicro: number | undefined,
+  sessionBudgetUsdMicro: number,
+  monthLeftUsdMicro: number,
+): string | null {
+  if (budgetUsdMicro !== undefined && budgetUsdMicro > 0) return null;
+  if (sessionBudgetUsdMicro <= monthLeftUsdMicro) return null;
+  return monthPauseSentence(formatChf(Math.round(monthLeftUsdMicro * 0.8)));
+}
+
 function fakeStartCheck(
   tasks: readonly TaskView[],
   projectId: string,
@@ -1551,6 +1573,8 @@ function fakeStartCheck(
       return [{ taskId: t.id, title: t.title, line: reviewMayWaitLine(t.title, chf(t.budget)) }];
     }),
     monthLeft: money(FAKE_MONTH_LEFT_USD_MICRO),
+    // w8f-start-money (W8e-left-8): set by the route, which knows whether a budget was asked.
+    monthPause: null,
     busy: opts.busy ?? false,
     planning: false,
     waitingForSandbox:
@@ -3812,6 +3836,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       return errorBody(c, 404, "not_found", "no such project");
     }
     const raw = Number(c.req.query("budgetUsdMicro") ?? "");
+    const monthLeftUsd = options.monthLeftUsdMicro ?? FAKE_MONTH_LEFT_USD_MICRO;
     const view = fakeStartCheck(
       state.tasks,
       id,
@@ -3824,6 +3849,14 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         continuing: fakeContinuing(state.requests),
         held: fakeHeld(state.tasks, state.requests, state.taskMeta.pausedByPerson, id),
       },
+    );
+    // w8f-start-money (W8e-left-8), as the daemon: asked without a budget, a start runs with the
+    // project's and the month's cap pauses its work when that is above what is left.
+    view.monthLeft = money(monthLeftUsd);
+    view.monthPause = fakeMonthPause(
+      Number.isInteger(raw) && raw > 0 ? raw : undefined,
+      view.sessionBudget.usdMicro,
+      monthLeftUsd,
     );
     // leftovers7-tailrun TR-12: a planning call holds the agent, as the daemon says it.
     if (options.agentPlanning) {
@@ -4189,15 +4222,24 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     // w8-start-money (L4i-left-1), as the daemon's one start check: a budget above what is left
     // of the month's cap is refused in words (409). fixup-w8-start-money: with the code the
     // daemon's error mapping gives every 409 ("conflict"; the runtime's code in `details.cause`).
-    if ((parsed.data.budgetUsdMicro ?? 0) > FAKE_MONTH_LEFT_USD_MICRO)
+    const monthLeftUsd = options.monthLeftUsdMicro ?? FAKE_MONTH_LEFT_USD_MICRO;
+    if ((parsed.data.budgetUsdMicro ?? 0) > monthLeftUsd)
       return c.json(
         {
           code: "conflict",
-          message: `That is more than what is left of your monthly cap (${formatChf(Math.round(FAKE_MONTH_LEFT_USD_MICRO * 0.8))}). Give the session less, or raise the cap in Settings.`,
-          details: { cause: "validation", leftUsdMicro: FAKE_MONTH_LEFT_USD_MICRO },
+          message: `That is more than what is left of your monthly cap (${formatChf(Math.round(monthLeftUsd * 0.8))}). Give the session less, or raise the cap in Settings.`,
+          details: { cause: "validation", leftUsdMicro: monthLeftUsd },
         },
         409,
       );
+    // w8f-start-money (W8e-left-8), as the daemon: a start that names no budget runs with the
+    // project's; its answer says when the month's cap pauses the work there.
+    const monthPause = fakeMonthPause(
+      parsed.data.budgetUsdMicro,
+      FAKE_SESSION_CAP_USD_MICRO,
+      monthLeftUsd,
+    );
+    const pause = monthPause ? { monthPause } : {};
     const at = resting?.startable ? fakeResetAt(resting.text) : null;
     if (parsed.data.projectId && resting && at) {
       const project = state.projects.find((p) => p.id === parsed.data.projectId);
@@ -4250,7 +4292,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       // it (U-043).
       const ahead = waitingStarts.count++;
       return c.json(
-        StartSessionView.parse({ result: outcome, startId, session: null, ahead }),
+        StartSessionView.parse({ result: outcome, startId, session: null, ahead, ...pause }),
         202,
       );
     }
@@ -4291,7 +4333,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       }
       emit("inbox.changed", { blockingCount: blockingCount() });
     }
-    return c.json(StartSessionView.parse({ result: "started", startId, session }), 202);
+    return c.json(StartSessionView.parse({ result: "started", startId, session, ...pause }), 202);
   });
   app.get("/sessions/:id", (c) => {
     const s = state.sessions.find((x) => x.id === c.req.param("id"));

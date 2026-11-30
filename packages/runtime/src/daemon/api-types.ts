@@ -1534,6 +1534,14 @@ export const StartSessionView = z.object({
   ahead: z.number().int().nonnegative().optional(),
   /** A kept start (S-10): when it starts, in one sentence. Absent otherwise. */
   sentence: z.string().optional(),
+  /**
+   * w8f-start-money (W8e-left-8, ADR 0118 amended 2026-11-30): a start that names no budget runs
+   * with the project's session budget; when that is above what is left of the month's cap, the
+   * cap pauses its work there, said in one sentence ("This month's cap has CHF 1.60 left: the
+   * work pauses there until you raise the cap or the month ends."). Absent otherwise (a start
+   * that names a budget above what is left is refused instead).
+   */
+  monthPause: z.string().optional(),
 });
 export type StartSessionView = z.infer<typeof StartSessionView>;
 
@@ -2229,6 +2237,14 @@ export const StartCheckView = z.object({
     .default(null),
   /** What is left of the person's monthly cap this month; a larger session budget is refused. */
   monthLeft: Money.nullable().default(null),
+  /**
+   * w8f-start-money (W8e-left-8, ADR 0118 amended 2026-11-30): asked without a budget, a start
+   * runs with the project's session budget and is not refused above the month's cap; when that
+   * budget is above what is left, this sentence says the cap pauses the work there ("This
+   * month's cap has CHF 1.60 left: the work pauses there until you raise the cap or the month
+   * ends."). Null when asked with a budget (a larger one is refused), or from an older daemon.
+   */
+  monthPause: z.string().nullable().default(null),
   /**
    * The agent is in a session now: a Start waits for it ("Starts after the current session"),
    * and what that session finishes makes more tasks ready, so it is never "nothing can run".

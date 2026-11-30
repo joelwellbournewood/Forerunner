@@ -878,9 +878,10 @@ describe("l4-starts-carried, run L4", () => {
       clock,
       kill,
       start: (req) => scheduler.requestStart(req),
-      startRefused: async (projectId) => {
+      // w8f-start-money (W8e-left-23): the one start check, asked once (its refusal here).
+      checkStart: async (projectId) => {
         asked.push(projectId);
-        return said;
+        return { refused: said };
       },
       commands,
       chat,
@@ -910,7 +911,7 @@ describe("l4-starts-carried, run L4", () => {
       clock,
       kill,
       start: (req) => scheduler.requestStart(req),
-      startRefused: async () => null,
+      checkStart: async () => ({ refused: null, keep: async () => null, monthPause: null }),
       commands,
       chat,
       conversationSessionId: async () => conversationSession,

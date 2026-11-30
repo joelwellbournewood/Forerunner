@@ -1828,6 +1828,10 @@ export function createDaemonApp(
     });
     const projectId = c.req.param("id");
     const monthLeftUsd = await monthLeftUsdMicro();
+    // w8f-start-money (W8e-left-8): asked without a budget (a start that names none runs with
+    // the project's), the sentence that says the month's cap pauses its work there.
+    const monthPause =
+      budget > 0 ? null : await rt.startGate.monthPause({ agentId: rt.agent.id, projectId });
     // Busy: a Start waits for the running session ("Starts after the current session"), on
     // whichever project it runs; whether that is a reason to wait or to refuse is the blocker's.
     // TR-12: a planning call holds the agent too (R-planningstart), and a Start waits for it:
@@ -1870,6 +1874,7 @@ export function createDaemonApp(
       busy,
       planning,
       monthLeft: monthLeftUsd === null ? null : money(monthLeftUsd, rate),
+      monthPause,
       waiting: r.waiting.map((w) => ({
         taskId: w.taskId,
         title: w.title,
@@ -2121,6 +2126,9 @@ export function createDaemonApp(
       },
       yesForStop ? { yesForOther: true } : {},
     );
+    // w8f-start-money (W8e-left-8): a start that names no budget (an API caller, which has no
+    // earlier screen) is told in its answer when the month's cap pauses its work there.
+    const pause = passed.monthPause ? { monthPause: passed.monthPause } : {};
     // S-10 (ADR 0118), "Start at 15:40": the Claude credential the work needs is out (its usage
     // limit) and nothing is kept for the project, so the person's Start is kept for the reset.
     // Not for "Use API key": the person chose the key now.
@@ -2135,6 +2143,7 @@ export function createDaemonApp(
           startId: "",
           session: null,
           sentence: kept,
+          ...pause,
         };
         return c.json(view, 202);
       }
@@ -2166,6 +2175,7 @@ export function createDaemonApp(
         sentence: behind
           ? `A session of ${name} already starts after the session on "${shortTitle(behind, 40)}".`
           : `A session of ${name} already waits to start.`,
+        ...pause,
       };
       return c.json(view, 202);
     }
@@ -2217,6 +2227,7 @@ export function createDaemonApp(
         startId: entry.id,
         session,
         ...(ahead === undefined ? {} : { ahead }),
+        ...pause,
       };
       return c.json(view, 202);
     } catch (e) {

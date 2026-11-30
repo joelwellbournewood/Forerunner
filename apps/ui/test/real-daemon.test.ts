@@ -34146,3 +34146,203 @@ describe("w8-own-devices, wave 8: the review-failed card's note is the person's 
     }
   }, 90_000);
 });
+
+/**
+ * w8f-start-money, wave 8 (W8e-left-8; the session lead's decision (b) of 2026-11-30, ADR 0118
+ * amended 2026-11-30): before any start the person knows what the month's cap does to it. A start
+ * that names a budget, or is measured at the project's, is refused above what is left of the cap
+ * in one sentence; a start that names none is not refused, and is told before it starts that the
+ * cap pauses its work there: in the start check asked without a budget, in POST /sessions' answer
+ * for an API caller, and on the phone's row. Through the UI's client.
+ */
+describe("w8f-start-money, wave 8: the month's cap before every start (W8e-left-8)", () => {
+  const PAUSE =
+    "This month's cap has CHF 1.60 left: the work pauses there until you raise the cap or the month ends.";
+  const REFUSED =
+    "That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.";
+  const refusal = (p: Promise<unknown>) =>
+    p.then(
+      () => null,
+      (e: unknown) => (e instanceof ApiError ? e.message : String(e)),
+    );
+
+  it("a start that names no budget: the start check without a budget, POST /sessions' answer and the phone's plain start row say the cap pauses the work; none is refused", async () => {
+    const { rt, client } = await composeWithRolePlayer(
+      {},
+      {
+        remote: { enabled: true, pollMs: 3_600_000, heartbeatMs: 3_600_000, deviceName: "J's PC" },
+      },
+    );
+    try {
+      const agentId = rt.agent.id;
+      const made = async (name: string) => {
+        const project = await client.createProject({ name, goal: "Stay in the cap" });
+        await client.createTask(project.id, {
+          title: `Write the note of ${name}`,
+          outcome: "the note is written",
+          acceptanceCriteria: [],
+          riskTier: 0,
+          priority: "medium",
+          status: "ready",
+          budgetUsdMicro: 0,
+        });
+        return project;
+      };
+      const api = await made("Paused by the cap");
+      const phoneProject = await made("Paused on the phone");
+      // CHF 1.60 left of the month (the cap is USD 2.00); the project's session budget is above.
+      await rt.store.human.patch(rt.human.id, { monthly_cap_usd_micro: 2_000_000 } as never);
+      const asked = await client.startCheck(api.id);
+      expect(asked.monthPause).toBe(PAUSE);
+      expect(asked.blocked).toBeNull();
+      // Asked with a budget (the Start dialog always sends one) there is no pause sentence: a
+      // budget within what is left runs, a larger one is refused (the next case).
+      expect(
+        (await client.startCheck(api.id, { budgetUsdMicro: 1_000_000 })).monthPause,
+      ).toBeNull();
+      const started = await client.startSession({ agentId, projectId: api.id, trigger: "manual" });
+      expect(started.result).toBe("started");
+      expect(started.monthPause).toBe(PAUSE);
+      // The phone's plain start row (no budget) is not refused either; its row says the same.
+      const phone = await rt.store.device.register({
+        owner_human_id: rt.human.id,
+        name: "J's phone",
+        platform: "android",
+        public_key: ["pk-", "P".repeat(40)].join(""), // not-a-secret
+        kind: "phone",
+      });
+      const row = await rt.store.remoteCommand.enqueue({
+        device_id: phone.id,
+        target: "pc",
+        command: "start",
+        params: { projectId: phoneProject.id } as never,
+      });
+      await rt.remote.watcher?.drain();
+      const done = await rt.store.remoteCommand.mustGet(row.id);
+      expect(done.status, JSON.stringify(done.result)).toBe("done");
+      expect((done.result as { monthPause?: string }).monthPause).toBe(PAUSE);
+      // Under the cap, no sentence: the project's budget fits what is left.
+      await rt.store.human.patch(rt.human.id, { monthly_cap_usd_micro: 500_000_000 } as never);
+      expect((await client.startCheck(api.id)).monthPause).toBeNull();
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 90_000);
+
+  it("a start that names a budget or is measured at the project's is refused in one sentence: the Start dialog, chat's start, the phone's own Start and Continue on a budget card", async () => {
+    const { rt, client } = await composeWithRolePlayer(
+      {},
+      {
+        remote: { enabled: true, pollMs: 3_600_000, heartbeatMs: 3_600_000, deviceName: "J's PC" },
+      },
+    );
+    try {
+      const agentId = rt.agent.id;
+      const me = await client.me();
+      const project = await client.createProject({ name: "Capped start", goal: "Stay in it" });
+      await client.createTask(project.id, {
+        title: "Write the note",
+        outcome: "the note is written",
+        acceptanceCriteria: [],
+        riskTier: 0,
+        priority: "medium",
+        status: "ready",
+        budgetUsdMicro: 0,
+      });
+      await rt.store.human.patch(rt.human.id, { monthly_cap_usd_micro: 2_000_000 } as never);
+      // The Start dialog: its budget (the project's, prefilled) is named.
+      expect(
+        await refusal(
+          client.startSession({
+            agentId,
+            projectId: project.id,
+            trigger: "manual",
+            budgetUsdMicro: 6_250_000,
+          }),
+        ),
+      ).toBe(REFUSED);
+      // Chat's "start a session": measured at the project's session budget.
+      const chat = await client.executeCommands({
+        commands: [{ name: "session.start", params: { project: project.id } }],
+        source: "ui",
+      });
+      expect(chat.status).toBe("refused");
+      expect(chat.reason).toBe(REFUSED);
+      // The phone's own Start (its plan envelope's session.start, no budget named): measured too.
+      const phone = await rt.store.device.register({
+        owner_human_id: rt.human.id,
+        name: "J's phone",
+        platform: "android",
+        public_key: ["pk-", "Q".repeat(40)].join(""), // not-a-secret
+        kind: "phone",
+      });
+      const row = await rt.store.remoteCommand.enqueue({
+        device_id: phone.id,
+        target: "pc",
+        command: "start",
+        params: {
+          v: 1,
+          kind: "plan",
+          plan: [{ name: "session.start", params: { runner: "pc", project: project.id } }],
+          wordsUsed: "start a session on my PC",
+          clientId: "c-w8f-start-money-1",
+          confirmedAt: new Date().toISOString(),
+        } as never,
+      });
+      await rt.remote.watcher?.drain();
+      const done = await rt.store.remoteCommand.mustGet(row.id);
+      expect(done.status).toBe("failed");
+      expect((done.result as { error?: string }).error).toBe(REFUSED);
+      // Continue on a budget card: the CHF 2.00 it names is above the CHF 1.60 left.
+      const paused = await client.createTask(project.id, {
+        title: "Long report",
+        outcome: "report.md is written",
+        acceptanceCriteria: [],
+        riskTier: 0,
+        priority: "medium",
+        status: "ready",
+        budgetUsdMicro: 50_000_000,
+      });
+      const before = await rt.store.task.mustGet(paused.id);
+      const waiting = await rt.store.task.transition(
+        before.id,
+        before.version,
+        "needs_human",
+        "paused",
+        { agentId },
+      );
+      const { request } = await fileBudgetStopCard({
+        store: rt.store,
+        task: waiting,
+        session: null,
+        humanId: me.id,
+        agentId,
+        runId: null,
+        stop: {
+          capUsdMicro: 2_500_000,
+          spentUsdMicro: 2_500_000,
+          source: "session",
+          specialist: "coder",
+          stoppedBy: "wrap_up",
+        },
+        handoff: { stopped: "Half of it.", leftToDo: ["The rest"], stoppedBy: "wrap_up" },
+        now: new Date().toISOString(),
+        chfPerUsd: 0.8,
+      });
+      await client.answerRequest(request.id, {
+        version: request.version,
+        answer: "Continue (CHF 2.00 more)",
+      });
+      await rt.syncApprovals();
+      const answered = (await client.inbox(me.id)).requests.find((r) => r.id === request.id);
+      expect(answered?.outcome).toBe(
+        'Gave "Long report" CHF 2.00 more: no session started, as it needs more than what is left of your monthly cap (CHF 1.60).',
+      );
+      expect(await client.sessions({ projectId: project.id })).toEqual([]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 90_000);
+});

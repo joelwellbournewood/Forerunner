@@ -481,7 +481,7 @@ import {
 import { type ComposedSandbox, composeSandbox } from "./sandbox-wiring.ts";
 import { ShellPresence } from "./shells.ts";
 import { busyHere, startBlocked as startBlockedReason } from "./start-blocked.ts";
-import { createStartGate, type StartGate } from "./start-gate.ts";
+import { createStartGate, type GatePassed, type StartGate } from "./start-gate.ts";
 import { credentialWaitRow, monthStopOf } from "./task-display.ts";
 import { fileTools } from "./tools.ts";
 import { requestContexts, requestViews } from "./views.ts";
@@ -6622,22 +6622,32 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // start lifts nothing (before, Stop all was lifted and then nothing started).
       // w8-start-money (L4i-left-1): the one start check, as POST /sessions asks it (the month's
       // cap, nothing to run, one wait per project, the refused credential), with its sentence.
-      startRefused: (projectId, o) =>
-        startGateNow().refusalOf(
-          {
-            agentId: agent.id,
-            projectId,
-            ...(o?.budgetUsdMicro ? { budgetUsdMicro: o.budgetUsdMicro } : {}),
-          },
-          { evenStopped: true },
-        ),
-      keepStart: async (projectId, o) => {
-        const passed = await startGateNow().check({
-          agentId: agent.id,
-          projectId,
-          ...(o?.budgetUsdMicro ? { budgetUsdMicro: o.budgetUsdMicro } : {}),
-        });
-        return startGateNow().keep(passed);
+      // w8f-start-money (W8e-left-23): one check's answer, reused by the keep after Stop all is
+      // lifted; W8e-left-8: with the month's cap pause sentence for a start that names no budget.
+      checkStart: async (projectId, o) => {
+        let passed: GatePassed;
+        try {
+          passed = await startGateNow().check(
+            {
+              agentId: agent.id,
+              projectId,
+              ...(o?.budgetUsdMicro ? { budgetUsdMicro: o.budgetUsdMicro } : {}),
+            },
+            { evenStopped: true },
+          );
+        } catch (e) {
+          if (
+            e instanceof ForerunnerError &&
+            (e.code === "validation" || e.code === "claim_conflict")
+          )
+            return { refused: e.message };
+          throw e;
+        }
+        return {
+          refused: null,
+          monthPause: passed.monthPause,
+          keep: () => startGateNow().keep(passed),
+        };
       },
       commands,
       // U-047: the phone's chat runs commands without a model too, as the desktop's does.
