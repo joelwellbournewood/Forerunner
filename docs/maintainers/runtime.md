@@ -11204,3 +11204,8 @@ and composes again.
   device's running row answers 409 with the sentence and stays running. The fake daemon's
   `state.runsElsewhere` answers alike. Tests: real-daemon.test.ts (the cloud runner's and the
   other computer's rows on one store, the desktop composed twice) and session.test.tsx.
+- `POST /sessions` (W8e-left-28): the agent is this person's (`owner_human_id`) before anything
+  else is read or written (the limit wake, the start check's prelude, a yes for the API key);
+  another person's or an unknown agent id is 403 `forbidden` with `NOT_YOUR_AGENT_START` (api-types.ts)
+  in the same words. The fake daemon answers alike, ahead of its other start answers. Tests:
+  real-daemon.test.ts and own-devices-routes.test.ts.

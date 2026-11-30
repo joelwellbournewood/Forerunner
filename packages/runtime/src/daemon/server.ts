@@ -153,6 +153,7 @@ import {
   type MirrorRunView,
   MirrorSyncBody,
   type MirrorSyncPendingView,
+  NOT_YOUR_AGENT_START,
   type OnGitHubView,
   PERFORMANCE_DEFAULT_DAYS,
   PERFORMANCE_MAX_DAYS,
@@ -2074,6 +2075,12 @@ export function createDaemonApp(
    */
   app.post("/sessions", async (c) => {
     const body = await parse(c, StartSessionBody);
+    // w8f-own-devices (W8e-left-28): the agent is this person's before anything else is read or
+    // written (a raised limit's wake, the start check's prelude, a yes for the API key): another
+    // person's or an unknown agent id is 403 in words, the same words for both.
+    const startAgent = await rt.store.agent.get(body.agentId);
+    if (!startAgent || startAgent.owner_human_id !== rt.human.id)
+      return c.json({ ...NOT_YOURS, message: NOT_YOUR_AGENT_START }, 403);
     // L4-money-204: a raised limit's paused tasks are ready before the start is checked.
     await rt.wakeLimitWaits();
     // w8-start-money (L4i-left-1): the one start check's first steps (`start-gate.ts`): Continue

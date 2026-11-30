@@ -35251,3 +35251,82 @@ describe("w8f-own-devices, wave 8: a session another of your devices runs is nev
     expect(ended.summary).toBe("Interrupted: Forerunner closed while this session ran.");
   }, 60_000);
 });
+
+// w8f-own-devices, wave 8 (W8e-left-28, never cut): POST /sessions passed body.agentId to the
+// start without checking whose agent it is. Another person's agent on the store (a legacy
+// shared store's row) or an id that names nobody is refused in words before the start check's
+// prelude, and nothing starts, is kept or is written.
+describe("w8f-own-devices, wave 8: POST /sessions starts only your own agent (W8e-left-28)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("another person's agent and an unknown agent id are 403 in words; nothing starts", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-start-agent-"));
+    homes.push(home);
+    const clock = new SimulatedClock("2026-11-30T08:00:00Z");
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl: "sqlite::memory:",
+      vault: new MemoryVault(),
+      provider: new ScriptedProvider([{ text: "ok" }], clock),
+      registryDir: REGISTRY,
+      identity: { humanName: "Ada", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    try {
+      const { app, token } = createDaemonApp(rt);
+      const client = createClient(
+        {
+          baseUrl: "http://daemon.test",
+          token,
+          source: "env",
+          installId: null,
+          platform: null,
+          shellVersion: null,
+        },
+        (input, init) => Promise.resolve(app.request(input, init)),
+      );
+      const project = await client.createProject({ name: "Club site", goal: "Menus that work" });
+      await rt.store.task.insert({
+        project_id: project.id,
+        title: "Fix the menu",
+        outcome: "The menu opens on phones",
+        acceptance_criteria: ["opens"],
+        risk_tier: 0,
+        status: "ready",
+        priority: 5,
+        est_cost_usd_micro: 100_000,
+        reason: "seed",
+      });
+      // Another person's row and agent on this store.
+      const bob = await rt.store.human.insert({ name: "Bob", email: "bob@example.test" });
+      const bobsAgent = await rt.store.agent.insert({
+        name: "Bob's agent",
+        owner_human_id: bob.id,
+      });
+      for (const agentId of [bobsAgent.id, "no-such-agent"]) {
+        const refused = await client
+          .startSession({ agentId, projectId: project.id, trigger: "manual" })
+          .then(
+            () => null,
+            (e: unknown) => e,
+          );
+        expect(refused).toMatchObject({ status: 403 });
+        expect(describeError(refused)).toBe(
+          "That agent is not one of yours, so no session starts for it.",
+        );
+      }
+      expect(await rt.store.session.active(bobsAgent.id)).toEqual([]);
+      expect(await rt.store.session.active(rt.agent.id)).toEqual([]);
+      expect(rt.scheduler.isActive(bobsAgent.id)).toBe(false);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 60_000);
+});

@@ -68,6 +68,7 @@ import {
   isStorableSecretName,
   KILL_ACTIVE_START_MESSAGE,
   KillBody,
+  NOT_YOUR_AGENT_START,
   ProjectSessionsView,
   RenameAgentBody,
   RunnerUnlockWrapBody,
@@ -4171,12 +4172,15 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.post("/sessions", async (c) => {
     const parsed = StartSessionBody.safeParse(await c.req.json());
     if (!parsed.success) return errorBody(c, 400, "validation", parsed.error.message);
+    // w8f-own-devices (W8e-left-28), as the daemon: another person's or an unknown agent id is
+    // 403 in the same words, before every other answer of this route.
+    const agent = AGENTS.find((a) => a.id === parsed.data.agentId);
+    if (!agent || agent.ownerHumanId !== ME.id)
+      return errorBody(c, 403, "forbidden", NOT_YOUR_AGENT_START);
     if (state.killActive) {
       // As the real daemon answers it (U-077).
       return errorBody(c, 409, "killed", KILL_ACTIVE_START_MESSAGE);
     }
-    const agent = AGENTS.find((a) => a.id === parsed.data.agentId);
-    if (!agent) return errorBody(c, 404, "not_found", "no such agent");
     // S-10 and L4g-left-4, as the daemon: one wait per project: while the project's own session
     // waits to go on (or a Start is kept for the reset), a start keeps nothing new and starts
     // nothing (409 with when it goes on). "Use API key" is the wait's own answer (below).
