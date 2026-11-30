@@ -1051,6 +1051,13 @@ export interface RuntimeApp {
    */
   humanMadeHere: boolean;
   /**
+   * w8f-own-devices (W8e-left-27): the store compose opened (`opts.stateUrl`, else
+   * FORERUNNER_STATE_URL, else config.json's, else the default SQLite file), unredacted; `GET
+   * /health` shows it redacted. Before, /health read config.json's and said "sqlite" while the
+   * daemon ran on the store FORERUNNER_STATE_URL named.
+   */
+  stateUrl: string;
+  /**
    * w8f-own-devices (W8e-left-26): the device row this runtime's sessions name (the desktop's
    * row once registered, the cloud runner's `runner` row), null without one. Stop now, Stop
    * after this task and the crash recovery end as dead only a row of this device
@@ -7111,6 +7118,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     human: { id: human.id, name: human.name, timezone: human.timezone },
     identity,
     humanMadeHere: madeHere,
+    stateUrl,
     sessionDeviceId: () => claimHolder.deviceId,
     agent: principal,
     billingSourceId,

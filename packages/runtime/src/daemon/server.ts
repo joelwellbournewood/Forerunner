@@ -657,7 +657,9 @@ export function createDaemonApp(
       profile: rt.config?.profile ?? "default",
       uptimeMs: rt.clock.now() - rt.startedAt,
       platform: osFacts().platform,
-      stateUrl: (rt.config?.stateUrl ?? "sqlite").replace(/\/\/[^@]*@/, "//[REDACTED]@"),
+      // w8f-own-devices (W8e-left-27): the store compose opened, redacted (it read config.json's
+      // and said "sqlite" while FORERUNNER_STATE_URL named another store).
+      stateUrl: rt.stateUrl.replace(/\/\/[^@]*@/, "//[REDACTED]@"),
       vaultBackend: rt.vault.backend,
       activeSessions: active.filter((s) => s.summary !== "conversation" && !isIntakeSession(s))
         .length,

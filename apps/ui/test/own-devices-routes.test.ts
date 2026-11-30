@@ -28,6 +28,16 @@ describe("w8f-own-devices, wave 8: the fake starts only your own agent (W8e-left
   });
 });
 
+describe("w8f-own-devices, wave 8: the fake's /health names the store it opened (W8e-left-27)", () => {
+  it("shows the store redacted, as the daemon does", async () => {
+    const daemon = createFakeDaemon({ token: "tok" });
+    daemon.state.stateUrl = "postgres://ada:secret@db.example:5432/forerunner";
+    const client = createClient(testConfig("tok"), fetchFromApp(daemon.app));
+    const health = await client.health();
+    expect(health.stateUrl).toBe("postgres://[REDACTED]@db.example:5432/forerunner");
+  });
+});
+
 describe("w8f-own-devices, wave 8: the fake's take-over retry and pull request routes answer as the daemon (W8e-left-29)", () => {
   it("an unknown project is 404 on the retry, merge, preview and close routes", async () => {
     const daemon = createFakeDaemon({ token: "tok" });

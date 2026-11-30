@@ -35414,3 +35414,49 @@ describe("w8f-own-devices, wave 8: take-over retry refuses another person's proj
     }
   }, 60_000);
 });
+
+// w8f-own-devices, wave 8 (W8e-left-27): GET /health reported config.json's store (or "sqlite")
+// while compose opened the one FORERUNNER_STATE_URL named (bench A showed "stateUrl":"sqlite").
+// It names the store compose opened, redacted; the fake daemon answers alike.
+describe("w8f-own-devices, wave 8: GET /health names the store compose opened (W8e-left-27)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("with FORERUNNER_STATE_URL set and no config.json store, /health names that store", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-health-store-"));
+    const data = mkdtempSync(join(tmpdir(), "fr-ui-health-store-data-"));
+    homes.push(home, data);
+    const storeUrl = `sqlite:${join(data, "elsewhere.sqlite")}`;
+    const clock = new SimulatedClock("2026-11-30T08:00:00Z");
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home, FORERUNNER_STATE_URL: storeUrl },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      vault: new MemoryVault(),
+      provider: new ScriptedProvider([{ text: "ok" }], clock),
+      registryDir: REGISTRY,
+      identity: { humanName: "Ada", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    try {
+      const { app, token } = createDaemonApp(rt);
+      const client = createClient(
+        {
+          baseUrl: "http://daemon.test",
+          token,
+          source: "env",
+          installId: null,
+          platform: null,
+          shellVersion: null,
+        },
+        (input, init) => Promise.resolve(app.request(input, init)),
+      );
+      expect((await client.health()).stateUrl).toBe(storeUrl);
+    } finally {
+      await rt.close();
+    }
+  }, 60_000);
+});

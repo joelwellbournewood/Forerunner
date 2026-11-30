@@ -11225,3 +11225,7 @@ and composes again.
   the install's own desktop device row on the store; `lookupInstallHuman`'s `only` binds that
   human (no record is written for it). `humanMadeHere` counts a bind from config.json's humanId or
   email as made here. Tests: compose-identity.test.ts "w8f-own-devices, wave 8".
+- `GET /health` `stateUrl` (W8e-left-27): `RuntimeApp.stateUrl`, the store compose opened
+  (`opts.stateUrl`, FORERUNNER_STATE_URL, config.json's, the default file), redacted; before, config
+  .json's or "sqlite". The fake daemon's `state.stateUrl` answers alike. Tests: real-daemon.test.ts
+  (FORERUNNER_STATE_URL set, no config.json store) and own-devices-routes.test.ts.

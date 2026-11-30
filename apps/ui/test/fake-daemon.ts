@@ -624,6 +624,11 @@ export interface FakeDaemonState {
    */
   projectSettings?: Record<string, Record<string, unknown>>;
   /**
+   * w8f-own-devices (W8e-left-27): the store the daemon opened (FORERUNNER_STATE_URL's, say);
+   * `/health` shows it redacted, as the daemon does. Default: HEALTH's.
+   */
+  stateUrl?: string;
+  /**
    * w8f-own-devices (W8e-left-26): sessions another of the person's devices runs, by id, with
    * where ("cloud": the cloud runner; "pc": the other computer). As the daemon, Stop now and Stop
    * after this task leave them running and answer 409 with `runsElsewhereSentence`.
@@ -2280,6 +2285,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     c.json({
       ...HEALTH,
       version: state.version,
+      // w8f-own-devices (W8e-left-27), as the daemon: the store it opened, redacted.
+      stateUrl: (state.stateUrl ?? HEALTH.stateUrl).replace(/\/\/[^@]*@/, "//[REDACTED]@"),
       // As the daemon: the run indicator's first entry, a running session before a waiting one.
       running: (() => {
         const all = fakeRunning();
