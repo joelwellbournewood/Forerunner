@@ -814,6 +814,12 @@ Inbox before it creates the board. **Do not mirror this project** turns the mirr
 project, and nothing is asked again; turn it on again in the settings (or `fr mirror enable`)
 to be asked again.
 
+The mirror writes no cost to GitHub. A board an earlier version of Forerunner made still has its
+old **cost** field, with the CHF figures in it, until you delete that field on GitHub: Forerunner
+never deletes a field of yours. To delete it, open the board on GitHub, open its menu (the three
+dots at the top right), choose **Settings**, pick **cost** under Custom fields and press **Delete
+field**. Anyone who can see the board can see those figures until then.
+
 ## Sessions
 
 A session starts on a schedule, on a trigger (a pull request comment, CI, an email command) or
@@ -1246,8 +1252,11 @@ page says so with **Answer**, and the card names what the waiting work costs on 
 CHF 0.40"). If your choice moves work onto the key by itself, you get one notification for that
 stop with its cost.
 
-Every time on the screens is in your time zone (the one in Settings), the same as the app's
-sentences ("Waits until 11:40"), whatever zone this computer is set to.
+Every time on the screens is in your time zone (the one you gave in the setup assistant), the
+same as the app's sentences ("Waits until 11:40"), whatever zone this computer is set to. To
+change it, open Settings, press **Open the setup assistant** under Accounts and keys, go back to
+its first step, change **Time zone** and press **Continue**: every open page shows the new times
+at once. Settings itself has no Time zone row.
 
 If Anthropic refused your key or sign-in, the Start dialog says "Nothing can run until you save a
 new API key in Settings." and offers no Start; every Start says the same and starts nothing:
@@ -1531,8 +1540,8 @@ how the task goes on ("It goes on by itself once you raise the monthly cap in Se
 December."), links Settings, and the task goes on by itself once you raised that limit (or
 removed it) in Settings, or the new month began; until then it stays paused with its card.
 The same holds when the limit is reached by the critic's review rather than by the run: the
-task pauses at that limit with the same card ('"Contact page" paused before its review: the
-project's budget of CHF 0.01 has no room for it.' in the log; the card says "The work is done;
+task pauses at that limit with the same card ('"Contact page" is done; its review waits for room
+in the project's budget of CHF 0.01.' in the log; the card says "The work is done;
 its review waits for room in the budget."; the log does not say the critic started a review
 that never ran), it does not count as a failed
 try, and once it goes on its next session reviews the work without running the specialist
