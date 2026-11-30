@@ -1,122 +1,161 @@
-// fixup-w8-l4-leftovers-chat bench walk (stand-in model only).
-const fs = require("node:fs");
+// Review walk for w8-start-money (bench review-w8-start-money).
+"use strict";
 const path = require("node:path");
-const R = require(process.argv[2]);
-const name = "fixup-w8-l4-leftovers-chat";
+const R = require(path.join(process.argv[2], "scripts/bench/recorder.cjs"));
+const N = "review-w8-start-money";
 const out = {};
 
 async function main() {
-  const { browser, page } = await R.openApp(name, { freshProfile: true });
+  const { browser, page } = await R.openApp(N, { freshProfile: true });
   try {
-    await R.skipSetup(page).catch(() => {});
-    // W1: a repository project with a person question (W8a-left-11, -24).
-    const created = await R.api(name, "POST", "/projects", {
-      name: "Club site",
-      goal: "A site for the club",
-      brief: "A small site for the rowing club with the opening hours and a contact page.",
-      repos: ["bench/seeded"],
-      intake: true,
+    await R.skipSetup(page).catch(() => undefined);
+    const me = await R.api(N, "GET", "/me");
+    // Setup (not under test): two projects with one ready task each.
+    const money = await R.api(N, "POST", "/projects", { name: "Walk money", goal: "A small page" });
+    await R.api(N, "POST", `/projects/${money.id}/tasks`, {
+      title: "Write the welcome page",
+      outcome: "index.html is written",
+      acceptanceCriteria: ["index.html exists"],
+      priority: "high",
+      status: "ready",
+      dependsOn: [],
+      budgetUsdMicro: 0,
+      specialist: "coder",
+      riskTier: 1,
     });
-    const projectId = created.id;
-    out.projectId = projectId;
-    const pending = await R.until(
-      async () => {
-        const s = await R.api(name, "GET", `/projects/${projectId}/intake`);
-        if (s.state === "failed") throw new Error(`intake failed: ${s.error}`);
-        return s.state === "pending" ? s : null;
-      },
-      90_000,
-      1000,
-      "the plan",
-    );
-    await page.goto(`${R.bench(name).uiUrl}/inbox`);
-    await page.waitForTimeout(1500);
-    out.planCard = await R.step(page, "w1-plan-card");
-    const inbox0 = await R.api(name, "GET", "/inbox");
-    const plan = inbox0.requests.find((r) => r.id === pending.requestId);
-    await R.api(name, "POST", `/requests/${plan.id}/answer`, {
-      version: plan.version,
-      answer: "approve",
+    const paused = await R.api(N, "POST", "/projects", { name: "Paused only", goal: "One task" });
+    await R.api(N, "POST", `/projects/${paused.id}/tasks`, {
+      title: "Write the intro",
+      outcome: "intro.md is written",
+      acceptanceCriteria: ["intro.md exists"],
+      priority: "high",
+      status: "ready",
+      dependsOn: [],
+      budgetUsdMicro: 0,
+      specialist: "coder",
+      riskTier: 1,
     });
-    const card = await R.until(
-      async () => {
-        const inbox = await R.api(name, "GET", "/inbox");
-        return inbox.requests.find(
-          (r) =>
-            r.projectId === projectId &&
-            r.status === "open" &&
-            String(r.changeCard?.key ?? "").startsWith("person_questions:"),
-        );
-      },
-      60_000,
-      1000,
-      "the person card",
-    );
-    out.personCard = { title: card.title, body: card.body, why: card.why, doc: card.changeCard?.decision_doc };
-    await page.goto(`${R.bench(name).uiUrl}/inbox`);
-    await page.waitForTimeout(1500);
-    const cardEl = page.locator(`[data-request-id="${card.id}"]`);
-    await cardEl.scrollIntoViewIfNeeded().catch(() => {});
-    out.inboxText = await R.step(page, "w1-inbox-person-card");
-    out.cardBodyOnScreen = await cardEl.getByTestId("request-body").innerText().catch(() => null);
-    // Answer it through the form.
-    const answers = cardEl.getByTestId("person-answer");
-    const n = await answers.count();
-    for (let i = 0; i < n; i++) await answers.nth(i).fill(`Answer ${i + 1}: the club's own words.`);
-    await cardEl.getByTestId("send-answers").click();
-    await page.waitForTimeout(2500);
-    out.afterSend = await R.step(page, "w1-inbox-after-send");
-    // Files: this computer's copy, which does not hold the record.
-    await page.goto(`${R.bench(name).uiUrl}/projects/${projectId}/files`);
-    await page.waitForTimeout(2000);
-    out.filesText = await R.step(page, "w1-files");
-    const files = await R.api(name, "GET", `/projects/${projectId}/files`);
-    out.files = { folder: files.folder, entries: files.entries.map((e) => e.path) };
-    // The Overview's Decisions: the record is listed and opens in Docs.
-    await page.goto(`${R.bench(name).uiUrl}/projects/${projectId}`);
-    await page.waitForTimeout(2000);
-    out.overviewText = await R.step(page, "w1-overview-decisions");
-    const decisions = await R.api(name, "GET", `/projects/${projectId}/decisions`);
-    out.records = decisions.filter((d) => d.kind === "record").map((d) => d.path);
-    const record = out.personCard.doc;
-    const doc = await R.api(name, "GET", `/projects/${projectId}/docs/${encodeURIComponent(record)}`);
-    out.recordHasAnswers = String(doc.content).includes("Answer 1: the club's own words.");
-    const ws = path.join(R.bench(name).projectsRoot, projectId, "workspace", ...record.split("/"));
-    out.recordInWorkspace = fs.existsSync(ws);
-    const link = page.getByText(/project decisions/i).first();
-    if (await link.count()) {
-      await link.click().catch(() => {});
-      await page.waitForTimeout(1500);
-      out.docText = await R.step(page, "w1-record-opened");
-    }
 
-    // W2: Tasks tab lines (W8b-left-14 rest): Try again on a failed task, Make ready on a draft.
-    const tasks = await R.api(name, "GET", `/projects/${projectId}/tasks`);
-    out.tasks = tasks.map((t) => [t.title, t.status, t.readyClause]);
-    await page.goto(`${R.bench(name).uiUrl}/projects/${projectId}/tasks`);
+    // 1. Settings: monthly spending cap CHF 1.60, through the Settings row.
+    await page.goto(`${R.bench(N).uiUrl ?? `http://127.0.0.1:${R.bench(N).uiPort}`}/settings`);
+    await page.waitForTimeout(1500);
+    const capRow = page.getByTestId("setting-row").filter({ hasText: "Monthly spending cap" }).first();
+    await capRow.getByTestId("setting-change").click();
+    await page.getByTestId("setting-value").fill("1.60");
+    await page.getByTestId("setting-apply").click();
+    await page.waitForTimeout(1000);
+    out.capCard = await R.step(page, "settings-cap-card");
+    const yes = page.getByRole("button", { name: /^(Yes|Apply|Confirm|Yes, apply)/ }).first();
+    if (await yes.count()) await yes.click();
+    await page.waitForTimeout(1000);
+    out.capDone = await R.step(page, "settings-cap-done");
+
+    // 2. Start dialog on Walk money: the default budget is above what is left of the month.
+    await page.goto(`http://127.0.0.1:${R.bench(N).uiPort}/projects/${money.id}`);
+    await page.waitForTimeout(1500);
+    await page.getByTestId("start-session").click();
     await page.waitForTimeout(2000);
-    const pausable = page.getByTestId("action-pause").first();
-    if (await pausable.count()) {
-      await pausable.click();
-      await page.getByTestId("confirm-action").click();
-      await page.waitForTimeout(1500);
-      const resume = page.getByTestId("action-resume").first();
-      await resume.click();
-      out.resumeExplain = await page.getByTestId("action-explain").innerText();
-      out.resumeText = await R.step(page, "w2-resume-line");
-      await page.getByTestId("confirm-action").click();
-      await page.waitForTimeout(1000);
+    out.dialogCap = await R.step(page, "start-dialog-month-cap");
+    out.dialogCapStartDisabled = await page.getByTestId("confirm-start-session").isDisabled();
+    // POST /sessions with the dialog's default budget answers the same sentence.
+    const pressed = await R.apiRaw(N, "POST", "/sessions", {
+      agentId: me.agent.id,
+      projectId: money.id,
+      trigger: "manual",
+      budgetUsdMicro: 6_250_000,
+    }).catch((e) => ({ error: String(e) }));
+    out.postSessions = pressed;
+    await page.keyboard.press("Escape");
+
+    // 3. Chat: "start a session on Walk money", read back, yes: refused in the same words.
+    await page.goto(`http://127.0.0.1:${R.bench(N).uiPort}/projects/${money.id}/chat`);
+    await page.waitForTimeout(1500);
+    await page.getByTestId("chat-input").fill("start a session on Walk money");
+    await page.getByTestId("chat-send").click();
+    await page.waitForTimeout(4000);
+    out.chatAsk = await R.step(page, "chat-start-ask");
+    const chatYes = page.getByRole("button", { name: /^Yes/ }).last();
+    if (await chatYes.count()) {
+      await chatYes.click();
+      await page.waitForTimeout(4000);
     }
+    out.chatAnswer = await R.step(page, "chat-start-answer");
+    out.moneySessions = (await R.api(N, "GET", `/sessions?projectId=${money.id}`)).length;
+
+    // 4. Paused only: pause the task on its Tasks row, then Start session.
+    await page.goto(`http://127.0.0.1:${R.bench(N).uiPort}/projects/${paused.id}/tasks`);
+    await page.waitForTimeout(1500);
+    await page.getByTestId("action-pause").first().click();
+    await page.waitForTimeout(500);
+    const confirm = page.getByTestId("confirm-action");
+    if (await confirm.count()) await confirm.click();
+    await page.waitForTimeout(1500);
+    out.pausedRow = await R.step(page, "paused-task-row");
+    await page.goto(`http://127.0.0.1:${R.bench(N).uiPort}/projects/${paused.id}`);
+    await page.waitForTimeout(1500);
+    await page.getByTestId("start-session").click();
+    await page.waitForTimeout(2000);
+    out.dialogPaused = await R.step(page, "start-dialog-paused-only");
+    await page.keyboard.press("Escape");
+
+    // 5. Approve and start a new plan with the cap that low.
+    const planned = await R.createPlannedProject(N, {
+      project: "Quote page",
+      goal: "A page that shows a random quote",
+      brief: "A page that shows a random quote",
+      approve: false,
+    });
+    await page.goto(`http://127.0.0.1:${R.bench(N).uiPort}/inbox`);
+    await page.waitForTimeout(2000);
+    out.planCard = await R.step(page, "plan-card");
+    await page.getByRole("button", { name: "Approve and start" }).first().click();
+    await page.waitForTimeout(1500);
+    const ok = page.getByRole("button", { name: /^(Yes|Confirm|Approve and start)$/ }).last();
+    if ((await ok.count()) && (await ok.isVisible())) await ok.click().catch(() => undefined);
+    await page.waitForTimeout(4000);
+    out.planAnswered = await R.step(page, "plan-card-answered");
+    const inbox = await R.api(N, "GET", "/inbox");
+    out.planOutcome = inbox.requests.find((r) => r.id === planned.requestId)?.outcome ?? null;
+    const sess = await R.api(N, "GET", `/sessions?projectId=${planned.projectId}`);
+    out.planSessions = sess.map((s) => [s.trigger, s.status]);
+
+    // 6. Settings: "When work is ready" for Walk money: Start a session by itself, its yes card.
+    await page.goto(`http://127.0.0.1:${R.bench(N).uiPort}/settings`);
+    await page.waitForTimeout(1500);
+    const adv = page.getByTestId("settings-advanced-summary");
+    if (await adv.count()) await adv.click();
+    const sbi = page
+      .getByTestId("setting-row")
+      .filter({ hasText: "When work is ready" })
+      .filter({ hasText: "Walk money" })
+      .first();
+    out.sbiRows = await page.getByTestId("setting-row").filter({ hasText: "When work is ready" }).count();
+    if (await sbi.count()) {
+      await sbi.getByTestId("setting-change").click();
+      await page.waitForTimeout(500);
+      const sel = page.getByTestId("setting-value");
+      const tag = await sel.evaluate((e) => e.tagName).catch(() => "");
+      if (tag === "SELECT") {
+        const options = await sel.locator("option").allTextContents();
+        out.sbiOptions = options;
+        await sel.selectOption({ label: "Start a session by itself" }).catch(() => undefined);
+      }
+      await page.getByTestId("setting-apply").click();
+      await page.waitForTimeout(1500);
+      out.sbiCard = await R.step(page, "start-by-itself-yes-card");
+    }
+    out.problems = R.problems(N).slice(-20);
   } finally {
     await browser.close();
   }
-  fs.writeFileSync(
-    path.join(R.bench(name).steps, "walk-result.json"),
-    JSON.stringify(out, null, 2),
-  );
-  console.log(JSON.stringify(out, (k, v) => (/Text$/.test(k) ? undefined : v), 2));
 }
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+
+main()
+  .then(() => {
+    console.log(JSON.stringify(out, null, 1));
+  })
+  .catch((e) => {
+    console.log(JSON.stringify(out, null, 1));
+    console.error("WALK FAILED", e);
+    process.exit(1);
+  });

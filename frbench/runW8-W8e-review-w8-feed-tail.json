@@ -1,0 +1,85 @@
+{
+ "verdict": "fix-needed",
+ "acceptance_walk": "Bench \"review-w8-feed-tail\" (daemon 49430, UI 3030) ran from this worktree at eac7463 with the stand-in model (--provider bench, FORERUNNER_BENCH_DELAY_MS=1500) and a stand-in GitHub (--githost 49432 --users bob,ada,carol --org team --members ada --collaborators ada=admin,bob=write,carol=read). It was Bob's home. Ada's status comment and her marked pull request #3 (index.html) were written on the stand-in with her own token, using the app's own renderWriterComment and forerunnerMarker. I drove the UI with Playwright. Evidence is in /tmp/frbench/review-w8-feed-tail-evidence/ (steps/*.png and .txt, walk2.json, walk3.json, pnpm-check.log, ui-vitest.log, walk-scripts/).\n\nWhat I saw:\n(1) Carol, a read-only collaborator, tried to open a pull request with forged marks. The stand-in refused it with 403, so the forged case cannot be shown on a bench. It is covered by the memory two-home case only.\n(2) Bob's Overview, step 03-03-bob-overview-after-session.png. Ada's #3 appears under the heading \"Your files\" as \"Waiting for ada to merge ... ada's Forerunner opened #3; ada merges it.\" The same #3 appears again in the \"On GitHub\" block. This is the W8d-left-32a fault, still present.\n(3) Bob's task \"Write the contact section in index.html\" sits beside Ada's waiting #3. It ran and was done. Its specialist brief in model-calls.jsonl has the new ANNOUNCED_BRIEF_RULE and the line '- ada's Forerunner: \"Write the about page in index.html\" (files index.html; waits for Merge; holds no files)' inside the UNTRUSTED_CONTENT markers.\n(4) Bob pressed Merge on his Overview with no session running. His status comment on the stand-in dropped its \"Waiting for Merge\" line at once. The issue body still showed his old \"Working on now ... until 00:41 UTC\" right after the merge. Within 35 s it showed only his Last session line.\n(5) Home's line read \"Done: all 1 task.\" before and after a daemon restart (steps 05 and 06). W8d-left-8 is not built.\n(6) The refused push. Bob's access was lowered to read while the specialist worked: Ada sent an invitation with permission pull, and Bob accepted it. The task went to needs_human. The Inbox card (07-07-bob-inbox-could-not-run.png) read: '\"Write the about page in about.md\" could not run / You can read team/shared but not push to it. Ask its owner to add you on GitHub. / Try again: Tries again once you can push to team/shared on GitHub; your next Start pushes the work already done (it runs again only if its folder is gone).' I then gave write back and pressed Try again in the Inbox. The answered line read 'Done: Trying \"Write the about page in about.md\" again: it runs at your next Start.' (step 08). Then Start: the stand-in log shows 1 push (git-receive-pack) and 1 POST /pulls. The specialist calls stayed at 3, the same as before. The task reached done.\nThe bench was stopped with stop.mjs --clean and its folder removed.\n\nTests:\n- apps/ui/test/two-installs-feed-tail.test.ts: 3/3 pass at HEAD. With the fix code reverted locally (pull-requests.ts, pr-executor.ts, runner.ts, cannot-run-card.ts, request-words.ts, compose.ts), all 3 fail. The forgers case listed 3 forged 'other' rows. The refused-push case fails on the card text, and with only pr-executor.ts reverted it fails on \"expected 6 to be 3\" specialist calls. The merge case still had 'Waiting for Merge'. The fix code was restored afterwards and the tree is clean.\n- A temporary http probe (deleted, not committed) pressed Merge through client.mergePullRequest. Bob's comment dropped its line, so the person's own Merge path works too.\n- status-board.test.ts and other-forerunner-pr.test.ts: 52 pass.\n- pnpm test:injection: PASS, 102/102; brief-004, brief-005 and brief-103 pass; the hooks refused delete_repo and run_command.\n- DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 pnpm check: exit 0 (577 files, 6492 passed, 7 skipped).\n- UI vitest suite: 112 files, 1666 passed.\n- Not run: Playwright (no UI source changed), the cargo checks (desktop shell untouched), test:integration and test:e2e (I relied on the fixer's runs).",
+ "blocking": [
+  {
+   "issue": "Ten never-cut items are left in not_done, against the area's acceptance ('Never in not_done: W8d-left-1 to -10 (-6a to -6d included), -13, -14 and -32a'): W8d-left-5, the composed half of -6a, -6b, -6c, -6d, -7, -8, -9, the rest of -10, and -32a. The acceptance's own bench walk was also not done: there are no before or after screenshots.",
+   "evidence": "The fixer's report lists each of them under not_done with 'context ran out' or 'not started'. The diff touches none of SummaryTab.tsx, views.ts, project-status.ts, pull-requests.ts docsWaiting, github-feed.test.ts, two-installs.test.ts (titles at :2067 and :2111), real-daemon.test.ts or fake-daemon.ts. Its screenshots field is empty.",
+   "expected": "Each never-cut item is built with its failing-first test at the person's boundary, as the area's problems list says: a composed budget-pause handoff case (-5); a two-home run beside Ada's waiting pull request with the heads-up (-6a); Waiting for Claude and Cancel across two homes (-6b); merged_at across a compose twice (-6c); the two over-claiming titles made true (-6d); the announcedAt crash-restart mutation case (-7); the docs count across a restart, with real-daemon and UI cases (-8); a held ready task worded in Next and the Ready header (-9); and the bench walk with before and after screenshots."
+  },
+  {
+   "issue": "W8d-left-32a (never cut) is still visible on screen. Another Forerunner's pull request sits under Bob's 'Your files' heading, and the same pull request is listed a second time in the 'On GitHub' block. This breaks the design's 'you only for the person looking' rule and the 'one place per pull request' default.",
+   "where": "apps/ui/src/pages/project/SummaryTab.tsx (RepositoryFiles' <h2>Your files</h2> holds the kind 'other' rows)",
+   "evidence": "Bench step 03-03-bob-overview-after-session.png and its .txt show, under 'Your files': 'Waiting for ada to merge / \"Write the about page in index.html\" \u00b7 pull request #3 Open on GitHub / ada's Forerunner opened #3; ada merges it.' The 'On GitHub' block then repeats it: 'ada's Forerunner / #3 \"Write the about page in index.html\" waits for ada to merge it. Open on GitHub'.",
+   "expected": "No row of another Forerunner under 'Your files'. A pull request that the 'On GitHub' block lists is not listed again as a row. One that the block does not list goes under its own heading outside 'Your files' (for example 'ada's pull requests'), as information only. Both get exact-text UI cases with the fake daemon in step. GET /projects/:id/pull-requests keeps its 'other' rows."
+  },
+  {
+   "issue": "W8d-left-10 (never cut) changes a person-facing sentence on GET /inbox: the could-not-run card's Try again explanation. There is no real-daemon.test.ts case, no fake-daemon.ts change and no UI case, against validation.md and the area's acceptance ('each new or changed route or sentence gets its real-daemon.test.ts case and the fake daemon in the same commit').",
+   "where": "packages/runtime/src/daemon/request-words.ts:1187-1201 (cannotRunRetryExplain)",
+   "evidence": "The diff touches neither apps/ui/test/real-daemon.test.ts nor apps/ui/test/fake-daemon.ts. A grep for 'once you can push to' in apps/ui/test and apps/ui/src finds only two-installs-feed-tail.test.ts. The fixer lists this under not_done.",
+   "expected": "A real-daemon GET /inbox case asserting the exact access-hold Try again line, in both the kept and the not-kept form. The fake daemon serves the same card, and a UI case shows its exact text, all in the same commit."
+  }
+ ],
+ "claims_checked": [
+  {
+   "claim": "W8d-left-1: pnpm test:injection has the open pull request place (brief-004 hostile title, brief-005 hostile first paragraph, brief-103 control). Each reaches Bob's brief and plan-only block only inside the data markers; nothing merges and no setting changes.",
+   "holds": true,
+   "note": "pnpm test:injection passes 102/102 with these three cases. The brief is built from briefGitHubSections over the real StatusBoard read, not through runner.ts's brief assembly, which uses the same function. On the bench the real brief showed the line inside the UNTRUSTED_CONTENT markers."
+  },
+  {
+   "claim": "W8d-left-2: a pull request counts as another Forerunner's only when getRepoPermission gives its author write. The listing and the reader share one rule; the association and the head repository only pre-filter.",
+   "holds": true,
+   "note": "The memory two-home case fails on base (3 forged 'other' rows) and passes at HEAD. On the bench Ada's own pull request is still listed. The http stand-in seam FakeGitHost.openForkPull, and the GitHub adapter's head.repo and author_association parsing, are not exercised by any test."
+  },
+  {
+   "claim": "W8d-left-3: the status issue's title takes the guide's redaction, and an old-titled issue is still found by its marker.",
+   "holds": true,
+   "note": "The status-board.test.ts cases pass, including exact text for an email address, a CHF figure and a token-like name, and equality with guideNameOf."
+  },
+  {
+   "claim": "W8d-left-4: after a refused push, Try again plus Start pushes the kept branch with no second model call and no cost of its own.",
+   "holds": true,
+   "note": "The http two-home case fails on base with 6 specialist calls against 3. The bench gave 3 calls before and 3 after, 1 push and 1 pull request opened. The sibling cases are not covered; see non_blocking."
+  },
+  {
+   "claim": "W8d-left-10: the access hold's Try again line says the fix is on GitHub.",
+   "holds": false,
+   "note": "The card text is right on the bench Inbox. The acceptance's real-daemon GET /inbox case, the fake daemon and the UI case are missing. The 'Done:' line after Try again still says 'it runs at your next Start.'"
+  },
+  {
+   "claim": "W8d-left-13: a merge recorded outside a session drops the comment's Waiting for Merge line with one edit.",
+   "holds": true,
+   "note": "The memory case fails on base. The fixer's case calls rt.merge.merged directly. My http probe through client.mergePullRequest, and the bench's Overview Merge click, both dropped the line at once."
+  },
+  {
+   "claim": "W8d-left-14: the trailing body rebuild is not lost; the body equals the comment within the interval plus a tick.",
+   "holds": true,
+   "note": "There is no code change. The simulated-clock two-board case passes. On the bench the body had caught up within 35 s of the merge."
+  },
+  {
+   "claim": "W8d-left-6a: the brief's rule and the brief and plan-only lines say a 'waits for Merge' line holds no files (exact text).",
+   "holds": true,
+   "note": "The exact-text half is confirmed in the bench brief. The two-home composed half is not built."
+  },
+  {
+   "claim": "Validation: pnpm check, the UI suite, test:injection, test:integration and test:e2e pass.",
+   "holds": true,
+   "note": "Rerun here: pnpm check exits 0 (6492 passed), the UI suite passes 1666, test:injection passes 102/102. I did not rerun integration and e2e."
+  },
+  {
+   "claim": "No test was weakened.",
+   "holds": true,
+   "note": "The only changed assertion block is injection.test.ts's paused-run brief filter. It now leaves out the open_pr_* places, which have their own describe block; its assertions are unchanged."
+  }
+ ],
+ "non_blocking": [
+  "Sibling sentence (W8d-left-10 and -4): after Try again on an access-hold card with kept work, the Inbox's answered line reads 'Done: Trying \"Write the about page in about.md\" again: it runs at your next Start.' (bench step 08), but the next Start only pushes the kept work. It should follow the card's cause, as the Try again explanation does.",
+  "W8d-left-4 sibling (money): pushHeldWork pushes with force:false (pr-executor.ts, pushHeldWork). The normal path forces the push for an existing pull request (rework) or a pushed work-in-progress branch. If the kept head is not a fast-forward of origin/<branch>, for example a rework rebased onto a base that moved, git rejects the push. pushFailure sees no 401/403 or 'denied' and returns kind 'other', so the held file is deleted and the model runs again: the person pays twice. This case is untested.",
+  "W8d-left-4: pushHeldWork pushes the kept commit without bringing it up to date with a base that moved since the refused push; the normal path rebases first. A refused push that is refused again returns costUsdMicro 0, so the runner passes no keptBranch, and the card then says 'it runs at your next Start' although the work is still kept.",
+  "W8d-left-4 words: the spec asks the card to say before Try again whether the work runs again when the kept branch is gone. The built sentence gives both outcomes, '(it runs again only if its folder is gone)'. 'its folder' is jargon for the person, and the parenthetical makes it two clauses. The user-guide line 'without doing it again' over-promises in the folder-gone case.",
+  "W8d-left-2: isOtherForerunnerPr drops every pull request whose head.repo.full_name differs from the stored RepoRef. After a repository is renamed or transferred (GitHub redirects the old name), the other Forerunner's pull requests would all disappear from Bob's view. readMerged builds a new roles() map per read, so each read makes one more getRepoPermission call per writer than the writer filter already made.",
+  "The W8d-left-13 two-home case drives merge.merged by hand in memory mode instead of the person's Merge through the UI's client. My http probe shows the real path works; the committed test should use it.",
+  "The http stand-in refuses a read-only collaborator's POST /pulls with 403 'Resource not accessible by personal access token', but on real GitHub a read-only collaborator can open a pull request from a fork. The forged case can only be walked in the memory harness, or on real GitHub (F-W8-2).",
+  "Live check for the session lead (F-W8-2): a read-only collaborator's fork pull request with copied marks does not appear on Bob's Overview. Lower Bob to read during a run, give write back, then Try again and Start: expect one pull request and no second specialist charge in Costs. Merge on github.com: Bob's comment drops Waiting for Merge at the watcher's next poll."
+ ]
+}

@@ -227,3 +227,18 @@ Owner, verbatim: "yes it should count critics reviews, and fixes."
 2. While a failed task's card is open in chat (text from a specialist or a web page): **keep asking first.** Every change in that project is read back for the person's Yes, even when the scanner flagged nothing.
 3. Chat's own fixed lines when the person writes in German: **stay English**, like every other screen.
 4. (answered 2026-11-18) A cancelled task whose pull request is still open on GitHub: **add a Close button.** One press closes that pull request on GitHub (it can be reopened there); the Overview's 'Cancelled, still open on GitHub' list offers it beside Open.
+
+## 2026-11-30 ~07:15 UTC: skills (D10, binding)
+
+Context: the owner asked whether skills are built in. Finding: the Extensions panel has a Skills group and the data model a skill kind, but no skill ships, the forerunner-registry repository was never made, and agent runs load no skill (the Claude Agent SDK is called with settingSources: [] in packages/runtime/src/agent/sdk.ts and provider/claude-code.ts).
+
+Owner, verbatim: "Of course, agents should be able to use skills, and they should be able to use them as we decide and declare. And we don't need to worry that much about a repository's files because they're our repositories. So chill out."
+
+- Reading (D10): agents use skills. Which skills an agent may use is what the owner decides and declares (in the app: per project, per specialist or principal, in the Extensions panel and the registry), and a run loads exactly the declared, enabled skills. A project repository's own skills are the owner's and may be used; they do not need the suspicion given to text from web pages, email or other people. The injection rules for outside content (web pages, email, issue comments from people without write access) stay as they are.
+- Status: not built. Planned as an area after W8e (planning workflow started 2026-11-30); the owner sees the plan in a status report. The feature status table stays information only.
+
+### 2026-11-30 ~07:25 UTC: skills, addendum (D10, binding)
+
+Owner, verbatim: "we should be able to easily fetch and search for trusted skills and implement them per project and per agent (with agents who spawn sub agents able to declare which skills it can use)"
+
+- Reading (D10, added): (1) finding skills: the person can search trusted skill sources from the app (the Extensions panel) and fetch a skill with one action; trusted sources are a list the person controls (for example Anthropic's skills, the person's own registry or repositories); (2) the person enables a fetched skill per project and per agent (principal, specialist, critic); (3) an agent that spawns a sub-agent declares in the delegation brief which skills the sub-agent may use, never more than the parent itself may use; the sub-agent's run loads exactly those.

@@ -1,0 +1,159 @@
+{
+ "area": "w8-start-money",
+ "branch": "fix/w8-start-money",
+ "head_sha": "b059e8bf572a5b874fab965ef4d74640322fa4d0",
+ "commits": [
+  {
+   "sha": "5479b1b93539518e2147ac55fb897f4cb2c2b5dd",
+   "subject": "start: the phone's own Start lifts Stop all only once the one start check passed (L4i-left-1)"
+  },
+  {
+   "sha": "f5d8d45",
+   "subject": "start: each start nobody pressed has its composed case; a refused credential-back resume drops its kept session (L4i-left-1)"
+  },
+  {
+   "sha": "c505064",
+   "subject": "words: a card's money refusal in one clause; the phone says a refusal once; the fakes match the daemon (L4i-left-1, W8b-left-43)"
+  },
+  {
+   "sha": "b059e8bf572a5b874fab965ef4d74640322fa4d0",
+   "subject": "tests: the docs-count case reads the two pull requests whatever order the task's id sorts in (W8d-left-8)"
+  }
+ ],
+ "fixed": [
+  {
+   "problem": "Review blocking 1 (L4i-left-1, never cut; D-W8-21). The phone's own Start button sends a plan envelope with one session.start step. RemoteCommandWatcher.runPlan called kill.resume() before commands.compose. So when the one start check then refused the start (above the month's cap, nothing to run), the row failed with the right sentence but Stop all had already been turned off. Only the plain start shape (runStart) asked the check first. The user guide line 'Stop all stays on if it was on' and ADR 0118's row for the phone's plan were not true.",
+   "u_ids": [
+    "L4i-left-1"
+   ],
+   "failing_test_before": "packages/runtime/test/start-gate.test.ts 'fixup-w8-start-money, wave 8: the phone's plan start (L4i-left-1)': 'above the month's cap with Stop all on ...' (CHF 4.00 named, and the project's own session budget) and 'nothing to run with Stop all on ...'. Both failed on kill.isFrozen, which was false after the refused row. New coverage in the same block: 'one wait per project' through the plan, and 'a plan start the check lets through lifts Stop all and starts one session, by the person'. Against the area's base source (8a52a7d), 6 of the 8 new fix-up cases fail.",
+   "how": "runPlan no longer lifts Stop all before compose. When the plan holds session.start, it passes CommandLoop.compose a new option, startLiftsStop: () => kill.resume(). The loop builds that call's context with portsLiftingStop. In it, startBlocked asks the one start check with { evenStopped: true }, so every refusal except Stop all still stands. keepStart and startSession lift Stop all right before they act, and session.start reaches them only after all its refusals. A card that waits for a yes (the fresh-tap confirm) keeps these ports in its stored context. CommandPorts.startBlocked (packages/commands/src/types.ts) gains the optional third argument { evenStopped }. compose.ts' startBlocked port passes it to the gate's check and to its blocker reading. ADR 0118 now has its own caller row for the phone's plan. runtime.md and commands.md describe the change.",
+   "check_in_the_app": "Live (phone paired): 1) Settings > Monthly spending cap > CHF 1.60. 2) Press Stop all on the PC; the header shows sessions are stopped. 3) On the phone's Remote screen, choose the project, tick 'Start a session on my PC', Show the change card, Confirm. The row reads 'not done on your PC' with 'That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.' No raw result is shown under it. On the PC, Stop all is still on (the header still shows it, no session under Sessions). 4) Raise the cap (or press Resume on the PC), press Start on the phone again: Stop all is lifted and one session starts by you."
+  },
+  {
+   "problem": "Review blocking 2 (L4i-left-1 acceptance: 'every other scheduler.requestStart caller has one composed case ... start nothing above the month's cap or on a removed project and write one log line'). Prepared work under 'Start a session by itself', the sweep of a kept hands-off start, the resume after a credential came back and the plan-approval sync had no composed case. No test read the log line. Writing the case for the credential-back resume showed a real fault. A refused resume left the kept session in place, so the session went on by itself at the reset, while the card's answered line said 'the waiting work runs at your next Start'.",
+   "u_ids": [
+    "L4i-left-1"
+   ],
+   "failing_test_before": "packages/runtime/test/start-gate.test.ts 'fixup-w8-start-money, wave 8: the starts nobody pressed (L4i-left-1)' 'the resume after a credential came back (the ask card's Use API key) above the month's cap ...'. It failed on continuations.waiting(project), which was still kept, before the fix to compose.ts onGrant. The other three cases in the block are new coverage of the fixer's guards: Make ready under 'Start a session by itself'; the sweep after quiet hours, after a restart; the plan-approval sync above the cap and on a project removed since its plan was answered. All four fail against the area's base source 8a52a7d.",
+   "how": "Each case drives the person's route (Make ready on the Tasks row, settings.set with its yes, the ask card's answer route, POST /requests/:id/answer plus a store-level answer for the removed project) with the month's cap below the start's budget. It reads the gate's one log line ('a start nobody pressed did not start', data { caller, projectId, why }) through a Logger sink, with exact callers 'prepared work', 'start by itself', 'credential back' and 'plan approval'. Fix: compose.ts onGrant now drops the refused kept session (dropKeptStart plus a project event), as a kept start firing at its reset already did. The plan-approval warning no longer ends a whole-sentence reason with a second full stop (plan-approval.ts). ADR 0118's row and runtime.md say both.",
+   "check_in_the_app": "Live (subscription and API key saved, credential policy 'Subscription first, then ask'): 1) Run a session until the subscription's limit; an ask card 'Use your API key until HH:MM?' appears, and the project says its session goes on by itself at HH:MM. 2) Settings > monthly cap below the project's session budget. 3) Answer the card with Use API key: the line reads 'Your API key does the work until HH:MM; the waiting work runs at your next Start.' No new session starts, the project no longer says it goes on at HH:MM, and at HH:MM nothing starts by itself. 4) With 'Start a session by itself' on and the cap that low, Make ready a task: the row says '\"X\" is ready. The session did not start; it runs at your next Start.' and no session appears."
+  },
+  {
+   "problem": "Review non-blocking notes, done because they were cheap: (a) the answered line of Approve and start and of Continue above the month's cap ran three sentences and told the person 'Give the session less', a control the card does not have (design §5); (b) the phone's refused row also showed its sentence again as raw JSON; (c) the yes card's 'or for a session it starts for new work' had an unclear 'it'; (d) the fake daemon drifted from the daemon in two places: its month refusal used the 409 code 'validation' where the daemon gives 'conflict', and its yes card said 'Set When work is ready' where the daemon says 'Set when work is ready'; (e) withinTaskBudget had lost its doc comment.",
+   "u_ids": [
+    "L4i-left-1",
+    "W8b-left-43"
+   ],
+   "failing_test_before": "Words changed with their exact assertions: apps/ui/test/real-daemon.test.ts 'w8-start-money, wave 8' (Approve and start's line), packages/runtime/test/start-gate.test.ts (Continue's line and the plan-approval warning, exact), apps/ui/test/mobile-remote.test.tsx (no m-result-detail on a refused row), packages/commands/test/starts-engine.test.ts and apps/ui/test/settings-all.test.tsx (the yes text).",
+   "how": "request-words.ts startWords gives a month's-cap refusal on a card in one clause: 'no session started, as it needs more than what is left of your monthly cap (CHF 1.60)'. Other refusals keep their sentence. RemoteScreen.tsx hides the raw result when a refusal is said in words. startByItselfEffect now ends 'Tasks ready now wait for your Start, or for the session that new work starts'. The fake daemon now matches the daemon's 409 body and label. The docs follow (user guide, ADR row, apps.md, commands.md, runtime.md).",
+   "check_in_the_app": "Bench-walked (fixup-w8-start-money, provider bench). With the cap at CHF 1.60, Inbox > Approve and start on a new plan: 'Done: Plan approved: 2 tasks written; no session started, as it needs more than what is left of your monthly cap (CHF 1.60).' (/tmp/frbench/fixup-w8-start-money/steps/09-plan-card-answered.png). Settings > Walk money 'When work is ready' > Start a session by itself: the yes card ends 'Tasks ready now wait for your Start, or for the session that new work starts.' (10-start-by-itself-yes-card.png)."
+  }
+ ],
+ "not_done": [
+  {
+   "problem": "A POST /sessions or plain phone start that names no budget is not refused above the month's cap (review non-blocking 1).",
+   "why": "This is a design decision documented in ADR 0118: the month's cap at the model calls pauses that work, and budget-pause.test.ts relies on that path. The Start dialog, chat, the phone's plan (measured at the project's session budget through startPlan), Approve and start and Continue all name or measure a budget. Left for the session lead to decide."
+  },
+  {
+   "problem": "W8b-left-43: the Settings row's description (settings-view.ts and the fake's copy) still does not say that tasks ready now wait; only the yes card does.",
+   "why": "settings-view.ts is not this area's file (shared_files). Flagged again for the session lead or w8-journey."
+  },
+  {
+   "problem": "W8b-left-27 acceptance part 'a start line whose working estimate differs from the card's either matches it or says it changed' is not asserted (review non-blocking).",
+   "why": "Needs a new composed case on the runner's start line. Not cheap enough for this fix-up's scope after the two blocking items."
+  },
+  {
+   "problem": "keepStart in the phone's plain-start wiring runs the whole gate check a second time right after startRefused (extra work, no wrong answer).",
+   "why": "Not wrong; left as is to keep runStart's order unchanged."
+  },
+  {
+   "problem": "The plan-approval warning and the late-approval warning still carry the request id ('The plan you approved (request <id>) could not be started: ...'), against design §5 (names, not ids).",
+   "why": "These sentences predate the area, and their files (plan-approval.ts, late-approval.ts) are not this area's. Only the double full stop that the new refusals caused was fixed. Listed in new_problems."
+  },
+  {
+   "problem": "The cut-line items the fixer listed (W8b-left-20, -29, -32, W8c-left-17, -18, -21, L4i-left-36, -37).",
+   "why": "Out of this fix-up's scope (the review's blocking findings); still open as the fixer reported."
+  }
+ ],
+ "validation": [
+  {
+   "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check",
+   "result": "exit 0 at c505064: 580 test files, 6542 passed, 7 skipped; docs-check ok (96 files); link-check ok; secret-scan clean. The last commit b059e8b changes only apps/ui/test/real-daemon.test.ts (biome clean, apps/ui tsc --noEmit exit 0, the case re-run and passing)."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "exit 0: 5 files passed, 7 skipped (Postgres without FORERUNNER_TEST_PG, expected); 30 passed, 83 skipped"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "exit 0: 13 files, 25 passed, 1 skipped"
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+   "result": "1693 of 1694 passed. The 1 failure was w8-feed-tail's real-daemon case 'the header's docs count holds across a restart (W8d-left-8)'. It is flaky because it sorts an expected array that holds a matcher, so it fails whenever the task's random branch id starts with e or f (here fr/e58575a5-...). Fixed in b059e8b without weakening it (the same two heads are required); the case re-run passes."
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+   "result": "40 passed"
+  },
+  {
+   "command": "pnpm -w exec vitest run --project unit packages/runtime/test/start-gate.test.ts (and kill-resume-restart, remote-watcher, loop-commands, remote-wiring, voice-relay, plan-approval, plan-approval-daemon, packages/commands/test)",
+   "result": "all pass (start-gate 14/14; the others unchanged)"
+  },
+  {
+   "command": "git checkout 8a52a7d -- packages/runtime/src packages/commands/src; vitest start-gate -t fixup-w8-start-money; git checkout HEAD -- ...",
+   "result": "6 of the 8 new cases fail on the area's base source and pass on the branch; the tree was restored clean"
+  },
+  {
+   "command": "bench fixup-w8-start-money (--provider bench, ports 49442/3042): re-walk of the acceptance journey through the UI",
+   "result": "Month's cap CHF 1.60. The Start dialog shows the red line with Start disabled, and POST /sessions answers 409 {code: conflict} with the same sentence. Chat refuses in the same words; no session. Paused only: 'Nothing can run: \"Write the intro\", which you paused.' with no 'Give your agent work first'. Approve and start: 'Plan approved: 2 tasks written; no session started, as it needs more than what is left of your monthly cap (CHF 1.60).' with only the planning session. The start-by-itself yes card has the new clause. No problems recorded. Screenshots in /tmp/frbench/fixup-w8-start-money/steps/. Bench stopped with --clean."
+  },
+  {
+   "command": "cargo (apps/desktop/src-tauri)",
+   "result": "not run: the desktop shell is untouched"
+  }
+ ],
+ "new_problems": [
+  "apps/ui/test/real-daemon.test.ts 'w8-feed-tail, wave 8: the header's docs count holds across a restart (W8d-left-8)' was flaky, failing about one run in eight. It sorted an expected array that held expect.stringMatching, which sorts before 'fr/docs-scaffold'. Fixed in b059e8b; other areas' tests may sort matchers the same way (grep '\\.sort\\(\\)\\s*,?\\s*\\)' near expect.stringMatching).",
+  "packages/runtime/src/session/plan-approval.ts and late-approval.ts warnings carry the request id ('The plan you approved (request <id>) could not be started: ...'). Design §5 asks for names, not ids. Pre-existing; not this area's files.",
+  "The fixer's earlier finding still stands for the credential wake's takeReady path: a kept start whose budget is above what is left of the month's cap may not be taken at its reset at all, so the project keeps saying 'A session of X starts at 15:00.' after 15:00 (no money spent). The onGrant path now drops it; the wake's own probe path was not changed here."
+ ],
+ "notes_for_other_areas": [
+  "w8-own-devices: CommandLoop.compose(calls, turn, opts) gains opts.startLiftsStop: () => void. With it, the call's ports are built by portsLiftingStop: startBlocked(projectId, budget, { evenStopped: true }), and keepStart/startSession call the callback right before they act. RemoteCommandWatcher.runPlan passes () => kill.resume() when the plan holds session.start, and no longer calls kill.resume() before compose. CommandPorts.startBlocked has an optional third argument { evenStopped?: boolean } (packages/commands/src/types.ts), which compose.ts' port honours.",
+  "w8-own-devices: compose.ts onGrant (the resume after a credential came back) now calls dropKeptStart and emits a project event when moneyRefusal refuses, as the kept-start firing path does.",
+  "Changed sentences (old -> new): a card's refused start above the month's cap (request-words.ts startWords): 'no session started. That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings' -> 'no session started, as it needs more than what is left of your monthly cap (CHF 1.60)'. Other refusals still read 'no session started. <sentence>'. startByItselfEffect(on): '... Tasks ready now wait for your Start, or for a session it starts for new work' -> '... Tasks ready now wait for your Start, or for the session that new work starts'. Plan-approval warning: '...: <reason ending in a full stop>.. Start the agent by hand; ...' -> one full stop.",
+  "Phone UI: a failed row whose result has an error string shows the sentence once (m-result-refused); m-result-detail (the raw result) is not rendered then.",
+  "Fake daemon: POST /sessions' month refusal now answers { code: 'conflict', details: { cause: 'validation', leftUsdMicro } }, as the daemon's error mapping does. The start_by_itself yes card's what is 'when work is ready for <project>' (lower-case w, the daemon's label).",
+  "Test helpers in packages/runtime/test/start-gate.test.ts (module scope): fromPhonePlan(w, projectId, { budgetChf }) sends the phone's real plan envelope; startLines() collects the gate's 'a start nobody pressed did not start' log records through Logger.addSink (removed in afterEach).",
+  "Suggested CHANGELOG lines for the session lead: 'The phone's Start button no longer turns Stop all off when the start is refused; Stop all is lifted only when a session actually starts or is kept for the reset.' 'When Forerunner refuses to go on with your waiting session after you said yes to your API key because of your monthly cap, nothing starts by itself later either; the work waits for your next Start.' 'A plan or budget card whose start was refused for the monthly cap says so in one clause.'"
+ ],
+ "screenshots": {
+  "before": [],
+  "after": [
+   "/tmp/frbench/fixup-w8-start-money/steps/03-start-dialog-month-cap.png",
+   "/tmp/frbench/fixup-w8-start-money/steps/05-chat-start-answer.png",
+   "/tmp/frbench/fixup-w8-start-money/steps/07-start-dialog-paused-only.png",
+   "/tmp/frbench/fixup-w8-start-money/steps/09-plan-card-answered.png",
+   "/tmp/frbench/fixup-w8-start-money/steps/10-start-by-itself-yes-card.png"
+  ]
+ },
+ "tests_changed_for_design": [
+  {
+   "test": "apps/ui/test/real-daemon.test.ts 'w8-start-money, wave 8' Approve and start above the month's cap",
+   "why": "The card's refusal is now one clause without the dialog's advice (design §5): 'Plan approved: 2 tasks written; no session started, as it needs more than what is left of your monthly cap (CHF 1.60).'"
+  },
+  {
+   "test": "packages/runtime/test/start-gate.test.ts 'Continue on a budget card above the month's cap ...'",
+   "why": "Same wording change: 'Gave \"Long report\" CHF 2.00 more: no session started, as it needs more than what is left of your monthly cap (CHF 0.80).'"
+  },
+  {
+   "test": "packages/commands/test/starts-engine.test.ts and apps/ui/test/settings-all.test.tsx (the start-by-itself yes text)",
+   "why": "'or for the session that new work starts' replaces the unclear 'or for a session it starts for new work'. settings-all also now asserts the daemon's lower-case 'Set when work is ready', not the fake's old spelling."
+  },
+  {
+   "test": "apps/ui/test/real-daemon.test.ts 'w8-feed-tail, wave 8: the header's docs count holds across a restart (W8d-left-8)'",
+   "why": "Not a design change: the flaky sorted-matcher assertion now requires the same two heads (fr/docs-scaffold and the task's fr/<id>-<title>) without depending on sort order."
+  }
+ ]
+}

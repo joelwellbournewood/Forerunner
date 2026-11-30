@@ -1,0 +1,230 @@
+{
+ "area": "w8-feed-tail",
+ "branch": "fix/w8-feed-tail",
+ "head_sha": "854bfb5049c1a5045361034766a02e8bbef51dfa",
+ "commits": [
+  {
+   "sha": "5e29dd6860d646fc93bfb0316aa68ed2677e4e98",
+   "subject": "overview: another Forerunner's pull request is never under Your files, and has one place (W8d-left-32a)"
+  },
+  {
+   "sha": "5f087488478e7fa4d8600c26cbd55ee0a8d964bb",
+   "subject": "inbox: the access hold's Try again and its Done line say the work already done is pushed (W8d-left-4, -10)"
+  },
+  {
+   "sha": "63c23039fb491c5e19840a61309eeba08df074b8",
+   "subject": "overview: the header's docs pull request count holds across a restart (W8d-left-8)"
+  },
+  {
+   "sha": "e9ca57074491140335d9d2595ca1d15990414958",
+   "subject": "overview: a ready task another Forerunner works on waits, in Next and the Ready line (W8d-left-9)"
+  },
+  {
+   "sha": "ab29faf1528cf9cedb38efc208acb69ad80bd3fd",
+   "subject": "tests: two w8-status-read two-home titles assert what they say (W8d-left-6d)"
+  },
+  {
+   "sha": "c558a62a51b03b5eed2095ae6ac6c8d6ddbc79d8",
+   "subject": "tests: the announced-first time is what survives a crash restart (W8d-left-7)"
+  },
+  {
+   "sha": "b29f78a0f1a701438688d3de4b8fdc905241d2c5",
+   "subject": "tests: two homes, a pull request that waits for Merge holds no files (W8d-left-6a)"
+  },
+  {
+   "sha": "03af4117490066f8b25bdf90b53947f29794ba71",
+   "subject": "tests: two homes, Ada's paused task's handoff reaches Bob's next brief (W8d-left-5)"
+  },
+  {
+   "sha": "f6e9750b78034efc058290c6d20ee68336c4d163",
+   "subject": "style: biome format and import order of the w8-feed-tail fix-up's files"
+  },
+  {
+   "sha": "59808be50c0511d801195b300e4b7394924cecd2",
+   "subject": "tests: two homes, merged pull requests are dated by when they merged (W8d-left-6c)"
+  },
+  {
+   "sha": "854bfb5049c1a5045361034766a02e8bbef51dfa",
+   "subject": "docs: testing.md names the w8-feed-tail fix-up's two-home and restart cases (W8d-left-5, -6a, -6c, -6d, -7, -9)"
+  }
+ ],
+ "fixed": [
+  {
+   "problem": "W8d-left-32a (blocking): Ada's pull request appeared on Bob's Overview under 'Your files' as 'Waiting for ada to merge', and the 'On GitHub' block listed the same pull request again.",
+   "u_ids": [
+    "W8d-left-32a"
+   ],
+   "failing_test_before": "apps/ui/test/on-github.test.tsx 'w8-feed-tail, wave 8: one place per pull request (W8d-left-32a)', both cases. Before the fix, Your files held 'ada' and '#3', and two prs-other groups were shown.",
+   "how": "RepositoryFiles (SummaryTab.tsx) no longer renders kind 'other' rows. It hands them up through onOtherRows. SummaryTab lists them after the block in a new OtherPullRequests section. A pull request whose URL a block line carries (with Open on GitHub) is shown in the block only. Any other one goes under its own heading, \"ada's pull requests\", outside 'Your files': the row reads '\"title\" \u00b7 pull request #N', with Open on GitHub and the daemon's sentence, and has no button. The block's read moved into useOnGitHub, which both parts share. GET /projects/:id/pull-requests still returns its 'other' rows unchanged. The fake daemon needed no route change: it already serves state.pullRequests and state.onGitHub as given.",
+   "check_in_the_app": "Bench (done, after): fixup-w8-feed-tail steps/01-bob-overview.png. Ada's marked pull request #4, made with her own token (she writes no status comment), sits under the heading \"ada's pull requests\" below Your files, with the line \"ada's Forerunner opened #4; ada merges it.\". Your files shows only Bob's #1 (docs) and #3. For the before state, see /tmp/frbench/review-w8-feed-tail-evidence/steps/03-03-bob-overview-after-session.png. Live (F-W8-2): Ada's pull request on forerunner-sandbox appears once on Bob's Overview. It is in the On GitHub block when her comment lists it, and under \"ada's pull requests\" otherwise. It is never under Your files."
+  },
+  {
+   "problem": "W8d-left-10 rest (blocking) and the W8d-left-4 siblings. GET /inbox's new Try again sentence had no real-daemon case, no fake daemon card and no UI case. After Try again, the answered line said 'it runs at your next Start' although that Start only pushes the kept work. 'its folder' was jargon. A push refused a second time (cost 0) filed the card without kept_branch.",
+   "u_ids": [
+    "W8d-left-10",
+    "W8d-left-4"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts and apps/ui/test/inbox.test.tsx 'w8-feed-tail, wave 8: the access hold's Try again': the kept explain and the Done line failed.",
+   "how": "The kept form now reads: 'Tries again once you can push to team/shared on GitHub; your next Start pushes the work already done, or does it again if this computer no longer has it.' cannotRunOutcome follows the card's cause: 'Trying \"X\" again: your next Start pushes the work already done.' TaskExecutionResult gains workKept. pr-executor sets it on both holds, and the runner passes keptBranch when workKept is set, no longer only when the run had a cost. The fake daemon gains accessHoldCard, which the daemon's own requestWords puts into words. The other causes keep their words; continuity-cannot-run.test.ts passes unchanged.",
+   "check_in_the_app": "Bench http, two homes (W8-journey-5 or F-W8-2): lower Bob to read while his specialist works. The Inbox card's Try again line reads exactly the kept form above. Press Try again: the Done line reads 'Done: Trying \"\u2026\" again: your next Start pushes the work already done.' Give write back and press Start: one push, one pull request, and no new specialist call in model-calls.jsonl."
+  },
+  {
+   "problem": "W8d-left-8 (never cut): the docs pull request count in the header was lost at a restart. Home and the header said 1 where 2 waited until the Overview listed again. No real-daemon or UI case covered either header.",
+   "u_ids": [
+    "W8d-left-8"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts 'the header's docs count holds across a restart (W8d-left-8)': after the compose twice it read '1 pull request waits'. The same failure appears with the mutation that removes projectsRoot from compose. apps/ui/test/project.test.tsx 'w8-feed-tail, wave 8: the project header's counts and holds' docs-count case failed too, because the fake passed no docs count.",
+   "how": "ProjectPullRequests keeps the last listing's docs count in <projectsRoot>/<id>/docs-waiting.json (DOCS_WAITING_FILE). It writes only when the count changes, makes no GitHub read of its own, and reads the count back after a restart. compose.ts passes projectsRoot. The fake daemon passes its listing's docs count as docsWaiting. A UI case asserts the held-task header's exact text with Open Settings to /settings#other-settings.",
+   "check_in_the_app": "Bench (done): after a daemon restart (restart-daemon.mjs), GET /projects/:id and the Overview read 'Done: all 1 task. 2 pull requests wait for you to merge.' (steps/01-bob-overview.txt, walk3-1.json) before any new listing."
+  },
+  {
+   "problem": "W8d-left-9 (never cut): Next showed '\"X\": Ready' for a ready task that another Forerunner's fresh line holds, and the header counted it in 'Ready: 1 task waits for your Start'. Both invited a Start that skips the task.",
+   "u_ids": [
+    "W8d-left-9"
+   ],
+   "failing_test_before": "apps/ui/test/two-installs-feed-tail.test.ts 'W8d-left-9' fails when the board's read is left out of the wiring: Next read '\"\u2026\": Ready'. apps/ui/test/project.test.tsx 'a ready task held by another Forerunner (W8d-left-9)' (both cases) also failed before.",
+   "how": "New daemon/held-by-others.ts heldByOthers reads the status board's last good read with the runner's own rule: path hints, and matchAnnounced's 'all'; a Waiting for Merge line holds nothing. It makes no GitHub call. server.ts passes it to the project card (ProjectCardFacts.heldByOthers) and to the summary. overviewNext words a held task as '\"X\" waits while ada's Forerunner works on it.' (heldWords). The Ready line leaves held tasks out. When every ready task is held, the line reads 'Ready: 1 task waits while ada's Forerunner works on it' (with several logins: 'while other Forerunners work on them'), at most 80 characters, with no Continue. runner.ts is unchanged. The fake daemon gains state.heldByOthers.",
+   "check_in_the_app": "Bench, two homes: Ada's session holds a task on about.md (her Working on now line on GitHub). Bob adds the same ready task. His Overview's Next reads '\"Write the about page in about.md\" waits while ada's Forerunner works on it.' and his header reads 'Ready: 1 task waits while ada's Forerunner works on it', with no Continue. Live: the same on forerunner-sandbox."
+  },
+  {
+   "problem": "W8d-left-6d (never cut): two w8-status-read titles claimed more than they asserted. One was 'a read-only author's comment blocks nothing \u2026 no session starts'; the other was 'with GitHub back the read is fresh; nothing is written by the read'.",
+   "u_ids": [
+    "W8d-left-6d"
+   ],
+   "failing_test_before": "apps/ui/test/two-installs.test.ts 'injection and the writer filter' fails under a mutation: when status-board.ts's writer filter returns every parsed comment, Bob's news task is skipped.",
+   "how": "(a) carol, a read-only collaborator, posts a copy of Ada's comment whose Working on now line is Bob's news task. Bob's task still runs, his brief does not name carol, and no session starts beyond the one Bob started (ada's count stays the same). (b) Once GitHub is back and the daemon has started again, Bob's read is fresh: its time is after both the end of the cut and the read taken while GitHub was off. writesBy('bob') holds no write made by the read.",
+   "check_in_the_app": "Live (F-W8-2): a read-only collaborator comments on the status issue that they work on Bob's next task's file. Bob's next session still does that task, and no session starts from the comment."
+  },
+  {
+   "problem": "W8d-left-7 (never cut): the crash-restart case passed with announcedAt's persistence removed.",
+   "u_ids": [
+    "W8d-left-7"
+   ],
+   "failing_test_before": "packages/runtime/test/status-board.test.ts 'fixup-w8-feed-tail (W8d-left-7)'. With the store's load dropping announcedAt (status-board.ts `announcedAt: {}`), this case fails while the old W8c-left-25 case still passes.",
+   "how": "New case: after Ada's announcement and Bob's later one, Ada's comment is written again (another of her tasks starts), so its GitHub time is now later than Bob's. Then her daemon dies. After the restart, her stored announcedAt is the time compared, and her next claim keeps the work.",
+   "check_in_the_app": "No screen of its own. On the bench, kill Ada's daemon (restart-daemon.mjs --hard) between her task's claim and its first commit. On restart, her task still works and Bob's later claim of the same file stops."
+  },
+  {
+   "problem": "W8d-left-6a composed half (never cut): the two-home run beside Ada's waiting pull request.",
+   "u_ids": [
+    "W8d-left-6a"
+   ],
+   "failing_test_before": "apps/ui/test/two-installs-feed-tail.test.ts 'W8d-left-6a'. On base e156a1d the brief's and the block's words fail (the old 'leave it to them' rule and '; waits for Merge').",
+   "how": "Two composed homes through the UI's client. Ada's pull request on index.html waits for her Merge. Bob's task on index.html runs, with this exact line in his log: 'Heads-up: \"\u2026\" shares index.html with ada's Forerunner's pull request #N, which waits for Merge; it goes on.' The specialist's brief carries ANNOUNCED_BRIEF_RULE and the exact waiting line ('\u2026; waits for Merge; holds no files'). The plan-only block has the same line, and his plan keeps its work on index.html. Neither home writes to the other's pull requests.",
+   "check_in_the_app": "Live (F-W8-2): with Ada's pull request on index.html waiting for her Merge, Bob's task on index.html runs. In model-calls.jsonl, its brief has the new rule and the line, and the plan card keeps his index.html task."
+  },
+  {
+   "problem": "W8d-left-5 (never cut): no test showed that Ada's paused handoff reaches Bob's next brief.",
+   "u_ids": [
+    "W8d-left-5"
+   ],
+   "failing_test_before": "New case; there was no case before. apps/ui/test/two-installs-feed-tail.test.ts 'W8d-left-5'.",
+   "how": "Two homes, with 'Push unfinished work to GitHub' on and then off. Ada's 'Write the guide for members' pauses at its budget (FORERUNNER_BENCH_LONG). Inside UNTRUSTED_CONTENT, Bob's next specialist brief has this exact line: '- ada's Forerunner: \"Write the guide for members\" (no files named; paused); done: \"members.md has 8 parts.\"; left: [\"write the rest of members.md\",\"check members.md against the criteria\"]'. His session does his own task and leaves hers alone. Neither home writes to the other's work.",
+   "check_in_the_app": "W8-journey-5 step 11 (bob-leaves-paused): Ada's task pauses at its budget with Push unfinished work on. Bob's next session leaves her task alone, and its brief (model-calls.jsonl) quotes her done and left inside the data markers."
+  },
+  {
+   "problem": "W8d-left-6c (never cut): merged_at dating was tested on a single StatusBoard only.",
+   "u_ids": [
+    "W8d-left-6c"
+   ],
+   "failing_test_before": "New two-home case (apps/ui/test/two-installs-feed-tail.test.ts 'W8d-left-6c'). The single-board case exists in github-feed.test.ts.",
+   "how": "Ada's merged pull request is named once in Bob's next brief. Its body is then edited on GitHub after his session: its updated time moves and its merge time stays. It is named in no later brief of his, also after a compose twice, and his mergedMark equals the merge time.",
+   "check_in_the_app": "Live (F-W8-2): comment on or edit Ada's merged pull request on github.com after Bob's session. Bob's next session brief has no 'Merged on GitHub since your last session' line for it."
+  }
+ ],
+ "not_done": [
+  {
+   "problem": "W8d-left-6b (never cut): a two-home case where Bob's task reaches the stand-in's usage limit under 'wait'. Ada's block should show his Waiting for Claude line and no Working on now line, and after his Cancel the line should be gone from his comment and from her block.",
+   "why": "composeTwo's stand-in is the bare role player (two-installs.ts standIn \u2192 createRolePlayer). It has no credential or usage-limit path: FORERUNNER_BENCH_API_* limits exist only on the bench-api routed provider over the Messages API stand-in (testenv/src/bench/index.ts benchApiFetch), and the role player has no limit knob. Building it means composing each home with the routed provider over benchApiFetch, plus a 'wait' policy. That is a harness change I did not have room for after the other ten items. The single-board case (github-feed.test.ts) still stands. Next step: an appended composeTwo option `credential: 'bench-api'` that composes each home's provider as `fr daemon --provider bench-api` does, then the case as the spec says."
+  },
+  {
+   "problem": "W8d-left-5's second half as the spec words it: 'with the setting off his brief names the paused line without a handoff; it fails with the option removed from runner.ts'.",
+   "why": "I judge this half of the spec wrong. Ada's status comment's Paused line carries done and left whatever the push setting (status-board-words.ts pausedLineText). So Bob's brief has the handoff with the setting off too: the test run printed the same line for both settings. With the stand-in's two-item handoff, the work-in-progress notes read at session start (runner.ts readBoard(project, {wip: true})) say exactly what the comment says. Removing {wip: true} therefore leaves this brief unchanged. The case asserts what is true, for both settings. Showing that the wip read is needed would take a handoff longer than the comment keeps (more than 3 left items, or done over 140 characters)."
+  },
+  {
+   "problem": "W8d-left-6c: 'Bob's chat recall dates the merge by merged_at across a compose twice'.",
+   "why": "Built: the brief half and the mergedMark across a restart. Not built: a chat turn's recall assertion."
+  },
+  {
+   "problem": "W8d-left-11, -12 (above the cut line) and W8d-left-16, -21 (below it).",
+   "why": "Not started. The never-cut blocking items came first."
+  },
+  {
+   "problem": "Bench: the refused-push Inbox card and the merge outside a session on the stand-in.",
+   "why": "My walk covered Bob's Overview (the other Forerunner's own heading, Your files, the header after a daemon restart) and Home. The reviewer's bench already walked the card and the merge at eac7463. They are now covered by the real-daemon and UI cases with exact text. Before screenshots are the reviewer's: /tmp/frbench/review-w8-feed-tail-evidence/steps/."
+  }
+ ],
+ "validation": [
+  {
+   "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check",
+   "result": "pass (exit 0): 577 test files, 6493 passed, 7 skipped. Lint, lint:paths, typecheck, docs:check, docs:links and secrets:scan pass. Two earlier runs failed on format and import order, then on lint:paths (node:path in pull-requests.ts); both were fixed in f6e9750 and 59808be."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "pass: 5 files, 30 tests passed; 7 files skipped (no Postgres)"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "pass: 13 files, 25 passed, 1 skipped"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+   "result": "PASS: 102 cases (72 hostile, 30 controls), 102 passed, 0 failed"
+  },
+  {
+   "command": "cd apps/ui && pnpm vitest run --config vitest.config.ts",
+   "result": "pass: 112 files, 1680 tests"
+  },
+  {
+   "command": "cd apps/ui && npx playwright test --config playwright.local.config.ts",
+   "result": "pass: 40 passed (SummaryTab.tsx changed)"
+  },
+  {
+   "command": "Mutation checks",
+   "result": "Each mutation failed its new case as expected. Removing projectsRoot from compose fails W8d-left-8. A heldByOthersNow over no tasks fails W8d-left-9. A writer filter that returns every comment fails W8d-left-6d (a). Dropping announcedAt on load fails W8d-left-7, while the old W8c-left-25 case still passes. Every source file was restored after each check."
+  },
+  {
+   "command": "Bench fixup-w8-feed-tail (49440/3040, --provider bench, stand-in GitHub 49442, users bob, ada, org team)",
+   "result": "walked, then stopped with stop.mjs --clean. Screenshots: /tmp/frbench/fixup-w8-feed-tail/steps/01-bob-overview.png (\"ada's pull requests\" outside Your files; header after a daemon restart 'Done: all 1 task. 2 pull requests wait for you to merge.') and 02-bob-home.png. Logs: walk3-1.json."
+  },
+  {
+   "command": "cargo checks",
+   "result": "not run: the desktop shell was not touched"
+  }
+ ],
+ "screenshots": {
+  "before": [
+   "/tmp/frbench/review-w8-feed-tail-evidence/steps/03-03-bob-overview-after-session.png",
+   "/tmp/frbench/review-w8-feed-tail-evidence/steps/06-06-home-after-restart.png",
+   "/tmp/frbench/review-w8-feed-tail-evidence/steps/08-08-bob-inbox-after-try-again.png"
+  ],
+  "after": [
+   "/tmp/frbench/fixup-w8-feed-tail/steps/01-bob-overview.png",
+   "/tmp/frbench/fixup-w8-feed-tail/steps/02-bob-home.png"
+  ]
+ },
+ "new_problems": [
+  "Announce race, both keep the work (status-board.ts announceFirst). Sequence: Ada announces a file, Bob announces the same file, and Ada's comment is rewritten (another of her tasks starts) before Bob's read of her line. Bob then sees her line at her comment's later GitHub time and keeps the work, while Ada keeps it by her stored announcedAt. Both work on the same file. Evidence: in the W8d-left-7 case, Bob's held announceFirst returned null. The case no longer asserts Bob's outcome (see the comment in status-board.test.ts). GitHub's comment time does not carry the announcement time, so a fix needs a decision.",
+  "The http stand-in (FakeGitHost) refuses POST /pulls with 422 when the head equals the base. On the bench, a marked pull request needs a commit first: PUT /repos/:o/:r/contents/:path with the branch. The walk script /tmp/frbench/fixup-w8-feed-tail/walk2.mjs does this.",
+  "After restart-daemon.mjs, a page opened without the shell's injection (window.__FORERUNNER__) reads 'Forerunner's background service refused this window's key'. Bench scripts must inject the token as recorder.cjs injection() does. ?token= is not enough."
+ ],
+ "notes_for_other_areas": [
+  "Words changed: (1) Could-not-run card, access hold with kept work. Old: 'Tries again once you can push to team/shared on GitHub; your next Start pushes the work already done (it runs again only if its folder is gone).' New: 'Tries again once you can push to team/shared on GitHub; your next Start pushes the work already done, or does it again if this computer no longer has it.' (2) Its answered line. Old: 'Trying \"X\" again: it runs at your next Start.' New: 'Trying \"X\" again: your next Start pushes the work already done.' For a joined or started session: '...: <start words>; it pushes the work already done.' (3) Next, for a ready task another Forerunner's fresh line holds. Old: '\"X\": Ready'. New: '\"X\" waits while ada's Forerunner works on it.' (4) Ready line when every ready task is held: 'Ready: 1 task waits while ada's Forerunner works on it' / 'Ready: 2 tasks wait while ada's Forerunner works on them' / '... while other Forerunners work on them' (no Continue). Otherwise held tasks are not counted in 'Ready: N ... for your Start'. (5) Overview: the other Forerunners' rows the block does not list are under \"ada's pull requests\" (prs-other / pr-other) outside Your files. The old heading was 'Waiting for ada to merge', inside Your files.",
+  "w8-start-money: the Start dialog's own count of held tasks is yours. daemon/held-by-others.ts heldByOthers(tasks, announced, nowMs) gives task id \u2192 login with the runner's rule, from statusBoard.read(id).lastRead (no GitHub call). server.ts's heldByOthersNow wires it. Reuse it so the dialog and the Ready line agree.",
+  "New APIs: TaskExecutionResult.workKept (runtime runner.ts; pr-executor sets it on both access holds). ProjectPullRequestsDeps.projectsRoot and DOCS_WAITING_FILE ('docs-waiting.json'). ProjectCardFacts.heldByOthers. projectSummary facts.heldByOthers. overviewNext items gain heldBy. project-status.ts heldWords(title, login) and input heldByOthers. The fake daemon gains accessHoldCard(...) (export), state.heldByOthers, and docsWaiting from its listing.",
+  "UI: SummaryTab's useOnGitHub(projectId, project) is the one read of GET /projects/:id/github on the Overview, shared by the block and OtherPullRequests. RepositoryFiles takes onOtherRows. A later change to the block's lines or the 'other' rows should keep 'one place per pull request': rows are matched to block lines by url.",
+  "W8-journey-5: GET /projects/:id/pull-requests' 'other' rows are unchanged, so own-prs-only and bob-lists-ada-info still read them. A journey check that read the DOM's 'Waiting for ada to merge' under Your files must now read \"ada's pull requests\" or the On GitHub block. No known mark was removed.",
+  "Suggested CHANGELOG line: 'Another person's pull requests are listed once, outside Your files; the header's count of pull requests waiting for you survives a restart; a task the other person's Forerunner works on reads that it waits instead of Ready; Try again after lost push access says the work already done is pushed.'",
+  "Live checks for the session lead (F-W8-2): Ada's pull request appears once on Bob's Overview (in the block when her comment names it, otherwise under \"ada's pull requests\"). Bob's header after quitting and reopening the app still counts the docs pull request. A task on a file Ada works on now reads 'waits while ada's Forerunner works on it.' The access-hold card's Try again and Done lines read the new words."
+ ],
+ "tests_changed_for_design": [
+  {
+   "test": "apps/ui/test/two-installs-feed-tail.test.ts 'http: Bob's access is lowered to read after the model's work ...' (the fixer's)",
+   "why": "The card's kept-work Try again sentence was reworded: the old one ended '(it runs again only if its folder is gone)'. The assertion was updated to the new exact text; it still asserts both the GitHub fix and the pushed kept work."
+  },
+  {
+   "test": "apps/ui/test/two-installs.test.ts 'memory: injection and the writer filter ...' and 'memory: W8-read-5: GitHub unreadable for Bob ...'",
+   "why": "W8d-left-6d: the titles over-claimed. Assertions were added (a read-only author's comment, session counts, a fresh read after the cut, no writes by the read). None was removed or weakened."
+  }
+ ]
+}

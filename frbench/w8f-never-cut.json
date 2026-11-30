@@ -1,0 +1,38 @@
+{
+ "why": "Never-cut items still open after a W8e area finishes its fixup; a dedicated W8f pass builds them after W8e, before F. Pruned after each fixup.",
+ "items": [
+  {
+   "area": "w8-feed-tail",
+   "stage": "after fixup",
+   "problem": "W8d-left-6b (never cut): a two-home case where Bob's task reaches the stand-in's usage limit under 'wait'. Ada's block should show his Waiting for Claude line and no Working on now line, and after his Cancel the line should be gone from his comment and from her block.",
+   "why": "composeTwo's stand-in is the bare role player (two-installs.ts standIn → createRolePlayer). It has no credential or usage-limit path: FORERUNNER_BENCH_API_* limits exist only on the bench-api routed provider over the Messages API stand-in (testenv/src/bench/index.ts benchApiFetch), and the role player has no limit knob. Building it means composing each home with the routed provider over benchApiFetch, plus a 'wait' policy. That is a harness change I did not have room for after the other ten items. The single-board case (github-feed.test.ts) still stands. Next step: an appended composeTwo option `credential: 'bench-api'` that composes each home's provider as `fr daemon --provider bench-api` does, then the case as the spec says."
+  },
+  {
+   "area": "w8-feed-tail",
+   "stage": "after fixup",
+   "problem": "W8d-left-5's second half as the spec words it: 'with the setting off his brief names the paused line without a handoff; it fails with the option removed from runner.ts'. (part of a never-cut item)",
+   "why": "I judge this half of the spec wrong. Ada's status comment's Paused line carries done and left whatever the push setting (status-board-words.ts pausedLineText). So Bob's brief has the handoff with the setting off too: the test run printed the same line for both settings. With the stand-in's two-item handoff, the work-in-progress notes read at session start (runner.ts readBoard(project, {wip: true})) say exactly what the comment says. Removing {wip: true} therefore leaves this brief unchanged. The case asserts what is true, for both settings. Showing that the wip read is needed would take a handoff longer than the comment keeps (more than 3 left items, or done over 140 characters).",
+   "note": "session lead decides: the fixer judged -5 second half as worded wrong"
+  },
+  {
+   "area": "w8-feed-tail",
+   "stage": "after fixup",
+   "problem": "W8d-left-6c: 'Bob's chat recall dates the merge by merged_at across a compose twice'. (part of a never-cut item)",
+   "why": "Built: the brief half and the mergedMark across a restart. Not built: a chat turn's recall assertion.",
+   "note": "never-cut -6c chat-recall half"
+  },
+  {
+   "area": "w8-start-money",
+   "stage": "after fixup",
+   "problem": "Money: a POST /sessions or plain phone start that names no budget is not refused above the month's cap (review non-blocking 1).",
+   "why": "Fixer: a design decision documented in ADR 0118 (the month's cap at the model calls pauses that work; budget-pause.test.ts relies on it). Every other start path names or measures a budget.",
+   "note": "session lead decides: keep ADR 0118 or refuse at start"
+  },
+  {
+   "area": "w8-start-money",
+   "stage": "after fixup",
+   "problem": "Money: the credential wake's takeReady path: a kept start whose budget is above what is left of the month's cap may not be taken at its reset, so the project keeps saying 'A session of X starts at 15:00.' after 15:00 (no money spent; wrong words).",
+   "why": "The onGrant path now drops it; the wake's own probe path was not changed in the fixup (fixup new_problems 3)."
+  }
+ ]
+}
