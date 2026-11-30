@@ -34346,3 +34346,84 @@ describe("w8f-start-money, wave 8: the month's cap before every start (W8e-left-
     }
   }, 90_000);
 });
+
+/**
+ * w8f-start-money, wave 8 (W8e-left-94): GET /projects/:id/start-check and POST /sessions read
+ * the ready tasks another Forerunner's fresh line holds from the status board's last read (no
+ * GitHub call): not counted or priced; with nothing else to run, the held sentence and no Start.
+ */
+describe("w8f-start-money, wave 8: the start check leaves out what another Forerunner works on (W8e-left-94)", () => {
+  it("GET /projects/:id/start-check prices only the free task, and names a held only task with no Start; POST /sessions refuses in the same sentence", async () => {
+    const { rt, client } = await composeWithRolePlayer(
+      {},
+      { gitHost: new MemoryGitHost(), startServices: false },
+    );
+    try {
+      const held = "Write the about page in about.md";
+      const free = "Write the contact page in contact.md";
+      const now = rt.clock.now();
+      const at = (m: number) => new Date(now - m * 60_000).toISOString();
+      const made = async (name: string, titles: string[]) => {
+        const project = await client.createProject({ name, goal: "Team pages" });
+        for (const title of titles)
+          await client.createTask(project.id, {
+            title,
+            outcome: `${title} is done`,
+            acceptanceCriteria: [],
+            riskTier: 0,
+            priority: "medium",
+            status: "ready",
+            budgetUsdMicro: 0,
+          });
+        // ada's Forerunner announced it works on about.md (the board's last read, as GitHub
+        // gave it two minutes ago).
+        const announced = [
+          {
+            login: "ada",
+            kind: "working" as const,
+            title: held,
+            files: ["about.md"],
+            seenAt: at(2),
+            // A Working on now line holds its files until its time runs out (half an hour on).
+            until: at(-30),
+            flagged: false,
+          },
+        ];
+        const record = join(rt.dirs.data, "projects", project.id, "status-issue.json");
+        mkdirSync(join(record, ".."), { recursive: true });
+        writeFileSync(
+          record,
+          JSON.stringify({ lastRead: { at: at(1), issue: 1, writers: [], announced, merged: [] } }),
+        );
+        return project;
+      };
+      const both = await made("Team pages", [held, free]);
+      const mixed = await client.startCheck(both.id);
+      expect(mixed.ready).toBe(1);
+      expect(mixed.runnable.map((t) => t.title)).toEqual([free]);
+      expect(mixed.blocked).toBeNull();
+      const onlyHeld = await made("About page", [held]);
+      const said = `"${held}" waits while ada's Forerunner works on it.`;
+      const only = await client.startCheck(onlyHeld.id);
+      expect(only.ready).toBe(0);
+      expect(only.runnable).toEqual([]);
+      expect(only.blocked).toEqual({
+        kind: "nothing_runnable",
+        sentence: said,
+        action: null,
+        holds: "others",
+      });
+      const refused = await client
+        .startSession({ agentId: rt.agent.id, projectId: onlyHeld.id, trigger: "manual" })
+        .then(
+          () => null,
+          (e: unknown) => (e instanceof ApiError ? e.message : String(e)),
+        );
+      expect(refused).toBe(said);
+      expect(await client.sessions({ projectId: onlyHeld.id })).toEqual([]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  });
+});

@@ -453,6 +453,7 @@ import type { RunningView, SpeakStartedView, StartCheckView } from "./api-types.
 import { conversationSessionId } from "./conversation-session.ts";
 import { createProjectRecord, scaffoldProjectDocs } from "./create-project.ts";
 import { GitHubFeed } from "./github-feed.ts";
+import { heldByOthersWhy } from "./held-by-others.ts";
 import { PLACEHOLDER_HUMAN_NAME } from "./human-name.ts";
 import {
   bindInstallHuman,
@@ -4209,6 +4210,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         reviewCallUsdMicro: (task, specialist) => critic.reviewCallUsdMicro(task, specialist),
         // W8c-left-1: the brief's GitHub sections, as the runner prices them.
         githubTokens: (id) => githubTokensNow(id),
+        // w8f-start-money (W8e-left-94): the ready tasks another Forerunner's work holds, from
+        // the status board's last read (no GitHub call), as Next and the runner read them.
+        heldByOthers: (id, tasks) =>
+          heldByOthersWhy(tasks, statusBoard.read(id).lastRead?.announced ?? [], clock.now()),
       },
       project.id,
       cap,

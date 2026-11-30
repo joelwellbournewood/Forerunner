@@ -212,7 +212,7 @@ import {
 } from "@forerunner/runtime/daemon/project-status";
 import { requestWords, resetDay } from "@forerunner/runtime/daemon/request-words";
 import { runText, startOfferOf, stopChoices } from "@forerunner/runtime/daemon/run-words";
-import { monthPauseSentence } from "@forerunner/runtime/daemon/start-gate";
+import { heldByOthersSentence, monthPauseSentence } from "@forerunner/runtime/daemon/start-words";
 import {
   quoted,
   TAKE_OUT_NOTICE_PREFIX,
@@ -3850,6 +3850,44 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         held: fakeHeld(state.tasks, state.requests, state.taskMeta.pausedByPerson, id),
       },
     );
+    // w8f-start-money (W8e-left-94), as the daemon's one start check: a ready task another
+    // Forerunner's work holds (state.heldByOthers, with why in state.heldWhy) is not counted, run
+    // or priced; when nothing else runs, the blocker names it as Next does, with no Start.
+    const heldNow = state.heldByOthers?.[id] ?? {};
+    if (Object.keys(heldNow).length > 0) {
+      const isHeld = (t: { taskId: string }) => t.taskId in heldNow;
+      const held = view.runnable.filter(isHeld).map((t) => {
+        const why = state.heldWhy?.[id]?.[t.taskId];
+        return {
+          taskId: t.taskId,
+          title: t.title,
+          login: heldNow[t.taskId] ?? why?.login ?? "",
+          why: why?.why ?? ("working" as const),
+          ...(why?.number !== undefined ? { number: why.number } : {}),
+        };
+      });
+      const readyHeld = state.tasks.filter(
+        (t) => t.projectId === id && t.status === "ready" && t.id in heldNow,
+      ).length;
+      view.runnable = view.runnable.filter((t) => !isHeld(t));
+      view.later = view.later.filter((t) => !isHeld(t));
+      view.ready = Math.max(0, view.ready - readyHeld);
+      const generic =
+        view.blocked?.sentence === "Nothing can run: no task is ready." ||
+        view.blocked?.sentence === "Nothing can run: every ready task waits on another one.";
+      if (
+        held.length > 0 &&
+        view.runnable.length === 0 &&
+        !view.oversized &&
+        (view.blocked === null || generic)
+      )
+        view.blocked = {
+          kind: "nothing_runnable",
+          sentence: heldByOthersSentence(held),
+          action: null,
+          holds: "others",
+        };
+    }
     // w8f-start-money (W8e-left-8), as the daemon: asked without a budget, a start runs with the
     // project's and the month's cap pauses its work when that is above what is left.
     view.monthLeft = money(monthLeftUsd);

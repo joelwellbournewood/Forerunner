@@ -40,6 +40,9 @@ import type { ProjectRow, StateStore } from "@forerunner/state";
 import type { StartCheck } from "../session/start-check.ts";
 import type { StartCheckView } from "./api-types.ts";
 import { busyHere, heldFacts, startBlocked as startBlockedReason } from "./start-blocked.ts";
+import { monthPauseSentence } from "./start-words.ts";
+
+export { monthPauseSentence } from "./start-words.ts";
 
 /** The details' `reason` of a start refused because nothing would run (the UI reads it). */
 export const START_REFUSED = "start_refused";
@@ -69,15 +72,6 @@ export interface GatePassed {
    * (`monthPauseSentence`). Null for a start that names a budget (step 6 refuses it instead).
    */
   monthPause: string | null;
-}
-
-/**
- * w8f-start-money (W8e-left-8, decision (b)): what a start that names no budget is told before
- * it starts, when its project's session budget is above what is left of the month's cap (exact
- * text; the left part as `formatChf` writes it).
- */
-export function monthPauseSentence(leftChf: string): string {
-  return `This month's cap has ${leftChf} left: the work pauses there until you raise the cap or the month ends.`;
 }
 
 export interface StartGateDeps {

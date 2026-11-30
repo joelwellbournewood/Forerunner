@@ -1334,3 +1334,58 @@ describe("w8f-feed-nc, wave 8: a ready task that waits for another Forerunner's 
       ).toEqual([line(title.length > 60 ? `${title.slice(0, 59)}…` : title)]);
     });
 });
+
+/**
+ * w8f-start-money, wave 8 (W8e-left-94): the Start dialog counts and prices only the work this
+ * Forerunner can run. A ready task another Forerunner's fresh line holds (the fake daemon's
+ * `heldByOthers`, as the daemon's one start check reads the board's last read) is not counted or
+ * priced; when nothing else runs, the dialog names it as Next does and Start stays off. Before:
+ * the dialog counted it, priced it and offered a Start whose session skipped it.
+ */
+describe("w8f-start-money, wave 8: the Start dialog and another Forerunner's work (W8e-left-94)", () => {
+  const setUp = (held: Record<string, string>, ready: string[]) => {
+    const harness = createHarness();
+    harness.daemon.state.requests = harness.daemon.state.requests.filter(
+      (r) => r.projectId !== "proj_atlas",
+    );
+    harness.daemon.state.sessions = harness.daemon.state.sessions.filter(
+      (x) => x.projectId !== "proj_atlas" || !["planned", "running", "paused"].includes(x.status),
+    );
+    for (const t of harness.daemon.state.tasks.filter((x) => x.projectId === "proj_atlas")) {
+      t.status = ready.includes(t.id) ? "ready" : "done";
+      t.dependsOn = [];
+    }
+    harness.daemon.state.heldByOthers = { proj_atlas: held };
+    return harness;
+  };
+  const titleOf = (h: Harness, id: string) =>
+    h.daemon.state.tasks.find((t) => t.id === id)?.title ?? "";
+  const openStart = async (harness: Harness) => {
+    const user = userEvent.setup();
+    renderApp("/projects/proj_atlas", harness);
+    await screen.findByTestId("summary");
+    await user.click(screen.getByTestId("start-session"));
+    return screen.findByTestId("start-session-dialog");
+  };
+
+  it("every ready task held: the dialog says '\"X\" waits while ada's Forerunner works on it.', Start is off, and no 'Give your agent work first'", async () => {
+    const harness = setUp({ task_3: "ada" }, ["task_3"]);
+    const dialog = await openStart(harness);
+    const box = await within(dialog).findByTestId("start-session-cannot-run");
+    expect(within(box).getByTestId("start-session-blocked").textContent).toBe(
+      `"${titleOf(harness, "task_3")}" waits while ada's Forerunner works on it.`,
+    );
+    expect(within(box).queryByTestId("start-session-unblock")).toBeNull();
+    expect(dialog).not.toHaveTextContent("Give your agent work first");
+    expect(within(dialog).getByTestId("confirm-start-session")).toBeDisabled();
+  });
+
+  it("one of two ready tasks held: the dialog runs and prices the free one only", async () => {
+    const harness = setUp({ task_3: "ada" }, ["task_3", "task_1"]);
+    const dialog = await openStart(harness);
+    await waitFor(() => expect(dialog).toHaveTextContent(titleOf(harness, "task_1")));
+    expect(dialog).not.toHaveTextContent(titleOf(harness, "task_3"));
+    expect(within(dialog).queryByTestId("start-session-cannot-run")).toBeNull();
+    expect(within(dialog).getByTestId("confirm-start-session")).toBeEnabled();
+  });
+});

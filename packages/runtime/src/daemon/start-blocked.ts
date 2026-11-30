@@ -4,6 +4,7 @@ import type { StartCheck } from "../session/start-check.ts";
 import type { StartCheckView } from "./api-types.ts";
 import { type HeldTask, heldBlocker, outerLimitHold } from "./held-words.ts";
 import { resetDay } from "./request-words.ts";
+import { heldByOthersSentence } from "./start-words.ts";
 import { isPausedByPerson } from "./task-words.ts";
 
 export type { HeldTask } from "./held-words.ts";
@@ -249,6 +250,15 @@ function firstBlocker(r: StartCheck, f: StartBlockedFacts): StartCheckView["bloc
       null,
       tasksTab,
     );
+  // w8f-start-money (W8e-left-94): every task that could run is held by another Forerunner's
+  // work (a session would skip each before its claim): named as Next names it, with no Start.
+  if (r.heldByOthers?.length)
+    return {
+      kind: "nothing_runnable",
+      sentence: heldByOthersSentence(r.heldByOthers),
+      action: null,
+      holds: "others",
+    };
   // D4 (d1109-oversize-start): a task larger than the work budget is no blocker any more: the
   // session takes it with the whole work budget (`runsWork`), and the Start check's `oversized`
   // warns. Before: "Nothing can run within this budget: "X" needs about CHF 6.00." with Start

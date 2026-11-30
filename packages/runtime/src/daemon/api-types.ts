@@ -2230,8 +2230,10 @@ export const StartCheckView = z.object({
        * fixup-l4-starts-carried: a task of the project's own work holds it (its card asks, a
        * limit only Settings changes, or a pause): the work exists, so the dialog says no "Give
        * your agent work first" beside the sentence. Absent for any other blocker.
+       * w8f-start-money (W8e-left-94): `others`, every task that could run is held by another
+       * Forerunner's work (its fresh line, or its pull request that waits for Merge).
        */
-      holds: z.enum(["answer", "limit", "paused"]).optional(),
+      holds: z.enum(["answer", "limit", "paused", "others"]).optional(),
     })
     .nullable()
     .default(null),
