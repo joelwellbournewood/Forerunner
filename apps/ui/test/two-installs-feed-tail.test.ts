@@ -998,15 +998,19 @@ describe("w8f-feed-nc, wave 8: a task that needs the other's unmerged files wait
       await bob.restart();
       await bob.rt.statusBoard.readBoard(await bob.rt.store.project.mustGet(made.id));
       expect((await bob.client.projectSummary(made.id)).next).toEqual([said]);
-      // The second Start runs nothing for it and says why (fixup: no longer a hidden refusal).
-      const second = await startAndWait(bob, made.id, statuses);
-      const secondLines = (await bob.client.sessionEvents(second))
-        .filter((e) => e.audience === "person")
-        .map((e) => e.text);
-      expect(
-        secondLines.filter((l) => l === said),
-        secondLines.join("\n"),
-      ).toHaveLength(1);
+      // w8f-start-money (W8e-left-94): the one start check leaves the held task out of what a
+      // Start can run, so the second Start is refused before any session, in the same sentence
+      // (before: a session started, ran nothing for it and said why in its log).
+      const sessionsBefore = (await bob.client.sessions({ projectId: made.id })).length;
+      const refused = await bob.client
+        .startSession({ agentId: (await principalOf(bob.client)).id, projectId: made.id })
+        .then(
+          () => null,
+          (e: unknown) => e,
+        );
+      expect(refused, await statuses()).toBeInstanceOf(ApiError);
+      expect((refused as ApiError).message).toBe(said);
+      expect((await bob.client.sessions({ projectId: made.id })).length).toBe(sessionsBefore);
       const after = (await bob.rt.store.run.list({ task_id: task.id } as never)).filter(
         (r) => r.specialist === "coder",
       );
