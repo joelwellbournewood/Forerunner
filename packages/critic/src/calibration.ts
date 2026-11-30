@@ -254,7 +254,13 @@ export async function calibrate(opts: CalibrateOptions): Promise<CalibrationRepo
   const ownRoot = opts.workRoot === undefined;
   const workRoot = opts.workRoot ?? mkdtempSync(join(os.tmpdir(), "fr-critic-cal-"));
   mkdirSync(workRoot, { recursive: true });
-  const ctx: ReviewContext = { ...opts.ctx, persist: false };
+  // w8-own-devices (W8b-left-31): the person's Stop reaches the review in flight too, not only
+  // the next eval task: before, a stopped monthly check ran its current critic call to its end.
+  const ctx: ReviewContext = {
+    ...opts.ctx,
+    persist: false,
+    ...(opts.signal ? { signal: opts.signal } : {}),
+  };
   const rows: CalibrationTaskRow[] = [];
   let costUsdMicro = 0;
   let reviews = 0;
