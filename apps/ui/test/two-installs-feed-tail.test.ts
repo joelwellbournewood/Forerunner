@@ -1,6 +1,8 @@
 // @vitest-environment node
 
+import type { ModelRequest } from "@forerunner/runtime/provider/types";
 import { describe, expect, it } from "vitest";
+import { GitHubHost } from "../../../packages/capabilities/src/githost/github.ts";
 import { forerunnerMarker } from "../../../packages/capabilities/src/githost/pr-executor.ts";
 import { ANNOUNCED_BRIEF_RULE } from "../../../packages/runtime/src/loop/status-read.ts";
 import { settleSessions } from "../../../packages/runtime/test/helpers.ts";
@@ -640,6 +642,175 @@ describe("w8-feed-tail, wave 8: merged pull requests are dated by when they merg
     } finally {
       await settleSessions(ada.rt);
       await settleSessions(bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * w8f-feed-nc, wave 8 (W8f, appended): what the other person's Forerunner does reaches you as it
+ * is and never costs you twice.
+ */
+describe("w8f-feed-nc, wave 8: a kept push is brought up to date and never paid again (W8e-left-4)", () => {
+  const title = "Write the about page in about.md";
+
+  /**
+   * Bob's critic sends his task back once; while the rework's first model call is held, a
+   * commit reaches main (the rework is rebased onto it, so its push replaces the open pull
+   * request's branch) and Bob's access is lowered to read: the rework's push is refused and its
+   * work kept. Returns what the case reads afterwards.
+   */
+  async function refusedRework(two: TwoHomes) {
+    const { bob } = two;
+    const host = two.http as FakeGitHost;
+    const made = await teamSite(two);
+    const task = await bob.client.createTask(made.id, {
+      title,
+      outcome: `${title} is done`,
+      riskTier: 1,
+      specialist: "coder",
+    });
+    const statuses = async () =>
+      (await bob.client.tasks(made.id)).map((t) => `${t.title}=${t.status}`).join(", ");
+    const isSpecialist = (r: ModelRequest) =>
+      detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(title);
+    const specialistCalls = () => bob.modelCalls.filter(isSpecialist).length;
+    let reviewed = false;
+    const held = bob.holdModelCalls((r) => {
+      if (detectRole(r).role === "critic") reviewed = true;
+      return reviewed && isSpecialist(r);
+    });
+    const agent = await principalOf(bob.client);
+    const started = await bob.client.startSession({ agentId: agent.id, projectId: made.id });
+    await held.waiting;
+    const firstPr = (await two.pullRequests()).filter((p) => p.authorLogin === "bob");
+    expect(firstPr.map((p) => p.title)).toEqual([title]);
+    await host.seedCommit(two.repo, { "NEWS.md": "# News\n" }, "The news page", "main");
+    host.removeMember("team", "bob");
+    host.setCollaboratorRole("team/shared", "bob", "read");
+    held.release();
+    await until(
+      "Bob's first session to end",
+      async () => (await bob.client.session(started.session?.id ?? "")).status !== "running",
+      statuses,
+    );
+    await settleSessions(bob.rt);
+    expect((await bob.rt.store.task.mustGet(task.id)).status, await statuses()).toBe("needs_human");
+    const callsBefore = specialistCalls();
+    expect(callsBefore).toBeGreaterThan(1);
+    const coderSpend = async () =>
+      (await bob.client.costs({ projectId: made.id })).bySpecialist.find((b) => b.key === "coder")
+        ?.cost.usdMicro ?? 0;
+    const spentBefore = await coderSpend();
+    expect(spentBefore).toBeGreaterThan(0);
+    const me = await bob.client.me();
+    const card = (await bob.client.inbox(me.id)).requests.find(
+      (r) => r.taskId === task.id && r.status === "open",
+    );
+    expect(card?.choices.map((c) => c.label)).toEqual(["Try again", "Cancel task"]);
+    /** Write back, Try again on the card, and the next Start (waited for until it ends). */
+    const tryAgain = async () => {
+      host.setCollaboratorRole("team/shared", "bob", "write");
+      const logAt = host.requests().length;
+      await bob.client.answerRequest(card?.id ?? "", {
+        version: card?.version ?? 0,
+        answer: "Try again",
+      });
+      await startAndWait(bob, made.id, statuses);
+      return host.requests().slice(logAt);
+    };
+    return {
+      host,
+      task,
+      me,
+      statuses,
+      specialistCalls,
+      callsBefore,
+      coderSpend,
+      spentBefore,
+      firstPr,
+      tryAgain,
+    };
+  }
+
+  it("http: Bob's critic sends his task back; while the rework runs, work reaches main and Bob's access is lowered, so the rework's push is refused; main moves again; with write back, Try again and Start bring the kept rework up to date and push it (one push, no new pull request, no specialist call after the refusal, the coder's spend in GET /costs unchanged)", async () => {
+    const two = await composeTwo({
+      host: "http",
+      bench: {
+        bob: { FORERUNNER_BENCH_CRITIC_REJECT: title, FORERUNNER_BENCH_CRITIC_REJECT_TIMES: "1" },
+      },
+    });
+    try {
+      const { bob } = two;
+      const r = await refusedRework(two);
+      // Main moves again before the access comes back.
+      await r.host.seedCommit(two.repo, { "EVENTS.md": "# Events\n" }, "The events page", "main");
+      const after = await r.tryAgain();
+      expect(
+        after.filter((q) => q.method === "POST" && q.path.endsWith("/git-receive-pack")),
+        await r.statuses(),
+      ).toHaveLength(1);
+      expect(
+        after.filter((q) => q.method === "POST" && q.path === "/repos/team/shared/pulls"),
+      ).toEqual([]);
+      const prs = (await two.pullRequests()).filter((p) => p.authorLogin === "bob");
+      expect(prs.map((p) => [p.number, p.title, p.state])).toEqual([
+        [r.firstPr[0]?.number, title, "open"],
+      ]);
+      // Its branch holds both commits that reached main and the rework: up to date with main.
+      const row = await bob.rt.store.task.mustGet(r.task.id);
+      const reader = new GitHubHost({
+        token: r.host.createToken({ owner: "ada", kind: "classic", scopes: ["repo"] }).token,
+        baseUrl: r.host.baseUrl,
+      });
+      for (const path of ["NEWS.md", "EVENTS.md", "about.md"])
+        expect(
+          await reader.getFile(two.repo, path, row.branch ?? ""),
+          `${path} on ${row.branch}`,
+        ).not.toBeNull();
+      // No specialist call after the refusal; the coder's spend is what the two runs cost.
+      expect(r.specialistCalls()).toBe(r.callsBefore);
+      expect(await r.coderSpend()).toBe(r.spentBefore);
+      expect(row.status, await r.statuses()).not.toBe("needs_human");
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+
+  it("http: when what reached main since conflicts with the kept rework, Try again and Start file the conflict card (no specialist call, the coder's spend unchanged), never a run that pays again", async () => {
+    const two = await composeTwo({
+      host: "http",
+      bench: {
+        bob: { FORERUNNER_BENCH_CRITIC_REJECT: title, FORERUNNER_BENCH_CRITIC_REJECT_TIMES: "1" },
+      },
+    });
+    try {
+      const { bob } = two;
+      const r = await refusedRework(two);
+      await r.host.seedCommit(
+        two.repo,
+        { "about.md": "# About\n\nWritten on main by someone else.\n" },
+        "Another about page",
+        "main",
+      );
+      await r.tryAgain();
+      expect(r.specialistCalls()).toBe(r.callsBefore);
+      expect(await r.coderSpend()).toBe(r.spentBefore);
+      expect((await bob.rt.store.task.mustGet(r.task.id)).status, await r.statuses()).toBe(
+        "needs_human",
+      );
+      const open = (await bob.client.inbox(r.me.id)).requests.filter(
+        (q) => q.taskId === r.task.id && q.status === "open",
+      );
+      expect(open.map((q) => q.title)).toEqual([`"${title}" conflicts with main`]);
+      expect(open[0]?.choices.map((c) => c.label)).toEqual(
+        expect.arrayContaining(["I resolved it"]),
+      );
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
       await two.close();
     }
   }, 300_000);
