@@ -978,3 +978,60 @@ describe("w8f-feed-nc, wave 8: a task that needs the other's unmerged files wait
     }
   }, 300_000);
 });
+
+describe("w8f-feed-nc, wave 8: once her work waits for Merge, Bob's Next no longer says she works on it (W8e-left-7)", () => {
+  it("memory: while Ada's session works on 'Add the contact page in contact.md' Bob's Next says it waits while she works on it; after her pull request opens (her Working on now line becomes Waiting for Merge) and Bob's next read, his Next and Ready line name her pull request instead, and never say she works on it", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { ada, bob } = two;
+    let release: (() => void) | null = null;
+    try {
+      const made = await teamSite(two);
+      const title = "Add the contact page in contact.md";
+      for (const home of [ada, bob])
+        await home.client.createTask(made.id, {
+          title,
+          outcome: `${title} is done`,
+          riskTier: 1,
+          specialist: "coder",
+        });
+      const held = ada.holdModelCalls(
+        (r) => detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(title),
+      );
+      release = () => held.release();
+      const agent = await principalOf(ada.client);
+      const started = await ada.client.startSession({ agentId: agent.id, projectId: made.id });
+      await held.waiting;
+      await ada.rt.statusBoard.settled();
+      const project = await bob.rt.store.project.mustGet(made.id);
+      await bob.rt.statusBoard.readBoard(project);
+      expect((await bob.client.projectSummary(made.id)).next).toEqual([
+        `"${title}" waits while ada's Forerunner works on it.`,
+      ]);
+      held.release();
+      await until(
+        "Ada's session to end",
+        async () => (await ada.client.session(started.session?.id ?? "")).status !== "running",
+        async () => "ada's session",
+      );
+      await settleSessions(ada.rt);
+      await ada.rt.statusBoard.settled();
+      const pr = (await two.pullRequests()).find(
+        (p) => p.authorLogin === "ada" && p.title === title,
+      );
+      if (!pr) throw new Error("no pull request of ada's");
+      await bob.rt.statusBoard.readBoard(project);
+      const next = (await bob.client.projectSummary(made.id)).next;
+      expect(next).toEqual([
+        `"${title}" waits for ada's pull request #${pr.number}, which does the same work.`,
+      ]);
+      expect(next.join(" ")).not.toContain("works on it");
+      const line = (await bob.client.project(made.id)).statusLine?.text ?? "";
+      expect(line).toBe(`Ready: 1 task waits for ada's pull request #${pr.number}`);
+    } finally {
+      release?.();
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
