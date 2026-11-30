@@ -35460,3 +35460,35 @@ describe("w8f-own-devices, wave 8: GET /health names the store compose opened (W
     }
   }, 60_000);
 });
+
+// w8f-own-devices, wave 8 (W8e-left-31): the refused daemon's /health put the refusal's sentence
+// into sandbox.reason too, so a screen that shows the sandbox's reason repeated it. The sentence
+// is said once, in `refused`.
+describe("w8f-own-devices, wave 8: the refused /health says its sentence once (W8e-left-31)", () => {
+  it("refused carries the sentence; sandbox.reason holds no copy of it", async () => {
+    const sentence =
+      "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together.";
+    const { app, token } = createRefusedDaemonApp({
+      dirs: { runtime: mkdtempSync(join(tmpdir(), "fr-ui-refused-health-")) },
+      appVersion: "0.0.0-ui-contract",
+      profile: "default",
+      stateUrl: "postgres://bob:secret@db.example:5432/forerunner",
+    });
+    const client = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    const health = await client.health();
+    expect(health.refused).toEqual({ code: "identity_foreign", sentence });
+    expect(health.sandbox.reason).toBe("Not checked.");
+    expect(JSON.stringify(health).split(sentence)).toHaveLength(2);
+    expect(health.stateUrl).toBe("postgres://[REDACTED]@db.example:5432/forerunner");
+  });
+});

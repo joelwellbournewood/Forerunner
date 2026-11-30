@@ -11229,3 +11229,5 @@ and composes again.
   (`opts.stateUrl`, FORERUNNER_STATE_URL, config.json's, the default file), redacted; before, config
   .json's or "sqlite". The fake daemon's `state.stateUrl` answers alike. Tests: real-daemon.test.ts
   (FORERUNNER_STATE_URL set, no config.json store) and own-devices-routes.test.ts.
+- `daemon/refused.ts` (W8e-left-31): the refused /health's `sandbox.reason` is "Not checked.", so
+  the sentence is said once, in `refused`.

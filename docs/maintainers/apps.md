@@ -3535,3 +3535,19 @@ waits for Claude (W8e-left-1)' and 'a merge outside a session clears your Waitin
 - The fake daemon's kept `POST /sessions` answer (a credential wait the test set as startable)
   carries `monthPause` as the daemon's kept form (`monthKeptSentence`) when the start names no
   budget and the `monthLeftUsdMicro` option is below the session budget.
+
+## Your data and devices stay yours (w8f-own-devices, 2026-11-30)
+
+- The refused screen (W8e-left-31, `shell/Shell.tsx`): with `health.refused` the header badge reads
+  "not connected to your data" (tone bad, never the green "connected"), and the header offers
+  nothing that only leads back to the sentence: no menu toggle, project picker, navigation, Talk,
+  palette button or Settings link, no palette or go-to keys, no stopped or no-key bar; the brand is
+  plain text. The refused daemon's /health says the sentence once (`refused`); its
+  `sandbox.reason` is "Not checked.". Tests: identity-refused.test.tsx and real-daemon.test.ts.
+- Settings, Your name on the person's other computer (W8e-left-25): the save is refused in the
+  daemon's sentence, shown in `your-name-error`; the name stays (settings-basics.test.tsx).
+- Session page Stop now on a session another of the person's devices runs (W8e-left-26): the
+  409 sentence is the page's error banner and the page still reads Working (session.test.tsx).
+- The fake daemon (apps/ui/test/fake-daemon.ts): `humanMadeElsewhere`, `runsElsewhere`,
+  `projectSettings` (the take-over record), `stateUrl`; POST /sessions' agent check first; 404
+  for an unknown project on the pull request routes (own-devices-routes.test.ts).

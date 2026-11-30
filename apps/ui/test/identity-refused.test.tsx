@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "../src/App.tsx";
 import { createClient, describeError } from "../src/api/client.ts";
@@ -29,5 +30,41 @@ describe("w8-own-devices, wave 8: the refused start in the app", () => {
     render(<App client={client} store={createStore(testConfig("tok"), memoryStorage())} />);
     expect(await screen.findByTestId("identity-refused")).toHaveTextContent(SENTENCE);
     expect(screen.queryByTestId("empty-state")).toBeNull();
+  });
+});
+
+/**
+ * w8f-own-devices, wave 8 (W8e-left-31): the refused screen still showed the green "connected"
+ * badge, the project picker, Talk and Ctrl+K, each of which only led back to the sentence. The
+ * header now says the app is not connected to the person's data and offers none of them; the
+ * refused /health carries the sentence once (`refused`), never again as the sandbox's reason.
+ */
+describe("w8f-own-devices, wave 8: the refused screen offers nothing that leads back to its sentence", () => {
+  it("the header says not connected to your data; no picker, navigation, Talk, palette or settings", async () => {
+    const user = userEvent.setup();
+    const daemon = createFakeDaemon({ token: "tok" });
+    daemon.state.identityRefused = SENTENCE;
+    const client = createClient(testConfig("tok"), fetchFromApp(daemon.app));
+    const health = await client.health();
+    expect(health.sandbox.reason).not.toContain(SENTENCE);
+    render(<App client={client} store={createStore(testConfig("tok"), memoryStorage())} />);
+    expect(await screen.findByTestId("identity-refused")).toHaveTextContent(SENTENCE);
+    await waitFor(() =>
+      expect(screen.getByTestId("connection-status")).toHaveTextContent(
+        "not connected to your data",
+      ),
+    );
+    for (const id of [
+      "active-project",
+      "main-nav",
+      "talk-open",
+      "palette-open",
+      "settings-link",
+      "menu-toggle",
+    ])
+      expect(screen.queryByTestId(id)).toBeNull();
+    await user.keyboard("{Control>}k{/Control}");
+    expect(screen.queryByTestId("command-palette")).toBeNull();
+    expect(screen.getAllByText(SENTENCE)).toHaveLength(1);
   });
 });

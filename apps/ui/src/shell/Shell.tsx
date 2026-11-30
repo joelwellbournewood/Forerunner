@@ -166,10 +166,18 @@ export function Shell() {
   );
   const palette = paletteShortcut(state.config.platform);
 
+  // w8f-own-devices (W8e-left-31): a start refused because this computer points at another
+  // person's data answers every route with the one sentence, so nothing in the header offers a
+  // way to it (the picker, the navigation, Talk, the palette and its keys, Settings).
+  const refused = state.connection.health?.refused ?? null;
+  const refusedNow = useRef(refused);
+  refusedNow.current = refused;
+
   // Keyboard shortcuts: one matcher for the life of the shell.
   const matcher = useMemo(() => createSequenceMatcher(), []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (refusedNow.current) return;
       const id = matcher.press({
         key: e.key,
         ctrlKey: e.ctrlKey,
@@ -242,14 +250,17 @@ export function Shell() {
   }, [switcherOpen]);
 
   const connection = state.connection;
-  const connectionTone =
-    connection.status === "connected"
+  // W8e-left-31: a refused start is no connection to the person's data, whatever the socket says.
+  const connectionTone = refused
+    ? "bad"
+    : connection.status === "connected"
       ? "good"
       : connection.status === "connecting"
         ? "warn"
         : "bad";
-  const connectionLabel =
-    connection.status === "connected"
+  const connectionLabel = refused
+    ? "not connected to your data"
+    : connection.status === "connected"
       ? connection.streamMode === "polling"
         ? "connected (polling)"
         : "connected"
@@ -275,110 +286,120 @@ export function Shell() {
           className="flex flex-wrap items-center gap-2 border-b border-neutral-200 px-3 py-2 md:gap-4 md:px-4 dark:border-neutral-800"
           data-testid="header"
         >
-          <button
-            type="button"
-            className="rounded px-2 py-1 text-lg md:hidden"
-            aria-label="Menu"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((o) => !o)}
-            data-testid="menu-toggle"
-          >
-            ☰
-          </button>
-          <NavLink to="/" className="font-semibold">
-            Forerunner
-          </NavLink>
-
-          <div className="relative" ref={switcherRef}>
-            <button
-              type="button"
-              className="flex items-center gap-1 rounded bg-neutral-100 px-2 py-0.5 text-sm hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700"
-              data-testid="active-project"
-              aria-haspopup="listbox"
-              aria-expanded={switcherOpen}
-              onClick={() => setSwitcherOpen((o) => !o)}
-              title="Switch project"
-            >
-              {headerName ?? (viewedId ? "" : "No active project")}
-              <span aria-hidden className="text-xs">
-                ▾
-              </span>
-            </button>
-            {switcherOpen ? (
-              <ul
-                className="absolute left-0 z-30 mt-1 max-h-72 w-64 overflow-auto rounded border border-neutral-200 bg-white py-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
-                data-testid="project-switcher"
+          {refused ? (
+            <span className="font-semibold">Forerunner</span>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="rounded px-2 py-1 text-lg md:hidden"
+                aria-label="Menu"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((o) => !o)}
+                data-testid="menu-toggle"
               >
-                {state.projects.length === 0 ? (
-                  <li className="px-3 py-1.5 text-sm text-neutral-500">No projects yet.</li>
-                ) : null}
-                {state.projects.map((p) => (
-                  <li key={p.id}>
-                    <button
-                      type="button"
-                      className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-sm hover:bg-neutral-100 dark:hover:bg-neutral-800 ${
-                        p.id === state.activeProjectId ? "font-semibold" : ""
-                      }`}
-                      onClick={() => {
-                        setActiveProject(p.id);
-                        setSwitcherOpen(false);
-                        navigate(`/projects/${encodeURIComponent(p.id)}`);
-                      }}
-                    >
-                      <span>{p.name}</span>
-                    </button>
-                  </li>
-                ))}
-                <li className="border-t border-neutral-100 dark:border-neutral-800">
-                  <button
-                    type="button"
-                    className="w-full px-3 py-1.5 text-left text-sm text-blue-700 hover:bg-neutral-100 dark:text-blue-300 dark:hover:bg-neutral-800"
-                    onClick={() => {
-                      setSwitcherOpen(false);
-                      setNewProjectOpen(true);
-                    }}
-                  >
-                    + New project
-                  </button>
-                </li>
-              </ul>
-            ) : null}
-          </div>
-
-          <nav
-            className={`${menuOpen ? "flex" : "hidden"} w-full flex-col gap-1 md:flex md:w-auto md:flex-1 md:flex-row md:items-center md:gap-1`}
-            aria-label="Main"
-            data-testid="main-nav"
-          >
-            {NAV.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                onClick={() => setMenuOpen(false)}
-                className={({ isActive }) =>
-                  `rounded px-2 py-1 text-sm ${
-                    isActive
-                      ? "bg-neutral-200 font-medium dark:bg-neutral-800"
-                      : "text-neutral-700 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
-                  }`
-                }
-              >
-                {item.label}
-                {item.to === "/inbox" && state.blockingCount > 0 ? (
-                  <span
-                    role="status"
-                    className="ml-1 rounded-full bg-red-600 px-1.5 text-xs font-semibold text-white"
-                    data-testid="inbox-badge"
-                    aria-label={`${state.blockingCount} need${state.blockingCount === 1 ? "s" : ""} you`}
-                  >
-                    {state.blockingCount}
-                  </span>
-                ) : null}
+                ☰
+              </button>
+              <NavLink to="/" className="font-semibold">
+                Forerunner
               </NavLink>
-            ))}
-            <MoreMenu onNavigate={() => setMenuOpen(false)} />
-          </nav>
+            </>
+          )}
+
+          {refused ? null : (
+            <>
+              <div className="relative" ref={switcherRef}>
+                <button
+                  type="button"
+                  className="flex items-center gap-1 rounded bg-neutral-100 px-2 py-0.5 text-sm hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700"
+                  data-testid="active-project"
+                  aria-haspopup="listbox"
+                  aria-expanded={switcherOpen}
+                  onClick={() => setSwitcherOpen((o) => !o)}
+                  title="Switch project"
+                >
+                  {headerName ?? (viewedId ? "" : "No active project")}
+                  <span aria-hidden className="text-xs">
+                    ▾
+                  </span>
+                </button>
+                {switcherOpen ? (
+                  <ul
+                    className="absolute left-0 z-30 mt-1 max-h-72 w-64 overflow-auto rounded border border-neutral-200 bg-white py-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
+                    data-testid="project-switcher"
+                  >
+                    {state.projects.length === 0 ? (
+                      <li className="px-3 py-1.5 text-sm text-neutral-500">No projects yet.</li>
+                    ) : null}
+                    {state.projects.map((p) => (
+                      <li key={p.id}>
+                        <button
+                          type="button"
+                          className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-sm hover:bg-neutral-100 dark:hover:bg-neutral-800 ${
+                            p.id === state.activeProjectId ? "font-semibold" : ""
+                          }`}
+                          onClick={() => {
+                            setActiveProject(p.id);
+                            setSwitcherOpen(false);
+                            navigate(`/projects/${encodeURIComponent(p.id)}`);
+                          }}
+                        >
+                          <span>{p.name}</span>
+                        </button>
+                      </li>
+                    ))}
+                    <li className="border-t border-neutral-100 dark:border-neutral-800">
+                      <button
+                        type="button"
+                        className="w-full px-3 py-1.5 text-left text-sm text-blue-700 hover:bg-neutral-100 dark:text-blue-300 dark:hover:bg-neutral-800"
+                        onClick={() => {
+                          setSwitcherOpen(false);
+                          setNewProjectOpen(true);
+                        }}
+                      >
+                        + New project
+                      </button>
+                    </li>
+                  </ul>
+                ) : null}
+              </div>
+
+              <nav
+                className={`${menuOpen ? "flex" : "hidden"} w-full flex-col gap-1 md:flex md:w-auto md:flex-1 md:flex-row md:items-center md:gap-1`}
+                aria-label="Main"
+                data-testid="main-nav"
+              >
+                {NAV.map((item) => (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.end}
+                    onClick={() => setMenuOpen(false)}
+                    className={({ isActive }) =>
+                      `rounded px-2 py-1 text-sm ${
+                        isActive
+                          ? "bg-neutral-200 font-medium dark:bg-neutral-800"
+                          : "text-neutral-700 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
+                      }`
+                    }
+                  >
+                    {item.label}
+                    {item.to === "/inbox" && state.blockingCount > 0 ? (
+                      <span
+                        role="status"
+                        className="ml-1 rounded-full bg-red-600 px-1.5 text-xs font-semibold text-white"
+                        data-testid="inbox-badge"
+                        aria-label={`${state.blockingCount} need${state.blockingCount === 1 ? "s" : ""} you`}
+                      >
+                        {state.blockingCount}
+                      </span>
+                    ) : null}
+                  </NavLink>
+                ))}
+                <MoreMenu onNavigate={() => setMenuOpen(false)} />
+              </nav>
+            </>
+          )}
 
           <div className="ml-auto flex items-center gap-2">
             <Badge tone={connectionTone} testId="connection-status" title={connection.error ?? ""}>
@@ -393,40 +414,44 @@ export function Shell() {
                 Retry
               </Button>
             ) : null}
-            <Button
-              variant="ghost"
-              onClick={() => setConversation((c) => ({ ...c, open: true }))}
-              aria-label="Talk to your agent"
-              title={hotkeyLabel ? `Talk to your agent (${hotkeyLabel})` : "Talk to your agent"}
-              data-testid="talk-open"
-            >
-              Talk
-            </Button>
-            <Button
-              variant="ghost"
-              onClick={() => setPaletteOpen(true)}
-              aria-label="Command palette"
-              title={`Command palette (${palette})`}
-              className="hidden md:inline-flex"
-              data-testid="palette-open"
-            >
-              {palette}
-            </Button>
-            <NavLink
-              to="/settings"
-              aria-label="Settings"
-              title="Settings"
-              data-testid="settings-link"
-              className={({ isActive }) =>
-                `rounded px-2 py-1 text-lg leading-none ${
-                  isActive
-                    ? "bg-neutral-200 dark:bg-neutral-800"
-                    : "text-neutral-700 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
-                }`
-              }
-            >
-              <span aria-hidden>⚙</span>
-            </NavLink>
+            {refused ? null : (
+              <>
+                <Button
+                  variant="ghost"
+                  onClick={() => setConversation((c) => ({ ...c, open: true }))}
+                  aria-label="Talk to your agent"
+                  title={hotkeyLabel ? `Talk to your agent (${hotkeyLabel})` : "Talk to your agent"}
+                  data-testid="talk-open"
+                >
+                  Talk
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => setPaletteOpen(true)}
+                  aria-label="Command palette"
+                  title={`Command palette (${palette})`}
+                  className="hidden md:inline-flex"
+                  data-testid="palette-open"
+                >
+                  {palette}
+                </Button>
+                <NavLink
+                  to="/settings"
+                  aria-label="Settings"
+                  title="Settings"
+                  data-testid="settings-link"
+                  className={({ isActive }) =>
+                    `rounded px-2 py-1 text-lg leading-none ${
+                      isActive
+                        ? "bg-neutral-200 dark:bg-neutral-800"
+                        : "text-neutral-700 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
+                    }`
+                  }
+                >
+                  <span aria-hidden>⚙</span>
+                </NavLink>
+              </>
+            )}
           </div>
           {killError ? (
             <output
@@ -436,8 +461,8 @@ export function Shell() {
               {killError}
             </output>
           ) : null}
-          <StoppedBar />
-          <NoKeyBar />
+          {refused ? null : <StoppedBar />}
+          {refused ? null : <NoKeyBar />}
           {state.restart ? (
             <output
               className="w-full rounded bg-blue-50 px-2 py-1 text-xs text-blue-900 dark:bg-blue-950 dark:text-blue-200"

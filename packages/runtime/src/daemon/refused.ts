@@ -70,7 +70,9 @@ export function createRefusedDaemonApp(
       vaultBackend: "none",
       activeSessions: 0,
       killActive: false,
-      sandbox: { kind: "process", available: false, engine: "none", reason: sentence },
+      // w8f-own-devices (W8e-left-31): the sentence is said once (`refused`); a screen that shows
+      // the sandbox's reason does not repeat it.
+      sandbox: { kind: "process", available: false, engine: "none", reason: "Not checked." },
       extensions: { enabled: 0, pending: 0 },
       running: null,
       refused: { code: REFUSED_CODE, sentence },
