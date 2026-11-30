@@ -1876,6 +1876,14 @@ Settings."). A start nobody pressed at that moment (a project that starts by its
 kept for a reset) never starts above what is left of your monthly cap; its work waits for your
 next Start.
 
+The price you see before a start is the one the session is measured against. A task whose work
+is done and whose review waited for room in its budget is priced at its review alone on the
+plan line and in the Start dialog. When another Forerunner's merged or announced work goes into
+a task's brief, the plan card and the Start dialog count it in that task's figure. A review under
+your project's budget is sized to what is left of it, so it runs when that holds it. Turning
+"Start a session by itself" on starts nothing for the tasks that are ready already: they wait
+for your Start, or for a session it starts for new work, and its yes says so.
+
 ### Names, money and words you can rely on (2026-11-30)
 
 - A name you give your agent stays, whatever it is ("Alice" and "Agent" too): saving your own
