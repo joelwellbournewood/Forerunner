@@ -5,10 +5,12 @@ import {
   type KeptWork,
   keptWorkFor,
   planEstimateUsdMicro,
+  reviewOnlyPriceUsdMicro,
   withinTaskBudget,
 } from "../estimates/model.ts";
 import { continuableTasks } from "./budget-card.ts";
 import { cutFollowers, followersOf } from "./promise.ts";
+import { reviewWaitsFor } from "./review-pending.ts";
 import {
   cutPlanToBudget,
   DEFAULT_RESERVE_SHARE,
@@ -272,6 +274,22 @@ export async function startCheck(
   const priced = async (t: (typeof runnableRows)[number]) => {
     if (!keptOf.has(t.id)) keptOf.set(t.id, await keptWorkFor(store, t));
     const kept = keptOf.get(t.id) ?? null;
+    // w8-start-money (W8b-left-2, L4-money-105): a kept result that waits for its review is
+    // priced at its review part, as the runner's plan item and `priceNow` price that pass.
+    if (estimates && (await reviewWaitsFor(store, t))) {
+      const review = reviewOnlyPriceUsdMicro(
+        estimates.estimate({
+          specialist: t.specialist,
+          risk_tier: t.risk_tier,
+          est_cost_usd_micro: t.est_cost_usd_micro,
+          budget_usd_micro: t.budget_usd_micro,
+          outcome: t.outcome,
+          acceptance_criteria: t.acceptance_criteria,
+        }).reviewUsdMicro,
+        t,
+      );
+      if (review !== null) return review;
+    }
     return estimates
       ? planEstimateUsdMicro(estimates, t, kept)
       : withinTaskBudget(

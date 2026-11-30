@@ -893,10 +893,13 @@ describe("a review refused at the project's budget pauses the task (leftovers of
       blocker: { kind: "card", cardKind: "budget" },
     });
     // The coder ran once; the critic's run was refused before its verdict: no review, no
-    // finding, no retry.
+    // finding, no retry. w8-start-money (W8b-left-44): the review is sized to what is left of the
+    // project's budget, as under a task's own budget (L4-money-303): what is left is below its
+    // smallest first call, so it is not started and writes no critic Run row (before: a Run row
+    // refused at its first call's worst case, "budget_exceeded").
     expect(r.runs.map((x) => x.outcome)).toEqual(["completed"]);
     const reviews = (await rt.store.run.forTask(r.taskId)).filter((x) => x.specialist === "critic");
-    expect(reviews.map((x) => x.outcome)).toEqual(["budget_exceeded"]);
+    expect(reviews.map((x) => x.outcome)).toEqual([]);
     expect(await rt.store.review.latestForTask(r.taskId)).toBeUndefined();
     expect(await rt.store.finding.openFor(r.taskId)).toEqual([]);
     // One card, the project's budget's: Cancel task and Open Settings; no "failed 4 times".
@@ -965,8 +968,9 @@ describe("a review refused at the project's budget pauses the task (leftovers of
     );
     expect((await sessions()).length).toBe(2);
     const after = (await rt.store.run.forTask(r.taskId)).filter((x) => x.specialist === "critic");
-    // (Both rows carry the simulated clock's one moment: their order is not the run order.)
-    expect(after.map((x) => x.outcome).sort()).toEqual(["budget_exceeded", "completed"]);
+    // w8-start-money (W8b-left-44): the review that waited was never started (no Run row), so the
+    // raise reviews it once: one completed critic Run row (before: the refused one beside it).
+    expect(after.map((x) => x.outcome)).toEqual(["completed"]);
     expect((await rt.store.review.latestForTask(r.taskId))?.verdict).toBe("accept");
     expect((await rt.store.task.mustGet(r.taskId)).attempt).toBe(0);
     expect((await cardsOf(r.taskId)).map((q) => q.status)).toEqual(["withdrawn"]);

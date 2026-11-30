@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { isInside, join, normalize } from "@forerunner/platform";
-import type { JsonObject, JsonValue, RunRow, StateStore } from "@forerunner/state";
+import type { JsonObject, JsonValue, RunRow, StateStore, TaskRow } from "@forerunner/state";
 import type { SearchSeen, TaskExecutionResult } from "./runner.ts";
 import { keptSourcesOf } from "./web-sources.ts";
 
@@ -123,6 +123,22 @@ export async function latestWorkRun(store: StateStore, taskId: string): Promise<
   );
   runs.sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
   return runs.at(-1) ?? null;
+}
+
+/**
+ * w8-start-money (W8b-left-2, L4-money-105): whether the task's kept result waits for its review
+ * (its latest work run keeps a review-pending entry of the task's current attempt), so its next
+ * pass runs the critic only. The runner's plan, its `priceNow` and the Start dialog's check then
+ * price that pass at the task's review part (`reviewOnlyPriceUsdMicro`), not its whole estimate.
+ * Read only: the pass itself still checks that the work is unchanged (`reviewOnlyResult`).
+ */
+export async function reviewWaitsFor(
+  store: StateStore,
+  task: Pick<TaskRow, "id" | "attempt">,
+): Promise<boolean> {
+  const run = await latestWorkRun(store, task.id).catch(() => null);
+  const pending = run ? pendingOfRun(run) : null;
+  return !!pending && pending.attempt === task.attempt;
 }
 
 /** Keeps `pending` on the run's row (replacing an earlier one). */

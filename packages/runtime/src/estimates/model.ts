@@ -1251,6 +1251,20 @@ export const ESTIMATE_PASSED_SHARE = 0.2;
  * was estimated at about CHF 1.00, and the Start dialog and the plan counted the larger figure.
  * A task without a budget keeps the estimate.
  */
+/**
+ * w8-start-money (W8b-left-2, L4-money-105): the one price of a pass that only reviews a kept
+ * result (`reviewWaitsFor`): the task's review part (its review tier's figure times its size and
+ * the learned review ratio, `EstimateResult.reviewUsdMicro`) within what is left of its budget.
+ * Null when the port gives no review part: then the task is priced as before.
+ */
+export function reviewOnlyPriceUsdMicro(
+  reviewUsdMicro: number | undefined,
+  task: Pick<TaskRow, "budget_usd_micro" | "actual_cost_usd_micro">,
+): number | null {
+  if (!(reviewUsdMicro && reviewUsdMicro > 0)) return null;
+  return withinTaskBudget(reviewUsdMicro, task);
+}
+
 export function withinTaskBudget(
   estimateUsdMicro: number,
   task: Pick<TaskRow, "budget_usd_micro" | "actual_cost_usd_micro">,

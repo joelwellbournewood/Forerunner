@@ -10928,10 +10928,34 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   start firing at the reset (dropped with `dropKeptStart`) and the resume after a credential
   came back ask `moneyRefusal`; `startSession` asks it for every start whose `by` is not
   `person` (a schedule, a continuation, a late answer). `rt.startCheck` and `refusedStart` read
-  one composed check (`startCheckNow`, with the critic's review call). A person's start that
-  names no budget is not refused for the month's cap (the model calls' cap pauses its work,
-  ADR 0112). Tests: `test/start-gate.test.ts` (the phone, POST /sessions and chat above the
+  one composed check (`startCheckNow`, with the critic's review call). `personStart` measures a
+  card's start at the project's session budget when it names none; a `POST /sessions` or plain
+  phone start that names no budget is not refused for the month's cap (the model calls' cap
+  pauses its work, ADR 0112). Tests: `test/start-gate.test.ts` (the phone, POST /sessions and chat above the
   month's cap, with nothing to run and while the session waits; the phone's kept start across
   a restart; a kept start firing and a hands-off start above the cap; Continue on a budget card),
   `apps/ui/test/real-daemon.test.ts` "w8-start-money, wave 8" (POST /sessions and the phone row;
   Approve and start), `apps/ui/test/mobile-remote.test.tsx` (the phone row's refusal line).
+- **One price for a review that waits** (W8b-left-2, L4-money-105): a task whose kept result
+  waits for its review (`reviewWaitsFor`, `session/review-pending.ts`: its latest work run keeps
+  a review-pending entry of its current attempt) is priced at its review part within what is
+  left of its budget (`reviewOnlyPriceUsdMicro`, `estimates/model.ts`) by the runner's
+  `priceNow`, the plan item (`StaticPlanner.plan`'s `reviewWaits`) and the Start dialog's check
+  (`startCheck`'s `priced`); the plan line and the session review measure that figure. Before,
+  each priced the whole estimate less the kept work (CHF 0.06 for a CHF 0.02 review). Tests:
+  `test/task-budget-all.test.ts` "w8-start-money, wave 8" (the Start dialog, the plan line and
+  the session review after a restart; W8b-left-27's learned estimate re-taught mid-session: the
+  promise's figure is the session review's) and `apps/ui/test/real-daemon.test.ts`
+  "w8-start-money, wave 8" (GET /projects/:id/start-check). The fake daemon keeps no kept result
+  for a review, so it has no such task to price.
+- **A review under an outer limit is sized to it** (W8b-left-44): the check of the L4i reviewer's
+  card (a pause at the project's budget of CHF 0.06 whose figures showed room left) found that a
+  task without a budget of its own was reviewed with no budget of its own: the critic's first
+  call asked the hooks for its worst case (CHF 0.09) and the review waited on a card although
+  CHF 0.05 was left for a CHF 0.02 review whose smallest first call is CHF 0.04. Now
+  `SessionRunnerDeps.outerRemainder` (the hooks' `outerRemainder`, as the executor caps a run)
+  sizes the review to what is left of the project's budget or the month's cap, as under the
+  task's own budget (BA-3): below its smallest first call it is not started (no critic Run row,
+  one review-waits card, L4-money-303), else its calls fit the room. Test:
+  `test/task-budget-all.test.ts` "W8b-left-44"; `test/budget-pause.test.ts`'s project-budget
+  review case now finds no refused critic Run row.

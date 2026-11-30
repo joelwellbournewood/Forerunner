@@ -48,6 +48,7 @@ import { conflictNoticeSentence } from "@forerunner/runtime/session/dependent-br
 import { fileFailedTaskCard, fileReviewFailedRequest } from "@forerunner/runtime/session/findings";
 import { answersBlockFor } from "@forerunner/runtime/session/person-questions";
 import { isIntakeSession } from "@forerunner/runtime/session/recovery";
+import { keepPending } from "@forerunner/runtime/session/review-pending";
 import { fileTaskProposal } from "@forerunner/runtime/session/task-proposal";
 import { SECRET_NAMES } from "@forerunner/runtime/setup/wizard";
 import { MemoryVault } from "@forerunner/vault";
@@ -33612,6 +33613,68 @@ describe("w8-start-money, wave 8: the one start check (L4i-left-1)", () => {
         (x) => !isIntakeSession(x),
       );
       expect(work).toEqual([]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  });
+
+  // W8b-left-2 (L4-money-105): a task whose kept result waits for its review is priced at its
+  // review part in the Start dialog (before: its whole estimate less what its runs kept).
+  it("GET /projects/:id/start-check prices a task whose kept result waits for its review at its review part", async () => {
+    const { rt, client } = await composeWithRolePlayer({});
+    try {
+      const project = await client.createProject({ name: "Footer", goal: "A footer" });
+      const created = await client.createTask(project.id, {
+        title: "Write the footer",
+        outcome: "footer.html is written",
+        acceptanceCriteria: ["footer.html exists"],
+        riskTier: 1,
+        priority: "medium",
+        status: "ready",
+        budgetUsdMicro: 200_000,
+      });
+      const task = await rt.store.task.mustGet(created.id);
+      const estimate = rt.estimates.estimate({
+        specialist: task.specialist,
+        risk_tier: task.risk_tier,
+        est_cost_usd_micro: task.est_cost_usd_micro,
+        budget_usd_micro: task.budget_usd_micro,
+        outcome: task.outcome,
+        acceptance_criteria: task.acceptance_criteria,
+      });
+      const before = await client.startCheck(project.id);
+      expect(before.runnable.map((t) => [t.title, t.estimate.usdMicro])).toEqual([
+        ["Write the footer", Math.min(estimate.usdMicro, 200_000)],
+      ]);
+      // The work ran and kept its result for the review (W15-27's review-only pass).
+      const session = await rt.store.session.insert({
+        agent_id: rt.agent.id,
+        project_id: project.id,
+        trigger: "manual",
+        runner: "pc",
+        budget_cap_usd_micro: 1_000_000,
+      });
+      const run = await rt.store.run.insert({
+        session_id: session.id,
+        task_id: task.id,
+        specialist: "coder",
+        model: "fake",
+      });
+      await keepPending(rt.store, run.id, {
+        attempt: task.attempt,
+        specialist: "coder",
+        summary: "Wrote footer.html.",
+        finalReport: "Wrote footer.html.",
+        changedFiles: ["footer.html"],
+        workHash: "h1",
+      });
+      const after = await client.startCheck(project.id);
+      expect(after.runnable.map((t) => [t.title, t.estimate.usdMicro])).toEqual([
+        ["Write the footer", estimate.reviewUsdMicro],
+      ]);
+      expect(estimate.reviewUsdMicro).toBeGreaterThan(0);
+      expect(estimate.reviewUsdMicro).toBeLessThan(estimate.usdMicro);
     } finally {
       await settleSessions(rt);
       await rt.close();

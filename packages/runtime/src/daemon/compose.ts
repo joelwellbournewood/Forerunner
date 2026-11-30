@@ -3252,6 +3252,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     tokens,
     kill,
     executor,
+    // w8-start-money (W8b-left-44): a review under the project's budget or the month's cap is
+    // sized to what is left of it (the hooks' own reading, as the executor caps a run).
+    outerRemainder: (scope, ceiling) => hooks.outerRemainder(scope, ceiling),
     live: liveSessions,
     // d1109-selftasks-run (ADR 0119): the agent keeps its task list right between tasks: one
     // planning call routed as the intake's (purpose interactive), changes through the command

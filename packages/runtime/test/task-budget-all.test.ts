@@ -1122,3 +1122,188 @@ describe("w8-l4-leftovers, wave 8: a review that waits is said one way where the
     }
   }, 120_000);
 });
+
+describe("w8-start-money, wave 8: one price for a review that waits (W8b-left-2, W8b-left-44)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+  const home = () => {
+    const h = mkdtempSync(join(tmpdir(), "fr-start-money-"));
+    homes.push(h);
+    return h;
+  };
+  /** The footer of BA-5: its review waits at its task's budget after the work. */
+  const footerWorld = (title: string) => {
+    const isFooterReview = (r: ModelRequest) => isCritic(r) && text(r).includes(title);
+    return world([
+      toolReply("list_dir", { path: "." }, "Reading the folder.", {
+        when: (r: ModelRequest) => isFooterReview(r) && firstCall(r),
+        times: Number.POSITIVE_INFINITY,
+      }),
+      submitReply(
+        {},
+        {
+          when: (r: ModelRequest) =>
+            isFooterReview(r) && !firstCall(r) && !text(r).includes("Review recorded"),
+          times: Number.POSITIVE_INFINITY,
+        },
+      ),
+      ...codes(title, "footer.html", [
+        { input_tokens: 1_000, output_tokens: 300 },
+        { input_tokens: 1_000, output_tokens: 300 },
+      ]),
+    ]);
+  };
+
+  it("W8b-left-2: after its review paused and its budget was given more, the Start dialog, the plan line and the session review price the review-only pass at its review part, also after a restart", async () => {
+    const TITLE = "Write the footer";
+    const w = footerWorld(TITLE);
+    const h = home();
+    let o = await w.open(h);
+    try {
+      const { projectId, taskId } = await projectWithTask(o, TITLE, {
+        budgetUsdMicro: 75_000,
+        file: "footer.html",
+      });
+      await budgetBelowFloor(o, taskId, 10_000, 1_000);
+      const first = await start(o, projectId);
+      await ended(o, first);
+      await settleSessions(o.rt);
+      const [card] = await cardsOf(o, taskId);
+      expect(card?.body).toBe("The work is done; its review waits for room in the budget.");
+      // Continue on the card (no services: the next Start runs it), then Quit and open again.
+      const answered = await o.req(`/requests/${String(card?.id)}/answer`, {
+        method: "POST",
+        body: JSON.stringify({
+          version: card?.version,
+          answer: ((card?.options as string[] | undefined) ?? [])[0],
+        }),
+      });
+      expect(answered.status).toBe(200);
+      await o.rt.syncApprovals();
+      await settleSessions(o.rt);
+      await o.rt.close();
+      o = await w.open(h);
+      const task = await o.rt.store.task.mustGet(taskId);
+      expect(task.status).toBe("ready");
+      // The one figure: the review part, within what is left of the task's budget.
+      const reviewPart =
+        o.rt.estimates.estimate({
+          specialist: "coder",
+          risk_tier: task.risk_tier,
+          est_cost_usd_micro: task.est_cost_usd_micro,
+          budget_usd_micro: task.budget_usd_micro,
+          outcome: task.outcome,
+          acceptance_criteria: task.acceptance_criteria,
+        }).reviewUsdMicro ?? 0;
+      expect(reviewPart).toBeGreaterThan(0);
+      const figure = Math.min(reviewPart, task.budget_usd_micro - task.actual_cost_usd_micro);
+      const check = await o.json(`/projects/${projectId}/start-check`);
+      expect(
+        (check.runnable as Json[]).map((t) => [t.title, (t.estimate as Json).usdMicro]),
+      ).toEqual([[TITLE, figure]]);
+      const second = await start(o, projectId);
+      await ended(o, second);
+      await settleSessions(o.rt);
+      expect((await o.rt.store.task.mustGet(taskId)).status).toBe("done");
+      const lines = await linesOf(o, second);
+      expect(lines).toContain(`It promised 1 task, about ${chfOf(figure)}.`);
+      const measured = lines.find((l) => l.startsWith("Session review measured:"));
+      expect(measured).toContain(`against an estimate of ${chfOf(figure)}`);
+    } finally {
+      await settleSessions(o.rt);
+      await o.rt.close();
+    }
+  }, 120_000);
+
+  it("W8b-left-44: under a project budget of CHF 0.06, a review whose estimate and smallest first call fit what is left runs, sized to it; the task is done, with no card, inside the budget", async () => {
+    const TITLE = "Write the footer";
+    const w = footerWorld(TITLE);
+    const h = home();
+    const o = await w.open(h);
+    try {
+      const projectId = String(
+        (await o.json("/projects", post({ name: "Footer project", goal: "A club site" }))).id,
+      );
+      await o.rt.store.project.patch(projectId, { budget_usd_micro: 75_000 });
+      const task = await o.json(
+        `/projects/${projectId}/tasks`,
+        post({
+          title: TITLE,
+          outcome: "footer.html is written",
+          acceptanceCriteria: ["footer.html exists"],
+          priority: "high",
+          status: "ready",
+          dependsOn: [],
+          budgetUsdMicro: 0,
+          specialist: "coder",
+          riskTier: 1,
+        }),
+      );
+      const taskId = String(task.id);
+      const first = await start(o, projectId);
+      await ended(o, first);
+      await settleSessions(o.rt);
+      const row = await o.rt.store.task.mustGet(taskId);
+      // What is left of the project's budget after the work holds the review's estimate and its
+      // smallest first call, not its first call's worst case (the hooks' admission of an unsized
+      // call): before, the review waited on a card.
+      const price = await o.rt.critic?.reviewCallUsdMicro?.(row, "coder");
+      expect(row.status, row.reason ?? "").toBe("done");
+      expect(await cardsOf(o, taskId)).toEqual([]);
+      const runs = await o.rt.store.run.forTask(taskId);
+      expect(runs.filter((r) => r.specialist === "critic").length).toBeGreaterThanOrEqual(1);
+      const spent = (await o.rt.store.costLedger.sum({ projectId })).usd_micro;
+      expect(spent).toBeLessThanOrEqual(75_000);
+      // The figures of the case: the work spent CHF 0.01, so CHF 0.05 was left for a review whose
+      // smallest first call is CHF 0.04 and whose worst is CHF 0.09.
+      expect([price?.floorUsdMicro, price?.worstUsdMicro]).toEqual([45_663, 107_103]);
+      expect(sumRuns(runs.filter((r) => r.specialist !== "critic"))).toBe(10_000);
+    } finally {
+      await settleSessions(o.rt);
+      await o.rt.close();
+    }
+  }, 120_000);
+
+  it("W8b-left-27: with a learned estimate that a task of the session teaches again while it runs, the promise's CHF figure and the session review's estimate are one figure, read through GET /sessions/:id/events, also after a restart", async () => {
+    const w = world([
+      ...codes("Write the header", "header.html", [{ input_tokens: 4_000, output_tokens: 1_500 }]),
+      ...codes("Write the menu", "menu.html", [{ input_tokens: 4_000, output_tokens: 1_500 }]),
+      ...codes("Write the about page", "about.html", [
+        { input_tokens: 4_000, output_tokens: 1_500 },
+      ]),
+    ]);
+    const h = home();
+    let o = await w.open(h);
+    try {
+      // A first session teaches the coder's ratio (a learned estimate from then on).
+      const { projectId } = await projectWithTask(o, "Write the header", { file: "header.html" });
+      await ended(o, await start(o, projectId));
+      await settleSessions(o.rt);
+      await o.rt.close();
+      o = await w.open(h);
+      const learned = o.rt.estimates.estimate({
+        specialist: "coder",
+        risk_tier: 1,
+        outcome: "menu.html is written",
+        acceptance_criteria: ["menu.html exists"],
+      });
+      expect(learned.basis).toBe("learned");
+      await addTask(o, projectId, "Write the menu", { file: "menu.html", priority: "high" });
+      await addTask(o, projectId, "Write the about page", { file: "about.html" });
+      const second = await start(o, projectId);
+      await ended(o, second);
+      await settleSessions(o.rt);
+      await o.rt.close();
+      o = await w.open(h);
+      const lines = await linesOf(o, second);
+      const promised = lines.find((l) => l.startsWith("It promised 2 tasks, about "));
+      const figure = /about (CHF \d+\.\d{2})\./.exec(promised ?? "")?.[1];
+      expect(figure, lines.join("\n")).toBeDefined();
+      const measured = lines.find((l) => l.startsWith("Session review measured:"));
+      expect(measured, lines.join("\n")).toContain(`against an estimate of ${figure}`);
+    } finally {
+      await settleSessions(o.rt);
+      await o.rt.close();
+    }
+  }, 120_000);
+});
