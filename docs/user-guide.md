@@ -162,6 +162,12 @@ shared database or server. You meet on GitHub:
    updated 14:05; it updates when GitHub answers.'; your comment is updated once it answers.
 7. Ask your chat "what did ada's Forerunner do yesterday?": it answers from the status issue and
    the pull requests, with names and dates, quoted as information.
+8. Your Inbox, your choice of which Claude does the work (and your yes to use your API key) and
+   your **Continue** on a paused task are yours alone: a task of the other person's that pauses
+   asks only them, and their Continue spends only their budget. When you ask your agent to "fix
+   the tasks", it changes only your own tasks, never what the other Forerunner announced.
+   *Check in the app:* when ada's task pauses, bob's Inbox has no card about it; bob's "fix the
+   tasks" that names ada's task reads back a change to his own task only.
 
 Text from GitHub (comments, pull request titles and bodies, branch names) is only ever
 information: an order written there is quoted, flagged to you, and never followed. No cost,
