@@ -1038,6 +1038,13 @@ export interface RuntimeApp {
   /** How `human` was chosen (ADR 0082): the selector and where it came from. */
   identity: InstallIdentity;
   /**
+   * w8f-own-devices (W8e-left-26): the device row this runtime's sessions name (the desktop's
+   * row once registered, the cloud runner's `runner` row), null without one. Stop now, Stop
+   * after this task and the crash recovery end as dead only a row of this device
+   * (`sessionOfThisDevice`).
+   */
+  sessionDeviceId: () => string | null;
+  /**
    * The install's principal agent. One record for the whole process: `/me`, the commit author
    * of the PR executor, the docs and the intake (`<name> (Forerunner)`) and the session-end
    * notifications all read `name` from it, so `POST /agents/:id/rename` (U-025) sets `name`
@@ -4163,6 +4170,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         personSchedule: true,
         budgetCapUsdMicro,
         appVersion,
+        // W8e-left-26: the row names the device that runs it.
+        ...(claimHolder.deviceId ? { deviceId: claimHolder.deviceId } : {}),
         grant: sessionGrant(project, await sharedSecretNamesFor(store, agentId)),
         onEvent: (type, payload) => events.emit("session", { type, payload, agentId, projectId }),
       });
@@ -4352,6 +4361,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         // The person's note for this session reaches every task's brief (design §4.6).
         ...(req.note ? { note: req.note } : {}),
         appVersion,
+        // w8f-own-devices (W8e-left-26): the row names the device that runs it, so another of
+        // the person's runtimes on this store never ends it as dead.
+        ...(claimHolder.deviceId ? { deviceId: claimHolder.deviceId } : {}),
         grant: sessionGrant(project, await sharedSecretNamesFor(store, req.agentId)),
         onEvent: (type, payload) =>
           events.emit("session", { type, payload, agentId: req.agentId, projectId: req.projectId }),
@@ -6854,6 +6866,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         humanId: human.id,
         principalId: agent.id,
         claimDeviceId: claimHolder.deviceId,
+        // W8e-left-26: only this install's rows end as interrupted.
+        deviceId: claimHolder.deviceId,
         isLive: (sessionId) => kill.activeCount({ sessionId }) > 0,
         chfPerUsd,
       }).catch((e: unknown) => {
@@ -7072,6 +7086,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     gitHost,
     human: { id: human.id, name: human.name, timezone: human.timezone },
     identity,
+    sessionDeviceId: () => claimHolder.deviceId,
     agent: principal,
     billingSourceId,
     billing: {

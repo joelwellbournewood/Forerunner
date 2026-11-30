@@ -118,3 +118,10 @@ the cloud runner's live session row as interrupted. See the area's report.
   device, bound by a selector to a store another install made, a new name is refused before
   anything is written: "This computer uses Forerunner data made on your other computer, so your
   name is changed there." The same name and a time zone still save.
+- W8e-left-26 (settles "Not decided here" above): a session row belongs to the device that runs
+  it. Compose passes its device (`claimHolder`: the desktop's row, the cloud runner's `runner` row)
+  to every session it starts, and the crash recovery, Stop now and Stop after this task end as
+  dead only a row of this device (`sessionOfThisDevice`; a row with no device is a desktop's from
+  before). Stop on another device's running session ends nothing and says where it runs: "This
+  session runs on your cloud runner, not on this computer, so it keeps running." or "This session
+  runs on your other computer, not on this one, so it keeps running." (`runsElsewhereSentence`).

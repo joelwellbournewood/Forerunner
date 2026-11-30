@@ -62,7 +62,13 @@ import {
   MILESTONE_AUDIT_TOOL,
   ProjectPlanBody,
 } from "../session/project-plan.ts";
-import { endDeadSession, isIntakeSession, namesOf } from "../session/recovery.ts";
+import {
+  endDeadSession,
+  isIntakeSession,
+  namesOf,
+  runsElsewhereSentence,
+  sessionOfThisDevice,
+} from "../session/recovery.ts";
 import { defaultPeers } from "../session/runner.ts";
 import { inFlightWork, waitingWorkUsdMicro } from "../session/start-check.ts";
 import { startMissedNow, startMissedOf } from "../session/start-missed.ts";
@@ -2540,6 +2546,17 @@ export function createDaemonApp(
     if (await rt.running.stopCalibration(s.id))
       return c.json(await liveSessionView(await rt.store.session.mustGet(s.id)));
     const live = rt.kill.activeCount({ sessionId: s.id }) > 0;
+    // w8f-own-devices (W8e-left-26): a session another of the person's devices runs (the cloud
+    // runner, the other computer) is not a ghost here: it is never ended from this computer, and
+    // the answer says where it runs.
+    if (
+      !live &&
+      ["running", "paused", "planned"].includes(s.status) &&
+      !sessionOfThisDevice(s, rt.sessionDeviceId())
+    )
+      throw new ForerunnerError("validation", runsElsewhereSentence(s), {
+        details: { reason: "runs_elsewhere" },
+      });
     if (live)
       await rt.kill.stop({ sessionId: s.id }, STOP_NOW_REASON, { freeze: false, by: "you" });
     else if (["running", "paused", "planned"].includes(s.status) && !isIntakeSession(s)) {
@@ -2568,6 +2585,15 @@ export function createDaemonApp(
   app.post("/sessions/:id/pause", async (c) => {
     const s = await rt.store.session.mustGet(c.req.param("id"));
     const live = rt.kill.activeCount({ sessionId: s.id }) > 0;
+    // w8f-own-devices (W8e-left-26): as Stop now, another device's session is left running.
+    if (
+      !live &&
+      ["running", "paused", "planned"].includes(s.status) &&
+      !sessionOfThisDevice(s, rt.sessionDeviceId())
+    )
+      throw new ForerunnerError("validation", runsElsewhereSentence(s), {
+        details: { reason: "runs_elsewhere" },
+      });
     if (live && s.status === "running") {
       await sessionPausePorts({
         store: rt.store,

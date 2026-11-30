@@ -34985,3 +34985,269 @@ describe("w8f-own-devices, wave 8: POST /setup/profile never renames a human thi
     }
   }, 60_000);
 });
+
+// w8f-own-devices, wave 8 (W8e-left-26, never cut): the desktop's crash recovery and Stop now /
+// Stop after this task ended any session row of the person's agents that nothing in this process
+// ran. So a session her cloud runner (or her other computer) was running read "Interrupted" or
+// "Stopped by you" in the Sessions list after the desktop restarted or after Stop on the PC.
+// Now a row names the device that runs it; recovery and the two routes end only this install's
+// rows, and Stop on another device's session says where it runs. One store, the person's
+// runtimes composed on it (the desktop composed twice).
+describe("w8f-own-devices, wave 8: a session another of your devices runs is never ended on this computer (W8e-left-26)", () => {
+  const homes: string[] = [];
+  const open: RuntimeApp[] = [];
+  afterAll(async () => {
+    for (const rt of open) await rt.close().catch(() => undefined);
+    removeHomes(homes);
+  });
+  const T0 = "2026-11-30T08:00:00Z";
+  const clientOf = (rt: RuntimeApp) => {
+    const { app, token } = createDaemonApp(rt);
+    return createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+  };
+  const sessionRowOf = (v: { working: { id: string }[]; rows: { id: string }[] }, id: string) =>
+    [...v.working, ...v.rows].find((r) => r.id === id);
+  const refusal = (p: Promise<unknown>) =>
+    p.then(
+      () => null,
+      (e: unknown) => e,
+    );
+
+  /** Ada's store, made by her desktop (home A): her project, one ready task and her devices. */
+  async function world() {
+    const dataDir = mkdtempSync(join(tmpdir(), "fr-ui-rows-data-"));
+    const homeA = mkdtempSync(join(tmpdir(), "fr-ui-rows-desk-"));
+    const homeB = mkdtempSync(join(tmpdir(), "fr-ui-rows-other-"));
+    homes.push(dataDir, homeA, homeB);
+    const stateUrl = `sqlite:${join(dataDir, "state.sqlite")}`;
+    const compose = (
+      home: string,
+      extra: Partial<ComposeOptions>,
+      script: ConstructorParameters<typeof ScriptedProvider>[0] = [{ text: "ok" }],
+    ) => {
+      const clock = new SimulatedClock(T0);
+      return composeRuntime({
+        env: { FORERUNNER_HOME: home },
+        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+        config: null,
+        clock,
+        stateUrl,
+        vault: new MemoryVault(),
+        provider: new AcceptingCriticProvider(new ScriptedProvider(script, clock)),
+        registryDir: REGISTRY,
+        appVersion: "0.0.0-ui-contract",
+        sandboxDetection: NO_ENGINE,
+        startServices: false,
+        statusDaemon: false,
+        ...extra,
+      });
+    };
+    const first = await compose(homeA, { identity: { humanName: "Ada", agentName: "Alice" } });
+    const ada = first.human.id;
+    const agentId = first.agent.id;
+    const project = await first.store.project.insert({
+      name: "Club site",
+      goal: "Menus that work",
+      autonomy_level: 2,
+    });
+    await first.store.task.insert({
+      project_id: project.id,
+      title: "Fix the menu",
+      outcome: "The menu opens on phones",
+      acceptance_criteria: ["opens"],
+      risk_tier: 0,
+      status: "ready",
+      priority: 5,
+      est_cost_usd_micro: 100_000,
+      reason: "seed",
+    });
+    const device = (name: string, kind: "desktop" | "runner") =>
+      first.store.device.register({
+        owner_human_id: ada,
+        name,
+        platform: "linux",
+        public_key: `${name}-public-key`,
+        kind,
+      });
+    const deskA = await device("ada-laptop", "desktop");
+    const deskB = await device("ada-desk", "desktop");
+    const runner = await device("ada-runner", "runner");
+    await first.close();
+    /** The desktop (home A), composed as the daemon does at start: its recovery runs. */
+    const desktop = () =>
+      compose(homeA, { claimDeviceId: deskA.id, recoverSessions: true }).then((rt) => {
+        open.push(rt);
+        return rt;
+      });
+    return { compose, ada, agentId, project, deskA, deskB, runner, homeB, desktop };
+  }
+
+  it("the cloud runner's running session stays running on the desktop's restart, and Stop and Stop after this task say where it runs", async () => {
+    const w = await world();
+    const homeC = mkdtempSync(join(tmpdir(), "fr-ui-rows-runner-"));
+    homes.push(homeC);
+    // The cloud runner runs her agent on its own row; its model call is held.
+    const cloud = await w.compose(
+      homeC,
+      { identity: { humanId: w.ada, agentId: w.agentId }, claimDeviceId: w.runner.id },
+      [WAITING_CALL],
+    );
+    open.push(cloud);
+    const run = cloud.runner.start({
+      agentId: w.agentId,
+      projectId: w.project.id,
+      trigger: "manual",
+      budgetCapUsdMicro: 5_000_000,
+      runner: "cloud",
+      deviceId: w.runner.id,
+      appVersion: "0.0.0-ui-contract",
+      grant: {
+        allowedTools: cloud.toolsForRun().names(),
+        allowedPaths: [],
+        allowedDomains: [],
+        grantedSecrets: [],
+      },
+    });
+    const working = async () =>
+      (await cloud.store.session.active(w.agentId)).find((s) => s.runner === "cloud");
+    await eventually(
+      async () => {
+        const s = await working();
+        return (
+          !!s && (await cloud.store.event.ofTypes(s.id, ["task.started"], { limit: 1 })).length > 0
+        );
+      },
+      "the cloud runner's task to start",
+      async () => JSON.stringify(await working()),
+      15_000,
+    );
+    const row = (await working()) as NonNullable<Awaited<ReturnType<typeof working>>>;
+    expect(row.device_id).toBe(w.runner.id);
+
+    // The desktop starts (its crash recovery runs) and reads the Sessions list.
+    const desk = await w.desktop();
+    const client = clientOf(desk);
+    const listed = async () => sessionRowOf(await client.projectSessions(w.project.id), row.id);
+    const shown = {
+      working: true,
+      endedAt: null,
+      gist: 'Club site · the coder works on "Fix the menu"',
+      endedWords: null,
+    };
+    expect(await listed()).toMatchObject(shown);
+
+    // Stop now and Stop after this task from the desktop say where it runs and end nothing.
+    const stopped = await refusal(client.stopSession(row.id));
+    expect(stopped).toMatchObject({ status: 409 });
+    expect(describeError(stopped)).toBe(
+      "This session runs on your cloud runner, not on this computer, so it keeps running.",
+    );
+    expect(describeError(await refusal(client.pauseSession(row.id)))).toBe(
+      "This session runs on your cloud runner, not on this computer, so it keeps running.",
+    );
+    expect((await desk.store.session.mustGet(row.id)).status).toBe("running");
+    expect(await listed()).toMatchObject(shown);
+
+    // The desktop restarts: its recovery leaves the row as it is.
+    await desk.close();
+    const again = await w.desktop();
+    expect((await again.store.session.mustGet(row.id)).status).toBe("running");
+    expect(sessionRowOf(await clientOf(again).projectSessions(w.project.id), row.id)).toMatchObject(
+      shown,
+    );
+
+    // The cloud runner stops its own run.
+    await cloud.kill.stop({ sessionId: row.id }, "test over", { freeze: false, by: "you" });
+    await run.catch(() => undefined);
+    await settleSessions(cloud);
+  }, 90_000);
+
+  it("the other computer's running session stays running when this desktop starts, and Stop says it runs there", async () => {
+    const w = await world();
+    // Her other computer (home B), bound to her by id, starts a session through its own app.
+    const other = await w.compose(
+      w.homeB,
+      { identity: { humanId: w.ada, agentId: w.agentId }, claimDeviceId: w.deskB.id },
+      [WAITING_CALL],
+    );
+    open.push(other);
+    const started = await clientOf(other).startSession({
+      agentId: w.agentId,
+      projectId: w.project.id,
+      trigger: "manual",
+    });
+    const sessionId = started.session?.id ?? "";
+    await eventually(
+      async () =>
+        (await other.store.event.ofTypes(sessionId, ["task.started"], { limit: 1 })).length > 0,
+      "the other computer's task to start",
+      async () =>
+        JSON.stringify({
+          started,
+          sessions: (await other.store.session.active(w.agentId)).map((s) => [s.id, s.status]),
+          events: sessionId
+            ? (await other.store.event.list(sessionId, 0, 50)).map((e) => e.type)
+            : [],
+        }),
+      15_000,
+    );
+    expect((await other.store.session.mustGet(sessionId)).device_id).toBe(w.deskB.id);
+
+    const desk = await w.desktop();
+    const row = await desk.store.session.mustGet(sessionId);
+    expect(row.status).toBe("running");
+    expect(row.summary).not.toContain("Interrupted");
+    const client = clientOf(desk);
+    expect(sessionRowOf(await client.projectSessions(w.project.id), row.id)).toMatchObject({
+      working: true,
+      gist: 'Club site · the coder works on "Fix the menu"',
+    });
+    const stopped = await refusal(client.stopSession(row.id));
+    expect(describeError(stopped)).toBe(
+      "This session runs on your other computer, not on this one, so it keeps running.",
+    );
+    expect((await desk.store.session.mustGet(row.id)).status).toBe("running");
+
+    await other.kill.stop({ sessionId: row.id }, "test over", { freeze: false, by: "you" });
+    await settleSessions(other);
+  }, 90_000);
+
+  it("a session this desktop left running when it died is still ended as interrupted", async () => {
+    const w = await world();
+    const desk = await w.desktop();
+    // A ghost of this desktop's own device (its process died while it ran).
+    const ghost = await desk.store.session.insert({
+      agent_id: w.agentId,
+      project_id: w.project.id,
+      trigger: "manual",
+      plan: {} as never,
+      budget_cap_usd_micro: 1_000_000,
+      step_cap: 10,
+      spent_usd_micro: 0,
+      steps: 0,
+      started_at: T0,
+      status: "planned",
+      summary: "",
+      handoff: {},
+      runner: "pc",
+      device_id: w.deskA.id,
+      author_agent: w.agentId,
+    });
+    await desk.store.session.start(ghost.id, ghost.version);
+    await desk.close();
+    const again = await w.desktop();
+    const ended = await again.store.session.mustGet(ghost.id);
+    expect(ended.status).toBe("stopped");
+    expect(ended.summary).toBe("Interrupted: Forerunner closed while this session ran.");
+  }, 60_000);
+});

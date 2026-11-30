@@ -287,6 +287,7 @@ import {
 } from "../../../packages/commands/src/commands/settings.ts";
 import { NAME_MADE_ELSEWHERE_SENTENCE } from "../../../packages/runtime/src/daemon/identity.ts";
 import { settingsBodyRefusal } from "../../../packages/runtime/src/daemon/settings-route.ts";
+import { runsElsewhereSentence } from "../../../packages/runtime/src/session/recovery.ts";
 import type { HumanView } from "../src/api/client.ts";
 import type {
   ChangeCardView,
@@ -615,6 +616,12 @@ export interface FakeDaemonState {
    * NAME_MADE_ELSEWHERE_SENTENCE's words and writes nothing.
    */
   humanMadeElsewhere?: boolean;
+  /**
+   * w8f-own-devices (W8e-left-26): sessions another of the person's devices runs, by id, with
+   * where ("cloud": the cloud runner; "pc": the other computer). As the daemon, Stop now and Stop
+   * after this task leave them running and answer 409 with `runsElsewhereSentence`.
+   */
+  runsElsewhere?: Record<string, "cloud" | "pc">;
   /** What `POST /secrets/store` kept, by name (U-054); the routes never send a value back. */
   storedSecrets: Map<string, string>;
   /** `/agents`; `POST /agents/:id/rename` renames one of them (U-025). */
@@ -4483,6 +4490,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.post("/sessions/:id/stop", (c) => {
     const s = state.sessions.find((x) => x.id === c.req.param("id"));
     if (!s) return errorBody(c, 404, "not_found", "no such session");
+    // w8f-own-devices (W8e-left-26), as the daemon: another device's session keeps running.
+    const elsewhere = state.runsElsewhere?.[s.id];
+    if (elsewhere && ["running", "paused", "planned"].includes(s.status))
+      return errorBody(c, 409, "conflict", runsElsewhereSentence({ runner: elsewhere }));
     if (["running", "paused", "planned"].includes(s.status)) {
       // As the real daemon: Stop now ends it, says who stopped it, and is no error; an ended
       // session has no current task.
@@ -4500,6 +4511,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.post("/sessions/:id/pause", (c) => {
     const s = state.sessions.find((x) => x.id === c.req.param("id"));
     if (!s) return errorBody(c, 404, "not_found", "no such session");
+    // w8f-own-devices (W8e-left-26), as the daemon: another device's session keeps running.
+    const elsewhere = state.runsElsewhere?.[s.id];
+    if (elsewhere && ["running", "paused", "planned"].includes(s.status))
+      return errorBody(c, 409, "conflict", runsElsewhereSentence({ runner: elsewhere }));
     // As the real daemon: the row is paused and reads "Stopping after this task"; the scripted
     // run ends it after its task with "Stopped after the task, as asked".
     if (s.status === "running") {

@@ -218,6 +218,30 @@ describe("Live session view", () => {
     );
   });
 
+  // w8f-own-devices, wave 8 (W8e-left-26): a session the person's cloud runner runs is never
+  // ended from this computer: Stop now says where it runs and the page still reads Working.
+  it("Stop now on a session your cloud runner runs says where it runs and leaves it working", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness({ eventDelayMs: 60_000 });
+    const { session } = await harness.client.startSession({
+      agentId: "agent_alice",
+      projectId: "proj_atlas",
+    });
+    if (!session) throw new Error("the fake daemon started no session");
+    harness.daemon.state.runsElsewhere = { [session.id]: "cloud" };
+    renderApp(`/sessions/${session.id}`, harness);
+    const header = await screen.findByTestId("session-header");
+    await user.click(screen.getByTestId("stop-now"));
+    await user.click(screen.getByTestId("stop-session"));
+    await waitFor(() =>
+      expect(postedCalls(harness, `/sessions/${session.id}/stop`)).toHaveLength(1),
+    );
+    expect(await screen.findByTestId("error-banner")).toHaveTextContent(
+      "This session runs on your cloud runner, not on this computer, so it keeps running.",
+    );
+    expect(within(header).getByTestId("session-status")).toHaveTextContent("Working");
+  });
+
   it("Stop after this task: the task in flight finishes, then the session ends (design §3.7)", async () => {
     const user = userEvent.setup();
     const harness = createHarness({ eventDelayMs: 300 });

@@ -11197,3 +11197,10 @@ and composes again.
   (403 `tool_not_allowed`) before the agent's default name or the row is written; the fake
   daemon's `state.humanMadeElsewhere` answers alike. Tests: real-daemon.test.ts (two homes of one
   person on one store, the second bound by humanId) and settings-basics.test.tsx (the fake).
+- `session/recovery.ts` `sessionOfThisDevice` and `runsElsewhereSentence` (W8e-left-26): a row
+  names the device that runs it (compose passes `claimHolder.deviceId` to `runner.start` and the
+  handover's start; `RuntimeApp.sessionDeviceId()`); `recoverInterruptedSessions` (`deviceId`)
+  and `POST /sessions/:id/stop` and `/pause` end as dead only this device's rows; another
+  device's running row answers 409 with the sentence and stays running. The fake daemon's
+  `state.runsElsewhere` answers alike. Tests: real-daemon.test.ts (the cloud runner's and the
+  other computer's rows on one store, the desktop composed twice) and session.test.tsx.

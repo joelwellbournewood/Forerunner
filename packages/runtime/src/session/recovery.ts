@@ -28,6 +28,34 @@ import { INTERRUPTED_UPDATE_LEAD } from "./recovery-words.ts";
 
 export { INTERRUPTED_UPDATE_LEAD };
 
+/**
+ * w8f-own-devices (W8e-left-26): whether a session row belongs to the runtime whose device is
+ * `deviceId` (compose's desktop row, or the cloud runner's `runner` row), so that runtime may end
+ * it as dead when nothing in its process runs it. A row names the device that runs it (compose
+ * passes its device to every session it starts); a row with no device is a desktop's from
+ * before that (runner `pc`). A cloud runner's row is the runner's own, and another device's row
+ * is that device's: the desktop's crash recovery, Stop now and Stop after this task leave them
+ * running. Without a device of its own (a one-shot, a test home) a runtime keeps the old rule:
+ * every `pc` row with no other device named.
+ */
+export function sessionOfThisDevice(
+  s: Pick<SessionRow, "runner" | "device_id">,
+  deviceId: string | null | undefined,
+): boolean {
+  if (s.device_id && deviceId) return s.device_id === deviceId;
+  return s.runner === "pc";
+}
+
+/**
+ * w8f-own-devices (W8e-left-26): what Stop now and Stop after this task answer for a session
+ * another of the person's devices runs (exact text tested; the fake daemon answers alike).
+ */
+export function runsElsewhereSentence(s: Pick<SessionRow, "runner">): string {
+  return s.runner === "cloud"
+    ? "This session runs on your cloud runner, not on this computer, so it keeps running."
+    : "This session runs on your other computer, not on this one, so it keeps running.";
+}
+
 /** What a task a dead session held reads after the recovery (the task's reason). */
 export const INTERRUPTED_TASK_REASON = "Forerunner closed while it ran";
 
@@ -311,8 +339,9 @@ export async function recoverInterruptedSessions(deps: RecoveryDeps): Promise<Re
   for (const agentId of deps.agentIds) {
     for (const s of await store.session.active(agentId)) {
       if (deps.isLive?.(s.id)) continue;
-      if (isIntakeSession(s) || s.runner !== "pc") continue;
-      if (s.device_id && deps.deviceId && s.device_id !== deps.deviceId) continue;
+      if (isIntakeSession(s)) continue;
+      // W8e-left-26: only this install's rows; the cloud runner's and another device's stay.
+      if (!sessionOfThisDevice(s, deps.deviceId)) continue;
       try {
         const ended = await endDeadSession(deps, s, {
           stopReason: INTERRUPTED_STOP_REASON,
