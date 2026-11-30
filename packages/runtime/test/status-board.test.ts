@@ -1488,6 +1488,61 @@ describe("w8-status-read, wave 8: the reader, the order of two announcements and
     await again.close();
   });
 
+  it("fixup-w8-feed-tail (W8d-left-7): Ada's comment is written again after her announcement and after Bob's (another task's line moves her comment's GitHub time past his), then her daemon dies: after the restart her announced-first time is the one compared, so her next claim keeps the work; it fails when announcedAt is not kept (the comment's later time would make her stop)", async () => {
+    const { clock, github, make } = await world();
+    const ada = await make("ada", "dev-ada", "Ada's agent");
+    const bob = await make("bob", "dev-bob", "Bob's agent");
+    const adaTask = await task(ada.store, "Write the footer in footer.html");
+    expect(await ada.board.announceFirst(ada.project, adaTask)).toBeNull();
+    await ada.board.settled();
+    const announcedAt = ada.board.read(K).announcedAt[adaTask.id];
+    expect(announcedAt).toBeTruthy();
+    // Bob announces the same files after her; his read of her line waits (held).
+    await clock.advance(2000);
+    let bobReads: () => void = () => undefined;
+    const bobRead = new Promise<void>((resolve) => {
+      bobReads = resolve;
+    });
+    let bobEdited: () => void = () => undefined;
+    const bobLanded = new Promise<void>((resolve) => {
+      bobEdited = resolve;
+    });
+    bob.board.holdClaimReads(async (_p, _t, phase) => {
+      if (phase !== "read") return;
+      bobEdited();
+      await bobRead;
+    });
+    const bobTask = await task(bob.store, "Add the footer in footer.html");
+    const bobFirst = bob.board.announceFirst(bob.project, bobTask);
+    await bobLanded;
+    const bobComment = (await commentsOn(github, 1)).find((c) => c.author === "bob");
+    // Ada's comment is written again (another task of hers starts): its GitHub time is now later
+    // than Bob's announcement.
+    await clock.advance(2000);
+    ada.board.taskStarted(K, await task(ada.store, "Write the header in header.html"));
+    await ada.board.settled();
+    const adaComment = (await commentsOn(github, 1)).find((c) => c.author === "ada");
+    expect(Date.parse(String(adaComment?.updatedAt))).toBeGreaterThan(
+      Date.parse(String(bobComment?.updatedAt)),
+    );
+    expect(ada.board.read(K).sentUpdatedAt).toBe(adaComment?.updatedAt);
+    // Her daemon dies before her first commit (no close: status-issue.json keeps what it had).
+    const again = ada.remake();
+    expect(again.read(K).announcedAt[adaTask.id]).toBe(announcedAt);
+    await clock.advance(2000);
+    // Her next claim of the footer (her session goes on): her first time keeps the work.
+    expect(await again.announceFirst(ada.project, adaTask)).toBeNull();
+    await again.settled();
+    const after = (await commentsOn(github, 1)).find((c) => c.author === "ada");
+    expect(after?.body).toContain('Working on now\n- "Write the footer in footer.html"');
+    // Bob's held read goes on (its outcome is GitHub's time of Ada's rewritten comment, which no
+    // longer shows her first time: reported, see the area's report); nothing is left running.
+    bobReads();
+    await bobFirst;
+    await bob.board.settled();
+    await again.close();
+  });
+
   it("W8-read-7: two announce the same files a second apart: GitHub's earlier edit keeps it, the later one stops and its line goes; both comments older, the older comment's writer announcing second stops (never the created time); one second, the lower login keeps it", async () => {
     const { clock, github, make } = await world();
     const ada = await make("ada", "dev-ada", "Ada's agent");
