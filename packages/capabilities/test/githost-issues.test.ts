@@ -1056,5 +1056,22 @@ for (const kind of ["http", "memory"] as const) {
       const once = await w.as("ada").listIssueCommentEdits?.(BOARD, plain.id);
       expect(once?.map((e) => e.at)).toEqual([plain.createdAt]);
     });
+
+    it("fixup-w8f-feed-nc: two edits GitHub stamped in the same second keep their order, oldest first (the reader walks back from the newest)", async () => {
+      const issue = await w
+        .as("ada")
+        .createIssue(BOARD, { title: "Forerunner status: Same second", body: "status" });
+      await w.clock.advance(60_000);
+      const made = await w.as("ada").commentOnIssue(BOARD, issue.number, "made");
+      await w.clock.advance(60_000);
+      await w.as("ada").updateIssueComment(BOARD, made.id, "taken back");
+      await w.as("ada").updateIssueComment(BOARD, made.id, "announced again");
+      const edits = await w.as("bob").listIssueCommentEdits?.(BOARD, made.id);
+      expect(edits?.map((e) => e.body.replace(/\n*<!--[\s\S]*?-->\n*/g, "").trim())).toEqual([
+        "made",
+        "taken back",
+        "announced again",
+      ]);
+    });
   });
 }

@@ -952,7 +952,10 @@ export class GitHubHost implements GitHost {
         userContentEdits?: { nodes?: { editedAt?: string; diff?: string | null }[] };
       } | null;
     }>(GQL_COMMENT_EDITS, { id: String(raw.node_id ?? "") });
-    const edits = (r.node?.userContentEdits?.nodes ?? [])
+    // GitHub serves the edits newest first: reversed before the stable sort, two edits in the
+    // same second keep their order (fixup-w8f-feed-nc: the reader walks back from the newest).
+    const edits = [...(r.node?.userContentEdits?.nodes ?? [])]
+      .reverse()
       .filter((e) => typeof e.editedAt === "string" && typeof e.diff === "string")
       .map((e) => ({ at: String(e.editedAt), body: String(e.diff) }))
       .sort((a, b) => a.at.localeCompare(b.at));

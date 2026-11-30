@@ -2489,4 +2489,59 @@ describe("w8f-feed-nc, wave 8: the announcement GitHub stamped first keeps the w
     await ada.board.close();
     await bob.board.close();
   });
+
+  it("fixup (blocking 4): Ada announced footer.html before and took it back; ten minutes later Bob announces the same file and Ada announces it again two seconds after him, and both read after both edits: exactly one home keeps the work (Bob), because a line is dated by the latest unbroken run of revisions that carry it, never by an older run that was taken back", async () => {
+    const { clock, github, make } = await world();
+    const ada = await make("ada", "dev-ada", "Ada's agent");
+    const bob = await make("bob", "dev-bob", "Bob's agent");
+    const adaTask = await task(ada.store, "Write the footer in footer.html");
+    expect(await ada.board.announceFirst(ada.project, adaTask)).toBeNull();
+    await ada.board.settled();
+    await clock.advance(1000);
+    ada.board.withdraw(K, adaTask.id);
+    await ada.board.settled();
+    const adaBetween = (await commentsOn(github, 1)).find((c) => c.author === "ada");
+    expect(adaBetween?.body ?? "").not.toContain("Write the footer in footer.html");
+    await clock.advance(10 * 60_000);
+    // Both reads wait until both edits landed (the race made deterministic).
+    const landed = new Map<string, () => void>();
+    const landedAt = (login: string) =>
+      new Promise<void>((resolve) => {
+        landed.set(login, resolve);
+      });
+    const bobLanded = landedAt("bob");
+    const adaLanded = landedAt("ada");
+    let openReads: () => void = () => undefined;
+    const reads = new Promise<void>((resolve) => {
+      openReads = resolve;
+    });
+    for (const home of [ada, bob])
+      home.board.holdClaimReads(async (_p, _t, phase) => {
+        if (phase !== "read") return;
+        landed.get(home.login)?.();
+        await reads;
+      });
+    const bobTask = await task(bob.store, "Add the footer in footer.html");
+    const bobFirst = bob.board.announceFirst(bob.project, bobTask);
+    await bobLanded;
+    await clock.advance(2000);
+    const adaAgain = ada.board.announceFirst(ada.project, adaTask);
+    await adaLanded;
+    openReads();
+    const [bobGaveUpTo, adaGaveUpTo] = await Promise.all([bobFirst, adaAgain]);
+    // Exactly one home keeps it: Bob, whose announcement GitHub stamped first in this run.
+    expect(bobGaveUpTo).toBeNull();
+    expect(adaGaveUpTo).toMatchObject({ login: "bob", title: "Add the footer in footer.html" });
+    await ada.board.settled();
+    await bob.board.settled();
+    const after = await commentsOn(github, 1);
+    expect(after.find((c) => c.author === "bob")?.body).toContain(
+      '- "Add the footer in footer.html"',
+    );
+    expect(after.find((c) => c.author === "ada")?.body ?? "").not.toContain(
+      "Write the footer in footer.html",
+    );
+    await ada.board.close();
+    await bob.board.close();
+  });
 });

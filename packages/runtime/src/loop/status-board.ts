@@ -992,8 +992,9 @@ export class StatusBoard implements StatusBoardPort {
 
   /**
    * w8f-feed-nc (W8e-left-5, D-W8-8, D-W8-38): the other writers' covering Working on now lines,
-   * each dated by the time GitHub stamped the first revision of its comment that carried it (the
-   * comment's edit history), never by the comment's last edit (another of that writer's tasks
+   * each dated by the time GitHub stamped the first revision of its comment that carried it in
+   * the latest unbroken run of revisions carrying it (the comment's edit history; a line taken
+   * back and announced again dates from its new run), never by the comment's last edit (another of that writer's tasks
    * starting moves it) nor by any time the writer wrote. Before, Ada's line read at her
    * comment's later edit lost to Bob's later announcement, while Ada kept the work by her own
    * stamp: both worked on the same file. A host without the history, or a failed read, keeps
@@ -1017,10 +1018,10 @@ export class StatusBoard implements StatusBoardPort {
           revisions = edits(repo, line.commentId).catch(() => null);
           byComment.set(line.commentId, revisions);
         }
-        for (const r of [...((await revisions) ?? [])].sort((a, b) => a.at.localeCompare(b.at))) {
+        const carries = (r: { at: string; body: string }) => {
           const parsed = parseWriterComment(r.body);
-          if (!parsed || (parsed.writer ?? "") !== (line.writer ?? "")) continue;
-          const carried = parsed.working.some((text) => {
+          if (!parsed || (parsed.writer ?? "") !== (line.writer ?? "")) return false;
+          return parsed.working.some((text) => {
             const l = parseAnnouncedLine("working", text, line.login, r.at);
             return (
               !!l &&
@@ -1029,9 +1030,23 @@ export class StatusBoard implements StatusBoardPort {
               l.files.every((f) => line.files.includes(f))
             );
           });
-          if (carried) return r.at < line.seenAt ? { ...line, seenAt: r.at } : line;
+        };
+        // fixup-w8f-feed-nc (blocking 4): the first revision of the latest unbroken run that
+        // carries the line, walked from the newest revision this read saw (at or before the
+        // comment's time) back to the first one without it. Before, the oldest revision that
+        // ever carried it: a line taken back and announced again was dated by its old run, so
+        // a re-announce a moment after another writer's made both homes give up. The port gives
+        // the revisions oldest first (a stable sort keeps a same-second order as given).
+        const ordered = [...((await revisions) ?? [])]
+          .filter((r) => r.at <= line.seenAt)
+          .sort((a, b) => a.at.localeCompare(b.at));
+        let first: string | null = null;
+        for (let i = ordered.length - 1; i >= 0; i--) {
+          const r = ordered[i];
+          if (!r || !carries(r)) break;
+          first = r.at;
         }
-        return line;
+        return first && first < line.seenAt ? { ...line, seenAt: first } : line;
       }),
     );
   }
