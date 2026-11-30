@@ -11231,3 +11231,8 @@ and composes again.
   (FORERUNNER_STATE_URL set, no config.json store) and own-devices-routes.test.ts.
 - `daemon/refused.ts` (W8e-left-31): the refused /health's `sandbox.reason` is "Not checked.", so
   the sentence is said once, in `refused`.
+- `session/recovery.ts` `lapseClaims` and `StartGate.lapseClaims` (W8e-left-33): the one start
+  check's refusals and the Start dialog's `GET /projects/:id/start-check` release lapsed claims
+  before the ready count (`expireClaims`, and an in_review task whose claim lapsed goes back to
+  ready through `reviewBackToReady`, unless a card waits on the person); before, only a session's
+  start released them. No refusal, sentence or figure changed. Test: lapsed-claims-start.test.ts.

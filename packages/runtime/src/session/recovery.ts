@@ -328,6 +328,35 @@ async function reviewBackToReady(
 }
 
 /**
+ * w8f-own-devices (W8e-left-33): lapsed claims back to ready, read by the one start check
+ * before its ready count (before, only a session's start released them, so a lapsed claim could
+ * leave Start with nothing to run). `expireClaims` releases claimed and in-progress tasks whose
+ * claim nobody renewed; an in_review task whose claim lapsed (the device reviewing it never came
+ * back) goes back to ready as a stopped review does (`reviewBackToReady`: it stays while a card
+ * waits on the person for it). The person's agents' claims only.
+ */
+export async function lapseClaims(deps: {
+  store: StateStore;
+  clock: Pick<Clock, "now">;
+  agentIds: readonly string[];
+}): Promise<TaskRow[]> {
+  const now = deps.clock.now();
+  const released = await deps.store.task.expireClaims(now);
+  for (const agentId of deps.agentIds) {
+    for (const t of await deps.store.task.claimedBy(agentId)) {
+      const expires = t.claim_expires ? Date.parse(t.claim_expires) : Number.NaN;
+      if (t.status !== "in_review" || !(expires < now)) continue;
+      const back = await reviewBackToReady(deps.store, t, agentId, LAPSED_REVIEW_REASON);
+      if (back) released.push(back);
+    }
+  }
+  return released;
+}
+
+/** The task's reason when its review's claim lapsed (as `expireClaims` words its own). */
+export const LAPSED_REVIEW_REASON = "claim expired";
+
+/**
  * The startup recovery: every running or paused work session of this install's agents that
  * nothing runs is ended as interrupted (see the module comment). One Update per recovery, not
  * per session. Returns what was ended.

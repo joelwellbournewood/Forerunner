@@ -1862,6 +1862,9 @@ export function createDaemonApp(
     // d1116-budget-all (BA-7): a task closed outside a session (the Inbox, chat, the merge
     // watcher) is learned before the Start dialog prices, as the fold after a restart learns it.
     await refreshEstimates();
+    // w8f-own-devices (W8e-left-33): lapsed claims back to ready before the dialog's count, as
+    // the one start check's refusals read them (a lapsed claim left Start with nothing to run).
+    await rt.startGate.lapseClaims();
     const r = await rt.startCheck(c.req.param("id"), budget > 0 ? budget : undefined);
     const rate = chf();
     const named = (t: { taskId: string; title: string; estimateUsdMicro: number }) => ({

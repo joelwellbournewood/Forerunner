@@ -117,6 +117,13 @@ export interface StartGateDeps {
   } | null>;
   credentialWaitNow: (projectId: string) => Promise<StartBlockedCredential | null>;
   log: { info(msg: string, data?: Record<string, unknown>): void };
+  /**
+   * w8f-own-devices (W8e-left-33): lapsed claims back to ready (`lapseClaims` in
+   * session/recovery.ts: a claim nobody renews any more, an in_review one too), read before the
+   * ready count; before, only a session's start released them, so a lapsed claim could block
+   * Start. Absent: nothing is read.
+   */
+  lapseClaims?: () => Promise<unknown>;
 }
 
 /** The credential wait `startBlocked` reads (`billing.waits.now`). */
@@ -179,10 +186,24 @@ export interface StartGate {
    * The reason (for the one log line), or null when it may start.
    */
   moneyRefusal(req: GateRequest, caller: string): Promise<string | null>;
+  /**
+   * w8f-own-devices (W8e-left-33): lapsed claims back to ready now (the refusals read it first;
+   * the Start dialog's check reads it before its count). A failure is logged, never a refusal.
+   */
+  lapseClaims(): Promise<void>;
 }
 
 export function createStartGate(deps: StartGateDeps): StartGate {
   const chf = () => deps.chfPerUsd();
+  const lapseClaims = async (): Promise<void> => {
+    try {
+      await deps.lapseClaims?.();
+    } catch (e) {
+      deps.log.info("lapsed claims not read", {
+        error: e instanceof Error ? e.message : String(e),
+      });
+    }
+  };
   const monthLeftUsdMicro = async () => {
     const human = await deps.store.human.get(deps.humanId).catch(() => undefined);
     const cap = human?.monthly_cap_usd_micro ?? 0;
@@ -298,6 +319,8 @@ export function createStartGate(deps: StartGateDeps): StartGate {
     return req;
   };
   const refusals: StartGate["refusals"] = async (req, opts = {}) => {
+    // w8f-own-devices (W8e-left-33): lapsed claims first, so the ready count sees their tasks.
+    await lapseClaims();
     // l4-cred-screens (L4a-left-1), l4-starts-carried (L4d-left-2): a refused credential the
     // work needs is said first, also while the person's session is kept to go on.
     if (req.projectId && !opts.yesForOther) {
@@ -356,6 +379,7 @@ export function createStartGate(deps: StartGateDeps): StartGate {
   const check: StartGate["check"] = async (req, opts = {}) =>
     refusals(await prelude(req), opts.evenStopped ? { evenStopped: true } : {});
   return {
+    lapseClaims,
     monthLeftUsdMicro,
     monthRefusal,
     monthPause,

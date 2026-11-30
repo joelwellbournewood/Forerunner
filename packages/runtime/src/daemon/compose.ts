@@ -329,7 +329,7 @@ import {
   startsByItself,
 } from "../session/prepared-work.ts";
 import { pushUnfinishedOf } from "../session/push-unfinished.ts";
-import { recoverInterruptedSessions } from "../session/recovery.ts";
+import { lapseClaims, recoverInterruptedSessions } from "../session/recovery.ts";
 import {
   SessionRunner,
   type SessionRunnerDeps,
@@ -5594,6 +5594,14 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     intakeStatus: (projectId) => intake.status(projectId),
     credentialWaitNow: (projectId) => credentialWaits.now(projectId),
     log: logger,
+    // w8f-own-devices (W8e-left-33): lapsed claims of the person's agents back to ready before
+    // the one start check counts what is ready.
+    lapseClaims: async () =>
+      lapseClaims({
+        store,
+        clock,
+        agentIds: (await store.agent.forOwner(human.id, { limit: 100 })).map((a) => a.id),
+      }),
   });
   scheduleModelWatch(scheduler, { timezone: human.timezone });
   // A model watch report the human put off ("remind me") is asked again when due (U-035).
