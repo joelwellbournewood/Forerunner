@@ -753,6 +753,7 @@ export class HandoverJob {
       await this.deps.store.task.update(taskId, row.version, {
         status: "cancelled",
         claimed_by: null,
+        claimed_device: null,
         claim_expires: null,
         reason,
       });

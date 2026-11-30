@@ -23,6 +23,7 @@ import { MIGRATION_0007 } from "../src/migrations/0007-take-out.ts";
 import { MIGRATION_0008 } from "../src/migrations/0008-rebuild-owed.ts";
 import { MIGRATION_0009 } from "../src/migrations/0009-change-source-session.ts";
 import { MIGRATION_0010 } from "../src/migrations/0010-task-spent-all.ts";
+import { MIGRATION_0011 } from "../src/migrations/0011-task-claim-device.ts";
 import {
   createTableSql,
   generateInitialMigration,
@@ -217,6 +218,7 @@ describe("migrations", () => {
     expect(MIGRATIONS[7]).toBe(MIGRATION_0008);
     expect(MIGRATIONS[8]).toBe(MIGRATION_0009);
     expect(MIGRATIONS[9]).toBe(MIGRATION_0010);
+    expect(MIGRATIONS[10]).toBe(MIGRATION_0011);
     expect(MIGRATIONS.map((m) => m.version)).toEqual(MIGRATIONS.map((_, i) => i + 1));
     // v1 is the generator's output for the v1 subset: the v2 columns, the v3 table
     // (source_candidate with its indexes) and the v3 enum value, the v4 column
@@ -236,7 +238,7 @@ describe("migrations", () => {
             .split("\n")
             .filter(
               (line) =>
-                !/"context_transforms"|"headroom_used"|"headroom_saved_tokens"|"wrap_public_key"/.test(
+                !/"context_transforms"|"headroom_used"|"headroom_saved_tokens"|"wrap_public_key"|"claimed_device"/.test(
                   line,
                 ) && !v5?.test(line),
             )
@@ -260,6 +262,59 @@ describe("migrations", () => {
     } finally {
       await migrated.close();
       await generated.close();
+    }
+  });
+
+  it("w8-own-devices, wave 8: migrates a v10 store to v11 keeping every claim; the claim then names its device (W8-own-4)", async () => {
+    const db = await openSqlite(":memory:");
+    try {
+      const clock = new SimulatedClock("2026-11-30T09:00:00.000Z");
+      const at = clock.nowIso();
+      const v10 = MIGRATIONS.filter((m) => m.version <= 10);
+      expect((await migrate(db, { clock, migrations: v10 })).version).toBe(10);
+      await db.query(
+        `INSERT INTO "human" ("id", "created_at", "updated_at", "name", "email") VALUES (?, ?, ?, ?, ?)`,
+        ["h1", at, at, "Ada", "ada@example.test"],
+      );
+      await db.query(
+        `INSERT INTO "agent" ("id", "created_at", "updated_at", "name", "owner_human_id") VALUES (?, ?, ?, ?, ?)`,
+        ["a1", at, at, "Ada's agent", "h1"],
+      );
+      await db.query(
+        `INSERT INTO "project" ("id", "created_at", "updated_at", "name") VALUES (?, ?, ?, ?)`,
+        ["p1", at, at, "Club site"],
+      );
+      await db.query(
+        `INSERT INTO "task" ("id", "created_at", "updated_at", "version", "project_id", "title", "status", "claimed_by", "claim_expires") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ["t1", at, at, 3, "p1", "Fix the menu", "in_progress", "a1", "2026-11-30T09:30:00.000Z"],
+      );
+      expect(await migrate(db, { clock })).toEqual({ applied: [11], version: 11 });
+      const repos = createRepos(db, clock);
+      const kept = await repos.task.mustGet("t1");
+      expect(kept).toMatchObject({
+        status: "in_progress",
+        claimed_by: "a1",
+        claim_expires: "2026-11-30T09:30:00.000Z",
+        claimed_device: null,
+        version: 3,
+      });
+      // The same agent from a device while the old claim is live: refused; the old holder,
+      // which named no device, renews as before.
+      const runner = await repos.task.claim("t1", "a1", 60_000, clock.now(), { deviceId: "d-run" });
+      expect(runner).toMatchObject({
+        ok: false,
+        reason: "held_by",
+        holder: "a1",
+        holderDevice: null,
+      });
+      expect(
+        (await repos.task.renewClaim("t1", "a1", 60_000, clock.now(), null)).claimed_device,
+      ).toBeNull();
+      await clock.advance(31 * 60_000);
+      const taken = await repos.task.claim("t1", "a1", 60_000, clock.now(), { deviceId: "d-run" });
+      expect(taken.ok && taken.task.claimed_device).toBe("d-run");
+    } finally {
+      await db.close();
     }
   });
 
@@ -295,10 +350,10 @@ describe("migrations", () => {
       expect(v1Columns).not.toContain("context_transforms");
 
       expect(await migrate(db, { clock })).toEqual({
-        applied: [2, 3, 4, 5, 6, 7, 8, 9, 10],
-        version: 10,
+        applied: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+        version: 11,
       });
-      expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+      expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
 
       const repos = createRepos(db, clock);
       const run = await repos.run.mustGet("r1");
@@ -348,8 +403,8 @@ describe("migrations", () => {
         ),
       ).rejects.toThrow();
       expect(await migrate(db, { clock })).toEqual({
-        applied: [3, 4, 5, 6, 7, 8, 9, 10],
-        version: 10,
+        applied: [3, 4, 5, 6, 7, 8, 9, 10, 11],
+        version: 11,
       });
 
       const repos = createRepos(db, clock);
@@ -428,10 +483,10 @@ describe("migrations", () => {
       ).toBe(0);
 
       expect(await migrate(db, { clock })).toEqual({
-        applied: [3, 4, 5, 6, 7, 8, 9, 10],
-        version: 10,
+        applied: [3, 4, 5, 6, 7, 8, 9, 10, 11],
+        version: 11,
       });
-      expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+      expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
 
       const repos = createRepos(db, clock);
       const device = await repos.device.mustGet("d1");
@@ -495,10 +550,10 @@ describe("migrations", () => {
       }
 
       expect(await migrate(db, { clock })).toEqual({
-        applied: [3, 4, 5, 6, 7, 8, 9, 10],
-        version: 10,
+        applied: [3, 4, 5, 6, 7, 8, 9, 10, 11],
+        version: 11,
       });
-      expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+      expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
 
       const repos = createRepos(db, clock);
       const milestone = await repos.milestone.mustGet("m1");
@@ -574,8 +629,8 @@ describe("migrations", () => {
         (await db.query(`SELECT name FROM sqlite_master WHERE name = 'merge_record'`)).length,
       ).toBe(0);
 
-      expect(await migrate(db, { clock })).toEqual({ applied: [6, 7, 8, 9, 10], version: 10 });
-      expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+      expect(await migrate(db, { clock })).toEqual({ applied: [6, 7, 8, 9, 10, 11], version: 11 });
+      expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
 
       const repos = createRepos(db, clock);
       expect((await repos.task.mustGet("t1")).pr_url).toBe("https://github.com/o/r/pull/4");
@@ -984,8 +1039,8 @@ describe("d1109-selftasks-run, run C: the change log's 'session' source (ST-5)",
           ],
         );
 
-      expect(await migrate(db, { clock })).toEqual({ applied: [9, 10], version: 10 });
-      expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+      expect(await migrate(db, { clock })).toEqual({ applied: [9, 10, 11], version: 11 });
+      expect(await appliedVersions(db)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
 
       const repos = createRepos(db, clock);
       for (const [i, source] of SOURCES_BEFORE.entries()) {
@@ -1090,7 +1145,7 @@ describe("d1116-budget-all, run C: each task's figure counts its reviews (BA-2)"
       await ledgerRow(db, "l3", "tB", 120_000, at);
       await task("tC", 70_000, 3);
 
-      expect(await migrate(db, { clock })).toEqual({ applied: [10], version: 10 });
+      expect(await migrate(db, { clock })).toEqual({ applied: [10, 11], version: 11 });
       const repos = createRepos(db, clock);
       const read = async () =>
         Promise.all(

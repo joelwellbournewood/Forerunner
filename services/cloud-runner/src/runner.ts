@@ -394,6 +394,10 @@ export async function startCloudRunner(deps: CloudRunnerDeps): Promise<CloudRunn
       config: null,
       clock,
       stateUrl: config.stateUrl,
+      // w8-own-devices (W8-own-4, ADR 0123): the runner claims tasks as its own device row, so
+      // the person's desktop, which runs as the same agent, never renews, moves or pushes a
+      // task the runner took over (and the runner never one the desktop holds).
+      claimDeviceId: device.id,
       vault,
       provider: deps.provider,
       // The runtime's own calls (the critic, planning) are routed as cloud work (ADR 0100): a

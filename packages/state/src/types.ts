@@ -286,6 +286,8 @@ export interface TaskRow extends BaseRow {
   pr_url: string | null;
   branch: string | null;
   reason: string;
+  /** Device row of the runtime holding the claim (W8-own-4, migration 0011); NULL without one. */
+  claimed_device: string | null;
 }
 export type NewTask = New<TaskRow, "project_id" | "title">;
 

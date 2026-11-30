@@ -979,6 +979,7 @@ Carries the common columns (see Invariants).
 | `pr_url` | text | yes |  |  | Pull request URL once opened. |
 | `branch` | text | yes |  |  | Working branch name. |
 | `reason` | text | no | `""` |  | Reason for the last change (versioned with author). |
+| `claimed_device` | text | yes |  |  | Device row of the runtime holding the claim, the desktop's or the cloud runner's (migration 0011, W8-own-4, ADR 0123): one person's two runtimes run as one agent, so the holder is `claimed_by` and this; NULL for a claim made with no device or written before 0011. |
 
 Indexes:
 
