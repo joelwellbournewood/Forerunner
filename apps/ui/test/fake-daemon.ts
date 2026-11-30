@@ -275,6 +275,7 @@ import { serve } from "@hono/node-server";
 import { type Context, Hono } from "hono";
 import { cors } from "hono/cors";
 import { streamSSE } from "hono/streaming";
+import { startByItselfEffect } from "../../../packages/commands/src/commands/settings.ts";
 import type { HumanView } from "../src/api/client.ts";
 import type {
   ChangeCardView,
@@ -5954,6 +5955,21 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     // Like the daemon (settings-view.ts, w8-status-write): a Status issue on GitHub row for each
     // project on a host repository (not a folder on this computer), on unless turned off.
     for (const p of state.projects) {
+      // w8-start-money (W8b-left-43), as the daemon's row (settings-view.ts): "When work is
+      // ready", for every project, off unless the person turned it on.
+      if (
+        p.status !== "archived" &&
+        !rows.some((r) => r.key === "project.start_by_itself" && r.scopeId === p.id)
+      )
+        rows.push({
+          key: "project.start_by_itself",
+          label: "When work is ready",
+          scope: "project",
+          scopeId: p.id,
+          value: state.settingValues[settingSlot("start_by_itself", p.id)] === true,
+          description: `Wait for my Start (the default), or Start a session by itself when work you made ready on ${p.name} can run; never in your quiet hours or while sessions are stopped`,
+          risk: "medium",
+        });
       const first = p.repos?.[0]?.trim() ?? "";
       if (!/^[\w.-]+\/[\w.-]+$/.test(first)) continue;
       // merge-in-app: who merges accepted work, as the daemon's row says it.
@@ -7814,6 +7830,47 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           apply: () => {
             state.fastMode[project.id] = value;
             return { before: { fast_mode: before }, after: { fast_mode: value } };
+          },
+        };
+      }
+      // w8-start-money (W8b-left-43), as the daemon: "When work is ready" says what it does in
+      // the daemon's words (`startByItselfEffect`), the tasks ready now included; on asks a yes.
+      if (key === "start_by_itself" && project && typeof params.value === "boolean") {
+        const on = params.value;
+        const what = `When work is ready for ${project.name}`;
+        const labels = { on: "Start a session by itself", off: "Wait for my Start" };
+        const effect = startByItselfEffect(on, {
+          name: project.name,
+          sessionCapChfMicro: Math.round(FAKE_SESSION_CAP_USD_MICRO * 0.8),
+        });
+        const slot = settingSlot(key, project.id);
+        const before = state.settingValues[slot] === true ? labels.on : labels.off;
+        return {
+          name,
+          params,
+          risk: on ? risk : "low",
+          card: card(
+            {
+              command: name,
+              what,
+              oldValue: before,
+              newValue: on ? labels.on : labels.off,
+              ask: askWith(what, on ? labels.on : labels.off, effect),
+              scope: "project",
+              sentence: `Set ${what} to ${on ? labels.on : labels.off}: ${effect}. Undo.`,
+              projectId: project.id,
+              projectName: project.name,
+              usesActiveProject: projectRef === undefined,
+            },
+            on ? risk : "low",
+          ),
+          apply: () => {
+            const had = state.settingValues[slot];
+            state.settingValues[slot] = on;
+            return {
+              before: { key, project_id: project.id, value: had ?? null },
+              after: { key, project_id: project.id, value: on },
+            };
           },
         };
       }

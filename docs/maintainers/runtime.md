@@ -10976,3 +10976,10 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   lines on the last read: the plan card's figures grow by exactly the sections' price and the
   Start dialog shows the same). The fake daemon has no status read, so its figures stay as
   they are.
+- **Turning "Start a session by itself" on** (W8b-left-28's check, W8b-left-43): it starts no
+  session for the tasks that are ready already (`prepareWork` runs only on an action that makes
+  work ready; `test/start-by-itself.test.ts` "W8b-left-28": nothing at the yes, at the next
+  ticks or a day later; work made ready afterwards starts one session, which takes them too).
+  The yes says so (`startByItselfEffect`, packages/commands: "... Tasks ready now wait for your
+  Start, or for a session it starts for new work"); w8-journey's `dependenciesNextLine` reads
+  this answer. The Settings row's description (`settings-view.ts`) is unchanged.

@@ -348,7 +348,10 @@ export function startByItselfEffect(
   const of = project ? ` of ${project.name}` : "";
   if (!on) return `sessions${of} start only when you press Start`;
   const cap = project ? `, up to ${formatChf(project.sessionCapChfMicro)} each` : "";
-  return `sessions${of} will start by themselves when work you made ready can run${cap}. Never in your quiet hours or while sessions are stopped`;
+  // w8-start-money (W8b-left-28's check, W8b-left-43): turning it on starts no session for the
+  // tasks that are ready already (`prepareWork` runs on an action that makes work ready); a
+  // session it starts for new work takes them too, as any session takes what is ready.
+  return `sessions${of} will start by themselves when work you made ready can run${cap}. Never in your quiet hours or while sessions are stopped. Tasks ready now wait for your Start, or for a session it starts for new work`;
 }
 
 /** d1109-chat-depth: the key of the amount above which one chat answer asks first. */

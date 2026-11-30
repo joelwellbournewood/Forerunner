@@ -1262,3 +1262,13 @@ words the task is added with ('Added by you'). The draft clause stays.
   (`togetherUndoneSentence(site, oldStatusPr, together)`), and its freed row's name is
   "<name> (left this computer)" (`freedName(store, name, TOGETHER_LEFT_LABEL)`), W8b-left-26.
 - `repo.create`'s sentence ends with the port's `secondPerson` line (W8-repo-3).
+
+## w8-start-money (wave 8, sub-run W8e, 2026-11-30)
+
+- **Turning "Start a session by itself" on** (W8b-left-28's check, W8b-left-43): it starts no
+  session for the tasks that are ready already (`prepareWork` runs only on an action that makes
+  work ready; `test/start-by-itself.test.ts` "W8b-left-28": nothing at the yes, at the next
+  ticks or a day later; work made ready afterwards starts one session, which takes them too).
+  The yes says so (`startByItselfEffect`, packages/commands: "... Tasks ready now wait for your
+  Start, or for a session it starts for new work"); w8-journey's `dependenciesNextLine` reads
+  this answer. The Settings row's description (`settings-view.ts`) is unchanged.

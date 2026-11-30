@@ -335,3 +335,50 @@ describe("d1109-starts-engine S-5: the project's 'When work is ready'", () => {
     expect(await sessionsOf(w2.rt, project.id)).toHaveLength(1);
   }, 90_000);
 });
+
+describe("w8-start-money, wave 8: turning 'Start a session by itself' on with tasks already ready (W8b-left-28)", () => {
+  it("starts nothing for the tasks that are ready already: no session at the yes, at the next ticks or a day later; work made ready afterwards starts one", async () => {
+    const clock = new SimulatedClock(START);
+    const w = await compose({ clock });
+    const { project, task } = await draftTask(w.rt);
+    // Ready before the setting is turned on (made ready while it was off: it waits for Start).
+    expect(await makeReady(w, task.id)).toBe(
+      '"Write the intro" is ready. It runs at your next Start.',
+    );
+    await turnOn(w, project.id);
+    await w.rt.scheduler.tick();
+    await nothingMore(w.rt);
+    expect(await sessionsOf(w.rt, project.id)).toEqual([]);
+    // An hour, then a day later on the clock: still nothing starts by itself for it.
+    clock.advance(60 * 60_000);
+    await w.rt.scheduler.tick();
+    clock.advance(24 * 60 * 60_000);
+    await w.rt.scheduler.tick();
+    await nothingMore(w.rt);
+    expect(await sessionsOf(w.rt, project.id)).toEqual([]);
+    expect((await w.rt.store.task.mustGet(task.id)).status).toBe("ready");
+    // Work made ready after the yes starts one session, which takes what is ready.
+    const second = await w.rt.store.task.insert({
+      project_id: project.id,
+      title: "Write the outro",
+      outcome: "the outro is written",
+      acceptance_criteria: ["it is written"],
+      risk_tier: 0,
+      status: "draft",
+      priority: 4,
+      est_cost_usd_micro: 100_000,
+      reason: "seed",
+    });
+    expect(await makeReady(w, second.id)).toBe(
+      '"Write the outro" is ready. A session started for it (this project starts by itself when work is ready).',
+    );
+    await until(
+      "both tasks to be done",
+      async () =>
+        (await w.rt.store.task.mustGet(task.id)).status === "done" &&
+        (await w.rt.store.task.mustGet(second.id)).status === "done",
+    );
+    await nothingMore(w.rt);
+    expect(await sessionsOf(w.rt, project.id)).toHaveLength(1);
+  }, 60_000);
+});

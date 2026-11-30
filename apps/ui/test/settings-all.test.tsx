@@ -390,3 +390,31 @@ describe("w8-status-read, wave 8: the take-over's status row (W8b-left-8)", () =
     expect(row).not.toHaveTextContent("Work together");
   });
 });
+
+describe("w8-start-money, wave 8: 'When work is ready' says what it does to the tasks ready now (W8b-left-43)", () => {
+  it("turning 'Start a session by itself' on asks a yes that says the tasks ready now wait for your Start", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    renderApp("/settings", harness);
+    const row = await rowFor("project.start_by_itself");
+    expect(within(row).getByTestId("setting-value-cell")).toHaveTextContent("Wait for my Start");
+    await user.click(within(row).getByTestId("setting-change"));
+    const dialog = await screen.findByTestId("setting-dialog");
+    await user.selectOptions(within(dialog).getByTestId("setting-value"), "true");
+    await user.click(within(dialog).getByTestId("setting-apply"));
+    await waitFor(() => expect(postedCalls(harness, "/commands/execute")).toHaveLength(1));
+    expect(postedCalls(harness, "/commands/execute")[0]?.body).toMatchObject({
+      commands: [
+        {
+          name: "settings.set",
+          params: { key: "start_by_itself", value: true, project: "proj_atlas" },
+        },
+      ],
+    });
+    const pending = await within(dialog).findByTestId("command-pending");
+    expect(pending).toHaveAttribute("data-decision", "needs_yes");
+    expect(pending).toHaveTextContent(
+      "Set When work is ready for Atlas to Start a session by itself? Sessions of Atlas will start by themselves when work you made ready can run, up to CHF 5.00 each. Never in your quiet hours or while sessions are stopped. Tasks ready now wait for your Start, or for a session it starts for new work.",
+    );
+  });
+});

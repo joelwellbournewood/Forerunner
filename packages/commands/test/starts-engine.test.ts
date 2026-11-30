@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { sessionStart } from "../src/commands/session.ts";
-import { START_BY_ITSELF_SETTING, settingSpec } from "../src/commands/settings.ts";
+import {
+  START_BY_ITSELF_SETTING,
+  settingSpec,
+  startByItselfEffect,
+} from "../src/commands/settings.ts";
 import { taskCreate, taskReopen, taskResume, taskTransition } from "../src/commands/task.ts";
 import { defaultRegistry, type ExecuteResult, IntentParser } from "../src/index.ts";
 import { START, TZ, world } from "./helpers.ts";
@@ -43,6 +47,14 @@ describe("d1109-starts-engine S-5: 'When work is ready' (start_by_itself)", () =
     expect(status(on)).toBe("pending");
     expect(JSON.stringify(on)).toContain(
       "sessions of Game will start by themselves when work you made ready can run, up to CHF",
+    );
+    // w8-start-money (W8b-left-28's check, W8b-left-43): turning it on starts nothing for the
+    // tasks already ready, and the yes says so.
+    expect(startByItselfEffect(true, { name: "Game", sessionCapChfMicro: 4_000_000 })).toBe(
+      "sessions of Game will start by themselves when work you made ready can run, up to CHF 4.00 each. Never in your quiet hours or while sessions are stopped. Tasks ready now wait for your Start, or for a session it starts for new work",
+    );
+    expect(JSON.stringify(on)).toContain(
+      "Tasks ready now wait for your Start, or for a session it starts for new work",
     );
     const spec = settingSpec(START_BY_ITSELF_SETTING);
     expect([spec.display?.(true), spec.display?.(false)]).toEqual([
