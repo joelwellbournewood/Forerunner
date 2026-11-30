@@ -815,3 +815,166 @@ describe("w8f-feed-nc, wave 8: a kept push is brought up to date and never paid 
     }
   }, 300_000);
 });
+
+describe("w8f-feed-nc, wave 8: the same work waiting for the other's Merge is not done twice (W8e-left-6)", () => {
+  it("memory: Bob's pull request for 'Write the about page in about.md' waits for his Merge; Ada's same task (same title, same file) is left before its claim: no specialist call on her home, one pull request for the work, one session-log line, and her Next and Ready line say it waits for bob's pull request; neither home writes to the other's work", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { ada, bob } = two;
+    try {
+      const made = await teamSite(two);
+      const title = "Write the about page in about.md";
+      for (const home of [bob, ada])
+        await home.client.createTask(made.id, {
+          title,
+          outcome: `${title} is done`,
+          riskTier: 1,
+          specialist: "coder",
+        });
+      await startAndWait(bob, made.id, async () => "bob's session");
+      await bob.rt.statusBoard.settled();
+      const bobPr = (await two.pullRequests()).find(
+        (p) => p.authorLogin === "bob" && p.title === title,
+      );
+      if (!bobPr) throw new Error("no pull request of bob's");
+      const statuses = async () =>
+        (await ada.client.tasks(made.id)).map((t) => `${t.title}=${t.status}`).join(", ");
+      const adaCalls = () =>
+        ada.modelCalls.filter(
+          (r) => detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(title),
+        ).length;
+      const sessionId = await startAndWait(ada, made.id, statuses);
+      expect(adaCalls(), await statuses()).toBe(0);
+      expect((await ada.client.tasks(made.id)).find((t) => t.title === title)?.status).toBe(
+        "ready",
+      );
+      const prs = (await two.pullRequests()).filter((p) => p.title === title);
+      expect(prs.map((p) => [p.authorLogin, p.number])).toEqual([["bob", bobPr.number]]);
+      const said = `"${title}" waits for bob's pull request #${bobPr.number}, which does the same work.`;
+      const lines = (await ada.client.sessionEvents(sessionId))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(lines.filter((l) => l === said)).toHaveLength(1);
+      // Through the UI's client, as her Overview reads them.
+      expect((await ada.client.projectSummary(made.id)).next).toEqual([said]);
+      expect((await ada.client.project(made.id)).statusLine?.text).toBe(
+        `Ready: 1 task waits for bob's pull request #${bobPr.number}`,
+      );
+      for (const [login, other] of [
+        ["ada", "bob"],
+        ["bob", "ada"],
+      ] as const) {
+        const theirs = (await two.pullRequests())
+          .filter((p) => p.authorLogin === other)
+          .map((p) => p.number);
+        expect(two.writesBy(login).filter((w) => w.number && theirs.includes(w.number))).toEqual(
+          [],
+        );
+      }
+    } finally {
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+
+  it("memory: a task that only shares the file with the waiting pull request (another title) still goes on with the heads-up (D-W8-38)", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { ada, bob } = two;
+    try {
+      const made = await teamSite(two);
+      const bobTitle = "Write the about page in about.md";
+      const adaTitle = "Add the team list to about.md";
+      await bob.client.createTask(made.id, {
+        title: bobTitle,
+        outcome: `${bobTitle} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndWait(bob, made.id, async () => "bob's session");
+      await bob.rt.statusBoard.settled();
+      await ada.client.createTask(made.id, {
+        title: adaTitle,
+        outcome: `${adaTitle} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const sessionId = await startAndWait(ada, made.id, async () => "ada's session");
+      const row = (await ada.client.tasks(made.id)).find((t) => t.title === adaTitle);
+      expect(["in_review", "done"]).toContain(row?.status);
+      const lines = (await ada.client.sessionEvents(sessionId))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(lines.some((l) => l.startsWith(`Heads-up: "${adaTitle}" shares about.md`))).toBe(true);
+    } finally {
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+describe("w8f-feed-nc, wave 8: a task that needs the other's unmerged files waits instead of paying for tries (W8e-left-43)", () => {
+  it("memory: Ada's pull request adds index.html and waits for her Merge; Bob's task on script.js for index.html fails its one try (index.html is not in his folder) and then waits: one specialist run, Next and the Ready line say it waits for ada's pull request to be merged, kept across a restart; after her merge his next read makes it ready again", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { ada, bob } = two;
+    try {
+      const host = two.memory;
+      if (!host) throw new Error("memory host");
+      const made = await teamSite(two);
+      const adaTitle = "Build the page in index.html";
+      await ada.client.createTask(made.id, {
+        title: adaTitle,
+        outcome: `${adaTitle} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndWait(ada, made.id, async () => "ada's session");
+      await ada.rt.statusBoard.settled();
+      const adaPr = (await two.pullRequests()).find(
+        (p) => p.authorLogin === "ada" && p.title === adaTitle,
+      );
+      if (!adaPr) throw new Error("no pull request of ada's");
+      const title = "Show a random quote on every load in script.js";
+      const task = await bob.client.createTask(made.id, {
+        title,
+        outcome: "index.html loads script.js, which shows a random quote on every load",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const statuses = async () =>
+        (await bob.client.tasks(made.id)).map((t) => `${t.title}=${t.status}`).join(", ");
+      const sessionId = await startAndWait(bob, made.id, statuses);
+      const runs = (await bob.rt.store.run.list({ task_id: task.id } as never)).filter(
+        (r) => r.specialist === "coder",
+      );
+      expect(runs.length, await statuses()).toBe(1);
+      const said = `"${title}" waits for ada's pull request #${adaPr.number} to be merged.`;
+      const lines = (await bob.client.sessionEvents(sessionId))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(lines.filter((l) => l === said)).toHaveLength(1);
+      expect((await bob.client.tasks(made.id)).find((t) => t.id === task.id)?.status).toBe("ready");
+      expect((await bob.client.projectSummary(made.id)).next).toEqual([said]);
+      expect((await bob.client.project(made.id)).statusLine?.text).toBe(
+        `Ready: 1 task waits for ada's pull request #${adaPr.number}`,
+      );
+      // Kept across a restart (the reason holds the files); a Start pays for no other try.
+      await bob.restart();
+      await bob.rt.statusBoard.readBoard(await bob.rt.store.project.mustGet(made.id));
+      expect((await bob.client.projectSummary(made.id)).next).toEqual([said]);
+      await startAndWait(bob, made.id, statuses).catch(() => "");
+      const after = (await bob.rt.store.run.list({ task_id: task.id } as never)).filter(
+        (r) => r.specialist === "coder",
+      );
+      expect(after.length, await statuses()).toBe(1);
+      // Ada merges it on GitHub; Bob's next read sees the merge, and his task is ready again.
+      await host.asLogin("ada").mergePullRequest(two.repo, adaPr.number);
+      await bob.rt.statusBoard.readBoard(await bob.rt.store.project.mustGet(made.id));
+      expect((await bob.client.projectSummary(made.id)).next).toEqual([`"${title}": Ready`]);
+    } finally {
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});

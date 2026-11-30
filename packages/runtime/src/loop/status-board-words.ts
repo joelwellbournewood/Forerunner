@@ -156,6 +156,22 @@ export function holdsPrivateText(text: string): boolean {
 }
 
 /** One line of free text, cut at a word with "…" when longer than `max`. */
+/**
+ * w8f-feed-nc (W8e-left-6): Next and the session log for a task whose same work another
+ * Forerunner's open pull request does, waiting for its Merge (exact text).
+ */
+export function sameWorkWaitsLine(title: string, line: { login: string; number?: number }): string {
+  return `"${oneLine(title, 60)}" waits for ${oneLine(line.login, 40)}'s pull request #${line.number}, which does the same work.`;
+}
+
+/**
+ * w8f-feed-nc (W8e-left-43): Next and the session log for a task that needs files only another
+ * Forerunner's open pull request has (exact text).
+ */
+export function waitsForMergeLine(title: string, line: { login: string; number?: number }): string {
+  return `"${oneLine(title, 60)}" waits for ${oneLine(line.login, 40)}'s pull request #${line.number} to be merged.`;
+}
+
 export function oneLine(text: string, max: number): string {
   // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters become spaces.
   const one = text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ").replace(/\s+/g, " ");

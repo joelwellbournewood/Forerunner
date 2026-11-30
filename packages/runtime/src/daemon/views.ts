@@ -103,6 +103,7 @@ import type {
 } from "./api-types.ts";
 import { PERFORMANCE_DEFAULT_DAYS, PERFORMANCE_MAX_DAYS } from "./api-types.ts";
 import { costByCredentialWords } from "./credential-policy-view.ts";
+import { LEFT_TO_OTHERS_REASONS } from "./event-audience.ts";
 import {
   autonomyWords,
   chfOf,
@@ -119,6 +120,7 @@ import {
   skipReason,
   verdictWords,
 } from "./event-lines.ts";
+import type { HeldByOther } from "./held-by-others.ts";
 import {
   includesWorkSentence,
   joinedFromOf,
@@ -218,6 +220,11 @@ export interface ProjectCardFacts {
    * id to its login, from the status board's last read (`heldByOthers`; no GitHub call).
    */
   heldByOthers?: (projectId: string, tasks: readonly TaskRow[]) => ReadonlyMap<string, string>;
+  /**
+   * w8f-feed-nc (W8e-left-6, -43): why each of them is held (`heldByOthersWhy`): a task held for
+   * another Forerunner's pull request names it in Next and the Ready line.
+   */
+  heldWhy?: (projectId: string, tasks: readonly TaskRow[]) => ReadonlyMap<string, HeldByOther>;
   /** OR-07: the Overview's line about the repository (`RepositoryUse.overviewOf`). */
   repositoryElsewhere?: (project: ProjectRow) => Promise<ProjectCard["repositoryElsewhere"]>;
   /** OJ-01 (d1109-onerepo-join): the projects here on the same link (`sharesRepositoryWith`). */
@@ -301,6 +308,7 @@ export async function projectCard(
     credentialWaitNow: waitNow,
     docsWaiting: facts?.docsWaiting?.(p.id) ?? 0,
     heldByOthers: facts?.heldByOthers?.(p.id, tasks as TaskRow[]) ?? new Map(),
+    heldWhy: facts?.heldWhy?.(p.id, tasks as TaskRow[]) ?? new Map(),
     hasModel: facts?.hasModel ?? null,
     stopped: facts?.stopped ?? null,
     working,
@@ -508,7 +516,7 @@ export async function projectSummary(
   store: StateStore,
   projectId: string,
   chfPerUsd: number,
-  facts?: Pick<ProjectCardFacts, "sandboxReady" | "heldByOthers">,
+  facts?: Pick<ProjectCardFacts, "sandboxReady" | "heldByOthers" | "heldWhy">,
 ): Promise<ProjectSummary> {
   const p = await store.project.mustGet(projectId);
   const s = p.summary_cache as {
@@ -549,11 +557,13 @@ export async function projectSummary(
   const tasks = await store.task.list({ project_id: p.id } as never, { limit: 2000 });
   const ctx = await loadTaskDisplayContext(store, tasks, facts?.sandboxReady ?? null);
   const held = facts?.heldByOthers?.(p.id, tasks) ?? new Map<string, string>();
+  const heldWhy = facts?.heldWhy?.(p.id, tasks) ?? new Map<string, HeldByOther>();
   const nextLines = overviewNext(
     runOrder(tasks).map((task) => ({
       task,
       display: taskDisplay(task, ctx),
       heldBy: held.get(task.id) ?? null,
+      heldWhy: heldWhy.get(task.id) ?? null,
     })),
   );
   // Design §3.4 "Your files": the files the last session changed.
@@ -964,8 +974,8 @@ function lineOf(type: string, p: Record<string, unknown>, chfPerUsd: number): st
     case "task.skipped":
       // w8-status-read (W8-read-2, -7): a task left to another Forerunner carries its own line
       // (built from the parsed announcement: titles quoted, a login as the name).
-      if ((s("reason") === "announced_on_github" || s("reason") === "announced_first") && s("line"))
-        return s("line");
+      // w8f-feed-nc (W8e-left-6, -43): a task that waits for another Forerunner's pull request.
+      if (LEFT_TO_OTHERS_REASONS.has(s("reason")) && s("line")) return s("line");
       return `Skipped a task: ${skipReason(s("reason"))}.`;
     // w8-status-read (W8-read-5, D-W8-7): GitHub's status read, not read, a heads-up, flagged text.
     case "github.status_read":

@@ -79,8 +79,14 @@ import {
   leftToLine,
   type MergedWork,
   matchAnnounced,
+  needsFilesOf,
+  needsFilesReason,
+  needsOthersFiles,
+  sameWorkWaiting,
+  sameWorkWaitsLine,
   statusNotReadLine,
   statusReadLine,
+  waitsForMergeLine,
 } from "../loop/status-read.ts";
 import { isSandboxNotReady } from "../sandbox/readiness.ts";
 import type { SchemaSyncPort } from "../update/sync.ts";
@@ -2891,6 +2897,33 @@ export class SessionRunner {
               });
               continue;
             }
+            // w8f-feed-nc (W8e-left-6): the same work (every file, the same title) in another
+            // Forerunner's open pull request that waits for its Merge is not done twice: the task
+            // waits for that pull request. A task that only shares files goes on (D-W8-38).
+            // W8e-left-43: a task whose failed try needs files only another Forerunner's open
+            // pull request has waits for its Merge: one paid try at most; once the reader no
+            // longer sees that pull request waiting (merged), it is ready again.
+            const announced = githubRead?.read?.announced ?? [];
+            const same = sameWorkWaiting(files, announced, clock.now(), item.title);
+            const needs = same ? null : await this.needsOthersFilesOf(item.taskId, announced);
+            const waitFor = same ?? needs?.line ?? null;
+            if (waitFor) {
+              skipped.push(item.taskId);
+              notAgain.add(item.taskId);
+              leftToOthers.set(item.taskId, { title: item.title, login: waitFor.login });
+              await emit("task.skipped", {
+                taskId: item.taskId,
+                title: item.title,
+                reason: same ? "same_work_waiting" : "waits_for_pull_request",
+                by: waitFor.login,
+                number: waitFor.number,
+                ...(needs ? { files: needs.files } : {}),
+                line: same
+                  ? sameWorkWaitsLine(item.title, waitFor)
+                  : waitsForMergeLine(item.title, waitFor),
+              });
+              continue;
+            }
             if (match?.kind === "some") githubHeadsUp = { line: match.line, files: match.files };
           }
           // OP-0: a paused task this start took goes back to ready with its card closed, in one
@@ -5410,6 +5443,45 @@ export class SessionRunner {
       estimateLeftUsdMicro(whole, await keptWorkFor(this.deps.store, task)).usdMicro,
       task,
     );
+  }
+
+  /**
+   * w8f-feed-nc (W8e-left-43): the files a ready task's failed try needs that only another
+   * Forerunner's open pull request has, and that pull request's line; null when none. The files
+   * come from the task's reason once it waits (`needsFilesReason`, so the wait survives a
+   * restart), else from the open findings of its last review (a task that never failed needs
+   * nothing: its first try is the one paid try). The reason is written when the wait starts.
+   */
+  private async needsOthersFilesOf(
+    taskId: string,
+    announced: readonly AnnouncedWork[],
+  ): Promise<{ line: AnnouncedWork; files: string[] } | null> {
+    if (!announced.some((l) => l.kind === "waiting")) return null;
+    const { store, clock } = this.deps;
+    const row = await store.task.get(taskId).catch(() => undefined);
+    if (!row) return null;
+    let files = needsFilesOf(row.reason);
+    if (!files.length && row.attempt > 0) {
+      const findings = await store.finding
+        .list({ task_id: taskId } as never, { limit: 200 })
+        .catch(() => []);
+      const text = findings
+        .filter((f) => f.status === "open")
+        .map((f) => `${f.description}\n${f.required_action}`)
+        .join("\n");
+      files = text ? extractPathHints(text, 8) : [];
+    }
+    const needs = needsOthersFiles(files, announced, clock.now());
+    if (needs && row.reason !== needsFilesReason(needs.files))
+      await store.task
+        .patch(taskId, { reason: needsFilesReason(needs.files) })
+        .catch((e: unknown) =>
+          this.logger.warn("the wait for another Forerunner's files was not kept", {
+            taskId,
+            error: errorMessage(e),
+          }),
+        );
+    return needs;
   }
 
   /**

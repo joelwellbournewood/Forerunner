@@ -49,11 +49,17 @@ import {
   leftToLine,
   type MergedWork,
   matchAnnounced,
+  needsFilesOf,
+  needsFilesReason,
+  needsOthersFiles,
   notSeenSinceWords,
   parseWipMessage,
   planOnlyGitHubLines,
+  sameWorkWaiting,
+  sameWorkWaitsLine,
   statusNotReadLine,
   statusReadLine,
+  waitsForMergeLine,
 } from "../src/loop/status-read.ts";
 import { alreadyInProjectBlock } from "../src/session/intake.ts";
 import { removeHomes } from "./helpers.ts";
@@ -2284,5 +2290,69 @@ describe("w8-feed-tail, wave 8: the status issue's title and what the board writ
     expect((await fresh.listIssues(REPO, { state: "all" })).map((i) => i.title)).toEqual([
       "Forerunner status: Team site",
     ]);
+  });
+});
+
+describe("w8f-feed-nc, wave 8: the same work and the files only another's pull request has (W8e-left-6, -43)", () => {
+  const now = Date.parse("2026-11-30T10:00:00.000Z");
+  const waiting = (over: Partial<AnnouncedWork> = {}): AnnouncedWork => ({
+    login: "bob",
+    kind: "waiting",
+    title: "Write the about page in about.md",
+    files: ["about.md", "index.html"],
+    seenAt: "2026-11-30T09:00:00.000Z",
+    until: null,
+    number: 7,
+    flagged: false,
+    ...over,
+  });
+
+  it("sameWorkWaiting: every file under the same title in a fresh waiting line; another title, a file it lacks, a working line or a stale line match nothing", () => {
+    const title = "Write the about page in about.md";
+    expect(
+      sameWorkWaiting(["about.md"], [waiting()], now, ` ${title.toUpperCase()} `)?.number,
+    ).toBe(7);
+    expect(
+      sameWorkWaiting(["about.md"], [waiting()], now, "Add the team list to about.md"),
+    ).toBeNull();
+    expect(sameWorkWaiting(["about.md", "team.md"], [waiting()], now, title)).toBeNull();
+    expect(sameWorkWaiting([], [waiting()], now, title)).toBeNull();
+    expect(
+      sameWorkWaiting(
+        ["about.md"],
+        [waiting({ kind: "working", until: "2026-11-30T11:00:00.000Z" })],
+        now,
+        title,
+      ),
+    ).toBeNull();
+    expect(
+      sameWorkWaiting(["about.md"], [waiting({ seenAt: "2026-11-01T09:00:00.000Z" })], now, title),
+    ).toBeNull();
+  });
+
+  it("needsOthersFiles: the needed files a fresh waiting line has, the newest line first; the reason sentence reads back its files", () => {
+    const older = waiting({
+      login: "ada",
+      number: 3,
+      files: ["index.html"],
+      seenAt: "2026-11-30T08:00:00.000Z",
+    });
+    expect(needsOthersFiles(["index.html", "script.js"], [older, waiting()], now)).toEqual({
+      line: waiting(),
+      files: ["index.html"],
+    });
+    expect(needsOthersFiles(["script.js"], [waiting()], now)).toBeNull();
+    const reason = needsFilesReason(["index.html", "styles/site.css"]);
+    expect(reason).toBe(
+      "Needs index.html, styles/site.css from another Forerunner's pull request that waits for Merge.",
+    );
+    expect(needsFilesOf(reason)).toEqual(["index.html", "styles/site.css"]);
+    expect(needsFilesOf("retry after critic revise: 1 finding(s)")).toEqual([]);
+    expect(sameWorkWaitsLine("Write the about page in about.md", waiting())).toBe(
+      '"Write the about page in about.md" waits for bob\'s pull request #7, which does the same work.',
+    );
+    expect(waitsForMergeLine("Show a quote in script.js", older)).toBe(
+      '"Show a quote in script.js" waits for ada\'s pull request #3 to be merged.',
+    );
   });
 });

@@ -352,6 +352,77 @@ export function headsUpLine(
 }
 
 /**
+ * w8f-feed-nc (W8e-left-6): another Forerunner's open pull request that waits for its Merge and
+ * is this same work: every file the task names is in its fresh Waiting for Merge line, under the
+ * same title. A Waiting for Merge line holds no files (D-W8-38: a task that only shares them goes
+ * on, with the heads-up), but the same work is not done twice: the task waits for that pull
+ * request. A task that names no file is never matched by code; a stale line matches nothing.
+ */
+export function sameWorkWaiting(
+  files: readonly string[],
+  lines: readonly AnnouncedWork[],
+  nowMs: number,
+  title: string,
+): AnnouncedWork | null {
+  const mine = files.filter((f) => norm(f));
+  const named = title.trim().toLowerCase();
+  if (!mine.length || !named) return null;
+  const same = lines.filter(
+    (line) =>
+      line.kind === "waiting" &&
+      line.number !== undefined &&
+      isFresh(line, nowMs) &&
+      line.title.trim().toLowerCase() === named &&
+      mine.every((f) => line.files.some((g) => overlaps(f, g))),
+  );
+  return [...same].sort((a, b) => Date.parse(b.seenAt) - Date.parse(a.seenAt))[0] ?? null;
+}
+
+/**
+ * w8f-feed-nc (W8e-left-43): the files a task needs that only another Forerunner's open pull
+ * request has: of `needed` (the files its failed try's review named), those in a fresh Waiting
+ * for Merge line of another writer. The task waits for that pull request's Merge (one paid try
+ * at most); once the reader no longer sees the line (merged, or gone), it is ready again.
+ */
+export function needsOthersFiles(
+  needed: readonly string[],
+  lines: readonly AnnouncedWork[],
+  nowMs: number,
+): { line: AnnouncedWork; files: string[] } | null {
+  const want = needed.filter((f) => norm(f));
+  let found: { line: AnnouncedWork; files: string[] } | null = null;
+  for (const line of lines) {
+    if (line.kind !== "waiting" || line.number === undefined || !isFresh(line, nowMs)) continue;
+    const files = want.filter((f) => line.files.some((g) => overlaps(f, g)));
+    if (!files.length) continue;
+    if (!found || Date.parse(line.seenAt) > Date.parse(found.line.seenAt)) found = { line, files };
+  }
+  return found;
+}
+
+export { sameWorkWaitsLine, waitsForMergeLine } from "./status-board-words.ts";
+
+/**
+ * W8e-left-43: the task's reason while it waits for another Forerunner's files: one sentence (the
+ * drawer shows it) that the reader reads back (`needsFilesOf`), so the wait survives a restart.
+ */
+export function needsFilesReason(files: readonly string[]): string {
+  return `Needs ${filesWords([...files]) || "files"} from another Forerunner's pull request that waits for Merge.`;
+}
+
+/** The files of a `needsFilesReason` sentence, or [] for any other reason. */
+export function needsFilesOf(reason: string | null | undefined): string[] {
+  const m = /^Needs (.+) from another Forerunner's pull request that waits for Merge\.$/.exec(
+    (reason ?? "").trim(),
+  );
+  if (!m?.[1]) return [];
+  return m[1]
+    .split(/, | and /)
+    .map((f) => f.trim())
+    .filter((f) => f && !/^\d+ more$/.test(f) && f !== "files");
+}
+
+/**
  * w8-github-feed (W8-feed-5): another writer's Last session line read back strictly (the format
  * of `lastSessionText`: 'Last session (24 Nov 21:05 UTC): did 2 tasks: "A" and "B". Next: "C".'),
  * its titles cleaned (GitHub text: data); null for any other text.

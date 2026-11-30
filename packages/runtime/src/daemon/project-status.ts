@@ -5,8 +5,10 @@ import type {
   StateStore,
   TaskRow,
 } from "@forerunner/state";
+import { sameWorkWaitsLine, waitsForMergeLine } from "../loop/status-board-words.ts";
 import { waitHeadWords } from "../session/credential-wait.ts";
 import type { ProjectCard, TaskDisplay } from "./api-types.ts";
+import type { HeldByOther } from "./held-by-others.ts";
 import { outerLimitHold } from "./held-words.ts";
 import { TASK_PROPOSAL_KEY } from "./task-proposal-words.ts";
 import {
@@ -75,6 +77,12 @@ export interface ProjectStatusInput {
    * the line is fresh, so the Ready line does not count them.
    */
   heldByOthers?: ReadonlyMap<string, string>;
+  /**
+   * w8f-feed-nc (W8e-left-6, -43): why each of `heldByOthers` is held (`heldByOthersWhy`); a
+   * task held for another Forerunner's pull request names that pull request. Absent: the words
+   * of a fresh Working on now line, as before.
+   */
+  heldWhy?: ReadonlyMap<string, HeldByOther>;
   /** The plan from the brief; `pending` waits for approval in the Inbox. */
   plan: PlanState;
   /** Why planning failed, in words (`summary_cache.intake.error`). */
@@ -505,6 +513,22 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
   const ready = readyAll.filter((t) => !heldBy.has(t.id));
   if (ready.length === 0 && readyAll.length > 0) {
     const logins = [...new Set(readyAll.map((t) => heldBy.get(t.id) ?? ""))];
+    // w8f-feed-nc (W8e-left-6, -43): a task held for another Forerunner's pull request waits
+    // for that pull request, not while that Forerunner works.
+    const why = readyAll.map((t) => input.heldWhy?.get(t.id)).filter((h): h is HeldByOther => !!h);
+    if (why.length === readyAll.length && why.some((h) => h.why !== "working")) {
+      const prs = [...new Set(why.map((h) => h.number))];
+      const waits = plural(readyAll.length, "task waits", "tasks wait");
+      return {
+        kind: "ready",
+        text: fitStatus(
+          logins.length === 1 && prs.length === 1 && why.every((h) => h.why !== "working")
+            ? `Ready: ${waits} for ${logins[0]}'s pull request #${prs[0]}`
+            : `Ready: ${waits} for ${logins.length === 1 ? `${logins[0]}'s Forerunner` : "other Forerunners"}`,
+        ),
+        action: null,
+      };
+    }
     const who = logins.length === 1 ? `${logins[0]}'s Forerunner works` : "other Forerunners work";
     return {
       kind: "ready",
@@ -691,16 +715,23 @@ export function overviewNext(
     display: TaskDisplay;
     /** W8d-left-9: the login of the Forerunner whose fresh line holds this ready task. */
     heldBy?: string | null;
+    /** W8e-left-6, -43: why it is held, when it waits for another Forerunner's pull request. */
+    heldWhy?: HeldByOther | null;
   }[],
 ): string[] {
   const open = items
     .filter(({ task }) => task.status !== "done" && task.status !== "cancelled")
     .sort((a, b) => NEXT_RANK[a.display.key] - NEXT_RANK[b.display.key]);
-  const lines = open.slice(0, NEXT_LINES).map(({ task, display, heldBy }) =>
+  const lines = open.slice(0, NEXT_LINES).map(({ task, display, heldBy, heldWhy }) =>
     // fixup-w8-feed-tail (W8d-left-9): before, '"X": Ready', inviting a Start that skips it.
-    heldBy && display.key === "ready"
-      ? heldWords(task.title, heldBy)
-      : `"${shortTitle(task.title, 60)}": ${display.label}`,
+    // w8f-feed-nc (W8e-left-6, -43): one held for another Forerunner's pull request names it.
+    heldWhy && heldWhy.why !== "working" && display.key === "ready"
+      ? heldWhy.why === "same_work"
+        ? sameWorkWaitsLine(task.title, heldWhy)
+        : waitsForMergeLine(task.title, heldWhy)
+      : heldBy && display.key === "ready"
+        ? heldWords(task.title, heldBy)
+        : `"${shortTitle(task.title, 60)}": ${display.label}`,
   );
   if (open.length > NEXT_LINES) lines.push(`and ${open.length - NEXT_LINES} more`);
   return lines;

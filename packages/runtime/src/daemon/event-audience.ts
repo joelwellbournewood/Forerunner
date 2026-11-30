@@ -112,13 +112,23 @@ export const PERSON_EVENT_TYPES: ReadonlySet<string> = new Set([
  * specialist before, when another one takes over), `review` (the critic reviews the run next)
  * and `couldNot` (the run said it could not do the work; the critic's line quotes it).
  */
+/**
+ * The skips of a task left to another Forerunner's work (W8-read-2, -7), and, w8f-feed-nc
+ * (W8e-left-6, -43), of one that waits for another Forerunner's pull request: each carries its
+ * own line, said to the person.
+ */
+export const LEFT_TO_OTHERS_REASONS: ReadonlySet<string> = new Set([
+  "announced_on_github",
+  "announced_first",
+  "same_work_waiting",
+  "waits_for_pull_request",
+]);
+
 export function eventAudience(type: string, p: Record<string, unknown> = {}): EventAudience {
   // w8-status-read (W8-read-2, -7): a task left to another Forerunner, or given up because its
   // announcement was second, is said to the person; any other skip stays a detail.
   if (type === "task.skipped")
-    return p.reason === "announced_on_github" || p.reason === "announced_first"
-      ? "person"
-      : "detail";
+    return LEFT_TO_OTHERS_REASONS.has(String(p.reason ?? "")) ? "person" : "detail";
   if (!PERSON_EVENT_TYPES.has(type)) return "detail";
   // A run the person's own stop ended is told once, by the stop's line ("Stopped by you
   // during ..."), not again as a finished task.
