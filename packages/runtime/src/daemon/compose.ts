@@ -1806,6 +1806,22 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       status: "active",
       kind: "principal",
     }));
+  // w8-carried-tail (W8d-left-15): a name the caller or FORERUNNER_AGENT_NAME gave is a choice,
+  // recorded so: a later start without it (or a Save of the person's name) never replaces it.
+  if (!picked && namedAgent) {
+    await store.auditLog
+      .append({
+        tool: AGENT_RENAME_AUDIT_TOOL,
+        allowed: true,
+        human_id: human.id,
+        agent_id: agent.id,
+        input_summary: redactLogText(`(new) -> ${JSON.stringify(agent.name)}`),
+        result_summary: `version ${agent.version}`,
+      })
+      .catch((e: unknown) =>
+        logger.warn("the agent's chosen name was not recorded", { error: errorMessage(e) }),
+      );
+  }
   // w8-carried-tail (W8d-left-15): an install from before the default name keeps "Alice" until
   // the person renamed it or saved their name; now a default nobody chose (no rename record of a
   // choice: "Alice", "Agent", or a name Forerunner made follow the person's) follows the person's
