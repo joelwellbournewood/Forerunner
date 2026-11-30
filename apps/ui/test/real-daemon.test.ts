@@ -34584,3 +34584,141 @@ describe("w8f-start-money, wave 8: the start line's figure is the plan card's (W
     }
   }, 120_000);
 });
+
+/**
+ * fixup-w8f-start-money, wave 8 (W8e-left-8; the session lead's decision (b) of 2026-11-30, ADR
+ * 0118 amended 2026-11-30): the stopped bar's Continue where it stopped starts its sessions with
+ * no budget. GET /kill says, before the press, the month's cap sentence for the projects it would
+ * start, through the UI's client; Continue's own start (POST /sessions without a budget) answers
+ * the same sentence and is not refused. Before, nothing was said and a session started above
+ * what was left (the review of w8f-start-money, bench walk step 2).
+ */
+describe("fixup-w8f-start-money, wave 8: GET /kill says the month's cap before Continue where it stopped (W8e-left-8)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+  const PAUSE =
+    "This month's cap has CHF 1.60 left: the work pauses there until you raise the cap or the month ends.";
+
+  async function compose(home: string) {
+    const env = { FORERUNNER_HOME: home };
+    const clock = new SimulatedClock("2026-03-05T08:00:00Z");
+    const provider = new ScriptedProvider([WAITING_CALL, WAITING_CALL, WAITING_CALL], clock);
+    const rt = await composeRuntime({
+      env,
+      dirs: appDirs({ env }),
+      config: null,
+      clock,
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: new AcceptingCriticProvider(provider),
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+    });
+    const { app, token } = createDaemonApp(rt);
+    const client = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    return { rt, client, provider };
+  }
+
+  it("GET /kill names the project Stop all stopped and says the cap pauses its work before Continue; Continue's start answers the same and is not refused; with room left nothing is said", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8f-kill-"));
+    homes.push(home);
+    const { rt, client, provider } = await compose(home);
+    try {
+      const agentId = rt.agent.id;
+      const project = (name: string) =>
+        client.createProject({ name, goal: "Two pages", autonomyLevel: 2 });
+      const a = await project("Stopped work");
+      const b = await project("Other work");
+      for (const p of [a, b])
+        await client.createTask(p.id, {
+          title: `Write ${p.name}.html`,
+          outcome: "the page exists",
+          riskTier: 0,
+        });
+      // Sessions run: nothing is said while sessions are allowed.
+      expect(await client.killState()).toEqual({
+        killActive: false,
+        stoppedProjects: [],
+        monthPause: null,
+      });
+      const runOnA = async () => {
+        const calls = provider.calls.length;
+        const started = await client.startSession({ agentId, projectId: a.id });
+        const id = started.session?.id ?? "";
+        await eventually(
+          async () => provider.calls.length > calls,
+          "the stopped project's run",
+          async () => `session ${(await client.session(id)).status}`,
+          10_000,
+        );
+        return id;
+      };
+      const stopAll = async (id: string) => {
+        await client.kill({ scope: "all", reason: "stop all from the UI" });
+        await eventually(
+          async () => (await client.session(id)).stopReason === "stop_all",
+          "the session to end by Stop all",
+          async () => `session ${(await client.session(id)).status}`,
+          10_000,
+        );
+      };
+      await stopAll(await runOnA());
+      // Room left this month: the bar says nothing of the cap.
+      expect(await client.killState()).toEqual({
+        killActive: true,
+        stoppedProjects: [a.id],
+        monthPause: null,
+      });
+      // CHF 1.60 left of the month (the cap is USD 2.00); the project's session budget is above.
+      await rt.store.human.patch(rt.human.id, { monthly_cap_usd_micro: 2_000_000 } as never);
+      expect(await client.killState()).toEqual({
+        killActive: true,
+        stoppedProjects: [a.id],
+        monthPause: PAUSE,
+      });
+      // Continue where it stopped, as the bar sends it: the resume names the project, then its
+      // start names no budget: it starts, and its answer says the same sentence.
+      expect((await client.resume()).stoppedProjects).toEqual([a.id]);
+      const check = await client.startCheck(a.id);
+      expect(check.blocked).toBeNull();
+      expect(check.monthPause).toBe(PAUSE);
+      const calls = provider.calls.length;
+      const started = await client.startSession({
+        agentId,
+        projectId: a.id,
+        trigger: "manual",
+        reason: "continue where it stopped",
+      });
+      expect(started.result).toBe("started");
+      expect(started.monthPause).toBe(PAUSE);
+      await eventually(
+        async () => provider.calls.length > calls,
+        "Continue's run",
+        async () => `session ${(await client.session(started.session?.id ?? "")).status}`,
+        10_000,
+      );
+      // Sessions allowed again: GET /kill says nothing.
+      expect(await client.killState()).toEqual({
+        killActive: false,
+        stoppedProjects: [],
+        monthPause: null,
+      });
+      await stopAll(started.session?.id ?? "");
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 90_000);
+});

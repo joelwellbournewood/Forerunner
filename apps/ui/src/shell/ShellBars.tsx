@@ -46,6 +46,12 @@ export function useNow(everyMs = 30_000): number {
  * on the projects whose sessions Stop all ended, as `POST /kill/resume` names them, each only
  * while its start check has work to run). Before (later #60), it started a session on every
  * project with work that could run, so stopping one project and pressing it started others.
+ *
+ * fixup-w8f-start-money (W8e-left-8; the session lead's decision (b) of 2026-11-30, ADR 0118
+ * amended 2026-11-30): Continue's starts name no budget, so the month's cap does not refuse them;
+ * it pauses their work at what is left. Before the press the bar says so beside the button, in
+ * the daemon's one sentence (`GET /kill`'s `monthPause`, read again while the bar shows). Before,
+ * it said nothing and a session started above what was left of the cap.
  */
 export function StoppedBar() {
   const client = useClient();
@@ -55,6 +61,24 @@ export function StoppedBar() {
   const projects = useUiState((s) => s.projects);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [monthPause, setMonthPause] = useState<string | null>(null);
+  const now = useNow();
+  useEffect(() => {
+    // True when shown (design §5): read while the bar shows, again as the projects move and
+    // every half minute (a cap raised in Settings, or spend that moved it).
+    void projects;
+    void now;
+    if (!killActive) {
+      setMonthPause(null);
+      return;
+    }
+    const controller = new AbortController();
+    client
+      .killState(controller.signal)
+      .then((state) => setMonthPause(state.killActive ? state.monthPause : null))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [client, killActive, projects, now]);
   if (!killActive) return null;
   const allow = async (continueWork: boolean) => {
     setBusy(true);
@@ -118,6 +142,7 @@ export function StoppedBar() {
       >
         Continue where it stopped
       </Button>
+      {monthPause ? <span data-testid="kill-month-pause">{monthPause}</span> : null}
       {error ? (
         <span className="text-red-700 dark:text-red-300" data-testid="kill-error">
           {error}

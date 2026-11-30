@@ -87,6 +87,8 @@ import {
   type JoinPreviewView,
   JoinPreviewView as JoinPreviewViewSchema,
   type KillBody as KillBodySchema,
+  type KillStateView,
+  KillStateView as KillStateViewSchema,
   type LessonOfferView,
   LessonOfferView as LessonOfferViewSchema,
   type LessonView,
@@ -330,6 +332,7 @@ export type {
   InboxView,
   IntakeStatusView,
   JoinPreviewView,
+  KillStateView,
   LessonOfferView,
   LessonView,
   MemoryScopeView,
@@ -717,6 +720,12 @@ export interface DaemonClient {
    */
   togetherPreview(projectId: string, signal?: AbortSignal): Promise<JoinPreviewView>;
   kill(body: KillBody): Promise<KillResult>;
+  /**
+   * `GET /kill` (fixup-w8f-start-money, W8e-left-8): whether sessions are stopped, the projects
+   * Stop all stopped, and the month's cap sentence the stopped bar says before Continue where it
+   * stopped (`monthPause`).
+   */
+  killState(signal?: AbortSignal): Promise<KillStateView>;
   resume(): Promise<KillResult>;
   /** `GET /desktop/status`: desktop control's state, with what the indicator shows (S.32). */
   desktopStatus(signal?: AbortSignal): Promise<DesktopStatusView>;
@@ -1234,6 +1243,7 @@ export function createClient(config: DaemonConfig, fetchImpl?: FetchLike): Daemo
         signal,
       ),
     kill: (body) => post(routePath("kill"), KillResult, body),
+    killState: (signal) => get(routePath("killState"), KillStateViewSchema, undefined, signal),
     resume: () => post(routePath("resume"), KillResult, {}),
     desktopStatus: (signal) =>
       get(routePath("desktopStatus"), DesktopStatusViewSchema, undefined, signal),

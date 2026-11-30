@@ -1866,6 +1866,23 @@ export const KillBody = z.object({
   reason: z.string().optional(),
 });
 
+/**
+ * fixup-w8f-start-money (W8e-left-8, ADR 0118 amended 2026-11-30): `GET /kill`, what the stopped
+ * bar says before Continue where it stopped. `stoppedProjects`: the projects whose sessions Stop
+ * all ended (what `POST /kill/resume` names and Continue starts again; empty while sessions are
+ * allowed). `monthPause`: Continue's starts name no budget, so they are not refused above what is
+ * left of the month's cap; when one of them would start now on a project whose session budget is
+ * above what is left, the one sentence that says the cap pauses its work there ("This month's cap
+ * has CHF 1.60 left: the work pauses there until you raise the cap or the month ends."); null
+ * otherwise.
+ */
+export const KillStateView = z.object({
+  killActive: z.boolean(),
+  stoppedProjects: z.array(z.string()),
+  monthPause: z.string().nullable(),
+});
+export type KillStateView = z.infer<typeof KillStateView>;
+
 export const CreateProjectBody = z.object({
   name: z.string().min(1),
   goal: z.string().min(1),
@@ -3942,6 +3959,8 @@ export const DAEMON_ROUTES = {
   pauseSession:
     "POST /sessions/:id/pause (SessionView; Stop after this task: the task in flight finishes, no new one starts, the session ends 'Stopped after the task'; statusText 'Stopping after this task' meanwhile; a session nothing runs is ended at once, design §3.7)",
   kill: "POST /kill",
+  killState:
+    "GET /kill (KillStateView: whether sessions are stopped, the projects whose sessions Stop all ended (what Continue where it stopped starts again), and, when Continue would start a session there whose project's session budget is above what is left of the month's cap, the one sentence that says the cap pauses its work there; fixup-w8f-start-money, ADR 0118 amended 2026-11-30)",
   resume: "POST /kill/resume",
   shutdown:
     "POST /shutdown (202 { stopping, stoppedRuns, killedProcesses, revokedTokens, durationMs, scope }; stops every run, then the daemon exits 0; 409 when it cannot end its process; the desktop shell's Quit, ADR 0094)",

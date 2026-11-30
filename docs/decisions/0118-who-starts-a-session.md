@@ -331,3 +331,13 @@ person is told before such a start. Every start path is one of two kinds:
 The sentence comes from one place, `startGate.monthPause` (daemon/start-gate.ts) and its words in
 daemon/start-words.ts. No path of the first kind reaches the cap's pause; none of the second is
 refused for it.
+
+Amended 2026-11-30 (fixup-w8f-start-money, the review of w8f-start-money): the stopped bar's
+"Continue where it stopped" (ShellBars.tsx) is a start of the second kind with an earlier screen,
+so it says the sentence before the press: the bar reads `GET /kill`, whose `monthPause` is the
+sentence for the first project Stop all stopped that Continue would start now (server.ts, `GET
+/kill`), and shows it beside the button. Before, the bar read the start check, ignored the
+sentence, and a session started above what was left with no word. A project whose Continue would
+be kept for a credential's reset is left out of that sentence: its kept start is measured at its
+time (the first kind) and, when the cap refuses it then, the project's line and Next say so,
+computed when shown from what is left at that moment.

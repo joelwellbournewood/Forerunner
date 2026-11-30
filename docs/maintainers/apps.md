@@ -3521,3 +3521,14 @@ waits for Claude (W8e-left-1)' and 'a merge outside a session clears your Waitin
   (`heldByOthersSentence`) with `holds: "others"`, so the dialog shows no "Give your agent work
   first" beside it.
 - The "When work is ready" row's description is the daemon's `startByItselfDescription`.
+
+## The stopped bar says the month's cap before Continue where it stopped (fixup-w8f-start-money, 2026-11-30)
+
+- `StoppedBar` (shell/ShellBars.tsx) reads `client.killState()` (`GET /kill`) while it shows, again
+  as the projects move and every half minute, and shows its `monthPause` beside Continue where it
+  stopped (`data-testid="kill-month-pause"`): "This month's cap has CHF 1.60 left: the work pauses
+  there until you raise the cap or the month ends." Continue still sends `POST /sessions` with no
+  budget (not refused). The fake daemon serves `GET /kill` from `stoppedByKill` and the
+  `monthLeftUsdMicro` option. Cases: shell-live.test.tsx 'fixup-w8f-start-money, wave 8: the
+  stopped bar says the month's cap ...', real-daemon.test.ts 'GET /kill says the month's cap
+  before Continue where it stopped'.

@@ -4522,6 +4522,26 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     }
     return stopped;
   }
+  // fixup-w8f-start-money (W8e-left-8), as the daemon's GET /kill: the projects Stop all stopped
+  // and, when Continue where it stopped would start a session there (nothing but Stop all holds
+  // it and it has work to run) whose session budget is above what is left of the month's cap,
+  // the sentence the stopped bar says before the press.
+  app.get("/kill", (c) => {
+    const stoppedProjects = state.killActive ? [...stoppedByKill] : [];
+    const monthLeftUsd = options.monthLeftUsdMicro ?? FAKE_MONTH_LEFT_USD_MICRO;
+    let monthPause: string | null = null;
+    for (const id of stoppedProjects) {
+      const view = fakeStartCheck(state.tasks, id, null, state.sandbox, {
+        continuing: fakeContinuing(state.requests),
+        held: fakeHeld(state.tasks, state.requests, state.taskMeta.pausedByPerson, id),
+      });
+      if (view.blocked || (!view.runnable.length && !view.oversized)) continue;
+      if (state.credentialWaitNow[id]) continue;
+      monthPause = fakeMonthPause(undefined, view.sessionBudget.usdMicro, monthLeftUsd);
+      if (monthPause) break;
+    }
+    return c.json({ killActive: state.killActive, stoppedProjects, monthPause });
+  });
   app.post("/kill/resume", (c) => {
     state.killActive = false;
     const stoppedProjects = stoppedByKill.splice(0);

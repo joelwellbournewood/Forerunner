@@ -140,6 +140,7 @@ import {
   type IntakeStatusView,
   KILL_ACTIVE_START_MESSAGE,
   KillBody,
+  type KillStateView,
   type LessonOfferView,
   type MemoryScopeView,
   type MemoryView,
@@ -2611,10 +2612,12 @@ export function createDaemonApp(
     setTimeout(opts.onShutdown, SHUTDOWN_DELAY_MS);
     return c.json({ stopping: true, ...report }, 202);
   });
-  app.post("/kill/resume", async (c) => {
-    // What the stop ended, read before the resume forgets it: the projects whose sessions Stop
-    // all stopped, in this process or (from kill.json) before a restart. The stopped bar's
-    // Continue where it stopped starts those again, and no other (later #60).
+  /**
+   * What the stop ended: the projects whose sessions Stop all stopped, in this process or (from
+   * kill.json) before a restart. The stopped bar's Continue where it stopped starts those again,
+   * and no other (later #60).
+   */
+  const stoppedProjectsNow = async (): Promise<string[]> => {
     const sessionIds = new Set([
       ...rt.kill.stoppedSessions(),
       ...(readKillRequest(rt.dirs.runtime)?.sessions ?? []),
@@ -2625,6 +2628,38 @@ export function createDaemonApp(
       if (!s?.project_id || s.summary === "conversation" || isIntakeSession(s)) continue;
       if (!stoppedProjects.includes(s.project_id)) stoppedProjects.push(s.project_id);
     }
+    return stoppedProjects;
+  };
+  // fixup-w8f-start-money (W8e-left-8; the session lead's decision (b) of 2026-11-30, ADR 0118
+  // amended 2026-11-30): what the stopped bar says BEFORE Continue where it stopped. Continue's
+  // starts name no budget, so they are not refused above what is left of the month's cap; the
+  // bar says, beside the button, that the cap pauses their work there. Read as the bar's
+  // Continue reads each project after the resume (`ShellBars.tsx`): a project starts again when
+  // nothing but Stop all holds it and it has work to run. A start kept for a credential's reset
+  // is not paused at the cap: it is measured when its time comes (`missKeptStart`), and the
+  // project's line says so then. Before, the bar said nothing and started a session above what
+  // was left (the review of w8f-start-money).
+  app.get("/kill", async (c) => {
+    const agentId = rt.agent.id;
+    const killActive = rt.kill.isFrozen({ agentId });
+    const stoppedProjects = killActive ? await stoppedProjectsNow() : [];
+    let monthPause: string | null = null;
+    for (const projectId of stoppedProjects) {
+      const check = await rt.startCheck(projectId).catch(() => null);
+      if (!check || !runsWork(check)) continue;
+      const found = await rt.startGate
+        .blocked(check, projectId, agentId, { credentialWait: true, evenStopped: true })
+        .catch(() => null);
+      if (found) continue;
+      monthPause = await rt.startGate.monthPause({ agentId, projectId });
+      if (monthPause) break;
+    }
+    const view: KillStateView = { killActive, stoppedProjects, monthPause };
+    return c.json(view);
+  });
+  app.post("/kill/resume", async (c) => {
+    // What the stop ended, read before the resume forgets it (`stoppedProjectsNow`).
+    const stoppedProjects = await stoppedProjectsNow();
     // The request file makes a kill survive a crash; once resumed it must not come back on the
     // next start (U-019). The daemon's kill switch removes it on every resume (`onResume` in
     // compose.ts), so the phone's start lifts it the same way (U-032).

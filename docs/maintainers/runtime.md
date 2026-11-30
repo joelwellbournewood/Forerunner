@@ -11153,3 +11153,13 @@ and composes again.
   ("The plan you approved for Report could not be started: ..."; "The follow-up of your answer on
   "Delete the repository" could not be started: ..."), never the request id or the tool's name;
   the audit rows keep both.
+
+## The stopped bar's month's cap and a missed kept start computed when shown (fixup-w8f-start-money, 2026-11-30)
+
+- `GET /kill` (`KillStateView`, server.ts): `killActive`, `stoppedProjects` (what `POST
+  /kill/resume` names; `stoppedProjectsNow()` serves both) and `monthPause`. The stopped bar's
+  Continue where it stopped starts its sessions with no budget (a start of the second kind in ADR
+  0118's amendment of 2026-11-30), so the route says before the press, for the first stopped
+  project Continue would start now (work to run, no blocker but Stop all: `startGate.blocked`
+  with `evenStopped`), `startGate.monthPause`'s sentence. A project kept for a credential's reset
+  is left out: its kept start is measured when its time comes (`missKeptStart`), not paused.
