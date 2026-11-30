@@ -1,0 +1,142 @@
+{
+ "area": "w8-own-devices",
+ "branch": "fix/w8-own-devices",
+ "head_sha": "a4669a9",
+ "commits": [
+  {
+   "sha": "6b454e0",
+   "subject": "claims: a claim names the runtime that holds it; a run whose claim another of your devices took stops and moves nothing (W8-own-4)"
+  },
+  {
+   "sha": "f268e8a",
+   "subject": "tests: the review-failed card's note is queued as the bound human's, across two restarts (W8c-left-16)"
+  },
+  {
+   "sha": "603bd9f",
+   "subject": "calibration: Stop now on the monthly check stops its review in flight; the stopped row reads Stopped by you through the routes and after a restart (W8b-left-31)"
+  },
+  {
+   "sha": "cfc0fae",
+   "subject": "docs: a claim names the runtime that holds it; ADR 0123 amended and 0082, 0024, 0041 dated; the user guide drops 'your id' (W8-own-4, W8b-left-31)"
+  },
+  {
+   "sha": "2057fe4",
+   "subject": "tests: the new cases typecheck; a TaskRow literal carries claimed_device (W8-own-4, W8b-left-31)"
+  },
+  {
+   "sha": "720441b",
+   "subject": "tests: the fake daemon's task row carries claimed_device (W8-own-4)"
+  },
+  {
+   "sha": "a4669a9",
+   "subject": "runner: a claim this install gave back itself is no lost claim; Stop all keeps its words (W8-own-4)"
+  }
+ ],
+ "fixed": [
+  {
+   "problem": "Blocking 1, W8-own-4 (never cut, money). A claim named only the agent. One person's desktop and cloud runner run as the same principal agent. When the desktop woke after its claim had lapsed and the runner had taken the task, the desktop renewed the claim (the renewal error was swallowed) and kept running. It could move and push the task the runner was working on. Quit and the crash recovery also released every claim the agent held, including the runner's.",
+   "u_ids": [
+    "W8-own-4"
+   ],
+   "failing_test_before": "packages/runtime/test/claim-lost.test.ts 'the desktop wakes after the cloud runner took its lapsed claim: ...'. On the old runtime the desktop's session never ended after waking (timed out with events 'task.started task.step'). Also packages/state/test/suite.ts 'w8-own-devices, wave 8: one agent on two of the person's devices ...' and schema.test.ts 'migrates a v10 store to v11 keeping every claim ...': both failed on the old state source and pass now. migrations.integration.test.ts has the Postgres case.",
+   "how": "Migration 0011 (packages/state/src/migrations/0011-task-claim-device.ts) adds task.claimed_device (TEXT, nullable, no foreign key) on SQLite and Postgres; existing claims keep their holder. TaskRepo.claim writes the device and lets the same agent reclaim only from the same device or after a lapse. renewClaim, releaseClaim and transition's new opts.expectedHolder check agent and device together. heldBy() is exported. expireClaims, transition, reopen and restoreStatus clear the device along with the claim. In the runner, deps.claimDevice() (compose's claimHolder) supplies the device: the cloud runner passes claimDeviceId = its runner row, and the desktop uses its registered row. The claim, the announced-first release and the five transitions from the claimed and in-progress states pass the device. A renewal refused with claim_conflict stops the task through the kill switch; other renewal errors are logged and retried. watchTask stops an in-progress run held by another runtime within one tick. After the run, a task this runtime no longer holds is left untouched: no patch, no transition, no push. The session then emits task.claim_lost with one line. This happens only while the session itself was not stopped, and only when another runtime holds the task or the claim expired (a4669a9 keeps Stop all's own words). Quit's claim release and recoverInterruptedSessions give back only this runtime's claims. A held_by on the same agent sends no note to itself.",
+   "check_in_the_app": "Live check, one person with the cloud runner on: 1. On the desktop, start a session on a task and let the specialist start working. 2. Put the desktop to sleep for more than 30 minutes, so the claim lapses and the cloud runner takes the task. 3. Wake the desktop. Within about 5 s the desktop's session log must read '\"<title>\" was taken over by your cloud runner while this computer was away. Nothing was moved or pushed.' If the run left a branch, it reads '... Its work stays on branch fr/...; nothing was moved or pushed.' The task must stay In progress on the runner, the desktop must push no branch or PR for it, and the task's figure includes what the desktop spent. 4. Quit and restart the desktop. The log line is still there and the runner still holds the task. On a store from before this change, the first start applies migration 0011 and any claim that was held stays held."
+  },
+  {
+   "problem": "Blocking 2, W8c-left-16 (never cut, tests). The review-failed card's Try again with a note had no case at the person's boundary, and no case after a restart.",
+   "u_ids": [
+    "W8c-left-16"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8-own-devices, wave 8: the review-failed card's note is the person's (W8c-left-16)' > 'Try again with a note on the review-failed card queues the note as the bound human's, across two restarts'. This item adds tests only; the fix (L4i-left-45) was already merged. I checked the case by mutation: with findings.ts' in-review enqueue writing author_agent instead of author_human, it fails ('expected [[null, …]] to deeply equal [[…]]').",
+   "how": "New real-daemon case through the UI's client. The card is filed in compose 1. In compose 2, the card's why line is checked as exact text and the answer goes through POST /requests/:id/answer (Try again plus a note). The queued note's text is checked, along with author_human = the bound human and author_agent null. Compose 3 shows the same row and text.",
+   "check_in_the_app": "Live check: let a task's critic review fail ('\"X\" could not be reviewed. The critic failed ...'). Quit and restart Forerunner. In the Inbox, press Try again on that card and type a note. The project's queue shows 'About \"X\": <note>' as yours, and the next session's brief gives the note as the person's words. It is the same after another restart."
+  },
+  {
+   "problem": "Blocking 3, W8b-left-31 (never cut). The stopped outcome was tested only at the job's boundary: no route, no restart case, and the Sessions row text was not read from the route. A root cause turned up along the way: calibrate() checked the stop only between eval tasks and gave the critic a review context without the signal. So the run bar's Stop waited until the review call in flight finished (and was paid for).",
+   "u_ids": [
+    "W8b-left-31"
+   ],
+   "failing_test_before": "packages/runtime/test/calibration-stop-route.test.ts 'Stop now through POST /sessions/:id/stop: the Sessions list says Stopped by you, no failure notice, the same after a restart, and next month's check starts'. With the pre-fix jobs/calibration.ts (b059e8b) the row did not match {status: 'stopped', statusText: 'Stopped by you'}. Without the signal in the review context, the check never ended after Stop (timed out after 60 s).",
+   "how": "packages/critic/src/calibration.ts puts opts.signal into the ReviewContext it gives critic.review, so the critic's own abort path ends the call. The new composed case runs the check on the scheduler (1 November 06:00 local) with a held critic call and presses Stop through POST /sessions/:id/stop. GET /sessions then reads status 'stopped' and statusText 'Stopped by you', the summary reads 'Stopped by you during the critic's monthly check.', and no notification is sent. The daemon composes again and the row reads the same. December's check then starts.",
+   "check_in_the_app": "Settings: run the critic's monthly check now (or wait for 1st 06:00). While the run bar shows it, press Stop now. The bar clears within a few seconds instead of waiting for the current review. The Sessions list row reads 'Stopped by you' and no 'failed' notice arrives. After a restart the row still reads 'Stopped by you'. Next month's check is still planned."
+  }
+ ],
+ "not_done": [
+  {
+   "problem": "W8-own-6 (cut line): a session belongs to the install that runs it. Stop, pause and the crash recovery still end any row of the person's agents that nothing in this process runs.",
+   "why": "Below the cut line and not part of the three blocking findings. Its sharpest effect is now documented in ADR 0123's 'Not decided here': the desktop's crash recovery can end the cloud runner's live session row as interrupted. The task stays safe meanwhile, because the recovery now releases only this runtime's claims (claimDeviceId)."
+  },
+  {
+   "problem": "Reviewer's non-blocking items not built: intake_budget_usd_micro, members and took_over are still writable through PUT /projects/:id/settings; POST /setup/profile has no own-device rename guard; the refused screen keeps the green 'connected' badge, and the refused /health repeats the sentence in sandbox.reason; there is no test for the upgrade path of an install with no record and a non-default store url; the composed /health still says 'sqlite' when FORERUNNER_STATE_URL points elsewhere (W8-own-3).",
+   "why": "Not blocking; time went to the three blocking items. The ADR amendment lines (0082, 0024, 0041) and the user guide's 'your id' were fixed (cfc0fae)."
+  },
+  {
+   "problem": "Postgres runs of the new suite.ts two-devices case and of the migrations.integration.test.ts v10-to-v11 case.",
+   "why": "FORERUNNER_TEST_PG is not set on this machine, so both skip here (integration: 30 passed, 85 skipped). CI's Postgres job runs them."
+  },
+  {
+   "problem": "Playwright and cargo.",
+   "why": "No UI source and no desktop shell file changed in this fix-up (only apps/ui/test files). The fixer ran Playwright (40 passed) on the UI changes."
+  }
+ ],
+ "validation": [
+  {
+   "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check (at a4669a9)",
+   "result": "exit 0: lint, lint:paths, typecheck, unit tests 584 files / 6555 passed / 7 skipped; docs-check ok (139 files), link-check ok (216 files), secret-scan clean (2355 files)."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:integration (at a4669a9)",
+   "result": "exit 0: 30 passed, 85 skipped (Postgres not set; the two new PG cases among the skipped)."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e (at a4669a9)",
+   "result": "exit 0: 25 passed, 1 skipped."
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts (at a4669a9)",
+   "result": "exit 0: 114 files, 1706 passed. The run at 720441b had 2 failures ('the header's Stop all is the person's Stop all' plus its cascade): a Stop-all release was read as a lost claim. Fixed in a4669a9; the two cases were re-run alone and then in the full suite."
+  },
+  {
+   "command": "failing-first runs",
+   "result": "Each run reverted the source with git checkout/restore while keeping the new tests, then restored it. State cases on the old packages/state/src: 2 failed. claim-lost.test.ts on the old packages/runtime/src: the session never ended after waking (timeout). calibration-stop-route.test.ts on the b059e8b calibration job: the row was not stopped. Before the critic signal fix it timed out after Stop. W8c-left-16 failed under mutation."
+  },
+  {
+   "command": "bench walk (provider bench): A 'fixup-w8-own-devices' 49443/3043 fresh, Ada; B 'fixup-w8-own-devices-bob' 49444/3044 fresh with --env FORERUNNER_STATE_URL=sqlite:<A home>/data/state.sqlite; A again",
+   "result": "B: GET /health has refused {code identity_foreign, sentence}. POST /setup/profile {name: Bob} and GET /projects answer 409 with the exact sentence. The window shows only the sentence on / and on /settings. A afterwards: GET /me is still Ada with 'Ada''s agent'. Both benches stopped with --clean and their homes removed. Screenshots: /tmp/frbench/fixup-w8-own-devices/steps/01-01-ada-settings.png, 02-04-ada-after-bob.png; /tmp/frbench/fixup-w8-own-devices-bob/steps/01-02-bob-refused-home.png, 02-03-bob-refused-settings.png. The lost claim and the monthly check's Stop are composed cases only: the bench has no second runtime on one store and no way to hold the 1st-of-month check."
+  }
+ ],
+ "tests_changed_for_design": [
+  {
+   "test": "packages/state/test/schema.test.ts and migrations.integration.test.ts (the migrate version arrays and 'version: 10')",
+   "why": "Migration 0011 was added: every 'applied ... 10' now ends at 11, MIGRATIONS[10] is MIGRATION_0011, and the v1-frozen comparison strips the new claimed_device line. What each case asserts is unchanged."
+  },
+  {
+   "test": "packages/capabilities/test/projects-mirror.test.ts taskRow() and apps/ui/test/fake-tasks.ts' task row",
+   "why": "TaskRow gained claimed_device; the literals carry claimed_device: null."
+  }
+ ],
+ "screenshots": {
+  "before": [
+   "/tmp/frbench/review-w8-own-devices/steps/03-bob-refused.png"
+  ],
+  "after": [
+   "/tmp/frbench/fixup-w8-own-devices/steps/01-01-ada-settings.png",
+   "/tmp/frbench/fixup-w8-own-devices-bob/steps/02-03-bob-refused-settings.png",
+   "/tmp/frbench/fixup-w8-own-devices/steps/02-04-ada-after-bob.png"
+  ]
+ },
+ "new_problems": [
+  "W8-own-6 interaction (evidence: packages/runtime/src/session/recovery.ts recoverInterruptedSessions only skips a session row when s.device_id and deps.deviceId are both set, and compose passes no deviceId). The desktop's crash recovery can end the cloud runner's live session row as interrupted. Since 6b454e0 it no longer releases the runner's claim (claimDeviceId filter), so the task is safe, but the row is wrong. Recorded in ADR 0123's 'Not decided here'.",
+  "Monthly check Stop (fixed here, 603bd9f): calibrate() in packages/critic did not pass its signal to the critic's review, so Stop waited for the review call in flight and paid for it. Any other caller of critic.review with a signal outside its ctx should be checked the same way (I found none in the calibration path).",
+  "The bench has no way to run a second runtime on one store as the same person (FORERUNNER_HUMAN is not threaded through start.mjs' setup), so the lost claim can only be walked in composed tests."
+ ],
+ "notes_for_other_areas": [
+  "Migration 0011 is taken: 0011-task-claim-device (task.claimed_device). The next free migration is 0012.",
+  "State API: TaskRepo.claim(taskId, agentId, ttl, now, { deviceId }) / renewClaim(taskId, agentId, ttl, now, deviceId?) / releaseClaim(taskId, agentId, reason, deviceId?) / transition(id, version, to, reason, actor, { expectedHolder: { agentId, deviceId } }). deviceId undefined checks the agent alone (person-side callers); null or a string checks the device exactly. ClaimResult held_by gains holderDevice. heldBy(row, agentId, deviceId) is exported from @forerunner/state. Any new code that builds a TaskRow literal needs claimed_device.",
+  "Runtime: SessionRunnerDeps.claimDevice?: () => string | null; composeRuntime({ claimDeviceId }) (the cloud runner passes its runner row); recoverInterruptedSessions({ claimDeviceId }). New event task.claim_lost { taskId, title, holder: 'runner' | 'computer' | null, branch?, line }; describeEvent shows line.",
+  "New sentences (exact, claimLostLine in packages/runtime/src/session/runner.ts): '\"<title>\" was taken over by your cloud runner while this computer was away. Nothing was moved or pushed.'; '... taken over by your other computer while this computer was away. ...'; '\"<title>\" went back to the task list while this computer was away. Nothing was moved or pushed.'; with a branch, the second sentence is 'Its work stays on branch <branch>; nothing was moved or pushed.' describeEvent's fallback: 'Stopped a task another of your devices took over. Nothing was moved or pushed.'",
+  "Critic: calibrate({ signal }) now passes the signal into the ReviewContext (packages/critic/src/calibration.ts).",
+  "Suggested CHANGELOG lines for the session lead: 'When your cloud runner takes over a task while your computer sleeps, your computer stops that work when it wakes, says so in the session log, and moves and pushes nothing.' 'Stop now on the critic's monthly check stops it at once; the Sessions list says Stopped by you.'",
+  "For w8-journey: the lost claim (two runtimes of one person on one store) and the monthly check's Stop are composed cases only (claim-lost.test.ts, calibration-stop-route.test.ts); the bench walks the identity guard with --env FORERUNNER_STATE_URL as above."
+ ]
+}
