@@ -251,7 +251,13 @@ export interface RemoteCommandDeps {
     opts?: { budgetUsdMicro?: number | undefined },
   ) => Promise<
     | { refused: string }
-    | { refused: null; keep: () => Promise<string | null>; monthPause: string | null }
+    | {
+        refused: null;
+        keep: () => Promise<string | null>;
+        monthPause: string | null;
+        /** fixup-w8f-start-money: what the row says instead when the start is kept. */
+        monthKept?: string | null;
+      }
   >;
   /** The command registry in the loop: plans, pauses and the answers to pending cards. */
   commands: Pick<CommandLoop, "compose" | "confirm" | "cancel" | "pending" | "activeProject">;
@@ -821,8 +827,17 @@ export class RemoteCommandWatcher {
     // left of the month's cap; its row says the cap pauses the work there.
     const pause: JsonObject = gate?.monthPause ? { monthPause: gate.monthPause } : {};
     const kept = gate ? await gate.keep() : null;
+    // fixup-w8f-start-money: a kept start is measured at its time, not paused at the cap.
     if (kept)
-      return { ok: true, result: { kind: "start", result: "kept", sentence: kept, ...pause } };
+      return {
+        ok: true,
+        result: {
+          kind: "start",
+          result: "kept",
+          sentence: kept,
+          ...(gate?.monthKept ? { monthPause: gate.monthKept } : {}),
+        },
+      };
     const entry = await this.deps.start({
       agentId: this.deps.agentId,
       projectId: params.projectId,

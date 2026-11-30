@@ -16,6 +16,16 @@ export function monthPauseSentence(leftChf: string): string {
   return `This month's cap has ${leftChf} left: the work pauses there until you raise the cap or the month ends.`;
 }
 
+/**
+ * fixup-w8f-start-money (rule 8 sibling of W8e-left-8): a start that names no budget and is KEPT
+ * for a credential's reset ("Start at 15:40") is measured at its time against the project's
+ * session budget (`moneyRefusal`), so it does not pause at the cap: it starts then only if the
+ * cap covers that budget. What its answer says instead of `monthPauseSentence` (exact text).
+ */
+export function monthKeptSentence(budgetChf: string, leftChf: string): string {
+  return `It starts then only if this month's cap has its ${budgetChf} budget left (${leftChf} now).`;
+}
+
 /** W8e-left-94: a ready task another Forerunner's work holds, and why (the runner's rule). */
 export interface HeldStartTask {
   title: string;

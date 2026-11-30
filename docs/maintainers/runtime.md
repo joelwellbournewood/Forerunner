@@ -11176,3 +11176,8 @@ and composes again.
   run: the month's cap had too little left then." The resume after a credential came back
   (`onGrant`, caller "credential back") records it through `missKeptStart` too. Before, the words
   were stored at the reset and kept their figure after the cap was raised or the month turned.
+- A start that names no budget and is kept for a credential's reset (`POST /sessions`, the phone's
+  plain `start` row) is measured at its time (`missKeptStart`), so it never pauses at the cap: its
+  answer's `monthPause` is `GatePassed.monthKept`, "It starts then only if this month's cap has its
+  CHF 5.00 budget left (CHF 2.40 now)." (`monthKeptSentence`), not the pause sentence.
+  `RemoteCommandWatcher`'s `checkStart` answer carries it as `monthKept`.

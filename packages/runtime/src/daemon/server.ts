@@ -2171,7 +2171,8 @@ export function createDaemonApp(
           startId: "",
           session: null,
           sentence: kept,
-          ...pause,
+          // fixup-w8f-start-money: a kept start is measured at its time, not paused at the cap.
+          ...(passed.monthKept ? { monthPause: passed.monthKept } : {}),
         };
         return c.json(view, 202);
       }

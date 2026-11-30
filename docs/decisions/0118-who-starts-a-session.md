@@ -340,4 +340,8 @@ sentence for the first project Stop all stopped that Continue would start now (s
 sentence, and a session started above what was left with no word. A project whose Continue would
 be kept for a credential's reset is left out of that sentence: its kept start is measured at its
 time (the first kind) and, when the cap refuses it then, the project's line and Next say so,
-computed when shown from what is left at that moment.
+computed when shown from what is left at that moment. For the same reason a start that names no
+budget and is kept for the reset ("Start at 15:40", `POST /sessions` or the phone's plain row)
+does not get "the work pauses there" in its answer (it would never pause): its `monthPause` reads
+"It starts then only if this month's cap has its CHF 5.00 budget left (CHF 2.40 now)."
+(`monthKeptSentence`, daemon/start-words.ts; `GatePassed.monthKept`).

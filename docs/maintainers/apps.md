@@ -3532,3 +3532,6 @@ waits for Claude (W8e-left-1)' and 'a merge outside a session clears your Waitin
   `monthLeftUsdMicro` option. Cases: shell-live.test.tsx 'fixup-w8f-start-money, wave 8: the
   stopped bar says the month's cap ...', real-daemon.test.ts 'GET /kill says the month's cap
   before Continue where it stopped'.
+- The fake daemon's kept `POST /sessions` answer (a credential wait the test set as startable)
+  carries `monthPause` as the daemon's kept form (`monthKeptSentence`) when the start names no
+  budget and the `monthLeftUsdMicro` option is below the session budget.

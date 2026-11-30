@@ -212,7 +212,11 @@ import {
 } from "@forerunner/runtime/daemon/project-status";
 import { requestWords, resetDay } from "@forerunner/runtime/daemon/request-words";
 import { runText, startOfferOf, stopChoices } from "@forerunner/runtime/daemon/run-words";
-import { heldByOthersSentence, monthPauseSentence } from "@forerunner/runtime/daemon/start-words";
+import {
+  heldByOthersSentence,
+  monthKeptSentence,
+  monthPauseSentence,
+} from "@forerunner/runtime/daemon/start-words";
 import {
   quoted,
   TAKE_OUT_NOTICE_PREFIX,
@@ -4308,6 +4312,16 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           startId: "",
           session: null,
           sentence: `A session of ${project?.name ?? "the project"} starts at ${at}.`,
+          // fixup-w8f-start-money, as the daemon: a kept start that names no budget is measured
+          // at its time, so its answer says it starts then only if the cap covers its budget.
+          ...(monthPause
+            ? {
+                monthPause: monthKeptSentence(
+                  formatChf(Math.round(FAKE_SESSION_CAP_USD_MICRO * 0.8)),
+                  formatChf(Math.round(monthLeftUsd * 0.8)),
+                ),
+              }
+            : {}),
         }),
         202,
       );

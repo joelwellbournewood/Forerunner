@@ -6680,6 +6680,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         return {
           refused: null,
           monthPause: passed.monthPause,
+          monthKept: passed.monthKept ?? null,
           keep: () => startGateNow().keep(passed),
         };
       },

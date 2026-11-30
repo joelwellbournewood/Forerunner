@@ -2283,7 +2283,9 @@ budget (the Start dialog, chat, the phone, Approve and start, Continue on a card
 that budget is more than what is left of your monthly cap, and says so. A start that names no
 budget still starts and says before it starts "This month's cap has CHF 1.60 left: the work
 pauses there until you raise the cap or the month ends.": the stopped bar says it beside
-"Continue where it stopped", and a start sent through the API gets it in its answer. A Start
+"Continue where it stopped", and a start sent through the API gets it in its answer. When such a
+start is kept for your subscription's reset, its answer says instead that it starts then only if
+the cap has its budget left. A Start
 you kept for the credential's reset that the cap then refuses says on the project "Not started at
 10:02: this month's cap has CHF 2.40 left", with what is left at the moment you look; once you
 raise the cap or the month turns, the line goes and Overview's Next still says "Your Start at

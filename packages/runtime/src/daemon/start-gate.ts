@@ -40,7 +40,7 @@ import type { ProjectRow, StateStore } from "@forerunner/state";
 import type { StartCheck } from "../session/start-check.ts";
 import type { StartCheckView } from "./api-types.ts";
 import { busyHere, heldFacts, startBlocked as startBlockedReason } from "./start-blocked.ts";
-import { monthPauseSentence } from "./start-words.ts";
+import { monthKeptSentence, monthPauseSentence } from "./start-words.ts";
 
 export { monthPauseSentence } from "./start-words.ts";
 
@@ -72,6 +72,12 @@ export interface GatePassed {
    * (`monthPauseSentence`). Null for a start that names a budget (step 6 refuses it instead).
    */
   monthPause: string | null;
+  /**
+   * fixup-w8f-start-money: the same start when it is kept for a credential's reset (`keep`):
+   * measured then at its budget, so it starts only if the cap covers it (`monthKeptSentence`).
+   * Null whenever `monthPause` is.
+   */
+  monthKept?: string | null;
 }
 
 export interface StartGateDeps {
@@ -200,6 +206,17 @@ export function createStartGate(deps: StartGateDeps): StartGate {
     if (budget === undefined || budget <= left) return null;
     return monthPauseSentence(formatChf(usdToChfMicro(left, chf())));
   };
+  /** fixup-w8f-start-money: `monthPause`'s words for a start kept for a reset, or null. */
+  const monthKept = async (req: GateRequest) => {
+    if (req.budgetUsdMicro !== undefined || !req.projectId) return null;
+    const left = await monthLeftUsdMicro();
+    const budget = await budgetOf(req);
+    if (left === null || budget === undefined || budget <= left) return null;
+    return monthKeptSentence(
+      formatChf(usdToChfMicro(budget, chf())),
+      formatChf(usdToChfMicro(left, chf())),
+    );
+  };
   /** The budget the session would run with: the one asked for, else the project's. */
   const budgetOf = async (req: GateRequest) => {
     if (req.budgetUsdMicro !== undefined) return req.budgetUsdMicro;
@@ -306,6 +323,7 @@ export function createStartGate(deps: StartGateDeps): StartGate {
     // pauses its work there (ADR 0112); a start nobody pressed is measured at that budget
     // (`moneyRefusal`). W8e-left-8: such a start is told so before it starts (`monthPause`).
     const pause = await monthPause(req);
+    const keptPause = pause ? await monthKept(req) : null;
     const left = await monthRefusal(req.budgetUsdMicro);
     if (left) {
       const leftUsd = (await monthLeftUsdMicro()) ?? 0;
@@ -332,6 +350,7 @@ export function createStartGate(deps: StartGateDeps): StartGate {
       ...(req.continues ? { continues: req.continues } : {}),
       check,
       monthPause: pause,
+      monthKept: keptPause,
     };
   };
   const check: StartGate["check"] = async (req, opts = {}) =>

@@ -34760,7 +34760,7 @@ describe("fixup-w8f-start-money, wave 8: a missed kept start's line and Next are
       expect((await client.project(project.id)).statusLine?.text).toBe(
         `Not started at ${when}: this month's cap has CHF 1.60 left`,
       );
-      expect((await client.projectSummary(project.id)).next[0]).toBe(
+      expect((await client.projectSummary(project.id)).next?.[0]).toBe(
         `Your Start at ${when} did not run: this month's cap has CHF 1.60 left, below its CHF 4.00 budget.`,
       );
       // Raised as Settings raises it: this computer's OK.
@@ -34775,7 +34775,7 @@ describe("fixup-w8f-start-money, wave 8: a missed kept start's line and Next are
       const card = await client.project(project.id);
       expect(card.statusLine?.text).not.toContain("Not started");
       const next = (await client.projectSummary(project.id)).next;
-      expect(next[0]).toBe(
+      expect(next?.[0]).toBe(
         `Your Start at ${when} did not run: the month's cap had too little left then.`,
       );
       expect(JSON.stringify(next)).not.toContain("CHF 1.60");
@@ -34787,7 +34787,9 @@ describe("fixup-w8f-start-money, wave 8: a missed kept start's line and Next are
       });
       expect(started.result).toBe("started");
       await settleSessions(rt);
-      expect((await client.projectSummary(project.id)).next.join(" ")).not.toContain("did not run");
+      expect((await client.projectSummary(project.id)).next?.join(" ") ?? "").not.toContain(
+        "did not run",
+      );
       expect((await client.project(project.id)).statusLine?.text ?? "").not.toContain(
         "Not started",
       );

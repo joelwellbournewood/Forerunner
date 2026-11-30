@@ -1001,3 +1001,43 @@ describe("fixup-w8f-start-money, wave 8: a missed kept start's words are true wh
     );
   });
 });
+
+/**
+ * fixup-w8f-start-money (rule 8 sibling of W8e-left-8): a start that names no budget and is kept
+ * for the credential's reset ("Start at 10:02") is measured at its time against the project's
+ * session budget, so it never pauses at the cap: either it starts then or it does not start.
+ * Before, its answer said "the work pauses there", which was not what happened.
+ */
+describe("fixup-w8f-start-money, wave 8: a kept start that names no budget says what the cap does at its time", () => {
+  it("POST /sessions without a budget, kept for the reset above what is left: its answer says it starts then only if the cap covers its budget; at the reset it does not start and the project says why", async () => {
+    const clock = new SimulatedClock(START);
+    const w = await compose({ clock });
+    const { project } = await changelog(w.rt);
+    const sub = (await w.rt.store.billingSource.list({} as never, { limit: 20 })).find(
+      (s) => s.kind === "subscription",
+    );
+    if (!sub) throw new Error("no subscription source");
+    await w.rt.store.billingSource.patch(sub.id, {
+      limits: { ...sub.limits, restingUntil: "2026-10-31T09:02:00.000Z" },
+    });
+    // CHF 2.40 left this month; the project's session budget is CHF 5.00.
+    await w.rt.store.human.patch(w.rt.human.id, { monthly_cap_usd_micro: 3_000_000 } as never);
+    const kept = await w.post<{ result?: string; monthPause?: string }>("/sessions", {
+      agentId: w.rt.agent.id,
+      projectId: project.id,
+      trigger: "manual",
+    });
+    expect(kept.json.result).toBe("kept");
+    expect(kept.json.monthPause).toBe(
+      "It starts then only if this month's cap has its CHF 5.00 budget left (CHF 2.40 now).",
+    );
+    await clock.set(Date.parse("2026-10-31T09:03:00Z"));
+    await w.rt.scheduler.tick();
+    await settleSessions(w.rt);
+    expect(await sessionsOf(w.rt, project.id)).toEqual([]);
+    expect(
+      (await w.get<{ statusLine?: { text: string } }>(`/projects/${project.id}`)).json.statusLine
+        ?.text,
+    ).toBe("Not started at 10:02: this month's cap has CHF 2.40 left");
+  });
+});
