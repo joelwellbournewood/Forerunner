@@ -34427,3 +34427,26 @@ describe("w8f-start-money, wave 8: the start check leaves out what another Forer
     }
   });
 });
+
+/**
+ * w8f-start-money, wave 8 (W8e-left-12): Settings' "When work is ready" row says what turning
+ * "Start a session by itself" on does to the tasks ready now (they wait for the person's Start),
+ * as its yes card does; before, the row promised a start for "work you made ready".
+ */
+describe("w8f-start-money, wave 8: the 'When work is ready' row says the tasks ready now wait (W8e-left-12)", () => {
+  it("GET /settings: the project's row description, exact text", async () => {
+    const { rt, client } = await composeWithRolePlayer({});
+    try {
+      const project = await client.createProject({ name: "Quote page", goal: "A page" });
+      const row = (await client.settings()).find(
+        (s) => s.key === "project.start_by_itself" && s.scopeId === project.id,
+      );
+      expect(row?.description).toBe(
+        "Wait for my Start (the default), or Start a session by itself when work you make ready on Quote page can run; tasks already ready wait for your Start, and nothing starts in your quiet hours or while sessions are stopped",
+      );
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  });
+});

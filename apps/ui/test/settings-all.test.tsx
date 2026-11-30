@@ -441,3 +441,14 @@ describe("w8-journey, wave 8: the change dialog's title keeps the setting's labe
     );
   });
 });
+
+describe("w8f-start-money, wave 8: the 'When work is ready' row says the tasks ready now wait (W8e-left-12)", () => {
+  it("the Settings row reads that tasks already ready wait for your Start", async () => {
+    const harness = createHarness();
+    renderApp("/settings", harness);
+    const row = await rowFor("project.start_by_itself");
+    expect(row).toHaveTextContent(
+      "Wait for my Start (the default), or Start a session by itself when work you make ready on Atlas can run; tasks already ready wait for your Start, and nothing starts in your quiet hours or while sessions are stopped",
+    );
+  });
+});

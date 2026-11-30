@@ -278,6 +278,7 @@ import { cors } from "hono/cors";
 import { streamSSE } from "hono/streaming";
 import {
   SETTING_SPECS,
+  startByItselfDescription,
   startByItselfEffect,
 } from "../../../packages/commands/src/commands/settings.ts";
 import { settingsBodyRefusal } from "../../../packages/runtime/src/daemon/settings-route.ts";
@@ -6082,7 +6083,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           scope: "project",
           scopeId: p.id,
           value: state.settingValues[settingSlot("start_by_itself", p.id)] === true,
-          description: `Wait for my Start (the default), or Start a session by itself when work you made ready on ${p.name} can run; never in your quiet hours or while sessions are stopped`,
+          description: startByItselfDescription(p.name),
           risk: "medium",
         });
       const first = p.repos?.[0]?.trim() ?? "";
