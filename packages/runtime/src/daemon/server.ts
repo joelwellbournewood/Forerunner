@@ -2911,6 +2911,8 @@ export function createDaemonApp(
     // w8-own-devices (W8-own-9, D-W8-43): so does every other key `settings.set` or `budget.set`
     // owns (the caps, the highest model, start by itself, the handover's run budget, the status
     // issue's switch): refused in words naming the command, before anything is written.
+    // w8f-own-devices (W8e-left-24): and the planning call's budget, the ownership records and
+    // the link history, which no command writes through this route (settings-route.ts).
     const refusedKey = settingsBodyRefusal(body.settings, SETTING_SPECS);
     if (refusedKey)
       throw new ForerunnerError("approval_required", refusedKey.message, {

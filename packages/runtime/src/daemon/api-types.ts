@@ -3985,7 +3985,7 @@ export const DAEMON_ROUTES = {
   modelSettings:
     "GET /settings/models (ModelSettingsView, spec D.4: per agent mode and per specialist the model, effort, max tokens, speed mode and timeout in force with the effort-table or registry default and the source; temperature only when the provider's acceptsTemperature flag is true; per specialist its limitation on this install in words, e.g. Cannot read the web on this computer when it works from the web and the install has no web access, ADR 0107, else null, and runsOn: where a task of it runs here and why, U-078, for the project ?project= names and, TR-11, for the words ?title=, ?outcome= and ?criteria= (one per line) New task has typed; credentials: the What each can do here table; changed through POST /commands/execute with model.settings.set)",
   updateProjectSettings:
-    "PUT /projects/:id/settings { version, settings } (merged; mirror schedule follows)",
+    "PUT /projects/:id/settings { version, settings } (merged; mirror schedule follows; a key settings.set or budget.set owns, the planning call's budget and the ownership and link records (settings-route.ts RECORD_KEYS, details.command null) are 403 approval_required, each in words, nothing written)",
   mirrorSync:
     "POST /projects/:id/mirror/sync { full? } (one-way GitHub Projects mirror run: 200 MirrorRunView, or 202 MirrorSyncPendingView while the human decides)",
   intake:

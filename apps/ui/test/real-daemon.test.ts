@@ -34799,3 +34799,97 @@ describe("fixup-w8f-start-money, wave 8: a missed kept start's line and Next are
     }
   }, 90_000);
 });
+
+// w8f-own-devices, wave 8 (W8e-left-24, never cut): PUT /projects/:id/settings still took the
+// planning call's hard cap (intake_budget_usd_micro: USD 99 per planning call answered 200) and
+// the project's ownership and link records (members, shared_with, took_over, together and the
+// join records). No command owns them through this route, so it refuses each in words and
+// writes nothing; the fake daemon refuses them the same way (settings-route-refusals.test.ts).
+describe("w8f-own-devices, wave 8: PUT /projects/:id/settings refuses money and ownership records (W8e-left-24)", () => {
+  let rt: RuntimeApp;
+  let client: DaemonClient;
+  let home: string;
+  beforeAll(async () => {
+    home = mkdtempSync(join(tmpdir(), "fr-ui-settings-records-"));
+    const clock = new SimulatedClock("2026-11-30T08:00:00Z");
+    rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl: "sqlite::memory:",
+      vault: new MemoryVault(),
+      provider: new ScriptedProvider([{ text: "ok" }], clock),
+      registryDir: REGISTRY,
+      identity: { humanName: "Ada", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    const { app, token } = createDaemonApp(rt);
+    client = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+  }, 60_000);
+  afterAll(async () => {
+    await rt?.close();
+    rmSync(home, { recursive: true, force: true });
+  });
+
+  const MONEY =
+    "The planning call's budget is not changed here; the monthly cap in Settings bounds what planning spends.";
+  const OWNER = "Who a project belongs to is set when it is made or joined, never written here.";
+  const LINK =
+    "How a project was linked, taken over or joined is recorded when you do it, never written here.";
+  const cases: [string, unknown, string][] = [
+    ["intake_budget_usd_micro", 99_000_000, MONEY],
+    ["members", ["agent-of-someone-else"], OWNER],
+    [
+      "shared_with",
+      ["human-of-someone-else"],
+      "Who the project is shared with is changed in Settings (or with settings.set), which asks a yes when the change needs one.",
+    ],
+    ["took_over", { projects: ["p-other"], name: "Kite club", at: "2026-11-30T08:00:00Z" }, LINK],
+    ["together", { name: "Kite club", at: "2026-11-30T08:00:00Z" }, LINK],
+    ["joined_from", ["p-other"], LINK],
+    ["joined_into", { project: "p-other", name: "Kite club" }, LINK],
+    ["was_linked", [], LINK],
+    ["removed_name", "Kite club", LINK],
+  ];
+
+  it.each(cases)("refuses %s in words and writes nothing", async (key, value, words) => {
+    const project = await client.createProject({ name: `Records ${key}`, goal: "Keep it mine" });
+    const before = await rt.store.project.mustGet(project.id);
+    const refused = await client
+      .updateProjectSettings(project.id, { version: before.version, settings: { [key]: value } })
+      .then(
+        () => null,
+        (e: unknown) => e,
+      );
+    expect(refused).toMatchObject({ status: 403 });
+    expect(describeError(refused)).toBe(words);
+    const after = await rt.store.project.mustGet(project.id);
+    expect(after.version).toBe(before.version);
+    expect(after.settings).toEqual(before.settings);
+    // Beside a switch the route may write, the whole body is refused.
+    const mixed = await client
+      .updateProjectSettings(project.id, {
+        version: before.version,
+        settings: { sandbox: { network: "none" }, [key]: value },
+      })
+      .then(
+        () => null,
+        (e: unknown) => e,
+      );
+    expect(describeError(mixed)).toBe(words);
+    expect((await rt.store.project.mustGet(project.id)).settings).toEqual(before.settings);
+  });
+});

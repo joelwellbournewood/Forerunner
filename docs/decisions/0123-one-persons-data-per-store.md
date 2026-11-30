@@ -101,3 +101,14 @@ A session belonging to the install that runs it (W8-own-6: Stop and pause end a 
 when it is this install's device's, and the crash recovery ends only this install's rows) is not
 built yet; the claim above keeps the task safe meanwhile, but a desktop's recovery can still end
 the cloud runner's live session row as interrupted. See the area's report.
+
+## Amendment 2026-11-30 (w8f-own-devices): your data and devices stay yours
+
+- W8e-left-24: `PUT /projects/:id/settings` also refuses, in words and writing nothing, the
+  planning call's hard per-call cap `intake_budget_usd_micro` ("The planning call's budget is not
+  changed here; the monthly cap in Settings bounds what planning spends."), the ownership record
+  `members` ("Who a project belongs to is set when it is made or joined, never written here.") and
+  the link history `took_over`, `together`, `joined_from`, `joined_into`, `was_linked` and
+  `removed_name` ("How a project was linked, taken over or joined is recorded when you do it, never
+  written here."). `shared_with` stays refused as `settings.set`'s key. The keys and words are
+  `RECORD_KEYS` in `packages/runtime/src/daemon/settings-route.ts`, shared with the fake daemon.

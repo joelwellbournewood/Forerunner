@@ -6914,6 +6914,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     // blocks written here as browser.blockedDomains are taken into its never list.
     // w8-own-devices (W8-own-9), as the daemon: every key settings.set or budget.set owns.
     const refusedKey = body.settings ? settingsBodyRefusal(body.settings, SETTING_SPECS) : null;
+    // w8f-own-devices (W8e-left-24), as the daemon: also the planning call's budget and the
+    // ownership and link records (settings-route.ts RECORD_KEYS), in the same words.
     if (refusedKey) return errorBody(c, 403, "approval_required", refusedKey.message);
     const settings: Record<string, unknown> = { ...(body.settings ?? {}) };
     const moved = legacyBlocks(settings);

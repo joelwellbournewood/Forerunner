@@ -11181,3 +11181,13 @@ and composes again.
   answer's `monthPause` is `GatePassed.monthKept`, "It starts then only if this month's cap has its
   CHF 5.00 budget left (CHF 2.40 now)." (`monthKeptSentence`), not the pause sentence.
   `RemoteCommandWatcher`'s `checkStart` answer carries it as `monthKept`.
+
+## Your data and devices stay yours (w8f-own-devices, 2026-11-30, ADR 0123 amendment)
+
+- `daemon/settings-route.ts` `RECORD_KEYS` (W8e-left-24): `PUT /projects/:id/settings` also
+  refuses the planning call's hard cap `intake_budget_usd_micro` (no command owns it; the month's
+  cap bounds planning), the ownership record `members` and the link history (`took_over`,
+  `together`, `joined_from`, `joined_into`, `was_linked`, `removed_name`), each in one sentence,
+  `approval_required` with `details.command` null; `shared_with` stays `settings.set`'s. Tests:
+  settings-route.test.ts, apps/ui/test/real-daemon.test.ts and settings-route-refusals.test.ts
+  (the fake daemon), both "w8f-own-devices, wave 8".
