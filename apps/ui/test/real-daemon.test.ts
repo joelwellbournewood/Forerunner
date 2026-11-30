@@ -33896,3 +33896,126 @@ describe("w8-own-devices, wave 8: the refused start", () => {
     await again.close();
   });
 });
+
+// w8-own-devices, wave 8 (W8-own-9, D-W8-43): PUT /projects/:id/settings merged any key into
+// project.settings with no command, no change row and no yes; every key settings.set or
+// budget.set owns is refused in words naming the command, and nothing is written.
+describe("w8-own-devices, wave 8: PUT /projects/:id/settings refuses the keys a command owns", () => {
+  let rt: RuntimeApp;
+  let client: DaemonClient;
+  beforeAll(async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-settings-route-"));
+    const clock = new SimulatedClock("2026-11-30T08:00:00Z");
+    rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl: "sqlite::memory:",
+      vault: new MemoryVault(),
+      provider: new ScriptedProvider([{ text: "ok" }], clock),
+      registryDir: REGISTRY,
+      identity: { humanName: "Ada", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    const { app, token } = createDaemonApp(rt);
+    client = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+  }, 60_000);
+  afterAll(async () => {
+    await rt?.close();
+  });
+
+  const cases: [string, unknown, string][] = [
+    [
+      "session_cap_usd_micro",
+      50_000_000,
+      "The session budget is changed in Settings (or with budget.set), which asks a yes before it goes up.",
+    ],
+    [
+      "session_cap_chf_micro",
+      40_000_000,
+      "The session budget is changed in Settings (or with budget.set), which asks a yes before it goes up.",
+    ],
+    [
+      "budget_chf_micro",
+      400_000_000,
+      "The project's budget is changed in Settings (or with budget.set), which asks a yes before it goes up.",
+    ],
+    [
+      "critic_ceiling",
+      "opus",
+      "The highest model is changed in Settings (or with settings.set), which asks a yes when the change needs one.",
+    ],
+    [
+      "start_by_itself",
+      true,
+      "When work is ready is changed in Settings (or with settings.set), which asks a yes when the change needs one.",
+    ],
+    [
+      "handover",
+      { enabled: true, budget_usd_micro: 90_000_000 },
+      "The monthly handover test is changed in Settings (or with settings.set), which asks a yes when the change needs one.",
+    ],
+    [
+      "status_issue",
+      { enabled: false },
+      "The status issue on GitHub is changed in Settings (or with settings.set), which asks a yes when the change needs one.",
+    ],
+  ];
+
+  it.each(cases)(
+    "refuses %s in words naming its command and writes nothing",
+    async (key, value, words) => {
+      const project = await client.createProject({ name: `Caps ${key}`, goal: "Keep the caps" });
+      const before = await rt.store.project.mustGet(project.id);
+      const refused = await client
+        .updateProjectSettings(project.id, { version: before.version, settings: { [key]: value } })
+        .then(
+          () => null,
+          (e: unknown) => e,
+        );
+      expect(refused).toMatchObject({ status: 403 });
+      expect(describeError(refused)).toBe(words);
+      const after = await rt.store.project.mustGet(project.id);
+      expect(after.version).toBe(before.version);
+      expect(after.settings).toEqual(before.settings);
+      // A key a command owns in a body with an allowed one: the whole write is refused.
+      const mixed = await client
+        .updateProjectSettings(project.id, {
+          version: before.version,
+          settings: { mirror: { enabled: false }, [key]: value },
+        })
+        .then(
+          () => null,
+          (e: unknown) => e,
+        );
+      expect(describeError(mixed)).toBe(words);
+      expect((await rt.store.project.mustGet(project.id)).version).toBe(before.version);
+    },
+  );
+
+  it("the mirror and sandbox switches still save", async () => {
+    const project = await client.createProject({ name: "Switches", goal: "Mirror it" });
+    const before = await rt.store.project.mustGet(project.id);
+    const put = await client.updateProjectSettings(project.id, {
+      version: before.version,
+      settings: { mirror: { enabled: false }, sandbox: { network: "none" } },
+    });
+    expect(put.version).toBe(before.version + 1);
+    const stored = (await rt.store.project.mustGet(project.id)).settings as Record<string, unknown>;
+    expect(stored.mirror).toEqual({ enabled: false });
+    expect(stored.sandbox).toEqual({ network: "none" });
+  });
+});

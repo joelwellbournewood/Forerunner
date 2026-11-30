@@ -275,7 +275,11 @@ import { serve } from "@hono/node-server";
 import { type Context, Hono } from "hono";
 import { cors } from "hono/cors";
 import { streamSSE } from "hono/streaming";
-import { startByItselfEffect } from "../../../packages/commands/src/commands/settings.ts";
+import {
+  SETTING_SPECS,
+  startByItselfEffect,
+} from "../../../packages/commands/src/commands/settings.ts";
+import { settingsBodyRefusal } from "../../../packages/runtime/src/daemon/settings-route.ts";
 import type { HumanView } from "../src/api/client.ts";
 import type {
   ChangeCardView,
@@ -6768,13 +6772,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     if (typeof body.version !== "number") return errorBody(c, 400, "validation", "version");
     // 'sites', as the daemon: the rule goes through settings.set (a yes before it widens), and
     // blocks written here as browser.blockedDomains are taken into its never list.
-    if (body.settings && Object.hasOwn(body.settings, "web_access"))
-      return errorBody(
-        c,
-        403,
-        "approval_required",
-        "Web pages research may read is changed in Settings (or with settings.set), which asks a yes before a change lets research read more.",
-      );
+    // w8-own-devices (W8-own-9), as the daemon: every key settings.set or budget.set owns.
+    const refusedKey = body.settings ? settingsBodyRefusal(body.settings, SETTING_SPECS) : null;
+    if (refusedKey) return errorBody(c, 403, "approval_required", refusedKey.message);
     const settings: Record<string, unknown> = { ...(body.settings ?? {}) };
     const moved = legacyBlocks(settings);
     if (moved.length) {
