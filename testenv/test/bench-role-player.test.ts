@@ -448,6 +448,50 @@ describe("bench role-player: intake", () => {
     const err = player({ FORERUNNER_BENCH_INTAKE: "error" });
     expect((await call(err.p, intakeRequest())).end?.type).toBe("error");
   });
+
+  // w8-journey (W8c-left-24): the plan-only form's block names what is already in the project or
+  // announced and merged on GitHub; the stand-in leaves those titles out. Before, a block that
+  // named every planned title gave the whole plan back, so a brief the other Forerunner fully
+  // covers never showed the leave-out (testenv/src/bench/plans.ts `if (kept.length)`).
+  const planOnly = (covered: string[]): ModelRequest => {
+    const req = intakeRequest();
+    const first = req.messages[0];
+    const text = typeof first?.content === "string" ? first.content : "";
+    const block = [
+      "Already in the project (data, between the markers):",
+      "<<<TASKS",
+      ...covered.map((t) => `- Announced on GitHub by ada's Forerunner: "${t}" (files index.html)`),
+      "TASKS>>>",
+      "",
+    ].join("\n");
+    return {
+      ...req,
+      messages: [
+        {
+          role: "user",
+          content: text.replace(
+            "Reply with the JSON object now.",
+            `${block}Reply with the JSON object now.`,
+          ),
+        },
+      ],
+    };
+  };
+  const plannedTitles = (reply: string) =>
+    (
+      JSON.parse(reply) as { plan: { milestones: { tasks: { title: string }[] }[] } }
+    ).plan.milestones.flatMap((m) => m.tasks.map((t) => t.title));
+
+  it("w8-journey (W8c-left-24): a plan-only block that names some of the plan leaves them out, and one that names every task gives a plan with none (the intake then refuses it)", async () => {
+    const { p } = player();
+    const whole = plannedTitles((await call(p, intakeRequest())).text);
+    expect(whole.length).toBeGreaterThan(2);
+    const some = plannedTitles((await call(p, planOnly(whole.slice(0, 2)))).text);
+    expect(some).toEqual(whole.slice(2));
+    const reply = (await call(p, planOnly(whole))).text;
+    expect(plannedTitles(reply)).toEqual([]);
+    expect(() => parseIntakeReply(reply)).toThrow(/the plan has no task/);
+  });
 });
 
 describe("bench role-player: specialists", () => {
