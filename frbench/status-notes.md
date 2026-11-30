@@ -281,3 +281,4 @@
 15:19 W8f check-in 1: fix:w8f-feed-nc running, 6 signed commits to e7e375f (W8e-left-4, -5, -6, -43, -7, docs). Dashboard v82.
 16:01 W8f check-in 2: fix w8f-feed-nc done 3963972 (5 fixed: -4,-5,-6,-43,-7; not_done never-cut tests -1,-59,-2,-3 + bench + -43 card). review running (worktree dc5-2). Report saved.
 16:42 W8f check-in 3: review w8f-feed-nc fix-needed (4 blocking: false sentence on held tasks; -43 over-broad wait; 4 never-cut tests not done; -5 regression). fixup running (dc5-3): 4 signed commits to 77b8388 addressing all four incl composeTwo credential + watcher options. Worktrees 1,2 removed.
+17:25 W8f check-in 4: fixup w8f-feed-nc still running, 7 signed commits to f36df9a (all 4 blocking incl never-cut -1,-59,-2,-3), on validation/bench. Dashboard v85.

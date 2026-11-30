@@ -1,156 +1,208 @@
-// fixup-w8-repo-guide bench walk: Bob's unmarked docs pull request on Ada's Overview (B1) and
-// a person task's Inbox card and its record file (B2). Stand-in model and stand-in GitHub only.
+// Fix-up walk of w8f-feed-nc on two benches (stand-in model and stand-in GitHub).
+"use strict";
 const fs = require("node:fs");
 const path = require("node:path");
-const { spawnSync } = require("node:child_process");
-const WT = "/home/user/Forerunner/.claude/worktrees/wf_245aa20b-b1c-8";
-const { openApp, step, api, bench, until } = require(`${WT}/scripts/bench/recorder.cjs`);
+const R = require("/home/user/Forerunner/.claude/worktrees/wf_639b5613-dc5-3/scripts/bench/recorder.cjs");
+const { openTwo, step, api, until, skipSetup, startSession, waitForSession, modelCalls } = R;
 
-const ADA = "fixup-w8-repo-guide";
-const BOB = "fixup-w8-repo-guide-bob";
-const root = "/tmp/frbench";
-const out = { checks: [] };
-const check = (label, ok, detail) => {
-  out.checks.push({ label, ok: !!ok, detail });
-  console.log(`[walk] ${ok ? "ok  " : "FAIL"} ${label}${detail ? `: ${detail}` : ""}`);
-};
-const git = (cwd, ...args) => {
-  const r = spawnSync("git", args, { cwd, encoding: "utf8" });
-  if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
-  return r.stdout.trim();
-};
+const A = "fixup-w8f-feed-nc";
+const B = "fixup-w8f-feed-nc-bob";
+const ada = R.bench(A);
+const bob = R.bench(B);
+const out = (s) => console.log(`[walk] ${s}`);
+const results = { notes: [] };
+const save = () =>
+  fs.writeFileSync(path.join("/tmp/frbench", A, "steps", "fixup-walk.json"), JSON.stringify(results, null, 2));
+
+async function shot(side, b, label, route) {
+  if (route) await side.page.goto(`${b.uiUrl}${route}`, { waitUntil: "domcontentloaded" });
+  await side.page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => undefined);
+  await skipSetup(side.page).catch(() => undefined);
+  const text = await step(side.page, label, { settleMs: 4000, waitMs: 1500 });
+  return text;
+}
 
 async function main() {
-  const gh = JSON.parse(fs.readFileSync(path.join(root, ADA, "githost.json"), "utf8"));
-  const bobToken = gh.users.bob.token;
-  const ghApi = async (method, route, body) => {
-    const res = await fetch(`${gh.url}${route}`, {
-      method,
-      headers: {
-        authorization: `token ${bobToken}`,
-        "content-type": "application/json",
-        accept: "application/vnd.github+json",
-      },
-      body: body ? JSON.stringify(body) : undefined,
+  const two = await openTwo(A, B);
+  try {
+    await api(A, "POST", "/setup/profile", { name: "Ada" });
+    await api(B, "POST", "/setup/profile", { name: "Bob" });
+    const made = await api(A, "POST", "/projects", {
+      name: "Team site",
+      goal: "A small site for the team",
+      repos: ["team/shared"],
+      switch: true,
     });
-    return { status: res.status, body: await res.json().catch(() => null) };
-  };
-  const projects = await api(ADA, "GET", "/projects");
-  const list = Array.isArray(projects) ? projects : projects.projects;
-  const team = list.find((p) => p.name === "Team site");
-  if (!team) throw new Error("no Team site on Ada's computer");
+    const pid = made.id;
+    results.projectId = pid;
+    const joined = await api(B, "POST", "/projects", {
+      name: "Team site",
+      goal: "A small site for the team",
+      repos: ["team/shared"],
+      switch: true,
+      together: { project: pid },
+    });
+    out(`project ${pid}, bob joined: ${joined.id === pid}`);
 
-  if (process.env.SKIP_B1 !== "1") {
-  // B1: as Bob on GitHub, a docs branch whose marker names no project, and a pull request
-  // whose body names no project.
-  const bare = path.join(root, ADA, "githost", "team", "shared.git");
-  const work = fs.mkdtempSync(path.join(root, BOB, "bob-clone-"));
-  git(work, "clone", "-q", bare, ".");
-  git(work, "config", "user.name", "Bob");
-  git(work, "config", "user.email", "bob@example.test");
-  git(work, "checkout", "-q", "-b", "fr/docs-scaffold-notes");
-  if (fs.existsSync(path.join(work, ".forerunner", "project.json")))
-    git(work, "rm", "-q", ".forerunner/project.json");
-  fs.mkdirSync(path.join(work, "docs"), { recursive: true });
-  fs.writeFileSync(path.join(work, "docs", "notes.md"), "# Notes\n\nBob's notes.\n");
-  git(work, "add", "-A");
-  git(work, "commit", "-q", "-m", "docs: notes");
-  git(work, "push", "-q", "origin", "fr/docs-scaffold-notes");
-  const sha = git(work, "rev-parse", "HEAD");
-  const opened = await ghApi("POST", "/repos/team/shared/pulls", {
-    title: "docs: notes",
-    body: "Bob's notes for the repository.",
-    head: "fr/docs-scaffold-notes",
-    base: "main",
-  });
-  check("Bob opened his unmarked docs pull request", opened.status === 201, `#${opened.body?.number}`);
-  const n = opened.body.number;
-  const logBefore = fs.readFileSync(path.join(root, ADA, "githost-requests.jsonl"), "utf8").split("\n").length;
+    // W8e-left-6: Bob does "Write the about page in about.md"; his pull request waits for Merge.
+    const T6 = "Write the about page in about.md";
+    await api(B, "POST", `/projects/${pid}/tasks`, {
+      title: T6,
+      outcome: `${T6} is done`,
+      riskTier: 1,
+      specialist: "coder",
+    });
+    const bs = await startSession(B, pid);
+    await waitForSession(B, bs.session?.id ?? bs.id);
+    out("bob's first session ended");
+    // Ada has the same task.
+    await api(A, "POST", `/projects/${pid}/tasks`, {
+      title: T6,
+      outcome: `${T6} is done`,
+      riskTier: 1,
+      specialist: "coder",
+    });
+    await shot(two.a, ada, "01-ada-overview-before-read", `/projects/${pid}`);
+    const sameLine = await until(
+      async () => {
+        const s = await api(A, "GET", `/projects/${pid}/summary`);
+        const n = (s.next ?? []).find((l) => l.includes("which does the same work"));
+        return n ?? null;
+      },
+      200_000,
+      3000,
+      "Ada's Next to name bob's pull request",
+    ).catch((e) => `NOT SEEN: ${e.message}`);
+    results.sameWorkNext = sameLine;
+    out(`Ada's Next: ${sameLine}`);
+    const card = await api(A, "GET", `/projects/${pid}`);
+    results.sameWorkStatus = card.statusLine?.text;
+    out(`Ada's status line: ${card.statusLine?.text}`);
+    await shot(two.a, ada, "02-ada-overview-same-work", `/projects/${pid}`);
+    await shot(two.a, ada, "03-ada-tasks-same-work", `/projects/${pid}/tasks`);
+    await shot(two.a, ada, "04-ada-inbox-same-work", "/inbox");
+    // Ada presses Start (the route the Start button calls).
+    const adaCallsBefore = modelCalls(A).filter((r) => (r.role ?? "") === "specialist").length;
+    const as = await startSession(A, pid).catch((e) => ({ error: e.message }));
+    results.adaStart = as.error ?? as.session?.status ?? as.status ?? "started";
+    out(`Ada start: ${JSON.stringify(as).slice(0, 300)}`);
+    const asid = as.session?.id ?? as.id;
+    if (asid) {
+      await waitForSession(A, asid);
+      const ev = await api(A, "GET", `/sessions/${asid}/events`).catch(() => []);
+      results.adaSessionLines = (Array.isArray(ev) ? ev : ev.events ?? [])
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      await shot(two.a, ada, "05-ada-session-same-work", `/sessions/${asid}`);
+    }
+    results.adaSpecialistCallsAfter = modelCalls(A).length;
+    const prs = await fetch(`${JSON.parse(fs.readFileSync(path.join("/tmp/frbench", A, "githost.json"), "utf8")).url}/repos/team/shared/pulls?state=all`, {
+      headers: { authorization: `Bearer ${JSON.parse(fs.readFileSync(path.join("/tmp/frbench", A, "githost.json"), "utf8")).users.ada.token}` },
+    }).then((r) => r.json());
+    results.prsAfterSix = prs.map((p) => `${p.number} ${p.user?.login} ${p.title} ${p.state}`);
+    out(`PRs: ${results.prsAfterSix.join(" | ")}`);
+    await shot(two.a, ada, "06-ada-overview-after-start", `/projects/${pid}`);
+    const sum6 = await api(A, "GET", `/projects/${pid}/summary`);
+    results.adaLastResult = sum6.lastSession?.summary ?? null;
+    const me6 = await api(A, "GET", "/me").catch(() => null);
+    const inbox6 = me6 ? await api(A, "GET", `/inbox?humanId=${me6.id}`).catch(() => null) : null;
+    results.adaUpdates = (inbox6?.messages ?? []).map((m) => m.body);
+    await shot(two.a, ada, "06b-ada-inbox-after-start", "/inbox");
+    save();
 
-  const prs = await api(ADA, "GET", `/projects/${team.id}/pull-requests`);
-  const row = prs.waiting.find((r) => r.number === n);
-  check(
-    "Ada's pull request list has Bob's as its own kind with a neutral title",
-    row && row.kind === "listed" && row.title === `Docs pull request #${n}` && row.merge?.canMerge === false,
-    JSON.stringify(row && { kind: row.kind, title: row.title, merge: row.merge }),
-  );
-  const merge = await api(ADA, "POST", `/projects/${team.id}/pull-requests/${n}/merge`, {}).catch((e) => ({ error: String(e.message) }));
-  check(
-    "Merge on it is refused with its line",
-    merge.state === "refused" &&
-      merge.sentence === `#${n} names no project, so it is only listed here: open it on GitHub to see whose it is.`,
-    JSON.stringify(merge),
-  );
+    // Blocking 2: a task that only shares about.md with bob's waiting pull request, sent back
+    // once by Ada's critic (FORERUNNER_BENCH_CRITIC_REJECT on her bench), runs its rework.
+    const SHARE = "Add the team list to about.md";
+    await api(A, "POST", `/projects/${pid}/tasks`, {
+      title: SHARE,
+      outcome: `${SHARE} is done`,
+      riskTier: 1,
+      specialist: "coder",
+      priority: "high",
+    });
+    const as3 = await startSession(A, pid).catch((e) => ({ error: e.message }));
+    const as3id = as3.session?.id ?? as3.id;
+    if (as3id) {
+      await waitForSession(A, as3id);
+      const ev = await api(A, "GET", `/sessions/${as3id}/events`).catch(() => []);
+      results.shareSessionLines = (Array.isArray(ev) ? ev : ev.events ?? [])
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      await shot(two.a, ada, "06c-ada-session-shares-only", `/sessions/${as3id}`);
+    }
+    const tShare = (await api(A, "GET", `/projects/${pid}/tasks`)).find((t) => t.title === SHARE);
+    results.shareTask = tShare ? `${tShare.status} (${tShare.display?.label ?? ""})` : null;
+    save();
 
-  const ada = await openApp(ADA, { path: `/projects/${team.id}` });
-  const page = ada.page;
-  await page.waitForSelector('[data-testid="prs-listed"]', { timeout: 30_000 });
-  const listedText = await page.locator('[data-testid="prs-listed"]').innerText();
-  const waitingText = (await page.locator('[data-testid="prs-waiting"]').count())
-    ? await page.locator('[data-testid="prs-waiting"]').innerText()
-    : "";
-  await page.locator('[data-testid="prs-listed"]').scrollIntoViewIfNeeded();
-  await step(page, "fixup-overview-ada-listed-pr");
-  check(
-    "Ada's Overview lists it under 'Also open on GitHub' as 'Docs pull request #N' with its line",
-    listedText.startsWith("Also open on GitHub") &&
-      listedText.includes(`Docs pull request #${n}`) &&
-      listedText.includes(`#${n} names no project, so it is only listed here: open it on GitHub to see whose it is.`),
-    JSON.stringify(listedText),
-  );
-  check(
-    "and never under 'Waiting for you to merge' or as \"The project's standard docs\"",
-    !waitingText.includes(`#${n}`) &&
-      (await page.locator(`[data-testid="pr-listed"][data-number="${n}"] [data-testid="pr-merge"]`).count()) === 0,
-    JSON.stringify(waitingText.slice(0, 400)),
-  );
-  const lines = fs.readFileSync(path.join(root, ADA, "githost-requests.jsonl"), "utf8").split("\n").slice(logBefore - 1).filter(Boolean).map((l) => JSON.parse(l));
-  const adaWrites = lines.filter((l) => l.login === "ada" && l.method !== "GET" && String(l.path).includes(`/pulls/${n}`));
-  check("Ada wrote nothing to Bob's pull request", adaWrites.length === 0, `${adaWrites.length} writes`);
-  check("Bob's branch head unchanged", git(work, "ls-remote", "origin", "fr/docs-scaffold-notes").startsWith(sha), sha);
-  await ghApi("PATCH", `/repos/team/shared/pulls/${n}`, { state: "closed" });
-  fs.rmSync(work, { recursive: true, force: true });
-  await ada.browser.close().catch(() => undefined);
+    // W8e-left-43: Ada's pull request adds index.html; Bob's script.js task needs it.
+    const ADA43 = "Build the page in index.html";
+    await api(A, "POST", `/projects/${pid}/tasks`, {
+      title: ADA43,
+      outcome: `${ADA43} is done`,
+      riskTier: 1,
+      specialist: "coder",
+      priority: "high",
+    });
+    const as2 = await startSession(A, pid).catch((e) => ({ error: e.message }));
+    out(`Ada start 2: ${JSON.stringify(as2).slice(0, 200)}`);
+    if (as2.session?.id ?? as2.id) await waitForSession(A, as2.session?.id ?? as2.id);
+    const T43 = "Show a random quote on every load in script.js";
+    const t43 = await api(B, "POST", `/projects/${pid}/tasks`, {
+      title: T43,
+      outcome: "index.html loads script.js, which shows a random quote on every load",
+      riskTier: 1,
+      specialist: "coder",
+    });
+    results.t43 = t43.task?.id ?? t43.id;
+    // Bob's feed reads Ada's comment (his Overview open polls it).
+    await shot(two.b, bob, "07-bob-overview-before", `/projects/${pid}`);
+    await until(
+      async () => {
+        const g = await api(B, "GET", `/projects/${pid}/github`).catch(() => null);
+        return JSON.stringify(g ?? {}).includes("index.html") ? true : null;
+      },
+      200_000,
+      3000,
+      "Bob's read of Ada's waiting line on index.html",
+    ).catch((e) => results.notes.push(e.message));
+    const bs2 = await startSession(B, pid).catch((e) => ({ error: e.message }));
+    out(`Bob start 2: ${JSON.stringify(bs2).slice(0, 200)}`);
+    const bsid = bs2.session?.id ?? bs2.id;
+    if (bsid) {
+      await waitForSession(B, bsid);
+      const ev = await api(B, "GET", `/sessions/${bsid}/events`).catch(() => []);
+      results.bobSessionLines = (Array.isArray(ev) ? ev : ev.events ?? [])
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      await shot(two.b, bob, "08-bob-session-43", `/sessions/${bsid}`);
+    }
+    const s43 = await api(B, "GET", `/projects/${pid}/summary`);
+    results.waitsNext = s43.next;
+    const c43 = await api(B, "GET", `/projects/${pid}`);
+    results.waitsStatus = c43.statusLine?.text;
+    const tasks = await api(B, "GET", `/projects/${pid}/tasks`);
+    results.bobTasks = tasks.map((t) => `${t.title}=${t.status} (${t.display?.label ?? ""})`);
+    const d = await api(B, "GET", `/tasks/${results.t43}`).catch(() => null);
+    results.t43Drawer = d ? { status: d.status, reason: d.reason, attempt: d.attempt } : null;
+    await shot(two.b, bob, "09-bob-overview-43", `/projects/${pid}`);
+    await shot(two.b, bob, "10-bob-tasks-43", `/projects/${pid}/tasks`);
+    await shot(two.b, bob, "11-bob-inbox-43", "/inbox");
+    const s43b = await api(B, "GET", `/projects/${pid}/summary`);
+    results.bobLastResult = s43b.lastSession?.summary ?? null;
+    const meB = await api(B, "GET", "/me").catch(() => null);
+    const inboxB = meB ? await api(B, "GET", `/inbox?humanId=${meB.id}`).catch(() => null) : null;
+    results.bobUpdates = (inboxB?.messages ?? []).map((m) => m.body);
+    save();
+    out(JSON.stringify(results, null, 1));
+  } finally {
+    await two.close();
+    save();
   }
-
-  // B2: a folder project with a task for the person: the card names the record file, and the
-  // answers land in it.
-  const made = await api(ADA, "POST", "/projects", { name: "Club meetings", goal: "Notes for the club", repos: [] });
-  const projectId = made.id ?? made.project?.id;
-  await api(ADA, "POST", `/projects/${projectId}/tasks`, {
-    title: "Choose the meeting day",
-    outcome: "The meeting day is chosen",
-    specialist: "person",
-    acceptanceCriteria: ["Which day should the club meet?"],
-    status: "ready",
-  });
-  const me = await api(ADA, "GET", "/me");
-  const card = await until(async () => {
-    const inbox = await api(ADA, "GET", `/inbox`);
-    return (inbox.requests || []).find((r) => r.projectId === projectId && r.status === "open");
-  }, 60_000, 1000, "the person card");
-  const day = new Date().toISOString().slice(0, 10);
-  const file = `docs/decisions/${day}-project-decisions.md`;
-  check(
-    "the Inbox card names the record's file",
-    String(card.why).includes(`Your answers are written to the project's decision record (${file}).`),
-    card.why,
-  );
-  const inboxPage = (await openApp(ADA, { path: "/inbox" })).page;
-  await inboxPage.waitForTimeout(1500);
-  await step(inboxPage, "fixup-inbox-card-names-record");
-  await api(ADA, "POST", `/requests/${card.id}/answer`, {
-    version: card.version,
-    answer: { answers: [{ question: "Which day should the club meet?", answer: "Thursday" }] },
-  });
-  const ws = path.join(bench(ADA).projectsRoot, projectId, "workspace", "docs", "decisions");
-  const names = fs.existsSync(ws) ? fs.readdirSync(ws).sort() : [];
-  check("the answers are in that file, and only there", names.includes(`${day}-project-decisions.md`) && fs.readFileSync(path.join(ws, `${day}-project-decisions.md`), "utf8").includes("Thursday"), JSON.stringify(names));
-  void me;
-  fs.writeFileSync(path.join(root, ADA, "steps", "fixup-walk-b2-result.json"), JSON.stringify(out, null, 1));
-  process.exit(out.checks.every((c) => c.ok) ? 0 : 1);
 }
+
 main().catch((e) => {
   console.error(e);
-  process.exit(2);
+  results.error = String(e?.stack ?? e);
+  save();
+  process.exit(1);
 });
