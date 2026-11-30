@@ -1153,3 +1153,309 @@ describe("w8f-feed-nc, wave 8 (fixup): a task that only shares files with the ot
     }
   }, 300_000);
 });
+
+/**
+ * w8f-feed-nc, wave 8 (fixup, W8e-left-1, W8d-left-6b): each person's own Claude credentials, and
+ * what the other person reads while one of them waits for Claude (composeTwo's `credentials`).
+ */
+describe("w8f-feed-nc, wave 8: what the other person reads while your work waits for Claude (W8e-left-1)", () => {
+  /** HH:MM in Zurich (the homes' zone), as the cards and lines say a time. */
+  const zurich = (ms: number) =>
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/Zurich",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(new Date(ms));
+
+  it("memory, the option's own case: Bob's subscription (scripted Claude Code) reaches its limit under 'Subscription first, then ask me'; 'Use your API key until HH:MM?' is filed in his Inbox only, Ada's Inbox has no such card, and neither credential was paid for the task", async () => {
+    const two = await composeTwo({
+      host: "memory",
+      credentials: { bob: { mode: "subscription", policy: "ask" } },
+    });
+    const { ada, bob } = two;
+    try {
+      const made = await teamSite(two);
+      const resetMs = Math.ceil((Date.now() + 2 * 3_600_000) / 60_000) * 60_000;
+      bob.credential?.limit(resetMs);
+      await bob.client.createTask(made.id, {
+        title: "Add the contact page in contact.md",
+        outcome: "contact.md has the team's contact page",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndWait(bob, made.id, async () => "bob's session");
+      const asks = async (home: Home) => {
+        const me = await home.client.me();
+        return (await home.client.inbox(me.id)).requests
+          .filter((r) => r.status === "open" && r.title.startsWith("Use your API key until"))
+          .map((r) => r.title);
+      };
+      expect(await asks(bob)).toEqual([`Use your API key until ${zurich(resetMs)}?`]);
+      expect(await asks(ada)).toEqual([]);
+      // The subscription was asked and refused at its limit; the key was not used.
+      expect(bob.credential?.sdkCalls.length ?? 0).toBeGreaterThan(0);
+      expect(bob.credential?.keyCalls()).toBe(0);
+    } finally {
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+
+  it("memory, two homes: under 'Subscription first, then wait' Bob's task reaches his subscription's limit; Ada's 'On GitHub' block (her client) shows his Waiting for Claude line and no Working on now line for that task; after his Cancel the line is gone from his comment (one edit by bob) and from her block at her next read; neither home writes to the other's work", async () => {
+    const two = await composeTwo({
+      host: "memory",
+      credentials: { bob: { mode: "subscription", policy: "wait" } },
+    });
+    const { ada, bob } = two;
+    try {
+      const made = await teamSite(two);
+      const project = await ada.rt.store.project.mustGet(made.id);
+      const title = "Add the contact page in contact.md";
+      const resetMs = Math.ceil((Date.now() + 2 * 3_600_000) / 60_000) * 60_000;
+      bob.credential?.limit(resetMs);
+      await bob.client.createTask(made.id, {
+        title,
+        outcome: "contact.md has the team's contact page",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndWait(bob, made.id, async () => "bob's session");
+      await bob.rt.statusBoard.settled();
+      const bobLines = async () => {
+        await ada.rt.githubFeed.poll(project);
+        const view = await ada.client.onGitHub(made.id);
+        return view.writers.find((w) => w.name === "bob's Forerunner")?.lines ?? [];
+      };
+      const before = await bobLines();
+      // His comment carried the task's Working on now line while it was claimed (its edit
+      // history on GitHub), and carries it no more now that the task waits for Claude.
+      const host = two.memory;
+      if (!host) throw new Error("memory host");
+      const issue = (await host.listIssues(two.repo, { state: "all" })).find((i) =>
+        i.title.startsWith("Forerunner status:"),
+      );
+      const bobComment = async () =>
+        (await host.listIssueComments(two.repo, issue?.number ?? 0)).comments.find(
+          (c) => c.author === "bob",
+        );
+      const commentId = (await bobComment())?.id ?? 0;
+      const revisions = (await host.listIssueCommentEdits(two.repo, commentId)).map((r) => r.body);
+      expect(
+        revisions.some((b) => b.includes("Working on now") && b.includes(title)),
+        revisions.join("\n---\n"),
+      ).toBe(true);
+      expect((await bobComment())?.body ?? "").not.toContain("Working on now");
+      expect((await bobComment())?.body ?? "").toContain("Waiting for Claude");
+      const utc = new Date(resetMs).toISOString().slice(11, 16);
+      expect(
+        before.filter((l) => l.kind === "claude").map((l) => l.text),
+        JSON.stringify(before),
+      ).toEqual([`Waiting for Claude: it waits until ${utc} UTC, then it goes on.`]);
+      expect(before.filter((l) => l.kind === "working" && l.text.includes(title))).toEqual([]);
+      // Bob cancels the wait (the Session page's Cancel, POST through his client).
+      const editsBefore = two.writesBy("bob").filter((w) => w.action === "comment.update").length;
+      await bob.client.cancelContinuation(made.id);
+      await bob.rt.statusBoard.settled();
+      const edits = two.writesBy("bob").filter((w) => w.action === "comment.update");
+      expect(edits.length - editsBefore).toBe(1);
+      const after = await bobLines();
+      expect(
+        after.filter((l) => l.kind === "claude"),
+        JSON.stringify(after),
+      ).toEqual([]);
+      expect(after.filter((l) => l.kind === "working" && l.text.includes(title))).toEqual([]);
+      expect((await bobComment())?.body ?? "").not.toContain("Waiting for Claude");
+      for (const [login, other] of [
+        ["ada", "bob"],
+        ["bob", "ada"],
+      ] as const) {
+        const theirs = (await two.pullRequests())
+          .filter((p) => p.authorLogin === other)
+          .map((p) => p.number);
+        expect(two.writesBy(login).filter((w) => w.number && theirs.includes(w.number))).toEqual(
+          [],
+        );
+      }
+    } finally {
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+
+  it("memory, the option's 'api' mode: Bob's home runs on his own API key through the routed provider (the Messages API stand-in, as `fr daemon --provider bench-api`); with the key at its limit his next task waits for it, and Ada's home is untouched", async () => {
+    const two = await composeTwo({
+      host: "memory",
+      credentials: { bob: { mode: "api", policy: "wait" } },
+    });
+    const { ada, bob } = two;
+    try {
+      const made = await teamSite(two);
+      const first = "Write the about page in about.md";
+      await bob.client.createTask(made.id, {
+        title: first,
+        outcome: `${first} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndWait(bob, made.id, async () => "bob's first session");
+      // The key served the run and its review (POST /v1/messages), and the work reached GitHub.
+      expect(bob.credential?.keyCalls() ?? 0).toBeGreaterThan(1);
+      expect(
+        (await two.pullRequests()).filter((p) => p.authorLogin === "bob").map((p) => p.title),
+      ).toEqual([first]);
+      const resetMs = Math.ceil((Date.now() + 2 * 3_600_000) / 60_000) * 60_000;
+      bob.credential?.limit(resetMs);
+      const second = "Add the contact page in contact.md";
+      await bob.client.createTask(made.id, {
+        title: second,
+        outcome: `${second} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const sessionId = await startAndWait(bob, made.id, async () => "bob's second session");
+      const lines = (await bob.client.sessionEvents(sessionId))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(
+        lines.filter((l) => l.startsWith("Your API key reached its usage limit")),
+        lines.join("\n"),
+      ).toEqual([
+        `Your API key reached its usage limit; "${second}" waits until ${zurich(resetMs)} (your API key's limit); then your session goes on.`,
+      ]);
+      expect((await bob.client.tasks(made.id)).find((t) => t.title === second)?.status).toBe(
+        "ready",
+      );
+      // Ada's home has its own stand-in and no credential option: nothing of Bob's key there.
+      expect(ada.credential).toBeUndefined();
+      expect(ada.modelCalls).toEqual([]);
+    } finally {
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * w8f-feed-nc, wave 8 (fixup, W8e-left-59, W8d-left-13): a merge outside a session clears your
+ * comment's Waiting for Merge line, on the http stand-in with Bob's GitHost watcher as compose
+ * wires it (composeTwo's `watcher`); nobody calls merge.merged by hand.
+ */
+describe("w8f-feed-nc, wave 8: a merge outside a session clears your Waiting for Merge line (W8e-left-59)", () => {
+  /** Bob's task runs to its pull request, which waits for his Merge; his comment says so. */
+  async function bobWaits(two: TwoHomes, title: string) {
+    const { bob } = two;
+    const host = two.http as FakeGitHost;
+    const made = await teamSite(two);
+    await bob.client.createTask(made.id, {
+      title,
+      outcome: `${title} is done`,
+      riskTier: 1,
+      specialist: "coder",
+    });
+    const statuses = async () =>
+      (await bob.client.tasks(made.id)).map((t) => `${t.title}=${t.status}`).join(", ");
+    await startAndWait(bob, made.id, statuses);
+    await bob.rt.statusBoard.settled();
+    const pr = (await two.pullRequests()).find((p) => p.authorLogin === "bob" && p.title === title);
+    if (!pr) throw new Error(`no pull request of bob's: ${await statuses()}`);
+    const reader = new GitHubHost({
+      token: host.createToken({ owner: "ada", kind: "classic", scopes: ["repo"] }).token,
+      baseUrl: host.baseUrl,
+    });
+    const bobComment = async () => {
+      const issue = (await reader.listIssues(two.repo, { state: "all" })).find((i) =>
+        i.title.startsWith("Forerunner status:"),
+      );
+      return (
+        (await reader.listIssueComments(two.repo, issue?.number ?? 0)).comments.find(
+          (c) => c.author === "bob",
+        )?.body ?? ""
+      );
+    };
+    expect(await bobComment()).toContain(`- #${pr.number} "${title}"`);
+    const edits = () => two.writesBy("bob").filter((w) => w.action === "comment.update").length;
+    return { made, pr, bobComment, edits, statuses };
+  }
+
+  it("http: Bob presses Merge on his Overview (his client) with no session running; within the write's interval his comment has no Waiting for Merge line, with one comment edit by bob", async () => {
+    const two = await composeTwo({ host: "http", watcher: { bob: true } });
+    const { ada, bob } = two;
+    try {
+      const title = "Write the about page in about.md";
+      const w = await bobWaits(two, title);
+      const before = w.edits();
+      const answer = await bob.client.mergePullRequest(w.made.id, w.pr.number);
+      expect(["merged", "queued"], JSON.stringify(answer)).toContain(answer.state);
+      // The merge goes on without a session ("Merging #N."): waited for on GitHub (at most 60 s).
+      await until(
+        `#${w.pr.number} to be merged on GitHub`,
+        async () =>
+          (await two.pullRequests()).find((p) => p.number === w.pr.number)?.merged === true,
+        async () =>
+          `${await w.statuses()} | ${JSON.stringify((await bob.client.projectPullRequests(w.made.id)).waiting.map((r) => [r.number, r.merge]))}`,
+      );
+      // Within the write's interval (the merge's own record and the board's write run after
+      // GitHub answered the merge): waited for, at most 60 s.
+      await until(
+        "Bob's comment to lose its Waiting for Merge line",
+        async () => {
+          await bob.rt.statusBoard.settled();
+          return !(await w.bobComment()).includes(`#${w.pr.number} "${title}"`);
+        },
+        w.bobComment,
+      );
+      expect(await w.bobComment()).not.toContain("Waiting for Merge");
+      expect(w.edits() - before).toBe(1);
+      // Nothing else of Bob's touched the pull request after his Merge.
+      expect(
+        two
+          .writesBy("bob")
+          .filter(
+            (x) =>
+              x.number === w.pr.number &&
+              x.action !== "pull_request.merge" &&
+              x.action !== "comment.update",
+          ),
+      ).toEqual([]);
+    } finally {
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+
+  it("http: Bob merges his pull request on GitHub's own page; his watcher's next poll (as compose wires it) sees the merge, and his comment then has no Waiting for Merge line, with one comment edit by bob", async () => {
+    const two = await composeTwo({ host: "http", watcher: { bob: true } });
+    const { ada, bob } = two;
+    try {
+      const host = two.http as FakeGitHost;
+      const title = "Write the team page in team.md";
+      const w = await bobWaits(two, title);
+      expect(bob.rt.githostWatcher, "Bob's watcher as compose wires it").not.toBeNull();
+      // GitHub's own page: Bob's account, not his Forerunner (its own token).
+      const onGitHub = new GitHubHost({
+        token: host.createToken({ owner: "bob", kind: "classic", scopes: ["repo"] }).token,
+        baseUrl: host.baseUrl,
+      });
+      const merged = await onGitHub.mergePullRequest(two.repo, w.pr.number, { method: "squash" });
+      expect(merged.merged).toBe(true);
+      await bob.rt.statusBoard.settled();
+      // Before the watcher's poll nothing of Bob's Forerunner knows of the merge.
+      expect(await w.bobComment()).toContain(`- #${w.pr.number} "${title}"`);
+      const before = w.edits();
+      await bob.rt.githostWatcher?.pollOnce();
+      await bob.rt.statusBoard.settled();
+      expect(await w.bobComment()).not.toContain(`#${w.pr.number} "${title}"`);
+      expect(await w.bobComment()).not.toContain("Waiting for Merge");
+      expect(w.edits() - before).toBe(1);
+    } finally {
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});

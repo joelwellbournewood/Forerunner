@@ -38,11 +38,19 @@
  * - `two.writesBy(login)`: every write that login made on the host, in order (the memory host's
  *   write log, or the stand-in's request log: non-GET calls and git pushes).
  * - `two.pullRequests()`: the host's pull requests in any state, read by neither home.
+ * - w8f-feed-nc (appended, W8f-1): `credentials: { bob: { mode, policy } }` composes that home with
+ *   no injected provider, as `fr daemon` does with a person's own Claude credentials ('api': the
+ *   routed provider over the Messages API stand-in, as `--provider bench-api`; 'subscription':
+ *   cred-world.ts' scripted Claude Code plus the same stand-in as the API key), the policy set
+ *   through the UI's client and a limit knob on `home.credential`; `watcher: { bob: true }` runs
+ *   that home's services, so its GitHost watcher is the one compose wires (`rt.githostWatcher`;
+ *   the test drives its poll with `pollOnce()`). Without either option nothing changes.
  */
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { appDirs, ForerunnerError, join, run, SystemClock } from "@forerunner/platform";
+import type { QueryLike } from "@forerunner/runtime/agent/sdk";
 import {
   type ComposeOptions,
   composeRuntime,
@@ -60,6 +68,13 @@ import type {
   PullRequestInfo,
   RepoRef,
 } from "../../../packages/capabilities/src/githost/types.ts";
+import {
+  limitReply,
+  providerReply,
+  runReply,
+  WORLD_KEY,
+  WORLD_OAUTH,
+} from "../../../packages/runtime/test/cred-world.ts";
 import { removeHomes, settleSessions } from "../../../packages/runtime/test/helpers.ts";
 import { ModelCallLog } from "../../../testenv/src/bench/call-log.ts";
 import {
@@ -68,6 +83,11 @@ import {
   createRolePlayer,
 } from "../../../testenv/src/bench/role-player.ts";
 import { FakeGitHost } from "../../../testenv/src/githost/fake-git-host.ts";
+import {
+  type KeyAnswer,
+  messagesApiStandIn,
+  standInFetch,
+} from "../../../testenv/src/provider/messages-api.ts";
 import { createClient, type DaemonClient } from "../src/api/client.ts";
 
 const REGISTRY = fileURLToPath(new URL("../../../evals/registry", import.meta.url));
@@ -172,6 +192,35 @@ export interface Home {
   holdModelCalls(when: (req: ModelRequest) => boolean): HeldCalls;
   quit(): Promise<void>;
   start(): Promise<void>;
+  /** w8f-feed-nc (appended, W8f-1): the home's own Claude credentials, with `credentials`. */
+  readonly credential?: HomeCredentials;
+}
+
+/**
+ * w8f-feed-nc (appended, W8f-1, W8e-left-1): how a home's own Claude credentials are composed.
+ * 'api': only an API key, the routed provider over the Messages API stand-in (the bench role
+ * player answers), as `fr daemon --provider bench-api` composes it. 'subscription': cred-world.ts'
+ * scripted Claude Code subscription first, the same stand-in as the API key. `policy` is the
+ * person's choice in Settings ("Which Claude does the work"): 'wait' is "Subscription first, then
+ * wait", 'ask' is "Subscription first, then ask me" (with only a key, both wait at its limit).
+ */
+export interface HomeCredentialOption {
+  mode: "api" | "subscription";
+  policy: "wait" | "ask";
+}
+
+/** w8f-feed-nc (W8f-1): a home's credentials as a test sees and turns them. */
+export interface HomeCredentials {
+  readonly mode: "api" | "subscription";
+  /**
+   * The credential the home uses first (the subscription, or the key in 'api' mode) is at its
+   * usage limit until `untilMs` (epoch), or serves again (null).
+   */
+  limit(untilMs: number | null): void;
+  /** Every Claude Code call ('subscription' mode), oldest first. */
+  readonly sdkCalls: { prompt: string; provider: boolean }[];
+  /** The model calls that reached the API key (the stand-in's POST /v1/messages). */
+  keyCalls(): number;
 }
 
 export interface TwoHomes {
@@ -206,6 +255,72 @@ export interface ComposeTwoOptions {
    * before.
    */
   setup?: { names?: false; emails?: Partial<Record<PersonKey, string>> };
+  /** w8f-feed-nc (appended, W8f-1, W8e-left-1): a home's own Claude credentials (above). */
+  credentials?: Partial<Record<PersonKey, HomeCredentialOption>>;
+  /**
+   * w8f-feed-nc (appended, W8f-1, W8e-left-59): the homes whose daemon runs its services as
+   * `fr daemon` does, so compose wires and starts its GitHost watcher (`rt.githostWatcher`); its
+   * clock poll is a day apart, so the test drives the poll (`pollOnce()`). Sessions are not
+   * recovered at its start (no earlier daemon of the home crashed).
+   */
+  watcher?: Partial<Record<PersonKey, true>>;
+}
+
+/** The Claude Code calls of a home's scripted subscription, and its limit (cred-world.ts' reply). */
+function scriptedSubscription(clock: { now(): number }) {
+  const sdkCalls: { prompt: string; provider: boolean }[] = [];
+  let limitUntil: number | null = null;
+  let runs = 0;
+  const sdkQuery: QueryLike = ({ prompt, options }) => {
+    const o = (options ?? {}) as {
+      maxTurns?: number;
+      tools?: unknown[];
+      systemPrompt?: { prompt?: string } | string;
+    };
+    const system =
+      typeof o.systemPrompt === "string" ? o.systemPrompt : (o.systemPrompt?.prompt ?? "");
+    const provider = o.maxTurns === 1 && Array.isArray(o.tools) && o.tools.length === 0;
+    sdkCalls.push({ prompt: String(prompt), provider });
+    if (limitUntil !== null && clock.now() < limitUntil) return limitReply(limitUntil);
+    if (provider)
+      return providerReply({
+        prompt: String(prompt),
+        provider,
+        review: provider && system.includes("submit_review"),
+        system,
+      });
+    runs++;
+    return runReply(runs);
+  };
+  return {
+    sdkQuery,
+    sdkCalls,
+    limit: (untilMs: number | null) => {
+      limitUntil = untilMs;
+    },
+  };
+}
+
+/** The Messages API stand-in as a home's API key: the home's role player answers it. */
+function apiKeyStandIn(model: ModelProvider, clock: SystemClock) {
+  let limitUntil: number | null = null;
+  const answerFor = (_key: string, nowMs: number): KeyAnswer =>
+    limitUntil === null || nowMs >= limitUntil
+      ? { kind: "ok" }
+      : {
+          kind: "limit",
+          form: "429",
+          resetAt: new Date(Math.ceil(limitUntil / 60_000) * 60_000).toISOString(),
+        };
+  const standIn = messagesApiStandIn({ model, clock, answerFor });
+  return {
+    fetchImpl: standInFetch(standIn, { base: "http://an.test" }),
+    keyCalls: () =>
+      standIn.requests.filter((r) => r.method === "POST" && r.path === "/v1/messages").length,
+    limit: (untilMs: number | null) => {
+      limitUntil = untilMs;
+    },
+  };
 }
 
 /** What a refused connection to GitHub throws through `GitHubHost` (its `send`). */
@@ -459,6 +574,24 @@ export async function composeTwo(opts: ComposeTwoOptions): Promise<TwoHomes> {
     const env = { FORERUNNER_HOME: home };
     const vault = new MemoryVault();
     const model = standIn(home, opts.bench?.[key] ?? {});
+    // w8f-feed-nc (W8f-1): the person's own Claude credentials, when the test gives them.
+    const credOption = opts.credentials?.[key];
+    const keyStandIn = credOption ? apiKeyStandIn(model.provider, clock) : null;
+    const subscription = credOption?.mode === "subscription" ? scriptedSubscription(clock) : null;
+    if (credOption) {
+      await vault.set(SECRET_NAMES.anthropic, WORLD_KEY);
+      if (subscription) await vault.set(SECRET_NAMES.anthropicOauth, WORLD_OAUTH);
+    }
+    const credential: HomeCredentials | undefined =
+      credOption && keyStandIn
+        ? {
+            mode: credOption.mode,
+            limit: (untilMs) => (subscription ?? keyStandIn).limit(untilMs),
+            sdkCalls: subscription?.sdkCalls ?? [],
+            keyCalls: keyStandIn.keyCalls,
+          }
+        : undefined;
+    const services = opts.watcher?.[key] === true;
     let off = false;
     let config: ComposeOptions["config"] = null;
     // The home's GitHub client, made anew at each compose as `fr daemon` makes it
@@ -484,20 +617,32 @@ export async function composeTwo(opts: ComposeTwoOptions): Promise<TwoHomes> {
         githubApiBase: host.baseUrl,
         anthropicApiBase: "http://an.test",
         repos: [],
-        credentials: { github: true, anthropic: false, anthropicSubscription: false },
+        credentials: {
+          github: true,
+          anthropic: credOption !== undefined,
+          anthropicSubscription: subscription !== null,
+        },
         stateUrl: `sqlite:${join(home, "state.sqlite")}`,
       };
     }
     const compose = async () => {
       const gitHost = switchable(githubClient(), () => off);
+      // W8f-1: the watcher's clock poll a day apart (the test drives it), only with `watcher`.
+      const homeEnv = services ? { ...env, FORERUNNER_GITHOST_POLL_MS: "86400000" } : env;
       const rt = await composeRuntime({
-        env,
+        env: homeEnv,
         dirs: appDirs({ env }),
         config,
         clock,
         stateUrl: `sqlite:${join(home, "state.sqlite")}`,
         vault,
-        provider: model.provider,
+        // W8f-1: with the person's own credentials no provider is injected (`fr daemon`).
+        ...(keyStandIn
+          ? {
+              fetchImpl: keyStandIn.fetchImpl,
+              ...(subscription ? { sdkQuery: subscription.sdkQuery } : {}),
+            }
+          : { provider: model.provider }),
         registryDir: REGISTRY,
         identity: {
           ...(opts.setup?.names === false
@@ -511,7 +656,8 @@ export async function composeTwo(opts: ComposeTwoOptions): Promise<TwoHomes> {
         gitHost,
         tryIt: false,
         data: { projectsRoot: join(home, "projects") },
-        startServices: false,
+        startServices: services,
+        ...(services ? { recoverSessions: false } : {}),
         // Its own device row, the install id (compose registers it with this option and no
         // services; the remote watcher stays off without services).
         remote: { enabled: true },
@@ -601,6 +747,7 @@ export async function composeTwo(opts: ComposeTwoOptions): Promise<TwoHomes> {
         return off;
       },
       holdModelCalls: (when) => model.hold(when),
+      ...(credential ? { credential } : {}),
     };
     // On close every hold lets go, so no session waits on a test that ended.
     (h as Home & { releaseAll: () => void }).releaseAll = model.releaseAll;
@@ -614,6 +761,19 @@ export async function composeTwo(opts: ComposeTwoOptions): Promise<TwoHomes> {
   try {
     const ada = await makeHome("ada");
     const bob = await makeHome("bob");
+    // W8f-1: each person's credential policy, chosen in Settings through the UI's client.
+    for (const h of [ada, bob]) {
+      const chosen = opts.credentials?.[h.key];
+      if (!chosen) continue;
+      const value = chosen.policy === "ask" ? "subscription_then_ask" : "subscription_then_wait";
+      const r = await h.client.executeCommands({
+        commands: [{ name: "settings.set", params: { key: "credential_policy", value } }],
+        wordsUsed: `Settings: Which Claude does the work to ${value}`,
+        source: "ui",
+      });
+      if (r.status === "pending")
+        await h.client.confirmCommand(r.pendingId ?? "", { answer: "tap" });
+    }
     return {
       kind: opts.host,
       ada,
