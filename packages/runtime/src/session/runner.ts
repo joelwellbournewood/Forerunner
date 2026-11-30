@@ -159,6 +159,7 @@ import {
   extractPathHints,
   overlapBlocks,
   overlapMessage,
+  pathsOverlap,
   renderPeerFeed,
   TASK_FILES_EVENT,
 } from "./peers.ts";
@@ -665,6 +666,15 @@ export interface GitHubStatusPort {
     taskId: string,
     info: { title: string; login: string; files: string[] },
   ): void;
+  /**
+   * fixup-w8f-feed-nc (blocking 2): of `paths`, those GitHub has at any of `refs` (a branch, or
+   * null for the default branch): a read that costs no model money. Null when it cannot tell.
+   */
+  filesOnGitHub?(
+    project: ProjectRow,
+    paths: readonly string[],
+    refs: readonly (string | null)[],
+  ): Promise<string[] | null>;
 }
 
 /** The finding a review sent the work back for (W15-58): its first blocking one, else its first. */
@@ -2910,7 +2920,9 @@ export class SessionRunner {
             // longer sees that pull request waiting (merged), it is ready again.
             const announced = githubRead?.read?.announced ?? [];
             const same = sameWorkWaiting(files, announced, clock.now(), item.title);
-            const needs = same ? null : await this.needsOthersFilesOf(item.taskId, announced);
+            const needs = same
+              ? null
+              : await this.needsOthersFilesOf(project, item.taskId, announced, !!read?.ok);
             const waitFor = same ?? needs?.line ?? null;
             if (waitFor) {
               skipped.push(item.taskId);
@@ -5466,17 +5478,27 @@ export class SessionRunner {
    * come from the task's reason once it waits (`needsFilesReason`, so the wait survives a
    * restart), else from the open findings of its last review (a task that never failed needs
    * nothing: its first try is the one paid try). The reason is written when the wait starts.
+   *
+   * fixup-w8f-feed-nc (blocking 2, D-W8-38: a task that only shares files goes on): only files
+   * the failed try is missing hold it. A file its own runs changed (`task.files`), or one GitHub
+   * has on its branch or the base branch (`filesOnGitHub`, a read that costs no model money),
+   * never makes it wait, whatever the finding says about it; when GitHub cannot tell, the files
+   * its runs changed are still left out. Once the reader no longer sees the pull request waiting
+   * (`readOk`: this read worked), a kept wait's reason is cleared, so the drawer stops saying it
+   * and a later pull request touching the same file holds nothing.
    */
   private async needsOthersFilesOf(
+    project: ProjectRow | null,
     taskId: string,
     announced: readonly AnnouncedWork[],
+    readOk: boolean,
   ): Promise<{ line: AnnouncedWork; files: string[] } | null> {
-    if (!announced.some((l) => l.kind === "waiting")) return null;
     const { store, clock } = this.deps;
     const row = await store.task.get(taskId).catch(() => undefined);
     if (!row) return null;
-    let files = needsFilesOf(row.reason);
-    if (!files.length && row.attempt > 0) {
+    const kept = needsFilesOf(row.reason);
+    let candidates = kept;
+    if (!kept.length && row.attempt > 0 && announced.some((l) => l.kind === "waiting")) {
       const findings = await store.finding
         .list({ task_id: taskId } as never, { limit: 200 })
         .catch(() => []);
@@ -5484,19 +5506,46 @@ export class SessionRunner {
         .filter((f) => f.status === "open")
         .map((f) => `${f.description}\n${f.required_action}`)
         .join("\n");
-      files = text ? extractPathHints(text, 8) : [];
+      const named = text ? extractPathHints(text, 8) : [];
+      const own = named.length ? await this.filesChangedBy(taskId) : [];
+      candidates = named.filter((f) => !own.some((o) => pathsOverlap(f, o)));
     }
-    const needs = needsOthersFiles(files, announced, clock.now());
-    if (needs && row.reason !== needsFilesReason(needs.files))
-      await store.task
-        .patch(taskId, { reason: needsFilesReason(needs.files) })
-        .catch((e: unknown) =>
-          this.logger.warn("the wait for another Forerunner's files was not kept", {
-            taskId,
-            error: errorMessage(e),
-          }),
-        );
+    const hit = candidates.length ? needsOthersFiles(candidates, announced, clock.now()) : null;
+    let needs = hit;
+    // A file GitHub has on the task's branch or the base branch is not missing (a kept wait too:
+    // once the file reached main, a later pull request touching it holds nothing).
+    if (hit && project) {
+      const there = await this.deps.githubStatus
+        ?.filesOnGitHub?.(project, hit.files, [row.branch, null])
+        .catch(() => null);
+      const missing = there ? hit.files.filter((f) => !there.includes(f)) : hit.files;
+      needs = missing.length ? { line: hit.line, files: missing } : null;
+    }
+    const reason = needs ? needsFilesReason(needs.files) : kept.length && readOk ? "" : null;
+    if (reason !== null && row.reason !== reason)
+      await store.task.patch(taskId, { reason }).catch((e: unknown) =>
+        this.logger.warn("the wait for another Forerunner's files was not kept", {
+          taskId,
+          error: errorMessage(e),
+        }),
+      );
     return needs;
+  }
+
+  /** fixup-w8f-feed-nc (blocking 2): every file the task's own runs changed (`task.files`). */
+  private async filesChangedBy(taskId: string): Promise<string[]> {
+    const { store } = this.deps;
+    const runs = await store.run.forTask(taskId).catch(() => []);
+    const files = new Set<string>();
+    for (const sessionId of new Set(runs.map((r) => r.session_id))) {
+      for (const e of await store.event.list(sessionId, 0, 10_000).catch(() => [])) {
+        if (e.type !== TASK_FILES_EVENT) continue;
+        const p = e.payload as { taskId?: unknown; files?: unknown };
+        if (p.taskId !== taskId || !Array.isArray(p.files)) continue;
+        for (const f of p.files) if (typeof f === "string") files.add(f);
+      }
+    }
+    return [...files];
   }
 
   /**

@@ -998,7 +998,15 @@ describe("w8f-feed-nc, wave 8: a task that needs the other's unmerged files wait
       await bob.restart();
       await bob.rt.statusBoard.readBoard(await bob.rt.store.project.mustGet(made.id));
       expect((await bob.client.projectSummary(made.id)).next).toEqual([said]);
-      await startAndWait(bob, made.id, statuses).catch(() => "");
+      // The second Start runs nothing for it and says why (fixup: no longer a hidden refusal).
+      const second = await startAndWait(bob, made.id, statuses);
+      const secondLines = (await bob.client.sessionEvents(second))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(
+        secondLines.filter((l) => l === said),
+        secondLines.join("\n"),
+      ).toHaveLength(1);
       const after = (await bob.rt.store.run.list({ task_id: task.id } as never)).filter(
         (r) => r.specialist === "coder",
       );
@@ -1065,6 +1073,80 @@ describe("w8f-feed-nc, wave 8: once her work waits for Merge, Bob's Next no long
       expect(line).toBe(`Ready: 1 task waits for ada's pull request #${pr.number}`);
     } finally {
       release?.();
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * fixup-w8f-feed-nc (blocking 2): only files the failed try is missing hold a task for the other's
+ * pull request (D-W8-38: a task that only shares files goes on). A file the task changed itself,
+ * or one already on the base branch, never makes it wait, even after a send-back that names it.
+ */
+describe("w8f-feed-nc, wave 8 (fixup): a task that only shares files with the other's waiting pull request is never held by it, even after a send-back (W8e-left-43)", () => {
+  it("memory: Bob's pull request for about.md waits for his Merge; Ada's 'Add the team list to about.md' goes on with the heads-up, changes about.md itself, is sent back once by her critic, and its rework runs: no wait line, no 'Needs ...' reason, two specialist runs", async () => {
+    const adaTitle = "Add the team list to about.md";
+    const two = await composeTwo({
+      host: "memory",
+      bench: {
+        ada: {
+          FORERUNNER_BENCH_CRITIC_REJECT: adaTitle,
+          FORERUNNER_BENCH_CRITIC_REJECT_TIMES: "1",
+        },
+      },
+    });
+    const { ada, bob } = two;
+    try {
+      const made = await teamSite(two);
+      const bobTitle = "Write the about page in about.md";
+      await bob.client.createTask(made.id, {
+        title: bobTitle,
+        outcome: `${bobTitle} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndWait(bob, made.id, async () => "bob's session");
+      await bob.rt.statusBoard.settled();
+      const bobPr = (await two.pullRequests()).find(
+        (p) => p.authorLogin === "bob" && p.title === bobTitle,
+      );
+      if (!bobPr) throw new Error("no pull request of bob's");
+      const task = await ada.client.createTask(made.id, {
+        title: adaTitle,
+        outcome: `${adaTitle} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const statuses = async () =>
+        (await ada.client.tasks(made.id)).map((t) => `${t.title}=${t.status}`).join(", ");
+      const sessionId = await startAndWait(ada, made.id, statuses);
+      const lines = (await ada.client.sessionEvents(sessionId))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(
+        lines.some((l) => l.startsWith(`Heads-up: "${adaTitle}" shares about.md`)),
+        lines.join("\n"),
+      ).toBe(true);
+      // Her critic sent the first try back; the rework ran: two specialist runs, and no wait.
+      const runs = (await ada.rt.store.run.list({ task_id: task.id } as never)).filter(
+        (r) => r.specialist === "coder",
+      );
+      expect(runs.length, `${await statuses()}\n${lines.join("\n")}`).toBe(2);
+      expect(
+        lines.filter((l) => l.includes("to be merged")),
+        lines.join("\n"),
+      ).toEqual([]);
+      const row = (await ada.client.tasks(made.id)).find((t) => t.id === task.id);
+      expect(["in_review", "done"], await statuses()).toContain(row?.status);
+      expect((await ada.rt.store.task.mustGet(task.id)).reason ?? "").not.toMatch(
+        /^Needs .* from another Forerunner's pull request/,
+      );
+      expect((await ada.client.projectSummary(made.id)).next ?? []).not.toContain(
+        `"${adaTitle}" waits for bob's pull request #${bobPr.number} to be merged.`,
+      );
+    } finally {
       await settleSessions(ada.rt);
       await settleSessions(bob.rt);
       await two.close();

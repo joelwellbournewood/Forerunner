@@ -2544,4 +2544,32 @@ describe("w8f-feed-nc, wave 8: the announcement GitHub stamped first keeps the w
     await ada.board.close();
     await bob.board.close();
   });
+
+  it("fixup (blocking 2): filesOnGitHub names the files GitHub has on the task's branch or the default branch (a file there is not one a failed try was missing); a branch that does not exist has none", async () => {
+    const { github, make } = await world();
+    const ada = await make("ada", "dev-ada", "Ada's agent");
+    await github.putFile(REPO, {
+      path: "README.md",
+      content: "# shared\n",
+      message: "readme",
+      branch: "main",
+    });
+    await github.putFile(REPO, {
+      path: "about.md",
+      content: "# About\n",
+      message: "about",
+      branch: "fr/ada-about",
+    });
+    expect(
+      await ada.board.filesOnGitHub(
+        ada.project,
+        ["README.md", "about.md", "index.html"],
+        ["fr/ada-about", null],
+      ),
+    ).toEqual(["README.md", "about.md"]);
+    expect(
+      await ada.board.filesOnGitHub(ada.project, ["about.md", "index.html"], ["fr/gone", null]),
+    ).toEqual([]);
+    await ada.board.close();
+  });
 });

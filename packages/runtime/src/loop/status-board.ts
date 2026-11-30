@@ -12,7 +12,15 @@ import {
   readForerunnerMarker,
 } from "@forerunner/capabilities";
 import type { StatusIssueState } from "@forerunner/memory";
-import { type Clock, errorMessage, isAbsolute, join, log, safeSegment } from "@forerunner/platform";
+import {
+  type Clock,
+  errorMessage,
+  ForerunnerError,
+  isAbsolute,
+  join,
+  log,
+  safeSegment,
+} from "@forerunner/platform";
 import type { ProjectRow, StateStore, TaskRow } from "@forerunner/state";
 import { scanForInjection } from "../injection/scan.ts";
 import { handoffOf, keptOf } from "../session/budget-pause.ts";
@@ -1049,6 +1057,41 @@ export class StatusBoard implements StatusBoardPort {
         return first && first < line.seenAt ? { ...line, seenAt: first } : line;
       }),
     );
+  }
+
+  /**
+   * fixup-w8f-feed-nc (blocking 2): of `paths`, those GitHub has at any of `refs` (a branch, or
+   * null for the repository's default branch), read with this writer's own GitHub client (a read
+   * that costs no model money): a file there is not one a failed try was missing. A branch that
+   * does not exist has nothing; any other failure gives null (cannot tell).
+   */
+  async filesOnGitHub(
+    project: ProjectRow,
+    paths: readonly string[],
+    refs: readonly (string | null)[],
+  ): Promise<string[] | null> {
+    const repo = statusRepoOf(project);
+    if (this.closed || !repo) return null;
+    const host = await this.deps.host().catch(() => null);
+    if (!host) return null;
+    const found: string[] = [];
+    try {
+      for (const path of paths)
+        for (const ref of new Set(refs)) {
+          const file = await host
+            .getFile(repo, path, ref ?? undefined)
+            .catch((e: unknown) =>
+              e instanceof ForerunnerError && e.code === "not_found" ? null : Promise.reject(e),
+            );
+          if (file) {
+            found.push(path);
+            break;
+          }
+        }
+    } catch {
+      return null;
+    }
+    return found;
   }
 
   /** A task this writer announced and gave up (W8-read-7): its line goes from the comment. */
