@@ -1188,7 +1188,9 @@ describe("w8f-feed-nc, wave 8: what the other person reads while your work waits
       const asks = async (home: Home) => {
         const me = await home.client.me();
         return (await home.client.inbox(me.id)).requests
-          .filter((r) => r.status === "open" && r.title.startsWith("Use your API key until"))
+          .filter(
+            (r) => r.status === "open" && (r.title ?? "").startsWith("Use your API key until"),
+          )
           .map((r) => r.title);
       };
       expect(await asks(bob)).toEqual([`Use your API key until ${zurich(resetMs)}?`]);
