@@ -33205,9 +33205,15 @@ describe("w8-feed-tail, wave 8: the header's docs count holds across a restart (
       );
       await settleSessions(rt);
       const open = await host.listPullRequests(repo, { state: "open" });
-      expect(open.map((p) => p.head.ref).sort()).toEqual(
-        ["fr/docs-scaffold", expect.stringMatching(/^fr\//)].sort(),
-      );
+      // fixup-w8-start-money: the docs pull request and the task's (fr/<id>-<title>), whatever
+      // order the task's random id sorts in; before, sorting an array with a matcher in it failed
+      // whenever the id began with e or f.
+      const refs = open.map((p) => p.head.ref);
+      expect(refs).toHaveLength(2);
+      expect(refs).toContain("fr/docs-scaffold");
+      expect(refs.filter((r) => r !== "fr/docs-scaffold")).toEqual([
+        expect.stringMatching(/^fr\/[0-9a-f]+-/),
+      ]);
       const header = "Done: all 1 task. 2 pull requests wait for you to merge.";
       // The Overview lists them once (its rows: the task's and the docs pull request).
       const rows = (await client.projectPullRequests(project.id)).waiting;
