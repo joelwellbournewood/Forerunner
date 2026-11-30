@@ -63,7 +63,7 @@ describe("every setting is visible in Settings (U-060)", () => {
     renderApp("/settings", harness);
     await user.click(within(await rowFor("human.quiet_hours")).getByTestId("setting-change"));
     const dialog = await screen.findByTestId("setting-dialog");
-    expect(dialog).toHaveTextContent("Change quiet hours");
+    expect(dialog).toHaveTextContent('Change "Quiet hours"');
     await user.click(within(dialog).getByTestId("setting-field-on"));
     const from = within(dialog).getByTestId("setting-field-start");
     await user.clear(from);
@@ -271,7 +271,7 @@ describe("every setting is visible in Settings (U-060)", () => {
     expect(within(cap).getByTestId("setting-value-cell")).toHaveTextContent("CHF 5.00");
     await user.click(within(cap).getByTestId("setting-change"));
     let dialog = await screen.findByTestId("setting-dialog");
-    expect(dialog).toHaveTextContent("Change budget per session for Atlas");
+    expect(dialog).toHaveTextContent('Change "Budget per session" for Atlas');
     const amount = within(dialog).getByTestId("setting-value");
     await user.clear(amount);
     await user.type(amount, "8");
@@ -415,6 +415,29 @@ describe("w8-start-money, wave 8: 'When work is ready' says what it does to the 
     expect(pending).toHaveAttribute("data-decision", "needs_yes");
     expect(pending).toHaveTextContent(
       "Set when work is ready for Atlas to Start a session by itself? Sessions of Atlas will start by themselves when work you made ready can run, up to CHF 5.00 each. Never in your quiet hours or while sessions are stopped. Tasks ready now wait for your Start, or for the session that new work starts.",
+    );
+  });
+});
+
+describe("w8-journey, wave 8: the change dialog's title keeps the setting's label as written (W8b-left-33)", () => {
+  it("names the setting in quotes as its row does: 'Change \"Quiet hours\"' and, for a project's setting, 'Change \"Status issue on GitHub\" for Atlas' (before: 'Change status issue on github for Atlas')", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    renderApp("/settings", harness);
+    await user.click(within(await rowFor("human.quiet_hours")).getByTestId("setting-change"));
+    const quiet = await screen.findByTestId("setting-dialog");
+    expect(within(quiet).getByRole("heading").textContent).toBe('Change "Quiet hours"');
+    await user.keyboard("{Escape}");
+    const status = (await screen.findAllByTestId("setting-row")).find(
+      (r) =>
+        r.dataset.key === "project.status_issue" &&
+        within(r).getByTestId("setting-scope").textContent === "Atlas",
+    );
+    if (!status) throw new Error("no status issue row for Atlas");
+    await user.click(within(status).getByTestId("setting-change"));
+    const dialog = await screen.findByTestId("setting-dialog");
+    expect(within(dialog).getByRole("heading").textContent).toBe(
+      'Change "Status issue on GitHub" for Atlas',
     );
   });
 });
