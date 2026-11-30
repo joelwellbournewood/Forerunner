@@ -827,3 +827,55 @@ describe("fixup-w8-start-money, wave 8: the starts nobody pressed (L4i-left-1)",
     ]);
   });
 });
+
+/**
+ * w8f-start-money (W8e-left-9): a Start kept for the credential's reset whose budget is above what
+ * is left of the month's cap at that reset never starts, and nothing says it still will: the
+ * wake drops it with one log line and the project's line and Next say it did not start and why.
+ * One compose, the simulated clock, no recompose before the reset tick (before, only a fresh
+ * compose dropped it; the wake's own path kept saying 'A session of X starts at 15:00.').
+ */
+describe("w8f-start-money, wave 8: a kept start the month's cap refuses at its reset (W8e-left-9)", () => {
+  it("one compose, services on: at the reset the kept start is dropped, the project's line and Next say it did not start and why, one log line; nothing runs, and a restart keeps the words until the next start", async () => {
+    const clock = new SimulatedClock(START);
+    const w = await compose({ clock });
+    const { project } = await changelog(w.rt);
+    const sub = (await w.rt.store.billingSource.list({} as never, { limit: 20 })).find(
+      (s) => s.kind === "subscription",
+    );
+    if (!sub) throw new Error("no subscription source");
+    await w.rt.store.billingSource.patch(sub.id, {
+      // The subscription rests until 09:02Z (10:02 in Zurich): its reset comes two minutes on.
+      limits: { ...sub.limits, restingUntil: "2026-10-31T09:02:00.000Z" },
+    });
+    const kept = await pressStart(w, project.id, BUDGET);
+    expect(kept.json.result).toBe("kept");
+    // A month's cap set since leaves CHF 2.40, less than that start's CHF 4.00.
+    await w.rt.store.human.patch(w.rt.human.id, { monthly_cap_usd_micro: 3_000_000 } as never);
+    const seen = startLines();
+    // The reset tick (the scheduler's refresh runs the credential waits' wake), no recompose.
+    await clock.set(Date.parse("2026-10-31T09:03:00Z"));
+    await w.rt.scheduler.tick();
+    await settleSessions(w.rt);
+    expect(await sessionsOf(w.rt, project.id)).toEqual([]);
+    expect(await w.rt.continuations.waiting(project.id)).toBeNull();
+    const line = "Not started at 10:02: this month's cap has CHF 2.40 left";
+    const next =
+      "Your Start at 10:02 did not run: this month's cap has CHF 2.40 left, less than its CHF 4.00 budget.";
+    const card = await w.get<{ statusLine?: { text: string } }>(`/projects/${project.id}`);
+    expect(card.json.statusLine?.text).toBe(line);
+    const summary = await w.get<{ next: string[] }>(`/projects/${project.id}/summary`);
+    expect(summary.json.next[0]).toBe(next);
+    expect(seen.map((r) => (r.data as { caller?: string }).caller)).toEqual(["kept start"]);
+    // Quit and open again: the words stay until the next start.
+    await closeWorld(w);
+    const again = await compose({ home: w.home, clock, services: false });
+    expect(
+      (await again.get<{ statusLine?: { text: string } }>(`/projects/${project.id}`)).json
+        .statusLine?.text,
+    ).toBe(line);
+    expect(
+      (await again.get<{ next: string[] }>(`/projects/${project.id}/summary`)).json.next[0],
+    ).toBe(next);
+  });
+});

@@ -10,11 +10,13 @@ import {
   CostLedger,
   credentialPolicyOf,
   FixedRateSource,
+  formatChf,
   grantOf,
   loadPricing,
   PRICING_FILE_NAME,
   type PricingTable,
   type RateSource,
+  usdToChfMicro,
   WEB_SEARCH_RESULT_TOKENS,
   WEB_SEARCH_USD_MICRO,
 } from "@forerunner/billing";
@@ -339,6 +341,7 @@ import {
   startCheck,
   waitingWorkUsdMicro,
 } from "../session/start-check.ts";
+import { dropStartMissed, noteStartMissed, startMissedWords } from "../session/start-missed.ts";
 import { taskReasonForStop } from "../session/stop-words.ts";
 import { type TaskCheckDeps, callsOf as taskChangeCalls } from "../session/task-check.ts";
 import { fileTaskProposal, syncTaskProposals } from "../session/task-proposal.ts";
@@ -4293,6 +4296,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
           details: { cause: "start_money_refused", projectId: req.projectId ?? null },
         });
     }
+    // w8f-start-money (W8e-left-9): a start of the project that passed: the words of a kept start
+    // the month's cap refused are no longer true.
+    if (req.projectId) await dropStartMissed(store, req.projectId).catch(() => undefined);
     // S-10: a kept continuation or person start that starts now leaves the wait, so it is made
     // once; a start that then fails puts it back (the wake's `keep`).
     if (req.projectId && req.trigger === "budget_reset" && req.by)
@@ -5190,6 +5196,52 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // w8-shared-repo (W8b-left-25): where each project's status is, for the dialog's line.
     statusPlace: (project) => statusBoard.place(project),
   };
+  /**
+   * w8f-start-money (W8e-left-9): a kept start (or the person's session waiting to go on) the
+   * month's cap refuses when its time comes starts nothing: it is dropped, one log line is written
+   * (`moneyRefusal`), and the project's line and Next say it did not start and why until its next
+   * session starts (`noteStartMissed`). Before, it was dropped with the log line only, and the
+   * project's line went back to "Ready: 1 task waits for your Start" with no word of why.
+   */
+  const missKeptStart = async (
+    projectId: string,
+    agentId: string,
+    kept: { by: string; budgetUsdMicro?: number | undefined },
+  ): Promise<boolean> => {
+    const gate = startGateNow();
+    const why = await gate.moneyRefusal(
+      {
+        agentId,
+        projectId,
+        ...(kept.budgetUsdMicro ? { budgetUsdMicro: kept.budgetUsdMicro } : {}),
+      },
+      kept.by === "continuation" ? "continuation" : "kept start",
+    );
+    if (!why) return false;
+    await dropKeptStart(store, projectId).catch(() => undefined);
+    const project = await store.project.get(projectId).catch(() => undefined);
+    const left = await gate.monthLeftUsdMicro().catch(() => null);
+    if (project && left !== null && !removedProjectRefusal(project)) {
+      const budget =
+        kept.budgetUsdMicro ??
+        sessionCapFromSettings(project.settings, clock.now(), DEFAULT_SESSION_CAP_USD_MICRO)
+          .usdMicro;
+      const rate = chfPerUsd();
+      await noteStartMissed(store, projectId, {
+        at: clock.nowIso(),
+        ...startMissedWords({
+          continuation: kept.by === "continuation",
+          at: clockTime(clock.nowIso(), await zoneNow(), clock.now()),
+          leftChf: formatChf(usdToChfMicro(left, rate)),
+          budgetChf: formatChf(usdToChfMicro(budget, rate)),
+        }),
+      }).catch((e: unknown) =>
+        logger.warn("the start that did not run was not recorded", { error: errorMessage(e) }),
+      );
+    }
+    events.emit("project", { id: projectId });
+    return true;
+  };
   const credentialWaits: RuntimeApp["billing"]["waits"] = {
     wake: async () => {
       await quietHours.refresh();
@@ -5290,20 +5342,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         // w8-start-money (L4i-left-1): a kept start firing nobody pressed now: a removed project
         // or a budget above what is left of the month's cap starts nothing (one log line); the
         // kept start is left out and the work waits for the person's next Start.
-        if (
-          await startGateNow().moneyRefusal(
-            {
-              agentId: entry.agentId,
-              projectId,
-              ...(kept.budgetUsdMicro ? { budgetUsdMicro: kept.budgetUsdMicro } : {}),
-            },
-            kept.by === "continuation" ? "continuation" : "kept start",
-          )
-        ) {
-          await dropKeptStart(store, projectId).catch(() => undefined);
-          events.emit("project", { id: projectId });
-          continue;
-        }
+        // W8e-left-9: the project's line and Next say it did not start and why.
+        if (await missKeptStart(projectId, entry.agentId, kept)) continue;
         const start = await scheduler.requestStart({
           agentId: entry.agentId,
           projectId,

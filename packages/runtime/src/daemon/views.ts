@@ -62,6 +62,7 @@ import {
   isIntakeSession,
 } from "../session/recovery.ts";
 import type { LastSessionOutcome } from "../session/result.ts";
+import { startMissedOf } from "../session/start-missed.ts";
 import {
   blockedOfHandoff,
   type EndedWaits,
@@ -634,7 +635,8 @@ export async function projectSummary(
         }
       : null,
     nextSteps: joinedTo ? [] : next,
-    next: nextLines,
+    // w8f-start-money (W8e-left-9): a kept start the month's cap refused at its time, first.
+    next: startMissedOf(p) ? [startMissedOf(p)?.next ?? "", ...nextLines] : nextLines,
     openQuestions: s.open_questions ?? 0,
     spend: money(spend.usd_micro, chfPerUsd),
     spoken,

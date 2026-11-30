@@ -65,6 +65,7 @@ import {
 import { endDeadSession, isIntakeSession, namesOf } from "../session/recovery.ts";
 import { defaultPeers } from "../session/runner.ts";
 import { inFlightWork, waitingWorkUsdMicro } from "../session/start-check.ts";
+import { startMissedOf } from "../session/start-missed.ts";
 import {
   QUIT_REASON,
   STOP_ALL_REASON,
@@ -1108,6 +1109,9 @@ export function createDaemonApp(
     const project = await rt.store.project.get(projectId).catch(() => undefined);
     if (held || (startPendingOf(project) && rt.quietHours.isQuiet(rt.clock.now())))
       return { kind: "held" };
+    // w8f-start-money (W8e-left-9): a kept start the month's cap refused at its time.
+    const missed = startMissedOf(project);
+    if (missed) return { kind: "missed", head: missed.status };
     return null;
   };
   const projectCardOf = (
