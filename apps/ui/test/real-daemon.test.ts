@@ -33,11 +33,17 @@ import {
 } from "@forerunner/runtime/daemon/compose";
 import { createProjectRecord } from "@forerunner/runtime/daemon/create-project";
 import { createDaemonApp } from "@forerunner/runtime/daemon/server";
-import { planEstimateUsdMicro, reviewPartUsdMicro } from "@forerunner/runtime/estimates/model";
+import {
+  githubSectionsTokens,
+  githubSectionsUsdMicro,
+  planEstimateUsdMicro,
+  reviewPartUsdMicro,
+} from "@forerunner/runtime/estimates/model";
 import { handoverAgentId } from "@forerunner/runtime/jobs/handover";
 import { expireOrphanedCards } from "@forerunner/runtime/loop/answered-cards";
 import { projectWorkspaceDir, scaffoldBranchesOf } from "@forerunner/runtime/loop/docs";
 import { fileLeftOpenRequest, headMovedSentence } from "@forerunner/runtime/loop/merge";
+import { briefGitHubSections } from "@forerunner/runtime/loop/status-read";
 import { evidenceRootOf, type TryPagesRequest } from "@forerunner/runtime/loop/try-it";
 import type { ModelRequest } from "@forerunner/runtime/provider/types";
 import { FakeContainerEngine } from "@forerunner/runtime/sandbox/fake-engine";
@@ -48,6 +54,7 @@ import { conflictNoticeSentence } from "@forerunner/runtime/session/dependent-br
 import { fileFailedTaskCard, fileReviewFailedRequest } from "@forerunner/runtime/session/findings";
 import { answersBlockFor } from "@forerunner/runtime/session/person-questions";
 import { isIntakeSession } from "@forerunner/runtime/session/recovery";
+import { keepPending } from "@forerunner/runtime/session/review-pending";
 import { fileTaskProposal } from "@forerunner/runtime/session/task-proposal";
 import { SECRET_NAMES } from "@forerunner/runtime/setup/wizard";
 import { MemoryVault } from "@forerunner/vault";
@@ -24750,7 +24757,7 @@ describe("l4-chat-depth, run L4", () => {
       );
       const yes = await a.chat(project.id, "yes");
       expect(yes.reply).toMatch(
-        /^(?:Started a session on Garden club|A session on Garden club starts after the one running now) \(up to CHF 1\.00\)\.$/,
+        /^(?:Started a session on Garden club|A session of Garden club starts after the one running now) \(up to CHF 1\.00\)\.$/,
       );
       const rows = await a.client.changes({ projectId: project.id, limit: 5 });
       expect(rows.map((r) => r.sentence).join("\n")).toContain("(up to CHF 1.00)");
@@ -33198,9 +33205,15 @@ describe("w8-feed-tail, wave 8: the header's docs count holds across a restart (
       );
       await settleSessions(rt);
       const open = await host.listPullRequests(repo, { state: "open" });
-      expect(open.map((p) => p.head.ref).sort()).toEqual(
-        ["fr/docs-scaffold", expect.stringMatching(/^fr\//)].sort(),
-      );
+      // fixup-w8-start-money: the docs pull request and the task's (fr/<id>-<title>), whatever
+      // order the task's random id sorts in; before, sorting an array with a matcher in it failed
+      // whenever the id began with e or f.
+      const refs = open.map((p) => p.head.ref);
+      expect(refs).toHaveLength(2);
+      expect(refs).toContain("fr/docs-scaffold");
+      expect(refs.filter((r) => r !== "fr/docs-scaffold")).toEqual([
+        expect.stringMatching(/^fr\/[0-9a-f]+-/),
+      ]);
       const header = "Done: all 1 task. 2 pull requests wait for you to merge.";
       // The Overview lists them once (its rows: the task's and the docs pull request).
       const rows = (await client.projectPullRequests(project.id)).waiting;
@@ -33515,6 +33528,298 @@ describe("w8-carried-tail, wave 8: your agent keeps the name you gave it (W8d-le
     } finally {
       await settleSessions(a.rt);
       await a.rt.close();
+    }
+  });
+});
+
+describe("w8-start-money, wave 8: the one start check (L4i-left-1)", () => {
+  // L4i-left-1 (money): the phone's start went straight to the scheduler and skipped POST
+  // /sessions' refusals. Now both ask the one start check, and a start without a budget is
+  // measured at the project's session budget (the one it would run with).
+  it("POST /sessions above the month's cap and the phone's start with the same budget refuse in one sentence; nothing runs", async () => {
+    const { rt, client } = await composeWithRolePlayer(
+      {},
+      {
+        remote: { enabled: true, pollMs: 3_600_000, heartbeatMs: 3_600_000, deviceName: "J's PC" },
+      },
+    );
+    try {
+      const agentId = rt.agent.id;
+      const project = await client.createProject({ name: "Capped", goal: "Stay in the cap" });
+      await client.createTask(project.id, {
+        title: "Write the note",
+        outcome: "the note is written",
+        acceptanceCriteria: [],
+        riskTier: 0,
+        priority: "medium",
+        status: "ready",
+        budgetUsdMicro: 0,
+      });
+      await rt.store.human.patch(rt.human.id, { monthly_cap_usd_micro: 2_000_000 } as never);
+      const said =
+        "That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.";
+      const refusal = (p: Promise<unknown>) =>
+        p.then(
+          () => null,
+          (e: unknown) => (e instanceof ApiError ? e.message : String(e)),
+        );
+      expect(
+        await refusal(
+          client.startSession({
+            agentId,
+            projectId: project.id,
+            trigger: "manual",
+            budgetUsdMicro: 5_000_000,
+          }),
+        ),
+      ).toBe(said);
+      const phone = await rt.store.device.register({
+        owner_human_id: rt.human.id,
+        name: "J's phone",
+        platform: "android",
+        public_key: ["pk-", "R".repeat(40)].join(""), // not-a-secret
+        kind: "phone",
+      });
+      const row = await rt.store.remoteCommand.enqueue({
+        device_id: phone.id,
+        target: "pc",
+        command: "start",
+        params: { projectId: project.id, budgetUsdMicro: 5_000_000 } as never,
+      });
+      await rt.remote.watcher?.drain();
+      const done = await rt.store.remoteCommand.mustGet(row.id);
+      expect(done.status).toBe("failed");
+      expect((done.result as { error?: string }).error).toBe(said);
+      expect(await client.sessions({ projectId: project.id })).toEqual([]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  });
+
+  it("Approve and start above the month's cap writes the tasks and starts nothing; the plan card's answered line says why in the start check's words", async () => {
+    const { rt, client } = await composeWithRolePlayer({});
+    try {
+      await rt.store.human.patch(rt.human.id, { monthly_cap_usd_micro: 2_000_000 } as never);
+      const brief = "A page that shows a random quote";
+      const project = await client.createProject({
+        name: "Capped quote",
+        goal: goalFromBrief(brief),
+        brief,
+        intake: true,
+      });
+      await rt.intake.inFlight(project.id);
+      const me = await client.me();
+      const card = (await client.inbox(me.id)).requests.find(
+        (r) => r.projectId === project.id && r.status === "open",
+      );
+      if (!card) throw new Error("no plan card");
+      await client.answerRequest(card.id, { version: card.version, answer: "Approve and start" });
+      const after = (await client.inbox(me.id)).requests.find((r) => r.id === card.id);
+      expect(after?.outcome).toBe(
+        "Plan approved: 2 tasks written; no session started, as it needs more than what is left of your monthly cap (CHF 1.60).",
+      );
+      expect((await client.tasks(project.id)).map((t) => t.status)).toEqual(["ready", "ready"]);
+      // The planning call has a session row of its own; no work session started.
+      const work = (await rt.store.session.forProject(project.id)).filter(
+        (x) => !isIntakeSession(x),
+      );
+      expect(work).toEqual([]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  });
+
+  // W8b-left-2 (L4-money-105): a task whose kept result waits for its review is priced at its
+  // review part in the Start dialog (before: its whole estimate less what its runs kept).
+  it("GET /projects/:id/start-check prices a task whose kept result waits for its review at its review part", async () => {
+    const { rt, client } = await composeWithRolePlayer({});
+    try {
+      const project = await client.createProject({ name: "Footer", goal: "A footer" });
+      const created = await client.createTask(project.id, {
+        title: "Write the footer",
+        outcome: "footer.html is written",
+        acceptanceCriteria: ["footer.html exists"],
+        riskTier: 1,
+        priority: "medium",
+        status: "ready",
+        budgetUsdMicro: 200_000,
+      });
+      const task = await rt.store.task.mustGet(created.id);
+      const estimate = rt.estimates.estimate({
+        specialist: task.specialist,
+        risk_tier: task.risk_tier,
+        est_cost_usd_micro: task.est_cost_usd_micro,
+        budget_usd_micro: task.budget_usd_micro,
+        outcome: task.outcome,
+        acceptance_criteria: task.acceptance_criteria,
+      });
+      const before = await client.startCheck(project.id);
+      expect(before.runnable.map((t) => [t.title, t.estimate.usdMicro])).toEqual([
+        ["Write the footer", Math.min(estimate.usdMicro, 200_000)],
+      ]);
+      // The work ran and kept its result for the review (W15-27's review-only pass).
+      const session = await rt.store.session.insert({
+        agent_id: rt.agent.id,
+        project_id: project.id,
+        trigger: "manual",
+        runner: "pc",
+        budget_cap_usd_micro: 1_000_000,
+      });
+      const run = await rt.store.run.insert({
+        session_id: session.id,
+        task_id: task.id,
+        specialist: "coder",
+        model: "fake",
+      });
+      await keepPending(rt.store, run.id, {
+        attempt: task.attempt,
+        specialist: "coder",
+        summary: "Wrote footer.html.",
+        finalReport: "Wrote footer.html.",
+        changedFiles: ["footer.html"],
+        workHash: "h1",
+      });
+      const after = await client.startCheck(project.id);
+      expect(after.runnable.map((t) => [t.title, t.estimate.usdMicro])).toEqual([
+        ["Write the footer", estimate.reviewUsdMicro],
+      ]);
+      expect(estimate.reviewUsdMicro).toBeGreaterThan(0);
+      expect(estimate.reviewUsdMicro).toBeLessThan(estimate.usdMicro);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  });
+
+  // W8c-left-1 (money): the brief's GitHub sections ('## Merged on GitHub since your last session',
+  // '## Announced on GitHub by another Forerunner') are counted in each task's figure: the plan
+  // card and the Start dialog show the same figure, larger by exactly the sections' price.
+  it("the plan card and GET /projects/:id/start-check count the brief's GitHub sections from the last status read, one figure on both", async () => {
+    const { rt, client } = await composeWithRolePlayer(
+      {},
+      { gitHost: new MemoryGitHost(), startServices: false },
+    );
+    try {
+      const brief = "A page that shows a random quote";
+      const project = await client.createProject({
+        name: "Quote with GitHub",
+        goal: goalFromBrief(brief),
+        brief,
+        intake: true,
+      });
+      await rt.intake.inFlight(project.id);
+      const me = await client.me();
+      const cardOf = async () =>
+        (await client.inbox(me.id)).requests.find(
+          (r) => r.projectId === project.id && r.status === "open",
+        );
+      const before = await cardOf();
+      if (!before?.planTasks) throw new Error("no plan card");
+      const now = rt.clock.now();
+      const at = (m: number) => new Date(now - m * 60_000).toISOString();
+      const merged = Array.from({ length: 10 }, (_, i) => ({
+        number: 100 + i,
+        title: `Merged page ${i + 1}`,
+        files: [`pages/merged-${i + 1}.html`],
+        mergedAt: at(60 + i),
+        login: "ada",
+        flagged: false,
+      }));
+      const announced = Array.from({ length: 10 }, (_, i) => ({
+        login: "ada",
+        kind: "working" as const,
+        title: `Ada's page ${i + 1}`,
+        files: [`pages/ada-${i + 1}.html`],
+        seenAt: at(5),
+        until: null,
+        flagged: false,
+      }));
+      const record = join(rt.dirs.data, "projects", project.id, "status-issue.json");
+      mkdirSync(join(record, ".."), { recursive: true });
+      writeFileSync(
+        record,
+        JSON.stringify({ lastRead: { at: at(1), issue: 1, writers: [], announced, merged } }),
+      );
+      const tokens = githubSectionsTokens(
+        briefGitHubSections(merged, announced as never, now).join("\n"),
+      );
+      expect(rt.githubBriefTokens(project.id)).toBe(tokens);
+      const sections = githubSectionsUsdMicro(tokens);
+      expect(sections).toBeGreaterThan(0);
+      const after = await cardOf();
+      const figures = (c: typeof after) =>
+        (c?.planTasks ?? []).map((t) => t.estimateUsdMicro ?? 0).filter((f) => f > 0);
+      expect(figures(after)).toEqual(figures(before).map((f) => f + sections));
+      // Approve and start (no services here: no session starts): the Start dialog shows the
+      // card's figures.
+      await client.answerRequest(after?.id ?? "", {
+        version: after?.version ?? 0,
+        answer: "Approve and start",
+      });
+      const check = await client.startCheck(project.id);
+      const shown = [...check.runnable, ...check.later].map((t) => t.estimate.usdMicro).sort();
+      expect(shown).toEqual([...figures(after)].sort());
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  });
+
+  // L4i-left-34: a project whose only task the person paused said "Nothing can run: no task is
+  // ready." with "Give your agent work first" beside it.
+  it("GET /projects/:id/start-check with only a task the person paused names it: 'Nothing can run: \"X\", which you paused.' with Open Tasks", async () => {
+    const { rt, client } = await composeWithRolePlayer({});
+    try {
+      const project = await client.createProject({ name: "Paused only", goal: "One task" });
+      const task = await client.createTask(project.id, {
+        title: "Write the intro",
+        outcome: "intro.md is written",
+        acceptanceCriteria: [],
+        riskTier: 0,
+        priority: "medium",
+        status: "ready",
+        budgetUsdMicro: 0,
+      });
+      await client.taskAction(task.id, { version: task.version, action: "pause" });
+      const check = await client.startCheck(project.id);
+      expect(check.blocked).toEqual({
+        kind: "nothing_runnable",
+        sentence: 'Nothing can run: "Write the intro", which you paused.',
+        action: { kind: "link", label: "Open Tasks", to: `/projects/${project.id}/tasks` },
+        holds: "paused",
+      });
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  });
+
+  // L4i-left-61 (R-inboxperf's sibling): GET /inbox read the project's start check twice for
+  // each open plan card, only for its work budget.
+  it("GET /inbox reads one start check for an open plan card", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, { startServices: false });
+    try {
+      const brief = "A page that shows a random quote";
+      const project = await client.createProject({
+        name: "Inbox reads",
+        goal: goalFromBrief(brief),
+        brief,
+        intake: true,
+      });
+      await rt.intake.inFlight(project.id);
+      const me = await client.me();
+      const spy = vi.spyOn(rt, "startCheck");
+      const card = (await client.inbox(me.id)).requests.find(
+        (r) => r.projectId === project.id && r.status === "open",
+      );
+      expect(card?.planTasks?.length).toBeGreaterThan(0);
+      expect(spy.mock.calls.filter(([id]) => id === project.id)).toHaveLength(1);
+      spy.mockRestore();
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
     }
   });
 });

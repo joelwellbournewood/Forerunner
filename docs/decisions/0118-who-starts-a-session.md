@@ -279,3 +279,39 @@ line offers Cancel (it drops that start; nothing runs for it), and a second pres
 place keeps the one start and says so ('A session of Bird notes already starts after the session
 on "Quote page".'). Starts behind the project's own session keep their order (U-043).
 
+
+## Amendment 2026-11-30 (w8-start-money, wave 8, L4i-left-1; D-W8-21): one start check for every start
+
+The owner's rule (2026-11-09) is that "the user clearly states when a session will run"; the
+Start dialog and `POST /sessions` refused a start above what is left of the month's cap, one
+with nothing to run and one while the project's session already waits to go on, but the phone's
+plain start went straight to the scheduler and asked only the refused-credential check (L4i,
+run L4), so a start the dialog refuses ran from the phone. Chat's `session.start` asked its own
+copy and had no month's-cap refusal at all; Approve and start and Continue on a budget card
+asked nothing.
+
+Now one module, `daemon/start-gate.ts` (`RuntimeApp.startGate`), holds the refusals, in the
+order `POST /sessions` always asked them: (1) a limit the person raised wakes its paused tasks
+(`wakeLimitWaits`); (2) Continue goes on with the rest of the earlier session's budget, refused
+when none is left; (3) a removed project starts nothing; (4) a refused Claude credential the
+work needs; (5) one wait per project; (6) a session budget above what is left of the month's
+cap; (7) nothing a session could run (the Start dialog's blocker sentence). Then a start that
+would only meet a resting credential is kept for the reset ("A session of X starts at 15:40.").
+Every caller and what it asks:
+
+| Start | Who | What it asks | Not asked, and why |
+|---|---|---|---|
+| `POST /sessions` (the Start dialog, the palette, the session page's Continue, the API) | the person | all, with its sentence | the refused credential after the person's yes to Use API key (that yes is the answer); the kept start likewise |
+| chat's and voice's `session.start` | the person | all, through `CommandPorts.startBlocked`, then Stop all and a missing Claude connection with the dialog's buttons said in words; the kept start through `keepStart` (its own Undo) | none |
+| the phone's own Start (the Remote screen's plan with `session.start`, `RemoteCommandWatcher.runPlan`; the PC runs it through the same command) | the person | all, through `CommandPorts.startBlocked` as if sessions were allowed (`evenStopped`), then a missing Claude connection; Stop all is lifted only after every refusal passed, right before the start is kept or asked of the scheduler (`CommandLoop.compose`'s `startLiftsStop`), so a refused start fails its row with the sentence and leaves Stop all on (fixup of 2026-11-30: before, Stop all was lifted first) | Stop all itself: the phone's Start lifts it (ADR 0033) |
+| the phone's plain start (`RemoteCommandWatcher.runStart`) | the person | all, before it lifts Stop all (a refused start lifts nothing and fails its row with the sentence), as if sessions were allowed; then the kept start | none |
+| Approve and start on the plan card | the person | all; a refusal is said on the card's answered line ("Plan approved: 2 tasks written; no session started, as it needs more than what is left of your monthly cap (CHF 1.60).", one clause since the fix-up of 2026-11-30; before, the dialog's two sentences with "Give the session less", a control the card does not have) | the kept start: its session ends to wait and goes on by itself at the reset (S-10), as before |
+| Continue on a budget card | the person | all, with the card's budget; a refusal is said on the card's answered line | the kept start, as Approve and start |
+| prepared work with "Start a session by itself", the hands-off sweep, a kept start firing at the reset, the resume after a credential came back, the plan-approval sync | nobody at that moment | the money refusals only, silently (`moneyRefusal`): a removed project, or a budget above what is left of the month's cap (the start's own budget, else the project's session budget); one log line, and the work waits for the person's next Start (a kept start is dropped; for the resume after a credential came back since the fix-up of 2026-11-30, before which it stayed and went on at the reset) | the other refusals: a kept start is itself the one wait, and the others are their own checks already (`prepareWork`'s rules, the wake's) |
+| any other start the scheduler runs that the person did not press (a schedule, a continuation, a late answer) | nobody | the same money refusals in `startSession`, before the session is made | as above |
+
+The month's-cap refusal measures the budget the start names. Approve and start and Continue
+name the project's session budget when they name none, as the Start dialog's default does; a
+`POST /sessions` or plain phone start that names no budget (the API, tests) is not refused for
+it, and the month's cap at the model calls (`DynamicCaps`) pauses its work there (ADR 0112). The
+month's cap at the model calls stays the last guard behind every start.

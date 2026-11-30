@@ -21,6 +21,15 @@ export type StartPort = (req: StartRequest) => Promise<unknown>;
 export type ResumeOutcome = "started" | "queued" | "deferred" | "failed" | "nothing_to_run";
 
 /**
+ * w8-start-money (L4i-left-1): the person's start the one start check refused (`start-gate.ts`):
+ * the card's Done line says the refusal's sentence.
+ */
+export interface RefusedStart {
+  outcome: "refused";
+  refused: string;
+}
+
+/**
  * The person's own start from an answer (Approve and start, Continue): a session of the project
  * starts (or waits behind the one that runs), by the person (S-1), when one of its tasks can
  * run now. Nothing runnable: no start, so no empty session is made. Never throws: a start that
@@ -36,7 +45,7 @@ export async function startForPerson(
     /** The session's budget when the answer named one (C-36); else the project's applies. */
     budgetUsdMicro?: number;
   },
-): Promise<ResumeOutcome | null> {
+): Promise<ResumeOutcome | RefusedStart | null> {
   if (!start || !req.projectId) return null;
   // A task planned for the person is no work for a session: its questions are filed in the
   // Inbox by the sync, and a session started for it only made an empty run (live L-11: the
@@ -59,6 +68,8 @@ export async function startForPerson(
     const result = (entry as { result?: unknown } | null)?.result;
     return result === "queued" || result === "deferred" ? result : "started";
   } catch (e) {
+    if ((e as { details?: { startRefused?: unknown } } | null)?.details?.startRefused === true)
+      return { outcome: "refused", refused: errorMessage(e) };
     log("resume-work").warn("the session you asked for did not start", {
       projectId: req.projectId,
       error: errorMessage(e),
@@ -116,18 +127,21 @@ export function noteAboutTask(task: { id: string; title: string }, note: string)
 export async function recordStart(
   store: StateStore,
   requestId: string,
-  outcome: ResumeOutcome | PrepareResult | null,
+  outcome: ResumeOutcome | RefusedStart | PrepareResult | null,
 ): Promise<void> {
   if (!outcome) return;
   const row: HumanRequestRow | undefined = await store.humanRequest.get(requestId);
   if (!row) return;
   const start = typeof outcome === "string" ? outcome : outcome.outcome;
-  const by = typeof outcome === "string" ? undefined : outcome.startedBy;
+  const by =
+    typeof outcome === "string" || !("startedBy" in outcome) ? undefined : outcome.startedBy;
+  const refused = typeof outcome === "object" && "refused" in outcome ? outcome.refused : null;
   await store.humanRequest.patch(row.id, {
     change_card: {
       ...((row.change_card ?? {}) as JsonObject),
       start,
       ...(by ? { start_by: by } : {}),
+      ...(refused ? { start_refused: refused } : {}),
     },
   });
 }

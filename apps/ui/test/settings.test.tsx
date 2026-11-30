@@ -226,7 +226,9 @@ describe("Settings", () => {
     // d1109-chat-depth: "Chat asks first" (chat_ask_above) is one more.
     // d1109-cred-screens (CS-2): "When my first choice runs out mid-session" is one less (the one
     // choice is Basics' "Which Claude does the work").
-    expect(rows).toHaveLength(22);
+    // w8-start-money (W8b-left-43): "When work is ready" for Atlas and Beacon, as the daemon
+    // lists it for every project (the fake had left it out).
+    expect(rows).toHaveLength(24);
     const advanced = screen.getByTestId("settings-advanced");
     for (const row of rows) {
       // Every row under Advanced names its scope; in Basics a project's row names the project

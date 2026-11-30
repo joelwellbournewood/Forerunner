@@ -1,0 +1,353 @@
+/**
+ * The one start check (w8-start-money, L4i-left-1; D-W8-21; ADR 0118, amendment of 2026-11-30).
+ *
+ * Every start a person asks for passes the same refusals, in the order `POST /sessions` asks
+ * them, and is refused in the same sentence wherever they pressed it: the Start dialog and the
+ * palette (`POST /sessions`), chat and voice (`session.start` through `CommandPorts`), the
+ * phone (`RemoteCommandWatcher.runStart`), the plan card's Approve and start and Continue on a
+ * budget card. The order:
+ *
+ * 1. a limit the person raised wakes its paused tasks first (`wakeLimitWaits`);
+ * 2. Continue goes on with the rest of the earlier session's budget, refused when none is left;
+ * 3. a removed project starts nothing;
+ * 4. a refused Claude credential the work needs ("Nothing can run until you save a new API
+ *    key in Settings."), unless the person said yes to the other one in the Start dialog;
+ * 5. one wait per project: while the person's session waits to go on (or a Start was kept for
+ *    the reset), a start says when it goes on and starts nothing;
+ * 6. a session budget above what is left of the month's cap;
+ * 7. nothing a session could run (the Start dialog's blocker sentence).
+ *
+ * Then, for the starts that would only meet a resting credential, `keep` keeps the start for
+ * the reset ("A session of X starts at 15:40.", `continuations.keepStart`).
+ *
+ * The starts nobody pressed at that moment (prepared work and the "Start a session by itself"
+ * sweep, a kept start firing, the resume after a credential came back, the plan-approval sync)
+ * ask `moneyRefusal` only: a removed project or a budget above what is left of the month's cap
+ * starts nothing, writes one log line and leaves the work for the person's next Start. The
+ * month's cap at the model calls (`DynamicCaps`) stays the last guard behind both.
+ */
+import { formatChf, monthWindow, usdToChfMicro } from "@forerunner/billing";
+import { removedProjectRefusal } from "@forerunner/commands";
+import { type Clock, ForerunnerError } from "@forerunner/platform";
+import type { ProjectRow, StateStore } from "@forerunner/state";
+import type { StartCheck } from "../session/start-check.ts";
+import type { StartCheckView } from "./api-types.ts";
+import { busyHere, heldFacts, startBlocked as startBlockedReason } from "./start-blocked.ts";
+
+/** The details' `reason` of a start refused because nothing would run (the UI reads it). */
+export const START_REFUSED = "start_refused";
+
+/** What a start asks for. */
+export interface GateRequest {
+  agentId: string;
+  projectId?: string | undefined;
+  /** The session budget asked for; absent: the project's session budget. */
+  budgetUsdMicro?: number | undefined;
+  /** Continue: the earlier session this one goes on with. */
+  continues?: string | undefined;
+}
+
+/** A request that passed the check: the project and the budget the start runs with. */
+export interface GatePassed {
+  agentId: string;
+  projectId?: string | undefined;
+  /** The budget asked for (or the rest of the earlier session's); absent: none given. */
+  budgetUsdMicro?: number | undefined;
+  continues?: string | undefined;
+  /** The start check read for the refusals (null without a project). */
+  check: StartCheck | null;
+}
+
+export interface StartGateDeps {
+  store: Pick<StateStore, "session" | "project" | "costLedger" | "human" | "task" | "humanRequest">;
+  clock: Pick<Clock, "now">;
+  humanId: string;
+  /** This install's agent (Stop all is read for it). */
+  agentId: string;
+  chfPerUsd: () => number;
+  /** Tasks paused at a limit the person raised are made ready before anything is read. */
+  wakeLimitWaits: () => Promise<unknown>;
+  /** The composed start check (the Start dialog's figures). */
+  startCheck: (projectId: string, budgetUsdMicro?: number) => Promise<StartCheck>;
+  /** The project's session budget, when the start names none. */
+  sessionCapOf: (project: ProjectRow) => number;
+  /** The refused credential's sentence for a start of the project, or null. */
+  refusedCredential: (
+    projectId: string,
+    opts?: { evenStopped?: boolean },
+  ) => Promise<string | null>;
+  continuations: {
+    waiting(projectId: string): Promise<string | null>;
+    keepStart(
+      projectId: string,
+      agentId: string,
+      opts: { budgetUsdMicro?: number; continues?: string; note?: string; id?: string },
+    ): Promise<string | null>;
+  };
+  /** The credential waits' wake: a stop that has ended lets a waiting session go on now. */
+  wakeCredentialWaits: () => Promise<unknown>;
+  frozen: () => boolean;
+  hasModel: () => boolean;
+  activeStart: (agentId: string) => { req: { projectId?: string | undefined } } | undefined;
+  intakeStatus: (projectId: string) => Promise<{
+    state: string;
+    wait?: { text: string; save: { label: string; to: string } | null } | null;
+  } | null>;
+  credentialWaitNow: (projectId: string) => Promise<StartBlockedCredential | null>;
+  log: { info(msg: string, data?: Record<string, unknown>): void };
+}
+
+/** The credential wait `startBlocked` reads (`billing.waits.now`). */
+export type StartBlockedCredential = NonNullable<
+  Parameters<typeof startBlockedReason>[1]["credentialWait"]
+>;
+
+/** The session a session goes on with (S-10, `plan.startedBy.continues`), or null. */
+function continuesOf(s: { plan: unknown }): string | null {
+  const continues = (s.plan as { startedBy?: { continues?: unknown } } | null)?.startedBy
+    ?.continues;
+  return typeof continues === "string" ? continues : null;
+}
+
+export interface StartGate {
+  /** What is left of the month's cap, or null without a cap. */
+  monthLeftUsdMicro(): Promise<number | null>;
+  /** The month's cap sentence for a budget above what is left, or null. */
+  monthRefusal(budgetUsdMicro: number | undefined): Promise<string | null>;
+  /**
+   * Why a Start now would do nothing (design §3.6): the Start dialog's blocker, read the same way
+   * for the dialog, `POST /sessions`, chat and the phone.
+   */
+  blocked(
+    check: StartCheck,
+    projectId: string,
+    agentId: string,
+    opts?: {
+      credentialWait?: boolean | "refused";
+      held?: Awaited<ReturnType<typeof heldFacts>> | null;
+      /** The phone's start lifts Stop all: its check reads as if sessions were allowed. */
+      evenStopped?: boolean;
+    },
+  ): Promise<StartCheckView["blocked"]>;
+  /** Steps 1 to 3: the limit wake, Continue's rest, the removed project. Throws its refusal. */
+  prelude(req: GateRequest): Promise<GateRequest>;
+  /** Steps 4 to 7. Throws its refusal. */
+  refusals(
+    req: GateRequest,
+    opts?: { yesForOther?: boolean; evenStopped?: boolean },
+  ): Promise<GatePassed>;
+  /** The whole check for a start the person pressed. Throws its refusal in words. */
+  check(req: GateRequest, opts?: { evenStopped?: boolean }): Promise<GatePassed>;
+  /** The refusal's sentence, or null when the start may go ahead (never throws a refusal). */
+  refusalOf(req: GateRequest, opts?: { evenStopped?: boolean }): Promise<string | null>;
+  /**
+   * "Start at 15:40": the Claude credential the work needs rests and nothing is kept for the
+   * project, so the person's start is kept for the reset. Its sentence, or null (start now).
+   */
+  keep(passed: GatePassed, opts?: { note?: string; id?: string }): Promise<string | null>;
+  /**
+   * A start nobody pressed (prepared work, the hands-off sweep, a kept start firing, the resume
+   * after a credential came back, the plan-approval sync): the money refusals only, silently.
+   * The reason (for the one log line), or null when it may start.
+   */
+  moneyRefusal(req: GateRequest, caller: string): Promise<string | null>;
+}
+
+export function createStartGate(deps: StartGateDeps): StartGate {
+  const chf = () => deps.chfPerUsd();
+  const monthLeftUsdMicro = async () => {
+    const human = await deps.store.human.get(deps.humanId).catch(() => undefined);
+    const cap = human?.monthly_cap_usd_micro ?? 0;
+    if (!(cap > 0)) return null;
+    const spent = (
+      await deps.store.costLedger.sum({ humanId: deps.humanId, ...monthWindow(deps.clock.now()) })
+    ).usd_micro;
+    return Math.max(0, cap - spent);
+  };
+  const monthRefusal = async (budgetUsdMicro: number | undefined) => {
+    if (budgetUsdMicro === undefined) return null;
+    const left = await monthLeftUsdMicro();
+    if (left === null || budgetUsdMicro <= left) return null;
+    return `That is more than what is left of your monthly cap (${formatChf(usdToChfMicro(left, chf()))}). Give the session less, or raise the cap in Settings.`;
+  };
+  /** The budget the session would run with: the one asked for, else the project's. */
+  const budgetOf = async (req: GateRequest) => {
+    if (req.budgetUsdMicro !== undefined) return req.budgetUsdMicro;
+    if (!req.projectId) return undefined;
+    const project = await deps.store.project.get(req.projectId).catch(() => undefined);
+    return project ? deps.sessionCapOf(project) : undefined;
+  };
+  const blocked: StartGate["blocked"] = async (check, projectId, agentId, opts = {}) => {
+    // No task yet because the plan from the brief waits for approval (or is being drafted):
+    // the button is the plan card, not the Tasks tab (design §3.3, §3.6).
+    const intake = check.ready === 0 ? await deps.intakeStatus(projectId).catch(() => null) : null;
+    // C2-left-2, L4g-left-1: what holds the project's tasks that wait on the person (an open
+    // card, a limit only Settings changes, their own pause), read only when nothing would run.
+    const held =
+      opts.held !== undefined
+        ? opts.held
+        : check.ready === 0 || check.waiting.length > 0
+          ? await heldFacts(deps.store, projectId).catch(() => null)
+          : null;
+    // R-startcred: only asked while tasks would run (the pick is read-only); a task larger than
+    // the work budget runs too (D4). "refused": only a refused credential is a refusal (chat).
+    const credentialWait =
+      opts.credentialWait && (check.runnable.length > 0 || check.oversized)
+        ? await deps
+            .credentialWaitNow(projectId)
+            .then((w) =>
+              opts.credentialWait === "refused" ? (w?.save && !w.startable ? w : null) : w,
+            )
+            .catch(() => null)
+        : null;
+    const plan = intake?.state;
+    return startBlockedReason(check, {
+      stopped: !opts.evenStopped && deps.frozen(),
+      hasModel: deps.hasModel(),
+      busy: busyHere(deps.activeStart(agentId), projectId),
+      projectId,
+      chfPerUsd: chf(),
+      plan: plan === "pending" || plan === "drafting" || plan === "waiting" ? plan : null,
+      planWait: intake?.wait ?? null,
+      needsYou: check.ready === 0 ? (held?.needsYou ?? null) : null,
+      held: held?.held ?? null,
+      credentialWait,
+    });
+  };
+  const prelude: StartGate["prelude"] = async (input) => {
+    const req = { ...input };
+    // L4-money-204: a raised limit's paused tasks are ready before the start is checked.
+    await deps.wakeLimitWaits();
+    // S-10: a session's Continue goes on with the ended session: the rest of its promise and of
+    // its budget (its cap less its booked spend), never more; refused when nothing is left.
+    if (req.continues) {
+      const earlier = await deps.store.session.mustGet(req.continues);
+      // l4-starts-sessions: a session that already went on with this one took its rest (its
+      // cap was that rest), so a second Continue of the same session never takes all of it again.
+      const taken = earlier.project_id
+        ? (await deps.store.session.forProject(earlier.project_id))
+            .filter((s) => s.id !== earlier.id && continuesOf(s) === earlier.id)
+            .reduce((n, s) => n + (s.ended_at ? s.spent_usd_micro : s.budget_cap_usd_micro), 0)
+        : 0;
+      const left = earlier.budget_cap_usd_micro - earlier.spent_usd_micro - taken;
+      if (left <= 0)
+        throw new ForerunnerError(
+          "validation",
+          "That session used its whole budget: start a new one to go on.",
+          { details: { cause: "nothing_left", sessionId: earlier.id } },
+        );
+      req.projectId ??= earlier.project_id ?? undefined;
+      req.budgetUsdMicro = left;
+    }
+    // W15B-02: a removed project (its creation undone) starts nothing, before any yes is written.
+    if (req.projectId) {
+      const project = await deps.store.project.get(req.projectId);
+      const removed = project ? removedProjectRefusal(project) : null;
+      if (removed)
+        throw new ForerunnerError("validation", removed, {
+          details: { cause: "project_removed", projectId: req.projectId },
+        });
+    }
+    return req;
+  };
+  const refusals: StartGate["refusals"] = async (req, opts = {}) => {
+    // l4-cred-screens (L4a-left-1), l4-starts-carried (L4d-left-2): a refused credential the
+    // work needs is said first, also while the person's session is kept to go on.
+    if (req.projectId && !opts.yesForOther) {
+      const refused = await deps.refusedCredential(req.projectId, {
+        ...(opts.evenStopped ? { evenStopped: true } : {}),
+      });
+      if (refused)
+        throw new ForerunnerError("validation", refused, {
+          details: { cause: "credential_refused", reason: START_REFUSED },
+        });
+    }
+    // S-10: one wait per project. The wake runs first, so a stop that has ended goes on now.
+    if (req.projectId) {
+      if (await deps.continuations.waiting(req.projectId)) await deps.wakeCredentialWaits();
+      const waits = await deps.continuations.waiting(req.projectId);
+      if (waits)
+        throw new ForerunnerError("claim_conflict", waits, {
+          details: { cause: "continuation_waits", projectId: req.projectId },
+        });
+    }
+    // A budget above what is left this month is refused in words (design §3.6). A person's
+    // start that names no budget runs with the project's, and the month's cap at the model calls
+    // pauses its work there (ADR 0112); a start nobody pressed is measured at that budget
+    // (`moneyRefusal`).
+    const left = await monthRefusal(req.budgetUsdMicro);
+    if (left) {
+      const leftUsd = (await monthLeftUsdMicro()) ?? 0;
+      throw new ForerunnerError("validation", left, {
+        details: { cause: "budget_over_month", leftUsdMicro: leftUsd },
+      });
+    }
+    // Nothing a session could run (design §3.6, §4.8: nothing runnable means no session).
+    let check: StartCheck | null = null;
+    if (req.projectId) {
+      check = await deps.startCheck(req.projectId, req.budgetUsdMicro);
+      const found = await blocked(check, req.projectId, req.agentId, {
+        ...(opts.evenStopped ? { evenStopped: true } : {}),
+      });
+      if (found?.kind === "nothing_runnable")
+        throw new ForerunnerError("validation", found.sentence, {
+          details: { blocked: found, reason: START_REFUSED },
+        });
+    }
+    return {
+      agentId: req.agentId,
+      ...(req.projectId ? { projectId: req.projectId } : {}),
+      ...(req.budgetUsdMicro !== undefined ? { budgetUsdMicro: req.budgetUsdMicro } : {}),
+      ...(req.continues ? { continues: req.continues } : {}),
+      check,
+    };
+  };
+  const check: StartGate["check"] = async (req, opts = {}) =>
+    refusals(await prelude(req), opts.evenStopped ? { evenStopped: true } : {});
+  return {
+    monthLeftUsdMicro,
+    monthRefusal,
+    blocked,
+    prelude,
+    refusals,
+    check,
+    refusalOf: async (req, opts = {}) => {
+      try {
+        await check(req, opts);
+        return null;
+      } catch (e) {
+        if (
+          e instanceof ForerunnerError &&
+          (e.code === "validation" || e.code === "claim_conflict")
+        )
+          return e.message;
+        throw e;
+      }
+    },
+    keep: async (passed, opts = {}) => {
+      if (!passed.projectId || !passed.check) return null;
+      // Only while the work would run and sessions are allowed: Stop all keeps its own answer.
+      if (!(passed.check.runnable.length > 0 || passed.check.oversized) || deps.frozen())
+        return null;
+      return deps.continuations.keepStart(passed.projectId, passed.agentId, {
+        ...(passed.budgetUsdMicro ? { budgetUsdMicro: passed.budgetUsdMicro } : {}),
+        ...(passed.continues ? { continues: passed.continues } : {}),
+        ...(opts.note?.trim() ? { note: opts.note.trim() } : {}),
+        ...(opts.id ? { id: opts.id } : {}),
+      });
+    },
+    moneyRefusal: async (req, caller) => {
+      if (!req.projectId) return null;
+      const project = await deps.store.project.get(req.projectId).catch(() => undefined);
+      const removed = project ? removedProjectRefusal(project) : null;
+      const why = removed ?? (await monthRefusal(await budgetOf(req)));
+      if (why)
+        deps.log.info("a start nobody pressed did not start", {
+          caller,
+          projectId: req.projectId,
+          why,
+        });
+      return why;
+    },
+  };
+}

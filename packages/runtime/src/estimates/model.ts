@@ -51,6 +51,48 @@ export interface EstimateInput {
    */
   outcome?: string | null;
   acceptance_criteria?: readonly string[] | null;
+  /**
+   * w8-start-money (W8c-left-1): the tokens of the brief's GitHub sections the task's run would be
+   * given now ('## Merged on GitHub since your last session', '## Announced on GitHub by another
+   * Forerunner', `briefGitHubSections` over the project's last good status read), priced as input
+   * tokens of the task (`githubSectionsUsdMicro`) on top of its work and review parts. Absent: 0.
+   */
+  githubTokens?: number;
+}
+
+/**
+ * w8-start-money (W8c-left-1): what one input token of a specialist's brief costs, in micro-USD:
+ * the work model's list price (Sonnet, USD 3 per million input tokens). The brief's GitHub
+ * sections are priced with it, once per task.
+ */
+export const GITHUB_SECTION_USD_MICRO_PER_TOKEN = 3;
+
+/** The price of `tokens` of the brief's GitHub sections (0 for none). */
+export function githubSectionsUsdMicro(tokens: number | undefined): number {
+  return tokens && tokens > 0 ? Math.round(tokens * GITHUB_SECTION_USD_MICRO_PER_TOKEN) : 0;
+}
+
+/** The tokens of a brief's GitHub sections' text (about four characters a token). */
+export function githubSectionsTokens(text: string): number {
+  return text ? Math.ceil(text.length / 4) : 0;
+}
+
+/**
+ * The Run row artifact a work run keeps of the GitHub sections its brief carried (`{ tokens }`),
+ * so a sample's fold takes their price out of what the work cost (`RunTally.github`): a learned
+ * ratio, whose samples paid for the sections, does not count them twice.
+ */
+export const GITHUB_BRIEF_ARTIFACT_KEY = "github_brief";
+
+/** The tokens a Run row's brief carried in its GitHub sections (0 for none). */
+export function githubTokensOfRun(run: { artifacts?: readonly unknown[] | null }): number {
+  for (const a of run.artifacts ?? []) {
+    if (!a || typeof a !== "object" || Array.isArray(a)) continue;
+    const g = (a as Record<string, unknown>)[GITHUB_BRIEF_ARTIFACT_KEY];
+    const tokens = (g as { tokens?: unknown } | null | undefined)?.tokens;
+    if (typeof tokens === "number" && tokens > 0) return tokens;
+  }
+  return 0;
 }
 
 export type EstimateBasis =
@@ -80,6 +122,8 @@ export interface EstimateResult {
   reviewUsdMicro?: number;
   /** The learned review ratio (1 without review samples). */
   reviewRatio?: number;
+  /** w8-start-money (W8c-left-1): the brief's GitHub sections' part of `usdMicro`; 0 without. */
+  githubUsdMicro?: number;
 }
 
 /** What the planner consumes; the orchestrator wires it into StaticPlanner and cutPlanToBudget. */
@@ -456,7 +500,8 @@ function isoMinus(iso: string, ms: number): string {
 export type SampleRunInput = Pick<
   RunRow,
   "specialist" | "model" | "outcome" | "cost_usd_micro" | "duration_ms" | "updated_at"
->;
+> &
+  Partial<Pick<RunRow, "artifacts">>;
 
 /**
  * What a task's Run rows say about it as a sample. Both feeds build it with `tallyRun` and ask
@@ -465,6 +510,11 @@ export type SampleRunInput = Pick<
 export interface RunTally {
   /** The work runs' cost (the critic's reviews left out). */
   cost: number;
+  /**
+   * w8-start-money (W8c-left-1): the price of the GitHub sections the work runs' briefs carried
+   * (`GITHUB_BRIEF_ARTIFACT_KEY`), taken out of the work's cost as a sample.
+   */
+  github: number;
   /**
    * The critic's reviews' cost (d1116-budget-all: in the task's figure and its budget; kept apart
    * here because the estimate has a review part of its own).
@@ -495,6 +545,7 @@ export interface RunTally {
 export function emptyRunTally(): RunTally {
   return {
     cost: 0,
+    github: 0,
     reviews: 0,
     reviewRuns: 0,
     reviewFast: false,
@@ -530,6 +581,7 @@ export function tallyRun(acc: RunTally, r: SampleRunInput): RunTally {
   if (r.outcome === KILLED_RUN_OUTCOME) acc.killed = true;
   if (r.outcome === "completed") acc.completed += 1;
   acc.cost += r.cost_usd_micro;
+  acc.github += githubSectionsUsdMicro(githubTokensOfRun(r));
   acc.wall += r.duration_ms ?? 0;
   acc.finished += 1;
   if (r.updated_at > acc.endedAt) acc.endedAt = r.updated_at;
@@ -562,7 +614,9 @@ export function reviewSampleOf(t: RunTally): number | undefined {
  * reviews, or, without ledger rows (a subscription's runs), its work runs' cost.
  */
 export function workCostOf(t: RunTally, bookedUsdMicro: number | undefined): number {
-  return bookedUsdMicro === undefined ? t.cost : Math.max(0, bookedUsdMicro - t.reviews);
+  const work = bookedUsdMicro === undefined ? t.cost : Math.max(0, bookedUsdMicro - t.reviews);
+  // W8c-left-1: the GitHub sections the briefs carried are priced on their own in the estimate.
+  return Math.max(0, work - (t.github ?? 0));
 }
 
 /** A sample's place in its key's replay: its time, then its task id (d1116-budget-all, BA-7). */
@@ -883,8 +937,11 @@ export class EstimateModel implements EstimatePort {
     const work = Math.max(1, Math.round(baseCost * r.cost));
     const reviewBase = this.reviewStartOf(task, specialist);
     const review = reviewBase > 0 ? Math.max(1, Math.round(reviewBase * r.review)) : 0;
+    // W8c-left-1: the brief's GitHub sections, as input tokens of the task, unscaled by the
+    // learned ratio (a sample's fold takes them out of what the work cost).
+    const github = githubSectionsUsdMicro(task.githubTokens);
     return {
-      usdMicro: work + review,
+      usdMicro: work + review + github,
       wallMs: Math.max(1, Math.round(baseWall * r.wall)),
       confidence: round4(r.confidence),
       basis,
@@ -895,6 +952,7 @@ export class EstimateModel implements EstimatePort {
       wallRatio: r.wall,
       reviewUsdMicro: review,
       reviewRatio: r.review,
+      githubUsdMicro: github,
     };
   }
 
@@ -1162,6 +1220,8 @@ export function planEstimateUsdMicro(
   port: EstimatePort,
   task: TaskRow,
   kept?: KeptWork | null,
+  /** W8c-left-1: the tokens of the brief's GitHub sections the task would be given now. */
+  githubTokens?: number,
 ): number {
   return withinTaskBudget(
     estimateLeftUsdMicro(
@@ -1172,6 +1232,7 @@ export function planEstimateUsdMicro(
         budget_usd_micro: task.budget_usd_micro,
         outcome: task.outcome,
         acceptance_criteria: task.acceptance_criteria,
+        ...(githubTokens ? { githubTokens } : {}),
       }).usdMicro,
       kept,
     ).usdMicro,
@@ -1244,6 +1305,20 @@ export function estimateLeftUsdMicro(
 
 /** The share of its estimate a task whose kept work passed the estimate is planned at (D4). */
 export const ESTIMATE_PASSED_SHARE = 0.2;
+
+/**
+ * w8-start-money (W8b-left-2, L4-money-105): the one price of a pass that only reviews a kept
+ * result (`reviewWaitsFor`): the task's review part (its review tier's figure times its size and
+ * the learned review ratio, `EstimateResult.reviewUsdMicro`) within what is left of its budget.
+ * Null when the port gives no review part: then the task is priced as before.
+ */
+export function reviewOnlyPriceUsdMicro(
+  reviewUsdMicro: number | undefined,
+  task: Pick<TaskRow, "budget_usd_micro" | "actual_cost_usd_micro">,
+): number | null {
+  if (!(reviewUsdMicro && reviewUsdMicro > 0)) return null;
+  return withinTaskBudget(reviewUsdMicro, task);
+}
 
 /**
  * An estimate no larger than what is left of the task's own budget (U-042: the budget caps its

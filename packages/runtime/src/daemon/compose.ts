@@ -108,7 +108,7 @@ import { clearKillRequest, KillFileWatcher, writeKillRequest } from "../enforcem
 import { KillSwitch } from "../enforcement/killswitch.ts";
 import type { CapDecision, CapScope, CapsBilling, CapsPort } from "../enforcement/ports.ts";
 import { TokenIssuer } from "../enforcement/token.ts";
-import { EstimateModel } from "../estimates/model.ts";
+import { EstimateModel, githubSectionsTokens } from "../estimates/model.ts";
 import { HumanRequestExtensionApprovals } from "../extensions/approvals.ts";
 import { catalogUrlFromEnv, ExtensionCatalog, loadBuiltinCatalog } from "../extensions/catalog.ts";
 import { ExtensionGate, GatedEnforcementHooks } from "../extensions/gate.ts";
@@ -154,6 +154,7 @@ import {
 import { MERGE_PR_TOOL, ReviewedPrMerge } from "../loop/merge.ts";
 import { RepoCreator, RepoProposals } from "../loop/repo-create.ts";
 import { StatusBoard } from "../loop/status-board.ts";
+import { briefGitHubSections } from "../loop/status-read.ts";
 import { TaskTakeOut } from "../loop/take-out.ts";
 import { evidenceRootOf, keepOnlyThisTry, type TryItPort } from "../loop/try-it.ts";
 import { LoopEvalRunner } from "../models/eval-runner.ts";
@@ -448,7 +449,7 @@ import {
   LEGACY_DEFAULT_AGENT_NAME,
   NEUTRAL_AGENT_NAME,
 } from "./agent-name.ts";
-import type { RunningView, SpeakStartedView } from "./api-types.ts";
+import type { RunningView, SpeakStartedView, StartCheckView } from "./api-types.ts";
 import { conversationSessionId } from "./conversation-session.ts";
 import { createProjectRecord, scaffoldProjectDocs } from "./create-project.ts";
 import { GitHubFeed } from "./github-feed.ts";
@@ -477,7 +478,8 @@ import {
 } from "./run-indicator.ts";
 import { type ComposedSandbox, composeSandbox } from "./sandbox-wiring.ts";
 import { ShellPresence } from "./shells.ts";
-import { busyHere, heldFacts, startBlocked as startBlockedReason } from "./start-blocked.ts";
+import { busyHere, startBlocked as startBlockedReason } from "./start-blocked.ts";
+import { createStartGate, type StartGate } from "./start-gate.ts";
 import { credentialWaitRow, monthStopOf } from "./task-display.ts";
 import { fileTools } from "./tools.ts";
 import { requestContexts, requestViews } from "./views.ts";
@@ -921,6 +923,16 @@ export interface RuntimeApp {
    * runner does, with the cap a start without a budget gets (the project's session cap).
    */
   startCheck(projectId: string, budgetUsdMicro?: number): Promise<StartCheck>;
+  /**
+   * w8-start-money (L4i-left-1, ADR 0118 amended 2026-11-30): the one start check every start
+   * passes (`start-gate.ts`): POST /sessions, chat, the phone, Approve and start, Continue.
+   */
+  readonly startGate: StartGate;
+  /**
+   * w8-start-money (W8c-left-1): the tokens of the brief's GitHub sections a task of the project
+   * would be given now (the plan card prices them as the Start dialog and the runner do).
+   */
+  githubBriefTokens(projectId: string): number;
   /**
    * PM intake (spec A.2, ADR 0055): the brief as one proposal in the inbox (plan, doc set,
    * first-session plan), applied on the approving answer by `syncApprovals`.
@@ -3240,12 +3252,32 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
               .map((d) => ({ name: d.name, tools: [...(d.allowed_tools ?? [])] })),
         }
       : null;
+  /**
+   * w8-start-money (W8c-left-1): the tokens of the brief's GitHub sections a task of the project
+   * would be given now: `briefGitHubSections` over the project's last good status read, as the
+   * runner's `githubBriefFor` builds them. One figure for the plan card, the Start dialog and the
+   * runner's price; 0 without a status board or a read.
+   */
+  const githubTokensNow = (projectId: string): number => {
+    if (!statusBoardWired) return 0;
+    const read = statusBoard.read(projectId).lastRead;
+    if (!read) return 0;
+    const text = briefGitHubSections(
+      statusBoard.mergedSince(projectId, read),
+      read.announced,
+      clock.now(),
+    ).join("\n");
+    return githubSectionsTokens(text);
+  };
   const runnerDeps: Omit<SessionRunnerDeps, "planner"> = {
     store,
     clock,
     tokens,
     kill,
     executor,
+    // w8-start-money (W8b-left-44): a review under the project's budget or the month's cap is
+    // sized to what is left of it (the hooks' own reading, as the executor caps a run).
+    outerRemainder: (scope, ceiling) => hooks.outerRemainder(scope, ceiling),
     live: liveSessions,
     // d1109-selftasks-run (ADR 0119): the agent keeps its task list right between tasks: one
     // planning call routed as the intake's (purpose interactive), changes through the command
@@ -3364,7 +3396,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   };
   const runner = new SessionRunner({
     ...runnerDeps,
-    planner: new StaticPlanner(500_000, estimates),
+    planner: new StaticPlanner(500_000, estimates, (projectId) => githubTokensNow(projectId)),
   });
 
   // PM intake (spec A.2, ADR 0055): one planning-rung call through the loop driver and the
@@ -3441,9 +3473,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       : {}),
     // "Approve and start" (design §3.3): the approved plan starts through the scheduler, only
     // while the services run (a one-shot writes the plan and starts nothing).
-    ...(opts.startServices !== false
-      ? { start: (req: StartRequest) => scheduler.requestStart(req) }
-      : {}),
+    ...(opts.startServices !== false ? { start: (req: StartRequest) => personStart(req) } : {}),
     // The draft ended (filed or failed): the screens re-read the project's status sentence.
     onDrafted: (projectId) => events.emit("project", { id: projectId }),
   });
@@ -4120,6 +4150,81 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
    * credential's wake, a budget's resume, a handover job), so a removed project starts nothing
    * from any of them: the start is refused in one sentence before any session row or spend.
    */
+  /** w8-start-money: the one start check, built once its ports exist (below). */
+  let startGate: StartGate | null = null;
+  const startGateNow = (): StartGate => {
+    if (!startGate) throw new ForerunnerError("internal", "the start check is not ready yet");
+    return startGate;
+  };
+  /**
+   * The composed start check, the Start dialog's figures (`RuntimeApp.startCheck`): the cap is
+   * the one `runSession` gives a start without a budget; the pricing is the composed planner's.
+   */
+  const startCheckNow = async (projectId: string, budgetUsdMicro?: number) => {
+    const project = await store.project.mustGet(projectId);
+    const cap =
+      budgetUsdMicro ??
+      sessionCapFromSettings(project.settings, clock.now(), DEFAULT_SESSION_CAP_USD_MICRO).usdMicro;
+    return startCheck(
+      {
+        store,
+        estimates,
+        defaultEstimateUsdMicro: 500_000,
+        sandbox: sandbox.gate,
+        // C4b-left-5: one critic call's worst case, as the runner keeps room for it.
+        reviewCallUsdMicro: (task, specialist) => critic.reviewCallUsdMicro(task, specialist),
+        // W8c-left-1: the brief's GitHub sections, as the runner prices them.
+        githubTokens: (id) => githubTokensNow(id),
+      },
+      project.id,
+      cap,
+    );
+  };
+  /**
+   * w8-start-money (L4i-left-1): a person's own start from a card or the plan (Approve and
+   * start, Continue on a budget card, the phone) passes the one start check first; a refusal
+   * throws its sentence (marked `startRefused`, so the card's Done line says it).
+   */
+  const personStart = async (req: StartRequest, opts: { evenStopped?: boolean } = {}) => {
+    if (req.projectId) {
+      // A card's start names no budget when it runs with the project's session budget, as the
+      // Start dialog's default does: it is measured at that budget, as the dialog measures it.
+      const project = await store.project.get(req.projectId).catch(() => undefined);
+      const budget =
+        req.budgetUsdMicro ??
+        (project
+          ? sessionCapFromSettings(project.settings, clock.now(), DEFAULT_SESSION_CAP_USD_MICRO)
+              .usdMicro
+          : undefined);
+      const why = await startGateNow().refusalOf(
+        {
+          agentId: req.agentId,
+          projectId: req.projectId,
+          ...(budget ? { budgetUsdMicro: budget } : {}),
+          ...(req.continues ? { continues: req.continues } : {}),
+        },
+        opts,
+      );
+      if (why)
+        throw new ForerunnerError("validation", why, {
+          details: { startRefused: true, projectId: req.projectId },
+        });
+    }
+    return scheduler.requestStart(req);
+  };
+  /**
+   * w8-start-money: a start nobody pressed at this moment (prepared work, the hands-off sweep, a
+   * kept start firing, the resume after a credential came back, the plan-approval and late-answer
+   * syncs) asks the scheduler only when the money refusals let it (one log line otherwise).
+   */
+  const quietStart = async (req: StartRequest, caller: string) => {
+    const why = await startGateNow().moneyRefusal(req, caller);
+    if (why)
+      throw new ForerunnerError("validation", why, {
+        details: { cause: "start_money_refused", projectId: req.projectId ?? null },
+      });
+    return scheduler.requestStart(req);
+  };
   const refuseRemovedProject = async (projectId: string | undefined | null) => {
     if (!projectId) return;
     const project = await store.project.get(projectId);
@@ -4139,6 +4244,16 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     if (isCalibrationRequest(req)) return runCalibration();
     await refuseRemovedProject(req.projectId);
     if (isHandoverRequest(req)) return handoverJob.run(req.projectId as string);
+    // w8-start-money (L4i-left-1): a start nobody pressed (a schedule, the hands-off setting, a
+    // continuation, a late answer) never runs a session above what is left of the month's cap;
+    // the person's own starts passed the one start check where they pressed them.
+    if (req.by !== "person") {
+      const why = await startGateNow().moneyRefusal(req, `start ${req.trigger}`);
+      if (why)
+        throw new ForerunnerError("validation", why, {
+          details: { cause: "start_money_refused", projectId: req.projectId ?? null },
+        });
+    }
     // S-10: a kept continuation or person start that starts now leaves the wait, so it is made
     // once; a start that then fails puts it back (the wake's `keep`).
     if (req.projectId && req.trigger === "budget_reset" && req.by)
@@ -4313,7 +4428,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     live: liveSessions,
     start: async (req) => {
       await quietHours.refresh();
-      return scheduler.requestStart(req);
+      // w8-start-money: a hands-off start passes the money refusals (silently) first.
+      return quietStart(req, "prepared work");
     },
     frozen: (agentId) => kill.isFrozen({ agentId }),
     startedFor: (agentId, projectId) => scheduler.activeStart(agentId)?.req.projectId === projectId,
@@ -4329,11 +4445,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   ): Promise<string | null> => {
     const project = await store.project.get(projectId).catch(() => undefined);
     if (!project) return null;
-    const check = await startCheck(
-      { store, estimates, defaultEstimateUsdMicro: 500_000, sandbox: sandbox.gate },
-      project.id,
-      sessionCapFromSettings(project.settings, clock.now(), DEFAULT_SESSION_CAP_USD_MICRO).usdMicro,
-    );
+    const check = await startCheckNow(project.id);
     if (!(check.runnable.length > 0 || check.oversized)) return null;
     const wait = await credentialWaits.now(projectId).catch(() => null);
     // A refused credential's wait links where a new one is saved; a resting one keeps its Start
@@ -4436,13 +4548,20 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         await dropStartPending(store, p.id);
         continue;
       }
-      const entry = await scheduler.requestStart({
+      const req: StartRequest = {
         agentId: agent.id,
         projectId: p.id,
         trigger: "message",
         by: "hands_off",
         reason: "work you made ready can run (kept while it could not start)",
-      });
+      };
+      // w8-start-money: above the month's cap the kept start is dropped (one log line); the
+      // work waits for the person's next Start.
+      if (await startGateNow().moneyRefusal(req, "start by itself")) {
+        await dropStartPending(store, p.id);
+        continue;
+      }
+      const entry = await scheduler.requestStart(req);
       if (entry.result === "started") await dropStartPending(store, p.id);
     }
   };
@@ -5129,6 +5248,23 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
           await keep();
           continue;
         }
+        // w8-start-money (L4i-left-1): a kept start firing nobody pressed now: a removed project
+        // or a budget above what is left of the month's cap starts nothing (one log line); the
+        // kept start is left out and the work waits for the person's next Start.
+        if (
+          await startGateNow().moneyRefusal(
+            {
+              agentId: entry.agentId,
+              projectId,
+              ...(kept.budgetUsdMicro ? { budgetUsdMicro: kept.budgetUsdMicro } : {}),
+            },
+            kept.by === "continuation" ? "continuation" : "kept start",
+          )
+        ) {
+          await dropKeptStart(store, projectId).catch(() => undefined);
+          events.emit("project", { id: projectId });
+          continue;
+        }
         const start = await scheduler.requestStart({
           agentId: entry.agentId,
           projectId,
@@ -5301,6 +5437,32 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       };
     },
   };
+  /**
+   * w8-start-money (L4i-left-1, D-W8-21; ADR 0118 amended 2026-11-30): the one start check every
+   * start passes (`start-gate.ts`). The starts the person pressed (POST /sessions, chat's
+   * session.start, the phone, Approve and start, Continue on a budget card) are refused in the
+   * same sentence; the starts nobody pressed run its money refusals silently.
+   */
+  startGate = createStartGate({
+    store,
+    clock,
+    humanId: human.id,
+    agentId: agent.id,
+    chfPerUsd,
+    wakeLimitWaits,
+    startCheck: (projectId, budgetUsdMicro) => startCheckNow(projectId, budgetUsdMicro),
+    sessionCapOf: (project) =>
+      sessionCapFromSettings(project.settings, clock.now(), DEFAULT_SESSION_CAP_USD_MICRO).usdMicro,
+    refusedCredential: (projectId, o) => refusedStart(projectId, o),
+    continuations,
+    wakeCredentialWaits: () => credentialWaits.wake(),
+    frozen: () => kill.isFrozen({ agentId: agent.id }),
+    hasModel: () => !!provider,
+    activeStart: (agentId) => scheduler.activeStart(agentId),
+    intakeStatus: (projectId) => intake.status(projectId),
+    credentialWaitNow: (projectId) => credentialWaits.now(projectId),
+    log: logger,
+  });
   scheduleModelWatch(scheduler, { timezone: human.timezone });
   // A model watch report the human put off ("remind me") is asked again when due (U-035).
   scheduleModelWatchReminders(scheduler, { timezone: human.timezone });
@@ -5431,69 +5593,47 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         return wokenLine(count, mine.length === 1 ? mine[0]?.result : null);
       },
       // session.start refuses in words what the Start dialog refuses (design §3.6, §3.9).
-      startBlocked: async (projectId, budgetUsdMicro) => {
-        // L4-money-204: a raised limit's paused tasks are ready before the check reads them.
-        await wakeLimitWaits();
-        const project = await store.project.mustGet(projectId);
-        // W15B-02: the chat says at once that a removed project starts nothing (the start
-        // itself is refused in `startSession`, whatever asks for it).
-        const removed = removedProjectRefusal(project);
-        if (removed) return removed;
-        const check = await startCheck(
-          { store, estimates, defaultEstimateUsdMicro: 500_000, sandbox: sandbox.gate },
-          project.id,
-          budgetUsdMicro,
-        );
-        // The plan from the brief, while no task is written yet (the dialog names it too).
-        const planNow =
-          check.ready === 0 ? await intake.status(project.id).catch(() => null) : null;
-        const plan = planNow?.state;
-        // L4g-left-1: what holds the tasks that wait on the person, as the Start dialog reads it
-        // (before, chat's start had no such fact and said "Nothing can run: no task is ready.").
-        const held =
-          check.ready === 0 || check.waiting.length > 0
-            ? await heldFacts(store, project.id).catch(() => null)
-            : null;
-        const blocked = startBlockedReason(check, {
-          stopped: kill.isFrozen({ agentId: agent.id }),
-          hasModel: !!provider,
-          busy: busyHere(scheduler.activeStart(agent.id), project.id),
-          projectId: project.id,
-          chfPerUsd: chfPerUsd(),
-          plan: plan === "pending" || plan === "drafting" || plan === "waiting" ? plan : null,
-          planWait: planNow?.wait ?? null,
-          needsYou: check.ready === 0 ? (held?.needsYou ?? null) : null,
-          held: held?.held ?? null,
-          // l4-cred-engine L4-creds-8: a refused credential refuses chat's start as it refuses
-          // the dialog's (its sentence, no read-back); before, chat read the start back and
-          // "started" it while Start was off. A resting credential keeps the dialog's Start
-          // ("Start at 15:40") or its session goes on by itself (`startWaits`), so it is not a
-          // refusal here: only a refused one is (its wait carries the link that replaces it).
-          // fixup-l4-cred-engine: also while the person's session is kept to go on (`kept`),
-          // the usual case: the Start they pressed met the refusal. Before, chat then said 'Your
-          // session of 10:00 goes on by itself once its Claude credential is back.' while the
-          // dialog said 'Nothing can run until you save a new API key in Settings.'.
-          credentialWait:
-            check.runnable.length > 0 || check.oversized
-              ? await credentialWaits
-                  .now(project.id)
-                  .then((w) => (w?.save && !w.startable ? w : null))
-                  .catch(() => null)
-              : null,
-        });
-        if (!blocked) return null;
+      // w8-start-money (L4i-left-1): through the one start check, in POST /sessions' order (the
+      // removed project, the refused credential, one wait per project, the month's cap, nothing
+      // to run); then Stop all and a missing Claude connection, the dialog's own buttons.
+      // fixup-w8-start-money: `evenStopped` for the phone's plan start, which lifts Stop all once
+      // it passes (`CommandLoop.compose`'s `startLiftsStop`): every refusal but Stop all stands.
+      startBlocked: async (projectId, budgetUsdMicro, opts) => {
+        const evenStopped = opts?.evenStopped === true ? { evenStopped: true } : {};
         // The dialog's button, said in words for the chat.
-        const next =
-          blocked.kind === "stopped"
+        const nextOf = (b: StartCheckView["blocked"] | undefined) =>
+          b?.kind === "stopped"
             ? ' Say "resume" to allow sessions again.'
-            : blocked.kind === "no_model"
+            : b?.kind === "no_model"
               ? " Connect Claude in Settings."
-              : blocked.action?.label === "Open it"
+              : b?.action?.label === "Open it"
                 ? " Answer it in the Inbox."
-                : blocked.action?.label === "Review the plan"
+                : b?.action?.label === "Review the plan"
                   ? " Review it in the Inbox."
                   : "";
-        return `${blocked.sentence}${next}`;
+        let passed: Awaited<ReturnType<StartGate["check"]>>;
+        try {
+          passed = await startGateNow().check(
+            { agentId: agent.id, projectId, budgetUsdMicro },
+            evenStopped,
+          );
+        } catch (e) {
+          if (
+            e instanceof ForerunnerError &&
+            (e.code === "validation" || e.code === "claim_conflict")
+          )
+            return `${e.message}${nextOf((e.details as { blocked?: StartCheckView["blocked"] }).blocked)}`;
+          throw e;
+        }
+        if (!passed.check) return null;
+        // l4-cred-engine L4-creds-8: only a refused credential refuses chat's start (the gate
+        // said it); a resting one keeps the dialog's Start ("Start at 15:40").
+        const blocked = await startGateNow().blocked(passed.check, projectId, agent.id, {
+          credentialWait: "refused",
+          ...evenStopped,
+        });
+        if (!blocked) return null;
+        return `${blocked.sentence}${nextOf(blocked)}`;
       },
       // d1109-starts-engine (S-9, S-10): a command that made a task ready prepares it and says
       // what happens next; chat's read-back previews it; a start while the person's session
@@ -5783,7 +5923,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     const resumeStart =
       opts.startServices !== false
         ? {
-            start: (req: StartRequest) => scheduler.requestStart(req),
+            // w8-start-money: Continue on a budget card passes the one start check.
+            start: (req: StartRequest) => personStart(req),
             prepare: (req: PrepareRequest) => prepareWorkPort(req),
           }
         : {};
@@ -5851,6 +5992,24 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
             const kept =
               (await keptContinuationOf(store, projectId)) ?? (await keptStartOf(store, projectId));
             if (!kept) continue;
+            // w8-start-money: the resume after a credential came back passes the money refusals.
+            // fixup-w8-start-money: a refused one is left out, as a kept start firing at its
+            // reset is (the card's line then says the waiting work runs at the next Start, which
+            // holds: nothing goes on by itself at the reset either).
+            if (
+              await startGateNow().moneyRefusal(
+                {
+                  agentId: kept.entry.agentId,
+                  projectId,
+                  ...(kept.kept.budgetUsdMicro ? { budgetUsdMicro: kept.kept.budgetUsdMicro } : {}),
+                },
+                "credential back",
+              )
+            ) {
+              await dropKeptStart(store, projectId).catch(() => undefined);
+              events.emit("project", { id: projectId });
+              continue;
+            }
             const start = await scheduler.requestStart({
               agentId: kept.entry.agentId,
               projectId,
@@ -5942,7 +6101,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
               clock,
               humanId: human.id,
               agentId: agent.id,
-              start: (req) => scheduler.requestStart(req),
+              // w8-start-money: the plan-approval sync passes the money refusals first.
+              start: (req) => quietStart(req, "plan approval"),
             })
           : { started: 0, rejected: 0, skipped: 0 },
       // A hooks approval answered after its session ended (ADR 0088): the task goes back to
@@ -6425,7 +6585,25 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // Start dialog's and POST /sessions' are (the row fails with that sentence).
       // fixup-l4-starts-carried: asked before the phone's Start lifts Stop all, so a refused
       // start lifts nothing (before, Stop all was lifted and then nothing started).
-      startRefused: (projectId) => refusedStart(projectId, { evenStopped: true }),
+      // w8-start-money (L4i-left-1): the one start check, as POST /sessions asks it (the month's
+      // cap, nothing to run, one wait per project, the refused credential), with its sentence.
+      startRefused: (projectId, o) =>
+        startGateNow().refusalOf(
+          {
+            agentId: agent.id,
+            projectId,
+            ...(o?.budgetUsdMicro ? { budgetUsdMicro: o.budgetUsdMicro } : {}),
+          },
+          { evenStopped: true },
+        ),
+      keepStart: async (projectId, o) => {
+        const passed = await startGateNow().check({
+          agentId: agent.id,
+          projectId,
+          ...(o?.budgetUsdMicro ? { budgetUsdMicro: o.budgetUsdMicro } : {}),
+        });
+        return startGateNow().keep(passed);
+      },
       commands,
       // U-047: the phone's chat runs commands without a model too, as the desktop's does.
       chat: (req) => conversation.chat(req),
@@ -6786,25 +6964,11 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     runner,
     // The cap is the one `runSession` gives a start without a budget; the pricing is the
     // composed planner's (`StaticPlanner(500_000, estimates)`).
-    startCheck: async (projectId, budgetUsdMicro) => {
-      const project = await store.project.mustGet(projectId);
-      const cap =
-        budgetUsdMicro ??
-        sessionCapFromSettings(project.settings, clock.now(), DEFAULT_SESSION_CAP_USD_MICRO)
-          .usdMicro;
-      return startCheck(
-        {
-          store,
-          estimates,
-          defaultEstimateUsdMicro: 500_000,
-          sandbox: sandbox.gate,
-          // C4b-left-5: one critic call's worst case, as the runner keeps room for it.
-          reviewCallUsdMicro: (task, specialist) => critic.reviewCallUsdMicro(task, specialist),
-        },
-        project.id,
-        cap,
-      );
+    startCheck: (projectId, budgetUsdMicro) => startCheckNow(projectId, budgetUsdMicro),
+    get startGate() {
+      return startGateNow();
     },
+    githubBriefTokens: (projectId) => githubTokensNow(projectId),
     scheduler,
     quietHours,
     continuations,

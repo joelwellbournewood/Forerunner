@@ -1,6 +1,6 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
-import { formatChf, monthWindow, usdToChfMicro } from "@forerunner/billing";
+import { formatChf, usdToChfMicro } from "@forerunner/billing";
 import { email as agentEmail, cloudflare, desktop, web } from "@forerunner/capabilities";
 import { removedProjectRefusal } from "@forerunner/commands";
 import {
@@ -219,12 +219,8 @@ import {
 } from "./session-list.ts";
 import { settingsView } from "./settings-view.ts";
 import { CLIENT_HEADER, isShellStream, isSpeechPlayerStream } from "./shells.ts";
-import {
-  busyHere,
-  heldFacts,
-  runsWork,
-  startBlocked as startBlockedReason,
-} from "./start-blocked.ts";
+import { heldFacts, runsWork } from "./start-blocked.ts";
+import { START_REFUSED } from "./start-gate.ts";
 import { retryTakeOverDocs } from "./take-over-retry.ts";
 import {
   ACTION_FROM,
@@ -311,13 +307,6 @@ function closedProjectAnswer(project: ProjectRow) {
       projectId: project.id,
     },
   };
-}
-
-/** The session a session goes on with (S-10, `plan.startedBy.continues`), or null. */
-function continuesOf(s: Pick<SessionRow, "plan">): string | null {
-  const continues = (s.plan as { startedBy?: { continues?: unknown } } | null)?.startedBy
-    ?.continues;
-  return typeof continues === "string" ? continues : null;
 }
 
 /** The schema sync gate as `/health` reports it (spec M); the refusal counter stays internal. */
@@ -1729,26 +1718,15 @@ export function createDaemonApp(
 
   // What a session started now would plan (U-040): the Start dialog names the tasks that would
   // run, those left out for budget and those waiting on another task.
-  /** What is left of the human's monthly cap this calendar month (UTC, as the caps count it). */
-  const monthLeftUsdMicro = async (): Promise<number | null> => {
-    const human = await rt.store.human.get(rt.human.id);
-    const cap = human?.monthly_cap_usd_micro ?? 0;
-    if (!(cap > 0)) return null;
-    const spent = (
-      await rt.store.costLedger.sum({ humanId: rt.human.id, ...monthWindow(rt.clock.now()) })
-    ).usd_micro;
-    return Math.max(0, cap - spent);
-  };
+  /** What is left of the month's cap (the one start check reads it, `start-gate.ts`). */
+  const monthLeftUsdMicro = () => rt.startGate.monthLeftUsdMicro();
   /** A session budget above what is left this month is refused in words (design §3.6). */
   const refuseOverMonth = async (budgetUsdMicro: number | undefined) => {
-    if (budgetUsdMicro === undefined) return;
-    const left = await monthLeftUsdMicro();
-    if (left !== null && budgetUsdMicro > left)
-      throw new ForerunnerError(
-        "validation",
-        `That is more than what is left of your monthly cap (${formatChf(usdToChfMicro(left, chf()))}). Give the session less, or raise the cap in Settings.`,
-        { details: { cause: "budget_over_month", leftUsdMicro: left } },
-      );
+    const why = await rt.startGate.monthRefusal(budgetUsdMicro);
+    if (why)
+      throw new ForerunnerError("validation", why, {
+        details: { cause: "budget_over_month", leftUsdMicro: (await monthLeftUsdMicro()) ?? 0 },
+      });
   };
   /**
    * d1109-cred-screens (CS-3): which Claude does the work, as the Start dialog says it, and the
@@ -1815,41 +1793,13 @@ export function createDaemonApp(
       /** fixup-l4-starts-carried: `heldFacts` already read for this check (read once). */
       held?: Awaited<ReturnType<typeof heldFacts>> | null;
     } = {},
-  ): Promise<StartCheckView["blocked"]> => {
-    // No task yet because the plan from the brief waits for approval (or is being drafted):
-    // the button is the plan card, not the Tasks tab (design §3.3, §3.6).
-    const intake = r.ready === 0 ? await rt.intake.status(projectId).catch(() => null) : null;
-    // C2-left-2, L4g-left-1: what holds the project's tasks that wait on the person (an open
-    // card, a limit only Settings changes, their own pause), read only when nothing would run.
-    const held =
-      opts.held !== undefined
-        ? opts.held
-        : r.ready === 0 || r.waiting.length > 0
-          ? await heldFacts(rt.store, projectId).catch(() => null)
-          : null;
-    return startBlockedReason(r, {
-      stopped: rt.kill.isFrozen({ agentId: rt.agent.id }),
-      hasModel: !!rt.provider,
-      busy: busyHere(rt.scheduler.activeStart(agentId), projectId),
-      projectId,
-      chfPerUsd: chf(),
-      plan:
-        intake?.state === "pending" || intake?.state === "drafting" || intake?.state === "waiting"
-          ? intake.state
-          : null,
-      planWait: intake?.wait ?? null,
-      // C2-left-2: with nothing ready, a task that waits on the person's open card (or, L4g-left-1,
-      // on a limit only Settings changes).
-      needsYou: r.ready === 0 ? (held?.needsYou ?? null) : null,
-      held: held?.held ?? null,
-      // R-startcred: only asked while tasks would run (the pick is read-only); a task larger
-      // than the work budget runs too (D4).
-      credentialWait:
-        opts.credentialWait && (r.runnable.length > 0 || r.oversized)
-          ? await (async () => rt.billing.waits.now(projectId))().catch(() => null)
-          : null,
+  ): Promise<StartCheckView["blocked"]> =>
+    // w8-start-money: one reading of the blocker for the dialog, POST /sessions, chat and the
+    // phone (`start-gate.ts`).
+    rt.startGate.blocked(r, projectId, agentId, {
+      ...(opts.credentialWait ? { credentialWait: true } : {}),
+      ...(opts.held !== undefined ? { held: opts.held } : {}),
     });
-  };
 
   app.get("/projects/:id/start-check", async (c) => {
     const budget = intQuery(c, "budgetUsdMicro", 0, Number.MAX_SAFE_INTEGER);
@@ -2071,44 +2021,22 @@ export function createDaemonApp(
    * credential, "Use API key" not offered) answers 400 with code `validation`, as a bad request
    * does; before, the generic mapping answered 409 "conflict" for a refusal that is no conflict.
    */
-  const START_REFUSED = "start_refused";
   app.post("/sessions", async (c) => {
     const body = await parse(c, StartSessionBody);
     // L4-money-204: a raised limit's paused tasks are ready before the start is checked.
     await rt.wakeLimitWaits();
-    // S-10: a session's Continue goes on with the ended session: the rest of its promise and of
-    // its budget (its cap less its booked spend), never more; refused when nothing is left.
-    if (body.continues) {
-      const earlier = await rt.store.session.mustGet(body.continues);
-      // l4-starts-sessions (the review of run L4g): a session that already went on with this one
-      // took its rest (its cap was that rest): its spend, or its whole cap while it works, is
-      // no longer left, so a second Continue of the same session (a Start dialog left open, the
-      // phone) never goes on with all of it again.
-      const taken = earlier.project_id
-        ? (await rt.store.session.forProject(earlier.project_id))
-            .filter((s) => s.id !== earlier.id && continuesOf(s) === earlier.id)
-            .reduce((n, s) => n + (s.ended_at ? s.spent_usd_micro : s.budget_cap_usd_micro), 0)
-        : 0;
-      const left = earlier.budget_cap_usd_micro - earlier.spent_usd_micro - taken;
-      if (left <= 0)
-        throw new ForerunnerError(
-          "validation",
-          "That session used its whole budget: start a new one to go on.",
-          { details: { cause: "nothing_left", sessionId: earlier.id } },
-        );
-      body.projectId ??= earlier.project_id ?? undefined;
-      body.budgetUsdMicro = left;
-    }
-    // W15B-02: a removed project (its creation undone) starts nothing: refused at once in one
-    // sentence, before the scheduler is asked, so no session row is made (`startSession`
-    // refuses any other start of it too), and before any yes for "Use API key" is written.
-    if (body.projectId) {
-      const project = await rt.store.project.get(body.projectId);
-      const removed = project ? removedProjectRefusal(project) : null;
-      if (removed)
-        throw new ForerunnerError("validation", removed, {
-          details: { cause: "project_removed", projectId: body.projectId },
-        });
+    // w8-start-money (L4i-left-1): the one start check's first steps (`start-gate.ts`): Continue
+    // goes on with the rest of the earlier session's budget (refused when none is left), and a
+    // removed project starts nothing, before any yes for "Use API key" is written.
+    {
+      const pre = await rt.startGate.prelude({
+        agentId: body.agentId,
+        projectId: body.projectId,
+        budgetUsdMicro: body.budgetUsdMicro,
+        continues: body.continues,
+      });
+      if (pre.projectId) body.projectId = pre.projectId;
+      if (pre.budgetUsdMicro !== undefined) body.budgetUsdMicro = pre.budgetUsdMicro;
     }
     // d1109-cred-screens (CS-3): the Start dialog's "Use API key" under "ask" or "wait" with the
     // first choice out: the person's yes for this stop (the ask card's grant, by "start"; an open
@@ -2170,68 +2098,35 @@ export function createDaemonApp(
         return c.json(view, 202);
       }
     }
-    // l4-cred-screens (L4a-left-1): a refused credential the work needs is said first, in the
-    // Start dialog's and chat's sentence ("Nothing can run until you save a new API key in
-    // Settings."), also while the person's session is kept to go on; before, a start from the
-    // API, the phone or the session page's Continue got the kept session's "goes on by itself
-    // once its Claude credential is back", which names no step. l4-starts-carried (L4d-left-2,
-    // the session lead's decision of 2026-11-23): also with no session kept; before, such a
-    // start ran a session that only met the refusal and ended to wait.
-    if (body.projectId && !yesForStop) {
-      const refused = await rt.refusedStart(body.projectId);
-      if (refused)
-        throw new ForerunnerError("validation", refused, {
-          details: { cause: "credential_refused", reason: START_REFUSED },
-        });
-    }
-    // S-10: one wait per project: while the person's session waits to go on (or a Start was kept
-    // for the reset), a Start keeps nothing new and starts nothing; it says when it goes on. The
-    // wake runs first, so a stop that has ended goes on now.
-    if (body.projectId) {
-      if (await rt.continuations.waiting(body.projectId)) await rt.billing.waits.wake();
-      const waits = await rt.continuations.waiting(body.projectId);
-      if (waits)
-        throw new ForerunnerError("claim_conflict", waits, {
-          details: { cause: "continuation_waits", projectId: body.projectId },
-        });
-    }
-    // A budget above what is left this month is refused in words (design §3.6); 0 and negative
-    // amounts never pass the body's schema.
-    await refuseOverMonth(body.budgetUsdMicro);
-    // Nothing a session could run (design §3.6, §4.8: nothing runnable means no session):
-    // refused with the Start dialog's sentence, as the chat's session.start is. The dialog
-    // disables Start then, but Continue where it stopped, the phone and the API did not ask
-    // (later #38). Stop all and a missing Claude key keep their own answers below.
-    if (body.projectId) {
-      const check = await rt.startCheck(body.projectId, body.budgetUsdMicro);
-      const blocked = await startBlocked(check, body.projectId, body.agentId);
-      if (blocked?.kind === "nothing_runnable")
-        throw new ForerunnerError("validation", blocked.sentence, {
-          details: { blocked, reason: START_REFUSED },
-        });
-      // S-10 (ADR 0118), "Start at 15:40": the Claude credential the work needs is out (its usage
-      // limit) and nothing is kept for the project, so the person's Start is kept for the reset:
-      // no session runs now (it would only meet the wait), and at the reset it starts once, by the
-      // person (quiet hours do not hold it: they chose that time), also after a restart. Not for
-      // "Use API key": the person chose the key now.
-      if (!yesForStop && runsWork(check) && !rt.kill.isFrozen({ agentId: rt.agent.id })) {
-        const kept = await rt.continuations.keepStart(body.projectId, body.agentId, {
-          ...(body.budgetUsdMicro ? { budgetUsdMicro: body.budgetUsdMicro } : {}),
-          ...(body.continues ? { continues: body.continues } : {}),
-          ...(body.note?.trim() ? { note: body.note.trim() } : {}),
-        });
-        if (kept) {
-          // d1109-cred-screens (CS-3): under "ask before API key", "Start at 15:40" is the
-          // person's Wait for this stop: `keepStart` records it before the wait is noted, so no
-          // ask card follows their own choice.
-          const view: StartSessionView = {
-            result: "kept",
-            startId: "",
-            session: null,
-            sentence: kept,
-          };
-          return c.json(view, 202);
-        }
+    // w8-start-money (L4i-left-1): the one start check's refusals, in this order: a refused
+    // credential the work needs (unless the person said yes to the other one), one wait per
+    // project, a budget above what is left of the month's cap, nothing a session could run. The
+    // phone, chat, Approve and start and Continue on a card ask the same (`start-gate.ts`).
+    const passed = await rt.startGate.refusals(
+      {
+        agentId: body.agentId,
+        projectId: body.projectId,
+        budgetUsdMicro: body.budgetUsdMicro,
+        continues: body.continues,
+      },
+      yesForStop ? { yesForOther: true } : {},
+    );
+    // S-10 (ADR 0118), "Start at 15:40": the Claude credential the work needs is out (its usage
+    // limit) and nothing is kept for the project, so the person's Start is kept for the reset.
+    // Not for "Use API key": the person chose the key now.
+    if (!yesForStop) {
+      const kept = await rt.startGate.keep(passed, body.note ? { note: body.note } : {});
+      if (kept) {
+        // d1109-cred-screens (CS-3): under "ask before API key", "Start at 15:40" is the
+        // person's Wait for this stop: `keepStart` records it before the wait is noted, so no
+        // ask card follows their own choice.
+        const view: StartSessionView = {
+          result: "kept",
+          startId: "",
+          session: null,
+          sentence: kept,
+        };
+        return c.json(view, 202);
       }
     }
     // l4-starts-sessions (L4-money-209): a start of this project already waits in line behind
@@ -2763,6 +2658,13 @@ export function createDaemonApp(
       const planProject = row.project_id
         ? await rt.store.project.get(row.project_id).catch(() => undefined)
         : undefined;
+      // w8-start-money (L4i-left-61): the project's work budget is read from one start check per
+      // plan card (before: two, each pricing every ready task, on every poll of the Inbox).
+      let workBudgetRead: Promise<number> | null = null;
+      const workBudgetOf = (projectId: string) => {
+        workBudgetRead ??= rt.startCheck(projectId).then((r) => r.workBudgetUsdMicro);
+        return workBudgetRead;
+      };
       const planTasks = await planTaskViews(row, {
         has: (name) => rt.specialists(name) !== undefined,
         forTask: (input) => chooseFor(input),
@@ -2781,12 +2683,19 @@ export function createDaemonApp(
           ? {
               estimate: {
                 project: planProject,
-                of: (t) => planEstimateUsdMicro(rt.estimates, t as TaskRow),
+                // W8c-left-1: with the brief's GitHub sections, as the Start dialog prices it.
+                of: (t) =>
+                  planEstimateUsdMicro(
+                    rt.estimates,
+                    t as TaskRow,
+                    null,
+                    rt.githubBriefTokens(planProject.id),
+                  ),
               },
               // D4 (d1109-oversize-start): the project's session work budget, as the Start
               // dialog's default: a task larger than it is noted under the task.
               workBudget: {
-                usdMicro: async () => (await rt.startCheck(planProject.id)).workBudgetUsdMicro,
+                usdMicro: () => workBudgetOf(planProject.id),
                 chfPerUsd: chf(),
               },
             }
@@ -2811,7 +2720,7 @@ export function createDaemonApp(
               later: [],
               overBudget: [],
               oversized: null,
-              workBudgetUsdMicro: (await rt.startCheck(planProject.id)).workBudgetUsdMicro,
+              workBudgetUsdMicro: await workBudgetOf(planProject.id),
             })
           : undefined;
         view.planCredentialLine = await planCredentialLine(

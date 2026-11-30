@@ -10904,3 +10904,118 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   record-014 to -017 stay flagged; new cases record-018, record-019 (the colon) and record-020
   (the full stop) are flagged, and the benign controls record-109 (status comment), web-041 and
   email-020 stay clean. Tests: `test/w8-carried-tail.test.ts` and `pnpm test:injection`.
+
+## w8-start-money (wave 8, sub-run W8e, 2026-11-30): one start check, one price
+
+- **The one start check** (L4i-left-1, D-W8-21; [ADR 0118](../decisions/0118-who-starts-a-session.md)
+  amendment of 2026-11-30): `daemon/start-gate.ts` (`createStartGate`, `RuntimeApp.startGate`)
+  holds the refusals every start the person pressed passes, in `POST /sessions`' order:
+  `prelude` (the limit wake, Continue's rest "That session used its whole budget: start a new
+  one to go on.", the removed project), `refusals` (the refused credential unless
+  `yesForOther`, one wait per project, a budget above what is left of the month's cap, nothing
+  to run through `blocked`, the Start dialog's blocker reading), `keep` ("Start at 15:40") and
+  `moneyRefusal` (the removed project and the month's cap, silent, for the starts nobody
+  pressed, measured at the start's budget or else the project's session budget; one log line
+  "a start nobody pressed did not start"). Callers: `POST /sessions` (`prelude`, its Use API key
+  branch, `refusals`, `keep`), chat's `CommandPorts.startBlocked` (`check`, then `blocked` for
+  Stop all and no model), the phone's `RemoteCommandWatcher.runStart` (`startRefused` asks
+  `refusalOf` with `evenStopped` before Stop all is lifted; `keepStart` keeps it for the reset),
+  `personStart` in `compose.ts` for Approve and start (`IntakeService`'s `start`) and Continue on
+  a budget card (`syncBudgetStops`' `start`): a refusal throws with `details.startRefused`, and
+  `startForPerson` (`session/resume-work.ts`) records `start: "refused"` with `start_refused` on
+  the card, which `request-words.ts` `startWords` says ("no session started. Nothing can run
+  until ..."; above the month's cap in one clause since the fix-up: "no session started, as it
+  needs more than what is left of your monthly cap (CHF 1.60)"). `quietStart` (prepared work, the plan-approval sync), the hands-off sweep, a kept
+  start firing at the reset (dropped with `dropKeptStart`) and the resume after a credential
+  came back ask `moneyRefusal`; `startSession` asks it for every start whose `by` is not
+  `person` (a schedule, a continuation, a late answer). `rt.startCheck` and `refusedStart` read
+  one composed check (`startCheckNow`, with the critic's review call). `personStart` measures a
+  card's start at the project's session budget when it names none; a `POST /sessions` or plain
+  phone start that names no budget is not refused for the month's cap (the model calls' cap
+  pauses its work, ADR 0112). Tests: `test/start-gate.test.ts` (the phone, POST /sessions and chat above the
+  month's cap, with nothing to run and while the session waits; the phone's kept start across
+  a restart; a kept start firing and a hands-off start above the cap; Continue on a budget card),
+  `apps/ui/test/real-daemon.test.ts` "w8-start-money, wave 8" (POST /sessions and the phone row;
+  Approve and start), `apps/ui/test/mobile-remote.test.tsx` (the phone row's refusal line).
+- **The phone's own Start lifts Stop all only once it passed** (fixup-w8-start-money, the
+  review's first finding): the Remote screen's Start sends a plan envelope with one
+  `session.start` step, which `RemoteCommandWatcher.runPlan` runs through the command registry.
+  It used to call `kill.resume()` before `compose`, so a start the one start check then refused
+  had already turned Stop all off. Now `runPlan` passes `CommandLoop.compose` a
+  `startLiftsStop` callback: the loop builds that call's context with ports where
+  `startBlocked` asks the check with `{ evenStopped: true }` (every refusal but Stop all
+  stands) and `keepStart`/`startSession` lift Stop all right before they act, which
+  `session.start` reaches only after all its refusals (`portsLiftingStop`). A card that waits
+  for a yes keeps those ports in its context. Tests: `test/start-gate.test.ts`
+  "fixup-w8-start-money, wave 8" (the plan envelope above the month's cap, with nothing to run
+  and while the session waits, each failing with `POST /sessions`' sentence while Stop all
+  stays on; a plan that passes lifts it and starts one session by the person) and
+  `test/kill-resume-restart.test.ts` (the plan's lift survives a restart).
+- **Each start nobody pressed has its case** (fixup-w8-start-money, the review's second
+  finding): `test/start-gate.test.ts` "fixup-w8-start-money, wave 8: the starts nobody pressed"
+  drives each through the person's routes with the month's cap below the start's budget and
+  reads the one log line ("a start nobody pressed did not start", `{ caller, projectId, why }`)
+  through a `Logger` sink: prepared work under "Start a session by itself" (Make ready on the
+  Tasks row: '"X" is ready. The session did not start; it runs at your next Start.'), the
+  sweep of a start kept through quiet hours after a restart (the kept start is dropped), the
+  resume after a credential came back (the ask card's Use API key) and the plan-approval sync,
+  the last also on a project removed since its plan was answered. The credential-back resume
+  now drops the kept session it refused (`dropKeptStart`), as a kept start firing at its reset
+  does: the card's line says "the waiting work runs at your next Start", which holds; before,
+  the kept session stayed and went on by itself at the reset.
+- **One price for a review that waits** (W8b-left-2, L4-money-105): a task whose kept result
+  waits for its review (`reviewWaitsFor`, `session/review-pending.ts`: its latest work run keeps
+  a review-pending entry of its current attempt) is priced at its review part within what is
+  left of its budget (`reviewOnlyPriceUsdMicro`, `estimates/model.ts`) by the runner's
+  `priceNow`, the plan item (`StaticPlanner.plan`'s `reviewWaits`) and the Start dialog's check
+  (`startCheck`'s `priced`); the plan line and the session review measure that figure. Before,
+  each priced the whole estimate less the kept work (CHF 0.06 for a CHF 0.02 review). Tests:
+  `test/task-budget-all.test.ts` "w8-start-money, wave 8" (the Start dialog, the plan line and
+  the session review after a restart; W8b-left-27's learned estimate re-taught mid-session: the
+  promise's figure is the session review's) and `apps/ui/test/real-daemon.test.ts`
+  "w8-start-money, wave 8" (GET /projects/:id/start-check). The fake daemon keeps no kept result
+  for a review, so it has no such task to price.
+- **A review under an outer limit is sized to it** (W8b-left-44): the check of the L4i reviewer's
+  card (a pause at the project's budget of CHF 0.06 whose figures showed room left) found that a
+  task without a budget of its own was reviewed with no budget of its own: the critic's first
+  call asked the hooks for its worst case (CHF 0.09) and the review waited on a card although
+  CHF 0.05 was left for a CHF 0.02 review whose smallest first call is CHF 0.04. Now
+  `SessionRunnerDeps.outerRemainder` (the hooks' `outerRemainder`, as the executor caps a run)
+  sizes the review to what is left of the project's budget or the month's cap, as under the
+  task's own budget (BA-3): below its smallest first call it is not started (no critic Run row,
+  one review-waits card, L4-money-303), else its calls fit the room. Test:
+  `test/task-budget-all.test.ts` "W8b-left-44"; `test/budget-pause.test.ts`'s project-budget
+  review case now finds no refused critic Run row.
+- **The brief's GitHub sections in the estimate** (W8c-left-1, the session lead's decision of
+  2026-11-24): `EstimateInput.githubTokens` (the tokens of `briefGitHubSections` over the
+  project's last good status read, `githubSectionsTokens`: about four characters a token) is
+  priced once per task at the work model's input price (`GITHUB_SECTION_USD_MICRO_PER_TOKEN`,
+  USD 3 per million), unscaled by the learned ratio (`EstimateResult.githubUsdMicro`). One
+  reading, `githubTokensNow` in `compose.ts` (`RuntimeApp.githubBriefTokens`), feeds the plan
+  card (`GET /inbox`'s `estimate.of`), the Start dialog (`startCheck`'s `githubTokens`) and the
+  runner (`StaticPlanner`'s third argument: `priceNow`, the plan items and the pause's estimate
+  left). Each work run whose brief carried the sections keeps their tokens on its Run row
+  (`GITHUB_BRIEF_ARTIFACT_KEY`, `keepGithubBrief` in `runner.ts`), and `tallyRun`/`workCostOf`
+  take their price out of the work's cost when a sample is folded (live and after a restart),
+  so a learned ratio does not count them twice. No migration: the Run row's artifacts hold it.
+  Tests: `test/estimates-github.test.ts` (the price, the fold, cold start and learned) and
+  `apps/ui/test/real-daemon.test.ts` "w8-start-money, wave 8" (ten merged and ten announced
+  lines on the last read: the plan card's figures grow by exactly the sections' price and the
+  Start dialog shows the same). The fake daemon has no status read, so its figures stay as
+  they are.
+- **Turning "Start a session by itself" on** (W8b-left-28's check, W8b-left-43): it starts no
+  session for the tasks that are ready already (`prepareWork` runs only on an action that makes
+  work ready; `test/start-by-itself.test.ts` "W8b-left-28": nothing at the yes, at the next
+  ticks or a day later; work made ready afterwards starts one session, which takes them too).
+  The yes says so (`startByItselfEffect`, packages/commands: "... Tasks ready now wait for your
+  Start, or for the session that new work starts"); w8-journey's `dependenciesNextLine` reads
+  this answer. The Settings row's description (`settings-view.ts`) is unchanged.
+- **A paused task is the blocker** (L4i-left-34): `heldFacts` (`daemon/start-blocked.ts`) makes
+  a paused task the blocker when no card or limit holds another, and `heldBlocker`
+  (`daemon/held-words.ts`) words it alone: 'Nothing can run: "Write the intro", which you
+  paused.' (or "which is paused") with Open Tasks and `holds: "paused"`, so the Start dialog
+  shows no "Give your agent work first". The fake daemon's `fakeHeld` follows it. Tests:
+  `apps/ui/test/real-daemon.test.ts` and `apps/ui/test/project.test.tsx` "w8-start-money, wave 8".
+- **GET /inbox reads one start check per plan card** (L4i-left-61): the plan card's work budget
+  comes from one `rt.startCheck` per card (`workBudgetOf`; before, two, each pricing every
+  ready task, on every poll). Test: `apps/ui/test/real-daemon.test.ts` "w8-start-money, wave 8".

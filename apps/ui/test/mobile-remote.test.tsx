@@ -219,3 +219,26 @@ describe("Remote control screen (scenario 9)", () => {
     await waitFor(() => expect(screen.getByTestId("m-sync")).not.toHaveTextContent(/queued/));
   });
 });
+
+describe("w8-start-money, wave 8: the phone's Start through the one start check (L4i-left-1)", () => {
+  it("a Start the PC refuses above the month's cap shows the Start dialog's sentence on the phone row; no session starts", async () => {
+    const said =
+      "That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.";
+    const h = await createMobileHarness({ fake: { pcRefusesStart: said } });
+    const user = userEvent.setup();
+    renderMobile("/remote", h);
+    await screen.findByRole("heading", { name: "Remote control" });
+    await user.click(screen.getByTestId("m-start-session"));
+    await user.click(screen.getByTestId("m-preview"));
+    await screen.findByTestId("m-card");
+    await user.click(screen.getByTestId("m-confirm"));
+    const result = await screen.findByTestId("m-result");
+    await waitFor(() => expect(result).toHaveAttribute("data-status", "failed"), { timeout: 4000 });
+    expect(screen.getByTestId("m-result-status")).toHaveTextContent("not done on your PC");
+    expect(screen.getByTestId("m-result-refused").textContent).toBe(said);
+    // fixup-w8-start-money: said once, in words; not again as the row's raw result.
+    expect(screen.queryByTestId("m-result-detail")).toBeNull();
+    expect(h.service.state.sessions).toHaveLength(0);
+    expect(screen.queryByTestId("m-undo")).toBeNull();
+  }, 20_000);
+});

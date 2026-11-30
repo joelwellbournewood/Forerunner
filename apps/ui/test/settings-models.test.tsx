@@ -249,7 +249,8 @@ describe("Settings: models per agent and specialist", () => {
     // that change nothing are not listed (design §6, validation rule 7).
     expect(await screen.findAllByTestId("setting-row")).toHaveLength(
       // polish-screens: and each project's budget (Atlas and Beacon), as the daemon lists it.
-      SETTINGS.filter((s) => commandForSetting(s) !== null).length + 7,
+      // w8-start-money (W8b-left-43): and each project's "When work is ready" (Atlas, Beacon).
+      SETTINGS.filter((s) => commandForSetting(s) !== null).length + 9,
     );
   });
 });

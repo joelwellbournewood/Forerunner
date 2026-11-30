@@ -275,6 +275,7 @@ import { serve } from "@hono/node-server";
 import { type Context, Hono } from "hono";
 import { cors } from "hono/cors";
 import { streamSSE } from "hono/streaming";
+import { startByItselfEffect } from "../../../packages/commands/src/commands/settings.ts";
 import type { HumanView } from "../src/api/client.ts";
 import type {
   ChangeCardView,
@@ -1272,6 +1273,7 @@ function fakeHeld(
 ): { needsYou: HeldTask | null; held: Record<string, HeldTask> } {
   const held: Record<string, HeldTask> = {};
   let needsYou: HeldTask | null = null;
+  let paused: HeldTask | null = null;
   for (const t of tasks) {
     if (t.projectId !== projectId || t.status !== "needs_human") continue;
     const open = requests.filter((r) => r.taskId === t.id && r.status === "open");
@@ -1287,8 +1289,11 @@ function fakeHeld(
         : { title: t.title, why: "paused", byYou: pausedByPerson.has(t.id) };
     held[t.id] = one;
     if (!needsYou && one.why !== "paused") needsYou = one;
+    // w8-start-money (L4i-left-34), as the daemon: a paused task is the blocker when no card or
+    // limit holds another.
+    if (!paused && one.why === "paused") paused = one;
   }
-  return { needsYou, held };
+  return { needsYou: needsYou ?? paused, held };
 }
 
 function fakeStartCheck(
@@ -4153,6 +4158,18 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           ? `${resting.startsAt}.`
           : nothingRunsYetSentence(resting.text),
       );
+    // w8-start-money (L4i-left-1), as the daemon's one start check: a budget above what is left
+    // of the month's cap is refused in words (409). fixup-w8-start-money: with the code the
+    // daemon's error mapping gives every 409 ("conflict"; the runtime's code in `details.cause`).
+    if ((parsed.data.budgetUsdMicro ?? 0) > FAKE_MONTH_LEFT_USD_MICRO)
+      return c.json(
+        {
+          code: "conflict",
+          message: `That is more than what is left of your monthly cap (${formatChf(Math.round(FAKE_MONTH_LEFT_USD_MICRO * 0.8))}). Give the session less, or raise the cap in Settings.`,
+          details: { cause: "validation", leftUsdMicro: FAKE_MONTH_LEFT_USD_MICRO },
+        },
+        409,
+      );
     const at = resting?.startable ? fakeResetAt(resting.text) : null;
     if (parsed.data.projectId && resting && at) {
       const project = state.projects.find((p) => p.id === parsed.data.projectId);
@@ -5945,6 +5962,21 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     // Like the daemon (settings-view.ts, w8-status-write): a Status issue on GitHub row for each
     // project on a host repository (not a folder on this computer), on unless turned off.
     for (const p of state.projects) {
+      // w8-start-money (W8b-left-43), as the daemon's row (settings-view.ts): "When work is
+      // ready", for every project, off unless the person turned it on.
+      if (
+        p.status !== "archived" &&
+        !rows.some((r) => r.key === "project.start_by_itself" && r.scopeId === p.id)
+      )
+        rows.push({
+          key: "project.start_by_itself",
+          label: "When work is ready",
+          scope: "project",
+          scopeId: p.id,
+          value: state.settingValues[settingSlot("start_by_itself", p.id)] === true,
+          description: `Wait for my Start (the default), or Start a session by itself when work you made ready on ${p.name} can run; never in your quiet hours or while sessions are stopped`,
+          risk: "medium",
+        });
       const first = p.repos?.[0]?.trim() ?? "";
       if (!/^[\w.-]+\/[\w.-]+$/.test(first)) continue;
       // merge-in-app: who merges accepted work, as the daemon's row says it.
@@ -7805,6 +7837,48 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           apply: () => {
             state.fastMode[project.id] = value;
             return { before: { fast_mode: before }, after: { fast_mode: value } };
+          },
+        };
+      }
+      // w8-start-money (W8b-left-43), as the daemon: "When work is ready" says what it does in
+      // the daemon's words (`startByItselfEffect`), the tasks ready now included; on asks a yes.
+      if (key === "start_by_itself" && project && typeof params.value === "boolean") {
+        const on = params.value;
+        // The daemon's own label for the setting ("when work is ready", settings.ts).
+        const what = `when work is ready for ${project.name}`;
+        const labels = { on: "Start a session by itself", off: "Wait for my Start" };
+        const effect = startByItselfEffect(on, {
+          name: project.name,
+          sessionCapChfMicro: Math.round(FAKE_SESSION_CAP_USD_MICRO * 0.8),
+        });
+        const slot = settingSlot(key, project.id);
+        const before = state.settingValues[slot] === true ? labels.on : labels.off;
+        return {
+          name,
+          params,
+          risk: on ? risk : "low",
+          card: card(
+            {
+              command: name,
+              what,
+              oldValue: before,
+              newValue: on ? labels.on : labels.off,
+              ask: askWith(what, on ? labels.on : labels.off, effect),
+              scope: "project",
+              sentence: `Set ${what} to ${on ? labels.on : labels.off}: ${effect}. Undo.`,
+              projectId: project.id,
+              projectName: project.name,
+              usesActiveProject: projectRef === undefined,
+            },
+            on ? risk : "low",
+          ),
+          apply: () => {
+            const had = state.settingValues[slot];
+            state.settingValues[slot] = on;
+            return {
+              before: { key, project_id: project.id, value: had ?? null },
+              after: { key, project_id: project.id, value: on },
+            };
           },
         };
       }

@@ -30,6 +30,15 @@ interface Preview {
   source: ChangeEntry["source"];
 }
 
+/**
+ * w8-start-money (L4i-left-1): the sentence a PC wrote when it refused the change (the row's
+ * `error`, e.g. the Start dialog's month's-cap sentence), or null for anything that is not one.
+ */
+function refusalOf(result: unknown): string | null {
+  const error = (result as { error?: unknown } | null)?.error;
+  return typeof error === "string" && error.trim() ? error.trim() : null;
+}
+
 export function RemoteScreen() {
   const controller = useMobileController();
   const location = useLocation();
@@ -412,7 +421,9 @@ export function RemoteScreen() {
                   ? "PC picked it up"
                   : lastEntry.status === "done"
                     ? "done on your PC"
-                    : lastEntry.status}
+                    : lastEntry.status === "failed"
+                      ? "not done on your PC"
+                      : lastEntry.status}
             </Badge>
             {controller.changeLog.canUndo(lastEntry) ? (
               <Button
@@ -427,7 +438,17 @@ export function RemoteScreen() {
             ) : null}
           </div>
           <p className="mt-2 text-sm">{lastEntry.card.sentence}</p>
-          {lastEntry.result !== null && lastEntry.result !== undefined ? (
+          {/* w8-start-money (L4i-left-1): what the PC said when it refused, in its words (a
+              start above what is left of the month's cap says the Start dialog's sentence). */}
+          {lastEntry.status === "failed" && refusalOf(lastEntry.result) ? (
+            <p className="mt-1 text-sm" data-testid="m-result-refused">
+              {refusalOf(lastEntry.result)}
+            </p>
+          ) : null}
+          {/* fixup-w8-start-money: a refusal said in words above is not repeated as raw data. */}
+          {lastEntry.result !== null &&
+          lastEntry.result !== undefined &&
+          !(lastEntry.status === "failed" && refusalOf(lastEntry.result)) ? (
             <pre
               className="mt-1 overflow-auto text-xs text-neutral-500"
               data-testid="m-result-detail"

@@ -102,9 +102,11 @@ function startSentence(
   if (s.remote)
     return `Sent a start for ${name}${where} to your PC ${up}; it picks it up in seconds.`;
   if (outcome === "queued")
-    return `A session on ${name}${where} starts after the one running now ${up}.`;
+    // w8-start-money (L4i-left-35): "of", as every start sentence says it (the kept start, the
+    // run's own lines, `continuations.waiting`).
+    return `A session of ${name}${where} starts after the one running now ${up}.`;
   if (outcome === "deferred")
-    return `A session on ${name}${where} starts when your quiet hours end ${up}.`;
+    return `A session of ${name}${where} starts when your quiet hours end ${up}.`;
   return `Started a session on ${name}${where} ${up}.`;
 }
 

@@ -41,9 +41,12 @@ import type { SignedToken, TokenIssuer } from "../enforcement/token.ts";
 import {
   type EstimatePort,
   estimateLeftUsdMicro,
+  GITHUB_BRIEF_ARTIFACT_KEY,
+  githubSectionsTokens,
   KEPT_WORK_OUTCOMES,
   type KeptWork,
   keptWorkFor,
+  reviewOnlyPriceUsdMicro,
   withinTaskBudget,
 } from "../estimates/model.ts";
 import {
@@ -179,6 +182,7 @@ import {
   latestWorkRun,
   pendingOfRun,
   reviewPendingOf,
+  reviewWaitsFor,
   workHash,
 } from "./review-pending.ts";
 import { type ReviewRefusal, reviewRefusalOf } from "./review-refusal.ts";
@@ -383,6 +387,11 @@ export interface PlannerContext {
    * every task at its whole estimate.
    */
   keptWork?(task: TaskRow): Promise<KeptWork | null>;
+  /**
+   * w8-start-money (W8b-left-2): whether the task's kept result waits for its review
+   * (`reviewWaitsFor`), so it is planned at its review part. Absent: never.
+   */
+  reviewWaits?(task: TaskRow): Promise<boolean>;
 }
 
 export interface Planner {
@@ -862,6 +871,16 @@ export interface SessionRunnerDeps {
   kill: KillSwitch;
   planner: Planner;
   executor: TaskExecutor;
+  /**
+   * w8-start-money (W8b-left-44): what the outer money caps (the project's budget, the month's
+   * cap) still allow a scope at their stop lines (`EnforcementHooks.outerRemainder`), so a task's
+   * review under one of them is sized to what is left of it, as under the task's own budget.
+   * Absent: the review is sized to the task's budget only.
+   */
+  outerRemainder?: (
+    scope: { humanId: string; projectId?: string; sessionId?: string; taskId?: string },
+    ceilingUsdMicro: number,
+  ) => Promise<{ usdMicro: number; level: "project" | "month"; capUsdMicro: number } | undefined>;
   /**
    * d1109-starts-engine (S-10, ADR 0118): keeps the continuation of a person's session that ended
    * to wait for its Claude credential on the project's wait (billing-pick's `keepContinuation`);
@@ -1869,6 +1888,7 @@ export class SessionRunner {
         token,
         budget,
         keptWork,
+        reviewWaits: (t) => reviewWaitsFor(store, t),
       });
       /** What the session's tasks may spend: its cap less the review reserve. */
       const workBudgetUsdMicro = Math.floor(opts.budgetCapUsdMicro * (1 - reserveShare));
@@ -3104,6 +3124,8 @@ export class SessionRunner {
               text: stepLine(step),
             });
           };
+          // W8c-left-1: the GitHub sections this brief carries, kept on its work run below.
+          const githubBrief = kept ? {} : githubBriefFor();
           try {
             result =
               kept ??
@@ -3117,7 +3139,7 @@ export class SessionRunner {
                 heard: said.map(({ deliveredTo: _to, ...line }) => line),
                 ...(notes.length ? { notes } : {}),
                 ...(opts.note?.trim() ? { sessionNote: opts.note.trim() } : {}),
-                ...githubBriefFor(),
+                ...githubBrief,
                 onStarted: ({ specialist, switched, continues, sourceKind }) => {
                   const startedAt = clock.nowIso();
                   steps = steps
@@ -3204,6 +3226,10 @@ export class SessionRunner {
             unregisterTask();
             controller.signal.removeEventListener("abort", onSessionAbort);
           }
+          // w8-start-money (W8c-left-1): the GitHub sections this run's brief carried are kept on
+          // its Run row, so the sample's fold takes their price out of what the work cost.
+          if (githubBrief.github && result.runId)
+            await keepGithubBrief(store, result.runId, githubSectionsTokens(githubBrief.github));
           // An executor that never said it started (a person's task, a test's executor) is
           // started now, before its end; a task whose credential pick waited before any run
           // never started, and its wait's line says so.
@@ -5239,6 +5265,12 @@ export class SessionRunner {
    * its own, its budget, the default), less what its paused runs kept, within its own budget.
    */
   private async priceNow(task: TaskRow): Promise<number> {
+    // w8-start-money (W8b-left-2): a kept result that waits for its review is priced at the
+    // review part, as the plan item and the Start dialog price it.
+    if (await reviewWaitsFor(this.deps.store, task)) {
+      const review = reviewOnlyPriceUsdMicro(this.deps.planner.reviewPartOf?.(task), task);
+      if (review !== null) return review;
+    }
     const whole =
       this.deps.planner.wholeEstimateOf?.(task) ??
       (task.est_cost_usd_micro || task.budget_usd_micro || 500_000);
@@ -5351,12 +5383,33 @@ export class SessionRunner {
     // task pauses there with its work kept (ADR 0112); the session goes on. Without a budget of
     // its own the review stays under the session's token and its reserve, as before.
     const fresh = (await store.task.get(taskId)) ?? request.task;
-    const left =
+    const ownLeft =
       fresh.budget_usd_micro > 0
         ? Math.max(0, fresh.budget_usd_micro - fresh.actual_cost_usd_micro)
         : undefined;
+    // w8-start-money (W8b-left-44): under the project's budget or the month's cap, the review is
+    // sized to what is left of that limit too (its calls fit the room, as under the task's own
+    // budget). Before, a task without a budget of its own asked the hooks for its first call's
+    // worst case, so a project budget whose remainder held the review's estimate and its smallest
+    // first call made it wait (CHF 0.06: CHF 0.05 left, a CHF 0.02 review, "its review waits for
+    // room in the project's budget").
+    const outer = await this.deps
+      .outerRemainder?.(
+        {
+          humanId: request.token.claims.ownerHumanId,
+          ...(fresh.project_id ? { projectId: fresh.project_id } : {}),
+          sessionId: request.token.claims.sessionId,
+          taskId,
+        },
+        ownLeft ?? request.token.claims.budgetUsdMicro,
+      )
+      .catch(() => undefined);
+    const outerBinds = !!outer && (ownLeft === undefined || outer.usdMicro < ownLeft);
+    const left = outerBinds && outer ? outer.usdMicro : ownLeft;
     const capSource: ReviewRefused["capSource"] =
-      left !== undefined && left <= request.token.claims.budgetUsdMicro ? "task_budget" : "session";
+      ownLeft !== undefined && !outerBinds && ownLeft <= request.token.claims.budgetUsdMicro
+        ? "task_budget"
+        : "session";
     if (left !== undefined) {
       // Not started: what is left is below the price of the review's output cap alone, a lower
       // bound of its first call. No check runs, no critic Run row is written, and the task
@@ -5368,17 +5421,32 @@ export class SessionRunner {
           return null;
         });
       if (price && left < price.floorUsdMicro)
-        return {
-          refused: {
-            kind: "budget",
-            level: "task",
-            capUsdMicro: fresh.budget_usd_micro,
-            spentUsdMicro: 0,
-            message: "the task's budget has no room for its review",
-            estimateUsdMicro: price.floorUsdMicro,
-          },
-          capSource: "task_budget",
-        };
+        return outerBinds && outer
+          ? {
+              refused: {
+                kind: "budget",
+                level: outer.level,
+                capUsdMicro: outer.capUsdMicro,
+                spentUsdMicro: 0,
+                message:
+                  outer.level === "project"
+                    ? "the project's budget has no room for its review"
+                    : "this month's cap has no room for its review",
+                estimateUsdMicro: price.floorUsdMicro,
+              },
+              capSource: "session",
+            }
+          : {
+              refused: {
+                kind: "budget",
+                level: "task",
+                capUsdMicro: fresh.budget_usd_micro,
+                spentUsdMicro: 0,
+                message: "the task's budget has no room for its review",
+                estimateUsdMicro: price.floorUsdMicro,
+              },
+              capSource: "task_budget",
+            };
     }
     let outcome: TaskReviewOutcome;
     try {
@@ -5956,8 +6024,15 @@ export class StaticPlanner implements Planner {
   constructor(
     private readonly defaultEstimateUsdMicro = 500_000,
     private readonly estimates?: EstimatePort,
+    /**
+     * w8-start-money (W8c-left-1): the tokens of the brief's GitHub sections a task of the
+     * project would be given now, priced into its figure as the Start dialog and the plan card
+     * price it. Absent: 0.
+     */
+    private readonly githubTokens?: (projectId: string) => number,
   ) {}
   wholeEstimateOf(t: TaskRow): number {
+    const githubTokens = this.githubTokens?.(t.project_id) ?? 0;
     return this.estimates
       ? this.estimates.estimate({
           specialist: t.specialist,
@@ -5966,6 +6041,7 @@ export class StaticPlanner implements Planner {
           budget_usd_micro: t.budget_usd_micro,
           outcome: t.outcome,
           acceptance_criteria: t.acceptance_criteria,
+          ...(githubTokens ? { githubTokens } : {}),
         }).usdMicro
       : t.est_cost_usd_micro || t.budget_usd_micro || this.defaultEstimateUsdMicro;
   }
@@ -5996,15 +6072,20 @@ export class StaticPlanner implements Planner {
     for (const t of ordered) {
       // D4: a task that resumes from its kept work is planned at what is left of its estimate.
       const kept = ctx.keptWork ? await ctx.keptWork(t) : null;
+      // w8-start-money (W8b-left-2): a kept result that waits for its review is planned at its
+      // review part, as `priceNow` and the Start dialog price it.
+      const reviewOnly =
+        ctx.reviewWaits && (await ctx.reviewWaits(t))
+          ? reviewOnlyPriceUsdMicro(this.reviewPartOf(t), t)
+          : null;
       items.push({
         taskId: t.id,
         title: t.title,
         specialist: t.specialist ?? "coder",
         // `planEstimateUsdMicro` with the learned estimates, the task's own figure without.
-        estimateUsdMicro: withinTaskBudget(
-          estimateLeftUsdMicro(this.wholeEstimateOf(t), kept).usdMicro,
-          t,
-        ),
+        estimateUsdMicro:
+          reviewOnly ??
+          withinTaskBudget(estimateLeftUsdMicro(this.wholeEstimateOf(t), kept).usdMicro, t),
       });
     }
     return {
@@ -6019,6 +6100,22 @@ export class StaticPlanner implements Planner {
         : `${items.length} ready ${items.length === 1 ? "task" : "tasks"} in priority order`,
     };
   }
+}
+
+/**
+ * w8-start-money (W8c-left-1): keeps the tokens of the GitHub sections a work run's brief carried
+ * on its Run row (`GITHUB_BRIEF_ARTIFACT_KEY`). A failure only leaves the sample with the sections'
+ * price in it, as before.
+ */
+async function keepGithubBrief(store: StateStore, runId: string, tokens: number): Promise<void> {
+  if (!(tokens > 0)) return;
+  const run = await store.run.get(runId).catch(() => undefined);
+  if (!run) return;
+  await store.run
+    .patch(runId, {
+      artifacts: [...(run.artifacts ?? []), { [GITHUB_BRIEF_ARTIFACT_KEY]: { tokens } }] as never,
+    })
+    .catch(() => undefined);
 }
 
 /** OP-7: `{ checksFail }` of a budget card's `kept_checks` when a check failed, else {}. */

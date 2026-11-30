@@ -233,6 +233,32 @@ export class CommandLoop implements ConversationCommands {
     };
   }
 
+  /**
+   * The ports of a start that lifts Stop all once it passes (`compose`'s `startLiftsStop`):
+   * `startBlocked` reads as if sessions were allowed (every other refusal stands), and Stop all
+   * is lifted only on the way to `keepStart` or `startSession`, which `session.start` reaches
+   * after all its refusals. The pending card of such a start keeps these ports (its context).
+   */
+  private portsLiftingStop(lift: () => void): CommandPorts {
+    const base = this.deps.ports;
+    const ports: CommandPorts = { ...base };
+    if (base.startBlocked)
+      ports.startBlocked = (projectId, budgetUsdMicro) =>
+        base.startBlocked?.(projectId, budgetUsdMicro, { evenStopped: true }) ??
+        Promise.resolve(null);
+    if (base.keepStart)
+      ports.keepStart = async (projectId, budgetUsdMicro) => {
+        lift();
+        return (await base.keepStart?.(projectId, budgetUsdMicro)) ?? null;
+      };
+    if (base.startSession)
+      ports.startSession = async (req) => {
+        lift();
+        return base.startSession?.(req);
+      };
+    return ports;
+  }
+
   /** The context a change log row's own human: timed reverts and resumed windows run in it. */
   private async contextForRow(row: ChangeLogRow): Promise<CommandContext> {
     const humanId = row.human_id ?? "";
@@ -281,10 +307,23 @@ export class CommandLoop implements ConversationCommands {
   async compose(
     calls: CommandCallLike[],
     turn: CommandTurn,
-    opts: { confirmation?: ConfirmationAnswer } = {},
+    opts: {
+      confirmation?: ConfirmationAnswer;
+      /**
+       * fixup-w8-start-money (L4i-left-1, ADR 0033): the phone's Start lifts Stop all, but only a
+       * start that passed its own refusals. With this, `session.start` asks the one start check
+       * as if sessions were allowed, and this is called right before the start is kept for the
+       * reset or asked of the scheduler; a refused start never calls it.
+       */
+      startLiftsStop?: () => void;
+    } = {},
   ): Promise<CommandResultView> {
-    const ctx = await this.contextFor(turn);
-    const r = await this.executor.compose(calls as CommandCall[], ctx, opts);
+    const { startLiftsStop, ...rest } = opts;
+    const ctx = await this.contextFor(
+      turn,
+      startLiftsStop ? { ports: this.portsLiftingStop(startLiftsStop) } : {},
+    );
+    const r = await this.executor.compose(calls as CommandCall[], ctx, rest);
     return viewOf(
       r,
       calls.map((c) => c.name),
