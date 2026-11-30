@@ -275,8 +275,14 @@ export interface CommandPorts {
    * Why a session started now on the project would do nothing (design §3.6: Stop all is on,
    * Claude is not connected, nothing can run), in one sentence; null when it would work.
    * `session.start` refuses with it, as the Start dialog does. Absent: no check.
+   * `evenStopped` (fixup-w8-start-money): the start lifts Stop all once it passes (the phone's
+   * Start, ADR 0033), so Stop all is not its blocker; every other refusal stands.
    */
-  startBlocked?(projectId: string, budgetUsdMicro: number): Promise<string | null>;
+  startBlocked?(
+    projectId: string,
+    budgetUsdMicro: number,
+    opts?: { evenStopped?: boolean },
+  ): Promise<string | null>;
   /** Starting a session above this budget is "costly" and needs a yes. Default USD 2. */
   costlySessionUsdMicro?: number;
   /** Lesson memory (`memory.record`); absent: the command is refused as unavailable. */

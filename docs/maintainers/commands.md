@@ -1272,3 +1272,9 @@ words the task is added with ('Added by you'). The draft clause stays.
   The yes says so (`startByItselfEffect`, packages/commands: "... Tasks ready now wait for your
   Start, or for a session it starts for new work"); w8-journey's `dependenciesNextLine` reads
   this answer. The Settings row's description (`settings-view.ts`) is unchanged.
+- **`ports.startBlocked`'s `evenStopped`** (fixup-w8-start-money, L4i-left-1): an optional third
+  argument, `{ evenStopped: true }`, asks the one start check as if sessions were allowed, so
+  Stop all is not the start's blocker while every other refusal stands. The runtime's
+  `CommandLoop.compose` passes it for the phone's own Start (its plan envelope), which lifts
+  Stop all only once `session.start` passed all its refusals (runtime.md "The phone's own Start
+  lifts Stop all only once it passed"); chat and voice never pass it.

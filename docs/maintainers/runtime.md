@@ -10936,6 +10936,20 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   a restart; a kept start firing and a hands-off start above the cap; Continue on a budget card),
   `apps/ui/test/real-daemon.test.ts` "w8-start-money, wave 8" (POST /sessions and the phone row;
   Approve and start), `apps/ui/test/mobile-remote.test.tsx` (the phone row's refusal line).
+- **The phone's own Start lifts Stop all only once it passed** (fixup-w8-start-money, the
+  review's first finding): the Remote screen's Start sends a plan envelope with one
+  `session.start` step, which `RemoteCommandWatcher.runPlan` runs through the command registry.
+  It used to call `kill.resume()` before `compose`, so a start the one start check then refused
+  had already turned Stop all off. Now `runPlan` passes `CommandLoop.compose` a
+  `startLiftsStop` callback: the loop builds that call's context with ports where
+  `startBlocked` asks the check with `{ evenStopped: true }` (every refusal but Stop all
+  stands) and `keepStart`/`startSession` lift Stop all right before they act, which
+  `session.start` reaches only after all its refusals (`portsLiftingStop`). A card that waits
+  for a yes keeps those ports in its context. Tests: `test/start-gate.test.ts`
+  "fixup-w8-start-money, wave 8" (the plan envelope above the month's cap, with nothing to run
+  and while the session waits, each failing with `POST /sessions`' sentence while Stop all
+  stays on; a plan that passes lifts it and starts one session by the person) and
+  `test/kill-resume-restart.test.ts` (the plan's lift survives a restart).
 - **One price for a review that waits** (W8b-left-2, L4-money-105): a task whose kept result
   waits for its review (`reviewWaitsFor`, `session/review-pending.ts`: its latest work run keeps
   a review-pending entry of its current attempt) is priced at its review part within what is

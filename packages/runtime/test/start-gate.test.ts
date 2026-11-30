@@ -456,3 +456,131 @@ describe("w8-start-money, wave 8: the one start check (L4i-left-1)", () => {
     );
   });
 });
+
+/**
+ * The phone's own Start button (the Remote screen's "Start a session on my PC", confirmed on its
+ * change card) sends a plan envelope: command "start" with one `session.start` step, which the
+ * PC runs through its command registry (`RemoteCommandWatcher.runPlan`). The plain `start` rows
+ * above are the approvals web's shape.
+ */
+let planClient = 0;
+async function fromPhonePlan(
+  w: World,
+  projectId: string,
+  opts: { budgetChf?: number } = {},
+): Promise<Awaited<ReturnType<typeof fromPhone>>> {
+  planClient += 1;
+  const row = await w.rt.store.remoteCommand.enqueue({
+    device_id: w.phone.id,
+    target: "pc",
+    command: "start",
+    params: {
+      v: 1,
+      kind: "plan",
+      plan: [
+        {
+          name: "session.start",
+          params: {
+            runner: "pc",
+            project: projectId,
+            ...(opts.budgetChf !== undefined ? { budgetChf: opts.budgetChf } : {}),
+          },
+        },
+      ],
+      wordsUsed: "start a session on my PC",
+      clientId: `c-phone-plan-${planClient}`,
+      confirmedAt: w.clock.nowIso(),
+    } as never,
+  });
+  await w.rt.remote.watcher?.drain();
+  return w.rt.store.remoteCommand.mustGet(row.id);
+}
+
+const stopAll = async (w: World) => {
+  expect((await w.post("/kill", { scope: "all", reason: "stop all from the UI" })).status).toBe(
+    200,
+  );
+  expect(w.rt.kill.isFrozen({ agentId: w.rt.agent.id })).toBe(true);
+};
+
+/**
+ * fixup-w8-start-money (the review's first finding; L4i-left-1, D-W8-21): the phone's own Start
+ * lifted Stop all before the one start check refused it, so a refused start turned Stop all off.
+ * The check is asked first now: a refused plan fails its row with POST /sessions' sentence and
+ * lifts nothing; a start that passes lifts Stop all and starts, as before (ADR 0033).
+ */
+describe("fixup-w8-start-money, wave 8: the phone's plan start (L4i-left-1)", () => {
+  it("above the month's cap with Stop all on: the plan's row fails with POST /sessions' sentence, nothing starts and Stop all stays on", async () => {
+    const w = await compose();
+    const { project } = await changelog(w.rt);
+    await w.rt.store.human.patch(w.rt.human.id, { monthly_cap_usd_micro: 2_000_000 } as never);
+    const said =
+      "That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.";
+    const dialog = await pressStart(w, project.id, BUDGET);
+    expect(dialog.status).toBe(409);
+    expect(messageOf(dialog.json)).toBe(said);
+    await stopAll(w);
+    // CHF 4.00 named on the phone, and the project's own session budget when it names none.
+    for (const opts of [{ budgetChf: 4 }, {}]) {
+      const row = await fromPhonePlan(w, project.id, opts);
+      expect(row.status, JSON.stringify(row.result)).toBe("failed");
+      expect((row.result as { error?: string }).error).toBe(said);
+      expect(w.rt.kill.isFrozen({ agentId: w.rt.agent.id })).toBe(true);
+    }
+    expect(await sessionsOf(w.rt, project.id)).toEqual([]);
+  });
+
+  it("nothing to run with Stop all on: the plan's row fails with the dialog's sentence and Stop all stays on", async () => {
+    const w = await compose();
+    const empty = await w.rt.store.project.insert({
+      name: "Empty",
+      goal: "Nothing yet",
+      autonomy_level: 2,
+    });
+    const said = "Nothing can run: no task is ready.";
+    const dialog = await pressStart(w, empty.id, BUDGET);
+    expect(dialog.status).toBe(400);
+    expect(messageOf(dialog.json)).toBe(said);
+    await stopAll(w);
+    const row = await fromPhonePlan(w, empty.id);
+    expect(row.status, JSON.stringify(row.result)).toBe("failed");
+    expect((row.result as { error?: string }).error).toBe(said);
+    expect(w.rt.kill.isFrozen({ agentId: w.rt.agent.id })).toBe(true);
+    expect(await sessionsOf(w.rt, empty.id)).toEqual([]);
+  });
+
+  it("one wait per project: while the person's session waits to go on, the plan's row says when and starts nothing", async () => {
+    // Stop all drops every session kept to go on (S-10), so this wait is read with sessions allowed.
+    const w = await compose({ limited: 1 });
+    const { project } = await changelog(w.rt);
+    const first = await pressStart(w, project.id, BUDGET);
+    expect(first.status, JSON.stringify(first.json)).toBe(202);
+    await until("the person's session to end to wait", async () => {
+      const all = await sessionsOf(w.rt, project.id);
+      return all.length === 1 && !["running", "planned", "paused"].includes(String(all[0]?.status));
+    });
+    const said = "Your session of 10:00 goes on by itself at 15:00.";
+    const dialog = await pressStart(w, project.id, BUDGET);
+    expect(dialog.status).toBe(409);
+    expect(messageOf(dialog.json)).toBe(said);
+    const row = await fromPhonePlan(w, project.id);
+    expect(row.status, JSON.stringify(row.result)).toBe("failed");
+    expect((row.result as { error?: string }).error).toBe(said);
+    await settleSessions(w.rt);
+    expect(await sessionsOf(w.rt, project.id)).toHaveLength(1);
+  });
+
+  it("a plan start the check lets through lifts Stop all and starts one session, by the person", async () => {
+    const w = await compose();
+    const { project } = await changelog(w.rt);
+    await stopAll(w);
+    const row = await fromPhonePlan(w, project.id, { budgetChf: 4 });
+    expect(row.status, JSON.stringify(row.result)).toBe("done");
+    expect(w.rt.kill.isFrozen({ agentId: w.rt.agent.id })).toBe(false);
+    await until("the phone's session", async () => (await sessionsOf(w.rt, project.id)).length > 0);
+    await settleSessions(w.rt);
+    const all = await sessionsOf(w.rt, project.id);
+    expect(all).toHaveLength(1);
+    expect((all[0]?.plan as { startedBy?: unknown } | null)?.startedBy).toEqual({ by: "person" });
+  });
+});

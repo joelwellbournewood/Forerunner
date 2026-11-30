@@ -532,9 +532,18 @@ export class RemoteCommandWatcher {
   private async runPlan(env: PlanEnvelope): Promise<Outcome> {
     const calls = env.plan.map((s) => ({ name: s.name, params: s.params }));
     // A start after a kill lifts the freeze: the human asked for work explicitly (ADR 0033).
-    if (calls.some((c) => c.name === "session.start")) this.deps.kill.resume();
+    // fixup-w8-start-money (L4i-left-1): only a start that passed the one start check lifts it,
+    // right before it is kept or started (`CommandLoop.compose`'s `startLiftsStop`). A start the
+    // check refuses (the month's cap, nothing to run, one wait per project, a refused
+    // credential) fails the row with its sentence and leaves Stop all as it was; before, Stop
+    // all was lifted first, so a refused start turned it off.
+    const starts = calls.some((c) => c.name === "session.start");
     const turn = await this.turn(env.wordsUsed);
-    let r = await this.deps.commands.compose(calls, turn);
+    let r = await this.deps.commands.compose(
+      calls,
+      turn,
+      starts ? { startLiftsStop: () => this.deps.kill.resume() } : {},
+    );
     if (r.status === "pending" && r.decision === "needs_yes" && r.pendingId && env.confirmedAt) {
       // The human tapped the card on the phone: a recent tap answers a medium-risk card (ADR
       // 0030 item 3); one the outbox replayed from long ago leaves the card waiting for a yes

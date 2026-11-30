@@ -5596,7 +5596,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // w8-start-money (L4i-left-1): through the one start check, in POST /sessions' order (the
       // removed project, the refused credential, one wait per project, the month's cap, nothing
       // to run); then Stop all and a missing Claude connection, the dialog's own buttons.
-      startBlocked: async (projectId, budgetUsdMicro) => {
+      // fixup-w8-start-money: `evenStopped` for the phone's plan start, which lifts Stop all once
+      // it passes (`CommandLoop.compose`'s `startLiftsStop`): every refusal but Stop all stands.
+      startBlocked: async (projectId, budgetUsdMicro, opts) => {
+        const evenStopped = opts?.evenStopped === true ? { evenStopped: true } : {};
         // The dialog's button, said in words for the chat.
         const nextOf = (b: StartCheckView["blocked"] | undefined) =>
           b?.kind === "stopped"
@@ -5610,7 +5613,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
                   : "";
         let passed: Awaited<ReturnType<StartGate["check"]>>;
         try {
-          passed = await startGateNow().check({ agentId: agent.id, projectId, budgetUsdMicro });
+          passed = await startGateNow().check(
+            { agentId: agent.id, projectId, budgetUsdMicro },
+            evenStopped,
+          );
         } catch (e) {
           if (
             e instanceof ForerunnerError &&
@@ -5624,6 +5630,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         // said it); a resting one keeps the dialog's Start ("Start at 15:40").
         const blocked = await startGateNow().blocked(passed.check, projectId, agent.id, {
           credentialWait: "refused",
+          ...evenStopped,
         });
         if (!blocked) return null;
         return `${blocked.sentence}${nextOf(blocked)}`;
