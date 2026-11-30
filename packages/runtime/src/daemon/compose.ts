@@ -458,6 +458,7 @@ import { heldByOthersWhy } from "./held-by-others.ts";
 import { PLACEHOLDER_HUMAN_NAME } from "./human-name.ts";
 import {
   bindInstallHuman,
+  humanMadeHere,
   type InstallIdentity,
   installIdentitySelectors,
   pickPrincipal,
@@ -1782,6 +1783,16 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       logger.warn("install identity not recorded", { error: errorMessage(e) });
     }
   }
+  // w8f-own-devices (W8e-left-25): whether this install made the human; the person's other
+  // device, bound by a selector to a store another install made, renames nobody in setup.
+  identity = {
+    ...identity,
+    madeHere: humanMadeHere({
+      identity,
+      recordedHumanId: readInstallHumanRecord(dirs),
+      ownStore: identitySelectors.ownStore === true,
+    }),
+  };
   /**
    * l4-cred-engine L4-creds-3: the person's time zone as stored now, for a sentence that names a
    * time (a zone changed in Settings applies at once; the composed row keeps the one at start).

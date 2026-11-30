@@ -112,3 +112,9 @@ the cloud runner's live session row as interrupted. See the area's report.
   `removed_name` ("How a project was linked, taken over or joined is recorded when you do it, never
   written here."). `shared_with` stays refused as `settings.set`'s key. The keys and words are
   `RECORD_KEYS` in `packages/runtime/src/daemon/settings-route.ts`, shared with the fake daemon.
+- W8e-left-25: `POST /setup/profile` never renames a human this install did not make. Compose
+  records `InstallIdentity.madeHere` (`humanMadeHere`: created at this start, named by the
+  install's record, or with no record bound on its own default store); on the person's other
+  device, bound by a selector to a store another install made, a new name is refused before
+  anything is written: "This computer uses Forerunner data made on your other computer, so your
+  name is changed there." The same name and a time zone still save.

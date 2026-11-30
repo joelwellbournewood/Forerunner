@@ -11191,3 +11191,9 @@ and composes again.
   `approval_required` with `details.command` null; `shared_with` stays `settings.set`'s. Tests:
   settings-route.test.ts, apps/ui/test/real-daemon.test.ts and settings-route-refusals.test.ts
   (the fake daemon), both "w8f-own-devices, wave 8".
+- `daemon/identity.ts` `humanMadeHere` and `InstallIdentity.madeHere` (W8e-left-25): whether this
+  install made the human it bound; `setup/routes.ts` (`SetupRoutesDeps.humanMadeHere`, server.ts
+  passes `rt.identity.madeHere !== false`) refuses a new name with `NAME_MADE_ELSEWHERE_SENTENCE`
+  (403 `tool_not_allowed`) before the agent's default name or the row is written; the fake
+  daemon's `state.humanMadeElsewhere` answers alike. Tests: real-daemon.test.ts (two homes of one
+  person on one store, the second bound by humanId) and settings-basics.test.tsx (the fake).

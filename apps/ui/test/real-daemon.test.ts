@@ -34893,3 +34893,95 @@ describe("w8f-own-devices, wave 8: PUT /projects/:id/settings refuses money and 
     expect((await rt.store.project.mustGet(project.id)).settings).toEqual(before.settings);
   });
 });
+
+// w8f-own-devices, wave 8 (W8e-left-25, never cut): POST /setup/profile renamed whatever human
+// the install was bound to. The person's own second computer, pointed at the store her first
+// computer made and bound to her by id, could rename her there unseen. Two homes of one person
+// on one store (the second bound by humanId): the second's Save of a new name is refused in
+// words and writes nothing; the first, which made her, still renames her.
+describe("w8f-own-devices, wave 8: POST /setup/profile never renames a human this install did not make (W8e-left-25)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("the second computer's new name is refused in words; the first computer's is saved", async () => {
+    const homeA = mkdtempSync(join(tmpdir(), "fr-ui-profile-a-"));
+    const homeB = mkdtempSync(join(tmpdir(), "fr-ui-profile-b-"));
+    homes.push(homeA, homeB);
+    const storeOfA = `sqlite:${join(homeA, "data", "state.sqlite")}`;
+    const compose = (home: string, extra: Partial<ComposeOptions>) => {
+      const clock = new SimulatedClock("2026-11-30T08:00:00Z");
+      return composeRuntime({
+        env: { FORERUNNER_HOME: home },
+        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+        config: null,
+        clock,
+        vault: new MemoryVault(),
+        provider: new ScriptedProvider([{ text: "ok" }], clock),
+        registryDir: REGISTRY,
+        appVersion: "0.0.0-ui-contract",
+        sandboxDetection: NO_ENGINE,
+        startServices: false,
+        ...extra,
+      });
+    };
+    const clientOf = (rt: RuntimeApp) => {
+      const { app, token } = createDaemonApp(rt);
+      return createClient(
+        {
+          baseUrl: "http://daemon.test",
+          token,
+          source: "env",
+          installId: null,
+          platform: null,
+          shellVersion: null,
+        },
+        (input, init) => Promise.resolve(app.request(input, init)),
+      );
+    };
+    // The first computer makes Ada on its own default store.
+    const first = await compose(homeA, {
+      stateUrl: storeOfA,
+      identity: { humanName: "Ada", agentName: "Alice" },
+    });
+    const adaId = first.human.id;
+    expect(first.identity.madeHere).toBe(true);
+    await first.close();
+    // Her second computer points at that store and is bound to her by id.
+    const second = await compose(homeB, {
+      stateUrl: storeOfA,
+      identity: { humanId: adaId, agentName: "Alice" },
+    });
+    try {
+      expect(second.human.id).toBe(adaId);
+      expect(second.identity.madeHere).toBe(false);
+      const fromSecond = clientOf(second);
+      const refused = await fromSecond.setupProfile({ name: "Ada Lovelace" }).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(refused).toMatchObject({ status: 403 });
+      expect(describeError(refused)).toBe(
+        "This computer uses Forerunner data made on your other computer, so your name is changed there.",
+      );
+      expect((await second.store.human.mustGet(adaId)).name).toBe("Ada");
+      expect((await fromSecond.me()).name).toBe("Ada");
+      // Her own name sent back unchanged (the setup step's Continue) and a time zone still save.
+      const same = await fromSecond.setupProfile({ name: "Ada", timezone: "Europe/Zurich" });
+      expect(same.name).toBe("Ada");
+      expect((await second.store.human.mustGet(adaId)).timezone).toBe("Europe/Zurich");
+    } finally {
+      await second.close();
+    }
+    // The first computer, which made her, still renames her.
+    const again = await compose(homeA, { stateUrl: storeOfA });
+    try {
+      expect(again.human.id).toBe(adaId);
+      expect(again.identity.madeHere).toBe(true);
+      const saved = await clientOf(again).setupProfile({ name: "Ada Lovelace" });
+      expect(saved.name).toBe("Ada Lovelace");
+      expect((await again.store.human.mustGet(adaId)).name).toBe("Ada Lovelace");
+    } finally {
+      await again.close();
+    }
+  }, 60_000);
+});

@@ -97,6 +97,34 @@ export interface InstallIdentity {
    * re-records the human it bound. Absent otherwise.
    */
   staleConfigHumanId?: string;
+  /**
+   * w8f-own-devices (W8e-left-25): this install made the human (it was created at this start,
+   * the install's record names it, or, with no record, the store is the install's own default
+   * store, as `only` reads it). False on the person's other device bound by a selector to a
+   * store another install made: `POST /setup/profile` then renames nobody. Absent: true.
+   */
+  madeHere?: boolean;
+}
+
+/**
+ * w8f-own-devices (W8e-left-25): `POST /setup/profile`'s answer to a new name on an install that
+ * did not make the human (exact text tested; the fake daemon answers alike).
+ */
+export const NAME_MADE_ELSEWHERE_SENTENCE =
+  "This computer uses Forerunner data made on your other computer, so your name is changed there.";
+
+/**
+ * Whether the install made the human it bound (`InstallIdentity.madeHere`): created at this
+ * start, named by the install's record, or, with no record, bound on the install's own store.
+ */
+export function humanMadeHere(input: {
+  identity: Pick<InstallIdentity, "humanId" | "source">;
+  recordedHumanId: string | undefined;
+  ownStore: boolean;
+}): boolean {
+  if (input.identity.source === "created") return true;
+  if (input.recordedHumanId !== undefined) return input.recordedHumanId === input.identity.humanId;
+  return input.ownStore;
 }
 
 /** The selectors in precedence order; the first one present decides. */

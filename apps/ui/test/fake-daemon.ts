@@ -285,6 +285,7 @@ import {
   startByItselfDescription,
   startByItselfEffect,
 } from "../../../packages/commands/src/commands/settings.ts";
+import { NAME_MADE_ELSEWHERE_SENTENCE } from "../../../packages/runtime/src/daemon/identity.ts";
 import { settingsBodyRefusal } from "../../../packages/runtime/src/daemon/settings-route.ts";
 import type { HumanView } from "../src/api/client.ts";
 import type {
@@ -608,6 +609,12 @@ export interface FakeDaemonState {
    * `/health` carries `refused` with this sentence and every other route answers 409 with it.
    */
   identityRefused?: string;
+  /**
+   * w8f-own-devices (W8e-left-25): as the daemon on the person's other device (an install that
+   * did not make the human): `POST /setup/profile` refuses a new name in
+   * NAME_MADE_ELSEWHERE_SENTENCE's words and writes nothing.
+   */
+  humanMadeElsewhere?: boolean;
   /** What `POST /secrets/store` kept, by name (U-054); the routes never send a value back. */
   storedSecrets: Map<string, string>;
   /** `/agents`; `POST /agents/:id/rename` renames one of them (U-025). */
@@ -9310,6 +9317,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     if (body.timezone === "Mars/Olympus") {
       return errorBody(c, 400, "validation", `unknown time zone: ${body.timezone}`);
     }
+    // w8f-own-devices (W8e-left-25), as the daemon: a new name on an install that did not make
+    // the human is refused before anything is written.
+    if (state.humanMadeElsewhere && body.name !== undefined && body.name.trim() !== me.name)
+      return errorBody(c, 403, "tool_not_allowed", NAME_MADE_ELSEWHERE_SENTENCE);
     const agent = principalHere();
     const sent = body.agentName?.trim();
     const wanted =
