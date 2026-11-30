@@ -11216,3 +11216,7 @@ and composes again.
   `took_over` written by repo.take_over's apply), so a take-over that succeeded and was never
   tried again answers `TAKE_OVER_NOTHING_TO_RETRY`, not `TAKE_OVER_NOT_TAKEN`. Tests:
   real-daemon.test.ts and own-devices-routes.test.ts.
+- `remote/presence.ts` `registerDesktopDevice` (W8e-left-30): the row is the install's own (its
+  identity file), never one matched by name; tests: device-per-install.test.ts (two homes of one
+  person on one computer: two rows, a claim one holds refused to the other, a restart) and
+  remote-presence.test.ts (a missing or stale identity file registers its own row).

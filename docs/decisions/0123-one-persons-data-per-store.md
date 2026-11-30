@@ -125,3 +125,9 @@ the cloud runner's live session row as interrupted. See the area's report.
   before). Stop on another device's running session ends nothing and says where it runs: "This
   session runs on your cloud runner, not on this computer, so it keeps running." or "This session
   runs on your other computer, not on this one, so it keeps running." (`runsElsewhereSentence`).
+- W8e-left-30: one device id per install. `registerDesktopDevice` reuses only the row its own
+  identity file (`desktop-device.json` in the install's settings folder) names and otherwise
+  registers a row of its own; it never adopts a row by its name, so two homes of one person on
+  one computer get two device rows and the device-scoped claim holder tells them apart (a claim one
+  holds is refused to the other). A lost identity file leaves its old row to be removed in Settings
+  → Devices.

@@ -56,7 +56,9 @@ describe("registerDesktopDevice", () => {
     expect(await store.device.list({ kind: "desktop" })).toHaveLength(1);
   });
 
-  it("finds the row by name when the identity file is missing or stale, else registers a fresh one", async () => {
+  // w8f-own-devices (W8e-left-30): a row is never adopted by its name; another install on this
+  // computer has the same one (before, a missing or stale identity file took the named row).
+  it("never adopts a row by its name when the identity file is missing or stale: it registers its own", async () => {
     const existing = await store.device.register({
       owner_human_id: humanId,
       name: "J's PC",
@@ -76,9 +78,9 @@ describe("registerDesktopDevice", () => {
       name: "J's PC",
       platform: "linux",
     });
-    expect(byName.id).toBe(existing.id);
-    // A revoked row is never reused: a fresh one takes its place.
-    await store.device.revoke(existing.id, (await store.device.mustGet(existing.id)).version);
+    expect(byName.id).not.toBe(existing.id);
+    expect(byName.revoked).toBe(false);
+    // The identity file now names the install's own row, which the next start reuses.
     const fresh = await registerDesktopDevice({
       store,
       dirs,
@@ -86,8 +88,8 @@ describe("registerDesktopDevice", () => {
       name: "J's PC",
       platform: "linux",
     });
+    expect(fresh.id).toBe(byName.id);
     expect(fresh.id).not.toBe(existing.id);
-    expect(fresh.revoked).toBe(false);
     // Another human's row under the same key is never adopted.
     const other = (await store.human.insert({ name: "B", email: "b@example.test" })).id;
     const theirs = await registerDesktopDevice({
