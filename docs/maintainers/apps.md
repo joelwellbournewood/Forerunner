@@ -3481,3 +3481,11 @@ was lowercased ('Change status issue on github for Team site'). Test: `settings-
 scenario 10 (`tests/e2e/scenarios/10-two-people.scenario.test.ts`) imports this app's client
 through `test/two-installs.ts`, so `tsconfig.json` here typechecks it (it needs the DOM lib) and
 the root `tsconfig.node.json` leaves it out.
+
+## The fake daemon's held-for-a-pull-request copy (w8f-feed-nc, 2026-11-30)
+
+The fake daemon's `state.heldWhy` (per project, task id to `{ login, why, number }`) is the
+daemon's `heldByOthersWhy`: set beside `state.heldByOthers`, a task held for another
+Forerunner's pull request reads in Next and the Ready line as the daemon says it ('"X" waits for
+ada's pull request #7 to be merged.', 'Ready: 1 task waits for ada's pull request #7'). The case is in
+`apps/ui/test/project.test.tsx` (W8e-left-6, -43).
