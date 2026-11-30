@@ -34019,3 +34019,130 @@ describe("w8-own-devices, wave 8: PUT /projects/:id/settings refuses the keys a 
     expect(stored.sandbox).toEqual({ network: "none" });
   });
 });
+
+// W8c-left-16 (L4i-left-45, never cut): the third path of the person's note, the review-failed
+// card (findings.ts syncInReviewCards with REVIEW_FAILED_KEY), at the person's boundary: the note
+// typed with Try again is queued as the install's bound human's, never the agent's, and stays so
+// after the daemon starts again (validation rule 4).
+describe("w8-own-devices, wave 8: the review-failed card's note is the person's (W8c-left-16)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  async function compose(dir: string) {
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: dir },
+      dirs: appDirs({ env: { FORERUNNER_HOME: dir } }),
+      config: null,
+      clock: new SystemClock(),
+      stateUrl: `sqlite:${join(dir, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: createRolePlayer(
+        benchOptionsFromEnv(
+          { FORERUNNER_BENCH_DELAY_MS: "0" },
+          new ModelCallLog({ file: join(dir, "model-calls.jsonl") }),
+        ),
+      ),
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    const { app, token } = createDaemonApp(rt);
+    const client = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    return { rt, client, me: await client.me() };
+  }
+
+  it("Try again with a note on the review-failed card queues the note as the bound human's, across two restarts", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "fr-ui-real-w8-own-review-note-"));
+    homes.push(dir);
+    const first = await compose(dir);
+    let projectId = "";
+    let taskId = "";
+    try {
+      const project = await first.client.createProject({ name: "Review club", goal: "A page" });
+      projectId = project.id;
+      const task = await first.rt.store.task.insert({
+        project_id: project.id,
+        title: "Write the Contact page",
+        outcome: "contact.html says how to reach the club",
+        acceptance_criteria: ["contact.html exists"],
+        risk_tier: 1,
+        status: "in_review",
+        priority: 5,
+        specialist: "coder",
+        reason: "Wrote contact.html.",
+        author_agent: first.rt.agent.id,
+      } as never);
+      taskId = task.id;
+      await fileReviewFailedRequest({
+        store: first.rt.store,
+        task,
+        session: null,
+        humanId: first.me.id,
+        agentId: first.rt.agent.id,
+        runId: null,
+        error: "the critic's model did not answer",
+      });
+    } finally {
+      await settleSessions(first.rt);
+      await first.rt.close();
+    }
+
+    // The daemon starts again; the person answers the card it shows.
+    const second = await compose(dir);
+    try {
+      expect(second.me.id).toBe(first.me.id);
+      const card = (await second.client.inbox(second.me.id)).requests.find(
+        (r) => r.projectId === projectId && r.status === "open",
+      );
+      expect(card?.why).toBe(
+        '"Write the Contact page" could not be reviewed. The critic failed (the critic\'s model did not answer), so nobody checked the work.',
+      );
+      const tryAgain = card?.choices?.find((c) => c.label === "Try again");
+      expect(tryAgain?.input).toBe("note");
+      const answered = await second.client.answerRequest(card?.id ?? "", {
+        version: card?.version ?? 0,
+        answer: { choice: tryAgain?.label ?? "", note: "Keep the phone number at the top." },
+      });
+      expect(answered.status).toBe("answered");
+      expect((await second.rt.store.task.mustGet(taskId)).status).toBe("ready");
+      const queued = await second.client.queue(projectId);
+      expect(queued.map((q) => q.text)).toEqual([
+        'About "Write the Contact page": Keep the phone number at the top.',
+      ]);
+      const rows = await second.rt.store.queue.list({ project_id: projectId } as never, {
+        limit: 10,
+      });
+      expect(rows.map((n) => [n.author_human, n.author_agent])).toEqual([[second.me.id, null]]);
+    } finally {
+      await settleSessions(second.rt);
+      await second.rt.close();
+    }
+
+    // And once more: the note is still the person's.
+    const third = await compose(dir);
+    try {
+      const rows = await third.rt.store.queue.list({ project_id: projectId } as never, {
+        limit: 10,
+      });
+      expect(rows.map((n) => [n.author_human, n.author_agent])).toEqual([[first.me.id, null]]);
+      expect((await third.client.queue(projectId)).map((q) => q.text)).toEqual([
+        'About "Write the Contact page": Keep the phone number at the top.',
+      ]);
+    } finally {
+      await settleSessions(third.rt);
+      await third.rt.close();
+    }
+  }, 90_000);
+});
