@@ -637,3 +637,100 @@ describe("w8-journey, wave 8: scenario 10, two people, two Forerunners, one repo
     }
   }, 900_000);
 });
+
+/**
+ * w8f-start-money, wave 8 (W8e-left-10; W8-journey-7's rest, amendment 12: "the credential policy,
+ * its grants and the ask card are each person's own"): scenario 10 with each home's own Claude
+ * subscription (composeTwo's credential option, mode 'subscription', W8e-left-1; reused as it
+ * is, W8f-1). Ada's subscription reaches its limit under "Subscription first, then ask me": the
+ * "Use your API key until HH:MM?" card is in her Inbox only; her yes stands on her own credential
+ * row only, while Bob's next limit still asks him; nothing of it reaches GitHub. Through each
+ * home's client, on the stand-in GitHub.
+ */
+describe("w8f-start-money, wave 8: scenario 10, each person's API-key question stays in their own Forerunner (W8e-left-10)", () => {
+  /** HH:MM in Zurich (the homes' zone), as the card says a time. */
+  const zurich = (ms: number) =>
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/Zurich",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(new Date(ms));
+  /** The open "Use your API key until ...?" cards of a home's Inbox, by title. */
+  const asks = async (home: Home) => {
+    const me = await home.client.me();
+    return (await home.client.inbox(me.id)).requests.filter(
+      (r) => r.status === "open" && (r.title ?? "").startsWith("Use your API key until"),
+    );
+  };
+
+  it("http: Ada's ask card is in her Inbox only; her yes stands on her credential row only and runs her work on her key; Bob's own limit then still asks him; nothing of it is written to GitHub", async () => {
+    const two = await composeTwo({
+      host: "http",
+      credentials: {
+        ada: { mode: "subscription", policy: "ask" },
+        bob: { mode: "subscription", policy: "ask" },
+      },
+    });
+    const { ada, bob } = two;
+    try {
+      const made = await ada.client.createProject({
+        name: "Team site",
+        goal: "A small site for the team",
+        repos: ["team/shared"],
+      });
+      await bob.client.createProject({
+        name: "Bob's site",
+        goal: "The team's site",
+        repos: ["team/shared"],
+        switch: true,
+        together: { project: made.id },
+      });
+      const resetMs = Math.ceil((Date.now() + 2 * 3_600_000) / 60_000) * 60_000;
+      const title = `Use your API key until ${zurich(resetMs)}?`;
+      // 1 Ada's subscription is at its limit: her session ends to wait and asks her only.
+      ada.credential?.limit(resetMs);
+      await ada.client.createTask(made.id, {
+        title: "Add the contact page in contact.md",
+        outcome: "contact.md has the team's contact page",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndWait(ada, made.id);
+      const adaCards = await asks(ada);
+      expect(adaCards.map((r) => r.title)).toEqual([title]);
+      expect(await asks(bob)).toEqual([]);
+      expect(ada.credential?.keyCalls()).toBe(0);
+      // 2 Her yes: it stands on her credential row only; Bob's has none.
+      const card = adaCards[0];
+      if (!card) throw new Error("no ask card in Ada's Inbox");
+      await ada.client.answerRequest(card.id, { version: card.version, answer: "Use API key" });
+      await settleSessions(ada.rt);
+      expect((await ada.client.credentialPolicy()).grant).toBe(true);
+      expect((await bob.client.credentialPolicy()).grant).toBe(false);
+      // 3 Bob's own subscription reaches its limit: his Forerunner asks him; Ada's yes is not his.
+      bob.credential?.limit(resetMs);
+      await bob.client.createTask(made.id, {
+        title: "Add the about page in about.md",
+        outcome: "about.md has the team's about page",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndWait(bob, made.id);
+      expect((await asks(bob)).map((r) => r.title)).toEqual([title]);
+      expect(bob.credential?.keyCalls()).toBe(0);
+      expect((await bob.client.credentialPolicy()).grant).toBe(false);
+      // 4 Nothing of the question, the yes or its money reaches GitHub: no write by either
+      // login names the key, the card or a figure.
+      for (const login of ["ada", "bob"]) {
+        const written = JSON.stringify(two.writesBy(login));
+        expect(written).not.toMatch(/API key|Use your|until \d\d:\d\d\?/);
+        expect(privateIn(written)).toEqual([]);
+      }
+    } finally {
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
