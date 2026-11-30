@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
 import type { GitHost, PullRequestInfo, RepoRef } from "@forerunner/capabilities";
 import { ACCEPTED_WITHOUT_REVIEW } from "@forerunner/critic";
 import { errorMessage, ForerunnerError, isAbsolute, log, redact } from "@forerunner/platform";
+import { dirname, join } from "@forerunner/platform/paths";
 import type { MergeRecordRow, ProjectRow, StateStore, TaskRow } from "@forerunner/state";
 import {
   docsPrListing,

@@ -582,3 +582,65 @@ describe("w8-feed-tail, wave 8: a paused task's handoff reaches the other person
     }
   }, 600_000);
 });
+
+describe("w8-feed-tail, wave 8: merged pull requests are dated by when they merged, two homes (W8d-left-6c)", () => {
+  it("memory: Ada's merged pull request is named once in Bob's next brief; edited on GitHub after his session (its updated time moves, its merge time stays), it is named in no later brief of his, after a compose twice too, and his mark is the merge time", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { ada, bob } = two;
+    try {
+      const host = two.memory;
+      if (!host) throw new Error("memory host");
+      const made = await teamSite(two);
+      const adaTitle = "Build the page in index.html";
+      await ada.client.createTask(made.id, {
+        title: adaTitle,
+        outcome: `${adaTitle} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndWait(ada, made.id, async () => "ada's session");
+      const adaPr = (await two.pullRequests()).find(
+        (p) => p.authorLogin === "ada" && p.title === adaTitle,
+      );
+      if (!adaPr) throw new Error("no pull request of ada's");
+      await host.asLogin("ada").mergePullRequest(two.repo, adaPr.number);
+      const mergedAt = (await host.getPullRequest(two.repo, adaPr.number)).mergedAt;
+      expect(mergedAt).toBeTruthy();
+      const briefOf = async (title: string) => {
+        await bob.client.createTask(made.id, {
+          title,
+          outcome: `${title} is done`,
+          riskTier: 1,
+          specialist: "coder",
+        });
+        const callsAt = bob.modelCalls.length;
+        await startAndWait(bob, made.id, async () => "bob's session");
+        return JSON.stringify(
+          bob.modelCalls.slice(callsAt).find((r) => detectRole(r).role === "specialist")?.messages,
+        );
+      };
+      const merged = `\\"${adaTitle}\\" (files index.html)`;
+      const first = await briefOf("Write the team page in team.md");
+      expect(first).toContain("## Merged on GitHub since your last session");
+      expect(first).toContain(merged);
+      // On GitHub her merged pull request is edited after Bob's session: updated, not merged again.
+      await new Promise((r) => setTimeout(r, 1100));
+      await host.asLogin("ada").updatePullRequest(two.repo, adaPr.number, {
+        body: `${adaPr.body}\n\nThanks, all merged.`,
+      });
+      const edited = await host.getPullRequest(two.repo, adaPr.number);
+      expect(Date.parse(edited.updatedAt ?? "")).toBeGreaterThan(Date.parse(mergedAt ?? ""));
+      expect(edited.mergedAt).toBe(mergedAt);
+      const second = await briefOf("Write the news page in news.md");
+      expect(second).not.toContain(merged);
+      await bob.restart();
+      const third = await briefOf("Write the events page in events.md");
+      expect(third).not.toContain(merged);
+      expect(bob.rt.statusBoard.read(made.id).mergedMark).toBe(mergedAt);
+    } finally {
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
