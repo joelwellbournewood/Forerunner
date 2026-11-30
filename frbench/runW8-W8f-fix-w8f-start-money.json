@@ -1,0 +1,254 @@
+{
+ "area": "w8f-start-money",
+ "branch": "fix/w8f-start-money",
+ "head_sha": "7ada6992e87bb11191045220c928e93766e9881d",
+ "commits": [
+  {
+   "sha": "4d5a6796bf2af1867d0db764a4f3e983ca46dff9",
+   "subject": "start: a start that names no budget is told when the month's cap pauses it (W8e-left-8, W8e-left-23)"
+  },
+  {
+   "sha": "e553fe480f4cff0c2d74e228f703fe1a26819c14",
+   "subject": "start: the Start dialog counts and prices only the work this Forerunner can run (W8e-left-94)"
+  },
+  {
+   "sha": "1bc709f48d2555033c42581c9bfa25d391599fff",
+   "subject": "start: a kept start the month's cap refuses at its reset says it did not start and why (W8e-left-9)"
+  },
+  {
+   "sha": "d6cff281d02c27ccee5adef2caf51ce9b41fa15b",
+   "subject": "settings: 'When work is ready' says the tasks ready now wait for your Start (W8e-left-12)"
+  },
+  {
+   "sha": "a7633985e65cd03f741c30651d11e27c5f3f14a6",
+   "subject": "e2e: scenario 10 asserts each person's API-key question and yes in their own Forerunner (W8e-left-10)"
+  },
+  {
+   "sha": "3aaa3688bbffdc899551da954802144d40cb6e49",
+   "subject": "tests: the start line's figure is the plan card's, with a learned estimate (W8e-left-11)"
+  },
+  {
+   "sha": "adfa7680cd7c79c9adb54fa2f10f0daddf256eda",
+   "subject": "words: a plan's or an answer's failed start names the project or task, never the request id (W8e-left-14)"
+  },
+  {
+   "sha": "1b364165ba29812c60286785e86f9e4cd5af4679",
+   "subject": "docs: the month's cap before every start, held work in the start check, a missed kept start (W8e-left-8, -94, -9, -10, -12, -14, -23)"
+  },
+  {
+   "sha": "b25b93750fe3b975dca7f05ae6cdfa1b9f48cbc0",
+   "subject": "words: a late answer's failed start names its task only (W8e-left-14)"
+  },
+  {
+   "sha": "dcf4848416b08b44cbc255c40195d58c145e4fe0",
+   "subject": "test: the cloud runner's failed plan start warning names the project (W8e-left-14)"
+  },
+  {
+   "sha": "a197eddea1b06a024e3830298a95da7f6d15dba0",
+   "subject": "words: a dependency change with Start a session by itself on promises no start (W8e-left-13)"
+  },
+  {
+   "sha": "7ada6992e87bb11191045220c928e93766e9881d",
+   "subject": "test: a Start whose only work is held for the other's files is refused in the hold's words (W8e-left-94)"
+  }
+ ],
+ "fixed": [
+  {
+   "problem": "A start that names no budget (POST /sessions without budgetUsdMicro, the UI's 'Continue where it stopped', the phone's plain start row) was never told that the month's cap would pause its work. Per the session lead's decision (b), such a start is still not refused.",
+   "u_ids": [
+    "W8e-left-8"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8f-start-money, wave 8: the month's cap before every start (W8e-left-8)', the kind-2 case. Before the fix it failed with: expected undefined to be 'This month's cap has CHF 1.60 left: …'. The kind-1 case (a named budget is refused) passed before the fix, as the spec asks.",
+   "how": "StartGate.monthPause(req) in daemon/start-gate.ts, worded in a new words-only module, daemon/start-words.ts (monthPauseSentence). refusals() returns it as GatePassed.monthPause. It is carried as monthPause in: GET /projects/:id/start-check asked without a budget, POST /sessions' answers (kept, queued and started), and the phone's plain start row result (watcher runStart). The fake daemon mirrors it through the monthLeftUsdMicro option. ADR 0118 has a dated amendment with a table of every start path by kind.",
+   "check_in_the_app": "In Settings, lower the monthly cap to just above this month's spend. Send POST /sessions without a budget on a project whose session budget is above what is left: the answer carries 'This month's cap has CHF X left: the work pauses there until you raise the cap or the month ends.' In the Start dialog, a budget above what is left is still refused with the cap sentence."
+  },
+  {
+   "problem": "The phone's plain start row ran the whole start check twice: startRefused first, then keepStart.",
+   "u_ids": [
+    "W8e-left-23"
+   ],
+   "failing_test_before": "packages/runtime/test/remote-watcher.test.ts (startRefused replaced by checkStart; the test changed with the design). The kind-2 phone case in real-daemon.test.ts W8e-left-8 covers it at the boundary.",
+   "how": "RemoteCommandWatcher takes one checkStart(projectId, opts) (compose.ts). It answers {refused} or {refused:null, keep, monthPause}. runStart asks it once, lifts Stop all, then calls keep() on that same answer.",
+   "check_in_the_app": "From the phone, send a plain start while Stop all is on. It is refused or kept by one check, and its result row carries monthPause when the cap pauses the work."
+  },
+  {
+   "problem": "The Start dialog counted and priced ready tasks that the other person's Forerunner works on now. It also offered Start when those were the only work.",
+   "u_ids": [
+    "W8e-left-94"
+   ],
+   "failing_test_before": "Three cases. In apps/ui/test/real-daemon.test.ts '...leaves out what another Forerunner works on (W8e-left-94)' it failed with expected 2 to be 1. In apps/ui/test/two-installs-feed-tail.test.ts W8e-left-94 (2 memory cases) they failed with expected 1 to be +0 and expected 2 to be 1. In apps/ui/test/project.test.tsx 'the Start dialog and another Forerunner's work (W8e-left-94)' (2 cases).",
+   "how": "startCheck (session/start-check.ts) takes a heldByOthers port. compose.ts wires it to heldByOthersWhy over the status board's last read, with no GitHub call. Held tasks are left out of ready, runnable and later, and are listed in StartCheck.heldByOthers. When nothing else runs, firstBlocker gives heldByOthersSentence with holds 'others' and no button, and POST /sessions refuses with that sentence. The fake daemon mirrors this through state.heldByOthers and heldWhy.",
+   "check_in_the_app": "Use two benches on one shared repository. While ada's session works on a task that is also on bob's list, open bob's Start dialog. The task is not counted or priced. If it is the only one, the dialog says '\"…\" waits while ada's Forerunner works on it.' with no Start button."
+  },
+  {
+   "problem": "A Start kept for a credential reset was dropped silently at the reset when the month's cap no longer covered its budget. The project kept saying 'Ready: 1 task waits for your Start'.",
+   "u_ids": [
+    "W8e-left-9"
+   ],
+   "failing_test_before": "packages/runtime/test/start-gate.test.ts 'a kept start the month's cap refuses at its reset (W8e-left-9)'. Before the fix it failed with: expected 'Ready: 1 task waits for your Start' to be 'Not started at 10:02: …'.",
+   "how": "missKeptStart in compose.ts runs at the credential wake. It drops the kept start with its one log line and records start_missed on the project's summary_cache (session/start-missed.ts). Two places show it: the StartsWait kind 'missed' status line in project-status.ts, and the first Next line in views.ts. It survives a restart. The next start of the project clears it.",
+   "check_in_the_app": "Keep a Start for a subscription reset ('Start at HH:MM'). Before the reset, lower the monthly cap below the start's budget. After the reset, the project's status reads 'Not started at HH:MM: this month's cap has CHF X left', and Overview's Next reads 'Your Start at HH:MM did not run: …, less than its CHF Y budget.' The next Start clears both."
+  },
+  {
+   "problem": "Settings' 'When work is ready' row promised a session for 'work you made ready' and did not say that tasks already ready keep waiting for the person's Start.",
+   "u_ids": [
+    "W8e-left-12"
+   ],
+   "failing_test_before": "Two cases, both failed on the old exact text: apps/ui/test/real-daemon.test.ts \"...the 'When work is ready' row ... (W8e-left-12)\", and apps/ui/test/settings-all.test.tsx, the W8e-left-12 case.",
+   "how": "startByItselfDescription(name) in packages/commands settings.ts is the one source. settings-view.ts and the fake daemon both use it.",
+   "check_in_the_app": "Open Settings → Advanced → Per project → 'When work is ready'. It reads '… tasks already ready wait for your Start, and nothing starts in your quiet hours or while sessions are stopped'. Bench screenshot 07."
+  },
+  {
+   "problem": "Scenario 10 did not show that each person's API-key question, their yes, and their grant stay in their own Forerunner.",
+   "u_ids": [
+    "W8e-left-10"
+   ],
+   "failing_test_before": "Test-only item: tests/e2e/scenarios/10-two-people.scenario.test.ts, the appended W8e-left-10 describe. It passes on the code; nothing was missing.",
+   "how": "New http case using composeTwo with credentials subscription+ask for both people. Ada's card is in her Inbox only. Her grant is on her row only. Bob's own limit still asks him. Neither login's GitHub writes name the key, the card or a figure.",
+   "check_in_the_app": "Use two benches, each with --subscription and policy 'ask'. Ada's limit puts 'Use your API key until HH:MM?' in her Inbox only. After her yes, Bob's own limit still asks him."
+  },
+  {
+   "problem": "Nothing tested that the start line's figure equals the plan card's figure once the estimate is learned.",
+   "u_ids": [
+    "W8e-left-11"
+   ],
+   "failing_test_before": "Test-only item: apps/ui/test/real-daemon.test.ts \"...the start line's figure is the plan card's (W8e-left-11)\". It passes on the code.",
+   "how": "After a first session teaches the coder ratio (basis learned or calibrated), the plan card's sum from GET /inbox equals session.promised estimateUsdMicro from GET /sessions/:id/events. The other allowed outcome is that the start line says the figure changed.",
+   "check_in_the_app": "After one finished session, approve a new plan with Approve and start. The session's first line ('It promised N tasks, about CHF X.') shows the card's figure."
+  },
+  {
+   "problem": "The warnings for a failed plan start and a failed answer start named the request id, and for an answer also the tool name. Design section 5 asks for names, not ids.",
+   "u_ids": [
+    "W8e-left-14"
+   ],
+   "failing_test_before": "Changed with the design: packages/runtime/test/plan-approval.test.ts, late-approval.test.ts, start-gate.test.ts and services/cloud-runner/test/runner.test.ts. They now find the warning by project and task and assert the exact text, with no id and no tool name.",
+   "how": "plan-approval.ts warnStartFailed now says 'The plan you approved for <project> could not be started: …'. late-approval.ts says 'The follow-up of your answer on \"<task>\" could not be started: …'. The audit rows keep the ids.",
+   "check_in_the_app": "Approve a plan while the start must fail, for example with the month's cap below its budget. The Inbox warning names the project and shows no request id."
+  },
+  {
+   "problem": "With 'Start a session by itself' on, a dependency change on a task that was already ready said 'A session started for it (…)', but no session started. The line of a task that still waits never named what does start a session.",
+   "u_ids": [
+    "W8e-left-13"
+   ],
+   "failing_test_before": "Three cases. packages/commands/test/l4-chat-depth.test.ts 'W8e-left-13' has 2 cases that failed before the fix. Case 1 received '\"Write the FAQ\" waits for no other task now. A session started for it (this project starts by itself when work is ready).' Case 2 received '… It runs after it is done, at your next Start.' The third, apps/ui/test/real-daemon.test.ts 'w8f-start-money (W8e-left-13): POST /chat and POST /tasks/:id/dependencies …', failed with the same text.",
+   "how": "In task.ts, dependenciesNextLine and afterDependenciesLine now detect the hands-off preview. For a task that was runnable before the change they say 'It runs at your next Start or in a session that new work you make ready starts.' For a task that still waits they say '… It runs after it is done, at your next Start or in a session that new work you make ready starts.' A change that makes the task newly runnable keeps the prepared setting's session line. fakeDependenciesNextLine mirrors the new lines, covered by a new tasks.test.tsx case.",
+   "check_in_the_app": "Turn on 'Start a session by itself' for a project with two ready tasks. In the Tasks drawer, choose 'Change what it waits for' and tick the other task. The line reads '\"Write the FAQ\" now waits for \"Write the README\". It runs after it is done, at your next Start or in a session that new work you make ready starts.' No session starts. Bench screenshot 06."
+  }
+ ],
+ "not_done": [
+  {
+   "problem": "W8e-left-15 (W8b-left-20): the Start dialog says one waiter's blocker twice, in the box's first sentence and again in the waiting list",
+   "why": "Below the cut line; not reached. Places: apps/ui/src/pages/project/StartSessionDialog.tsx:505 (blocked.sentence), and waitsOnText / stuckAdvice at :106-129 with the list line at :209."
+  },
+  {
+   "problem": "W8e-left-16 (W8b-left-29): a planning continuation's Sessions row has startedBy null",
+   "why": "Below the cut line; not reached. Places: packages/runtime/src/daemon/run-words.ts:93, and the session insert in session/runner.ts, which writes startedBy only when startByOf gives a 'by'."
+  },
+  {
+   "problem": "W8e-left-17 (W8c-left-18): validZone falls back to UTC without saying so, and scheduled jobs read the zone once at start",
+   "why": "Below the cut line; not reached. Place: packages/runtime/src/session/credential-wait.ts:289-297."
+  },
+  {
+   "problem": "W8e-left-18 (W8c-left-21): words bundle",
+   "why": "Below the cut line; not reached. Covers four things: the plan card warning repeats the title (reviewMayWaitOf, daemon/plan-tasks.ts), '(s)' literals remain on the writing-rules paths, the foot line is over 100 characters, and the queued continuation has no real-daemon case."
+  },
+  {
+   "problem": "W8e-left-19 (L4i-left-36): the L4-money-201 case and the refused-key case start through rt.scheduler.requestStart instead of POST /sessions",
+   "why": "Below the cut line; not reached. Place: apps/ui/test/real-daemon.test.ts, near the L4-money-201 case (about :28042 at base)."
+  },
+  {
+   "problem": "W8e-left-20 (W8c-left-17): the fake daemon's readyClauseOf passes preparedExplain only a running session",
+   "why": "Below the cut line; not reached. Place: apps/ui/test/fake-daemon.ts readyClauseOf, about :3180."
+  },
+  {
+   "problem": "W8e-left-21 (L4i-left-37): the fake daemon's one-wait 409 text differs from the daemon's",
+   "why": "Below the cut line; not reached. Places: apps/ui/test/fake-daemon.ts, about :3060, :4042 and :4078."
+  },
+  {
+   "problem": "W8e-left-22 (W8b-left-32): waitingTasksNow runs taskBilling.pick for every ready task on each GET start-check",
+   "why": "Below the cut line; not reached. Place: packages/runtime/src/daemon/compose.ts waitingTasksNow."
+  },
+  {
+   "problem": "Bench BEFORE screenshots",
+   "why": "Only AFTER screenshots were taken. A bench at the base commit needs a second worktree with its own node_modules, and the disk had about 10 GB free against the 8 GB floor. The before text of each item is the failing-first output recorded under fixed[]."
+  },
+  {
+   "problem": "A phone UI row that shows monthPause",
+   "why": "No phone screen sends a plain start; the phone's own Start is a plan envelope measured at the project's budget, so it is refused instead. monthPause is in the phone's plain start row result only, which the approvals web shape reads."
+  }
+ ],
+ "validation": [
+  {
+   "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 pnpm check (at a197edd, plus the later test-only commit)",
+   "result": "Green: 584 files, 6572 passed, 7 skipped; lint, typecheck, docs check, link-check and secret-scan all clean."
+  },
+  {
+   "command": "pnpm test:integration",
+   "result": "Green: 5 files passed, 7 skipped; 30 tests passed, 85 skipped."
+  },
+  {
+   "command": "pnpm test:e2e",
+   "result": "Green: 14 files; 27 passed, 1 skipped."
+  },
+  {
+   "command": "pnpm test:injection",
+   "result": "PASS: 108 cases (75 hostile, 33 controls), 0 failed."
+  },
+  {
+   "command": "cd apps/ui && npx vitest run --config vitest.config.ts",
+   "result": "First run: 1734 passed, 1 failed. The failure was the W8e-left-43 two-home case, whose second Start is now refused by W8e-left-94. That test was changed for the design (commit 7ada699) and its re-run passes."
+  },
+  {
+   "command": "cd apps/ui && npx playwright test --config playwright.local.config.ts",
+   "result": "40 passed."
+  },
+  {
+   "command": "pnpm --filter @forerunner/live test (real keys unset; stand-in mode)",
+   "result": "Green: 11 files passed, 4 skipped; 63 tests passed, 17 skipped."
+  },
+  {
+   "command": "bench fix-w8f-start-money (--provider bench, ports 49461/3061): AFTER walk",
+   "result": "Both checks passed: the W8e-left-13 dependency line and the W8e-left-12 Settings row. No session started. The bench was stopped with --clean and its home removed."
+  }
+ ],
+ "tests_changed_for_design": [
+  {
+   "test": "packages/runtime/test/remote-watcher.test.ts",
+   "why": "W8e-left-23: the watcher's startRefused and keepStart deps became one checkStart."
+  },
+  {
+   "test": "packages/runtime/test/plan-approval.test.ts, late-approval.test.ts, start-gate.test.ts (plan-approval sync warning), services/cloud-runner/test/runner.test.ts",
+   "why": "W8e-left-14: warnings no longer carry the request id or tool name. The tests now find them by project and task title and assert the exact text, including that no id appears."
+  },
+  {
+   "test": "apps/ui/test/two-installs-feed-tail.test.ts, W8e-left-43 memory case",
+   "why": "W8e-left-94: the one start check leaves a held task out of what a Start can run. Bob's second Start, whose only work is held for ada's unmerged files, is now refused before any session with the hold's exact sentence. Before, a session started, ran nothing and said the sentence in its log. The test still asserts one coder run in all, and that no session was added."
+  }
+ ],
+ "screenshots": {
+  "before": [],
+  "after": [
+   "/tmp/frbench/fix-w8f-start-money/steps/06-after2-dependency-line.png",
+   "/tmp/frbench/fix-w8f-start-money/steps/07-after-settings-advanced-when-work-is-ready.png",
+   "/tmp/frbench/fix-w8f-start-money/steps/05-after2-dependencies-dialog.png",
+   "/tmp/frbench/fix-w8f-start-money/steps/03-after-dependency-line.png"
+  ]
+ },
+ "new_problems": [
+  "The UI's 'Continue where it stopped' in the stopped bar (apps/ui/src/shell/ShellBars.tsx:82) sends POST /sessions without a budget, so it is a kind-2 start. Its answer now carries monthPause, but the bar unmounts and the sentence is never shown to the person.",
+  "An earlier W8e note said a kept start stays after the cap refuses it at the reset. That was a test artifact: SimulatedClock.set is async, and the test did not await it. The base code already drops the kept start; the real gap was the missing words, fixed as W8e-left-9.",
+  "tests/e2e/scenarios/10-two-people.scenario.test.ts: the file's header note still says the ask card has no stand-in path. That predates composeTwo's credentials option; left for w8f-journey."
+ ],
+ "notes_for_other_areas": [
+  "New field monthPause: StartCheckView.monthPause (string|null, default null) and StartSessionView.monthPause (optional), from StartGate.monthPause(req) and GatePassed.monthPause. The sentence comes from monthPauseSentence in packages/runtime/src/daemon/start-words.ts. That module holds words only, so the jsdom fake daemon can import it.",
+  "RemoteCommandWatcher dep checkStart(projectId, opts) returns {refused} or {refused:null, keep, monthPause}. It replaces startRefused and keepStart.",
+  "StartCheck.heldByOthers lists StartCheckHeld {taskId, title, login, why: working|same_work|needs_files, number?}. The start-check dep heldByOthers(projectId, tasks) is wired to heldByOthersWhy over the status board's last read. The blocked enum 'holds' gained 'others'. heldByOthersSentence is in start-words.ts.",
+  "packages/runtime/src/session/start-missed.ts: START_MISSED_KEY 'start_missed' on summary_cache, with startMissedWords, startMissedOf, noteStartMissed and dropStartMissed. The StartsWait kind 'missed' is in project-status.ts, and views.ts puts its line first in Next.",
+  "Fake daemon: the monthLeftUsdMicro option, state.heldByOthers / state.heldWhy, and fakeDependenciesNextLine's handsOff argument {byItself, wasRunnable}.",
+  "startByItselfDescription(projectName) in packages/commands settings.ts is the one source for the 'When work is ready' row.",
+  "New dependency line with 'Start a session by itself' on: 'It runs at your next Start or in a session that new work you make ready starts.' / 'It runs after it is done, at your next Start or in a session that new work you make ready starts.'",
+  "In tests, SimulatedClock.set is async; await it, or the scheduler's ticks never reach the time set.",
+  "Do not run prettier on this repository; biome formats it. Prettier reformatted whole files in one commit, which was redone before it was kept.",
+  "Suggested CHANGELOG lines: 'A start without a budget says when this month's cap will pause it.' 'The Start dialog leaves out work the other person's Forerunner is doing.' 'A Start kept for a reset that the monthly cap then refuses says so on the project.' 'Warnings about a failed plan or answer start name the project or task.' 'With Start a session by itself on, changing what a ready task waits for no longer promises a session.'"
+ ]
+}

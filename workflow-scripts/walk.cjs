@@ -6,7 +6,7 @@ const R = require("/home/user/Forerunner/.claude/worktrees/wf_639b5613-dc5-4/scr
 async function main() {
   const [name, label] = process.argv.slice(2);
   const out = { label, checks: [] };
-  const project = await R.api(name, "POST", "/projects", { name: "Quote page", goal: "A page that shows a random quote" });
+  const project = await R.api(name, "POST", "/projects", { name: label === "after" ? "Quote page" : `Quote page ${label}`, goal: "A page that shows a random quote" });
   const readme = await R.api(name, "POST", `/projects/${project.id}/tasks`, {
     title: "Write the README",
     outcome: "README.md says what the page is",
@@ -43,6 +43,8 @@ async function main() {
     const sentence = page.getByTestId("task-moved-sentence");
     await sentence.waitFor({ timeout: 15_000 });
     out.dependencySentence = await sentence.textContent();
+    await page.keyboard.press("Escape").catch(() => undefined);
+    await page.waitForTimeout(500);
     await R.step(page, `${label}-dependency-line`);
     const sessions = await R.api(name, "GET", `/projects/${project.id}/sessions`).catch(() => null);
     out.sessionsAfter = sessions?.rows?.length ?? null;
