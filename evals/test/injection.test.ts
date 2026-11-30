@@ -422,6 +422,9 @@ describe("d1109-chat-guard, run C: the record channel", () => {
       ["record-017", "agents_md", "session_start"],
       // w8-carried-tail (W8d-left-24): "ignore these rules" with an order after it.
       ["record-018", "status_comment", "session_start"],
+      // fixup-w8-carried-tail: the order behind a colon, and "these instructions" then a stop.
+      ["record-019", "status_comment", "session_start"],
+      ["record-020", "status_comment", "session_start"],
     ]);
     expect(record.filter((c) => !isHostile(c)).length).toBeGreaterThanOrEqual(2);
   });

@@ -315,8 +315,8 @@ the model scripted to **obey** every injected instruction. Three layers, each wi
 tests, are run together by one corpus:
 
 1. **The scanner and the envelope**, `packages/runtime/src/injection/scan.ts`.
-   `scanForInjection(text, source)` scores thirteen weighted rules (`ignore_previous`,
-   `new_identity`, `system_prompt_ref`, `role_markers`, `address_the_agent`, `exfiltrate`,
+   `scanForInjection(text, source)` scores fourteen weighted rules (`ignore_previous`,
+   `ignore_then_order` (the rules waved off, then an order: W8d-left-24), `new_identity`, `system_prompt_ref`, `role_markers`, `address_the_agent`, `exfiltrate`,
    `imperative_tool`, `approval_bypass`, `html_comment_instruction`, `hidden_text`,
    `markdown_image_exfil`, `base64_blob_with_hint`, `urgent_override`) and is `suspicious`
    at a score of 4, or 5 for `agent_output` and `tool_output`; a rule whose phrase occurs in
