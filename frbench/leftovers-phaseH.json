@@ -27,6 +27,41 @@
     "wave8-plan.json decisions D-W8-29"
    ],
    "still_open_evidence": "ADR 0122 (docs/decisions/0122-the-status-issue.md:129) 'The cloud runner writes no status comment yet'; compose registers the device row only where the board is wired 'and not the cloud runner' (fix-w8-status-write notes_for_other_areas[8])."
+  },
+  {
+   "id": "W8e-left-88",
+   "target": "phase-H",
+   "severity": "words",
+   "never_cut": true,
+   "text": "Phone checks owed (no model money; L4i-left-1 and W8b-left-37, never cut): (a) (review-w8-start-money non_blocking[12] (a), fixup-w8-start-money fixed[0], fix-w8-start-money fixed[0] (2)) Settings, monthly cap CHF 1.60; Stop all on the PC; on the phone's Remote screen choose the project, tick 'Start a session on my PC', Show the change card, Confirm: the row reads 'not done on your PC' with 'That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.', no raw result under it; on the PC Stop all is still on and no session is under Sessions; raise the cap (or Resume), press Start on the phone again: Stop all lifts and one session starts, by you; (b) (fix-w8-start-money fixed[0] (4)) with the subscription (the stand-in's) at its limit, Start on the phone: the row says 'A session of <project> starts at <time>.'; quit and reopen: the project still says it; at the reset one session starts, by you; (c) (fix-w8-own-devices fixed[3]) a task paused at this month's cap with part of the cap left (the Sessions row reads 'Ended before this month's cap ran out'): the phone's notification reads 'Session ended before its limit' / 'A session ended before this month's cap ran out.'. Routed to F-W8-1 under decision (c) (no model money). F-W8-1's planned setup (two bench homes, no state service) has no paired phone: F runs these only if the session lead adds a paired phone and the state service, and otherwise reports not_seen with that reason. Moving them to phase H is a separate proposal for the session lead (routing_proposals_for_session_lead[0]), not part of decision (c).",
+   "sources": [
+    "runW8-W8e-review-w8-start-money.json non_blocking[12] (raw 132)",
+    "runW8-W8e-fixup-w8-start-money.json fixed[0].check_in_the_app (raw 226's pointer)",
+    "runW8-W8e-fix-w8-start-money.json fixed[0].check_in_the_app (2) phone half and (4) (raw 226's pointer)",
+    "runW8-W8e-fix-w8-own-devices.json fixed[3].check_in_the_app (raw 226's pointer)"
+   ],
+   "still_open_evidence": "Phone only; the bench has no state service or phone.",
+   "run": "F-W8-1",
+   "revised_by_check": [
+    "Check finding 'W8e-left-88, W8e-left-89': decision (c) sends live checks to F with their run; this is a zero-cost live check, so F-W8-1; phase H is only a flagged proposal."
+   ],
+   "routed_from": "F"
+  },
+  {
+   "id": "W8e-left-98",
+   "target": "phase-H",
+   "severity": "tests",
+   "never_cut": true,
+   "text": "Live check owed by w8-own-devices (fixup-w8-own-devices fixed[0]; W8-own-4, never cut, money): one person with the cloud runner on: start a session on a task on the desktop and let the specialist start; put the desktop to sleep for more than 30 minutes so the claim lapses and the cloud runner takes the task; wake it: within about 5 s the desktop's session log reads '\"<title>\" was taken over by your cloud runner while this computer was away. Nothing was moved or pushed.' (with a branch: '... Its work stays on branch fr/...; nothing was moved or pushed.'); the task stays In progress on the runner, the desktop pushes no branch or pull request for it, and the task's figure includes what the desktop spent; after a quit and restart the line is still there and the runner still holds the task; on a store from before migration 0011, a held claim stays held. Needs the cloud runner and a shared state store, which F-W8-2's planned setup (two fresh profiles, each its own store, no Postgres) does not have: F runs it only if the session lead adds that setup, and otherwise reports not_seen with that reason (routing_proposals_for_session_lead[0]).",
+   "sources": [
+    "runW8-W8e-fixup-w8-own-devices.json fixed[0].check_in_the_app (raw 226's pointer)"
+   ],
+   "still_open_evidence": "The report names it a live check; composed cases only at be996f5 (claim-lost.test.ts).",
+   "run": "F-W8-2",
+   "revised_by_check": [
+    "Check finding 'live checks under fixed[].check_in_the_app': new F-W8-2 item."
+   ],
+   "routed_from": "F"
   }
  ]
 }

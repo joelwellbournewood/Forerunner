@@ -251,6 +251,62 @@
     "runW8-W8d-merge.json smoke"
    ],
    "still_open_evidence": "Notes only."
+  },
+  {
+   "id": "W8e-left-90",
+   "target": "session-lead",
+   "severity": "words",
+   "never_cut": false,
+   "text": "CHANGELOG [Unreleased] lines proposed by the five W8e areas (feed-tail fix and fixup, carried-tail fix and fixup, start-money fix and fixup, own-devices fix and fixup, journey fix): the session lead writes them from the quoted suggestions in the sources.",
+   "sources": [
+    "runW8-W8e-fix-w8-feed-tail.json notes_for_other_areas[6] (raw 21)",
+    "runW8-W8e-fixup-w8-feed-tail.json notes_for_other_areas[5] (raw 36)",
+    "runW8-W8e-fix-w8-carried-tail.json notes_for_other_areas[4] (raw 61)",
+    "runW8-W8e-fixup-w8-carried-tail.json notes_for_other_areas[3] (raw 71)",
+    "runW8-W8e-fix-w8-start-money.json notes_for_other_areas[8] (raw 103)",
+    "runW8-W8e-fixup-w8-start-money.json notes_for_other_areas[6] (raw 119)",
+    "runW8-W8e-fix-w8-own-devices.json notes_for_other_areas[8] (raw 151)",
+    "runW8-W8e-fixup-w8-own-devices.json notes_for_other_areas[5] (raw 165)",
+    "runW8-W8e-fix-w8-journey.json notes_for_other_areas[5] (raw 195)"
+   ],
+   "still_open_evidence": "CHANGELOG.md is the session lead's."
+  },
+  {
+   "id": "W8e-left-91",
+   "target": "session-lead",
+   "severity": "words",
+   "never_cut": false,
+   "text": "UPDATE-LOG lines for w8-journey and fixup-w8-journey (and each W8e area's line), and the requirements rows F.1 to F.7 re-based on GitHub as W8-journey-2 proposed in the w8-journey report.",
+   "sources": [
+    "runW8-W8e-fix-w8-journey.json notes_for_other_areas[6] (raw 196)",
+    "runW8-W8e-fixup-w8-journey.json notes_for_other_areas[4] (raw 207)"
+   ],
+   "still_open_evidence": "docs/status/UPDATE-LOG.md and docs/requirements.md are the session lead's."
+  },
+  {
+   "id": "W8e-left-92",
+   "target": "session-lead",
+   "severity": "words",
+   "never_cut": false,
+   "text": "History note: rename rows written at the profile step by W8d development builds carry no follow mark and read as 'chosen', so an install that ran a W8d build keeps \"Ada's agent\" through later name changes (development builds only). A line in the release notes or UPDATE-LOG.",
+   "sources": [
+    "runW8-W8e-fixup-w8-carried-tail.json new_problems[1] (raw 67)",
+    "runW8-W8e-review-w8-carried-tail.json non_blocking[4] (raw 77)",
+    "runW8-W8e-merge.json problems_left[2] (raw 222)"
+   ],
+   "still_open_evidence": "Development builds only; no code change asked."
+  },
+  {
+   "id": "W8e-left-93",
+   "target": "session-lead",
+   "severity": "words",
+   "never_cut": false,
+   "text": "Decision text and code differ: the task pull request's hidden marker is '<!-- forerunner:pr project=<id> task=<id> session=<id> -->' (packages/capabilities/src/githost/pr-executor.ts:580), more ids than D-W8-35's text allows (the project id and a writer key); isOtherForerunnerPr needs the task mark and no id is personal. The session lead amends D-W8-35's text (ADR 0122 or 0117 and the requirements line) to say what the marker carries, or routes a marker change to a later area.",
+   "sources": [
+    "runW8-W8e-fix-w8-journey.json new_problems[3] (raw 188)",
+    "runW8-W8e-merge.json problems_left[5] (raw 225)"
+   ],
+   "still_open_evidence": "pr-executor.ts:580 at be996f5."
   }
  ]
 }
