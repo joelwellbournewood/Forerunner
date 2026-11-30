@@ -546,3 +546,41 @@ describe("d1109-sessions, run C: the two ways to the list and the session's task
     expect(document.body.textContent ?? "").not.toMatch(/intake/);
   });
 });
+
+// fixup-w8-carried-tail (review finding 2, W8d-left-20's sibling, design section 5 rule 5): the
+// Session page's task row of a task the session spent nothing on read "CHF 0.00" beside a
+// summary that names no money; the daemon now sends no words for it and the row shows none.
+describe("w8-carried-tail, wave 8: a task the session spent nothing on shows no figure (W8d-left-20)", () => {
+  it("the row of a task that only waited has no CHF; a row that spent keeps its figure", async () => {
+    const harness = createHarness();
+    harness.daemon.state.sessionTasks.sess_1 = [
+      {
+        id: "task_held",
+        title: "Write kite/about.txt about the club",
+        projectId: "proj_atlas",
+        here: "Needs your decision",
+        now: null,
+        spent: money(0),
+        spentWords: "",
+      },
+      {
+        id: "task_done",
+        title: "Index the documentation pages",
+        projectId: "proj_atlas",
+        here: "Done",
+        now: null,
+        spent: money(400_000),
+        spentWords: "CHF 0.40",
+      },
+    ];
+    renderApp("/sessions/sess_1", harness);
+    const section = await screen.findByTestId("session-tasks");
+    const items = await within(section).findAllByRole("listitem");
+    expect(items.map((i) => i.textContent)).toEqual([
+      '"Write kite/about.txt about the club"Needs your decision',
+      '"Index the documentation pages"DoneCHF 0.40',
+    ]);
+    expect(within(items[0] as HTMLElement).queryByTestId("session-task-spent")).toBeNull();
+    expect(section).not.toHaveTextContent("CHF 0.00");
+  });
+});

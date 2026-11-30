@@ -868,7 +868,10 @@ export async function sessionTasksView(
       here: here.words,
       now: here.key !== null && display.key === here.key ? null : display.label,
       spent,
-      spentWords: moneyWords(formatChf(spent.chfMicro), spent.chfMicro),
+      // fixup-w8-carried-tail (W8d-left-20's sibling, design section 5 rule 5): a task this
+      // session spent nothing on shows no figure (before, "CHF 0.00" on the row of a task that
+      // only waited on the access hold); the running task's figure appears with its first call.
+      spentWords: spent.chfMicro > 0 ? moneyWords(formatChf(spent.chfMicro), spent.chfMicro) : "",
     };
   });
   return { sessionId, projectId: row.project_id, tasks };

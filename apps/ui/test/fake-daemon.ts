@@ -2227,6 +2227,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   // another human's agent before the body is read, 409 `conflict` (cause validation) for a
   // non-principal, a bad name (`RenameAgentBody`) or one of the human's other agents' names
   // in any case; the same name changes nothing; a rename emits `agent.changed`.
+  /** w8-carried-tail (W8d-left-15): each principal's rename record, as the daemon's audit rows. */
+  const agentNameRecords = new Map<string, "chosen" | "default">();
   app.post("/agents/:id/rename", async (c) => {
     const agent = state.agents.find((a) => a.id === c.req.param("id"));
     if (!agent) return errorBody(c, 404, "not_found", `agent ${c.req.param("id")} not found`);
@@ -2251,6 +2253,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     );
     if (taken) return refuse(`you already have an agent named ${taken.name}; choose another name`);
     agent.name = name;
+    // w8-carried-tail (W8d-left-15): Settings' rename is the person's choice, kept.
+    agentNameRecords.set(agent.id, "chosen");
     emit("agent.changed", { id: agent.id, name });
     return c.json(agent);
   });
@@ -9054,11 +9058,17 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   // person's name while it is a default no one chose.
   const principalHere = () =>
     state.agents.find((a) => a.ownerHumanId === me.id && a.kind === "principal");
+  // w8-carried-tail (W8d-left-15), as the daemon's rename record: a name the person chose
+  // (Settings' rename, a name typed at the profile step) is never replaced by a default.
+  const recordOf = (id: string | undefined) => (id ? (agentNameRecords.get(id) ?? null) : null);
   const setupView = (): SetupStatusView => {
-    const now = principalHere()?.name ?? "";
+    const agent = principalHere();
+    const now = agent?.name ?? "";
     return {
       ...setup,
-      agentName: isDefaultAgentName(now, me.name) ? defaultAgentName(setup.name) : now,
+      agentName: isDefaultAgentName(now, me.name, recordOf(agent?.id))
+        ? defaultAgentName(setup.name)
+        : now,
     };
   };
   app.get("/setup", (c) => c.json(setupView()));
@@ -9072,9 +9082,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       return errorBody(c, 400, "validation", `unknown time zone: ${body.timezone}`);
     }
     const agent = principalHere();
+    const sent = body.agentName?.trim();
     const wanted =
-      body.agentName?.trim() ||
-      (body.name && agent && isDefaultAgentName(agent.name, me.name)
+      sent ||
+      (body.name && agent && isDefaultAgentName(agent.name, me.name, recordOf(agent.id))
         ? defaultAgentName(body.name)
         : null);
     if (agent && wanted && wanted !== agent.name) {
@@ -9082,6 +9093,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       if (!parsed.success)
         return errorBody(c, 400, "validation", parsed.error.issues[0]?.message ?? "bad name");
       agent.name = parsed.data.name;
+      agentNameRecords.set(
+        agent.id,
+        sent && sent !== defaultAgentName(body.name ?? me.name) ? "chosen" : "default",
+      );
       emit("agent.changed", { id: agent.id, name: agent.name });
     }
     if (body.name) setup.name = body.name;

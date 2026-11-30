@@ -47,21 +47,49 @@ export function defaultAgentName(humanName: string | null | undefined): string {
 }
 
 /**
- * Whether `agentName` is a default no one chose: "Alice" (every install's before), "Agent", or
- * the default of the person's name before it changed (`humanName`). Such a name follows the
- * person's name at the profile step; any other was chosen and is kept.
+ * w8-carried-tail (W8d-left-15): the agent's rename record, as the principal's last
+ * `agent.rename` audit row says it (`agent-name.ts` `agentNameRecord`): "chosen" when the person
+ * named it (Settings' rename, a name typed at the profile step) or FORERUNNER_AGENT_NAME did;
+ * "default" when Forerunner made it follow the person's name; null when there is none (an install
+ * from before the record, or an agent nobody renamed).
+ */
+export type AgentNameRecord = "chosen" | "default" | null;
+
+/** The audit row's result of a rename Forerunner made to follow the person's name. */
+export const AGENT_NAME_FOLLOWS_MARK = "follows the person's name";
+
+/**
+ * Whether `agentName` is a default no one chose, so it follows the person's name (at the profile
+ * step and at compose); any other was chosen and is kept. The rename record decides when there is
+ * one (W8d-left-15: before, a person who named the agent "Alice" or "Agent" in Settings had it
+ * renamed by the next Save of their own name). Without one: "Alice" (every install's before),
+ * "Agent", or the default of the person's name before it changed (`humanName`).
  */
 export function isDefaultAgentName(
   agentName: string | null | undefined,
   humanName?: string | null,
+  record: AgentNameRecord = null,
 ): boolean {
+  if (record === "chosen") return false;
   const n = (agentName ?? "").trim();
-  if (!n) return true;
+  if (!n || record === "default") return true;
   return (
     n === LEGACY_DEFAULT_AGENT_NAME ||
     n === NEUTRAL_AGENT_NAME ||
     (humanName !== undefined && n === defaultAgentName(humanName))
   );
+}
+
+/**
+ * The rename record of an `agent.rename` audit row's result (`AGENT_NAME_FOLLOWS_MARK` marks
+ * Forerunner's own renames); the rows are the principal's, oldest first.
+ */
+export function agentNameRecordOf(
+  rows: readonly { result_summary?: string | null }[],
+): AgentNameRecord {
+  const last = rows.at(-1);
+  if (!last) return null;
+  return (last.result_summary ?? "").includes(AGENT_NAME_FOLLOWS_MARK) ? "default" : "chosen";
 }
 
 /** A commit's author: "<agent name> (Forerunner)". */

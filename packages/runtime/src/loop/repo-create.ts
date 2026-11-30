@@ -217,11 +217,14 @@ export class RepoCreator implements RepoCommandPort {
         autoInit: false,
       });
     } catch (e) {
-      throw new ForerunnerError(
-        "provider_error",
-        `GitHub did not create ${preview.fullName}: ${redact(errorMessage(e))}. If it says the token may not, the token needs to create repositories (a fine-grained token with Administration: write, or a classic token with the repo scope).`,
-        { cause: e },
-      );
+      // w8-carried-tail (W8d-left-27, design section 5 rule 8): the person reads what went wrong
+      // and what to do, never GitHub's method, path or status line (before: 'GitHub did not
+      // create team/team-board: POST /orgs/team/repos -> 404: Not Found. ...').
+      this.logger.warn("GitHub did not create the repository", {
+        repository: preview.fullName,
+        error: redact(errorMessage(e)).slice(0, 300),
+      });
+      throw new ForerunnerError("provider_error", createRefusedSentence(preview, e), { cause: e });
     }
     let files = 0;
     try {
@@ -616,4 +619,22 @@ export class RepoProposals {
       },
     });
   }
+}
+
+/**
+ * w8-carried-tail (W8d-left-27): the sentence of a repository GitHub did not create. An
+ * organization's repository route answers 404 (or 403) to an account that may not create
+ * repositories there: that is said in words, with what to ask the organization's owner for; any
+ * other failure keeps one plain sentence with no method, path or status line.
+ */
+export function createRefusedSentence(
+  preview: { fullName: string; owner: string; accountKind: string },
+  error: unknown,
+): string {
+  const status = Number(
+    (error as { details?: { status?: unknown } } | null)?.details?.status ?? Number.NaN,
+  );
+  if (preview.accountKind === "organization" && (status === 404 || status === 403))
+    return `Your GitHub account cannot create repositories in the organization ${preview.owner}. Ask an owner of ${preview.owner} to let members create repositories, or to create ${preview.fullName} and give you write access.`;
+  return `GitHub did not create ${preview.fullName}. If your token may not create repositories, it needs a fine-grained token with Administration: write, or a classic token with the repo scope; then try again.`;
 }

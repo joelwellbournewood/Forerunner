@@ -2761,8 +2761,9 @@ describe("the UI client against the real daemon: Stop all and the chat's stop wh
       statusText: "Stopped: Stop all",
       currentTask: null,
     });
+    // w8-carried-tail (W8d-left-20): nothing spent, no money named (before, "... CHF 0.00.").
     expect(view.summary.split("\n").at(-1)).toBe(
-      'Stopped: Stop all. "Write one.html" and "Write two.html" are ready to continue. CHF 0.00.',
+      'Stopped: Stop all. "Write one.html" and "Write two.html" are ready to continue.',
     );
     // Ready again, with whose stop it was; the next Start can take it.
     expect(await taskOf(one.id)).toMatchObject({ status: "ready", reason: "Stopped: Stop all" });
@@ -33219,4 +33220,301 @@ describe("w8-feed-tail, wave 8: the header's docs count holds across a restart (
       await rt.close();
     }
   }, 180_000);
+});
+
+describe("w8-carried-tail, wave 8", () => {
+  /**
+   * A repository on the stand-in GitHub that ada owns and alice (this install's login) may push
+   * to until the case lowers her role; the daemon is composed on one home, recomposable.
+   */
+  async function sharedWorld(name: string) {
+    const work = mkdtempSync(join(tmpdir(), `fr-ui-real-w8ct-${name}-`));
+    const clock = new SystemClock();
+    const host = await FakeGitHost.start({ rootDir: join(work, "host"), clock });
+    host.createUser({ login: "alice", name: "Alice", email: "alice@example.test" });
+    host.createUser({ login: "ada", name: "Ada", email: "ada@example.test" });
+    await host.createRepo({
+      owner: "ada",
+      name,
+      private: true,
+      defaultBranch: "main",
+      initialFiles: { "README.md": `# ${name}\n` },
+    });
+    host.addCollaborator(`ada/${name}`, "alice");
+    host.setCollaboratorRole(`ada/${name}`, "alice", "write");
+    const token = host.createToken({ owner: "alice", kind: "classic", scopes: ["repo"] }).token;
+    const home = join(work, "home");
+    mkdirSync(home, { recursive: true });
+    const homeEnv = { FORERUNNER_HOME: home };
+    const compose = async () => {
+      const vault = new MemoryVault();
+      await vault.set(SECRET_NAMES.github, token);
+      return composeWithRolePlayer(
+        {},
+        {
+          env: homeEnv,
+          dirs: appDirs({ env: homeEnv }),
+          stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+          gitHost: new GitHubHost({ token, baseUrl: host.baseUrl, clock }),
+          vault,
+          tryIt: false,
+          config: {
+            version: 1,
+            profile: "default",
+            timezone: "UTC",
+            githubApiBase: host.baseUrl,
+            anthropicApiBase: "http://an.test",
+            repos: [],
+            credentials: { github: true, anthropic: false, anthropicSubscription: false },
+            stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+          },
+        },
+      );
+    };
+    return { host, compose, work, repo: `ada/${name}` };
+  }
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  // W8d-left-20 (design §5 rule 5, no zero figures): after a session that only held a task (the
+  // access hold, W8-repo-1), the Overview's Last result read '"X" needs your decision (Inbox).
+  // CHF 0.00.'. A session that spent nothing names no money, whatever it ended on.
+  it("W8d-left-20: GET /projects/:id/summary after a session whose only task waited on the access hold: Last result says what needs the person and no CHF 0.00", async () => {
+    const w = await sharedWorld("w8ctheld");
+    homes.push(w.work);
+    const { rt, client } = await w.compose();
+    try {
+      const project = await client.createProject({
+        name: "Kite club",
+        goal: "The club's pages",
+        repos: [w.repo],
+      });
+      const task = await client.createTask(project.id, {
+        title: "Write kite/about.txt about the club",
+        outcome: "kite/about.txt tells the club's story",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      w.host.setCollaboratorRole(w.repo, "alice", "read");
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const started = await client.startSession({ agentId, projectId: project.id });
+      const sessionId = started.session?.id ?? "";
+      await eventually(
+        async () => (await client.session(sessionId)).status !== "running",
+        "the session to end (at least 60 s)",
+        async () =>
+          (await client.tasks(project.id)).map((t) => `${t.title}=${t.status}`).join(", "),
+        60_000,
+      );
+      expect((await rt.store.task.mustGet(task.id)).status).toBe("needs_human");
+      const held = '"Write kite/about.txt about the club" needs your decision (Inbox).';
+      expect((await client.projectSummary(project.id)).lastSession?.summary).toBe(held);
+      expect((await client.session(sessionId)).summary).toBe(held);
+      // fixup-w8-carried-tail (review finding 2): the same session's page named the money twice
+      // more: its log's end line read "Session over: 1 needs you. CHF 0.00." and the task's row
+      // "CHF 0.00". The session spent nothing, so neither names money.
+      expect((await client.session(sessionId)).spent.chfMicro).toBe(0);
+      const person = (await client.sessionEvents(sessionId))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(person.at(-1)).toBe("Session over: 1 needs you.");
+      expect(person.join("\n")).not.toContain("CHF 0.00");
+      expect(
+        (await client.sessionTasks(sessionId)).tasks.map((t) => [t.title, t.spentWords]),
+      ).toEqual([["Write kite/about.txt about the club", ""]]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      await w.host.stop();
+    }
+  }, 120_000);
+});
+
+describe("w8-carried-tail, wave 8: your agent keeps the name you gave it (W8d-left-15)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  /**
+   * An install as the desktop app starts it (no agent name given), with `env` beside its home and
+   * `humanName` as its config.json holds the name the person gave (the profile step writes it).
+   */
+  async function open(dir: string, env: Record<string, string> = {}, humanName?: string) {
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: dir, ...env },
+      dirs: appDirs({ env: { FORERUNNER_HOME: dir } }),
+      config:
+        humanName === undefined
+          ? null
+          : {
+              version: 1,
+              profile: "default",
+              timezone: "Europe/Zurich",
+              githubApiBase: "http://gh.test",
+              anthropicApiBase: "http://an.test",
+              repos: [],
+              credentials: { github: false, anthropic: false, anthropicSubscription: false },
+              stateUrl: `sqlite:${join(dir, "state.sqlite")}`,
+              humanName,
+            },
+      clock: new SystemClock(),
+      stateUrl: `sqlite:${join(dir, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: createRolePlayer(
+        benchOptionsFromEnv(
+          { FORERUNNER_BENCH_DELAY_MS: "0" },
+          new ModelCallLog({ file: join(dir, "model-calls.jsonl") }),
+        ),
+      ),
+      registryDir: REGISTRY,
+      identity: { timezone: "Europe/Zurich" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    const { app, token } = createDaemonApp(rt);
+    const client = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    return { rt, client };
+  }
+  const principalOf = async (client: DaemonClient) => {
+    const me = await client.me();
+    const agent = (await client.agents()).find(
+      (a) => a.ownerHumanId === me.id && a.kind === "principal",
+    );
+    if (!agent) throw new Error("no principal agent");
+    return agent;
+  };
+
+  // Before: isDefaultAgentName treated "Alice" and "Agent" as defaults without reading the rename
+  // record, so Settings' Your name Save (POST /setup/profile with a name and no agentName)
+  // renamed an agent the person had named "Alice" to "Ada's agent", against "a rename in
+  // Settings is kept"; the name is on GitHub in commits and the status comment.
+  it("POST /agents/:id/rename to 'Alice', then Settings' Save of the name (POST /setup/profile {name}): the agent stays 'Alice', after a restart too; GET /setup shows 'Alice'; the same for 'Agent'", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "fr-ui-real-w8ct-alice-"));
+    homes.push(dir);
+    let a = await open(dir);
+    try {
+      expect((await a.client.setupProfile({ name: "Ada Lovelace" })).agentName).toBe("Ada's agent");
+      const agent = await principalOf(a.client);
+      expect((await a.client.renameAgent(agent.id, "Alice")).name).toBe("Alice");
+      // Settings, Your name: Save sends the name alone.
+      expect((await a.client.setupProfile({ name: "Ada" })).agentName).toBe("Alice");
+      expect((await principalOf(a.client)).name).toBe("Alice");
+      await settleSessions(a.rt);
+      await a.rt.close();
+      a = await open(dir);
+      expect((await principalOf(a.client)).name).toBe("Alice");
+      expect((await a.client.setupStatus()).agentName).toBe("Alice");
+      expect((await a.client.setupProfile({ name: "Ada Byron" })).agentName).toBe("Alice");
+      // "Agent", the neutral default's word, chosen in Settings, is kept the same way.
+      await a.client.renameAgent(agent.id, "Agent");
+      expect((await a.client.setupProfile({ name: "Ada" })).agentName).toBe("Agent");
+      expect((await principalOf(a.client)).name).toBe("Agent");
+      // The field's own default sent back unchanged (the setup step's Continue) stays a default:
+      // the next name change makes it follow again.
+      await a.client.setupProfile({ name: "Ada", agentName: "Ada's agent" });
+      expect((await a.client.setupProfile({ name: "Bob" })).agentName).toBe("Bob's agent");
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  });
+
+  it("an install from before the default name: its agent 'Alice' (no rename record) becomes '<first>'s agent' when the daemon starts, and at the next profile Save; FORERUNNER_AGENT_NAME's name is never replaced", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "fr-ui-real-w8ct-legacy-"));
+    homes.push(dir);
+    let a = await open(dir);
+    try {
+      // As every install had it before w8-shared-repo: "Alice", set without a rename record, and
+      // the person's name from its profile step (that build renamed no agent there; its
+      // config.json holds the name, read at the next start).
+      const legacy = async () => {
+        const row = await a.rt.store.agent.mustGet(a.rt.agent.id);
+        await a.rt.store.agent.update(row.id, row.version, { name: "Alice" });
+      };
+      await legacy();
+      await a.rt.store.human.patch(a.rt.human.id, { name: "Ada Lovelace" });
+      expect(
+        await a.rt.store.auditLog.list({ agentId: a.rt.agent.id, tool: "agent.rename" }),
+      ).toEqual([]);
+      await settleSessions(a.rt);
+      await a.rt.close();
+      a = await open(dir, {}, "Ada Lovelace");
+      expect((await principalOf(a.client)).name).toBe("Ada's agent");
+      expect((await a.client.setupStatus()).agentName).toBe("Ada's agent");
+      // A later name change makes the default follow again (the compose's rename was its own).
+      expect((await a.client.setupProfile({ name: "Adele" })).agentName).toBe("Adele's agent");
+      await legacy();
+      expect((await a.client.setupProfile({ name: "Ada" })).agentName).toBe("Ada's agent");
+      await settleSessions(a.rt);
+      await a.rt.close();
+      // FORERUNNER_AGENT_NAME chose "Agent": neither the start nor a Save replaces it.
+      const other = mkdtempSync(join(tmpdir(), "fr-ui-real-w8ct-env-"));
+      homes.push(other);
+      a = await open(other, { FORERUNNER_AGENT_NAME: "Agent" });
+      expect((await a.client.setupProfile({ name: "Ada" })).agentName).toBe("Agent");
+      expect((await principalOf(a.client)).name).toBe("Agent");
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  });
+
+  // fixup-w8-carried-tail (review finding 1): the start's follow used `human.name`, which on an
+  // install whose person never named themselves is the computer's account name (USERNAME/USER;
+  // the desktop app passes its environment through), so a fresh install's "Agent" read
+  // "JSmith's agent" after the first restart, and that name is the commit author on GitHub.
+  it("a fresh install whose person never named themselves (setup skipped; the account name is JSmith): the agent stays 'Agent' across restarts; the legacy 'Alice' becomes 'Agent'; a name from the profile step is kept", async () => {
+    const accountEnv = { USERNAME: "JSmith", USER: "jsmith" };
+    const dir = mkdtempSync(join(tmpdir(), "fr-ui-real-w8ct-account-"));
+    homes.push(dir);
+    let a = await open(dir, accountEnv);
+    try {
+      expect((await a.client.me()).name).toBe("JSmith");
+      expect((await principalOf(a.client)).name).toBe("Agent");
+      await settleSessions(a.rt);
+      await a.rt.close();
+      a = await open(dir, accountEnv);
+      expect((await principalOf(a.client)).name).toBe("Agent");
+      await settleSessions(a.rt);
+      await a.rt.close();
+      a = await open(dir, accountEnv);
+      expect((await principalOf(a.client)).name).toBe("Agent");
+      // The profile step's fields: the account name is offered as the person's name and the
+      // agent's field shows its default beside it; nothing is renamed until the person saves.
+      const shown = await a.client.setupStatus();
+      expect([shown.name, shown.agentName]).toEqual(["JSmith", "JSmith's agent"]);
+      expect((await principalOf(a.client)).name).toBe("Agent");
+      // An install from before the default name, with no name given: "Alice" becomes "Agent".
+      const row = await a.rt.store.agent.mustGet(a.rt.agent.id);
+      await a.rt.store.agent.update(row.id, row.version, { name: "Alice" });
+      await settleSessions(a.rt);
+      await a.rt.close();
+      a = await open(dir, accountEnv);
+      expect((await principalOf(a.client)).name).toBe("Agent");
+      // The person names themselves: the default follows, and stays across restarts.
+      expect((await a.client.setupProfile({ name: "Jane Smith" })).agentName).toBe("Jane's agent");
+      await settleSessions(a.rt);
+      await a.rt.close();
+      a = await open(dir, accountEnv);
+      expect((await principalOf(a.client)).name).toBe("Jane's agent");
+      await settleSessions(a.rt);
+      await a.rt.close();
+      a = await open(dir, accountEnv, "Jane Smith");
+      expect((await principalOf(a.client)).name).toBe("Jane's agent");
+      expect((await a.client.setupStatus()).agentName).toBe("Jane's agent");
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  });
 });

@@ -49,7 +49,7 @@ describe("person-level session log (design §3.7)", () => {
         },
         0.8,
       ),
-    ).toBe("Stopped: Stop all: nothing done. CHF 0.00.");
+    ).toBe("Stopped: Stop all: nothing done.");
     expect(
       describeEvent(
         "session.ended",

@@ -1,5 +1,12 @@
 import { errorMessage, log } from "@forerunner/platform";
-import { LOCAL_COMMIT_EMAIL, noreplyAddress } from "./agent-name-words.ts";
+import type { StateStore } from "@forerunner/state";
+import {
+  AGENT_RENAME_AUDIT_TOOL,
+  type AgentNameRecord,
+  agentNameRecordOf,
+  LOCAL_COMMIT_EMAIL,
+  noreplyAddress,
+} from "./agent-name-words.ts";
 
 /**
  * w8-shared-repo (W8-repo-2, W8a-left-13; D-W8-36, D-W8-41): the agent's name and the commit
@@ -17,8 +24,11 @@ import { LOCAL_COMMIT_EMAIL, noreplyAddress } from "./agent-name-words.ts";
  */
 
 export {
+  AGENT_NAME_FOLLOWS_MARK,
   AGENT_NAME_GITHUB_LINE,
   AGENT_RENAME_AUDIT_TOOL,
+  type AgentNameRecord,
+  agentNameRecordOf,
   commitAuthorName,
   defaultAgentName,
   firstNameOf,
@@ -28,6 +38,26 @@ export {
   NEUTRAL_AGENT_NAME,
   noreplyAddress,
 } from "./agent-name-words.ts";
+
+/**
+ * w8-carried-tail (W8d-left-15): the principal's rename record (`AgentNameRecord`), read from its
+ * `agent.rename` audit rows; a name FORERUNNER_AGENT_NAME gives (`envName`) is chosen. Never
+ * throws: an unreadable log reads as no record (the name rule then decides by the name).
+ */
+export async function agentNameRecord(
+  store: Pick<StateStore, "auditLog">,
+  agent: { id: string; name: string },
+  envName?: string | null,
+): Promise<AgentNameRecord> {
+  if (envName?.trim() && envName.trim() === agent.name.trim()) return "chosen";
+  const rows = await store.auditLog
+    .list({ agentId: agent.id, tool: AGENT_RENAME_AUDIT_TOOL }, { limit: 10_000 })
+    .catch(() => []);
+  const ordered = [...rows].sort((a, b) =>
+    String(a.occurred_at ?? "").localeCompare(String(b.occurred_at ?? "")),
+  );
+  return agentNameRecordOf(ordered);
+}
 
 export interface CommitEmailDeps {
   /** The token's account, or null when there is no GitHub to ask (no token saved). */

@@ -301,7 +301,8 @@ describe("the session runner after a person's move on a running task (U-039)", (
     expect(r.summary).not.toMatch(/needs your decision/);
     const ended = (await store.event.list(r.sessionId)).find((e) => e.type === "session.ended");
     const line = describeEvent("session.ended", (ended?.payload ?? {}) as Record<string, unknown>);
-    expect(line).toMatch(/^Session over: 1 done\. CHF/);
+    // fixup-w8-carried-tail (W8d-left-20): nothing spent, no money named (before, "... CHF 0.00.").
+    expect(line).toBe("Session over: 1 done.");
     expect(line).not.toMatch(/needs you/);
     await store.close();
   });

@@ -599,9 +599,11 @@ export function SessionPage() {
                       now: {t.now}
                     </span>
                   ) : null}
-                  <span className="ml-auto text-neutral-500" data-testid="session-task-spent">
-                    {t.spentWords}
-                  </span>
+                  {t.spentWords ? (
+                    <span className="ml-auto text-neutral-500" data-testid="session-task-spent">
+                      {t.spentWords}
+                    </span>
+                  ) : null}
                 </li>
               ))}
             </ul>
