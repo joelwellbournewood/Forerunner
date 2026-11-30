@@ -222,14 +222,23 @@ function allChecks() {
   return STEPS.flatMap((s) => s.checks.map((c) => ({ step: s.n, known: false, ...c })));
 }
 
-/** Money, an email address or an @mention in text written to GitHub (D-W8-36, the money rule). */
-function privateOnGithub(text) {
+/**
+ * Money, an email address or an @mention in text written to GitHub (D-W8-36, the money rule).
+ * The one address allowed is a noreply address of one of `logins` (GitHub's `<id>+<login>@users.
+ * noreply.github.com`, or the stand-in's `<login>@users.noreply.<host>` for its merges on the
+ * website), and the stand-in's own seed address; another login's noreply address is found
+ * (fixup-w8-journey: before, any noreply address passed).
+ */
+function privateOnGithub(text, logins = ["ada", "bob"]) {
   const t = String(text ?? "");
   const found = [];
   if (/\b(CHF|USD|EUR)\s?\d|[$€]\s?\d/i.test(t)) found.push("a money figure");
+  const noreply = new RegExp(
+    `^(?:\\d+\\+)?(?:${logins.map((l) => l.replace(/[^A-Za-z0-9-]/g, "")).join("|")})@users\\.noreply\\.`,
+    "i",
+  );
   const emails = (t.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) ?? []).filter(
-    // A login's noreply address (GitHub's, or the stand-in's for its merges on the website).
-    (e) => !/@users\.noreply\./i.test(e) && e !== "forerunner@localhost",
+    (e) => !noreply.test(e) && e !== "forerunner@localhost",
   );
   if (emails.length) found.push("an email address");
   if (/(^|[\s(])@[A-Za-z0-9-]{1,39}\b/.test(t)) found.push("an @mention");
