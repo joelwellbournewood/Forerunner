@@ -480,12 +480,18 @@ describe("push fan-out from the state service (spec R.6)", () => {
   // `budget_month` (likewise `budget_project`, `budget_plan`), far below the session's own cap.
   // It is the urgent budget stop and names the limit; before, the runner wrote
   // `budget_exceeded` and the phone said the session stopped at its budget cap.
+  // w8-own-devices (W8b-left-37): "stopped at" only once the session's spend reached the limit
+  // (the handoff's outcome, as the desktop's outerLimitPassed reads it); else it ended before.
   it("a session ended at this month's cap (stop_reason budget_month) is the urgent budget stop and names the month", async () => {
     await h.pairPhone(h.seed.ada.id, PHONE_TOKEN);
     await h.store.session.patch(h.seed.session.id, {
       budget_cap_usd_micro: 5_000_000,
       spent_usd_micro: 50_000,
-      handoff: { stop_reason: "budget_month", spent_usd_micro: 50_000 },
+      handoff: {
+        stop_reason: "budget_month",
+        spent_usd_micro: 50_000,
+        outcome: { spentChfMicro: 1_600_000, stopCapChfMicro: 1_600_000 },
+      },
       status: "stopped",
     });
     await h.tick();
@@ -505,6 +511,39 @@ describe("push fan-out from the state service (spec R.6)", () => {
       ],
     ]);
   });
+
+  // w8-own-devices (W8b-left-37): the usual case, a task paused because its next step did not
+  // fit what was left: the desktop says "Ended before this month's cap ran out"; before, the
+  // phone said "Budget reached: session stopped" / "A session stopped at this month's cap.".
+  it.each([
+    ["budget_month", "A session ended before this month's cap ran out."],
+    ["budget_project", "A session ended before the project's budget ran out."],
+    ["budget_plan", "A session ended before your Claude subscription's share ran out."],
+  ])(
+    "a session that ended at %s with part of the limit left says it ended before the limit",
+    async (reason, body) => {
+      await h.pairPhone(h.seed.ada.id, PHONE_TOKEN);
+      await h.store.session.patch(h.seed.session.id, {
+        budget_cap_usd_micro: 5_000_000,
+        spent_usd_micro: 50_000,
+        handoff: {
+          stop_reason: reason,
+          spent_usd_micro: 50_000,
+          outcome: { spentChfMicro: 1_200_000, stopCapChfMicro: 1_600_000 },
+        },
+        status: "stopped",
+      });
+      await h.tick();
+      expect(
+        h.google.sent.map((s) => [
+          s.message.data?.kind,
+          s.message.notification?.title,
+          s.message.notification?.body,
+          s.message.android?.priority,
+        ]),
+      ).toEqual([["budget", "Session ended before its limit", body, "HIGH"]]);
+    },
+  );
 
   it("a session that stopped new work at 80 % (budget_finish_current) pushes the budget warning and the end", async () => {
     await h.pairPhone(h.seed.ada.id, PHONE_TOKEN);

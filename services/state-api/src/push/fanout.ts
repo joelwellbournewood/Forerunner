@@ -393,6 +393,31 @@ const BUDGET_STOP_BODIES: ReadonlyMap<string, string> = new Map([
   ["budget_project", "A session stopped at the project's budget."],
   ["budget_plan", "A session stopped at your Claude subscription's share."],
 ]);
+/**
+ * w8-own-devices (W8b-left-37): an outer limit's stop said "stopped at" whatever was spent; the
+ * desktop says "Ended before ... ran out" while part of the limit is left (the task paused
+ * because its next step did not fit, L4i-left-28) and "Stopped at" only once the spend reached
+ * it (`outerLimitPassed` in packages/runtime/src/session/stop-words.ts: the handoff's outcome,
+ * `spentChfMicro` at or past `stopCapChfMicro`). The phone follows the same rule.
+ */
+const ENDED_BEFORE_BODIES: ReadonlyMap<string, string> = new Map([
+  ["budget_month", "A session ended before this month's cap ran out."],
+  ["budget_project", "A session ended before the project's budget ran out."],
+  ["budget_plan", "A session ended before your Claude subscription's share ran out."],
+]);
+const BUDGET_STOP_TITLE = "Budget reached: session stopped";
+const ENDED_BEFORE_TITLE = "Session ended before its limit";
+
+/** The session's own spend reached the outer limit it ended at (the runtime's `outerLimitPassed`). */
+function outerLimitPassed(row: SessionRow): boolean {
+  const h = row.handoff;
+  if (!h || typeof h !== "object" || Array.isArray(h)) return false;
+  const o = (h as Record<string, unknown>).outcome;
+  if (!o || typeof o !== "object" || Array.isArray(o)) return false;
+  const spent = (o as Record<string, unknown>).spentChfMicro;
+  const cap = (o as Record<string, unknown>).stopCapChfMicro;
+  return typeof spent === "number" && typeof cap === "number" && cap > 0 && spent >= cap;
+}
 /** The runner stopped starting new work at the warning share and finished what was running. */
 const BUDGET_WARNING_REASONS: ReadonlySet<string> = new Set(["budget_finish_current"]);
 const ENDED: ReadonlySet<SessionRow["status"]> = new Set(["completed", "failed", "stopped"]);
@@ -448,13 +473,19 @@ export function sessionNotices(row: SessionRow, humanId: string): PushNotice[] {
     });
   }
   if (budgetStop) {
+    // An outer limit with part of it left: "ended before ... ran out", as the desktop says.
+    const before =
+      reason !== null && ENDED_BEFORE_BODIES.has(reason) && !outerLimitPassed(row)
+        ? ENDED_BEFORE_BODIES.get(reason)
+        : undefined;
     out.push({
       ...base,
       kind: "budget",
       urgency: KIND_URGENCY.budget_stop,
       key: `budget:${id}:stop`,
-      title: "Budget reached: session stopped",
+      title: before ? ENDED_BEFORE_TITLE : BUDGET_STOP_TITLE,
       body:
+        before ??
         (reason !== null ? BUDGET_STOP_BODIES.get(reason) : undefined) ??
         "A session stopped at its budget cap.",
     });
