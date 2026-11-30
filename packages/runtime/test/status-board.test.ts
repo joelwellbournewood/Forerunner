@@ -9,6 +9,7 @@ import {
 import { ForerunnerError, join, SimulatedClock } from "@forerunner/platform";
 import { openStore, type ProjectRow, type StateStore } from "@forerunner/state";
 import { afterEach, describe, expect, it } from "vitest";
+import { guideNameOf } from "../src/loop/guide.ts";
 import {
   StatusBoard,
   statusIssuePolicy,
@@ -28,12 +29,15 @@ import {
   renderWriterComment,
   STATUS_BODY_LEAD,
   type StatusPlace,
+  statusIssueMarker,
   statusIssueRowWords,
+  statusIssueTitle,
   statusPlaceSentence,
   TAKE_OVER_STATUS_SENTENCE,
   type WriterCommentFacts,
 } from "../src/loop/status-board-words.ts";
 import {
+  ANNOUNCED_BRIEF_RULE,
   type AnnouncedWork,
   announcedFirstLine,
   briefGitHubSections,
@@ -1484,6 +1488,61 @@ describe("w8-status-read, wave 8: the reader, the order of two announcements and
     await again.close();
   });
 
+  it("fixup-w8-feed-tail (W8d-left-7): Ada's comment is written again after her announcement and after Bob's (another task's line moves her comment's GitHub time past his), then her daemon dies: after the restart her announced-first time is the one compared, so her next claim keeps the work; it fails when announcedAt is not kept (the comment's later time would make her stop)", async () => {
+    const { clock, github, make } = await world();
+    const ada = await make("ada", "dev-ada", "Ada's agent");
+    const bob = await make("bob", "dev-bob", "Bob's agent");
+    const adaTask = await task(ada.store, "Write the footer in footer.html");
+    expect(await ada.board.announceFirst(ada.project, adaTask)).toBeNull();
+    await ada.board.settled();
+    const announcedAt = ada.board.read(K).announcedAt[adaTask.id];
+    expect(announcedAt).toBeTruthy();
+    // Bob announces the same files after her; his read of her line waits (held).
+    await clock.advance(2000);
+    let bobReads: () => void = () => undefined;
+    const bobRead = new Promise<void>((resolve) => {
+      bobReads = resolve;
+    });
+    let bobEdited: () => void = () => undefined;
+    const bobLanded = new Promise<void>((resolve) => {
+      bobEdited = resolve;
+    });
+    bob.board.holdClaimReads(async (_p, _t, phase) => {
+      if (phase !== "read") return;
+      bobEdited();
+      await bobRead;
+    });
+    const bobTask = await task(bob.store, "Add the footer in footer.html");
+    const bobFirst = bob.board.announceFirst(bob.project, bobTask);
+    await bobLanded;
+    const bobComment = (await commentsOn(github, 1)).find((c) => c.author === "bob");
+    // Ada's comment is written again (another task of hers starts): its GitHub time is now later
+    // than Bob's announcement.
+    await clock.advance(2000);
+    ada.board.taskStarted(K, await task(ada.store, "Write the header in header.html"));
+    await ada.board.settled();
+    const adaComment = (await commentsOn(github, 1)).find((c) => c.author === "ada");
+    expect(Date.parse(String(adaComment?.updatedAt))).toBeGreaterThan(
+      Date.parse(String(bobComment?.updatedAt)),
+    );
+    expect(ada.board.read(K).sentUpdatedAt).toBe(adaComment?.updatedAt);
+    // Her daemon dies before her first commit (no close: status-issue.json keeps what it had).
+    const again = ada.remake();
+    expect(again.read(K).announcedAt[adaTask.id]).toBe(announcedAt);
+    await clock.advance(2000);
+    // Her next claim of the footer (her session goes on): her first time keeps the work.
+    expect(await again.announceFirst(ada.project, adaTask)).toBeNull();
+    await again.settled();
+    const after = (await commentsOn(github, 1)).find((c) => c.author === "ada");
+    expect(after?.body).toContain('Working on now\n- "Write the footer in footer.html"');
+    // Bob's held read goes on (its outcome is GitHub's time of Ada's rewritten comment, which no
+    // longer shows her first time: reported, see the area's report); nothing is left running.
+    bobReads();
+    await bobFirst;
+    await bob.board.settled();
+    await again.close();
+  });
+
   it("W8-read-7: two announce the same files a second apart: GitHub's earlier edit keeps it, the later one stops and its line goes; both comments older, the older comment's writer announcing second stops (never the created time); one second, the lower login keeps it", async () => {
     const { clock, github, make } = await world();
     const ada = await make("ada", "dev-ada", "Ada's agent");
@@ -1995,5 +2054,235 @@ describe("w8-status-read, wave 8: the words the planner, a brief and the log are
         } as never),
       ),
     ).toEqual({ title: "Move the menu", done: "Half done", left: ["Style it"], flagged: false });
+  });
+});
+
+describe("w8-feed-tail, wave 8: the status issue's title and what the board writes after a merge or a session's end", () => {
+  const dirs: string[] = [];
+  const stores: StateStore[] = [];
+  afterEach(async () => {
+    for (const s of stores.splice(0)) await s.close().catch(() => undefined);
+    removeHomes(dirs.splice(0));
+  });
+
+  /** One writer's board on a stand-in GitHub where ada and bob write (the writer describe's world). */
+  async function feedTailWorld(opts: { name?: string; bodyIntervalMs?: number } = {}) {
+    const clock = new SimulatedClock("2026-11-29T15:00:00.000Z");
+    const github = new MemoryGitHost("github-setup");
+    github.now = () => clock.nowIso();
+    await github.createRepo({ ...REPO, private: true });
+    github.setCollaboratorRole(REPO, "github-setup", "admin");
+    github.setCollaboratorRole(REPO, "ada", "write");
+    github.setCollaboratorRole(REPO, "bob", "write");
+    const make = async (login: string, device: string) => {
+      const root = mkdtempSync(join(tmpdir(), `fr-feedtail-${login}-`));
+      dirs.push(root);
+      const store = await openStore({ url: "sqlite::memory:", clock });
+      stores.push(store);
+      const human = await store.human.insert({
+        name: login,
+        email: `${login}@example.test`,
+        timezone: "UTC",
+        notify_prefs: {},
+        default_autonomy: 2,
+        monthly_cap_usd_micro: 150_000_000,
+        locale: "en",
+      });
+      await store.agent.insert({
+        name: `${login}'s agent`,
+        owner_human_id: human.id,
+        model_config: {},
+        memory_location: "local",
+        status: "active",
+        kind: "principal",
+      });
+      const project = await store.project.insert({
+        id: K,
+        name: opts.name ?? "Team site",
+        goal: "A small site",
+        repos: ["team/shared"],
+        stage: "build",
+        status: "active",
+        budget_usd_micro: 50_000_000,
+        autonomy_level: 2,
+        summary_cache: {},
+        data_assets: [],
+        settings: {},
+        small_project_mode: false,
+        active: true,
+      });
+      const host = github.asLogin(login);
+      const mk = () =>
+        new StatusBoard({
+          store,
+          clock,
+          host: async () => host,
+          writerId: () => device,
+          agentName: async () => `${login}'s agent`,
+          projectsRoot: join(root, "projects"),
+          tell: async () => undefined,
+          bodyIntervalMs: opts.bodyIntervalMs ?? 0,
+        });
+      return { login, store, host, project, board: mk(), remake: mk };
+    };
+    return { clock, github, make };
+  }
+
+  /** Bob's task waiting for his Merge as #7 (its record queued), his comment written. */
+  async function bobWaiting(w: Awaited<ReturnType<typeof feedTailWorld>>) {
+    const bob = await w.make("bob", "dev-bob");
+    const t = await bob.store.task.insert({
+      project_id: K,
+      title: "Write the team page in team.md",
+      status: "in_progress",
+    });
+    bob.board.taskStarted(K, t);
+    await bob.board.settled();
+    const agentId = (await bob.store.agent.list({}, { limit: 5 }))[0]?.id;
+    await bob.store.task.patch(t.id, { status: "done" } as never);
+    await bob.store.mergeRecord.insert({
+      task_id: t.id,
+      project_id: K,
+      agent_id: agentId,
+      pr_number: 7,
+      pr_url: "https://github.test/team/shared/pull/7",
+      reviewed_head_sha: "a".repeat(40),
+      state: "queued",
+      approval: "none",
+      last_outcome: null,
+    } as never);
+    bob.board.sessionEnded(K, {
+      endedAt: w.clock.nowIso(),
+      done: ["Write the team page in team.md"],
+      next: [],
+    });
+    await bob.board.settled();
+    return { bob, task: t };
+  }
+
+  const bobComment = async (github: MemoryGitHost) =>
+    (await github.listIssueComments(REPO, 1)).comments.find((c) => c.author === "bob")?.body ?? "";
+
+  it("W8d-left-13: a merge recorded outside a session drops its Waiting for Merge line from the comment with one comment edit (merged()), and writes nothing with the status issue off", async () => {
+    const w = await feedTailWorld();
+    const { bob, task } = await bobWaiting(w);
+    expect(await bobComment(w.github)).toContain(
+      'Waiting for Merge\n- #7 "Write the team page in team.md" · files team.md',
+    );
+    const edits = () =>
+      w.github.writesBy("bob").filter((x) => x.op === "updateIssueComment").length;
+    const before = edits();
+    const rec = await bob.store.mergeRecord.forTask(task.id);
+    await bob.store.mergeRecord.patch(rec?.id as string, { state: "merged" } as never);
+    bob.board.merged(K);
+    await bob.board.settled();
+    expect(await bobComment(w.github)).not.toContain("Waiting for Merge");
+    expect(edits()).toBe(before + 1);
+    // With the switch off, a merge writes nothing.
+    await bob.store.project.patch(K, { settings: { status_issue: false } } as never);
+    const writes = w.github.writesBy("bob").length;
+    bob.board.merged(K);
+    await bob.board.settled();
+    expect(w.github.writesBy("bob").length).toBe(writes);
+  });
+
+  it("W8d-left-14: after Bob's session ends, within the body's interval plus one tick the issue body's part for him equals his comment (no Working on now line, his waiting line, his last session), also while Ada writes too", async () => {
+    const w = await feedTailWorld({ bodyIntervalMs: 30_000 });
+    const ada = await w.make("ada", "dev-ada");
+    const at = await ada.store.task.insert({
+      project_id: K,
+      title: "Add a footer to footer.html",
+      status: "in_progress",
+    });
+    ada.board.taskStarted(K, at);
+    await ada.board.settled();
+    const { bob } = await bobWaiting(w);
+    void bob;
+    const comment = await bobComment(w.github);
+    expect(comment).not.toContain("Working on now");
+    await w.clock.advance(30_000 + 1_000);
+    await ada.board.settled();
+    await bob.board.settled();
+    const body = (await w.github.getIssue(REPO, 1)).body;
+    expect(body).not.toContain('Working on now: "Write the team page in team.md"');
+    expect(body).toContain('- Waiting for Merge: #7 "Write the team page in team.md"');
+    expect(body).toContain(
+      '- Last session (29 Nov 15:00 UTC): did 1 task: "Write the team page in team.md".',
+    );
+  });
+
+  it("W8d-left-6a: a 'waits for Merge' line holds no files: the brief's rule and its line, and the plan-only block's line, say so (exact text)", () => {
+    const now = Date.parse("2026-11-29T15:00:00.000Z");
+    const waiting = {
+      login: "ada",
+      kind: "waiting",
+      title: "Write the about page in index.html",
+      files: ["index.html"],
+      seenAt: "2026-11-29T14:59:00.000Z",
+      until: null,
+      number: 3,
+      flagged: false,
+      fromPullRequest: true,
+    } as AnnouncedWork;
+    const brief = briefGitHubSections([], [waiting], now);
+    expect(brief.slice(0, 2)).toEqual([
+      "## Announced on GitHub by another Forerunner",
+      ANNOUNCED_BRIEF_RULE,
+    ]);
+    expect(ANNOUNCED_BRIEF_RULE).toBe(
+      "Leave work another Forerunner says it works on, or paused, to it; a line marked not seen since blocks nothing; a line that waits for Merge holds no files, so a task that shares them goes on, with care for them.",
+    );
+    expect(brief[2]).toContain(
+      `- ada's Forerunner: "Write the about page in index.html" (files index.html; waits for Merge; holds no files)`,
+    );
+    expect(planOnlyGitHubLines([waiting], [], now)).toEqual([
+      `- Announced on GitHub by ada's Forerunner: "Write the about page in index.html" (files index.html; waits for Merge; holds no files)`,
+    ]);
+  });
+
+  it("W8d-left-3: the title takes the guide's redaction (an email address, a CHF figure, a token-like name; exact text) and equals the guide's quoted title", () => {
+    const token = ["ghp", "0123456789abcdefghijklmnopqrstuvwxyzAB"].join("_");
+    expect(statusIssueTitle("Team site ada@example.com")).toBe("Forerunner status: Team site");
+    expect(statusIssueTitle("Team site CHF 12.50")).toBe("Forerunner status: Team site");
+    expect(statusIssueTitle(`Team site ${token}`)).toBe("Forerunner status: Team site");
+    expect(statusIssueTitle(token)).toBe("Forerunner status: a project");
+    for (const name of [`Team site ${token}`, "Team site ada@example.com", "Plain"])
+      expect(statusIssueTitle(name)).toBe(`Forerunner status: ${guideNameOf(name)}`);
+  });
+
+  it("W8d-left-3: an issue titled the old way (the token in its title) is still found by its marker and keeps its comment; no second issue", async () => {
+    const token = ["ghp", "0123456789abcdefghijklmnopqrstuvwxyzAB"].join("_");
+    const { github, make } = await feedTailWorld({ name: `Team site ${token}` });
+    const ada = await make("ada", "dev-ada");
+    // The old title: safeLine only, the token kept.
+    const old = await github.asLogin("ada").createIssue(REPO, {
+      title: `Forerunner status: Team site ${token}`,
+      body: `${statusIssueMarker(K)}\n`,
+    });
+    const task = await ada.store.task.insert({
+      project_id: K,
+      title: "Add a footer to footer.html",
+      status: "in_progress",
+    });
+    ada.board.taskStarted(K, task);
+    await ada.board.settled();
+    const issues = await github.listIssues(REPO, { state: "all" });
+    expect(issues.map((i) => i.number)).toEqual([old.number]);
+    expect(
+      (await github.listIssueComments(REPO, old.number)).comments.map((c) => c.author),
+    ).toEqual(["ada"]);
+    // A new issue (none there yet) never carries the token.
+    const { github: fresh, make: makeFresh } = await feedTailWorld({ name: `Team site ${token}` });
+    const bob = await makeFresh("bob", "dev-bob");
+    const t2 = await bob.store.task.insert({
+      project_id: K,
+      title: "Write about.md",
+      status: "in_progress",
+    });
+    bob.board.taskStarted(K, t2);
+    await bob.board.settled();
+    expect((await fresh.listIssues(REPO, { state: "all" })).map((i) => i.title)).toEqual([
+      "Forerunner status: Team site",
+    ]);
   });
 });

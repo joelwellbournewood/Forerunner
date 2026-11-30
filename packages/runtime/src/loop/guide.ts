@@ -6,7 +6,7 @@ import { join, redact } from "@forerunner/platform";
 import type { JsonObject, ProjectRow } from "@forerunner/state";
 import { mergeModeOf } from "./merge-mode.ts";
 import { PROJECT_SCRIPTS } from "./project-checks.ts";
-import { redactQuoted, safeLine, statusIssuePolicy } from "./status-board-words.ts";
+import { githubNameOf, redactQuoted, statusIssuePolicy } from "./status-board-words.ts";
 
 /**
  * The repository guide's facts (W8-guide-1, ADR 0121; the owner's decision of 2026-11-02:
@@ -46,7 +46,8 @@ export function guideStatusIssueState(
  * reached AGENTS.md on GitHub.
  */
 export function guideNameOf(name: string): string {
-  return safeLine(redact(name).replace(/\[REDACTED\]/g, " "), 80).trim();
+  // W8d-left-3: the one function every project name on GitHub takes (the status issue's title too).
+  return githubNameOf(name);
 }
 
 /** The project's `settings.checks` commands as one line each (`argv` joined by spaces). */

@@ -96,6 +96,22 @@ export interface CannotRunCardInput {
   runId: string | null;
   /** The run's summary: why it could not go on. */
   reason: string;
+  /**
+   * W8d-left-4: the task's branch when the run's finished work is kept for the next run to push
+   * (GitHub refused the push for the account's access); absent otherwise.
+   */
+  keptBranch?: string;
+}
+
+/**
+ * W8d-left-10 (w8-feed-tail): the repository an access hold names (`readOnlyAccessSentence`,
+ * `noAccessSentence`, sources/repository-words.ts), or null for any other reason.
+ */
+export function accessHoldRepo(reason: string): string | null {
+  const m =
+    /^You can read (\S+) but not push to it\./.exec(reason) ??
+    /^Your GitHub key cannot see (\S+)\./.exec(reason);
+  return m?.[1] ?? null;
 }
 
 /**
@@ -129,6 +145,14 @@ export async function fileCannotRunCard(
       reason,
       run_id: input.runId,
       applied_at: null,
+      // W8d-left-10: an access hold's fix is on GitHub, which the Try again line says.
+      ...(accessHoldRepo(reason)
+        ? {
+            cause: "access",
+            repository: accessHoldRepo(reason),
+            ...(input.keptBranch ? { kept_branch: input.keptBranch } : {}),
+          }
+        : {}),
     },
     author_agent: input.agentId,
   });

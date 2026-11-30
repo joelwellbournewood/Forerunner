@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type {
   HumanRequestView,
+  OnGitHubView,
   ProjectCard,
   ProjectPullRequestsView,
   ProjectPullRequestView,
@@ -54,12 +55,17 @@ export function SummaryTab({ projectId, project }: { projectId: string; project?
   // yet." untruly. What it did stays to read (Last result, files, sessions).
   const joined = !!project?.joinedInto;
   const closed = joined || project?.status === "archived";
+  // w8-feed-tail (W8d-left-32a): the 'On GitHub' block's read, and the other Forerunners' pull
+  // request rows the "Your files" listing read, so each pull request has one place.
+  const onGitHub = useOnGitHub(projectId, project);
+  const [otherRows, setOtherRows] = useState<ProjectPullRequestView[]>([]);
   return (
     <div className="space-y-6" data-testid="summary-tab">
       <ProjectCards projectId={projectId} />
       <WorkingNow projectId={projectId} />
-      <SummaryCard projectId={projectId} project={project} />
-      <OnGitHub projectId={projectId} project={project} />
+      <SummaryCard projectId={projectId} project={project} onOtherRows={setOtherRows} />
+      <OnGitHub view={onGitHub} />
+      <OtherPullRequests rows={otherRows} view={onGitHub} />
       <RepositoryElsewhere projectId={projectId} project={project} />
       {project?.guideStopped ? (
         // W8a-left-22: the daemon's one line when the guide could not go out on GitHub.
@@ -94,7 +100,8 @@ export const ON_GITHUB_POLL_MS = 60_000;
  */
 export const ON_GITHUB_CHANGED = "forerunner:on-github-changed";
 
-function OnGitHub({ projectId, project }: { projectId: string; project?: ProjectCard }) {
+/** The 'On GitHub' block's read: again when the project changes and every minute while shown. */
+function useOnGitHub(projectId: string, project?: ProjectCard): OnGitHubView | null {
   const client = useClient();
   const view = useAsync((signal) => client.onGitHub(projectId, signal), [client, projectId]);
   const { reload } = view;
@@ -114,7 +121,69 @@ function OnGitHub({ projectId, project }: { projectId: string; project?: Project
     const t = setInterval(() => reload(), ON_GITHUB_POLL_MS);
     return () => clearInterval(t);
   }, [reload]);
-  const writers = view.data?.writers ?? [];
+  return view.data ?? null;
+}
+
+/**
+ * w8-feed-tail (W8d-left-32a): the other Forerunners' pull requests that the 'On GitHub' block
+ * does not list (their author writes no status comment the block reads), under their own
+ * heading ("ada's pull requests") outside "Your files": information only, Open on GitHub, no
+ * Merge. One the block lists (its line has Open on GitHub) is there only. Before, every one was
+ * under "Your files" as "Waiting for ada to merge", and again in the block.
+ */
+function OtherPullRequests({
+  rows,
+  view,
+}: {
+  rows: readonly ProjectPullRequestView[];
+  view: OnGitHubView | null;
+}) {
+  const inBlock = new Set(
+    (view?.writers ?? []).flatMap((w) => w.lines.map((l) => l.url).filter((u) => !!u)),
+  );
+  const shown = rows.filter((pr) => !inBlock.has(pr.url));
+  const logins = [...new Set(shown.map((pr) => pr.by ?? "another person"))];
+  if (logins.length === 0) return null;
+  return (
+    <>
+      {logins.map((login) => (
+        <section key={login} data-testid="prs-other" data-login={login}>
+          <h2 className="font-semibold">{login}'s pull requests</h2>
+          <ul className="mt-1 space-y-0.5 text-sm">
+            {shown
+              .filter((pr) => (pr.by ?? "another person") === login)
+              .map((pr) => (
+                <li
+                  key={pr.number}
+                  data-testid="pr-other"
+                  data-number={pr.number}
+                  className="flex flex-wrap items-center gap-2"
+                >
+                  <span>
+                    "{pr.title}" · pull request #{pr.number}
+                  </span>
+                  <ExternalLink href={pr.url} variant="inline" testId="pr-other-link">
+                    Open on GitHub
+                  </ExternalLink>
+                  {pr.merge?.sentence ? (
+                    <span
+                      className="basis-full text-xs text-neutral-600 dark:text-neutral-400"
+                      data-testid="pr-other-sentence"
+                    >
+                      {pr.merge.sentence}
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+          </ul>
+        </section>
+      ))}
+    </>
+  );
+}
+
+function OnGitHub({ view }: { view: OnGitHubView | null }) {
+  const writers = view?.writers ?? [];
   if (writers.length === 0) return null;
   return (
     <section data-testid="on-github" aria-labelledby="on-github-title">
@@ -152,9 +221,9 @@ function OnGitHub({ projectId, project }: { projectId: string; project?: Project
             </ul>
           </div>
         ))}
-        {view.data?.readLine ? (
+        {view?.readLine ? (
           <p className="text-xs text-neutral-500" data-testid="on-github-read">
-            {view.data.readLine}
+            {view.readLine}
           </p>
         ) : null}
       </div>
@@ -225,7 +294,16 @@ function WorkingNow({ projectId }: { projectId: string }) {
 }
 
 /** Last result, Next and Your files, read when shown (design §3.4). */
-function SummaryCard({ projectId, project }: { projectId: string; project?: ProjectCard }) {
+function SummaryCard({
+  projectId,
+  project,
+  onOtherRows,
+}: {
+  projectId: string;
+  project?: ProjectCard;
+  /** W8d-left-32a: the other Forerunners' rows the listing read (shown outside Your files). */
+  onOtherRows?: (rows: ProjectPullRequestView[]) => void;
+}) {
   const client = useClient();
   const summary = useAsync(
     (signal) => client.projectSummary(projectId, signal),
@@ -355,6 +433,7 @@ function SummaryCard({ projectId, project }: { projectId: string; project?: Proj
           version={version}
           card={project}
           changed={changed}
+          onOtherRows={onOtherRows}
         />
       ) : project?.folder ? (
         <section aria-labelledby="files-title" data-testid="your-files">
@@ -703,6 +782,7 @@ function RepositoryFiles({
   version,
   card,
   changed,
+  onOtherRows,
   pollMs = MERGE_POLL_MS,
 }: {
   projectId: string;
@@ -711,6 +791,7 @@ function RepositoryFiles({
   /** The project's card as the store has it now: a new one each time the daemon says it changed. */
   card: ProjectCard;
   changed: string[];
+  onOtherRows?: (rows: ProjectPullRequestView[]) => void;
   pollMs?: number;
 }) {
   const client = useClient();
@@ -762,8 +843,16 @@ function RepositoryFiles({
   );
   const leftOpen = rowsListed.filter((pr) => pr.kind === "cancelled");
   const alsoOpen = rowsListed.filter((pr) => pr.kind === "listed");
+  // w8-feed-tail (W8d-left-32a): never under "Your files" ('you' only for the person looking):
+  // handed up to the Overview, which lists them outside it, once per pull request.
   const others = rowsListed.filter((pr) => pr.kind === "other");
-  const otherLogins = [...new Set(others.map((pr) => pr.by ?? "another person"))];
+  const othersKey = JSON.stringify(others);
+  const othersRef = useRef(others);
+  othersRef.current = others;
+  useEffect(() => {
+    if (othersKey) onOtherRows?.(othersRef.current);
+  }, [othersKey, onOtherRows]);
+  useEffect(() => () => onOtherRows?.([]), [onOtherRows]);
   const inFlight = (pr: ProjectPullRequestView) =>
     pr.merge?.state === "merging" || pr.merge?.state === "queued";
   // A row that changes without the person (it waits for checks, its own or those of one it merges
@@ -1071,38 +1160,6 @@ function RepositoryFiles({
             </ul>
           </div>
         ) : null}
-        {otherLogins.map((login) => (
-          <div key={login} data-testid="prs-other" data-login={login}>
-            <h3 className="font-medium">Waiting for {login} to merge</h3>
-            <ul className="space-y-0.5">
-              {others
-                .filter((pr) => (pr.by ?? "another person") === login)
-                .map((pr) => (
-                  <li
-                    key={pr.number}
-                    data-testid="pr-other"
-                    data-number={pr.number}
-                    className="flex flex-wrap items-center gap-2"
-                  >
-                    <span>
-                      "{pr.title}" · pull request #{pr.number}
-                    </span>
-                    <ExternalLink href={pr.url} variant="inline" testId="pr-other-link">
-                      Open on GitHub
-                    </ExternalLink>
-                    {pr.merge?.sentence ? (
-                      <span
-                        className="basis-full text-xs text-neutral-600 dark:text-neutral-400"
-                        data-testid="pr-other-sentence"
-                      >
-                        {pr.merge.sentence}
-                      </span>
-                    ) : null}
-                  </li>
-                ))}
-            </ul>
-          </div>
-        ))}
         {alsoOpen.length > 0 ? (
           // fixup-w8-repo-guide (L4i-left-2): another person's or another Forerunner's docs pull
           // request that names no project, as information only: Open, its one line, no Merge

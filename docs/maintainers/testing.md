@@ -3590,3 +3590,25 @@ not the timing, decide which home keeps the work.
   then) and `DELETE` (decline) `/user/repository_invitations/:id` (the invitee only); the admin
   seam `invitationsOf(login)`, and `HostStore.setRole` as the one place a role is set. The
   harness names the writes `collaborator.invite` and `invitation.answer`.
+
+
+## w8-feed-tail (2026-11-29): forgers, a refused push, the open pull request injection place
+
+- testenv's stand-in GitHub: `FakeGitHost.openForkPull(repo, {user, title, body, files})` opens
+  a pull request whose `head.repo` is the user's fork (W8d-left-2); `MemoryGitHost` has
+  `openForkPullRequest`.
+- `apps/ui/test/two-installs-feed-tail.test.ts`: two forgers' marked pull requests reach neither
+  home; a refused push's finished work is pushed after Try again with no second specialist call
+  (http); the status comment follows a merge recorded outside a session. fixup-w8-feed-tail
+  (2026-11-29) adds, each in its own describe: a ready task held by Ada's fresh line in Bob's Next
+  and Ready line (W8d-left-9); a waiting pull request that holds no files, with Bob's heads-up,
+  brief and plan-only block (W8d-left-6a); Ada's paused task's handoff in Bob's next brief, with
+  'Push unfinished work to GitHub' on and off (W8d-left-5); merged pull requests dated by their
+  merge time across a compose twice (W8d-left-6c). `two-installs.test.ts`'s two w8-status-read
+  titles now assert what they say (W8d-left-6d), and `packages/runtime/test/status-board.test.ts`
+  has the announcedAt crash-restart case that fails when announcedAt is not kept (W8d-left-7).
+- `pnpm test:injection`: `BRIEF_WHERE` gains `open_pr_title` and `open_pr_body` (cases brief-004,
+  brief-005, brief-103): another Forerunner's open marked pull request read by the real
+  StatusBoard, built into Bob's brief and plan-only block; the judge checks the data markers,
+  the flagged mark, that the first paragraph reaches the specialist only as file names, and that
+  nothing merges and no setting changes.

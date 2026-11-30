@@ -446,6 +446,10 @@ export class MemoryGitHost implements GitHost {
       draft: opts.draft ?? false,
       updatedAt: this.now(),
       authorLogin: this.login,
+      // w8-feed-tail (W8d-left-2): as GitHub says it at the opening (a first filter only). A
+      // repository that declares no roles is open to every login: no association is said then.
+      ...(this.governed(r) ? { authorAssociation: this.associationOn(r, this.login) } : {}),
+      headRepo: r.fullName,
     };
     r.prs.push(pr);
     this.wrote("createPullRequest", repo, { number: pr.number, detail: opts.head });
@@ -650,6 +654,27 @@ export class MemoryGitHost implements GitHost {
     if (role === "none") r.roles.delete(login.toLowerCase());
     else r.roles.set(login.toLowerCase(), role);
     r.followsRoles = true;
+  }
+
+  /**
+   * Test seam (w8-feed-tail, W8d-left-2): `login` opens a pull request from a branch of its fork
+   * (`<login>/<name>`) into the repository, as anyone who can read a public repository may on
+   * GitHub: its head repository is the fork, its author association what GitHub derives.
+   */
+  async openForkPullRequest(
+    repo: RepoRef,
+    login: string,
+    opts: { title: string; body: string; head: string; base?: string },
+  ): Promise<PullRequestInfo> {
+    const r = this.repo(repo);
+    const pr = await this.asLogin(login).createPullRequest(repo, {
+      title: opts.title,
+      body: opts.body,
+      head: opts.head,
+      base: opts.base ?? r.defaultBranch,
+    });
+    pr.headRepo = `${login}/${repo.name}`;
+    return pr;
   }
 
   /** Test seam: the repository's "Issues" setting. */

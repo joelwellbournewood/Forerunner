@@ -1185,6 +1185,28 @@ function budgetOutcome(card: JsonObject, ctx: RequestWordsContext): string | nul
 }
 
 /**
+ * The Try again line of a could-not-run card (exact text). W8d-left-10: an access hold's fix is
+ * on GitHub, not with Edit: "Tries again once you can push to team/shared on GitHub; it runs at
+ * your next Start." W8d-left-4: when the run's finished work is kept, the next Start pushes it
+ * with no model call, and says before the press that it is done again only when this computer
+ * no longer has it (fixup-w8-feed-tail: "(it runs again only if its folder is gone)" named a
+ * folder the person never chose): "Tries again once you can push to team/shared on GitHub; your
+ * next Start pushes the work already done, or does it again if this computer no longer has it."
+ * Other causes keep "Tries again; fix what stopped it first, with Edit; it runs at your next
+ * Start."
+ */
+export function cannotRunRetryExplain(card: JsonObject, ctx: RequestWordsContext): string {
+  const repo = card.cause === "access" ? str(card.repository) : null;
+  if (!repo) return `Tries again; fix what stopped it first, with Edit; ${preparedExplain(ctx)}.`;
+  if (str(card.kept_branch))
+    return `Tries again once you can push to ${repo} on GitHub; ${KEPT_WORK_PUSHED}, or does it again if this computer no longer has it.`;
+  return `Tries again once you can push to ${repo} on GitHub; ${preparedExplain(ctx)}.`;
+}
+
+/** W8d-left-4: what the next Start does with an access hold's kept work (no model call). */
+const KEPT_WORK_PUSHED = "your next Start pushes the work already done";
+
+/**
  * A task a run left waiting without asking anything (live walk 4; `session/cannot-run-card.ts`):
  * why, in at most two sentences, then Try again or Cancel task.
  */
@@ -1202,7 +1224,7 @@ function cannotRunCard(
     if (what === "retry")
       choices.push({
         label: option,
-        explain: `Tries again; fix what stopped it first, with Edit; ${preparedExplain(ctx)}.`,
+        explain: cannotRunRetryExplain(card, ctx),
         tone: "primary",
         confirm: null,
         input: null,
@@ -1237,6 +1259,14 @@ function cannotRunOutcome(card: JsonObject, ctx: RequestWordsContext): string | 
   const started = startWords(card.start, card.start_by);
   switch (card.outcome) {
     case "retry":
+      // fixup-w8-feed-tail (W8d-left-4, -10): an access hold's kept work is pushed, not run
+      // again, as its Try again line said (before: "...: it runs at your next Start.").
+      if (card.cause === "access" && str(card.kept_branch))
+        return `Trying ${task} again: ${
+          !started || card.start === "waits_start" || card.start === "stopping"
+            ? KEPT_WORK_PUSHED
+            : `${started}; it pushes the work already done`
+        }.`;
       return `Trying ${task} again${started ? `: ${started}` : ": the next session runs it"}.`;
     case "cancel":
       return `${task} was cancelled.`;

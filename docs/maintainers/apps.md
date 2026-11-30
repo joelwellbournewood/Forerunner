@@ -3399,9 +3399,15 @@ daemon); the fake daemon passes `recordPlace` (`recordPlaceOfFake`) and its pers
   daemon's words and Open on GitHub where a line has a pull request; no buttons. It reads again
   when the project card changes (the daemon's poller emits `project.changed` within about a
   minute) and every `ON_GITHUB_POLL_MS` while shown. The fake daemon serves `state.onGitHub`.
-- `RepositoryFiles`: rows of `kind: "other"` are grouped under "Waiting for ada to merge" with
-  Open on GitHub and their sentence, never under "Waiting for you to merge"; the cancelled row's
-  Close shows its consequence as visible text (`pr-cancelled-close-explain`, L4i-left-10).
+- `RepositoryFiles`: rows of `kind: "other"` are never under "Your files" or "Waiting for you to
+  merge"; the cancelled row's Close shows its consequence as visible text
+  (`pr-cancelled-close-explain`, L4i-left-10). w8-feed-tail (W8d-left-32a, 2026-11-29): it hands
+  them up (`onOtherRows`) and `SummaryTab` lists them after the block in `OtherPullRequests`, one
+  place per pull request: one whose URL a line of the 'On GitHub' block carries (Open on GitHub)
+  is there only; any other is under its own heading "ada's pull requests" (`prs-other`, its rows
+  `pr-other` with Open on GitHub and the daemon's sentence, no button). Before, every one stood
+  under "Your files" as "Waiting for ada to merge" and again in the block. The block's read is
+  `useOnGitHub` (shared by both). Tests `test/on-github.test.tsx` "w8-feed-tail, wave 8".
 - `lib/time.ts` `relativeTime`: a time ahead reads "in 30 min", "in 2 h", "tomorrow".
 - `PeersSection.tsx`: tasks by title (`peerTaskTitle`) and claim states in words
   (`peerClaimWords`), never a task id or a stored status.

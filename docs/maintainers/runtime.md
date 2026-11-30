@@ -10681,6 +10681,25 @@ brief's GitHub sections as a separate figure (see the area's report).
   "other"` row with `by` (its login) and 'ada's Forerunner opened #3; ada merges it.', no Merge,
   no Open this version, no Close (W8-feed-2, D-W8-12). `docsWaiting(projectId)` is the last
   listing's docs rows offered with Merge; the Done header counts them with the tasks' (W8a-left-8).
+  fixup-w8-feed-tail (W8d-left-8, 2026-11-29): the count is kept beside the project's files
+  (`<projectsRoot>/<id>/docs-waiting.json`, `DOCS_WAITING_FILE`, written only when it changes,
+  never a GitHub read of its own), so after a restart the header says "Done: all 5 tasks. 6 pull
+  requests wait for you to merge." before the Overview lists again (before: 5). Tests:
+  `apps/ui/test/real-daemon.test.ts` "the header's docs count holds across a restart" (a compose
+  twice) and `test/project.test.tsx` "w8-feed-tail, wave 8" (both headers' exact text; the fake
+  daemon passes its listing's docs count as `docsWaiting`).
+- `daemon/held-by-others.ts` (fixup-w8-feed-tail, W8d-left-9, 2026-11-29): `heldByOthers` reads
+  the status board's last good read (no GitHub call) with the runner's own rule (the task's path
+  hints, `matchAnnounced`'s `all`; a Waiting for Merge line holds nothing) and gives the ready
+  tasks another Forerunner's fresh line holds, task id to login. `server.ts` passes it to the
+  project card (`ProjectCardFacts.heldByOthers`) and the summary: `overviewNext` words such a task
+  '"Write the about page in about.md" waits while ada's Forerunner works on it.' (`heldWords`;
+  before '"...": Ready'), and the Ready line leaves it out of 'Ready: N tasks wait for your
+  Start'; when every ready task is held it says 'Ready: 1 task waits while ada's Forerunner works
+  on it' (several logins: 'while other Forerunners work on them'), at most 80 characters, with no
+  Continue. `session/runner.ts` is unchanged; the Start dialog's own count is w8-start-money's.
+  Tests: `apps/ui/test/two-installs-feed-tail.test.ts` "W8d-left-9" (two homes through the UI's
+  client), `test/project.test.tsx` "w8-feed-tail, wave 8" (the fake daemon's `heldByOthers`).
 - `daemon/project-status.ts`: a task paused at a limit no answer lifts reads 'Waiting for you:
   "X" paused at the project's budget of CHF 0.06; raise it in Settings' with Open Settings
   (`outerLimitHold`, W8b-left-21). `views.ts` `mergedSinceLine` says a pull request closed
@@ -10784,3 +10803,39 @@ brief's GitHub sections as a separate figure (see the area's report).
   after Reject draft from it again. **A Quit** while a plan is drafted (its stop's reason is
   `QUIT_REASON`) reads "Forerunner closed before the plan from your brief was drafted.", as a
   crash does, never "Planning was stopped before it finished." (W8c-left-13).
+
+
+## w8-feed-tail (2026-11-29): whose pull request it is, what GitHub shows after a merge
+
+- **One rule for another Forerunner's pull request** (W8d-left-2, D-W8-37):
+  `loop/status-read.ts` `isOtherForerunnerPr(project, pr, repo, roleOf)` serves the Overview's
+  listing (`daemon/pull-requests.ts`, the `other` rows) and the reader's Waiting for Merge lines
+  (`StatusBoard.readMerged`, which also keeps its writers-of-the-issue filter). It counts a pull
+  request only when its marks name the project and a task and its author has write, maintain or
+  admin by `getRepoPermission` (`cachedRoles`: once per login per read, a refused read counting
+  as none). `authorAssociation` NONE and a head in another repository (a fork) are dropped
+  before the read; neither ever grants.
+- **The project's name on GitHub** (W8d-left-3): `status-board-words.ts` `githubNameOf` is the
+  one redaction (`redact`, then `safeLine`) for the status issue's title and the guide
+  (`guideNameOf` calls it). An issue titled the old way is still found by its marker.
+- **A merge outside a session** (W8d-left-13): `StatusBoard.merged(projectId)` schedules one
+  comment write (the merge record drops its Waiting for Merge line); `compose.ts` wires it to
+  `merge.onMerged`, which the person's Merge, the retry pass, the start resume and
+  dependent-branches' merged-on-host step all reach. `mergeAsIs` fires no `onMerged` and needs
+  none (a docs pull request has no Waiting for Merge line). W8d-left-14: the body's trailing
+  rebuild is kept (`bodyWanted` and its timer); a case shows the body follows within
+  `bodyIntervalMs` plus a tick after a session's end.
+- **The brief's announced lines** (W8d-left-6a, D-W8-38): `ANNOUNCED_BRIEF_RULE` and the
+  waiting line's '; waits for Merge; holds no files' (brief and plan-only block).
+- **A refused push's card** (W8d-left-4, -10): `session/cannot-run-card.ts` files an access
+  hold's `cause: "access"`, its `repository` and, when the run's finished work is kept,
+  `kept_branch`; `daemon/request-words.ts` `cannotRunRetryExplain` gives the Try again line.
+  fixup-w8-feed-tail (2026-11-29): the kept form reads "Tries again once you can push to
+  team/shared on GitHub; your next Start pushes the work already done, or does it again if this
+  computer no longer has it." (before: "... (it runs again only if its folder is gone)."), and
+  the card's Done line after Try again follows the cause: 'Trying "X" again: your next Start
+  pushes the work already done.' (before: '...: it runs at your next Start.'). The runner passes
+  `keptBranch` when the executor's result says `workKept` (`TaskExecutionResult.workKept`),
+  so a push refused again, which costs nothing of its own, still names the kept work (before, only
+  a run with a cost did). Tests: `apps/ui/test/real-daemon.test.ts` and `test/inbox.test.tsx`
+  "w8-feed-tail, wave 8" (the fake daemon's `accessHoldCard`).

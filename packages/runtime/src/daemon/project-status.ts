@@ -69,6 +69,12 @@ export interface ProjectStatusInput {
    * rows its "Waiting for you to merge" group shows; never another Forerunner's or a listed one).
    */
   docsWaiting?: number;
+  /**
+   * fixup-w8-feed-tail (W8d-left-9): the ready tasks another Forerunner's fresh line holds, task
+   * id to its login (`heldByOthers`, from the status board's last read): a Start skips them while
+   * the line is fresh, so the Ready line does not count them.
+   */
+  heldByOthers?: ReadonlyMap<string, string>;
   /** The plan from the brief; `pending` waits for approval in the Inbox. */
   plan: PlanState;
   /** Why planning failed, in words (`summary_cache.intake.error`). */
@@ -492,7 +498,22 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
   // the dialog would start (`start-blocked.ts`): without Claude it is Connect Claude, and with
   // Stop all on the header's stopped bar has Allow sessions again (design §5 rule 4: true now;
   // later #62, #49: before, "Ready to continue [Continue]" led to a disabled Start).
-  const ready = input.tasks.filter((t) => keyOf(t) === "ready");
+  const readyAll = input.tasks.filter((t) => keyOf(t) === "ready");
+  // fixup-w8-feed-tail (W8d-left-9): a ready task another Forerunner's fresh line holds waits
+  // while it works on it; a Start would skip it, so it is not among those that wait for one.
+  const heldBy = input.heldByOthers ?? new Map<string, string>();
+  const ready = readyAll.filter((t) => !heldBy.has(t.id));
+  if (ready.length === 0 && readyAll.length > 0) {
+    const logins = [...new Set(readyAll.map((t) => heldBy.get(t.id) ?? ""))];
+    const who = logins.length === 1 ? `${logins[0]}'s Forerunner works` : "other Forerunners work";
+    return {
+      kind: "ready",
+      text: fitStatus(
+        `Ready: ${plural(readyAll.length, "task waits", "tasks wait")} while ${who} on ${readyAll.length === 1 ? "it" : "them"}`,
+      ),
+      action: null,
+    };
+  }
   if (ready.length > 0) {
     const n = plural(ready.length, "task");
     if (input.hasModel === false)
@@ -665,16 +686,29 @@ const NEXT_RANK: Record<TaskDisplay["key"], number> = {
  * lines, then "and N more".
  */
 export function overviewNext(
-  items: readonly { task: Pick<TaskRow, "title" | "status">; display: TaskDisplay }[],
+  items: readonly {
+    task: Pick<TaskRow, "title" | "status">;
+    display: TaskDisplay;
+    /** W8d-left-9: the login of the Forerunner whose fresh line holds this ready task. */
+    heldBy?: string | null;
+  }[],
 ): string[] {
   const open = items
     .filter(({ task }) => task.status !== "done" && task.status !== "cancelled")
     .sort((a, b) => NEXT_RANK[a.display.key] - NEXT_RANK[b.display.key]);
-  const lines = open
-    .slice(0, NEXT_LINES)
-    .map(({ task, display }) => `"${shortTitle(task.title, 60)}": ${display.label}`);
+  const lines = open.slice(0, NEXT_LINES).map(({ task, display, heldBy }) =>
+    // fixup-w8-feed-tail (W8d-left-9): before, '"X": Ready', inviting a Start that skips it.
+    heldBy && display.key === "ready"
+      ? heldWords(task.title, heldBy)
+      : `"${shortTitle(task.title, 60)}": ${display.label}`,
+  );
   if (open.length > NEXT_LINES) lines.push(`and ${open.length - NEXT_LINES} more`);
   return lines;
+}
+
+/** W8d-left-9: a ready task another Forerunner's fresh line holds, in the Overview's Next. */
+export function heldWords(title: string, login: string): string {
+  return `"${shortTitle(title, 60)}" waits while ${login}'s Forerunner works on it.`;
 }
 
 /** The session row the intake drafts a plan in (`session/intake.ts`: `plan.intake`). */

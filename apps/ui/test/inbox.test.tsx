@@ -9,6 +9,7 @@ import {
   sortMessages,
   sortRequests,
 } from "../src/pages/InboxPage.tsx";
+import { accessHoldCard } from "./fake-daemon.ts";
 import { MESSAGES, money, REQUESTS } from "./fixtures.ts";
 import { createHarness, postedCalls, renderApp } from "./helpers.tsx";
 
@@ -1669,6 +1670,72 @@ describe("Inbox", () => {
       expect(within(drawer).getByTestId("drawer-action-edit")).toBeInTheDocument();
       expect(within(drawer).queryByTestId("drawer-action-resume")).toBeNull();
       expect(drawer).not.toHaveTextContent(/cc:|Paused|Press Resume/);
+    });
+  });
+
+  // fixup-w8-feed-tail (W8d-left-4, -10): a task whose account lost push access waits on the
+  // could-not-run card; its fix is on GitHub, never "with Edit", and when the run's finished work
+  // is kept the next Start pushes it rather than doing it again (exact text, the fake daemon's
+  // card worded by the daemon's requestWords).
+  describe("w8-feed-tail, wave 8: the access hold's Try again (W8d-left-4, -10)", () => {
+    const setUp = (keptBranch?: string) => {
+      const harness = createHarness();
+      harness.daemon.state.requests.unshift(
+        accessHoldCard({
+          id: "req_access",
+          taskId: "task_3",
+          taskTitle: "Decide the versioning scheme",
+          repository: "team/shared",
+          ...(keptBranch ? { keptBranch } : {}),
+        }),
+      );
+      const t3 = harness.daemon.state.tasks.find((t) => t.id === "task_3");
+      if (t3) {
+        t3.status = "needs_human";
+        t3.reason = "You can read team/shared but not push to it.";
+      }
+      return harness;
+    };
+    const cardOf = async () =>
+      (await screen.findAllByTestId("request")).find(
+        (r) => r.getAttribute("data-request-id") === "req_access",
+      ) as HTMLElement;
+
+    it("with the work kept: Try again says the fix is on GitHub and that the next Start pushes the work already done; its Done line says the same", async () => {
+      const user = userEvent.setup();
+      const harness = setUp("fr/decide-the-versioning-scheme");
+      renderApp("/inbox", harness);
+      const card = await cardOf();
+      expect(within(card).getByTestId("request-body")).toHaveTextContent(
+        /^You can read team\/shared but not push to it\. Ask its owner to add you on GitHub\.$/,
+      );
+      expect(
+        within(card)
+          .getAllByTestId("option-explain")
+          .map((e) => e.textContent),
+      ).toEqual([
+        "Tries again once you can push to team/shared on GitHub; your next Start pushes the work already done, or does it again if this computer no longer has it.",
+        "Drops it. Nothing waits on it.",
+      ]);
+      expect(card).not.toHaveTextContent(/with Edit/);
+      await user.click(within(card).getByRole("button", { name: "Try again" }));
+      expect(await screen.findByTestId("done-line")).toHaveTextContent(
+        /^Done: Trying "Decide the versioning scheme" again: your next Start pushes the work already done\.(Start|$)/,
+      );
+    });
+
+    it("with nothing kept: Try again says the fix is on GitHub and that it runs at the next Start", async () => {
+      const user = userEvent.setup();
+      const harness = setUp();
+      renderApp("/inbox", harness);
+      const card = await cardOf();
+      expect(within(card).getAllByTestId("option-explain")[0]?.textContent).toBe(
+        "Tries again once you can push to team/shared on GitHub; it runs at your next Start.",
+      );
+      await user.click(within(card).getByRole("button", { name: "Try again" }));
+      expect(await screen.findByTestId("done-line")).toHaveTextContent(
+        /^Done: Trying "Decide the versioning scheme" again: it runs at your next Start\.(Start|$)/,
+      );
     });
   });
 

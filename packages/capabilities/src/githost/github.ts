@@ -1539,7 +1539,16 @@ function toPr(r: Json): PullRequestInfo {
       typeof (r.user as Json | undefined)?.login === "string"
         ? String((r.user as Json).login)
         : null,
+    // w8-feed-tail (W8d-left-2): a first filter only (types.ts); a fork that is gone has no repo.
+    authorAssociation: associationOf(r.author_association),
+    headRepo: headRepoOf(r.head as Json | undefined),
   };
+}
+
+/** `head.repo.full_name`, or null when GitHub says the head's repository is gone. */
+function headRepoOf(head: Json | undefined): string | null {
+  const repo = head?.repo as Json | null | undefined;
+  return repo && typeof repo.full_name === "string" ? repo.full_name : null;
 }
 
 const METHODS: readonly MergeMethod[] = ["merge", "squash", "rebase"];

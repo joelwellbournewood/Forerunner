@@ -433,6 +433,11 @@ export interface TaskExecutionResult {
   summary: string;
   costUsdMicro: number;
   /**
+   * `needs_human` only (W8d-left-4): the run's finished work is kept on `branch` for the next
+   * run to push with no model call (GitHub refused the push for the account's access).
+   */
+  workKept?: boolean;
+  /**
    * `usage_limit` only (U-078): no credential that may serve the task can now, so it waits for
    * this one (its reset, or a new credential); the session ends with the wait's sentence.
    */
@@ -3904,6 +3909,10 @@ export class SessionRunner {
                   agentId: agent.id,
                   runId: result.runId ?? null,
                   reason: result.summary,
+                  // W8d-left-4: a refused push's finished work, kept for the next run to push.
+                  // fixup-w8-feed-tail: said by the executor (a push refused again keeps it
+                  // too, at no cost of its own; before, only a run with a cost counted).
+                  ...(result.branch && result.workKept ? { keptBranch: result.branch } : {}),
                 });
             } catch (e) {
               this.logger.warn("card of the waiting task not filed", {

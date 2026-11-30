@@ -1863,6 +1863,19 @@ Settings → **Your agent**: type a new name (one line, up to 60 characters) and
 app, notifications, the agent's commits and its email signature use it at once, the phone within
 30 seconds; its projects, sessions and memory stay with it.
 
+### Working together: what can be trusted (2026-11-29)
+
+Your Overview lists another Forerunner's pull request only when the GitHub account that opened
+it can write to the repository; a pull request from a fork, or from someone who can only read,
+is never shown as another Forerunner's work. When GitHub refuses a push because your access was
+lowered, the task waits on a card; once you can push again, Try again and your next Start push
+the work already done, without doing it again (only if this computer no longer has that work
+does it run again, and the card says so before you press). After a merge, your status comment on GitHub
+drops the pull request's "Waiting for Merge" line at once. A ready task of yours whose files the
+other person's Forerunner works on now reads "waits while ada's Forerunner works on it" under
+Next, and the project's Ready line does not count it, since your Start leaves it to them while
+their line is fresh.
+
 ## Where things live
 
 Configuration, the vault, memory and data stay in your user profile (`fr dirs` prints the
@@ -2096,7 +2109,8 @@ When someone else works on the same project with their own Forerunner, your Over
 now, its pull requests that wait for its person to merge them (with Open on GitHub), its paused
 work and its last session. It is read from GitHub about once a minute while you look at it; you
 never see their spending, and nothing there has a Merge or Stop: each person merges their own
-pull requests. Their pull requests are also listed under "Waiting for ada to merge". The first
+pull requests. A pull request of theirs that the block does not show (their Forerunner writes no
+status comment) is listed under "ada's pull requests", never under Your files. The first
 time their Forerunner appears, Updates says so once, and after each of their sessions Updates has
 one line about what it did. A pull request of theirs that waits for its Merge holds nothing: if
 your task changes the same files, your Forerunner says so in a heads-up line and goes on.

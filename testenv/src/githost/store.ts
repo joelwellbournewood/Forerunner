@@ -86,6 +86,12 @@ export interface PullData {
   mergeableState: "clean" | "dirty" | "unknown";
   draft: boolean;
   /**
+   * w8-feed-tail (W8d-left-2): the full name of the fork the head branch is in, for a pull
+   * request opened from a fork (`FakeGitHost.openForkPull`); absent for a branch of the
+   * repository itself. The JSON's `head.repo` names it.
+   */
+  headRepo?: string;
+  /**
    * L4-creds-22 (the pull head lag, `RepoOps.pullHeadLag`): the head the API still shows after a
    * push, for this many more reads of the pull request; the branch ref and the merge already
    * have the new head, as on GitHub, whose pull request follows a push a moment late.
@@ -633,6 +639,23 @@ export class HostStore {
     return out;
   }
 
+  /**
+   * w8-feed-tail (W8d-left-2): a fork's repository object as a pull request's `head.repo` shows
+   * it: the base's JSON with the fork's name, owner and a fork mark.
+   */
+  private forkJson(repo: RepoRecord, fullName: string, baseJson: Json): Json {
+    const [owner = "", name = repo.name] = fullName.split("/");
+    const ownerUser = this.user(owner);
+    return {
+      ...baseJson,
+      name,
+      full_name: fullName,
+      owner: ownerUser ? this.userJson(ownerUser) : this.ghostUser(owner),
+      fork: true,
+      html_url: this.api(`/${fullName}`),
+    };
+  }
+
   pullJson(
     repo: RepoRecord,
     issue: IssueRecord & { pull: PullData },
@@ -678,7 +701,7 @@ export class HostStore {
         ref: p.headRef,
         sha: shownHeadOf(p),
         user: ownerUser ? this.userJson(ownerUser) : this.ghostUser(repo.owner),
-        repo: repoJson,
+        repo: p.headRepo ? this.forkJson(repo, p.headRepo, repoJson) : repoJson,
       },
       base: {
         label: `${repo.owner}:${p.baseRef}`,

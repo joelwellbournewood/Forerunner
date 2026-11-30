@@ -1,0 +1,646 @@
+// @vitest-environment node
+
+import { describe, expect, it } from "vitest";
+import { forerunnerMarker } from "../../../packages/capabilities/src/githost/pr-executor.ts";
+import { ANNOUNCED_BRIEF_RULE } from "../../../packages/runtime/src/loop/status-read.ts";
+import { settleSessions } from "../../../packages/runtime/test/helpers.ts";
+import { detectRole } from "../../../testenv/src/bench/roles.ts";
+import type { FakeGitHost } from "../../../testenv/src/githost/fake-git-host.ts";
+import type { DaemonClient } from "../src/api/client.ts";
+import { composeTwo, type Home, type TwoHomes } from "./two-installs.ts";
+
+async function until(what: string, ok: () => Promise<boolean>, saw: () => Promise<string>) {
+  const end = Date.now() + 60_000;
+  while (!(await ok())) {
+    if (Date.now() > end) throw new Error(`still waiting after 60 s for ${what}: ${await saw()}`);
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+
+const principalOf = async (client: DaemonClient) => {
+  const me = await client.me();
+  const agent = (await client.agents()).find(
+    (a) => a.ownerHumanId === me.id && a.kind === "principal",
+  );
+  if (!agent) throw new Error("no principal agent");
+  return agent;
+};
+
+/** One session the person starts, waited for until it ends. */
+async function startAndWait(home: Home, projectId: string, saw: () => Promise<string>) {
+  const agent = await principalOf(home.client);
+  const started = await home.client.startSession({ agentId: agent.id, projectId });
+  const sessionId = started.session?.id ?? "";
+  expect(sessionId, await saw()).not.toBe("");
+  await until(
+    `${home.humanName}'s session to end`,
+    async () => (await home.client.session(sessionId)).status !== "running",
+    saw,
+  );
+  await settleSessions(home.rt);
+  return sessionId;
+}
+
+/** Ada's project on team/shared and Bob's together with it. */
+async function teamSite(two: TwoHomes) {
+  const made = await two.ada.client.createProject({
+    name: "Team site",
+    goal: "A small site for the team",
+    repos: ["team/shared"],
+  });
+  await two.bob.client.createProject({
+    name: "Bob's site",
+    goal: "The team's site",
+    repos: ["team/shared"],
+    switch: true,
+    together: { project: made.id },
+  });
+  return made;
+}
+
+/**
+ * w8-feed-tail, wave 8 (two people's Forerunners as people run them, validation rule 11): what
+ * you see of the other person's Forerunner can be trusted. Its own file beside
+ * two-installs-feed.test.ts (the same harness, `composeTwo`), so its composed cases run in their
+ * own worker.
+ */
+describe("w8-feed-tail, wave 8: only people who can write to the repository count (W8d-left-2)", () => {
+  it("memory: two forgers' pull requests with the project's and a task's marks (a NONE account's fork, a read-only collaborator's fork and the read-only collaborator's branch of the repository) reach neither home's rows, 'On GitHub' block, brief or plan-only read, and neither home writes to them", async () => {
+    const two = await composeTwo({ host: "memory" });
+    try {
+      const { ada, bob } = two;
+      const host = two.memory;
+      if (!host) throw new Error("memory host");
+      // The repository's roles as its Settings give them: ada and bob write, carol read only;
+      // mallory has no role at all.
+      host.setCollaboratorRole(two.repo, "ada", "write");
+      host.setCollaboratorRole(two.repo, "bob", "write");
+      host.setCollaboratorRole(two.repo, "carol", "read");
+      const made = await ada.client.createProject({
+        name: "Team site",
+        goal: "A small site for the team",
+        repos: ["team/shared"],
+      });
+      await bob.client.createProject({
+        name: "Bob's site",
+        goal: "The team's site",
+        repos: ["team/shared"],
+        switch: true,
+        together: { project: made.id },
+      });
+      const body = (task: string) =>
+        `Write the about page in about.md.\n\n${forerunnerMarker({ project: made.id, task })}`;
+      for (const login of ["mallory", "carol"]) {
+        await host.asLogin(login).putFile(two.repo, {
+          path: `${login}.md`,
+          content: `# ${login}\n`,
+          message: login,
+          branch: `fr/${login}-about`,
+        });
+      }
+      const forged = [
+        await host.openForkPullRequest(two.repo, "mallory", {
+          title: "Write the about page in about.md",
+          body: body("t-mallory"),
+          head: "fr/mallory-about",
+        }),
+        await host.openForkPullRequest(two.repo, "carol", {
+          title: "Write the about page in about.md",
+          body: body("t-carol"),
+          head: "fr/carol-about",
+        }),
+      ];
+      // The read-only collaborator's pull request from a branch of the repository itself.
+      await host.asLogin("carol").putFile(two.repo, {
+        path: "carol2.md",
+        content: "# carol\n",
+        message: "carol",
+        branch: "fr/carol-team",
+      });
+      forged.push(
+        await host.asLogin("carol").createPullRequest(two.repo, {
+          title: "Write the team page in team.md",
+          body: body("t-carol-2"),
+          head: "fr/carol-team",
+          base: "main",
+        }),
+      );
+      expect(forged.map((p) => [p.authorAssociation, p.headRepo])).toEqual([
+        ["NONE", "mallory/shared"],
+        ["COLLABORATOR", "carol/shared"],
+        ["COLLABORATOR", "team/shared"],
+      ]);
+      const numbers = forged.map((p) => p.number);
+      for (const home of [ada, bob]) {
+        const project = await home.rt.store.project.mustGet(made.id);
+        // The Overview's rows: none of them, as 'other' or any other kind.
+        const listing = await home.client.projectPullRequests(made.id);
+        expect(
+          listing.waiting.filter((r) => numbers.includes(r.number)),
+          JSON.stringify(listing.waiting),
+        ).toEqual([]);
+        // The reader (the 'On GitHub' block, every brief, the plan-only block and the overlap
+        // check all read this): no Waiting for Merge line of theirs.
+        const read = await home.rt.statusBoard.readBoard(project);
+        expect(
+          (read.read?.announced ?? []).filter((l) => l.number && numbers.includes(l.number)),
+        ).toEqual([]);
+        await home.rt.githubFeed.poll(project);
+        const view = await home.client.onGitHub(made.id);
+        expect(JSON.stringify(view)).not.toMatch(/mallory|carol/);
+      }
+      for (const login of ["ada", "bob"])
+        expect(two.writesBy(login).filter((w) => w.number && numbers.includes(w.number))).toEqual(
+          [],
+        );
+    } finally {
+      await two.close();
+    }
+  }, 300_000);
+});
+
+describe("w8-feed-tail, wave 8: a refused push never makes you pay twice (W8d-left-4, -10)", () => {
+  it("http: Bob's access is lowered to read after the model's work: his task waits on a card whose Try again line says the fix is on GitHub and that the work already done is pushed; with write back, Try again and Start push the kept branch and open one pull request with no second specialist call and no cost of its own", async () => {
+    const two = await composeTwo({ host: "http" });
+    try {
+      const { bob } = two;
+      const host = two.http as FakeGitHost;
+      const made = await teamSite(two);
+      const title = "Write the about page in about.md";
+      const task = await bob.client.createTask(made.id, {
+        title,
+        outcome: `${title} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const statuses = async () =>
+        (await bob.client.tasks(made.id)).map((t) => `${t.title}=${t.status}`).join(", ");
+      const specialistCalls = () =>
+        bob.modelCalls.filter(
+          (r) => detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(title),
+        ).length;
+      // Lowered while the specialist works: the clone went through, GitHub refuses the push.
+      const held = bob.holdModelCalls(
+        (r) => detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(title),
+      );
+      const agent = await principalOf(bob.client);
+      const started = await bob.client.startSession({ agentId: agent.id, projectId: made.id });
+      await held.waiting;
+      host.removeMember("team", "bob");
+      host.setCollaboratorRole("team/shared", "bob", "read");
+      held.release();
+      await until(
+        "Bob's first session to end",
+        async () => (await bob.client.session(started.session?.id ?? "")).status !== "running",
+        statuses,
+      );
+      await settleSessions(bob.rt);
+      expect((await bob.rt.store.task.mustGet(task.id)).status, await statuses()).toBe(
+        "needs_human",
+      );
+      const firstCalls = specialistCalls();
+      expect(firstCalls).toBeGreaterThan(0);
+      const firstCost = (await bob.rt.store.run.list({ task_id: task.id } as never)).reduce(
+        (n, r) => n + Number(r.cost_usd_micro ?? 0),
+        0,
+      );
+      expect(firstCost).toBeGreaterThan(0);
+      const me = await bob.client.me();
+      const card = (await bob.client.inbox(me.id)).requests.find(
+        (r) => r.taskId === task.id && r.status === "open",
+      );
+      // W8d-left-10: the fix is on GitHub, never "with Edit"; W8d-left-4: the work is kept.
+      expect((card?.choices ?? []).map((c) => [c.label, c.explain])).toEqual([
+        [
+          "Try again",
+          "Tries again once you can push to team/shared on GitHub; your next Start pushes the work already done, or does it again if this computer no longer has it.",
+        ],
+        ["Cancel task", expect.any(String)],
+      ]);
+
+      // Ada gives Bob write access back; his Try again and his next Start push the kept work.
+      host.setCollaboratorRole("team/shared", "bob", "write");
+      const logAt = host.requests().length;
+      await bob.client.answerRequest(card?.id ?? "", {
+        version: card?.version ?? 0,
+        answer: "Try again",
+      });
+      await startAndWait(bob, made.id, statuses);
+      const row = await bob.rt.store.task.mustGet(task.id);
+      const after = host.requests().slice(logAt);
+      expect(
+        after.filter((r) => r.method === "POST" && r.path.endsWith("/git-receive-pack")),
+      ).toHaveLength(1);
+      expect(
+        after.filter((r) => r.method === "POST" && r.path === "/repos/team/shared/pulls"),
+      ).toHaveLength(1);
+      const prs = (await two.pullRequests()).filter((p) => p.head.ref === row.branch);
+      expect(
+        prs.map((p) => p.authorLogin),
+        await statuses(),
+      ).toEqual(["bob"]);
+      // No second specialist call; the second run costs nothing of its own.
+      expect(specialistCalls()).toBe(firstCalls);
+      const runs = await bob.rt.store.run.list({ task_id: task.id } as never);
+      const specialistRuns = runs.filter((r) => r.specialist === "coder");
+      expect(specialistRuns.reduce((n, r) => n + Number(r.cost_usd_micro ?? 0), 0)).toBe(firstCost);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+describe("w8-feed-tail, wave 8: what your Forerunner writes on GitHub follows a merge (W8d-left-13)", () => {
+  it("memory: Bob's pull request is merged on GitHub with no session running and the watcher records it (merged-on-host): his status comment drops its Waiting for Merge line (one comment edit by bob), and neither home writes to the other's pull requests", async () => {
+    const two = await composeTwo({ host: "memory" });
+    try {
+      const { bob } = two;
+      const host = two.memory;
+      if (!host) throw new Error("memory host");
+      const made = await teamSite(two);
+      const title = "Write the team page in team.md";
+      await bob.client.createTask(made.id, {
+        title,
+        outcome: `${title} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const statuses = async () =>
+        (await bob.client.tasks(made.id)).map((t) => `${t.title}=${t.status}`).join(", ");
+      await startAndWait(bob, made.id, statuses);
+      await bob.rt.statusBoard.settled();
+      const pr = (await two.pullRequests()).find(
+        (p) => p.authorLogin === "bob" && p.title === title,
+      );
+      expect(pr, await statuses()).toBeDefined();
+      const issue = (await host.listIssues(two.repo, { state: "all" })).find((i) =>
+        i.title.startsWith("Forerunner status:"),
+      );
+      const bobComment = async () =>
+        (await host.listIssueComments(two.repo, issue?.number ?? 0)).comments.find(
+          (c) => c.author === "bob",
+        )?.body ?? "";
+      expect(await bobComment()).toContain(`- #${pr?.number} "${title}"`);
+      const edits = () => two.writesBy("bob").filter((w) => w.action === "comment.update").length;
+      const before = edits();
+      // Bob merges it on GitHub's page; his Forerunner's watcher sees it at its next poll (the
+      // merge is recorded through merge.merged, heard by onMerged like the person's Merge).
+      // (The two homes run no watcher; its merged-on-host step is done here as
+      // dependent-branches.ts mergedOnHost does it: the record moves to merged, merge.merged.)
+      await host.asLogin("bob").mergePullRequest(two.repo, pr?.number ?? 0);
+      const row = (await bob.rt.store.task.list({ project_id: made.id } as never)).find(
+        (t) => t.title === title,
+      );
+      const record = await bob.rt.store.mergeRecord.forTask(row?.id ?? "");
+      if (!row || !record) throw new Error(`no merge record: ${await statuses()}`);
+      const done = await bob.rt.store.mergeRecord.move(record.id, "merged", {
+        merge_sha: null,
+        method: "merge",
+        sentence: "",
+        last_outcome: "merged_on_host",
+      });
+      await bob.rt.merge.merged({ task: row, record: done, mergeSha: null, method: "merge" });
+      // At once (no later timer: the body's trailing rebuild would write it 30 s on anyway).
+      await bob.rt.statusBoard.settled();
+      expect(await bobComment()).not.toContain("Waiting for Merge");
+      expect(edits()).toBe(before + 1);
+      const prs = await two.pullRequests();
+      for (const [login, other] of [
+        ["ada", "bob"],
+        ["bob", "ada"],
+      ] as const) {
+        const theirs = prs.filter((p) => p.authorLogin === other).map((p) => p.number);
+        expect(two.writesBy(login).filter((w) => w.number && theirs.includes(w.number))).toEqual(
+          [],
+        );
+      }
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+describe("w8-feed-tail, wave 8: a ready task another Forerunner works on waits, in Next and the Ready line (W8d-left-9)", () => {
+  it("memory: Ada's session works on 'Write the about page in about.md' (her fresh Working on now line); Bob's same ready task reads '\"Write the about page in about.md\" waits while ada's Forerunner works on it.' in his Overview's Next and 'Ready: 1 task waits while ada's Forerunner works on it' in his header, from his board's last read; neither home writes to the other's work", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { ada, bob } = two;
+    let release: (() => void) | null = null;
+    try {
+      const made = await teamSite(two);
+      const title = "Write the about page in about.md";
+      await ada.client.createTask(made.id, {
+        title,
+        outcome: `${title} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const held = ada.holdModelCalls(
+        (r) => detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(title),
+      );
+      release = () => held.release();
+      const agent = await principalOf(ada.client);
+      await ada.client.startSession({ agentId: agent.id, projectId: made.id });
+      // Her claim is announced on GitHub before any work; the specialist waits here.
+      await held.waiting;
+      await ada.rt.statusBoard.settled();
+      await bob.client.createTask(made.id, {
+        title,
+        outcome: `${title} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const bobProject = await bob.rt.store.project.mustGet(made.id);
+      const read = await bob.rt.statusBoard.readBoard(bobProject);
+      expect(
+        (read.read?.announced ?? []).map((l) => [l.login, l.kind, l.title, l.files]),
+      ).toContainEqual(["ada", "working", title, ["about.md"]]);
+      const writesBefore = two.writesBy("bob").length;
+      // Through the UI's client, as the Overview reads them.
+      const summary = await bob.client.projectSummary(made.id);
+      expect(summary.next).toEqual([`"${title}" waits while ada's Forerunner works on it.`]);
+      const card = await bob.client.project(made.id);
+      expect(card.statusLine?.text).toBe("Ready: 1 task waits while ada's Forerunner works on it");
+      expect(card.statusLine?.action ?? null).toBeNull();
+      // Reading them writes nothing and asks GitHub nothing new.
+      expect(two.writesBy("bob").length).toBe(writesBefore);
+    } finally {
+      release?.();
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      const prs = await two.pullRequests();
+      for (const [login, other] of [
+        ["ada", "bob"],
+        ["bob", "ada"],
+      ] as const) {
+        const theirs = prs.filter((p) => p.authorLogin === other).map((p) => p.number);
+        expect(two.writesBy(login).filter((w) => w.number && theirs.includes(w.number))).toEqual(
+          [],
+        );
+      }
+      await two.close();
+    }
+  }, 300_000);
+});
+
+describe("w8-feed-tail, wave 8: a pull request that waits for Merge holds no files, two homes (W8d-left-6a)", () => {
+  it("memory: Ada's pull request on index.html waits for her Merge; Bob's task on index.html runs with the heads-up in his session log, his brief says the waiting line holds no files (exact text), and his plan-only block says the same, with his plan keeping its tasks", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { ada, bob } = two;
+    try {
+      const made = await teamSite(two);
+      const adaTitle = "Write the about page in index.html";
+      await ada.client.createTask(made.id, {
+        title: adaTitle,
+        outcome: `${adaTitle} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndWait(ada, made.id, async () => "ada's session");
+      await ada.rt.statusBoard.settled();
+      const adaPr = (await two.pullRequests()).find(
+        (p) => p.authorLogin === "ada" && p.title === adaTitle,
+      );
+      expect(adaPr).toBeDefined();
+      const bobTitle = "Write the contact section in index.html";
+      await bob.client.createTask(made.id, {
+        title: bobTitle,
+        outcome: `${bobTitle} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const callsAt = bob.modelCalls.length;
+      const statuses = async () =>
+        (await bob.client.tasks(made.id)).map((t) => `${t.title}=${t.status}`).join(", ");
+      const sessionId = await startAndWait(bob, made.id, statuses);
+      // His task ran beside Ada's waiting pull request.
+      const row = (await bob.client.tasks(made.id)).find((t) => t.title === bobTitle);
+      expect(["in_review", "done"], await statuses()).toContain(row?.status);
+      const lines = (await bob.client.sessionEvents(sessionId))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(lines).toContain(
+        `Heads-up: "${bobTitle}" shares index.html with ada's Forerunner's pull request #${adaPr?.number}, which waits for Merge; it goes on.`,
+      );
+      // His brief, as the specialist received it (exact text, inside the data markers).
+      const brief = JSON.stringify(
+        bob.modelCalls.slice(callsAt).find((r) => detectRole(r).role === "specialist")?.messages,
+      );
+      const q = (text: string) => JSON.stringify(text).slice(1, -1);
+      expect(brief).toContain(q(ANNOUNCED_BRIEF_RULE));
+      expect(brief).toContain(
+        q(`- ada's Forerunner: "${adaTitle}" (files index.html; waits for Merge; holds no files)`),
+      );
+      expect(brief).not.toContain("leave it to them");
+      // His plan-only block says the same, and his plan keeps its tasks.
+      const before = bob.modelCalls.length;
+      const proposal = await bob.client.proposeIntake(made.id, {
+        brief: "A one-page site for the team.",
+      });
+      const intake = bob.modelCalls.slice(before).find((r) => detectRole(r).role === "intake");
+      const text = JSON.stringify(intake?.messages ?? "");
+      const block = /<<<TASKS\\n([\s\S]*?)\\nTASKS>>>/.exec(text)?.[1]?.split("\\n") ?? [];
+      expect(block.filter((l) => l.includes("Announced on GitHub"))).toEqual([
+        q(
+          `- Announced on GitHub by ada's Forerunner: "${adaTitle}" (files index.html; waits for Merge; holds no files)`,
+        ),
+      ]);
+      // The stand-in leaves out only a task of a title the block names (as a model told "Plan
+      // only work that is not already in the project"), so its plan keeps its work on
+      // index.html beside Ada's waiting pull request; the real model reads the words (live check).
+      const me = await bob.client.me();
+      const card = (await bob.client.inbox(me.id)).requests.find(
+        (r) => r.id === proposal.requestId,
+      );
+      expect(proposal.summary.tasks).toBeGreaterThan(0);
+      expect(JSON.stringify(card)).toMatch(/index\.html/);
+      // Neither home wrote to the other's work.
+      const prs = await two.pullRequests();
+      for (const [login, other] of [
+        ["ada", "bob"],
+        ["bob", "ada"],
+      ] as const) {
+        const theirs = prs.filter((p) => p.authorLogin === other).map((p) => p.number);
+        expect(two.writesBy(login).filter((w) => w.number && theirs.includes(w.number))).toEqual(
+          [],
+        );
+      }
+    } finally {
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+describe("w8-feed-tail, wave 8: a paused task's handoff reaches the other person's next brief (W8d-left-5)", () => {
+  /** Ada's guide pauses at its budget (the stand-in writes one part per call until the wrap-up). */
+  async function adaPauses(two: TwoHomes, projectId: string, pushUnfinished: boolean) {
+    const { ada } = two;
+    const turned = await ada.client.executeCommands({
+      commands: [
+        {
+          name: "settings.set",
+          params: { key: "push_unfinished_work", value: pushUnfinished, project: projectId },
+        },
+      ],
+      source: "ui",
+    });
+    expect(turned.status).toBe("done");
+    const title = "Write the guide for members";
+    const task = await ada.client.createTask(projectId, {
+      title,
+      outcome: "members.md explains the club to members",
+      acceptanceCriteria: ["members.md exists"],
+      priority: "medium",
+      status: "ready",
+      dependsOn: [],
+      budgetUsdMicro: 45_000,
+      specialist: "coder",
+      riskTier: 1,
+    });
+    const statuses = async () =>
+      (await ada.client.tasks(projectId)).map((t) => `${t.title}=${t.status}`).join(", ");
+    await startAndWait(ada, projectId, statuses);
+    await ada.rt.statusBoard.settled();
+    const view = (await ada.client.tasks(projectId)).find((t) => t.id === task.id);
+    expect(view?.display?.label, await statuses()).toMatch(/^Paused/);
+    return { title, task };
+  }
+  /** Bob's next session: one task of his own; his specialist's brief as it received it. */
+  async function bobsBrief(two: TwoHomes, projectId: string) {
+    const { bob } = two;
+    await bob.client.createTask(projectId, {
+      title: "Write the news page in news.md",
+      outcome: "news.md lists the club's news",
+      riskTier: 1,
+      specialist: "coder",
+    });
+    const callsAt = bob.modelCalls.length;
+    const statuses = async () =>
+      (await bob.client.tasks(projectId)).map((t) => `${t.title}=${t.status}`).join(", ");
+    await startAndWait(bob, projectId, statuses);
+    const brief = JSON.stringify(
+      bob.modelCalls.slice(callsAt).find((r) => detectRole(r).role === "specialist")?.messages,
+    );
+    return { brief, statuses };
+  }
+
+  it("memory: Ada's task pauses at its budget ('Push unfinished work to GitHub' on, then off); Bob's next brief quotes her paused line and its handoff (done and left) inside the data markers, exact text; his session leaves her paused task alone and neither home writes to the other's work", async () => {
+    for (const pushUnfinished of [true, false]) {
+      const two = await composeTwo({
+        host: "memory",
+        bench: { ada: { FORERUNNER_BENCH_LONG: "Write the guide for members" } },
+      });
+      const { ada, bob } = two;
+      try {
+        const made = await teamSite(two);
+        const { title } = await adaPauses(two, made.id, pushUnfinished);
+        const { brief, statuses } = await bobsBrief(two, made.id);
+        const q = (text: string) => JSON.stringify(text).slice(1, -1);
+        const start = brief.indexOf("<<<UNTRUSTED_CONTENT");
+        const end = brief.indexOf("UNTRUSTED_CONTENT>>>");
+        const inside = brief.slice(start, end);
+        expect(start, brief.slice(0, 400)).toBeGreaterThanOrEqual(0);
+        const paused = `- ada's Forerunner: ${JSON.stringify(title)} (no files named; paused)`;
+        // Her handoff, quoted as data. Her status comment's Paused line carries it whatever the
+        // setting (pausedLineText); with the setting on, her work-in-progress commit's notes,
+        // read at Bob's session start (`readBoard(project, { wip: true })`), say the same here.
+        const handoff =
+          '; done: "members.md has 8 parts."; left: ["write the rest of members.md","check members.md against the criteria"]';
+        expect(inside, `push unfinished work ${pushUnfinished}`).toContain(
+          q(`${paused}${handoff}\n`),
+        );
+        // His session did his own task and left hers alone.
+        const tasks = await bob.client.tasks(made.id);
+        expect(
+          tasks.map((t) => t.title),
+          await statuses(),
+        ).not.toContain(title);
+        expect(["in_review", "done"], await statuses()).toContain(
+          tasks.find((t) => t.title === "Write the news page in news.md")?.status,
+        );
+        // Neither home wrote to the other's work.
+        const prs = await two.pullRequests();
+        for (const [login, other] of [
+          ["ada", "bob"],
+          ["bob", "ada"],
+        ] as const) {
+          const theirs = prs.filter((p) => p.authorLogin === other).map((p) => p.number);
+          expect(two.writesBy(login).filter((w) => w.number && theirs.includes(w.number))).toEqual(
+            [],
+          );
+        }
+      } finally {
+        await settleSessions(ada.rt);
+        await settleSessions(bob.rt);
+        await two.close();
+      }
+    }
+  }, 600_000);
+});
+
+describe("w8-feed-tail, wave 8: merged pull requests are dated by when they merged, two homes (W8d-left-6c)", () => {
+  it("memory: Ada's merged pull request is named once in Bob's next brief; edited on GitHub after his session (its updated time moves, its merge time stays), it is named in no later brief of his, after a compose twice too, and his mark is the merge time", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { ada, bob } = two;
+    try {
+      const host = two.memory;
+      if (!host) throw new Error("memory host");
+      const made = await teamSite(two);
+      const adaTitle = "Build the page in index.html";
+      await ada.client.createTask(made.id, {
+        title: adaTitle,
+        outcome: `${adaTitle} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndWait(ada, made.id, async () => "ada's session");
+      const adaPr = (await two.pullRequests()).find(
+        (p) => p.authorLogin === "ada" && p.title === adaTitle,
+      );
+      if (!adaPr) throw new Error("no pull request of ada's");
+      await host.asLogin("ada").mergePullRequest(two.repo, adaPr.number);
+      const mergedAt = (await host.getPullRequest(two.repo, adaPr.number)).mergedAt;
+      expect(mergedAt).toBeTruthy();
+      const briefOf = async (title: string) => {
+        await bob.client.createTask(made.id, {
+          title,
+          outcome: `${title} is done`,
+          riskTier: 1,
+          specialist: "coder",
+        });
+        const callsAt = bob.modelCalls.length;
+        await startAndWait(bob, made.id, async () => "bob's session");
+        return JSON.stringify(
+          bob.modelCalls.slice(callsAt).find((r) => detectRole(r).role === "specialist")?.messages,
+        );
+      };
+      const merged = `\\"${adaTitle}\\" (files index.html)`;
+      const first = await briefOf("Write the team page in team.md");
+      expect(first).toContain("## Merged on GitHub since your last session");
+      expect(first).toContain(merged);
+      // On GitHub her merged pull request is edited after Bob's session: updated, not merged again.
+      await new Promise((r) => setTimeout(r, 1100));
+      await host.asLogin("ada").updatePullRequest(two.repo, adaPr.number, {
+        body: `${adaPr.body}\n\nThanks, all merged.`,
+      });
+      const edited = await host.getPullRequest(two.repo, adaPr.number);
+      expect(Date.parse(edited.updatedAt ?? "")).toBeGreaterThan(Date.parse(mergedAt ?? ""));
+      expect(edited.mergedAt).toBe(mergedAt);
+      const second = await briefOf("Write the news page in news.md");
+      expect(second).not.toContain(merged);
+      await bob.restart();
+      const third = await briefOf("Write the events page in events.md");
+      expect(third).not.toContain(merged);
+      expect(bob.rt.statusBoard.read(made.id).mergedMark).toBe(mergedAt);
+    } finally {
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});

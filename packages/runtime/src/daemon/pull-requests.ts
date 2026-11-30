@@ -1,11 +1,8 @@
-import {
-  type GitHost,
-  type PullRequestInfo,
-  type RepoRef,
-  readForerunnerMarker,
-} from "@forerunner/capabilities";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import type { GitHost, PullRequestInfo, RepoRef } from "@forerunner/capabilities";
 import { ACCEPTED_WITHOUT_REVIEW } from "@forerunner/critic";
 import { errorMessage, ForerunnerError, isAbsolute, log, redact } from "@forerunner/platform";
+import { dirname, join } from "@forerunner/platform/paths";
 import type { MergeRecordRow, ProjectRow, StateStore, TaskRow } from "@forerunner/state";
 import {
   docsPrListing,
@@ -22,6 +19,7 @@ import {
   mergesAfterSentence,
   owedMergeWait,
 } from "../loop/merge-mode.ts";
+import { cachedRoles, isOtherForerunnerPr } from "../loop/status-read.ts";
 import type { TaskTakeOut } from "../loop/take-out.ts";
 import { ACCEPTED_AT_SIGNOFF } from "../session/findings.ts";
 import type {
@@ -144,6 +142,12 @@ export interface ProjectPullRequestsDeps {
    */
   copyMarker?: (projectId: string) => string | null;
   /**
+   * fixup-w8-feed-tail (W8d-left-8): `<projectsRoot>/<project id>/` keeps the docs count of the
+   * last listing (`DOCS_WAITING_FILE`), so the header says the same after a restart before the
+   * Overview lists again. Absent: the count lives in memory only.
+   */
+  projectsRoot?: string;
+  /**
    * L4-github-124 (a) (fixup-l4-github-merge): a pull request the pressed chain builds on that
    * the press read closed on GitHub (`DependentBranches.closedAtPress`): its record, row and
    * merge cards are settled at once, as the watcher's report settles them. Absent: left to the
@@ -202,17 +206,12 @@ const NO_CLICK: ReadonlySet<string> = new Set([
 const prName = (n: number) => `#${n}`;
 
 /**
- * w8-github-feed (W8-feed-2): another Forerunner's pull request of the project: its marks name
- * this project and a task (a task branch of that Forerunner's own task id); called only for a
- * pull request no task row of this install matched.
+ * w8-github-feed (W8-feed-2): another Forerunner's pull request of the project is the reader's
+ * one rule (W8d-left-2, `loop/status-read.ts`): its marks name this project and a task, and its
+ * author has write access by `getRepoPermission`; called only for a pull request no task row of
+ * this install matched.
  */
-export function isOtherForerunnerPr(
-  project: Pick<ProjectRow, "id">,
-  pr: Pick<PullRequestInfo, "body">,
-): boolean {
-  const mark = readForerunnerMarker(pr.body ?? "");
-  return !!mark?.task && mark.project?.toLowerCase() === project.id.toLowerCase();
-}
+export { isOtherForerunnerPr };
 
 /** The row's line (exact text): "ada's Forerunner opened #3; ada merges it." */
 export function otherForerunnerSentence(by: string | null, n: number): string {
@@ -343,6 +342,9 @@ function mergeOfRecord(
  * after a restart too. A docs pull request merges as it is on GitHub now (`mergeAsIs`), never
  * unattended in either mode.
  */
+/** fixup-w8-feed-tail (W8d-left-8): the last listing's docs count, beside the project's files. */
+export const DOCS_WAITING_FILE = "docs-waiting.json";
+
 export class ProjectPullRequests {
   private readonly logger = log("pull-requests");
   private readonly running = new Set<Promise<unknown>>();
@@ -366,7 +368,45 @@ export class ProjectPullRequests {
    * listing, never a GitHub read of its own. 0 before any listing.
    */
   docsWaiting(projectId: string): number {
-    return this.docsOffered.get(projectId) ?? 0;
+    const known = this.docsOffered.get(projectId);
+    if (known !== undefined) return known;
+    // fixup-w8-feed-tail (W8d-left-8): after a restart, the last listing's count as kept (before:
+    // 0 until the Overview listed again, so the header said 5 where 6 waited).
+    const kept = this.readDocsWaiting(projectId);
+    this.docsOffered.set(projectId, kept);
+    return kept;
+  }
+
+  private docsWaitingFile(projectId: string): string | null {
+    const root = this.deps.projectsRoot;
+    return root ? join(root, projectId, DOCS_WAITING_FILE) : null;
+  }
+
+  private readDocsWaiting(projectId: string): number {
+    const f = this.docsWaitingFile(projectId);
+    if (!f || !existsSync(f)) return 0;
+    try {
+      const n = (JSON.parse(readFileSync(f, "utf8")) as { docsWaiting?: unknown }).docsWaiting;
+      return typeof n === "number" && Number.isInteger(n) && n >= 0 ? n : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  /** The listing's docs count, kept on disk when it changed (one small write, no GitHub read). */
+  private keepDocsWaiting(projectId: string, n: number): void {
+    if (this.docsWaiting(projectId) === n) return;
+    this.docsOffered.set(projectId, n);
+    const f = this.docsWaitingFile(projectId);
+    if (!f) return;
+    try {
+      mkdirSync(dirname(f), { recursive: true });
+      const tmp = `${f}.tmp`;
+      writeFileSync(tmp, `${JSON.stringify({ v: 1, docsWaiting: n })}\n`);
+      renameSync(tmp, f);
+    } catch (e) {
+      this.logger.warn("docs count not kept", { projectId, error: errorMessage(e) });
+    }
   }
 
   /**
@@ -445,6 +485,8 @@ export class ProjectPullRequests {
     const tasks = await store.task.list({ project_id: project.id } as never, { limit: 2000 });
     const byId = new Map(tasks.map((t) => [t.id, t]));
     const rows: ProjectPullRequestView[] = [];
+    // W8d-left-2: whose pull request it is, read once per login per listing (fails closed).
+    const roleOf = cachedRoles((login) => host.getRepoPermission(ref, login));
     const taskOfRow = new Map<number, TaskRow>();
     // merged-actions: the take-outs that wait, by their pull request's number; one no longer
     // open on the host is settled (merged or closed) first.
@@ -538,7 +580,7 @@ export class ProjectPullRequests {
           // review read work that is gone, so it is not listed as reviewed by the critic.
           ...(ofThisPr?.last_outcome === "rebuilt_without" ? { rebuilt: true } : {}),
         });
-      } else if (isOtherForerunnerPr(project, pr)) {
+      } else if (await isOtherForerunnerPr(project, pr, ref, roleOf)) {
         // w8-github-feed (W8-feed-2, D-W8-12; the brief's 'Never'): another Forerunner's pull
         // request of this project (its marks name the project and a task this install does not
         // own): listed as information with Open on GitHub only. No Merge, no Open this version,
@@ -662,7 +704,7 @@ export class ProjectPullRequests {
     }
     for (const [url] of this.docs) if (!prs.some((p) => p.htmlUrl === url)) this.docs.delete(url);
     await this.attachPreview(project.id, prs, rows);
-    this.docsOffered.set(
+    this.keepDocsWaiting(
       project.id,
       rows.filter((r) => r.kind === "docs" && r.merge?.canMerge !== false).length,
     );

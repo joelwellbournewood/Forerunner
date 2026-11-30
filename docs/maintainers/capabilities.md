@@ -1168,3 +1168,17 @@ field (and the values in it) until the person deletes the field on GitHub.
 - `PrTaskExecutorDeps.accessHold(task)`: before the clone, and when GitHub refuses the push
   (`pushFailure` kind `refused`), the sentence of what to ask for; the task then waits
   (`needs_human`) instead of failing (W8-repo-1).
+
+
+## w8-feed-tail (2026-11-29): the pull request's author association and head repository; a refused push's kept work
+
+- `PullRequestInfo.authorAssociation` and `headRepo` (`head.repo.full_name`, null for a fork that
+  is gone) come through `toPr`, `MemoryGitHost` (`openForkPullRequest` seam) and the testenv
+  stand-in. They are a first filter only for another Forerunner's pull request; write access is
+  `getRepoPermission` (W8d-left-2).
+- `PrTaskExecutor` (W8d-left-4): when GitHub refuses the push for the account's access after the
+  model's work, the run's branch, commit, report and files are kept in the task folder's git
+  directory (`PUSH_HELD_FILE`, and `RUN_UNPUSHED_REF` on the commit). The task's next run, once
+  the access is back, pushes that branch and opens its pull request with no model call and no
+  cost of its own (`pushHeldWork`); a branch that no longer holds the commit runs again. Both
+  holds (the first refusal and a push refused again) return `workKept: true` (fixup-w8-feed-tail).

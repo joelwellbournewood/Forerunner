@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import {
   type Clock,
   errorMessage,
@@ -319,6 +319,23 @@ export async function folderHold(
  * run makes it again. It is never the person's (`personsCommitAtRisk`).
  */
 export const RUN_UNPUSHED_REF = "refs/forerunner/run-unpushed";
+
+/**
+ * W8d-left-4 (w8-feed-tail): the finished work of a run whose push GitHub refused because the
+ * account may not push there (any more): its branch, the commit, the run's report and its files,
+ * kept in the task folder's git directory. The task's next run, once the access is back, pushes
+ * that branch and opens its pull request with no model call, so the person never pays twice for
+ * work already done; when the branch no longer holds that commit the work runs again.
+ */
+export const PUSH_HELD_FILE = "forerunner-push-held.json";
+
+interface PushHeld {
+  taskId: string;
+  branch: string;
+  sha: string;
+  summary: string;
+  changedFiles: string[];
+}
 
 /**
  * W15B-01: the run's summary when a resume (the task's branch as GitHub has it) would drop a
@@ -982,6 +999,103 @@ export class PrTaskExecutor implements TaskExecutor {
     });
   }
 
+  /** W8d-left-4: where the folder keeps a refused push's finished work. */
+  private pushHeldPath(dir: string): string {
+    return join(dir, ".git", PUSH_HELD_FILE);
+  }
+
+  private async keepPushHeld(git: GitOps, dir: string, held: PushHeld): Promise<void> {
+    try {
+      writeFileSync(this.pushHeldPath(dir), `${JSON.stringify(held)}\n`, "utf8");
+      // Its commit is Forerunner's own unpushed state: never reset away as the person's.
+      await git.setRef(RUN_UNPUSHED_REF, held.sha);
+    } catch (e) {
+      this.logger.warn("the refused push's work not kept for the next run", {
+        taskId: held.taskId,
+        error: errorMessage(e),
+      });
+    }
+  }
+
+  /**
+   * W8d-left-4: the next run of a task whose push was refused for its access. Its finished
+   * branch (still at the kept commit) is pushed and its pull request opened, with no model call
+   * and no cost of its own: the run's cost stays the first run's. A push refused again keeps the
+   * work and waits on the same sentence; a branch that no longer holds the commit runs again.
+   */
+  private async pushHeldWork(
+    ctx: ExecuteCtx,
+    target: Target,
+    git: GitOps,
+    dir: string,
+  ): Promise<TaskExecutionResult | null> {
+    const { task } = ctx;
+    const file = this.pushHeldPath(dir);
+    if (!existsSync(file)) return null;
+    let held: PushHeld | null = null;
+    try {
+      held = JSON.parse(readFileSync(file, "utf8")) as PushHeld;
+    } catch {
+      held = null;
+    }
+    const at = held ? await git.resolveRef(`refs/heads/${held.branch}`) : null;
+    if (!held || held.taskId !== task.id || !at || at !== held.sha) {
+      rmSync(file, { force: true });
+      return null;
+    }
+    await git.checkout(held.branch);
+    try {
+      await git.push(held.branch, { force: false, defaultBranch: target.base });
+    } catch (e) {
+      const hold =
+        !isNeverPushed(e) && pushFailure(e).kind === "refused"
+          ? await this.accessHoldOf(task)
+          : null;
+      if (hold)
+        return {
+          outcome: "needs_human",
+          summary: hold,
+          costUsdMicro: 0,
+          branch: held.branch,
+          workKept: true,
+        };
+      rmSync(file, { force: true });
+      return null;
+    }
+    rmSync(file, { force: true });
+    await git.setRef(RUN_UNPUSHED_REF, null);
+    if (task.branch !== held.branch)
+      await this.deps.store.task.patch(task.id, { branch: held.branch });
+    const existingPr = (
+      await this.deps.host.listPullRequests(target.repo, { state: "open", head: held.branch })
+    )[0];
+    const unmerged = await this.unmergedDependencies(task, target);
+    const prUrl = await this.openOrUpdatePr(
+      ctx,
+      target,
+      held.branch,
+      existingPr,
+      held.summary,
+      unmerged,
+      held.changedFiles,
+    );
+    await git.setRef(wipRef(task.id), null);
+    await git.setRef(wipFromBaseRef(task.id), null);
+    this.logger.info("kept work pushed after its access came back", {
+      taskId: task.id,
+      branch: held.branch,
+      prUrl,
+    });
+    return {
+      outcome: "in_review",
+      summary: held.summary,
+      costUsdMicro: 0,
+      prUrl,
+      branch: held.branch,
+      changedFiles: held.changedFiles,
+    };
+  }
+
   /** The access sentence of the task's repository, or null (`accessHold`; never throws). */
   private async accessHoldOf(task: TaskRow): Promise<string | null> {
     if (!this.deps.accessHold) return null;
@@ -1094,6 +1208,9 @@ export class PrTaskExecutor implements TaskExecutor {
     const answered = await this.conflictAnswer(task);
     if (existsSync(join(dir, ".git"))) {
       await git.fetch();
+      // W8d-left-4: finished work whose push was refused is pushed now, with no model call.
+      const pushed = await this.pushHeldWork(ctx, target, git, dir);
+      if (pushed) return pushed;
       // W15-11: a task folder made before the clone pinned our line endings (29e0c81) says so
       // too from its next run on.
       await git.pinLineEndings().catch((e: unknown) =>
@@ -1410,8 +1527,23 @@ export class PrTaskExecutor implements TaskExecutor {
         !isNeverPushed(e) && pushFailure(e).kind === "refused"
           ? await this.accessHoldOf(task)
           : null;
-      if (hold)
-        return { outcome: "needs_human", summary: hold, costUsdMicro: result.costUsdMicro, branch };
+      if (hold) {
+        // W8d-left-4: the finished work is kept for the next run to push (no second model run).
+        await this.keepPushHeld(git, dir, {
+          taskId: task.id,
+          branch,
+          sha: await git.headSha(),
+          summary: result.summary,
+          changedFiles,
+        });
+        return {
+          outcome: "needs_human",
+          summary: hold,
+          costUsdMicro: result.costUsdMicro,
+          branch,
+          workKept: true,
+        };
+      }
       return {
         outcome: "failed",
         // merged-copy: the push guard's own sentence (a forced add of a Local only file).
