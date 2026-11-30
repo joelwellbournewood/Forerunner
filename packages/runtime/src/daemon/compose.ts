@@ -5993,6 +5993,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
               (await keptContinuationOf(store, projectId)) ?? (await keptStartOf(store, projectId));
             if (!kept) continue;
             // w8-start-money: the resume after a credential came back passes the money refusals.
+            // fixup-w8-start-money: a refused one is left out, as a kept start firing at its
+            // reset is (the card's line then says the waiting work runs at the next Start, which
+            // holds: nothing goes on by itself at the reset either).
             if (
               await startGateNow().moneyRefusal(
                 {
@@ -6002,8 +6005,11 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
                 },
                 "credential back",
               )
-            )
+            ) {
+              await dropKeptStart(store, projectId).catch(() => undefined);
+              events.emit("project", { id: projectId });
               continue;
+            }
             const start = await scheduler.requestStart({
               agentId: kept.entry.agentId,
               projectId,

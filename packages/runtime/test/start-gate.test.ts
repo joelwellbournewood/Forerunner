@@ -1,14 +1,17 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { appDirs, join, SimulatedClock } from "@forerunner/platform";
-import type { DeviceRow } from "@forerunner/state";
+import { appDirs, join, Logger, type LogRecord, SimulatedClock } from "@forerunner/platform";
+import type { DeviceRow, HumanRequestRow } from "@forerunner/state";
 import { MemoryVault } from "@forerunner/vault";
 import { afterEach, describe, expect, it } from "vitest";
 import type { QueryLike } from "../src/agent/sdk.ts";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { createDaemonApp } from "../src/daemon/server.ts";
 import { fileBudgetStopCard } from "../src/session/budget-card.ts";
+import { CREDENTIAL_ASK_KEY } from "../src/session/credential-ask.ts";
+import { startPendingOf } from "../src/session/prepared-work.ts";
 import { SECRET_NAMES } from "../src/setup/wizard.ts";
+import { credWorld, startSession as pressedSession, seedProject, setPolicy } from "./cred-world.ts";
 import {
   AcceptingCriticProvider,
   removeHomes,
@@ -582,5 +585,236 @@ describe("fixup-w8-start-money, wave 8: the phone's plan start (L4i-left-1)", ()
     const all = await sessionsOf(w.rt, project.id);
     expect(all).toHaveLength(1);
     expect((all[0]?.plan as { startedBy?: unknown } | null)?.startedBy).toEqual({ by: "person" });
+  });
+});
+
+/** The one line the start check writes for a start nobody pressed (`StartGate.moneyRefusal`). */
+const NOT_STARTED = "a start nobody pressed did not start";
+let stopListening: (() => void) | null = null;
+function startLines(): LogRecord[] {
+  const seen: LogRecord[] = [];
+  Logger.setLevel("info");
+  stopListening = Logger.addSink((r) => {
+    if (r.msg === NOT_STARTED) seen.push(r);
+  });
+  return seen;
+}
+afterEach(() => {
+  stopListening?.();
+  stopListening = null;
+});
+
+const OVER_MONTH =
+  "That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.";
+const lowCap = (rt: RuntimeApp) =>
+  rt.store.human.patch(rt.human.id, { monthly_cap_usd_micro: 2_000_000 } as never);
+
+/** A task the person has not made ready yet. */
+async function draftTask(rt: RuntimeApp) {
+  const project = await rt.store.project.insert({
+    name: "Quote page",
+    goal: "A quote page",
+    autonomy_level: 2,
+  });
+  const task = await rt.store.task.insert({
+    project_id: project.id,
+    title: "Write the intro",
+    outcome: "the intro is written",
+    acceptance_criteria: ["it is written"],
+    risk_tier: 0,
+    status: "draft",
+    priority: 5,
+    est_cost_usd_micro: 100_000,
+    reason: "seed",
+  });
+  return { project, task };
+}
+
+/** Make ready on the Tasks row, as the app sends it; the row's sentence. */
+async function makeReady(w: World, taskId: string) {
+  const task = await w.rt.store.task.mustGet(taskId);
+  const r = await w.post<{ change: { sentence: string } | null }>(`/tasks/${taskId}/action`, {
+    version: task.version,
+    action: "make_ready",
+  });
+  expect(r.status, JSON.stringify(r.json)).toBe(200);
+  return r.json.change?.sentence ?? "";
+}
+
+/** A setting changed in Settings, with its yes when it asks one. */
+async function setting(w: World, params: Record<string, unknown>) {
+  const asked = await w.post<{ status: string; pendingId?: string }>("/commands/execute", {
+    commands: [{ name: "settings.set", params }],
+    source: "ui",
+  });
+  if (asked.json.status === "done") return;
+  expect(asked.json.status, JSON.stringify(asked.json)).toBe("pending");
+  const yes = await w.post<{ status: string }>(`/commands/${asked.json.pendingId}/confirm`, {
+    answer: "yes",
+  });
+  expect(yes.json.status, JSON.stringify(yes.json)).toBe("done");
+}
+
+/**
+ * fixup-w8-start-money (the review's second finding; L4i-left-1's acceptance: "the others start
+ * nothing above the month's cap or on a removed project and write one log line"): each start
+ * nobody pressed at that moment, as the person's routes reach it, above what is left of the
+ * month's cap (and one on a removed project): no session, the work waits for the next Start, and
+ * the one log line names its caller and the reason.
+ */
+describe("fixup-w8-start-money, wave 8: the starts nobody pressed (L4i-left-1)", () => {
+  it("prepared work under 'Start a session by itself' above the month's cap starts nothing, writes one log line, and the task waits for the next Start", async () => {
+    const lines = startLines();
+    const w = await compose({ services: false });
+    const { project, task } = await draftTask(w.rt);
+    await setting(w, { key: "start_by_itself", value: true, project: project.id });
+    await lowCap(w.rt);
+    expect(await makeReady(w, task.id)).toBe(
+      '"Write the intro" is ready. The session did not start; it runs at your next Start.',
+    );
+    await w.rt.scheduler.tick();
+    await settleSessions(w.rt);
+    expect(await sessionsOf(w.rt, project.id)).toEqual([]);
+    expect((await w.rt.store.task.mustGet(task.id)).status).toBe("ready");
+    expect(startPendingOf(await w.rt.store.project.mustGet(project.id))).toBeNull();
+    expect(lines.map((r) => r.data)).toEqual([
+      { caller: "prepared work", projectId: project.id, why: OVER_MONTH },
+    ]);
+  });
+
+  it("the 'Start a session by itself' sweep after quiet hours, after a restart, above the month's cap: nothing starts, the kept start is dropped, one log line", async () => {
+    const lines = startLines();
+    const clock = new SimulatedClock(START);
+    const w1 = await compose({ clock, services: false });
+    const { project, task } = await draftTask(w1.rt);
+    await setting(w1, { key: "start_by_itself", value: true, project: project.id });
+    // 09:30 to 12:00 in Zurich holds now (10:00): the start is kept on the project.
+    await setting(w1, { key: "quiet_hours", value: { start: "09:30", end: "12:00" } });
+    expect(await makeReady(w1, task.id)).toBe(
+      '"Write the intro" is ready. It runs after your quiet hours.',
+    );
+    expect(startPendingOf(await w1.rt.store.project.mustGet(project.id))).toMatchObject({
+      why: "deferred",
+    });
+    await lowCap(w1.rt);
+    await closeWorld(w1);
+    const w2 = await compose({ home: w1.home, clock, services: false });
+    // 11:01Z is 12:01 in Zurich: the quiet hours ended.
+    clock.set(Date.parse("2026-10-31T11:01:00Z"));
+    await w2.rt.scheduler.tick();
+    await settleSessions(w2.rt);
+    expect(await sessionsOf(w2.rt, project.id)).toEqual([]);
+    expect(startPendingOf(await w2.rt.store.project.mustGet(project.id))).toBeNull();
+    expect((await w2.rt.store.task.mustGet(task.id)).status).toBe("ready");
+    expect(lines.map((r) => r.data)).toEqual([
+      { caller: "start by itself", projectId: project.id, why: OVER_MONTH },
+    ]);
+    // A later tick asks nothing again.
+    await w2.rt.scheduler.tick();
+    expect(lines).toHaveLength(1);
+  });
+
+  it("the resume after a credential came back (the ask card's Use API key) above the month's cap: no session, the kept session is dropped, one log line, and the card does not say it goes on", async () => {
+    const lines = startLines();
+    const clock = new SimulatedClock(START);
+    const world = credWorld({ clock, prefix: "fr-start-gate-cred-" });
+    homes.push(world.home);
+    world.limitSubscription(Date.parse(RESET));
+    const { rt, req } = await world.compose();
+    open.push(rt);
+    await setPolicy(rt, "subscription_then_ask");
+    const { project, tasks } = await seedProject(rt, "Quote page", ["Style the page"]);
+    await pressedSession(rt, project.id);
+    await settleSessions(rt);
+    expect(await sessionsOf(rt, project.id)).toHaveLength(1);
+    const asks = (await rt.store.humanRequest.open({ humanId: rt.human.id }, { limit: 50 })).filter(
+      (r) => (r.change_card as { key?: unknown } | null)?.key === CREDENTIAL_ASK_KEY,
+    );
+    expect(asks).toHaveLength(1);
+    expect(await rt.continuations.waiting(project.id)).not.toBeNull();
+    await lowCap(rt);
+    const ask = asks[0] as HumanRequestRow;
+    const answered = await req<{ outcome?: string }>(`/requests/${ask.id}/answer`, {
+      answer: "Use API key",
+      version: ask.version,
+    });
+    expect(answered.status, JSON.stringify(answered.body)).toBe(200);
+    expect(answered.body.outcome).toBe(
+      "Your API key does the work until 15:00; the waiting work runs at your next Start.",
+    );
+    await settleSessions(rt);
+    expect(await sessionsOf(rt, project.id)).toHaveLength(1);
+    expect(world.keyCalls()).toHaveLength(0);
+    expect((await rt.store.task.mustGet(tasks[0]?.id ?? "")).status).toBe("ready");
+    // The kept session is left out: the work waits for the person's next Start.
+    expect(await rt.continuations.waiting(project.id)).toBeNull();
+    expect(lines.map((r) => (r.data as { caller?: unknown }).caller)).toEqual(["credential back"]);
+    expect(lines[0]?.data).toMatchObject({ projectId: project.id, why: OVER_MONTH });
+  });
+
+  it("the plan-approval sync above the month's cap, and on a project removed since: no second session, the person is told, one log line each", async () => {
+    const lines = startLines();
+    const w = await compose();
+    const plans: { projectId: string; request: HumanRequestRow }[] = [];
+    for (const name of ["Assisted", "Removed later"]) {
+      const project = await w.rt.store.project.insert({
+        name,
+        goal: `Ship ${name}`,
+        autonomy_level: 1,
+        settings: { members: [w.rt.agent.id] },
+      });
+      await w.rt.store.task.insert({
+        project_id: project.id,
+        title: "Write the readme",
+        outcome: "the readme is written",
+        acceptance_criteria: ["it is written"],
+        risk_tier: 0,
+        status: "ready",
+        budget_usd_micro: 1_000_000,
+        reason: "seed",
+        owner_agent_id: w.rt.agent.id,
+      });
+      const filed = await pressStart(w, project.id, BUDGET);
+      expect(filed.status, JSON.stringify(filed.json)).toBe(202);
+      let request: HumanRequestRow | undefined;
+      await until("the session's plan to be filed", async () => {
+        request = (await w.rt.store.humanRequest.open({ humanId: w.rt.human.id })).find(
+          (r) => r.project_id === project.id,
+        );
+        return !!request;
+      });
+      await settleSessions(w.rt);
+      plans.push({ projectId: project.id, request: request as HumanRequestRow });
+    }
+    const [assisted, removed] = plans as [(typeof plans)[0], (typeof plans)[0]];
+    // Above the month's cap: the approved plan's budget (CHF 4.00) is more than CHF 1.60.
+    await lowCap(w.rt);
+    const answered = await w.post(`/requests/${assisted.request.id}/answer`, {
+      version: assisted.request.version,
+      answer: "approve",
+    });
+    expect(answered.status, JSON.stringify(answered.json)).toBe(200);
+    await settleSessions(w.rt);
+    expect(await sessionsOf(w.rt, assisted.projectId)).toHaveLength(1);
+    expect((await w.rt.store.humanRequest.mustGet(assisted.request.id)).change_card).toMatchObject({
+      outcome: "start_failed",
+    });
+    // A project removed after its plan was answered on another device (the answer reaches the
+    // store, the next sync applies it): nothing of it starts.
+    await w.rt.store.human.patch(w.rt.human.id, { monthly_cap_usd_micro: 0 } as never);
+    const current = await w.rt.store.humanRequest.mustGet(removed.request.id);
+    await w.rt.store.humanRequest.answer(current.id, current.version, "approve", w.rt.human.id);
+    await w.rt.store.project.patch(removed.projectId, { status: "archived" });
+    await w.rt.syncApprovals();
+    await settleSessions(w.rt);
+    expect(await sessionsOf(w.rt, removed.projectId)).toHaveLength(1);
+    expect(lines.map((r) => r.data)).toEqual([
+      { caller: "plan approval", projectId: assisted.projectId, why: OVER_MONTH },
+      {
+        caller: "plan approval",
+        projectId: removed.projectId,
+        why: 'The project "Removed later" was removed, so nothing of it runs.',
+      },
+    ]);
   });
 });

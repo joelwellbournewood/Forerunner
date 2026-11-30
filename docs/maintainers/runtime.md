@@ -10950,6 +10950,18 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   and while the session waits, each failing with `POST /sessions`' sentence while Stop all
   stays on; a plan that passes lifts it and starts one session by the person) and
   `test/kill-resume-restart.test.ts` (the plan's lift survives a restart).
+- **Each start nobody pressed has its case** (fixup-w8-start-money, the review's second
+  finding): `test/start-gate.test.ts` "fixup-w8-start-money, wave 8: the starts nobody pressed"
+  drives each through the person's routes with the month's cap below the start's budget and
+  reads the one log line ("a start nobody pressed did not start", `{ caller, projectId, why }`)
+  through a `Logger` sink: prepared work under "Start a session by itself" (Make ready on the
+  Tasks row: '"X" is ready. The session did not start; it runs at your next Start.'), the
+  sweep of a start kept through quiet hours after a restart (the kept start is dropped), the
+  resume after a credential came back (the ask card's Use API key) and the plan-approval sync,
+  the last also on a project removed since its plan was answered. The credential-back resume
+  now drops the kept session it refused (`dropKeptStart`), as a kept start firing at its reset
+  does: the card's line says "the waiting work runs at your next Start", which holds; before,
+  the kept session stayed and went on by itself at the reset.
 - **One price for a review that waits** (W8b-left-2, L4-money-105): a task whose kept result
   waits for its review (`reviewWaitsFor`, `session/review-pending.ts`: its latest work run keeps
   a review-pending entry of its current attempt) is priced at its review part within what is
