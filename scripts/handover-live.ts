@@ -19,9 +19,9 @@
  *  3. composes the runtime (what every `fr` one-shot does), connects the repository as a
  *     `github_repo` source through `SourceDiscovery` (`fr sources add`), scans it and accepts
  *     the proposal into a project, or reuses the project an earlier run made;
- *  4. sets `settings.handover` through the daemon's own `PUT /projects/:id/settings` (version
- *     checked) and the autonomy to 2 through `POST /commands/execute` (`autonomy.set`, the
- *     settings screen's tap), both on the daemon app in process;
+ *  4. sets `settings.handover` through `POST /commands/execute` (`settings.set`; the raw
+ *     `PUT /projects/:id/settings` refuses a key a command owns, W8-own-9) and the autonomy to 2
+ *     (`autonomy.set`), the settings screen's tap, both on the daemon app in process;
  *  5. runs `rt.jobs.handover.run(projectId, { force: true })` (`fr jobs handover --force`) and
  *     prints the report, the PR URL, the run's cost from the cost ledger and
  *     `HANDOVER RESULT: <status>`.
@@ -383,20 +383,31 @@ export async function handoverLive(
       const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       return { status: res.status, json };
     };
-    const before = await rt.store.project.mustGet(projectId);
-    const put = await call(`/projects/${projectId}/settings`, "PUT", {
-      version: before.version,
-      settings: { handover: { enabled: true, budget_usd: o.budgetUsd } },
+    // w8-own-devices (W8-own-9): the handover's run budget is a money key settings.set owns, so
+    // it goes through the command (as the Settings row does), never PUT /projects/:id/settings,
+    // which refuses it.
+    const set = await call("/commands/execute", "POST", {
+      commands: [
+        {
+          name: "settings.set",
+          params: {
+            key: "handover",
+            value: { enabled: true, budget_usd: o.budgetUsd },
+            project: projectId,
+          },
+        },
+      ],
+      source: "ui",
+      projectId,
+      confirm: "tap",
     });
-    if (put.status !== 200) {
+    if (set.status !== 200 || set.json.status !== "done") {
       out(
-        `refused: PUT /projects/${projectId}/settings answered ${put.status}: ${JSON.stringify(put.json)}`,
+        `refused: settings.set handover answered ${set.status} ${String(set.json.status ?? "")}: ${String(set.json.reason ?? set.json.sentence ?? "")}`,
       );
       return result("refused", 2);
     }
-    out(
-      `Settings: handover enabled, budget USD ${o.budgetUsd} (version ${String(put.json.version)})`,
-    );
+    out(`Settings: handover enabled, budget USD ${o.budgetUsd} (settings.set)`);
     const exec = await call("/commands/execute", "POST", {
       commands: [{ name: "autonomy.set", params: { level: 2, project: projectId } }],
       source: "ui",

@@ -1,8 +1,11 @@
-# 0123. One person's data per store, and what a store refuses
+# 0123 — One person's data per store, and what a store refuses
 
-- Status: accepted (2026-11-30, wave 8 sub-run W8e, area w8-own-devices)
-- Deciders: the owner (D9 of 2026-11-09), the session lead (D-W8-1, D-W8-43)
-- Amends: ADR 0082 (install identity), ADR 0024 (the state service), ADR 0041 item 4; notes ADR 0009
+Date: 2026-11-30
+Status: accepted
+
+Deciders: the owner (D9 of 2026-11-09), the session lead (D-W8-1, D-W8-43). Amends ADR 0082
+(install identity), ADR 0024 (the state service) and ADR 0041 item 4; notes ADR 0009. Wave 8
+sub-run W8e, area w8-own-devices.
 
 ## Context
 
@@ -48,6 +51,22 @@ cap or the highest model past `budget.set` and `settings.set`.
    `stop_reason` "you" ("Stopped by you" in the Sessions list), no failure notice, nothing written.
 8. **The phone's budget-stop push follows the desktop's rule**: "Ended before ... ran out" while
    part of the outer limit is left, "Stopped at" only once the session's spend reached it.
+
+## Consequences
+
+- A second person's Forerunner pointed at someone's store is refused in words before anything
+  is written; following the words never makes a person there.
+- The person's own second desktop must name its human (FORERUNNER_HUMAN or config.json); the
+  cloud runner binds its store's one human (it is deployed for its owner's own store).
+- A caller of `PUT /projects/:id/settings` (the live handover harness was one) sets a money key
+  through `settings.set` or `budget.set`, as the Settings screen does.
+
+## Alternatives considered
+
+- A shared-store mode for two people: decided no (D-W8-1), never asked again.
+- Refusing `only` everywhere: an install from before the record would stop on its own store.
+- Exiting the daemon on a refused start: the desktop shell then has nothing to attach to and
+  the person sees no words.
 
 ## Amendments
 

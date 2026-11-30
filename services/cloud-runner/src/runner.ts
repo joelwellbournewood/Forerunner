@@ -225,12 +225,18 @@ function pricingForProvider(provider: ModelProvider, modelId: string): RunPricin
  * human: the desktop setup does.
  */
 async function resolveHuman(store: StateStore, selector: string | undefined): Promise<HumanRow> {
-  const { human } = await bindInstallHuman(store, { humanId: selector }, async () => {
-    throw new ForerunnerError(
-      "not_found",
-      "the shared state has no human yet; run the desktop setup first",
-    );
-  });
+  // w8-own-devices (ADR 0123): the runner is deployed for its owner's own store, so the store's
+  // one human is its own (`ownStore`); a desktop install pointed at someone's store is refused.
+  const { human } = await bindInstallHuman(
+    store,
+    { humanId: selector, ownStore: true },
+    async () => {
+      throw new ForerunnerError(
+        "not_found",
+        "the shared state has no human yet; run the desktop setup first",
+      );
+    },
+  );
   return human;
 }
 
