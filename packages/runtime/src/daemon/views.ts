@@ -1136,7 +1136,10 @@ export async function crashContinueOf(
   // Continue's own, or a Start), that one went on with the work, so this Update offers nothing
   // more (as the session page's wait block, `waitBlockOf`): before, after Continue and Stop now
   // the same Continue came back with all of the interrupted session's budget again.
-  const endedAt = ended.ended_at ?? "";
+  // w8f-own-devices (W8e-left-34): an interrupted session's ended_at is when it last worked,
+  // before the restart that ended it wrote this Update; a session that began after that restart
+  // (this Update) went on with the work.
+  const endedAt = m.created_at;
   if (sessions.some((s) => s.id !== ended.id && s.created_at > endedAt && !isIntakeSession(s)))
     return undefined;
   const left = ended.budget_cap_usd_micro - ended.spent_usd_micro;

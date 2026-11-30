@@ -11240,3 +11240,5 @@ and composes again.
   recovery) is stamped `ended_at` at `last_worked_at`, and its `session.ended` event carries
   `endedAt`, which `eventView` (daemon/views.ts) shows as the line's `at`; a person's Stop of a
   dead session still ends at the press. Test: interrupted-end-time.test.ts (composed twice).
+  `crashContinueOf` (daemon/views.ts) now measures "a later session began" from the restart's
+  Update, since the interrupted row's `ended_at` is earlier than the restart.
