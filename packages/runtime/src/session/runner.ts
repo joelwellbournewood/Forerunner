@@ -3316,8 +3316,16 @@ export class SessionRunner {
           // w8-own-devices (W8-own-4): another of the person's runtimes holds the task now (its
           // claim lapsed while this computer was away and the cloud runner took it), or it went
           // back to the list: the task is not this run's any more. Nothing is moved, patched or
-          // pushed; the log says so in one line; the task is left to its holder.
-          if (CLAIM_STATUSES.includes(task.status) && !heldBy(task, agent.id, this.claimDevice())) {
+          // pushed; the log says so in one line; the task is left to its holder. A claim this
+          // install gave back itself (Stop all, Quit: the session's own stop) is no lost claim:
+          // its stop words stand.
+          const lostClaim =
+            !controller.signal.aborted &&
+            CLAIM_STATUSES.includes(task.status) &&
+            (task.claimed_by
+              ? !heldBy(task, agent.id, this.claimDevice())
+              : task.reason === "claim expired");
+          if (lostClaim) {
             heldClaims.delete(task.id);
             inFlight = null;
             runningTask = null;
