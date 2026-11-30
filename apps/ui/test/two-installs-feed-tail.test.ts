@@ -707,7 +707,7 @@ describe("w8f-feed-nc, wave 8: a kept push is brought up to date and never paid 
     const card = (await bob.client.inbox(me.id)).requests.find(
       (r) => r.taskId === task.id && r.status === "open",
     );
-    expect(card?.choices.map((c) => c.label)).toEqual(["Try again", "Cancel task"]);
+    expect((card?.choices ?? []).map((c) => c.label)).toEqual(["Try again", "Cancel task"]);
     /** Write back, Try again on the card, and the next Start (waited for until it ends). */
     const tryAgain = async () => {
       host.setCollaboratorRole("team/shared", "bob", "write");
@@ -805,7 +805,7 @@ describe("w8f-feed-nc, wave 8: a kept push is brought up to date and never paid 
         (q) => q.taskId === r.task.id && q.status === "open",
       );
       expect(open.map((q) => q.title)).toEqual([`"${title}" conflicts with main`]);
-      expect(open[0]?.choices.map((c) => c.label)).toEqual(
+      expect((open[0]?.choices ?? []).map((c) => c.label)).toEqual(
         expect.arrayContaining(["I resolved it"]),
       );
     } finally {
@@ -1024,7 +1024,7 @@ describe("w8f-feed-nc, wave 8: once her work waits for Merge, Bob's Next no long
       expect(next).toEqual([
         `"${title}" waits for ada's pull request #${pr.number}, which does the same work.`,
       ]);
-      expect(next.join(" ")).not.toContain("works on it");
+      expect((next ?? []).join(" ")).not.toContain("works on it");
       const line = (await bob.client.project(made.id)).statusLine?.text ?? "";
       expect(line).toBe(`Ready: 1 task waits for ada's pull request #${pr.number}`);
     } finally {
