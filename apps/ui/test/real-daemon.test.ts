@@ -105,15 +105,16 @@ import {
 } from "../src/api/client.ts";
 import { followSandboxPull } from "../src/api/sandbox.ts";
 import { parseDaemonEvent, readSseStream } from "../src/api/sse.ts";
-import { memoryStorage } from "../src/lib/storage.ts";
 import { chfToMicro, formatChf, formatMoney } from "../src/lib/money.ts";
 import { currentFromLog, taskStepsFromLog } from "../src/lib/session-steps.ts";
+import { memoryStorage } from "../src/lib/storage.ts";
 import {
   actionExplain,
   reviewLevelName,
   reviewLevelValue,
   specialistName,
 } from "../src/lib/task-actions.ts";
+import { setPersonZone } from "../src/lib/time.ts";
 import {
   intakeCardOf,
   intakeDecisionLine,
@@ -125,7 +126,6 @@ import { planningFailedLine } from "../src/pages/project/IntakeBanner.tsx";
 import { latestRunByTask, taskCapWords } from "../src/pages/project/TasksTab.tsx";
 import { refreshIdentity } from "../src/store/context.tsx";
 import { createStore } from "../src/store/store.ts";
-import { setPersonZone } from "../src/lib/time.ts";
 
 /**
  * The UI's own client against the real daemon (U-008 in docs/status/UPDATE-LOG.md). The screen
@@ -35678,7 +35678,8 @@ describe("w8f-own-devices-tail, wave 8: a name or zone saved in setup reaches ev
       await eventually(
         async () => b.store.getState().me?.timezone === "America/New_York",
         "window B to read the new zone from /me",
-        async () => `heard ${JSON.stringify(heard)}; B has ${JSON.stringify(b.store.getState().me)}`,
+        async () =>
+          `heard ${JSON.stringify(heard)}; B has ${JSON.stringify(b.store.getState().me)}`,
         10_000,
       );
       expect(b.store.getState().me).toMatchObject({
@@ -35697,4 +35698,123 @@ describe("w8f-own-devices-tail, wave 8: a name or zone saved in setup reaches ev
       await rt.close();
     }
   }, 60_000);
+});
+
+// w8f-own-devices-tail, wave 8 (W8e-left-37, W8c-left-19): the suggestion card's mark is a
+// compare-and-set on the row's version (L4h-left-5); any other write to the row between the
+// sync's list and its mark made the mark miss, and the card the person had just answered said
+// "Making the changes…" until the next sync. The daemon composed as the app composes it, the
+// person's answer sent through the UI's client with the option the Inbox shows.
+describe("w8f-own-devices-tail, wave 8: a suggestion card settles at the person's answer (W8e-left-37)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes.splice(0)));
+
+  it("another write to the card's row between the sync's list and its mark: the answer's outcome and GET /inbox say the change is made, once", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8f-proposal-once-"));
+    homes.push(home);
+    const env = { FORERUNNER_HOME: home };
+    const a = await composeWithRolePlayer(
+      {},
+      { env, dirs: appDirs({ env }), stateUrl: `sqlite:${join(home, "state.sqlite")}` },
+    );
+    try {
+      const project = await a.client.createProject({
+        name: "Quote page",
+        goal: "A page that quotes prices",
+        autonomyLevel: 1,
+      });
+      const style = await a.client.createTask(project.id, {
+        title: "Style the page",
+        outcome: "The page has its layout and colours",
+        acceptanceCriteria: ["the layout is a grid", "the colours match the logo"],
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const split = {
+        name: "task.split",
+        params: {
+          task: style.id,
+          parts: [
+            { title: "Style the page: layout", acceptance_criteria: ["the layout is a grid"] },
+            {
+              title: "Style the page: colours",
+              acceptance_criteria: ["the colours match the logo"],
+            },
+          ],
+          order: "in_turn",
+          why: "The coder said it is two jobs.",
+        },
+      };
+      const cardId =
+        (await fileTaskProposal(a.rt.store, {
+          project: await a.rt.store.project.mustGet(project.id),
+          humanId: a.rt.human.id,
+          agentId: a.rt.agent.id,
+          sessionId: null,
+          notes: [],
+          fence: {
+            changes: [
+              {
+                change: {
+                  kind: "split",
+                  task: "Style the page",
+                  parts: [
+                    {
+                      title: "Style the page: layout",
+                      acceptanceCriteria: ["the layout is a grid"],
+                    },
+                    {
+                      title: "Style the page: colours",
+                      acceptanceCriteria: ["the colours match the logo"],
+                    },
+                  ],
+                  order: "in_turn",
+                },
+                why: "The coder said it is two jobs.",
+                taskIds: [style.id],
+              },
+            ],
+            quotes: [],
+            askFirst: [],
+          } as never,
+          callsOf: async () => [split],
+        } as never)) ?? "";
+      expect(cardId).not.toBe("");
+      // Another write to the card's row lands after the sync listed the answered card and
+      // before it marks it (here the row's blocking flag written again, as any other writer
+      // does): the first update of the card the sync sends meets a moved version.
+      const humanRequests = a.rt.store.humanRequest;
+      const update = humanRequests.update.bind(humanRequests);
+      let slipped = false;
+      humanRequests.update = (async (id: string, version: number, patch: never) => {
+        const card = (patch as { change_card?: { outcome?: unknown } }).change_card;
+        if (id === cardId && !slipped && card?.outcome === "applying") {
+          slipped = true;
+          await humanRequests.patch(cardId, { blocking: false });
+        }
+        return update(id, version, patch);
+      }) as typeof humanRequests.update;
+      const before = (await a.client.inbox(a.rt.human.id)).requests.find((r) => r.id === cardId);
+      const answered = await a.client.answerRequest(cardId, {
+        version: before?.version ?? 0,
+        answer: before?.options[0],
+      });
+      expect(slipped).toBe(true);
+      expect(answered.outcome).toBe("Changed 1 task; your next Start runs it.");
+      const after = (await a.client.inbox(a.rt.human.id)).requests.find((r) => r.id === cardId);
+      expect(after?.outcome).toBe("Changed 1 task; your next Start runs it.");
+      expect((await a.client.tasks(project.id)).map((t) => t.title)).toEqual([
+        "Style the page: layout",
+        "Style the page: colours",
+      ]);
+      const splitLine =
+        'Split "Style the page" into "Style the page: layout" and "Style the page: colours".';
+      expect(
+        (await a.client.changes({ projectId: project.id })).filter((c) => c.sentence === splitLine),
+      ).toHaveLength(1);
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  }, 120_000);
 });

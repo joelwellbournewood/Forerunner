@@ -364,7 +364,17 @@ export async function syncTaskProposals(
     if (applyingNow.has(row.id)) continue;
     applyingNow.add(row.id);
     try {
-      const settled = await settleProposal(deps, row, stored, leftApplying);
+      let settled = await settleProposal(deps, row, stored, leftApplying);
+      // w8f-own-devices-tail (W8e-left-37, W8c-left-19): the mark found the row's version moved
+      // since the list. When no other sync marked or settled the card since (the move was
+      // another write to the row), it is read again and settled now, not at the next sync; a
+      // card another sync marked stays that sync's (L4h-left-5). A few tries at most.
+      for (let again = 0; settled === "skipped" && again < 3; again++) {
+        const fresh = await store.humanRequest.get(row.id);
+        const card = (fresh?.change_card ?? {}) as JsonObject;
+        if (fresh?.status !== "answered" || !sameMarkState(card, stored)) break;
+        settled = await settleProposal(deps, fresh, card, leftApplying);
+      }
       if (settled !== "skipped") out[settled]++;
     } catch (e) {
       logger.warn("a suggestion card was not settled", { id: row.id, error: errorMessage(e) });
@@ -375,6 +385,20 @@ export async function syncTaskProposals(
   return out;
 }
 
+/**
+ * w8f-own-devices-tail (W8e-left-37): whether the card read again is where this sync found it:
+ * the same outcome (none, or a crash's 'applying'), the same mark time and the same mark count,
+ * so no other sync marked or settled it since. Other fields may have moved (another write).
+ */
+function sameMarkState(fresh: JsonObject, read: JsonObject): boolean {
+  return (
+    fresh.key === TASK_PROPOSAL_KEY &&
+    fresh.outcome === read.outcome &&
+    fresh.applying_at === read.applying_at &&
+    (fresh.mark ?? null) === (read.mark ?? null)
+  );
+}
+
 /** One answered card, marked and then applied (or found applied, after a crash). */
 async function settleProposal(
   deps: ProposalSyncDeps,
@@ -383,7 +407,7 @@ async function settleProposal(
   leftApplying: boolean,
 ): Promise<"applied" | "kept" | "failed" | "skipped"> {
   const { store } = deps;
-  const { outcome: _left, applying_at: _at, ...card } = stored;
+  const { outcome: _left, applying_at: _at, mark: _mark, ...card } = stored;
   const projectId = typeof card.project_id === "string" ? card.project_id : row.project_id;
   // Marked first, so a second sync never applies the set twice; the mark's time tells a later
   // start which change the apply made, when a crash comes between the two. l4-chat-final
@@ -391,13 +415,17 @@ async function settleProposal(
   // card a crash left at 'applying' is marked again unchanged, the same way. A card another sync
   // settled or marked since is left to it. Before, a second sync that read the card as 'applying'
   // while the first applied it took it for a crash's leftover and settled it again: a set the
-  // first could not make was tried a second time.
+  // first could not make was tried a second time. w8f-own-devices-tail (W8e-left-37): each mark
+  // counts up the card's `mark` (a crash's leftover keeps its outcome and its time), so a sync
+  // whose mark met a moved version tells another sync's mark (the count moved) from any other
+  // write to the row (it did not) and settles the card at once in the second case.
+  const mark = (typeof stored.mark === "number" ? stored.mark : 0) + 1;
   let marked: HumanRequestRow;
   try {
     marked = await store.humanRequest.update(row.id, row.version, {
       change_card: leftApplying
-        ? stored
-        : { ...card, outcome: "applying", applying_at: deps.clock.nowIso() },
+        ? { ...stored, mark }
+        : { ...card, outcome: "applying", applying_at: deps.clock.nowIso(), mark },
     });
   } catch (e) {
     if (isForerunnerError(e, "version_conflict")) return "skipped";

@@ -11266,3 +11266,14 @@ and composes again.
   window kept the old name and the old zone's clocks until a reload. Test: real-daemon.test.ts
   "w8f-own-devices-tail, wave 8" (two windows on one daemon; window B on `/events` with the
   app's own parser and handler).
+- `session/task-proposal.ts` `syncTaskProposals` (W8e-left-37, W8c-left-19): the mark's
+  compare-and-set (L4h-left-5) missed on any version bump between the sync's list and its
+  update, so a card another write had touched waited for the next sync (the Inbox said 'You
+  answered "Make these changes".' instead of its outcome). Each mark now counts up the card's
+  `mark` (a crash's leftover keeps its outcome and `applying_at`; the settled card drops
+  `mark`), and on a missed mark the sync reads the row again (`sameMarkState`): when no other
+  sync has marked or settled it since (same outcome, mark time and count), it settles it at once,
+  up to three tries; another sync's mark still leaves the card to that sync. Tests:
+  task-proposal-sync.test.ts "w8f-own-devices-tail, wave 8" (an unrelated write before the mark,
+  fresh and crash-left; another sync's mark and re-mark still skip) and real-daemon.test.ts (the
+  answer through the UI's client gives the outcome at once, one change in Changes).

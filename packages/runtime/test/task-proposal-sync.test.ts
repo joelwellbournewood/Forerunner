@@ -307,3 +307,169 @@ describe("l4-chat-final, run L4: the suggestion card's Done line follows what wa
     await store.close();
   });
 });
+
+/**
+ * w8f-own-devices-tail, wave 8 (W8e-left-37, W8c-left-19): the mark's compare-and-set answered
+ * 'skipped' on any version bump between the sync's list and its update, so a card that another
+ * write touched (any write to the row, not another sync's mark) waited for the next sync with
+ * "Making the changes…". Now the row is read again and settled in the same sync while no other
+ * sync has marked or settled it; another sync's mark still leaves it to that sync (L4h-left-5).
+ */
+describe("w8f-own-devices-tail, wave 8: a suggestion card settles in one sync (W8e-left-37)", () => {
+  /** The store, with one unrelated write to `id` slipped in before the sync's first mark of it. */
+  function withWriteBeforeMark(store: StateStore, id: string, write: () => Promise<unknown>) {
+    let done = false;
+    const update = store.humanRequest.update.bind(store.humanRequest);
+    store.humanRequest.update = (async (rowId: string, version: number, patch: never) => {
+      if (rowId === id && !done) {
+        done = true;
+        await write();
+      }
+      return update(rowId, version, patch);
+    }) as typeof store.humanRequest.update;
+  }
+
+  const sync = (
+    store: StateStore,
+    h: ReturnType<typeof harness>,
+    human: string,
+    applied: string[],
+  ) =>
+    syncTaskProposals({
+      store,
+      clock: h.clock,
+      humanId: human,
+      check: async () => null,
+      apply: async (_calls, ctx) => {
+        applied.push(ctx.requestId);
+        return { changeLogId: `change-${applied.length}` };
+      },
+      admit: async () => false,
+    });
+
+  it("an unrelated write between the list and the mark: the card is applied in the same sync", async () => {
+    const h = harness();
+    const store = await openStore({ url: "sqlite::memory:", clock: h.clock });
+    const seeded = await seedWorld(store, {}, { session: false });
+    const c = await card(store, seeded, [
+      { line: 'Change "Write the FAQ".', task: "Write the FAQ" },
+    ]);
+    await answer(store, c.id, seeded.human);
+    // Another write to the card's row (here: its blocking flag written again) after the sync
+    // listed it and before it marked it.
+    withWriteBeforeMark(store, c.id, () => store.humanRequest.patch(c.id, { blocking: false }));
+    const applied: string[] = [];
+    expect(await sync(store, h, seeded.human, applied)).toEqual({
+      applied: 1,
+      kept: 0,
+      failed: 0,
+    });
+    expect(applied).toEqual([c.id]);
+    const settled = (await store.humanRequest.mustGet(c.id)).change_card as Record<string, unknown>;
+    expect(settled.outcome).toBe("applied");
+    expect(proposalOutcome(settled)).toBe("Changed 1 task; your next Start runs it.");
+    // The sync's own mark is not left on the settled card.
+    expect(Object.keys(settled)).not.toContain("mark");
+    // A second sync applies nothing again.
+    expect(await sync(store, h, seeded.human, applied)).toEqual({
+      applied: 0,
+      kept: 0,
+      failed: 0,
+    });
+    expect(applied).toEqual([c.id]);
+    await store.close();
+  });
+
+  it("a card a crash left at 'applying' and an unrelated write before the re-mark: settled in the same sync, applied once", async () => {
+    const h = harness();
+    const store = await openStore({ url: "sqlite::memory:", clock: h.clock });
+    const seeded = await seedWorld(store, {}, { session: false });
+    const c = await card(store, seeded, [
+      { line: 'Change "Write the FAQ".', task: "Write the FAQ" },
+    ]);
+    await answer(store, c.id, seeded.human);
+    const marked = await store.humanRequest.mustGet(c.id);
+    await store.humanRequest.patch(c.id, {
+      change_card: {
+        ...(marked.change_card as Record<string, unknown>),
+        outcome: "applying",
+        applying_at: h.clock.nowIso(),
+      },
+    });
+    h.clock.advance(1000);
+    withWriteBeforeMark(store, c.id, () => store.humanRequest.patch(c.id, { blocking: false }));
+    const applied: string[] = [];
+    expect(await sync(store, h, seeded.human, applied)).toEqual({
+      applied: 1,
+      kept: 0,
+      failed: 0,
+    });
+    expect(applied).toEqual([c.id]);
+    const settled = (await store.humanRequest.mustGet(c.id)).change_card as Record<string, unknown>;
+    expect(settled.outcome).toBe("applied");
+    expect(Object.keys(settled)).not.toContain("mark");
+    await store.close();
+  });
+
+  it("another sync's mark between the list and the update still leaves the card to that sync", async () => {
+    const h = harness();
+    const store = await openStore({ url: "sqlite::memory:", clock: h.clock });
+    const seeded = await seedWorld(store, {}, { session: false });
+    const c = await card(store, seeded, [
+      { line: 'Change "Write the FAQ".', task: "Write the FAQ" },
+    ]);
+    await answer(store, c.id, seeded.human);
+    // The other sync (another process on this store) marks the card first, as the sync marks.
+    withWriteBeforeMark(store, c.id, async () => {
+      const row = await store.humanRequest.mustGet(c.id);
+      await store.humanRequest.patch(c.id, {
+        change_card: {
+          ...(row.change_card as Record<string, unknown>),
+          outcome: "applying",
+          applying_at: h.clock.nowIso(),
+          mark: 1,
+        },
+      });
+    });
+    const applied: string[] = [];
+    expect(await sync(store, h, seeded.human, applied)).toEqual({
+      applied: 0,
+      kept: 0,
+      failed: 0,
+    });
+    expect(applied).toEqual([]);
+    expect(
+      ((await store.humanRequest.mustGet(c.id)).change_card as Record<string, unknown>).outcome,
+    ).toBe("applying");
+    await store.close();
+  });
+
+  it("a crash leftover another sync re-marked between the list and the update is left to that sync", async () => {
+    const h = harness();
+    const store = await openStore({ url: "sqlite::memory:", clock: h.clock });
+    const seeded = await seedWorld(store, {}, { session: false });
+    const c = await card(store, seeded, [
+      { line: 'Change "Write the FAQ".', task: "Write the FAQ" },
+    ]);
+    await answer(store, c.id, seeded.human);
+    const marked = await store.humanRequest.mustGet(c.id);
+    const left = {
+      ...(marked.change_card as Record<string, unknown>),
+      outcome: "applying",
+      applying_at: h.clock.nowIso(),
+    };
+    await store.humanRequest.patch(c.id, { change_card: left });
+    // The other sync re-marks the leftover (as the sync re-marks one: its mark counted up).
+    withWriteBeforeMark(store, c.id, () =>
+      store.humanRequest.patch(c.id, { change_card: { ...left, mark: 1 } }),
+    );
+    const applied: string[] = [];
+    expect(await sync(store, h, seeded.human, applied)).toEqual({
+      applied: 0,
+      kept: 0,
+      failed: 0,
+    });
+    expect(applied).toEqual([]);
+    await store.close();
+  });
+});
