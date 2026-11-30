@@ -2658,6 +2658,13 @@ export function createDaemonApp(
       const planProject = row.project_id
         ? await rt.store.project.get(row.project_id).catch(() => undefined)
         : undefined;
+      // w8-start-money (L4i-left-61): the project's work budget is read from one start check per
+      // plan card (before: two, each pricing every ready task, on every poll of the Inbox).
+      let workBudgetRead: Promise<number> | null = null;
+      const workBudgetOf = (projectId: string) => {
+        workBudgetRead ??= rt.startCheck(projectId).then((r) => r.workBudgetUsdMicro);
+        return workBudgetRead;
+      };
       const planTasks = await planTaskViews(row, {
         has: (name) => rt.specialists(name) !== undefined,
         forTask: (input) => chooseFor(input),
@@ -2688,7 +2695,7 @@ export function createDaemonApp(
               // D4 (d1109-oversize-start): the project's session work budget, as the Start
               // dialog's default: a task larger than it is noted under the task.
               workBudget: {
-                usdMicro: async () => (await rt.startCheck(planProject.id)).workBudgetUsdMicro,
+                usdMicro: () => workBudgetOf(planProject.id),
                 chfPerUsd: chf(),
               },
             }
@@ -2713,7 +2720,7 @@ export function createDaemonApp(
               later: [],
               overBudget: [],
               oversized: null,
-              workBudgetUsdMicro: (await rt.startCheck(planProject.id)).workBudgetUsdMicro,
+              workBudgetUsdMicro: await workBudgetOf(planProject.id),
             })
           : undefined;
         view.planCredentialLine = await planCredentialLine(

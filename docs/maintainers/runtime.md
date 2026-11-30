@@ -10989,3 +10989,6 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   paused.' (or "which is paused") with Open Tasks and `holds: "paused"`, so the Start dialog
   shows no "Give your agent work first". The fake daemon's `fakeHeld` follows it. Tests:
   `apps/ui/test/real-daemon.test.ts` and `apps/ui/test/project.test.tsx` "w8-start-money, wave 8".
+- **GET /inbox reads one start check per plan card** (L4i-left-61): the plan card's work budget
+  comes from one `rt.startCheck` per card (`workBudgetOf`; before, two, each pricing every
+  ready task, on every poll). Test: `apps/ui/test/real-daemon.test.ts` "w8-start-money, wave 8".

@@ -33789,4 +33789,31 @@ describe("w8-start-money, wave 8: the one start check (L4i-left-1)", () => {
       await rt.close();
     }
   });
+
+  // L4i-left-61 (R-inboxperf's sibling): GET /inbox read the project's start check twice for
+  // each open plan card, only for its work budget.
+  it("GET /inbox reads one start check for an open plan card", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, { startServices: false });
+    try {
+      const brief = "A page that shows a random quote";
+      const project = await client.createProject({
+        name: "Inbox reads",
+        goal: goalFromBrief(brief),
+        brief,
+        intake: true,
+      });
+      await rt.intake.inFlight(project.id);
+      const me = await client.me();
+      const spy = vi.spyOn(rt, "startCheck");
+      const card = (await client.inbox(me.id)).requests.find(
+        (r) => r.projectId === project.id && r.status === "open",
+      );
+      expect(card?.planTasks?.length).toBeGreaterThan(0);
+      expect(spy.mock.calls.filter(([id]) => id === project.id)).toHaveLength(1);
+      spy.mockRestore();
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  });
 });
