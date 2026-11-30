@@ -1,0 +1,208 @@
+{
+ "area": "w8f-feed-nc",
+ "branch": "fix/w8f-feed-nc",
+ "head_sha": "f36df9aac062660f8e3f0ee9c642209c64d13324",
+ "commits": [
+  {
+   "sha": "e2d7948",
+   "subject": "session result: a task waiting for the other's pull request is said as Next says it (W8e-left-6, W8e-left-43, W8e-left-7)"
+  },
+  {
+   "sha": "9352b4e",
+   "subject": "status board: a line is dated by its latest unbroken run of revisions (W8e-left-5)"
+  },
+  {
+   "sha": "657b1c4",
+   "subject": "runtime: only files a failed try is missing make it wait for the other's pull request (W8e-left-43)"
+  },
+  {
+   "sha": "77b8388",
+   "subject": "two homes: each person's own Claude credentials and a watcher as compose wires it (W8e-left-1, W8e-left-59)"
+  },
+  {
+   "sha": "3f1d6d7",
+   "subject": "chat recall: a merged pull request's record says when it merged, day and time (W8e-left-2, W8e-left-3)"
+  },
+  {
+   "sha": "d04d558",
+   "subject": "docs: the fix-up of the other person's work never costing you twice (W8e-left-1, -2, -3, -5, -43, -59)"
+  },
+  {
+   "sha": "f36df9a",
+   "subject": "two homes: the ask-card case typechecks under apps/ui's strict settings (W8e-left-1)"
+  }
+ ],
+ "fixed": [
+  {
+   "problem": "Blocking 1 (W8e-left-6, -43, -7 class): when a Start left a task because it waited for the other Forerunner's pull request, three places said the other Forerunner 'works on it': the Session page's summary, the Overview's Last result and the Inbox Update. That was false, because the other pull request only waits for its Merge. It also contradicted the log line and Next on the same screen.",
+   "u_ids": [
+    "W8e-left-6",
+    "W8e-left-43",
+    "W8e-left-7"
+   ],
+   "failing_test_before": "apps/ui/test/two-installs-feed-tail.test.ts: the W8e-left-6 and W8e-left-43 cases now call expectSaidOnce (lastSession.summary, session().summary, GET /inbox messages). Before the fix both failed with '... waits while ada's Forerunner works on it. CHF 0.02.: expected [] to have a length of 1'. Unit test: packages/runtime/test/github-feed.test.ts 'W8c-left-7 and the words' (three wordings).",
+   "how": "The runner's leftToOthers map and LastSessionOutcome.leftToOthers now carry why ('same_work' | 'needs_files') and the pull request number. leftToOthersLines (session/result.ts) words those with Next's own sentences (sameWorkWaitsLine / waitsForMergeLine). A fresh Working on now line keeps the 'works on it' words.",
+   "check_in_the_app": "Two Forerunners on one repository (F-W8-2 or the two-home bench). 1) Bob opens a pull request for 'Write the about page in about.md' and leaves it waiting. 2) Ada has the same task and presses Start. Expect on her Session page summary, her Overview 'Last result' and her Inbox Update: '\"Write the about page in about.md\" waits for bob's pull request #N, which does the same work.' None of them says 'works on it'. 3) Ada's pull request adds index.html and stays open. Bob's 'Show a random quote on every load in script.js' fails once. Expect on his Last result and Inbox Update: '\"Show a random quote on every load in script.js\" waits for ada's pull request #N to be merged. CHF 0.02.' Seen on the stand-in bench: /tmp/frbench/fixup-w8f-feed-nc/steps/06-06-ada-overview-after-start.png, /tmp/frbench/fixup-w8f-feed-nc-bob/steps/03-09-bob-overview-43.png and 05-11-bob-inbox-43.png."
+  },
+  {
+   "problem": "Blocking 2 (W8e-left-43, D-W8-38): the wait for files only the other's open pull request has also caught tasks that merely shared a file with it. After any send-back whose finding named that file, the task waited for the other person's Merge, its rework never ran, and the drawer said it 'Needs about.md from another Forerunner's pull request'. This was true even when the task had changed about.md itself.",
+   "u_ids": [
+    "W8e-left-43"
+   ],
+   "failing_test_before": "apps/ui/test/two-installs-feed-tail.test.ts 'w8f-feed-nc, wave 8 (fixup): a task that only shares files with the other's waiting pull request is never held by it, even after a send-back'. Before the fix it failed with 'expected 1 to be 2' (one coder run; the log said '\"Add the team list to about.md\" waits for bob's pull request #3 to be merged.'). Unit test: packages/runtime/test/status-board.test.ts 'filesOnGitHub names the files GitHub has ...'.",
+   "how": "needsOthersFilesOf (session/runner.ts) leaves out every file the task's own runs changed (task.files events). Of the remaining files, only those GitHub has on neither the task's branch nor the base branch hold the task. The check uses the new optional GitHubStatusPort.filesOnGitHub, implemented by StatusBoard.filesOnGitHub: getFile with this writer's own client, a read with no model cost. A branch that does not exist holds nothing. Any other read failure counts as 'cannot tell', and then only the task's own files are left out. A wait kept in the task's reason gets the same check. Once a working read no longer sees the pull request waiting, the kept reason is cleared, so a later pull request on the same file holds nothing. The W8e-left-43 case also now asserts the second Start's exact log line instead of hiding it in .catch.",
+   "check_in_the_app": "Two Forerunners (F-W8-2). 1) Bob's pull request for about.md waits for his Merge. 2) Ada runs 'Add the team list to about.md'. Her session log shows 'Heads-up: ... shares about.md with bob's Forerunner's pull request #N, which waits for Merge; it goes on.' 3) If her critic sends it back, the rework runs in the same session, with a second 'Changed about.md' and the review. There is no 'waits for bob's pull request #N to be merged' line, and the drawer shows no 'Needs about.md ...' reason. Seen on the stand-in bench: /tmp/frbench/fixup-w8f-feed-nc/steps/08-06c-ada-session-shares-only.png. 4) Repeat the original W8e-left-43 walk: Bob's script.js task still waits after one paid try."
+  },
+  {
+   "problem": "Blocking 4 (W8e-left-5 regression): stampedFirst dated another writer's line by the OLDEST revision of its comment that ever carried it. A task Ada had announced and taken back, then announced again two seconds after Bob announced the same file, made both homes give up. Nobody did the work.",
+   "u_ids": [
+    "W8e-left-5"
+   ],
+   "failing_test_before": "packages/runtime/test/status-board.test.ts, the 'fixup (blocking 4): Ada announced footer.html before and took it back; ...' case in the W8e-left-5 describe. Before the fix it failed with \"expected { login: 'ada', kind: 'working', ... } to be null\". Contract test on both stand-ins: packages/capabilities/test/githost-issues.test.ts 'two edits GitHub stamped in the same second keep their order'.",
+   "how": "stampedFirst (loop/status-board.ts) walks back from the newest revision the read saw (at or before the comment's time). It stops at the first revision without the line and dates the line by the first revision of that unbroken run. GitHubHost.listIssueCommentEdits reverses GitHub's newest-first nodes before its stable sort, so two edits in the same second keep their order. The W8e-left-5, W8c-left-25 and W8d-left-7 cases stay green. ADR 0122 has a dated amendment.",
+   "check_in_the_app": "Real GitHub (F-W8-2). 1) Ada starts and then cancels a task on footer.html, so her Working on now line goes. 2) About ten minutes later Bob starts 'Add the footer in footer.html'. 3) Ada starts her footer task again within seconds. Expect exactly one home to work on footer.html: Bob's. Ada's log reads 'bob's Forerunner announced \"Add the footer in footer.html\" first; nothing was done here.' Also check that GraphQL userContentEdits lists revisions newest first and that 'diff' holds each revision's full body."
+  },
+  {
+   "problem": "W8e-left-1 (never cut): no harness modelled each person's own Claude credentials. Nothing showed what Ada reads while Bob's work waits for Claude.",
+   "u_ids": [
+    "W8e-left-1"
+   ],
+   "failing_test_before": "New cases in apps/ui/test/two-installs-feed-tail.test.ts, describe 'what the other person reads while your work waits for Claude (W8e-left-1)': the option's own case (subscription under ask), the api mode, and the two-home case under wait. The two-home case fails when the Working on now line is not withdrawn. I removed all four withdrawals: runner.ts at the credential stop, sessionEnded's s.working = {}, pruneWorking, and the status filter in facts(). The case then failed with 'not to contain Working on now'. Removing the first three alone does not make it fail, because the render filter still hides the line.",
+   "how": "composeTwo gains an appended option, credentials: { bob: { mode, policy } }. With it, no provider is injected. 'api' mode is the routed provider over the Messages API stand-in, as --provider bench-api, with the home's role player answering. 'subscription' mode is cred-world.ts' scripted Claude Code (providerReply, runReply, limitReply, now exported, behaviour unchanged) plus the same stand-in as the API key. The policy is set through the UI's client (settings.set credential_policy). home.credential exposes limit(untilMs), sdkCalls and keyCalls(). Results: 'Use your API key until HH:MM?' appears in Bob's Inbox only. In api mode the key serves a run, and at the key's limit the next task waits with the exact log line. In the two-home case, Ada's On GitHub block (her client) shows 'Waiting for Claude: it waits until HH:MM UTC, then it goes on.' and no Working on now line. Bob's comment history shows the line was carried while claimed. After his Cancel (cancelContinuation) the line is gone, with one comment edit by bob, and is gone from her block after her next read. Neither home writes to the other's pull requests.",
+   "check_in_the_app": "Two Forerunners (F-W8-2). 1) Bob uses 'Subscription first, then wait' and his subscription is at its limit. 2) He starts a task on contact.md. Expect his session to wait. On Ada's Overview 'On GitHub' block, within about a minute: 'Waiting for Claude: it waits until HH:MM UTC, then it goes on.' and no 'Works on' line for his task. 3) Bob presses Cancel on his Session page. Expect the line gone from his status comment, and from Ada's block at her next read. 4) Under 'then ask me', the 'Use your API key until HH:MM?' card appears in Bob's Inbox only."
+  },
+  {
+   "problem": "W8e-left-59 (never cut): the W8d-left-13 case moved the merge record by hand. Nothing tested a person's Merge through the client, or a merge on GitHub seen by the watcher's poll.",
+   "u_ids": [
+    "W8e-left-59"
+   ],
+   "failing_test_before": "New http cases in apps/ui/test/two-installs-feed-tail.test.ts 'a merge outside a session clears your Waiting for Merge line (W8e-left-59)'. Both passed on their first run, so the merged-on-host path needed no fix (W8f-23). No merge.merged is called by hand.",
+   "how": "composeTwo gains an appended option, watcher: { bob: true }. That home runs its services, so rt.githostWatcher is the watcher compose builds. Its clock poll is set a day apart, and the test drives pollOnce(). Case 1: Bob presses Merge through his client with no session running. The answer is 'queued' and the merge runs in the background. After the merge shows on GitHub, the test waits (up to 60 s) for his comment to lose '#N \"title\"'. It sees exactly one comment edit by bob and no other write of his to the pull request. Case 2: Bob merges on GitHub's own page using a separate token. His comment still lists the pull request until the watcher's poll runs. After the poll the line is gone, with one comment edit.",
+   "check_in_the_app": "Real GitHub (F-W8-2, the W8e-left-80 watch). 1) Bob's pull request waits for his Merge. 2) He presses Merge on his Overview with no session running. Within about a minute, his status comment has no Waiting for Merge line. 3) Repeat with a second pull request merged on github.com. Within one watcher poll (about a minute), his comment loses the line. Ada's Forerunner writes nothing to his pull request or comment."
+  },
+  {
+   "problem": "W8e-left-2 (never cut, decision (a)): the spec line 'with the setting off his brief names the paused line without a handoff' was never proved or disproved.",
+   "u_ids": [
+    "W8e-left-2"
+   ],
+   "failing_test_before": "apps/ui/test/two-installs-feed-tail.test.ts 'a handoff longer than the status comment keeps (W8e-left-2)', with an exact line for each setting. With `{ wip: true }` removed from runner.ts' session-start read, the 'on' assertion failed: Bob got the cut line.",
+   "how": "The proof uses a handoff longer than the comment keeps: each left item is over 80 characters, using a 67-character path. With 'Push unfinished work to GitHub' on, Bob's brief has the whole handoff from her work-in-progress commit: left: [\"write the rest of guides/...2027.md\",\"check guides/...2027.md against the criteria\"]. With it off, the brief has only what her comment keeps, each left item cut at 80 characters ('...club-members-2…' and '...2027.md…'). No code change was needed. The corrected acceptance line, 'with the setting off his brief carries only what her status comment keeps', is recorded with this evidence in runtime.md (dated 2026-11-30).",
+   "check_in_the_app": "Two Forerunners (F-W8-1). Ada's task pauses at its budget with a long handoff. Run once with 'Push unfinished work to GitHub' on and once with it off. Check Bob's next session brief. Setting on: the full 'Left to do' items. Setting off: the items as Ada's status comment shows them, cut with '…'."
+  },
+  {
+   "problem": "W8e-left-3 (never cut): Bob's chat, asked when Ada's page was merged, answered from recall with no date or time. The status record's body named only the merge, and the search line showed only a day.",
+   "u_ids": [
+    "W8e-left-3"
+   ],
+   "failing_test_before": "apps/ui/test/two-installs-feed-tail.test.ts \"Bob's chat dates her merge by when it merged (W8e-left-3)\". Before the change the reply was '[stand-in model] From the record: ada's Forerunner merged pull request #3 \"Build the page in index.html\" (files index.html).', with no time, so the exact-reply assertion failed. The case also fails when the reader dates merges by updated_at (status-board.ts mutation).",
+   "how": "recall.ts statusHits now ends a merged record with ' on <timeWords(merged_at)>', which is the day and time in the person's zone, e.g. 'on Sat 28 Nov 10:15.'. The case runs across two composes. The merge is stamped two days ago at 09:15 UTC and the pull request is edited now. The record and reply give 'Sat 28 Nov 10:15' (Zurich) and never the edit's day. The W8-read-8 case in two-installs.test.ts now expects the time, with the same intent.",
+   "check_in_the_app": "Two Forerunners (F-W8-1). Ada merges a pull request, and later someone comments on it on GitHub. Bob quits and reopens his app, then asks his chat 'when was ada's index page merged?'. Expect the answer to give the merge's day and time in his zone, e.g. 'on Sat 28 Nov 10:15', and not the time of the later comment."
+  }
+ ],
+ "not_done": [
+  {
+   "problem": "Reviewer non-blocking: before the first read of the other Forerunner's status, Ada's Overview showed '\"X\": Ready' and 'Ready: 1 task waits for your Start' for over 200 s on my bench walk (the 200-second wait timed out). Her feed does not poll until the Overview is opened or a Start runs.",
+   "why": "This is the feed's poll rule, which predates this area. No money is lost, because the runner reads GitHub at Start, and the walk then showed the correct log and Last result. I made no change; it is listed for routing."
+  },
+  {
+   "problem": "Reviewer non-blocking: after the other Forerunner's same-work pull request is merged, the task here is 'Ready' again, and the next Start pays for a run.",
+   "why": "This is a separate rule: a merged pull request doing the same work should leave the task to the person. It was flagged by both the fixer and the reviewer and is out of this fix-up's blocking scope. Suggested as a routed item."
+  },
+  {
+   "problem": "Reviewer non-blocking: while a task waits for the other's pull request, the Tasks row still reads 'Ready' with Pause/Cancel, and the drawer's readyClause says 'it runs at your next Start'.",
+   "why": "That wording lives in task-words.ts / taskDisplay, which is outside this area's files. The same was already true of the earlier 'works on it' hold."
+  },
+  {
+   "problem": "Reviewer non-blocking: when GitHub cannot be read at Start, a task kept waiting by its reason gets one paid try.",
+   "why": "Holding the task needs a login and a pull request number for the line, and both come from the read. I did not change this. The kept reason is no longer cleared when the read failed (readOk), so the wait comes back at the next working read."
+  },
+  {
+   "problem": "Reviewer non-blocking: pushHeldWork's path for a push failure that is not an access refusal has no test.",
+   "why": "Not reached within this fix-up's time. The path costs no model money: it keeps the work and the hold file."
+  }
+ ],
+ "validation": [
+  {
+   "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check",
+   "result": "exit 0. Lint: 41 warnings, the same as before. lint:paths ok. Typecheck ok, including apps/ui; the first run caught a strict-null error in a new case, fixed in f36df9a. Unit tests: 584 files, 6568 passed, 7 skipped. docs-check ok (34 files), docs:links ok, secrets:scan clean (2356 files)."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "pass: 5 files, 30 tests passed. 7 files skipped (Postgres without FORERUNNER_TEST_PG)."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "pass: 14 files, 26 passed, 1 skipped"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+   "result": "PASS: 108 cases (75 hostile, 33 controls), 0 failed"
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+   "result": "pass: 114 files, 1723 tests"
+  },
+  {
+   "command": "failing-first and mutation proofs",
+   "result": "Blocking 1: the -6/-43 cases failed before e2d7948 ('works on it ... expected [] to have a length of 1'). Blocking 2: the shares-only case failed before 657b1c4 ('expected 1 to be 2'). Blocking 4: the re-announce race failed before 9352b4e (Bob gave up to ada). W8e-left-1: the case fails with the four Working-line withdrawals removed. W8e-left-2: the case fails with { wip: true } removed. W8e-left-3: the case failed before 3f1d6d7 and fails with merges dated by updated_at. All mutations were reverted; git grep MUTATION finds nothing."
+  },
+  {
+   "command": "Bench walk: two benches on one stand-in GitHub (fixup-w8f-feed-nc on 49480/3080 and fixup-w8f-feed-nc-bob on 49481/3081, --provider bench, users ada,bob, org team); script /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/fixup-walk.cjs",
+   "result": "Same work: Ada's log, Last result and Inbox Update each read '\"Write the about page in about.md\" waits for bob's pull request #3, which does the same work.' Her header reads 'Ready: 1 task waits for bob's pull request #3'. 0 specialist calls, and one pull request for the work. Shares-only: heads-up, send-back, then the rework ran and was accepted, with no 'to be merged' line. W8e-left-43: one paid try, then '... waits for ada's pull request #5 to be merged.' in the log, Next, Last result ('... CHF 0.02.') and Inbox Update. Bob's header reads 'Ready: 1 task waits for ada's pull request #5'. Screenshots are in /tmp/frbench/fixup-w8f-feed-nc/steps and /tmp/frbench/fixup-w8f-feed-nc-bob/steps, with a copy in /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/fixup-shots. Both benches were stopped with --clean; steps/ is kept."
+  },
+  {
+   "command": "Playwright / cargo",
+   "result": "Not run: no apps/ui/src or desktop shell file changed. Only tests, runtime, capabilities and docs changed."
+  },
+  {
+   "command": "git grep -n '^<<<<<<< '",
+   "result": "nothing found; working tree clean"
+  },
+  {
+   "command": "git branch -f fix/w8f-feed-nc HEAD",
+   "result": "fix/w8f-feed-nc now points at f36df9a. Midway the command was refused because the fixer's worktree still had the branch checked out; it succeeded at the end."
+  }
+ ],
+ "new_problems": [
+  "Defence in depth found while proving W8e-left-1: four separate paths remove a task's Working on now line once it stops working. They are the runner's withdraw at the credential stop, sessionEnded's s.working = {}, pruneWorking, and facts()' WORKING_STATUSES filter. Removing any one of them changes nothing a person sees. This is not a bug, but a future change to one path will not be caught by tests that only remove that path.",
+  "The stand-in GitHub reports a merged pull request as state 'closed' with merged: true (PullRequestInfo.state has no 'merged'). A test that waits for state === 'merged' waits forever. This is documented in testing.md.",
+  "MemoryGitHost.getFile does not see files pushed with git to the bare repositories, only files written by putFile. On the memory host, filesOnGitHub therefore finds only putFile content. The memory cases rely on the 'files its own runs changed' rule, and the http host and real GitHub see the real branches."
+ ],
+ "notes_for_other_areas": [
+  "composeTwo (apps/ui/test/two-installs.ts) has two appended options. (1) credentials: { bob: { mode: 'api' | 'subscription', policy: 'wait' | 'ask' } }: no injected provider. 'api' is the routed provider over the Messages API stand-in, as --provider bench-api, answered by the home's role player. 'subscription' is cred-world.ts' scripted Claude Code plus the same stand-in as the API key. The policy is set through the UI's client. home.credential = { mode, limit(untilMs | null), sdkCalls, keyCalls() }. w8f-start-money's W8e-left-10 can use mode 'subscription' as is. (2) watcher: { bob: true }: that home runs its services and rt.githostWatcher is compose's own; drive it with pollOnce().",
+  "cred-world.ts now exports runReply and limitReply. Their behaviour is unchanged.",
+  "New optional port method GitHubStatusPort.filesOnGitHub(project, paths, refs), implemented by StatusBoard.filesOnGitHub: getFile with this writer's own client. It returns the paths found at any ref (null ref means the default branch), or null when it cannot tell.",
+  "LastSessionOutcome.leftToOthers entries are now LeftToOther: { id, title, by, why?: 'same_work' | 'needs_files', number? }.",
+  "New and changed sentences, exact text. (a) Session result, Last result and Inbox Update for a task that waits for another's pull request. Old: '\"X\" waits while bob's Forerunner works on it.' New: '\"X\" waits for bob's pull request #7, which does the same work.' or '\"X\" waits for ada's pull request #5 to be merged.' The 'works on it' form stays for a fresh Working on now line. (b) Chat recall's merged status record, given to the model. Old: 'ada's Forerunner merged pull request #3 \"X\" (files index.html).' New: 'ada's Forerunner merged pull request #3 \"X\" (files index.html) on Sat 28 Nov 10:15.' (day and time of merged_at in the person's zone). The W8-read-8 assertion in two-installs.test.ts is updated.",
+  "Decision (a), the corrected acceptance line for W8e-left-2: 'with the setting off his brief carries only what her status comment keeps'. It is recorded in runtime.md with the proof case.",
+  "Suggested CHANGELOG lines (session lead): 'When a task waits for the other person's pull request, the session summary, Last result and Inbox Update now say so, instead of saying their Forerunner works on it.' 'A task that only shares a file with the other person's open pull request is no longer held by it after its review sends it back.' 'When the same file is announced again by someone who had stopped, the most recent announcement time counts, so exactly one Forerunner keeps the work.' 'Your chat gives the day and time the other person's pull request was merged.'",
+  "Suggested UPDATE-LOG line: 'fixup-w8f-feed-nc (2026-11-30): the reviewer's four blocking findings fixed with failing-first cases (session result words, missing-files rule, latest unbroken revision run, the never-cut W8e-left-1, -59, -2 and -3 built with their cases); bench walk of Next, Last result and the Inbox Update; full suite green.'",
+  "final_check_additions (F-W8-2, real GitHub): the check_in_the_app walks above, plus: the userContentEdits order (newest first) and that 'diff' carries the full body; a Merge pressed with no session running and a merge on github.com each clear the Waiting for Merge line within a minute; Ada's On GitHub block shows Bob's Waiting for Claude line.",
+  "No ADR number taken and no migration added; 0012 is still free. ADR 0122 has a second dated amendment (2026-11-30, fix-up)."
+ ],
+ "tests_changed_for_design": [
+  {
+   "test": "apps/ui/test/two-installs.test.ts, W8-read-8 (Bob asks his chat what ada's Forerunner did)",
+   "why": "Recall's merged status record now ends with the merge's day and time (W8e-left-3). The assertion now matches '... (files footer.html) on <Day d Mon HH:MM>.', keeping its intent: named by her login, quoted as GitHub's text, dated by the merge."
+  },
+  {
+   "test": "apps/ui/test/two-installs-feed-tail.test.ts, W8e-left-43 case (the fixer's)",
+   "why": "The second Start was wrapped in .catch(() => ''), which hid what it did. It now asserts that the second session runs nothing for the task and logs the wait line once. This is stronger, not weaker."
+  }
+ ],
+ "screenshots": {
+  "before": [
+   "/tmp/frbench/review-w8f-feed-nc/steps/05-05-ada-session-same-work.png",
+   "/tmp/frbench/review-w8f-feed-nc-bob/steps/03-09-bob-overview-43.png"
+  ],
+  "after": [
+   "/tmp/frbench/fixup-w8f-feed-nc/steps/05-05-ada-session-same-work.png",
+   "/tmp/frbench/fixup-w8f-feed-nc/steps/06-06-ada-overview-after-start.png",
+   "/tmp/frbench/fixup-w8f-feed-nc/steps/07-06b-ada-inbox-after-start.png",
+   "/tmp/frbench/fixup-w8f-feed-nc/steps/08-06c-ada-session-shares-only.png",
+   "/tmp/frbench/fixup-w8f-feed-nc-bob/steps/02-08-bob-session-43.png",
+   "/tmp/frbench/fixup-w8f-feed-nc-bob/steps/03-09-bob-overview-43.png",
+   "/tmp/frbench/fixup-w8f-feed-nc-bob/steps/05-11-bob-inbox-43.png"
+  ]
+ }
+}
