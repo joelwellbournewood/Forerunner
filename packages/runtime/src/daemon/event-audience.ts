@@ -106,13 +106,6 @@ export const PERSON_EVENT_TYPES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Who the line of an event is for (the session page shows `person` lines, Details the rest).
- * The runner marks what a line depends on in the payload, so the live stream and a reload split
- * the log the same way: `again` (the task already started in this session), `handedFrom` (the
- * specialist before, when another one takes over), `review` (the critic reviews the run next)
- * and `couldNot` (the run said it could not do the work; the critic's line quotes it).
- */
-/**
  * The skips of a task left to another Forerunner's work (W8-read-2, -7), and, w8f-feed-nc
  * (W8e-left-6, -43), of one that waits for another Forerunner's pull request: each carries its
  * own line, said to the person.
@@ -124,6 +117,13 @@ export const LEFT_TO_OTHERS_REASONS: ReadonlySet<string> = new Set([
   "waits_for_pull_request",
 ]);
 
+/**
+ * Who the line of an event is for (the session page shows `person` lines, Details the rest).
+ * The runner marks what a line depends on in the payload, so the live stream and a reload split
+ * the log the same way: `again` (the task already started in this session), `handedFrom` (the
+ * specialist before, when another one takes over), `review` (the critic reviews the run next)
+ * and `couldNot` (the run said it could not do the work; the critic's line quotes it).
+ */
 export function eventAudience(type: string, p: Record<string, unknown> = {}): EventAudience {
   // w8-status-read (W8-read-2, -7): a task left to another Forerunner, or given up because its
   // announcement was second, is said to the person; any other skip stays a detail.

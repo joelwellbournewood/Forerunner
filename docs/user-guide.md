@@ -1979,9 +1979,10 @@ their line is fresh.
   example, "Write the about page in about.md" waits for bob's pull request #7, which does the
   same work.
 - When a task of yours fails once because it needs files that are only in the other person's
-  open pull request, it waits for that pull request instead of trying again: Next says, for
-  example, "Show a random quote on every load in script.js" waits for ada's pull request #5 to
-  be merged. Once it is merged, the task is ready again.
+  open pull request, it waits for that pull request instead of trying again: Next, the Last
+  result and the Inbox Update say, for example, "Show a random quote on every load in
+  script.js" waits for ada's pull request #5 to be merged. Once it is merged, the task is ready
+  again. A task that only shares a file with their pull request, or changed it itself, goes on.
 - When you both announce the same file within moments, the announcement GitHub recorded first
   keeps the work; the other stops before any work and its log says so.
 - When GitHub refused your push and you get your access back, Try again and your next Start push

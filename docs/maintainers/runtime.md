@@ -11082,3 +11082,39 @@ and composes again.
   each covering Working on now line by the first revision of its comment that carried it
   (`GitHost.listIssueCommentEdits`, GitHub's own stamps; `AnnouncedWork.commentId`), never by
   the comment's last edit or a time the writer wrote. The same-second tie rule stays.
+
+## The other person's work never costs you twice: the fix-up (fixup-w8f-feed-nc, 2026-11-30)
+
+- **The session's result says what Next says** (W8e-left-6, -43, -7). A task a Start leaves
+  because it waits for another Forerunner's pull request carries why and the number into
+  `LastSessionOutcome.leftToOthers` (`why: same_work | needs_files`, `number`), and
+  `leftToOthersLines` (session/result.ts) words it with Next's sentence
+  ('"X" waits for bob's pull request #7, which does the same work.' / '"X" waits for ada's
+  pull request #5 to be merged.'). Before, the Session page's summary, the Overview's Last
+  result and the Inbox Update said "waits while bob's Forerunner works on it", which was false.
+  A fresh Working on now line keeps the "works on it" words.
+- **Only files a failed try is missing hold it** (W8e-left-43, D-W8-38). `needsOthersFilesOf`
+  (session/runner.ts) leaves out the files the task's own runs changed (`task.files` events),
+  and of the rest keeps only those GitHub has on neither the task's branch nor the base branch
+  (`GitHubStatusPort.filesOnGitHub`, `StatusBoard.filesOnGitHub`: `getFile` with this writer's
+  own client, a read that costs no model money; a branch that does not exist has nothing; any
+  other failure means "cannot tell", and only the task's own files are left out). A kept wait is
+  checked the same way, and its reason is cleared once a read that worked no longer sees the
+  pull request waiting. A task that only shares files goes on with the heads-up, before and
+  after a send-back.
+- **Which announcement keeps the work** (W8e-left-5): `stampedFirst` dates another writer's line
+  by the first revision of the latest unbroken run of its comment's revisions that carry it,
+  walked back from the newest revision the read saw; a line taken back and announced again dates
+  from its new run (before: from the oldest revision that ever carried it, so a re-announce a
+  moment after another writer's made both homes give up).
+- **Chat recall's merged records say when they merged** (W8e-left-3): the status kind's merged
+  record ends with 'on Sat 28 Nov 10:15.' (`timeWords` of merged_at in the person's zone),
+  never the pull request's later edit.
+- **The paused line and the setting** (W8e-left-2, the session lead's decision (a)): proved with
+  a handoff longer than the status comment keeps (each left item over 80 characters,
+  two-installs-feed-tail.test.ts 'a handoff longer than the status comment keeps'). With "Push
+  unfinished work to GitHub" on, the other person's brief carries the whole handoff from the
+  work-in-progress commit's notes (`readBoard(project, { wip: true })` at the session's start);
+  with it off, it carries only what the status comment keeps (each left item cut at 80
+  characters, done at 140). Removing `{ wip: true }` makes the "on" case fail. The corrected
+  acceptance line: "with the setting off his brief carries only what her status comment keeps".

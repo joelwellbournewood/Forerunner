@@ -3624,3 +3624,13 @@ The stand-in GitHub keeps each edited comment's earlier bodies with their stampe
 through GraphQL `StatusCommentEdits` (`node(id) { ... on IssueComment { userContentEdits } }`,
 newest first, each body in `diff`), as GitHub does. The contract case is in
 `packages/capabilities/test/githost-issues.test.ts` (both stand-ins).
+
+## Two homes with their own credentials and a watcher (fixup-w8f-feed-nc, 2026-11-30)
+
+`composeTwo({ credentials, watcher })` (apps.md, "composeTwo's credentials and watcher options"):
+a home on its own Claude credentials (the Messages API stand-in, or cred-world.ts' scripted
+Claude Code subscription plus that stand-in) with a usage-limit knob, and a home whose daemon
+runs its services so the GitHost watcher is compose's own. The stand-in GitHub's merged pull
+requests carry `merged: true` (`PullRequestInfo.state` stays "closed"); wait for that, not for
+a "merged" state. A merge pressed through the client answers "queued" and runs in the
+background: wait on GitHub, then for the board's write.

@@ -1195,3 +1195,10 @@ field (and the values in it) until the person deletes the field on GitHub.
 - `GitHost.listIssueCommentEdits(repo, id)` (optional, W8e-left-5): a comment's revisions with
   the times GitHub stamped them, oldest first (GitHubHost: the comment's node id, then GraphQL
   `StatusCommentEdits` over `userContentEdits`; MemoryGitHost keeps each revision in its world).
+
+## Comment revisions in GitHub's order (fixup-w8f-feed-nc, 2026-11-30)
+
+`GitHubHost.listIssueCommentEdits` reverses GitHub's newest-first `userContentEdits` before its
+stable sort, so two revisions stamped in the same second stay oldest first (the status reader
+walks back from the newest; githost-issues.test.ts, 'two edits GitHub stamped in the same second
+keep their order', both stand-ins).

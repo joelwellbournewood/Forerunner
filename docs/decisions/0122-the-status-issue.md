@@ -206,3 +206,12 @@ pull request is merged; then it goes to the status issue." (W8b-left-8).
   (one paid try at most). Both are ready again when the reader no longer sees the pull request
   waiting. Next says '"X" waits for bob's pull request #7, which does the same work.' or
   '"X" waits for ada's pull request #5 to be merged.'
+
+## Amendment, 2026-11-30 (fixup-w8f-feed-nc, W8e-left-5, -43)
+
+- The revision that dates another writer's line is the first of the latest unbroken run of its
+  comment's revisions that carry it (walked back from the newest the read saw), so a line taken
+  back and announced again dates from its new announcement, not its first one.
+- Of the files a failed try's review names, only those it is missing make it wait for another
+  Forerunner's open pull request: never a file its own runs changed, nor one GitHub has on its
+  branch or the base branch. A task that only shares files goes on, as D-W8-38 says.
