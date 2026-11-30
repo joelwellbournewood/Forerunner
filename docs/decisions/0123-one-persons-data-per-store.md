@@ -78,9 +78,26 @@ cap or the highest model past `budget.set` and `settings.set`.
 - ADR 0009 (note): the install id is the writer identity on GitHub; its publicKey never leaves
   the computer.
 
+## Amendment 2026-11-30 (fix-up of w8-own-devices): a claim names the runtime that holds it
+
+W8-own-4, D-W8-42. One person's desktop and cloud runner run as the same principal agent, so a
+claim by agent alone could not tell them apart: the desktop, waking after its claim lapsed and the
+runner took the task, renewed it, kept running and could move and push the runner's task. Now:
+
+- Migration 0011 adds `task.claimed_device`: the device row of the runtime holding the claim (the
+  desktop's row, or the cloud runner's own `runner` row), NULL for a runtime with no device row
+  and for a claim written before 0011, which keeps its holder.
+- `claim` writes it and lets the same agent reclaim only from the same device or after a lapse;
+  `renewClaim`, `releaseClaim` and `transition`'s `expectedHolder` check agent and device; the
+  runner's renewal (no longer swallowed) and its task watch stop a run whose claim another
+  runtime holds within one tick; the run then moves, patches and pushes nothing and the session
+  log says one line: '"X" was taken over by your cloud runner while this computer was away.
+  Nothing was moved or pushed.' (with "Its work stays on branch ..." when the run left a branch).
+- Quit and the crash recovery give back only this runtime's claims.
+
 ## Not decided here (left for the areas after w8-own-devices)
 
-The claim's runtime holder (W8-own-4: a `claimed_device` column through the next free migration,
-0011, claim/renewClaim/transition checking agent and runtime, the watch stopping a run that lost
-its claim) and a session belonging to the install that runs it (W8-own-6: Stop and pause end a
-row as dead only when it is this install's device's) are not built yet; see the area's report.
+A session belonging to the install that runs it (W8-own-6: Stop and pause end a row as dead only
+when it is this install's device's, and the crash recovery ends only this install's rows) is not
+built yet; the claim above keeps the task safe meanwhile, but a desktop's recovery can still end
+the cloud runner's live session row as interrupted. See the area's report.

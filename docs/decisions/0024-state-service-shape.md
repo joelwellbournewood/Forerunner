@@ -106,3 +106,7 @@ seam.
   in the service's JSON state under `<data>/state-api/mirror.json`, written atomically. A
   migration adding `task.mirrored_url` would let the UI link to the issue and move the
   mapping into Postgres; the `JsonState` seam is where that swap happens.
+
+## Amendment 2026-11-30 (ADR 0123)
+
+- 2026-11-30 (ADR 0123): the state service serves one person's own devices (the phone, the cloud runner); it is not a meeting place for two people, and a second person's install pointed at it is refused.

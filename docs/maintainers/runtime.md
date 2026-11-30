@@ -11037,3 +11037,23 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   settings-route.test.ts) in words naming the command; the fake daemon shares the module.
 - `jobs/calibration.ts`: an aborted run closes `stopped` with `stop_reason` "you"
   (`CALIBRATION_STOPPED_SUMMARY`), returns `status: "stopped"`, sends no failure notice.
+
+## A claim names the runtime that holds it (w8-own-devices fix-up, 2026-11-30, ADR 0123)
+
+W8-own-4. `SessionRunnerDeps.claimDevice()` is this runtime's device row (compose's
+`claimHolder`: `opts.claimDeviceId`, which the cloud runner sets to its `runner` row, else the
+desktop's row once `registerDesktopDevice` ran, else null). The runner passes it to `task.claim`,
+`renewClaim` (a refused renewal stops the task through the kill switch; other errors are logged
+and retried), `releaseClaim` and the `expectedHolder` of the transitions it makes from the claimed
+and in-progress states; `watchTask` stops a run whose row is held by another runtime. After the
+run returns, a task in ready, claimed or in_progress that this runtime no longer holds is left
+untouched (no patch, no transition, no push) and the session emits `task.claim_lost` with
+`{ taskId, title, holder: "runner" | "computer" | null, branch?, line }`; `describeEvent` shows
+`line` (`claimLostLine` in session/runner.ts). Quit's claim release (compose's kill hook) and
+`recoverInterruptedSessions` (`claimDeviceId`) give back only this runtime's claims. Tests:
+packages/runtime/test/claim-lost.test.ts (two runtimes, one store, two clocks; a restart case).
+
+The critic's monthly check: `calibrate()` (packages/critic) now hands its signal to the critic's
+review context, so Stop now ends the review in flight; packages/runtime/test/
+calibration-stop-route.test.ts drives the stop through POST /sessions/:id/stop, reads GET /sessions
+and composes again.

@@ -128,3 +128,7 @@ across restarts; and what `pause` means on a PC.
   tap files the request for high risk exactly as ADR 0032 expects.
 - **Starting the watcher on every daemon, local SQLite included**: nothing can enqueue a row
   there; a device row and a 500 ms poll for nobody.
+
+## Amendment 2026-11-30 (ADR 0123)
+
+- 2026-11-30 (ADR 0123): item 4's rows of another human on a store are a legacy shared store's only; a task's claim names the runtime that holds it as well as the agent (migration 0011).

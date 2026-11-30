@@ -2193,7 +2193,12 @@ Each person runs their own Forerunner with their own data. If a computer's setti
 another person's Forerunner data, Forerunner does not start as that person: it shows "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together."
 Nothing in the other person's data is changed. To work with someone on one repository, use your
 own Forerunner, link the repository and choose Work together. Your own second computer joins your
-data only when its settings name you (your id, or the email your Forerunner has).
+data only when its settings name you by the email your Forerunner has.
+
+If your computer sleeps while it works on a task and your cloud runner takes the task over, your
+computer stops that work when it wakes, says so in the session's log ("taken over by your cloud
+runner while this computer was away"), and moves and pushes nothing; the task stays with the
+runner.
 
 When you stop the critic's monthly check from the run bar, the Sessions list says "Stopped by
 you", not that it failed, and next month's check runs as planned. On your phone, a session that
