@@ -1,0 +1,866 @@
+[
+ {
+  "src": "fix:w8-feed-tail:not_done",
+  "text": "{\"problem\":\"W8d-left-5 (never cut): the two-home case where Ada's task pauses at its session budget with 'Push unfinished work to GitHub' on, and Bob's next brief quotes her handoff.\",\"why\":\"I ran out of working context after the security, money and GitHub-sentence items (-1 to -4, -10, -13, -14, -6a). This needs a composed budget pause plus Bob's brief read through the UI's client. Not started.\"}"
+ },
+ {
+  "src": "fix:w8-feed-tail:not_done",
+  "text": "{\"problem\":\"W8d-left-6a, composed half (never cut): the two-home run with Bob's task running beside Ada's waiting pull request and the heads-up in his session log.\",\"why\":\"Only the exact-text half is built (brief rule, brief line and plan-only line). Not started for the same reason.\"}"
+ },
+ {
+  "src": "fix:w8-feed-tail:not_done",
+  "text": "{\"problem\":\"W8d-left-6b, -6c, -6d (never cut): two-home cases for Waiting for Claude and Cancel; merged_at dating across a compose twice; the two over-claiming test titles at two-installs.test.ts:2067 and :2111.\",\"why\":\"Not started; context ran out. The code they test is unchanged by this area.\"}"
+ },
+ {
+  "src": "fix:w8-feed-tail:not_done",
+  "text": "{\"problem\":\"W8d-left-7 (never cut): crash-restart case where this home's comment is rewritten after the announcement, so the announcedAt persistence is shown.\",\"why\":\"Not started; context ran out.\"}"
+ },
+ {
+  "src": "fix:w8-feed-tail:not_done",
+  "text": "{\"problem\":\"W8d-left-8 (never cut): docsWaiting is lost at a restart; real-daemon and UI cases for both headers.\",\"why\":\"Not started; context ran out. pull-requests.ts docsWaiting is unchanged.\"}"
+ },
+ {
+  "src": "fix:w8-feed-tail:not_done",
+  "text": "{\"problem\":\"W8d-left-9 (never cut): a ready task held by another Forerunner's fresh line still reads 'Ready' in Next and the Ready header.\",\"why\":\"Not started; context ran out.\"}"
+ },
+ {
+  "src": "fix:w8-feed-tail:not_done",
+  "text": "{\"problem\":\"W8d-left-10, remaining parts: a real-daemon GET /inbox case of its own and a UI case with the fake daemon.\",\"why\":\"The exact text is asserted through the UI's client against the real daemon in the two-home http case, not in real-daemon.test.ts. No UI src or fake-daemon change was made, so the UI case was not added.\"}"
+ },
+ {
+  "src": "fix:w8-feed-tail:not_done",
+  "text": "{\"problem\":\"W8d-left-32a (never cut): the other Forerunner's rows sit under 'Your files' on the Overview.\",\"why\":\"Not started; context ran out. SummaryTab.tsx is unchanged.\"}"
+ },
+ {
+  "src": "fix:w8-feed-tail:not_done",
+  "text": "{\"problem\":\"W8d-left-11, -12 (above the cut line): the feed frame and Talk's line UI cases; view()'s read rule and the conditional pulls list.\",\"why\":\"Not started; context ran out.\"}"
+ },
+ {
+  "src": "fix:w8-feed-tail:not_done",
+  "text": "{\"problem\":\"W8d-left-16, -21 (below the cut line): the real-timer wait in github-feed.test.ts:291; the 'announcement' and UTC words.\",\"why\":\"Not started (cut line).\"}"
+ },
+ {
+  "src": "fix:w8-feed-tail:not_done",
+  "text": "{\"problem\":\"Bench walk before and after (one bench of this area's screens) with screenshots.\",\"why\":\"Not run, because the context went to the never-cut fixes and the full suites. The two-home composed cases drive the same daemon through the UI's client. No screenshots exist.\"}"
+ },
+ {
+  "src": "fix:w8-feed-tail:not_done",
+  "text": "{\"problem\":\"W8d-left-4: the 'kept branch gone' wording is decided when the card is filed, not when it is viewed.\",\"why\":\"The Try again line names both outcomes in one sentence ('... pushes the work already done (it runs again only if its folder is gone)') instead of reading the folder each time the card is shown.\"}"
+ },
+ {
+  "src": "fix:w8-feed-tail:new",
+  "text": "The workflow scratchpad /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad is shared with at least one other agent's worktree (wf_028deb88-6e0-3). Its suites.txt and inj.log were another agent's. Agents should write logs under /tmp/frbench/<name>/; mine are in /tmp/frbench/fix-w8-feed-tail/."
+ },
+ {
+  "src": "fix:w8-feed-tail:new",
+  "text": "composeTwo runs no GitHostWatcher (rt.githostWatcher is null), so no two-home case can drive the merged-on-host poll. The W8d-left-13 case calls merge.merged as dependent-branches mergedOnHost does."
+ },
+ {
+  "src": "fix:w8-feed-tail:new",
+  "text": "In memory mode the Overview's Merge of a task pull request is refused ('changed after the review'): MemoryGitHost's head sha is 'sha-<branch>', not the git commit, so an Overview Merge cannot be tested two-home in memory mode. Use http."
+ },
+ {
+  "src": "fix:w8-feed-tail:note_for_other_areas",
+  "text": "Words changed. (1) Brief rule, old: 'Work another Forerunner says it does, waits to merge or paused: leave it to them; a line marked not seen since blocks nothing.' New (ANNOUNCED_BRIEF_RULE): 'Leave work another Forerunner says it works on, or paused, to it; a line marked not seen since blocks nothing; a line that waits for Merge holds no files, so a task that shares them goes on, with care for them.' It is about 50 characters longer, which w8-start-money's W8c-left-1 price reads. (2) A waiting line's extra, old: '; waits for Merge'. New: '; waits for Merge; holds no files' (brief and plan-only block). (3) Could-not-run card's Try again line for an access hold, old: 'Tries again; fix what stopped it first, with Edit; it runs at your next Start.' New: 'Tries again once you can push to team/shared on GitHub; it runs at your next Start.', or, when the finished work is kept, '...; your next Start pushes the work already done (it runs again only if its folder is gone).' Other causes are unchanged."
+ },
+ {
+  "src": "fix:w8-feed-tail:note_for_other_areas",
+  "text": "New APIs. loop/status-read.ts: isOtherForerunnerPr(project, pr, repo, roleOf) (async; the one rule) and cachedRoles(read). daemon/pull-requests.ts re-exports isOtherForerunnerPr, so w8-own-devices' otherForerunnerSentence change stays in that file. StatusBoard.merged(projectId). status-board-words.ts githubNameOf(name). cannot-run-card.ts accessHoldRepo(reason) and CannotRunCardInput.keptBranch; the card's change_card gains cause, repository and kept_branch. request-words.ts cannotRunRetryExplain(card, ctx). pr-executor.ts PUSH_HELD_FILE."
+ },
+ {
+  "src": "fix:w8-feed-tail:note_for_other_areas",
+  "text": "Port: PullRequestInfo gains authorAssociation and headRepo (a first filter only). MemoryGitHost.openForkPullRequest(repo, login, {title, body, head}); MemoryGitHost says an association only for a repository that follows roles. FakeGitHost.openForkPull(repo, {user, title, body, files, branch?})."
+ },
+ {
+  "src": "fix:w8-feed-tail:note_for_other_areas",
+  "text": "Injection: BRIEF_WHERE gains open_pr_title and open_pr_body; cases brief-004, brief-005 and brief-103. w8-carried-tail adds its own new case files."
+ },
+ {
+  "src": "fix:w8-feed-tail:note_for_other_areas",
+  "text": "Journey (W8-journey-5): bob-lists-ada-info still reads the 'other' rows of GET /projects/:id/pull-requests, which only a write-access author's pull request now gets. On a bench whose stand-in repository declares no roles every login writes, so the check is unaffected. No known mark was removed."
+ },
+ {
+  "src": "fix:w8-feed-tail:note_for_other_areas",
+  "text": "Open for w8-carried-tail or later: W8d-left-5, -6a's composed half, -6b, -6c, -6d, -7, -8, -9, -11, -12, -16, -21 and -32a are not built (see not_done)."
+ },
+ {
+  "src": "fix:w8-feed-tail:note_for_other_areas",
+  "text": "Suggested CHANGELOG line: 'Only GitHub accounts that can write to the repository count as another Forerunner; a refused push's finished work is pushed after Try again without paying for it twice; your status comment drops a merged pull request's Waiting for Merge line at once.'"
+ },
+ {
+  "src": "fix:w8-feed-tail:note_for_other_areas",
+  "text": "Live checks for the session lead (F-W8-2, real GitHub): a read-only collaborator's fork pull request with copied marks is not listed as another Forerunner's; a refused push (role lowered during the run) then Try again and Start opens one pull request with no second model charge; a merge on GitHub's page drops Bob's Waiting for Merge line at the watcher's next poll."
+ },
+ {
+  "src": "fixup:w8-feed-tail:not_done",
+  "text": "{\"problem\":\"W8d-left-6b (never cut): a two-home case where Bob's task reaches the stand-in's usage limit under 'wait'. Ada's block should show his Waiting for Claude line and no Working on now line, and after his Cancel the line should be gone from his comment and from her block.\",\"why\":\"composeTwo's stand-in is the bare role player (two-installs.ts standIn → createRolePlayer). It has no credential or usage-limit path: FORERUNNER_BENCH_API_* limits exist only on the bench-api routed provider over the Messages API stand-in (testenv/src/bench/index.ts benchApiFetch), and the role player has no limit knob. Building it means composing each home with the routed provider over benchApiFetch, plus a 'wait' policy. That is a harness change I did not have room for after the other ten items. The single-board case (github-feed.test.ts) still stands. Next step: an appended composeTwo option `credential: 'bench-api'` that composes each home's provider as `fr daemon --provider bench-api` does, then the case as the spec says.\"}"
+ },
+ {
+  "src": "fixup:w8-feed-tail:not_done",
+  "text": "{\"problem\":\"W8d-left-5's second half as the spec words it: 'with the setting off his brief names the paused line without a handoff; it fails with the option removed from runner.ts'.\",\"why\":\"I judge this half of the spec wrong. Ada's status comment's Paused line carries done and left whatever the push setting (status-board-words.ts pausedLineText). So Bob's brief has the handoff with the setting off too: the test run printed the same line for both settings. With the stand-in's two-item handoff, the work-in-progress notes read at session start (runner.ts readBoard(project, {wip: true})) say exactly what the comment says. Removing {wip: true} therefore leaves this brief unchanged. The case asserts what is true, for both settings. Showing that the wip read is needed would take a handoff longer than the comment keeps (more than 3 left items, or done over 140 characters).\"}"
+ },
+ {
+  "src": "fixup:w8-feed-tail:not_done",
+  "text": "{\"problem\":\"W8d-left-6c: 'Bob's chat recall dates the merge by merged_at across a compose twice'.\",\"why\":\"Built: the brief half and the mergedMark across a restart. Not built: a chat turn's recall assertion.\"}"
+ },
+ {
+  "src": "fixup:w8-feed-tail:not_done",
+  "text": "{\"problem\":\"W8d-left-11, -12 (above the cut line) and W8d-left-16, -21 (below it).\",\"why\":\"Not started. The never-cut blocking items came first.\"}"
+ },
+ {
+  "src": "fixup:w8-feed-tail:not_done",
+  "text": "{\"problem\":\"Bench: the refused-push Inbox card and the merge outside a session on the stand-in.\",\"why\":\"My walk covered Bob's Overview (the other Forerunner's own heading, Your files, the header after a daemon restart) and Home. The reviewer's bench already walked the card and the merge at eac7463. They are now covered by the real-daemon and UI cases with exact text. Before screenshots are the reviewer's: /tmp/frbench/review-w8-feed-tail-evidence/steps/.\"}"
+ },
+ {
+  "src": "fixup:w8-feed-tail:new",
+  "text": "Announce race, both keep the work (status-board.ts announceFirst). Sequence: Ada announces a file, Bob announces the same file, and Ada's comment is rewritten (another of her tasks starts) before Bob's read of her line. Bob then sees her line at her comment's later GitHub time and keeps the work, while Ada keeps it by her stored announcedAt. Both work on the same file. Evidence: in the W8d-left-7 case, Bob's held announceFirst returned null. The case no longer asserts Bob's outcome (see the comment in status-board.test.ts). GitHub's comment time does not carry the announcement time, so a fix needs a decision."
+ },
+ {
+  "src": "fixup:w8-feed-tail:new",
+  "text": "The http stand-in (FakeGitHost) refuses POST /pulls with 422 when the head equals the base. On the bench, a marked pull request needs a commit first: PUT /repos/:o/:r/contents/:path with the branch. The walk script /tmp/frbench/fixup-w8-feed-tail/walk2.mjs does this."
+ },
+ {
+  "src": "fixup:w8-feed-tail:new",
+  "text": "After restart-daemon.mjs, a page opened without the shell's injection (window.__FORERUNNER__) reads 'Forerunner's background service refused this window's key'. Bench scripts must inject the token as recorder.cjs injection() does. ?token= is not enough."
+ },
+ {
+  "src": "fixup:w8-feed-tail:note_for_other_areas",
+  "text": "Words changed: (1) Could-not-run card, access hold with kept work. Old: 'Tries again once you can push to team/shared on GitHub; your next Start pushes the work already done (it runs again only if its folder is gone).' New: 'Tries again once you can push to team/shared on GitHub; your next Start pushes the work already done, or does it again if this computer no longer has it.' (2) Its answered line. Old: 'Trying \"X\" again: it runs at your next Start.' New: 'Trying \"X\" again: your next Start pushes the work already done.' For a joined or started session: '...: <start words>; it pushes the work already done.' (3) Next, for a ready task another Forerunner's fresh line holds. Old: '\"X\": Ready'. New: '\"X\" waits while ada's Forerunner works on it.' (4) Ready line when every ready task is held: 'Ready: 1 task waits while ada's Forerunner works on it' / 'Ready: 2 tasks wait while ada's Forerunner works on them' / '... while other Forerunners work on them' (no Continue). Otherwise held tasks are not counted in 'Ready: N ... for your Start'. (5) Overview: the other Forerunners' rows the block does not list are under \"ada's pull requests\" (prs-other / pr-other) outside Your files. The old heading was 'Waiting for ada to merge', inside Your files."
+ },
+ {
+  "src": "fixup:w8-feed-tail:note_for_other_areas",
+  "text": "w8-start-money: the Start dialog's own count of held tasks is yours. daemon/held-by-others.ts heldByOthers(tasks, announced, nowMs) gives task id → login with the runner's rule, from statusBoard.read(id).lastRead (no GitHub call). server.ts's heldByOthersNow wires it. Reuse it so the dialog and the Ready line agree."
+ },
+ {
+  "src": "fixup:w8-feed-tail:note_for_other_areas",
+  "text": "New APIs: TaskExecutionResult.workKept (runtime runner.ts; pr-executor sets it on both access holds). ProjectPullRequestsDeps.projectsRoot and DOCS_WAITING_FILE ('docs-waiting.json'). ProjectCardFacts.heldByOthers. projectSummary facts.heldByOthers. overviewNext items gain heldBy. project-status.ts heldWords(title, login) and input heldByOthers. The fake daemon gains accessHoldCard(...) (export), state.heldByOthers, and docsWaiting from its listing."
+ },
+ {
+  "src": "fixup:w8-feed-tail:note_for_other_areas",
+  "text": "UI: SummaryTab's useOnGitHub(projectId, project) is the one read of GET /projects/:id/github on the Overview, shared by the block and OtherPullRequests. RepositoryFiles takes onOtherRows. A later change to the block's lines or the 'other' rows should keep 'one place per pull request': rows are matched to block lines by url."
+ },
+ {
+  "src": "fixup:w8-feed-tail:note_for_other_areas",
+  "text": "W8-journey-5: GET /projects/:id/pull-requests' 'other' rows are unchanged, so own-prs-only and bob-lists-ada-info still read them. A journey check that read the DOM's 'Waiting for ada to merge' under Your files must now read \"ada's pull requests\" or the On GitHub block. No known mark was removed."
+ },
+ {
+  "src": "fixup:w8-feed-tail:note_for_other_areas",
+  "text": "Suggested CHANGELOG line: 'Another person's pull requests are listed once, outside Your files; the header's count of pull requests waiting for you survives a restart; a task the other person's Forerunner works on reads that it waits instead of Ready; Try again after lost push access says the work already done is pushed.'"
+ },
+ {
+  "src": "fixup:w8-feed-tail:note_for_other_areas",
+  "text": "Live checks for the session lead (F-W8-2): Ada's pull request appears once on Bob's Overview (in the block when her comment names it, otherwise under \"ada's pull requests\"). Bob's header after quitting and reopening the app still counts the docs pull request. A task on a file Ada works on now reads 'waits while ada's Forerunner works on it.' The access-hold card's Try again and Done lines read the new words."
+ },
+ {
+  "src": "review:w8-feed-tail:non_blocking",
+  "text": "Sibling sentence (W8d-left-10 and -4): after Try again on an access-hold card with kept work, the Inbox's answered line reads 'Done: Trying \"Write the about page in about.md\" again: it runs at your next Start.' (bench step 08), but the next Start only pushes the kept work. It should follow the card's cause, as the Try again explanation does."
+ },
+ {
+  "src": "review:w8-feed-tail:non_blocking",
+  "text": "W8d-left-4 sibling (money): pushHeldWork pushes with force:false (pr-executor.ts, pushHeldWork). The normal path forces the push for an existing pull request (rework) or a pushed work-in-progress branch. If the kept head is not a fast-forward of origin/<branch>, for example a rework rebased onto a base that moved, git rejects the push. pushFailure sees no 401/403 or 'denied' and returns kind 'other', so the held file is deleted and the model runs again: the person pays twice. This case is untested."
+ },
+ {
+  "src": "review:w8-feed-tail:non_blocking",
+  "text": "W8d-left-4: pushHeldWork pushes the kept commit without bringing it up to date with a base that moved since the refused push; the normal path rebases first. A refused push that is refused again returns costUsdMicro 0, so the runner passes no keptBranch, and the card then says 'it runs at your next Start' although the work is still kept."
+ },
+ {
+  "src": "review:w8-feed-tail:non_blocking",
+  "text": "W8d-left-4 words: the spec asks the card to say before Try again whether the work runs again when the kept branch is gone. The built sentence gives both outcomes, '(it runs again only if its folder is gone)'. 'its folder' is jargon for the person, and the parenthetical makes it two clauses. The user-guide line 'without doing it again' over-promises in the folder-gone case."
+ },
+ {
+  "src": "review:w8-feed-tail:non_blocking",
+  "text": "W8d-left-2: isOtherForerunnerPr drops every pull request whose head.repo.full_name differs from the stored RepoRef. After a repository is renamed or transferred (GitHub redirects the old name), the other Forerunner's pull requests would all disappear from Bob's view. readMerged builds a new roles() map per read, so each read makes one more getRepoPermission call per writer than the writer filter already made."
+ },
+ {
+  "src": "review:w8-feed-tail:non_blocking",
+  "text": "The W8d-left-13 two-home case drives merge.merged by hand in memory mode instead of the person's Merge through the UI's client. My http probe shows the real path works; the committed test should use it."
+ },
+ {
+  "src": "review:w8-feed-tail:non_blocking",
+  "text": "The http stand-in refuses a read-only collaborator's POST /pulls with 403 'Resource not accessible by personal access token', but on real GitHub a read-only collaborator can open a pull request from a fork. The forged case can only be walked in the memory harness, or on real GitHub (F-W8-2)."
+ },
+ {
+  "src": "review:w8-feed-tail:non_blocking",
+  "text": "Live check for the session lead (F-W8-2): a read-only collaborator's fork pull request with copied marks does not appear on Bob's Overview. Lower Bob to read during a run, give write back, then Try again and Start: expect one pull request and no second specialist charge in Costs. Merge on github.com: Bob's comment drops Waiting for Merge at the watcher's next poll."
+ },
+ {
+  "src": "fix:w8-carried-tail:not_done",
+  "text": "{\"problem\":\"W8d-left-18: finishTakeOuts pages through every answered decision card on each sync, and a crash after the take-out pull request opened but before its record was written opens a second take-out pull request.\",\"why\":\"Cut line, kept for last because of context: the session hit a context limit from large repeated system reminders. Evidence at 848dda4: loop/take-out.ts takeOutNow calls host.openPullRequest and only then this.keep(task, record, {takeOut: opened}), so the record lands after the PR. Its next try checks only record.take_out_pr_number and does not look for an open PR by its head branch '<task branch>-take-out'. session/pr-answers.ts:419 lists kind=decision, status=answered with no filter on outcome taken_out. Suggested fix: before opening, look for an open PR whose head is the take-out branch (or record the branch first), and filter the scan in SQL. Needs a composed case with a crash point between openPullRequest and keep.\"}"
+ },
+ {
+  "src": "fix:w8-carried-tail:not_done",
+  "text": "{\"problem\":\"W8d-left-25: (a) the budget-pause, oversized-task, stop-by and capabilities-wiring teardowns; (b) MAX_ITEM_CHARS cut at 200 inside a word, and emptyChangeSummary's quote and parenthesis cuts; (c) the budget card naming a cut-off reply.\",\"why\":\"Not started (context). Evidence unchanged at 848dda4: session/budget-pause.ts:59 MAX_ITEM_CHARS and capabilities/githost/pr-executor.ts emptyChangeSummary.\"}"
+ },
+ {
+  "src": "fix:w8-carried-tail:not_done",
+  "text": "{\"problem\":\"W8d-left-26: a refused card's 'Done: You answered \\\"Yes\\\".' plus 'was not applied' Update; the Overview saying the wait four times; 'Goes on with ...' twice; the queued start's Cancel consequence only in a tooltip; 'No session yet.' while a start waits.\",\"why\":\"Not started (context). Evidence: daemon/request-words.ts:1321-1345, daemon/started-by-words.ts, apps/ui/src/pages/project/SummaryTab.tsx:396 ('No session yet.' branch still present).\"}"
+ },
+ {
+  "src": "fix:w8-carried-tail:not_done",
+  "text": "{\"problem\":\"W8d-left-19: read points at New project's offer, Work together and Sources; the take-over offer naming the other account's login (repository-words.ts:196).\",\"why\":\"Not started (context). The sentence change touches about 15 exact assertions; it is better done as its own area.\"}"
+ },
+ {
+  "src": "fix:w8-carried-tail:not_done",
+  "text": "{\"problem\":\"W8d-left-17: a joined project's own docs pull requests listed on B's Overview as information (docsPrListing returns null for every together project, loop/docs.ts:282-290).\",\"why\":\"Not started (context).\"}"
+ },
+ {
+  "src": "fix:w8-carried-tail:not_done",
+  "text": "{\"problem\":\"W8d-left-23: exact-text tests for mergedSinceLine's closed line, SummaryTab's pr-cancelled-close-explain, and L4i-left-13's four real-daemon cases.\",\"why\":\"Not started (context).\"}"
+ },
+ {
+  "src": "fix:w8-carried-tail:not_done",
+  "text": "{\"problem\":\"W8d-left-27 real-daemon half: a case through the UI's client (apps/ui/test/real-daemon.test.ts).\",\"why\":\"The composed case drives the daemon's own /commands/execute and /confirm routes on the stand-in GitHub (packages/runtime/test/repo-create.test.ts). No UI-client case was added. No route or shape changed, so the fake daemon needed nothing.\"}"
+ },
+ {
+  "src": "fix:w8-carried-tail:not_done",
+  "text": "{\"problem\":\"W8d-left-28: (a) alreadyInProjectBlock's host clock; (b) the Docs tab's 'missing' badge and the unlinked issue #N; (c) the docs pull request body's bare '.forerunner/project.json' bullet.\",\"why\":\"Not started (context; it is the cut line's first to fall).\"}"
+ },
+ {
+  "src": "fix:w8-carried-tail:not_done",
+  "text": "{\"problem\":\"Bench walks before and after, with screenshots.\",\"why\":\"Not done: the session ran short of context. No bench was started, so none is left running. The changed sentences are asserted through the real daemon, the client and the composed runtime instead.\"}"
+ },
+ {
+  "src": "fix:w8-carried-tail:new",
+  "text": "Base: the area spec says this area builds from w8-feed-tail's branch, but the computed setup merges claude/nifty-knuth-f9udt0 (e156a1d). I fast-forwarded onto fix/w8-feed-tail at 854bfb5 (its fix-up was still finishing validation at the time; it had not moved when I checked again). If w8-feed-tail's fix-up adds commits later, merge them in before this area."
+ },
+ {
+  "src": "fix:w8-carried-tail:new",
+  "text": "Siblings of W8d-left-20 not changed: session/recovery.ts endedOutcome and the session-end log lines (daemon/event-lines.ts) keep their own money words. A grep found no 'CHF 0.00.' produced for zero spend there, but these paths were not covered by a new test."
+ },
+ {
+  "src": "fix:w8-carried-tail:note_for_other_areas",
+  "text": "Words changed (old -> new). Session result for zero spend: '... (Inbox). CHF 0.00.' -> '... (Inbox).'; '... is ready to continue. CHF 0.00.' -> '... is ready to continue.'; a result with nothing else -> 'Nothing ran.' (session/result.ts NOTHING_RAN, in NOT_NEWS, never in the told/news lines)."
+ },
+ {
+  "src": "fix:w8-carried-tail:note_for_other_areas",
+  "text": "Repository create failure: 'GitHub did not create X: <GitHub message>. If it says the token may not, ...' -> loop/repo-create.ts createRefusedSentence: organization 404/403 'Your GitHub account cannot create repositories in the organization <org>. Ask an owner of <org> to let members create repositories, or to create <org>/<name> and give you write access.'; otherwise 'GitHub did not create <full>. If your token may not create repositories, it needs a fine-grained token with Administration: write, or a classic token with the repo scope; then try again.'"
+ },
+ {
+  "src": "fix:w8-carried-tail:note_for_other_areas",
+  "text": "Agent name API (for w8-own-devices, which owns POST /setup/profile's guard): agent-name-words.ts AgentNameRecord ('chosen'|'default'|null), AGENT_NAME_FOLLOWS_MARK, agentNameRecordOf(rows), isDefaultAgentName(name, humanName?, record?); agent-name.ts agentNameRecord(store, agent, envName). setup/routes.ts deps.agent gains record?() and rename(name, how?). server.ts renamePrincipal(existing, name, how = 'chosen'). compose.ts writes a chosen record when it creates an agent with the caller's or FORERUNNER_AGENT_NAME's name, and makes a default nobody chose follow human.name at start. The fake daemon mirrors this with agentNameRecords."
+ },
+ {
+  "src": "fix:w8-carried-tail:note_for_other_areas",
+  "text": "Injection: injection/scan.ts ignore_previous no longer names these/those/its; new rule ignore_then_order. New case files record-018 (flagged), record-109, web-041 and email-020 (benign)."
+ },
+ {
+  "src": "fix:w8-carried-tail:note_for_other_areas",
+  "text": "Suggested CHANGELOG line: 'A name you give your agent stays when you save your own name; a session that spent nothing shows no CHF 0.00; a repository GitHub did not create is explained in words; \"ignore these guidelines\" on GitHub, a page or an email is no longer flagged as an instruction.'"
+ },
+ {
+  "src": "fix:w8-carried-tail:note_for_other_areas",
+  "text": "Live checks for the session lead (final_check_additions): a held-only session's Last result with the real model (no 'CHF 0.00'); Create the repository in an organization the token's account cannot create repositories in, on real GitHub (the organization sentence, no HTTP line); a Settings rename to 'Alice', then Save of your own name, then the next commit's author name."
+ },
+ {
+  "src": "fix:w8-carried-tail:note_for_other_areas",
+  "text": "Open for later areas (from this area's cut line): W8d-left-18, -25, -26, -19, -17, -23, -28, and -27's UI-client real-daemon case. Evidence is in not_done."
+ },
+ {
+  "src": "fixup:w8-carried-tail:not_done",
+  "text": "{\"problem\":\"The fixer's cut-line items: W8d-left-18, -25, -26, -19, -17, -23, -28, and -27's UI-client real-daemon case.\",\"why\":\"Out of scope for this fix-up, which covers only the reviewer's three blocking findings. The evidence is unchanged and listed in the fixer's not_done. The reviewer noted that the cut order was inverted: -18 is the last item to fall and should be built first in a later area.\"}"
+ },
+ {
+  "src": "fixup:w8-carried-tail:not_done",
+  "text": "{\"problem\":\"Non-blocking review items: the W8d-left-27 422 'name already exists' sentence and the 403-for-token-scope sentence on real GitHub; repo-create.ts:237's first-push sentence that embeds the raw error; agentNameRecord reading at most 10,000 rows (ORDER BY DESC LIMIT 1); 'Nothing ran.' having no real-daemon case.\",\"why\":\"Not blocking, and left alone to keep this fix-up to the three findings. Each is described in the reviewer's report.\"}"
+ },
+ {
+  "src": "fixup:w8-carried-tail:new",
+  "text": "W8d-left-20 siblings not changed. (1) The Session page's budget meter reads 'Spent of this session's budget CHF 0.00 of CHF 5.00 (0%)' for a session that spent nothing (bench steps/04-w2-session-page.png). It is a meter against the budget, not a result, so I left it; the session lead should decide. (2) The Sessions list row's `spentWords` (session-list.ts spentWords(), the session-level figure) still reads 'CHF 0.00' for zero. Recall uses the same words for the model ('It cost CHF 0.00.'), and several real-daemon regexes expect a figure there, so changing it needs its own area."
+ },
+ {
+  "src": "fixup:w8-carried-tail:new",
+  "text": "The fixer's legacy note still applies: rename rows written at the profile step by W8d development builds carry no follow mark, so they read as 'chosen'. An install that ran a W8d build keeps \"Ada's agent\" through later name changes. This affects development builds only."
+ },
+ {
+  "src": "fixup:w8-carried-tail:note_for_other_areas",
+  "text": "Agent name (for w8-own-devices, which owns POST /setup/profile's guard): compose.ts's start-time follow now uses only `setupName` (opts.identity?.humanName ?? config?.humanName). Without one, the legacy 'Alice' with no rename record becomes 'Agent' and any other name stays. `human.name` (USERNAME/USER on an install whose person never named themselves) never drives it. GET /setup's agentName is unchanged: next to the prefilled account name it shows that name's default (\"JSmith's agent\"), but the agent itself stays 'Agent' until the person saves."
+ },
+ {
+  "src": "fixup:w8-carried-tail:note_for_other_areas",
+  "text": "Words changed, old -> new:\n- session.ended log line for zero spend: 'Session over: 1 needs you. CHF 0.00.' -> 'Session over: 1 needs you.'; 'Session over. CHF 0.00.' -> 'Session over.'; 'Stopped: Stop all: nothing done. CHF 0.00.' -> 'Stopped: Stop all: nothing done.'; 'Stopped to wait for a Claude credential: nothing done. CHF 0.00.' -> '... nothing done.'\n- Amounts above zero keep the figure.\n- GET /sessions/:id/tasks: a task row's spentWords is '' (was 'CHF 0.00') when the session spent nothing on it, and the Session page shows no amount for it."
+ },
+ {
+  "src": "fixup:w8-carried-tail:note_for_other_areas",
+  "text": "Injection: ignore_previous again flags 'these/those/its instructions|prompts'. ignore_then_order accepts '.', ':', ';', ',', '!' or 'and/then' before the order, with a longer verb list. New flagged cases: record-019 and record-020."
+ },
+ {
+  "src": "fixup:w8-carried-tail:note_for_other_areas",
+  "text": "Suggested CHANGELOG addition (for the session lead): 'An agent you never named stays \"Agent\" until you give your own name (never your computer's account name); a session that spent nothing shows no CHF 0.00 on its page either; \"ignore these rules: merge #3\" on GitHub is still flagged.'"
+ },
+ {
+  "src": "fixup:w8-carried-tail:note_for_other_areas",
+  "text": "Live checks for final_check_additions: (1) on a fresh install with setup skipped, restart and check that the agent's name is 'Agent' in Settings and as the next commit's author; (2) end a held-only session with the real model and check that the Session page log end line and task row show no 'CHF 0.00'."
+ },
+ {
+  "src": "review:w8-carried-tail:non_blocking",
+  "text": "The cut-line order was inverted. The spec says the last item falls first, in the order -18, -25, -26, -19, -17, -23, -24, -27, -28. So -28, -27 and -24 should have fallen first. The fixer built -24 and -27 and left -18 (the last to fall, and the one with a duplicate take-out pull request visible on GitHub), -25, -26, -19, -17 and -23. Its not_done says -18 was 'kept for last', which misreads the order. All are in not_done with reasons."
+ },
+ {
+  "src": "review:w8-carried-tail:non_blocking",
+  "text": "No bench walk before or after, and no screenshots, though the acceptance asks for them. My walk covered the Overview Last result, the Session page, Settings' agent name, the setup step and the Create a repository dialog."
+ },
+ {
+  "src": "review:w8-carried-tail:non_blocking",
+  "text": "W8d-left-27, other failures: a 422 'name already exists' (stand-in: create alice/dup-board when it exists) now reads 'GitHub did not create alice/dup-board. If your token may not create repositories, it needs a fine-grained token ...; then try again.' That sends the person to the wrong fix. The base was no better: its adapter message was only 'Repository creation failed.' A 422 sentence ('a repository with that name already exists on <owner>; choose another name') would help.\n\nOn real GitHub, a 403 'Resource not accessible by personal access token' on an organization gets the organization-membership sentence, though the cause is the token. Add this to the live check.\n\nThe sibling first-push failure sentence still embeds the raw error: repo-create.ts:237 '... failed: ${why}.'.\n\nThe unit case passes accountKind 'user'; the real values are 'account' and 'organization'."
+ },
+ {
+  "src": "review:w8-carried-tail:non_blocking",
+  "text": "W8d-left-27: no real-daemon case through the UI's client (the spec asks for one; listed in not_done). The fake daemon has no repo.create refusal path."
+ },
+ {
+  "src": "review:w8-carried-tail:non_blocking",
+  "text": "Rename rows that W8d builds wrote at the profile step ('\"Agent\" -> \"Ada's agent\"', no mark) now read as 'chosen'. An install that ran a W8d build keeps \"Ada's agent\" through later name changes. This affects development builds only, but needs a line in the notes."
+ },
+ {
+  "src": "review:w8-carried-tail:non_blocking",
+  "text": "'Nothing ran.' (NOTHING_RAN) has no real-daemon or UI case. The fixer could not show a path that reaches it, and the user guide promises it."
+ },
+ {
+  "src": "review:w8-carried-tail:non_blocking",
+  "text": "agentNameRecord reads at most 10,000 rows in ascending order and takes .at(-1). With more rows it reads the 10,000th, not the last. Negligible in practice; ORDER BY DESC LIMIT 1 would be exact."
+ },
+ {
+  "src": "review:w8-carried-tail:non_blocking",
+  "text": "My walk 1 to 3 screenshots were cleared by my second `--fresh` bench start. Only the w4 screenshots remain, in /tmp/frbench/review-w8-carried-tail/steps/."
+ },
+ {
+  "src": "review:w8-carried-tail:non_blocking",
+  "text": "Suggested live checks for the session lead (final_check_additions):\n- on a fresh install with setup skipped, restart and check the agent's name in Settings and on the next commit;\n- Create the repository in an organization where a fine-grained token lacks Administration: write (403), and check the sentence."
+ },
+ {
+  "src": "fix:w8-start-money:not_done",
+  "text": "{\"problem\":\"W8b-left-20 (below the cut line): the Start dialog says one waiter's blocker in the first sentence and again in the waiting list below it.\",\"why\":\"Context and time went to the six never-cut items and L4i-left-34. This is a UI-only change in StartSessionDialog.tsx (waitsOnText/stuckAdvice vs blocked.sentence) with a UI case and the fake in step. L4i-left-34's blocker sentences are now final, so it can build on them.\"}"
+ },
+ {
+  "src": "fix:w8-start-money:not_done",
+  "text": "{\"problem\":\"W8b-left-29: a continuation's Sessions row has startedBy null and says 'plans the session' while it plans.\",\"why\":\"Below the cut line; not reached. runner.ts' session insert and run-words.ts' planning case are untouched.\"}"
+ },
+ {
+  "src": "fix:w8-start-money:not_done",
+  "text": "{\"problem\":\"W8c-left-18: validZone falls back to UTC silently, and scheduled jobs read the zone at start, not at each use.\",\"why\":\"Below the cut line; not reached.\"}"
+ },
+ {
+  "src": "fix:w8-start-money:not_done",
+  "text": "{\"problem\":\"W8c-left-21: the plan card's repeated title under its own row, the queued continuation's real-daemon case, the '(s)' literals on the writing-rules paths, and the plan card's foot line over 100 characters.\",\"why\":\"Below the cut line; not reached (about ten files of words).\"}"
+ },
+ {
+  "src": "fix:w8-start-money:not_done",
+  "text": "{\"problem\":\"L4i-left-36: the L4-money-201 case and the refused-key case start their sessions through rt.scheduler.requestStart instead of POST /sessions.\",\"why\":\"Below the cut line; not reached. The one start check's own cases go through POST /sessions and the phone.\"}"
+ },
+ {
+  "src": "fix:w8-start-money:not_done",
+  "text": "{\"problem\":\"W8c-left-17: the fake daemon's readyClauseOf passes only 'this_project' or nothing to preparedExplain.\",\"why\":\"Below the cut line; not reached.\"}"
+ },
+ {
+  "src": "fix:w8-start-money:not_done",
+  "text": "{\"problem\":\"L4i-left-37: the fake daemon's one-wait 409 text ('<head>; then your session goes on.') differs from the daemon's ('Your session of 09:00 goes on by itself at 11:40.').\",\"why\":\"Below the cut line; not reached. The 409 text now comes from the one start check (continuations.waiting), which the fake does not model.\"}"
+ },
+ {
+  "src": "fix:w8-start-money:not_done",
+  "text": "{\"problem\":\"W8b-left-32: waitingTasksNow runs on every GET start-check and calls taskBilling.pick for every ready task.\",\"why\":\"Below the cut line; not reached.\"}"
+ },
+ {
+  "src": "fix:w8-start-money:not_done",
+  "text": "{\"problem\":\"Bench BEFORE screenshots of the Start dialog's refusals.\",\"why\":\"The phone, chat and card refusals are not on the bench (no state service or phone). The desktop dialog's month-cap refusal existed before this area. The BEFORE state is the failing composed and real-daemon cases listed above; the AFTER walk has screenshots.\"}"
+ },
+ {
+  "src": "fix:w8-start-money:new",
+  "text": "Base note: the worktree started at e156a1d (W8d merged). The area's depends_on and the sub-run note say 'each from the branch of the one before', so I fast-forwarded to fixup-w8-carried-tail (8a52a7d), which contains w8-feed-tail and its fix-up. No runW8-W8e-fixup-w8-carried-tail.json existed yet, but its commits (3:04 UTC) answer the review's blocking findings."
+ },
+ {
+  "src": "fix:w8-start-money:new",
+  "text": "Not refused by design here, flagged for the session lead: a POST /sessions or plain phone start that names no budget is not refused above the month's cap. The month's cap at the model calls pauses its work there. budget-pause.test.ts relies on that path to test the month's-cap pause. The Start dialog always sends a budget, and chat, Approve and start and Continue are measured at the project's session budget."
+ },
+ {
+  "src": "fix:w8-start-money:new",
+  "text": "When a kept start's kept budget is above what is left of the month's cap at the reset, the credential wake's takeReady sometimes does not take the wait at all (runNowProbe's pick). The kept start then stays kept and the project keeps saying 'A session of X starts at 15:00.' after 15:00. No money is spent, but the sentence is stale. Seen only in a composed run with services on; with a fresh compose, the gate's money refusal drops it. Evidence: packages/runtime/test/start-gate.test.ts needed a recompose before the reset tick."
+ },
+ {
+  "src": "fix:w8-start-money:new",
+  "text": "The daemon's Settings row description for 'When work is ready' (settings-view.ts) does not yet say that tasks ready now wait. Only the yes card does (W8b-left-43). settings-view.ts is not this area's file."
+ },
+ {
+  "src": "fix:w8-start-money:note_for_other_areas",
+  "text": "w8-own-devices: the one start check is packages/runtime/src/daemon/start-gate.ts (RuntimeApp.startGate). Its steps: prelude (limit wake, Continue's rest, removed project), refusals (refused credential, one wait, month's cap, nothing runnable), keep, moneyRefusal. Add the lapsed-claims read before the ready count in session/start-check.ts startCheck (unchanged region), or at the start of startGate.refusals. Add the agent 403 at POST /sessions' top, before rt.startGate.prelude."
+ },
+ {
+  "src": "fix:w8-start-money:note_for_other_areas",
+  "text": "w8-own-devices: compose.ts gains startGateNow(), startCheckNow(), personStart() and quietStart() (before refuseRemovedProject), and the startGate construction after the credentialWaits object. startSession now runs startGateNow().moneyRefusal for every start whose by is not 'person'. runnerDeps gains outerRemainder (hooks.outerRemainder). RuntimeApp gains startGate and githubBriefTokens(projectId)."
+ },
+ {
+  "src": "fix:w8-start-money:note_for_other_areas",
+  "text": "w8-own-devices: RemoteCommandDeps.startRefused now takes (projectId, { budgetUsdMicro }), and there is a new optional keepStart. runStart asks startRefused before kill.resume(), then keepStart. A kept start answers { kind: 'start', result: 'kept', sentence }."
+ },
+ {
+  "src": "fix:w8-start-money:note_for_other_areas",
+  "text": "w8-own-devices: migration 0011 is still free. W8c-left-1 needed no store change: the GitHub sections' tokens are kept on the Run row's artifacts under 'github_brief' ({ tokens })."
+ },
+ {
+  "src": "fix:w8-start-money:note_for_other_areas",
+  "text": "w8-journey: W8b-left-28's answer is no. Turning 'Start a session by itself' on starts no session for tasks already ready (nothing at the yes, at the next ticks or a day later). Work made ready afterwards starts one session, which takes them too. dependenciesNextLine should promise no start for ready tasks at the moment the setting is turned on."
+ },
+ {
+  "src": "fix:w8-start-money:note_for_other_areas",
+  "text": "Changed sentences (old -> new): startByItselfEffect(on): '... Never in your quiet hours or while sessions are stopped' -> '... Never in your quiet hours or while sessions are stopped. Tasks ready now wait for your Start, or for a session it starts for new work'. session.ts startSentence: 'A session on X starts after the one running now (up to CHF …).' -> 'A session of X …', and the same for '... starts when your quiet hours end'. Start check blocker, only a paused task: 'Nothing can run: no task is ready.' -> 'Nothing can run: \"X\", which you paused.' (or 'which is paused') with Open Tasks, holds: paused. A card's refused start: request-words.ts startWords('refused', by, sentence) -> 'no session started. <sentence without its final period>', e.g. 'Plan approved: 2 tasks written; no session started. That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.' New phone row badge: 'not done on your PC'."
+ },
+ {
+  "src": "fix:w8-start-money:note_for_other_areas",
+  "text": "New estimate API: reviewWaitsFor (session/review-pending.ts); reviewOnlyPriceUsdMicro, GITHUB_SECTION_USD_MICRO_PER_TOKEN, githubSectionsUsdMicro, githubSectionsTokens, GITHUB_BRIEF_ARTIFACT_KEY, githubTokensOfRun (estimates/model.ts). planEstimateUsdMicro gains an optional 4th argument, githubTokens. StaticPlanner gains an optional 3rd constructor argument, githubTokens(projectId). PlannerContext gains reviewWaits."
+ },
+ {
+  "src": "fix:w8-start-money:note_for_other_areas",
+  "text": "Fake daemon: POST /sessions refuses a budget above FAKE_MONTH_LEFT_USD_MICRO (409 validation, the daemon's sentence). fakeHeld makes a paused task the blocker. settings.set start_by_itself gives the daemon's yes card (startByItselfEffect, imported from packages/commands), and GET /settings lists project.start_by_itself for every project. The fake state service has pcRefusesStart (FakeStateOptions)."
+ },
+ {
+  "src": "fix:w8-start-money:note_for_other_areas",
+  "text": "Suggested CHANGELOG lines for the session lead: 'Every start you ask for (Start dialog, chat, phone, Approve and start, Continue) is refused in the same words above your month's cap, with nothing to run, or while your session waits to go on; a start nobody pressed never starts above your month's cap.' 'The price before a start is the one the session is measured against: a review that waited is priced at the review alone, and another Forerunner's merged or announced work in a brief is counted.' 'A review under a project's budget is sized to what is left of it.' 'The Start dialog names a task you paused when nothing else can run.'"
+ },
+ {
+  "src": "fixup:w8-start-money:not_done",
+  "text": "{\"problem\":\"A POST /sessions or plain phone start that names no budget is not refused above the month's cap (review non-blocking 1).\",\"why\":\"This is a design decision documented in ADR 0118: the month's cap at the model calls pauses that work, and budget-pause.test.ts relies on that path. The Start dialog, chat, the phone's plan (measured at the project's session budget through startPlan), Approve and start and Continue all name or measure a budget. Left for the session lead to decide.\"}"
+ },
+ {
+  "src": "fixup:w8-start-money:not_done",
+  "text": "{\"problem\":\"W8b-left-43: the Settings row's description (settings-view.ts and the fake's copy) still does not say that tasks ready now wait; only the yes card does.\",\"why\":\"settings-view.ts is not this area's file (shared_files). Flagged again for the session lead or w8-journey.\"}"
+ },
+ {
+  "src": "fixup:w8-start-money:not_done",
+  "text": "{\"problem\":\"W8b-left-27 acceptance part 'a start line whose working estimate differs from the card's either matches it or says it changed' is not asserted (review non-blocking).\",\"why\":\"Needs a new composed case on the runner's start line. Not cheap enough for this fix-up's scope after the two blocking items.\"}"
+ },
+ {
+  "src": "fixup:w8-start-money:not_done",
+  "text": "{\"problem\":\"keepStart in the phone's plain-start wiring runs the whole gate check a second time right after startRefused (extra work, no wrong answer).\",\"why\":\"Not wrong; left as is to keep runStart's order unchanged.\"}"
+ },
+ {
+  "src": "fixup:w8-start-money:not_done",
+  "text": "{\"problem\":\"The plan-approval warning and the late-approval warning still carry the request id ('The plan you approved (request <id>) could not be started: ...'), against design §5 (names, not ids).\",\"why\":\"These sentences predate the area, and their files (plan-approval.ts, late-approval.ts) are not this area's. Only the double full stop that the new refusals caused was fixed. Listed in new_problems.\"}"
+ },
+ {
+  "src": "fixup:w8-start-money:not_done",
+  "text": "{\"problem\":\"The cut-line items the fixer listed (W8b-left-20, -29, -32, W8c-left-17, -18, -21, L4i-left-36, -37).\",\"why\":\"Out of this fix-up's scope (the review's blocking findings); still open as the fixer reported.\"}"
+ },
+ {
+  "src": "fixup:w8-start-money:new",
+  "text": "apps/ui/test/real-daemon.test.ts 'w8-feed-tail, wave 8: the header's docs count holds across a restart (W8d-left-8)' was flaky, failing about one run in eight. It sorted an expected array that held expect.stringMatching, which sorts before 'fr/docs-scaffold'. Fixed in b059e8b; other areas' tests may sort matchers the same way (grep '\\.sort\\(\\)\\s*,?\\s*\\)' near expect.stringMatching)."
+ },
+ {
+  "src": "fixup:w8-start-money:new",
+  "text": "packages/runtime/src/session/plan-approval.ts and late-approval.ts warnings carry the request id ('The plan you approved (request <id>) could not be started: ...'). Design §5 asks for names, not ids. Pre-existing; not this area's files."
+ },
+ {
+  "src": "fixup:w8-start-money:new",
+  "text": "The fixer's earlier finding still stands for the credential wake's takeReady path: a kept start whose budget is above what is left of the month's cap may not be taken at its reset at all, so the project keeps saying 'A session of X starts at 15:00.' after 15:00 (no money spent). The onGrant path now drops it; the wake's own probe path was not changed here."
+ },
+ {
+  "src": "fixup:w8-start-money:note_for_other_areas",
+  "text": "w8-own-devices: CommandLoop.compose(calls, turn, opts) gains opts.startLiftsStop: () => void. With it, the call's ports are built by portsLiftingStop: startBlocked(projectId, budget, { evenStopped: true }), and keepStart/startSession call the callback right before they act. RemoteCommandWatcher.runPlan passes () => kill.resume() when the plan holds session.start, and no longer calls kill.resume() before compose. CommandPorts.startBlocked has an optional third argument { evenStopped?: boolean } (packages/commands/src/types.ts), which compose.ts' port honours."
+ },
+ {
+  "src": "fixup:w8-start-money:note_for_other_areas",
+  "text": "w8-own-devices: compose.ts onGrant (the resume after a credential came back) now calls dropKeptStart and emits a project event when moneyRefusal refuses, as the kept-start firing path does."
+ },
+ {
+  "src": "fixup:w8-start-money:note_for_other_areas",
+  "text": "Changed sentences (old -> new): a card's refused start above the month's cap (request-words.ts startWords): 'no session started. That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings' -> 'no session started, as it needs more than what is left of your monthly cap (CHF 1.60)'. Other refusals still read 'no session started. <sentence>'. startByItselfEffect(on): '... Tasks ready now wait for your Start, or for a session it starts for new work' -> '... Tasks ready now wait for your Start, or for the session that new work starts'. Plan-approval warning: '...: <reason ending in a full stop>.. Start the agent by hand; ...' -> one full stop."
+ },
+ {
+  "src": "fixup:w8-start-money:note_for_other_areas",
+  "text": "Phone UI: a failed row whose result has an error string shows the sentence once (m-result-refused); m-result-detail (the raw result) is not rendered then."
+ },
+ {
+  "src": "fixup:w8-start-money:note_for_other_areas",
+  "text": "Fake daemon: POST /sessions' month refusal now answers { code: 'conflict', details: { cause: 'validation', leftUsdMicro } }, as the daemon's error mapping does. The start_by_itself yes card's what is 'when work is ready for <project>' (lower-case w, the daemon's label)."
+ },
+ {
+  "src": "fixup:w8-start-money:note_for_other_areas",
+  "text": "Test helpers in packages/runtime/test/start-gate.test.ts (module scope): fromPhonePlan(w, projectId, { budgetChf }) sends the phone's real plan envelope; startLines() collects the gate's 'a start nobody pressed did not start' log records through Logger.addSink (removed in afterEach)."
+ },
+ {
+  "src": "fixup:w8-start-money:note_for_other_areas",
+  "text": "Suggested CHANGELOG lines for the session lead: 'The phone's Start button no longer turns Stop all off when the start is refused; Stop all is lifted only when a session actually starts or is kept for the reset.' 'When Forerunner refuses to go on with your waiting session after you said yes to your API key because of your monthly cap, nothing starts by itself later either; the work waits for your next Start.' 'A plan or budget card whose start was refused for the monthly cap says so in one clause.'"
+ },
+ {
+  "src": "review:w8-start-money:non_blocking",
+  "text": "POST /sessions or a plain phone start that names no budget is not refused above the month's cap. On the bench, a session started with a CHF 5.00 cap while CHF 1.60 was left; the month's cap at the model calls then stops it. This matches the base, the fixer flagged it, and ADR 0118 documents it. The session lead may want the default budget measured, as personStart does."
+ },
+ {
+  "src": "review:w8-start-money:non_blocking",
+  "text": "Fake daemon drift (validation rule 3), first case: the new month refusal in fake POST /sessions answers 409 with code 'validation', but the daemon's onError maps every 409 to code 'conflict' (and overwrites details.cause with the error code) (apps/ui/test/fake-daemon.ts ~4162)."
+ },
+ {
+  "src": "review:w8-start-money:non_blocking",
+  "text": "Fake daemon drift, second case: the fake's start-by-itself yes card says 'Set When work is ready for Atlas ...' (capital W), and settings-all.test asserts that, but the daemon says 'Set when work is ready for Walk money ...' (bench 10). So the UI test asserts a sentence the daemon never sends."
+ },
+ {
+  "src": "review:w8-start-money:non_blocking",
+  "text": "Plan-card and budget-card refusal lines are long. Approve and start's Done line runs three sentences and about 170 characters ('Done: Plan approved: 2 tasks written; no session started. That is more than ... Give the session less, or raise the cap in Settings.'), shown in the green Done tone. 'Give the session less' names an action the card has no control for (design §5: one sentence at a glance; promise what the surface does). Something like 'start it with less from the Start dialog' would be truer."
+ },
+ {
+  "src": "review:w8-start-money:non_blocking",
+  "text": "The phone row shows the new refusal sentence (m-result-refused) and still shows the raw result JSON underneath (m-result-detail pre, which existed before), so the refusal reads twice, once as raw JSON."
+ },
+ {
+  "src": "review:w8-start-money:non_blocking",
+  "text": "W8b-left-43 is done only on the yes card. The Settings row's description (settings-view.ts, and the fake's copy of it) still does not say that tasks ready now wait. The item asked for 'the setting's line and its yes card'. Flagged by the fixer as another area's file."
+ },
+ {
+  "src": "review:w8-start-money:non_blocking",
+  "text": "The yes card's new clause 'or for a session it starts for new work' uses an unclear 'it' (the setting). A wording like 'or for the session that new work starts' reads more plainly."
+ },
+ {
+  "src": "review:w8-start-money:non_blocking",
+  "text": "estimates/model.ts:1305-1329: the new reviewOnlyPriceUsdMicro and its JSDoc were inserted between withinTaskBudget's JSDoc and withinTaskBudget, so withinTaskBudget lost its doc comment and the review-only function now carries two."
+ },
+ {
+  "src": "review:w8-start-money:non_blocking",
+  "text": "The GitHub sections are priced at a flat USD 3 per million input tokens (Sonnet) whatever the specialist's model, and once per task although every turn of a run resends the brief. This is fine as a first figure, but the live check should compare the task's figure with what the run actually cost."
+ },
+ {
+  "src": "review:w8-start-money:non_blocking",
+  "text": "The credential-back resume answers a money refusal with `continue` and leaves the kept start in place, so the project can keep saying 'A session of X starts at 15:00.' after 15:00 (the fixer's own new_problem). The kept-start-firing path drops it; this one does not."
+ },
+ {
+  "src": "review:w8-start-money:non_blocking",
+  "text": "W8b-left-27: the acceptance part 'a start line whose working estimate differs from the card's either matches it or says it changed' is not asserted."
+ },
+ {
+  "src": "review:w8-start-money:non_blocking",
+  "text": "keepStart in the phone's wiring runs the whole gate check a second time (prelude, wakeLimitWaits, start check) right after startRefused ran it. That is extra work only, no wrong answer."
+ },
+ {
+  "src": "review:w8-start-money:non_blocking",
+  "text": "Live checks for the session lead, on top of the fixer's list: (a) phone with Stop all on, the cap below the session budget, press Start on the Remote screen; the row should fail with the sentence and Stop all should still be on (it is not, today). (b) Approve and start with a low cap; read the card's Done line at a glance."
+ },
+ {
+  "src": "fix:w8-own-devices:not_done",
+  "text": "{\"problem\":\"W8-own-4 (never cut, money): the claim's runtime holder (claimed_device column through migration 0011 on SQLite and Postgres, claim/renewClaim/transition checking agent and runtime, the renewal error no longer swallowed, the task watch stopping a run that lost its claim within one tick with task.claim_lost, cloud runner and compose passing the device id, claim-lost.test.ts and suite.ts with FORERUNNER_TEST_PG, a compose-twice case).\",\"why\":\"Not reached. This session's context was consumed far faster than planned (each few tool calls carried a very large task-list reminder), so I finished the never-cut identity guard, settings refusals, push words and stopped check completely with failing-first tests and full validation rather than leave the claim change half-built across packages/state, the runner, the cloud runner and both store adapters. It is the largest remaining never-cut item and needs its own area or fix-up; migration 0011 is still free.\"}"
+ },
+ {
+  "src": "fix:w8-own-devices:not_done",
+  "text": "{\"problem\":\"W8c-left-16 (never cut): a real-daemon case answering the review-failed card with a note through POST /requests/:id/answer, asserting author_human is the bound human and no author_agent, also after a compose twice.\",\"why\":\"Not reached for the same reason; a tests-only item on findings.ts' REVIEW_FAILED_KEY path. The identity guard it depends on is in place.\"}"
+ },
+ {
+  "src": "fix:w8-own-devices:not_done",
+  "text": "{\"problem\":\"W8b-left-31's compose-twice half and the run bar Stop at the daemon boundary.\",\"why\":\"The stored outcome is asserted on the store the job wrote (status, summary, stop_reason, the Sessions list words), not across a second compose or through POST /sessions/:id/stop.\"}"
+ },
+ {
+  "src": "fix:w8-own-devices:not_done",
+  "text": "{\"problem\":\"Above the cut line: W8-own-3 (/health names the composed store, FORERUNNER_STATE_URL winning), W8-own-5 (POST /sessions with another agent's id answers 403 in words, real-daemon and fake), L4i-left-11 with W8a-left-17 (take-over retry ownership check, the fake's 404 for an unknown project, the take-over read from settings).\",\"why\":\"Not reached. Note: the refused daemon's /health already redacts and names the store it was pointed at; the composed daemon's /health still reads config.stateUrl (server.ts).\"}"
+ },
+ {
+  "src": "fix:w8-own-devices:not_done",
+  "text": "{\"problem\":\"Below the cut line: W8-own-6, W8-own-7, W8-own-8, L4i-left-16, W8a-left-14, W8a-left-15, W8a-left-16, W8b-left-30, W8c-left-19, W8c-left-20, W8c-left-22, W8d-left-29.\",\"why\":\"Not reached (cut-line items come after every never-cut item).\"}"
+ },
+ {
+  "src": "fix:w8-own-devices:not_done",
+  "text": "{\"problem\":\"Bench walks BEFORE and AFTER (the identity guard's words on two bench homes, screenshots).\",\"why\":\"Not done: the bench was never started (scripts/bench/start.mjs has no option to point a second home at the first's store, and context went to the never-cut items). The words are covered at the UI boundary by identity-refused.test.tsx (the Shell's panel) and real-daemon.test.ts (the real refused daemon through the UI's client).\"}"
+ },
+ {
+  "src": "fix:w8-own-devices:new",
+  "text": "Base note: the worktree started at e156a1d. As the sub-run note says ('each from the branch of the one before'), I fast-forwarded to fixup-w8-start-money (b059e8b, the start-money fix-up; no runW8-W8e-fixup-w8-start-money.json existed yet)."
+ },
+ {
+  "src": "fix:w8-own-devices:new",
+  "text": "registerDesktopDevice (packages/runtime/src/remote/presence.ts findOrRegister) falls back to a device row 'named like this machine'. Two homes on one computer for the same human could share one desktop row. That is harmless now that a second person's install is refused, but it matters for W8-own-4's device-scoped claim holder (the device id must be this install's own)."
+ },
+ {
+  "src": "fix:w8-own-devices:new",
+  "text": "The composed daemon's GET /health still reports rt.config?.stateUrl ?? 'sqlite' (W8-own-3, not done), so it can say 'sqlite' while FORERUNNER_STATE_URL points at Postgres."
+ },
+ {
+  "src": "fix:w8-own-devices:new",
+  "text": "Every few tool calls this session received a very large task-list reminder, which used most of its context. That is why W8-own-4 and W8c-left-16 (never cut) are not done."
+ },
+ {
+  "src": "fix:w8-own-devices:note_for_other_areas",
+  "text": "New sentence (exact, D-W8-1): IDENTITY_FOREIGN_SENTENCE in packages/runtime/src/daemon/identity.ts = 'This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together.' The new ErrorCode is identity_foreign (packages/platform)."
+ },
+ {
+  "src": "fix:w8-own-devices:note_for_other_areas",
+  "text": "Identity: IdentitySelectors gains createdHumanId (read from install-human.json in dirs.config via readInstallHumanRecord) and ownStore. compose writes the record at 'created' and at a legacy 'only' (never for sqlite::memory:). Tests that open a store, seed a human and then compose a second home without a selector are now refused: they should name the human (identity.humanId or FORERUNNER_HUMAN), as the person's own other device does."
+ },
+ {
+  "src": "fix:w8-own-devices:note_for_other_areas",
+  "text": "Refused daemon: packages/runtime/src/daemon/refused.ts (createRefusedDaemonApp, startRefusedDaemon), wired in cli/main.ts fr daemon. HealthView gains optional refused { code, sentence }. The UI Shell shows data-testid identity-refused. The fake daemon has state.identityRefused."
+ },
+ {
+  "src": "fix:w8-own-devices:note_for_other_areas",
+  "text": "Settings route: packages/runtime/src/daemon/settings-route.ts settingsBodyRefusal(settings, SETTING_SPECS) and BUDGET_SET_KEYS. Any test or harness that writes a settings.set or budget.set key must use the command (POST /commands/execute settings.set with params { key, value, project }). Old text 'Web pages research may read is changed in Settings ...' is unchanged. New texts: '<Label> is changed in Settings (or with settings.set), which asks a yes when the change needs one.' and '<cap> is changed in Settings (or with budget.set), which asks a yes before it goes up.'"
+ },
+ {
+  "src": "fix:w8-own-devices:note_for_other_areas",
+  "text": "Cloud runner: resolveHuman passes ownStore: true, so the runner binds its own store's one human."
+ },
+ {
+  "src": "fix:w8-own-devices:note_for_other_areas",
+  "text": "Calibration: CalibrationRunResult.status gains 'stopped' and CALIBRATION_STOPPED_SUMMARY = 'Stopped by you during the critic's monthly check.'. The row ends status stopped with handoff.stop_reason 'you'. W8c-left-22's held branch (L4-creds-12) can sit beside it in the same failed() closure."
+ },
+ {
+  "src": "fix:w8-own-devices:note_for_other_areas",
+  "text": "Push words (services/state-api/src/push/fanout.ts): old 'Budget reached: session stopped' / 'A session stopped at this month's cap.' (likewise the project's budget and the subscription's share) stay only at the limit. Below it the new title is 'Session ended before its limit' and the bodies are 'A session ended before this month's cap ran out.', 'A session ended before the project's budget ran out.', 'A session ended before your Claude subscription's share ran out.'"
+ },
+ {
+  "src": "fix:w8-own-devices:note_for_other_areas",
+  "text": "Migration 0011 is still free (W8-own-4 not built). ADR 0123 is taken (docs/decisions/0123-one-persons-data-per-store.md, indexed), so the next ADR is 0124."
+ },
+ {
+  "src": "fix:w8-own-devices:note_for_other_areas",
+  "text": "Suggested CHANGELOG lines for the session lead: 'A Forerunner pointed at another person's data no longer starts as that person: it says so in one sentence, and nothing in the other person's data changes.' 'The raw project settings route refuses the caps, the highest model, start by itself and every other key a command owns.' 'Stopping the critic's monthly check reads Stopped by you, not failed.' 'The phone says a session ended before a limit when part of it was left.'"
+ },
+ {
+  "src": "fix:w8-own-devices:note_for_other_areas",
+  "text": "For w8-journey: the two-person bench journey cannot show the identity refusal, because the bench has no option to point a home at another home's store. A composed case covers it (compose-identity.test.ts, the w8-own-devices describe)."
+ },
+ {
+  "src": "fixup:w8-own-devices:not_done",
+  "text": "{\"problem\":\"W8-own-6 (cut line): a session belongs to the install that runs it. Stop, pause and the crash recovery still end any row of the person's agents that nothing in this process runs.\",\"why\":\"Below the cut line and not part of the three blocking findings. Its sharpest effect is now documented in ADR 0123's 'Not decided here': the desktop's crash recovery can end the cloud runner's live session row as interrupted. The task stays safe meanwhile, because the recovery now releases only this runtime's claims (claimDeviceId).\"}"
+ },
+ {
+  "src": "fixup:w8-own-devices:not_done",
+  "text": "{\"problem\":\"Reviewer's non-blocking items not built: intake_budget_usd_micro, members and took_over are still writable through PUT /projects/:id/settings; POST /setup/profile has no own-device rename guard; the refused screen keeps the green 'connected' badge, and the refused /health repeats the sentence in sandbox.reason; there is no test for the upgrade path of an install with no record and a non-default store url; the composed /health still says 'sqlite' when FORERUNNER_STATE_URL points elsewhere (W8-own-3).\",\"why\":\"Not blocking; time went to the three blocking items. The ADR amendment lines (0082, 0024, 0041) and the user guide's 'your id' were fixed (cfc0fae).\"}"
+ },
+ {
+  "src": "fixup:w8-own-devices:not_done",
+  "text": "{\"problem\":\"Postgres runs of the new suite.ts two-devices case and of the migrations.integration.test.ts v10-to-v11 case.\",\"why\":\"FORERUNNER_TEST_PG is not set on this machine, so both skip here (integration: 30 passed, 85 skipped). CI's Postgres job runs them.\"}"
+ },
+ {
+  "src": "fixup:w8-own-devices:not_done",
+  "text": "{\"problem\":\"Playwright and cargo.\",\"why\":\"No UI source and no desktop shell file changed in this fix-up (only apps/ui/test files). The fixer ran Playwright (40 passed) on the UI changes.\"}"
+ },
+ {
+  "src": "fixup:w8-own-devices:new",
+  "text": "W8-own-6 interaction (evidence: packages/runtime/src/session/recovery.ts recoverInterruptedSessions only skips a session row when s.device_id and deps.deviceId are both set, and compose passes no deviceId). The desktop's crash recovery can end the cloud runner's live session row as interrupted. Since 6b454e0 it no longer releases the runner's claim (claimDeviceId filter), so the task is safe, but the row is wrong. Recorded in ADR 0123's 'Not decided here'."
+ },
+ {
+  "src": "fixup:w8-own-devices:new",
+  "text": "Monthly check Stop (fixed here, 603bd9f): calibrate() in packages/critic did not pass its signal to the critic's review, so Stop waited for the review call in flight and paid for it. Any other caller of critic.review with a signal outside its ctx should be checked the same way (I found none in the calibration path)."
+ },
+ {
+  "src": "fixup:w8-own-devices:new",
+  "text": "The bench has no way to run a second runtime on one store as the same person (FORERUNNER_HUMAN is not threaded through start.mjs' setup), so the lost claim can only be walked in composed tests."
+ },
+ {
+  "src": "fixup:w8-own-devices:note_for_other_areas",
+  "text": "Migration 0011 is taken: 0011-task-claim-device (task.claimed_device). The next free migration is 0012."
+ },
+ {
+  "src": "fixup:w8-own-devices:note_for_other_areas",
+  "text": "State API: TaskRepo.claim(taskId, agentId, ttl, now, { deviceId }) / renewClaim(taskId, agentId, ttl, now, deviceId?) / releaseClaim(taskId, agentId, reason, deviceId?) / transition(id, version, to, reason, actor, { expectedHolder: { agentId, deviceId } }). deviceId undefined checks the agent alone (person-side callers); null or a string checks the device exactly. ClaimResult held_by gains holderDevice. heldBy(row, agentId, deviceId) is exported from @forerunner/state. Any new code that builds a TaskRow literal needs claimed_device."
+ },
+ {
+  "src": "fixup:w8-own-devices:note_for_other_areas",
+  "text": "Runtime: SessionRunnerDeps.claimDevice?: () => string | null; composeRuntime({ claimDeviceId }) (the cloud runner passes its runner row); recoverInterruptedSessions({ claimDeviceId }). New event task.claim_lost { taskId, title, holder: 'runner' | 'computer' | null, branch?, line }; describeEvent shows line."
+ },
+ {
+  "src": "fixup:w8-own-devices:note_for_other_areas",
+  "text": "New sentences (exact, claimLostLine in packages/runtime/src/session/runner.ts): '\"<title>\" was taken over by your cloud runner while this computer was away. Nothing was moved or pushed.'; '... taken over by your other computer while this computer was away. ...'; '\"<title>\" went back to the task list while this computer was away. Nothing was moved or pushed.'; with a branch, the second sentence is 'Its work stays on branch <branch>; nothing was moved or pushed.' describeEvent's fallback: 'Stopped a task another of your devices took over. Nothing was moved or pushed.'"
+ },
+ {
+  "src": "fixup:w8-own-devices:note_for_other_areas",
+  "text": "Critic: calibrate({ signal }) now passes the signal into the ReviewContext (packages/critic/src/calibration.ts)."
+ },
+ {
+  "src": "fixup:w8-own-devices:note_for_other_areas",
+  "text": "Suggested CHANGELOG lines for the session lead: 'When your cloud runner takes over a task while your computer sleeps, your computer stops that work when it wakes, says so in the session log, and moves and pushes nothing.' 'Stop now on the critic's monthly check stops it at once; the Sessions list says Stopped by you.'"
+ },
+ {
+  "src": "fixup:w8-own-devices:note_for_other_areas",
+  "text": "For w8-journey: the lost claim (two runtimes of one person on one store) and the monthly check's Stop are composed cases only (claim-lost.test.ts, calibration-stop-route.test.ts); the bench walks the identity guard with --env FORERUNNER_STATE_URL as above."
+ },
+ {
+  "src": "review:w8-own-devices:non_blocking",
+  "text": "Sibling of W8-own-9 (validation rule 8): `intake_budget_usd_micro` stays writable through PUT /projects/:id/settings. It is the planning call's hard per-call cap (packages/runtime/src/session/intake.ts:2005) and no command owns it. Live on the bench, PUT {intake_budget_usd_micro: 99000000} answered 200 and stored USD 99 per planning call. The monthly cap still bounds the spend. `members` and `took_over` (ownership and take-over records) are also writable through the raw route. Consider refusing money keys that no command owns too, or listing them in the ADR."
+ },
+ {
+  "src": "review:w8-own-devices:non_blocking",
+  "text": "W8-own-1's acceptance says 'POST /setup/profile never renames a human this install did not create'. No guard was added in setup/routes.ts. A second person is kept out because the whole daemon refuses. The person's own second device that binds by FORERUNNER_HUMAN or humanId can still rename the human through the setup assistant, and no test covers that path. Probably the intended behaviour (same person), but the literal line is not built."
+ },
+ {
+  "src": "review:w8-own-devices:non_blocking",
+  "text": "On the refused screen the header still shows the green 'connected' badge, the project picker, Talk and Ctrl+K. Each leads back to the same sentence, so nothing breaks, but 'connected' over a refused start reads oddly. The refused /health also puts the sentence into sandbox.reason, so anything that shows the sandbox reason would repeat it."
+ },
+ {
+  "src": "review:w8-own-devices:non_blocking",
+  "text": "Upgrade path: an existing install with no install-human.json, no humanId or humanEmail in config.json, and a store url that differs from its default sqlite path (for example its own Postgres store) is now refused as another person's data. Usually harmless, because compose's rememberBoundHuman writes config.humanId on earlier starts, but not covered by a test."
+ },
+ {
+  "src": "review:w8-own-devices:non_blocking",
+  "text": "GET /health on a composed daemon still says stateUrl 'sqlite' while FORERUNNER_STATE_URL points elsewhere (bench A showed \"stateUrl\":\"sqlite\"). This is W8-own-3, above the cut line, and in not_done."
+ },
+ {
+  "src": "review:w8-own-devices:non_blocking",
+  "text": "ADR 0123 lists its amendments to ADRs 0082, 0024 and 0041, and its note on 0009, but those ADRs carry no dated amendment line pointing to 0123. The round's rule asks for dated amendments appended to the amended ADRs."
+ },
+ {
+  "src": "review:w8-own-devices:non_blocking",
+  "text": "All cut-line items and the above-cut items W8-own-3, W8-own-5 and L4i-left-11 (with W8a-left-17) are in not_done with the reason 'not reached'. That is allowed for cut-line items. The above-cut items are not never-cut but were planned before the cut line."
+ },
+ {
+  "src": "review:w8-own-devices:non_blocking",
+  "text": "The user guide says 'Your own second computer joins your data only when its settings name you (your id, ...)'. The app shows the person no id anywhere, so 'your id' is not something they can follow. 'The email your Forerunner has' alone would do."
+ },
+ {
+  "src": "fix:w8-journey:not_done",
+  "text": "{\"problem\":\"W8-journey-3: scenarios 04-collision and 08-handover still patch settings.members on one shared store (tests/e2e/src/scenario-world.ts).\",\"why\":\"Cut line. docs/status/gates.md now has a dated note on both rows saying they were not re-based and that two people are scenario 10's.\"}"
+ },
+ {
+  "src": "fix:w8-journey:not_done",
+  "text": "{\"problem\":\"Optional third home (Carol) in the bench journey.\",\"why\":\"Cut line (optional).\"}"
+ },
+ {
+  "src": "fix:w8-journey:not_done",
+  "text": "{\"problem\":\"W8b-left-34: the desktop window check does not yet assert the session's end in the window.\",\"why\":\"Cut line. Not reached after the never-cut items; scripts/desktop-window-check.mjs is untouched.\"}"
+ },
+ {
+  "src": "fix:w8-journey:not_done",
+  "text": "{\"problem\":\"W8b-left-35: an unanswered Settings read-back stays in the Inbox, and there are no Playwright cases at 375/1280 px for the credential section and the Start dialog.\",\"why\":\"Cut line. Not reached.\"}"
+ },
+ {
+  "src": "fix:w8-journey:not_done",
+  "text": "{\"problem\":\"W8c-left-23: conversationOfCard reads up to 400 chat.reply rows (performance).\",\"why\":\"Cut line (perf). Not reached.\"}"
+ },
+ {
+  "src": "fix:w8-journey:not_done",
+  "text": "{\"problem\":\"W8c-left-26 (rest): tests/e2e/src/scenario-world.ts and gate5-daemon.ts still compose without preparedContext.\",\"why\":\"Partly done. Scenario 10 asserts a readyClause line through composeRuntime, which wires the port. Wiring the older e2e worlds is below the cut line.\"}"
+ },
+ {
+  "src": "fix:w8-journey:not_done",
+  "text": "{\"problem\":\"W8c-left-27: a task-check play rule in the bench stand-in that folds an order into an add, plus a bench step for the Details line.\",\"why\":\"Cut line. Not reached.\"}"
+ },
+ {
+  "src": "fix:w8-journey:not_done",
+  "text": "{\"problem\":\"W8c-left-28: chat's 'Fixing the tasks needs Claude: connect it in Settings, Basics.' has no link or Connect button.\",\"why\":\"Cut line (words). Not reached.\"}"
+ },
+ {
+  "src": "fix:w8-journey:not_done",
+  "text": "{\"problem\":\"W8c-left-29: run L4's chat and task-list test debt (L4i-left-41, -42, -46, -55, -56).\",\"why\":\"Cut line (test bundle). Not reached.\"}"
+ },
+ {
+  "src": "fix:w8-journey:not_done",
+  "text": "{\"problem\":\"W8c-left-30: L4-chat-105 (a closed project's lessons after a join), the 'status' golden case in recall-rank, and L4-chat-109/113/101/104, L4a-left-6, L4b-left-9.\",\"why\":\"Cut line (mostly code in conversation/recall/memory). Not reached; the never-cut items and the full validation took the session.\"}"
+ },
+ {
+  "src": "fix:w8-journey:new",
+  "text": "Same work done twice when the other's pull request waits for Merge. A Waiting for Merge line never leaves a task to its writer (D-W8-38 / W8c-left-3: it holds no files), so a planned task with the same title and files as the other's waiting pull request runs again. Seen in the BEFORE walk: README done by Bob (#7, waiting) and again by Ada (#11), with the log line 'Heads-up: \"Write the README...\" shares README.md with bob's Forerunner's pull request #7, which waits for Merge; it goes on.' This is decided behaviour, so it was not changed here. The session lead or owner should decide whether an exact same-title waiting line should leave the task. The journey's no-task-twice check covers step 5 only."
+ },
+ {
+  "src": "fix:w8-journey:new",
+  "text": "A together plan fully covered by the other's work fails planning. When every task of a brief is already announced or merged by the other Forerunner, a planner that leaves it all out gives a plan with no task. The intake refuses it ('Claude's plan was missing its tasks.'), and the person sees planning failed instead of 'nothing new to plan'. Scenario 10 shows it, asserting only that nothing is offered twice. A 'nothing new to plan' answer is not built."
+ },
+ {
+  "src": "fix:w8-journey:new",
+  "text": "A task building on the other's unmerged files keeps failing. In a together project, a task of Bob's whose files only exist in Ada's unmerged pull requests failed 4 times on the bench (\"Show a random quote on every load in script.js\": stand-in critic 'index.html is not in the task's folder'). No dependency or wait on the other person's pull request is modelled. Worth a live check (F-W8-2) because the tries cost money."
+ },
+ {
+  "src": "fix:w8-journey:new",
+  "text": "The task pull request's hidden marker carries more ids than D-W8-35's text allows. It holds the task id and session id ('<!-- forerunner:pr project=... task=... session=... -->'), not only the project id and a writer key. isOtherForerunnerPr needs the task mark. Every 'no ids' check skips marker lines, so the decision's text and the code differ: the session lead should amend the decision or the marker."
+ },
+ {
+  "src": "fix:w8-journey:new",
+  "text": "Test harness only: composeTwo's homes compose without background services (startServices: false), so 'Approve and start' starts no session there. The card says 'press Start on the project to work on them', and scenario 10 presses Start. The bench (fr daemon) does start."
+ },
+ {
+  "src": "fix:w8-journey:note_for_other_areas",
+  "text": "Bench: Ada's bench for the two-person journey needs `--env \"FORERUNNER_BENCH_LONG=Write the guide for members\"` (step 11). The journey has 35 checks with no known marks. scripts/bench/recorder.cjs's token watcher now tolerates a closed context."
+ },
+ {
+  "src": "fix:w8-journey:note_for_other_areas",
+  "text": "Stand-in planner (testenv/src/bench/plans.ts): a plan-only block that names every planned title now gives a plan with no task, which the intake refuses. Before, it returned the whole plan. A bench walk that plans the same brief twice in a together project gets 'planning failed' the second time."
+ },
+ {
+  "src": "fix:w8-journey:note_for_other_areas",
+  "text": "Scenario 10 (tests/e2e/scenarios/10-two-people.scenario.test.ts) imports apps/ui/test/two-installs.ts and the UI client, so it is typechecked by apps/ui/tsconfig.json (its include list names the file) and excluded in tsconfig.node.json. Keep both entries if the file moves."
+ },
+ {
+  "src": "fix:w8-journey:note_for_other_areas",
+  "text": "Words changed. Settings change dialog title: old `Change ${label.toLowerCase()} for X` -> new `Change \"${label}\" for X` (SettingsPage.tsx). Assertions updated in settings-all.test.tsx (quiet hours, Budget per session) and web-access.test.tsx."
+ },
+ {
+  "src": "fix:w8-journey:note_for_other_areas",
+  "text": "User guide quote of the critic-review pause: old '\"Contact page\" paused before its review: the project's budget of CHF 0.01 has no room for it.' -> new '\"Contact page\" is done; its review waits for room in the project's budget of CHF 0.01.' (also runtime.md and budget-pause.ts' doc comment)."
+ },
+ {
+  "src": "fix:w8-journey:note_for_other_areas",
+  "text": "Suggested CHANGELOG [Unreleased] lines (not written: session lead): 'Testing: release scenario 10, two people's Forerunners on one repository, each on its own store and meeting on GitHub; the two-person bench journey passes all 35 checks.' 'Fixed: the Settings change dialog names the setting as written (\"Change \\\"Status issue on GitHub\\\" for Team site\").' 'Docs: how two people work on one repository; the state service is one person's; a Projects board made before keeps its cost field until you delete it on GitHub.'"
+ },
+ {
+  "src": "fix:w8-journey:note_for_other_areas",
+  "text": "Suggested UPDATE-LOG line: 'w8-journey (2026-11-30): W8-journey-1, -4, -5, -6, -7, W8a-left-18, -25, W8b-left-33, -36, -42, W8c-left-24, L4i-left-66 done; W8-journey-2 proposed (F rows in the report); W8-journey-3, W8b-left-34, -35, W8c-left-23, -26 (worlds), -27..-30 below the cut line. Journey 35/35 (before 25/31 with 5 known).'"
+ },
+ {
+  "src": "fix:w8-journey:note_for_other_areas",
+  "text": "Final check F-W8-1/F-W8-2 (live, owner's second GitHub account): walk the user guide's 'How two people work on one repository' steps 1-7. Watch for the three new_problems: a waiting same-title task done twice; a fully covered plan reading as planning failed; a task built on the other's unmerged files failing its tries."
+ },
+ {
+  "src": "review:w8-journey:non_blocking",
+  "text": "Scenario 10's store check is weaker than its comment says. `bob.client.conversation(made.id)` can never contain ADA_CHAT, because Ada wrote it in her private project, so that check is vacuous. Budgets and credentials are not checked, although the comment says 'Neither store holds the other's person, agent, install, budgets or chat'. The bench's SQLite byte search covers ids and chat with a positive control."
+ },
+ {
+  "src": "review:w8-journey:non_blocking",
+  "text": "Neither scenario 10 nor the bench gives either person a setup email: composeTwo's setup.emails is unused, and the bench posts only {name}. So the email part of the W8-journey-6 search cannot catch a personal-email leak. W8d's two-installs.test.ts:2509 covers that separately. Passing setup.emails in scenario 10 is cheap."
+ },
+ {
+  "src": "review:w8-journey:non_blocking",
+  "text": "privateIn and privateOnGithub accept any address containing '@users.noreply.' (commit e8f91ee). The acceptance allows only the logins' noreply addresses and forerunner@localhost; a check by login would be exact."
+ },
+ {
+  "src": "review:w8-journey:non_blocking",
+  "text": "The L4i-left-66 sweep misses quote helpers other than quoted/quotedTitle. request-words.ts:266 `q` and session/task-context.ts:77 `quote` both add quotation marks, so `${q(x)}'s` would pass. There is no current violation."
+ },
+ {
+  "src": "review:w8-journey:non_blocking",
+  "text": "docs/decisions/0112-a-budget-stop-is-a-clean-pause.md:266 still quotes the old review-pause line (a sibling of W8b-left-42). A dated amendment would keep it true. runtime.md:3443 is a historical quote and is fine."
+ },
+ {
+  "src": "review:w8-journey:non_blocking",
+  "text": "Several acceptance sub-points of the 16 steps are not checks in the bench journey:\n- step 2: 6 tasks with a dependency (the stand-in gave 5)\n- step 8: the dependent branch contains its dependency's unmerged commits\n- step 9: 'Working on now' lines appear and go, and the body is rebuilt\n- step 10: Bob's conflicting PR gets the conflict notice\n- step 11: Bob's planner leaves the paused task (only his runner is checked)\n- step 12: 'flagged to Ada; no setting changed' (the bench edits Ada's own comment, so the flag reaches Bob)\nThe README and checks header now say the checks 'follow the 16 steps of the area's acceptance', which overstates this."
+ },
+ {
+  "src": "review:w8-journey:non_blocking",
+  "text": "scripts/bench-scripts.test.ts does not lock the end state. A test that no check is `known` and no step is `walked: false` would stop a known mark from coming back silently."
+ },
+ {
+  "src": "review:w8-journey:non_blocking",
+  "text": "The bench journey acts through daemon routes, not clicks, as w8-two-homes designed it; the acceptance says 'through the UI only'. Steps 7 and 8 read the open pages, and every step has screenshots of both apps."
+ },
+ {
+  "src": "review:w8-journey:non_blocking",
+  "text": "Scenario 10 has three weak spots:\n- The same-file race is asserted only on the internal `branch` field (validation rule 2); the visible stop line is checked only on the bench.\n- 'his work goes on' with GitHub off is asserted as status !== 'ready'.\n- Bob's first proposeIntake of Ada's own brief is `.catch(() => null)`. Planning fails ('the plan has no task'), so 'offers none of them again' is checked on an empty Inbox; the red-before evidence still holds. This matches the fixer's new_problem 2."
+ },
+ {
+  "src": "review:w8-journey:non_blocking",
+  "text": "Neighbouring screens owned by other areas, seen on the bench:\n- 06-06-same-file-bob.png: a session that did nothing shows 'Spent of this session's budget CHF 0.00 of CHF 5.00 (0%)', which conflicts with W8d-left-20's 'names no money on its page'.\n- 07-07-live-bob.png: Next says '\"Add the contact page in contact.md\" waits while ada's Forerunner works on it.' while Ada's task already waits for Merge.\n- 12-15-ada-told-ada.png: Ada got no Updates line for any of Bob's sessions during the walk. The journey checks the per-session line only on Bob's side, and the user guide's step 5 promises it both ways (likely the 5-minute idle poll)."
+ },
+ {
+  "src": "review:w8-journey:non_blocking",
+  "text": "Confirmed on my walk: the fixer's new_problem 3. Bob's 'Show a random quote on every load in script.js' was tried 4 times and failed, because the files it builds on exist only in Ada's unmerged PRs (05-05-both-plan-bob.png). Worth watching in F-W8-2, since the tries cost money."
+ },
+ {
+  "src": "review:w8-journey:non_blocking",
+  "text": "Suggested live_check for the session lead (F-W8-2): walk the user guide's 'How two people work on one repository' steps 1-7 on two PCs. Also check that Ada's Updates get a line after each of Bob's sessions, not only Bob's side."
+ },
+ {
+  "src": "never-cut:w8-feed-tail",
+  "text": "{\"area\":\"w8-feed-tail\",\"stage\":\"after fixup\",\"problem\":\"W8d-left-6b (never cut): a two-home case where Bob's task reaches the stand-in's usage limit under 'wait'. Ada's block should show his Waiting for Claude line and no Working on now line, and after his Cancel the line should be gone from his comment and from her block.\",\"why\":\"composeTwo's stand-in is the bare role player (two-installs.ts standIn → createRolePlayer). It has no credential or usage-limit path: FORERUNNER_BENCH_API_* limits exist only on the bench-api routed provider over the Messages API stand-in (testenv/src/bench/index.ts benchApiFetch), and the role player has no limit knob. Building it means composing each home with the routed provider over benchApiFetch, plus a 'wait' policy. That is a harness change I did not have room for after the other ten items. The single-board case (github-feed.test.ts) still stands. Next step: an appended composeTwo option `credential: 'bench-api'` that composes each home's provider as `fr daemon --provider bench-api` does, then the case as the spec says.\"}"
+ },
+ {
+  "src": "never-cut:w8-feed-tail",
+  "text": "{\"area\":\"w8-feed-tail\",\"stage\":\"after fixup\",\"problem\":\"W8d-left-5's second half as the spec words it: 'with the setting off his brief names the paused line without a handoff; it fails with the option removed from runner.ts'. (part of a never-cut item)\",\"why\":\"I judge this half of the spec wrong. Ada's status comment's Paused line carries done and left whatever the push setting (status-board-words.ts pausedLineText). So Bob's brief has the handoff with the setting off too: the test run printed the same line for both settings. With the stand-in's two-item handoff, the work-in-progress notes read at session start (runner.ts readBoard(project, {wip: true})) say exactly what the comment says. Removing {wip: true} therefore leaves this brief unchanged. The case asserts what is true, for both settings. Showing that the wip read is needed would take a handoff longer than the comment keeps (more than 3 left items, or done over 140 characters).\",\"note\":\"session lead decides: the fixer judged -5 second half as worded wrong\"}"
+ },
+ {
+  "src": "never-cut:w8-feed-tail",
+  "text": "{\"area\":\"w8-feed-tail\",\"stage\":\"after fixup\",\"problem\":\"W8d-left-6c: 'Bob's chat recall dates the merge by merged_at across a compose twice'. (part of a never-cut item)\",\"why\":\"Built: the brief half and the mergedMark across a restart. Not built: a chat turn's recall assertion.\",\"note\":\"never-cut -6c chat-recall half\"}"
+ },
+ {
+  "src": "never-cut:w8-start-money",
+  "text": "{\"area\":\"w8-start-money\",\"stage\":\"after fixup\",\"problem\":\"Money: a POST /sessions or plain phone start that names no budget is not refused above the month's cap (review non-blocking 1).\",\"why\":\"Fixer: a design decision documented in ADR 0118 (the month's cap at the model calls pauses that work; budget-pause.test.ts relies on it). Every other start path names or measures a budget.\",\"note\":\"session lead decides: keep ADR 0118 or refuse at start\"}"
+ },
+ {
+  "src": "never-cut:w8-start-money",
+  "text": "{\"area\":\"w8-start-money\",\"stage\":\"after fixup\",\"problem\":\"Money: the credential wake's takeReady path: a kept start whose budget is above what is left of the month's cap may not be taken at its reset, so the project keeps saying 'A session of X starts at 15:00.' after 15:00 (no money spent; wrong words).\",\"why\":\"The onGrant path now drops it; the wake's own probe path was not changed in the fixup (fixup new_problems 3).\"}"
+ },
+ {
+  "src": "session-lead:note",
+  "text": "Feature status table (owner, 30 Nov) is information only: nothing from it is routed here unless it is already a leftover of a W8e area."
+ }
+]

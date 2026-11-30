@@ -273,3 +273,5 @@
 11:15 W8e check-in 19: fix:w8-journey running, 7 signed commits to ff739ef (scenario 10 e2e, bench two-person journey all steps, guide). Dashboard v75.
 11:56 W8e check-in 20: fix w8-journey done e8f91ee (9 fixed; never-cut done; full validation green; scenario 10 e2e red-first; bench two-people 35/35 known 0). 10 not_done cut-line items for leftovers. review:w8-journey running (agent af746d39142959ee5, worktree af4-14).
 12:38 W8e check-in 21: review w8-journey fix-needed (1 blocking: W8-journey-7 scenario 10 asserts only credential policy, not grants/ask card/Continue); fixup:w8-journey running (agent ac95f85ce229cf03c, worktree af4-15). Review worktree 14 removed.
+12:39 Prepared /tmp/frbench/collect-w8e-leftovers.cjs (dry run before merge).
+13:16 W8e check-in 22: fixup w8-journey done 6e08cab (signed; check/integration/e2e green; bench 35/35). W8-journey-7 ask card+grant per person -> w8f-never-cut (now 6). merge:wave38 running (agent ade0cf009f1581021): local merges of 5 areas up to be996f5, not yet pushed.

@@ -33,6 +33,12 @@
    "stage": "after fixup",
    "problem": "Money: the credential wake's takeReady path: a kept start whose budget is above what is left of the month's cap may not be taken at its reset, so the project keeps saying 'A session of X starts at 15:00.' after 15:00 (no money spent; wrong words).",
    "why": "The onGrant path now drops it; the wake's own probe path was not changed in the fixup (fixup new_problems 3)."
+  },
+  {
+   "area": "w8-journey",
+   "stage": "after fixup",
+   "problem": "Money (W8-journey-7 rest): scenario 10 does not yet assert, per person, the API-key ask card and its grant: \"Use your API key until HH:MM?\" appears in one home only, and a Use API key yes stands only on that person's credential row (the other person's install keeps asking).",
+   "why": "fixup-w8-journey (6e08cab) asserted the task check, read-back card and Continue per person; the ask card and grant half was left in not_done."
   }
  ]
 }
