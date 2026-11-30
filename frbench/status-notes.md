@@ -292,3 +292,4 @@
 20:29 W8f check-in 8: review w8f-start-money fix-needed (2 blocking: UI's own start path lacks cap-pause sentence (-8); -9 missed-start words stored, not computed when shown). fixup running (dc5-6), 1 commit cdf1c7f.
 21:11 W8f check-in 9: fixup w8f-start-money done 4cb058c (2 blocking + 1 sibling fixed; signed). fix:w8f-own-devices started (dc5-7).
 21:52 W8f check-in 10: fix:w8f-own-devices running, 10 signed commits to ffb92f1 (never-cut -24,-25,-26,-28,-29,-30,-32 + -27,-31,-33). Dashboard v91.
+22:35 W8f check-in 11: fix w8f-own-devices done c5bb2e1 (11 fixed, all 7 never-cut; 3 edge not_done). review running (dc5-8).

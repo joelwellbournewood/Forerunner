@@ -1,0 +1,244 @@
+{
+ "area": "w8f-own-devices",
+ "branch": "fix/w8f-own-devices",
+ "head_sha": "c5bb2e1d6160dd1ec527ba6243870bde85dc0bf3",
+ "commits": [
+  {
+   "sha": "a5c5d39",
+   "subject": "settings route: the planning call's budget and the ownership and link records are refused (W8e-left-24)"
+  },
+  {
+   "sha": "f377ded",
+   "subject": "setup: your other computer never renames you unseen (W8e-left-25)"
+  },
+  {
+   "sha": "5fd4b6f",
+   "subject": "sessions: a session your cloud runner or other computer runs is never ended on this one (W8e-left-26)"
+  },
+  {
+   "sha": "504ad91",
+   "subject": "sessions: POST /sessions starts only your own agent (W8e-left-28)"
+  },
+  {
+   "sha": "efce2b4",
+   "subject": "take-over: Try again refuses another person's project; the fake answers as the daemon (W8e-left-29)"
+  },
+  {
+   "sha": "331e546",
+   "subject": "devices: one device id per install, never a row matched by name (W8e-left-30)"
+  },
+  {
+   "sha": "c9bc040",
+   "subject": "identity: your own store from before the record is never refused as someone else's (W8e-left-32)"
+  },
+  {
+   "sha": "920bfdb",
+   "subject": "health: /health names the store compose opened (W8e-left-27)"
+  },
+  {
+   "sha": "2a0d74b",
+   "subject": "shell: the refused screen says not connected to your data and offers nothing that leads back (W8e-left-31)"
+  },
+  {
+   "sha": "ffb92f1",
+   "subject": "start: a lapsed claim never blocks Start; a lapsed review claim goes back to ready (W8e-left-33)"
+  },
+  {
+   "sha": "41cb692",
+   "subject": "recovery: an interrupted session ends when it last worked, not at the restart (W8e-left-34)"
+  },
+  {
+   "sha": "b694618",
+   "subject": "docs: your data and your devices stay yours (W8e-left-24 to -34)"
+  },
+  {
+   "sha": "c5bb2e1",
+   "subject": "recovery: the crash Update's Continue measures later sessions from the restart (W8e-left-34)"
+  }
+ ],
+ "fixed": [
+  {
+   "problem": "W8e-left-24 (never cut): PUT /projects/:id/settings accepted intake_budget_usd_micro (USD 99 per planning call answered 200), members and took_over.",
+   "u_ids": [
+    "W8e-left-24"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8f-own-devices, wave 8: PUT /projects/:id/settings refuses money and ownership records (W8e-left-24)' (8 keys answered 200); apps/ui/test/settings-route-refusals.test.ts 'the fake refuses the planning budget and the ownership records'; packages/runtime/test/settings-route.test.ts 'refuses the link history, the ownership records and the planning call's budget'",
+   "how": "settings-route.ts RECORD_KEYS refuses the planning call's budget, members and the link history the join never carries (took_over, together, joined_from, joined_into, was_linked, removed_name), 403 approval_required with details.command null, one sentence each, nothing written; shared_with stays settings.set's. Fake shares the module. ADR 0123 dated amendment.",
+   "check_in_the_app": "API only (no screen writes these keys): with the daemon running, PUT /projects/<id>/settings {version, settings:{intake_budget_usd_micro: 99000000}} answers 403 'The planning call's budget is not changed here; the monthly cap in Settings bounds what planning spends.'; {members:[...]} answers 'Who a project belongs to is set when it is made or joined, never written here.'; {took_over:{...}} answers 'How a project was linked, taken over or joined is recorded when you do it, never written here.'; GET the project: settings unchanged."
+  },
+  {
+   "problem": "W8e-left-25 (never cut): POST /setup/profile renamed the human on the person's other device bound to a store another install made.",
+   "u_ids": [
+    "W8e-left-25"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8f-own-devices, wave 8: POST /setup/profile never renames a human this install did not make (W8e-left-25)' (two homes of one person on one store, the second bound by humanId: rename answered 200); apps/ui/test/settings-basics.test.tsx 'your name on your other computer: Save says the name is changed there and renames nobody'",
+   "how": "identity.ts humanMadeHere -> RuntimeApp.humanMadeHere (created at this start, the install record names the human, or with no record bound on its own default store or from its own config.json); setup/routes.ts refuses a new name with NAME_MADE_ELSEWHERE_SENTENCE (403) before the agent's default name or the row is written; same name and time zone still save. Fake: state.humanMadeElsewhere.",
+   "check_in_the_app": "Bench walked: first home makes Ada; second home started with --env FORERUNNER_STATE_URL=sqlite:<first home>/data/state.sqlite --env FORERUNNER_HUMAN=<Ada's id>; Settings > Your name > 'Ada Lovelace' > Save shows 'This computer uses Forerunner data made on your other computer, so your name is changed there.' and /me still says Ada (screenshot /tmp/frbench/fix-w8f-own-devices-shots/after/second-device-your-name-after.png). On the first home Save of a new name still works."
+  },
+  {
+   "problem": "W8e-left-26 (never cut): the desktop's crash recovery and Stop now / Stop after this task ended a session row the person's cloud runner or other computer was running (read Interrupted / Stopped by you).",
+   "u_ids": [
+    "W8e-left-26"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8f-own-devices, wave 8: a session another of your devices runs is never ended on this computer (W8e-left-26)' (cloud runner's Stop answered 200 and ended its row; the other computer's row had no device and recovery ended it); apps/ui/test/session.test.tsx 'Stop now on a session your cloud runner runs says where it runs and leaves it working'",
+   "how": "Compose passes its device (claimHolder.deviceId) to runner.start and the handover start, and to recovery; RuntimeApp.sessionDeviceId(); recovery.ts sessionOfThisDevice decides which rows this runtime may end as dead (recovery, POST /sessions/:id/stop and /pause); another device's running row answers 409 with runsElsewhereSentence and stays running. Fake: state.runsElsewhere. ADR 0123 'Not decided here' settled by amendment.",
+   "check_in_the_app": "Needs the cloud runner (phase F): with a session running on the cloud runner, restart the desktop: the project's Sessions list still shows it working ('<project> · the coder works on \"<task>\"'), not Interrupted; open it and press Stop now: the page says 'This session runs on your cloud runner, not on this computer, so it keeps running.' and still reads Working. With two desktops of one person on one store: 'This session runs on your other computer, not on this one, so it keeps running.'"
+  },
+  {
+   "problem": "W8e-left-28 (never cut): POST /sessions passed body.agentId to the start without checking whose agent it is.",
+   "u_ids": [
+    "W8e-left-28"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8f-own-devices, wave 8: POST /sessions starts only your own agent (W8e-left-28)' (Bob's agent's start accepted); apps/ui/test/own-devices-routes.test.ts (fake answered 202/404)",
+   "how": "The route reads the agent first and answers 403 forbidden NOT_YOUR_AGENT_START ('That agent is not one of yours, so no session starts for it.') for another person's or an unknown id, before wakeLimitWaits and the prelude. Fake: same guard ahead of its other start answers.",
+   "check_in_the_app": "API only: POST /sessions {agentId: 'no-such-agent', projectId} answers 403 with 'That agent is not one of yours, so no session starts for it.'; no session row appears."
+  },
+  {
+   "problem": "W8e-left-29 (never cut): take-over retry had no ownership check; the fake answered 403 for unknown projects (daemon 404) and TAKE_OVER_NOT_TAKEN for a take-over that succeeded and was never retried.",
+   "u_ids": [
+    "W8e-left-29"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8f-own-devices, wave 8: take-over retry refuses another person's project; an unknown project is 404 (W8e-left-29)' (Bob's project's retry answered 200); apps/ui/test/own-devices-routes.test.ts (fake 403 for unknown project; NOT_TAKEN)",
+   "how": "ownsProject check (403 'not your project', as take-out/close) before retryTakeOverDocs. Fake: 404 for unknown project on retry, merge, preview, close; reads took_over from state.projectSettings (written by repo.take_over's apply) as the daemon's tookOverOf.",
+   "check_in_the_app": "API only: POST /projects/<unknown>/take-over/retry, /pull-requests/3/merge, /preview, /close answer 404; on a project with a recorded take-over and no no-pull-request line, Try again answers 'There is nothing to try again: a docs pull request already names this project.'"
+  },
+  {
+   "problem": "W8e-left-30 (never cut, money): registerDesktopDevice fell back to a row named like this machine, so two homes of one person on one computer shared one device id and the device-scoped claim holder could not tell them apart.",
+   "u_ids": [
+    "W8e-left-30"
+   ],
+   "failing_test_before": "packages/runtime/test/device-per-install.test.ts 'two homes of one person on one computer get two device rows, and a claim one holds is refused to the other, also after a restart' (both homes had the same device id)",
+   "how": "findOrRegister reuses only the row its own identity file names, else registers its own; never a row matched by name.",
+   "check_in_the_app": "Two bench homes of one person on one computer (same host name) on one store: Settings > Devices lists two desktop rows; a task one claims is not taken by the other."
+  },
+  {
+   "problem": "W8e-left-32 (never cut): an install from before the record on its own non-default store (own Postgres) with no humanId/humanEmail was refused as another person's data.",
+   "u_ids": [
+    "W8e-left-32"
+   ],
+   "failing_test_before": "packages/runtime/test/compose-identity.test.ts 'w8f-own-devices, wave 8: an install from before the record on a store of its own binds its own human (W8e-left-32)' (identity_foreign refusal; humanMadeHere false for a config.json bind)",
+   "how": "Without an install record and off the default store, compose reads the owner of the install's own desktop device row on the store (IdentitySelectors.ranHereAs via presence.ts readDesktopDeviceKey); lookupInstallHuman's only binds that human (no record written). A fresh install pointed at the store is still refused in D-W8-1's words. The rememberBoundHuman path (config.json humanId) is covered and counts as made here.",
+   "check_in_the_app": "An install on its own Postgres (FORERUNNER_STATE_URL=postgres://...) that ran there before: delete install-human.json from its settings folder and start again: the app opens on the person's projects, not the refusal sentence."
+  },
+  {
+   "problem": "W8e-left-27: GET /health said 'sqlite' (config.json's) while FORERUNNER_STATE_URL opened another store.",
+   "u_ids": [
+    "W8e-left-27"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8f-own-devices, wave 8: GET /health names the store compose opened (W8e-left-27)' (answered 'sqlite'); own-devices-routes.test.ts",
+   "how": "RuntimeApp.stateUrl carries the URL compose opened; /health redacts it. Fake: state.stateUrl.",
+   "check_in_the_app": "Start with --env FORERUNNER_STATE_URL=<url>: Settings > Advanced > Daemon connection > State shows that store (a password as [REDACTED]). Bench: health.stateUrl was the FORERUNNER_STATE_URL file."
+  },
+  {
+   "problem": "W8e-left-31: the refused screen kept the green 'connected' badge, the project picker, Talk and Ctrl+K; the refused /health repeated the sentence in sandbox.reason.",
+   "u_ids": [
+    "W8e-left-31"
+   ],
+   "failing_test_before": "apps/ui/test/identity-refused.test.tsx 'the header says not connected to your data; no picker, navigation, Talk, palette or settings'; apps/ui/test/real-daemon.test.ts 'w8f-own-devices, wave 8: the refused /health says its sentence once (W8e-left-31)'",
+   "how": "Shell.tsx: with health.refused the badge reads 'not connected to your data' (tone bad); no menu toggle, picker, nav, Talk, palette button, Settings link, palette or go-to keys, stopped or no-key bar; brand is plain text. refused.ts sandbox.reason 'Not checked.'.",
+   "check_in_the_app": "Bench walked (before: /tmp/frbench/fix-w8f-own-devices-shots/before/refused-screen-before.png; after: /tmp/frbench/fix-w8f-own-devices-shots/after/refused-screen-after.png): second home with --env FORERUNNER_STATE_URL at the first home's store: the header shows only 'Forerunner' and the red 'not connected to your data', the sentence below; Ctrl+K opens nothing."
+  },
+  {
+   "problem": "W8e-left-33: a lapsed claim could block Start (only a session's start released it); an in_review claim whose computer never returned stayed in review.",
+   "u_ids": [
+    "W8e-left-33"
+   ],
+   "failing_test_before": "packages/runtime/test/lapsed-claims-start.test.ts 'the start check releases a lapsed claim and a lapsed review claim before it counts, also after a restart' (the dialog counted 0)",
+   "how": "recovery.ts lapseClaims (expireClaims, then each lapsed in_review claim of the person's agents back to ready through reviewBackToReady, which keeps a task a card waits on); StartGate.lapseClaims read at the refusals' entry and in GET /projects/:id/start-check before the count. No refusal, sentence or figure changed.",
+   "check_in_the_app": "With a task claimed by the person's other device that went away for more than 30 minutes, open Start: the task is counted ready and Start runs it."
+  },
+  {
+   "problem": "W8e-left-34: the 'Interrupted' end and ended_at carried the restart's time, not the last moment the session worked.",
+   "u_ids": [
+    "W8e-left-34"
+   ],
+   "failing_test_before": "packages/runtime/test/interrupted-end-time.test.ts 'ended_at and the session.ended line read the last moment it worked, not the restart's' (ended_at was Monday's restart)",
+   "how": "endDeadSession stamps an interrupted end at last_worked_at and the session.ended event carries endedAt, which eventView shows as the line's at; crashContinueOf measures 'a later session began' from the restart's Update. A person's Stop of a dead session still ends at the press.",
+   "check_in_the_app": "Quit Forerunner hard while a session works (Task Manager), start it next day: the Session page's last line and the Sessions row end time show when it last worked, not the restart; the Inbox's interrupted Update still offers Continue until a later session starts."
+  }
+ ],
+ "not_done": [
+  {
+   "problem": "W8e-left-34's session.ended event row itself (event.created_at) is still stamped at the restart; only its payload.endedAt and the event view's `at` carry the last-worked time.",
+   "why": "EventRepo.append (packages/state/src/repos/event.ts) takes no created_at, and packages/state is w8f-own-devices-tail's only in W8f (shared rule W8f-13). The person-facing time (eventView.at, ended_at) is fixed; a raw read of event.created_at is not."
+  },
+  {
+   "problem": "W8e-left-25 guard limit: a second device bound permanently through its own config.json (humanEmail or humanId) counts as having made the human (humanMadeHere true), so it can rename; only a start pointed at the store by the caller or FORERUNNER_HUMAN is refused.",
+   "why": "A pre-record install on its own Postgres is bound the same way (rememberBoundHuman wrote config.json humanId), and refusing it would be a false refusal of the person's own name (W8e-left-32's sibling). Nothing on the store tells which install made the human. Built default; the session lead can tighten it (identity.ts humanMadeHere) if the owner wants config.json-bound devices refused too."
+  },
+  {
+   "problem": "W8e-left-32 without any evidence: a pre-record install on its own non-default store that has neither config.json humanId/humanEmail nor a desktop device row of its own there is still refused in D-W8-1's words.",
+   "why": "Such an install cannot be told from a fresh install pointed at another person's store; D-W8-1's decided sentence stands for that case. The two real upgrade paths (config.json humanId from rememberBoundHuman, and the install's own device row) bind; both have cases."
+  }
+ ],
+ "validation": [
+  {
+   "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check",
+   "result": "Green (exit 0): lint, path lint, typecheck, 587 files 6582 passed 7 skipped, docs check, links, secret scan clean. After the last fix (views.ts crashContinueOf) lint, typecheck and docs:check re-run green."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "Green: 5 files passed, 7 skipped; 30 passed, 85 skipped (Postgres cases skip without FORERUNNER_TEST_PG, expected)."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "1 failed, 26 passed, 1 skipped: tests/e2e/scenarios/10-two-people.scenario.test.ts 'w8f-start-money, wave 8: scenario 10 ... (W8e-left-10)' expected 'Use your API key until 01:09?' got 'Use your API key until Tue 1 Dec, 01:09?'. Wall-clock failure in w8f-start-money's test (a763398): it sets the reset to Date.now()+2h and formats it with a time-only Zurich formatter, while the app adds the day when the reset is on another day; run at 22:08 UTC (23:08 Zurich) the reset crosses midnight. Not touched by this area; the base fails the same at this hour."
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+   "result": "1761 passed, 3 failed. (1) real-daemon 'L4-money-207' failed from this area's W8e-left-34 change and is fixed in c5bb2e1 (re-run of the crash/Continue/recover cases: 15 passed). (2)+(3) two-installs-feed-tail.test.ts w8f-feed-nc cases (W8e-left-1, 'memory, the option's own case' and 'api mode') expect 'until 01:13' and got 'until Tue 1 Dec, 01:13': the same wall-clock cause as the e2e failure (Date.now()+2h formatted time-only, run after 22:00 Zurich); not touched by this area."
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+   "result": "40 passed."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+   "result": "PASS: 108 cases (75 hostile, 33 controls), 0 failed."
+  },
+  {
+   "command": "env -u FORERUNNER_ANTHROPIC_API_KEY -u ANTHROPIC_API_KEY -u FORERUNNER_TEST_GITHUB_TOKEN pnpm --filter @forerunner/live test (stand-in mode)",
+   "result": "Green: 11 files passed, 4 skipped; 63 passed, 17 skipped."
+  },
+  {
+   "command": "bench fix-w8f-own-devices-ada then fix-w8f-own-devices (--provider bench, ports 49462/3062, one at a time; second with --env FORERUNNER_STATE_URL at the first's store, then also FORERUNNER_HUMAN=<Ada's id>)",
+   "result": "Refused screen: header 'Forerunner' + 'not connected to your data', sentence once, Ctrl+K opens nothing, /health sandbox.reason 'Not checked.', stateUrl names the first home's store. Second device bound by id: Settings Your name Save refused with the W8e-left-25 sentence, /me still Ada. Both benches stopped with --clean."
+  },
+  {
+   "command": "git grep -n '^<<<<<<< '",
+   "result": "Nothing found; worktree clean; fix/w8f-own-devices at c5bb2e1."
+  }
+ ],
+ "tests_changed_for_design": [
+  {
+   "test": "packages/runtime/test/remote-presence.test.ts 'finds the row by name when the identity file is missing or stale, else registers a fresh one' -> 'never adopts a row by its name when the identity file is missing or stale: it registers its own'",
+   "why": "W8e-left-30 (never cut): a device row is the install's own and is never matched by name across installs; the old case asserted the name fallback this item removes."
+  }
+ ],
+ "screenshots": {
+  "before": [
+   "/tmp/frbench/fix-w8f-own-devices-shots/before/refused-screen-before.png"
+  ],
+  "after": [
+   "/tmp/frbench/fix-w8f-own-devices-shots/after/refused-screen-after.png",
+   "/tmp/frbench/fix-w8f-own-devices-shots/after/second-device-your-name-after.png",
+   "/tmp/frbench/fix-w8f-own-devices-shots/after/ada-own-settings.png"
+  ]
+ },
+ "new_problems": [
+  "Wall-clock flakes from earlier W8f areas, red whenever the test runs after 22:00 Zurich (21:00 UTC in winter): tests/e2e/scenarios/10-two-people.scenario.test.ts:690 (w8f-start-money, a763398) and apps/ui/test/two-installs-feed-tail.test.ts:1200 and :1331 (w8f-feed-nc) build the expected 'until HH:MM' from Date.now()+2h with a time-only Zurich formatter, while the app prints 'Tue 1 Dec, 01:13' when the reset is on another day. CI on GitHub will fail at night. Fix: pick a reset that stays on today's date, or build the expected text with the app's own day-aware formatter, or use a simulated clock.",
+  "jobs/calibration.ts inserts its session row with no device id (runner pc), so with W8e-left-26's rule another desktop of the same person on one store would still end its live calibration row as interrupted (sibling, not this area's file). Passing the runtime's device there closes it.",
+  "The refused screen's app still asks /setup, /me, /agents and /projects on load (each answers 409 with the sentence; seen in the bench's problems.jsonl). Nothing shows, but the requests could be skipped when /health says refused."
+ ],
+ "notes_for_other_areas": [
+  "New sentences (exact): settings route RECORD words: 'The planning call's budget is not changed here; the monthly cap in Settings bounds what planning spends.' / 'Who a project belongs to is set when it is made or joined, never written here.' / 'How a project was linked, taken over or joined is recorded when you do it, never written here.' (settings-route.ts RECORD_KEYS); NAME_MADE_ELSEWHERE_SENTENCE (identity.ts) 'This computer uses Forerunner data made on your other computer, so your name is changed there.'; runsElsewhereSentence (session/recovery.ts) 'This session runs on your cloud runner, not on this computer, so it keeps running.' and 'This session runs on your other computer, not on this one, so it keeps running.'; NOT_YOUR_AGENT_START (api-types.ts) 'That agent is not one of yours, so no session starts for it.'; the refused header badge 'not connected to your data' (old: 'connected'); refused /health sandbox.reason 'Not checked.' (old: the refusal sentence). No earlier sentence was reworded.",
+  "New APIs: RuntimeApp.humanMadeHere (boolean), RuntimeApp.stateUrl (the store compose opened, unredacted), RuntimeApp.sessionDeviceId(); session/recovery.ts sessionOfThisDevice(row, deviceId), runsElsewhereSentence(row), lapseClaims({store, clock, agentIds}), LAPSED_REVIEW_REASON; StartGate.lapseClaims() and StartGateDeps.lapseClaims; IdentitySelectors.ranHereAs; remote/presence.ts readDesktopDeviceKey(dirs); SetupRoutesDeps.humanMadeHere; session.ended payload endedAt (interrupted ends), shown as EventView.at. InstallIdentity keeps its shape (madeHere is NOT on it).",
+  "Fake daemon (apps/ui/test/fake-daemon.ts) state added: humanMadeElsewhere, runsElsewhere (sessionId -> 'cloud'|'pc'), projectSettings (took_over written by repo.take_over's apply), stateUrl. POST /sessions' agent check is first in its branch (before start-money's refusals); merge/preview/close/take-over retry answer 404 for an unknown project. New fake-mirror test file apps/ui/test/own-devices-routes.test.ts.",
+  "Small changes in other areas' regions: GET /projects/:id/start-check (w8f-start-money's) gains one line `await rt.startGate.lapseClaims()` before rt.startCheck; compose's createStartGate deps gain lapseClaims; daemon/views.ts eventView's `at` reads session.ended's payload.endedAt and crashContinueOf measures 'a later session began' from the restart's Update (m.created_at) instead of the interrupted row's ended_at.",
+  "For w8f-own-devices-tail (W8e-left-35, the setup routes' event): POST /setup/profile now returns 403 before any write when humanMadeHere is false; put the event after that guard so a refused rename announces nothing.",
+  "For w8f-journey (owner of tests/e2e): scenario 10's W8e-left-10 describe (line ~690) is wall-clock dependent (see new_problems); keep it green by making its reset same-day or day-aware.",
+  "Session rows started through compose now carry device_id (the desktop's registered row or the cloud runner's claimDeviceId); recovery and the stop/pause routes end as dead only this device's rows; a row with device_id null is treated as a desktop's from before (ended as before).",
+  "Suggested CHANGELOG lines for the session lead: 'The raw project settings route refuses the planning call's budget, who a project belongs to and its take-over and join records.' 'Your other computer cannot change your name unseen; Settings there says your name is changed on the computer that made your data.' 'A session your cloud runner or other computer runs is no longer marked Interrupted when this computer starts again, and Stop here says where it runs.' 'Only your own agent can be started through the app's API.' 'Two Forerunners on one computer each have their own device.' 'A Forerunner on its own database from before this version finds your data again.' '/health and Settings name the store Forerunner really uses.' 'The screen for another person's data offers nothing but its sentence.' 'A task another device left behind counts as ready in Start once its claim lapses.' 'An interrupted session ends when it last worked.'",
+  "ADR: only dated amendments to ADR 0123 (no new ADR number used; 0125 is still free for W8f/W8g). No migration added (0012 still free)."
+ ]
+}

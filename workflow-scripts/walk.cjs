@@ -1,95 +1,42 @@
-// fixup-w8f-start-money bench re-walk: the stopped bar's month's cap sentence before
-// "Continue where it stopped" (B1), stand-in model only.
-const path = require("node:path");
-const R = require(path.join(process.argv[2], "scripts/bench/recorder.cjs"));
-const NAME = "fixup-w8f-start-money";
-const PAUSE =
-  "This month's cap has CHF 1.60 left: the work pauses there until you raise the cap or the month ends.";
-
+const R = require("/home/user/Forerunner/.claude/worktrees/wf_639b5613-dc5-7/scripts/bench/recorder.cjs");
+const fs = require("fs");
+const [, , bench, label, mode] = process.argv;
 (async () => {
-  const out = { checks: [] };
-  const check = (name, ok, detail) => {
-    out.checks.push({ name, ok, detail });
-    console.log(`${ok ? "PASS" : "FAIL"} ${name}${detail ? `: ${detail}` : ""}`);
-  };
-  const agents = await R.api(NAME, "GET", "/agents");
-  const agentId = agents[0].id;
-  const project = await R.api(NAME, "POST", "/projects", {
-    name: "Garden club",
-    goal: "A small page for the garden club",
-  });
-  for (const title of ["Write the about page in about.md", "Write the FAQ in faq.md"])
-    await R.api(NAME, "POST", `/projects/${project.id}/tasks`, {
-      title,
-      outcome: `${title.split(" in ")[1]} exists`,
-      riskTier: 0,
-      status: "ready",
+  const b = JSON.parse(fs.readFileSync(`/tmp/frbench/${bench}/bench.json`, "utf8"));
+  const h = { Authorization: `Bearer ${b.token}`, "Content-Type": "application/json" };
+  const out = {};
+  out.health = await (await fetch(`${b.daemonUrl}/health`)).json();
+  if (mode === "setname") {
+    const r = await fetch(`${b.daemonUrl}/setup/profile`, {
+      method: "POST",
+      headers: h,
+      body: JSON.stringify({ name: "Ada" }),
     });
-  // The month's cap as Settings sets it: CHF 1.60.
-  const set = await R.api(NAME, "POST", "/commands/execute", {
-    commands: [{ name: "budget.set", params: { scope: "month", amountChf: 1.6 } }],
-    source: "ui",
-  });
-  if (set.status === "pending")
-    await R.api(NAME, "POST", `/commands/${set.pendingId}/confirm`, { answer: "device" });
-  const before = await R.api(NAME, "GET", "/kill");
-  check("GET /kill while sessions run says nothing", before.monthPause === null, JSON.stringify(before));
-  // A start that names no budget: not refused; its answer says the pause.
-  const started = await R.api(NAME, "POST", "/sessions", {
-    agentId,
-    projectId: project.id,
-    trigger: "manual",
-  });
-  check("POST /sessions without a budget answers the pause", started.monthPause === PAUSE, started.monthPause);
-  await R.api(NAME, "POST", "/kill", { scope: "all", reason: "stop all from the UI" });
-  const stopped = await R.api(NAME, "GET", "/kill");
-  check(
-    "GET /kill after Stop all names the project and the pause",
-    stopped.killActive && stopped.stoppedProjects.includes(project.id) && stopped.monthPause === PAUSE,
-    JSON.stringify(stopped),
-  );
-  const { browser, page } = await R.openApp(NAME);
-  await page.goto(`${R.bench ? "" : ""}${page.url().split("#")[0]}`);
-  const bar = page.getByTestId("kill-banner");
-  await bar.waitFor({ timeout: 20_000 });
-  const said = page.getByTestId("kill-month-pause");
-  await said.waitFor({ timeout: 20_000 });
-  const text = await said.textContent();
-  check("the stopped bar says the cap before the press", text === PAUSE, text);
-  const sessionsBefore = (await R.api(NAME, "GET", `/sessions?projectId=${project.id}`)).length;
-  await R.step(page, "fx-01-stopped-bar-says-the-cap");
-  await page.getByTestId("kill-continue").click();
-  await page.getByTestId("kill-banner").waitFor({ state: "detached", timeout: 20_000 });
-  await R.until(
-    async () => (await R.api(NAME, "GET", `/sessions?projectId=${project.id}`)).length > sessionsBefore,
-    30_000,
-    1000,
-    "Continue's session",
-  );
-  check("Continue still starts a session (not refused)", true, "");
-  await R.step(page, "fx-02-after-continue", { waitMs: 1500 });
-  // Stop all again and raise the cap: the bar no longer says it.
-  await R.api(NAME, "POST", "/kill", { scope: "all", reason: "stop all from the UI" });
-  const raise = await R.api(NAME, "POST", "/commands/execute", {
-    commands: [{ name: "budget.set", params: { scope: "month", amountChf: 80 } }],
-    source: "ui",
-  });
-  if (raise.status === "pending")
-    await R.api(NAME, "POST", `/commands/${raise.pendingId}/confirm`, { answer: "device" });
-  await page.reload();
-  await page.getByTestId("kill-banner").waitFor({ timeout: 20_000 });
-  await page.waitForTimeout(2000);
-  const after = await page.getByTestId("kill-month-pause").count();
-  check("with the cap raised the bar says nothing of it", after === 0, String(after));
-  await R.step(page, "fx-03-stopped-bar-cap-raised");
-  await R.api(NAME, "POST", "/kill/resume", {});
-  require("node:fs").writeFileSync(
-    path.join("/tmp/frbench", NAME, "steps", "fixup-walk.json"),
-    JSON.stringify(out, null, 2),
-  );
+    out.profile = { status: r.status, body: (await r.text()).slice(0, 300) };
+  }
+  const { browser, page } = await R.openApp(bench, { freshProfile: true });
+  await page.waitForTimeout(4000);
+  out.first = (await R.step(page, `${label}-first`)).slice(0, 800);
+  if (mode === "refused") {
+    // Ctrl+K and the navigation: nothing opens, nothing to click.
+    await page.keyboard.press("Control+k");
+    await page.waitForTimeout(800);
+    out.afterCtrlK = (await R.step(page, `${label}-after-ctrl-k`)).slice(0, 800);
+    out.paletteOpen = await page.locator('[data-testid="command-palette"]').count();
+    out.header = await page.locator('[data-testid="header"]').innerText();
+  } else {
+    try {
+      await R.skipSetup(page);
+    } catch (e) {
+      out.skipErr = String(e).slice(0, 200);
+    }
+    await page.goto(`${b.uiUrl}/settings`).catch(() => {});
+    await page.waitForTimeout(3000);
+    out.settings = (await R.step(page, `${label}-settings`)).slice(0, 1500);
+  }
   await browser.close();
-  process.exit(out.checks.every((c) => c.ok) ? 0 : 1);
+  console.log(JSON.stringify(out, null, 1));
 })().catch((e) => {
   console.error(e);
-  process.exit(2);
+  process.exit(1);
 });
