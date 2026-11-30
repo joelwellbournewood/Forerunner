@@ -10866,3 +10866,12 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   same record (`agentNameRecords`). Tests: `apps/ui/test/real-daemon.test.ts` "w8-carried-tail,
   wave 8: your agent keeps the name you gave it" (a deliberate "Alice" and "Agent" across
   Settings' Save and a restart; a legacy "Alice" that becomes "Ada's agent" at the start).
+- **No HTTP line on a screen** (W8d-left-27, design section 5 rule 8): `loop/repo-create.ts`
+  `createRefusedSentence(preview, error)`: a 404 or 403 from an organization's repository route
+  reads "Your GitHub account cannot create repositories in the organization club. Ask an owner of
+  club to let members create repositories, or to create club/club-board and give you write
+  access."; any other failure "GitHub did not create alice/board. If your token may not create
+  repositories, it needs a fine-grained token with Administration: write, or a classic token
+  with the repo scope; then try again." (before: 'GitHub did not create team/team-board: POST
+  /orgs/team/repos -> 404: Not Found. ...'). GitHub's own words go to the log only. Tests:
+  `test/repo-create.test.ts` "w8-carried-tail (W8d-left-27)".

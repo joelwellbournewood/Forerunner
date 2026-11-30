@@ -10,7 +10,11 @@ import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { createDaemonApp } from "../src/daemon/server.ts";
 import { SessionBudget } from "../src/enforcement/budget.ts";
 import { projectWorkspaceDir } from "../src/loop/docs.ts";
-import { REPO_PROPOSAL_OPTIONS, repoNameFor } from "../src/loop/repo-create.ts";
+import {
+  createRefusedSentence,
+  REPO_PROPOSAL_OPTIONS,
+  repoNameFor,
+} from "../src/loop/repo-create.ts";
 import { SECRET_NAMES } from "../src/setup/wizard.ts";
 import { ScriptedProvider } from "./helpers.ts";
 
@@ -750,6 +754,63 @@ describe("a repository for a project without one (U-037)", () => {
     },
     REPO_WORK_MS,
   );
+
+  it(
+    "w8-carried-tail (W8d-left-27): an organization the account may not create repositories in: the answer says so in words and what to ask its owner for, never GitHub's method, path or status line; nothing is linked",
+    async () => {
+      host.createOrg({ login: "club", members: [] });
+      const { id } = await projectWithCodeWork("Club Board");
+      const pending = await json(
+        await req("/commands/execute", {
+          method: "POST",
+          body: JSON.stringify({
+            commands: [
+              { name: "repo.create", params: { project: id, private: true, owner: "club" } },
+            ],
+            source: "ui",
+            projectId: id,
+            wordsUsed: "Create a repository (project page)",
+          }),
+        }),
+      );
+      expect(pending.status).toBe("pending");
+      const answered = await json(
+        await req(`/commands/${String(pending.pendingId)}/confirm`, {
+          method: "POST",
+          body: JSON.stringify({ answer: "tap" }),
+        }),
+      );
+      const said = JSON.stringify(answered);
+      expect(said).toContain(
+        "Your GitHub account cannot create repositories in the organization club. Ask an owner of club to let members create repositories, or to create club/club-board and give you write access.",
+      );
+      expect(said).not.toMatch(/POST|\/orgs\/|-> 40\d|Not Found/);
+      expect(await hostHas("club/club-board")).toBe(false);
+      expect((await rt.store.project.mustGet(id)).repos).toEqual([]);
+    },
+    REPO_WORK_MS,
+  );
+
+  it("any other failure is one plain sentence with no method, path or status (W8d-left-27)", () => {
+    const e = Object.assign(new Error("POST /user/repos -> 422: name already exists"), {
+      details: { status: 422, path: "/user/repos" },
+    });
+    expect(
+      createRefusedSentence({ fullName: "alice/board", owner: "alice", accountKind: "user" }, e),
+    ).toBe(
+      "GitHub did not create alice/board. If your token may not create repositories, it needs a fine-grained token with Administration: write, or a classic token with the repo scope; then try again.",
+    );
+    expect(
+      createRefusedSentence(
+        { fullName: "club/board", owner: "club", accountKind: "organization" },
+        {
+          details: { status: 404 },
+        },
+      ),
+    ).toBe(
+      "Your GitHub account cannot create repositories in the organization club. Ask an owner of club to let members create repositories, or to create club/board and give you write access.",
+    );
+  });
 
   it("names a repository after its project", () => {
     expect(repoNameFor("Garden Planner", "0abc")).toBe("garden-planner");
