@@ -294,6 +294,13 @@ a small server of yours that both can reach over the internet. It is not part of
 "Pair a phone" stays greyed out until it is set up. Settings → Devices shows the steps that are
 still missing. Pairing that works without the service is not available yet.
 
+The service is shared between your own devices (your PCs, your phone and the cloud runner), never
+between two people. Someone you work with runs their own Forerunner with their own key and data,
+and the two of you meet on GitHub (the user guide's "Working with someone on one repository").
+A Forerunner pointed at another person's data does not start and says 'This computer points at
+another person's Forerunner data. Use your own Forerunner, link the repository and choose Work
+together.'
+
 1. **Run the state service** on a server you control: a small cloud server or a computer at
    home that is reachable over HTTPS, with a Postgres database. The maintainers' notes
    (`docs/maintainers/state-service.md`, "Deploy") show it for Fly.io and for a server with
@@ -342,8 +349,9 @@ With voice installed, keep `FORERUNNER_HOME` short (under about 75 characters on
 engine cannot read its data from a longer path, and `fr voice install` refuses it with the reason.
 
 Your code and project documents live in git on the host you connected (GitHub), not in
-Forerunner's folders; the shared state used by two people's agents lives in the state service
-you point both installs at.
+Forerunner's folders; the state your own devices share (your PCs, your phone, the cloud runner)
+lives in the state service you point them at. Another person's Forerunner keeps its own data on
+its own computer.
 
 **If the data folder is lost** (deleted, or a new PC with only the settings folder copied),
 Forerunner starts with your settings and keys and creates your agent again; projects, memory
