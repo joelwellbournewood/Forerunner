@@ -11252,3 +11252,17 @@ and composes again.
   dead session still ends at the press. Test: interrupted-end-time.test.ts (composed twice).
   `crashContinueOf` (daemon/views.ts) now measures "a later session began" from the restart's
   Update, since the interrupted row's `ended_at` is earlier than the restart.
+
+## Your own devices' smaller corners (w8f-own-devices-tail, 2026-11-30)
+
+- `setup/routes.ts` `POST /setup/profile` (W8e-left-35, W8a-left-14): after the human row's
+  patch (a new name or time zone), the route calls `SetupRoutesDeps.onProfileSaved`; server.ts
+  hands it `rt.events.emit("agent", { id, name })` for the principal, which `/events` streams as
+  `agent.changed`, the frame on which every open window reads `/me` and `/agents` again
+  (`refreshIdentity`). The call is after the write, so a window that reads at once sees the new
+  name and zone; a refused save (403 for a name this install did not make, 400 for an unknown
+  zone) and a save with no name or zone (the agent's name alone, which `renamePrincipal`
+  announces itself) call nothing. Before, only the window that saved re-read `/me`; another
+  window kept the old name and the old zone's clocks until a reload. Test: real-daemon.test.ts
+  "w8f-own-devices-tail, wave 8" (two windows on one daemon; window B on `/events` with the
+  app's own parser and handler).

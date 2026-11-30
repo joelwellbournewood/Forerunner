@@ -2320,3 +2320,9 @@ With "Start a session by itself" on, changing what a ready task waits for starts
 (2026-11-30): its line says "It runs at your next Start or in a session that new work you make
 ready starts." Only work you make ready starts a session by itself; removing the last unfinished
 task it waited for is such work.
+
+### Your own devices' smaller corners (2026-11-30)
+
+- A new name or time zone you save in the setup assistant or in Settings shows in every
+  Forerunner window you have open, without a reload; the times on each screen move to the new
+  zone.

@@ -104,7 +104,8 @@ import {
   isRouteMissing,
 } from "../src/api/client.ts";
 import { followSandboxPull } from "../src/api/sandbox.ts";
-import { readSseStream } from "../src/api/sse.ts";
+import { parseDaemonEvent, readSseStream } from "../src/api/sse.ts";
+import { memoryStorage } from "../src/lib/storage.ts";
 import { chfToMicro, formatChf, formatMoney } from "../src/lib/money.ts";
 import { currentFromLog, taskStepsFromLog } from "../src/lib/session-steps.ts";
 import {
@@ -122,6 +123,9 @@ import {
 import { goalFromBrief } from "../src/pages/NewProjectDialog.tsx";
 import { planningFailedLine } from "../src/pages/project/IntakeBanner.tsx";
 import { latestRunByTask, taskCapWords } from "../src/pages/project/TasksTab.tsx";
+import { refreshIdentity } from "../src/store/context.tsx";
+import { createStore } from "../src/store/store.ts";
+import { setPersonZone } from "../src/lib/time.ts";
 
 /**
  * The UI's own client against the real daemon (U-008 in docs/status/UPDATE-LOG.md). The screen
@@ -35590,4 +35594,107 @@ describe("w8f-own-devices, wave 8: the refused /health says its sentence once (W
     expect(JSON.stringify(health).split(sentence)).toHaveLength(2);
     expect(health.stateUrl).toBe("postgres://[REDACTED]@db.example:5432/forerunner");
   });
+});
+
+// w8f-own-devices-tail, wave 8 (W8e-left-35, W8a-left-14): a name or time zone saved in the setup
+// assistant reached only the window that saved it: POST /setup/profile published nothing on
+// /events, so another open window (a second app window, the phone's browser) kept the old name
+// and the old zone's clocks until a reload. The route now announces the save with the frame on
+// which every window reads /me again (agent.changed, the same frame a rename sends).
+describe("w8f-own-devices-tail, wave 8: a name or zone saved in setup reaches every open window (W8e-left-35)", () => {
+  const homes: string[] = [];
+  afterAll(() => {
+    setPersonZone(null);
+    return removeHomes(homes);
+  });
+
+  it("window A saves a new name and zone through POST /setup/profile; window B, live on /events, reads /me again and shows both without a reload", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8f-profile-event-"));
+    homes.push(home);
+    const clock = new SystemClock();
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: new ScriptedProvider([{ text: "ok" }], clock),
+      registryDir: REGISTRY,
+      identity: { humanName: "Ada", agentName: "Alice", timezone: "Europe/Zurich" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    const events = new AbortController();
+    try {
+      const { app, token } = createDaemonApp(rt);
+      const config = {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env" as const,
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      };
+      const windowOf = () => {
+        const client = createClient(config, (input, init) =>
+          Promise.resolve(app.request(input, init)),
+        );
+        return { client, store: createStore(config, memoryStorage()) };
+      };
+      const a = windowOf();
+      const b = windowOf();
+      await refreshIdentity(b.client, b.store);
+      expect(b.store.getState().me).toMatchObject({ name: "Ada", timezone: "Europe/Zurich" });
+      // Window B listens as the app does: each frame parsed by the app's own parser, and on
+      // agent.changed the app's own handler (refreshIdentity) reads /me and /agents again.
+      const heard: string[] = [];
+      const res = await b.client.raw({
+        method: "GET",
+        path: "/events",
+        accept: "text/event-stream",
+        signal: events.signal,
+      });
+      void (async () => {
+        try {
+          for await (const f of readSseStream(res)) {
+            const ev = parseDaemonEvent(f.event, f.data);
+            if (!ev) continue;
+            heard.push(ev.event);
+            if (ev.event === "agent.changed") await refreshIdentity(b.client, b.store);
+          }
+        } catch {
+          // closed at the end of the test
+        }
+      })();
+      // Window A: the setup assistant's Continue (name and zone; the agent's name unchanged).
+      const saved = await a.client.setupProfile({
+        name: "Ada Lovelace",
+        timezone: "America/New_York",
+        agentName: "Alice",
+      });
+      expect(saved.agentName).toBe("Alice");
+      await eventually(
+        async () => b.store.getState().me?.timezone === "America/New_York",
+        "window B to read the new zone from /me",
+        async () => `heard ${JSON.stringify(heard)}; B has ${JSON.stringify(b.store.getState().me)}`,
+        10_000,
+      );
+      expect(b.store.getState().me).toMatchObject({
+        name: "Ada Lovelace",
+        timezone: "America/New_York",
+      });
+      // A refused or empty save announces nothing: an unknown zone is 400 and writes nothing.
+      const before = heard.filter((e) => e === "agent.changed").length;
+      await expect(a.client.setupProfile({ timezone: "Mars/Olympus" })).rejects.toMatchObject({
+        status: 400,
+      });
+      await new Promise((r) => setTimeout(r, 50));
+      expect(heard.filter((e) => e === "agent.changed")).toHaveLength(before);
+    } finally {
+      events.abort();
+      await rt.close();
+    }
+  }, 60_000);
 });

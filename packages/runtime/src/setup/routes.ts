@@ -79,6 +79,13 @@ export interface SetupRoutesDeps {
    */
   humanMadeHere?: boolean;
   /**
+   * w8f-own-devices-tail (W8e-left-35): the profile step saved the person's name or time zone:
+   * every open window reads `/me` again (the daemon sends `/events`' `agent.changed`, the frame a
+   * rename sends). Called once, after the write, so a window that reads at once sees the new
+   * name and zone; a refused or empty save calls nothing.
+   */
+  onProfileSaved?: () => void | Promise<void>;
+  /**
    * w8-shared-repo (W8-repo-2, D-W8-41): the person's principal agent, whose name the profile step
    * shows and sets (`rename` checks it as Settings' rename does and throws 'validation').
    */
@@ -295,7 +302,18 @@ export function createSetupRoutes(deps: SetupRoutesDeps): Hono {
       ...(name !== undefined ? { name } : {}),
       ...(timezone !== undefined ? { timezone } : {}),
     };
-    if (Object.keys(patch).length) await deps.store.human.patch(deps.humanId, patch);
+    if (Object.keys(patch).length) {
+      await deps.store.human.patch(deps.humanId, patch);
+      // w8f-own-devices-tail (W8e-left-35): before, only the window that saved read /me again;
+      // another open window kept the old name and the old zone's clocks until a reload.
+      await Promise.resolve()
+        .then(() => deps.onProfileSaved?.())
+        .catch((e: unknown) =>
+          logger.warn("profile saved, but the open windows were not told", {
+            error: errorMessage(e),
+          }),
+        );
+    }
     return c.json(await status());
   });
 

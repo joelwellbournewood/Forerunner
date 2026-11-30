@@ -886,6 +886,12 @@ export function createDaemonApp(
       humanId: rt.human.id,
       // w8f-own-devices (W8e-left-25): the person's other device renames nobody in setup.
       humanMadeHere: rt.humanMadeHere,
+      // w8f-own-devices-tail (W8e-left-35): a saved name or zone reaches every open window: they
+      // read /me again on agent.changed, as after a rename.
+      onProfileSaved: async () => {
+        const row = await rt.store.agent.get(rt.agent.id);
+        rt.events.emit("agent", { id: rt.agent.id, name: row?.name ?? rt.agent.name });
+      },
       appVersion: rt.appVersion,
       restarter: rt.restarter,
       ...(rt.fetchImpl ? { fetchImpl: rt.fetchImpl } : {}),

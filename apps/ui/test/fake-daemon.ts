@@ -9382,6 +9382,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     // As the daemon: the human row too, so `/me` names the person so (Settings → Your name).
     if (body.name) me.name = body.name;
     if (body.timezone) me.timezone = body.timezone;
+    // w8f-own-devices-tail (W8e-left-35), as the daemon: a saved name or zone reaches every open
+    // window, which reads /me again on agent.changed (after the write, so the read is fresh).
+    if ((body.name || body.timezone) && agent)
+      emit("agent.changed", { id: agent.id, name: agent.name });
     return c.json(setupView());
   });
   app.post("/setup/anthropic", async (c) => {

@@ -128,15 +128,38 @@ describe("w8-two-homes, wave 8: state read from /me before it answers", () => {
     );
     await waitFor(() => expect(harness.daemon.state.listeners.size).toBeGreaterThan(0));
     // The person moves to New York in the setup assistant (its route, from another window);
-    // a change there makes this window read /me again (agent.changed).
+    // the save alone makes this window read /me again (agent.changed). w8f-own-devices-tail
+    // (W8e-left-35): before, only a rename sent the frame, so this case renamed the agent too
+    // and the save by itself reached no other window.
     await harness.client.setupProfile({ name: "Alice", timezone: "America/New_York" });
-    await harness.client.renameAgent("agent_alice", "Sam");
     await waitFor(() => expect(harness.store.getState().me?.timezone).toBe("America/New_York"));
     await waitFor(() =>
       expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
         "Atlas · session at 15:00",
       ),
     );
+  });
+
+  // w8f-own-devices-tail (W8e-left-36, W8a-left-15): a screen drawn before /me answers shows its
+  // times in this computer's zone (UTC here); once /me arrives with the person's zone (Zurich),
+  // the same screen shows the person's time without a reload. No case held /me for a screen
+  // with a time on it (only the model watch's buttons).
+  it("a session page drawn before /me answers shows the person's zone once /me arrives", async () => {
+    const harness = heldMeHarness();
+    renderApp("/sessions/sess_1", harness, liveEvents(harness));
+    // Before /me: the projects are not read yet either, so the heading has no project's name.
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Session at 19:00"),
+    );
+    expect(harness.store.getState().me).toBeNull();
+    harness.releaseMe();
+    await waitFor(() => expect(harness.store.getState().me?.timezone).toBe("Europe/Zurich"));
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+        "Atlas · session at 21:00",
+      ),
+    );
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Atlas · session at 21:00");
   });
 
   // L4i-left-62: the setup assistant (Settings -> Open the setup assistant) saved the zone and
