@@ -291,3 +291,4 @@
 20:28 Helper plan done (wf_099a7c98-d7b: design, check 14 findings, revise all accepted): /tmp/frbench/helpers-area-plan.json; 2 areas helpers-core (12, 9 never cut) + helpers-visible (10) in SK after skills-agents; skills_plan_changes recorded; owner questions HQ-1 (spend limits, default a: 1/4 of remaining, 4 per run), HQ-2 (ship with helpers on/off by measurement, default a). Shown to owner.
 20:29 W8f check-in 8: review w8f-start-money fix-needed (2 blocking: UI's own start path lacks cap-pause sentence (-8); -9 missed-start words stored, not computed when shown). fixup running (dc5-6), 1 commit cdf1c7f.
 21:11 W8f check-in 9: fixup w8f-start-money done 4cb058c (2 blocking + 1 sibling fixed; signed). fix:w8f-own-devices started (dc5-7).
+21:52 W8f check-in 10: fix:w8f-own-devices running, 10 signed commits to ffb92f1 (never-cut -24,-25,-26,-28,-29,-30,-32 + -27,-31,-33). Dashboard v91.
