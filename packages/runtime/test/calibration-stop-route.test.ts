@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { createDaemonApp } from "../src/daemon/server.ts";
 import { CALIBRATION_AGENT_ID } from "../src/jobs/calibration.ts";
-import type { NotificationRecord } from "../src/notify/index.ts";
+import type { NotificationRecord } from "../src/notifications/types.ts";
 import { removeHomes, ScriptedProvider } from "./helpers.ts";
 
 /**

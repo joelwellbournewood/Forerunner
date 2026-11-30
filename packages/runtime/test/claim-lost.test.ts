@@ -244,7 +244,7 @@ describe("w8-own-devices, wave 8: a run whose claim another of the person's runt
 
     // 5. The desktop quits and starts again while the runner's run goes on: the record and the
     //    holder stay (the desktop's Quit gives back only its own claims, never the runner's).
-    expect(runner.kill.activeCount({ taskId: task.id })).toBeGreaterThan(0);
+    expect(runner.kill.hasTask(task.id)).toBe(true);
     const deskSession = ended?.sessionId ?? "";
     await desk.close();
     open.splice(open.indexOf(desk), 1);
@@ -254,7 +254,9 @@ describe("w8-own-devices, wave 8: a run whose claim another of the person's runt
       (e) => e.type === "task.claim_lost",
     );
     expect(stored).toHaveLength(1);
-    expect(describeEvent(stored[0]?.type ?? "", stored[0]?.payload ?? {})).toBe(
+    expect(
+      describeEvent(stored[0]?.type ?? "", (stored[0]?.payload ?? {}) as Record<string, unknown>),
+    ).toBe(
       '"Fix the menu" was taken over by your cloud runner while this computer was away. Nothing was moved or pushed.',
     );
     expect(await again.store.task.mustGet(task.id)).toMatchObject({

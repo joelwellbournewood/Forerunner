@@ -163,6 +163,7 @@ function taskRow(overrides: Partial<TaskRow> = {}): TaskRow {
     pr_url: null,
     branch: null,
     reason: "",
+    claimed_device: null,
     ...overrides,
   };
 }
