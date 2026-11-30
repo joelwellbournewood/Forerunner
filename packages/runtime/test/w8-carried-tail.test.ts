@@ -152,7 +152,7 @@ describe("w8-carried-tail, wave 8: the agent's default follows only a name you g
     { USER: "jsmith" },
     { USERNAME: "JSmith" },
     { USERNAME: "JSmith", USER: "jsmith" },
-  ]) {
+  ] as Record<string, string>[]) {
     it(`with ${Object.keys(env).join(" and ")} set and no name given, the agent is 'Agent' at the first start and after two restarts`, async () => {
       const dir = mkdtempSync(join(tmpdir(), "fr-w8ct-account-"));
       homes.push(dir);
