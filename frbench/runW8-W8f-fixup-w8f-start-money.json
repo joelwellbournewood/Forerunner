@@ -1,0 +1,134 @@
+{
+ "area": "w8f-start-money",
+ "branch": "fix/w8f-start-money",
+ "head_sha": "4cb058cb28621c401a0b1fc20696bc8d802a5fdb",
+ "commits": [
+  {
+   "sha": "cdf1c7f",
+   "subject": "shell: the stopped bar says the month's cap before Continue where it stopped (W8e-left-8)"
+  },
+  {
+   "sha": "9ba826b",
+   "subject": "start: a missed kept start's line and Next are computed when shown (W8e-left-9)"
+  },
+  {
+   "sha": "4cb058c",
+   "subject": "start: a kept start that names no budget says it starts then only if the cap covers it (W8e-left-8)"
+  }
+ ],
+ "fixed": [
+  {
+   "problem": "Blocking 1 (W8e-left-8, never cut; the session lead's decision (b)): 'Continue where it stopped' in the stopped bar is a start that names no budget, and it never showed the month's cap sentence. On the review bench, with CHF 1.60 left and a CHF 5.00 project budget, a session started with no word. Root cause: StoppedBar (apps/ui/src/shell/ShellBars.tsx) read the start check without a budget and ignored its monthPause. It then sent POST /sessions with no budget and ignored the answer's monthPause. The bar unmounts on the resume, and before the press it could not know which projects Continue would start.",
+   "u_ids": [
+    "W8e-left-8"
+   ],
+   "failing_test_before": "apps/ui/test/shell-live.test.tsx 'fixup-w8f-start-money, wave 8: the stopped bar says the month's cap before Continue where it stopped (W8e-left-8)', 2 cases. Before the fix: 'Unable to find [data-testid=\"kill-month-pause\"]', and the bar never read /kill. Also apps/ui/test/real-daemon.test.ts 'fixup-w8f-start-money, wave 8: GET /kill says the month's cap before Continue where it stopped (W8e-left-8)', which failed with ApiError 404 Not Found without the route.",
+   "how": "New route GET /kill (KillStateView { killActive, stoppedProjects, monthPause }) in server.ts. stoppedProjects is now read by stoppedProjectsNow(), shared with POST /kill/resume. monthPause is startGate.monthPause for the first stopped project that Continue would start now: it has work to run (runsWork) and nothing but Stop all blocks it (startGate.blocked with evenStopped). A project that would be kept for a credential's reset is left out. The UI client gets killState(). StoppedBar reads it while it shows: on mount, when the projects change, and every 30 s. It shows the sentence beside the button (data-testid kill-month-pause). Continue still sends POST /sessions with no budget and is not refused. The fake daemon serves GET /kill (stoppedByKill, monthLeftUsdMicro) in the same commit. ADR 0118's amendment has a dated paragraph. apps.md, runtime.md and the user guide were updated.",
+   "check_in_the_app": "Bench (stand-in): create a project with two ready tasks and set the monthly cap to CHF 1.60 in Settings. Start a session, then press Stop all. The red stopped bar shows 'Sessions are stopped. ...' with Allow sessions again and Continue where it stopped. Under them it says 'This month's cap has CHF 1.60 left: the work pauses there until you raise the cap or the month ends.' Press Continue where it stopped: a session starts and is not refused. Stop all again and raise the cap to CHF 80: the bar no longer says it. Screenshots: /tmp/frbench/fixup-w8f-start-money/steps/01-fx-01-stopped-bar-says-the-cap.png, 02-fx-02-after-continue.png, 03-fx-03-stopped-bar-cap-raised.png. Results: /tmp/frbench/fixup-w8f-start-money/steps/fixup-walk.json, 6 of 6 checks pass. Live check (F-W8-2) for the session lead: with the monthly cap below the project's session budget, press Stop all while a session runs and read the stopped bar before pressing Continue where it stopped."
+  },
+  {
+   "problem": "Blocking 2 (W8e-left-9, never cut): the missed kept start's project line and Next were captured once at the reset and stored in summary_cache. After the person raised the cap, or the month turned, they still said 'this month's cap has CHF 2.40 left' until some later session of the project started. That breaks design section 5 rule 4. Root cause: missKeptStart (daemon/compose.ts) wrote the finished sentences with the figure left at the reset, and server.ts and views.ts showed them as stored.",
+   "u_ids": [
+    "W8e-left-9"
+   ],
+   "failing_test_before": "packages/runtime/test/start-gate.test.ts 'fixup-w8f-start-money, wave 8: a missed kept start's words are true when shown (W8e-left-9)'. The cap case failed with Expected \"... has CHF 3.20 left\", Received \"... has CHF 2.40 left\". The month-turn case shows the same stale figure. There is also a new real-daemon case through the UI's client: apps/ui/test/real-daemon.test.ts 'fixup-w8f-start-money, wave 8: a missed kept start's line and Next are true when read (W8e-left-9)'.",
+   "how": "summary_cache.start_missed now holds only the fact { at, continuation, budgetUsdMicro } (session/start-missed.ts). server.ts missedWordsOf computes the words when GET /projects/:id (status line, StartsWait kind 'missed') and GET /projects/:id/summary (projectSummary's new startMissedNext fact, first Next line) are read. It uses startMissedNow, with the words in startMissedWords (daemon/start-words.ts), what is left of the cap now, and the person's zone. While what is left is below the budget, the texts are 'Not started at 10:02: this month's cap has CHF 2.40 left' and 'Your Start at 10:02 did not run: this month's cap has CHF 2.40 left, below its CHF 4.00 budget.', with the figure left now. Once the budget fits (cap raised or month turned), there is no line, and Next says 'Your Start at 10:02 did not run: the month's cap had too little left then.' until the next start clears it. Only a month's-cap refusal is recorded, not a removed project. Rule 8 sibling: the resume after a credential came back (onGrant, caller 'credential back') used to drop a refused kept start with no words; it now goes through missKeptStart too. The restart case from W8e-left-9 still passes.",
+   "check_in_the_app": "Composed (the stand-in bench cannot play a credential reset). Live check (F-W8-2) for the session lead: keep a 'Start at HH:MM' start during a subscription limit, then lower the monthly cap below the project's session budget. After the reset, the project line reads 'Not started at HH:MM: this month's cap has CHF X left', and Overview's Next reads 'Your Start at HH:MM did not run: this month's cap has CHF X left, below its CHF Y budget.' Raise the cap in Settings: the line goes, and Next reads 'Your Start at HH:MM did not run: the month's cap had too little left then.' Press Start: both are gone."
+  },
+  {
+   "problem": "Rule 8 sibling of blocking 1, found while fixing it: a start that names no budget and is kept for a credential's reset (POST /sessions answering 'kept', or the phone's plain start row) answered 'This month's cap has CHF 2.40 left: the work pauses there ...'. A kept start is measured at its time against the project's session budget, so it never pauses at the cap: it either starts or does not start. That breaks design section 5 rule 9.",
+   "u_ids": [
+    "W8e-left-8"
+   ],
+   "failing_test_before": "packages/runtime/test/start-gate.test.ts 'fixup-w8f-start-money, wave 8: a kept start that names no budget says what the cap does at its time'. It failed with Expected \"It starts then only if this month's cap has its CHF 5.00 budget left (CHF 2.40 now).\", Received \"This month's cap has CHF 2.40 left: the work pauses there until you raise the cap or the month ends.\"",
+   "how": "Added GatePassed.monthKept (start-gate.ts). Its words are in monthKeptSentence (start-words.ts). POST /sessions' kept answer and the watcher's kept row carry it as monthPause. The watcher's checkStart answer carries monthKept. The fake daemon's kept answer says the same. The same case shows the kept start not starting at its reset, with the project line saying why.",
+   "check_in_the_app": "API: during a subscription limit, with the cap below the project's session budget, send POST /sessions with no budget. The answer is result 'kept' with monthPause 'It starts then only if this month's cap has its CHF 5.00 budget left (CHF 2.40 now).'"
+  }
+ ],
+ "not_done": [
+  {
+   "problem": "Reviewer non-blocking: the missed-start status line still has no action (no Settings link) and still takes priority over Stuck while the cap is short",
+   "why": "Not blocking, and I kept the scope to the findings and their siblings. The Next line names the figure and the budget, and the line goes once the cap covers the budget."
+  },
+  {
+   "problem": "Reviewer non-blocking: the fake daemon does not compute the 'missed' kind or its Next line",
+   "why": "No route shape changed. The fake's status line can already show it through state.startsWait (kind 'missed' with its head). Its wake path cannot be played in the fake. The new real-daemon case reads both routes through the UI's client."
+  },
+  {
+   "problem": "Reviewer non-blocking items for the fixer's other lines (W8e-left-13 fallback line of 118 characters, W8e-left-14 GET /inbox real-daemon case and the 'the the' typo, W8e-left-11 asserting payload numbers, ADR line numbers)",
+   "why": "Outside the two blocking findings; left for the session lead or a later words pass."
+  },
+  {
+   "problem": "Bench BEFORE screenshots for this fixup",
+   "why": "The reviewer's bench walk at 7ada699 is the before state: /tmp/frbench/review-w8f-start-money/steps/03-rv-03-stopped-bar.png and 04-rv-04-after-continue.png. The failing-first outputs are under fixed[]."
+  }
+ ],
+ "validation": [
+  {
+   "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 pnpm check",
+   "result": "Green: 584 files, 6575 passed, 7 skipped. Lint, typecheck, docs-check (62 files), link-check and secret-scan are clean."
+  },
+  {
+   "command": "pnpm test:integration",
+   "result": "Green: 5 files passed, 7 skipped; 30 tests passed, 85 skipped."
+  },
+  {
+   "command": "pnpm test:e2e",
+   "result": "Green: 14 files; 27 passed, 1 skipped."
+  },
+  {
+   "command": "pnpm test:injection",
+   "result": "PASS: 108 cases (75 hostile, 33 controls), 0 failed."
+  },
+  {
+   "command": "cd apps/ui && npx vitest run --config vitest.config.ts",
+   "result": "1737 passed, 2 failed, both in apps/ui/test/two-installs-feed-tail.test.ts 'w8f-feed-nc, wave 8: ... (W8e-left-1)'. These are the 'own case' (expected 'Use your API key until 00:07?') and the 'api' mode (its 'waits until HH:MM' line). Both depend on the time of day: the test's zurich() helper formats HH:MM only, and the run was at 21:06 UTC. The reset (now + 2 h) falls on 1 Dec in Zurich, where the app correctly writes the day. These are w8f-feed-nc's tests and are not touched by this fixup; see new_problems. All of this fixup's UI cases pass: shell-live, real-daemon GET /kill and the missed-start case."
+  },
+  {
+   "command": "cd apps/ui && npx playwright test --config playwright.local.config.ts",
+   "result": "40 passed."
+  },
+  {
+   "command": "pnpm --filter @forerunner/live test (real keys unset, stand-in mode)",
+   "result": "Green: 11 files passed, 4 skipped; 63 tests passed, 17 skipped."
+  },
+  {
+   "command": "npx vitest run --project unit packages/runtime/test/start-gate.test.ts packages/runtime/test/remote-watcher.test.ts",
+   "result": "37 passed, including the W8e-left-9 restart case and the 'credential back' log-line case."
+  },
+  {
+   "command": "bench fixup-w8f-start-money (--provider bench, ports 49481/3081): walk script",
+   "result": "6 of 6 checks pass: GET /kill is silent while sessions run; POST /sessions without a budget answers the pause; GET /kill after Stop all names the project and the pause; the stopped bar shows the sentence before the press; Continue starts a session; with the cap raised the bar says nothing. The bench was stopped with --clean and its home removed."
+  }
+ ],
+ "tests_changed_for_design": [
+  {
+   "test": "packages/runtime/test/start-gate.test.ts, the W8e-left-9 case's Next assertion",
+   "why": "The Next sentence now says 'below its CHF 4.00 budget' instead of 'less than its CHF 4.00 budget', so the continuation form ('Your session did not go on at 10:02: ...') stays within 100 characters. The intent is the same: it says the start did not run and why."
+  }
+ ],
+ "new_problems": [
+  "Time-of-day failure in w8f-feed-nc's tests: apps/ui/test/two-installs-feed-tail.test.ts, describe 'w8f-feed-nc, wave 8: what the other person reads while your work waits for Claude (W8e-left-1)', cases 'memory, the option's own case' (line ~1200) and 'memory, the option's api mode' (line ~1332). They build the expected time with zurich(resetMs), which formats HH:MM only. The scripted limit resets 2 h after the wall clock. When that reset falls on the next day in Europe/Zurich (wall clock about 21:00 to 23:00 UTC), the app correctly writes 'Tue 1 Dec, 00:07' and both cases fail. Seen at 21:06 UTC on 30 Nov: 'expected [ Array(1) ] to deeply equal [ \"Use your API key until 00:07?\" ]'. This will also fail CI at those hours. Fix: use clockTime(iso, 'Europe/Zurich', Date.now()) from @forerunner/runtime/session/credential-wait in the expectation, or pin the clock.",
+  "Not covered by GET /kill's sentence: a stopped project whose Continue would be kept for a credential's reset. The bar says nothing for it before the press, because its kept start is measured at its time rather than paused. POST /sessions' answer then carries the kept sentence, but the bar unmounts. If the missed start happens at the reset, the project line and Next say so."
+ ],
+ "notes_for_other_areas": [
+  "New route GET /kill -> KillStateView { killActive, stoppedProjects, monthPause } (DAEMON_ROUTES.killState; UI client killState()). stoppedProjectsNow() in server.ts serves both GET /kill and POST /kill/resume. The fake daemon serves GET /kill.",
+  "StoppedBar shows GET /kill's monthPause beside 'Continue where it stopped' (data-testid kill-month-pause). Exact text: \"This month's cap has CHF 1.60 left: the work pauses there until you raise the cap or the month ends.\"",
+  "summary_cache.start_missed changed shape. Old: { at, status, next } with frozen words. New: { at, continuation, budgetUsdMicro }. Words come from startMissedNow / startMissedWords (start-words.ts), computed by server.ts missedWordsOf; projectSummary takes a startMissedNext fact. Old-shape records (fixer branch only, never released) read as none.",
+  "Changed sentence (W8e-left-9 Next). Old: \"Your Start at 10:02 did not run: this month's cap has CHF 2.40 left, less than its CHF 4.00 budget.\" New: \"... left, below its CHF 4.00 budget.\" Continuation form: \"Your session did not go on at 10:02: this month's cap has CHF 2.40 left, below its CHF 4.00 budget.\" New once the budget fits: \"Your Start at 10:02 did not run: the month's cap had too little left then.\" (no status line).",
+  "New sentence for a kept start that names no budget (POST /sessions kept answer and the phone's kept row, as monthPause): \"It starts then only if this month's cap has its CHF 5.00 budget left (CHF 2.40 now).\" Source: GatePassed.monthKept / monthKeptSentence. The RemoteCommandWatcher checkStart answer has an optional monthKept.",
+  "missKeptStart(projectId, agentId, kept, caller?) is now also used by onGrant (caller 'credential back'), so a resume refused by the month's cap gets the project's missed words.",
+  "Suggested CHANGELOG lines: 'The stopped bar says how much is left of this month's cap before Continue where it stopped starts work above it.' 'A Start that did not run because of the monthly cap shows what is left now; once you raise the cap or the month turns, only the fact stays in Next.' 'A Start kept for a reset that names no budget says it runs then only if the cap covers its budget.'"
+ ],
+ "screenshots": {
+  "before": [
+   "/tmp/frbench/review-w8f-start-money/steps/03-rv-03-stopped-bar.png",
+   "/tmp/frbench/review-w8f-start-money/steps/04-rv-04-after-continue.png"
+  ],
+  "after": [
+   "/tmp/frbench/fixup-w8f-start-money/steps/01-fx-01-stopped-bar-says-the-cap.png",
+   "/tmp/frbench/fixup-w8f-start-money/steps/02-fx-02-after-continue.png",
+   "/tmp/frbench/fixup-w8f-start-money/steps/03-fx-03-stopped-bar-cap-raised.png"
+  ]
+ }
+}
