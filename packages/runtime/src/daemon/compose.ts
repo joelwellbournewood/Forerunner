@@ -4159,11 +4159,20 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
    */
   const personStart = async (req: StartRequest, opts: { evenStopped?: boolean } = {}) => {
     if (req.projectId) {
+      // A card's start names no budget when it runs with the project's session budget, as the
+      // Start dialog's default does: it is measured at that budget, as the dialog measures it.
+      const project = await store.project.get(req.projectId).catch(() => undefined);
+      const budget =
+        req.budgetUsdMicro ??
+        (project
+          ? sessionCapFromSettings(project.settings, clock.now(), DEFAULT_SESSION_CAP_USD_MICRO)
+              .usdMicro
+          : undefined);
       const why = await startGateNow().refusalOf(
         {
           agentId: req.agentId,
           projectId: req.projectId,
-          ...(req.budgetUsdMicro ? { budgetUsdMicro: req.budgetUsdMicro } : {}),
+          ...(budget ? { budgetUsdMicro: budget } : {}),
           ...(req.continues ? { continues: req.continues } : {}),
         },
         opts,

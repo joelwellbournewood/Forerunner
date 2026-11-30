@@ -309,6 +309,8 @@ Every caller and what it asks:
 | prepared work with "Start a session by itself", the hands-off sweep, a kept start firing at the reset, the resume after a credential came back, the plan-approval sync | nobody at that moment | the money refusals only, silently (`moneyRefusal`): a removed project, or a budget above what is left of the month's cap (the start's own budget, else the project's session budget); one log line, and the work waits for the person's next Start (a kept start is dropped) | the other refusals: a kept start is itself the one wait, and the others are their own checks already (`prepareWork`'s rules, the wake's) |
 | any other start the scheduler runs that the person did not press (a schedule, a continuation, a late answer) | nobody | the same money refusals in `startSession`, before the session is made | as above |
 
-A person's start that names no budget is measured against the month's cap at the model calls
-(`DynamicCaps`), which pauses its work there (ADR 0112); the Start dialog always names one. The
+The month's-cap refusal measures the budget the start names. Approve and start and Continue
+name the project's session budget when they name none, as the Start dialog's default does; a
+`POST /sessions` or plain phone start that names no budget (the API, tests) is not refused for
+it, and the month's cap at the model calls (`DynamicCaps`) pauses its work there (ADR 0112). The
 month's cap at the model calls stays the last guard behind every start.
