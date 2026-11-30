@@ -1,0 +1,252 @@
+{
+ "area": "w8-journey",
+ "branch": "fix/w8-journey",
+ "head_sha": "e8f91eea413de27c8f8403b391087e6de18d995b",
+ "commits": [
+  {
+   "sha": "90a01c7",
+   "subject": "docs: the user guide quotes the review pause as it reads, names the real time zone path and the old cost field (W8b-left-42, W8a-left-25, W8b-left-36)"
+  },
+  {
+   "sha": "78f945f",
+   "subject": "bench: the stand-in planner leaves out every title the plan-only block names, even all of them (W8c-left-24)"
+  },
+  {
+   "sha": "7aa6b14",
+   "subject": "e2e: release scenario 10, two people's Forerunners on one repository (W8-journey-1, -6, -7, W8c-left-26)"
+  },
+  {
+   "sha": "1759304",
+   "subject": "bench: the two-person journey walks every step with no known check left (W8-journey-5, -6, W8c-left-24, W8a-left-18)"
+  },
+  {
+   "sha": "f4a1968",
+   "subject": "settings: the change dialog names the setting as written, in quotes (W8b-left-33)"
+  },
+  {
+   "sha": "8fedb1c",
+   "subject": "docs: how two people work on one repository; the state service is one person's; scenario 10 in gates and testing (W8-journey-4, W8-journey-3 note, W8b-left-36)"
+  },
+  {
+   "sha": "ff739ef",
+   "subject": "tests: the writing-rules possessive sweep catches every quoted-name form (L4i-left-66)"
+  },
+  {
+   "sha": "e8f91ee",
+   "subject": "bench: the journey's search allows a login's noreply address on any host; step 15 shows the Inbox (W8-journey-5, -6)"
+  }
+ ],
+ "fixed": [
+  {
+   "problem": "W8-journey-1 (never cut), with W8-journey-7 and part of W8c-left-26: no release scenario ran two Forerunners, each with its own store, on one GitHub through the routes the UI calls.",
+   "u_ids": [
+    "W8-journey-1",
+    "W8-journey-7",
+    "W8c-left-26"
+   ],
+   "failing_test_before": "tests/e2e/scenarios/10-two-people.scenario.test.ts (new). It failed on the BEFORE stand-in planner at line 212: Bob's card offered Ada's five announced tasks again. It passes with 78f945f.",
+   "how": "New scenario built on composeTwo({host:'http'}) from apps/ui/test/two-installs.ts, which uses the stand-in GitHub over HTTP and the UI's own client. It walks these steps:\n- Ada makes the project from a brief.\n- Bob tries New project and is refused with Work together only (canTakeOver false). He presses Work together: no write by bob reaches GitHub, and his Overview shows the together line.\n- Bob's planner receives Ada's announced titles inside the data markers, and his plan leaves them out. Planning from her own brief offers none of them again.\n- Same-file race: exactly one home gets a branch.\n- A readyClause line reads 'it runs at your next Start'.\n- The status issue is pinned, carries the marker, and has one comment per install.\n- Ada's task larger than its budget pauses. Bob's brief quotes it with its handoff, and his home never holds it.\n- Each person keeps their own credential_policy (Bob says yes on his own card).\n- Each home restarts: people, the together project and comment ids are kept, and no session starts.\n- GitHub is off for Bob only. His Docs status sentence shows, Ada still reads GitHub, and his comment gets exactly one comment.update once GitHub answers.\n- Neither home writes to the other's pull requests.\n- W8-journey-6 search covers every pull request, issue, comment and pushed commit author/committer, leaving out the stand-in's seed commit and hidden marker lines.\n- Neither store holds the other's human, agent, project, tasks or chat.\nThe file is typechecked under apps/ui/tsconfig.json because it imports the UI client, which needs the DOM lib. tsconfig.node.json excludes it.",
+   "check_in_the_app": "Two PCs, each with its own Forerunner and GitHub login (ada and bob, both with write access to one repository). (1) Ada: New project on the repository with a brief, Approve and start. (2) Bob: New project on the same repository. Expect the refusal with Work together only; press it. The Overview should read 'Shared on GitHub with another Forerunner: each keeps its own tasks.' (3) After Ada's first session, Bob drafts a plan from the same brief. His plan should hold none of Ada's tasks. (4) Restart both apps: each greets its own person, and Bob's project is still together. (5) Disconnect Bob's network to GitHub during a task. Docs should say 'Status on GitHub: last updated HH:MM; it updates when GitHub answers.' Reconnect and open Docs: his one comment updates. Live check: final check F-W8-2 with the owner's second GitHub account."
+  },
+  {
+   "problem": "W8-journey-5 (never cut) and W8c-left-24 (never cut): the two-person bench journey ended with 5 known checks and 2 unwalked steps. On base code, step 6 failed: both homes did contact.md. Step 5 could not pass as written.",
+   "u_ids": [
+    "W8-journey-5",
+    "W8c-left-24",
+    "W8-journey-6",
+    "W8a-left-18"
+   ],
+   "failing_test_before": "scripts/bench/journeys/two-people.cjs on two fresh benches before any change: 25/31, earlier-keeps-it FAIL, 5 known (/tmp/frbench/fix-w8-journey-before/ada/two-people-result.json). For the stand-in: testenv/test/bench-role-player.test.ts 'w8-journey (W8c-left-24): a plan-only block that names some of the plan leaves them out, and one that names every task gives a plan with none'.",
+   "how": "Stand-in planner (testenv/src/bench/plans.ts): it now drops every title the block names. Before, it kept the whole plan when all titles were covered.\nJourney changes:\n- Step 5: Bob plans after Ada's first session ends and her done tasks appear in her comment. The check reads his intake call's block and his plan. His brief adds a random quote, which is his own work.\n- Step 6: the two contact tasks are high priority, so the claims meet.\n- Step 7: watches Bob's open Overview for Ada's finished task without a reload, plus one Updates line.\n- Step 8: on Bob's screen, counts Open on GitHub and Merge in his info areas.\n- Step 11: Ada's long task (FORERUNNER_BENCH_LONG on her bench, Push unfinished work on) is paused and left to her. Bob's brief quotes its handoff and its branch is on GitHub.\n- Step 13: exactly one edit of Bob's comment after the cut. README and harness now say the cut is API only (W8a-left-18).\n- Step 15: Ada told once, no card, not again after the restart.\n- Step 16: comment ids kept and no run after the restart.\n- Final W8-journey-6 search over pull requests, issues, comments and commit authors, plus a byte search of both SQLite stores.\n- recorder.cjs no longer dies on a closed context.\nAll known marks and owner fields are removed. Result: 35/35, known 0 (/tmp/frbench/fix-w8-journey-after/ada/two-people-result.json).",
+   "check_in_the_app": "Bench: start Ada with `node scripts/bench/start.mjs --name ada --daemon-port P --ui-port U --fresh --provider bench --githost G --users ada,bob --org team --env \"FORERUNNER_BENCH_LONG=Write the guide for members\"`. Start Bob with `--githost-shared ada --githost-user bob`. Then run `node scripts/bench/journeys/two-people.cjs ada bob`: expect '35/35 passed; ... known: 0'. In the app, with Bob's Overview open: Ada finishes a task and it shows under On GitHub within about a minute without a reload; her pull requests have Open on GitHub and no Merge. Ada's Inbox > Updates shows 'bob's Forerunner works on \"Team site\" too: its work shows under On GitHub.' exactly once, also after a restart."
+  },
+  {
+   "problem": "W8b-left-42 (never cut): the user guide quoted the critic-review pause's log line in its old form, so the person read a false sentence about a money pause. The same old line appeared in runtime.md and in reviewPausedWords' doc comment.",
+   "u_ids": [
+    "W8b-left-42"
+   ],
+   "failing_test_before": "none (docs; pnpm docs:check)",
+   "how": "All three quotes now read '\"Contact page\" is done; its review waits for room in the project's budget of CHF 0.01.' (reviewPausedWords at base, re-read). The doc comment changed as a comment only.",
+   "check_in_the_app": "Give a project a tiny budget so the critic's review has no room. The session log reads '\"<task>\" is done; its review waits for room in the project's budget of CHF 0.01.', as the user guide now quotes."
+  },
+  {
+   "problem": "W8b-left-36 (never cut, money): a GitHub Projects board made by an earlier version keeps its cost field with CHF figures, and the user guide did not tell the person.",
+   "u_ids": [
+    "W8b-left-36"
+   ],
+   "failing_test_before": "none (docs)",
+   "how": "The user guide's mirror paragraph says the old cost field stays until the person deletes it on GitHub, gives the steps (board menu, Settings, cost under Custom fields, Delete field), and says anyone who can see the board can see the figures. The 'How two people work on one repository' section points to it.",
+   "check_in_the_app": "On a board made before wave 8: open it on GitHub, menu > Settings > cost > Delete field. The CHF values are gone, and Forerunner's mirror does not add the field back."
+  },
+  {
+   "problem": "W8a-left-25 (never cut): the guide said the time zone is 'the one in Settings', but Settings has no Time zone row.",
+   "u_ids": [
+    "W8a-left-25"
+   ],
+   "failing_test_before": "none (docs)",
+   "how": "The guide now names the real path: Settings > Open the setup assistant (under Accounts and keys) > back to the first step > Time zone > Continue. It says every open page shows the new times at once, and that Settings has no Time zone row.",
+   "check_in_the_app": "Follow that path, change Time zone and press Continue. Open pages show the new clock times without a restart."
+  },
+  {
+   "problem": "W8-journey-4: the user guide and setup guide promised shared-store two-person behaviour that is not built: 'never collides with your collaborator's agent', 'two people's agents sharing a project', 'Peers appear only when another agent works...', and the setup guide's 'shared state used by two people's agents'.",
+   "u_ids": [
+    "W8-journey-4"
+   ],
+   "failing_test_before": "none (pnpm docs:check)",
+   "how": "New user-guide paragraph 'How two people work on one repository (2026-11-30)' with seven steps, each with 'Check in the app'. The three stale sentences are corrected. The setup guide's state service section now says it is shared between one person's own devices and quotes the daemon's refusal word for word. gates.md has a scenario 10 row and dated notes on scenarios 4 and 8; testing.md has a scenario 10 row.",
+   "check_in_the_app": "Read docs/user-guide.md 'How two people work on one repository' and walk its seven steps on two PCs."
+  },
+  {
+   "problem": "W8b-left-33: the change dialog lowercased the setting's label, e.g. 'Change status issue on github for Team site'.",
+   "u_ids": [
+    "W8b-left-33"
+   ],
+   "failing_test_before": "apps/ui/test/settings-all.test.tsx 'w8-journey, wave 8: the change dialog's title keeps the setting's label as written (W8b-left-33)'",
+   "how": "SettingsPage's title is now `Change \"<label>\" for <project>`.",
+   "check_in_the_app": "Settings > Advanced > Other settings > Status issue on GitHub > Change. The title reads 'Change \"Status issue on GitHub\" for Team site'."
+  },
+  {
+   "problem": "L4i-left-66: the possessive sweep caught only two forms of a quoted name followed by 's.",
+   "u_ids": [
+    "L4i-left-66"
+   ],
+   "failing_test_before": "packages/runtime/test/writing-rules.test.ts 'w8-journey, wave 8: the possessive sweep catches every form (L4i-left-66)'. Six of its ten form cases fail with the old regex.",
+   "how": "New possessiveAfterQuote detector with one case per form: quotedTitle/quoted with nested calls, escaped quotes, JSON.stringify, typographic quotes, and concatenation. quotedText adds no quotes and is not flagged. The sweep over packages/ and apps/ui/src, including the status issue renderers, finds none.",
+   "check_in_the_app": "none (test only)"
+  },
+  {
+   "problem": "W8-journey-2 (never cut, proposal only): requirements F.1 to F.7 are marked done on shared-store tests. Under D9 they need re-basing on GitHub.",
+   "u_ids": [
+    "W8-journey-2"
+   ],
+   "failing_test_before": "none (proposal; docs/requirements.md is the session lead's)",
+   "how": "Proposed row text, evidence = scenario 10 plus the two-person bench journey (35/35):\nF.1: Inbox per person on their own Forerunner (one person's devices: PC, phone, cloud runner). Another person's Forerunner never writes to it. What the other Forerunner does reaches you as Updates lines read from GitHub: once when its comment first appears, and once per session of it.\nF.2: Receipts (delivered, read, acted on) between one person's devices and agents. Between two people's Forerunners there are no messages and no receipts; GitHub is the channel (status issue comments, pull requests).\nF.3: Between one person's devices: push when online, polling fallback. Between two people's Forerunners: GitHub is read about once a minute while the project is shown (every five minutes otherwise) with ETag reads, and the Overview updates without a reload (journey step 7: 52 s).\nF.4: Claim-before-work on every task within one store; claims expire, and a claim names the runtime that holds it. Across two people's Forerunners: announcements in the status issue, not locks. A task whose every file another Forerunner freshly announced is left to it. For work announced at the same time, the earlier GitHub timestamp keeps it. The planner leaves announced and merged work out.\nF.5: unchanged, plus: each Forerunner merges only its own pull requests; the other's are information.\nF.6: Peer awareness is read from GitHub. The status issue's comments (works on, waits for Merge, paused with handoff, last session) and the other's pull requests appear as data in briefs, plans, chat and the Overview's On GitHub. File overlap before a claim means the task is left to the other, or a heads-up line is shown.\nF.7: Handoff note at every session end, in the person's own store. For the other person: the writer comment's Last session line and a paused task's handoff (done, left), quoted as data in the other's briefs.",
+   "check_in_the_app": "Session lead: ask the owner (OQ-W8-1) and change docs/requirements.md rows F.1 to F.7 after the answer."
+  }
+ ],
+ "not_done": [
+  {
+   "problem": "W8-journey-3: scenarios 04-collision and 08-handover still patch settings.members on one shared store (tests/e2e/src/scenario-world.ts).",
+   "why": "Cut line. docs/status/gates.md now has a dated note on both rows saying they were not re-based and that two people are scenario 10's."
+  },
+  {
+   "problem": "Optional third home (Carol) in the bench journey.",
+   "why": "Cut line (optional)."
+  },
+  {
+   "problem": "W8b-left-34: the desktop window check does not yet assert the session's end in the window.",
+   "why": "Cut line. Not reached after the never-cut items; scripts/desktop-window-check.mjs is untouched."
+  },
+  {
+   "problem": "W8b-left-35: an unanswered Settings read-back stays in the Inbox, and there are no Playwright cases at 375/1280 px for the credential section and the Start dialog.",
+   "why": "Cut line. Not reached."
+  },
+  {
+   "problem": "W8c-left-23: conversationOfCard reads up to 400 chat.reply rows (performance).",
+   "why": "Cut line (perf). Not reached."
+  },
+  {
+   "problem": "W8c-left-26 (rest): tests/e2e/src/scenario-world.ts and gate5-daemon.ts still compose without preparedContext.",
+   "why": "Partly done. Scenario 10 asserts a readyClause line through composeRuntime, which wires the port. Wiring the older e2e worlds is below the cut line."
+  },
+  {
+   "problem": "W8c-left-27: a task-check play rule in the bench stand-in that folds an order into an add, plus a bench step for the Details line.",
+   "why": "Cut line. Not reached."
+  },
+  {
+   "problem": "W8c-left-28: chat's 'Fixing the tasks needs Claude: connect it in Settings, Basics.' has no link or Connect button.",
+   "why": "Cut line (words). Not reached."
+  },
+  {
+   "problem": "W8c-left-29: run L4's chat and task-list test debt (L4i-left-41, -42, -46, -55, -56).",
+   "why": "Cut line (test bundle). Not reached."
+  },
+  {
+   "problem": "W8c-left-30: L4-chat-105 (a closed project's lessons after a join), the 'status' golden case in recall-rank, and L4-chat-109/113/101/104, L4a-left-6, L4b-left-9.",
+   "why": "Cut line (mostly code in conversation/recall/memory). Not reached; the never-cut items and the full validation took the session."
+  }
+ ],
+ "validation": [
+  {
+   "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check",
+   "result": "exit 0: lint (41 warnings, none in this area's files), paths, typecheck, unit 584 files / 6557 passed (7 skipped), docs-check ok (155), links ok (216), secret scan clean. Log: /tmp/frbench/fix-w8-journey-check.log"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "exit 0: 5 files passed, 7 skipped (Postgres without FORERUNNER_TEST_PG, as expected); 30 tests passed"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "exit 0: 14 files, 26 passed, 1 skipped (includes the new scenario 10, about 17 s)"
+  },
+  {
+   "command": "cd apps/ui && pnpm vitest run --config vitest.config.ts",
+   "result": "exit 0: 114 files, 1707 passed"
+  },
+  {
+   "command": "cd apps/ui && npx playwright test --config playwright.local.config.ts",
+   "result": "exit 0: 40 passed"
+  },
+  {
+   "command": "npx vitest run --project e2e tests/e2e/scenarios/10-two-people.scenario.test.ts with the stand-in planner of a4669a9 (testenv/src/bench/plans.ts restored afterwards)",
+   "result": "red as required: Bob's card offered Ada's announced 'Create the page skeleton in index.html' again (line 212)"
+  },
+  {
+   "command": "node scripts/bench/journeys/two-people.cjs fix-w8-journey fix-w8-journey-bob on two fresh benches (Ada with FORERUNNER_BENCH_LONG)",
+   "result": "BEFORE: 25/31, earlier-keeps-it FAIL, 5 known. AFTER (walk 6): 35/35 passed, known 0. Result: /tmp/frbench/fix-w8-journey-after/ada/two-people-result.json"
+  },
+  {
+   "command": "git grep -n '^<<<<<<< '",
+   "result": "nothing found; working tree clean; fix/w8-journey -> e8f91ee; both benches stopped and cleaned"
+  }
+ ],
+ "screenshots": {
+  "before": [
+   "/tmp/frbench/fix-w8-journey-before/ada/06-06-same-file-ada.png",
+   "/tmp/frbench/fix-w8-journey-before/bob/06-06-same-file-bob.png",
+   "/tmp/frbench/fix-w8-journey-before/bob/05-05-both-plan-bob.png",
+   "/tmp/frbench/fix-w8-journey-before/bob/07-07-live-bob.png",
+   "/tmp/frbench/fix-w8-journey-before/ada/two-people-result.json"
+  ],
+  "after": [
+   "/tmp/frbench/fix-w8-journey-after/bob/07-07-live-bob.png",
+   "/tmp/frbench/fix-w8-journey-after/bob/08-08-pull-requests-bob.png",
+   "/tmp/frbench/fix-w8-journey-after/bob/10-11-paused-bob.png",
+   "/tmp/frbench/fix-w8-journey-after/ada/09-11-paused-ada.png",
+   "/tmp/frbench/fix-w8-journey-after/bob/11-13-github-off-bob.png",
+   "/tmp/frbench/fix-w8-journey-after/ada/12-15-ada-told-ada.png",
+   "/tmp/frbench/fix-w8-journey-after/ada/two-people-result.json"
+  ]
+ },
+ "new_problems": [
+  "Same work done twice when the other's pull request waits for Merge. A Waiting for Merge line never leaves a task to its writer (D-W8-38 / W8c-left-3: it holds no files), so a planned task with the same title and files as the other's waiting pull request runs again. Seen in the BEFORE walk: README done by Bob (#7, waiting) and again by Ada (#11), with the log line 'Heads-up: \"Write the README...\" shares README.md with bob's Forerunner's pull request #7, which waits for Merge; it goes on.' This is decided behaviour, so it was not changed here. The session lead or owner should decide whether an exact same-title waiting line should leave the task. The journey's no-task-twice check covers step 5 only.",
+  "A together plan fully covered by the other's work fails planning. When every task of a brief is already announced or merged by the other Forerunner, a planner that leaves it all out gives a plan with no task. The intake refuses it ('Claude's plan was missing its tasks.'), and the person sees planning failed instead of 'nothing new to plan'. Scenario 10 shows it, asserting only that nothing is offered twice. A 'nothing new to plan' answer is not built.",
+  "A task building on the other's unmerged files keeps failing. In a together project, a task of Bob's whose files only exist in Ada's unmerged pull requests failed 4 times on the bench (\"Show a random quote on every load in script.js\": stand-in critic 'index.html is not in the task's folder'). No dependency or wait on the other person's pull request is modelled. Worth a live check (F-W8-2) because the tries cost money.",
+  "The task pull request's hidden marker carries more ids than D-W8-35's text allows. It holds the task id and session id ('<!-- forerunner:pr project=... task=... session=... -->'), not only the project id and a writer key. isOtherForerunnerPr needs the task mark. Every 'no ids' check skips marker lines, so the decision's text and the code differ: the session lead should amend the decision or the marker.",
+  "Test harness only: composeTwo's homes compose without background services (startServices: false), so 'Approve and start' starts no session there. The card says 'press Start on the project to work on them', and scenario 10 presses Start. The bench (fr daemon) does start."
+ ],
+ "notes_for_other_areas": [
+  "Bench: Ada's bench for the two-person journey needs `--env \"FORERUNNER_BENCH_LONG=Write the guide for members\"` (step 11). The journey has 35 checks with no known marks. scripts/bench/recorder.cjs's token watcher now tolerates a closed context.",
+  "Stand-in planner (testenv/src/bench/plans.ts): a plan-only block that names every planned title now gives a plan with no task, which the intake refuses. Before, it returned the whole plan. A bench walk that plans the same brief twice in a together project gets 'planning failed' the second time.",
+  "Scenario 10 (tests/e2e/scenarios/10-two-people.scenario.test.ts) imports apps/ui/test/two-installs.ts and the UI client, so it is typechecked by apps/ui/tsconfig.json (its include list names the file) and excluded in tsconfig.node.json. Keep both entries if the file moves.",
+  "Words changed. Settings change dialog title: old `Change ${label.toLowerCase()} for X` -> new `Change \"${label}\" for X` (SettingsPage.tsx). Assertions updated in settings-all.test.tsx (quiet hours, Budget per session) and web-access.test.tsx.",
+  "User guide quote of the critic-review pause: old '\"Contact page\" paused before its review: the project's budget of CHF 0.01 has no room for it.' -> new '\"Contact page\" is done; its review waits for room in the project's budget of CHF 0.01.' (also runtime.md and budget-pause.ts' doc comment).",
+  "Suggested CHANGELOG [Unreleased] lines (not written: session lead): 'Testing: release scenario 10, two people's Forerunners on one repository, each on its own store and meeting on GitHub; the two-person bench journey passes all 35 checks.' 'Fixed: the Settings change dialog names the setting as written (\"Change \\\"Status issue on GitHub\\\" for Team site\").' 'Docs: how two people work on one repository; the state service is one person's; a Projects board made before keeps its cost field until you delete it on GitHub.'",
+  "Suggested UPDATE-LOG line: 'w8-journey (2026-11-30): W8-journey-1, -4, -5, -6, -7, W8a-left-18, -25, W8b-left-33, -36, -42, W8c-left-24, L4i-left-66 done; W8-journey-2 proposed (F rows in the report); W8-journey-3, W8b-left-34, -35, W8c-left-23, -26 (worlds), -27..-30 below the cut line. Journey 35/35 (before 25/31 with 5 known).'",
+  "Final check F-W8-1/F-W8-2 (live, owner's second GitHub account): walk the user guide's 'How two people work on one repository' steps 1-7. Watch for the three new_problems: a waiting same-title task done twice; a fully covered plan reading as planning failed; a task built on the other's unmerged files failing its tries."
+ ],
+ "tests_changed_for_design": [
+  {
+   "test": "apps/ui/test/settings-all.test.tsx 'quiet hours: a check box and two times send settings.set with the times' and the 'Budget per session' dialog assertion",
+   "why": "W8b-left-33: the dialog title now quotes the label as written ('Change \"Quiet hours\"', 'Change \"Budget per session\" for Atlas') instead of lowercasing it."
+  },
+  {
+   "test": "apps/ui/test/web-access.test.tsx 'Research reads: any public website · Change ...'",
+   "why": "W8b-left-33: the title is now 'Change \"Web pages research may read\" for Atlas'."
+  },
+  {
+   "test": "scripts/bench/journeys/two-people-checks.cjs (bob-plan-leaves-out-ada, on-github-names-other, bob-sees-ada-live, bob-lists-ada-info, bob-leaves-paused, ada-told-once, status-sent-once names)",
+   "why": "W8-journey-5 / W8c-left-24: the known marks and owners are removed, and each check now reads what the decisions give. Bob's plan leaves out announced work (not Ada's whole plan); the On GitHub routes and screens replace GET /projects/:id text; one comment edit replaces 'names the offline task'."
+  }
+ ]
+}
