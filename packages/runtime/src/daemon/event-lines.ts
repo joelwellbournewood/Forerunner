@@ -365,13 +365,18 @@ export function personLine(type: string, p: Payload, chfPerUsd: number): string 
     }
     case "session.ended": {
       const counts = endedCounts(p);
+      // fixup-w8-carried-tail (W8d-left-20's sibling, design section 5 rule 5): a session that
+      // spent nothing names no money, whatever it ended on (before, "Session over: 1 needs you.
+      // CHF 0.00." under a summary that named none); an amount above zero keeps its figure.
+      const money =
+        n("spentUsdMicro") > 0
+          ? ` ${moneyWordsFirst(chf("spentUsdMicro"), n("spentUsdMicro"))}.`
+          : "";
       // The person's stop has its own line just before (`session.stopped`): this one says only
       // what it adds, the counts that happened and the money (phase E, C-42: "Stopped by you
       // during …" was followed by "Stopped by you: nothing done. CHF 0.00.").
       if (p.stopSaid === true)
-        return counts
-          ? `Session over: ${counts}. ${moneyWordsFirst(chf("spentUsdMicro"), n("spentUsdMicro"))}.`
-          : `Session over. ${moneyWordsFirst(chf("spentUsdMicro"), n("spentUsdMicro"))}.`;
+        return counts ? `Session over: ${counts}.${money}` : `Session over.${money}`;
       // fixup-w8-l4-leftovers (L4i-left-28): "Stopped at" only when it spent all of the limit.
       const status = sessionStatusText(s("status"), s("stopReason"), p.limitPassed === true);
       const head = status === "Done" ? "Session over" : status;
@@ -379,7 +384,7 @@ export function personLine(type: string, p: Payload, chfPerUsd: number): string 
       // "not started".
       const said =
         s("stopReason") === "credential_wait" ? endedCounts({ ...p, skipped: 0 }) : counts;
-      return `${head}: ${said || "nothing done"}. ${moneyWordsFirst(chf("spentUsdMicro"), n("spentUsdMicro"))}.`;
+      return `${head}: ${said || "nothing done"}.${money}`;
     }
     case "session.plan_filed":
       return `The plan waits for your approval in the Inbox${p.changed ? "; it changed since you approved it, so nothing ran" : ""}.`;

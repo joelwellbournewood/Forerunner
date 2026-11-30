@@ -33310,6 +33310,18 @@ describe("w8-carried-tail, wave 8", () => {
       const held = '"Write kite/about.txt about the club" needs your decision (Inbox).';
       expect((await client.projectSummary(project.id)).lastSession?.summary).toBe(held);
       expect((await client.session(sessionId)).summary).toBe(held);
+      // fixup-w8-carried-tail (review finding 2): the same session's page named the money twice
+      // more: its log's end line read "Session over: 1 needs you. CHF 0.00." and the task's row
+      // "CHF 0.00". The session spent nothing, so neither names money.
+      expect((await client.session(sessionId)).spent.chfMicro).toBe(0);
+      const person = (await client.sessionEvents(sessionId))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(person.at(-1)).toBe("Session over: 1 needs you.");
+      expect(person.join("\n")).not.toContain("CHF 0.00");
+      expect(
+        (await client.sessionTasks(sessionId)).tasks.map((t) => [t.title, t.spentWords]),
+      ).toEqual([["Write kite/about.txt about the club", ""]]);
     } finally {
       await settleSessions(rt);
       await rt.close();

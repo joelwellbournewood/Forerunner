@@ -494,7 +494,7 @@ describe("a key at its usage limit (U-078)", () => {
       'Your API key reached its usage limit; "Write note A" waits until 16:40 (your API key\'s limit); then your session goes on.',
     );
     expect(lines.at(-1)?.text).toBe(
-      "Stopped to wait for a Claude credential: nothing done. CHF 0.00.",
+      "Stopped to wait for a Claude credential: nothing done.",
     );
     const rows = await json<TaskView[]>(first.req(`/projects/${project.id}/tasks`));
     expect(rows.map((t) => [t.display?.label, t.display?.detail])).toEqual([

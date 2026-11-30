@@ -5,6 +5,7 @@ import { FakeProvider, textReply } from "@forerunner/testenv";
 import { MemoryVault } from "@forerunner/vault";
 import { afterAll, describe, expect, it } from "vitest";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
+import { describeEvent } from "../src/daemon/views.ts";
 import { scanForInjection } from "../src/injection/scan.ts";
 import { type ResultFacts, sessionResultLines } from "../src/session/result.ts";
 import { removeHomes, settleSessions } from "./helpers.ts";
@@ -208,5 +209,48 @@ describe("w8-carried-tail, wave 8: the agent's default follows only a name you g
       await settleSessions(rt);
       await rt.close();
     }
+  });
+});
+
+// fixup-w8-carried-tail (review finding 2, a sibling of W8d-left-20): the Session page's log end
+// line of a session that spent nothing read "Session over: 1 needs you. CHF 0.00." beside the
+// summary that names no money; `session.ended` in daemon/event-lines.ts always added the figure.
+describe("w8-carried-tail, wave 8: the log's end line of a session that spent nothing names no money (W8d-left-20)", () => {
+  const ended = (over: Record<string, unknown>) =>
+    describeEvent(
+      "session.ended",
+      {
+        status: "completed",
+        stopReason: "completed",
+        spentUsdMicro: 0,
+        completed: 0,
+        failed: 0,
+        needsHuman: 0,
+        retried: 0,
+        inReview: 0,
+        skipped: 0,
+        ...over,
+      },
+      0.8,
+    );
+  it("held, stopped by you, stopped by Stop all, or with nothing done: no figure", () => {
+    expect(ended({ needsHuman: 1 })).toBe("Session over: 1 needs you.");
+    expect(ended({})).toBe("Session over: nothing done.");
+    expect(ended({ stopSaid: true, completed: 1 })).toBe("Session over: 1 done.");
+    expect(ended({ stopSaid: true })).toBe("Session over.");
+    expect(ended({ status: "killed", stopReason: "stop_all" })).toBe(
+      "Stopped: Stop all: nothing done.",
+    );
+  });
+  it("a spend above zero keeps its figure, under a centime too", () => {
+    expect(ended({ needsHuman: 1, spentUsdMicro: 50_000 })).toBe(
+      "Session over: 1 needs you. CHF 0.04.",
+    );
+    expect(ended({ completed: 1, spentUsdMicro: 3_000 })).toBe(
+      "Session over: 1 done. Less than CHF 0.01.",
+    );
+    expect(ended({ stopSaid: true, spentUsdMicro: 3_000 })).toBe(
+      "Session over. Less than CHF 0.01.",
+    );
   });
 });

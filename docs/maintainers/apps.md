@@ -3447,3 +3447,12 @@ lists them, the first docs root winning on a name). The Overview's "Decision rec
 (`decision-record`) goes to `/projects/<id>/docs?doc=<record path>`, so it opens the record, not
 only the tab; Close drops `?doc=`. The fake daemon serves the fixture record
 (`docs/decisions/0001-static-search.md`) through `GET /projects/:id/docs/:path`.
+
+## w8-carried-tail (wave 8, sub-run W8e, 2026-11-30): no zero figure on a session's page
+
+The Session page's task list (`SessionPage.tsx`, `session-tasks`) shows a task's amount
+(`session-task-spent`) only when the daemon sends words for it: `spentWords` is empty for a task
+the session spent nothing on (design section 5 rule 5; before, the row of a task that only waited
+on the access hold read "CHF 0.00" beside a summary that names no money). The running task's
+figure appears with its first booked call. Test: `test/sessions-tab.test.tsx` "w8-carried-tail,
+wave 8".

@@ -10849,9 +10849,16 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   nothing, whatever it ended on (before, only a session that ended to wait for its credential;
   a session that only held a task read '"X" needs your decision (Inbox). CHF 0.00.'). A result
   with nothing else to say is `NOTHING_RAN` ("Nothing ran."), never empty; it is no news for
-  an Update (`NOT_NEWS`), and `sessionResultLines(f, told)` never adds it. Tests:
-  `test/w8-carried-tail.test.ts` and `apps/ui/test/real-daemon.test.ts` "w8-carried-tail, wave
-  8" (the access-held session's Last result through the client).
+  an Update (`NOT_NEWS`), and `sessionResultLines(f, told)` never adds it. The same session's
+  page follows the rule (the fix-up's review found it): the log's end line
+  (`daemon/event-lines.ts` `session.ended`, which recovery's end goes through too) reads
+  "Session over: 1 needs you." with no figure when `spentUsdMicro` is 0 (an amount above zero
+  keeps "CHF 0.04." or "Less than CHF 0.01."), and a task row's `spentWords`
+  (`session-list.ts`, GET /sessions/:id/tasks) is empty when the session spent nothing on it, so
+  the Session page shows no figure there. Tests: `test/w8-carried-tail.test.ts`,
+  `apps/ui/test/sessions-tab.test.tsx` "w8-carried-tail, wave 8" and
+  `apps/ui/test/real-daemon.test.ts` "w8-carried-tail, wave 8" (the access-held session's Last
+  result, log end line and task row through the client).
 - **Your agent keeps the name you gave it** (W8d-left-15, D-W8-41): one rule, read from the
   principal's rename record (`agent-name.ts` `agentNameRecord`: the last `agent.rename` audit
   row; a row whose result carries `AGENT_NAME_FOLLOWS_MARK` is Forerunner's own follow of the

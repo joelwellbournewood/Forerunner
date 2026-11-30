@@ -1872,7 +1872,8 @@ app, notifications, the agent's commits and its email signature use it at once, 
   takes your name, or "Agent", the next time Forerunner starts.
 - A session that spent nothing shows no money: its **Last result** says what happened (for
   example '"Write the about page" needs your decision (Inbox).') and no "CHF 0.00". One that did
-  nothing at all reads "Nothing ran."
+  nothing at all reads "Nothing ran." On its session page the log's last line reads "Session
+  over: 1 needs you." and a task it spent nothing on shows no amount.
 - When GitHub does not create a repository, you read why in words: in an organization you may
   not create repositories in, "Your GitHub account cannot create repositories in the
   organization club. Ask an owner of club to let members create repositories, or to create

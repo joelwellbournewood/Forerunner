@@ -937,6 +937,7 @@ export const SessionTaskView = z.object({
   now: z.string().nullable(),
   /** What this session spent on it (the ledger's rows for the session and the task). */
   spent: Money,
+  /** "CHF 0.40", "less than CHF 0.01"; empty when this session spent nothing on it. */
   spentWords: z.string(),
 });
 export type SessionTaskView = z.infer<typeof SessionTaskView>;
