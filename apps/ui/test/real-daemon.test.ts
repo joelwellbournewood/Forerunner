@@ -32,6 +32,7 @@ import {
   type RuntimeApp,
 } from "@forerunner/runtime/daemon/compose";
 import { createProjectRecord } from "@forerunner/runtime/daemon/create-project";
+import { createRefusedDaemonApp } from "@forerunner/runtime/daemon/refused";
 import { createDaemonApp } from "@forerunner/runtime/daemon/server";
 import {
   githubSectionsTokens,
@@ -94,7 +95,13 @@ import {
 } from "../../../testenv/src/provider/messages-api.ts";
 import { type ScriptedReply, textReply, toolReply } from "../../../testenv/src/provider/replies.ts";
 import { streamChat } from "../src/api/chat-stream.ts";
-import { ApiError, createClient, type DaemonClient, isRouteMissing } from "../src/api/client.ts";
+import {
+  ApiError,
+  createClient,
+  type DaemonClient,
+  describeError,
+  isRouteMissing,
+} from "../src/api/client.ts";
 import { followSandboxPull } from "../src/api/sandbox.ts";
 import { readSseStream } from "../src/api/sse.ts";
 import { chfToMicro, formatChf, formatMoney } from "../src/lib/money.ts";
@@ -33821,5 +33828,71 @@ describe("w8-start-money, wave 8: the one start check (L4i-left-1)", () => {
       await settleSessions(rt);
       await rt.close();
     }
+  });
+});
+
+// w8-own-devices, wave 8 (W8-own-1, D-W8-1): a second Forerunner pointed at another person's
+// store does not compose; the refused daemon answers the UI's client in one sentence: /health
+// carries it, and the setup state and the setup assistant's Save are refused in it.
+describe("w8-own-devices, wave 8: the refused start", () => {
+  it("the client reads the refusal from /health and meets the same sentence on the setup routes", async () => {
+    const sentence =
+      "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together.";
+    const adaHome = mkdtempSync(join(tmpdir(), "fr-ui-refused-ada-"));
+    const adaStore = `sqlite:${join(adaHome, "state.sqlite")}`;
+    const clock = new SimulatedClock("2026-11-30T09:00:00Z");
+    const composeAt = (home: string) =>
+      composeRuntime({
+        env: { FORERUNNER_HOME: home },
+        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+        config: null,
+        clock,
+        stateUrl: adaStore,
+        vault: new MemoryVault(),
+        provider: new ScriptedProvider([{ text: "ok" }], clock),
+        registryDir: REGISTRY,
+        identity: { humanName: "Ada" },
+        appVersion: "0.0.0-ui-contract",
+        sandboxDetection: NO_ENGINE,
+        startServices: false,
+      });
+    const ada = await composeAt(adaHome);
+    const adaId = ada.human.id;
+    await ada.close();
+    const bobHome = mkdtempSync(join(tmpdir(), "fr-ui-refused-bob-"));
+    const refusal = await composeAt(bobHome).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect((refusal as Error).message).toBe(sentence);
+    const { app, token } = createRefusedDaemonApp({
+      dirs: appDirs({ env: { FORERUNNER_HOME: bobHome } }),
+      appVersion: "0.0.0-ui-contract",
+      profile: "default",
+      stateUrl: adaStore,
+      sentence: (refusal as Error).message,
+      clock,
+    });
+    const refused = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    expect((await refused.health()).refused).toEqual({ code: "identity_foreign", sentence });
+    expect(describeError(await refused.setupStatus().catch((e: unknown) => e))).toBe(sentence);
+    expect(
+      describeError(await refused.setupProfile({ name: "Bob" }).catch((e: unknown) => e)),
+    ).toBe(sentence);
+    const again = await composeAt(adaHome);
+    expect(again.human.id).toBe(adaId);
+    expect((await again.store.human.mustGet(adaId)).name).toBe("Ada");
+    expect(await again.store.human.count()).toBe(1);
+    await again.close();
   });
 });

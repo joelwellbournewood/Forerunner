@@ -587,6 +587,11 @@ export function fakeSandboxView(
 type Listener = (event: string, data: unknown) => void;
 
 export interface FakeDaemonState {
+  /**
+   * w8-own-devices (W8-own-1): as the refused daemon (packages/runtime/src/daemon/refused.ts):
+   * `/health` carries `refused` with this sentence and every other route answers 409 with it.
+   */
+  identityRefused?: string;
   /** What `POST /secrets/store` kept, by name (U-054); the routes never send a value back. */
   storedSecrets: Map<string, string>;
   /** `/agents`; `POST /agents/:id/rename` renames one of them (U-025). */
@@ -2221,8 +2226,16 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         enabled: state.extensions.filter((e) => e.status === "enabled").length,
         pending: state.extensions.filter((e) => e.status === "pending_approval").length,
       },
+      ...(state.identityRefused
+        ? { refused: { code: "identity_foreign", sentence: state.identityRefused } }
+        : {}),
     }),
   );
+  // w8-own-devices (W8-own-1): the refused daemon answers every other route with its sentence.
+  app.use("*", async (c, next) => {
+    if (!state.identityRefused || c.req.path.startsWith("/__test")) return next();
+    return c.json({ code: "identity_foreign", message: state.identityRefused, details: {} }, 409);
+  });
   // The active project every channel uses (U-056): the one `project.switch` recorded.
   app.get("/me", (c) =>
     c.json({ ...me, activeProjectId: state.projects.find((p) => p.active)?.id ?? null }),
