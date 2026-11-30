@@ -110,8 +110,10 @@ describe("a session keeps going until nothing it can run is left (design §4.2, 
     // The result: at most three lines, names not ids, CHF, no "(ready)", no zero counts.
     const lines = r.summary.split("\n");
     expect(lines.length).toBeLessThanOrEqual(3);
+    // w8-carried-tail (W8d-left-20): the stand-in's calls cost nothing, and a session that spent
+    // nothing names no money (before, "Nothing left. CHF 0.00.").
     expect(r.summary).toBe(
-      'Did 4 tasks: "Create index.html", "Add script.js", "Style the page" and 1 more.\nNothing left. CHF 0.00.',
+      'Did 4 tasks: "Create index.html", "Add script.js", "Style the page" and 1 more.\nNothing left.',
     );
     expect(r.summary).not.toContain("(ready)");
     expect(r.summary).not.toMatch(/: 0\b/);
@@ -191,8 +193,9 @@ describe("a session keeps going until nothing it can run is left (design §4.2, 
     expect(lines[0]?.text).toBe(
       'Stopped by you during "Create the page skeleton". It is ready again.',
     );
+    // W8d-left-20: nothing spent, no money named (before, "... ready to continue. CHF 0.00.").
     expect(r.summary.split("\n").at(-1)).toBe(
-      'Stopped by you. "Create the page skeleton" is ready to continue. CHF 0.00.',
+      'Stopped by you. "Create the page skeleton" is ready to continue.',
     );
     const row = await w.store.session.mustGet(r.sessionId);
     expect((row.handoff as { stop_reason?: string }).stop_reason).toBe("you");

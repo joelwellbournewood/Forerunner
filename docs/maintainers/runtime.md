@@ -10839,3 +10839,16 @@ brief's GitHub sections as a separate figure (see the area's report).
   so a push refused again, which costs nothing of its own, still names the kept work (before, only
   a run with a cost did). Tests: `apps/ui/test/real-daemon.test.ts` and `test/inbox.test.tsx`
   "w8-feed-tail, wave 8" (the fake daemon's `accessHoldCard`).
+
+## w8-carried-tail (wave 8, sub-run W8e, 2026-11-30)
+
+The words and tests carried from run L4, W8b and W8c, and two corners of W8d's agent name.
+
+- **A session that spent nothing shows no money** (W8d-left-20, design section 5 rule 5): the
+  result's `cost` builder (`session/result.ts`) leaves the money out whenever the session spent
+  nothing, whatever it ended on (before, only a session that ended to wait for its credential;
+  a session that only held a task read '"X" needs your decision (Inbox). CHF 0.00.'). A result
+  with nothing else to say is `NOTHING_RAN` ("Nothing ran."), never empty; it is no news for
+  an Update (`NOT_NEWS`), and `sessionResultLines(f, told)` never adds it. Tests:
+  `test/w8-carried-tail.test.ts` and `apps/ui/test/real-daemon.test.ts` "w8-carried-tail, wave
+  8" (the access-held session's Last result through the client).

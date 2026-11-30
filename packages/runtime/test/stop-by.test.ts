@@ -126,8 +126,9 @@ describe("a stop asked for in the chat, in its own words, says whose stop it was
     });
     const task = (await store.task.forProject(project))[0];
     expect(task).toMatchObject({ status: "ready", reason: "Stopped: Stop all" });
+    // w8-carried-tail (W8d-left-20): nothing spent, no money named (before, "... CHF 0.00.").
     expect(r.summary.split("\n").at(-1)).toBe(
-      'Stopped: Stop all. "Write one.html" is ready to continue. CHF 0.00.',
+      'Stopped: Stop all. "Write one.html" is ready to continue.',
     );
     // The chat's stop is the kill switch: no session starts until it is allowed again.
     expect(kill.isFrozen({ agentId: agent })).toBe(true);

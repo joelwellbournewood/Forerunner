@@ -658,8 +658,11 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
     // W14-6: a spend under a centime reads "Less than CHF 0.01.", never "CHF 0.00."
     // l4-cred-screens (L4-creds-26, C6L-8): a session that ended to wait and spent nothing says
     // no money (design §5 rule 5: before, "Waits until 15:40 (...). CHF 0.00.").
+    // w8-carried-tail (W8d-left-20): nor does any other session that spent nothing, whatever it
+    // ended on (before, a session that only held a task read '"X" needs your decision (Inbox).
+    // CHF 0.00.'); one with nothing else to say reads "Nothing ran." (`sessionResultLines`).
     build: (_f, o) =>
-      o.credentialWait && o.spentChfMicro <= 0
+      o.spentChfMicro <= 0
         ? []
         : [`${moneyWordsFirst(formatChf(o.spentChfMicro), o.spentChfMicro)}.`],
   },
@@ -787,11 +790,17 @@ export function sessionResultLines(f: ResultFacts, told?: ToldByCards): string[]
     : f.outcome;
   const byLine: Record<1 | 2 | 3, string[]> = { 1: [], 2: [], 3: [] };
   for (const b of RESULT_LINE_BUILDERS) byLine[b.line].push(...b.build(f, o, told));
-  return [byLine[1], byLine[2], byLine[3]]
+  const lines = [byLine[1], byLine[2], byLine[3]]
     .filter((sentences) => sentences.length > 0)
     .map((sentences) => sentences.join(" "))
     .slice(0, 3);
+  // w8-carried-tail (W8d-left-20): the whole result of a session that did nothing and spent
+  // nothing is one sentence, never empty and never "CHF 0.00." (no news for an Update: `told`).
+  return lines.length || told ? lines : [NOTHING_RAN];
 }
+
+/** The result of a session that did nothing and spent nothing (W8d-left-20). */
+export const NOTHING_RAN = "Nothing ran.";
 
 /** The tasks a result names as needing the person or failed: what other tasks may wait on. */
 function blockersOf(o: LastSessionOutcome): NamedTask[] {
@@ -845,7 +854,7 @@ export function needsYouSentence(titles: readonly string[]): string {
  * of polish-words: the Update read "Guides: Less than CHF 0.01." and nothing else).
  */
 const NOT_NEWS =
-  /^(?:(?:(?:Less than )?CHF \d+\.\d{2}\.|Stopped by you\.|Stopped: [^.]+\.|Stopped after the task, as asked\.|\d+ tasks? waits? on (?:it|other tasks)\.|You (?:cancelled|paused) .+?; nothing else ran\.)\s*)+$/;
+  /^(?:(?:(?:Less than )?CHF \d+\.\d{2}\.|Nothing ran\.|Stopped by you\.|Stopped: [^.]+\.|Stopped after the task, as asked\.|\d+ tasks? waits? on (?:it|other tasks)\.|You (?:cancelled|paused) .+?; nothing else ran\.)\s*)+$/;
 
 /**
  * Whether a result line is news on its own (design §3.8, §5.10): more than money, how the

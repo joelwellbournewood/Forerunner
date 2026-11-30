@@ -2761,8 +2761,9 @@ describe("the UI client against the real daemon: Stop all and the chat's stop wh
       statusText: "Stopped: Stop all",
       currentTask: null,
     });
+    // w8-carried-tail (W8d-left-20): nothing spent, no money named (before, "... CHF 0.00.").
     expect(view.summary.split("\n").at(-1)).toBe(
-      'Stopped: Stop all. "Write one.html" and "Write two.html" are ready to continue. CHF 0.00.',
+      'Stopped: Stop all. "Write one.html" and "Write two.html" are ready to continue.',
     );
     // Ready again, with whose stop it was; the next Start can take it.
     expect(await taskOf(one.id)).toMatchObject({ status: "ready", reason: "Stopped: Stop all" });
@@ -33219,4 +33220,100 @@ describe("w8-feed-tail, wave 8: the header's docs count holds across a restart (
       await rt.close();
     }
   }, 180_000);
+});
+
+describe("w8-carried-tail, wave 8", () => {
+  /**
+   * A repository on the stand-in GitHub that ada owns and alice (this install's login) may push
+   * to until the case lowers her role; the daemon is composed on one home, recomposable.
+   */
+  async function sharedWorld(name: string) {
+    const work = mkdtempSync(join(tmpdir(), `fr-ui-real-w8ct-${name}-`));
+    const clock = new SystemClock();
+    const host = await FakeGitHost.start({ rootDir: join(work, "host"), clock });
+    host.createUser({ login: "alice", name: "Alice", email: "alice@example.test" });
+    host.createUser({ login: "ada", name: "Ada", email: "ada@example.test" });
+    await host.createRepo({
+      owner: "ada",
+      name,
+      private: true,
+      defaultBranch: "main",
+      initialFiles: { "README.md": `# ${name}\n` },
+    });
+    host.addCollaborator(`ada/${name}`, "alice");
+    host.setCollaboratorRole(`ada/${name}`, "alice", "write");
+    const token = host.createToken({ owner: "alice", kind: "classic", scopes: ["repo"] }).token;
+    const home = join(work, "home");
+    mkdirSync(home, { recursive: true });
+    const homeEnv = { FORERUNNER_HOME: home };
+    const compose = async () => {
+      const vault = new MemoryVault();
+      await vault.set(SECRET_NAMES.github, token);
+      return composeWithRolePlayer(
+        {},
+        {
+          env: homeEnv,
+          dirs: appDirs({ env: homeEnv }),
+          stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+          gitHost: new GitHubHost({ token, baseUrl: host.baseUrl, clock }),
+          vault,
+          tryIt: false,
+          config: {
+            version: 1,
+            profile: "default",
+            timezone: "UTC",
+            githubApiBase: host.baseUrl,
+            anthropicApiBase: "http://an.test",
+            repos: [],
+            credentials: { github: true, anthropic: false, anthropicSubscription: false },
+            stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+          },
+        },
+      );
+    };
+    return { host, compose, work, repo: `ada/${name}` };
+  }
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  // W8d-left-20 (design §5 rule 5, no zero figures): after a session that only held a task (the
+  // access hold, W8-repo-1), the Overview's Last result read '"X" needs your decision (Inbox).
+  // CHF 0.00.'. A session that spent nothing names no money, whatever it ended on.
+  it("W8d-left-20: GET /projects/:id/summary after a session whose only task waited on the access hold: Last result says what needs the person and no CHF 0.00", async () => {
+    const w = await sharedWorld("w8ctheld");
+    homes.push(w.work);
+    const { rt, client } = await w.compose();
+    try {
+      const project = await client.createProject({
+        name: "Kite club",
+        goal: "The club's pages",
+        repos: [w.repo],
+      });
+      const task = await client.createTask(project.id, {
+        title: "Write kite/about.txt about the club",
+        outcome: "kite/about.txt tells the club's story",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      w.host.setCollaboratorRole(w.repo, "alice", "read");
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const started = await client.startSession({ agentId, projectId: project.id });
+      const sessionId = started.session?.id ?? "";
+      await eventually(
+        async () => (await client.session(sessionId)).status !== "running",
+        "the session to end (at least 60 s)",
+        async () =>
+          (await client.tasks(project.id)).map((t) => `${t.title}=${t.status}`).join(", "),
+        60_000,
+      );
+      expect((await rt.store.task.mustGet(task.id)).status).toBe("needs_human");
+      const held = '"Write kite/about.txt about the club" needs your decision (Inbox).';
+      expect((await client.projectSummary(project.id)).lastSession?.summary).toBe(held);
+      expect((await client.session(sessionId)).summary).toBe(held);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      await w.host.stop();
+    }
+  }, 120_000);
 });
