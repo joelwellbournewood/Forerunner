@@ -428,10 +428,15 @@ describe("syncPlanApprovals", () => {
     expect(audit).toHaveLength(1);
     expect(audit[0]?.allowed).toBe(false);
     const warnings = (await w.store.message.inbox({ humanId: w.human }, { limit: 50 })).filter(
-      (m) => m.type === "warning" && m.body.includes(req.id),
+      (m) => m.type === "warning" && m.project_id === req.project_id,
     );
     expect(warnings).toHaveLength(1);
-    expect(warnings[0]?.body).toContain("could not be started: scheduler down");
+    // W8e-left-14: the project's name, never the request's id.
+    const named = (await w.store.project.mustGet(req.project_id ?? "")).name;
+    expect(warnings[0]?.body).toBe(
+      `The plan you approved for ${named} could not be started: scheduler down. Start the agent by hand; it will propose the plan again.`,
+    );
+    expect(warnings[0]?.body).not.toContain(req.id);
     // At most one start per answered request, even when that start failed.
     expect(await syncPlanApprovals(deps)).toEqual({ started: 0, rejected: 0, skipped: 0 });
     expect(calls).toBe(1);
@@ -460,7 +465,7 @@ describe("syncPlanApprovals", () => {
       error: "a cloud session of the agent is active",
     });
     const warnings = (await w.store.message.inbox({ humanId: w.human }, { limit: 50 })).filter(
-      (m) => m.type === "warning" && m.body.includes(req.id),
+      (m) => m.type === "warning" && m.project_id === req.project_id,
     );
     expect(warnings).toHaveLength(1);
     expect(warnings[0]?.body).toContain("could not be started");
@@ -493,7 +498,7 @@ describe("syncPlanApprovals", () => {
       error: "presence check failed",
     });
     const warnings = (await w.store.message.inbox({ humanId: w.human }, { limit: 50 })).filter(
-      (m) => m.type === "warning" && m.body.includes(req.id),
+      (m) => m.type === "warning" && m.project_id === req.project_id,
     );
     expect(warnings).toHaveLength(1);
   });

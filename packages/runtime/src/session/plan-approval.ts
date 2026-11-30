@@ -179,8 +179,15 @@ function auditPlanAnswer(
   });
 }
 
-/** The warning the human gets when the plan they approved could not be started. */
+/**
+ * The warning the human gets when the plan they approved could not be started. w8f-start-money
+ * (W8e-left-14; design section 5, names not ids): it names the project, never the request's id
+ * (the audit row keeps the id).
+ */
 async function warnStartFailed(deps: PlanReportDeps, row: HumanRequestRow, error: string) {
+  const project = row.project_id
+    ? await deps.store.project.get(row.project_id).catch(() => undefined)
+    : undefined;
   await deps.store.message.send({
     from_agent_id: deps.agentId,
     to_human_id: deps.humanId,
@@ -188,7 +195,7 @@ async function warnStartFailed(deps: PlanReportDeps, row: HumanRequestRow, error
     type: "warning",
     // fixup-w8-start-money: a refusal said in a whole sentence (the month's cap, a removed
     // project) keeps one full stop.
-    body: `The plan you approved (request ${row.id}) could not be started: ${error.replace(/\.+$/, "")}. Start the agent by hand; it will propose the plan again.`,
+    body: `The plan you approved${project ? ` for ${project.name}` : ""} could not be started: ${error.replace(/\.+$/, "")}. Start the agent by hand; it will propose the plan again.`,
     requires_ack: false,
     author_agent: deps.agentId,
   });
