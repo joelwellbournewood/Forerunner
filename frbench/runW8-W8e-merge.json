@@ -1,0 +1,99 @@
+{
+ "merged": [
+  "fix/w8-feed-tail (854bfb5) -> merge commit 0015be4",
+  "fix/w8-carried-tail (8a52a7d) -> merge commit ba671d3",
+  "fix/w8-start-money (b059e8b) -> merge commit 2057245",
+  "fix/w8-own-devices (a4669a9) -> merge commit 81b0f62",
+  "fix/w8-journey (6e08cab) -> merge commit be996f5"
+ ],
+ "head_sha": "be996f5a12befc9161978c5bddc10c226b0c9647",
+ "pushed": true,
+ "conflicts_resolved": [
+  "None. The five branches form one linear chain: e156a1d is an ancestor of fix/w8-feed-tail, and each later branch contains the one before it. Every `git merge --no-edit --no-ff` merged cleanly with the 'ort' strategy, and no shared_files rule had to be applied. `git grep -n '^<<<<<<< '` finds nothing. The merged tree is identical to fix/w8-journey's tree (`git diff fix/w8-journey HEAD` is empty), so every area's owned parts and tests are kept exactly as the areas left them."
+ ],
+ "integration_fixes": [],
+ "validation": [
+  {
+   "command": "git status (before merging)",
+   "result": "On claude/nifty-knuth-f9udt0 at e156a1d, up to date with origin, tree clean. The only untracked file is the git-ignored apps/ui/playwright.local.config.ts."
+  },
+  {
+   "command": "git merge --no-edit --no-ff fix/<key>, five times in the given order",
+   "result": "All 5 merged with no conflicts. 157 files changed, 10900 insertions, 751 deletions against origin."
+  },
+  {
+   "command": "git grep -n '^<<<<<<< '",
+   "result": "nothing found"
+  },
+  {
+   "command": "pnpm install --frozen-lockfile",
+   "result": "done, lockfile unchanged"
+  },
+  {
+   "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check",
+   "result": "exit 0.\n- lint: 41 warnings, no errors (as at baseline)\n- lint:paths: ok (1682 files)\n- typecheck: green, including scenario 10 under apps/ui/tsconfig.json\n- unit: 584 files, 6559 passed, 7 skipped\n- docs-check ok (157 files), link-check ok (216 files), secret-scan clean (2356 files)\nI used the environment variable and not --base, as the sub-run note requires.\nLog: /tmp/frbench/merge-w38-logs/check.log"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "exit 0: 5 files passed, 7 skipped; 30 tests passed, 85 skipped. The Postgres cases skip without FORERUNNER_TEST_PG, which is expected; this includes w8-own-devices' new 0011 and two-devices cases."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "exit 0: 14 files; 26 passed, 1 skipped. This includes the new scenario 10 (two people)."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm --filter @forerunner/live test (FORERUNNER_LIVE and both live credentials unset)",
+   "result": "exit 0: 11 files passed, 4 skipped; 63 tests passed, 17 skipped"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+   "result": "exit 0: PASS, 108 cases (75 hostile, 33 controls), 108 passed, 0 failed, 0 controls flagged"
+  },
+  {
+   "command": "FORCE_COLOR=1 HOME=<empty dir> flock /tmp/frbench/heavy.lock pnpm test:unit",
+   "result": "exit 0: 584 files, 6559 passed, 7 skipped"
+  },
+  {
+   "command": "cd apps/ui && FORCE_COLOR=1 HOME=<empty dir> flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+   "result": "exit 0: 114 files, 1707 passed"
+  },
+  {
+   "command": "FORCE_COLOR=1 HOME=<empty dir> flock /tmp/frbench/heavy.lock pnpm --filter @forerunner/approvals-web test",
+   "result": "exit 0: 11 files, 59 passed"
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+   "result": "exit 0: 40 passed (1.5m)"
+  },
+  {
+   "command": "pnpm secrets:scan --logs",
+   "result": "clean"
+  },
+  {
+   "command": "pnpm docs:schema, then git diff -- docs/maintainers/data-model.md (CI's 'Schema doc is current' step; migration 0011 is new)",
+   "result": "unchanged: the schema doc already describes 0011, and there is no diff"
+  },
+  {
+   "command": "cargo fmt --check / clippy / test in apps/desktop/src-tauri",
+   "result": "not run: no area touched the desktop shell (git diff origin/claude/nifty-knuth-f9udt0..HEAD -- apps/desktop is empty)"
+  },
+  {
+   "command": "signature check over origin/claude/nifty-knuth-f9udt0..HEAD (82 commits)",
+   "result": "printed nothing: every commit carries a gpgsig header, all 5 merge commits included"
+  },
+  {
+   "command": "git push -u origin claude/nifty-knuth-f9udt0",
+   "result": "e156a1d..be996f5 pushed on the first try. After a fetch, origin equals local HEAD (be996f5)."
+  }
+ ],
+ "smoke": "Ran `node scripts/bench/start.mjs --name merge-w38 --daemon-port 49450 --ui-port 3050 --fresh` with provider bench (the stand-in), then `node scripts/bench/journeys/smoke.cjs merge-w38`.\n\nResult: 25/25 checks passed, 0 findings, 0 recorded problems. Model calls: intake 1, specialist 9, critic 6, chat 1; USD 0.000.\n- Approve and start wrote 2 tasks; the answered line was 'Done: Plan approved: 2 tasks written; working on them.'\n- One session finished both tasks.\n- The page's files were written, and Files and the Overview show the folder.\n\nThe journey script needed no change.\n\nThe bench was stopped with `stop.mjs --name merge-w38 --clean`: no process is left, ports 49450 and 3050 are closed, and the home is removed (only steps/ and bench.json are kept). The result is copied to /tmp/frbench/merge-w38-logs/smoke-result.json. All validation logs are in /tmp/frbench/merge-w38-logs/. The temporary empty HOME folder was deleted. Free disk stays at about 11 GB.",
+ "problems_left": [
+  "The merge broke nothing, and nothing is left broken. No fix was needed after the merge, and every suite matches or extends the baseline. The areas' own open items still stand; the following entries list them per area.",
+  "w8-feed-tail, not done:\n- W8d-left-6b, never cut: the two-home Waiting for Claude and Cancel case. It needs a composeTwo option that composes a home on the bench-api credential world.\n- W8d-left-5's 'setting off' half. The fixer judged the spec wrong: the comment carries done and left whatever the setting.\n- W8d-left-6c's chat recall assertion.\n- W8d-left-11 and -12 (above the cut line), and -16 and -21 (below it).\n- The bench walk of the refused-push card and of a merge outside a session, as a fixup walk.\nNew problems the area reported:\n- An announce race in which both homes keep the work: Ada's comment is rewritten before Bob's read. A fix needs a decision.\n- composeTwo runs no GitHostWatcher.\n- MemoryGitHost's head sha ('sha-<branch>') blocks an Overview Merge in memory mode.",
+  "w8-carried-tail, not done:\n- W8d-left-18: a crash between openPullRequest and keep opens a second take-out pull request; finishTakeOuts pages every answered decision card.\n- W8d-left-25, -26, -19, -17, -23 and -28.\n- W8d-left-27's real-daemon case through the UI's client.\nThe reviewer noted the cut order was inverted, so -18 should be built first in a later area.\nOpen siblings:\n- The Session page budget meter and the Sessions list row still show 'CHF 0.00' for zero spend.\n- A 422 'name exists' gets the token sentence.\n- repo-create.ts:237's first-push sentence embeds the raw error.\n- Rename rows written by W8d development builds read as 'chosen'.",
+  "w8-start-money, not done:\n- W8b-left-20, -29, -32; W8c-left-17, -18, -21; L4i-left-36, -37.\n- W8b-left-27's 'start line matches or says it changed'.\n- The Settings row description for 'When work is ready' (settings-view.ts, not this area's file) does not say that tasks ready now wait.\nDecision for the session lead: a POST /sessions or plain phone start that names no budget is not refused above the month's cap; the cap at the model calls pauses that work (ADR 0118).\nNew problems:\n- A kept start above the month's cap may not be taken at its reset by the credential wake's probe path, so the sentence goes stale.\n- The plan-approval and late-approval warnings carry the request id.",
+  "w8-own-devices, not done:\n- W8-own-6 (cut line): the desktop's crash recovery can end the cloud runner's live session row as interrupted. The task stays safe, because the recovery now releases only this runtime's claims.\n- W8-own-3: the composed /health says 'sqlite' when FORERUNNER_STATE_URL points elsewhere.\n- W8-own-5; L4i-left-11 with W8a-left-17; the cut-line items.\nReviewer non-blocking items:\n- intake_budget_usd_micro, members and took_over are still writable through PUT /projects/:id/settings.\n- There is no own-device rename guard on POST /setup/profile.\n- The refused screen still shows the green 'connected' badge.\nNot run here: the new Postgres cases (the suite.ts two-devices case and the v10-to-v11 migration). They skip without FORERUNNER_TEST_PG, and CI's Postgres job runs them.\nMigration 0011 is taken; the next free migration is 0012. ADR 0123 is taken; the next free ADR is 0124.",
+  "w8-journey, not done:\n- W8-journey-7's ask card and grant across two homes: the stand-in has no subscription path, so this goes to F-W8-2.\n- W8-journey-3: scenarios 04 and 08 still use one shared store.\n- W8b-left-34, -35; W8c-left-23, -26 (older e2e worlds), -27 to -30; the optional third home.\n- Some of the 16 steps' sub-points are not checks in the bench journey. They are named in two-people-checks.cjs' header.\nNew problems for the session lead or the owner:\n- A same-title task whose pull request waits for Merge is done twice.\n- A together plan fully covered by the other person's work reads as planning failed.\n- A task built on the other person's unmerged files fails its tries. This costs money live.\n- The task pull request's marker carries task and session ids, more than D-W8-35 allows.",
+  "Next per the sub-run note: CI and the Desktop app workflow on be996f5 (Windows and Linux), then the final check's F-W8-1 (zero cost) and F-W8-2 (live, USD 3.00 cap) with the areas' live checks. Those live checks are listed in each area's report under check_in_the_app and notes_for_other_areas."
+ ]
+}

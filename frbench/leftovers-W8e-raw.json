@@ -792,6 +792,46 @@
   "text": "Final check F-W8-1/F-W8-2 (live, owner's second GitHub account): walk the user guide's 'How two people work on one repository' steps 1-7. Watch for the three new_problems: a waiting same-title task done twice; a fully covered plan reading as planning failed; a task built on the other's unmerged files failing its tries."
  },
  {
+  "src": "fixup:w8-journey:not_done",
+  "text": "{\"problem\":\"W8-journey-7, the ask card and its grant per person: 'Use your API key until HH:MM?' in one home only, and a 'Use API key' yes standing only on that person's credential row.\",\"why\":\"The stand-in has no Claude subscription path. scripts/bench/README.md, API mode: 'The subscription path is not on the stand-in (Claude Code needs its own binary); its cases are in the tests (fake Agent SDK)'. The ask card is filed only when the subscription is at its limit under 'ask' (credential-ask.ts). composeTwo injects the role-player provider, and with an injected provider the routed provider is null (compose.ts:2105-2130). Making a home run the credential world (fake Agent SDK plus Messages API stand-in) would replace the role player that scenario 10's planning steps depend on; that is a harness change in apps/ui/test/two-installs.ts, owned by w8-two-homes and append-only. Per home, the card and grant are covered by packages/runtime/test/credential-ask.test.ts (CE-7) and real-daemon CS-3. Both live only in the person's own store (human_request, billing_source.limits.grant). The only thing that reaches GitHub is the 'Waiting for Claude: waits for its person's answer' line (github-feed.test.ts W8c-left-4). For the live check F-W8-2, see the first fixed entry's check_in_the_app. Follow-up: a composeTwo option for one home on the credential world, as cred-world.ts composes it.\"}"
+ },
+ {
+  "src": "fixup:w8-journey:not_done",
+  "text": "{\"problem\":\"Reviewer's step sub-points that the bench journey does not check: step 2's six tasks with a dependency (the stand-in plans five), step 8's dependent branch holding its dependency's unmerged commits, step 9's Working on now lines coming and going, step 10's conflict notice on Bob's pull request, step 11's planner leaving the paused task, and step 12's flag reaching Ada.\",\"why\":\"The wording now says what the journey does and does not check (two-people-checks.cjs header and README). Adding the checks needs stand-in planner and scenario changes beyond this fix-up. These behaviours are in their areas' composed tests.\"}"
+ },
+ {
+  "src": "fixup:w8-journey:not_done",
+  "text": "{\"problem\":\"W8-journey-3, W8b-left-34, W8b-left-35, W8c-left-23, W8c-left-26 (older e2e worlds), W8c-left-27 to -30, and the optional third home.\",\"why\":\"Unchanged from the fixer's report: below the cut line.\"}"
+ },
+ {
+  "src": "fixup:w8-journey:new",
+  "text": "Seen on my walk, not changed here. Ada's Inbox Updates got 'bob's Forerunner on \"Team site\": did 1 task (\"Add the contact page in contact.md\").' for Bob's session. The reviewer's concern that Ada never gets the per-session line did not show on this walk, but the journey checks that line only on Bob's side. Worth checking both ways in F-W8-2."
+ },
+ {
+  "src": "fixup:w8-journey:new",
+  "text": "Seen again on my walk (fixer's new_problem 3): Bob's 'Show a random quote on every load in script.js' ended as a Needs you card, 'tried 4 times', because it builds on files that exist only in Ada's unmerged pull requests."
+ },
+ {
+  "src": "fixup:w8-journey:note_for_other_areas",
+  "text": "Scenario 10 now uses composeTwo's setup.emails (ada.lovelace@example.com, bob.builder@example.org) and reads each home's state.sqlite* bytes. A later area that writes a person's email or ids into the other home's store, or onto GitHub, fails scenario 10."
+ },
+ {
+  "src": "fixup:w8-journey:note_for_other_areas",
+  "text": "scripts/bench/journeys/two-people-checks.cjs: privateOnGithub(text, logins = ['ada','bob']) now allows only those logins' noreply addresses. A journey with other logins (a third home) must pass its logins."
+ },
+ {
+  "src": "fixup:w8-journey:note_for_other_areas",
+  "text": "scripts/bench-scripts.test.ts has a new describe, 'w8-journey, wave 8: the two-person journey's end state', which locks no known check and no walked:false step. A later area that adds a known gap must remove it or change this test on purpose."
+ },
+ {
+  "src": "fixup:w8-journey:note_for_other_areas",
+  "text": "In composeTwo homes (no background services), Continue on a budget card raises the task's budget but starts no session (compose.ts:5957 resumeStart); the person presses Start. fr daemon starts it at once."
+ },
+ {
+  "src": "fixup:w8-journey:note_for_other_areas",
+  "text": "Suggested UPDATE-LOG addition: 'fixup-w8-journey (2026-11-30): scenario 10 asserts W8-journey-7 per person (task check via chat, read-back card, pause card and Continue spend), setup emails and a store byte search, and the race's visible line; the journey's search allows only the two logins' noreply addresses; ADR 0112 amended; user guide step 8. The ask card and grant across two homes go to F-W8-2 (no subscription path on the stand-in).'"
+ },
+ {
   "src": "review:w8-journey:non_blocking",
   "text": "Scenario 10's store check is weaker than its comment says. `bob.client.conversation(made.id)` can never contain ADA_CHAT, because Ada wrote it in her private project, so that check is vacuous. Budgets and credentials are not checked, although the comment says 'Neither store holds the other's person, agent, install, budgets or chat'. The bench's SQLite byte search covers ids and chat with a positive control."
  },
@@ -840,6 +880,34 @@
   "text": "Suggested live_check for the session lead (F-W8-2): walk the user guide's 'How two people work on one repository' steps 1-7 on two PCs. Also check that Ada's Updates get a line after each of Bob's sessions, not only Bob's side."
  },
  {
+  "src": "merge:problems_left",
+  "text": "The merge broke nothing, and nothing is left broken. No fix was needed after the merge, and every suite matches or extends the baseline. The areas' own open items still stand; the following entries list them per area."
+ },
+ {
+  "src": "merge:problems_left",
+  "text": "w8-feed-tail, not done:\n- W8d-left-6b, never cut: the two-home Waiting for Claude and Cancel case. It needs a composeTwo option that composes a home on the bench-api credential world.\n- W8d-left-5's 'setting off' half. The fixer judged the spec wrong: the comment carries done and left whatever the setting.\n- W8d-left-6c's chat recall assertion.\n- W8d-left-11 and -12 (above the cut line), and -16 and -21 (below it).\n- The bench walk of the refused-push card and of a merge outside a session, as a fixup walk.\nNew problems the area reported:\n- An announce race in which both homes keep the work: Ada's comment is rewritten before Bob's read. A fix needs a decision.\n- composeTwo runs no GitHostWatcher.\n- MemoryGitHost's head sha ('sha-<branch>') blocks an Overview Merge in memory mode."
+ },
+ {
+  "src": "merge:problems_left",
+  "text": "w8-carried-tail, not done:\n- W8d-left-18: a crash between openPullRequest and keep opens a second take-out pull request; finishTakeOuts pages every answered decision card.\n- W8d-left-25, -26, -19, -17, -23 and -28.\n- W8d-left-27's real-daemon case through the UI's client.\nThe reviewer noted the cut order was inverted, so -18 should be built first in a later area.\nOpen siblings:\n- The Session page budget meter and the Sessions list row still show 'CHF 0.00' for zero spend.\n- A 422 'name exists' gets the token sentence.\n- repo-create.ts:237's first-push sentence embeds the raw error.\n- Rename rows written by W8d development builds read as 'chosen'."
+ },
+ {
+  "src": "merge:problems_left",
+  "text": "w8-start-money, not done:\n- W8b-left-20, -29, -32; W8c-left-17, -18, -21; L4i-left-36, -37.\n- W8b-left-27's 'start line matches or says it changed'.\n- The Settings row description for 'When work is ready' (settings-view.ts, not this area's file) does not say that tasks ready now wait.\nDecision for the session lead: a POST /sessions or plain phone start that names no budget is not refused above the month's cap; the cap at the model calls pauses that work (ADR 0118).\nNew problems:\n- A kept start above the month's cap may not be taken at its reset by the credential wake's probe path, so the sentence goes stale.\n- The plan-approval and late-approval warnings carry the request id."
+ },
+ {
+  "src": "merge:problems_left",
+  "text": "w8-own-devices, not done:\n- W8-own-6 (cut line): the desktop's crash recovery can end the cloud runner's live session row as interrupted. The task stays safe, because the recovery now releases only this runtime's claims.\n- W8-own-3: the composed /health says 'sqlite' when FORERUNNER_STATE_URL points elsewhere.\n- W8-own-5; L4i-left-11 with W8a-left-17; the cut-line items.\nReviewer non-blocking items:\n- intake_budget_usd_micro, members and took_over are still writable through PUT /projects/:id/settings.\n- There is no own-device rename guard on POST /setup/profile.\n- The refused screen still shows the green 'connected' badge.\nNot run here: the new Postgres cases (the suite.ts two-devices case and the v10-to-v11 migration). They skip without FORERUNNER_TEST_PG, and CI's Postgres job runs them.\nMigration 0011 is taken; the next free migration is 0012. ADR 0123 is taken; the next free ADR is 0124."
+ },
+ {
+  "src": "merge:problems_left",
+  "text": "w8-journey, not done:\n- W8-journey-7's ask card and grant across two homes: the stand-in has no subscription path, so this goes to F-W8-2.\n- W8-journey-3: scenarios 04 and 08 still use one shared store.\n- W8b-left-34, -35; W8c-left-23, -26 (older e2e worlds), -27 to -30; the optional third home.\n- Some of the 16 steps' sub-points are not checks in the bench journey. They are named in two-people-checks.cjs' header.\nNew problems for the session lead or the owner:\n- A same-title task whose pull request waits for Merge is done twice.\n- A together plan fully covered by the other person's work reads as planning failed.\n- A task built on the other person's unmerged files fails its tries. This costs money live.\n- The task pull request's marker carries task and session ids, more than D-W8-35 allows."
+ },
+ {
+  "src": "merge:problems_left",
+  "text": "Next per the sub-run note: CI and the Desktop app workflow on be996f5 (Windows and Linux), then the final check's F-W8-1 (zero cost) and F-W8-2 (live, USD 3.00 cap) with the areas' live checks. Those live checks are listed in each area's report under check_in_the_app and notes_for_other_areas."
+ },
+ {
   "src": "never-cut:w8-feed-tail",
   "text": "{\"area\":\"w8-feed-tail\",\"stage\":\"after fixup\",\"problem\":\"W8d-left-6b (never cut): a two-home case where Bob's task reaches the stand-in's usage limit under 'wait'. Ada's block should show his Waiting for Claude line and no Working on now line, and after his Cancel the line should be gone from his comment and from her block.\",\"why\":\"composeTwo's stand-in is the bare role player (two-installs.ts standIn → createRolePlayer). It has no credential or usage-limit path: FORERUNNER_BENCH_API_* limits exist only on the bench-api routed provider over the Messages API stand-in (testenv/src/bench/index.ts benchApiFetch), and the role player has no limit knob. Building it means composing each home with the routed provider over benchApiFetch, plus a 'wait' policy. That is a harness change I did not have room for after the other ten items. The single-board case (github-feed.test.ts) still stands. Next step: an appended composeTwo option `credential: 'bench-api'` that composes each home's provider as `fr daemon --provider bench-api` does, then the case as the spec says.\"}"
  },
@@ -858,6 +926,10 @@
  {
   "src": "never-cut:w8-start-money",
   "text": "{\"area\":\"w8-start-money\",\"stage\":\"after fixup\",\"problem\":\"Money: the credential wake's takeReady path: a kept start whose budget is above what is left of the month's cap may not be taken at its reset, so the project keeps saying 'A session of X starts at 15:00.' after 15:00 (no money spent; wrong words).\",\"why\":\"The onGrant path now drops it; the wake's own probe path was not changed in the fixup (fixup new_problems 3).\"}"
+ },
+ {
+  "src": "never-cut:w8-journey",
+  "text": "{\"area\":\"w8-journey\",\"stage\":\"after fixup\",\"problem\":\"Money (W8-journey-7 rest): scenario 10 does not yet assert, per person, the API-key ask card and its grant: \\\"Use your API key until HH:MM?\\\" appears in one home only, and a Use API key yes stands only on that person's credential row (the other person's install keeps asking).\",\"why\":\"fixup-w8-journey (6e08cab) asserted the task check, read-back card and Continue per person; the ask card and grant half was left in not_done.\"}"
  },
  {
   "src": "session-lead:note",
