@@ -86,6 +86,9 @@ export async function heldFacts(
   const tasks = await store.task.forProject(projectId, { status: ["needs_human"] }, { limit: 50 });
   const held: Record<string, HeldTask> = {};
   let needsYou: HeldTask | null = null;
+  // w8-start-money (L4i-left-34): a task the person (or a run) paused is the blocker when no card
+  // or limit holds another one (before: "Nothing can run: no task is ready." beside it).
+  let paused: HeldTask | null = null;
   for (const t of tasks) {
     const open = await store.humanRequest.list({ task_id: t.id, status: "open" } as never, {
       limit: 5,
@@ -102,8 +105,9 @@ export async function heldFacts(
         : { title: t.title, why: "paused", byYou: isPausedByPerson(t, false) };
     held[t.id] = one;
     if (!needsYou && one.why !== "paused") needsYou = one;
+    if (!paused && one.why === "paused") paused = one;
   }
-  return { needsYou, held };
+  return { needsYou: needsYou ?? paused, held };
 }
 
 /**

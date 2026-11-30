@@ -33760,4 +33760,33 @@ describe("w8-start-money, wave 8: the one start check (L4i-left-1)", () => {
       await rt.close();
     }
   });
+
+  // L4i-left-34: a project whose only task the person paused said "Nothing can run: no task is
+  // ready." with "Give your agent work first" beside it.
+  it("GET /projects/:id/start-check with only a task the person paused names it: 'Nothing can run: \"X\", which you paused.' with Open Tasks", async () => {
+    const { rt, client } = await composeWithRolePlayer({});
+    try {
+      const project = await client.createProject({ name: "Paused only", goal: "One task" });
+      const task = await client.createTask(project.id, {
+        title: "Write the intro",
+        outcome: "intro.md is written",
+        acceptanceCriteria: [],
+        riskTier: 0,
+        priority: "medium",
+        status: "ready",
+        budgetUsdMicro: 0,
+      });
+      await client.taskAction(task.id, { version: task.version, action: "pause" });
+      const check = await client.startCheck(project.id);
+      expect(check.blocked).toEqual({
+        kind: "nothing_runnable",
+        sentence: 'Nothing can run: "Write the intro", which you paused.',
+        action: { kind: "link", label: "Open Tasks", to: `/projects/${project.id}/tasks` },
+        holds: "paused",
+      });
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  });
 });

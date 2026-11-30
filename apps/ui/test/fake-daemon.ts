@@ -1273,6 +1273,7 @@ function fakeHeld(
 ): { needsYou: HeldTask | null; held: Record<string, HeldTask> } {
   const held: Record<string, HeldTask> = {};
   let needsYou: HeldTask | null = null;
+  let paused: HeldTask | null = null;
   for (const t of tasks) {
     if (t.projectId !== projectId || t.status !== "needs_human") continue;
     const open = requests.filter((r) => r.taskId === t.id && r.status === "open");
@@ -1288,8 +1289,11 @@ function fakeHeld(
         : { title: t.title, why: "paused", byYou: pausedByPerson.has(t.id) };
     held[t.id] = one;
     if (!needsYou && one.why !== "paused") needsYou = one;
+    // w8-start-money (L4i-left-34), as the daemon: a paused task is the blocker when no card or
+    // limit holds another.
+    if (!paused && one.why === "paused") paused = one;
   }
-  return { needsYou, held };
+  return { needsYou: needsYou ?? paused, held };
 }
 
 function fakeStartCheck(

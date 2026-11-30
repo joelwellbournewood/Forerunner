@@ -10983,3 +10983,9 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   The yes says so (`startByItselfEffect`, packages/commands: "... Tasks ready now wait for your
   Start, or for a session it starts for new work"); w8-journey's `dependenciesNextLine` reads
   this answer. The Settings row's description (`settings-view.ts`) is unchanged.
+- **A paused task is the blocker** (L4i-left-34): `heldFacts` (`daemon/start-blocked.ts`) makes
+  a paused task the blocker when no card or limit holds another, and `heldBlocker`
+  (`daemon/held-words.ts`) words it alone: 'Nothing can run: "Write the intro", which you
+  paused.' (or "which is paused") with Open Tasks and `holds: "paused"`, so the Start dialog
+  shows no "Give your agent work first". The fake daemon's `fakeHeld` follows it. Tests:
+  `apps/ui/test/real-daemon.test.ts` and `apps/ui/test/project.test.tsx` "w8-start-money, wave 8".

@@ -1259,3 +1259,28 @@ describe("w8-feed-tail, wave 8: a ready task held by another Forerunner (W8d-lef
     expect(lines).toContain(`"${titleOf(harness, "task_1")}": Ready`);
   });
 });
+
+describe("w8-start-money, wave 8: the Start dialog names a task you paused (L4i-left-34)", () => {
+  it("with the project's one task paused by you and nothing else to run: 'Nothing can run: \"X\", which you paused.' with Open Tasks, never 'Give your agent work first'", async () => {
+    const harness = createHarness();
+    const t = harness.daemon.state.tasks.find((x) => x.id === "task_3");
+    if (!t) throw new Error("fixture changed");
+    t.status = "needs_human";
+    harness.daemon.state.taskMeta.pausedByPerson.add(t.id);
+    // No card asks about it: the person's own pause.
+    harness.daemon.state.requests = harness.daemon.state.requests.filter((r) => r.taskId !== t.id);
+    const user = userEvent.setup();
+    renderApp("/projects/proj_atlas", harness);
+    await screen.findByTestId("summary");
+    await user.click(screen.getByTestId("start-session"));
+    const dialog = await screen.findByTestId("start-session-dialog");
+    const cannot = await within(dialog).findByTestId("start-session-cannot-run");
+    expect(cannot).toHaveTextContent(`Nothing can run: "${t.title}", which you paused.`);
+    expect(within(dialog).getByRole("link", { name: "Open Tasks" })).toHaveAttribute(
+      "href",
+      "/projects/proj_atlas/tasks",
+    );
+    expect(dialog).not.toHaveTextContent("Give your agent work first");
+    expect(dialog).not.toHaveTextContent("no task is ready");
+  });
+});

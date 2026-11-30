@@ -104,10 +104,11 @@ export function heldBlocker(
       action: { kind: "link", label: "Open Settings", to: h.to },
       holds: "limit",
     };
-  if (h.why === "paused" && waiter)
+  // w8-start-money (L4i-left-34): a paused task alone ('Nothing can run: "X", which you paused.').
+  if (h.why === "paused")
     return {
       kind: "nothing_runnable",
-      sentence: `Nothing can run: ${subject} ${pausedState(h)}.`,
+      sentence: `Nothing can run: ${waiter ? subject : `${name},`} ${pausedState(h)}.`,
       action: { kind: "link", label: "Open Tasks", to: tasksTab },
       holds: "paused",
     };
