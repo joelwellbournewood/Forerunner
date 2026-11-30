@@ -280,7 +280,7 @@ describe("w8-journey, wave 8: scenario 10, two people, two Forerunners, one repo
         made.id,
         contact("Add the contact page in contact.md"),
       );
-      await Promise.all([startAndWait(ada, made.id), startAndWait(bob, made.id)]);
+      const raced = await Promise.all([startAndWait(ada, made.id), startAndWait(bob, made.id)]);
       const rows = [
         await ada.rt.store.task.mustGet(adaContact.id),
         await bob.rt.store.task.mustGet(bobContact.id),
@@ -289,6 +289,25 @@ describe("w8-journey, wave 8: scenario 10, two people, two Forerunners, one repo
         rows.filter((r) => r.branch).length,
         rows.map((r) => `${r.title}=${r.status}`).join(", "),
       ).toBe(1);
+      // fixup-w8-journey (the review: the race was asserted on the stored branch only): the home
+      // that did not get it says so in its session's log, the one line its person reads, naming
+      // the other Forerunner and its task (as the later announcement, or as work left to it).
+      const later = rows[0]?.branch ? 1 : 0;
+      const [laterHome, laterTitle] = later === 0 ? [ada, rows[0]?.title] : [bob, rows[1]?.title];
+      const [winner, winnerTitle] = later === 0 ? ["bob", rows[1]?.title] : ["ada", rows[0]?.title];
+      const laterLines = (await laterHome.client.sessionEvents(raced[later] ?? ""))
+        .filter((e) => e.audience !== "detail")
+        .map((e) => e.text);
+      expect(
+        laterLines.filter(
+          (l) =>
+            l ===
+              `${winner}'s Forerunner announced "${winnerTitle}" first; nothing was done here.` ||
+            l ===
+              `"${laterTitle}" left to ${winner}'s Forerunner: announced on GitHub as "${winnerTitle}".`,
+        ),
+        laterLines.join("\n"),
+      ).toHaveLength(1);
 
       // W8c-left-26: a task made ready says what it meets, from the project's prepared context
       // (composeRuntime wires it): one readyClause line on a ready row.
