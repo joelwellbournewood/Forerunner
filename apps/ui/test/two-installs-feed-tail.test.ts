@@ -1459,3 +1459,212 @@ describe("w8f-feed-nc, wave 8: a merge outside a session clears your Waiting for
     }
   }, 300_000);
 });
+
+/**
+ * w8f-feed-nc, wave 8 (fixup, W8e-left-2, decision (a) of 2026-11-30): what Bob's brief carries of
+ * Ada's paused task when her handoff is longer than her status comment keeps (each left item over
+ * 80 characters, which the comment's Paused line cuts), with "Push unfinished work to GitHub" on
+ * and off.
+ */
+describe("w8f-feed-nc, wave 8: a handoff longer than the status comment keeps (W8e-left-2)", () => {
+  const longPath = "guides/the-members-guide-for-new-and-returning-club-members-2027.md";
+  const title = "Write the guide for members";
+  const left = [`write the rest of ${longPath}`, `check ${longPath} against the criteria`];
+
+  /** Ada's guide pauses at its budget with the setting as given; Bob's next brief's paused line. */
+  async function pausedLineInBobsBrief(pushUnfinished: boolean) {
+    const two = await composeTwo({
+      host: "memory",
+      bench: { ada: { FORERUNNER_BENCH_LONG: title } },
+    });
+    const { ada, bob } = two;
+    try {
+      const made = await teamSite(two);
+      const turned = await ada.client.executeCommands({
+        commands: [
+          {
+            name: "settings.set",
+            params: { key: "push_unfinished_work", value: pushUnfinished, project: made.id },
+          },
+        ],
+        source: "ui",
+      });
+      expect(turned.status).toBe("done");
+      await ada.client.createTask(made.id, {
+        title,
+        outcome: `${longPath} explains the club to members`,
+        acceptanceCriteria: [`${longPath} exists`],
+        priority: "medium",
+        status: "ready",
+        dependsOn: [],
+        budgetUsdMicro: 45_000,
+        specialist: "coder",
+        riskTier: 1,
+      });
+      const adaStatuses = async () =>
+        (await ada.client.tasks(made.id)).map((t) => `${t.title}=${t.status}`).join(", ");
+      await startAndWait(ada, made.id, adaStatuses);
+      await ada.rt.statusBoard.settled();
+      const view = (await ada.client.tasks(made.id)).find((t) => t.title === title);
+      expect(view?.display?.label, await adaStatuses()).toMatch(/^Paused/);
+      // Her comment's Paused line, as GitHub has it: each left item cut at 80 characters.
+      const host = two.memory;
+      if (!host) throw new Error("memory host");
+      const issue = (await host.listIssues(two.repo, { state: "all" })).find((i) =>
+        i.title.startsWith("Forerunner status:"),
+      );
+      const comment =
+        (await host.listIssueComments(two.repo, issue?.number ?? 0)).comments.find(
+          (c) => c.author === "ada",
+        )?.body ?? "";
+      await bob.client.createTask(made.id, {
+        title: "Write the news page in news.md",
+        outcome: "news.md lists the club's news",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const callsAt = bob.modelCalls.length;
+      await startAndWait(bob, made.id, async () => "bob's session");
+      const brief = JSON.stringify(
+        bob.modelCalls.slice(callsAt).find((r) => detectRole(r).role === "specialist")?.messages,
+      );
+      const start = brief.indexOf("<<<UNTRUSTED_CONTENT");
+      const inside = brief.slice(start, brief.indexOf("UNTRUSTED_CONTENT>>>"));
+      const line =
+        JSON.parse(`"${inside}"`)
+          .split("\n")
+          .find((l: string) => l.startsWith(`- ada's Forerunner: "${title}"`)) ?? "";
+      return { comment, line };
+    } finally {
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      await two.close();
+    }
+  }
+
+  it("memory: with the setting on, Bob's brief carries Ada's whole handoff from her work-in-progress commit (read at his session's start, readBoard(project, { wip: true })); with it off, only what her status comment keeps (each left item cut at 80 characters); the comment is the same cut text both times", async () => {
+    const on = await pausedLineInBobsBrief(true);
+    const off = await pausedLineInBobsBrief(false);
+    // Her status comment cuts each left item, whatever the setting (pausedLineText).
+    for (const r of [on, off]) {
+      expect(r.comment).toContain(`- "${title}" · done: `);
+      for (const l of left) expect(r.comment).not.toContain(l);
+    }
+    const head = `- ada's Forerunner: "${title}" (no files named; paused); done: "${longPath} has 8 parts."`;
+    // On: the whole handoff (her work-in-progress commit's notes), exact text. With
+    // `{ wip: true }` removed from the session-start read (runner.ts) this line is the cut one
+    // below, and this assertion fails (run 2026-11-30, fixup-w8f-feed-nc).
+    expect(on.line).toBe(`${head}; left: ${JSON.stringify(left)}`);
+    // Off: only what her comment keeps (each left item cut at 80 characters), exact text.
+    expect(off.line).toBe(
+      `${head}; left: ${JSON.stringify([
+        "write the rest of guides/the-members-guide-for-new-and-returning-club-members-2…",
+        `check ${longPath}…`,
+      ])}`,
+    );
+  }, 600_000);
+});
+
+/**
+ * w8f-feed-nc, wave 8 (fixup, W8e-left-3, W8d-left-6c's chat half): Bob's chat dates Ada's merged
+ * pull request by when it merged (merged_at), in Bob's zone, never by its later edit, after his
+ * home is composed twice.
+ */
+describe("w8f-feed-nc, wave 8: Bob's chat dates her merge by when it merged (W8e-left-3)", () => {
+  it("memory: Ada's pull request merged two days ago at 09:15 UTC is edited on GitHub now (its updated time moves, its merge time stays); after Bob's home is composed twice, his chat's recall record and the stand-in's reply give the merge's day and time in Zurich (Fri 28 Nov 10:15), never the edit's", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { ada, bob } = two;
+    const host = two.memory;
+    if (!host) throw new Error("memory host");
+    const realNow = host.now;
+    try {
+      const made = await teamSite(two);
+      const adaTitle = "Build the page in index.html";
+      await ada.client.createTask(made.id, {
+        title: adaTitle,
+        outcome: `${adaTitle} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndWait(ada, made.id, async () => "ada's session");
+      const adaPr = (await two.pullRequests()).find(
+        (p) => p.authorLogin === "ada" && p.title === adaTitle,
+      );
+      if (!adaPr) throw new Error("no pull request of ada's");
+      // Merged on GitHub two days ago at 09:15 UTC (the host stamps it then)...
+      const day = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
+      const mergedIso = `${day}T09:15:00.000Z`;
+      host.now = () => mergedIso;
+      await host.asLogin("ada").mergePullRequest(two.repo, adaPr.number);
+      host.now = realNow;
+      expect((await host.getPullRequest(two.repo, adaPr.number)).mergedAt).toBe(mergedIso);
+      // ...and edited now: its updated time moves, its merge time stays.
+      await host.asLogin("ada").updatePullRequest(two.repo, adaPr.number, {
+        body: `${adaPr.body}\n\nThanks, all merged.`,
+      });
+      const edited = await host.getPullRequest(two.repo, adaPr.number);
+      expect(edited.mergedAt).toBe(mergedIso);
+      expect(Date.parse(edited.updatedAt ?? "")).toBeGreaterThan(
+        Date.parse(mergedIso) + 86_400_000,
+      );
+      // Bob's Forerunner reads GitHub, then his home is composed twice.
+      await bob.rt.statusBoard.readBoard(await bob.rt.store.project.mustGet(made.id));
+      await bob.restart();
+      await bob.restart();
+      const me = await bob.client.me();
+      const agent = await principalOf(bob.client);
+      const callsAt = bob.modelCalls.length;
+      const answer = await bob.client.chat({
+        humanId: me.id,
+        agentId: agent.id,
+        projectId: made.id,
+        projectTab: true,
+        source: "text",
+        text: "when was ada's index page merged?",
+      });
+      const told = JSON.stringify(bob.modelCalls.slice(callsAt).map((r) => r.messages));
+      // The merge's day and time in Bob's zone (Zurich), from merged_at: "Sat 28 Nov 10:15".
+      const parts = Object.fromEntries(
+        new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Europe/Zurich",
+          weekday: "short",
+          day: "numeric",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+          hourCycle: "h23",
+        })
+          .formatToParts(new Date(mergedIso))
+          .map((x) => [x.type, x.value]),
+      );
+      const mergedDay = `${parts.weekday} ${parts.day} ${parts.month}`;
+      const when = `${mergedDay} ${parts.hour}:${parts.minute}`;
+      const record = `ada's Forerunner merged pull request #${adaPr.number} "${adaTitle}" (files index.html) on ${when}.`;
+      const q = (text: string) => JSON.stringify(text).slice(1, -1);
+      // Exact text of the recall record the chat model receives (inside the data envelope)...
+      expect(told).toContain(
+        q(
+          `r1 [status line, ${mergedDay}, Bob's site, strong] ${adaTitle}: ${record} (ada's Forerunner)`,
+        ),
+      );
+      // ...and of the stand-in's reply, which answers from it: the merge's day and time.
+      expect(answer.reply).toBe(`[stand-in model] From the record: ${record}`);
+      // Never the edit's time: the record names no other day.
+      const editDay = Object.fromEntries(
+        new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Europe/Zurich",
+          day: "numeric",
+          month: "short",
+        })
+          .formatToParts(new Date(edited.updatedAt ?? ""))
+          .map((x) => [x.type, x.value]),
+      );
+      expect(answer.reply).not.toContain(`${editDay.day} ${editDay.month}`);
+    } finally {
+      host.now = realNow;
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});

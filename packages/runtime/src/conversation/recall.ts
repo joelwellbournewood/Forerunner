@@ -1106,7 +1106,11 @@ async function statusHits(
       });
     }
     for (const m of read.merged) {
-      const body = `${m.login ? forerunnerOf(m.login) : "Another Forerunner"} merged pull request #${m.number} "${m.title}"${m.files.length ? ` (files ${m.files.join(", ")})` : ""}.`;
+      // fixup-w8f-feed-nc (W8e-left-3): when it merged, by merged_at in the person's zone (day
+      // and time); before, only the search line's day said it, so "when was it merged?" had no
+      // time to answer with. Never its later edit (updated_at).
+      const when = timeWords(m.mergedAt, c.deps.timeZone, c.today);
+      const body = `${m.login ? forerunnerOf(m.login) : "Another Forerunner"} merged pull request #${m.number} "${m.title}"${m.files.length ? ` (files ${m.files.join(", ")})` : ""}${when ? ` on ${when}` : ""}.`;
       out.push({
         kind: "status",
         key: `status:${p.id}:m${m.number}`,

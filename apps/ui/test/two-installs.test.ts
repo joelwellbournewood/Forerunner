@@ -2338,10 +2338,11 @@ describe("w8-status-read, wave 8: what the other Forerunner announced or merged 
       // An opened status record is GitHub's text too (before the fix-up: agent_output).
       expect(told).not.toContain('source=agent_output origin=\\"record:status\\"');
       expect(told.split("<<<UNTRUSTED_CONTENT source=issue_comment").length).toBeGreaterThan(2);
-      expect(told).toContain(
-        "ada's Forerunner merged pull request #" +
-          String(footer.pr?.number) +
-          ' \\"Add a footer in footer.html\\" (files footer.html).',
+      // fixup-w8f-feed-nc (W8e-left-3): the record says when it merged, day and time in Bob's zone.
+      expect(told).toMatch(
+        new RegExp(
+          `ada's Forerunner merged pull request #${String(footer.pr?.number)} \\\\"Add a footer in footer\\.html\\\\" \\(files footer\\.html\\) on \\w{3} [^.]+ \\d{2}:\\d{2}\\.`,
+        ),
       );
       expect(told).toContain('ada\'s Forerunner works on \\"Write the about page in about.md\\"');
       expect(asked.pendingConfirmation ?? null).toBeNull();
