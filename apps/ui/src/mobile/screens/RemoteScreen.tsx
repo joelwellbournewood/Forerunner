@@ -445,7 +445,10 @@ export function RemoteScreen() {
               {refusalOf(lastEntry.result)}
             </p>
           ) : null}
-          {lastEntry.result !== null && lastEntry.result !== undefined ? (
+          {/* fixup-w8-start-money: a refusal said in words above is not repeated as raw data. */}
+          {lastEntry.result !== null &&
+          lastEntry.result !== undefined &&
+          !(lastEntry.status === "failed" && refusalOf(lastEntry.result)) ? (
             <pre
               className="mt-1 overflow-auto text-xs text-neutral-500"
               data-testid="m-result-detail"

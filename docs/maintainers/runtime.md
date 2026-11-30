@@ -10923,8 +10923,9 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   `personStart` in `compose.ts` for Approve and start (`IntakeService`'s `start`) and Continue on
   a budget card (`syncBudgetStops`' `start`): a refusal throws with `details.startRefused`, and
   `startForPerson` (`session/resume-work.ts`) records `start: "refused"` with `start_refused` on
-  the card, which `request-words.ts` `startWords` says ("no session started. That is more
-  than ..."). `quietStart` (prepared work, the plan-approval sync), the hands-off sweep, a kept
+  the card, which `request-words.ts` `startWords` says ("no session started. Nothing can run
+  until ..."; above the month's cap in one clause since the fix-up: "no session started, as it
+  needs more than what is left of your monthly cap (CHF 1.60)"). `quietStart` (prepared work, the plan-approval sync), the hands-off sweep, a kept
   start firing at the reset (dropped with `dropKeptStart`) and the resume after a credential
   came back ask `moneyRefusal`; `startSession` asks it for every start whose `by` is not
   `person` (a schedule, a continuation, a late answer). `rt.startCheck` and `refusedStart` read
@@ -11007,7 +11008,7 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   work ready; `test/start-by-itself.test.ts` "W8b-left-28": nothing at the yes, at the next
   ticks or a day later; work made ready afterwards starts one session, which takes them too).
   The yes says so (`startByItselfEffect`, packages/commands: "... Tasks ready now wait for your
-  Start, or for a session it starts for new work"); w8-journey's `dependenciesNextLine` reads
+  Start, or for the session that new work starts"); w8-journey's `dependenciesNextLine` reads
   this answer. The Settings row's description (`settings-view.ts`) is unchanged.
 - **A paused task is the blocker** (L4i-left-34): `heldFacts` (`daemon/start-blocked.ts`) makes
   a paused task the blocker when no card or limit holds another, and `heldBlocker`

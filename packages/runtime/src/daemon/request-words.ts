@@ -419,10 +419,15 @@ export function answerWords(answer: unknown): string | null {
 function startWords(start: unknown, by?: unknown, refused?: unknown): string | null {
   // w8-start-money (L4i-left-1): the person's start the one start check refused, in its words
   // (a budget above what is left of the month's cap, a refused Claude credential, one wait).
-  if (start === "refused")
-    return typeof refused === "string" && refused.trim()
-      ? `no session started. ${refused.trim().replace(/\.$/, "")}`
-      : "no session started";
+  if (start === "refused") {
+    const why = typeof refused === "string" ? refused.trim() : "";
+    // fixup-w8-start-money (design §5): above the month's cap the card says why in one clause;
+    // the dialog's advice ("Give the session less, ...") names a control the card does not have.
+    const month = /^That is more than what is left of your monthly cap \(([^)]+)\)\./.exec(why);
+    if (month)
+      return `no session started, as it needs more than what is left of your monthly cap (${month[1]})`;
+    return why ? `no session started. ${why.replace(/\.$/, "")}` : "no session started";
+  }
   if (isPreparedOutcome(start) || by === "hands_off") return preparedClause(start, by);
   if (start === "started") return "a session started";
   if (start === "queued") return "it runs after the current session";

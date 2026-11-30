@@ -236,6 +236,8 @@ describe("w8-start-money, wave 8: the phone's Start through the one start check 
     await waitFor(() => expect(result).toHaveAttribute("data-status", "failed"), { timeout: 4000 });
     expect(screen.getByTestId("m-result-status")).toHaveTextContent("not done on your PC");
     expect(screen.getByTestId("m-result-refused").textContent).toBe(said);
+    // fixup-w8-start-money: said once, in words; not again as the row's raw result.
+    expect(screen.queryByTestId("m-result-detail")).toBeNull();
     expect(h.service.state.sessions).toHaveLength(0);
     expect(screen.queryByTestId("m-undo")).toBeNull();
   }, 20_000);

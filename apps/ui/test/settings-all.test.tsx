@@ -414,7 +414,7 @@ describe("w8-start-money, wave 8: 'When work is ready' says what it does to the 
     const pending = await within(dialog).findByTestId("command-pending");
     expect(pending).toHaveAttribute("data-decision", "needs_yes");
     expect(pending).toHaveTextContent(
-      "Set When work is ready for Atlas to Start a session by itself? Sessions of Atlas will start by themselves when work you made ready can run, up to CHF 5.00 each. Never in your quiet hours or while sessions are stopped. Tasks ready now wait for your Start, or for a session it starts for new work.",
+      "Set when work is ready for Atlas to Start a session by itself? Sessions of Atlas will start by themselves when work you made ready can run, up to CHF 5.00 each. Never in your quiet hours or while sessions are stopped. Tasks ready now wait for your Start, or for the session that new work starts.",
     );
   });
 });

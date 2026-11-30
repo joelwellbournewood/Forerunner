@@ -1870,9 +1870,9 @@ phone, Approve and start on a plan card and Continue on a budget card. A start a
 left of your monthly cap, with nothing to run, or while your session already waits to go on
 starts nothing and says why in the Start dialog's words; on your phone the row reads "not done
 on your PC" with that sentence, and Stop all stays on if it was on. A plan card or budget card
-whose start was refused says so on its answered line ("no session started. That is more than
-what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in
-Settings."). A start nobody pressed at that moment (a project that starts by itself, a Start
+whose start was refused says so on its answered line ("no session started, as it needs more
+than what is left of your monthly cap (CHF 1.60)"); press Start to give it less, or raise the
+cap in Settings. A start nobody pressed at that moment (a project that starts by itself, a Start
 kept for a reset) never starts above what is left of your monthly cap; its work waits for your
 next Start.
 
@@ -1882,7 +1882,7 @@ plan line and in the Start dialog. When another Forerunner's merged or announced
 a task's brief, the plan card and the Start dialog count it in that task's figure. A review under
 your project's budget is sized to what is left of it, so it runs when that holds it. Turning
 "Start a session by itself" on starts nothing for the tasks that are ready already: they wait
-for your Start, or for a session it starts for new work, and its yes says so.
+for your Start, or for the session that new work starts, and its yes says so.
 
 ### Names, money and words you can rely on (2026-11-30)
 

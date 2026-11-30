@@ -33611,7 +33611,7 @@ describe("w8-start-money, wave 8: the one start check (L4i-left-1)", () => {
       await client.answerRequest(card.id, { version: card.version, answer: "Approve and start" });
       const after = (await client.inbox(me.id)).requests.find((r) => r.id === card.id);
       expect(after?.outcome).toBe(
-        "Plan approved: 2 tasks written; no session started. That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.",
+        "Plan approved: 2 tasks written; no session started, as it needs more than what is left of your monthly cap (CHF 1.60).",
       );
       expect((await client.tasks(project.id)).map((t) => t.status)).toEqual(["ready", "ready"]);
       // The planning call has a session row of its own; no work session started.

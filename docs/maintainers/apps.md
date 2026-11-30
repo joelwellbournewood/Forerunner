@@ -3468,3 +3468,7 @@ wave 8".
   (`apps/ui/test/fake-state-service.ts`); test `apps/ui/test/mobile-remote.test.tsx`
   "w8-start-money, wave 8". The fake daemon's `POST /sessions` refuses a budget above
   `FAKE_MONTH_LEFT_USD_MICRO` with the daemon's 409 sentence.
+- fixup-w8-start-money: a refused row says its sentence once; the raw result (`m-result-detail`)
+  is no longer shown under it. The fake daemon's month refusal carries the daemon's 409 code
+  (`conflict`, the runtime's code in `details.cause`), and its "When work is ready" yes card the
+  daemon's own label ("Set when work is ready for Atlas to Start a session by itself? ...").

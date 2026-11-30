@@ -455,7 +455,7 @@ describe("w8-start-money, wave 8: the one start check (L4i-left-1)", () => {
     expect(await sessionsOf(w.rt, project.id)).toHaveLength(1);
     const inbox = await w.get<{ requests: { id: string; outcome?: string }[] }>("/inbox");
     expect(inbox.json.requests.find((r) => r.id === request.id)?.outcome).toBe(
-      'Gave "Long report" CHF 2.00 more: no session started. That is more than what is left of your monthly cap (CHF 0.80). Give the session less, or raise the cap in Settings.',
+      'Gave "Long report" CHF 2.00 more: no session started, as it needs more than what is left of your monthly cap (CHF 0.80).',
     );
   });
 });
@@ -815,6 +815,15 @@ describe("fixup-w8-start-money, wave 8: the starts nobody pressed (L4i-left-1)",
         projectId: removed.projectId,
         why: 'The project "Removed later" was removed, so nothing of it runs.',
       },
+    ]);
+    // The person is told in the warning a plan's failed start sends, with one full stop.
+    const warnings = (
+      await w.rt.store.message.list({ to_human_id: w.rt.human.id } as never, { limit: 50 })
+    )
+      .filter((m) => m.type === "warning" && m.project_id === assisted.projectId)
+      .map((m) => m.body);
+    expect(warnings).toEqual([
+      `The plan you approved (request ${assisted.request.id}) could not be started: That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings. Start the agent by hand; it will propose the plan again.`,
     ]);
   });
 });

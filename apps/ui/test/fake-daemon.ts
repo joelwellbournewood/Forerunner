@@ -4159,13 +4159,16 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           : nothingRunsYetSentence(resting.text),
       );
     // w8-start-money (L4i-left-1), as the daemon's one start check: a budget above what is left
-    // of the month's cap is refused in words (409).
+    // of the month's cap is refused in words (409). fixup-w8-start-money: with the code the
+    // daemon's error mapping gives every 409 ("conflict"; the runtime's code in `details.cause`).
     if ((parsed.data.budgetUsdMicro ?? 0) > FAKE_MONTH_LEFT_USD_MICRO)
-      return errorBody(
-        c,
+      return c.json(
+        {
+          code: "conflict",
+          message: `That is more than what is left of your monthly cap (${formatChf(Math.round(FAKE_MONTH_LEFT_USD_MICRO * 0.8))}). Give the session less, or raise the cap in Settings.`,
+          details: { cause: "validation", leftUsdMicro: FAKE_MONTH_LEFT_USD_MICRO },
+        },
         409,
-        "validation",
-        `That is more than what is left of your monthly cap (${formatChf(Math.round(FAKE_MONTH_LEFT_USD_MICRO * 0.8))}). Give the session less, or raise the cap in Settings.`,
       );
     const at = resting?.startable ? fakeResetAt(resting.text) : null;
     if (parsed.data.projectId && resting && at) {
@@ -7841,7 +7844,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       // the daemon's words (`startByItselfEffect`), the tasks ready now included; on asks a yes.
       if (key === "start_by_itself" && project && typeof params.value === "boolean") {
         const on = params.value;
-        const what = `When work is ready for ${project.name}`;
+        // The daemon's own label for the setting ("when work is ready", settings.ts).
+        const what = `when work is ready for ${project.name}`;
         const labels = { on: "Start a session by itself", off: "Wait for my Start" };
         const effect = startByItselfEffect(on, {
           name: project.name,

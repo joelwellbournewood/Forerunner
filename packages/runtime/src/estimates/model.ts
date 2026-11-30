@@ -1307,12 +1307,6 @@ export function estimateLeftUsdMicro(
 export const ESTIMATE_PASSED_SHARE = 0.2;
 
 /**
- * An estimate no larger than what is left of the task's own budget (U-042: the budget caps its
- * runs, so a run never spends more). Live walk 2 (phase C): a task with a budget of CHF 0.80
- * was estimated at about CHF 1.00, and the Start dialog and the plan counted the larger figure.
- * A task without a budget keeps the estimate.
- */
-/**
  * w8-start-money (W8b-left-2, L4-money-105): the one price of a pass that only reviews a kept
  * result (`reviewWaitsFor`): the task's review part (its review tier's figure times its size and
  * the learned review ratio, `EstimateResult.reviewUsdMicro`) within what is left of its budget.
@@ -1326,6 +1320,12 @@ export function reviewOnlyPriceUsdMicro(
   return withinTaskBudget(reviewUsdMicro, task);
 }
 
+/**
+ * An estimate no larger than what is left of the task's own budget (U-042: the budget caps its
+ * runs, so a run never spends more). Live walk 2 (phase C): a task with a budget of CHF 0.80
+ * was estimated at about CHF 1.00, and the Start dialog and the plan counted the larger figure.
+ * A task without a budget keeps the estimate.
+ */
 export function withinTaskBudget(
   estimateUsdMicro: number,
   task: Pick<TaskRow, "budget_usd_micro" | "actual_cost_usd_micro">,

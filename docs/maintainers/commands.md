@@ -1270,7 +1270,8 @@ words the task is added with ('Added by you'). The draft clause stays.
   work ready; `test/start-by-itself.test.ts` "W8b-left-28": nothing at the yes, at the next
   ticks or a day later; work made ready afterwards starts one session, which takes them too).
   The yes says so (`startByItselfEffect`, packages/commands: "... Tasks ready now wait for your
-  Start, or for a session it starts for new work"); w8-journey's `dependenciesNextLine` reads
+  Start, or for the session that new work starts"; fixup-w8-start-money: "the session that new
+  work starts" in place of the unclear "a session it starts for new work"); w8-journey's `dependenciesNextLine` reads
   this answer. The Settings row's description (`settings-view.ts`) is unchanged.
 - **`ports.startBlocked`'s `evenStopped`** (fixup-w8-start-money, L4i-left-1): an optional third
   argument, `{ evenStopped: true }`, asks the one start check as if sessions were allowed, so

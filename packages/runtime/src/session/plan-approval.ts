@@ -186,7 +186,9 @@ async function warnStartFailed(deps: PlanReportDeps, row: HumanRequestRow, error
     to_human_id: deps.humanId,
     project_id: row.project_id,
     type: "warning",
-    body: `The plan you approved (request ${row.id}) could not be started: ${error}. Start the agent by hand; it will propose the plan again.`,
+    // fixup-w8-start-money: a refusal said in a whole sentence (the month's cap, a removed
+    // project) keeps one full stop.
+    body: `The plan you approved (request ${row.id}) could not be started: ${error.replace(/\.+$/, "")}. Start the agent by hand; it will propose the plan again.`,
     requires_ack: false,
     author_agent: deps.agentId,
   });
