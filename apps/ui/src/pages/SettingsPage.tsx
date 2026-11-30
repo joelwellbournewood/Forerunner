@@ -509,7 +509,9 @@ export function SettingChangeDialog({
     <Dialog
       open
       onClose={finish}
-      title={`Change ${settingLabel(setting).toLowerCase()}${scopeName ? ` for ${scopeName}` : ""}`}
+      // w8-journey (W8b-left-33): the label as written, in quotes ("GitHub" is a name); before,
+      // lowercased: "Change status issue on github for Team site".
+      title={`Change "${settingLabel(setting)}"${scopeName ? ` for ${scopeName}` : ""}`}
       testId="setting-dialog"
     >
       <div className="space-y-3 text-sm">

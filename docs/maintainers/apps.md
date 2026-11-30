@@ -3472,3 +3472,12 @@ wave 8".
   is no longer shown under it. The fake daemon's month refusal carries the daemon's 409 code
   (`conflict`, the runtime's code in `details.cause`), and its "When work is ready" yes card the
   daemon's own label ("Set when work is ready for Atlas to Start a session by itself? ...").
+
+w8-journey (wave 8, 2026-11-30, W8b-left-33): the Settings change dialog's title names the
+setting as its row does, in quotes, and the project after it: 'Change "Status issue on GitHub" for
+Team site', 'Change "Quiet hours"' (`SettingsPage.tsx`, the dialog's `title`). Before, the label
+was lowercased ('Change status issue on github for Team site'). Test: `settings-all.test.tsx`
+"w8-journey, wave 8: the change dialog's title keeps the setting's label as written". Release
+scenario 10 (`tests/e2e/scenarios/10-two-people.scenario.test.ts`) imports this app's client
+through `test/two-installs.ts`, so `tsconfig.json` here typechecks it (it needs the DOM lib) and
+the root `tsconfig.node.json` leaves it out.

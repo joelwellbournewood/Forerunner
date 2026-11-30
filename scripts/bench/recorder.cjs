@@ -259,7 +259,13 @@ function followDaemon(name, context, token) {
     known = b.token;
     rememberToken(name, b.token);
     try {
-      await context.addInitScript(injection(b));
+      // w8-journey: the apps may be closing when a restarted daemon's token is seen; a closed
+      // context is no failure of the walk (before, it ended the process before the result).
+      const added = await context.addInitScript(injection(b)).then(
+        () => true,
+        () => false,
+      );
+      if (!added) return;
       for (const p of context.pages())
         await p.reload({ waitUntil: "domcontentloaded" }).catch(() => undefined);
       console.log(

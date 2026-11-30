@@ -713,3 +713,13 @@ are now as above.
 Every phrasing the earlier points read as nothing (W15-14, L3-research-1, L4-money-101's live
 line, the bench stand-in's note line) still is. The trigger, the line, the reserve and the
 save-only rule are unchanged.
+
+## Amendment 2026-11-30 (w8-journey, wave 8: the review pause's log line as it reads)
+
+Point 2 of the review-refusal amendment above quotes the log line of a review a budget refused as
+'"X" paused before its review: the project's budget of CHF 0.01 has no room for it.'. Since
+w8-l4-leftovers (L4i-left-31: one state, one wording) the line is `reviewPausedWords`
+(`session/budget-pause.ts`): '"X" is done; its review waits for room in the project's budget of
+CHF 0.01.', as the task's row and the session's status say. The rule is unchanged: the task waits
+at that limit, no try is counted, and the critic reviews it once when it goes on. The user guide
+and `docs/maintainers/runtime.md` quote the line as it reads (w8-journey, W8b-left-42).

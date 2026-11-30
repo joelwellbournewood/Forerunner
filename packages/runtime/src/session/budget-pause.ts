@@ -454,8 +454,8 @@ export function limitWords(
 export const REVIEW_PAUSED_EVENT = "critic.review_paused";
 
 /**
- * The line of a review a limit refused: '"X" paused before its review: the project's budget of
- * CHF 0.01 has no room for it.' (one line, the limit named as the card names it).
+ * The line of a review a limit refused: '"X" is done; its review waits for room in the project's
+ * budget of CHF 0.01.' (one line, the limit named as the card names it).
  */
 export function reviewPausedWords(
   title: string,

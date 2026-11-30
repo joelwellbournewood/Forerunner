@@ -142,7 +142,7 @@ describe("the Overview says what research reads ('sites')", () => {
     expect(line).toHaveTextContent("Research reads: any public website · Change");
     await user.click(within(line).getByTestId("research-reads-change"));
     const dialog = await screen.findByTestId("setting-dialog");
-    expect(dialog).toHaveTextContent("Change web pages research may read for Atlas");
+    expect(dialog).toHaveTextContent('Change "Web pages research may read" for Atlas');
     await user.type(within(dialog).getByTestId("web-access-never"), "www.facebook.com");
     expect(within(dialog).getByTestId("web-access-changed")).toHaveTextContent(
       "www.facebook.com becomes facebook.com",

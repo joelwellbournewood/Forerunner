@@ -874,6 +874,35 @@ describe("w8-two-homes, wave 8: two people's benches on one GitHub (W8-homes-3, 
   });
 });
 
+describe("w8-journey, wave 8: the two-person journey's end state (fixup-w8-journey)", () => {
+  const checks = createRequire(import.meta.url)("./bench/journeys/two-people-checks.cjs") as {
+    STEPS: { n: number; walked?: boolean; checks: { id: string; known?: boolean }[] }[];
+    allChecks: () => { id: string; step: number; known: boolean; owner?: string }[];
+    privateOnGithub: (text: string, logins?: string[]) => string[];
+  };
+
+  it("W8-journey-5: every step is walked and no check is a known gap, so a known mark cannot come back unseen", () => {
+    expect(checks.STEPS.filter((s) => s.walked === false).map((s) => s.n)).toEqual([]);
+    expect(checks.allChecks().filter((c) => c.known)).toEqual([]);
+  });
+
+  it("W8-journey-6: only the two logins' noreply addresses pass; another login's or any other address is found", () => {
+    for (const ok of [
+      "Co-authored-by: Ada <1+ada@users.noreply.github.com>",
+      "Merged by bob <bob@users.noreply.fake-git-host>",
+      "Bob <2+BOB@users.noreply.github.com>",
+    ])
+      expect(checks.privateOnGithub(ok), ok).toEqual([]);
+    for (const leak of [
+      "Eve <3+eve@users.noreply.github.com>",
+      "adam <adam@users.noreply.github.com>",
+      "Ada <ada.private@example.com>",
+    ])
+      expect(checks.privateOnGithub(leak), leak).toEqual(["an email address"]);
+    expect(checks.privateOnGithub("Carol <carol@users.noreply.github.com>", ["carol"])).toEqual([]);
+  });
+});
+
 function proxyState(dir: string): string | null {
   try {
     return JSON.parse(readFileSync(join(dir, "github-proxy.json"), "utf8")).state ?? null;

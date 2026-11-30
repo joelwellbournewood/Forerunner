@@ -9,8 +9,9 @@ a later milestone of the 1.0 build.
 
 You have an agent (Alice by default; rename it under Settings → **Your agent**) that works on
 your projects in sessions: it reads the
-state of the project, plans what fits the budget you gave it, claims tasks so it never collides
-with your collaborator's agent, does the work in a sandbox, opens pull requests, asks you only
+state of the project, plans what fits the budget you gave it, claims each task before it works on
+it (and, when another person's Forerunner works on the same repository, announces it on GitHub and
+leaves the work that one announced), does the work in a sandbox, opens pull requests, asks you only
 when it must, and leaves a handoff note. Every limit (money, steps, time, tools, files, domains,
 autonomy) is enforced by the runtime, not by a prompt. You can stop everything at any time with
 the kill switch.
@@ -31,7 +32,8 @@ In short:
 - **Slower than the target:** voice. The first spoken word comes about 1.4 to 2.1 s after you
   release Talk on a GPU, about 4 s on the CPU profile. The target is 1.2 s.
 - **Tested only against stand-ins:** email tasks, the cloud runner, push notifications on the
-  phone, the in-app desktop updater, two people's agents sharing a project, and a budget cap
+  phone, the in-app desktop updater, two people's Forerunners on one repository (each on its own
+  computer, meeting on GitHub), and a budget cap
   stopping a session (no live run hit a cap).
 - **Not tested:** a real mailbox, a real cloud runner host, a real Firebase project, voice on
   Linux, cloud voice providers, pairing a real phone, and running the installed MSI, AppImage
@@ -130,6 +132,50 @@ account updated one of that project's pull requests in the last 14 days; otherwi
 'another GitHub account worked on it on 8 Nov. One repository is one project, so work on it
 together here.' If GitHub cannot be read when you create the project, the project is made, and
 its Overview tells you later if the repository turns out to be another Forerunner's.
+
+**How two people work on one repository (2026-11-30).** Each of you runs your own Forerunner on
+your own computer, with your own Claude key or subscription, budgets and caps; nothing of yours
+(your chat, costs, budgets, other projects, setup email) leaves your computer, and there is no
+shared database or server. You meet on GitHub:
+
+1. One of you makes the project from a brief on the repository. Its docs pull request holds
+   AGENTS.md, the guide every agent working in the repository follows, and a one-line CLAUDE.md
+   that points to it. *Check in the app:* open the docs pull request from the Overview; it has no
+   docs/status.md.
+2. The other links the same repository with **New project** and presses **Work together** (there
+   is no **Take it over** while the first person was active on GitHub in the last 14 days). The
+   press writes nothing to GitHub. *Check in the app:* the Overview says 'Shared on GitHub with
+   another Forerunner: each keeps its own tasks.'
+3. Each of you plans and starts your own work. A task is announced in your Forerunner's comment on
+   the pinned status issue ("Working on now") when it starts; your planner is given what the other
+   Forerunner announced or merged as information and leaves it out, and a task whose files the
+   other announced first is left to it with one line in your session's log. *Check in the app:*
+   the Overview's **On GitHub** shows "ada's Forerunner" with what it works on, its pull requests
+   waiting for its person's Merge (with **Open on GitHub**, never **Merge**) and its last session,
+   read from GitHub about once a minute without a reload.
+4. Each of you merges only your own pull requests. *Check in the app:* your Overview lists the
+   other's waiting pull requests as information only.
+5. The first time the other Forerunner's comment appears, your Updates say so once ('bob's
+   Forerunner works on "Team site" too: its work shows under On GitHub.'), never as a card, and not
+   again after a restart; after each of its sessions, one Updates line says what it did.
+6. When GitHub does not answer, your work goes on and the Docs tab says 'Status on GitHub: last
+   updated 14:05; it updates when GitHub answers.'; your comment is updated once it answers.
+7. Ask your chat "what did ada's Forerunner do yesterday?": it answers from the status issue and
+   the pull requests, with names and dates, quoted as information.
+8. Your Inbox, your choice of which Claude does the work (and your yes to use your API key) and
+   your **Continue** on a paused task are yours alone: a task of the other person's that pauses
+   asks only them, and their Continue spends only their budget. When you ask your agent to "fix
+   the tasks", it changes only your own tasks, never what the other Forerunner announced.
+   *Check in the app:* when ada's task pauses, bob's Inbox has no card about it; bob's "fix the
+   tasks" that names ada's task reads back a change to his own task only.
+
+Text from GitHub (comments, pull request titles and bodies, branch names) is only ever
+information: an order written there is quoted, flagged to you, and never followed. No cost,
+budget, email or chat is written to GitHub, and every commit Forerunner pushes names your GitHub
+noreply address. A GitHub Projects board an earlier version made still shows its old cost field
+until you delete it there (see "The mirror writes no cost to GitHub" under the Projects mirror
+in A project). More in "The status issue", "Working with someone: what the other Forerunner is
+doing" and "Working with someone: access, names and what goes on GitHub" below.
 
 A project made before this version (or while GitHub could not be read) whose repository names a
 Forerunner project on another computer shows one line on its Overview: 'o/kite is also the
@@ -263,8 +309,9 @@ them as you left them; an open file or task stays on its own tab.
   **Decisions** (each question you answered with your answer, your name and the day: "Where
   should the page be published? Only as a local file for now. (Robin, 1 Nov)", the plan you
   approved, and the decision records in the project's folder, which open in Docs); and **Note
-  for the next session** (one box; see below). Peers appear only when another agent works on the
-  project.
+  for the next session** (one box; see below). Peers appear only when another agent of yours
+  works on the project; another person's Forerunner is never one of them: what it does shows
+  under **On GitHub** on the Overview.
 - **Files**: the project's folder on this computer (its own folder, the folder you linked, or
   this computer's copy of its repository as merged: work still in a pull request is on the
   Overview) as a list with sizes and when each file changed. A project without a repository
@@ -814,6 +861,12 @@ Inbox before it creates the board. **Do not mirror this project** turns the mirr
 project, and nothing is asked again; turn it on again in the settings (or `fr mirror enable`)
 to be asked again.
 
+The mirror writes no cost to GitHub. A board an earlier version of Forerunner made still has its
+old **cost** field, with the CHF figures in it, until you delete that field on GitHub: Forerunner
+never deletes a field of yours. To delete it, open the board on GitHub, open its menu (the three
+dots at the top right), choose **Settings**, pick **cost** under Custom fields and press **Delete
+field**. Anyone who can see the board can see those figures until then.
+
 ## Sessions
 
 A session starts on a schedule, on a trigger (a pull request comment, CI, an email command) or
@@ -1246,8 +1299,11 @@ page says so with **Answer**, and the card names what the waiting work costs on 
 CHF 0.40"). If your choice moves work onto the key by itself, you get one notification for that
 stop with its cost.
 
-Every time on the screens is in your time zone (the one in Settings), the same as the app's
-sentences ("Waits until 11:40"), whatever zone this computer is set to.
+Every time on the screens is in your time zone (the one you gave in the setup assistant), the
+same as the app's sentences ("Waits until 11:40"), whatever zone this computer is set to. To
+change it, open Settings, press **Open the setup assistant** under Accounts and keys, go back to
+its first step, change **Time zone** and press **Continue**: every open page shows the new times
+at once. Settings itself has no Time zone row.
 
 If Anthropic refused your key or sign-in, the Start dialog says "Nothing can run until you save a
 new API key in Settings." and offers no Start; every Start says the same and starts nothing:
@@ -1531,8 +1587,8 @@ how the task goes on ("It goes on by itself once you raise the monthly cap in Se
 December."), links Settings, and the task goes on by itself once you raised that limit (or
 removed it) in Settings, or the new month began; until then it stays paused with its card.
 The same holds when the limit is reached by the critic's review rather than by the run: the
-task pauses at that limit with the same card ('"Contact page" paused before its review: the
-project's budget of CHF 0.01 has no room for it.' in the log; the card says "The work is done;
+task pauses at that limit with the same card ('"Contact page" is done; its review waits for room
+in the project's budget of CHF 0.01.' in the log; the card says "The work is done;
 its review waits for room in the budget."; the log does not say the critic started a review
 that never ran), it does not count as a failed
 try, and once it goes on its next session reviews the work without running the specialist

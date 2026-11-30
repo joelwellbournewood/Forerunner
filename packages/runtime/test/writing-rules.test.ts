@@ -1076,9 +1076,62 @@ describe("l4-github-link, run L4", () => {
         .split(/\r?\n/)
         .forEach((line, i) => {
           if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
-          if (/"\$\{[^}]+\}"'s\b|quoted\([^)]*\)\}'s\b/.test(line)) found.push(`${file}:${i + 1}`);
+          if (possessiveAfterQuote(line)) found.push(`${file}:${i + 1}`);
         });
     }
     expect(found).toEqual([]);
+  });
+});
+
+/**
+ * w8-journey (L4i-left-66, L4e-rest-5): a source line that quotes a name and then adds a
+ * possessive ('"Kite flyers"'s'). Before, the sweep caught only `"${x}"'s` and `quoted(...)}'s`;
+ * these forms passed: `quotedTitle(...)` (which adds the quotation marks; `quotedText` only cleans
+ * the text and adds none), calls inside the helper's argument, escaped quotes, `JSON.stringify(...)}'s`, typographic quotes and apostrophes, and
+ * a quote closed by concatenation (`+ '"\'s'`). The status issue's renderers
+ * (loop/status-board-words.ts, daemon/github-feed.ts) quote with quotedTitle and quotedText.
+ */
+function possessiveAfterQuote(line: string): boolean {
+  return [
+    /"\$\{[^}]+\}"['\u2019]s\b/,
+    /\\"\$\{[^}]+\}\\"['\u2019]s\b/,
+    /\u201c\$\{[^}]+\}\u201d['\u2019]s\b/,
+    // fixup-w8-journey: also `q` (daemon/request-words.ts) and `quote` (@forerunner/commands'
+    // shared.ts), which add the quotation marks; session/task-context.ts' own `quote` adds none,
+    // so a line there would be a false find to look at, never a miss.
+    /\$\{(?:quoted(?:Title)?|q|quote)\((?:(?!\$\{).)*\)\}['\u2019]s\b/,
+    /\$\{JSON\.stringify\((?:(?!\$\{).)*\)\}['\u2019]s\b/,
+    /\+\s*'"\\?'s\b/,
+  ].some((re) => re.test(line));
+}
+
+describe("w8-journey, wave 8: the possessive sweep catches every form (L4i-left-66)", () => {
+  it("a case per form: each quoted-name-then-possessive line is found, and a plain possessive is not", () => {
+    // The lines as source text: `${...}` here is the text the sweep reads, not a template.
+    const d = "$";
+    const caught = [
+      `\`it is now "${d}{name}"'s.\``,
+      `\`${d}{quoted(name)}'s pull request\``,
+      `\`${d}{quotedTitle(project.name)}'s status\``,
+      `\`${d}{quotedTitle(t.title.slice(0, 40))}'s files\``,
+      `"line: \\"${d}{title}\\"'s branch"`,
+      `\`${d}{JSON.stringify(title)}'s review\``,
+      `\`\u201c${d}{title}\u201d\u2019s card\``,
+      `\`"${d}{title}"\u2019s card\``,
+      `'the project "' + name + '"\\'s'`,
+      // fixup-w8-journey (review of w8-journey): the two other helpers that add the quotation
+      // marks, request-words.ts' `q` and @forerunner/commands' `quote`.
+      `\`${d}{q(t.title)}'s review\``,
+      `\`${d}{quote(project.name, 40)}'s status\``,
+    ];
+    for (const line of caught) expect(possessiveAfterQuote(line), line).toBe(true);
+    const plain = [
+      `\`${d}{forerunnerOf(login)} works on ${d}{quotedTitle(name)} too\``,
+      `\`- ${d}{quotedTitle(h.title)} shares files with ${d}{quotedText(h.login, 40)}'s Forerunner\``,
+      `\`${d}{login}'s Forerunner\``,
+      `\`${d}{quotedText(login, 40)}'s Forerunner\``,
+      `\`the project "${d}{name}" and its tasks\``,
+    ];
+    for (const line of plain) expect(possessiveAfterQuote(line), line).toBe(false);
   });
 });

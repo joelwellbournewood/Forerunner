@@ -3357,8 +3357,9 @@ this month's cap"), `PausedTask.reviewWaits` gives the result's '"X" is done; it
 room in its budget of CHF 0.15: continue or cancel it in the Inbox.', the row reads "Review waits
 for room in its budget" (`budgetPauseLabelOf`) and the session's task list "Done; its review waits
 for room in ..."; before, all of them said "paused at its budget of CHF 0.15" at CHF 0.08 spent),
-the line `REVIEW_PAUSED_EVENT` ('"X" paused before its review: the project's budget
-of CHF 0.01 has no room for it.', `reviewPausedWords`), and a stop at the session's budget or an
+the line `REVIEW_PAUSED_EVENT` ('"X" is done; its review waits for room in the project's
+budget of CHF 0.01.', `reviewPausedWords`; w8-journey, W8b-left-42, 2026-11-30: this quote read
+the line before L4i-left-31 changed it), and a stop at the session's budget or an
 outer limit ends the session there; no try is counted and no ladder card is filed. A
 credential's refusal gives the task back to ready (`restoreStatus`, attempt unchanged) with the
 wait's `billing.fallback` sentence (`stoppedRunSentence`), as a run a credential stopped; no
