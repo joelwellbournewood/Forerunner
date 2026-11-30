@@ -27,3 +27,43 @@ describe("w8f-own-devices, wave 8: the fake starts only your own agent (W8e-left
     expect(daemon.state.sessions).toHaveLength(before);
   });
 });
+
+describe("w8f-own-devices, wave 8: the fake's take-over retry and pull request routes answer as the daemon (W8e-left-29)", () => {
+  it("an unknown project is 404 on the retry, merge, preview and close routes", async () => {
+    const daemon = createFakeDaemon({ token: "tok" });
+    const client = createClient(testConfig("tok"), fetchFromApp(daemon.app));
+    for (const call of [
+      () => client.retryTakeOver("no-such-project"),
+      () => client.mergePullRequest("no-such-project", 3),
+      () => client.previewPullRequest("no-such-project", 3),
+      () => client.closePullRequest("no-such-project", 3),
+    ]) {
+      const missing = await call().then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(missing).toMatchObject({ status: 404 });
+    }
+  });
+
+  it("reads the take-over from the project's settings: one that succeeded has nothing to try again", async () => {
+    const daemon = createFakeDaemon({ token: "tok" });
+    const client = createClient(testConfig("tok"), fetchFromApp(daemon.app));
+    const project = daemon.state.projects.find((p) => (p.repos ?? []).length > 0);
+    if (!project) throw new Error("the fixtures have no project with a repository");
+    expect(await client.retryTakeOver(project.id)).toEqual({
+      state: "refused",
+      sentence: "There is nothing to try again: this project took no repository over.",
+      prUrl: null,
+    });
+    // A take-over that succeeded (its docs pull request opened) and was never tried again.
+    daemon.state.projectSettings = {
+      [project.id]: { took_over: { name: "Kite club", at: "2026-11-30T08:00:00Z" } },
+    };
+    expect(await client.retryTakeOver(project.id)).toEqual({
+      state: "refused",
+      sentence: "There is nothing to try again: a docs pull request already names this project.",
+      prUrl: null,
+    });
+  });
+});

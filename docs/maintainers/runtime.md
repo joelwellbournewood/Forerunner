@@ -11209,3 +11209,10 @@ and composes again.
   another person's or an unknown agent id is 403 `forbidden` with `NOT_YOUR_AGENT_START` (api-types.ts)
   in the same words. The fake daemon answers alike, ahead of its other start answers. Tests:
   real-daemon.test.ts and own-devices-routes.test.ts.
+- `POST /projects/:id/take-over/retry` (W8e-left-29, L4i-left-11): another person's project is
+  403 (`ownsProject`, as the take-out and close routes) before the retry reads its repository. The
+  fake daemon answers 404 for an unknown project on the retry, merge, preview and close routes, as
+  the daemon does, and reads the take-over from the project's records (`state.projectSettings`,
+  `took_over` written by repo.take_over's apply), so a take-over that succeeded and was never
+  tried again answers `TAKE_OVER_NOTHING_TO_RETRY`, not `TAKE_OVER_NOT_TAKEN`. Tests:
+  real-daemon.test.ts and own-devices-routes.test.ts.

@@ -1359,6 +1359,10 @@ export function createDaemonApp(
   // again with its own rules (`retryTakeOverDocs`); answered once it ran.
   app.post("/projects/:id/take-over/retry", async (c) => {
     const project = await rt.store.project.mustGet(c.req.param("id"));
+    // w8f-own-devices (W8e-left-29, L4i-left-11): another person's project is 403 before the
+    // retry reads its repository or opens anything on GitHub, as the take-out and close routes.
+    if (!ownsProject(project, { humanId: rt.human.id, agentId: rt.agent.id }))
+      return c.json({ ...NOT_YOURS, message: "not your project" }, 403);
     const answer = await retryTakeOverDocs(
       {
         overviewOf: (p) => rt.repositoryUse.overviewOf(p),

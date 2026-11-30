@@ -35330,3 +35330,87 @@ describe("w8f-own-devices, wave 8: POST /sessions starts only your own agent (W8
     }
   }, 60_000);
 });
+
+// w8f-own-devices, wave 8 (W8e-left-29, never cut; L4i-left-11 with W8a-left-17): POST
+// /projects/:id/take-over/retry read any project by id with no ownership check, unlike the
+// take-out and close routes; and the fake daemon answered 403 "not your project" where the
+// daemon answers 404 for an unknown project (own-devices-routes.test.ts mirrors these cases).
+describe("w8f-own-devices, wave 8: take-over retry refuses another person's project; an unknown project is 404 (W8e-left-29)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("another person's project is 403 and nothing is tried; an unknown project is 404 on the retry, merge, preview and close routes", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-retry-owner-"));
+    homes.push(home);
+    const clock = new SimulatedClock("2026-11-30T08:00:00Z");
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl: "sqlite::memory:",
+      vault: new MemoryVault(),
+      provider: new ScriptedProvider([{ text: "ok" }], clock),
+      registryDir: REGISTRY,
+      identity: { humanName: "Ada", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    try {
+      const { app, token } = createDaemonApp(rt);
+      const client = createClient(
+        {
+          baseUrl: "http://daemon.test",
+          token,
+          source: "env",
+          installId: null,
+          platform: null,
+          shellVersion: null,
+        },
+        (input, init) => Promise.resolve(app.request(input, init)),
+      );
+      // Bob's project on this store (a legacy shared store's row), taken over by him.
+      const bob = await rt.store.human.insert({ name: "Bob", email: "bob@example.test" });
+      const bobsAgent = await rt.store.agent.insert({
+        name: "Bob's agent",
+        owner_human_id: bob.id,
+      });
+      const bobs = await rt.store.project.insert({
+        name: "Kite club",
+        goal: "Kites",
+        autonomy_level: 2,
+        repos: ["https://github.com/o/kite"],
+        settings: {
+          members: [bobsAgent.id],
+          took_over: { projects: ["p-old"], name: "Old kite", at: "2026-11-29T08:00:00Z" },
+        },
+        author_human: bob.id,
+      });
+      const before = await rt.store.project.mustGet(bobs.id);
+      const refused = await client.retryTakeOver(bobs.id).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(refused).toMatchObject({ status: 403 });
+      expect(describeError(refused)).toBe("not your project");
+      expect(await rt.store.project.mustGet(bobs.id)).toEqual(before);
+
+      // An id that names no project: 404 on each route, as the fake answers.
+      for (const call of [
+        () => client.retryTakeOver("no-such-project"),
+        () => client.mergePullRequest("no-such-project", 3),
+        () => client.previewPullRequest("no-such-project", 3),
+        () => client.closePullRequest("no-such-project", 3),
+      ]) {
+        const missing = await call().then(
+          () => null,
+          (e: unknown) => e,
+        );
+        expect(missing).toMatchObject({ status: 404 });
+      }
+    } finally {
+      await rt.close();
+    }
+  }, 60_000);
+});

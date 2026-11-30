@@ -618,6 +618,12 @@ export interface FakeDaemonState {
    */
   humanMadeElsewhere?: boolean;
   /**
+   * w8f-own-devices (W8e-left-29): records the daemon keeps in `project.settings`, by project id
+   * (`took_over`, written by repo.take_over's apply); the take-over retry reads it as the daemon's
+   * `tookOverOf` does.
+   */
+  projectSettings?: Record<string, Record<string, unknown>>;
+  /**
    * w8f-own-devices (W8e-left-26): sessions another of the person's devices runs, by id, with
    * where ("cloud": the cloud runner; "pc": the other computer). As the daemon, Stop now and Stop
    * after this task leave them running and answer 409 with `runsElsewhereSentence`.
@@ -7617,6 +7623,12 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         },
         apply: () => {
           delete state.repositoryOverview[project.id];
+          // w8f-own-devices (W8e-left-29), as the daemon: the take-over is recorded on the
+          // project (settings.took_over), where the take-over retry reads it.
+          projectSettingsOf(project.id).took_over = {
+            name: shown ?? "",
+            at: new Date().toISOString(),
+          };
           emit("project.changed", { id: project.id });
           return { before: { line }, after: { took_over: { name: shown ?? "" } } };
         },
@@ -10243,7 +10255,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.post("/projects/:id/pull-requests/:number/merge", (c) => {
     const id = c.req.param("id");
     const project = state.projects.find((p) => p.id === id);
-    if (!project) return errorBody(c, 403, "forbidden", "not your project");
+    // w8f-own-devices (W8e-left-29, W8a-left-17), as the daemon: an unknown project is 404.
+    if (!project) return errorBody(c, 404, "not_found", "no such project");
     const number = Number(c.req.param("number"));
     if (!Number.isInteger(number) || number <= 0)
       return errorBody(c, 400, "validation", "not a pull request number");
@@ -10321,7 +10334,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.post("/projects/:id/pull-requests/:number/preview", (c) => {
     const id = c.req.param("id");
     const project = state.projects.find((p) => p.id === id);
-    if (!project) return errorBody(c, 403, "forbidden", "not your project");
+    // w8f-own-devices (W8e-left-29, W8a-left-17), as the daemon: an unknown project is 404.
+    if (!project) return errorBody(c, 404, "not_found", "no such project");
     const number = Number(c.req.param("number"));
     if (!Number.isInteger(number) || number <= 0)
       return errorBody(c, 400, "validation", "not a pull request number");
@@ -10347,13 +10361,26 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   // l4-github-carried (L4e-left-1, owner question OQ-L4e-1's default), as the daemon's
   // `retryTakeOverDocs`: only the take-over's no-pull-request line is tried again; opened, the
   // line goes and the docs pull request waits on the Overview; a failure set by a test keeps it.
-  const takeOverOpened = new Set<string>();
+  /** w8f-own-devices (W8e-left-29): a project's stored records, as `project.settings` holds them. */
+  function projectSettingsOf(id: string): Record<string, unknown> {
+    state.projectSettings ??= {};
+    state.projectSettings[id] ??= {};
+    return state.projectSettings[id];
+  }
   app.post("/projects/:id/take-over/retry", (c) => {
     const id = c.req.param("id");
     const project = state.projects.find((p) => p.id === id);
     if (!project) return errorBody(c, 404, "not_found", "no such project");
     const refused = (sentence: string) => c.json({ state: "refused", sentence, prUrl: null });
     const line = state.repositoryOverview[id];
+    // w8f-own-devices (W8e-left-29, W8a-left-17), as the daemon's `tookOverOf`: the take-over is
+    // read from the project's settings (`took_over`, written by repo.take_over); the
+    // no-pull-request line is shown only for a recorded take-over, so it records one if a test
+    // set the line alone.
+    const settings = projectSettingsOf(id);
+    if (line?.outcome === "took_over_no_pull_request" && !settings.took_over)
+      settings.took_over = { name: "", at: new Date().toISOString() };
+    const took = settings.took_over as { removed?: unknown } | undefined;
     // w8-repo-guide (L4i-left-5): the repository as the line above names it (owner/name), as
     // the daemon's `RepositoryUse.locatorOf` reads any spelling the person typed.
     const typed = project.repos?.[0]?.trim() ?? "";
@@ -10365,8 +10392,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     if (line?.outcome !== "took_over_no_pull_request") {
       // L4i-left-7: answered by the real state.
       if (!locator) return refused(TAKE_OVER_NO_REPOSITORY);
-      // The fake knows a take-over by its line: one tried again here once had it.
-      if (!takeOverOpened.has(id)) return refused(TAKE_OVER_NOT_TAKEN);
+      if (!took || took.removed) return refused(TAKE_OVER_NOT_TAKEN);
       return refused(TAKE_OVER_NOTHING_TO_RETRY);
     }
     const fails = state.takeOverRetryFails[id];
@@ -10375,7 +10401,6 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       return refused(takeOverRetryFailedSentence(locator ?? typed, fails));
     }
     delete state.repositoryOverview[id];
-    takeOverOpened.add(id);
     const prs = state.pullRequests[id] ?? { waiting: [], error: null };
     state.pullRequests[id] = prs;
     const number = Math.max(1, ...prs.waiting.map((r) => r.number + 1));
@@ -10401,7 +10426,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.post("/projects/:id/pull-requests/:number/close", (c) => {
     const id = c.req.param("id");
     const project = state.projects.find((p) => p.id === id);
-    if (!project) return errorBody(c, 403, "forbidden", "not your project");
+    // w8f-own-devices (W8e-left-29, W8a-left-17), as the daemon: an unknown project is 404.
+    if (!project) return errorBody(c, 404, "not_found", "no such project");
     const number = Number(c.req.param("number"));
     if (!Number.isInteger(number) || number <= 0)
       return errorBody(c, 400, "validation", "not a pull request number");
