@@ -884,7 +884,12 @@ export function eventView(e: EventRow, chfPerUsd: number): EventView {
     text: describeEvent(e.type, payload, chfPerUsd),
     payload: e.payload,
     cost: money(e.cost_usd_micro, chfPerUsd),
-    at: e.created_at,
+    // w8f-own-devices (W8e-left-34): a session's end the restart wrote reads when it ended (the
+    // last moment it worked), not when the restart wrote the line.
+    at:
+      e.type === "session.ended" && typeof payload.endedAt === "string"
+        ? payload.endedAt
+        : e.created_at,
     level,
     audience: eventAudience(e.type, payload),
   };

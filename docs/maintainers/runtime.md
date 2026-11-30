@@ -11236,3 +11236,7 @@ and composes again.
   before the ready count (`expireClaims`, and an in_review task whose claim lapsed goes back to
   ready through `reviewBackToReady`, unless a card waits on the person); before, only a session's
   start released them. No refusal, sentence or figure changed. Test: lapsed-claims-start.test.ts.
+- `session/recovery.ts` `endDeadSession` (W8e-left-34): an interrupted session (the restart's
+  recovery) is stamped `ended_at` at `last_worked_at`, and its `session.ended` event carries
+  `endedAt`, which `eventView` (daemon/views.ts) shows as the line's `at`; a person's Stop of a
+  dead session still ends at the press. Test: interrupted-end-time.test.ts (composed twice).

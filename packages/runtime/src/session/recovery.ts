@@ -210,13 +210,18 @@ export async function endDeadSession(
     spentChfMicro,
   });
   const lastEvent = (await store.event.list(fresh.id, 0, 100_000).catch(() => [])).at(-1);
+  const lastWorkedAt = lastEvent?.created_at ?? fresh.started_at ?? fresh.created_at;
   const handoff = {
     ...((fresh.handoff as Record<string, unknown> | null) ?? {}),
     stop_reason: opts.stopReason,
     released: tasks.map((t) => t.id),
     outcome,
-    last_worked_at: lastEvent?.created_at ?? fresh.started_at ?? fresh.created_at,
+    last_worked_at: lastWorkedAt,
   };
+  // w8f-own-devices (W8e-left-34): a session the restart finds interrupted ended when it last
+  // worked (Friday), not at the restart (Monday): its ended_at and its session.ended line say
+  // so. A person's Stop of a dead session ends it at the press.
+  const endedAt = opts.stopReason === INTERRUPTED_STOP_REASON ? lastWorkedAt : clock.nowIso();
   // The row's spend is the ledger's too, as the runner's own end writes it: the live counter
   // misses what only the ledger books (the critic's review), and the session page's "Spent of
   // this session's budget" and the session lists read the row (the fix-up of R-recovery: the
@@ -229,11 +234,13 @@ export async function endDeadSession(
   const ended = await store.session.setStatus(settled.id, settled.version, "stopped", {
     summary,
     handoff: handoff as never,
-    now: clock.nowIso(),
+    now: endedAt,
   });
   await store.event.append(fresh.id, "session.ended", {
     status: "stopped",
     stopReason: opts.stopReason,
+    // W8e-left-34: the moment the session ended, which the log line shows (`eventView`'s `at`).
+    endedAt,
     released: tasks.map((t) => ({ taskId: t.id, title: t.title })),
     // The end line's counts and money, as a session that ended by itself says them.
     completed: done.length,
