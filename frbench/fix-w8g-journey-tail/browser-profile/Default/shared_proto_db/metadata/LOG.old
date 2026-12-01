@@ -1,2 +1,3 @@
-2026/12/01-20:14:16.428 2651 Creating DB /tmp/frbench/fix-w8g-journey-tail/browser-profile/Default/shared_proto_db/metadata since it was missing.
-2026/12/01-20:14:16.429 2651 Reusing MANIFEST /tmp/frbench/fix-w8g-journey-tail/browser-profile/Default/shared_proto_db/metadata/MANIFEST-000001
+2026/12/01-20:39:05.542 7901 Reusing MANIFEST /tmp/frbench/fix-w8g-journey-tail/browser-profile/Default/shared_proto_db/metadata/MANIFEST-000001
+2026/12/01-20:39:05.542 7901 Recovering log #3
+2026/12/01-20:39:05.542 7901 Reusing old log /tmp/frbench/fix-w8g-journey-tail/browser-profile/Default/shared_proto_db/metadata/000003.log 

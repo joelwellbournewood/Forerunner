@@ -488,3 +488,7 @@
 - w8g-journey-tail had already started (0b7-11; 3 signed commits at 8797ebb: W8f-left-40/-41 never cut, -42, -43), so start-money's leftovers went to W8h: /tmp/frbench/route-w8g-sm-redo.cjs (tag '(w8g-start-money redo rest)'; backups *.bak-sm2): w8g-start-tail first gets 4 never cut (W8g-sm2-rate money: plan card CHF at the UI's default rate vs the daemon's; -monthkept 'starts at 09:30' as fact before the press, >100 chars; -holdgone dialog promises a pull request when the hold file is gone; -adaside missing assertion that Bob's PR-opening Start never touches Ada's PRs) + 3 low at the end (now 14 items); w8f-chat-tail gets W8g-sm2-preview (never cut); w8f-words-fake gets -runbar, -badge, -tmpdir (20 items); F-W8-1/F-W8-2 additions. w8h-never-cut.json 20.
 - W8h sizes to fix at launch: w8h-github-work-rest 15 (split), w8g-start-tail 14 (consider split), w8f-words-fake 20 (split).
 - Usage: no newer event than 71% at 15:48 in two pages.
+
+## 2026-12-01 21:08 UTC, W8g redo check-in 15
+- fix:w8g-journey-tail running (0b7-11): 7 signed commits at 5c025e6 (W8f-left-40..43, -45..-48, -50 lint); validation and report next. Pushed w8g-fix-w8g-journey-tail = 5c025e6. Journal copied (10 results).
+- Usage: no newer event than 71% at 15:48 in two pages.

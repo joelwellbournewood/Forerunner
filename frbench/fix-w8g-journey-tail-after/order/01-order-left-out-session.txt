@@ -1,0 +1,59 @@
+Forerunner
+Page
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Page · session at 20:38
+Done
+Agent
+Open the project
+All sessions
+Steps
+21
+Spent of this session's budget
+CHF 0.03 of CHF 5.00 (1%)
+Tasks in this session
+"Create the page"
+Done
+CHF 0.01
+"Style the page"
+Done
+CHF 0.01
+
+Did 2 tasks: "Create the page" and "Style the page". Nothing left. CHF 0.03.
+
+Read aloud
+Details
+Follow
+20:38
+You started the session with a budget of CHF 5.00.
+20:38
+The coder started "Create the page" (about CHF 0.06).
+20:38
+Changed index.html.
+20:38
+The coder finished "Create the page" (CHF 0.01).
+CHF 0.01
+20:38
+The critic accepted "Create the page".
+CHF 0.01
+20:38
+Checked the task list after "Create the page": suggested 1 change in the Inbox (less than CHF 0.01).
+less than CHF 0.01
+20:38
+The coder started "Style the page" (about CHF 0.03).
+20:38
+Changed styles.css.
+20:38
+The coder finished "Style the page" (CHF 0.01).
+CHF 0.01
+20:38
+The critic accepted "Style the page".
+CHF 0.01
+20:38
+Session over: 2 done. CHF 0.03.

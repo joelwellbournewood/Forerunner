@@ -1,0 +1,32 @@
+Forerunner
+Page
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Inbox
+Refresh
+Needs you (1)
+Page
+1 min ago
+
+Page: the agent suggests 1 change to the tasks
+
+The coder's report on "Create the page" says: "nothing checks the finished page end to end". Asks you first: "Style the page" is a task you added or changed yourself. Nothing changes until you say yes.
+
+Add "Check the finished page end to end" before "Style the page".
+Make these changes
+Changes the tasks as listed; one Undo takes them back.
+Keep the tasks
+Nothing changes.
+Updates
+Mark all read (1)
+
+Page: did 2 tasks: "Create the page" and "Style the page".
+
+Agent · 1 min ago
+Mark read

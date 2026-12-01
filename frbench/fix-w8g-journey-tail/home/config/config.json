@@ -2,7 +2,7 @@
   "version": 1,
   "profile": "default",
   "timezone": "UTC",
-  "githubApiBase": "http://127.0.0.1:38323",
+  "githubApiBase": "http://127.0.0.1:40821",
   "anthropicApiBase": "https://api.anthropic.com",
   "repos": [],
   "credentials": {
@@ -11,6 +11,7 @@
     "anthropicSubscription": false
   },
   "stateUrl": "sqlite:/tmp/frbench/fix-w8g-journey-tail/home/data/state.sqlite",
-  "humanId": "01a2333e-5f3f-7767-af93-be3111572b8e",
-  "setupAcknowledgedAt": "2026-12-01T20:14:18.848Z"
+  "humanId": "01a23369-64de-7564-a188-3e404ee9759b",
+  "humanName": "Ada",
+  "setupAcknowledgedAt": "2026-12-01T21:01:26.552Z"
 }

@@ -1,0 +1,131 @@
+{
+ "v": 1,
+ "issue": 2,
+ "pinned": true,
+ "commentId": 1019,
+ "sent": "<!-- forerunner:status-writer v1 key=01a23369-9a51-7201-85ce-d4c7df4eb70f writer=a135f7a4b8e72e02 -->\n**Ada's agent (Forerunner)** · ada · updated 1 Dec 21:04 UTC\n\nWaiting for Merge\n- #3 \"Create the home page in index.html\" · files index.html, styles.css\n- #4 \"Write the about page in about.html\" · files about.html\n- #5 \"Write the contact page in contact.html\" · files contact.html\n- #8 \"Style the site in styles.css\" · files styles.css, index.html\n- #11 \"Write the contact page in contact.md\" · files contact.md\n\nPaused\n- \"Write the guide for members\" · done: members.md has 7 parts. · left: write the rest of members.md; check members.md against the criteria\n\nLast session (1 Dec 21:04 UTC): finished no task.\n",
+ "sentAt": "2026-12-01T21:04:28.068Z",
+ "pending": null,
+ "login": "ada",
+ "place": "on",
+ "placeRepo": "team/shared",
+ "placeName": null,
+ "public": false,
+ "working": {},
+ "lastSession": {
+  "endedAt": "2026-12-01T21:04:27.999Z",
+  "done": [],
+  "next": []
+ },
+ "told": {
+  "changed": "2026-12-01T21:04:25.180Z"
+ },
+ "bodyAt": "2026-12-01T21:04:43.213Z",
+ "oldPrChecked": true,
+ "guide": "on",
+ "lastRead": {
+  "at": "2026-12-01T21:05:52.546Z",
+  "issue": 2,
+  "writers": [
+   {
+    "login": "bob",
+    "agentName": "Bob's agent",
+    "seenAt": "2026-12-01T21:04:43.006Z",
+    "flagged": false,
+    "writer": "e99b504bed61dcfa",
+    "lastSession": "Last session (1 Dec 21:04 UTC): did 1 task: \"Write the offline note in offline.md\".",
+    "waitsForClaude": null,
+    "commentId": 1032
+   }
+  ],
+  "announced": [
+   {
+    "login": "bob",
+    "kind": "waiting",
+    "title": "Show a random quote on the home page in quote.js",
+    "files": [
+     "quote.js"
+    ],
+    "seenAt": "2026-12-01T21:04:43.006Z",
+    "until": null,
+    "flagged": false,
+    "number": 9,
+    "writer": "e99b504bed61dcfa",
+    "commentId": 1032,
+    "url": "http://127.0.0.1:49506/team/shared/pull/9"
+   },
+   {
+    "login": "bob",
+    "kind": "waiting",
+    "title": "Add the contact page in contact.md",
+    "files": [
+     "contact.md"
+    ],
+    "seenAt": "2026-12-01T21:04:43.006Z",
+    "until": null,
+    "flagged": false,
+    "number": 10,
+    "writer": "e99b504bed61dcfa",
+    "commentId": 1032,
+    "url": "http://127.0.0.1:49506/team/shared/pull/10"
+   },
+   {
+    "login": "bob",
+    "kind": "waiting",
+    "title": "Add the team's questions to faq.md and help.md",
+    "files": [
+     "faq.md",
+     "help.md"
+    ],
+    "seenAt": "2026-12-01T21:04:43.006Z",
+    "until": null,
+    "flagged": false,
+    "number": 13,
+    "writer": "e99b504bed61dcfa",
+    "commentId": 1032,
+    "url": "http://127.0.0.1:49506/team/shared/pull/13"
+   },
+   {
+    "login": "bob",
+    "kind": "waiting",
+    "title": "Write the team page in team.md",
+    "files": [
+     "team.md"
+    ],
+    "seenAt": "2026-12-01T21:04:43.006Z",
+    "until": null,
+    "flagged": false,
+    "number": 14,
+    "writer": "e99b504bed61dcfa",
+    "commentId": 1032,
+    "url": "http://127.0.0.1:49506/team/shared/pull/14"
+   },
+   {
+    "login": "bob",
+    "kind": "waiting",
+    "title": "Write the news page in news.md",
+    "files": [
+     "news.md"
+    ],
+    "seenAt": "2026-12-01T21:04:43.006Z",
+    "until": null,
+    "flagged": false,
+    "number": 15,
+    "writer": "e99b504bed61dcfa",
+    "commentId": 1032,
+    "url": "http://127.0.0.1:49506/team/shared/pull/15"
+   }
+  ],
+  "merged": []
+ },
+ "mergedMark": null,
+ "flagTold": [
+  "comment:1032@2026-12-01T21:04:24.003Z"
+ ],
+ "announcedAt": {},
+ "headsUp": {},
+ "claudeWait": null,
+ "lastReadFailed": null,
+ "sentUpdatedAt": "2026-12-01T21:04:28.067Z",
+ "bodyWanted": false
+}

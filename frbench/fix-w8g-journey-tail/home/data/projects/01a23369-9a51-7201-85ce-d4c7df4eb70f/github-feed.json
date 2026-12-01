@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "firstTold": {
+    "bob": "2026-12-01T21:02:53.046Z"
+  },
+  "sessions": {
+    "bob:e99b504bed61dcfa": "1 Dec 21:04 UTC|1|Write the offline note in offline.md|"
+  },
+  "digest": "1d945ee212b4a0b2",
+  "lastPollAt": "2026-12-01T21:05:52.547Z"
+}

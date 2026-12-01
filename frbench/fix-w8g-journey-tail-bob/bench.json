@@ -1,0 +1,48 @@
+{
+  "name": "fix-w8g-journey-tail-bob",
+  "daemonUrl": "http://127.0.0.1:49505",
+  "uiUrl": "http://127.0.0.1:3105",
+  "home": "/tmp/frbench/fix-w8g-journey-tail-bob/home",
+  "token": "7t0PmrNPql99itQi2djkU-mxMI6dQUi2",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49505,
+  "uiPort": 3105,
+  "pids": {
+    "daemon": 4557,
+    "ui": 30123,
+    "githubProxy": 30049
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49506",
+    "via": "http://127.0.0.1:35331",
+    "login": "bob",
+    "repos": [
+      "team/shared",
+      "team/empty"
+    ],
+    "users": [
+      "ada",
+      "bob"
+    ],
+    "org": "team",
+    "shared": "fix-w8g-journey-tail"
+  },
+  "daemonNodePid": 4564,
+  "projectsRoot": "/tmp/frbench/fix-w8g-journey-tail-bob/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fix-w8g-journey-tail-bob/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fix-w8g-journey-tail-bob/daemon.log",
+    "ui": "/tmp/frbench/fix-w8g-journey-tail-bob/ui.log"
+  },
+  "steps": "/tmp/frbench/fix-w8g-journey-tail-bob/steps",
+  "startedAt": "2026-12-01T21:01:19.688Z",
+  "restarts": [
+    {
+      "at": "2026-12-01T21:06:01.507Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    }
+  ]
+}

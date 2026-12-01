@@ -3,28 +3,38 @@
   "daemonUrl": "http://127.0.0.1:49504",
   "uiUrl": "http://127.0.0.1:3104",
   "home": "/tmp/frbench/fix-w8g-journey-tail/home",
-  "token": "HLEyvsILB0gL4zwUkenGJzF0bg3zsrjL",
+  "token": "Pt-AfMfY0AdkYpUjYt_o65lzttUiT6zN",
   "provider": "bench",
   "live": false,
-  "env": {},
+  "env": {
+    "FORERUNNER_BENCH_LONG": "Write the guide for members"
+  },
   "daemonPort": 49504,
   "uiPort": 3104,
   "pids": {
-    "daemon": 10089,
-    "ui": 9734,
-    "githost": 9644,
-    "githubProxy": 9669
+    "daemon": 4494,
+    "ui": 30023,
+    "githost": 29933,
+    "githubProxy": 29958
   },
   "githost": {
     "url": "http://127.0.0.1:49506",
-    "via": "http://127.0.0.1:38323",
-    "login": "bench",
+    "via": "http://127.0.0.1:40821",
+    "login": "ada",
     "repos": [
-      "bench/empty",
-      "bench/seeded"
+      "team/shared",
+      "team/empty"
+    ],
+    "users": [
+      "ada",
+      "bob"
+    ],
+    "org": "team",
+    "sharedWith": [
+      "fix-w8g-journey-tail-bob"
     ]
   },
-  "daemonNodePid": 10096,
+  "daemonNodePid": 4501,
   "projectsRoot": "/tmp/frbench/fix-w8g-journey-tail/home/data/projects",
   "modelCallLog": "/tmp/frbench/fix-w8g-journey-tail/home/bench/model-calls.jsonl",
   "logs": {
@@ -32,10 +42,10 @@
     "ui": "/tmp/frbench/fix-w8g-journey-tail/ui.log"
   },
   "steps": "/tmp/frbench/fix-w8g-journey-tail/steps",
-  "startedAt": "2026-12-01T20:14:16.075Z",
+  "startedAt": "2026-12-01T21:01:15.605Z",
   "restarts": [
     {
-      "at": "2026-12-01T20:14:27.570Z",
+      "at": "2026-12-01T21:05:57.563Z",
       "hard": false,
       "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
     }

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "profile": "default",
+  "timezone": "UTC",
+  "githubApiBase": "http://127.0.0.1:35331",
+  "anthropicApiBase": "https://api.anthropic.com",
+  "repos": [],
+  "credentials": {
+    "github": true,
+    "anthropic": false,
+    "anthropicSubscription": false
+  },
+  "stateUrl": "sqlite:/tmp/frbench/fix-w8g-journey-tail-bob/home/data/state.sqlite",
+  "humanId": "01a23369-74c0-76a5-94ea-3ee9e9b38ca8",
+  "humanName": "Bob",
+  "setupAcknowledgedAt": "2026-12-01T21:01:27.535Z"
+}
