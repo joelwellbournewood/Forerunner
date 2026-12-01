@@ -3236,6 +3236,18 @@ node scripts/desktop-window-check.mjs --attach http://127.0.0.1:9341 --app-origi
 node scripts/bench/stop.mjs --name win
 ```
 
+The session's end is read in the window, not only through the API (W8e-left-50,
+2026-12-01): before, "a session starts" and "the session ends" were the daemon's
+`GET /sessions` rows, so a window that never showed the end passed. Now, once the session
+ended, the Overview's Last result (`data-testid="last-result"`) must be, word for word, the
+session's own summary (whitespace aside), and its first line must name every task the session
+finished in the app's words (`lastResultVerdict`, `namesOf`: 'Did 2 tasks: "A" and "B".').
+The dry run of 2026-12-01 (`--name fix-w8f-journey-win`, the preinstalled Chromium) passed it:
+'Did 2 tasks: "Build the random quote page in index.html, styles.css and script.js" and "Check
+that index.html, styles.css and script.js work together". Nothing left. CHF 0.04.' The Desktop
+app workflow's window check job (windows-latest, the installed MSI) runs the same step; its first
+run with this step comes with the next push of the branch.
+
 Tests: `scripts/desktop-window-check.test.ts` (the options, `--cdp-port` within what the shell
 accepts; a rejection with a string read whole (run 41442343517's shape) and an Error's first
 line; the uncaught-error check, required for an ACL refusal in release and debug words and

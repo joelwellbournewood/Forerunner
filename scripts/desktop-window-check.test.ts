@@ -27,6 +27,8 @@ import {
   inAppClickVerdict,
   installStandIn,
   isAppUrl,
+  lastResultVerdict,
+  namesOf,
   noSecondWindow,
   pageErrorsCheck,
   pageErrorText,
@@ -1519,5 +1521,49 @@ describe("the step summary", () => {
     expect(md).toContain("#### WebView2 DevTools diagnostics (unreachable)");
     expect(md).toContain("- verdict: the switch never reached it");
     expect(md.indexOf("- FAILED")).toBeLessThan(md.indexOf("#### WebView2"));
+  });
+});
+
+describe("w8f-journey (W8e-left-50): the session's end, read in the window", () => {
+  const A = "Build the random quote page in index.html, styles.css and script.js";
+  const B = "Check that index.html, styles.css and script.js work together";
+  // What the Overview's Last result showed in the dry run of 2026-12-01 (--attach, bench
+  // fix-w8f-journey-win), and the session's summary the daemon kept for it.
+  const shown = `Did 2 tasks: "${A}" and "${B}".\nNothing left. CHF 0.04.`;
+  const summary = `Did 2 tasks: "${A}" and "${B}".\nNothing left. CHF 0.04.`;
+
+  it("lists titles as the app does: one, two, three, and more than three", () => {
+    expect(namesOf(["a"])).toBe('"a"');
+    expect(namesOf(["a", "b"])).toBe('"a" and "b"');
+    expect(namesOf(["a", "b", "c"])).toBe('"a", "b" and "c"');
+    expect(namesOf(["a", "b", "c", "d", "e"])).toBe('"a", "b", "c" and 2 more');
+  });
+
+  it("passes when Last result names every done task in the app's words and is the session's own summary", () => {
+    expect(lastResultVerdict(shown, { summary, doneTitles: [A, B] })).toEqual({
+      ok: true,
+      detail: `Did 2 tasks: "${A}" and "${B}". Nothing left. CHF 0.04.`,
+    });
+    // The window's order is the session's; the task list may list them otherwise.
+    expect(lastResultVerdict(shown, { summary, doneTitles: [B, A] }).ok).toBe(true);
+  });
+
+  it("fails when the window still shows no session, an older session, or a task it did not do", () => {
+    const before = lastResultVerdict("No session yet.", { summary, doneTitles: [A, B] });
+    expect(before.ok).toBe(false);
+    expect(before.detail).toBe(
+      `shown: No session yet.; expected the first line: Did 2 tasks: "${A}" and "${B}".; the session's summary: Did 2 tasks: "${A}" and "${B}". Nothing left. CHF 0.04.`,
+    );
+    const older = `Did 1 task: "${A}".\nCHF 0.02.`;
+    expect(lastResultVerdict(older, { summary, doneTitles: [A, B] }).ok).toBe(false);
+    expect(
+      lastResultVerdict(shown, { summary: older, doneTitles: [A, B] }).ok,
+      "the window's text is not the session's",
+    ).toBe(false);
+    expect(lastResultVerdict(shown, { summary, doneTitles: [] }).ok, "no task done").toBe(false);
+    expect(
+      lastResultVerdict(shown, { summary, doneTitles: [A, B, "Write the README"] }).ok,
+      "a done task Last result does not name",
+    ).toBe(false);
   });
 });
