@@ -7,11 +7,13 @@ import type {
   TaskRow,
   TaskStatus,
 } from "@forerunner/state";
+import { shortTitle } from "../daemon/task-words.ts";
 import { type ActionClass, ALWAYS_HUMAN } from "../enforcement/autonomy.ts";
 import { isYes } from "../wiring/state-ports.ts";
 import { answerApplied, markAnswer } from "./answer-mark.ts";
 import { unappliedAnswers } from "./findings.ts";
 import type { PreparePort } from "./prepared-work.ts";
+import { startFailedWarning } from "./start-failed-words.ts";
 import type { StartOutcome, StartRequest } from "./triggers.ts";
 
 /**
@@ -175,19 +177,25 @@ function auditLate(
 /**
  * The warning the human gets when the follow-up of their answer could not be started.
  * w8f-start-money (W8e-left-14; design section 5, names not ids): it names the task (or the
- * the answer alone), never the request's id or the tool's name (the audit row keeps both).
+ * answer alone), never the request's id or the tool's name (the audit row keeps both).
+ * w8g-start-money (W8f-left-29): the task's title cut as the Tasks row cuts it (`shortTitle`, 60),
+ * and at most two sentences with one thing to do (`startFailedWarning`).
  */
 async function warnStartFailed(deps: LateApprovalDeps, row: HumanRequestRow, error: string) {
   const task = row.task_id
     ? await deps.store.task.get(row.task_id).catch(() => undefined)
     : undefined;
-  const on = task ? ` on "${task.title}"` : "";
+  const on = task ? ` on "${shortTitle(task.title, 60)}"` : "";
   await deps.store.message.send({
     from_agent_id: deps.agentId,
     to_human_id: deps.humanId,
     project_id: row.project_id,
     type: "warning",
-    body: `The follow-up of your answer${on} could not be started: ${error.replace(/\.+$/, "")}. Start the agent by hand; the task is ready and your answer stands.`,
+    body: startFailedWarning(
+      `The follow-up of your answer${on}`,
+      error,
+      "Start the agent by hand; the task is ready and your answer stands.",
+    ),
     requires_ack: false,
     author_agent: deps.agentId,
   });

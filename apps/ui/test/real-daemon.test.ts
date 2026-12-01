@@ -56,6 +56,7 @@ import { clockTime } from "@forerunner/runtime/session/credential-wait";
 import { conflictNoticeSentence } from "@forerunner/runtime/session/dependent-branches";
 import { fileFailedTaskCard, fileReviewFailedRequest } from "@forerunner/runtime/session/findings";
 import { NOTHING_NEW_RULE } from "@forerunner/runtime/session/intake";
+import { reportLateStartFailure } from "@forerunner/runtime/session/late-approval";
 import { answersBlockFor } from "@forerunner/runtime/session/person-questions";
 import { isIntakeSession } from "@forerunner/runtime/session/recovery";
 import { keepPending } from "@forerunner/runtime/session/review-pending";
@@ -37246,6 +37247,107 @@ describe("w8g-start-money, wave 8: the missed-start line says what to do and nev
         'Stuck: "Write the header" failed; 1 task waits on it',
       );
       expect((await client.projectSummary(project.id)).next?.[0]).toBe(missedNext);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 90_000);
+});
+
+// w8g-start-money, wave 8 (W8f-left-29; W8e-left-14's rest): the warning when the start that
+// follows an answer could not be made, read where the person reads it (GET /inbox's messages,
+// through the UI's client), exact text: at most two sentences, one thing to do, the task's title
+// cut as the Tasks row cuts it. The plan case goes the whole way: a plan approved while this
+// month's cap is below the project's session budget, so the approval sync's start is refused.
+describe("w8g-start-money, wave 8: a start that could not follow an answer is said in two sentences (W8f-left-29)", () => {
+  it("GET /inbox: 'The plan you approved for Plan cap could not be started: that is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.'", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, {});
+    try {
+      const project = await client.createProject({
+        name: "Plan cap",
+        goal: "A page",
+        autonomyLevel: 1,
+      });
+      await client.createTask(project.id, {
+        title: "Write the page in index.html",
+        outcome: "index.html is written",
+        acceptanceCriteria: ["it exists"],
+        riskTier: 0,
+        priority: "medium",
+        status: "ready",
+        budgetUsdMicro: 0,
+      });
+      // Assisted: the session files its plan for the person's approval and runs nothing.
+      const started = await client.startSession({
+        agentId: rt.agent.id,
+        projectId: project.id,
+        trigger: "manual",
+      });
+      expect(started.result).toBe("started");
+      await settleSessions(rt);
+      const card = (await client.inbox(rt.human.id)).requests.find(
+        (r) => r.projectId === project.id && r.status === "open" && r.kind === "approval",
+      );
+      if (!card) throw new Error("no plan card");
+      const approve = card.options.find((o) => /approve/i.test(o)) ?? "";
+      expect(approve).not.toBe("");
+      // CHF 1.60 left this month; the project's session budget is CHF 5.00.
+      await rt.store.human.patch(rt.human.id, { monthly_cap_usd_micro: 2_000_000 } as never);
+      await client.answerRequest(card.id, { version: card.version, answer: approve });
+      await rt.syncApprovals();
+      await settleSessions(rt);
+      const warnings = (await client.inbox(rt.human.id)).messages
+        .filter((m) => m.projectId === project.id && m.type === "warning")
+        .map((m) => m.body);
+      expect(warnings).toEqual([
+        "The plan you approved for Plan cap could not be started: that is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.",
+      ]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 90_000);
+
+  it("GET /inbox: the follow-up of a late answer names the task cut to 60 characters, in two sentences", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, {});
+    try {
+      const project = await client.createProject({ name: "Late answer", goal: "A repo" });
+      const long =
+        "Delete the old repository of the club's garden pages after moving every page to the new one";
+      const task = await client.createTask(project.id, {
+        title: long,
+        outcome: "the old repository is gone",
+        acceptanceCriteria: [],
+        riskTier: 0,
+        priority: "medium",
+        status: "ready",
+        budgetUsdMicro: 0,
+      });
+      const key = `delete_repo:${"a".repeat(64)}`;
+      const row = await rt.store.humanRequest.insert({
+        human_id: rt.human.id,
+        project_id: project.id,
+        task_id: task.id,
+        kind: "approval",
+        why: "this needs your yes",
+        steps: [],
+        options: ["yes", "no"],
+        blocking: true,
+        risk: "high",
+        author_agent: rt.agent.id,
+        change_card: { key, tool: "delete_repo", actionClass: "destructive" },
+      } as never);
+      await reportLateStartFailure(
+        { store: rt.store, clock: rt.clock, humanId: rt.human.id, agentId: rt.agent.id },
+        row.id,
+        new Error('The project "Late answer" was removed, so nothing of it runs.'),
+      );
+      const warnings = (await client.inbox(rt.human.id)).messages
+        .filter((m) => m.projectId === project.id && m.type === "warning")
+        .map((m) => m.body);
+      expect(warnings).toEqual([
+        'The follow-up of your answer on "Delete the old repository of the club\'s garden pages after…" could not be started: the project "Late answer" was removed, so nothing of it runs. Start the agent by hand; the task is ready and your answer stands.',
+      ]);
     } finally {
       await settleSessions(rt);
       await rt.close();

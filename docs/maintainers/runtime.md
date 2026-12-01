@@ -11798,3 +11798,22 @@ is said on the project line (StartsWait kind `missed`) and first in Next with `s
 and what is left of the cap now, and a start drops it; `state.sessionBudgets` (set by budget.set
 with the session scope) is the project's session budget the start check, POST /sessions' monthPause
 and kept answer, and GET /kill read (before: `FAKE_SESSION_CAP_USD_MICRO` whatever the project's).
+
+### A start that could not follow an answer is said in two sentences (W8f-left-29)
+
+The warnings of plan-approval.ts and late-approval.ts (`warnStartFailed`) quoted a refusal said in
+whole sentences after a colon, so they ran to three sentences with two things to do ("The plan you
+approved for X could not be started: That is more than what is left of your monthly cap (CHF
+1.60). Give the session less, or raise the cap in Settings. Start the agent by hand; it will
+propose the plan again."), and the late answer's quoted the whole task title. Both now use
+`startFailedWarning(head, error, orElse)` (session/start-failed-words.ts): the refusal's first
+sentence as the reason (lower case after the colon when it starts with a common word, figures and
+quoted names kept whole, `refusalParts`), then one thing to do: the refusal's own next sentence, or
+the warning's ("Start the agent by hand; ..."). The late answer names the task with `shortTitle(60)`.
+The doc comment's "the the" is fixed. Exact text: "The plan you approved for Plan cap could not be
+started: that is more than what is left of your monthly cap (CHF 1.60). Give the session less, or
+raise the cap in Settings." Tests: real-daemon.test.ts "w8g-start-money, wave 8: a start that could
+not follow an answer is said in two sentences" (GET /inbox through the client: a plan approved
+while the cap is below the project's budget, the approval sync's start refused; a late answer's
+follow-up with a long title); start-failed-words.test.ts.
+
