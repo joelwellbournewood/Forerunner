@@ -3628,3 +3628,12 @@ and 375 px).
 The fake daemon's command branches that resolve a project answer as `resolveProject` does
 (`noSuchProject`: 'This computer has no project named "X".' or NO_SUCH_PROJECT_WORDS) instead of
 "no such project"; project.join keeps its own line (project-join.ts is not this area's).
+
+### The refused screen reads nothing but /health (W8f-left-15)
+
+`bootstrapStore` (store/context.tsx) returns after a `/health` that carries `refused`: no /me,
+/agents, /projects, /running, desktop status or Inbox read, and no event stream (it starts only
+with a `me`). `useSetupGate` (SetupPage.tsx) asks /setup only once /health answered and is not
+refused. Before, each of those reads answered 409 with the sentence and the bench logged it as a
+problem. Test: identity-refused.test.tsx "w8g-own-devices, wave 8: the refused screen reads
+nothing but /health" (the fake's GET log holds /health only).

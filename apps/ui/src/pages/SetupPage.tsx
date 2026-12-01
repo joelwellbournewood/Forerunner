@@ -734,7 +734,12 @@ export function useSetupGate(): void {
   // through the sidebar back to its first step, and raced the finish a first key sends.
   const navigateRef = useRef(navigate);
   navigateRef.current = navigate;
+  // w8g-own-devices (W8f-left-15): asked once /health answered and is not refused: a refused
+  // start (another person's data) answers /setup with its sentence and shows nothing else.
+  const health = useUiState((s) => s.connection.health);
+  const ready = health !== null && !health.refused;
   useEffect(() => {
+    if (!ready) return;
     const ctrl = new AbortController();
     client.setupStatus(ctrl.signal).then(
       (s) => {
@@ -743,5 +748,5 @@ export function useSetupGate(): void {
       () => {},
     );
     return () => ctrl.abort();
-  }, [client]);
+  }, [client, ready]);
 }
