@@ -1,0 +1,81 @@
+Forerunner
+Notes site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Notes site
+Done: all 1 task. 1 pull request waits for you to merge.
+Open Overview
+Start session
+
+Notes for the team
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write the notes page in notes.md
+Light review · Medium priority · PR
+	Accepted · waiting for you to merge	coder	CHF 0.01	Reviewed	
+Redo
+Write the notes page in notes.md
+×
+Accepted · waiting for you to merge
+Light review · Medium priority · coder · spent CHF 0.01
+What done looks like
+
+notes.md holds the notes
+
+What you can do
+Redo
+Reopens it; the next attempt fixes what you say is wrong; it runs at your next Start.
+Runs
+Review by the critic · 1 Dec 2026, 11:53 · Finished · CHF 0.01 · Open the session
+coder · 1 Dec 2026, 11:52 · Finished · CHF 0.01 · Open the session
+Summary coder wrote notes.md for "Write the notes page in notes.md".
+Files changed
+notes.md: 187 characters
+Criteria
+The work itself shows this outcome (a file, a page or an output, not only the report): notes.md holds the notes: met (see the files and commands listed)
+Commands run
+…
+The whole report
+
+Changed: notes.md, in its pull request
+
+Review
+
+Reviewed The critic read the work against each point above.
+
+Accepted: the changed file matches the brief.
+The whole review
+
+Its pull request

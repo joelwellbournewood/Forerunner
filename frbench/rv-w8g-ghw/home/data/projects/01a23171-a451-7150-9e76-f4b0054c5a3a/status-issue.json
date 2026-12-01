@@ -1,0 +1,40 @@
+{
+ "v": 1,
+ "issue": 2,
+ "pinned": true,
+ "commentId": 1017,
+ "sent": "<!-- forerunner:status-writer v1 key=01a23171-a451-7150-9e76-f4b0054c5a3a writer=622493f802324ab5 -->\n**Agent (Forerunner)** · ada · updated 1 Dec 11:52 UTC\n\nWaiting for Merge\n- #3 \"Write the welcome note in welcome.md\" · files welcome.md\n- #4 \"Write the offline note in offline.md\" · files offline.md\n- #5 \"Write the team list in team.md\" · files team.md\n\nLast session (1 Dec 11:52 UTC): did 1 task: \"Write the team list in team.md\".\n",
+ "sentAt": "2026-12-01T11:52:10.940Z",
+ "pending": null,
+ "login": "ada",
+ "place": "on",
+ "placeRepo": "team/shared",
+ "placeName": null,
+ "public": false,
+ "working": {},
+ "lastSession": {
+  "endedAt": "2026-12-01T11:52:10.879Z",
+  "done": [
+   "Write the team list in team.md"
+  ],
+  "next": []
+ },
+ "told": {},
+ "bodyAt": "2026-12-01T11:52:09.108Z",
+ "oldPrChecked": true,
+ "guide": "on",
+ "lastRead": {
+  "at": "2026-12-01T11:53:40.098Z",
+  "issue": 2,
+  "writers": [],
+  "announced": [],
+  "merged": []
+ },
+ "mergedMark": null,
+ "flagTold": [],
+ "announcedAt": {},
+ "headsUp": {},
+ "claudeWait": null,
+ "sentUpdatedAt": "2026-12-01T11:52:10.939Z",
+ "bodyWanted": true
+}

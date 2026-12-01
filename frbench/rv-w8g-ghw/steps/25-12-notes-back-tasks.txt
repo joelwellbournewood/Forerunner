@@ -1,0 +1,48 @@
+Forerunner
+Notes site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Notes site
+Done: all 1 task. 1 pull request waits for you to merge.
+Open Overview
+Start session
+
+Notes for the team
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write the notes page in notes.md
+Light review · Medium priority · PR
+	Accepted · waiting for you to merge	coder	CHF 0.01	Reviewed	
+Redo

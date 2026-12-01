@@ -1,0 +1,87 @@
+Forerunner
+Team site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Team site
+Done: all 2 tasks. 2 pull requests wait for you to merge.
+Open Overview
+Start session
+
+The team's site
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write the welcome note in welcome.md
+Light review · Medium priority · PR
+	Accepted · waiting for you to merge	coder	CHF 0.01	Reviewed	
+Redo
+
+Write the offline note in offline.md
+Light review · Medium priority
+	Accepted · pull request opens once GitHub answers	coder	CHF 0.01	Reviewed	
+Redo
+Write the offline note in offline.md
+×
+Accepted · pull request opens once GitHub answers
+Light review · Medium priority · coder · spent CHF 0.01
+
+Its work is kept on this computer, and your next Start once GitHub answers opens its pull request.
+
+What done looks like
+
+offline.md holds one line
+
+What you can do
+Redo
+Reopens it; the next attempt fixes what you say is wrong; it runs at your next Start.
+Runs
+Review by the critic · 1 Dec 2026, 11:51 · Finished · CHF 0.01 · Open the session
+coder · 1 Dec 2026, 11:51 · Finished · CHF 0.01 · Open the session
+Summary coder wrote offline.md for "Write the offline note in offline.md".
+Files changed
+offline.md: 193 characters
+Criteria
+The work itself shows this outcome (a file, a page or an output, not only the report): offline.md holds one line: met (see the files and commands listed)
+Commands run
+…
+The whole report
+
+Changed: offline.md
+
+Review
+
+Reviewed The critic read the work against each point above.
+
+Accepted: the changed file matches the brief.
+The whole review

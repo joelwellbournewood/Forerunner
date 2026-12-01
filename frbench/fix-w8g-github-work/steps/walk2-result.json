@@ -1,0 +1,66 @@
+{
+ "tasks": "Forerunner\nNotes site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nNotes site\n0 of 1 done\nOpen Tasks\nStart session\n\nNotes for the team\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nStatus\nAll\nRunning\nBeing reviewed\nNeeds your answer\nReady\nWaiting for a task\nStuck\nWaiting for Docker\nPaused\nFailed\nDraft\nDone\nCancelled\nWaiting for another Forerunner\nWho does it\nAnyone\ncoder\nSearch\nRefresh\nNew task\nTask\tStatus\tWho does it\tCost\tCritic\tActions\nWrite the notes page in notes.md\nLight review · Medium priority\n\tWaiting for GitHub\tcoder\t\neach run stops at CHF 2.40 (the coder's limit)\n\t—\t\nPause\nCancel",
+ "session": "Forerunner\nNotes site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nNotes site · session at 11:33\nDone\nAgent\nOpen the project\nAll sessions\nSteps\n0\nSpent of this session's budget\nCHF 0.00 of CHF 5.00 (0%)\n\n\"Write the notes page in notes.md\" could not begin because GitHub did not answer; it runs at your next Start once GitHub answers.\n\nRead aloud\nDetails\nFollow\n11:33\nYou started the session with a budget of CHF 5.00.\n11:33\nGitHub status not read: GitHub did not answer; it was not read before.\n11:33\n\"Write the notes page in notes.md\" could not begin because GitHub did not answer; it runs at your next Start once GitHub answers.\n11:33\nSession over: 1 not started.",
+ "overview": "Forerunner\nNotes site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nNotes site\n0 of 1 done\nOpen Tasks\nStart session\n\nNotes for the team\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nRead aloud\n\n\"Write the notes page in notes.md\" could not begin because GitHub did not answer; it runs at your next Start once GitHub answers.\n\njust now · Open the session\n\nNext\n\"Write the notes page in notes.md\" runs at your next Start once GitHub answers.\nYour files\n\nOn GitHub: team/empty\n\nMerging: you press Merge · Change\n\nGitHub did not answer, so the pull requests are not listed. Try again later.\n\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.",
+ "task": {
+  "task": {
+   "id": "01a23161-807d-742f-9865-e8a056048a19",
+   "projectId": "01a23161-7eb3-75fa-9e7a-31f9ed043faa",
+   "milestoneId": null,
+   "title": "Write the notes page in notes.md",
+   "outcome": "notes.md holds the notes",
+   "acceptanceCriteria": [],
+   "riskTier": 1,
+   "status": "ready",
+   "priority": "medium",
+   "claimedBy": null,
+   "claimExpires": null,
+   "dependsOn": [],
+   "budget": {
+    "usdMicro": 0,
+    "chfMicro": 0
+   },
+   "estimate": {
+    "usdMicro": 0,
+    "chfMicro": 0
+   },
+   "actual": {
+    "usdMicro": 0,
+    "chfMicro": 0
+   },
+   "spent": {
+    "usdMicro": 0,
+    "chfMicro": 0
+   },
+   "cap": {
+    "usdMicro": 3000000,
+    "chfMicro": 2400000
+   },
+   "capSource": "specialist_limit",
+   "specialist": "coder",
+   "attempt": 0,
+   "prUrl": null,
+   "branch": null,
+   "reason": "waits for GitHub to answer: back to ready",
+   "updatedAt": "2026-12-01T11:33:24.090Z",
+   "version": 4,
+   "display": {
+    "key": "waiting",
+    "label": "Waiting for GitHub",
+    "tone": "warn",
+    "detail": "It runs at your next Start once GitHub answers.",
+    "agentName": null,
+    "since": null,
+    "blocker": null
+   },
+   "runOrder": 0,
+   "check": null,
+   "readyClause": "it runs at your next Start"
+  },
+  "waitsOn": [],
+  "waitedOnBy": [],
+  "runs": [],
+  "review": null,
+  "cards": []
+ }
+}

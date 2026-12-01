@@ -1,122 +1,168 @@
 {
- "area": "w8g-github-work",
- "branch": "fix/w8g-github-work",
- "head_sha": "10e6be73fd3a10df41e6b780d769bce562e2b32a",
- "commits": [
-  {
-   "sha": "ad1be7d",
-   "subject": "github-work: when GitHub does not answer, the work goes on and is kept (W8f-left-1, W8e-left-46)"
+  "area": "w8g-github-work",
+  "branch": "fix/w8g-github-work",
+  "head_sha": "0a6ff748936399ab47e4bdc9aaa2fbee90863e06",
+  "commits": [
+    {
+      "sha": "92f36300",
+      "subject": "github-work: when GitHub does not answer, the work goes on and is kept (W8f-left-1, W8e-left-46)"
+    },
+    {
+      "sha": "f603f3cc",
+      "subject": "github-work: a kept wait for the other's work holds while GitHub cannot be read (W8f-left-3)"
+    },
+    {
+      "sha": "b3b25628",
+      "subject": "docs: when GitHub does not answer, the work goes on; kept waits hold (W8f-left-1, W8f-left-3)"
+    },
+    {
+      "sha": "8304338c",
+      "subject": "github-work: a held task's Tasks row and drawer say it waits for the other's work (W8f-left-4, W8f-left-6)"
+    },
+    {
+      "sha": "898bc562",
+      "subject": "github-work: sort imports and a const the move made (lint)"
+    },
+    {
+      "sha": "6784e851",
+      "subject": "github-work: unit cases for the words, the result's line, the kept review and the no-answer rule (W8f-left-1, W8f-left-3)"
+    },
+    {
+      "sha": "0a6ff748",
+      "subject": "github-work: the result case gives the session's budget its type asks for (typecheck)"
+    }
+  ],
+  "fixed": [
+    {
+      "problem": "W8f-left-1 (W8e-left-46, never cut; rule (A), decisions (c) and (i)). When GitHub could not be reached at a task's start, the task failed at once. Its label read 'Failed: GitHub API unreachable at http://127.0.0.1:PORT: connection refused' and an ECONNREFUSED card was filed. A drop after the paid run threw the paid work away. Built from the start with the first build's review findings B4, B5, B6 and B7 avoided:\n- B4: the result never says 'ready to continue' after 'could not begin'.\n- B5: a kept wait survives the review-only pass.\n- B6: a real-daemon case.\n- B7: a restart case for the kept repository address.",
+      "u_ids": [
+        "W8f-left-1",
+        "W8e-left-46"
+      ],
+      "failing_test_before": "tests/e2e/scenarios/10-two-people.scenario.test.ts 'Ada and Bob each run their own Forerunner on team/shared ...' with the routed failing case applied. At 065fe44 it gave status 'failed' with 'Failed: GitHub API unreachable at http://127.0.0.1:37309: connection refused' (/tmp/frbench/w8g-ghw2/W8f-left-1-before.log).\nThree more cases also fail against the 065fe44 sources (/tmp/frbench/w8g-ghw2/W8f-left-1-base-composed.log):\n- apps/ui/test/two-installs-feed-tail.test.ts 'w8g-github-work, wave 8: when GitHub does not answer, the work goes on and is kept (W8f-left-1)', memory case and http git-cut case.\n- apps/ui/test/real-daemon.test.ts 'w8g-github-work, wave 8: a task that waits for GitHub says so on its row and in Next (W8f-left-1)'.\nAll pass now. Unit cases: packages/runtime/test/github-wait.test.ts and packages/capabilities/test/github-did-not-answer.test.ts.",
+      "how": "Root cause: PrTaskExecutor.execute read the repository through repoFor (getRepo). executeIn read the open pull request, ran the start fetch and clone, and ran everything from the fetch before the push to openOrUpdatePr, all with no guard for GitHub not answering. Changes:\n- github.ts marks its no-answer errors with details.reason GITHUB_DID_NOT_ANSWER. pr-executor's githubDidNotAnswer reads that mark, the same words from another client, and git network failures (a 5xx and git timeouts included). It never treats 401, 403 or 404 as an outage.\n- targetOf remembers each project's address in <worktrees>/forerunner-repositories.json (no token). When GitHub does not answer it uses that address; when none is known the task waits (githubWait) with no model call.\n- When the start fetch fails, the run goes on from the copy. When the clone fails, or any no-answer comes before the paid run, the task waits.\n- When the open pull request is unknown, the copy's origin branch stands in for it and the pull request is read again before the push. unmergedOrKnown reads dependencies from the copy.\n- pushAndOpen holds every step after the paid run. If GitHub does not answer there, keepUntilGitHubAnswers keeps the work (hold file with waitsForGitHub, the run's session, RUN_UNPUSHED_REF) and returns in_review with prWaitsForGitHub. The critic then reviews the work here.\n- Runner, githubWait: the task goes back to ready with GITHUB_WAIT_REASON, no try is counted and there is no start or finished line. One github.waits log line is written. The outcome's waitsForGitHub is said in the result with the same words.\n- Runner, on accept: openOrKeepWaiting opens the pull request now if GitHub answers. Otherwise it sets PR_WAITS_REASON and skips the merge step, so an earlier pull request's head is never merged.\n- At every session start, openWaitingPullRequest pushes and opens kept work through pushKept (pushHeldWork's old body; the access branch is unchanged) with no model call, then runs the merge step.\n- ReviewPending.prWaitsForGitHub survives the review-only pass. prepareReview uses the known address.\n- Words are in session/github-wait.ts, task-words, overviewNext and views.ts. The fake daemon passes reason and pr_url to overviewNext.\n- two-installs.ts gets an appended gitCut option (a door per home; gitOff/gitOn). githubOff is unchanged.\n- docs/user-guide.md item 6 and the status-issue paragraph keep their sentences, each with one dated sentence added.",
+      "check_in_the_app": "Stand-in bench, one home with a stand-in GitHub (start.mjs ... --provider bench --githost <port> --users ada --org team; the walk is in /tmp/frbench/fix-w8g-github-work/steps/):\n1. Create 'Team site' on team/shared and run one task.\n2. Cut the API: node scripts/bench/cut.mjs <bench> github off.\n3. Add 'Write the offline note in offline.md' and press Start.\n- Tasks row: 'Accepted \u00b7 pull request opens once GitHub answers'. Drawer line: 'Its work is kept on this computer, and your next Start once GitHub answers opens its pull request.'\n- Session log: '\"Write the offline note in offline.md\" is kept on this computer because GitHub did not answer; its pull request opens at your next Start once GitHub answers.'\n- Overview Next: '\"Write the offline note in offline.md\": its pull request opens at your next Start once GitHub answers.'\n- No 'Failed', no address, no card.\n4. Bring GitHub back (cut.mjs ... github on), add another task and press Start.\n- The log says 'GitHub answered: \"Write the offline note in offline.md\" has its pull request #4 now.'\n- Costs > By task for that task is unchanged and its coder ran once.\n5. In a project never run here (team/empty), cut the API, add a task and press Start.\n- Row: 'Waiting for GitHub' / 'It runs at your next Start once GitHub answers.'\n- Log and Last result: '\"Write the notes page in notes.md\" could not begin because GitHub did not answer; it runs at your next Start once GitHub answers.' Steps 0, CHF 0.00.\n\nLive (F-W8-2, W8f-left-71, real GitHub): block both api.github.com and github.com git during a task and expect the same words. A Redo of a task whose copy is here should be kept; a new task should read 'Waiting for GitHub' with nothing spent. Unblock, press Start with another ready task, and the kept work's pull request opens or updates with no model call."
+    },
+    {
+      "problem": "W8f-left-3 (never cut: money). A task kept waiting for another Forerunner's files still went to its claim when GitHub could not be read and the last good read no longer carried the line, because the line lapses after 14 days. At 065fe44 the claim failed with the raw error and gave no wait line. After W8f-left-1 the same task paid for tries that could not succeed. The same-work wait had the same gap and no kept reason at all.",
+      "u_ids": [
+        "W8f-left-3"
+      ],
+      "failing_test_before": "apps/ui/test/two-installs-feed-tail.test.ts 'w8g-github-work, wave 8: a kept wait for the other's files holds while GitHub cannot be read (W8f-left-3)'.\n- Needs-files case, recorded at 065fe44 (/tmp/frbench/w8g-ghw2/W8f-left-3-at-065fe44.log): the held task failed with 'GitHub API unreachable at memory://: connection refused' and no wait line was written.\n- Same case after W8f-left-1 (/tmp/frbench/w8g-ghw2/W8f-left-3-after-left-1.log): the coder ran and paid again.\n- Same-work case (the sibling), after W8f-left-1 (/tmp/frbench/w8g-ghw2/W8f-left-3-same-before.log): Ada's coder ran the same work.\nBoth cases pass now (/tmp/frbench/w8g-ghw2/W8f-left-3-after.log). The siblings W8e-left-43, W8e-left-6 and W8e-left-7 are still green.",
+      "how": "- needsOthersFilesOf returns the kept wait with no line while the status read failed and no fresh line matches.\n- The same-work wait is now kept on the task: SAME_WORK_REASON in status-read.ts is written while its line is fresh and cleared by a read that works (keptSameWork). It holds the same way.\n- Both waits are said without the login and number, in status-board-words.ts: '\"X\" waits for another Forerunner's pull request to be merged.' and '\"X\" waits for another Forerunner's pull request, which does the same work.'\n- leftToOthersLines says each held wait with its own line, never 'works on it'.\n- A read that works decides again.",
+      "check_in_the_app": "Hard to reach on the bench: it needs a read older than 14 days. The composed case ages the board record to show it. Live (F-W8-2): Bob's task waits for Ada's pull request; block GitHub and press Start with another task ready. The held task does not run, Costs > By task is unchanged, and the log says '\"X\" waits for another Forerunner's pull request to be merged.' (or the bob-named sentence while the last read is fresh)."
+    },
+    {
+      "problem": "W8f-left-4 (never cut: a false sentence). While a ready task waited for another Forerunner's pull request, or while that Forerunner worked on it, its Tasks row read 'Ready' with Pause and Cancel, and Pause's line said it runs at your next Start. projectTaskViews built every row without the held read that Next uses. W8f-left-6: the comment over readyClause was stale.",
+      "u_ids": [
+        "W8f-left-4",
+        "W8f-left-6"
+      ],
+      "failing_test_before": "Before the fix, all three fail with key 'ready' instead of 'held' (/tmp/frbench/w8g-ghw2/W8f-left-4-before.log, 8 failures):\n- apps/ui/test/two-installs-feed-tail.test.ts 'w8g-github-work, wave 8: a task the other's pull request holds says so on its Tasks row and drawer (W8f-left-4)' (two homes, with a restart).\n- apps/ui/test/real-daemon.test.ts 'w8g-github-work, wave 8: a task another Forerunner's pull request holds reads so on GET /projects/:id/tasks (W8f-left-4)' (with a restart).\n- apps/ui/test/held-row.test.tsx: three holds, each at 1280 and 375 px.\nAll pass now.",
+      "how": "- projectTaskViews (server.ts) reads heldWhyNow from the board's last good read. There is no GitHub call, and a world with no board holds nothing.\n- A held ready task gets the display key 'held' (appended to TASK_DISPLAY_KEYS; filter 'Waiting for another Forerunner'; Next rank 2).\n- Its label is 'Waits for bob's pull request #7', 'Waits while ada's Forerunner works on it' or 'Waits for another Forerunner's pull request'. Its detail is Next's exact sentence (daemon/held-display.ts, browser-safe). It gets no readyClause.\n- The row is computed when shown, so a stale needs-files reason says nothing once the pull request is no longer seen waiting.\n- actionsFor has a 'held' branch: Edit, Change what it waits for, Cancel, and no Pause.\n- The fake daemon's taskViewsOf does the same from state.heldWhy and state.heldByOthers. overviewNext reads its held branches for the new key too.\n- The comment over readyClause now says what is true.\n- ADR 0122 has a dated amendment recording decision (j): no Inbox card for these waits.",
+      "check_in_the_app": "Two-home bench with --githost-shared. Bob's task 'Write the about page in about.md' opens a pull request that waits for his Merge. Ada adds the same task and her Start leaves it.\n- Her Tasks row: 'Waits for bob's pull request #N'.\n- The drawer line: '\"Write the about page in about.md\" waits for bob's pull request #N, which does the same work.'\n- No Pause, and no 'next Start' in the action lines, at 375 px and on the desktop.\n- After his merge and her next read, the row reads Ready again.\nDo the same for Bob's quote task that needs Ada's index.html: 'Waits for ada's pull request #N' / '... to be merged.'"
+    }
+  ],
+  "not_done": [
+    {
+      "problem": "W8f-left-2 (merged same-work leave rule plus Mark done) and W8f-left-5 (the held push's non-access failure case)",
+      "why": "Not this area's in the redo. The area's first decision (session lead, 10:55 UTC) moves both to W8h's first area, w8h-github-work-rest. Nothing of either is half-built. Where to build:\n- W8f-left-2: next to sameWorkWaiting (status-read.ts) and the before-claim rule (runner.ts, beside keptSameWork). Mark done belongs in actionsFor's new 'held' branch (apps/ui/src/lib/task-actions.ts).\n- W8f-left-5: the case for pushKept's catch after git.push (pr-executor.ts). A push that fails because GitHub did not answer now throws and the task waits (githubWait, hold kept). Any other push failure keeps the old 'failed' path with pushFailedWords and the hold."
+    },
+    {
+      "problem": "Review B3 of the first build: the row, Next and the user guide promise 'your next Start once GitHub answers opens its pull request', but a Start with nothing else ready is refused by the start check",
+      "why": "Routed to w8g-start-money as its first item by the session lead's redo decision; start-check.ts, start-blocked.ts and StartSessionDialog.tsx are its files. Suggested build: startCheck returns pull requests waiting (done, in_review or needs_human tasks whose folder keeps a waitsForGitHub hold, shown by PR_WAITS_REASON on a done task), startBlocked returns null when there are any, and the dialog says the Start opens them at no cost. Until then the words promise more than the app does when nothing else is ready (named in runtime.md)."
+    },
+    {
+      "problem": "BEFORE screenshots on the bench",
+      "why": "Taking them would need a second checkout of 065fe44 (another worktree), which this run did not make. The before state is recorded in two ways instead:\n- the routed probe /tmp/frbench/w8f-journey-W8e-left-46-probe.json: status 'failed', the raw label, an ECONNREFUSED card;\n- the failing-first logs in /tmp/frbench/w8g-ghw2/*before*.log, *065fe44*.log and W8f-left-1-base-composed.log.\nThe AFTER walk was done on the bench with screenshots."
+    }
+  ],
+  "validation": [
+    {
+      "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check (at 0a6ff74)",
+      "result": "exit 0. Lint clean (warnings were there before). Path lint ok. Typecheck clean. 590 files, 6605 passed, 7 skipped. docs-check ok (29 files), link-check ok, secret-scan clean."
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+      "result": "118 files, 1797 passed"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+      "result": "14 files, 27 passed, 1 skipped. Scenario 10 with the W8e-left-46 failing case is green."
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+      "result": "5 passed, 7 skipped (no Postgres). 30 passed, 86 skipped."
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+      "result": "PASS, no failures"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+      "result": "44 passed"
+    },
+    {
+      "command": "failing-first runs (sources from 065fe44 or HEAD~1 checked out temporarily, tests kept, then restored from the commits)",
+      "result": "Every new case fails before its fix and passes after. W8f-left-1: scenario 10, two composed cases and the real-daemon case. W8f-left-3: both composed cases, one recorded at 065fe44 and one after W8f-left-1. W8f-left-4: 8 cases. Logs are in /tmp/frbench/w8g-ghw2/."
+    },
+    {
+      "command": "bench walk (fix-w8g-github-work, ports 49500/3100, stand-in GitHub on 49502; stopped with stop.mjs --clean)",
+      "result": "Every step matches the words above. The kept work's spend in GET /costs was the same before and after: 17933 \u00b5USD. The coder ran once for it. The pull request opened at the next Start (#4)."
+    },
+    {
+      "command": "git grep -n '^<<<<<<< '",
+      "result": "nothing"
+    },
+    {
+      "command": "cargo",
+      "result": "not run: no desktop shell file changed"
+    }
+  ],
+  "screenshots": {
+    "before": [
+      "/tmp/frbench/w8f-journey-W8e-left-46-probe.json (the routed probe at 065fe44: status 'failed', label 'Failed: GitHub API unreachable at http://127.0.0.1:43705: connection refused', ECONNREFUSED card; no image)"
+    ],
+    "after": [
+      "/tmp/frbench/fix-w8g-github-work/steps/01-after-first-session-tasks.png",
+      "/tmp/frbench/fix-w8g-github-work/steps/02-offline-tasks-row.png",
+      "/tmp/frbench/fix-w8g-github-work/steps/03-offline-drawer.png",
+      "/tmp/frbench/fix-w8g-github-work/steps/04-offline-session-page.png",
+      "/tmp/frbench/fix-w8g-github-work/steps/05-offline-overview-next.png",
+      "/tmp/frbench/fix-w8g-github-work/steps/06-offline-tasks-375.png",
+      "/tmp/frbench/fix-w8g-github-work/steps/07-back-session-page.png",
+      "/tmp/frbench/fix-w8g-github-work/steps/08-back-tasks-row.png",
+      "/tmp/frbench/fix-w8g-github-work/steps/09-cannot-begin-tasks-row.png",
+      "/tmp/frbench/fix-w8g-github-work/steps/10-cannot-begin-session-page.png",
+      "/tmp/frbench/fix-w8g-github-work/steps/11-cannot-begin-overview.png"
+    ]
   },
-  {
-   "sha": "eebfbfd",
-   "subject": "github-work: kept work's merge waits with it; git-cut harness option; composed cases, docs (W8f-left-1, W8f-left-6)"
-  },
-  {
-   "sha": "10e6be7",
-   "subject": "docs: apps.md paragraph for the git-cut option and Next's reason (W8f-left-1)"
-  }
- ],
- "fixed": [
-  {
-   "problem": "W8f-left-1 (W8e-left-46, never cut; rule (A), decision (i)): when GitHub could not be reached at a task's start, the task failed at once with the raw label 'Failed: GitHub API unreachable at http://127.0.0.1:PORT: connection refused' and an ECONNREFUSED card. A drop after the paid run (the fetch before the push, the push, or opening the pull request) threw after the work was paid for, so the work was not kept.",
-   "u_ids": [
-    "W8f-left-1",
-    "W8e-left-46"
-   ],
-   "failing_test_before": "tests/e2e/scenarios/10-two-people.scenario.test.ts 'Ada and Bob each run their own Forerunner on team/shared ...' with /tmp/frbench/w8f-journey-W8e-left-46-failing-case.patch applied (now committed). It failed at 065fe44 with status 'failed' and the label 'Failed: GitHub API unreachable at http://127.0.0.1:36219: connection refused' (log /tmp/frbench/w8g-ghw/W8f-left-1-before.log) and passes now (/tmp/frbench/w8g-ghw/W8f-left-1-after1.log). Two new composed cases in apps/ui/test/two-installs-feed-tail.test.ts ('w8g-github-work, wave 8 ... (W8f-left-1)'): (a) GitHub drops while Bob's coder works; (b) git cut as well as the API, a Redo with its copy versus a new task with none. Both fail at 065fe44 because of the raw failure.",
-   "how": "Root cause: PrTaskExecutor.execute read the repository (getRepo, through repoFor) and executeIn read the open pull request (listPullRequests) with no guard. Everything after the paid run let GitHub's raw error through as well. Fixes: (1) github.ts marks its one 'did not answer' error with details.reason GITHUB_DID_NOT_ANSWER, and pr-executor's githubDidNotAnswer reads it, the same words from another client, and git network failures. (2) execute keeps each project's repository address in <worktrees>/forerunner-repositories.json and uses it when GitHub does not answer. If it knows nothing, the task waits (githubWait) with no model call. (3) executeIn goes on from the task's copy when the start fetch fails, and waits when the clone fails. When the open pull request is unknown, the branch as GitHub had it stands in for it, and the pull request is read again before the push. Dependencies come from the copy. (4) Everything from the fetch before the push to opening the pull request is now in pushAndOpen. If GitHub does not answer there, the paid work is kept as a pending push: the hold file with waitsForGitHub, plus RUN_UNPUSHED_REF. The executor then returns in_review with prWaitsForGitHub, and the critic reviews the work on this computer. (5) Runner: on githubWait the task goes back to ready with GITHUB_WAIT_REASON and one 'github.waits' log line, and no try is counted. On accept, openOrKeepWaiting opens the pull request at once if GitHub answers. Otherwise the task keeps PR_WAITS_REASON and its merge step waits too, so an old pull request's head is never merged for work that has not been pushed. At every session's start, openWaitingPullRequests pushes the kept, reviewed work, opens or updates its pull request with no model call, writes one line and runs the merge step. (6) A later run of such a task (a send-back, a Redo) goes on from the kept commit as work in progress. pushHeldWork's access branch is unchanged; while GitHub does not answer it keeps the hold and the task waits. Exact words are in session/github-wait.ts: row labels 'Waiting for GitHub' ('GitHub did not answer, so it could not begin. It runs at your next Start once GitHub answers.') and 'Accepted · pull request opens once GitHub answers' ('Its work is kept on this computer. Your next Start once GitHub answers opens its pull request.'); log lines '\"X\" could not begin: GitHub did not answer. It runs at your next Start once GitHub answers.', '\"X\" is kept on this computer: GitHub did not answer, so its pull request opens at your next Start once GitHub answers.' and 'GitHub answered: \"X\" has its pull request #N now.'; Next lines '\"X\" runs at your next Start once GitHub answers.' and '\"X\": its pull request opens at your next Start once GitHub answers.' The test harness gains an appended composeTwo option, gitCut (http only): that home's git goes through a door of its own, closed by home.gitOff() and opened by await home.gitOn(); githubOff() is unchanged. The fake daemon's Next now reads the task's reason. The user guide's item 6 keeps its sentence and adds a dated one.",
-   "check_in_the_app": "On the stand-in: run a two-home bench with --githost-shared, link team/shared in Bob's home and press Work together. Run one task so a copy exists, then cut Bob's API with scripts/bench/cut.mjs. Create 'Write the offline note in offline.md' and press Start. The Tasks row should read 'Accepted · pull request opens once GitHub answers' with its line under it; no 'Failed', no address, no Inbox card. The Session page should show '\"Write the offline note in offline.md\" is kept on this computer: GitHub did not answer, so its pull request opens at your next Start once GitHub answers.' and Overview > Next should say its pull request opens at your next Start. Open the API again, add one more task and press Start: the log shows 'GitHub answered: ... has its pull request #N now.', the row shows its merge state, Costs > By task for that task is unchanged, and the coder ran once. Live (F-W8-2, real GitHub; W8f-left-71): repeat with a real network cut that blocks both api.github.com and github.com git during a task. Expect the same words, and a new task with no copy should read 'Waiting for GitHub' with nothing spent."
-  },
-  {
-   "problem": "W8f-left-6: the comment in projectTaskViews ('A test world without the port (the e2e worlds) reads the next Start's words.') was stale.",
-   "u_ids": [
-    "W8f-left-6"
-   ],
-   "failing_test_before": "none (a comment)",
-   "how": "packages/runtime/src/daemon/server.ts projectTaskViews: the comment now says that every world serving the route wires the port (compose, and the e2e worlds since w8f-journey, W8e-left-49), and that a runtime without the port reads the next Start's words.",
-   "check_in_the_app": "No visible change."
-  }
- ],
- "not_done": [
-  {
-   "problem": "W8f-left-2 (never cut): once the other Forerunner merges its same-work pull request, the task here is Ready again and the next Start pays for a run. Asked for: a merged same-work matcher beside sameWorkWaiting over the reader's merged lines; the before-claim leave rule (runner.ts, just after sameWorkWaiting at about :2925); a log line and Next sentence; a 'Mark done' task action (task-actions.ts TaskActionKey, TasksTab/TaskDrawer held branch, api-types/contracts, a route only if needed); two-home, restart, real-daemon and fake-daemon cases.",
-   "why": "Not reached in this run's context: W8f-left-1's design, cases and full validation used it up. Nothing is half-built. Where to build it: status-read.ts sameWorkWaiting (:366-384) is the template; read the merged list from githubRead.read.merged (StatusBoard.readMerged gives MergedWork with title, files and login), match the same title and every file, and skip the task before its claim with a reason in LEFT_TO_OTHERS_REASONS and an exact line. Never cut: it must go to the next sub-run or a fix-up."
-  },
-  {
-   "problem": "W8f-left-3 (never cut): a task kept waiting by its reason gets a paid try while GitHub cannot be read.",
-   "why": "The failing case as written does not fail at 065fe44. Case: two-installs-feed-tail.test.ts 'w8g-github-work, wave 8: a task that waits for the other's pull request never runs while GitHub cannot be read (W8f-left-3)'. Bob's held task, Bob restarts, his GitHub goes off, and his Start runs another task. It passes at 065fe44 in both memory and http (logs /tmp/frbench/w8g-ghw/W8f-left-3-before.log, -variant-restart.log, -variant-http.log): a failed read returns the last good read (StatusBoard.readBoard's catch returns read: last), so needsOthersFilesOf still finds the waiting line and the task waits with its exact line. The case is committed as a regression guard and passes after W8f-left-1. Still open: when the last good read no longer carries the line (it lapsed after 14 days, ACTIVE_WINDOW_MS) and GitHub cannot be read, needsOthersFilesOf (runner.ts about :5560) returns null without clearing the reason, so the task goes to its claim. With W8f-left-1 it would now run, so it would pay. Fix: when readOk is false and kept.length > 0 with no hit, return a wait whose line has no login or number. Test it by ageing the board record's lastRead seenAt, as W8e-left-45's test ages the feed file. Not built for lack of context."
-  },
-  {
-   "problem": "W8f-left-4 (never cut): a held task's Tasks row and drawer still read 'Ready' with Pause and Cancel, and readyClause says 'runs at your next Start'.",
-   "why": "Not reached. Where to build it: in server.ts projectTaskViews (:1458-1487), call heldWhyNow(projectId, rows) and give each held ready task a display with key 'waiting', the Next words (sameWorkWaitsLine / waitsForMergeLine / heldWords) and no readyClause. Add a TaskDisplayKey or label (api-types.ts, contracts.ts), an actionsFor held branch in task-actions.ts (no Pause), the TasksTab/TaskDrawer branches, state.heldWhy in the fake daemon's taskViewsOf, a real-daemon GET /projects/:id/tasks case, and UI cases at 375 px and desktop width."
-  },
-  {
-   "problem": "W8f-left-5 (never cut): pushHeldWork's non-access push failure has no case.",
-   "why": "Not reached. The branch is now in pushKept (pr-executor.ts, the catch after git.push). Note: a push that fails as unreachable now ends in githubWait (the task waits, the hold kept) instead of 'failed', through pushHeldWork's githubDidNotAnswer catch, because pushFailure kind 'unreachable' git errors are classified there. A rejected push of another kind still returns 'failed' with pushFailedWords and keeps the hold file. The test to write: the W8e-left-4 http case shape (two-installs-feed-tail.test.ts :771), with the kept push rejected by a pre-receive refusal or a protected-branch rule on the stand-in."
-  },
-  {
-   "problem": "Bench walk before and after, with screenshots",
-   "why": "Not done: context was spent on the never-cut engine fix and its composed and e2e cases. No bench was started, so none is left running."
-  },
-  {
-   "problem": "ADR 0122 dated amendment recording decision (j) (no Inbox card for a task that waits for another Forerunner's pull request)",
-   "why": "Not written for lack of context. The decision's text is in phaseE.json decisions (j); it belongs at the end of docs/decisions/0122-*.md."
-  },
-  {
-   "problem": "pnpm test:injection, Playwright and the live-harness dry runs",
-   "why": "Not run. No UI source changed (only apps/ui/test), so Playwright was not needed. No new GitHub text channel was added, so the injection suite is unaffected, but it was not rerun."
-  }
- ],
- "validation": [
-  {
-   "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check",
-   "result": "Lint, typecheck and unit tests green: 588 files, 6599 passed, 7 skipped. The docs check first failed because apps/ui/test changes needed apps.md; fixed in 10e6be7. After the commit, docs:check printed 'ok (18 files)' and secrets:scan printed 'clean (2367 files)'."
-  },
-  {
-   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
-   "result": "117 files, 1787 tests passed"
-  },
-  {
-   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
-   "result": "14 files, 27 passed, 1 skipped; scenario 10 with the W8e-left-46 failing-case patch is green"
-  },
-  {
-   "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
-   "result": "5 files passed, 7 skipped (Postgres not set); 30 passed, 86 skipped"
-  },
-  {
-   "command": "npx vitest run (apps/ui) test/two-installs-feed-tail.test.ts -t W8f-left-1 / -t W8f-left-3",
-   "result": "Both W8f-left-1 composed cases pass, and the W8f-left-3 regression case passes."
-  },
-  {
-   "command": "git grep -n '^<<<<<<< '",
-   "result": "nothing"
-  }
- ],
- "screenshots": {
-  "before": [],
-  "after": []
- },
- "new_problems": [
-  "The 'next Start' promise can be false in one case. A Start with nothing else ready is refused by the start check ('nothing runnable means no session', start-gate.ts/start-check.ts, owned by w8g-start-money), so a done task whose pull request waits for GitHub ('Accepted · pull request opens once GitHub answers') gets its pull request only at the next Start that runs work. Suggested fix in w8g-start-money: count a pending pull request (task done with PR_WAITS_REASON) as something a Start does at no cost, or have the GitHost watcher's successful poll call executor.openWaitingPullRequest. runtime.md names this limit.",
-  "Two-installs observer reads: two.pullRequests() over http goes through a GitHubHost whose ETag cache can return a pull request list from before a git push (the head sha did not move after the kept work was pushed). The W8f-left-1 case asserts bob's writes instead (a push and one comment on the pull request). Later areas comparing head shas should use the stand-in directly.",
-  "W8f-left-3's acceptance premise ('the failed read leaves announced empty') does not hold at 065fe44: a failed read returns the last good read. The real gap is the lapsed-line case described in not_done."
- ],
- "notes_for_other_areas": [
-  "New module packages/runtime/src/session/github-wait.ts: GITHUB_WAIT_REASON ('waits for GitHub to answer: back to ready') and PR_WAITS_REASON ('its pull request opens once GitHub answers') are task.reason markers. Also exports GITHUB_WAIT_LABEL/DETAIL, PR_WAITS_LABEL/DETAIL, githubWaitLine, prWaitsLine, prOpenedLine, githubWaitNext, prWaitsNext, and GITHUB_WAIT_EVENT ('github.waits', a person event whose payload.line is said; kind is cannot_begin, pull_request_waits or pull_request_opened). All sentences are new; no existing sentence changed.",
-  "TaskExecutionResult (runner.ts) gains githubWait and prWaitsForGitHub. TaskExecutor gains the optional openWaitingPullRequest(task, session). The runner gains openOrKeepWaiting and openWaitingPullRequests (the latter called at each session's start, after the status read and before the plan). In the accepted branch, the merge step is skipped while the pull request waits for GitHub.",
-  "pr-executor.ts: githubDidNotAnswer(e), GITHUB_WAIT_SUMMARY, PushHeld.waitsForGitHub/sessionId/startedAt, pushKept (pushHeldWork's old body; its access branch unchanged), pushAndOpen (executeIn's tail from the fetch before the push), unmergedOrKnown, openWaitingPullRequest, and the per-project address cache forerunner-repositories.json in the worktree root. github.ts exports GITHUB_DID_NOT_ANSWER (details.reason on its no-answer errors). w8f-feed-tail owns the rest of github.ts; keep these lines.",
-  "two-installs.ts appended option gitCut: { bob: true } (http only) adds home.gitOff()/gitOn(). githubOff() is unchanged.",
-  "overviewNext (project-status.ts) now takes the task's optional reason and pr_url, and lists a done task with PR_WAITS_REASON in Next. w8g-start-money's missed branch and w8f-feed-tail's regions sit beside it.",
-  "task-words.ts taskDisplay: a done task with PR_WAITS_REASON shows PR_WAITS_LABEL before its merge-record branch; a ready task with GITHUB_WAIT_REASON shows 'Waiting for GitHub' (display key 'waiting') after the credential wait.",
-  "Suggested CHANGELOG line: 'When GitHub does not answer, your task's work is no longer failed with GitHub's error: work done meanwhile is kept on your computer and its pull request opens at your next Start once GitHub answers, without paying again; a task that cannot begin without GitHub waits with nothing spent.'",
-  "Suggested UPDATE-LOG line: 'w8g-github-work (2026-12-01): W8f-left-1 (W8e-left-46) done under rule (A), with scenario 10's failing case green and two composed cases (drop after the paid run; git cut with and without a copy); W8f-left-6 done; W8f-left-2, -3 (lapsed-line part), -4 and -5 not reached (not_done).'",
-  "final_check_additions (F-W8-2, real GitHub): a real outage of api.github.com and github.com git during a task, checked against the words above; and the pull request opening at the next Start once GitHub answers."
- ],
- "tests_changed_for_design": [
-  {
-   "test": "tests/e2e/scenarios/10-two-people.scenario.test.ts (the assertion at :530, offline task)",
-   "why": "Replaced with the routed failing-case patch: status in_review or done, and a label with no 'Failed', URL or 'unreachable'. Before, it asserted only that the status was not 'ready', which a failed task passed."
-  }
- ]
+  "new_problems": [
+    "Status filter wording: a ready task that could not begin because GitHub did not answer has display key 'waiting'. So the Tasks tab's Status filter puts it under 'Waiting for a task', which it is not. Its row and drawer words are right. Fix: a key or filter label of its own (append-only in api-types.ts).",
+    "Hands-off setting (start_by_itself, off by default): a ready task with GITHUB_WAIT_REASON counts as runnable. While GitHub stays down, the sweeps could start sessions that wait again at no cost. Not verified. For w8g-start-money: leave GITHUB_WAIT_REASON tasks out of what a hands-off start counts, or start once per GitHub answer.",
+    "When the status read fails and the last read's line has lapsed, the runner keeps a needs-files or same-work wait (W8f-left-3), but the Overview's Next and the Tasks row still read 'Ready'. heldWhy has no record that the last read failed, so it cannot tell this case apart from a merge. Needs a persisted 'last read failed' mark on the status board (status-board.ts, w8f-feed-tail's file). Very rare: the read must be over 14 days old and GitHub down.",
+    "At 375 px the Tasks table cuts off its Actions column (06-offline-tasks-375.png). This layout was already there before this area."
+  ],
+  "notes_for_other_areas": [
+    "New module packages/runtime/src/session/github-wait.ts (browser-safe):\n- GITHUB_WAIT_REASON ('waits for GitHub to answer: back to ready') and PR_WAITS_REASON ('its pull request opens once GitHub answers') are task.reason markers.\n- GITHUB_WAIT_EVENT 'github.waits' is a person event whose payload.line is said. Its kind is cannot_begin, pull_request_waits or pull_request_opened.\n- Exact words: GITHUB_WAIT_LABEL 'Waiting for GitHub'; GITHUB_WAIT_DETAIL 'It runs at your next Start once GitHub answers.'; PR_WAITS_LABEL 'Accepted \u00b7 pull request opens once GitHub answers'; PR_WAITS_DETAIL 'Its work is kept on this computer, and your next Start once GitHub answers opens its pull request.'\n- Line builders: githubWaitLine, prWaitsLine, prOpenedLine, githubWaitNext, prWaitsNext.\nAll sentences are new.",
+    "w8g-start-money (review B3, its first item): kept work's pull request opens in the runner's session start (openWaitingPullRequests, after the status read and before the plan) or on accept. Where the kept work is:\n- The executor's hold file <worktrees>/<task>/.git/forerunner-push-held.json with waitsForGitHub: true.\n- On a done task, PR_WAITS_REASON.\nTaskExecutor.openWaitingPullRequest({task, session, token}) returns opened, waits or none, with no model call; it reads the file first, so 'none' is free.",
+    "TaskExecutionResult gains githubWait and prWaitsForGitHub. TaskExecutor gains the optional openWaitingPullRequest. The runner gains openOrKeepWaiting and keptSameWork. On accept the merge step is skipped while the pull request waits.",
+    "LastSessionOutcome.waitsForGitHub is new. It is said with githubWaitLine and is never in leftOver.",
+    "ReviewPending.prWaitsForGitHub is new and is kept in the run's artifacts.",
+    "pr-executor.ts:\n- New: githubDidNotAnswer(e), KNOWN_REPOSITORIES_FILE ('forerunner-repositories.json' in the worktree root, written by targetOf), PushHeld.waitsForGitHub/sessionId/startedAt.\n- New private methods: pushKept (pushHeldWork's old body; options conflictCard), pushAndOpen, keepUntilGitHubAnswers, unmergedOrKnown.\n- github.ts exports GITHUB_DID_NOT_ANSWER, used as details.reason on its no-answer errors. w8f-feed-tail owns the rest of github.ts; keep these lines.",
+    "W8f-left-3:\n- status-read.ts exports SAME_WORK_REASON ('Waits for another Forerunner's pull request, which does the same work.'), the same-work wait kept on a ready task.\n- status-board-words.ts: sameWorkWaitsLine and waitsForMergeLine now take an optional login and number; without them they say 'another Forerunner's pull request' (new sentences).\n- result.ts leftToOthersLines says every why-held wait with its own line.",
+    "W8f-left-4:\n- New display key 'held' (TASK_DISPLAY_KEYS appended; TASK_DISPLAY_FILTERS appended with 'Waiting for another Forerunner'; NEXT_RANK held=2).\n- daemon/held-display.ts exports heldDisplay(title, why, base), heldLabel(why) and heldSentence(title, why). Labels (exact text): 'Waits for <login>'s pull request #N', 'Waits while <login>'s Forerunner works on it', 'Waits for another Forerunner's pull request', 'Waits for another Forerunner'.\n- actionsFor has a 'held' branch (edit, dependencies, cancel). W8h's Mark done for W8f-left-2 belongs there.\n- overviewNext treats the 'held' key like 'ready' for its held branches.",
+    "overviewNext's items now take the task's optional reason and pr_url. The fake daemon passes them. A done task with PR_WAITS_REASON is listed in Next.",
+    "two-installs.ts: appended option gitCut: { bob: true } (http only) gives home.gitOff() and await home.gitOn(). githubOff() is unchanged.",
+    "ADR 0122 has a dated amendment (2026-12-01) recording decision (j) (no Inbox card) and the kept waits.",
+    "Suggested CHANGELOG line: 'When GitHub does not answer, your task's work is no longer failed with GitHub's error: work done meanwhile is kept on your computer and its pull request opens at your next Start once GitHub answers, without paying again; a task that cannot begin without GitHub waits with nothing spent; a task that waits for the other person's pull request says so on its Tasks row and keeps waiting while GitHub cannot be read.'",
+    "Suggested UPDATE-LOG line: 'w8g-github-work (2026-12-01, redo): W8f-left-1 (W8e-left-46) under rule (A), with scenario 10's failing case green, composed cases (drop after the paid run with a restart; git cut after a restart: a Redo kept, a new task and a never-run project waiting), a real-daemon case and the review's B4, B5, B6, B7 built in; W8f-left-3 (the needs-files and same-work waits hold while GitHub cannot be read); W8f-left-4 (held rows and drawers in Next's words, no Pause) with W8f-left-6; ADR 0122 amended for decision (j). W8f-left-2 and -5 go to w8h-github-work-rest; B3 to w8g-start-money.'",
+    "final_check_additions (F-W8-2, real GitHub; W8f-left-71):\n- A real outage of api.github.com and github.com git during a task: the words above; a Redo with a copy kept; a new task 'Waiting for GitHub' with nothing spent.\n- The pull request opening or updating at the next Start once GitHub answers, with no model call.\n- A held task's row on real GitHub after the other person's merge."
+  ],
+  "tests_changed_for_design": [
+    {
+      "test": "tests/e2e/scenarios/10-two-people.scenario.test.ts (the assertion at :530, the offline task)",
+      "why": "Replaced by the routed failing case (/tmp/frbench/w8f-journey-W8e-left-46-failing-case.patch): status in_review or done, and a label with no 'Failed', URL or 'unreachable'. The old assertion only checked that the status was not 'ready', and a failed task passed it. The only change from the patch is one optional chain (display?.label), needed for typecheck."
+    }
+  ]
 }

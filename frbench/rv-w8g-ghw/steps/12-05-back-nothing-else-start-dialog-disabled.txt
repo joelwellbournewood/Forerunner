@@ -1,0 +1,86 @@
+Forerunner
+Team site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Team site
+Done: all 2 tasks. 2 pull requests wait for you to merge.
+Open Overview
+Start session
+
+The team's site
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+Did 1 task: "Write the offline note in offline.md".
+Nothing left. CHF 0.01.
+
+1 min ago · Open the session · All 2 sessions
+
+Next
+"Write the offline note in offline.md": its pull request opens at your next Start once GitHub answers.
+Your files
+
+On GitHub: team/shared
+
+Merging: you press Merge · Change
+
+Waiting for you to merge
+
+Merge puts the work into main with a merge commit; one that builds on others merges them first.
+
+Reviewed by the critic
+
+"Write the welcome note in welcome.md" · pull request #3
+Open
+Merge
+Open this version
+
+Forerunner's docs, merge them when you like
+
+"The project's standard docs" · pull request #1
+Open
+Merge
+Open this version
+
+Changed by the last session: offline.md
+
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Start a session
+×
+
+Nothing can run: no task is ready.
+
+Open Tasks
+
+Give your agent work first: add a task on the Tasks tab, click Make ready on a draft there, or ask in Chat, for example "add a task: write the README".
+
+Session budget (CHF)
+The project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 149.97.
+Note for this session (optional)
+Goes into the brief of every task this session runs.
+
+Start: works until nothing more can run, the budget is used, or you stop it.
+
+Cancel
+Start

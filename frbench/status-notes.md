@@ -412,3 +412,9 @@
 - fix:w8g-github-work running (wf_a3771eea-0b7-1): 5 signed commits at 898bc56 (92f3630 W8f-left-1, f603f3c -3, b3b2562 docs, 8304338 -4/-6, 898bc56 lint). The map made it fast: the four in-scope items in 40 minutes.
 - Backup loop pushed each step to claude/nifty-knuth-f9udt0-backup/w8g-fix-w8g-github-work (= 898bc56). Journal copy in /tmp/frbench/journals/.
 - Usage: no newer event than 65% at 10:27 in two pages. Disk 59 GB free. Dashboard v113.
+
+## 2026-12-01 11:57 UTC, W8g redo check-in 2
+- fix:w8g-github-work done at 0a6ff74 (7 signed commits; W8f-left-1, -3, -4, -6; pnpm check 6605, UI 1797, e2e 27, integration, injection green). Saved runW8-W8g-fix-w8g-github-work.json. Worktree 0b7-1 removed. Backed up at claude/nifty-knuth-f9udt0-backup/w8g-fix-w8g-github-work = 0a6ff74.
+- not_done: -2/-5 (W8h first area, as decided), B3 (w8g-start-money first), BEFORE screenshots (failing-first logs instead).
+- new_problems to route after the review: (1) Status filter puts a could-not-begin task under 'Waiting for a task' (words; maybe false sentence); (2) hands-off start counts GITHUB_WAIT_REASON tasks as runnable (w8g-start-money note, no money); (3) lapsed line + failed read: runner keeps the wait but Next and the row read 'Ready' (false sentence, never cut -> w8f-feed-tail owns status-board.ts); (4) 375 px Actions column (old; W8h rest has -4 UI width cases).
+- review:w8g-github-work running (0b7-2). Usage 67% at 11:46 (~1.5%/h; 86% around 00:30 UTC Wed). Second backup loop started 11:57 (the first stops 12:33).

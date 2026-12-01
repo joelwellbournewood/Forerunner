@@ -1,0 +1,133 @@
+{
+ "s5": {
+  "sessionId": "01a23173-1a01-7196-85bd-27a7f2043577"
+ },
+ "t4row": {
+  "status": "ready",
+  "label": "Waiting for GitHub",
+  "detail": "It runs at your next Start once GitHub answers."
+ },
+ "t4cost": 0,
+ "events5": [
+  "You started the session with a budget of CHF 5.00.",
+  "GitHub status not read: GitHub did not answer; it was not read before.",
+  "\"Write the notes page in notes.md\" could not begin because GitHub did not answer; it runs at your next Start once GitHub answers.",
+  "Session over: 1 not started."
+ ],
+ "summary5": {
+  "goal": "Notes for the team",
+  "stage": "planning",
+  "lastSession": {
+   "id": "01a23173-1a01-7196-85bd-27a7f2043577",
+   "endedAt": "2026-12-01T11:52:36.678Z",
+   "summary": "\"Write the notes page in notes.md\" could not begin because GitHub did not answer; it runs at your next Start once GitHub answers.",
+   "stopReason": "completed",
+   "changedFiles": []
+  },
+  "nextSteps": [
+   "Write the notes page in notes.md"
+  ],
+  "next": [
+   "\"Write the notes page in notes.md\" runs at your next Start once GitHub answers."
+  ],
+  "openQuestions": 0,
+  "spend": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "spoken": "Notes site. Goal: Notes for the team. Stage: planning. Last session: \"Write the notes page in notes.md\" could not begin because GitHub did not answer; it runs at your next Start once GitHub answers. Next: Write the notes page in notes.md. 0 open questions. Spent 0.00 francs.",
+  "sessionCount": 1
+ },
+ "session5": {
+  "id": "01a23173-1a01-7196-85bd-27a7f2043577",
+  "agentId": "01a23170-67d7-72a2-a3b1-e43d1128fbb5",
+  "agentName": "Agent",
+  "projectId": "01a23173-0f0c-7160-8234-6ba7a6df0c98",
+  "trigger": "manual",
+  "status": "completed",
+  "startedAt": "2026-12-01T11:52:36.609Z",
+  "endedAt": "2026-12-01T11:52:36.679Z",
+  "budgetCap": {
+   "usdMicro": 6250000,
+   "chfMicro": 5000000
+  },
+  "spent": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "stepCap": 200,
+  "steps": 0,
+  "currentTask": null,
+  "summary": "\"Write the notes page in notes.md\" could not begin because GitHub did not answer; it runs at your next Start once GitHub answers.",
+  "handoff": {
+   "heard": [],
+   "done": [],
+   "in_flight": [],
+   "in_flight_files": {},
+   "blocked": [],
+   "cancelled": [],
+   "moved_while_running": [],
+   "blocked_by_findings": [],
+   "review_failed": [],
+   "sent_back": [],
+   "paused": [],
+   "review_waits": [],
+   "reviews": [],
+   "merges": [],
+   "next": [
+    "01a23173-10d6-77d8-96ce-710fe69d1b3f"
+   ],
+   "stop_reason": "completed",
+   "outcome": {
+    "done": [],
+    "failed": [],
+    "needsYou": [],
+    "leftOver": [],
+    "waitsForGitHub": [
+     {
+      "id": "01a23173-10d6-77d8-96ce-710fe69d1b3f",
+      "title": "Write the notes page in notes.md"
+     }
+    ],
+    "waiting": [],
+    "waitingForDocker": [],
+    "stopReason": "completed",
+    "spentChfMicro": 0
+   },
+   "spent_usd_micro": 0
+  },
+  "runner": "pc",
+  "stopReason": "completed",
+  "statusText": "Done",
+  "waitBlock": null,
+  "switchLine": null
+ },
+ "09-cannot-begin-tasks": "Forerunner\nNotes site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nNotes site\n0 of 1 done\nOpen Tasks\nStart session\n\nNotes for the team\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nStatus\nAll\nRunning\nBeing reviewed\nNeeds your answer\nReady\nWaiting for a task\nStuck\nWaiting for Docker\nPaused\nFailed\nDraft\nDone\nCancelled\nWaiting for another Forerunner\nWho does it\nAnyone\ncoder\nSearch\nRefresh\nNew task\nTask\tStatus\tWho does it\tCost\tCritic\tActions\nWrite the notes page in notes.md\nLight review · Medium priority\n\tWaiting for GitHub\tcoder\t\neach run stops at CHF 2.40 (the coder's limit)\n\t—\t\nPause\nCancel",
+ "09-cannot-begin-drawer": "Forerunner\nNotes site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nNotes site\n0 of 1 done\nOpen Tasks\nStart session\n\nNotes for the team\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nStatus\nAll\nRunning\nBeing reviewed\nNeeds your answer\nReady\nWaiting for a task\nStuck\nWaiting for Docker\nPaused\nFailed\nDraft\nDone\nCancelled\nWaiting for another Forerunner\nWho does it\nAnyone\ncoder\nSearch\nRefresh\nNew task\nTask\tStatus\tWho does it\tCost\tCritic\tActions\nWrite the notes page in notes.md\nLight review · Medium priority\n\tWaiting for GitHub\tcoder\t\neach run stops at CHF 2.40 (the coder's limit)\n\t—\t\nPause\nCancel\nWrite the notes page in notes.md\n×\nWaiting for GitHub\nLight review · Medium priority · coder\n\nIt runs at your next Start once GitHub answers.\n\nWhat done looks like\n\nnotes.md holds the notes\n\nWhat you can do\nPause\nNo session runs it until you press Resume.\nEdit\nChange the wording, priority, budget, review level or specialist.\nChange what it waits for\nPick the tasks that must finish first.\nCancel\nDrops it.\nRuns\n\nNo run yet.",
+ "09-cannot-begin-overview": "Forerunner\nNotes site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nNotes site\n0 of 1 done\nOpen Tasks\nStart session\n\nNotes for the team\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nRead aloud\n\n\"Write the notes page in notes.md\" could not begin because GitHub did not answer; it runs at your next Start once GitHub answers.\n\njust now · Open the session\n\nNext\n\"Write the notes page in notes.md\" runs at your next Start once GitHub answers.\nYour files\n\nOn GitHub: team/empty\n\nMerging: you press Merge · Change\n\nGitHub did not answer, so the pull requests are not listed. Try again later.\n\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.",
+ "09-cannot-begin-session": "Forerunner\nNotes site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nNotes site · session at 11:52\nDone\nAgent\nOpen the project\nAll sessions\nSteps\n0\nSpent of this session's budget\nCHF 0.00 of CHF 5.00 (0%)\n\n\"Write the notes page in notes.md\" could not begin because GitHub did not answer; it runs at your next Start once GitHub answers.\n\nRead aloud\nDetails\nFollow\n11:52\nYou started the session with a budget of CHF 5.00.\n11:52\nGitHub status not read: GitHub did not answer; it was not read before.\n11:52\n\"Write the notes page in notes.md\" could not begin because GitHub did not answer; it runs at your next Start once GitHub answers.\n11:52\nSession over: 1 not started.",
+ "09-cannot-begin-inbox": "Forerunner\nNotes site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nInbox\nRefresh\nNeeds you\n\nNothing needs you.\n\nUpdates\nMark all read (4)\n\nNotes site: \"Write the notes page in notes.md\" could not begin because GitHub did not answer; it runs at your next Start once GitHub answers.\n\nAgent · just now\nMark read\n\nTeam site: did 1 task: \"Write the team list in team.md\".\n\nAgent · just now\nMark read\n\nTeam site: did 1 task: \"Write the offline note in offline.md\".\n\nAgent · 2 min ago\nMark read\n\nTeam site: did 1 task: \"Write the welcome note in welcome.md\".\n\nAgent · 2 min ago\nMark read",
+ "09-cannot-begin-tasks-375": "☰\nForerunner\nNotes site\n▾\nconnected\nTalk\nCtrl+K\n⚙\nNotes site\n0 of 1 done\nOpen Tasks\nStart session\n\nNotes for the team\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nStatus\nAll\nRunning\nBeing reviewed\nNeeds your answer\nReady\nWaiting for a task\nStuck\nWaiting for Docker\nPaused\nFailed\nDraft\nDone\nCancelled\nWaiting for another Forerunner\nWho does it\nAnyone\ncoder\nSearch\nRefresh\nNew task\nTask\tStatus\tWho does it\tCost\tCritic\tActions\nWrite the notes page in notes.md\nLight review · Medium priority\n\tWaiting for GitHub\tcoder\t\neach run stops at CHF 2.40 (the coder's limit)\n\t—\t\nPause\nCancel",
+ "09-cannot-begin-drawer-375": "☰\nForerunner\nNotes site\n▾\nconnected\nTalk\nCtrl+K\n⚙\nNotes site\n0 of 1 done\nOpen Tasks\nStart session\n\nNotes for the team\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nStatus\nAll\nRunning\nBeing reviewed\nNeeds your answer\nReady\nWaiting for a task\nStuck\nWaiting for Docker\nPaused\nFailed\nDraft\nDone\nCancelled\nWaiting for another Forerunner\nWho does it\nAnyone\ncoder\nSearch\nRefresh\nNew task\nTask\tStatus\tWho does it\tCost\tCritic\tActions\nWrite the notes page in notes.md\nLight review · Medium priority\n\tWaiting for GitHub\tcoder\t\neach run stops at CHF 2.40 (the coder's limit)\n\t—\t\nPause\nCancel\nWrite the notes page in notes.md\n×\nWaiting for GitHub\nLight review · Medium priority · coder\n\nIt runs at your next Start once GitHub answers.\n\nWhat done looks like\n\nnotes.md holds the notes\n\nWhat you can do\nPause\nNo session runs it until you press Resume.\nEdit\nChange the wording, priority, budget, review level or specialist.\nChange what it waits for\nPick the tasks that must finish first.\nCancel\nDrops it.\nRuns\n\nNo run yet.",
+ "s6": {
+  "sessionId": "01a23173-670d-73fd-bf7e-f6c9c064514b"
+ },
+ "t4rowAgain": {
+  "status": "ready",
+  "label": "Waiting for GitHub",
+  "detail": "It runs at your next Start once GitHub answers."
+ },
+ "s7": {
+  "sessionId": "01a23173-737f-77f6-ac1f-4fc0d68f002e"
+ },
+ "t4rowBack": {
+  "status": "done",
+  "label": "Accepted · waiting for you to merge",
+  "detail": null
+ },
+ "12-notes-back-tasks": "Forerunner\nNotes site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nNotes site\nDone: all 1 task. 1 pull request waits for you to merge.\nOpen Overview\nStart session\n\nNotes for the team\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nStatus\nAll\nRunning\nBeing reviewed\nNeeds your answer\nReady\nWaiting for a task\nStuck\nWaiting for Docker\nPaused\nFailed\nDraft\nDone\nCancelled\nWaiting for another Forerunner\nWho does it\nAnyone\ncoder\nSearch\nRefresh\nNew task\nTask\tStatus\tWho does it\tCost\tCritic\tActions\nWrite the notes page in notes.md\nLight review · Medium priority · PR\n\tAccepted · waiting for you to merge\tcoder\tCHF 0.01\tReviewed\t\nRedo",
+ "12-notes-back-drawer": "Forerunner\nNotes site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nNotes site\nDone: all 1 task. 1 pull request waits for you to merge.\nOpen Overview\nStart session\n\nNotes for the team\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nStatus\nAll\nRunning\nBeing reviewed\nNeeds your answer\nReady\nWaiting for a task\nStuck\nWaiting for Docker\nPaused\nFailed\nDraft\nDone\nCancelled\nWaiting for another Forerunner\nWho does it\nAnyone\ncoder\nSearch\nRefresh\nNew task\nTask\tStatus\tWho does it\tCost\tCritic\tActions\nWrite the notes page in notes.md\nLight review · Medium priority · PR\n\tAccepted · waiting for you to merge\tcoder\tCHF 0.01\tReviewed\t\nRedo\nWrite the notes page in notes.md\n×\nAccepted · waiting for you to merge\nLight review · Medium priority · coder · spent CHF 0.01\nWhat done looks like\n\nnotes.md holds the notes\n\nWhat you can do\nRedo\nReopens it; the next attempt fixes what you say is wrong; it runs at your next Start.\nRuns\nReview by the critic · 1 Dec 2026, 11:53 · Finished · CHF 0.01 · Open the session\ncoder · 1 Dec 2026, 11:52 · Finished · CHF 0.01 · Open the session\nSummary coder wrote notes.md for \"Write the notes page in notes.md\".\nFiles changed\nnotes.md: 187 characters\nCriteria\nThe work itself shows this outcome (a file, a page or an output, not only the report): notes.md holds the notes: met (see the files and commands listed)\nCommands run\n…\nThe whole report\n\nChanged: notes.md, in its pull request\n\nReview\n\nReviewed The critic read the work against each point above.\n\nAccepted: the changed file matches the brief.\nThe whole review\n\nIts pull request",
+ "12-notes-back-overview": "Forerunner\nNotes site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nNotes site\nDone: all 1 task. 1 pull request waits for you to merge.\nOpen Overview\nStart session\n\nNotes for the team\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nRead aloud\n\nDid 1 task: \"Write the notes page in notes.md\".\nLeft 1 reviewed pull request for you to merge. Nothing left. CHF 0.01.\n\njust now · Open the session · All 3 sessions\n\nYour files\n\nOn GitHub: team/empty\n\nMerging: you press Merge · Change\n\nWaiting for you to merge\n\nMerge puts the work into main with a merge commit; one that builds on others merges them first.\n\nReviewed by the critic\n\n\"Write the notes page in notes.md\" · pull request #2\nOpen\nMerge\nOpen this version\n\nChanged by the last session: notes.md\n\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.",
+ "12-notes-back-session": "Forerunner\nNotes site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nNotes site · session at 11:52\nDone\nAgent\nOpen the project\nAll sessions\nSteps\n10\nSpent of this session's budget\nCHF 0.01 of CHF 5.00 (0%)\nPull requests\n\"Write the notes page in notes.md\" · pull request #2\nOpen\nTasks in this session\n\"Write the notes page in notes.md\"\nDone\nCHF 0.01\n\nDid 1 task: \"Write the notes page in notes.md\". Left 1 reviewed pull request for you to merge. Nothing left. CHF 0.01.\n\nRead aloud\nDetails\nFollow\n11:52\nYou started the session with a budget of CHF 5.00.\n11:52\nThe coder started \"Write the notes page in notes.md\" (about CHF 0.02).\n11:53\nChanged notes.md, in pull request #2.\n11:53\nThe coder finished \"Write the notes page in notes.md\" (CHF 0.01).\nCHF 0.01\n11:53\nThe critic accepted \"Write the notes page in notes.md\".\nCHF 0.01\n11:53\nPull request #2 waits for you to merge it: press Merge on the Overview.\n11:53\nSession over: 1 done. CHF 0.01.",
+ "12-notes-back-inbox": "Forerunner\nNotes site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nInbox\nRefresh\nNeeds you\n\nNothing needs you.\n\nUpdates\nMark all read (6)\n\nNotes site: did 1 task: \"Write the notes page in notes.md\".\n\nAgent · just now\nMark read\n\nNotes site: \"Write the notes page in notes.md\" could not begin because GitHub did not answer; it runs at your next Start once GitHub answers.\n\nAgent · just now\nMark read\n\nNotes site: \"Write the notes page in notes.md\" could not begin because GitHub did not answer; it runs at your next Start once GitHub answers.\n\nAgent · just now\nMark read\n\nTeam site: did 1 task: \"Write the team list in team.md\".\n\nAgent · 1 min ago\nMark read\n\nTeam site: did 1 task: \"Write the offline note in offline.md\".\n\nAgent · 2 min ago\nMark read\n\nTeam site: did 1 task: \"Write the welcome note in welcome.md\".\n\nAgent · 2 min ago\nMark read"
+}

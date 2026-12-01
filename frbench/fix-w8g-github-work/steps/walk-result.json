@@ -1,0 +1,373 @@
+{
+ "offlineSession": "01a23160-7df7-7281-8f8b-db5b150e52bc",
+ "tasksWhileCut": "Forerunner\nTeam site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nTeam site\nDone: all 2 tasks. 2 pull requests wait for you to merge.\nOpen Overview\nStart session\n\nA small site for the team\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nStatus\nAll\nRunning\nBeing reviewed\nNeeds your answer\nReady\nWaiting for a task\nStuck\nWaiting for Docker\nPaused\nFailed\nDraft\nDone\nCancelled\nWaiting for another Forerunner\nWho does it\nAnyone\ncoder\nSearch\nRefresh\nNew task\nTask\tStatus\tWho does it\tCost\tCritic\tActions\nWrite the welcome note in welcome.md\nLight review · Medium priority · PR\n\tAccepted · waiting for you to merge\tcoder\tCHF 0.01\tReviewed\t\nRedo\n\nWrite the offline note in offline.md\nLight review · Medium priority\n\tAccepted · pull request opens once GitHub answers\tcoder\tCHF 0.01\tReviewed\t\nRedo",
+ "drawer": "Forerunner\nTeam site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nTeam site\nDone: all 2 tasks. 2 pull requests wait for you to merge.\nOpen Overview\nStart session\n\nA small site for the team\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nStatus\nAll\nRunning\nBeing reviewed\nNeeds your answer\nReady\nWaiting for a task\nStuck\nWaiting for Docker\nPaused\nFailed\nDraft\nDone\nCancelled\nWaiting for another Forerunner\nWho does it\nAnyone\ncoder\nSearch\nRefresh\nNew task\nTask\tStatus\tWho does it\tCost\tCritic\tActions\nWrite the welcome note in welcome.md\nLight review · Medium priority · PR\n\tAccepted · waiting for you to merge\tcoder\tCHF 0.01\tReviewed\t\nRedo\n\nWrite the offline note in offline.md\nLight review · Medium priority\n\tAccepted · pull request opens once GitHub answers\tcoder\tCHF 0.01\tReviewed\t\nRedo\nWrite the offline note in offline.md\n×\nAccepted · pull request opens once GitHub answers\nLight review · Medium priority · coder · spent CHF 0.01\n\nIts work is kept on this computer, and your next Start once GitHub answers opens its pull request.\n\nWhat done looks like\n\nWrite the offline note in offline.md is done\n\nWhat you can do\nRedo\nReopens it; the next attempt fixes what you say is wrong; it runs at your next Start.\nRuns\nReview by the critic · 1 Dec 2026, 11:32 · Finished · CHF 0.01 · Open the session\ncoder · 1 Dec 2026, 11:32 · Finished · CHF 0.01 · Open the session\nSummary coder wrote offline.md for \"Write the offline note in offline.md\".\nFiles changed\noffline.md: 231 characters\nCriteria\nThe work itself shows this outcome (a file, a page or an output, not only the report): Write the offline note in offline.md is done: met (see the files and commands listed)\nCommands run\n…\nThe whole report\n\nChanged: offline.md\n\nReview\n\nReviewed The critic read the work against each point above.\n\nAccepted: the changed file matches the brief.\nThe whole review",
+ "sessionWhileCut": "Forerunner\nTeam site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nTeam site · session at 11:32\nDone\nAgent\nOpen the project\nAll sessions\nSteps\n10\nSpent of this session's budget\nCHF 0.01 of CHF 5.00 (0%)\nTasks in this session\n\"Write the offline note in offline.md\"\nDone\nCHF 0.01\n\nDid 1 task: \"Write the offline note in offline.md\". Nothing left. CHF 0.01.\n\nRead aloud\nDetails\nFollow\n11:32\nYou started the session with a budget of CHF 5.00.\n11:32\nGitHub status not read: GitHub did not answer; the last good read is from just now.\n11:32\nThe coder started \"Write the offline note in offline.md\" (about CHF 0.03).\n11:32\nChanged offline.md.\n11:32\nThe coder finished \"Write the offline note in offline.md\" (CHF 0.01).\nCHF 0.01\n11:32\n\"Write the offline note in offline.md\" is kept on this computer because GitHub did not answer; its pull request opens at your next Start once GitHub answers.\n11:32\nThe critic accepted \"Write the offline note in offline.md\".\nCHF 0.01\n11:32\nSession over: 1 done. CHF 0.01.",
+ "overviewWhileCut": "Forerunner\nTeam site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nTeam site\nDone: all 2 tasks. 2 pull requests wait for you to merge.\nOpen Overview\nStart session\n\nA small site for the team\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nRead aloud\n\nDid 1 task: \"Write the offline note in offline.md\".\nNothing left. CHF 0.01.\n\njust now · Open the session · All 2 sessions\n\nNext\n\"Write the offline note in offline.md\": its pull request opens at your next Start once GitHub answers.\nYour files\n\nOn GitHub: team/shared\n\nMerging: you press Merge · Change\n\nGitHub did not answer, so the pull requests are not listed. Try again later.\n\nChanged by the last session: offline.md\n\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.",
+ "costBefore": {
+  "totals": {
+   "usdMicro": 35663,
+   "chfMicro": 28530
+  },
+  "planUsageShare": null,
+  "byCredential": [
+   {
+    "kind": "fake",
+    "cost": {
+     "usdMicro": 35663,
+     "chfMicro": 28530
+    },
+    "share": null,
+    "words": "The stand-in model: CHF 0.03"
+   }
+  ],
+  "byModel": [
+   {
+    "key": "fake-sonnet",
+    "label": "fake-sonnet",
+    "cost": {
+     "usdMicro": 35663,
+     "chfMicro": 28530
+    },
+    "runs": 2,
+    "accepted": 2,
+    "tries": 2,
+    "waiting": 0
+   }
+  ],
+  "bySpecialist": [
+   {
+    "key": "critic",
+    "label": "the critic",
+    "cost": {
+     "usdMicro": 21149,
+     "chfMicro": 16919
+    },
+    "runs": 2,
+    "accepted": null
+   },
+   {
+    "key": "coder",
+    "label": "the coder",
+    "cost": {
+     "usdMicro": 14514,
+     "chfMicro": 11611
+    },
+    "runs": 2,
+    "accepted": 2,
+    "tries": 2,
+    "waiting": 0
+   }
+  ],
+  "byTask": [
+   {
+    "key": "01a23160-7c44-7089-af79-7a2ed9036b11",
+    "label": "Write the offline note in offline.md",
+    "cost": {
+     "usdMicro": 17933,
+     "chfMicro": 14346
+    },
+    "runs": 1,
+    "accepted": 1,
+    "tries": 1,
+    "waiting": 0
+   },
+   {
+    "key": "01a23160-670f-7388-8f64-eee5d4c0dd75",
+    "label": "Write the welcome note in welcome.md",
+    "cost": {
+     "usdMicro": 17730,
+     "chfMicro": 14184
+    },
+    "runs": 1,
+    "accepted": 1,
+    "tries": 1,
+    "waiting": 0
+   }
+  ],
+  "byProject": [
+   {
+    "key": "01a23160-6503-76af-8f7d-2f5f2c8b6361",
+    "label": "Team site",
+    "cost": {
+     "usdMicro": 35663,
+     "chfMicro": 28530
+    },
+    "runs": 12,
+    "accepted": null
+   }
+  ],
+  "savings": {
+   "compressionTokens": 0,
+   "cacheTokens": 26708,
+   "compression": {
+    "usdMicro": 0,
+    "chfMicro": 0
+   },
+   "cache": {
+    "usdMicro": 0,
+    "chfMicro": 0
+   }
+  },
+  "from": "2026-12-01T11:32:12.478Z",
+  "to": "2026-12-01T11:32:18.223Z"
+ },
+ "sessionBack": "Forerunner\nTeam site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nTeam site · session at 11:32\nDone\nAgent\nOpen the project\nAll sessions\nSteps\n10\nSpent of this session's budget\nCHF 0.01 of CHF 5.00 (0%)\nPull requests\n\"Write the team list in team.md\" · pull request #5\nOpen\nTasks in this session\n\"Write the team list in team.md\"\nDone\nCHF 0.01\n\nDid 1 task: \"Write the team list in team.md\". Left 2 reviewed pull requests for you to merge. Nothing left. CHF 0.01.\n\nRead aloud\nDetails\nFollow\n11:32\nYou started the session with a budget of CHF 5.00.\n11:32\nGitHub answered: \"Write the offline note in offline.md\" has its pull request #4 now.\n11:32\nPull request #4 waits for you to merge it: press Merge on the Overview.\n11:32\nThe coder started \"Write the team list in team.md\" (about CHF 0.02).\n11:32\nChanged team.md, in pull request #5.\n11:32\nThe coder finished \"Write the team list in team.md\" (CHF 0.01).\nCHF 0.01\n11:32\nThe critic accepted \"Write the team list in team.md\".\nCHF 0.01\n11:32\nPull request #5 waits for you to merge it: press Merge on the Overview.\n11:32\nSession over: 1 done. CHF 0.01.",
+ "tasksBack": "Forerunner\nTeam site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nTeam site\nDone: all 3 tasks. 4 pull requests wait for you to merge.\nOpen Overview\nStart session\n\nA small site for the team\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nStatus\nAll\nRunning\nBeing reviewed\nNeeds your answer\nReady\nWaiting for a task\nStuck\nWaiting for Docker\nPaused\nFailed\nDraft\nDone\nCancelled\nWaiting for another Forerunner\nWho does it\nAnyone\ncoder\nSearch\nRefresh\nNew task\nTask\tStatus\tWho does it\tCost\tCritic\tActions\nWrite the welcome note in welcome.md\nLight review · Medium priority · PR\n\tAccepted · waiting for you to merge\tcoder\tCHF 0.01\tReviewed\t\nRedo\n\nWrite the offline note in offline.md\nLight review · Medium priority · PR\n\tAccepted · waiting for you to merge\tcoder\tCHF 0.01\tReviewed\t\nRedo\n\nWrite the team list in team.md\nLight review · Medium priority · PR\n\tAccepted · waiting for you to merge\tcoder\tCHF 0.01\tReviewed\t\nRedo",
+ "costAfter": {
+  "totals": {
+   "usdMicro": 53528,
+   "chfMicro": 42822
+  },
+  "planUsageShare": null,
+  "byCredential": [
+   {
+    "kind": "fake",
+    "cost": {
+     "usdMicro": 53528,
+     "chfMicro": 42822
+    },
+    "share": null,
+    "words": "The stand-in model: CHF 0.04"
+   }
+  ],
+  "byModel": [
+   {
+    "key": "fake-sonnet",
+    "label": "fake-sonnet",
+    "cost": {
+     "usdMicro": 53528,
+     "chfMicro": 42822
+    },
+    "runs": 3,
+    "accepted": 3,
+    "tries": 3,
+    "waiting": 0
+   }
+  ],
+  "bySpecialist": [
+   {
+    "key": "critic",
+    "label": "the critic",
+    "cost": {
+     "usdMicro": 31674,
+     "chfMicro": 25339
+    },
+    "runs": 3,
+    "accepted": null
+   },
+   {
+    "key": "coder",
+    "label": "the coder",
+    "cost": {
+     "usdMicro": 21854,
+     "chfMicro": 17483
+    },
+    "runs": 3,
+    "accepted": 3,
+    "tries": 3,
+    "waiting": 0
+   }
+  ],
+  "byTask": [
+   {
+    "key": "01a23160-7c44-7089-af79-7a2ed9036b11",
+    "label": "Write the offline note in offline.md",
+    "cost": {
+     "usdMicro": 17933,
+     "chfMicro": 14346
+    },
+    "runs": 1,
+    "accepted": 1,
+    "tries": 1,
+    "waiting": 0
+   },
+   {
+    "key": "01a23160-b0a1-71cb-bed2-d57a627cbc52",
+    "label": "Write the team list in team.md",
+    "cost": {
+     "usdMicro": 17865,
+     "chfMicro": 14292
+    },
+    "runs": 1,
+    "accepted": 1,
+    "tries": 1,
+    "waiting": 0
+   },
+   {
+    "key": "01a23160-670f-7388-8f64-eee5d4c0dd75",
+    "label": "Write the welcome note in welcome.md",
+    "cost": {
+     "usdMicro": 17730,
+     "chfMicro": 14184
+    },
+    "runs": 1,
+    "accepted": 1,
+    "tries": 1,
+    "waiting": 0
+   }
+  ],
+  "byProject": [
+   {
+    "key": "01a23160-6503-76af-8f7d-2f5f2c8b6361",
+    "label": "Team site",
+    "cost": {
+     "usdMicro": 53528,
+     "chfMicro": 42822
+    },
+    "runs": 18,
+    "accepted": null
+   }
+  ],
+  "savings": {
+   "compressionTokens": 0,
+   "cacheTokens": 42102,
+   "compression": {
+    "usdMicro": 0,
+    "chfMicro": 0
+   },
+   "cache": {
+    "usdMicro": 0,
+    "chfMicro": 0
+   }
+  },
+  "from": "2026-12-01T11:32:12.478Z",
+  "to": "2026-12-01T11:32:32.049Z"
+ },
+ "offlineTask": {
+  "task": {
+   "id": "01a23160-7c44-7089-af79-7a2ed9036b11",
+   "projectId": "01a23160-6503-76af-8f7d-2f5f2c8b6361",
+   "milestoneId": null,
+   "title": "Write the offline note in offline.md",
+   "outcome": "Write the offline note in offline.md is done",
+   "acceptanceCriteria": [],
+   "riskTier": 1,
+   "status": "done",
+   "priority": "medium",
+   "claimedBy": null,
+   "claimExpires": null,
+   "dependsOn": [],
+   "budget": {
+    "usdMicro": 0,
+    "chfMicro": 0
+   },
+   "estimate": {
+    "usdMicro": 0,
+    "chfMicro": 0
+   },
+   "actual": {
+    "usdMicro": 17933,
+    "chfMicro": 14346
+   },
+   "spent": {
+    "usdMicro": 17933,
+    "chfMicro": 14346
+   },
+   "cap": {
+    "usdMicro": 3000000,
+    "chfMicro": 2400000
+   },
+   "capSource": "specialist_limit",
+   "specialist": "coder",
+   "attempt": 0,
+   "prUrl": "http://127.0.0.1:49502/team/shared/pull/4",
+   "branch": "fr/d9036b11-write-the-offline-note-in-offline-md",
+   "reason": "PR left open for you: the project's merge mode is \"You press Merge\"",
+   "updatedAt": "2026-12-01T11:32:30.748Z",
+   "version": 11,
+   "display": {
+    "key": "done",
+    "label": "Accepted · waiting for you to merge",
+    "tone": "good",
+    "detail": null,
+    "agentName": null,
+    "since": null,
+    "blocker": null
+   },
+   "runOrder": 1,
+   "check": {
+    "label": "Reviewed",
+    "tried": false
+   },
+   "readyClause": "it runs at your next Start"
+  },
+  "waitsOn": [],
+  "waitedOnBy": [],
+  "runs": [
+   {
+    "id": "01a23160-82a8-7ca8-b14f-e2383556aa2a",
+    "kind": "review",
+    "specialist": "critic",
+    "startedAt": "2026-12-01T11:32:18.224Z",
+    "durationMs": 7,
+    "cost": {
+     "usdMicro": 10553,
+     "chfMicro": 8442
+    },
+    "outcome": "Finished",
+    "report": null,
+    "files": [],
+    "sessionId": "01a23160-7df7-7281-8f8b-db5b150e52bc"
+   },
+   {
+    "id": "01a23160-7e90-70b2-a214-b58a05ac2796",
+    "kind": "work",
+    "specialist": "coder",
+    "startedAt": "2026-12-01T11:32:17.168Z",
+    "durationMs": 762,
+    "cost": {
+     "usdMicro": 7380,
+     "chfMicro": 5904
+    },
+    "outcome": "Finished",
+    "report": "Summary coder wrote offline.md for \"Write the offline note in offline.md\".\nFiles changed\n- offline.md: 231 characters\nCriteria\n- The work itself shows this outcome (a file, a page or an output, not only the report): Write the offline note in offline.md is done: met (see the files and commands listed)\nCommands run\n…",
+    "fullReport": "Summary coder wrote offline.md for \"Write the offline note in offline.md\".\nFiles changed\n- offline.md: 231 characters\nCriteria\n- The work itself shows this outcome (a file, a page or an output, not only the report): Write the offline note in offline.md is done: met (see the files and commands listed)\nCommands run\n- none\nNot done / risks\n- This report was written by the bench's stand-in model, not a real model.\nLesson: coder tasks in this project are small; one file per task keeps reviews quick.",
+    "files": [
+     "offline.md"
+    ],
+    "sessionId": "01a23160-7df7-7281-8f8b-db5b150e52bc"
+   }
+  ],
+  "review": {
+   "id": "01a23160-82b0-724d-9085-543536541f43",
+   "verdict": "The critic accepted it.",
+   "summary": "Accepted: the changed file matches the brief.",
+   "open": [],
+   "check": {
+    "label": "Reviewed",
+    "tried": false
+   },
+   "evidence": {
+    "checks": [],
+    "tried": [],
+    "notChecked": []
+   }
+  },
+  "cards": []
+ },
+ "calls": {
+  "calls": 18,
+  "usd": 0,
+  "priced": 0,
+  "unpriced": {
+   "fake-sonnet": 18
+  },
+  "byKind": {
+   "specialist": {
+    "calls": 9,
+    "usd": 0,
+    "models": [
+     "fake-sonnet"
+    ]
+   },
+   "critic": {
+    "calls": 9,
+    "usd": 0,
+    "models": [
+     "fake-sonnet"
+    ]
+   }
+  }
+ }
+}

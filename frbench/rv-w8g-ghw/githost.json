@@ -1,0 +1,16 @@
+{
+  "url": "http://127.0.0.1:49512",
+  "token": "ghp_g6kg3B6gKOXJwcA5oo6lp7a1Bw6MrVpC4MqD",
+  "login": "ada",
+  "repos": [
+    "team/shared",
+    "team/empty"
+  ],
+  "users": {
+    "ada": {
+      "token": "ghp_g6kg3B6gKOXJwcA5oo6lp7a1Bw6MrVpC4MqD"
+    }
+  },
+  "org": "team",
+  "pid": 13343
+}

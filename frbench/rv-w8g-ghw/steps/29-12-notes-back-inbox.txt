@@ -1,0 +1,48 @@
+Forerunner
+Notes site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Inbox
+Refresh
+Needs you
+
+Nothing needs you.
+
+Updates
+Mark all read (6)
+
+Notes site: did 1 task: "Write the notes page in notes.md".
+
+Agent · just now
+Mark read
+
+Notes site: "Write the notes page in notes.md" could not begin because GitHub did not answer; it runs at your next Start once GitHub answers.
+
+Agent · just now
+Mark read
+
+Notes site: "Write the notes page in notes.md" could not begin because GitHub did not answer; it runs at your next Start once GitHub answers.
+
+Agent · just now
+Mark read
+
+Team site: did 1 task: "Write the team list in team.md".
+
+Agent · 1 min ago
+Mark read
+
+Team site: did 1 task: "Write the offline note in offline.md".
+
+Agent · 2 min ago
+Mark read
+
+Team site: did 1 task: "Write the welcome note in welcome.md".
+
+Agent · 2 min ago
+Mark read

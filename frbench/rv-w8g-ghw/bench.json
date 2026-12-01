@@ -1,0 +1,40 @@
+{
+  "name": "rv-w8g-ghw",
+  "daemonUrl": "http://127.0.0.1:49510",
+  "uiUrl": "http://127.0.0.1:3110",
+  "home": "/tmp/frbench/rv-w8g-ghw/home",
+  "token": "Y6SehjYLQNylVgeKih2paDEYWSJ0f9XI",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49510,
+  "uiPort": 3110,
+  "pids": {
+    "daemon": 13403,
+    "ui": 13460,
+    "githost": 13343,
+    "githubProxy": 13376
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49512",
+    "via": "http://127.0.0.1:44227",
+    "login": "ada",
+    "repos": [
+      "team/shared",
+      "team/empty"
+    ],
+    "users": [
+      "ada"
+    ],
+    "org": "team"
+  },
+  "daemonNodePid": 13410,
+  "projectsRoot": "/tmp/frbench/rv-w8g-ghw/home/data/projects",
+  "modelCallLog": "/tmp/frbench/rv-w8g-ghw/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/rv-w8g-ghw/daemon.log",
+    "ui": "/tmp/frbench/rv-w8g-ghw/ui.log"
+  },
+  "steps": "/tmp/frbench/rv-w8g-ghw/steps",
+  "startedAt": "2026-12-01T11:49:40.982Z"
+}
