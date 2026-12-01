@@ -701,7 +701,10 @@ export async function projectSessionsView(
   opts: ProjectSessionsOptions,
 ): Promise<ProjectSessionsView> {
   const project = await store.project.get(projectId);
-  if (!project) throw new ForerunnerError("not_found", "No such project.");
+  if (!project)
+    throw new ForerunnerError("not_found", "No such project.", {
+      details: { table: "project", id: projectId },
+    });
   const limit = Math.max(1, Math.min(SESSIONS_PAGE_MAX, Math.floor(opts.limit ?? SESSIONS_PAGE)));
   const before = opts.before ? decodeSessionsCursor(opts.before) : undefined;
   const count = await store.session.listedCountForProject(projectId);

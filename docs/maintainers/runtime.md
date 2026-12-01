@@ -11277,3 +11277,9 @@ and composes again.
   task-proposal-sync.test.ts "w8f-own-devices-tail, wave 8" (an unrelated write before the mark,
   fresh and crash-left; another sync's mark and re-mark still skip) and real-daemon.test.ts (the
   answer through the UI's client gives the outcome at once, one change in Changes).
+- `NO_SUCH_PROJECT` (api-types.ts; W8e-left-38, W8c-left-20): "This computer has no such
+  project. Open one from Home." `server.ts`' error handler answers every route's 404 for a
+  project this computer does not have (a `not_found` whose details name the `project` table:
+  `store.project.mustGet`, views.ts' performance read, session-list.ts' Sessions list, which
+  said "No such project.") with it, never "project 01a2… not found". Test: real-daemon.test.ts
+  "w8f-own-devices-tail, wave 8: a project this computer does not have is said in words".

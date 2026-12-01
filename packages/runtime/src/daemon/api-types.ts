@@ -4156,7 +4156,7 @@ export const DAEMON_ROUTES = {
   events:
     "GET /events (SSE: session.event, inbox.changed, session.changed, project.changed, agent.changed ({ id, name }: an agent was renamed, or POST /setup/profile saved the person's name or time zone (w8f-own-devices-tail, W8e-left-35); re-read /me and /agents), extension.changed, restart.requested, notification, desktop.indicator, speak.started, run.changed (RunningView[]: what runs now, d1109-run-visible), heartbeat; ?client=shell or X-Forerunner-Client: shell marks a stream that shows notification frames as toasts; ?speech=play marks a stream whose client plays the speak.started utterances)",
   projectSessions:
-    "GET /projects/:id/sessions?before=&limit= (ProjectSessionsView: the project's Sessions list, d1109-sessions, ADR 0116: the sessions that ran a task, spent money or work now, planning calls included, never the conversation; the working ones on top (first page), then the ended ones newest first by start, `limit` a page (20, at most 50), `next` the opaque cursor of the page after (null on the last; it stays valid across a restart); `count` in all, no money total; each row's words are the daemon's and its figure the cost ledger's as booked, read when shown; `chat` 'Chat about this project: CHF 0.30.' when above zero; 404 'No such project.'; 400 for a cursor it cannot read)",
+    "GET /projects/:id/sessions?before=&limit= (ProjectSessionsView: the project's Sessions list, d1109-sessions, ADR 0116: the sessions that ran a task, spent money or work now, planning calls included, never the conversation; the working ones on top (first page), then the ended ones newest first by start, `limit` a page (20, at most 50), `next` the opaque cursor of the page after (null on the last; it stays valid across a restart); `count` in all, no money total; each row's words are the daemon's and its figure the cost ledger's as booked, read when shown; `chat` 'Chat about this project: CHF 0.30.' when above zero; 404 NO_SUCH_PROJECT (w8f-own-devices-tail, W8e-left-38); 400 for a cursor it cannot read)",
   joinPreview:
     "GET /projects/:id/join-preview?with= (JoinPreviewView: d1109-onerepo-join OJ-05, the Make one project dialog's facts for the projects on this computer that share the project's repository or folder, `with` a comma-separated list of the other ids to show (all of them when empty): each with its open and done tasks, open pull requests, spent so far in CHF, budget per session, project budget, who merges and what research reads; per project as the kept one what moves, what stays, each of its settings that differs and the sentence that holds the join now (null when nothing does); read only; 404 for an unknown project)",
   running:
@@ -4202,3 +4202,10 @@ export const TakeOverRetryAnswer = z.object({
   prUrl: z.string().nullable(),
 });
 export type TakeOverRetryAnswer = z.infer<typeof TakeOverRetryAnswer>;
+
+/**
+ * w8f-own-devices-tail, wave 8 (W8e-left-38, W8c-left-20): every route's 404 for a project this
+ * computer does not have (an old link, a bookmark, a project of the person's other computer)
+ * says this, in words and without the id; the project page and Talk show it as it comes.
+ */
+export const NO_SUCH_PROJECT = "This computer has no such project. Open one from Home.";

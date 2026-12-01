@@ -153,6 +153,7 @@ import {
   type MirrorRunView,
   MirrorSyncBody,
   type MirrorSyncPendingView,
+  NO_SUCH_PROJECT,
   NOT_YOUR_AGENT_START,
   type OnGitHubView,
   PERFORMANCE_DEFAULT_DAYS,
@@ -560,8 +561,14 @@ export function createDaemonApp(
       // 422 with the code, so the page shows the reason instead of a server error.
       // The kill switch keeps its own code, so a screen can tell it from a version conflict.
       const code = status === 409 && err.code !== "killed" ? "conflict" : err.code;
+      // w8f-own-devices-tail (W8e-left-38): a project this computer does not have is said in
+      // words, without its id, by every route (before: "project 01a2… not found" on the page).
+      const message =
+        err.code === "not_found" && err.details?.table === "project"
+          ? NO_SUCH_PROJECT
+          : err.message;
       return c.json(
-        { code, message: err.message, details: { ...(err.details ?? {}), cause: err.code } },
+        { code, message, details: { ...(err.details ?? {}), cause: err.code } },
         status,
       );
     }

@@ -3564,3 +3564,9 @@ waits for Claude (W8e-left-1)' and 'a merge outside a session clears your Waitin
 - A screen drawn before `/me` answers (W8e-left-36, W8a-left-15): the session page's heading
   reads "Session at 19:00" in this computer's zone while `/me` is held, then "Atlas · session at
   21:00" (the person's zone, Zurich) once it answers, without a reload (me-races.test.tsx).
+- A project this computer does not have (W8e-left-38): the project page's banner is the daemon's
+  `NO_SUCH_PROJECT` with Retry (the fallback is the same sentence); Talk (`ConversationPanel`)
+  shows no message box until it knows the project on screen (a project not in the list shows
+  "Loading the project…" while its card is read) and, for one this computer does not have, says
+  the sentence in place of "About …" with no box. The fake daemon's project 404s say the same.
+  Tests: unknown-project.test.tsx and real-daemon.test.ts.

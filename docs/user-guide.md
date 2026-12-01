@@ -2326,3 +2326,6 @@ task it waited for is such work.
 - A new name or time zone you save in the setup assistant or in Settings shows in every
   Forerunner window you have open, without a reload; the times on each screen move to the new
   zone.
+- Opening a project this computer does not have (an old link, or a project of your other
+  computer) says "This computer has no such project. Open one from Home." Talk takes no message
+  for it.

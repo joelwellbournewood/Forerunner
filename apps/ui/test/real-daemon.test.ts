@@ -24,6 +24,7 @@ import {
 import { WRAP_UP_MARK } from "@forerunner/runtime/agent/loop";
 import {
   KILL_ACTIVE_START_MESSAGE,
+  NO_SUCH_PROJECT,
   type ProjectSessionsView as ProjectSessionsViewT,
 } from "@forerunner/runtime/daemon/api-types";
 import {
@@ -16108,7 +16109,8 @@ describe("d1109-sessions, run C", () => {
       const missing = await client.projectSessions("no-such-project").catch((e: unknown) => e);
       expect(missing).toBeInstanceOf(ApiError);
       expect((missing as ApiError).status).toBe(404);
-      expect((missing as ApiError).message).toBe("No such project.");
+      // w8f-own-devices-tail (W8e-left-38): the one sentence every route gives for it.
+      expect((missing as ApiError).message).toBe(NO_SUCH_PROJECT);
       const bad = await client
         .projectSessions(project.id, { before: "not-a-cursor" })
         .catch((e: unknown) => e);
@@ -35817,4 +35819,64 @@ describe("w8f-own-devices-tail, wave 8: a suggestion card settles at the person'
       await a.rt.close();
     }
   }, 120_000);
+});
+
+// w8f-own-devices-tail, wave 8 (W8e-left-38, W8c-left-20): a project this computer does not have
+// reached the page as the daemon's raw text with its id ("project 01a2… not found"). Every route's
+// 404 for it now says NO_SUCH_PROJECT, which the page and Talk show as they get it.
+describe("w8f-own-devices-tail, wave 8: a project this computer does not have is said in words (W8e-left-38)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("GET /projects/:id, its conversation and its sessions answer 404 with the sentence, no id; the client's banner text is the sentence", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8f-no-project-"));
+    homes.push(home);
+    const clock = new SimulatedClock("2026-11-30T08:00:00Z");
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: new ScriptedProvider([{ text: "ok" }], clock),
+      registryDir: REGISTRY,
+      identity: { humanName: "Ada", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    try {
+      const { app, token } = createDaemonApp(rt);
+      const client = createClient(
+        {
+          baseUrl: "http://daemon.test",
+          token,
+          source: "env",
+          installId: null,
+          platform: null,
+          shellVersion: null,
+        },
+        (input, init) => Promise.resolve(app.request(input, init)),
+      );
+      const gone = "01a2c3d4-0000-7000-8000-000000000000";
+      const reads: Array<[string, () => Promise<unknown>]> = [
+        ["GET /projects/:id", () => client.project(gone)],
+        ["GET /projects/:id/conversation", () => client.conversation(gone)],
+        ["GET /projects/:id/sessions", () => client.projectSessions(gone)],
+      ];
+      for (const [route, read] of reads) {
+        const err = await read().then(
+          () => null,
+          (e: unknown) => e,
+        );
+        expect(err, route).toBeInstanceOf(ApiError);
+        expect((err as ApiError).status, route).toBe(404);
+        expect(describeError(err), route).toBe(NO_SUCH_PROJECT);
+        expect(describeError(err), route).not.toContain("01a2c3d4");
+      }
+    } finally {
+      await rt.close();
+    }
+  }, 60_000);
 });

@@ -8,7 +8,7 @@ import {
 } from "../api/client.ts";
 import { Conversation } from "../components/Conversation.tsx";
 import { Dialog } from "../components/Dialog.tsx";
-import { Badge, Button, buttonClassName, SegmentedControl } from "../components/ui.tsx";
+import { Badge, Button, buttonClassName, Loading, SegmentedControl } from "../components/ui.tsx";
 import { closedChatOf } from "../lib/closed-chat.ts";
 import type { AudioOutput } from "../lib/speech.ts";
 import { useAsync } from "../lib/use-async.ts";
@@ -176,6 +176,13 @@ export function ConversationPanel({
   // palette's Talk) waits for its card: a joined project's turn would record with no sign of it.
   const closedKnown =
     !projectOnScreen || !!onScreenCard || !!offCard || (!offList.loading && !!offList.error);
+  // w8f-own-devices-tail (W8e-left-38, W8c-left-20): Talk takes words only about a project it
+  // knows. Until the card of a project not in the list arrives there is no message box (before,
+  // the box showed at once and a line could go to a project the panel had not read); a project
+  // this computer does not have says so in the daemon's words (NO_SUCH_PROJECT), with no box.
+  const projectKnown = !projectOnScreen || !!onScreenCard || !!offCard;
+  const unknownProject =
+    projectOnScreen && !projectKnown && !offList.loading && offList.error ? offList.error : null;
   // Spoken turns from this opening on are shown by the voice lines below, not twice.
   const [openedAt, setOpenedAt] = useState(() => new Date().toISOString());
   useEffect(() => {
@@ -833,18 +840,24 @@ export function ConversationPanel({
           ))}
         </div>
         <p className="text-xs text-neutral-500" data-testid="conversation-about">
-          {projectOnScreen
-            ? `About ${projectName ?? "this project"}: the same conversation as its Chat tab.`
-            : "Not about one project. Open a project to talk about it."}
+          {unknownProject
+            ? unknownProject
+            : projectOnScreen
+              ? `About ${projectName ?? "this project"}: the same conversation as its Chat tab.`
+              : "Not about one project. Open a project to talk about it."}
         </p>
         <div className="h-80">
-          <Conversation
-            projectId={projectOnScreen}
-            testIds="conversation"
-            inputRef={inputRef}
-            hideVoiceSince={openedAt}
-            readOnly={!!closedChat}
-          />
+          {projectKnown ? (
+            <Conversation
+              projectId={projectOnScreen}
+              testIds="conversation"
+              inputRef={inputRef}
+              hideVoiceSince={openedAt}
+              readOnly={!!closedChat}
+            />
+          ) : unknownProject ? null : (
+            <Loading what="the project" />
+          )}
         </div>
       </div>
     </Dialog>
