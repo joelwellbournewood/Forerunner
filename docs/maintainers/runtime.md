@@ -11656,3 +11656,30 @@ GraphQL query with no REST read of the comment first. Tests:
 packages/runtime/test/feed-tail-reads.test.ts (the http stand-in's request log: one permission
 read of bob per read; one `StatusCommentEdits` query and no read of his comment per
 `announceFirst`).
+
+### The block's words are plain and in your time zone (W8e-left-64), and its tests wait for reads, not time (W8e-left-63)
+
+The 'On GitHub' block said 'Works on "X" (about.md); its announcement ends in 28 min.' (a word
+the person never sees explained) and gave the other writer's Last session, Waiting for Claude and
+"not seen since" times in UTC, as the other comment writes them. Now (exact text): 'Works on "X"
+and holds about.md for 28 more min.' (`holdsForWords`: "for under a minute more", "for 1 more
+hour", "for 2 more hours"; 'Works on "X".' when the line names no file), 'Last session (22:00):
+...' (`stampInZone`: the comment's "24 Nov 21:00 UTC" in the person's zone, `clockTime`'s form, a
+late-December stamp read in January is last year's), 'Waiting for Claude: it waits until 23:40,
+then it goes on.' (`untilInZone`) and 'not seen since 21:05' / 'not seen since 21 Nov'
+(`notSeenSinceInZone`); `notSeenSinceWords` keeps its UTC form for the planner's brief. The feed
+takes the zone as `GitHubFeedDeps.zone` (compose: the person's) and reads it again at each poll
+and view (`timezone`, compose's `zoneNow`). Old text in notes: '...; its announcement ends in 28
+min.', 'Last session (24 Nov 21:00 UTC)', 'waits until 22:40 UTC', 'not seen since 21:05 UTC'.
+The two-person journey's on-github-names-other check reads the new hold words.
+
+`GitHubFeed.settled()` also waits for the poller's pass under way (`ticking`), so the W8-feed-4
+case awaits the view's read, the start's pass and the poller's pass on the simulated clock (it
+waited 100 ms and 20 ms of real time before).
+
+The due rule counts the board's last read too (`lastRead.at`, a Start's read or one kept across a
+restart) beside the feed's own poll: a project read a moment ago is not read again at once (the
+feed's start pass after a restart no longer replaces a read made just before it). Tests:
+github-feed.test.ts 'the block's words are plain and in your time zone' and the W8-feed-1 case's
+updated line, two-installs-feed-tail.test.ts' Waiting for Claude line in Ada's zone,
+on-github.test.tsx' fixture in the new words.

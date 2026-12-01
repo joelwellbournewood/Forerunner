@@ -1294,11 +1294,12 @@ describe("w8f-feed-nc, wave 8: what the other person reads while your work waits
       ).toBe(true);
       expect((await bobComment())?.body ?? "").not.toContain("Working on now");
       expect((await bobComment())?.body ?? "").toContain("Waiting for Claude");
-      const utc = new Date(resetMs).toISOString().slice(11, 16);
+      // w8f-feed-tail (W8e-left-64): the time in Ada's zone (before: in UTC, as his comment says).
+      const zoned = clockTime(new Date(resetMs).toISOString(), "Europe/Zurich", Date.now());
       expect(
         before.filter((l) => l.kind === "claude").map((l) => l.text),
         JSON.stringify(before),
-      ).toEqual([`Waiting for Claude: it waits until ${utc} UTC, then it goes on.`]);
+      ).toEqual([`Waiting for Claude: it waits until ${zoned}, then it goes on.`]);
       expect(before.filter((l) => l.kind === "working" && l.text.includes(title))).toEqual([]);
       // Bob cancels the wait (the Session page's Cancel, POST through his client).
       const editsBefore = two.writesBy("bob").filter((w) => w.action === "comment.update").length;

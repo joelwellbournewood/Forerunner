@@ -4985,6 +4985,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       events.emit("inbox", {});
     },
     pollMs: Math.max(1000, Number(env.FORERUNNER_GITHUB_POLL_MS?.trim() || "") || 60_000),
+    // w8f-feed-tail (W8e-left-64): the block's times in the person's zone.
+    zone: human.timezone,
+    timezone: zoneNow,
   });
   if (statusDaemon && statusBoardWired) githubFeed.start();
   const continuations: RuntimeApp["continuations"] = {

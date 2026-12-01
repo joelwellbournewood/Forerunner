@@ -137,7 +137,7 @@ describe("w8f-feed-tail, wave 8: the Overview's rows follow one feed frame (W8e-
             lines: [
               {
                 kind: "working",
-                text: 'Works on "Write the about page" (about.md); its announcement ends in 30 min.',
+                text: 'Works on "Write the about page" and holds about.md for 30 more min.',
                 url: null,
               },
             ],

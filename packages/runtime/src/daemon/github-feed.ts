@@ -40,6 +40,7 @@ import {
   notSeenSinceWords,
   parseLastSessionLine,
 } from "../loop/status-read.ts";
+import { clockTime } from "../session/credential-wait.ts";
 
 /** The feed's record beside the status board's (one file per project). */
 export const GITHUB_FEED_FILE = "github-feed.json";
@@ -111,6 +112,13 @@ export interface GitHubFeedDeps {
   tell: (projectId: string, body: string) => Promise<void>;
   /** The poller's tick (default `FEED_SHOWN_POLL_MS`; `FORERUNNER_GITHUB_POLL_MS`). */
   pollMs?: number;
+  /**
+   * w8f-feed-tail (W8e-left-64): the person's time zone for the block's times (the other
+   * writer's Last session and Waiting for Claude times are written in UTC on GitHub): `zone` at
+   * the start, `timezone()` read again at each poll and view. Absent: UTC.
+   */
+  zone?: string;
+  timezone?: () => Promise<string | undefined>;
 }
 
 /** The first-writer Updates line (D-W8-14; exact text). */
@@ -166,6 +174,88 @@ function filesPart(files: readonly string[]): string {
 }
 
 /**
+ * w8f-feed-tail (W8e-left-64): how long a Working on now line still holds its files, in plain
+ * words: "for 28 more min", "for 2 more hours", "for under a minute more".
+ */
+export function holdsForWords(untilIso: string, nowMs: number): string {
+  const ahead = Date.parse(untilIso) - nowMs;
+  if (!Number.isFinite(ahead) || ahead < 60_000) return "for under a minute more";
+  const min = Math.round(ahead / 60_000);
+  if (min < 60) return `for ${min} more min`;
+  const h = Math.round(min / 60);
+  return `for ${h} more hour${h === 1 ? "" : "s"}`;
+}
+
+const MONTH_INDEX: Record<string, number> = {
+  Jan: 0,
+  Feb: 1,
+  Mar: 2,
+  Apr: 3,
+  May: 4,
+  Jun: 5,
+  Jul: 6,
+  Aug: 7,
+  Sep: 8,
+  Oct: 9,
+  Nov: 10,
+  Dec: 11,
+};
+
+/**
+ * w8f-feed-tail (W8e-left-64): a Last session stamp as the other writer's comment gives it ("24
+ * Nov 21:05 UTC", `utcStamp`), in the person's zone ("22:05" today, else "Tue 24 Nov, 22:05");
+ * the year is the one that puts it closest before now. Anything else is kept as written.
+ */
+export function stampInZone(stamp: string, timezone: string | undefined, nowMs: number): string {
+  const m = /^(\d{1,2}) ([A-Z][a-z]{2}) (\d{2}):(\d{2}) UTC$/.exec(stamp.trim());
+  const month = m ? MONTH_INDEX[m[2] as string] : undefined;
+  if (!m || month === undefined) return stamp;
+  const year = new Date(nowMs).getUTCFullYear();
+  const at = (y: number) => Date.UTC(y, month, Number(m[1]), Number(m[3]), Number(m[4]), 0, 0);
+  // A stamp more than a day ahead of now is last year's (a comment from late December).
+  const t = at(year) > nowMs + 24 * 60 * 60_000 ? at(year - 1) : at(year);
+  return clockTime(new Date(t).toISOString(), timezone, nowMs);
+}
+
+/**
+ * w8f-feed-tail (W8e-left-64): "not seen since 14:05" within the day, "not seen since 3 Nov"
+ * before, in the person's zone (`notSeenSinceWords` says it in UTC, for the planner's brief).
+ */
+export function notSeenSinceInZone(
+  seenAt: string,
+  timezone: string | undefined,
+  nowMs: number,
+): string {
+  const seen = Date.parse(seenAt);
+  if (!timezone || !Number.isFinite(seen)) return notSeenSinceWords(seenAt, nowMs);
+  if (nowMs - seen < 24 * 60 * 60_000)
+    return `not seen since ${clockTime(seenAt, timezone, nowMs)}`;
+  let day: string;
+  try {
+    day = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, day: "numeric", month: "short" })
+      .format(new Date(seen))
+      .replace(",", "");
+  } catch {
+    return notSeenSinceWords(seenAt, nowMs);
+  }
+  return `not seen since ${day}`;
+}
+
+/**
+ * w8f-feed-tail (W8e-left-64): the Waiting for Claude line's "until 22:40 UTC" in the person's
+ * zone (the next such time from about now: a wait ends ahead).
+ */
+export function untilInZone(line: string, timezone: string | undefined, nowMs: number): string {
+  return line.replace(/\buntil (\d{2}):(\d{2}) UTC\b/, (whole, hh: string, mm: string) => {
+    const d = new Date(nowMs);
+    let t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), Number(hh), Number(mm));
+    if (t < nowMs - 12 * 60 * 60_000) t += 24 * 60 * 60_000;
+    if (!Number.isFinite(t)) return whole;
+    return `until ${clockTime(new Date(t).toISOString(), timezone, nowMs)}`;
+  });
+}
+
+/**
  * w8f-feed-tail (W8e-left-60): the name of a writer whose login is this install's own: the
  * person's other computer (one person, two installs of one GitHub login), never "ada's
  * Forerunner" on Ada's own screen (design §5: "you" only for the person looking).
@@ -180,6 +270,8 @@ export function writerLines(
   first: boolean,
   /** W8e-left-60: the writer is the person's other computer (this install's own login). */
   own = false,
+  /** W8e-left-64: the person's time zone for the times the comment writes in UTC. */
+  timezone?: string,
 ): OnGitHubLine[] {
   const mine = (a: AnnouncedWork) =>
     a.login.toLowerCase() === w.login.toLowerCase() &&
@@ -189,9 +281,13 @@ export function writerLines(
   for (const a of announced.filter((x) => x.kind === "working"))
     lines.push({
       kind: "working",
+      // W8e-left-64: what the line holds and for how long, in plain words (before: '...;
+      // its announcement ends in 28 min.', a word the person never sees explained).
       text: isFresh(a, nowMs)
-        ? `Works on "${a.title}"${filesPart(a.files)}; its announcement ends ${aheadWords(a.until ?? "", nowMs)}.`
-        : `Worked on "${a.title}"${filesPart(a.files)}, ${notSeenSinceWords(a.seenAt, nowMs)}.`,
+        ? a.files.length
+          ? `Works on "${a.title}" and holds ${a.files.slice(0, 5).join(", ")} ${holdsForWords(a.until ?? "", nowMs)}.`
+          : `Works on "${a.title}".`
+        : `Worked on "${a.title}"${filesPart(a.files)}, ${notSeenSinceInZone(a.seenAt, timezone, nowMs)}.`,
       url: null,
     });
   for (const a of announced.filter((x) => x.kind === "waiting"))
@@ -210,7 +306,7 @@ export function writerLines(
   if (w.waitsForClaude)
     lines.push({
       kind: "claude",
-      text: `Waiting for Claude: it ${w.waitsForClaude.replace(/^it /, "")}.`,
+      text: `Waiting for Claude: it ${untilInZone(w.waitsForClaude.replace(/^it /, ""), timezone, nowMs)}.`,
       url: null,
     });
   if (first)
@@ -226,7 +322,7 @@ export function writerLines(
   if (last)
     lines.push({
       kind: "last",
-      text: `Last session (${last.stamp}): ${sessionWords(last)}`,
+      text: `Last session (${stampInZone(last.stamp, timezone, nowMs)}): ${sessionWords(last)}`,
       url: null,
     });
   return lines;
@@ -240,6 +336,7 @@ export function onGitHubOf(
   read: StoredStatusRead | null,
   nowMs: number,
   me: string | null = null,
+  timezone?: string,
 ): OnGitHubView {
   if (!read) return { writers: [], readLine: null };
   const seen = new Set<string>();
@@ -253,8 +350,8 @@ export function onGitHubOf(
     writers.push({
       name: own ? YOUR_OTHER_COMPUTER : forerunnerOf(w.login),
       login: w.login,
-      lapsed: fresh ? null : notSeenSinceWords(w.seenAt, nowMs),
-      lines: writerLines(read, w, nowMs, first, own),
+      lapsed: fresh ? null : notSeenSinceInZone(w.seenAt, timezone, nowMs),
+      lines: writerLines(read, w, nowMs, first, own, timezone),
     });
   }
   return { writers, readLine: `Read from GitHub ${ageWords(read.at, nowMs)}.` };
@@ -278,8 +375,25 @@ export class GitHubFeed {
   private started = false;
   /** The pass made at the feed's start (W8f-left-20; Quit waits for it). */
   private first: Promise<void> | null = null;
+  /** W8e-left-63: the poller's pass under way (`settled()` waits for it). */
+  private ticking: Promise<void> | null = null;
+  /** W8e-left-64: the person's zone, read again at each poll and view. */
+  private zone: string | undefined;
 
-  constructor(private readonly deps: GitHubFeedDeps) {}
+  constructor(private readonly deps: GitHubFeedDeps) {
+    this.zone = deps.zone;
+  }
+
+  /** W8e-left-64: reads the person's zone again (in the background; the next answer uses it). */
+  private refreshZone(): void {
+    const read = this.deps.timezone;
+    if (!read) return;
+    void read()
+      .then((z) => {
+        if (z) this.zone = z;
+      })
+      .catch(() => undefined);
+  }
 
   /**
    * The block for a screen, answered from the last read (the answer waits for no GitHub call);
@@ -299,7 +413,8 @@ export class GitHubFeed {
       (!last || now - Date.parse(last.at) > FEED_SHOWN_POLL_MS)
     )
       void this.poll(project);
-    return onGitHubOf(last, now, board.login);
+    this.refreshZone();
+    return onGitHubOf(last, now, board.login, this.zone);
   }
 
   /**
@@ -314,7 +429,7 @@ export class GitHubFeed {
     const next = () => {
       this.cancel = this.deps.clock.setTimeout(() => {
         if (this.closed) return;
-        void this.tick().finally(() => {
+        this.ticking = this.tick().finally(() => {
           if (!this.closed) next();
         });
       }, every);
@@ -346,7 +461,14 @@ export class GitHubFeed {
       const shownNow = shownAt !== undefined && now - shownAt <= FEED_SHOWN_FOR_MS;
       const st = this.state(p.id);
       const due = shownNow ? FEED_SHOWN_POLL_MS : FEED_IDLE_POLL_MS;
-      if (st.lastPollAt && now - Date.parse(st.lastPollAt) < due - 1000) continue;
+      // The last read is this feed's poll or any other read of the board (a Start reads it too,
+      // and a restart keeps it), whichever is later: a project read a moment ago is not read
+      // again at once.
+      const lastAt = Math.max(
+        st.lastPollAt ? Date.parse(st.lastPollAt) : 0,
+        Date.parse(this.deps.board.read(p.id).lastRead?.at ?? "") || 0,
+      );
+      if (lastAt && now - lastAt < due - 1000) continue;
       await this.poll(p);
     }
   }
@@ -361,6 +483,7 @@ export class GitHubFeed {
     if (this.closed) return;
     const running = this.reading.get(project.id);
     if (running) return running;
+    this.refreshZone();
     const p = (async () => {
       const read = await this.deps.board.readBoard(project);
       this.save(project.id, (s) => {
@@ -389,7 +512,11 @@ export class GitHubFeed {
    * tests wait for it instead of for time.
    */
   async settled(): Promise<void> {
-    await Promise.allSettled([...this.reading.values(), ...(this.first ? [this.first] : [])]);
+    await Promise.allSettled([
+      ...this.reading.values(),
+      ...(this.first ? [this.first] : []),
+      ...(this.ticking ? [this.ticking] : []),
+    ]);
   }
 
   /** Quit and the daemon's close: nothing of the poller runs after it. */

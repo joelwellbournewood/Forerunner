@@ -558,8 +558,10 @@ async function main() {
           .filter((l) => ["working", "waiting", "paused", "merged"].includes(l.kind))
           .every((l) => /"[^"]+"/.test(l.text)) &&
         !blockLines.some((l) => RAW_ID.test(l.text)) &&
+        // w8f-feed-tail (W8e-left-64): the hold in plain words ('... and holds about.md for 28
+        // more min.'); before, '...; its announcement ends in 28 min.'.
         working.every((l) =>
-          /its announcement ends in (\d+ min|\d+ h|under a minute)\.$|, not seen since /.test(
+          / and holds .+ for (\d+ more min|\d+ more hours?|under a minute more)\.$|^Works on "[^"]+"\.$|, not seen since /.test(
             l.text,
           ),
         ),
