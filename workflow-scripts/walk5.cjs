@@ -1,25 +1,33 @@
-// Review walk, part 5: after a daemon restart, Bob opens his Overview again and waits; the feed
-// must tell nothing again (one first-writer line, one session line).
-const R = require("/home/user/Forerunner/.claude/worktrees/wf_028deb88-6e0-2/scripts/bench/recorder.cjs");
-const fs = require("node:fs");
-const N = "review-w8-github-feed";
-const S = "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad";
-const state = JSON.parse(fs.readFileSync(`${S}/walk-state.json`, "utf8"));
-
+// Review walk 5 (W8f-left-17): a window without EventSource (polling) follows a zone saved elsewhere.
+const R = require("/home/user/Forerunner/.claude/worktrees/wf_fe3a49b9-5a5-5/scripts/bench/recorder.cjs");
+const N = "review-w8g-own-devices";
+const SESSION = process.argv[2];
 (async () => {
   const { browser, page } = await R.openApp(N);
   try {
-    const ui = R.bench(N).uiUrl.replace(/\/$/, "");
-    await page.goto(`${ui}/projects/${state.pid}`);
-    await page.waitForTimeout(40_000);
-    const ov = await R.step(page, "bob-overview-after-restart", { fullPage: true });
-    fs.writeFileSync(`${S}/overview-restart.txt`, ov ?? "");
-    const inbox = await R.api(N, "GET", "/inbox");
-    const msgs = (inbox.messages ?? []).map((m) => m.body);
-    console.log(JSON.stringify(msgs.filter((b) => /Forerunner/.test(b)), null, 1));
-    // The header after a restart, before and after the Overview listed the pull requests.
-    const card = await R.api(N, "GET", `/projects/${state.pid}`);
-    console.log("header:", card.statusLine?.text);
+    await page.addInitScript(() => {
+      // biome-ignore lint: test shim
+      delete window.EventSource;
+    });
+    const origin = new URL(page.url()).origin;
+    await page.goto(`${origin}/sessions/${SESSION}`);
+    await page.waitForTimeout(3000);
+    const h1 = async () => (await page.locator("h1").first().innerText()).trim();
+    const status = async () =>
+      (await page.locator("header").first().innerText()).split("\n").filter((l) => /connected/.test(l));
+    console.log("before:", await h1(), JSON.stringify(await status()));
+    await R.step(page, "polling-before-zone");
+    await R.api(N, "POST", "/setup/profile", { timezone: "America/New_York" });
+    const t0 = Date.now();
+    let after = await h1();
+    while (Date.now() - t0 < 20_000) {
+      after = await h1();
+      if (!after.includes("08:4")) break;
+      await page.waitForTimeout(500);
+    }
+    console.log(`after ${Date.now() - t0} ms:`, after, JSON.stringify(await status()));
+    await R.step(page, "polling-after-zone");
+    await R.api(N, "POST", "/setup/profile", { timezone: "UTC" });
   } finally {
     await browser.close();
   }

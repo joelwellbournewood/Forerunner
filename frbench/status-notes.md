@@ -392,3 +392,7 @@
 ## 2026-12-01 09:05 UTC, W8g check-in 6
 - fix:w8g-own-devices running (5a5-4): 14 signed commits at fea0ae3 (W8f-left-7, -8, -9, -10, -68, -11 never cut; -12..-18). Still running.
 - Usage: no newer event than 62% at 08:12 in two pages. Disk 9.5 GB. Dashboard v110.
+
+## 2026-12-01 09:50 UTC, W8g check-in 7
+- fix:w8g-own-devices done at c4c8f9e (13 fixed incl. all 6 never cut; 15 signed commits). Saved runW8-W8g-fix-w8g-own-devices.json. not_done: -9 case (b) (allowed by the item: no evidence exists), -19 (below cut line), bench walks, Postgres/live dry runs. new_problems: project-join.ts:105 lower-case refusal words (route to the owner of project-join, W8h words), shared.ts lower-case internal lines, a critic review held past its capability token's time ends 'timeout' and the task is sent back with a retry (possible second paid run: watch; never-cut if the review/fixup does not settle it). 5a5-4 removed.
+- review:w8g-own-devices running in 5a5-5.

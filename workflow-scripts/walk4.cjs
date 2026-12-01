@@ -1,17 +1,21 @@
-const R = require("/home/user/Forerunner/.claude/worktrees/wf_639b5613-dc5-5/scripts/bench/recorder.cjs");
-const N = "review-w8f-start-money";
+// Review walk 4 (W8f-left-68, -15): the refused screen; which requests the app sends.
+const fs = require("node:fs");
+const R = require("/home/user/Forerunner/.claude/worktrees/wf_fe3a49b9-5a5-5/scripts/bench/recorder.cjs");
+const N = "review-w8g-own-devices";
 (async () => {
-  const { browser, page } = await R.openApp(N);
+  const health = await fetch(JSON.parse(fs.readFileSync(`/tmp/frbench/${N}/bench.json`, "utf8")).daemonUrl + "/health").then((r) => r.json());
+  console.log("health:", JSON.stringify(health).slice(0, 600));
+  const { browser, page } = await R.openApp(N, { freshProfile: true });
+  const asked = [];
+  page.on("request", (r) => {
+    const u = new URL(r.url());
+    if (u.port === "49511") asked.push(`${r.method()} ${u.pathname}`);
+  });
   try {
-    await page.goto(`${R.bench(N).uiUrl}/settings`);
-    await page.waitForTimeout(1500);
-    await page.locator("details summary").filter({ hasText: "Advanced" }).first().click();
-    await page.waitForTimeout(800);
-    const rows = page.locator('[data-testid="setting-row"][data-key="project.start_by_itself"]');
-    const n = await rows.count();
-    for (let i = 0; i < n; i++) console.log("ROW:", (await rows.nth(i).innerText()).replace(/\n/g, " | "));
-    await rows.first().scrollIntoViewIfNeeded().catch(() => undefined);
-    await R.step(page, "rv-09-settings-advanced-when-work-is-ready");
+    await page.reload();
+    await page.waitForTimeout(4000);
+    console.log("--- refused screen ---\n" + (await R.step(page, "refused-screen")));
+    console.log("requests to the daemon:", JSON.stringify([...new Set(asked)]));
   } finally {
     await browser.close();
   }

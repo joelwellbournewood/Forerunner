@@ -1,0 +1,287 @@
+{
+ "area": "w8g-own-devices",
+ "branch": "fix/w8g-own-devices",
+ "head_sha": "c4c8f9e485352880829a4af93c627577bce9846e",
+ "commits": [
+  {
+   "sha": "4eacc87",
+   "subject": "own-devices: a review on this computer keeps its task's claim (W8f-left-7)"
+  },
+  {
+   "sha": "a76975d",
+   "subject": "own-devices: a session on your other computer that is gone is never said to keep running (W8f-left-8)"
+  },
+  {
+   "sha": "a0f6c11",
+   "subject": "own-devices: your own computer is never 'the other computer' after a revoke (W8f-left-9)"
+  },
+  {
+   "sha": "0e1e903",
+   "subject": "own-devices: a desktop app start has its own row before Your name answers (W8f-left-10)"
+  },
+  {
+   "sha": "3fb398a",
+   "subject": "own-devices: your own data from before says what to set (W8f-left-68)"
+  },
+  {
+   "sha": "ecc25a2",
+   "subject": "own-devices: your other computer never ends this computer's monthly check (W8f-left-11)"
+  },
+  {
+   "sha": "09b87e3",
+   "subject": "own-devices: an interrupted session's end row is stamped when it last worked (W8f-left-12)"
+  },
+  {
+   "sha": "b95614e",
+   "subject": "own-devices: a project this computer does not have is said in words on every route (W8f-left-13)"
+  },
+  {
+   "sha": "ea8246a",
+   "subject": "own-devices: a row from a device whose clock is behind reaches the phone (W8f-left-14)"
+  },
+  {
+   "sha": "e6a099d",
+   "subject": "own-devices: the refused screen reads nothing but /health (W8f-left-15)"
+  },
+  {
+   "sha": "071fa41",
+   "subject": "own-devices: two devices with one name are told apart in words (W8f-left-16)"
+  },
+  {
+   "sha": "d777c44",
+   "subject": "own-devices: a zone saved in another window reaches a polling window (W8f-left-17)"
+  },
+  {
+   "sha": "d51c320",
+   "subject": "own-devices: the model watch's buttons say why they are off (W8f-left-18)"
+  },
+  {
+   "sha": "fea0ae3",
+   "subject": "own-devices: type the unknown-project sweep's route pairs (W8f-left-13)"
+  },
+  {
+   "sha": "c4c8f9e",
+   "subject": "own-devices: the refused daemon's test reads the refusal that says what to set (W8f-left-68)"
+  }
+ ],
+ "fixed": [
+  {
+   "problem": "W8f-left-7 (money, never cut): the runner stopped renewing a task's claim when the specialist's run ended, before the critic's review; a review longer than the claim's TTL let it lapse and any start check (Start dialog, POST /sessions, phone, start by itself) put the task under review back to ready, so a second start paid for the same work again.",
+   "u_ids": [
+    "W8f-left-7"
+   ],
+   "failing_test_before": "packages/runtime/test/lapsed-claims-start.test.ts 'w8g-own-devices, wave 8: a review on this computer keeps its task (W8f-left-7)' (at bf2e2b8 the start check counted 1 ready task during the review; also proven: without renewLiveClaims the sleep case lapses it); packages/state/test/suite.ts 'a claim is renewed while the critic reviews its task ...'",
+   "how": "SessionRunner.keepClaim renews the claim every TTL/6 through the run AND through the review (started at the review branch, stopped in endReviewHold); renewClaim (packages/state task.ts) now renews an in_review claim held by that agent from that device; SessionRunner.renewLiveClaims renews every claim this process's runs/reviews hold, and compose's start-gate lapseClaims calls it before lapsing anything (covers a computer that slept through a review). Another device's lapsed in_review claim still lapses (W8e-left-33 case kept). Composed case on the simulated clock: TTL passes during a held critic call, start check counts 0 ready, the task stays in_review held by this computer, a second POST /sessions is refused 'Nothing can run: no task is ready.', one specialist call, GET /costs unchanged after.",
+   "check_in_the_app": "Live (session lead, real model or bench with FORERUNNER_BENCH_CRITIC_DELAY_MS large and a long check command): start a session on a task whose review takes more than 30 minutes (a check command that sleeps); while the drawer says 'Being reviewed', open Start: the dialog does not count that task as ready and Start says nothing can run; after the review the task is Done, Costs shows one specialist run for it."
+  },
+  {
+   "problem": "W8f-left-8 (false sentence, never cut): when the person's other computer is gone, this computer showed its session as working with growing minutes, Stop/Stop after this task answered 'This session runs on your other computer, not on this one, so it keeps running.', and Stop all said it stops every running session.",
+   "u_ids": [
+    "W8f-left-8"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8g-own-devices, wave 8: a session on your other computer that is gone is never said to keep running (W8f-left-8)'; apps/ui/test/run-indicator.test.tsx 'w8g-own-devices, wave 8: a session on your other computer that is gone (W8f-left-8)' (two cases)",
+   "how": "session/recovery.ts elsewhereOf reads the other desktop's device row last_seen (else created_at); past OTHER_COMPUTER_GONE_MS (30 min, the claim TTL) Stop now and Stop after this task answer goneComputerSentence 'Your other computer was last seen at 09:05: its session ends when Forerunner starts there again, or goes on if it wakes.'; sessionRunText and runViews say 'Club site · on your other computer, last seen at 09:05'; sessionRowView's one branch (rule W8g-7) gives the working row the length until the last sign, and the UI's sessionRowLine shows durationMs for such a working row instead of a growing elapsed; RunningView.elsewhere marks another device's entry and Stop all then says 'Stops every session running on this computer now. No session starts here until you allow it again.'. A live other computer keeps 'keeps running'. Fake daemon: goneElsewhere state answers alike.",
+   "check_in_the_app": "Two homes on one store (bench: second home started with --env FORERUNNER_STATE_URL=sqlite:<first home>/data/state.sqlite --env FORERUNNER_HUMAN=<id>): start a session on the second, stop the second's daemon hard (scripts/bench/restart-daemon.mjs is not needed: kill it), set its device row's last_seen 31+ minutes back or wait 31 minutes; on the first home's Sessions tab the row reads 'on your other computer, last seen at HH:MM' with a fixed length, the run bar says the same, Stop says 'Your other computer was last seen at HH:MM: its session ends when Forerunner starts there again, or goes on if it wakes.', and Stop all's menu line says it stops the sessions on this computer."
+  },
+  {
+   "problem": "W8f-left-9 (false refusal, never cut): after the person revoked this computer's first desktop row in Settings > Devices (it registers a new row and key), their own computer read 'not made here' and Settings > Your name answered 'This computer uses Forerunner data made on your other computer, so your name is changed there.'",
+   "u_ids": [
+    "W8f-left-9"
+   ],
+   "failing_test_before": "packages/runtime/test/compose-identity.test.ts 'w8g-own-devices, wave 8: your own computer is never the other computer (W8f-left-9)' (two of its three cases failed at bf2e2b8); apps/ui/test/real-daemon.test.ts 'w8g-own-devices, wave 8: your own computer renames you after you revoked its first row (W8f-left-9)'",
+   "how": "firstDesktopOf counts the first desktop row by key whether revoked or not; compose writes the install record (install-human.json) at a start whose firstDesktopOf reads 'this' and that has no record, so after a revoke and the new row/key the record still says made here. A computer the person revoked that made nobody (later row) stays refused. No store change, no migration (0012 stays free for SK). Case (b) is in not_done.",
+   "check_in_the_app": "On the computer that made your data (own Postgres or a non-default store, from before the record): Settings > Devices, revoke this computer's row; quit and start Forerunner; Settings > Your name: change it and Save; it saves. On your other computer the same Save says 'This computer uses Forerunner data made on your other computer, so your name is changed there.'"
+  },
+  {
+   "problem": "W8f-left-10 (false sentence, never cut): where the human had no desktop row on the store, a start bound by FORERUNNER_HUMAN or the caller read 'not made here' and its rename named an 'other computer' that may not exist.",
+   "u_ids": [
+    "W8f-left-10"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8g-own-devices, wave 8: a desktop app start has its own row before Settings > Your name answers (W8f-left-10)'",
+   "how": "Option 2 of the item: compose reads firstDesktopOf again right after registerDesktopDevice; when the new row is the human's first, this computer made them (the first-row rule every later start follows) and the install record keeps it. A desktop app (services, remote, status board) therefore never answers the 'other computer' sentence for that case; a start without a desktop row (CLI one-shot) and the W8e-left-25 real-daemon case are unchanged (kept as is, still green); the config/email branch is unchanged per decision (k).",
+   "check_in_the_app": "Start the app with FORERUNNER_HUMAN=<your email> against a store a command-line one-shot made (no desktop row of yours there): Settings > Your name saves; Settings > Devices lists this computer's row."
+  },
+  {
+   "problem": "W8f-left-68 (false refusal about the person's own data, never cut): an install from before the install record, on its own store, with no humanId/humanEmail in config.json and no desktop row of its own was refused only as 'another person's Forerunner data', with no way to open it.",
+   "u_ids": [
+    "W8f-left-68"
+   ],
+   "failing_test_before": "packages/runtime/test/compose-identity.test.ts 'w8g-own-devices, wave 8: your own data from before is never only another person's (W8f-left-68)'; apps/ui/test/real-daemon.test.ts 'w8g-own-devices, wave 8: your own data from before says what to set (W8f-left-68)'",
+   "how": "The lookup marks the no-evidence foreign answer 'unproven'; the refusal (and fr doctor's line) become IDENTITY_FOREIGN_OWN_DATA_SENTENCE: D-W8-1's sentence plus 'If this is your own data from an earlier Forerunner, set FORERUNNER_HUMAN to the email or id it has for you, then start Forerunner again.' Nothing is bound or made until they do; a record naming someone else, a config id naming nobody and an email naming nobody keep D-W8-1's sentence alone. Judged not to weaken D-W8-1 (it names only a setting the app reads; store credentials already give that). ADR 0123 dated amendment corrects the W8e-left-32 amendment's 'a fresh install'. UI case renders both sentences on the refused screen (fake identityRefused).",
+   "check_in_the_app": "Point an install with no install-human.json and no settings naming you at your own older store: the app shows only 'This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together. If this is your own data from an earlier Forerunner, set FORERUNNER_HUMAN to the email or id it has for you, then start Forerunner again.'; set FORERUNNER_HUMAN to your email and start again: your projects open."
+  },
+  {
+   "problem": "W8f-left-11 (false status, never cut): the critic's monthly check's session row had no device_id, so another desktop of the same person on one store ended this computer's live check as interrupted at its start and the run bar dropped it while it still ran and spent.",
+   "u_ids": [
+    "W8f-left-11"
+   ],
+   "failing_test_before": "packages/runtime/test/calibration-devices.test.ts 'w8g-own-devices, wave 8: your other computer never ends this computer's monthly check (W8f-left-11)' (row had no device; without that line the other desktop's start left the row 'stopped')",
+   "how": "CalibrationJobDeps.deviceId (compose passes this runtime's session device) is written on the check's session row; recovery's sessionOfThisDevice then leaves it alone on the other desktop's start, the run bar still lists 'Forerunner · the critic's monthly check on known examples', and this device's own row from before still ends.",
+   "check_in_the_app": "With two desktops of one person on one store: while the monthly check runs on the first (run bar shows it), start Forerunner on the second; the first's run bar still shows the check and its Sessions entry is not 'Interrupted'."
+  },
+  {
+   "problem": "W8f-left-12: the session.ended event row of an interrupted session was stamped with the restart time (created_at); a raw read of the log showed the restart.",
+   "u_ids": [
+    "W8f-left-12"
+   ],
+   "failing_test_before": "packages/runtime/test/interrupted-end-time.test.ts (raw row assertion added, composed twice) and packages/state/test/suite.ts 'an event appended with its own time keeps it; the seq still orders the log (W8f-left-12)'",
+   "how": "AppendEventOptions.createdAt (no migration), used only by recovery's interrupted end; seq still orders the log; updated_at stays the write time. The state service now watches the event table by updated_at (sibling, see W8f-left-14).",
+   "check_in_the_app": "Quit Forerunner hard while a session runs, start it the next day: the session's log end line and an exported log both show the time it last worked, not the restart."
+  },
+  {
+   "problem": "W8f-left-13: routes naming a project this computer does not have could answer 200 [] (GET /projects/:id/runs), 'no project <id>' (Cloudflare routes), body validation first, or the commands' lower-case 'the active project no longer exists' / 'no project named \"...\"'.",
+   "u_ids": [
+    "W8f-left-13"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8g-own-devices, wave 8: a project this computer does not have is said in words on every route (W8f-left-13)'",
+   "how": "One guard (knownProject) in createDaemonApp on /projects/:id/* and /cloudflare/projects/:projectId/* before every route and sub-app: 404 NO_SUCH_PROJECT through onError, no route body changed. commands/shared.ts resolveProject refuses with NO_SUCH_PROJECT_WORDS (same sentence; unknown-project-words.test.ts keeps them equal) and 'This computer has no project named \"X\".'; fake daemon's commands answer alike (own-devices-routes.test.ts). The sweep walks every project route of DAEMON_ROUTES.",
+   "check_in_the_app": "Open an old link to a project this computer does not have (Runs/Costs/Data/Docs/Files/pull requests): each says 'This computer has no such project. Open one from Home.'; in chat ask to add a task to a project name that does not exist: 'This computer has no project named \"Nowhere\".'"
+  },
+  {
+   "problem": "W8f-left-14: the state service's ChangePoller read only rows at or past its high-water mark, so a row from a device whose clock is behind was never announced to the phone.",
+   "u_ids": [
+    "W8f-left-14"
+   ],
+   "failing_test_before": "services/state-api/test/realtime.test.ts 'a row stamped one minute behind the mark after a newer row: one announcement over two polls'",
+   "how": "Each pass also reads rows in [mark - LATE_ROW_LOOKBACK_MS (5 min), mark), floored at the poller's start, in their own query (never holding the mark back), announced once by SeenKeys; the event table is watched by updated_at.",
+   "check_in_the_app": "Phone paired to the state service; set the second computer's clock a minute behind and change a task there: the phone shows the change within a poll."
+  },
+  {
+   "problem": "W8f-left-15: the refused screen still asked /setup, /me, /agents, /projects, /running and /desktop/status on load, each a 409 logged as a problem.",
+   "u_ids": [
+    "W8f-left-15"
+   ],
+   "failing_test_before": "apps/ui/test/identity-refused.test.tsx 'w8g-own-devices, wave 8: the refused screen reads nothing but /health (W8f-left-15)'",
+   "how": "bootstrapStore stops after /health when refused; useSetupGate asks /setup only once /health answered and is not refused.",
+   "check_in_the_app": "Point a computer at another person's store and open the app: only the sentence shows; the bench's problems.jsonl has no 409 for /setup, /me, /agents or /projects."
+  },
+  {
+   "problem": "W8f-left-16: Settings > Devices listed two desktop rows 'vm', 'vm'; only the 'this device' badge told them apart.",
+   "u_ids": [
+    "W8f-left-16"
+   ],
+   "failing_test_before": "apps/ui/test/settings-devices.test.tsx 'w8g-own-devices, wave 8: two devices with one name are told apart in words (W8f-left-16)'",
+   "how": "apartWords: a row whose name another listed row shares shows 'This Forerunner, added 30 Nov 2026, 10:00:05' or 'Another Forerunner, added ...' under the name.",
+   "check_in_the_app": "Run two Forerunners of one person on one computer (two homes, one store): Settings > Devices shows both 'vm' rows, each with which Forerunner it is and when it was added."
+  },
+  {
+   "problem": "W8f-left-17: in polling mode no agent.changed reached a window, so a name or zone saved in another window showed only after a reload.",
+   "u_ids": [
+    "W8f-left-17"
+   ],
+   "failing_test_before": "apps/ui/test/me-races.test.tsx 'w8g-own-devices, wave 8: a zone saved in another window reaches a polling window (W8f-left-17)'",
+   "how": "subscribeDaemonEvents' poller reads /me and /agents each tick and dispatches agent.changed when the name, zone or principal's name moved; the user guide's polling qualification is replaced.",
+   "check_in_the_app": "Open two windows, force one to polling (header 'connected (polling)'), change the zone in Settings in the other: the polling window's clocks move within a few seconds, no reload."
+  },
+  {
+   "problem": "W8f-left-18: with GET /me refused or unanswered, the Updates page's model-watch buttons stayed disabled with no reason.",
+   "u_ids": [
+    "W8f-left-18"
+   ],
+   "failing_test_before": "apps/ui/test/me-races.test.tsx 'w8g-own-devices, wave 8: the model watch's buttons say why they are off (W8f-left-18)'",
+   "how": "UpdatesPage shows the store's connection error (the daemon's sentence) or 'Forerunner is not answering.' beside the disabled buttons (model-watch-off-why); only answerOff's line changed.",
+   "check_in_the_app": "With a pending model watch report, make /me fail (second computer refused, or daemon stopped): Updates shows the reason beside Adopt/Ignore/Remind me later."
+  }
+ ],
+ "not_done": [
+  {
+   "problem": "W8f-left-9 case (b): the computer that made the human never ran with services before device rows existed while another computer registered the first desktop row; the maker's own rename is still refused.",
+   "why": "No evidence anywhere (no store field, no record, no device row of the maker before the other's), as the item says; the item allows it: '(3) case (b) has no evidence anywhere (the human was made before device rows and records existed), so it stays a failing case in not_done with the session lead's quoted decision'. Failing case: /tmp/frbench/w8g-own-devices-W8f-left-9b-failing-case.patch (appends a compose-identity case; fails 'expected false to be true' on maker.humanMadeHere). The fallback store column (migration 0012) was judged avoidable for (a), so none was taken."
+  },
+  {
+   "problem": "W8f-left-19: one bench step on a second home (start.mjs --env) walking the lost claim's session-log line, with screenshots.",
+   "why": "Below the cut line and the first to fall: the lost-claim line needs the first home's claim to lapse (30 minutes with its process asleep) and the second to take it, which a real-time bench cannot reach without clock control; context went to the never-cut items and full validation. The composed case claim-lost.test.ts still covers the line."
+  },
+  {
+   "problem": "Bench walks BEFORE/AFTER with screenshots for the area's journeys",
+   "why": "Not done: all context went to the 13 fixed items with failing-first tests and the full validation; no bench was started (none left running). Each fix is tested at the person's boundary (UI client against the real daemon, UI on the fake daemon, composed runtimes)."
+  },
+  {
+   "problem": "Postgres runs of the new state suite cases (suite.ts W8f-left-7 and W8f-left-12 cases) and the live harness dry runs",
+   "why": "FORERUNNER_TEST_PG is not set here (Postgres suites skip, expected); the live harness dry runs were not run for lack of context. CI runs the Postgres suite."
+  }
+ ],
+ "validation": [
+  {
+   "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check",
+   "result": "exit 0 at c4c8f9e: lint, path lint, typecheck, unit 6613 passed / 7 skipped, docs-check ok (63 files), link-check ok, secret-scan clean"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "exit 0: 30 passed, 88 skipped (Postgres without FORERUNNER_TEST_PG)"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "exit 0: 14 files, 27 passed, 1 skipped"
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+   "result": "exit 0: 117 files, 1805 passed (real-daemon.test.ts included)"
+  },
+  {
+   "command": "cd apps/ui && npx playwright test --config playwright.local.config.ts",
+   "result": "exit 0: 44 passed"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+   "result": "PASS: 108 cases (75 hostile, 33 controls), 0 failed"
+  },
+  {
+   "command": "git grep -n '^<<<<<<< '",
+   "result": "nothing found"
+  },
+  {
+   "command": "cargo checks",
+   "result": "not run: no desktop shell file changed"
+  }
+ ],
+ "tests_changed_for_design": [
+  {
+   "test": "packages/runtime/test/compose-identity.test.ts 'bound by its own device row, the first its person has there: her name is hers to change, also after a restart' (fixup-w8f-own-devices)",
+   "why": "W8f-left-9 asks compose to write the install record at a start whose row is the human's first; the assertion 'Nothing recorded that bind' (install-human.json absent) now expects it present."
+  },
+  {
+   "test": "packages/runtime/test/compose-identity.test.ts 'a second Forerunner pointed at Ada's data is refused in words ...' (W8-own-1) and its fr doctor line",
+   "why": "W8f-left-68: a new install with no record cannot be told from the person's own pre-record install, so its refusal is D-W8-1's sentence plus the hint; the email-in-config refusal later in the case keeps D-W8-1's sentence alone."
+  },
+  {
+   "test": "packages/runtime/test/compose-identity.test.ts 'a fresh install pointed at that store (no record, no device row there) is still refused in D-W8-1's words' (W8e-left-32)",
+   "why": "Same case as W8f-left-68's: still refused, now with the hint after D-W8-1's sentence (ADR 0123 amendment of 2026-12-01 corrects 'a fresh install')."
+  },
+  {
+   "test": "apps/ui/test/real-daemon.test.ts 'w8-own-devices, wave 8: the refused start' sentence",
+   "why": "Bob's install has no record: the refused /health and setup routes carry the two sentences (W8f-left-68)."
+  },
+  {
+   "test": "packages/runtime/test/refused-daemon.test.ts 'answers /health with the sentence and every other route ...'",
+   "why": "Same as above: the composed refusal carries IDENTITY_FOREIGN_OWN_DATA_HINT; IDENTITY_FOREIGN_SENTENCE itself is unchanged and still asserted."
+  },
+  {
+   "test": "packages/runtime/test/interrupted-end-time.test.ts (W8e-left-34)",
+   "why": "One assertion added (not changed): the raw session.ended row's created_at is the last-worked time (W8f-left-12)."
+  }
+ ],
+ "screenshots": {
+  "before": [],
+  "after": []
+ },
+ "new_problems": [
+  "packages/commands/src/commands/project-join.ts:105 still refuses with lower-case 'no project named \"X\"' / 'several projects match \"X\"' (W8f-left-13's sibling in a file W8g-14 does not give this area); route it to the area owning project-join.",
+  "commands/shared.ts' other refusals 'several projects match \"X\"' and 'no active project; say which project' are lower-case internal lines too (not unknown-project refusals, so not changed under W8g-14).",
+  "A critic review whose own model call is held past its derived token's time (light review targetMs, deep review 10 min) ends 'timeout: capability token expired' and the task is sent back with an escalate verdict and a retry; seen when the W8f-left-7 test first advanced the clock 40 minutes inside the critic call. Expected by design for a hung call, but a long tier-0 check stage before the model call is what lets the claim lapse; worth a live look in F."
+ ],
+ "notes_for_other_areas": [
+  "Base: this branch is built on fix/w8g-github-work at bf2e2b8 (fast-forward, per the sub-run's 'sequential, each from the branch of the one before'), then 15 commits; the next W8g area (w8f-feed-tail) should start from fix/w8g-own-devices at c4c8f9e.",
+  "New runtime APIs: SessionRunner.keepClaim (private) and renewLiveClaims(); compose's start-gate lapseClaims dep calls runner.renewLiveClaims() first. renewClaim (packages/state task.ts) renews 'claimed', 'in_progress' and 'in_review' claims (holder and device checked as before).",
+  "New in session/recovery.ts: OTHER_COMPUTER_GONE_MS (30 min), ElsewhereSeen, elsewhereOf(store,row,here), lastSeenWords, goneComputerSentence, goneComputerWhat; runsElsewhereSentence(row, seen?) takes the seen result. run-indicator.ts: RunHere type, RunIndicatorDeps.here, sessionRunText(store,row,criticAgentId,here?). session-list.ts: ProjectSessionsOptions.here and sessionRowView ctx.here; workingWords(store,row,tasks,here). api-types RunningView.elsewhere (optional boolean, appended). w8f-words-fake owns session-list.ts afterwards: keep the gone branch (rule W8g-7).",
+  "New sentences (exact): 'Your other computer was last seen at 09:05: its session ends when Forerunner starts there again, or goes on if it wakes.' (Stop/Stop after this task for a gone computer; 'has not been seen' form when no time); row/bar 'Club site · on your other computer, last seen at 09:05'; Stop all with another device's entry listed 'Stops every session running on this computer now. No session starts here until you allow it again.' (old Stop all text unchanged otherwise); IDENTITY_FOREIGN_OWN_DATA_SENTENCE = D-W8-1's sentence + ' If this is your own data from an earlier Forerunner, set FORERUNNER_HUMAN to the email or id it has for you, then start Forerunner again.'; commands: NO_SUCH_PROJECT's sentence (old 'the active project no longer exists') and 'This computer has no project named \"X\".' (old 'no project named \"X\"'); Devices twin line 'This Forerunner, added <date>, HH:MM:SS' / 'Another Forerunner, added ...'; Updates 'Forerunner is not answering.' (or the daemon's sentence) beside the model-watch buttons.",
+  "identity.ts: firstDesktopOf counts a revoked first row by key; compose writes install-human.json when firstDesktopOf reads 'this' (no record) and again re-reads firstDesktopOf after registerDesktopDevice (W8f-left-10). Decision (k)'s config/email branch untouched. A change that registers the desktop row later breaks this evidence.",
+  "server.ts: knownProject middleware on /projects/:id/* and /cloudflare/projects/:projectId/* registered before the sub-apps (rule W8g-13); a new project route needs nothing more. packages/commands exports NO_SUCH_PROJECT_WORDS (keep equal to api-types NO_SUCH_PROJECT; unknown-project-words.test.ts).",
+  "packages/state: AppendEventOptions.createdAt (only recovery's interrupted end uses it); no migration added: 0012 is still free for SK's skills-agents; ADR 0124 untouched, no new ADR (0125 still free); ADR 0123 got a dated amendment of 2026-12-01.",
+  "jobs/calibration.ts: CalibrationJobDeps.deviceId (compose passes claimHolder.deviceId); w8g-start-tail's L4-creds-12 log line belongs in its held-call branch, not the session insert.",
+  "services/state-api: LATE_ROW_LOOKBACK_MS and ChangePollerOptions.lookbackMs; the event table is watched by updated_at now.",
+  "UI: bootstrapStore returns after a refused /health; useSetupGate waits for a non-refused /health (SetupPage.tsx, smallest change); sse.ts poller reads /me and /agents each tick (polling only); DevicesSection apartWords; SessionsTab sessionRowLine shows durationMs for a working row that has one. Fake daemon: state.goneElsewhere, unknown-project command refusals, RunningView.elsewhere for runsElsewhere rows.",
+  "Suggested CHANGELOG lines: 'A task the critic reviews keeps its claim however long the review takes: opening Start meanwhile never pays for the same task twice.' 'A session on your other computer that has not been seen for 30 minutes says when it was last seen; Stop no longer says it keeps running.' 'Your own computer changes your name after you revoked its first row in Settings > Devices.' 'Forerunner data of your own from before the install record says what to set to open it.' 'Your other computer no longer ends this computer's monthly check.' 'Every screen for a project this computer does not have says so in words.' 'Two devices with one name say which is which.' 'A polling window follows a name or zone saved elsewhere.'",
+  "final_check_additions (real model / real devices): W8f-left-7 a review longer than 30 minutes (a slow tier-0 check) while the Start dialog is opened; W8f-left-8 two real desktops on one Postgres, one powered off for 31 minutes; W8f-left-68 an own older Postgres store without any settings naming the person."
+ ]
+}
