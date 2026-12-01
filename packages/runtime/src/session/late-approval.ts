@@ -172,14 +172,22 @@ function auditLate(
   });
 }
 
-/** The warning the human gets when the follow-up of their answer could not be started. */
+/**
+ * The warning the human gets when the follow-up of their answer could not be started.
+ * w8f-start-money (W8e-left-14; design section 5, names not ids): it names the task (or the
+ * the answer alone), never the request's id or the tool's name (the audit row keeps both).
+ */
 async function warnStartFailed(deps: LateApprovalDeps, row: HumanRequestRow, error: string) {
+  const task = row.task_id
+    ? await deps.store.task.get(row.task_id).catch(() => undefined)
+    : undefined;
+  const on = task ? ` on "${task.title}"` : "";
   await deps.store.message.send({
     from_agent_id: deps.agentId,
     to_human_id: deps.humanId,
     project_id: row.project_id,
     type: "warning",
-    body: `The follow-up of your answer (request ${row.id}, ${cardOf(row).tool ?? "a tool call"}) could not be started: ${error}. Start the agent by hand; the task is ready and your answer stands.`,
+    body: `The follow-up of your answer${on} could not be started: ${error.replace(/\.+$/, "")}. Start the agent by hand; the task is ready and your answer stands.`,
     requires_ack: false,
     author_agent: deps.agentId,
   });

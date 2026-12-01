@@ -2221,10 +2221,22 @@ function dependenciesSentence(title: string, titles: readonly string[]): string 
 }
 
 /**
+ * w8f-start-money (W8e-left-13; W8b-left-28's answer): with "Start a session by itself" on, the
+ * runtime's preview of a ready task is the hands-off line ("A session started for it (this
+ * project starts by itself when work is ready)."). A dependency change that does not make the
+ * task newly runnable starts nothing (the setting starts a session only for work the person makes
+ * ready, `prepareWork`), so its line promises no start and names what does start one.
+ */
+const HANDS_OFF_PREVIEW = /starts by itself/;
+const HANDS_OFF_WHEN = "at your next Start or in a session that new work you make ready starts";
+
+/**
  * When a task that still waits runs (l4-chat-depth, L4-chat-207; ADR 0118 point 3: a chat change
  * says what happens next): after the tasks it waits for that are not done, then when, read from
  * the prepared line (read-only). "It runs after it is done, at your next Start." when every task
  * named in the sentence before is undone; else the undone ones by name, at most 100 characters.
+ * With "Start a session by itself" on: "..., at your next Start or in a session that new work you
+ * make ready starts." (W8e-left-13).
  */
 function afterDependenciesLine(
   preview: string | null,
@@ -2241,7 +2253,9 @@ function afterDependenciesLine(
           ? "in your session when it goes on, if it fits, else your next Start"
           : /quiet hours/.test(preview)
             ? "once your quiet hours are over"
-            : "at your next Start";
+            : HANDS_OFF_PREVIEW.test(preview)
+              ? HANDS_OFF_WHEN
+              : "at your next Start";
   const all = undone.length === named.length;
   const one = undone.length === 1;
   const who = all ? (one ? "it is" : "they are") : `${namesList(undone)} ${one ? "is" : "are"}`;
@@ -2275,9 +2289,12 @@ async function dependenciesNextLine(
           })
           .catch(() => null)
       : null;
-    return preview
-      ? { ...outcome, sentence: `${outcome.sentence} ${afterMove(preview)}` }
-      : outcome;
+    if (!preview) return outcome;
+    // W8e-left-13: it could run before, so nothing is prepared and the setting starts nothing.
+    const line = HANDS_OFF_PREVIEW.test(preview)
+      ? `It runs ${HANDS_OFF_WHEN}.`
+      : afterMove(preview);
+    return { ...outcome, sentence: `${outcome.sentence} ${line}` };
   }
   const preview = ctx.ports.previewWork
     ? await ctx.ports

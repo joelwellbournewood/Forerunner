@@ -233,23 +233,32 @@ export interface RemoteCommandDeps {
    */
   start: (req: StartRequest & { budgetUsdMicro?: number }) => Promise<RemoteStartEntry>;
   /**
-   * l4-starts-carried (L4d-left-2; fixup): why a plain `start` of this project is refused before
-   * anything moves (the Claude credential its work needs was refused: the Start dialog's
-   * sentence), or null. Asked before the start lifts Stop all, so a refused start lifts nothing.
+   * The one start check for a plain `start` of this project (`startGate.check`, as `POST
+   * /sessions` asks it), asked once (w8f-start-money, W8e-left-23: before, `keepStart` ran the
+   * whole check a second time):
+   * - `refused`: why it is refused before anything moves (l4-starts-carried L4d-left-2, w8-start-
+   *   money L4i-left-1: a refused Claude credential, a budget above what is left of the month's
+   *   cap, nothing to run, the project's session already waiting to go on), in the Start dialog's
+   *   sentence. Asked before the start lifts Stop all, so a refused start lifts nothing.
+   * - `keep`: "Start at 15:40": when the Claude credential the work needs rests and nothing is
+   *   kept for the project, the start is kept for the reset as the Start dialog's is; its
+   *   sentence, or null (the start goes ahead now). Asked after Stop all is lifted.
+   * - `monthPause` (W8e-left-8): a start that names no budget whose project's session budget is
+   *   above what is left of the month's cap is not refused; the row says the cap pauses its work.
    */
-  startRefused?: (
+  checkStart?: (
     projectId: string,
     opts?: { budgetUsdMicro?: number | undefined },
-  ) => Promise<string | null>;
-  /**
-   * w8-start-money (L4i-left-1): "Start at 15:40": when the Claude credential the work needs
-   * rests and nothing is kept for the project, the phone's start is kept for the reset as the
-   * Start dialog's is; its sentence, or null (the start goes ahead now).
-   */
-  keepStart?: (
-    projectId: string,
-    opts?: { budgetUsdMicro?: number | undefined },
-  ) => Promise<string | null>;
+  ) => Promise<
+    | { refused: string }
+    | {
+        refused: null;
+        keep: () => Promise<string | null>;
+        monthPause: string | null;
+        /** fixup-w8f-start-money: what the row says instead when the start is kept. */
+        monthKept?: string | null;
+      }
+  >;
   /** The command registry in the loop: plans, pauses and the answers to pending cards. */
   commands: Pick<CommandLoop, "compose" | "confirm" | "cancel" | "pending" | "activeProject">;
   /** One conversation turn for `kind: "chat"`; null when no model credential is configured. */
@@ -810,14 +819,25 @@ export class RemoteCommandWatcher {
     // run, the project's session already waiting to go on) fails the row with the sentence the
     // Start dialog says, and lifts nothing.
     const budget = params.budgetUsdMicro ? { budgetUsdMicro: params.budgetUsdMicro } : {};
-    const refused = params.projectId
-      ? await this.deps.startRefused?.(params.projectId, budget)
-      : null;
-    if (refused) throw new ForerunnerError("validation", refused);
+    const gate = params.projectId ? await this.deps.checkStart?.(params.projectId, budget) : null;
+    if (gate && gate.refused !== null) throw new ForerunnerError("validation", gate.refused);
     // A start after a kill lifts the freeze: the human asked for work explicitly.
     this.deps.kill.resume();
-    const kept = params.projectId ? await this.deps.keepStart?.(params.projectId, budget) : null;
-    if (kept) return { ok: true, result: { kind: "start", result: "kept", sentence: kept } };
+    // w8f-start-money (W8e-left-8): a start that names no budget is not refused above what is
+    // left of the month's cap; its row says the cap pauses the work there.
+    const pause: JsonObject = gate?.monthPause ? { monthPause: gate.monthPause } : {};
+    const kept = gate ? await gate.keep() : null;
+    // fixup-w8f-start-money: a kept start is measured at its time, not paused at the cap.
+    if (kept)
+      return {
+        ok: true,
+        result: {
+          kind: "start",
+          result: "kept",
+          sentence: kept,
+          ...(gate?.monthKept ? { monthPause: gate.monthKept } : {}),
+        },
+      };
     const entry = await this.deps.start({
       agentId: this.deps.agentId,
       projectId: params.projectId,
@@ -829,7 +849,10 @@ export class RemoteCommandWatcher {
     // The start's identity travels in the result: the undo of the registry's remote
     // `session.start` row (`after.remote_command_id`) reads it here, so it stops the session
     // this start began and never a later start of the agent (ADR 0049).
-    return { ok: true, result: { kind: "start", result: entry.result, startId: entry.id } };
+    return {
+      ok: true,
+      result: { kind: "start", result: entry.result, startId: entry.id, ...pause },
+    };
   }
 
   // -------------------------------------------------------------------------------------

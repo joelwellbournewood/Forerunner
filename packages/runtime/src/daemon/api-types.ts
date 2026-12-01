@@ -1534,6 +1534,14 @@ export const StartSessionView = z.object({
   ahead: z.number().int().nonnegative().optional(),
   /** A kept start (S-10): when it starts, in one sentence. Absent otherwise. */
   sentence: z.string().optional(),
+  /**
+   * w8f-start-money (W8e-left-8, ADR 0118 amended 2026-11-30): a start that names no budget runs
+   * with the project's session budget; when that is above what is left of the month's cap, the
+   * cap pauses its work there, said in one sentence ("This month's cap has CHF 1.60 left: the
+   * work pauses there until you raise the cap or the month ends."). Absent otherwise (a start
+   * that names a budget above what is left is refused instead).
+   */
+  monthPause: z.string().optional(),
 });
 export type StartSessionView = z.infer<typeof StartSessionView>;
 
@@ -1857,6 +1865,23 @@ export const KillBody = z.object({
   ]),
   reason: z.string().optional(),
 });
+
+/**
+ * fixup-w8f-start-money (W8e-left-8, ADR 0118 amended 2026-11-30): `GET /kill`, what the stopped
+ * bar says before Continue where it stopped. `stoppedProjects`: the projects whose sessions Stop
+ * all ended (what `POST /kill/resume` names and Continue starts again; empty while sessions are
+ * allowed). `monthPause`: Continue's starts name no budget, so they are not refused above what is
+ * left of the month's cap; when one of them would start now on a project whose session budget is
+ * above what is left, the one sentence that says the cap pauses its work there ("This month's cap
+ * has CHF 1.60 left: the work pauses there until you raise the cap or the month ends."); null
+ * otherwise.
+ */
+export const KillStateView = z.object({
+  killActive: z.boolean(),
+  stoppedProjects: z.array(z.string()),
+  monthPause: z.string().nullable(),
+});
+export type KillStateView = z.infer<typeof KillStateView>;
 
 export const CreateProjectBody = z.object({
   name: z.string().min(1),
@@ -2222,13 +2247,23 @@ export const StartCheckView = z.object({
        * fixup-l4-starts-carried: a task of the project's own work holds it (its card asks, a
        * limit only Settings changes, or a pause): the work exists, so the dialog says no "Give
        * your agent work first" beside the sentence. Absent for any other blocker.
+       * w8f-start-money (W8e-left-94): `others`, every task that could run is held by another
+       * Forerunner's work (its fresh line, or its pull request that waits for Merge).
        */
-      holds: z.enum(["answer", "limit", "paused"]).optional(),
+      holds: z.enum(["answer", "limit", "paused", "others"]).optional(),
     })
     .nullable()
     .default(null),
   /** What is left of the person's monthly cap this month; a larger session budget is refused. */
   monthLeft: Money.nullable().default(null),
+  /**
+   * w8f-start-money (W8e-left-8, ADR 0118 amended 2026-11-30): asked without a budget, a start
+   * runs with the project's session budget and is not refused above the month's cap; when that
+   * budget is above what is left, this sentence says the cap pauses the work there ("This
+   * month's cap has CHF 1.60 left: the work pauses there until you raise the cap or the month
+   * ends."). Null when asked with a budget (a larger one is refused), or from an older daemon.
+   */
+  monthPause: z.string().nullable().default(null),
   /**
    * The agent is in a session now: a Start waits for it ("Starts after the current session"),
    * and what that session finishes makes more tasks ready, so it is never "nothing can run".
@@ -3924,6 +3959,8 @@ export const DAEMON_ROUTES = {
   pauseSession:
     "POST /sessions/:id/pause (SessionView; Stop after this task: the task in flight finishes, no new one starts, the session ends 'Stopped after the task'; statusText 'Stopping after this task' meanwhile; a session nothing runs is ended at once, design §3.7)",
   kill: "POST /kill",
+  killState:
+    "GET /kill (KillStateView: whether sessions are stopped, the projects whose sessions Stop all ended (what Continue where it stopped starts again), and, when Continue would start a session there whose project's session budget is above what is left of the month's cap, the one sentence that says the cap pauses its work there; fixup-w8f-start-money, ADR 0118 amended 2026-11-30)",
   resume: "POST /kill/resume",
   shutdown:
     "POST /shutdown (202 { stopping, stoppedRuns, killedProcesses, revokedTokens, durationMs, scope }; stops every run, then the daemon exits 0; 409 when it cannot end its process; the desktop shell's Quit, ADR 0094)",

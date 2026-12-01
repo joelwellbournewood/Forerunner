@@ -339,6 +339,7 @@ import {
   startCheck,
   waitingWorkUsdMicro,
 } from "../session/start-check.ts";
+import { dropStartMissed, noteStartMissed } from "../session/start-missed.ts";
 import { taskReasonForStop } from "../session/stop-words.ts";
 import { type TaskCheckDeps, callsOf as taskChangeCalls } from "../session/task-check.ts";
 import { fileTaskProposal, syncTaskProposals } from "../session/task-proposal.ts";
@@ -453,6 +454,7 @@ import type { RunningView, SpeakStartedView, StartCheckView } from "./api-types.
 import { conversationSessionId } from "./conversation-session.ts";
 import { createProjectRecord, scaffoldProjectDocs } from "./create-project.ts";
 import { GitHubFeed } from "./github-feed.ts";
+import { heldByOthersWhy } from "./held-by-others.ts";
 import { PLACEHOLDER_HUMAN_NAME } from "./human-name.ts";
 import {
   bindInstallHuman,
@@ -481,7 +483,7 @@ import {
 import { type ComposedSandbox, composeSandbox } from "./sandbox-wiring.ts";
 import { ShellPresence } from "./shells.ts";
 import { busyHere, startBlocked as startBlockedReason } from "./start-blocked.ts";
-import { createStartGate, type StartGate } from "./start-gate.ts";
+import { createStartGate, type GatePassed, type StartGate } from "./start-gate.ts";
 import { credentialWaitRow, monthStopOf } from "./task-display.ts";
 import { fileTools } from "./tools.ts";
 import { requestContexts, requestViews } from "./views.ts";
@@ -4209,6 +4211,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         reviewCallUsdMicro: (task, specialist) => critic.reviewCallUsdMicro(task, specialist),
         // W8c-left-1: the brief's GitHub sections, as the runner prices them.
         githubTokens: (id) => githubTokensNow(id),
+        // w8f-start-money (W8e-left-94): the ready tasks another Forerunner's work holds, from
+        // the status board's last read (no GitHub call), as Next and the runner read them.
+        heldByOthers: (id, tasks) =>
+          heldByOthersWhy(tasks, statusBoard.read(id).lastRead?.announced ?? [], clock.now()),
       },
       project.id,
       cap,
@@ -4288,6 +4294,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
           details: { cause: "start_money_refused", projectId: req.projectId ?? null },
         });
     }
+    // w8f-start-money (W8e-left-9): a start of the project that passed: the words of a kept start
+    // the month's cap refused are no longer true.
+    if (req.projectId) await dropStartMissed(store, req.projectId).catch(() => undefined);
     // S-10: a kept continuation or person start that starts now leaves the wait, so it is made
     // once; a start that then fails puts it back (the wake's `keep`).
     if (req.projectId && req.trigger === "budget_reset" && req.by)
@@ -5185,6 +5194,53 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // w8-shared-repo (W8b-left-25): where each project's status is, for the dialog's line.
     statusPlace: (project) => statusBoard.place(project),
   };
+  /**
+   * w8f-start-money (W8e-left-9): a kept start (or the person's session waiting to go on) the
+   * month's cap refuses when its time comes starts nothing: it is dropped, one log line is written
+   * (`moneyRefusal`), and the project's line and Next say it did not start and why until its next
+   * session starts (`noteStartMissed`). Before, it was dropped with the log line only, and the
+   * project's line went back to "Ready: 1 task waits for your Start" with no word of why.
+   * fixup-w8f-start-money: only the fact is recorded (when, whose, the budget); the words are
+   * computed when shown from what is left then (`startMissedNow`, server.ts). The resume after a
+   * credential came back (`onGrant`, caller "credential back") goes through here too.
+   */
+  const missKeptStart = async (
+    projectId: string,
+    agentId: string,
+    kept: { by?: string | undefined; budgetUsdMicro?: number | undefined },
+    caller?: string,
+  ): Promise<boolean> => {
+    const gate = startGateNow();
+    const why = await gate.moneyRefusal(
+      {
+        agentId,
+        projectId,
+        ...(kept.budgetUsdMicro ? { budgetUsdMicro: kept.budgetUsdMicro } : {}),
+      },
+      caller ?? (kept.by === "continuation" ? "continuation" : "kept start"),
+    );
+    if (!why) return false;
+    await dropKeptStart(store, projectId).catch(() => undefined);
+    const project = await store.project.get(projectId).catch(() => undefined);
+    const left = await gate.monthLeftUsdMicro().catch(() => null);
+    const budget = project
+      ? (kept.budgetUsdMicro ??
+        sessionCapFromSettings(project.settings, clock.now(), DEFAULT_SESSION_CAP_USD_MICRO)
+          .usdMicro)
+      : 0;
+    // Only the month's cap's refusal is said this way (a removed project says nothing).
+    if (project && left !== null && budget > left && !removedProjectRefusal(project)) {
+      await noteStartMissed(store, projectId, {
+        at: clock.nowIso(),
+        continuation: kept.by === "continuation",
+        budgetUsdMicro: budget,
+      }).catch((e: unknown) =>
+        logger.warn("the start that did not run was not recorded", { error: errorMessage(e) }),
+      );
+    }
+    events.emit("project", { id: projectId });
+    return true;
+  };
   const credentialWaits: RuntimeApp["billing"]["waits"] = {
     wake: async () => {
       await quietHours.refresh();
@@ -5285,20 +5341,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         // w8-start-money (L4i-left-1): a kept start firing nobody pressed now: a removed project
         // or a budget above what is left of the month's cap starts nothing (one log line); the
         // kept start is left out and the work waits for the person's next Start.
-        if (
-          await startGateNow().moneyRefusal(
-            {
-              agentId: entry.agentId,
-              projectId,
-              ...(kept.budgetUsdMicro ? { budgetUsdMicro: kept.budgetUsdMicro } : {}),
-            },
-            kept.by === "continuation" ? "continuation" : "kept start",
-          )
-        ) {
-          await dropKeptStart(store, projectId).catch(() => undefined);
-          events.emit("project", { id: projectId });
-          continue;
-        }
+        // W8e-left-9: the project's line and Next say it did not start and why.
+        if (await missKeptStart(projectId, entry.agentId, kept)) continue;
         const start = await scheduler.requestStart({
           agentId: entry.agentId,
           projectId,
@@ -6030,20 +6074,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
             // fixup-w8-start-money: a refused one is left out, as a kept start firing at its
             // reset is (the card's line then says the waiting work runs at the next Start, which
             // holds: nothing goes on by itself at the reset either).
-            if (
-              await startGateNow().moneyRefusal(
-                {
-                  agentId: kept.entry.agentId,
-                  projectId,
-                  ...(kept.kept.budgetUsdMicro ? { budgetUsdMicro: kept.kept.budgetUsdMicro } : {}),
-                },
-                "credential back",
-              )
-            ) {
-              await dropKeptStart(store, projectId).catch(() => undefined);
-              events.emit("project", { id: projectId });
+            // fixup-w8f-start-money (rule 8 sibling of W8e-left-9): its project's line and Next
+            // say it did not start and why, as the wake's own refusal does.
+            if (await missKeptStart(projectId, kept.entry.agentId, kept.kept, "credential back"))
               continue;
-            }
             const start = await scheduler.requestStart({
               agentId: kept.entry.agentId,
               projectId,
@@ -6622,22 +6656,33 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // start lifts nothing (before, Stop all was lifted and then nothing started).
       // w8-start-money (L4i-left-1): the one start check, as POST /sessions asks it (the month's
       // cap, nothing to run, one wait per project, the refused credential), with its sentence.
-      startRefused: (projectId, o) =>
-        startGateNow().refusalOf(
-          {
-            agentId: agent.id,
-            projectId,
-            ...(o?.budgetUsdMicro ? { budgetUsdMicro: o.budgetUsdMicro } : {}),
-          },
-          { evenStopped: true },
-        ),
-      keepStart: async (projectId, o) => {
-        const passed = await startGateNow().check({
-          agentId: agent.id,
-          projectId,
-          ...(o?.budgetUsdMicro ? { budgetUsdMicro: o.budgetUsdMicro } : {}),
-        });
-        return startGateNow().keep(passed);
+      // w8f-start-money (W8e-left-23): one check's answer, reused by the keep after Stop all is
+      // lifted; W8e-left-8: with the month's cap pause sentence for a start that names no budget.
+      checkStart: async (projectId, o) => {
+        let passed: GatePassed;
+        try {
+          passed = await startGateNow().check(
+            {
+              agentId: agent.id,
+              projectId,
+              ...(o?.budgetUsdMicro ? { budgetUsdMicro: o.budgetUsdMicro } : {}),
+            },
+            { evenStopped: true },
+          );
+        } catch (e) {
+          if (
+            e instanceof ForerunnerError &&
+            (e.code === "validation" || e.code === "claim_conflict")
+          )
+            return { refused: e.message };
+          throw e;
+        }
+        return {
+          refused: null,
+          monthPause: passed.monthPause,
+          monthKept: passed.monthKept ?? null,
+          keep: () => startGateNow().keep(passed),
+        };
       },
       commands,
       // U-047: the phone's chat runs commands without a model too, as the desktop's does.

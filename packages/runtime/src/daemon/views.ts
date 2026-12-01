@@ -516,7 +516,13 @@ export async function projectSummary(
   store: StateStore,
   projectId: string,
   chfPerUsd: number,
-  facts?: Pick<ProjectCardFacts, "sandboxReady" | "heldByOthers" | "heldWhy">,
+  facts?: Pick<ProjectCardFacts, "sandboxReady" | "heldByOthers" | "heldWhy"> & {
+    /**
+     * w8f-start-money (W8e-left-9), fixup: a kept start the month's cap refused at its time, in
+     * words computed when shown (server.ts `missedWordsOf`); said first in Next.
+     */
+    startMissedNext?: string | null;
+  },
 ): Promise<ProjectSummary> {
   const p = await store.project.mustGet(projectId);
   const s = p.summary_cache as {
@@ -634,7 +640,8 @@ export async function projectSummary(
         }
       : null,
     nextSteps: joinedTo ? [] : next,
-    next: nextLines,
+    // w8f-start-money (W8e-left-9): a kept start the month's cap refused at its time, first.
+    next: facts?.startMissedNext ? [facts.startMissedNext, ...nextLines] : nextLines,
     openQuestions: s.open_questions ?? 0,
     spend: money(spend.usd_micro, chfPerUsd),
     spoken,

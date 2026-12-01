@@ -11118,3 +11118,66 @@ and composes again.
   with it off, it carries only what the status comment keeps (each left item cut at 80
   characters, done at 140). Removing `{ wip: true }` makes the "on" case fail. The corrected
   acceptance line: "with the setting off his brief carries only what her status comment keeps".
+
+## The month's cap, the other Forerunner's work and a missed kept start in the one start check (w8f-start-money, 2026-11-30)
+
+- W8e-left-8 (ADR 0118 amended 2026-11-30): `StartGate.monthPause(req)` gives, for a start that
+  names no budget whose project's session budget is above what is left of the month's cap, "This
+  month's cap has CHF 1.60 left: the work pauses there until you raise the cap or the month
+  ends." `refusals()` returns it as `GatePassed.monthPause`. `GET /projects/:id/start-check`
+  without a budget, `POST /sessions`' answer and the phone's plain `start` row carry it as
+  `monthPause`; a start that names a budget is refused at step 6 instead, as before.
+- W8e-left-23: `RemoteCommandWatcher` takes one `checkStart(projectId, { budgetUsdMicro })`
+  (compose.ts) that answers `{ refused }` or `{ refused: null, keep, monthPause }`; `runStart`
+  asks it once, lifts Stop all, then calls `keep()` on the same answer (before, `startRefused`
+  and `keepStart` ran the whole check twice).
+- W8e-left-94: `startCheck` (session/start-check.ts) takes a `heldByOthers(projectId, tasks)`
+  port, wired in compose.ts to `heldByOthersWhy` over the status board's last read (no GitHub
+  call). A held ready task is not in `ready`, `runnable` or `later` and is not priced; the check
+  lists it in `heldByOthers`. When nothing else runs, `firstBlocker` (start-blocked.ts) names it
+  as the Overview's Next does (`heldByOthersSentence`, daemon/start-words.ts): '"Write the about
+  page in about.md" waits while ada's Forerunner works on it.', with no button and `holds:
+  "others"`; `POST /sessions` refuses with that sentence (rule 7).
+- W8e-left-9: the credential wake's money refusal for a kept start or continuation
+  (`missKeptStart`, compose.ts) drops it with its one log line and records on the project's
+  `summary_cache` (`start_missed`, session/start-missed.ts) the fact behind the line "Not
+  started at 10:02: this month's cap has CHF 2.40 left" (`StartsWait` kind `missed`,
+  project-status.ts) and the first Next line "Your Start at 10:02 did not run: this month's cap
+  has CHF 2.40 left, below its CHF 4.00 budget." (views.ts; the words are computed when read,
+  see the fixup section below). The next start of the project clears it (`dropStartMissed` in
+  compose's start path). It survives a restart. In tests, `SimulatedClock.set` is async: await it,
+  or the scheduler's ticks never reach the reset.
+- W8e-left-12: the Settings row "When work is ready" reads `startByItselfDescription(name)`
+  (packages/commands settings.ts): "... tasks already ready wait for your Start, and nothing
+  starts in your quiet hours or while sessions are stopped".
+- W8e-left-14: the warnings of a plan's or an answer's failed start name the project or the task
+  ("The plan you approved for Report could not be started: ..."; "The follow-up of your answer on
+  "Delete the repository" could not be started: ..."), never the request id or the tool's name;
+  the audit rows keep both.
+
+## The stopped bar's month's cap and a missed kept start computed when shown (fixup-w8f-start-money, 2026-11-30)
+
+- `GET /kill` (`KillStateView`, server.ts): `killActive`, `stoppedProjects` (what `POST
+  /kill/resume` names; `stoppedProjectsNow()` serves both) and `monthPause`. The stopped bar's
+  Continue where it stopped starts its sessions with no budget (a start of the second kind in ADR
+  0118's amendment of 2026-11-30), so the route says before the press, for the first stopped
+  project Continue would start now (work to run, no blocker but Stop all: `startGate.blocked`
+  with `evenStopped`), `startGate.monthPause`'s sentence. A project kept for a credential's reset
+  is left out: its kept start is measured when its time comes (`missKeptStart`), not paused.
+- A missed kept start (W8e-left-9) is stored as a fact only: `start_missed` on `summary_cache`
+  holds `{ at, continuation, budgetUsdMicro }` (session/start-missed.ts). The words are computed
+  when read (`startMissedNow`, words in `startMissedWords`, daemon/start-words.ts) by
+  `missedWordsOf` in server.ts, for `GET /projects/:id`'s status line (`StartsWait` kind
+  `missed`) and `GET /projects/:id/summary`'s first Next line (`projectSummary`'s
+  `startMissedNext` fact): while what is left of the month's cap now is below the budget, "Not
+  started at 10:02: this month's cap has CHF 2.40 left" and "Your Start at 10:02 did not run:
+  this month's cap has CHF 2.40 left, below its CHF 4.00 budget." with the figure left now; once
+  it fits (the cap raised, the month turned), no line, and Next says "Your Start at 10:02 did not
+  run: the month's cap had too little left then." The resume after a credential came back
+  (`onGrant`, caller "credential back") records it through `missKeptStart` too. Before, the words
+  were stored at the reset and kept their figure after the cap was raised or the month turned.
+- A start that names no budget and is kept for a credential's reset (`POST /sessions`, the phone's
+  plain `start` row) is measured at its time (`missKeptStart`), so it never pauses at the cap: its
+  answer's `monthPause` is `GatePassed.monthKept`, "It starts then only if this month's cap has its
+  CHF 5.00 budget left (CHF 2.40 now)." (`monthKeptSentence`), not the pause sentence.
+  `RemoteCommandWatcher`'s `checkStart` answer carries it as `monthKept`.

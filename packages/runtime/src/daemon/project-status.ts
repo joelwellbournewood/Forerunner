@@ -164,6 +164,8 @@ export interface ProjectStatusInput {
 export type StartsWait =
   | { kind: "continuation"; head: string; save?: { label: string; to: string } | null }
   | { kind: "kept_start"; head: string }
+  /** w8f-start-money (W8e-left-9): a kept start the month's cap refused at its time. */
+  | { kind: "missed"; head: string }
   | { kind: "held" }
   /**
    * l4-cred-screens (L4a-left-4): `goesOn`, the person's own session that waited for its
@@ -458,6 +460,7 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
     };
   if (sw?.kind === "held")
     return { kind: "paused", text: "Starts after your quiet hours", action: null };
+  if (sw?.kind === "missed") return { kind: "paused", text: fitStatus(sw.head), action: null };
 
   // 3. Stuck: a task that failed or was cancelled holds others back; or Docker is not ready.
   const stuck = input.tasks.filter((t) => keyOf(t) === "stuck");

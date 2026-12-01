@@ -337,6 +337,15 @@ export function speedQualityEffect(value: JsonValue): string {
 export const START_BY_ITSELF_SETTING = "start_by_itself";
 
 /**
+ * w8f-start-money (W8e-left-12; W8b-left-28's answer: turning it on starts no session for the
+ * tasks ready already): the Settings row's "When work is ready" description, one place for the
+ * daemon's `GET /settings` and the UI's fake daemon (exact text).
+ */
+export function startByItselfDescription(projectName: string): string {
+  return `Wait for my Start (the default), or Start a session by itself when work you make ready on ${projectName} can run; tasks already ready wait for your Start, and nothing starts in your quiet hours or while sessions are stopped`;
+}
+
+/**
  * What "When work is ready" changes (S-5), for the yes and the change log: on, "Sessions of
  * Quote page will start by themselves when work you made ready can run, up to CHF 5.00 each.
  * Never in your quiet hours or while sessions are stopped."; off, they wait for your Start.

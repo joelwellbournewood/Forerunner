@@ -1056,6 +1056,29 @@ describe("Tasks tab (design §3.5)", () => {
     );
   });
 
+  // w8f-start-money (W8e-left-13): with "Start a session by itself" on, a task that still waits
+  // is promised no session of its own; the line names what does start one (new work made ready).
+  it("Change what it waits for with 'Start a session by itself' on: the line names the next Start or a session new work starts", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    harness.daemon.state.settingValues["start_by_itself:proj_atlas"] = true;
+    renderApp("/projects/proj_atlas/tasks", harness);
+    await user.click(within(await rowOf("task_3")).getByTestId("task-title"));
+    await user.click(
+      await within(await screen.findByTestId("task-drawer")).findByTestId(
+        "drawer-action-dependencies",
+      ),
+    );
+    const dialog = await screen.findByTestId("dependencies-dialog");
+    await user.click(within(dialog).getByLabelText(/Add the search box to the header/));
+    await user.click(within(dialog).getByTestId("save-dependencies"));
+    await waitFor(() =>
+      expect(screen.getByTestId("task-moved-sentence")).toHaveTextContent(
+        '"Decide the versioning scheme" now waits for "Add the search box to the header". It runs after it is done, at your next Start or in a session that new work you make ready starts.',
+      ),
+    );
+  });
+
   it("a done task offers no dependency change; the daemon's refusal of a cycle stays in the dialog", async () => {
     const user = userEvent.setup();
     const harness = createHarness();

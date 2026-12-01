@@ -1,4 +1,5 @@
 import type { StateStore, TaskRow, WaitsOn } from "@forerunner/state";
+import type { HeldStartTask } from "../daemon/start-words.ts";
 import {
   type EstimatePort,
   estimateLeftUsdMicro,
@@ -123,6 +124,20 @@ export interface StartCheck {
    * Empty without a critic that prices its call, or for tasks without a budget of their own.
    */
   reviewMayWait: { taskId: string; title: string; budgetUsdMicro: number }[];
+  /**
+   * w8f-start-money (W8e-left-94): the ready tasks whose dependencies are done that another
+   * Forerunner's work holds (its fresh Working on now or Paused line, or its pull request that
+   * waits for Merge: `heldByOthersWhy`, read from the status board's last read, no GitHub call).
+   * A session skips them before their claim (session/runner.ts), so they are not in `ready`,
+   * `runnable` or `later` and not priced; when nothing else runs, the blocker names them. In
+   * run order. Empty without the port.
+   */
+  heldByOthers: StartCheckHeld[];
+}
+
+/** W8e-left-94: a ready task another Forerunner's work holds, and why (the runner's rule). */
+export interface StartCheckHeld extends HeldStartTask {
+  taskId: string;
 }
 
 /**
@@ -250,6 +265,14 @@ export async function startCheck(
      * into each task's figure as the runner prices it. Absent: 0.
      */
     githubTokens?: (projectId: string) => number;
+    /**
+     * w8f-start-money (W8e-left-94): which of these ready tasks another Forerunner's work holds,
+     * and why (`heldByOthersWhy` over the status board's last read; no GitHub call). Absent: none.
+     */
+    heldByOthers?: (
+      projectId: string,
+      tasks: readonly TaskRow[],
+    ) => ReadonlyMap<string, Omit<StartCheckHeld, "taskId" | "title">>;
   },
   projectId: string,
   sessionBudgetUsdMicro: number,
@@ -262,11 +285,19 @@ export async function startCheck(
   // at its specialist's limit) with progress is one the start takes in its turn, as the runner's
   // plan takes it (`continuableTasks`), at what is left of its estimate.
   const continuing = await continuableTasks(store, projectId);
-  const ready = [
-    ...(await store.task.forProject(projectId, { status: "ready" }, { limit: 10_000 })),
-    ...continuing,
-  ];
-  let runnableRows = await store.task.readyTasks(projectId, { limit: 100 });
+  const readyRows = await store.task.forProject(projectId, { status: "ready" }, { limit: 10_000 });
+  // w8f-start-money (W8e-left-94): a ready task another Forerunner's work holds is one a session
+  // skips before its claim: it is neither counted, run nor priced here.
+  const heldMap = deps.heldByOthers?.(projectId, readyRows) ?? new Map();
+  const notHeld = <T extends { id: string }>(rows: T[]) =>
+    heldMap.size ? rows.filter((t) => !heldMap.has(t.id)) : rows;
+  const ready = [...notHeld(readyRows), ...continuing];
+  const runnableAll = await store.task.readyTasks(projectId, { limit: 100 });
+  const heldByOthers: StartCheckHeld[] = runnableAll.flatMap((t) => {
+    const h = heldMap.get(t.id);
+    return h ? [{ taskId: t.id, title: t.title, ...h }] : [];
+  });
+  let runnableRows = notHeld(runnableAll);
   if (continuing.length)
     runnableRows = [...runnableRows, ...continuing].sort(
       (a, b) =>
@@ -377,9 +408,10 @@ export async function startCheck(
     { limit: 10_000 },
   ))
     comes.add(t.id);
-  const following: StartCheckTask[] = followersOf(waiting, comes, needsContainerSandbox).map(
-    (t) => ({ taskId: t.id, title: t.title, estimateUsdMicro: price(t) }),
-  );
+  // W8e-left-94: a waiting task another Forerunner holds is not taken as it becomes ready.
+  const following: StartCheckTask[] = followersOf(waiting, comes, needsContainerSandbox)
+    .filter((t) => !heldMap.has(t.id))
+    .map((t) => ({ taskId: t.id, title: t.title, estimateUsdMicro: price(t) }));
   // S-6: the followers the work budget left after the runnable tasks (and the larger task's
   // room) holds are the promise's; the rest wait for a later Start.
   // With a task larger than the work budget the followers come after it (OP-0's comesAfter):
@@ -440,6 +472,7 @@ export async function startCheck(
     ready: ready.length,
     reviewMayWait,
     runnable: runs.map(named),
+    heldByOthers,
     overBudget: leftOut.map((i) => ({
       ...named(i),
       aheadUsdMicro: aheadOf.get(i.taskId) ?? 0,

@@ -4,6 +4,7 @@
  * voice use (`settings.set`, `budget.set`, `autonomy.set`), so the settings screen shows the
  * same change card and writes the same change log row; none is reachable by chat alone.
  */
+
 import {
   chfMicro,
   chfToUsdMicro,
@@ -11,6 +12,7 @@ import {
   DEFAULT_SESSION_CAP_CHF,
   type PricingTable,
 } from "@forerunner/billing";
+import { startByItselfDescription } from "@forerunner/commands";
 import { isAbsolute } from "@forerunner/platform";
 import type { HumanRow, JsonValue, ProjectRow } from "@forerunner/state";
 import type { z } from "zod";
@@ -296,7 +298,8 @@ export function settingsView(input: SettingsViewInput): Row[] {
           key: "project.start_by_itself",
           label: "When work is ready",
           value: p.settings.start_by_itself === true,
-          description: `Wait for my Start (the default), or Start a session by itself when work you made ready on ${p.name} can run; never in your quiet hours or while sessions are stopped`,
+          // w8f-start-money (W8e-left-12): the tasks ready now wait for the person's Start.
+          description: startByItselfDescription(p.name),
           risk: "medium",
         }),
         // Opus fast mode (spec D.20, ADR 0057): the effect and the surcharge both ways, from

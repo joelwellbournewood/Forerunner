@@ -8,7 +8,7 @@ import { ANNOUNCED_BRIEF_RULE } from "../../../packages/runtime/src/loop/status-
 import { settleSessions } from "../../../packages/runtime/test/helpers.ts";
 import { detectRole } from "../../../testenv/src/bench/roles.ts";
 import type { FakeGitHost } from "../../../testenv/src/githost/fake-git-host.ts";
-import type { DaemonClient } from "../src/api/client.ts";
+import { ApiError, type DaemonClient } from "../src/api/client.ts";
 import { composeTwo, type Home, type TwoHomes } from "./two-installs.ts";
 
 async function until(what: string, ok: () => Promise<boolean>, saw: () => Promise<string>) {
@@ -998,15 +998,19 @@ describe("w8f-feed-nc, wave 8: a task that needs the other's unmerged files wait
       await bob.restart();
       await bob.rt.statusBoard.readBoard(await bob.rt.store.project.mustGet(made.id));
       expect((await bob.client.projectSummary(made.id)).next).toEqual([said]);
-      // The second Start runs nothing for it and says why (fixup: no longer a hidden refusal).
-      const second = await startAndWait(bob, made.id, statuses);
-      const secondLines = (await bob.client.sessionEvents(second))
-        .filter((e) => e.audience === "person")
-        .map((e) => e.text);
-      expect(
-        secondLines.filter((l) => l === said),
-        secondLines.join("\n"),
-      ).toHaveLength(1);
+      // w8f-start-money (W8e-left-94): the one start check leaves the held task out of what a
+      // Start can run, so the second Start is refused before any session, in the same sentence
+      // (before: a session started, ran nothing for it and said why in its log).
+      const sessionsBefore = (await bob.client.sessions({ projectId: made.id })).length;
+      const refused = await bob.client
+        .startSession({ agentId: (await principalOf(bob.client)).id, projectId: made.id })
+        .then(
+          () => null,
+          (e: unknown) => e,
+        );
+      expect(refused, await statuses()).toBeInstanceOf(ApiError);
+      expect((refused as ApiError).message).toBe(said);
+      expect((await bob.client.sessions({ projectId: made.id })).length).toBe(sessionsBefore);
       const after = (await bob.rt.store.run.list({ task_id: task.id } as never)).filter(
         (r) => r.specialist === "coder",
       );
@@ -1666,6 +1670,116 @@ describe("w8f-feed-nc, wave 8: Bob's chat dates her merge by when it merged (W8e
       host.now = realNow;
       await settleSessions(ada.rt);
       await settleSessions(bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * w8f-start-money, wave 8 (W8e-left-94, money): the Start dialog counts and prices only the work
+ * this Forerunner can run. A ready task another Forerunner's fresh Working on now line holds is
+ * one a session skips before its claim; the one start check (GET /projects/:id/start-check, POST
+ * /sessions) reads the same hold from the board's last read (no GitHub call): not counted, not
+ * priced, and when nothing else runs, the blocker names it as Next does, with no Start.
+ */
+describe("w8f-start-money, wave 8: the Start dialog counts only the work this Forerunner can run (W8e-left-94)", () => {
+  /** Ada's session works on `title` (her claim announced); her specialist waits until released. */
+  async function adaWorksOn(two: TwoHomes, projectId: string, title: string) {
+    const { ada } = two;
+    await ada.client.createTask(projectId, {
+      title,
+      outcome: `${title} is done`,
+      riskTier: 1,
+      specialist: "coder",
+    });
+    const held = ada.holdModelCalls(
+      (r) => detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(title),
+    );
+    const agent = await principalOf(ada.client);
+    await ada.client.startSession({ agentId: agent.id, projectId });
+    await held.waiting;
+    await ada.rt.statusBoard.settled();
+    return held;
+  }
+
+  it("memory: Bob's only ready task is the one Ada's session works on: his start check gives the held sentence, ready 0, nothing priced and no Start; POST /sessions refuses in the same sentence and starts nothing", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { bob } = two;
+    let release: (() => void) | null = null;
+    try {
+      const made = await teamSite(two);
+      const title = "Write the about page in about.md";
+      const held = await adaWorksOn(two, made.id, title);
+      release = () => held.release();
+      await bob.client.createTask(made.id, {
+        title,
+        outcome: `${title} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      // Bob's board reads GitHub once (as his Overview's read does); the check itself asks nothing.
+      await bob.rt.statusBoard.readBoard(await bob.rt.store.project.mustGet(made.id));
+      const writesBefore = two.writesBy("bob").length;
+      const said = `"${title}" waits while ada's Forerunner works on it.`;
+      const check = await bob.client.startCheck(made.id);
+      expect(check.ready).toBe(0);
+      expect(check.runnable).toEqual([]);
+      expect(check.later).toEqual([]);
+      expect(check.blocked?.kind).toBe("nothing_runnable");
+      expect(check.blocked?.sentence).toBe(said);
+      expect(check.blocked?.action ?? null).toBeNull();
+      expect(check.blocked?.holds).toBe("others");
+      // The same words as his Overview's Next.
+      expect((await bob.client.projectSummary(made.id)).next).toEqual([said]);
+      const agent = await principalOf(bob.client);
+      const refused = await bob.client
+        .startSession({ agentId: agent.id, projectId: made.id, trigger: "manual" })
+        .then(
+          () => null,
+          (e: unknown) => (e instanceof ApiError ? e.message : String(e)),
+        );
+      expect(refused).toBe(said);
+      expect(await bob.client.sessions({ projectId: made.id })).toEqual([]);
+      // Reading the check wrote nothing to GitHub.
+      expect(two.writesBy("bob").length).toBe(writesBefore);
+    } finally {
+      release?.();
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+
+  it("memory: with one held and one free ready task, Bob's start check counts and prices only the free one", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { bob } = two;
+    let release: (() => void) | null = null;
+    try {
+      const made = await teamSite(two);
+      const title = "Write the about page in about.md";
+      const free = "Write the contact page in contact.md";
+      const held = await adaWorksOn(two, made.id, title);
+      release = () => held.release();
+      for (const t of [title, free])
+        await bob.client.createTask(made.id, {
+          title: t,
+          outcome: `${t} is done`,
+          riskTier: 1,
+          specialist: "coder",
+        });
+      await bob.rt.statusBoard.readBoard(await bob.rt.store.project.mustGet(made.id));
+      const check = await bob.client.startCheck(made.id);
+      expect(check.ready).toBe(1);
+      expect(check.runnable.map((t) => t.title)).toEqual([free]);
+      expect(check.blocked).toBeNull();
+      // The held task is in no priced list: the work is the free task's figure alone.
+      const priced = [...check.runnable, ...check.later, ...check.overBudget, ...check.laterBeyond];
+      expect(priced.map((t) => t.title)).toEqual([free]);
+      expect(check.runnable[0]?.estimate.usdMicro).toBeGreaterThan(0);
+    } finally {
+      release?.();
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
       await two.close();
     }
   }, 300_000);

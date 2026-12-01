@@ -213,6 +213,11 @@ import {
 import { requestWords, resetDay } from "@forerunner/runtime/daemon/request-words";
 import { runText, startOfferOf, stopChoices } from "@forerunner/runtime/daemon/run-words";
 import {
+  heldByOthersSentence,
+  monthKeptSentence,
+  monthPauseSentence,
+} from "@forerunner/runtime/daemon/start-words";
+import {
   quoted,
   TAKE_OUT_NOTICE_PREFIX,
   takeOutConflictSentence,
@@ -277,6 +282,7 @@ import { cors } from "hono/cors";
 import { streamSSE } from "hono/streaming";
 import {
   SETTING_SPECS,
+  startByItselfDescription,
   startByItselfEffect,
 } from "../../../packages/commands/src/commands/settings.ts";
 import { settingsBodyRefusal } from "../../../packages/runtime/src/daemon/settings-route.ts";
@@ -372,6 +378,12 @@ export interface RecordedCall {
 }
 
 export interface FakeDaemonOptions {
+  /**
+   * w8f-start-money (W8e-left-8): what is left of the month's cap, in USD micro (default
+   * `FAKE_MONTH_LEFT_USD_MICRO`). Below the project's session budget, a start that names no
+   * budget is told the cap pauses its work (`monthPause`), as the daemon's one start check says.
+   */
+  monthLeftUsdMicro?: number;
   /** The daemon has no usable voice provider: a speak start answers 503 with the reason. */
   voiceUnavailable?: boolean;
   /** Bearer token the fake expects; random when omitted. */
@@ -1144,15 +1156,24 @@ function errorBody(c: Context, status: 400 | 401 | 403 | 404 | 409, code: string
 
 /**
  * l4-chat-depth (L4-chat-207), as `task.dependencies` says it: when a ready task runs after a
- * change to what it waits for (the fake runs no session, so the next Start).
+ * change to what it waits for (the fake runs no session, so the next Start). w8f-start-money
+ * (W8e-left-13): with "Start a session by itself" on, a task that could run before the change, or
+ * still waits, runs "at your next Start or in a session that new work you make ready starts".
  */
-function fakeDependenciesNextLine(tasks: readonly TaskView[], task: TaskView): string {
+function fakeDependenciesNextLine(
+  tasks: readonly TaskView[],
+  task: TaskView,
+  handsOff: { byItself: boolean; wasRunnable: boolean } = { byItself: false, wasRunnable: false },
+): string {
   if (task.status !== "ready") return "";
   const deps = task.dependsOn
     .map((id) => tasks.find((t) => t.id === id))
     .filter((t): t is TaskView => !!t);
   const undone = deps.filter((d) => d.status !== "done");
-  if (!undone.length) return " It runs at your next Start.";
+  const when = handsOff.byItself
+    ? "at your next Start or in a session that new work you make ready starts"
+    : "at your next Start";
+  if (!undone.length) return ` It runs ${handsOff.wasRunnable ? when : "at your next Start"}.`;
   const one = undone.length === 1;
   const who =
     undone.length === deps.length
@@ -1160,7 +1181,8 @@ function fakeDependenciesNextLine(tasks: readonly TaskView[], task: TaskView): s
         ? "it is"
         : "they are"
       : `${undone.map((d) => `"${d.title}"`).join(" and ")} ${one ? "is" : "are"}`;
-  return ` It runs after ${who} done, at your next Start.`;
+  const line = `It runs after ${who} done, ${when}.`;
+  return ` ${line.length <= 100 ? line : `It runs after the tasks it waits for are done, ${when}.`}`;
 }
 
 /**
@@ -1312,6 +1334,21 @@ function fakeHeld(
     if (!paused && one.why === "paused") paused = one;
   }
   return { needsYou: needsYou ?? paused, held };
+}
+
+/**
+ * w8f-start-money (W8e-left-8), as the daemon's `startGate.monthPause`: a start that names no
+ * budget whose session budget is above what is left of the month's cap is told the cap pauses
+ * its work there; null for a start that names a budget (a larger one is refused).
+ */
+function fakeMonthPause(
+  budgetUsdMicro: number | undefined,
+  sessionBudgetUsdMicro: number,
+  monthLeftUsdMicro: number,
+): string | null {
+  if (budgetUsdMicro !== undefined && budgetUsdMicro > 0) return null;
+  if (sessionBudgetUsdMicro <= monthLeftUsdMicro) return null;
+  return monthPauseSentence(formatChf(Math.round(monthLeftUsdMicro * 0.8)));
 }
 
 function fakeStartCheck(
@@ -1551,6 +1588,8 @@ function fakeStartCheck(
       return [{ taskId: t.id, title: t.title, line: reviewMayWaitLine(t.title, chf(t.budget)) }];
     }),
     monthLeft: money(FAKE_MONTH_LEFT_USD_MICRO),
+    // w8f-start-money (W8e-left-8): set by the route, which knows whether a budget was asked.
+    monthPause: null,
     busy: opts.busy ?? false,
     planning: false,
     waitingForSandbox:
@@ -3779,6 +3818,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     if (!deps.ok) return errorBody(c, 409, "conflict", deps.message);
     if (parsed.data.version !== task.version) return stale(c, task);
     const before = task.dependsOn;
+    // W8e-left-13: whether it could run before the change (the daemon's `wasRunnable`).
+    const wasRunnable = before.every(
+      (id) => (state.tasks.find((t) => t.id === id)?.status ?? "done") === "done",
+    );
     task.dependsOn = deps.ids;
     task.reason = parsed.data.reason ?? parsed.data.note ?? "What it waits for changed by you";
     touch(task);
@@ -3801,7 +3844,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       projectId: task.projectId,
       source: "ui",
       wordsUsed: parsed.data.reason ?? parsed.data.note ?? "Change what it waits for",
-      sentence: `${titles.length ? `"${task.title}" now waits for ${list}.` : `"${task.title}" waits for no other task now.`}${fakeDependenciesNextLine(state.tasks, task)}${noteId ? " Your note goes into its next brief." : ""}`,
+      sentence: `${titles.length ? `"${task.title}" now waits for ${list}.` : `"${task.title}" waits for no other task now.`}${fakeDependenciesNextLine(state.tasks, task, { byItself: state.settingValues[`start_by_itself:${task.projectId}`] === true, wasRunnable })}${noteId ? " Your note goes into its next brief." : ""}`,
       reversible: true,
     });
     return c.json(changeOf(task, entry));
@@ -3812,6 +3855,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       return errorBody(c, 404, "not_found", "no such project");
     }
     const raw = Number(c.req.query("budgetUsdMicro") ?? "");
+    const monthLeftUsd = options.monthLeftUsdMicro ?? FAKE_MONTH_LEFT_USD_MICRO;
     const view = fakeStartCheck(
       state.tasks,
       id,
@@ -3824,6 +3868,52 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         continuing: fakeContinuing(state.requests),
         held: fakeHeld(state.tasks, state.requests, state.taskMeta.pausedByPerson, id),
       },
+    );
+    // w8f-start-money (W8e-left-94), as the daemon's one start check: a ready task another
+    // Forerunner's work holds (state.heldByOthers, with why in state.heldWhy) is not counted, run
+    // or priced; when nothing else runs, the blocker names it as Next does, with no Start.
+    const heldNow = state.heldByOthers?.[id] ?? {};
+    if (Object.keys(heldNow).length > 0) {
+      const isHeld = (t: { taskId: string }) => t.taskId in heldNow;
+      const held = view.runnable.filter(isHeld).map((t) => {
+        const why = state.heldWhy?.[id]?.[t.taskId];
+        return {
+          taskId: t.taskId,
+          title: t.title,
+          login: heldNow[t.taskId] ?? why?.login ?? "",
+          why: why?.why ?? ("working" as const),
+          ...(why?.number !== undefined ? { number: why.number } : {}),
+        };
+      });
+      const readyHeld = state.tasks.filter(
+        (t) => t.projectId === id && t.status === "ready" && t.id in heldNow,
+      ).length;
+      view.runnable = view.runnable.filter((t) => !isHeld(t));
+      view.later = view.later.filter((t) => !isHeld(t));
+      view.ready = Math.max(0, view.ready - readyHeld);
+      const generic =
+        view.blocked?.sentence === "Nothing can run: no task is ready." ||
+        view.blocked?.sentence === "Nothing can run: every ready task waits on another one.";
+      if (
+        held.length > 0 &&
+        view.runnable.length === 0 &&
+        !view.oversized &&
+        (view.blocked === null || generic)
+      )
+        view.blocked = {
+          kind: "nothing_runnable",
+          sentence: heldByOthersSentence(held),
+          action: null,
+          holds: "others",
+        };
+    }
+    // w8f-start-money (W8e-left-8), as the daemon: asked without a budget, a start runs with the
+    // project's and the month's cap pauses its work when that is above what is left.
+    view.monthLeft = money(monthLeftUsd);
+    view.monthPause = fakeMonthPause(
+      Number.isInteger(raw) && raw > 0 ? raw : undefined,
+      view.sessionBudget.usdMicro,
+      monthLeftUsd,
     );
     // leftovers7-tailrun TR-12: a planning call holds the agent, as the daemon says it.
     if (options.agentPlanning) {
@@ -4189,15 +4279,24 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     // w8-start-money (L4i-left-1), as the daemon's one start check: a budget above what is left
     // of the month's cap is refused in words (409). fixup-w8-start-money: with the code the
     // daemon's error mapping gives every 409 ("conflict"; the runtime's code in `details.cause`).
-    if ((parsed.data.budgetUsdMicro ?? 0) > FAKE_MONTH_LEFT_USD_MICRO)
+    const monthLeftUsd = options.monthLeftUsdMicro ?? FAKE_MONTH_LEFT_USD_MICRO;
+    if ((parsed.data.budgetUsdMicro ?? 0) > monthLeftUsd)
       return c.json(
         {
           code: "conflict",
-          message: `That is more than what is left of your monthly cap (${formatChf(Math.round(FAKE_MONTH_LEFT_USD_MICRO * 0.8))}). Give the session less, or raise the cap in Settings.`,
-          details: { cause: "validation", leftUsdMicro: FAKE_MONTH_LEFT_USD_MICRO },
+          message: `That is more than what is left of your monthly cap (${formatChf(Math.round(monthLeftUsd * 0.8))}). Give the session less, or raise the cap in Settings.`,
+          details: { cause: "validation", leftUsdMicro: monthLeftUsd },
         },
         409,
       );
+    // w8f-start-money (W8e-left-8), as the daemon: a start that names no budget runs with the
+    // project's; its answer says when the month's cap pauses the work there.
+    const monthPause = fakeMonthPause(
+      parsed.data.budgetUsdMicro,
+      FAKE_SESSION_CAP_USD_MICRO,
+      monthLeftUsd,
+    );
+    const pause = monthPause ? { monthPause } : {};
     const at = resting?.startable ? fakeResetAt(resting.text) : null;
     if (parsed.data.projectId && resting && at) {
       const project = state.projects.find((p) => p.id === parsed.data.projectId);
@@ -4213,6 +4312,16 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           startId: "",
           session: null,
           sentence: `A session of ${project?.name ?? "the project"} starts at ${at}.`,
+          // fixup-w8f-start-money, as the daemon: a kept start that names no budget is measured
+          // at its time, so its answer says it starts then only if the cap covers its budget.
+          ...(monthPause
+            ? {
+                monthPause: monthKeptSentence(
+                  formatChf(Math.round(FAKE_SESSION_CAP_USD_MICRO * 0.8)),
+                  formatChf(Math.round(monthLeftUsd * 0.8)),
+                ),
+              }
+            : {}),
         }),
         202,
       );
@@ -4250,7 +4359,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       // it (U-043).
       const ahead = waitingStarts.count++;
       return c.json(
-        StartSessionView.parse({ result: outcome, startId, session: null, ahead }),
+        StartSessionView.parse({ result: outcome, startId, session: null, ahead, ...pause }),
         202,
       );
     }
@@ -4291,7 +4400,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       }
       emit("inbox.changed", { blockingCount: blockingCount() });
     }
-    return c.json(StartSessionView.parse({ result: "started", startId, session }), 202);
+    return c.json(StartSessionView.parse({ result: "started", startId, session, ...pause }), 202);
   });
   app.get("/sessions/:id", (c) => {
     const s = state.sessions.find((x) => x.id === c.req.param("id"));
@@ -4427,6 +4536,26 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     }
     return stopped;
   }
+  // fixup-w8f-start-money (W8e-left-8), as the daemon's GET /kill: the projects Stop all stopped
+  // and, when Continue where it stopped would start a session there (nothing but Stop all holds
+  // it and it has work to run) whose session budget is above what is left of the month's cap,
+  // the sentence the stopped bar says before the press.
+  app.get("/kill", (c) => {
+    const stoppedProjects = state.killActive ? [...stoppedByKill] : [];
+    const monthLeftUsd = options.monthLeftUsdMicro ?? FAKE_MONTH_LEFT_USD_MICRO;
+    let monthPause: string | null = null;
+    for (const id of stoppedProjects) {
+      const view = fakeStartCheck(state.tasks, id, null, state.sandbox, {
+        continuing: fakeContinuing(state.requests),
+        held: fakeHeld(state.tasks, state.requests, state.taskMeta.pausedByPerson, id),
+      });
+      if (view.blocked || (!view.runnable.length && !view.oversized)) continue;
+      if (state.credentialWaitNow[id]) continue;
+      monthPause = fakeMonthPause(undefined, view.sessionBudget.usdMicro, monthLeftUsd);
+      if (monthPause) break;
+    }
+    return c.json({ killActive: state.killActive, stoppedProjects, monthPause });
+  });
   app.post("/kill/resume", (c) => {
     state.killActive = false;
     const stoppedProjects = stoppedByKill.splice(0);
@@ -6002,7 +6131,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           scope: "project",
           scopeId: p.id,
           value: state.settingValues[settingSlot("start_by_itself", p.id)] === true,
-          description: `Wait for my Start (the default), or Start a session by itself when work you made ready on ${p.name} can run; never in your quiet hours or while sessions are stopped`,
+          description: startByItselfDescription(p.name),
           risk: "medium",
         });
       const first = p.repos?.[0]?.trim() ?? "";

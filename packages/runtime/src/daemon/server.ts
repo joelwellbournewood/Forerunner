@@ -65,6 +65,7 @@ import {
 import { endDeadSession, isIntakeSession, namesOf } from "../session/recovery.ts";
 import { defaultPeers } from "../session/runner.ts";
 import { inFlightWork, waitingWorkUsdMicro } from "../session/start-check.ts";
+import { startMissedNow, startMissedOf } from "../session/start-missed.ts";
 import {
   QUIT_REASON,
   STOP_ALL_REASON,
@@ -139,6 +140,7 @@ import {
   type IntakeStatusView,
   KILL_ACTIVE_START_MESSAGE,
   KillBody,
+  type KillStateView,
   type LessonOfferView,
   type MemoryScopeView,
   type MemoryView,
@@ -1108,8 +1110,30 @@ export function createDaemonApp(
     const project = await rt.store.project.get(projectId).catch(() => undefined);
     if (held || (startPendingOf(project) && rt.quietHours.isQuiet(rt.clock.now())))
       return { kind: "held" };
+    // w8f-start-money (W8e-left-9): a kept start the month's cap refused at its time, while what
+    // is left now is still below its budget (fixup: computed when shown, `missedWordsOf`).
+    const missed = await missedWordsOf(project);
+    if (missed?.status) return { kind: "missed", head: missed.status };
     return null;
   };
+  /**
+   * fixup-w8f-start-money (design §5 rule 4): the words of a kept start the month's cap refused,
+   * computed now from what is left of the cap now, in the person's zone (`startMissedNow`).
+   */
+  async function missedWordsOf(
+    project: ProjectRow | undefined,
+  ): Promise<{ status: string | null; next: string } | null> {
+    const missed = startMissedOf(project);
+    if (!missed) return null;
+    const rate = chf();
+    return startMissedNow(missed, {
+      leftUsdMicro: await rt.startGate.monthLeftUsdMicro().catch(() => null),
+      chfPerUsd: rate,
+      timezone: (await rt.store.human.get(rt.human.id).catch(() => undefined))?.timezone,
+      nowMs: rt.clock.now(),
+      formatChf: (usd) => formatChf(usdToChfMicro(usd, rate)),
+    });
+  }
   const projectCardOf = (
     id: string,
     plan?: { state: "drafting" | "pending" | null; error: string | null },
@@ -1358,15 +1382,19 @@ export function createDaemonApp(
       .filter(Boolean);
     return c.json(await joinPreview(rt.joinDeps, project, withIds));
   });
-  app.get("/projects/:id/summary", async (c) =>
-    c.json(
+  app.get("/projects/:id/summary", async (c) => {
+    // fixup-w8f-start-money: a missed kept start's Next line, computed when shown.
+    const project = await rt.store.project.get(c.req.param("id")).catch(() => undefined);
+    const missed = await missedWordsOf(project);
+    return c.json(
       await projectSummary(rt.store, c.req.param("id"), chf(), {
         sandboxReady: sandboxNow(),
         heldByOthers: heldByOthersNow,
         heldWhy: heldWhyNow,
+        startMissedNext: missed?.next ?? null,
       }),
-    ),
-  );
+    );
+  });
 
   // A runnable specialist's per-run limit (registry `max_budget_usd`): a task's cap without a
   // budget of its own (U-042).
@@ -1828,6 +1856,10 @@ export function createDaemonApp(
     });
     const projectId = c.req.param("id");
     const monthLeftUsd = await monthLeftUsdMicro();
+    // w8f-start-money (W8e-left-8): asked without a budget (a start that names none runs with
+    // the project's), the sentence that says the month's cap pauses its work there.
+    const monthPause =
+      budget > 0 ? null : await rt.startGate.monthPause({ agentId: rt.agent.id, projectId });
     // Busy: a Start waits for the running session ("Starts after the current session"), on
     // whichever project it runs; whether that is a reason to wait or to refuse is the blocker's.
     // TR-12: a planning call holds the agent too (R-planningstart), and a Start waits for it:
@@ -1870,6 +1902,7 @@ export function createDaemonApp(
       busy,
       planning,
       monthLeft: monthLeftUsd === null ? null : money(monthLeftUsd, rate),
+      monthPause,
       waiting: r.waiting.map((w) => ({
         taskId: w.taskId,
         title: w.title,
@@ -2121,6 +2154,9 @@ export function createDaemonApp(
       },
       yesForStop ? { yesForOther: true } : {},
     );
+    // w8f-start-money (W8e-left-8): a start that names no budget (an API caller, which has no
+    // earlier screen) is told in its answer when the month's cap pauses its work there.
+    const pause = passed.monthPause ? { monthPause: passed.monthPause } : {};
     // S-10 (ADR 0118), "Start at 15:40": the Claude credential the work needs is out (its usage
     // limit) and nothing is kept for the project, so the person's Start is kept for the reset.
     // Not for "Use API key": the person chose the key now.
@@ -2135,6 +2171,8 @@ export function createDaemonApp(
           startId: "",
           session: null,
           sentence: kept,
+          // fixup-w8f-start-money: a kept start is measured at its time, not paused at the cap.
+          ...(passed.monthKept ? { monthPause: passed.monthKept } : {}),
         };
         return c.json(view, 202);
       }
@@ -2166,6 +2204,7 @@ export function createDaemonApp(
         sentence: behind
           ? `A session of ${name} already starts after the session on "${shortTitle(behind, 40)}".`
           : `A session of ${name} already waits to start.`,
+        ...pause,
       };
       return c.json(view, 202);
     }
@@ -2217,6 +2256,7 @@ export function createDaemonApp(
         startId: entry.id,
         session,
         ...(ahead === undefined ? {} : { ahead }),
+        ...pause,
       };
       return c.json(view, 202);
     } catch (e) {
@@ -2596,10 +2636,12 @@ export function createDaemonApp(
     setTimeout(opts.onShutdown, SHUTDOWN_DELAY_MS);
     return c.json({ stopping: true, ...report }, 202);
   });
-  app.post("/kill/resume", async (c) => {
-    // What the stop ended, read before the resume forgets it: the projects whose sessions Stop
-    // all stopped, in this process or (from kill.json) before a restart. The stopped bar's
-    // Continue where it stopped starts those again, and no other (later #60).
+  /**
+   * What the stop ended: the projects whose sessions Stop all stopped, in this process or (from
+   * kill.json) before a restart. The stopped bar's Continue where it stopped starts those again,
+   * and no other (later #60).
+   */
+  const stoppedProjectsNow = async (): Promise<string[]> => {
     const sessionIds = new Set([
       ...rt.kill.stoppedSessions(),
       ...(readKillRequest(rt.dirs.runtime)?.sessions ?? []),
@@ -2610,6 +2652,38 @@ export function createDaemonApp(
       if (!s?.project_id || s.summary === "conversation" || isIntakeSession(s)) continue;
       if (!stoppedProjects.includes(s.project_id)) stoppedProjects.push(s.project_id);
     }
+    return stoppedProjects;
+  };
+  // fixup-w8f-start-money (W8e-left-8; the session lead's decision (b) of 2026-11-30, ADR 0118
+  // amended 2026-11-30): what the stopped bar says BEFORE Continue where it stopped. Continue's
+  // starts name no budget, so they are not refused above what is left of the month's cap; the
+  // bar says, beside the button, that the cap pauses their work there. Read as the bar's
+  // Continue reads each project after the resume (`ShellBars.tsx`): a project starts again when
+  // nothing but Stop all holds it and it has work to run. A start kept for a credential's reset
+  // is not paused at the cap: it is measured when its time comes (`missKeptStart`), and the
+  // project's line says so then. Before, the bar said nothing and started a session above what
+  // was left (the review of w8f-start-money).
+  app.get("/kill", async (c) => {
+    const agentId = rt.agent.id;
+    const killActive = rt.kill.isFrozen({ agentId });
+    const stoppedProjects = killActive ? await stoppedProjectsNow() : [];
+    let monthPause: string | null = null;
+    for (const projectId of stoppedProjects) {
+      const check = await rt.startCheck(projectId).catch(() => null);
+      if (!check || !runsWork(check)) continue;
+      const found = await rt.startGate
+        .blocked(check, projectId, agentId, { credentialWait: true, evenStopped: true })
+        .catch(() => null);
+      if (found) continue;
+      monthPause = await rt.startGate.monthPause({ agentId, projectId });
+      if (monthPause) break;
+    }
+    const view: KillStateView = { killActive, stoppedProjects, monthPause };
+    return c.json(view);
+  });
+  app.post("/kill/resume", async (c) => {
+    // What the stop ended, read before the resume forgets it (`stoppedProjectsNow`).
+    const stoppedProjects = await stoppedProjectsNow();
     // The request file makes a kill survive a crash; once resumed it must not come back on the
     // next start (U-019). The daemon's kill switch removes it on every resume (`onResume` in
     // compose.ts), so the phone's start lifts it the same way (U-032).

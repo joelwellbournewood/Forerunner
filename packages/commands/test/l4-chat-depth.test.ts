@@ -103,6 +103,79 @@ describe("l4-chat-depth, run L4: a dependency change says when the task runs (L4
   });
 });
 
+/**
+ * w8f-start-money, wave 8 (W8e-left-13; W8b-left-28's answer, L4b-left-9): with "Start a session
+ * by itself" on, the runtime's preview of a ready task says "A session started for it (...)".
+ * After a dependency change that leaves the task as runnable as it was, no session starts (only
+ * work the person makes ready starts one), so the line promises none and names what does start.
+ */
+describe("w8f-start-money, wave 8: a dependency change with 'Start a session by itself' on promises no start for a task ready already (W8e-left-13)", () => {
+  const HANDS_OFF = "A session started for it (this project starts by itself when work is ready).";
+
+  it("a task that could run before and still can: no session promised; the line names the next Start and a session new work starts; nothing is prepared", async () => {
+    const w = await world();
+    const prepared: unknown[] = [];
+    w.ports.prepareWork = async (req) => {
+      prepared.push(req);
+      return HANDS_OFF;
+    };
+    w.ports.previewWork = async () => HANDS_OFF;
+    const readme = await task(w, "Write the README", { status: "done" });
+    const faq = await task(w, "Write the FAQ", { depends_on: [readme.id] });
+    const r = await w.executor.execute({
+      name: "task.dependencies",
+      params: { task: faq.id, depends_on: [] },
+      ctx: w.ctx({ source: "ui", activeProjectId: w.game.id }),
+    });
+    expect(r.status === "done" ? r.sentence : "").toBe(
+      '"Write the FAQ" waits for no other task now. It runs at your next Start or in a session that new work you make ready starts.',
+    );
+    expect(prepared).toEqual([]);
+  });
+
+  it("a task that still waits: after what, then the next Start or a session new work starts, never 'a session started'", async () => {
+    const w = await world();
+    const prepared: unknown[] = [];
+    w.ports.prepareWork = async (req) => {
+      prepared.push(req);
+      return HANDS_OFF;
+    };
+    w.ports.previewWork = async () => HANDS_OFF;
+    const readme = await task(w, "Write the README");
+    const faq = await task(w, "Write the FAQ");
+    const r = await w.executor.execute({
+      name: "task.dependencies",
+      params: { task: faq.id, add: [readme.id] },
+      ctx: w.ctx({ source: "ui", activeProjectId: w.game.id }),
+    });
+    expect(r.status === "done" ? r.sentence : "").toBe(
+      '"Write the FAQ" now waits for "Write the README". It runs after it is done, at your next Start or in a session that new work you make ready starts.',
+    );
+    expect(prepared).toEqual([]);
+  });
+
+  it("removing the last undone dependency makes the task runnable: that is work made ready, so the setting's session is the prepared line", async () => {
+    const w = await world();
+    const prepared: { taskIds: string[] }[] = [];
+    w.ports.prepareWork = async (req) => {
+      prepared.push({ taskIds: req.taskIds });
+      return HANDS_OFF;
+    };
+    w.ports.previewWork = async () => HANDS_OFF;
+    const readme = await task(w, "Write the README");
+    const faq = await task(w, "Write the FAQ", { depends_on: [readme.id] });
+    const r = await w.executor.execute({
+      name: "task.dependencies",
+      params: { task: faq.id, depends_on: [] },
+      ctx: w.ctx({ source: "ui", activeProjectId: w.game.id }),
+    });
+    expect(r.status === "done" ? r.sentence : "").toBe(
+      `"Write the FAQ" waits for no other task now. ${HANDS_OFF}`,
+    );
+    expect(prepared).toEqual([{ taskIds: [faq.id] }]);
+  });
+});
+
 /** Close "Game" into "PharmaWatch" as Make one project does (archived, joined_into). */
 async function closeGameIntoPharma(w: Awaited<ReturnType<typeof world>>) {
   const game = await w.store.project.mustGet(w.game.id);

@@ -3509,3 +3509,29 @@ ada's pull request #7 to be merged.', 'Ready: 1 task waits for ada's pull reques
 Cases using them: two-installs-feed-tail.test.ts, 'what the other person reads while your work
 waits for Claude (W8e-left-1)' and 'a merge outside a session clears your Waiting for Merge line
 (W8e-left-59)'.
+
+## The fake daemon's start check and the month's cap (w8f-start-money, 2026-11-30)
+
+- `FakeDaemonOptions.monthLeftUsdMicro` (default `FAKE_MONTH_LEFT_USD_MICRO`): what is left of
+  the month's cap. `GET /projects/:id/start-check` without a budget and `POST /sessions` without
+  one answer `monthPause` in the daemon's words (`monthPauseSentence`, daemon/start-words.ts); a
+  larger named budget is refused as before.
+- The start-check branch reads `state.heldByOthers` (and `state.heldWhy`): a held ready task is
+  not counted, run or priced, and when nothing else runs the blocker is the daemon's
+  (`heldByOthersSentence`) with `holds: "others"`, so the dialog shows no "Give your agent work
+  first" beside it.
+- The "When work is ready" row's description is the daemon's `startByItselfDescription`.
+
+## The stopped bar says the month's cap before Continue where it stopped (fixup-w8f-start-money, 2026-11-30)
+
+- `StoppedBar` (shell/ShellBars.tsx) reads `client.killState()` (`GET /kill`) while it shows, again
+  as the projects move and every half minute, and shows its `monthPause` beside Continue where it
+  stopped (`data-testid="kill-month-pause"`): "This month's cap has CHF 1.60 left: the work pauses
+  there until you raise the cap or the month ends." Continue still sends `POST /sessions` with no
+  budget (not refused). The fake daemon serves `GET /kill` from `stoppedByKill` and the
+  `monthLeftUsdMicro` option. Cases: shell-live.test.tsx 'fixup-w8f-start-money, wave 8: the
+  stopped bar says the month's cap ...', real-daemon.test.ts 'GET /kill says the month's cap
+  before Continue where it stopped'.
+- The fake daemon's kept `POST /sessions` answer (a credential wait the test set as startable)
+  carries `monthPause` as the daemon's kept form (`monthKeptSentence`) when the start names no
+  budget and the `monthLeftUsdMicro` option is below the session budget.

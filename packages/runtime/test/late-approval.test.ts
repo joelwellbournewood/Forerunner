@@ -289,8 +289,11 @@ async function auditRows(w: World) {
 }
 
 async function warnings(w: World, requestId: string) {
+  // W8e-left-14: the warning names the task, never the request's id: found by its task's title.
+  const req = await w.store.humanRequest.mustGet(requestId);
+  const title = req.task_id ? (await w.store.task.mustGet(req.task_id)).title : "";
   return (await w.store.message.inbox({ humanId: w.human }, { limit: 50 })).filter(
-    (m) => m.type === "warning" && m.body.includes(requestId),
+    (m) => m.type === "warning" && m.project_id === req.project_id && m.body.includes(`"${title}"`),
   );
 }
 
@@ -660,7 +663,13 @@ describe("syncLateApprovals: a hooks approval answered after its session ended",
       error: "scheduler down",
     });
     expect(await warnings(w, req.id)).toHaveLength(1);
-    expect((await warnings(w, req.id))[0]?.body).toContain("could not be started: scheduler down");
+    const body = (await warnings(w, req.id))[0]?.body ?? "";
+    const title = req.task_id ? (await w.store.task.mustGet(req.task_id)).title : "";
+    expect(body).toBe(
+      `The follow-up of your answer on "${title}" could not be started: scheduler down. Start the agent by hand; the task is ready and your answer stands.`,
+    );
+    expect(body).not.toContain(req.id);
+    expect(body).not.toContain("delete_repo");
     // Not retried.
     expect(await syncLateApprovals(d)).toEqual({ started: 0, refused: 0, skipped: 0 });
     expect(calls).toBe(1);

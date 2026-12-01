@@ -25,6 +25,13 @@
  * ask `moneyRefusal` only: a removed project or a budget above what is left of the month's cap
  * starts nothing, writes one log line and leaves the work for the person's next Start. The
  * month's cap at the model calls (`DynamicCaps`) stays the last guard behind both.
+ *
+ * w8f-start-money (W8e-left-8; the session lead's decision (b) of 2026-11-30, ADR 0118 amended
+ * 2026-11-30): a start that names no budget (`POST /sessions` without one, the phone's plain
+ * `start` row) is not refused at step 6: it runs with the project's session budget and the
+ * month's cap at the model calls pauses its work there. The check SAYS so before the start when
+ * that budget is above what is left of the cap (`monthPause`): in `GET /projects/:id/start-check`
+ * asked without a budget, in `POST /sessions`' answer and on the phone's row.
  */
 import { formatChf, monthWindow, usdToChfMicro } from "@forerunner/billing";
 import { removedProjectRefusal } from "@forerunner/commands";
@@ -33,6 +40,9 @@ import type { ProjectRow, StateStore } from "@forerunner/state";
 import type { StartCheck } from "../session/start-check.ts";
 import type { StartCheckView } from "./api-types.ts";
 import { busyHere, heldFacts, startBlocked as startBlockedReason } from "./start-blocked.ts";
+import { monthKeptSentence, monthPauseSentence } from "./start-words.ts";
+
+export { monthPauseSentence } from "./start-words.ts";
 
 /** The details' `reason` of a start refused because nothing would run (the UI reads it). */
 export const START_REFUSED = "start_refused";
@@ -56,6 +66,18 @@ export interface GatePassed {
   continues?: string | undefined;
   /** The start check read for the refusals (null without a project). */
   check: StartCheck | null;
+  /**
+   * w8f-start-money (W8e-left-8): a start that names no budget whose project's session budget is
+   * above what is left of the month's cap: the sentence that says the cap pauses its work there
+   * (`monthPauseSentence`). Null for a start that names a budget (step 6 refuses it instead).
+   */
+  monthPause: string | null;
+  /**
+   * fixup-w8f-start-money: the same start when it is kept for a credential's reset (`keep`):
+   * measured then at its budget, so it starts only if the cap covers it (`monthKeptSentence`).
+   * Null whenever `monthPause` is.
+   */
+  monthKept?: string | null;
 }
 
 export interface StartGateDeps {
@@ -115,6 +137,12 @@ export interface StartGate {
   /** The month's cap sentence for a budget above what is left, or null. */
   monthRefusal(budgetUsdMicro: number | undefined): Promise<string | null>;
   /**
+   * w8f-start-money (W8e-left-8): for a start that names no budget, the sentence that says the
+   * month's cap pauses its work (its project's session budget is above what is left), or null.
+   * Null for a start that names a budget: step 6 refuses that one instead.
+   */
+  monthPause(req: GateRequest): Promise<string | null>;
+  /**
    * Why a Start now would do nothing (design §3.6): the Start dialog's blocker, read the same way
    * for the dialog, `POST /sessions`, chat and the phone.
    */
@@ -169,6 +197,25 @@ export function createStartGate(deps: StartGateDeps): StartGate {
     const left = await monthLeftUsdMicro();
     if (left === null || budgetUsdMicro <= left) return null;
     return `That is more than what is left of your monthly cap (${formatChf(usdToChfMicro(left, chf()))}). Give the session less, or raise the cap in Settings.`;
+  };
+  const monthPause = async (req: GateRequest) => {
+    if (req.budgetUsdMicro !== undefined || !req.projectId) return null;
+    const left = await monthLeftUsdMicro();
+    if (left === null) return null;
+    const budget = await budgetOf(req);
+    if (budget === undefined || budget <= left) return null;
+    return monthPauseSentence(formatChf(usdToChfMicro(left, chf())));
+  };
+  /** fixup-w8f-start-money: `monthPause`'s words for a start kept for a reset, or null. */
+  const monthKept = async (req: GateRequest) => {
+    if (req.budgetUsdMicro !== undefined || !req.projectId) return null;
+    const left = await monthLeftUsdMicro();
+    const budget = await budgetOf(req);
+    if (left === null || budget === undefined || budget <= left) return null;
+    return monthKeptSentence(
+      formatChf(usdToChfMicro(budget, chf())),
+      formatChf(usdToChfMicro(left, chf())),
+    );
   };
   /** The budget the session would run with: the one asked for, else the project's. */
   const budgetOf = async (req: GateRequest) => {
@@ -274,7 +321,9 @@ export function createStartGate(deps: StartGateDeps): StartGate {
     // A budget above what is left this month is refused in words (design §3.6). A person's
     // start that names no budget runs with the project's, and the month's cap at the model calls
     // pauses its work there (ADR 0112); a start nobody pressed is measured at that budget
-    // (`moneyRefusal`).
+    // (`moneyRefusal`). W8e-left-8: such a start is told so before it starts (`monthPause`).
+    const pause = await monthPause(req);
+    const keptPause = pause ? await monthKept(req) : null;
     const left = await monthRefusal(req.budgetUsdMicro);
     if (left) {
       const leftUsd = (await monthLeftUsdMicro()) ?? 0;
@@ -300,6 +349,8 @@ export function createStartGate(deps: StartGateDeps): StartGate {
       ...(req.budgetUsdMicro !== undefined ? { budgetUsdMicro: req.budgetUsdMicro } : {}),
       ...(req.continues ? { continues: req.continues } : {}),
       check,
+      monthPause: pause,
+      monthKept: keptPause,
     };
   };
   const check: StartGate["check"] = async (req, opts = {}) =>
@@ -307,6 +358,7 @@ export function createStartGate(deps: StartGateDeps): StartGate {
   return {
     monthLeftUsdMicro,
     monthRefusal,
+    monthPause,
     blocked,
     prelude,
     refusals,

@@ -315,3 +315,33 @@ name the project's session budget when they name none, as the Start dialog's def
 `POST /sessions` or plain phone start that names no budget (the API, tests) is not refused for
 it, and the month's cap at the model calls (`DynamicCaps`) pauses its work there (ADR 0112). The
 month's cap at the model calls stays the last guard behind every start.
+
+## Amendment of 2026-11-30 (w8f-start-money, W8e-left-8): the month's cap is said before every start
+
+The session lead's decision (b) of 2026-11-30 keeps the rule above: a start that names no budget
+is not refused above what is left of the month's cap, and the month's cap at the model calls
+pauses its work there (ADR 0112; `budget-pause.test.ts` relies on it). What changes is that the
+person is told before such a start. Every start path is one of two kinds:
+
+| Kind | Paths (file) | Before the start |
+| --- | --- | --- |
+| Names a budget, or is measured at the project's session budget | the Start dialog (`POST /sessions` with `budgetUsdMicro`, apps/ui StartSessionDialog.tsx); chat's and voice's "start a session" (`session.start`, measured at `sessionBudgetOf`, packages/commands session.ts); the phone's own Start (its plan envelope's `session.start`, the same command, through `RemoteCommandWatcher.runPlan`); Approve and start and Continue on a budget card (`personStart`, compose.ts); a Start kept for the reset (`moneyRefusal` at the wake, compose.ts `missKeptStart`) | refused in the start check's sentence: "That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings." (a card's answered line: "no session started, as it needs more than what is left of your monthly cap (CHF 1.60)"; a kept start's line: "Not started at 10:02: this month's cap has CHF 1.60 left") |
+| Names no budget | `POST /sessions` without `budgetUsdMicro` (an API caller; the UI's "Continue where it stopped" in the stopped bar, ShellBars.tsx); the phone's plain `start` row (`RemoteCommandWatcher.runStart`, the approvals web's shape) | not refused; when the project's session budget is above what is left of the cap, one sentence says the cap pauses the work there: "This month's cap has CHF 1.60 left: the work pauses there until you raise the cap or the month ends." It is in `GET /projects/:id/start-check` asked without a budget (`monthPause`), in `POST /sessions`' answer (`monthPause`) and in the phone's plain start row's result (`monthPause`) |
+
+The sentence comes from one place, `startGate.monthPause` (daemon/start-gate.ts) and its words in
+daemon/start-words.ts. No path of the first kind reaches the cap's pause; none of the second is
+refused for it.
+
+Amended 2026-11-30 (fixup-w8f-start-money, the review of w8f-start-money): the stopped bar's
+"Continue where it stopped" (ShellBars.tsx) is a start of the second kind with an earlier screen,
+so it says the sentence before the press: the bar reads `GET /kill`, whose `monthPause` is the
+sentence for the first project Stop all stopped that Continue would start now (server.ts, `GET
+/kill`), and shows it beside the button. Before, the bar read the start check, ignored the
+sentence, and a session started above what was left with no word. A project whose Continue would
+be kept for a credential's reset is left out of that sentence: its kept start is measured at its
+time (the first kind) and, when the cap refuses it then, the project's line and Next say so,
+computed when shown from what is left at that moment. For the same reason a start that names no
+budget and is kept for the reset ("Start at 15:40", `POST /sessions` or the phone's plain row)
+does not get "the work pauses there" in its answer (it would never pause): its `monthPause` reads
+"It starts then only if this month's cap has its CHF 5.00 budget left (CHF 2.40 now)."
+(`monthKeptSentence`, daemon/start-words.ts; `GatePassed.monthKept`).
