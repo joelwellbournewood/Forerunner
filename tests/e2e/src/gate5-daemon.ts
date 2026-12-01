@@ -11,8 +11,8 @@
  * providers, the registry, the scheduler, the runner, the executor, the critic, the memory
  * loop, the command loop, the conversation agent, the notifier, the shells counter, the event
  * bus, the identity, the app version, `syncApprovals` (the blocked-findings and memory halves,
- * the two the week can reach) and `refreshMirrorSchedules` (no mirror settings: nothing to
- * schedule). What the week never opens (the Extensions panel, updates, the model watch, the
+ * the two the week can reach), `refreshMirrorSchedules` (no mirror settings: nothing to
+ * schedule) and `preparedContext` (the install's, as compose wires it: W8e-left-49). What the week never opens (the Extensions panel, updates, the model watch, the
  * Cloudflare panel, desktop control, the Data tab, costs, the mirror, the sandbox, the schema
  * sync gate, the vault, source discovery, the project docs port, shared secrets and the email
  * settings page's capability ports) is an `absent` stand-in: a route that reaches it fails with a clear
@@ -153,6 +153,10 @@ export class UiClient {
   }
   createTask(projectId: string, body: CreateTaskInput): Promise<TaskView> {
     return this.ok("POST", `/projects/${projectId}/tasks`, body, 201);
+  }
+  /** The project's task list as the Tasks tab reads it (w8f-journey, W8e-left-49). */
+  tasks(projectId: string): Promise<TaskView[]> {
+    return this.ok<TaskView[]>("GET", `/projects/${projectId}/tasks`);
   }
   transitionTask(taskId: string, body: { version: number; to: string; reason?: string }) {
     return this.ok<TaskView>("POST", `/tasks/${taskId}/transition`, body);
@@ -320,6 +324,9 @@ export function daemonFor(
     },
     syncApprovals,
     refreshMirrorSchedules: async () => [],
+    // w8f-journey (W8e-left-49): what prepared work meets now (a TaskView's readyClause, an
+    // open card's options), as compose wires the port.
+    preparedContext: install.preparedContext,
     close: async () => undefined,
   };
   const ABSENT = [

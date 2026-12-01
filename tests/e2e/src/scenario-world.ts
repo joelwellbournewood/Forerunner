@@ -76,6 +76,7 @@ import {
   CriticLoop,
   EnforcementHooks,
   KillSwitch,
+  keptContinuationOf,
   LoopAgentDriver,
   LoopTaskExecutor,
   loadRegistry,
@@ -108,6 +109,8 @@ import {
   TokenIssuer,
 } from "@forerunner/runtime";
 import { fileTools } from "@forerunner/runtime/daemon/tools";
+import { LiveSessions } from "@forerunner/runtime/session/live-sessions";
+import { type PreparedContext, preparedContextOf } from "@forerunner/runtime/session/prepared-work";
 import {
   type AuditFilter,
   type AuditLogRow,
@@ -289,6 +292,18 @@ export interface Install {
   runner: SessionRunner;
   scheduler: Scheduler;
   grant: SessionStartOptions["grant"];
+  /**
+   * w8f-journey (W8e-left-49): the install's running sessions, as compose's registry (the
+   * runner registers each session's admit handle here).
+   */
+  live: LiveSessions;
+  /**
+   * w8f-journey (W8e-left-49): what work prepared for a project meets now, as compose's
+   * `RuntimeApp.preparedContext` reads it (`preparedContextOf` over the store, the running
+   * sessions, the scheduler's start, Stop all and the person's kept continuation). The world has
+   * no quiet hours, so a hands-off start is never read as held by them.
+   */
+  preparedContext(projectId: string): Promise<PreparedContext>;
 }
 
 export interface ScenarioProject {
@@ -806,6 +821,7 @@ export async function scenarioWorld(opts: ScenarioWorldOptions = {}): Promise<Sc
     });
     const planner = new ScenarioPlanner(briefs, estimates, holdTimeoutMs);
     planners.set(agentRow.id, planner);
+    const live = new LiveSessions();
     const runner = new SessionRunner({
       store,
       clock,
@@ -815,6 +831,7 @@ export async function scenarioWorld(opts: ScenarioWorldOptions = {}): Promise<Sc
       executor,
       critic,
       ...(memory ? { memory } : {}),
+      live,
     });
     const grant: SessionStartOptions["grant"] = {
       allowedTools: [...SPECIALIST_TOOLS],
@@ -843,6 +860,23 @@ export async function scenarioWorld(opts: ScenarioWorldOptions = {}): Promise<Sc
       // Filled below: the scheduler needs the install to start sessions for it.
       scheduler: undefined as unknown as Scheduler,
       grant,
+      live,
+      preparedContext: (pid) =>
+        preparedContextOf(
+          {
+            store,
+            live,
+            frozen: (agentId) => kill.isFrozen({ agentId }),
+            startedFor: (agentId, id) =>
+              install.scheduler.activeStart(agentId)?.req.projectId === id,
+            continuationWaits: async (id) => !!(await keptContinuationOf(store, id)),
+            runningOther: (agentId, id) => {
+              const active = install.scheduler.activeStart(agentId)?.req.projectId;
+              return (!!active && active !== id) || live.all().some((h) => h.projectId !== id);
+            },
+          },
+          { agentId: agentRow.id, projectId: pid },
+        ),
     };
     install.scheduler = new Scheduler(
       {

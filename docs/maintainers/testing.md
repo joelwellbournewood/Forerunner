@@ -1330,7 +1330,15 @@ and its read receipt, the settings screen (`POST /commands/execute`, then
 `POST /commands/:id/confirm` with the tap), the Changes screen (`GET /changes`,
 `POST /changes/:id/undo`) and chat (`POST /chat`); the header's Resume (`POST /kill/resume`)
 is wired in `UiClient` but the week no longer needs it (nothing freezes the agent since
-RT-P5-2 closed). What the week never opens (extensions, updates, the model watch, Cloudflare,
+RT-P5-2 closed). Since W8e-left-49 (2026-12-01) the `RuntimeApp` carries `preparedContext` as
+compose wires it: each scenario-world install registers its running sessions in its own
+`LiveSessions` (the runner's `live`) and reads `preparedContextOf` over the store, those
+sessions, its scheduler's start, Stop all and the kept continuation (the world has no quiet
+hours). The week reads J's Tasks tab (`GET /projects/:id/tasks`, `UiClient.tasks`) on Monday
+before, while (Alice's session held at its first write on his task) and after his session,
+and the gate asserts each task's `readyClause` exactly: "it runs at your next Start", "it
+joins the running session if it fits", "it runs at your next Start". Before, the port was
+missing, so every read said the next Start's words even while a session ran. What the week never opens (extensions, updates, the model watch, Cloudflare,
 desktop control, data, costs, the mirror, the sandbox, the sync gate, the vault, source
 discovery, the project docs port, shared secrets and the email settings routes' capability
 ports) is an `absent`
