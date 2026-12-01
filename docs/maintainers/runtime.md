@@ -11835,3 +11835,16 @@ continuation.test.ts "w8g-start-money, wave 8: a running continuation's Sessions
 real-daemon.test.ts "w8g-start-money, wave 8: a continuation's Sessions row while it plans" (the
 client, exact text).
 
+### Scheduled jobs and the person's zone now (W8f-left-33, below the cut line)
+
+Checked: the zone is read at each use where it decides anything. The monthly calibration and
+handover schedules are registered again before every scheduler tick from the stored zone
+(compose.ts `refreshJobSchedules`, `h.timezone`), and their runs read it again (`deps.timezone`);
+kept starts, quiet hours and the credential wait's reset words read `zoneNow()` when they are
+said. The weekly model watch, its reminders and the memory consolidation are "every N minutes"
+schedules whose due time reads no zone (triggers.ts), so their registered zone decides nothing.
+Test: monthly-jobs-wiring.test.ts "w8g-start-money, wave 8: a scheduled job uses your time zone as
+it is now" (Zurich to Tokyo between two ticks; the second starts the calibration on Tokyo's day).
+Not built: `validZone`'s silent UTC for a missing or unknown zone (credential-wait.ts) is still
+said without "UTC"; a word for it changes every clock time a person reads when no zone is stored.
+

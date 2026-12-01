@@ -210,3 +210,71 @@ describe("monthly jobs in the composed daemon", () => {
     expect(calibrationStarts()).toHaveLength(1);
   }, 300_000);
 });
+
+/**
+ * w8g-start-money, wave 8 (W8f-left-33; W8e-left-17, W8c-left-18): a scheduled job reads the
+ * person's time zone at each use, not the one it was registered with. The monthly calibration is
+ * due on day 1 at 06:00 local: with the zone changed from Zurich to Tokyo between two ticks, the
+ * tick at 21:01 UTC on 31 October (06:01 on 1 November in Tokyo, 22:01 on 31 October in Zurich)
+ * starts it. The schedule is registered again before every tick from the stored zone
+ * (`refreshJobSchedules`); the weekly model watch, its reminders and the memory consolidation are
+ * "every N minutes" schedules, whose due time reads no zone.
+ */
+describe("w8g-start-money, wave 8: a scheduled job uses your time zone as it is now (W8f-left-33)", () => {
+  let rt: RuntimeApp | null = null;
+  let home = "";
+  afterAll(async () => {
+    if (rt)
+      await until(
+        () => !rt?.scheduler.isActive(CALIBRATION_AGENT_ID),
+        "the calibration run to end",
+        () => `running: ${rt?.scheduler.isActive(CALIBRATION_AGENT_ID)}`,
+        30_000,
+      );
+    await rt?.close();
+    if (home) rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }, 60_000);
+
+  it("the zone changes from Europe/Zurich to Asia/Tokyo between two ticks: the second tick reads Tokyo's day and time", async () => {
+    const clock = new SimulatedClock("2026-10-23T08:00:00Z");
+    home = mkdtempSync(join(tmpdir(), "fr-zone-jobs-"));
+    rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl: "sqlite::memory:",
+      vault: new MemoryVault(),
+      provider: new ScriptedProvider([{ text: "Done." }], clock),
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      startServices: false,
+      sandboxDetection: {
+        engine: "none",
+        problem: "not_installed",
+        reason: "test: no engine",
+        checkedAt: clock.nowIso(),
+      },
+    });
+    const app = rt;
+    const h = await app.store.human.mustGet(app.human.id);
+    await app.store.human.update(h.id, h.version, {
+      notify_prefs: { ...h.notify_prefs, calibration: { specialists: ["coder"] } },
+    });
+    const starts = () => app.scheduler.log.filter((l) => l.req.agentId === CALIBRATION_AGENT_ID);
+    // 23 October: first sight after the day; nothing runs this month.
+    await app.scheduler.tick();
+    // 31 October 21:01 UTC: 22:01 in Zurich, not the 1st yet: nothing.
+    await clock.set("2026-10-31T21:01:00Z");
+    await app.scheduler.tick();
+    expect(starts()).toEqual([]);
+    // The person's zone is now Tokyo: there it is 1 November 06:01, so the same moment is due.
+    const now = await app.store.human.mustGet(app.human.id);
+    await app.store.human.update(now.id, now.version, { timezone: "Asia/Tokyo" });
+    await app.scheduler.tick();
+    expect(app.scheduler.list().find((s) => s.id === CALIBRATION_SCHEDULE_ID)?.timezone).toBe(
+      "Asia/Tokyo",
+    );
+    expect(starts().map((l) => l.result)).toEqual(["started"]);
+  }, 120_000);
+});
