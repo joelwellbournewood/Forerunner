@@ -120,6 +120,7 @@ import {
 import { setPersonZone } from "../src/lib/time.ts";
 import {
   intakeCardOf,
+  intakeCardTotal,
   intakeDecisionLine,
   intakeTotalLine,
   personQuestionsOf,
@@ -34534,7 +34535,7 @@ describe("w8f-start-money, wave 8: the 'When work is ready' row says the tasks r
  * are one figure; a start line that repriced silently fails here.
  */
 describe("w8f-start-money, wave 8: the start line's figure is the plan card's (W8e-left-11)", () => {
-  it("learned estimate: Approve and start's promise equals the plan card's tasks, read through GET /inbox and GET /sessions/:id/events", async () => {
+  it("learned estimate: Approve and start's start line reads 'It promised N tasks, about CHF X.' with the plan card's tasks and figure as the card shows them, read through GET /inbox and GET /sessions/:id/events (w8g-start-money, W8f-left-24)", async () => {
     const { rt, client } = await composeWithRolePlayer({});
     try {
       const agentId = rt.agent.id;
@@ -34579,24 +34580,31 @@ describe("w8f-start-money, wave 8: the start line's figure is the plan card's (W
         (r) => r.projectId === project.id && r.status === "open",
       );
       if (!card?.planTasks) throw new Error("no plan card");
-      const cardFigure = card.planTasks.reduce((sum, t) => sum + (t.estimateUsdMicro ?? 0), 0);
-      expect(cardFigure).toBeGreaterThan(0);
+      // w8g-start-money (W8f-left-24, never cut): the card's figure as the person reads it on the
+      // card (`intakeCardTotal`, the IntakeCard's own rule: the rows' figures, each rounded to the
+      // centime, added up), never the payload's numbers.
+      const shown = intakeCardOf(card.changeCard);
+      if (!shown) throw new Error("no plan card view");
+      const onCard = intakeCardTotal(shown, card.planTasks);
+      expect(onCard.shownChfMicro).toBeGreaterThan(0);
+      expect(onCard.totalWords).toBe(
+        `About ${formatChf(onCard.shownChfMicro)} for the ${onCard.agentTasks} tasks.`,
+      );
       await client.answerRequest(card.id, { version: card.version, answer: "Approve and start" });
       await settleSessions(rt);
       const sessions = (await rt.store.session.forProject(project.id)).filter(
         (x) => !isIntakeSession(x),
       );
       expect(sessions).toHaveLength(1);
+      // The start line as the session page shows it (GET /sessions/:id/events, its text): the
+      // card's tasks and the card's figure, exact. The code never reprices between the card and
+      // the start (the 'changed' branch is gone: no such sentence exists), so a start line whose
+      // figure differs from the card's fails here.
       const events = await client.sessionEvents(sessions[0]?.id ?? "");
-      const promised = events.find((e) => e.type === "session.promised");
-      const promisedFigure = Number(
-        (promised?.payload as { estimateUsdMicro?: unknown } | undefined)?.estimateUsdMicro,
-      );
-      // One figure: the start line says the card's, or says it changed from it.
-      const changed = events.some((e) =>
-        /changed from the plan card's/.test(JSON.stringify(e.payload ?? {})),
-      );
-      if (!changed) expect(promisedFigure).toBe(cardFigure);
+      const startLine = events.filter((e) => e.type === "session.promised").map((e) => e.text);
+      expect(startLine).toEqual([
+        `It promised ${onCard.agentTasks} tasks, about ${formatChf(onCard.shownChfMicro)}.`,
+      ]);
     } finally {
       await settleSessions(rt);
       await rt.close();

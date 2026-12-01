@@ -3690,4 +3690,9 @@ apps/ui/test/start-money-w8g.test.tsx is this area's UI case file.
   (`opensWaitingSentence`, session/github-wait.ts), with Start on (W8g-ghw-B3). The fake daemon's
   start check builds the list from done tasks with `PR_WAITS_REASON` and lets such a Start through,
   as the daemon's `startBlocked` does.
+- The plan card's money (InboxPage.tsx) is one exported function, `intakeCardTotal(card,
+  planTasks)`: each row's figure (the daemon's `planTasks[].estimateUsdMicro`, else the plan's
+  own), the total as shown (the rows' figures rounded to the centime and added, W15-72) and the
+  total line. IntakeCard renders from it, and the real-daemon case of W8e-left-11 reads the card's
+  figure through it, so the start line is compared with what the person reads (W8f-left-24).
 

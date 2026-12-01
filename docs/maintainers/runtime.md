@@ -11740,3 +11740,16 @@ is still away, then back: opened with no model call, GET /costs unchanged, a res
 real-daemon.test.ts "w8g-start-money, wave 8: the start check offers the Start that opens a
 waiting pull request" (with a restart); start-money-w8g.test.tsx (the dialog's exact sentence,
 one and two kept, and the refusal with none).
+
+### The start line's figure is tested as you see it (W8f-left-24, never cut)
+
+W8e-left-11's real-daemon case compared payload numbers (the `session.promised` event's
+`estimateUsdMicro` against the sum of `planTasks[].estimateUsdMicro`) and had an "or says it
+changed" branch matching /changed from the plan card's/, a sentence no code writes, so it passed
+whatever the start line said. Now it reads the start line's text through GET
+/sessions/:id/events ('It promised 2 tasks, about CHF 0.26.') and the card's figure as the card
+shows it (`intakeCardTotal` from InboxPage.tsx over GET /inbox), and asserts the exact line. The
+code never reprices between the card and Approve and start (both read the learned estimate
+then), so the 'changed' branch is gone. A mutation that prices the start line 10% higher fails
+the case ('It promised 2 tasks, about CHF 0.29.' against '... CHF 0.26.'); the old case passed it.
+
