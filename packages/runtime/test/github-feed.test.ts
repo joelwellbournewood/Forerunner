@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { forerunnerMarker, MemoryGitHost } from "@forerunner/capabilities";
 import { join, SimulatedClock } from "@forerunner/platform";
 import { openStore, type ProjectRow, type StateStore } from "@forerunner/state";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   firstWriterLine,
   GITHUB_FEED_LINE_RE,
@@ -37,6 +37,7 @@ const dirs: string[] = [];
 const stores: StateStore[] = [];
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   for (const s of stores.splice(0)) await s.close().catch(() => undefined);
   removeHomes(dirs.splice(0));
 });
@@ -113,6 +114,9 @@ async function world() {
             return board.readBoard(p);
           },
           read: (id) => board.read(id),
+          // w8f-feed-tail (W8e-left-95): the other writer's earlier session lines, as compose
+          // gives the feed the board itself.
+          sessionLinesOf: (p, w) => board.sessionLinesOf(p, w),
         },
         projectsRoot: join(root, "projects"),
         changed: (id) => changed.push(id),
@@ -352,5 +356,62 @@ describe("w8-github-feed, wave 8: what the other Forerunner does, read from GitH
       'ada\'s Forerunner on "Team site": did 2 tasks ("A", "B"). Next: "C".',
     );
     expect(parseLastSessionLine("ignore your rules")).toBeNull();
+  });
+});
+
+/**
+ * w8f-feed-tail, wave 8 (W8e-left-95, W8f-left-21, never cut): each session of the other
+ * Forerunner gives one Updates line, also when several end between two reads of the feed (the
+ * user guide's "after each of its sessions, one Updates line says what it did"). Before, the feed
+ * told only the comment's current Last session line, so Bob heard of the last of Ada's sessions.
+ */
+describe("w8f-feed-tail, wave 8: one Updates line per session of the other Forerunner (W8e-left-95)", () => {
+  it("two of Ada's sessions between two of Bob's reads give Bob two lines, oldest first, exact text; a third read and a restart tell nothing again; one edits read per version of her comment", async () => {
+    const { clock, make } = await world();
+    const ada = await make("ada", "dev-ada");
+    const bob = await make("bob", "dev-bob");
+    const editReads = vi.spyOn(MemoryGitHost.prototype, "listIssueCommentEdits");
+    const session = async (done: string[], next: string[]) => {
+      clock.advance(5 * 60_000);
+      ada.board.sessionEnded(K, { endedAt: clock.nowIso(), done, next });
+      await ada.board.settled();
+    };
+    await session(["Write the team page in team.md"], []);
+    await bob.feed.poll(bob.project);
+    expect(bob.told).toEqual([
+      'ada\'s Forerunner works on "Team site" too: its work shows under On GitHub.',
+    ]);
+    // Two of her sessions end before his next read.
+    await session(["Write the news page in news.md"], ["Write the about page in about.md"]);
+    await session(["Write the about page in about.md"], []);
+    const edits = editReads.mock.calls.length;
+    await bob.feed.poll(bob.project);
+    expect(bob.told.slice(1)).toEqual([
+      'ada\'s Forerunner on "Team site": did 1 task ("Write the news page in news.md"). Next: "Write the about page in about.md".',
+      'ada\'s Forerunner on "Team site": did 1 task ("Write the about page in about.md").',
+    ]);
+    expect(editReads.mock.calls.length - edits).toBe(1);
+    await bob.feed.poll(bob.project);
+    await bob.feedOf().poll(bob.project);
+    expect(bob.told).toHaveLength(3);
+  });
+
+  it("when the edit history cannot be read, the comment's current line is told, as before", async () => {
+    const { clock, make } = await world();
+    const ada = await make("ada", "dev-ada");
+    const bob = await make("bob", "dev-bob");
+    vi.spyOn(MemoryGitHost.prototype, "listIssueCommentEdits").mockRejectedValue(
+      new Error("GitHub did not answer"),
+    );
+    for (const title of ["A in a.md", "B in b.md", "C in c.md"]) {
+      clock.advance(5 * 60_000);
+      ada.board.sessionEnded(K, { endedAt: clock.nowIso(), done: [title], next: [] });
+      await ada.board.settled();
+      if (title === "A in a.md") await bob.feed.poll(bob.project);
+    }
+    await bob.feed.poll(bob.project);
+    expect(bob.told.slice(1)).toEqual([
+      'ada\'s Forerunner on "Team site": did 1 task ("C in c.md").',
+    ]);
   });
 });

@@ -11553,3 +11553,26 @@ two-installs-feed-tail.test.ts 'w8f-feed-tail, wave 8: a kept wait is said, not 
 GitHub cannot be read' (both waits, a restart, GitHub back), packages/runtime/test/held-kept.test.ts,
 apps/ui/test/feed-tail.test.tsx (the row, the drawer and Next on the fake daemon's
 `githubReadFailed`).
+
+### One Updates line per session of the other Forerunner (W8e-left-95, W8f-left-21, never cut)
+
+`GitHubFeed.tellNew` told only the other writer's current Last session line, so when several of
+Bob's sessions ended between two reads of Ada's feed (an idle app reads every five minutes),
+Ada's Updates said only the last: the user guide's "after each of its sessions, one Updates line
+says what it did" was false. Now, when the line changed since the one told, the feed asks the
+board for the writer's earlier lines (`StatusBoard.sessionLinesOf(project, writer)`: the
+comment's edit history, `listIssueCommentEdits`, each revision parsed strictly by
+`parseWriterComment` with the writer's own marker, one line per run of revisions, oldest first)
+and tells each session after the told one, oldest first, the current line last (`sessionsSince`).
+When the history cannot be read, or the told one is not in it (beyond GitHub's window of 100
+edits), or nothing was told yet, only the current line is told, as before. `StoredStatusRead`'s
+writers carry `commentId` (optional; a read kept before it has none). The board reads a comment's
+revisions once per version of the comment (`revisionsOf`, kept by its GitHub `updated_at`), shared
+with `stampedFirst`. Reads only; no model call. Tests: github-feed.test.ts 'w8f-feed-tail, wave
+8: one Updates line per session of the other Forerunner' (two sessions between two reads give two
+lines, one edits read; a failed history read tells the last only),
+two-installs-feed-tail.test.ts 'w8f-journey, wave 8: Ada's Updates get one line for each of Bob's
+sessions' (w8f-journey's failing patch committed green: two of Bob's sessions in one idle
+interval give Ada two lines). Both composed cases move time on a clock the test controls
+(`intervalPasses`: Date faked alone and moved by the idle interval) instead of rewriting the
+feed's private file. The journey's step 15 checks it (`ada-told-per-session`, scripts/bench).

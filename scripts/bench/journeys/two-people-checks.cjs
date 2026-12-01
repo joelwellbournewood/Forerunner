@@ -235,6 +235,12 @@ const STEPS = [
         id: "ada-told-once",
         name: "Ada's Updates show one line the first time Bob's comment appears, no card, and not again after a restart",
       },
+      {
+        // w8f-feed-tail (W8f-left-21, handed over by w8f-journey): the user guide's "after each of
+        // its sessions, one Updates line says what it did", on Ada's side.
+        id: "ada-told-per-session",
+        name: "Ada's Updates show one line per session of Bob's, in order, from the first she was told to his latest (each Last session line of his comment's history once)",
+      },
     ],
   },
   {
@@ -284,6 +290,40 @@ function privateOnGithub(text, logins = ["ada", "bob"]) {
   return found;
 }
 
+/**
+ * w8f-feed-tail (W8f-left-21): Ada's Updates lines of Bob's sessions ('bob's Forerunner on "Team
+ * site": did 1 task ("X").') against the Last session lines of Bob's status comment, oldest first
+ * (its edit history: 'Last session (1 Dec 10:05 UTC): did 1 task: "X".'). A session is its count
+ * and its quoted titles. It passes when each of Bob's sessions from the first one Ada was told
+ * to his latest gives her exactly one line; only his first session may be untold (his comment
+ * already carried it when her Forerunner first saw him).
+ */
+function perSessionTold(bobLastSessions, adaSessionLines) {
+  const keyOf = (text) => {
+    const t = String(text);
+    const words = t.startsWith("Last session (")
+      ? t.slice(t.indexOf("): ") + 3)
+      : t.slice(t.indexOf('": ') + 3);
+    const count = /^did (\d+) task/.exec(words)?.[1] ?? "0";
+    const titles = [...words.matchAll(/"([^"]*)"/g)].map((m) => m[1]);
+    return `${count}:${titles.join("|")}`;
+  };
+  const bob = [];
+  for (const line of bobLastSessions.map(keyOf)) if (bob[bob.length - 1] !== line) bob.push(line);
+  // Her lines in any order (the Inbox lists the newest first, and one read tells several at once).
+  const ada = adaSessionLines.map(keyOf);
+  const start = bob.length && ada.includes(bob[0]) ? 0 : Math.min(bob.length, 1);
+  const want = bob.slice(start);
+  const ok =
+    ada.length === want.length &&
+    new Set(ada).size === ada.length &&
+    want.every((k) => ada.includes(k));
+  return {
+    ok,
+    detail: `Bob's sessions ${bob.length}, Ada's lines ${ada.length}${ok ? "" : `: his ${JSON.stringify(bob)}, hers ${JSON.stringify(ada)}`}`,
+  };
+}
+
 /** The result's summary: what passed, what failed, the known gaps and known checks that pass. */
 function summarize(checks) {
   const passed = checks.filter((c) => c.ok).length;
@@ -300,4 +340,4 @@ function summarize(checks) {
   };
 }
 
-module.exports = { STEPS, allChecks, privateOnGithub, summarize };
+module.exports = { STEPS, allChecks, privateOnGithub, summarize, perSessionTold };

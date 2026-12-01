@@ -996,3 +996,44 @@ function nodeAsync(
     child.on("close", (code) => resolve({ code, out, err }));
   });
 }
+
+describe("w8f-feed-tail, wave 8: the journey checks one Updates line per session of Bob's on Ada's side (W8f-left-21)", () => {
+  const checks = createRequire(import.meta.url)("./bench/journeys/two-people-checks.cjs") as {
+    allChecks: () => { id: string; step: number; known: boolean }[];
+    perSessionTold: (his: string[], hers: string[]) => { ok: boolean; detail: string };
+  };
+  const source = readFileSync(join(BENCH, "journeys", "two-people.cjs"), "utf8");
+  const his = [
+    'Last session (1 Dec 10:05 UTC): did 1 task: "Write the team page in team.md".',
+    'Last session (1 Dec 10:15 UTC): did 1 task: "Write the news page in news.md". Next: "Write the about page in about.md".',
+    'Last session (1 Dec 10:16 UTC): did 1 task: "Write the about page in about.md".',
+  ];
+  const hers = [
+    `bob's Forerunner on "Team site": did 1 task ("Write the about page in about.md").`,
+    `bob's Forerunner on "Team site": did 1 task ("Write the news page in news.md"). Next: "Write the about page in about.md".`,
+  ];
+
+  it("the check is in step 15, not known, and the journey evaluates it", () => {
+    expect(checks.allChecks().find((c) => c.id === "ada-told-per-session")).toMatchObject({
+      step: 15,
+      known: false,
+    });
+    expect(source).toContain('check("ada-told-per-session"');
+  });
+
+  it("each of his sessions after the first she saw gives her one line; a missed or doubled one fails", () => {
+    expect(checks.perSessionTold(his, hers).ok).toBe(true);
+    // Her Forerunner first saw his comment before any session ended: every session is told.
+    expect(
+      checks.perSessionTold(his, [
+        ...hers,
+        `bob's Forerunner on "Team site": did 1 task ("Write the team page in team.md").`,
+      ]).ok,
+    ).toBe(true);
+    // W8e-left-95's failure: two sessions in one interval, only the last told.
+    expect(checks.perSessionTold(his, [hers[0] as string]).ok).toBe(false);
+    expect(checks.perSessionTold(his, [hers[0] as string, hers[0] as string]).ok).toBe(false);
+    expect(checks.perSessionTold(his, []).ok).toBe(false);
+    expect(checks.perSessionTold(his.slice(0, 1), []).ok).toBe(true);
+  });
+});

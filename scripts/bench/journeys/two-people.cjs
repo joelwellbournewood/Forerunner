@@ -33,7 +33,13 @@ const {
   skipSetup,
   modelCalls,
 } = require("../recorder.cjs");
-const { STEPS, allChecks, privateOnGithub, summarize } = require("./two-people-checks.cjs");
+const {
+  STEPS,
+  allChecks,
+  privateOnGithub,
+  summarize,
+  perSessionTold,
+} = require("./two-people-checks.cjs");
 
 const [A, B] = process.argv.slice(2).filter((x) => !x.startsWith("--"));
 if (!A || !B) {
@@ -1257,6 +1263,34 @@ async function main() {
     const adaInbox = await inboxOf(A);
     const toldBefore = adaInbox.lines.filter((l) => l === FIRST).length;
     const asCard = adaInbox.cards.filter((c) => c.includes("works on")).length;
+    // w8f-feed-tail (W8f-left-21, handed over by w8f-journey): one Updates line per session of
+    // Bob's on Ada's side, against the Last session lines of his comment's history. Her Overview
+    // is open meanwhile, so her feed reads GitHub each minute (up to 4 minutes to catch up).
+    await two.a.page.goto(`${ada.uiUrl}/projects/${projectId}`, { waitUntil: "domcontentloaded" });
+    await skipSetup(two.a.page).catch(() => undefined);
+    const bobComment = (await statusIssueComments()).comments.find((c) => c.user?.login === "bob");
+    const perSession = async () => {
+      const now = (await statusIssueComments()).comments.find((c) => c.id === bobComment?.id);
+      const bodies = bobComment
+        ? [...(await commentRevisions(bobComment.id)), String(now?.body ?? "")]
+        : [];
+      const his = bodies.flatMap((b) => /^Last session \(.*$/m.exec(b)?.[0] ?? []);
+      const hers = (await inboxOf(A)).lines.filter((l) =>
+        l.startsWith(`bob's Forerunner on "${PROJECT}": `),
+      );
+      return perSessionTold(his, hers);
+    };
+    const toldPerSession =
+      (await until(
+        async () => {
+          const r = await perSession();
+          return r.ok ? r : null;
+        },
+        240_000,
+        5000,
+        "one Updates line per session of Bob's on Ada's side",
+      ).catch(() => null)) ?? (await perSession());
+    check("ada-told-per-session", toldPerSession.ok, toldPerSession.detail);
     result.steps.push({
       n: 15,
       screens: await screens(two, "15-ada-told", { ada: "/inbox" }),

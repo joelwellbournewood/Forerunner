@@ -91,6 +91,15 @@ export interface GitHubFeedDeps {
   board: {
     readBoard(project: ProjectRow): Promise<StatusRead>;
     read(projectId: string): { lastRead: StoredStatusRead | null; login: string | null };
+    /**
+     * w8f-feed-tail (W8e-left-95): another writer's Last session lines, oldest first, from its
+     * comment's edit history (`StatusBoard.sessionLinesOf`); null when it cannot be read.
+     * Optional: without it only the comment's current line is told.
+     */
+    sessionLinesOf?(
+      project: ProjectRow,
+      w: StoredStatusRead["writers"][number],
+    ): Promise<string[] | null>;
   };
   /** `<projectsRoot>/<project id>/` holds the feed's file. */
   projectsRoot: string;
@@ -118,6 +127,14 @@ export function otherSessionLine(
   s: { doneCount: number; done: string[]; next: string[] },
 ): string {
   return `${forerunnerOf(login)} on ${quotedTitle(projectName)}: ${sessionWords(s)}`;
+}
+
+/** One Last session line, read back (`parseLastSessionLine`). */
+type LastSession = NonNullable<ReturnType<typeof parseLastSessionLine>>;
+
+/** What tells two sessions apart: their line, not their minute (fixup-w8-github-feed). */
+function sessionKey(s: LastSession): string {
+  return `${s.stamp}|${s.doneCount}|${s.done.join("|")}|${s.next.join("|")}`;
 }
 
 /** 'did 2 tasks ("A", "B"). Next: "C".' or 'finished no task.' (a session's words, no spend). */
@@ -338,9 +355,7 @@ export class GitHubFeed {
       // fixup-w8-github-feed: a session is its line, not its minute: two sessions ended in the
       // same minute (the stamp's precision) are two lines; an edit that keeps the line is none.
       // A record kept as the stamp alone (before this) still counts as told for that line.
-      const stamp = last
-        ? `${last.stamp}|${last.doneCount}|${last.done.join("|")}|${last.next.join("|")}`
-        : null;
+      const stamp = last ? sessionKey(last) : null;
       if (last && st.sessions[key] === last.stamp) {
         this.save(project.id, (s) => {
           s.sessions[key] = stamp;
@@ -355,13 +370,55 @@ export class GitHubFeed {
         continue;
       }
       if (!last || st.sessions[key] === stamp) continue;
+      const sessions = await this.sessionsSince(project, w, st.sessions[key] ?? null, last);
       this.save(project.id, (s) => {
         s.sessions[key] = stamp;
       });
-      await this.deps
-        .tell(project.id, otherSessionLine(w.login, project.name, last))
-        .catch(() => {});
+      for (const session of sessions)
+        await this.deps
+          .tell(project.id, otherSessionLine(w.login, project.name, session))
+          .catch(() => {});
     }
+  }
+
+  /**
+   * w8f-feed-tail (W8e-left-95, never cut; the user guide's "after each of its sessions, one
+   * Updates line says what it did"): the other writer's sessions since the one told, oldest
+   * first, ending with `last`. Several sessions that ended between two reads of this feed each
+   * left their Last session line in a revision of the comment (its edit history, read once per
+   * version of the comment); before, only the comment's current line was told, so Ada heard of
+   * the last of Bob's sessions only. When the history cannot be read, or the told one is not in
+   * it (more than GitHub's window of edits ago), only `last` is told, as before.
+   */
+  private async sessionsSince(
+    project: ProjectRow,
+    w: StoredStatusRead["writers"][number],
+    told: string | null,
+    last: LastSession,
+  ): Promise<LastSession[]> {
+    if (told === null || !this.deps.board.sessionLinesOf) return [last];
+    const lines = await this.deps.board.sessionLinesOf(project, w).catch(() => null);
+    const history = (lines ?? [])
+      .map((l) => parseLastSessionLine(l))
+      .filter((l): l is LastSession => l !== null);
+    // The told session, the newest of its kind (a record kept as the stamp alone counts too).
+    let at = -1;
+    for (let i = history.length - 1; i >= 0 && at < 0; i--) {
+      const l = history[i] as LastSession;
+      if (sessionKey(l) === told || l.stamp === told) at = i;
+    }
+    if (at < 0) return [last];
+    // Each session after it once (the history gives one line per run of revisions), the
+    // comment's current line last.
+    const since: LastSession[] = [];
+    let before = sessionKey(history[at] as LastSession);
+    for (const l of [...history.slice(at + 1), last]) {
+      const k = sessionKey(l);
+      if (k === before || since.some((s) => sessionKey(s) === k)) continue;
+      since.push(l);
+      before = k;
+    }
+    return since;
   }
 
   private file(projectId: string): string {

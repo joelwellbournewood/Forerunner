@@ -1,9 +1,9 @@
 // @vitest-environment node
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import type { ModelRequest } from "@forerunner/runtime/provider/types";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { GitHubHost } from "../../../packages/capabilities/src/githost/github.ts";
 import { forerunnerMarker } from "../../../packages/capabilities/src/githost/pr-executor.ts";
 import { FEED_IDLE_POLL_MS } from "../../../packages/runtime/src/daemon/github-feed.ts";
@@ -56,6 +56,20 @@ async function startAndWait(home: Home, projectId: string, saw: () => Promise<st
   );
   await settleSessions(home.rt);
   return sessionId;
+}
+
+/**
+ * w8f-feed-tail (W8f-left-21): a clock the test controls. The homes' clock is the system clock
+ * (`SystemClock` reads Date), so the test fakes Date only (timers, sockets and the stores run as
+ * before) and each call moves it on by the feed's idle interval, from where it keeps going with
+ * real time. The describe's afterEach puts the real clock back. Before, the cases rewrote the
+ * feed's private file to say the interval had passed.
+ */
+function intervalPasses(): () => Promise<void> {
+  vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+  return async () => {
+    vi.setSystemTime(Date.now() + FEED_IDLE_POLL_MS + 1000);
+  };
 }
 
 /** Ada's project on team/shared and Bob's together with it. */
@@ -1823,26 +1837,23 @@ describe("w8f-start-money, wave 8: the Start dialog counts only the work this Fo
  * GitHub at the idle interval (`FEED_IDLE_POLL_MS`, five minutes), and each of Bob's sessions
  * ends in its own interval. Ada opened her project once before, so her feed knows Bob's comment
  * (an idle feed that never read the board polls nothing: `tick` skips a project never shown, with
- * no other writer read and not together). The interval is passed by moving the feed's last read
- * back by it (the homes run on the real clock; `tick()` is what the poller runs, with its own due
- * rule). Two sessions of Bob's within ONE interval give Ada one line, for the later one only: that
- * case fails on this code (its line is built in daemon/github-feed.ts `tellNew`, which
- * w8f-feed-tail owns, W8f-2) and is handed over as W8e-left-95 (w8f-journey's report, not_done).
+ * no other writer read and not together). The interval passes on a clock the test controls
+ * (w8f-feed-tail, W8f-left-21: the process's Date, which the homes' clock reads, moved on by the
+ * interval; before, the case rewrote the feed's private file), and `tick()` is what the poller
+ * runs, with its own due rule. Two sessions of Bob's within ONE interval gave Ada one line, for
+ * the later one only: w8f-feed-tail's W8e-left-95 tells each (the next case).
  */
 describe("w8f-journey, wave 8: Ada's Updates get one line for each of Bob's sessions (W8e-left-45)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   it("memory: Bob's sessions, each ended within its own idle interval of Ada's feed, give Ada one Updates line each, naming the task it did", async () => {
     const two = await composeTwo({ host: "memory" });
     try {
       const { ada, bob } = two;
       const made = await teamSite(two);
-      const feedFile = (ada.rt.githubFeed as unknown as { file(id: string): string }).file(made.id);
-      // The idle interval passed since Ada's feed last read GitHub: the next tick is due.
-      const intervalPassed = () => {
-        if (!existsSync(feedFile)) return;
-        const s = JSON.parse(readFileSync(feedFile, "utf8")) as { lastPollAt: string | null };
-        s.lastPollAt = new Date(Date.now() - FEED_IDLE_POLL_MS - 1000).toISOString();
-        writeFileSync(feedFile, JSON.stringify(s));
-      };
+      // The idle interval passes on the clock the test controls: the next tick is due.
+      const intervalPassed = intervalPasses();
       const linesOf = async (home: Home) => {
         const me = await home.client.me();
         return (await home.client.inbox(me.id)).messages.map((m) => m.body);
@@ -1877,7 +1888,7 @@ describe("w8f-journey, wave 8: Ada's Updates get one line for each of Bob's sess
       // Each later session of Bob's ends within its own idle interval of Ada's feed.
       for (const title of ["Write the news page in news.md", "Write the about page in about.md"]) {
         await bobSession(title);
-        intervalPassed();
+        await intervalPassed();
         await ada.rt.githubFeed.tick();
         expect(await linesOf(ada), await saw()).toContain(sessionLine(title));
       }
@@ -1897,6 +1908,77 @@ describe("w8f-journey, wave 8: Ada's Updates get one line for each of Bob's sess
         (await ada.client.inbox(me.id)).requests.filter((r) => /bob/.test(`${r.title} ${r.body}`)),
       ).toEqual([]);
       expect(told.join("\n")).not.toMatch(/CHF|USD/);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+
+  /**
+   * w8f-feed-tail (W8e-left-95, W8f-left-21, never cut): w8f-journey's failing case, committed
+   * green (/tmp/frbench/w8f-journey-W8e-left-45-failing-case.patch), on the clock the test
+   * controls: two of Bob's sessions end within ONE idle interval of Ada's feed, and her next tick
+   * gives two lines, one per session, oldest first. Before, the feed told only his comment's
+   * current Last session line, so Ada heard of the second session only.
+   */
+  it("memory: Bob's two sessions within one idle interval of Ada's feed give Ada two Updates lines, one per session, each naming the task it did", async () => {
+    const two = await composeTwo({ host: "memory" });
+    try {
+      const { ada, bob } = two;
+      const made = await teamSite(two);
+      const intervalPassed = intervalPasses();
+      const linesOf = async (home: Home) => {
+        const me = await home.client.me();
+        return (await home.client.inbox(me.id)).messages.map((m) => m.body);
+      };
+      const saw = async () =>
+        `Bob's tasks: ${(await bob.client.tasks(made.id)).map((t) => `${t.title}=${t.status}`).join(", ")}; Ada's Updates: ${JSON.stringify(await linesOf(ada))}`;
+      const bobSession = async (title: string) => {
+        await bob.client.createTask(made.id, {
+          title,
+          outcome: `${title} is done`,
+          riskTier: 1,
+          specialist: "coder",
+        });
+        await startAndWait(bob, made.id, saw);
+        await bob.rt.statusBoard.settled();
+      };
+      // Bob's first session makes his comment; Ada opens her project once, so her feed sees him
+      // (the first-writer line). Then she leaves it.
+      await bobSession("Write the team page in team.md");
+      await ada.client.onGitHub(made.id);
+      await until(
+        "the first-writer line in Ada's Updates",
+        async () =>
+          (await linesOf(ada)).includes(
+            `bob's Forerunner works on "Team site" too: its work shows under On GitHub.`,
+          ),
+        saw,
+      );
+      const before = (await linesOf(ada)).length;
+      // Two more sessions of Bob's within one idle interval of Ada's feed.
+      await bobSession("Write the news page in news.md");
+      await bobSession("Write the about page in about.md");
+      await intervalPassed();
+      await ada.rt.githubFeed.tick();
+      const all = await linesOf(ada);
+      const sessionLines = all
+        .slice(0, all.length - before)
+        .filter((l) => l.startsWith(`bob's Forerunner on "Team site": `));
+      expect(new Set(sessionLines), await saw()).toEqual(
+        new Set([
+          `bob's Forerunner on "Team site": did 1 task ("Write the news page in news.md").`,
+          `bob's Forerunner on "Team site": did 1 task ("Write the about page in about.md").`,
+        ]),
+      );
+      expect(sessionLines).toHaveLength(2);
+      // Another tick after another interval tells nothing again.
+      await intervalPassed();
+      await ada.rt.githubFeed.tick();
+      expect(
+        (await linesOf(ada)).filter((l) => l.startsWith(`bob's Forerunner on "Team site": `)),
+      ).toHaveLength(2);
     } finally {
       await settleSessions(two.ada.rt);
       await settleSessions(two.bob.rt);

@@ -2374,3 +2374,13 @@ task it waited for is such work.
   has no project named "Nowhere".'
 - Settings > Devices tells two devices with the same name apart: under each name it says which
   Forerunner it is ("This Forerunner" or "Another Forerunner") and when it was added.
+
+### The other Forerunner, fresh and plain (2026-12-01)
+
+- After each session of the other person's Forerunner, your Updates have one line about what it
+  did, also when several of its sessions ended while your app was idle ('bob's Forerunner on
+  "Team site": did 1 task ("Write the news page in news.md").', then the next one).
+- While GitHub cannot be read, a task that waits for the other person's pull request says so on
+  its Tasks row, in its drawer, in Next and in the header ('Waits for another Forerunner's pull
+  request'), never "Ready": a Start would leave it. Once GitHub answers, the words name their pull
+  request again.

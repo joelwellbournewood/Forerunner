@@ -80,6 +80,8 @@ describe("w8f-feed-tail, wave 8: the kept waits while GitHub cannot be read (W8g
         displays: new Map(Array.from({ length: n }, (_, i) => [`t${i}`, ready] as const)),
         cards: [],
         plan: null as never,
+        working: null,
+        folder: null,
         heldByOthers: new Map(Array.from({ length: n }, (_, i) => [`t${i}`, ""] as const)),
         heldWhy: new Map(
           Array.from({ length: n }, (_, i) => [`t${i}`, { login: "", why: "same_work" }] as const),
