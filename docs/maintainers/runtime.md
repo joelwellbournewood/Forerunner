@@ -11614,3 +11614,7 @@ stand-ins; the http log's [200, 304, 200]), two-installs-feed-tail.test.ts 'w8f-
 8: the feed's reads are conditional, and none with the switch off' (http: Ada's second pulls list
 is a 304 with the If-None-Match; after turning the status issue off, a view and a pass read
 nothing of team/shared).
+
+### The feed's repeated reads and Quit, on the stand-in's log (W8e-left-57)
+
+Tests only, no behaviour changed: two-installs-feed-tail.test.ts 'w8f-feed-tail, wave 8: the feed's repeated reads are 304s, and none after Quit' (http: after Bob's session wrote his status comment, Ada's second pass with nothing changed reads the issue list, the comments, bob's permission and the pulls list as 304s with their If-None-Match; after her Quit a pass and a view of the closed feed read nothing; her next start reads again), and apps/ui/test/feed-tail.test.tsx 'the Overview's rows follow one feed frame' (one `project.changed` frame brings ada's line to the block and carol's pull request row under "carol's pull requests" on the same mounted page). The log shows three permission reads of bob per pass (the writer filter, the open lines' roles and the issue's lookup): W8e-left-62 makes it one. Talk's first line (the run indicator's compact form) shows what runs on this computer and holds nothing the feed reads, so the frame has nothing to change there (not done: see the area's report).

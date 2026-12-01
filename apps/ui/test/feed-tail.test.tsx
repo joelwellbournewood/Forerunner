@@ -1,8 +1,38 @@
 import { SAME_WORK_REASON } from "@forerunner/runtime/loop/status-board-words";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { createHarness, renderApp } from "./helpers.tsx";
+import type { EventSourceLike, StreamOptions } from "../src/api/sse.ts";
+import { createHarness, type Harness, renderApp } from "./helpers.tsx";
+
+/** The daemon's `/events` stream from the fake daemon's listeners, open at once. */
+function liveEvents(harness: Harness): StreamOptions {
+  const factory = (_url: string): EventSourceLike => {
+    const listeners = new Map<string, Array<(ev: MessageEvent) => void>>();
+    const fromDaemon = (event: string, data: unknown) => {
+      for (const l of listeners.get(event) ?? []) l({ data: JSON.stringify(data) } as MessageEvent);
+    };
+    const es: EventSourceLike & { readyState: number } = {
+      readyState: 0,
+      onerror: null,
+      onopen: null,
+      addEventListener(type, listener) {
+        listeners.set(type, [...(listeners.get(type) ?? []), listener]);
+      },
+      close() {
+        es.readyState = 2;
+        harness.daemon.state.listeners.delete(fromDaemon);
+      },
+    };
+    harness.daemon.state.listeners.add(fromDaemon);
+    queueMicrotask(() => {
+      es.readyState = 1;
+      es.onopen?.(new Event("open"));
+    });
+    return es;
+  };
+  return { eventSource: factory, setTimer: () => 0, clearTimer: () => {} };
+}
 
 /**
  * w8f-feed-tail, wave 8: the 'On GitHub' block and what the other person's Forerunner holds,
@@ -77,4 +107,80 @@ describe("w8f-feed-tail, wave 8: a kept wait while GitHub cannot be read (W8g-gh
       ]);
     });
   }
+});
+
+/**
+ * W8e-left-57 (W8-feed-4's acceptance): one feed frame (the daemon's `project.changed` after its
+ * read of GitHub changed) brings the other people's pull requests to the open Overview without
+ * a reload or a remount: the 'On GitHub' block reads again, and so do the pull request rows
+ * (`ON_GITHUB_CHANGED`), so carol's pull request (her Forerunner writes no status comment) is
+ * listed under "carol's pull requests".
+ */
+describe("w8f-feed-tail, wave 8: the Overview's rows follow one feed frame (W8e-left-57)", () => {
+  it("ada's line in the block and carol's pull request row appear after one project.changed frame, on the same mounted page", async () => {
+    const harness = createHarness();
+    harness.daemon.state.pullRequests.proj_atlas = { waiting: [], error: null };
+    harness.daemon.state.onGitHub = { proj_atlas: { writers: [], readLine: null } };
+    renderApp("/projects/proj_atlas/summary", harness, liveEvents(harness));
+    const files = await screen.findByTestId("your-files");
+    await waitFor(() => expect(within(files).getByTestId("prs-none")).toBeInTheDocument());
+    const summary = screen.getByTestId("summary");
+    expect(screen.queryByTestId("prs-other")).toBeNull();
+    // GitHub changed: ada's Forerunner works on the project, and carol opened a pull request.
+    harness.daemon.state.onGitHub = {
+      proj_atlas: {
+        writers: [
+          {
+            name: "ada's Forerunner",
+            login: "ada",
+            lapsed: null,
+            lines: [
+              {
+                kind: "working",
+                text: 'Works on "Write the about page" (about.md); its announcement ends in 30 min.',
+                url: null,
+              },
+            ],
+          },
+        ],
+        readLine: "Read from GitHub just now.",
+      },
+    };
+    harness.daemon.state.pullRequests.proj_atlas = {
+      waiting: [
+        {
+          kind: "other" as const,
+          by: "carol",
+          taskId: null,
+          title: "Add the contact form",
+          number: 4,
+          url: "https://github.test/team/shared/pull/4",
+          branch: "fr/carol-4",
+          review: null,
+          merge: {
+            state: "blocked" as const,
+            canMerge: false,
+            sentence: "carol's Forerunner opened #4; carol merges it.",
+            first: [],
+          },
+        },
+      ],
+      error: null,
+    };
+    // The daemon's feed says so with one frame.
+    for (const l of harness.daemon.state.listeners) l("project.changed", { id: "proj_atlas" });
+    const block = await screen.findByTestId("on-github");
+    expect(within(block).getByTestId("on-github-name")).toHaveTextContent("ada's Forerunner");
+    const group = await screen.findByTestId("prs-other");
+    expect(within(group).getByRole("heading")).toHaveTextContent(/^carol's pull requests$/);
+    expect(
+      within(group)
+        .getAllByTestId("pr-other")
+        .map((r) => r.textContent),
+    ).toEqual([
+      '"Add the contact form" · pull request #4Open on GitHubcarol\'s Forerunner opened #4; carol merges it.',
+    ]);
+    // The same page: nothing was remounted.
+    expect(screen.getByTestId("summary")).toBe(summary);
+  });
 });

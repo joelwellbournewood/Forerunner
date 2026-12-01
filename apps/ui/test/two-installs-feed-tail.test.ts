@@ -3023,3 +3023,86 @@ describe("w8f-feed-tail, wave 8: the feed's reads are conditional, and none with
     }
   }, 300_000);
 });
+
+/**
+ * w8f-feed-tail, wave 8 (W8e-left-57, W8-feed-4's acceptance): on the stand-in GitHub's request
+ * log, Ada's feed reading a project whose status issue Bob writes to: her second pass with
+ * nothing changed gets GitHub's 304 for every read (the issue, its comments, Bob's permission and
+ * the pulls list), each with its If-None-Match; and after her Quit nothing of her feed reads
+ * GitHub (a pass or a view asked of the closed feed reads nothing); her next start reads again.
+ * Before, 'nothing of the poller runs after Quit' was a unit case only, and no test read the log
+ * for the 304s.
+ */
+describe("w8f-feed-tail, wave 8: the feed's repeated reads are 304s, and none after Quit (W8e-left-57)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  it("http: after Bob's session wrote his status comment, Ada's second pass reads the issue (her board lists the open issues: it never wrote one), the comments, his permission and the pulls list as 304s; after her Quit a pass and a view read nothing; her next start reads again", async () => {
+    const two = await composeTwo({ host: "http" });
+    const { ada, bob } = two;
+    try {
+      const http = two.http;
+      if (!http) throw new Error("http host");
+      const made = await teamSite(two);
+      await bob.client.createTask(made.id, {
+        title: "Write the team page in team.md",
+        outcome: "team.md lists the team",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndWait(bob, made.id, async () => "bob's session");
+      await bob.rt.statusBoard.settled();
+      const intervalPassed = intervalPasses();
+      const adaGets = () =>
+        http
+          .requests()
+          .filter(
+            (r) =>
+              r.auth?.login === "ada" &&
+              r.method === "GET" &&
+              r.path.startsWith("/repos/team/shared"),
+          );
+      await ada.rt.githubFeed.tick();
+      await ada.rt.githubFeed.settled();
+      const first = adaGets().length;
+      await intervalPassed();
+      await ada.rt.githubFeed.tick();
+      const second = adaGets().slice(first);
+      const kinds = (r: { path: string }) =>
+        /\/issues\/\d+\/comments$/.test(r.path)
+          ? "comments"
+          : /\/issues(\/\d+)?$/.test(r.path)
+            ? "issue"
+            : /\/collaborators\/bob\/permission$/.test(r.path)
+              ? "permission"
+              : r.path.endsWith("/pulls")
+                ? "pulls"
+                : r.path;
+      const seen = JSON.stringify(second.map((r) => [kinds(r), r.status, !!r.ifNoneMatch]));
+      expect(new Set(second.map(kinds)), seen).toEqual(
+        new Set(["issue", "comments", "permission", "pulls"]),
+      );
+      for (const r of second)
+        expect([kinds(r), r.status, !!r.ifNoneMatch], seen).toEqual([kinds(r), 304, true]);
+      // Quit: nothing of her feed reads GitHub after it.
+      const feed = ada.rt.githubFeed;
+      const project = await ada.rt.store.project.mustGet(made.id);
+      await ada.quit();
+      const atQuit = adaGets().length;
+      await intervalPassed();
+      await feed.tick();
+      feed.view(project);
+      await feed.settled();
+      expect(adaGets().slice(atQuit)).toEqual([]);
+      // She starts the app again: its feed reads at its start.
+      await ada.start();
+      await intervalPassed();
+      await ada.rt.githubFeed.tick();
+      expect(adaGets().length).toBeGreaterThan(atQuit);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
