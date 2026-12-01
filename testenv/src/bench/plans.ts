@@ -177,6 +177,102 @@ function webTasks(quotes: boolean): PlanTaskOut[] {
   ];
 }
 
+/**
+ * w8f-journey (W8e-left-47, the two-person journey's step 2): a brief that names three pages ("a
+ * home page, an about page and a contact page") is planned as a site of six tasks: two pairs that
+ * wait on nothing (the about and contact pages; the sitemap and the README) and one task that
+ * waits on another (the styles wait on the home page). The brief's "a guide for <readers>" adds
+ * "Write the guide for <readers>" and its "a random quote on the home page" adds the quote task,
+ * so a second Forerunner's plan of the same site names them as the first one's do. Null when the
+ * brief names fewer than three pages: the other plans stay as they were.
+ */
+export function pagesOf(text: string): string[] | null {
+  const m = /\ban? ([a-z]+) page, an? ([a-z]+) page,? and an? ([a-z]+) page\b/i.exec(text);
+  return m ? [m[1], m[2], m[3]].map((w) => (w as string).toLowerCase()) : null;
+}
+
+function pagesTasks(pages: readonly string[], text: string): PlanTaskOut[] {
+  const [first, second, third] = pages as [string, string, string];
+  const tasks: PlanTaskOut[] = [
+    {
+      key: "home",
+      title: `Create the ${first} page in index.html`,
+      outcome: `index.html is the site's ${first} page, a valid HTML5 page that links styles.css.`,
+      acceptanceCriteria: ["index.html exists and is valid HTML5"],
+      priority: "high",
+      dependsOn: [],
+      specialist: "coder",
+    },
+    {
+      key: "style",
+      title: "Style the site in styles.css",
+      outcome: "styles.css gives the pages one readable look that works on a phone.",
+      acceptanceCriteria: ["styles.css exists and index.html uses it"],
+      priority: "medium",
+      dependsOn: ["home"],
+      specialist: "designer",
+    },
+    {
+      key: second,
+      title: `Write the ${second} page in ${second}.html`,
+      outcome: `${second}.html is the site's ${second} page.`,
+      acceptanceCriteria: [`${second}.html exists and is valid HTML5`],
+      priority: "medium",
+      dependsOn: [],
+      specialist: "coder",
+    },
+    {
+      key: third,
+      title: `Write the ${third} page in ${third}.html`,
+      outcome: `${third}.html is the site's ${third} page.`,
+      acceptanceCriteria: [`${third}.html exists and is valid HTML5`],
+      priority: "medium",
+      dependsOn: [],
+      specialist: "coder",
+    },
+    {
+      key: "sitemap",
+      title: "List the pages in sitemap.xml",
+      outcome: "sitemap.xml lists the site's pages.",
+      acceptanceCriteria: ["sitemap.xml exists and names index.html"],
+      priority: "low",
+      dependsOn: [],
+      specialist: "coder",
+    },
+    {
+      key: "readme",
+      title: "Write the README: what the site holds and how to open it",
+      outcome: "README.md says in a few lines what the site holds and how to open it locally.",
+      acceptanceCriteria: ["README.md explains how to open index.html in a browser"],
+      priority: "low",
+      dependsOn: [],
+      specialist: "writer-marketing",
+    },
+  ];
+  const guide = /\ba guide for ([a-z ]+?)(?:[;,.]|$)/i.exec(text)?.[1]?.trim();
+  if (guide)
+    tasks.push({
+      key: "guide",
+      title: `Write the guide for ${guide}`,
+      outcome: `The guide for ${guide} explains the site to them.`,
+      acceptanceCriteria: ["The guide exists"],
+      priority: "low",
+      dependsOn: [],
+      specialist: "coder",
+    });
+  if (/\bquotes?\b/i.test(text))
+    tasks.push({
+      key: "quote",
+      title: `Show a random quote on the ${first} page in quote.js`,
+      outcome: "quote.js holds at least ten quotes and shows a random one with its author.",
+      acceptanceCriteria: ["quote.js contains at least ten quotes with authors"],
+      priority: "medium",
+      dependsOn: ["home"],
+      specialist: "coder",
+    });
+  return tasks;
+}
+
 function genericTasks(goal: string): PlanTaskOut[] {
   return [
     {
@@ -491,14 +587,18 @@ export function planFor(input: IntakeInput, opts: PlanOptions): PlanShape {
   const text = `${input.goal}\n${input.brief}`;
   const web = isWebBrief(text);
   const quotes = /\bquotes?\b/i.test(text);
+  // w8f-journey (W8e-left-47): a brief naming three pages is a site of six tasks.
+  const pages = opts.kind === "chain" ? null : pagesOf(input.brief);
   let tasks =
     opts.kind === "chain"
       ? chainTasks(web)
-      : input.smallProject
-        ? smallTasks(web, quotes, input.goal || input.brief)
-        : web
-          ? webTasks(quotes)
-          : genericTasks(input.goal);
+      : pages
+        ? pagesTasks(pages, input.brief)
+        : input.smallProject
+          ? smallTasks(web, quotes, input.goal || input.brief)
+          : web
+            ? webTasks(quotes)
+            : genericTasks(input.goal);
   if (opts.personTask) {
     const decide = personTask(web);
     const last = tasks.at(-1);

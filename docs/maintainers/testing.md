@@ -3563,6 +3563,20 @@ w8f-journey, 2026-12-01, W8e-left-42: the intake answers that with its nothing-n
 scenario 10 asserts it on Bob's side, "Nothing new to plan: everything this brief asks for is
 already announced by ada's Forerunner.", where it caught the refusal before.)
 
+**w8f-journey (2026-12-01), the two-person journey presses what the person presses:** the
+person's presses in `scripts/bench/journeys/two-people.cjs` (New project, Work together, Add to
+it, Approve and start, Start, Merge) are clicks in the open pages (`press`: the data-testid
+control, waited for until it is there and enabled, each press in the result's `pressed`; check
+`person-presses-clicked`); before, they went through the daemon routes the UI calls. The
+sub-points the journey did not check have their checks (W8e-left-47): `ada-six-tasks` (the
+stand-in planner plans a brief naming three pages as six tasks, two pairs that wait on nothing
+and one that waits on another, `pagesOf`/`pagesTasks` in testenv/src/bench/plans.ts, test
+`testenv/test/bench-role-player.test.ts`), `dependent-holds-dependency`,
+`working-now-comes-and-goes` (the stand-in GitHub's comment history), `bob-conflict-notice`,
+`bob-planner-leaves-paused` (W8e-left-42's nothing-new sentence on Bob's page) and
+`flag-reaches-ada`. `scripts/bench-scripts.test.ts` "w8f-journey, wave 8" fails the journey's
+source if a press goes back to a route.
+
 **w8-status-read fix-up (2026-11-29), injection and the journey:** the injection suite's record
 channel gains four places: `status_comment`, `merged_pr` and `wip_commit` (another Forerunner's
 text on GitHub, read through the real `StatusBoard` from a memory GitHub and given to chat by

@@ -903,6 +903,54 @@ describe("w8-journey, wave 8: the two-person journey's end state (fixup-w8-journ
   });
 });
 
+describe("w8f-journey, wave 8: the two-person journey presses what the person presses and checks each step's sub-points (W8e-left-44, -47)", () => {
+  const checks = createRequire(import.meta.url)("./bench/journeys/two-people-checks.cjs") as {
+    allChecks: () => { id: string; step: number; known: boolean }[];
+  };
+  const source = readFileSync(join(BENCH, "journeys", "two-people.cjs"), "utf8");
+
+  it("W8e-left-44: New project, Work together, Add to it, Approve and start, Start and Merge are clicks in the open pages; none of them is sent as a route", () => {
+    for (const route of [
+      /"POST",\s*"\/projects"/,
+      /"POST",\s*"\/sessions"/,
+      /\/requests\/[^"`]*\/answer/,
+      /\/pull-requests\/[^"`]*\/merge/,
+      /pulls\/\$\{[^}]+\}\/merge/,
+      /together:\s*\{\s*project/,
+      /`\/projects\/\$\{[^}]+\}\/intake`,\s*\{/,
+    ])
+      expect(source, String(route)).not.toMatch(route);
+    for (const testId of [
+      "new-project",
+      "create-project",
+      "offer-together",
+      "offer-add",
+      "start-session",
+      "confirm-start-session",
+      "pr-merge",
+    ])
+      expect(source, testId).toContain(`getByTestId("${testId}")`);
+    expect(source).toContain(`getByRole("button", { name: "Approve and start", exact: true })`);
+    expect(checks.allChecks().find((c) => c.id === "person-presses-clicked")).toMatchObject({
+      step: 16,
+      known: false,
+    });
+  });
+
+  it("W8e-left-47: each sub-point the journey did not check has its own check now, in its step, none known", () => {
+    const byId = new Map(checks.allChecks().map((c) => [c.id, c]));
+    for (const [id, step] of [
+      ["ada-six-tasks", 2],
+      ["dependent-holds-dependency", 8],
+      ["working-now-comes-and-goes", 9],
+      ["bob-conflict-notice", 10],
+      ["bob-planner-leaves-paused", 11],
+      ["flag-reaches-ada", 12],
+    ] as const)
+      expect(byId.get(id), id).toMatchObject({ step, known: false });
+  });
+});
+
 function proxyState(dir: string): string | null {
   try {
     return JSON.parse(readFileSync(join(dir, "github-proxy.json"), "utf8")).state ?? null;
