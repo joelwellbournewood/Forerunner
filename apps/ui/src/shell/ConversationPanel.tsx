@@ -854,19 +854,23 @@ export function ConversationPanel({
               ? `About ${projectName ?? "this project"}: the same conversation as its Chat tab.`
               : "Not about one project. Open a project to talk about it."}
         </p>
-        <div className="h-80">
-          {projectKnown ? (
-            <Conversation
-              projectId={projectOnScreen}
-              testIds="conversation"
-              inputRef={inputRef}
-              hideVoiceSince={openedAt}
-              readOnly={!!closedChat}
-            />
-          ) : unknownProject ? null : (
-            <Loading what="the project" />
-          )}
-        </div>
+        {/* A project this computer does not have leaves no empty conversation area under its
+            sentence (fixup-w8f-own-devices-tail). */}
+        {unknownProject ? null : (
+          <div className="h-80">
+            {projectKnown ? (
+              <Conversation
+                projectId={projectOnScreen}
+                testIds="conversation"
+                inputRef={inputRef}
+                hideVoiceSince={openedAt}
+                readOnly={!!closedChat}
+              />
+            ) : (
+              <Loading what="the project" />
+            )}
+          </div>
+        )}
       </div>
     </Dialog>
   );
