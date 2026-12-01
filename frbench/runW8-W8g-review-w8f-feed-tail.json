@@ -1,0 +1,84 @@
+{
+  "verdict": "fix-needed",
+  "acceptance_walk": "I ran one bench, review-w8f-feed-tail (daemon 49512, UI 3112, stand-in model, GitHub stand-in on 49514 with ada, bob and the org team), from my worktree at fix/w8f-feed-tail d1b8e3b0. Bob's Forerunner was played on the stand-in with his own token: a real branch and pull request #2 with Forerunner's mark, and a status comment rendered with the app's own renderWriterComment. Scripts: /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/rv/p1-p5.mts. Screenshots: /tmp/frbench/review-w8f-feed-tail/steps/ (copies in .../scratchpad/rv/steps/). Results: rv-p2..p5.json.\n\n1. **W8f-left-20.** Ada made \"Team site\" on team/shared with two tasks and stayed on Home; she never opened the project. Bob's PR and comment arrived at 16:31:58. Her feed read the never-opened project at 16:32:18 (GET issues, comments, pulls; request log). With no page opened, GET /summary Next said '\"Write the about page in about.md\" waits for bob's pull request #2, which does the same work.' Home went from 'Ready: 2 tasks wait for your Start' to 'Ready: 1 task waits for your Start' (steps 01, 02). The idle re-read 5 min later was all 304s with If-None-Match.\n\n2. **Overview and Start.** I opened the Overview (step 03), pressed Start session and then the dialog's Start in the page (step 04). The session did news.md and left the about task, whose reason was kept as SAME_WORK_REASON. Tasks row: 'Waits for bob's pull request #2', with no Pause (step 05). Header: 'Ready: 1 task waits for bob's pull request #2' (step 06).\n\n3. **W8g-ghw2-lapsed.** I ran `cut.mjs github off`. The next poll set lastReadFailed in status-issue.json. I then aged the stored lines 15 days.\n   - Row: 'Waits for another Forerunner's pull request', no Pause.\n   - Drawer and Next: '\"Write the about page in about.md\" waits for another Forerunner's pull request, which does the same work.'\n   - Header: 'Ready: 1 task waits for another Forerunner's pull request'.\n   - Screens: steps 08, 09, 10.\n   - After restart-daemon.mjs, with GitHub still cut: identical (step 11).\n   - After `cut.mjs github on`: the words named bob's pull request #2 again within 5 s and the mark was cleared (step 12).\n\n4. **W8e-left-95 / W8f-left-21.** I set her time zone through POST /setup/profile (Europe/Zurich) and left her on Home so the feed went idle. Bob's comment was edited with two Last session lines 3 s apart. After 240 s her Inbox had exactly two new lines, 'bob's Forerunner on \"Team site\": did 1 task (\"Write the contact page in contact.md\").' and '... (\"Write the faq page in faq.md\").' (step 13). No card.\n\n5. **W8e-left-64.** The block read 'Works on \"Write the help page in help.md\" and holds help.md for 88 more min.', 'Waiting for Claude: it waits until 18:37, then it goes on.' (17:37 UTC on GitHub) and 'Last session (17:51): ...'. No \"UTC\" anywhere (step 14).\n\n6. **W8e-left-60.** A comment as ada with another writer key, plus two of ada's pull requests. The block's heading read 'Your other computer', with '#5 \"Write the blog page in blog.md\" waits for you to merge it on your other computer.' No Merge on those PRs and no Updates line about it (step 15).\n\n7. **W8e-left-58.** Repeated pulls-list reads were 304 with If-None-Match. With status_issue off (the command the Settings switch sends), 2.5 min with the Overview open made no read of /repos/team/shared/issues*. The only reads were the Overview's own pull-request listing and the merge watcher (step 16).\n\nAll screens match design \u00a75 for this area: names not ids, no raw states, no UTC, CHF only, one-line Updates. The work continues by itself (feed reads, Updates told, words restored) with no press.\n\n**Failing-first.** I reverted the 17 source files to the area base a9209e07 in the working tree and ran two-installs-feed-tail.test.ts (-t 'w8f-feed-tail|W8e-left-45'): 7 failed, 1 passed (the committed W8e-left-45 each-in-own-interval case). Each failure was an assertion except W8e-left-57's, which failed because settled() does not exist on the base:\n- W8e-left-95: only the about.md line was told.\n- W8g-ghw2-lapsed: both cases read 'Ready'.\n- W8f-left-20: Next was '\"\u2026\": Ready' and the header 'Ready: 1 task waits for your Start'.\n- W8e-left-58: [] where [[304,true]] was expected.\n- W8e-left-60: [\"ada's Forerunner\"].\n\nI restored the files; the tree is clean at d1b8e3b0. claude/nifty-knuth-f9udt0 (065fe44) lacks the github-work and own-devices bases these cases build on, so a9209e07 is the meaningful base.\n\n**Suites on the branch** (each under flock, bench stopped):\n- pnpm check (DOCS_CHECK_BASE=claude/nifty-knuth-f9udt0): exit 0, 594 files / 6636 passed.\n- UI vitest suite: 119 files / 1825 passed.\n- pnpm test:e2e: 14 files, 27 passed, 1 skipped.\n- pnpm test:injection: PASS, 108/108.\n- Playwright (local config): 44 passed.\n- The fixer's named unit and contract files: 95 passed.\n\nThe bench was stopped with --clean; I removed the probe file and the local Playwright config.",
+  "blocking": [
+    {
+      "issue": "The sibling of W8e-left-60 is neither fixed nor logged (validation rule 8). One person on two computers with one GitHub login: when the other computer's pull request holds a task (same work, or files it needs), the task row, drawer, Next and header on the person's own screen name their own login in the third person ('ada's pull request #3'). The On GitHub block on the same Overview now calls that writer 'Your other computer'. The same words come from heldLabel / heldSentence (held-display.ts), sameWorkWaitsLine / waitsForMergeLine (status-board-words.ts), project-status.ts' Ready line, start-words.ts heldByOthersSentence and the runner's task.skipped line. None of them takes the install's own login. Neither new_problems nor not_done mentions this.",
+      "where": "packages/runtime/src/daemon/held-display.ts:24; packages/runtime/src/daemon/held-by-others.ts:58-77; packages/runtime/src/daemon/project-status.ts:540-545",
+      "evidence": "Temporary probe (deleted after the run) with composeTwo({ host: 'memory', logins: { bob: 'ada' } }) and the area's teamSite flow. Both homes create 'Write the about page in about.md'; the 'bob' home (ada's second computer) runs it, so its pull request #3 waits; then a readBoard on the 'ada' home. The 'ada' home's client returned:\n- label \"Waits for ada's pull request #3\"\n- Next / detail '\"Write the about page in about.md\" waits for ada's pull request #3, which does the same work.'\n- header \"Ready: 1 task waits for ada's pull request #3\"\n- while GET /projects/:id/github in the same call gave writers [['Your other computer', ['#3 \"Write the about page in about.md\" waits for you to merge it on your other computer.', ...]]].\nOutput kept at /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/rv/probe.json.",
+      "expected": "Either the held words take the install's own login (the board's record, as onGitHubOf and ProjectPullRequestsDeps.ownLogin already do) and name the person's other computer in the row, drawer, Next, header, Start check and session log line, for example 'Waits for your other computer's pull request #3' and '\"X\" waits for your other computer's pull request #3, which does the same work.', with a two-home case with logins { bob: 'ada' } asserting the exact words. Or, at minimum, the sibling is recorded in the report's new_problems / not_done with this evidence so the session lead can route it."
+    }
+  ],
+  "claims_checked": [
+    {
+      "claim": "W8g-ghw2-lapsed: a kept wait is said, not 'Ready', while GitHub cannot be read; the mark is kept across a restart; a read that works clears it; the fake daemon changed in the same commit",
+      "holds": true,
+      "note": "Composed cases pass now and fail on a9209e07 with 'Ready'. Bench walk with cut.mjs and restart-daemon.mjs showed the exact words, the same after restart, and the PR named again 5 s after GitHub came back. fake-daemon.ts is in dee06ea0."
+    },
+    {
+      "claim": "W8e-left-95 / W8f-left-21: one Updates line per session of the other Forerunner, also several in one interval; both composed cases on a clock the test controls; journey check ada-told-per-session added",
+      "holds": true,
+      "note": "Composed case fails on base (one line) and passes now. Bench: two of Bob's sessions 3 s apart gave two Inbox lines after the idle interval. The private file() poke is gone. perSessionTold is unit-tested. The two-bench journey was not walked by the fixer or by me (one bench per agent)."
+    },
+    {
+      "claim": "W8f-left-20: the other's pull request is named before anything is shown",
+      "holds": true,
+      "note": "Composed case fails on base and passes now. Bench: a never-opened project was read within 20 s, and Next named bob's pull request #2 with no page opened."
+    },
+    {
+      "claim": "W8e-left-58: the pulls list is a conditional read, and a view or pass reads nothing with the status issue off",
+      "holds": true,
+      "note": "Contract case passes on both stand-ins. Bench request log shows repeated pulls reads as 304 with If-None-Match, and no status-issue reads after the switch was turned off."
+    },
+    {
+      "claim": "W8e-left-57: frame, 304 and Quit cases at the person's boundary; Talk's line left in not_done",
+      "holds": true,
+      "note": "UI frame case and composed http Quit case pass. Talk's first line is RunIndicator form='compact', fed by GET /running and the store (elsewhereOf), not by the GitHub feed, so the not_done reason holds."
+    },
+    {
+      "claim": "W8e-left-60: your own other computer is named as yours in the block and the pull request rows, no Merge, no Updates line",
+      "holds": true,
+      "note": "Holds for the block and the pull request rows (composed case, UI case, bench step 15). The held words on the same Overview do not follow: see blocking."
+    },
+    {
+      "claim": "W8e-left-61: a renamed repository keeps the other's pull requests, compared by repository ids; a fork is still dropped before the permission read",
+      "holds": true,
+      "note": "Unit and contract cases pass; GitHubHost maps head.repo.id and base.repo.id."
+    },
+    {
+      "claim": "W8e-left-62 / W8f-left-22: one permission read per login per board read; one GraphQL edits query per comment with no REST read first",
+      "holds": true,
+      "note": "feed-tail-reads.test.ts on the http stand-in passes."
+    },
+    {
+      "claim": "W8e-left-63 / W8e-left-64: the W8-feed-4 case waits on settled(); the block's words are plain and in the person's zone",
+      "holds": true,
+      "note": "The W8-feed-4 assertion got stricter (toBe(afterView + 1)), not weaker. Bench step 14 shows the words with times in Zurich and no UTC."
+    },
+    {
+      "claim": "W8f-left-23 by its doc option",
+      "holds": true,
+      "note": "One dated line in docs/maintainers/testing.md, as the item allows."
+    },
+    {
+      "claim": "Full validation green (pnpm check, integration, e2e, injection, UI suite, Playwright)",
+      "holds": true,
+      "note": "I re-ran pnpm check, the UI suite, e2e, injection and Playwright; all green. I did not re-run test:integration."
+    },
+    {
+      "claim": "No test weakened",
+      "holds": true,
+      "note": "Every removed test line is an old-word fixture, a real-time wait replaced by settled(), or the private-file time poke replaced by intervalPasses."
+    }
+  ],
+  "non_blocking": [
+    "Two check_in_the_app steps say 'set Settings zone to Europe/Zurich' (W8e-left-64). Settings has no Time zone row: the user guide says to change it in the setup assistant's first step (POST /setup/profile). The session lead's live steps should say that; settings.set timezone is refused with 'unknown setting timezone'.",
+    "The W8g-ghw2-lapsed composed cases trigger the failing read by calling statusBoard.readBoard directly and age the line by rewriting status-issue.json. The assertions are at the client and they work, but the feed's tick(), or a Start with intervalPasses moving 15 days, would be closer to the person's boundary. W8f-left-21 removed the same kind of private-file poke from the feed cases.",
+    "While GitHub is cut and the lines have lapsed, the On GitHub block still says 'Read from GitHub 1 minute ago.' (the last good read) and shows the old line, with no word that GitHub cannot be read now (bench step 10). This is not this area's item, but the same moment.",
+    "Rule 3: no real-daemon.test.ts case was added for the changed response content (ProjectPullRequestView.yours; the held words with readFailed). No route is new, and the two-installs cases drive createDaemonApp through the UI's createClient, so the real daemon is covered in practice.",
+    "The Overview's pull request listing (not the feed) still reads GET /repos/team/shared, rules/branches/main and branches/main as 200 every minute while shown (bench request log). These are unconditional reads outside W8e-left-58's scope; worth a look by whoever owns the listing.",
+    "A view right after a zone change still uses the old zone once (refreshZone runs in the background); the next view is right. Minor.",
+    "The fixer's own new_problems stand: idle reads of every repository project every five minutes (conditional), and only the current line told when nothing was told yet for a writer.",
+    "Suggested live check (F-W8-1): one person on two computers with one login and the same task on both. The block says 'Your other computer', and after the fix the task row, Next and header should name the other computer, not their own login."
+  ]
+}
