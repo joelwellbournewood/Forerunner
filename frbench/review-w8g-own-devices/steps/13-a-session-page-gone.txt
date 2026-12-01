@@ -1,0 +1,36 @@
+Forerunner
+Club site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club site · on your other computer, last seen at 13:43
+Stop ▾
+Club site · session at 13:40
+Working
+Agent
+Open the project
+All sessions
+Live
+Stop after this task
+Stop now
+Current task
+"Fix the menu page" · coder
+This run may spend CHF 2.40: before a step that could take it past CHF 1.92 it is told to wrap up, keeping a reserve of CHF 0.48 to finish.
+Steps
+0
+Spent of this session's budget
+CHF 0.00 of CHF 5.00 (0%)
+Tasks in this session
+"Fix the menu page"
+Running
+Details
+Follow
+14:23
+You started the session with a budget of CHF 5.00.
+14:23
+The coder started "Fix the menu page" (about CHF 0.06).

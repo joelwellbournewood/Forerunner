@@ -435,3 +435,9 @@
 ## 2026-12-01 14:05 UTC, W8g redo check-in 5
 - fix:w8g-own-devices running (0b7-4): 12 signed commits at 33f5f14: all 6 never-cut items (W8f-left-7, -8, -9/-10, -68, -11) and -12 to -18 built; validation and report in progress. Pushed: w8g-fix-w8g-own-devices = 33f5f14. Journal copied.
 - Usage: no newer event than 67% at 11:46 in two pages. Disk 59 GB free.
+
+## 2026-12-01 14:47 UTC, W8g redo check-in 6
+- fix:w8g-own-devices done at a9209e0 (13 signed commits; 13 of 14 items, all 6 never cut; check 6618, integration, e2e 27, injection green). Saved runW8-W8g-fix-w8g-own-devices.json. Worktree 0b7-4 removed. Pushed w8g-fix-w8g-own-devices = a9209e0.
+- not_done: W8f-left-9 case (b) (no evidence anywhere; failing case kept, as decided), -19 bench step (below cut), BEFORE screenshots, Postgres runs (CI).
+- new_problems to route after the review: (1) Stop after this task / Stop now offered for a gone computer's session, Stop now's question false until the daemon refuses; Home's block under 'Working' (false sentence, never cut); (2) session page GET /sessions/:id and chat recall sessionRowView still call a gone computer's session working (false sentence, never cut); (3) project-join.ts:105 lower-case refusals (words; owner of project-join); (4) commands/shared.ts other refusals lower-case (words); (5) simulated-clock critic timeout note (info); (6) bench daemonNodePid note (bench).
+- review:w8g-own-devices running (0b7-5). Usage 70% at 14:29 (~1.25%/h; 86% around 03:30 UTC Wed). W8g's remaining three areas and the merge may just fit; W8h goes to next week.

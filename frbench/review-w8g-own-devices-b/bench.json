@@ -1,0 +1,10 @@
+{
+ "name": "review-w8g-own-devices-b",
+ "daemonUrl": "http://127.0.0.1:49519",
+ "token": "Qw0bGeDeHDmfcO05ls8wk_5GKp1AUjyC",
+ "pids": {
+  "daemon": 13323
+ },
+ "daemonNodePid": 13330,
+ "home": "/tmp/frbench/review-w8g-own-devices-b/home"
+}

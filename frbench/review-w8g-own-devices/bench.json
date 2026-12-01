@@ -1,0 +1,26 @@
+{
+  "name": "review-w8g-own-devices",
+  "daemonUrl": "http://127.0.0.1:49511",
+  "uiUrl": "http://127.0.0.1:3111",
+  "home": "/tmp/frbench/review-w8g-own-devices/home",
+  "token": "z6pfxxKLJgK1N6qQQeQ_qfoaNdiveqkg",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49511,
+  "uiPort": 3111,
+  "pids": {
+    "daemon": 12967,
+    "ui": 13024
+  },
+  "daemonNodePid": 12974,
+  "projectsRoot": "/tmp/frbench/review-w8g-own-devices/home/data/projects",
+  "modelCallLog": "/tmp/frbench/review-w8g-own-devices/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/review-w8g-own-devices/daemon.log",
+    "ui": "/tmp/frbench/review-w8g-own-devices/ui.log"
+  },
+  "steps": "/tmp/frbench/review-w8g-own-devices/steps",
+  "startedAt": "2026-12-01T14:21:36.899Z",
+  "stoppedAt": "2026-12-01T14:26:59.401Z"
+}

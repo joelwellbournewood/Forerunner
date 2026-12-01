@@ -1,0 +1,55 @@
+Forerunner
+Club site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club site · on your other computer, last seen at 13:43
+Stop ▾
+Club site
+On your other computer, last seen at 13:43 (0 of 1 done)
+Create a repository
+Open running session
+
+Menus that work on phones
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Fix the menu page
+Light review · Medium priority
+	Running
+Agent, 1 min
+	coder	
+each run stops at CHF 2.40 (the coder's limit)
+	—	
+Stop
+Cancel
