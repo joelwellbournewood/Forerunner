@@ -447,3 +447,6 @@
 - Routed with /tmp/frbench/route-w8g-od-redo.cjs (tag '(w8g-own-devices redo rest)'; backups *.bak-od2): new W8h area w8h-own-devices-rest, second in W8h (8 items, 3 never cut: Stop menu for an elsewhere entry, session page + chat recall, Sessions tab pulse; then the FORERUNNER_HUMAN hint (session lead's decision: say exactly what to set, the person's own id as the one exception), refused-screen routes, keepClaim start, unknown-project Retry, realtime doc); W8g-od2-lowercase to w8f-words-fake; F-W8-2 addition W8g-od2-gone-live. w8h-never-cut.json 12. W8h order: w8h-github-work-rest, w8h-own-devices-rest, w8g-start-tail, w8f-words-fake, w8f-chat-tail.
 - fix:w8f-feed-tail running (0b7-6): 6 signed commits at 6b8e2d7 (W8g-ghw2-lapsed first, then W8e-left-95/-21, -20, -58, -57, -60); pushed.
 - Usage 71% at 15:22.
+
+## 2026-12-01 15:35 UTC, owner decision: wrap-up line 96%
+- The owner (in chat, 15:3x UTC): "you say you stop at 86% but change it to 96%". The wrap-up now starts at 96% weekly usage (was about 86%, under the owner's earlier 90% line). At ~1.25%/h from 71% at 15:22, 96% falls around Wed 2 Dec ~11:30 UTC: enough for W8g's merge and a good part of W8h.
