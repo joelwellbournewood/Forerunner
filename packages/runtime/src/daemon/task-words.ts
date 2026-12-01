@@ -15,6 +15,7 @@ import {
   owedMergeWait,
   throughNumberOf,
 } from "../loop/merge-mode.ts";
+import { doneElsewhereLabel } from "../loop/status-board-words.ts";
 import { SIGNOFF_SPECIALISTS } from "../loop/verification.ts";
 import { CREDENTIAL_WAIT_REASON } from "../session/credential-wait.ts";
 import {
@@ -57,6 +58,9 @@ export const ACTION_FROM: Readonly<Record<TaskAction, readonly TaskStatus[]>> = 
   cancel: ["draft", "ready", "claimed", "in_progress", "in_review", "needs_human", "failed"],
   reopen: ["cancelled"],
   redo: ["done"],
+  // w8h-github-work-rest (W8f-left-2): a ready task whose same work another Forerunner's merged
+  // pull request did; the daemon also checks that hold now (`TaskDisplay.mergedPr`).
+  mark_done: ["ready"],
 };
 
 /**
@@ -81,6 +85,7 @@ export const ACTION_WORDS: Readonly<Record<TaskAction, string>> = {
   cancel: "Cancel",
   reopen: "Reopen",
   redo: "Redo",
+  mark_done: "Mark done",
 };
 
 /**
@@ -645,6 +650,10 @@ export function taskDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay
     case "done": {
       if (/accepted without review/i.test(task.reason))
         return display("done", "Done: accepted without review", "good");
+      // w8h-github-work-rest (W8f-left-2): closed by the person's Mark done because another
+      // Forerunner's merged pull request did the same work: "Done in bob's merged pull request #7".
+      const elsewhere = doneElsewhereLabel(task.reason);
+      if (elsewhere) return display("done", elsewhere, "good");
       // w8g-github-work (W8f-left-1): accepted, its work kept on this computer until GitHub
       // answers and takes its pull request (a rework's too: its open pull request lacks it).
       if (task.reason === PR_WAITS_REASON)

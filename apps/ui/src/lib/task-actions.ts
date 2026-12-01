@@ -63,6 +63,12 @@ export const ACTIONS: Readonly<Record<TaskActionKey, { label: string; explain: s
     label: "Take this work out",
     explain: "Opens a pull request that takes its changes out of main; you merge it.",
   },
+  // w8h-github-work-rest (W8f-left-2): offered only on a ready task whose same work another
+  // Forerunner's merged pull request did (`display.mergedPr`).
+  mark_done: {
+    label: "Mark done",
+    explain: "Closes it as done: the merged pull request did this work, so nothing runs.",
+  },
 };
 
 /**
@@ -107,6 +113,9 @@ export function actionsFor(
     // w8g-github-work (W8f-left-4): another Forerunner's work holds it; no Start runs it now, so
     // no Pause is offered as if it would run.
     case "held":
+      // w8h-github-work-rest (W8f-left-2): its same work is merged in another Forerunner's pull
+      // request: Mark done closes it here; Edit makes it other work. Nothing waits to merge.
+      if (task?.display?.mergedPr !== undefined) return ["mark_done", "edit", "cancel"];
       return ["edit", "dependencies", "cancel"];
     case "running":
       return ["stop", "cancel"];

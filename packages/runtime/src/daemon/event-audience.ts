@@ -117,6 +117,8 @@ export const LEFT_TO_OTHERS_REASONS: ReadonlySet<string> = new Set([
   "announced_first",
   "same_work_waiting",
   "waits_for_pull_request",
+  // w8h-github-work-rest (W8f-left-2): the same work merged by another Forerunner.
+  "same_work_merged",
 ]);
 
 /**

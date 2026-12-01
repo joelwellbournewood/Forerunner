@@ -200,6 +200,60 @@ export function waitsForMergeLine(
 }
 
 /**
+ * w8h-github-work-rest (W8f-left-2): whose merged pull request did a task's same work, inside a
+ * sentence: "bob's", "your other computer's", or "another Forerunner's" when GitHub named no
+ * author.
+ */
+function mergedOwnerWords(line: { login?: string | null; yours?: boolean }): string {
+  return line.login || line.yours ? prOwnerWords(line) : "another Forerunner's";
+}
+
+/**
+ * W8f-left-2: the Tasks row's label of a ready task whose same work another Forerunner's pull
+ * request did and is merged (exact text): "Done in bob's merged pull request #7".
+ */
+export function sameWorkMergedLabel(line: {
+  login?: string | null;
+  number: number;
+  yours?: boolean;
+}): string {
+  return `Done in ${mergedOwnerWords(line)} merged pull request #${line.number}`;
+}
+
+/**
+ * W8f-left-2: Next, the drawer, the session log, the result and the Start dialog for that task
+ * (exact text): '"X" is done in bob's merged pull request #7: mark it done in Tasks.' No Start runs
+ * it again; the person's Mark done closes it here (or Edit makes it other work).
+ */
+export function sameWorkMergedLine(
+  title: string,
+  line: { login?: string | null; number: number; yours?: boolean },
+): string {
+  return `"${oneLine(title, 60)}" is done in ${mergedOwnerWords(line)} merged pull request #${line.number}: mark it done in Tasks.`;
+}
+
+/**
+ * W8f-left-2: the reason a task closed by the person's Mark done keeps (exact text), so its row
+ * reads "Done in bob's merged pull request #7" (`doneElsewhereLabel`), never "Done" as if it was
+ * done and reviewed here.
+ */
+export function doneElsewhereReason(line: {
+  login?: string | null;
+  number: number;
+  yours?: boolean;
+}): string {
+  return `${sameWorkMergedLabel(line)}; you marked it done.`;
+}
+
+/** The row's label of a task closed so (`doneElsewhereReason`), or null for any other reason. */
+export function doneElsewhereLabel(reason: string | null | undefined): string | null {
+  const m = /^(Done in .{1,80} merged pull request #\d{1,9}); you marked it done\.$/.exec(
+    (reason ?? "").trim(),
+  );
+  return m?.[1] ?? null;
+}
+
+/**
  * w8g-github-work (W8f-left-3's sibling): the task's reason while it waits for another
  * Forerunner's pull request that does the same work (`sameWorkWaiting`), so the wait holds while
  * GitHub cannot be read and the last read no longer names that pull request; a read that works

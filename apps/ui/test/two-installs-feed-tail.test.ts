@@ -2463,7 +2463,7 @@ describe("w8g-github-work, wave 8: a kept wait for the other's files holds while
  * read "Ready" with Pause and Cancel and Pause's line said it runs at your next Start.
  */
 describe("w8g-github-work, wave 8: a task the other's pull request holds says so on its Tasks row and drawer (W8f-left-4)", () => {
-  it("memory: Bob's pull request for 'Write the about page in about.md' waits for his Merge; Ada's same task reads 'Waits for bob's pull request #N' with Next's sentence on GET /projects/:id/tasks and GET /tasks/:id, no readyClause, also after her restart; once his pull request is merged and read, it is Ready again", async () => {
+  it("memory: Bob's pull request for 'Write the about page in about.md' waits for his Merge; Ada's same task reads 'Waits for bob's pull request #N' with Next's sentence on GET /projects/:id/tasks and GET /tasks/:id, no readyClause, also after her restart; once his pull request is merged and read, it says the work is done in his merged pull request (W8f-left-2), never Ready", async () => {
     const two = await composeTwo({ host: "memory" });
     const { ada, bob } = two;
     try {
@@ -2506,11 +2506,24 @@ describe("w8g-github-work, wave 8: a task the other's pull request holds says so
       await ada.restart();
       await expectHeld();
       // His pull request is merged on GitHub; her next read no longer sees it waiting.
+      // w8h-github-work-rest (W8f-left-2, design change): the same work is now in main, so the
+      // row no longer waits for it and never reads Ready for a Start that would pay for it again:
+      // it says the work is done in his merged pull request and offers Mark done.
       await host.asLogin("bob").mergePullRequest(two.repo, bobPr.number);
       await ada.rt.statusBoard.readBoard(await ada.rt.store.project.mustGet(made.id));
       const after = (await ada.client.tasks(made.id)).find((t) => t.id === task.id);
-      expect(after?.display?.key).not.toBe("held");
-      expect(JSON.stringify(after?.display)).not.toContain(`#${bobPr.number}`);
+      expect({
+        key: after?.display?.key,
+        label: after?.display?.label,
+        detail: after?.display?.detail,
+        mergedPr: after?.display?.mergedPr,
+      }).toEqual({
+        key: "held",
+        label: `Done in bob's merged pull request #${bobPr.number}`,
+        detail: `"${title}" is done in bob's merged pull request #${bobPr.number}: mark it done in Tasks.`,
+        mergedPr: bobPr.number,
+      });
+      expect(after?.display?.detail).not.toBe(said);
     } finally {
       await settleSessions(ada.rt);
       await settleSessions(bob.rt);
@@ -3476,6 +3489,169 @@ describe("w8g-start-money, wave 8: a pull request that waits for GitHub is a Sta
     } finally {
       await settleSessions(two.ada.rt);
       await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * w8h-github-work-rest, wave 8 (W8f-left-2, never cut: money). Bob's pull request for the same
+ * work as Ada's task (same title, same file) is merged on GitHub. Before, her board then no longer
+ * saw it waiting, so her task read Ready again and her next Start paid her coder for work already
+ * in main. Now her Start leaves it to her with one line, as Next says it; its row offers Mark
+ * done, which closes it with no run and no cost; a Redo of it is done here again.
+ */
+describe("w8h-github-work-rest, wave 8: work the other person already merged is never paid for again (W8f-left-2)", () => {
+  it("memory: Bob merges his pull request for 'Write the about page in about.md'; Ada's Start (another task ready) leaves her same task with one line and no specialist call or cost; its row, drawer, Next, header and start check say it is done in bob's merged pull request, also after her restart; her Mark done closes it as done with nothing paid; her Redo makes it ready to be done here; neither home writes to the other's work", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { ada, bob } = two;
+    try {
+      const host = two.memory;
+      if (!host) throw new Error("memory host");
+      const made = await teamSite(two);
+      const title = "Write the about page in about.md";
+      const spec = { title, outcome: `${title} is done`, riskTier: 1, specialist: "coder" };
+      await bob.client.createTask(made.id, spec);
+      await startAndWait(bob, made.id, async () => "bob's session");
+      await bob.rt.statusBoard.settled();
+      const bobPr = (await two.pullRequests()).find(
+        (p) => p.authorLogin === "bob" && p.title === title,
+      );
+      if (!bobPr) throw new Error("no pull request of bob's");
+      // Bob merges it on GitHub; then Ada adds the same task and another one.
+      await host.asLogin("bob").mergePullRequest(two.repo, bobPr.number);
+      const task = await ada.client.createTask(made.id, spec);
+      const other = "Write the team list in team.md";
+      await ada.client.createTask(made.id, {
+        title: other,
+        outcome: "team.md lists the team",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const statuses = async () =>
+        (await ada.client.tasks(made.id))
+          .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
+          .join(", ");
+      // Her runs of the task (the other task's brief names Bob's merged work, so a call that
+      // quotes the title is not one of this task's).
+      const adaRuns = async () =>
+        (await ada.rt.store.run.list({ task_id: task.id } as never)).length;
+      const sessionId = await startAndWait(ada, made.id, statuses);
+      expect(await adaRuns(), await statuses()).toBe(0);
+      const said = `"${title}" is done in bob's merged pull request #${bobPr.number}: mark it done in Tasks.`;
+      const lines = (await ada.client.sessionEvents(sessionId))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(
+        lines.filter((l) => l === said),
+        lines.join("\n"),
+      ).toHaveLength(1);
+      // Her Last result and the Session page's summary say it once (the Inbox Update is the one
+      // line of what the session did: the team list).
+      for (const text of [
+        (await ada.client.projectSummary(made.id)).lastSession?.summary ?? "",
+        (await ada.client.session(sessionId)).summary ?? "",
+      ])
+        expect(
+          text.split("\n").filter((l) => l.startsWith(said)),
+          text,
+        ).toHaveLength(1);
+      const costOf = async () =>
+        (await ada.client.costs({ projectId: made.id })).byTask.find((b) => b.key === task.id)?.cost
+          .usdMicro ?? 0;
+      expect(await costOf()).toBe(0);
+      const expectHeld = async () => {
+        const row = (await ada.client.tasks(made.id)).find((t) => t.id === task.id);
+        expect(
+          {
+            status: row?.status,
+            key: row?.display?.key,
+            label: row?.display?.label,
+            detail: row?.display?.detail,
+            mergedPr: row?.display?.mergedPr,
+            readyClause: row?.readyClause ?? null,
+          },
+          await statuses(),
+        ).toEqual({
+          status: "ready",
+          key: "held",
+          label: `Done in bob's merged pull request #${bobPr.number}`,
+          detail: said,
+          mergedPr: bobPr.number,
+          readyClause: null,
+        });
+        expect((await ada.client.task(task.id)).task.display?.detail).toBe(said);
+        expect((await ada.client.projectSummary(made.id)).next).toContain(said);
+        expect((await ada.client.project(made.id)).statusLine?.text).toBe(
+          `1 task is done in bob's merged pull request #${bobPr.number}: mark it done`,
+        );
+        // A Start would run nothing: the start check is refused in Next's words.
+        const check = await ada.client.startCheck(made.id);
+        expect(check.blocked?.sentence, await statuses()).toBe(said);
+      };
+      await expectHeld();
+      // Kept across a restart (the board's last good read keeps what was merged).
+      await ada.restart();
+      await expectHeld();
+      const refused = await ada.client
+        .startSession({ agentId: (await principalOf(ada.client)).id, projectId: made.id })
+        .then(
+          () => null,
+          (e: unknown) => e,
+        );
+      expect(refused, await statuses()).toBeInstanceOf(ApiError);
+      expect((refused as ApiError).message).toBe(said);
+      // Mark done, as the row's button sends it: done, with nothing run or paid.
+      const row = (await ada.client.tasks(made.id)).find((t) => t.id === task.id);
+      const marked = await ada.client.taskAction(task.id, {
+        version: row?.version ?? 0,
+        action: "mark_done",
+      });
+      expect({ status: marked.status, label: marked.display?.label }).toEqual({
+        status: "done",
+        label: `Done in bob's merged pull request #${bobPr.number}`,
+      });
+      expect((await ada.client.projectSummary(made.id)).next ?? []).not.toContain(said);
+      expect(await adaRuns()).toBe(0);
+      expect(await costOf()).toBe(0);
+      await ada.restart();
+      expect((await ada.client.tasks(made.id)).find((t) => t.id === task.id)?.display?.label).toBe(
+        `Done in bob's merged pull request #${bobPr.number}`,
+      );
+      // Mark done is offered only while that hold is shown: on the other (done) task it is 409.
+      const otherRow = (await ada.client.tasks(made.id)).find((t) => t.title === other);
+      const notOffered = await ada.client
+        .taskAction(otherRow?.id ?? "", { version: otherRow?.version ?? 0, action: "mark_done" })
+        .then(
+          () => null,
+          (e: unknown) => e,
+        );
+      expect(notOffered).toBeInstanceOf(ApiError);
+      expect((notOffered as ApiError).status).toBe(409);
+      // Her Redo says she wants it done here again: it is ready to run, not held.
+      const done = (await ada.client.tasks(made.id)).find((t) => t.id === task.id);
+      const redone = await ada.client.taskAction(task.id, {
+        version: done?.version ?? 0,
+        action: "redo",
+      });
+      expect({ status: redone.status, key: redone.display?.key }).toEqual({
+        status: "ready",
+        key: "ready",
+      });
+      for (const [login, otherLogin] of [
+        ["ada", "bob"],
+        ["bob", "ada"],
+      ] as const) {
+        const theirs = (await two.pullRequests())
+          .filter((p) => p.authorLogin === otherLogin)
+          .map((p) => p.number);
+        expect(two.writesBy(login).filter((w) => w.number && theirs.includes(w.number))).toEqual(
+          [],
+        );
+      }
+    } finally {
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
       await two.close();
     }
   }, 300_000);

@@ -11879,3 +11879,50 @@ it is now" (Zurich to Tokyo between two ticks; the second starts the calibration
 Not built: `validZone`'s silent UTC for a missing or unknown zone (credential-wait.ts) is still
 said without "UTC"; a word for it changes every clock time a person reads when no zone is stored.
 
+## What w8g-github-work left, finished (w8h-github-work-rest, 2026-12-01)
+
+### Work the other person already merged is never paid for again (W8f-left-2, never cut)
+
+Before, once the other Forerunner merged its pull request for the same work as a task here, the
+waiting line was gone from the read, `keptSameWork` cleared `SAME_WORK_REASON`, the task read
+Ready and the next Start paid its specialist for work already in main.
+
+- `loop/status-read.ts` `sameWorkMerged(files, merged, title, reason)`: the rule of
+  `sameWorkWaiting` (every file the task names, the same title, case and spaces ignored) over the
+  read's `merged` list (`StoredStatusRead.merged`, kept in status-issue.json, so it holds across a
+  restart and while GitHub cannot be read), the newest merge first. `askedToRedo(reason)`: a task
+  whose reason is the Redo's ('Redo asked by you', `task.reopen`) is never matched: the person
+  wants it done here again. `MergedWork.yours` is set by the status board at its read for a merged
+  pull request of this install's own login (the person's other computer).
+- Runner, before the claim (first of the GitHub holds: the work is in main): the task is skipped
+  with `task.skipped` reason `same_work_merged` (a person line, `LEFT_TO_OTHERS_REASONS`) and the
+  line `sameWorkMergedLine`: '"X" is done in bob's merged pull request #7: mark it done in
+  Tasks.'; `leftToOthers` carries `why: "same_work_merged"`, so the result says the same line.
+- `daemon/held-by-others.ts` `heldByOthersWhy(..., { merged })` (server.ts `heldWhyNow` and
+  `heldByOthersNow`, compose's start check): `why: "same_work_merged"` with the pull request's
+  number, checked before the other holds. `held-display.ts`: label `sameWorkMergedLabel` ('Done in
+  bob's merged pull request #7'), detail the same line, `TaskDisplay.mergedPr` (appended). Next,
+  the header ('1 task is done in bob's merged pull request #7: mark it done'), the Start dialog's
+  blocker (`heldByOthersSentence`) and `leftToOthersLines` say it.
+- Mark done: `TaskAction` `mark_done` (appended), `ACTION_FROM` ready only. `POST
+  /tasks/:id/action` with `mark_done` (server.ts `markDoneElsewhere`) checks the hold now
+  (`heldWhyNow`), else 409 '"X" is Ready: Mark done is not offered for it.'; it closes the task
+  along the workflow's edges (ready, claimed, in progress, in review, done) in one transaction with
+  the reason `doneElsewhereReason` ('Done in bob's merged pull request #7; you marked it done.'),
+  which `taskDisplay` reads as the done label ('Done in bob's merged pull request #7'). No run, no
+  cost, no change-log row and no Undo (a done task has no way back but Redo, as the Inbox's Mark
+  done anyway). The person's Mark done of a task the critic never reviewed is a decision of this
+  round (ADR 0122's amendment of 2026-12-01, w8h-github-work-rest), beside ADR 0102's removal of
+  the general Mark done button.
+- Known corner: a task redone here that then fails and is tried again reads the merged hold again
+  (its reason is no longer the Redo's); Edit (a new title) makes it other work.
+
+Tests: two-installs-feed-tail.test.ts "w8h-github-work-rest, wave 8: work the other person
+already merged is never paid for again (W8f-left-2)" (two homes; Bob merges, Ada's Start with
+another task ready runs nothing for it, GET /costs 0, row, drawer, Next, header and start check,
+a restart, Mark done, Redo); the W8f-left-4 case of the same file now ends with the merged label
+(it read Ready again before); real-daemon.test.ts "w8h-github-work-rest, wave 8: a task whose
+same work is merged elsewhere offers Mark done on POST /tasks/:id/action (W8f-left-2)" (the 409,
+two restarts); packages/runtime/test/merged-elsewhere.test.ts (the matcher and the exact words);
+apps/ui/test/merged-elsewhere.test.tsx (the row and drawer at 1280 and 375 px, the dialog with no
+note field, the request sent).

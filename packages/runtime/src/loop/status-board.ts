@@ -723,11 +723,15 @@ export class StatusBoard implements StatusBoardPort {
       // w8-github-feed (W8-feed-3): the other writers' open pull requests of the project feed the
       // overlap check and the 'On GitHub' block as Waiting for Merge lines (a heads-up only).
       const open: AnnouncedWork[] = [];
-      const merged = await this.readMerged(project, repo, host, {
-        logins: new Set(writers.map((w) => w.login.toLowerCase())),
-        lines: open,
-        roleOf: role,
-      });
+      // w8h-github-work-rest (W8f-left-2): a merged pull request of this install's own login is
+      // the person's other computer's (its author field and the token's login, as above).
+      const merged = (
+        await this.readMerged(project, repo, host, {
+          logins: new Set(writers.map((w) => w.login.toLowerCase())),
+          lines: open,
+          roleOf: role,
+        })
+      ).map((m) => (m.login && yours(m.login) ? { ...m, yours: true } : m));
       for (const line of open) {
         const known = announced.find((a) => a.kind === "waiting" && a.number === line.number);
         if (known) known.url = line.url;

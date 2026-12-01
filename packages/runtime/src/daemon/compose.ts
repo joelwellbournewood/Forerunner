@@ -4311,6 +4311,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
           const board = statusBoard.read(id);
           return heldByOthersWhy(tasks, board.lastRead?.announced ?? [], clock.now(), {
             readFailed: !!board.lastReadFailed,
+            // w8h-github-work-rest (W8f-left-2): the same work merged by another Forerunner.
+            merged: board.lastRead?.merged ?? [],
           });
         },
       },

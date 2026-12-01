@@ -37534,3 +37534,141 @@ describe("w8g-journey-tail, wave 8: a brief the project holds in part plans its 
     }
   }, 120_000);
 });
+
+// w8h-github-work-rest, wave 8 (W8f-left-2, never cut: money): GET /projects/:id/tasks gives a
+// ready task whose same work another Forerunner's merged pull request did (the status board's last
+// good read, no GitHub call) the display key 'held', 'Done in ada's merged pull request #7', Next's
+// sentence and `mergedPr`; Next, the header and the start check say it; POST /tasks/:id/action
+// `mark_done` closes it as done with that pull request named, and is refused (409, in words) for a
+// task that is not held so; all kept across a restart. The fake daemon answers the same.
+describe("w8h-github-work-rest, wave 8: a task whose same work is merged elsewhere offers Mark done on POST /tasks/:id/action (W8f-left-2)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("ada's merged pull request #7 did the same work: the row, Next, header and start check say so; mark_done of another ready task is 409; mark_done closes it as done, before and after a restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8h-merged-"));
+    homes.push(home);
+    const bare = join(home, "site.git");
+    await run(["git", "init", "--bare", "-b", "main", bare]);
+    const memory = new MemoryGitHost("alice");
+    await memory.createRepo({ owner: "o", name: "site", private: true, cloneUrl: bare });
+    const over = {
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      gitHost: memory,
+    };
+    let { rt, client } = await composeWithRolePlayer({}, over);
+    try {
+      const site = await client.createProject({ name: "Site", goal: "A site", repos: ["o/site"] });
+      const title = "Write the about page in about.md";
+      const task = await client.createTask(site.id, {
+        title,
+        outcome: `${title} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const free = await client.createTask(site.id, {
+        title: "Write the team list in team.md",
+        outcome: "team.md lists the team",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      // What the status board's last good read kept: ada's pull request #7 for the same work,
+      // merged on GitHub (GitHub's words, as the reader keeps them).
+      const file = (rt.statusBoard as unknown as { file(id: string): string }).file(site.id);
+      mkdirSync(join(file, ".."), { recursive: true });
+      writeFileSync(
+        file,
+        JSON.stringify({
+          lastRead: {
+            at: rt.clock.nowIso(),
+            issue: 1,
+            writers: [],
+            announced: [],
+            merged: [
+              {
+                number: 7,
+                title,
+                files: ["about.md"],
+                mergedAt: rt.clock.nowIso(),
+                login: "ada",
+                flagged: false,
+              },
+            ],
+          },
+        }),
+      );
+      const said = `"${title}" is done in ada's merged pull request #7: mark it done in Tasks.`;
+      const label = "Done in ada's merged pull request #7";
+      const expectHeld = async () => {
+        const row = (await client.tasks(site.id)).find((t) => t.id === task.id);
+        expect({
+          status: row?.status,
+          key: row?.display?.key,
+          label: row?.display?.label,
+          detail: row?.display?.detail,
+          mergedPr: row?.display?.mergedPr,
+          readyClause: row?.readyClause ?? null,
+        }).toEqual({
+          status: "ready",
+          key: "held",
+          label,
+          detail: said,
+          mergedPr: 7,
+          readyClause: null,
+        });
+        expect((await client.task(task.id)).task.display?.detail).toBe(said);
+        expect((await client.projectSummary(site.id)).next).toContain(said);
+      };
+      await expectHeld();
+      // mark_done is offered only where the row offers it: the other ready task is refused.
+      const freeRow = (await client.tasks(site.id)).find((t) => t.id === free.id);
+      const refused = await client
+        .taskAction(free.id, { version: freeRow?.version ?? 0, action: "mark_done" })
+        .then(
+          () => null,
+          (e: unknown) => e,
+        );
+      expect(refused).toBeInstanceOf(ApiError);
+      expect((refused as ApiError).status).toBe(409);
+      expect((refused as ApiError).message).toBe(
+        `"Write the team list in team.md" is Ready: Mark done is not offered for it.`,
+      );
+      // With the other task cancelled, the header and the start check say it too.
+      const freeNow = (await client.tasks(site.id)).find((t) => t.id === free.id);
+      await client.taskAction(free.id, { version: freeNow?.version ?? 0, action: "cancel" });
+      expect((await client.project(site.id)).statusLine?.text).toBe(
+        "1 task is done in ada's merged pull request #7: mark it done",
+      );
+      expect((await client.startCheck(site.id)).blocked?.sentence).toBe(said);
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await composeWithRolePlayer({}, over));
+      await expectHeld();
+      const row = (await client.tasks(site.id)).find((t) => t.id === task.id);
+      const marked = await client.taskAction(task.id, {
+        version: row?.version ?? 0,
+        action: "mark_done",
+      });
+      expect({
+        status: marked.status,
+        label: marked.display?.label,
+        change: marked.change,
+      }).toEqual({ status: "done", label, change: null });
+      expect((await rt.store.task.mustGet(task.id)).reason).toBe(
+        "Done in ada's merged pull request #7; you marked it done.",
+      );
+      expect(await rt.store.run.forTask(task.id)).toEqual([]);
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await composeWithRolePlayer({}, over));
+      expect((await client.tasks(site.id)).find((t) => t.id === task.id)?.display?.label).toBe(
+        label,
+      );
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});

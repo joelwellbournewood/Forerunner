@@ -38,6 +38,7 @@ import { createExtensionsRoutes, type DeviceConfirmation } from "../extensions/r
 import type { ExtensionView } from "../extensions/types.ts";
 import { sessionOfStart } from "../loop/commands.ts";
 import type { CommandResultView, CommandTurn } from "../loop/ports.ts";
+import { doneElsewhereReason } from "../loop/status-board-words.ts";
 import { evidenceFileOf } from "../loop/try-it.ts";
 import { parseAgentModelConfig } from "../models/run-settings.ts";
 import { createModelWatchRoutes } from "../models/watch-routes.ts";
@@ -1088,18 +1089,30 @@ export function createDaemonApp(
    */
   // w8f-feed-tail (W8g-ghw2-lapsed): while the board's last read could not reach GitHub, a kept
   // same-work or needs-files wait holds too, as the runner holds it (never "Ready").
+  // w8h-github-work-rest (W8f-left-2): and what the last good read saw merged, so a task whose
+  // same work another Forerunner's merged pull request did says so (never "Ready" for a Start).
   const boardNow = (projectId: string) => {
     const s = rt.statusBoard.read(projectId);
-    return { announced: s.lastRead?.announced ?? [], readFailed: !!s.lastReadFailed };
+    return {
+      announced: s.lastRead?.announced ?? [],
+      readFailed: !!s.lastReadFailed,
+      merged: s.lastRead?.merged ?? [],
+    };
   };
   const heldByOthersNow = (projectId: string, tasks: readonly TaskRow[]) => {
     const b = boardNow(projectId);
-    return heldByOthers(tasks, b.announced, rt.clock.now(), { readFailed: b.readFailed });
+    return heldByOthers(tasks, b.announced, rt.clock.now(), {
+      readFailed: b.readFailed,
+      merged: b.merged,
+    });
   };
   // w8f-feed-nc (W8e-left-6, -43): why, for the words of Next and the Ready line.
   const heldWhyNow = (projectId: string, tasks: readonly TaskRow[]) => {
     const b = boardNow(projectId);
-    return heldByOthersWhy(tasks, b.announced, rt.clock.now(), { readFailed: b.readFailed });
+    return heldByOthersWhy(tasks, b.announced, rt.clock.now(), {
+      readFailed: b.readFailed,
+      merged: b.merged,
+    });
   };
   /**
    * d1109-run-visible (V-3): what waits to start for a project, for its status sentence: the
@@ -1695,9 +1708,48 @@ export function createDaemonApp(
 
   // The person's actions on a task (design §3.5, ADR 0102): each one a registry command, so it
   // is logged with its Undo. Stop and Cancel on a running task stop its run now (U-039).
+  /**
+   * w8h-github-work-rest (W8f-left-2, never cut: money): the person's Mark done of a ready task
+   * whose same work another Forerunner's pull request did and is merged (the board's last good
+   * read, by the runner's rule: `heldWhyNow`). It closes along the workflow's own edges (ready,
+   * claimed, in progress, in review, done; nothing observes the steps between), with the reason
+   * that names that pull request, so its row reads "Done in bob's merged pull request #7". No
+   * session, no run, no cost; Redo brings it back to be done here. Refused (409, in words) for a
+   * task that is not held so now.
+   */
+  const markDoneElsewhere = async (task: TaskRow): Promise<TaskTransitionView> => {
+    const rows = await rt.store.task.forProject(task.project_id, {}, { limit: 10_000 });
+    let why: HeldByOther | undefined;
+    try {
+      why = heldWhyNow(task.project_id, rows).get(task.id);
+    } catch {
+      why = undefined;
+    }
+    if (task.status !== "ready" || why?.why !== "same_work_merged" || why.number === undefined) {
+      const now = await oneTaskView(task);
+      throw new ForerunnerError(
+        "validation",
+        `"${task.title}" is ${now.display?.label ?? task.status}: ${ACTION_WORDS.mark_done} is not offered for it.`,
+        { details: { taskId: task.id, action: "mark_done", task: now, reason: "not_offered" } },
+      );
+    }
+    const reason = doneElsewhereReason({ ...why, number: why.number });
+    const actor = { agentId: rt.agent.id, humanId: rt.human.id };
+    await rt.store.transaction(async (tx) => {
+      let current = await tx.task.mustGet(task.id);
+      for (const to of ["claimed", "in_progress", "in_review", "done"] as const)
+        current = await tx.task.transition(current.id, current.version, to, reason, actor);
+    });
+    rt.events.emit("inbox", {});
+    return changeView(task.id, {});
+  };
+
   app.post("/tasks/:id/action", async (c) => {
     const body = await parse(c, TaskActionBody);
     const task = await taskAsShown(c.req.param("id"), body.version);
+    // w8h-github-work-rest (W8f-left-2): Mark done closes a ready task whose same work another
+    // Forerunner's merged pull request did (as the row shows it now), with no run and no cost.
+    if (body.action === "mark_done") return c.json(await markDoneElsewhere(task));
     const note = body.note ? { note: body.note } : {};
     const ref = { task: task.id, project: task.project_id, ...note };
     const [name, params]: [string, Record<string, unknown>] =

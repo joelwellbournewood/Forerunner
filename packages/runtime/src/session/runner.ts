@@ -83,6 +83,8 @@ import {
   needsFilesReason,
   needsOthersFiles,
   SAME_WORK_REASON,
+  sameWorkMerged,
+  sameWorkMergedLine,
   sameWorkWaiting,
   sameWorkWaitsLine,
   statusNotReadLine,
@@ -1711,7 +1713,7 @@ export class SessionRunner {
       {
         title: string;
         login: string;
-        why?: "same_work" | "needs_files";
+        why?: "same_work" | "needs_files" | "same_work_merged";
         number?: number;
         yours?: boolean;
       }
@@ -3093,6 +3095,39 @@ export class SessionRunner {
             // pull request has waits for its Merge: one paid try at most; once the reader no
             // longer sees that pull request waiting (merged), it is ready again.
             const announced = githubRead?.read?.announced ?? [];
+            // w8h-github-work-rest (W8f-left-2, never cut: money): the same work (every file, the
+            // same title) in another Forerunner's pull request that is merged is not done again:
+            // the task is left to the person (Mark done on its row, or Edit into other work),
+            // with one line, as Next says it. Before, the merge cleared the waiting line and the
+            // next Start paid for the same work a second time. From the last good read too (what
+            // was merged stays merged), so it holds while GitHub cannot be read.
+            const doneThere = sameWorkMerged(
+              files,
+              githubRead?.read?.merged ?? [],
+              item.title,
+              planned?.reason,
+            );
+            if (doneThere) {
+              const line = { ...doneThere, login: doneThere.login ?? "" };
+              skipped.push(item.taskId);
+              notAgain.add(item.taskId);
+              leftToOthers.set(item.taskId, {
+                title: item.title,
+                login: line.login,
+                why: "same_work_merged",
+                number: doneThere.number,
+                ...(doneThere.yours ? { yours: true } : {}),
+              });
+              await emit("task.skipped", {
+                taskId: item.taskId,
+                title: item.title,
+                reason: "same_work_merged",
+                by: line.login || null,
+                number: doneThere.number,
+                line: sameWorkMergedLine(item.title, line),
+              });
+              continue;
+            }
             const fresh = sameWorkWaiting(files, announced, clock.now(), item.title);
             // W8f-left-3's sibling (money): the same-work wait is kept on the task (its reason),
             // so it holds while GitHub cannot be read and the last read no longer names that

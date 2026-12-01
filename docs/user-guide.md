@@ -1992,6 +1992,11 @@ their line is fresh.
   and waits for their Merge, your Forerunner leaves your copy of the task alone. Next says, for
   example, "Write the about page in about.md" waits for bob's pull request #7, which does the
   same work.
+- (2026-12-01) Once they merge that pull request, your copy of the task is still not run: its row
+  reads "Done in bob's merged pull request #7" and Next says "Write the about page in about.md" is
+  done in bob's merged pull request #7: mark it done in Tasks. Press Mark done on its row to close
+  it with nothing run or paid, or Edit it into other work. If you Redo it later, it is done here
+  again.
 - When a task of yours fails once because it needs files that are only in the other person's
   open pull request, it waits for that pull request instead of trying again: Next, the Last
   result and the Inbox Update say, for example, "Show a random quote on every load in

@@ -11,13 +11,21 @@
  * pull request (`sameWorkWaiting`), and a task whose failed try needs files only that pull
  * request has waits for its Merge (`needsFilesOf` its reason, `needsOthersFiles`). Both end when
  * the reader no longer sees the line (the pull request merged or closed).
+ *
+ * w8h-github-work-rest (W8f-left-2, never cut: money): the runner's fourth hold, over what the
+ * reader saw merged: the same work (every file under the same title) in another Forerunner's
+ * pull request that is merged (`sameWorkMerged`) is left to the person, who marks it done (or
+ * edits it into other work); no Start runs it again. It wins over the others: the work is in the
+ * default branch.
  */
 import type { TaskRow } from "@forerunner/state";
 import {
   type AnnouncedWork,
+  type MergedWork,
   matchAnnounced,
   needsFilesOf,
   needsOthersFiles,
+  sameWorkMerged,
   sameWorkWaiting,
 } from "../loop/status-read.ts";
 import { extractPathHints } from "../session/peers.ts";
@@ -26,8 +34,12 @@ import { keptWaitOf } from "./held-display.ts";
 /** Why another Forerunner's work holds a ready task here. */
 export interface HeldByOther {
   login: string;
-  /** "working": its fresh Working on now or Paused line; the others wait for pull request `number`. */
-  why: "working" | "same_work" | "needs_files";
+  /**
+   * "working": its fresh Working on now or Paused line; the others wait for pull request
+   * `number`, except "same_work_merged" (W8f-left-2): pull request `number` did the same work and
+   * is merged, so the task waits for the person's Mark done.
+   */
+  why: "working" | "same_work" | "needs_files" | "same_work_merged";
   number?: number;
   /**
    * fixup-w8f-feed-tail (W8e-left-60's sibling): the holding line is the person's other
@@ -56,11 +68,12 @@ export function heldByOthersWhy(
   tasks: readonly HeldTask[],
   announced: readonly AnnouncedWork[],
   nowMs: number,
-  opts: { readFailed?: boolean } = {},
+  opts: { readFailed?: boolean; merged?: readonly MergedWork[] } = {},
 ): Map<string, HeldByOther> {
   const held = new Map<string, HeldByOther>();
   if (opts.readFailed) keptWhileUnread(tasks, held);
-  if (!announced.length) return held;
+  const merged = opts.merged ?? [];
+  if (!announced.length && !merged.length) return held;
   for (const t of tasks) {
     if (t.status !== "ready" || t.claimed_by) continue;
     // The runner's files of a task (session/runner.ts, before the claim): its words' paths.
@@ -68,6 +81,17 @@ export function heldByOthersWhy(
       `${t.title}\n${t.outcome}\n${(t.acceptance_criteria ?? []).join("\n")}`,
       5,
     );
+    // W8f-left-2: the same work already merged on GitHub, by the runner's rule (first: it wins).
+    const done = sameWorkMerged(files, merged, t.title, t.reason);
+    if (done) {
+      held.set(t.id, {
+        login: done.login ?? "",
+        why: "same_work_merged",
+        number: done.number,
+        ...yoursOf(done),
+      });
+      continue;
+    }
     const match = matchAnnounced(files, announced, nowMs, t.title);
     if (match?.kind === "all") {
       held.set(t.id, { login: match.line.login, why: "working", ...yoursOf(match.line) });
@@ -96,7 +120,7 @@ export function heldByOthersWhy(
 }
 
 /** fixup-w8f-feed-tail: `yours: true` for a line of the person's other computer, else nothing. */
-function yoursOf(line: Pick<AnnouncedWork, "yours">): { yours?: true } {
+function yoursOf(line: { yours?: boolean }): { yours?: true } {
   return line.yours ? { yours: true } : {};
 }
 
@@ -116,7 +140,7 @@ export function heldByOthers(
   tasks: readonly HeldTask[],
   announced: readonly AnnouncedWork[],
   nowMs: number,
-  opts: { readFailed?: boolean } = {},
+  opts: { readFailed?: boolean; merged?: readonly MergedWork[] } = {},
 ): Map<string, string> {
   return new Map(
     [...heldByOthersWhy(tasks, announced, nowMs, opts)].map(([id, h]) => [id, h.login]),

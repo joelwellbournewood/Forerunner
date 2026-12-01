@@ -5,6 +5,7 @@
  */
 import {
   OTHER_COMPUTER,
+  sameWorkMergedLine,
   sameWorkWaitsLine,
   waitsForMergeLine,
 } from "../loop/status-board-words.ts";
@@ -51,8 +52,11 @@ export function monthKeptAtSentence(
 export interface HeldStartTask {
   title: string;
   login: string;
-  why: "working" | "same_work" | "needs_files";
-  /** The other Forerunner's pull request it waits for (`same_work`, `needs_files`). */
+  why: "working" | "same_work" | "needs_files" | "same_work_merged";
+  /**
+   * The other Forerunner's pull request it waits for (`same_work`, `needs_files`), or the merged
+   * one that did its same work (`same_work_merged`, W8f-left-2).
+   */
   number?: number;
   /** fixup-w8f-feed-tail: the holder is the person's other computer (`HeldByOther.yours`). */
   yours?: boolean;
@@ -69,11 +73,14 @@ export function heldByOthersSentence(held: readonly HeldStartTask[]): string {
   const [first] = held;
   if (!first) return "Nothing can run: no task is ready.";
   if (held.length === 1)
-    return first.why === "same_work"
-      ? sameWorkWaitsLine(first.title, first)
-      : first.why === "needs_files"
-        ? waitsForMergeLine(first.title, first)
-        : heldWords(first.title, first.login, first.yours === true);
+    // w8h-github-work-rest (W8f-left-2): the same work merged by another Forerunner.
+    return first.why === "same_work_merged" && first.number !== undefined
+      ? sameWorkMergedLine(first.title, { ...first, number: first.number })
+      : first.why === "same_work"
+        ? sameWorkWaitsLine(first.title, first)
+        : first.why === "needs_files"
+          ? waitsForMergeLine(first.title, first)
+          : heldWords(first.title, first.login, first.yours === true);
   // fixup-w8f-feed-tail (W8e-left-60's sibling): the person's other computer is named so (a
   // GitHub login holds no space, so it never equals OTHER_COMPUTER).
   const logins = [...new Set(held.map((h) => (h.yours && h.login ? OTHER_COMPUTER : h.login)))];

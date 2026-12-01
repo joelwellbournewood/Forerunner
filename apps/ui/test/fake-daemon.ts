@@ -123,6 +123,7 @@ import {
 import { reviewPartUsdMicro } from "@forerunner/runtime/estimates/model";
 import {
   docsStatusNote,
+  doneElsewhereReason,
   STATUS_ISSUE_EFFECT,
   STATUS_NOT_YET_SENTENCE,
   type StatusPlace,
@@ -978,7 +979,11 @@ export interface FakeDaemonState {
       string,
       {
         login: string;
-        why: "working" | "same_work" | "needs_files";
+        /**
+         * w8h-github-work-rest (W8f-left-2): "same_work_merged", pull request `number` did the
+         * same work and is merged: the row offers Mark done (`display.mergedPr`).
+         */
+        why: "working" | "same_work" | "needs_files" | "same_work_merged";
         number?: number;
         /**
          * fixup-w8f-feed-tail (W8e-left-60's sibling): the holder is the person's other computer
@@ -3906,6 +3911,29 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const parsed = TaskActionBody.safeParse(await c.req.json());
     if (!parsed.success) return errorBody(c, 400, "validation", parsed.error.message);
     if (parsed.data.version !== task.version) return stale(c, task);
+    // w8h-github-work-rest (W8f-left-2), as the daemon's `markDoneElsewhere`: Mark done closes a
+    // ready task whose same work another Forerunner's merged pull request did (the row shows it
+    // now), as done with that pull request in its reason; no run, no Undo.
+    if (parsed.data.action === "mark_done") {
+      const why = heldOf(task.projectId, task.id);
+      if (
+        task.status !== "ready" ||
+        why?.why !== "same_work_merged" ||
+        why.number === undefined ||
+        viewOf(task).display?.key !== "held"
+      )
+        return errorBody(
+          c,
+          409,
+          "conflict",
+          `"${task.title}" is ${viewOf(task).display?.label ?? task.status}: Mark done is not offered for it.`,
+        );
+      task.status = "done";
+      task.reason = doneElsewhereReason({ ...why, number: why.number });
+      task.claimedBy = null;
+      touch(task);
+      return c.json({ ...viewOf(task), change: null });
+    }
     const target = actionTarget(viewOf(task), parsed.data.action);
     if ("refused" in target) return errorBody(c, 409, "conflict", target.refused);
     const from = task.status;

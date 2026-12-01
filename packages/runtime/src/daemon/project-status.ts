@@ -7,6 +7,7 @@ import type {
 } from "@forerunner/state";
 import {
   OTHER_COMPUTER,
+  sameWorkMergedLine,
   sameWorkWaitsLine,
   waitsForMergeLine,
 } from "../loop/status-board-words.ts";
@@ -544,6 +545,21 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
     // w8f-feed-nc (W8e-left-6, -43): a task held for another Forerunner's pull request waits
     // for that pull request, not while that Forerunner works.
     const why = readyAll.map((t) => input.heldWhy?.get(t.id)).filter((h): h is HeldByOther => !!h);
+    // w8h-github-work-rest (W8f-left-2): every one of them is done in another Forerunner's merged
+    // pull request: no Start runs them; the line says what the person does.
+    if (why.length === readyAll.length && why.every((h) => h.why === "same_work_merged")) {
+      const prs = [...new Set(why.map((h) => h.number))];
+      const one = readyAll.length === 1;
+      return {
+        kind: "ready",
+        text: fitStatus(
+          logins.length === 1 && prs.length === 1
+            ? `${plural(readyAll.length, "task")} ${one ? "is" : "are"} done in ${logins[0] ? `${logins[0]}'s` : "another Forerunner's"} merged pull request #${prs[0]}: mark ${one ? "it" : "them"} done`
+            : `${plural(readyAll.length, "task")} ${one ? "is" : "are"} done in merged pull requests: mark ${one ? "it" : "them"} done`,
+        ),
+        action: null,
+      };
+    }
     if (why.length === readyAll.length && why.some((h) => h.why !== "working")) {
       const prs = [...new Set(why.map((h) => h.number))];
       const waits = plural(readyAll.length, "task waits", "tasks wait");
@@ -778,9 +794,12 @@ export function overviewNext(
           heldWhy &&
             heldWhy.why !== "working" &&
             (display.key === "ready" || display.key === "held")
-          ? heldWhy.why === "same_work"
-            ? sameWorkWaitsLine(task.title, heldWhy)
-            : waitsForMergeLine(task.title, heldWhy)
+          ? heldWhy.why === "same_work_merged" && heldWhy.number !== undefined
+            ? // w8h-github-work-rest (W8f-left-2): the same work is merged; the person marks it done.
+              sameWorkMergedLine(task.title, { ...heldWhy, number: heldWhy.number })
+            : heldWhy.why === "same_work"
+              ? sameWorkWaitsLine(task.title, heldWhy)
+              : waitsForMergeLine(task.title, heldWhy)
           : heldBy && (display.key === "ready" || display.key === "held")
             ? heldWords(task.title, heldBy, heldWhy?.yours === true)
             : `"${shortTitle(task.title, 60)}": ${display.label}`,

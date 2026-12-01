@@ -251,3 +251,21 @@ pull request is merged; then it goes to the status issue." (W8b-left-8).
   between two reads, each is told once, oldest first: the feed reads the earlier Last session
   lines from the comment's edit history (one read per version of the comment). When the history
   cannot be read, only the latest is told.
+
+## Amendment, 2026-12-01 (w8h-github-work-rest: W8f-left-2)
+
+- **The same work, merged.** A task whose every file is in another Forerunner's merged pull
+  request under the same title (what the reader saw merged, kept with the last good read) is not
+  run again: the Start leaves it with one line ('"X" is done in bob's merged pull request #7:
+  mark it done in Tasks.'), and its row, drawer, Next, the header and the Start dialog say the
+  same. Before, the merge ended the same-work wait, so the task read Ready and the next Start
+  paid for work already in the default branch. This hold comes before the others (the work is in
+  main) and also holds while GitHub cannot be read. A task the person asked to redo (Redo) is
+  never held by it: they want it done here again.
+- **Mark done, on that row only.** The row of such a task offers Mark done ('Closes it as done:
+  the merged pull request did this work, so nothing runs.'), Edit and Cancel. It closes the task
+  as done with no run and no cost, and the row reads 'Done in bob's merged pull request #7'. It is
+  offered nowhere else: ADR 0102 removed Mark done as a general button because it led to states
+  nothing processed, and that stays; here the done state is true (the work is in main) and
+  nothing waits on a review. The daemon checks the hold when the action arrives and refuses it in
+  words otherwise. Nothing is written to the other person's pull request.
