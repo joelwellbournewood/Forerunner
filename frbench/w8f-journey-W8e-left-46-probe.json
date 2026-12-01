@@ -1,0 +1,134 @@
+{
+ "row": {
+  "id": "01a22f69-b6a7-7123-938d-9d1513504ea1",
+  "projectId": "01a22f69-8ca2-703f-8fe6-dafa2a0486df",
+  "milestoneId": null,
+  "title": "Write the offline note in offline.md",
+  "outcome": "offline.md holds one line",
+  "acceptanceCriteria": [],
+  "riskTier": 1,
+  "status": "failed",
+  "priority": "high",
+  "claimedBy": null,
+  "claimExpires": null,
+  "dependsOn": [],
+  "budget": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "estimate": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "actual": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "spent": {
+   "usdMicro": 0,
+   "chfMicro": 0
+  },
+  "cap": {
+   "usdMicro": 3000000,
+   "chfMicro": 2400000
+  },
+  "capSource": "specialist_limit",
+  "specialist": "coder",
+  "attempt": 0,
+  "prUrl": null,
+  "branch": null,
+  "reason": "GitHub API unreachable at http://127.0.0.1:43705: connection refused",
+  "updatedAt": "2026-12-01T02:23:06.965Z",
+  "version": 9,
+  "display": {
+   "key": "failed",
+   "label": "Failed: GitHub API unreachable at http://127.0.0.1:43705: connection refused",
+   "tone": "bad",
+   "detail": "Its card is in the Inbox.",
+   "agentName": null,
+   "since": null,
+   "blocker": {
+    "kind": "card",
+    "taskId": null,
+    "requestId": "01a22f69-b6d6-70de-8864-2cc0480b3bc6",
+    "title": null,
+    "cardKind": "retry"
+   }
+  },
+  "runOrder": 3,
+  "check": null,
+  "readyClause": "it runs at your next Start"
+ },
+ "detail": {
+  "task": {
+   "id": "01a22f69-b6a7-7123-938d-9d1513504ea1",
+   "projectId": "01a22f69-8ca2-703f-8fe6-dafa2a0486df",
+   "milestoneId": null,
+   "title": "Write the offline note in offline.md",
+   "outcome": "offline.md holds one line",
+   "acceptanceCriteria": [],
+   "riskTier": 1,
+   "status": "failed",
+   "priority": "high",
+   "claimedBy": null,
+   "claimExpires": null,
+   "dependsOn": [],
+   "budget": {
+    "usdMicro": 0,
+    "chfMicro": 0
+   },
+   "estimate": {
+    "usdMicro": 0,
+    "chfMicro": 0
+   },
+   "actual": {
+    "usdMicro": 0,
+    "chfMicro": 0
+   },
+   "spent": {
+    "usdMicro": 0,
+    "chfMicro": 0
+   },
+   "cap": {
+    "usdMicro": 3000000,
+    "chfMicro": 2400000
+   },
+   "capSource": "specialist_limit",
+   "specialist": "coder",
+   "attempt": 0,
+   "prUrl": null,
+   "branch": null,
+   "reason": "GitHub API unreachable at http://127.0.0.1:43705: connection refused",
+   "updatedAt": "2026-12-01T02:23:06.965Z",
+   "version": 9,
+   "display": {
+    "key": "failed",
+    "label": "Failed: GitHub API unreachable at http://127.0.0.1:43705: connection refused",
+    "tone": "bad",
+    "detail": "Its card is in the Inbox.",
+    "agentName": null,
+    "since": null,
+    "blocker": {
+     "kind": "card",
+     "taskId": null,
+     "requestId": "01a22f69-b6d6-70de-8864-2cc0480b3bc6",
+     "title": null,
+     "cardKind": "retry"
+    }
+   },
+   "runOrder": 3,
+   "check": null,
+   "readyClause": "it runs at your next Start"
+  },
+  "waitsOn": [],
+  "waitedOnBy": [],
+  "runs": [],
+  "review": null,
+  "cards": [
+   {
+    "requestId": "01a22f69-b6d6-70de-8864-2cc0480b3bc6",
+    "question": "\"Write the offline note in offline.md\" failed: GitHub API unreachable at http://127.0.0.1:43705: connection refused"
+   }
+  ]
+ }
+}

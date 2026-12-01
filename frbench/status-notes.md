@@ -329,3 +329,7 @@
 - Removed dc5-13, deleted worktree-wf_639b5613-dc5-* branches; kept fix/ and fixup- branches.
 - Script ARGS.fixNotes['w8f-journey'] prefixed with a resume note (start from fix/w8f-journey, do not reset it, apply the patch critically). Backup: /tmp/frbench/forerunner-phase-e6-W8f.js.bak-restart1. Only the journey fix prompt changed; earlier stages replayed from cache.
 - Resumed as task w2jwp0nxj (same run wf_639b5613-dc5). Check-in 17 trigger prompt updated to the new task id.
+
+## 2026-12-01 02:55 UTC, W8f check-in 17
+- Resumed fix:w8f-journey (task w2jwp0nxj) built on fix/w8f-journey: c1ece59 kept; new signed commits eebf838 (W8e-left-42 nothing new to plan), c1cdc72 (W8e-left-45 Ada's Updates lines), 6ee09ed (W8e-left-44/-47 bench journey clicks and sub-point checks). Worktree dc5-13 clean.
+- Usage 55% at 02:38. Disk 9.7 GB. Dashboard v99.
