@@ -3,7 +3,10 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, "claude/**", "ccr-**"]
+    # Not the session's backup copies of its work branches (claude/<branch>-backup/<name>).
+    # The work branches are not pushed, so their commits reach CI when they are merged into
+    # claude/<branch> and that branch is pushed; a backup can still be run with workflow_dispatch.
+    branches: [main, "claude/**", "ccr-**", "!claude/*-backup/**"]
   workflow_dispatch:
 
 concurrency:
