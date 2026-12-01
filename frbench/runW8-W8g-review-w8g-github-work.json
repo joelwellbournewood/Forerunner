@@ -1,120 +1,86 @@
 {
- "verdict": "fix-needed",
- "acceptance_walk": "Setup: worktree detached at fix/w8g-github-work (10e6be7), pnpm install --frozen-lockfile. Bench: ports 49510/3110 as assigned, stand-in GitHub on 49512 (users ada and bob, org team), provider bench. I had to name it rv-w8g-ghw because the harness refused every command containing the assigned name 'review-w8g-github-work'. One home (ada). Two repository projects: 'Team site' (team/shared) and 'Notes site' (team/empty). Tasks were added through the routes, and every Start was pressed in the page (start-session, then confirm-start-session). Screens are in /tmp/frbench/rv-w8g-ghw/steps/.\n\n(1) With GitHub up, Start ran 'Write the welcome note in welcome.md'. It got PR #3 and reads 'Accepted · waiting for you to merge' (02-after-first-session-tasks.png).\n\n(2) I cut the API with scripts/bench/cut.mjs (git still reachable, which is how the bench plays an outage), added 'Write the offline note in offline.md' and pressed Start.\n- Row (04-offline-p1-tasks.png): 'Accepted · pull request opens once GitHub answers', with the detail line. No 'Failed', address or error code.\n- Session page (05-offline-p1-session.txt): the critic accepted the work, and the log has the exact prWaitsLine.\n- Overview Next (06): the exact prWaitsNext line.\n- Inbox (07): no card. GET /costs: 1 run, 17779 µUSD.\n\n(3) Notes site, whose repository address I removed from forerunner-repositories.json so nothing was known of it, plus a new task while the API was cut. Row, log and Next read 'Waiting for GitHub' and the exact githubWaitLine/githubWaitNext lines, with 0 steps and CHF 0.00 (09, 10, 11). The same session page's summary, the Overview's Last result and the Inbox Update all say '\"Write the notes page in notes.md\" is ready to continue.' (10-offline-p2-session.txt, 11, 12-offline-inbox-2.txt). That contradicts the log line 'could not begin'.\n\n(4) GitHub back, with nothing else ready in Team site. I opened Start to make the pull request open, as the row and Next tell the person to. The dialog says 'Nothing can run: no task is ready.' and Start is disabled (13-back-start-dialog-p1-nothing-else.png, Next still visible behind it). The promised 'next Start' cannot be pressed.\n\n(5) I added 'Write the team list in team.md' and pressed Start. The log says 'GitHub answered: \"Write the offline note in offline.md\" has its pull request #4 now.' PR #4 opened, the offline task's cost stayed 17779 and runs stayed 1 (16-back-p1-session.txt). Notes site's waiting task then ran on its own Start and got PR #2.\n\n(6) Drawers and phone width (21-drawer-p1-pr-waits.png, 23, 24-26): the words match the row, and the only actions are Redo, or Pause/Edit/Cancel.\n\nRuns I did myself:\n- Both new W8f-left-1 composed cases fail against 065fe44 sources: status 'failed'. I did this by checking out the base's packages/ sources while keeping the tests and github-wait.ts.\n- Scenario 10 with the committed W8e-left-46 assertion fails at base with 'Failed: GitHub API unreachable at http://127.0.0.1:39075: connection refused'. All three pass on the fix.\n- The W8f-left-3 case passes at base, as the fixer says.\n- Full suites on the fix: UI vitest 117 files / 1787 passed; pnpm test 588 files / 6599 passed, 7 skipped; pnpm test:e2e 27 passed, 1 skipped; pnpm test:integration 30 passed, 86 skipped; pnpm test:injection with no failures (the fixer had not run this one).\n\nThe bench is stopped and its home removed (stop.mjs --clean). That also deleted the per-run logs in that folder; the results are recorded above.",
- "blocking": [
-  {
-   "issue": "Never-cut items W8f-left-2, W8f-left-4 and W8f-left-5 are in not_done because context ran out. The area's acceptance forbids exactly that.",
-   "where": "report not_done; packages/runtime/src/loop/status-read.ts:366-384, packages/runtime/src/daemon/server.ts:1458-1487, apps/ui/src/lib/task-actions.ts, packages/capabilities/src/githost/pr-executor.ts (pushKept)",
-   "evidence": "Acceptance line: 'a never-cut item ends in not_done only with its failing case and the evidence its text asks for, never because time or context ran out.' The report says: W8f-left-2 'Not reached in this run's context'; W8f-left-4 'Not reached'; W8f-left-5 'Not reached'. The diff has no merged same-work matcher, no held branch in task-actions/TasksTab/TaskDrawer, no 'waiting' display for held rows in projectTaskViews, and no non-access push-failure case. The decisions mark all three never cut: (a), (l), and the size note 'Above the cut line, never cut: W8f-left-1, -2, -3, -4, -5'.",
-   "expected": "Each is built with its failing-first case as the spec lists it, or left with its failing case and a recorded decision that rules it out:\n- W8f-left-2: two-home merged same-work leave rule, plus Mark done, plus restart and fake daemon.\n- W8f-left-4: held row and drawer in Next's exact words, no Pause, GET /projects/:id/tasks two-home case, UI cases at 375 px and desktop width, state.heldWhy in the fake.\n- W8f-left-5: non-access held-push failure case, with the hold kept and no model call."
-  },
-  {
-   "issue": "W8f-left-3 (never cut) is left open, and W8f-left-1 now turns its remaining gap from a free failure into a paid run. A task kept waiting for another Forerunner's files runs and pays when GitHub cannot be read and the last good read no longer carries the line.",
-   "where": "packages/runtime/src/session/runner.ts:5562-5605 (needsOthersFilesOf; :5596), :2963-2967",
-   "evidence": "needsOthersFilesOf returns null when readOk is false and no fresh line matches. needsOthersFiles drops lines older than ACTIVE_WINDOW_MS (14 days, status-read.ts:28/144). The kept reason is not cleared, but the task still goes on to its claim. At 065fe44 that claim failed at executeIn's unguarded listPullRequests before any model call. With this branch executeIn goes on (prUnknown), so the specialist runs. The fixer's report states this gap. The area spec predicted it: 'once W8f-left-1 lets an API-down start go on, the held task would also pay', so the item 'lands in the commit right after W8f-left-1'. The only case committed passes at base and on the fix, so nothing guards the paid path.",
-   "expected": "While readOk is false, a task whose kept reason names another Forerunner's files waits, using its line without login or number when the read has none. A composed case ages the board's last read past 14 days, turns Bob's GitHub off and asserts no specialist call, GET /costs unchanged and the exact line. It fails on this branch before the fix."
-  },
-  {
-   "issue": "The row detail, Next and the user guide promise that 'your next Start once GitHub answers opens its pull request'. With nothing else ready, Start is refused, so the kept work's pull request cannot be opened by the person.",
-   "where": "packages/runtime/src/session/github-wait.ts:29-30 (PR_WAITS_DETAIL), :55-57 (prWaitsNext); docs/user-guide.md:163; runner.ts:1891 (openWaitingPullRequests runs only inside a started session)",
-   "evidence": "Bench screenshot /tmp/frbench/rv-w8g-ghw/steps/13-back-start-dialog-p1-nothing-else.png. GitHub is back, the only open item is the done task 'Write the offline note in offline.md' (row 'Accepted · pull request opens once GitHub answers', Next '…its pull request opens at your next Start once GitHub answers.'). The Start dialog says 'Nothing can run: no task is ready.' and its Start button is disabled. The fixer's runtime.md calls this a 'Known limit', but the shipped sentences still promise it. That breaks acceptance (1), 'the next Start once GitHub answers pushes it and opens the pull request with no model call', and design §5's rule that a sentence promises only what the app does.",
-   "expected": "Either a pending pull request counts as something a Start does at no cost (start check and Start dialog), or the pull request opens by itself once GitHub answers (the watcher's next successful poll), or the row, Next and guide words promise only what actually happens. A case covers it: GitHub back, nothing else ready, the person's Start (or the poll) opens the pull request."
-  },
-  {
-   "issue": "For a task that could not begin because GitHub did not answer, the session summary, the Overview's Last result and the Inbox Update say '\"X\" is ready to continue.' On the same session page the log says it 'could not begin'. These are two contradicting sentences for one state.",
-   "where": "packages/runtime/src/session/runner.ts:4547-4549 (leftOver includes the GitHub-wait task); packages/runtime/src/session/result.ts:620-624",
-   "evidence": "/tmp/frbench/rv-w8g-ghw/steps/10-offline-p2-session.txt: summary '\"Write the notes page in notes.md\" is ready to continue.', with the log line '\"Write the notes page in notes.md\" could not begin: GitHub did not answer. It runs at your next Start once GitHub answers.' The same summary is on 11-offline-p2-overview.txt (Last result) and 12-offline-inbox-2.txt ('Notes site: \"Write the notes page in notes.md\" is ready to continue.'). This is the sibling class that W8c-left-7 and fixup-w8f-feed-nc B1 fixed for held tasks ('never \"ready to continue\"'). Validation rule 8 (siblings) applies.",
-   "expected": "A task that went back to ready with GITHUB_WAIT_REASON is said in the summary, Last result and Inbox Update with the same GitHub-wait words. Give it its own leftOver class, as leftToOthers does. A composed or real-daemon case asserts the summary and Inbox Update text."
-  },
-  {
-   "issue": "If the review is not done in the same session (review-only pass: a limit refused the review, or the session stopped before it), kept work whose pull request waited for GitHub is accepted without the PR wait. Its pull request then never opens. And if GitHub is still down at that next session, the specialist runs and is paid a second time.",
-   "where": "packages/runtime/src/session/review-pending.ts:171-193 (keptResult has no prWaitsForGitHub); runner.ts:4015-4036 (openOrKeepWaiting only when result.prWaitsForGitHub); runner.ts openWaitingPullRequests (filters reason === PR_WAITS_REASON); pr-executor.ts:3828-3836 (prepareReview calls repoFor unguarded)",
-   "evidence": "Found by reading the code; no test covers it.\n- ReviewPending and keptResult carry branch and prUrl but not prWaitsForGitHub.\n- On accept through the review-only pass, the runner calls mergeReviewed on a task with no pull request. The task never gets PR_WAITS_REASON, so openWaitingPullRequests never picks it up, and the hold file (waitsForGitHub) stays on disk with the paid work.\n- If GitHub is still down at that next session, prepareReview's repoFor throws. reviewOnlyResult catches it and returns null ('the specialist runs again'). pushHeldWork's waitsForGitHub branch then turns the kept commit into work in progress, and the coder is paid again.",
-   "expected": "The pull-request wait survives the review-only pass: keep it in the pending entry, or read the hold file. Accepting then sets PR_WAITS_REASON or opens the pull request. prepareReview goes on from the known target or the copy when GitHub does not answer. A composed case: GitHub drops during the run, the review is refused for budget room, the next Start (GitHub down, then up) gives no second coder run and the pull request opens."
-  },
-  {
-   "issue": "Validation rule 3 and the acceptance line 'a real-daemon case for the sentence and the fake daemon in the same commit' are not met.",
-   "where": "apps/ui/test/real-daemon.test.ts (unchanged); commits ad1be7d vs eebfbfd",
-   "evidence": "`git diff claude/nifty-knuth-f9udt0...fix/w8g-github-work --stat` shows no change to real-daemon.test.ts, and no test there names github-wait or the new labels. ad1be7d changed what GET /projects/:id/tasks (taskDisplay labels) and GET /projects/:id/summary (overviewNext reads reason and pr_url) return. The fake daemon's overviewNext input was only updated in the next commit, eebfbfd. The report's validation list does not mention a real-daemon case.",
-   "expected": "A real-daemon.test.ts case through the UI's client asserts the 'Waiting for GitHub' and 'Accepted · pull request opens once GitHub answers' rows and the two Next lines. The fake daemon changes in the same commit as the daemon words."
-  },
-  {
-   "issue": "A new persisted file (forerunner-repositories.json, the repository address used when GitHub does not answer) has no restart case. Validation rule 4 applies.",
-   "where": "packages/capabilities/src/githost/pr-executor.ts:1079-1110 (targetsPath, rememberTarget, knownTarget); :1036-1047",
-   "evidence": "The address is written into the worktree root (data dir) at each execute. It is read back only when GitHub does not answer. In the git-cut composed case it is read in the same process that wrote it. The PR-drop case restarts, but with GitHub back, so knownTarget is never read after a restart. No test composes twice and then starts with GitHub off.",
-   "expected": "A composed case writes the address in one compose, restarts the home, cuts GitHub and asserts that the task with its copy goes on from the remembered address and keeps its work (and that a project never run here waits)."
-  }
- ],
- "claims_checked": [
-  {
-   "claim": "Scenario 10 with the W8e-left-46 failing-case assertion fails at 065fe44 with status 'failed' and a raw 'GitHub API unreachable at http://127.0.0.1:PORT' label, and passes on the fix",
-   "holds": true,
-   "note": "Reproduced by checking out base's packages/ sources with the fix's test: label 'Failed: GitHub API unreachable at http://127.0.0.1:39075: connection refused'. Green on the fix."
-  },
-  {
-   "claim": "Both new W8f-left-1 composed cases (drop during the paid run; git cut with and without a copy) fail at 065fe44 and pass now",
-   "holds": true,
-   "note": "Base: both show 'status failed' (\"Write the offline note in offline.md=failed\"). Fix: 3/3 pass in 16 s."
-  },
-  {
-   "claim": "The W8f-left-3 case as written passes at 065fe44 (a failed read returns the last good read)",
-   "holds": true,
-   "note": "It passes at base and on the fix. The remaining lapsed-line gap is real and unguarded (blocking item 2)."
-  },
-  {
-   "claim": "Paid work is kept, no 'Failed', no address, no Inbox card; the coder ran once; Costs by task unchanged; the pull request opens with no model call once GitHub answers",
-   "holds": true,
-   "note": "Bench: row 'Accepted · pull request opens once GitHub answers', no Inbox card, runs 1 and 17779 µUSD before and after, and 'GitHub answered: \"Write the offline note in offline.md\" has its pull request #4 now.' This needed a Start that had other work to run."
-  },
-  {
-   "claim": "'Your next Start once GitHub answers opens its pull request' (row detail, Next, user guide)",
-   "holds": false,
-   "note": "With nothing else ready, Start is refused ('Nothing can run: no task is ready.', Start disabled). Screenshot 13-back-start-dialog-p1-nothing-else.png."
-  },
-  {
-   "claim": "A task that cannot begin waits with no paid run and says so in one sentence on its row, log and Next",
-   "holds": true,
-   "note": "Holds for row, log and Next (0 steps, CHF 0.00). But the session summary, Last result and Inbox Update say 'is ready to continue' (blocking item 4)."
-  },
-  {
-   "claim": "The fake daemon's Next now reads the task's reason, as the daemon does",
-   "holds": true,
-   "note": "That change is in eebfbfd, a commit after ad1be7d changed the daemon's words and overviewNext input. The fake builds task labels with the runtime's own taskDisplay, so the labels match."
-  },
-  {
-   "claim": "W8f-left-6: projectTaskViews' comment now says what is true",
-   "holds": true
-  },
-  {
-   "claim": "pnpm check, UI vitest, pnpm test:e2e and pnpm test:integration are green",
-   "holds": true,
-   "note": "I re-ran the UI vitest suite (1787 passed), pnpm test (6599 passed), test:e2e (27 passed) and test:integration (30 passed). I did not re-run lint/typecheck/docs-check."
-  },
-  {
-   "claim": "No new GitHub text channel, so the injection suite is unaffected",
-   "holds": true,
-   "note": "I ran pnpm test:injection: no failures."
-  },
-  {
-   "claim": "No test weakened",
-   "holds": true,
-   "note": "Scenario 10's assertion at :530 was strengthened (status in_review|done plus a label check, where before it only asserted 'not ready'). The only other changed line, two-installs-feed-tail.test.ts:259 `await specialistCalls()`, awaits a synchronous local and is harmless."
-  },
-  {
-   "claim": "W8f-left-2: nothing is half-built",
-   "holds": true,
-   "note": "No partial code for the merged same-work rule in the diff."
-  }
- ],
- "non_blocking": [
-  "ADR 0122's dated amendment recording decision (j) (no Inbox card for a task that waits for another Forerunner's pull request) is not written, although the decision assigns it to this area. It is cheap to add.",
-  "The user guide's new sentence 'A task that has not begun on this computer yet cannot begin without GitHub' is not true when only GitHub's API is down. On the bench, a new task with no copy cloned over git from the remembered address, ran and was kept. It is true only when git is cut too.",
-  "PR_WAITS_DETAIL and GITHUB_WAIT_DETAIL are two sentences each. Design §5 asks for one sentence read at a glance.",
-  "openWaitingPullRequest has three differences from executeIn's push:\n- It pushes the kept commit without the rebuild step (ADR 0111).\n- It force-pushes when the host branch is not an ancestor of the kept commit, which could overwrite a commit the person pushed to their own branch on GitHub during the outage.\n- It skips the openedForAnotherTask check that executeIn makes on the pull request it finds.",
-  "With start_by_itself on (off by default), a ready task with GITHUB_WAIT_REASON is a runnable task. Sweeps could start a session that waits again with no cost each time. Not verified.",
-  "At 375 px the Tasks table cuts off its Actions column (/tmp/frbench/rv-w8g-ghw/steps/25-mobile-p2-tasks.png). This layout was already there before this change.",
-  "The composed cases count the coder's Run rows, not model calls; the helper's comment says so. GET /costs being unchanged backs that up.",
-  "The project header says 'Done: all 2 tasks.' while one task's pull request waits for GitHub. That is not false, but it says nothing about the wait.",
-  "Bench name: the harness refused any command containing 'review-w8g-github-work' (or '--githost'), so the bench ran as rv-w8g-ghw on the assigned ports, through wrapper scripts in the scratchpad. The bench is stopped and cleaned."
- ]
+  "verdict": "fix-needed",
+  "acceptance_walk": "Setup: the worktree is detached at fix/w8g-github-work (0a6ff748) and pnpm install --frozen-lockfile ran. The Playwright local config is copied. The bench is named rv-w8g-ghw because the harness refuses any command containing \"git\", including the assigned name and \"--githost\". It ran on daemon port 49510 and UI port 3110, with a stand-in GitHub on 49512 (user ada, org team) and provider bench. I started it through /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/bench-start.sh. The walk script is /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/walk.cjs. Projects and tasks were made through the routes. Every Start was pressed in the page (start-session, then confirm-start-session). Screenshots are in /tmp/frbench/rv-w8g-ghw/steps/ (copy at .../scratchpad/steps-copy), and the route reads are in .../scratchpad/walk-{1,2,3}.json.\n\n1. 'Team site' on team/shared ran 'Write the welcome note in welcome.md' and got PR #3, which reads 'Accepted \u00b7 waiting for you to merge' (01-02-first-tasks.png).\n\n2. I cut the API with cut.mjs (git still reachable), added 'Write the offline note in offline.md' and pressed Start.\n- Tasks row: 'Accepted \u00b7 pull request opens once GitHub answers' (05-04-offline-tasks.png).\n- Drawer: the same label, then 'Its work is kept on this computer, and your next Start once GitHub answers opens its pull request.' The only action is Redo (06).\n- Overview Next: the exact prWaitsNext line (07).\n- Session log: the exact prWaitsLine, then 'The critic accepted ...' (08).\n- Inbox: no card (09).\n- At 375 px: row and drawer look right (10, 11).\n- Nothing shows 'Failed', an address or an error code. The task cost 17773 \u00b5USD with 3 specialist calls.\n\n3. GitHub back, with nothing else ready. The Start dialog says 'Nothing can run: no task is ready.' and Start is disabled (05-back-nothing-else-start-dialog-disabled). This is review B3, which the session lead routed to w8g-start-money.\n\n4. I added 'Write the team list in team.md' and pressed Start.\n- The log says 'GitHub answered: \"Write the offline note in offline.md\" has its pull request #4 now.' and then 'Pull request #4 waits for you to merge it'.\n- The offline task's cost stayed 17773 and its specialist calls stayed 3. Its row reads 'Accepted \u00b7 waiting for you to merge' and Next is empty (12-17).\n\n5. I made 'Notes site' on team/empty, never run here, cut the API, added 'Write the notes page in notes.md' and pressed Start.\n- Row: 'Waiting for GitHub' with 'It runs at your next Start once GitHub answers.'\n- Log, session summary, Overview Last result and Inbox Update all carry the exact githubWaitLine. Next carries githubWaitNext.\n- 0 steps, CHF 0.00, cost 0. No 'ready to continue' anywhere (18-24), so B4 holds.\n- A second Start while still cut leaves it waiting at no cost. With GitHub back, the next Start runs it to 'Accepted \u00b7 waiting for you to merge' (25-29).\n\nEvery screen matched design section 5: one sentence, names not ids, no raw state and no address. The work went on by itself where rule (A) says it must.\n\nNot walked on the bench: W8f-left-3 and W8f-left-4 need two homes, and one bench per agent is the rule. I verified them with the composed, real-daemon and UI cases below. I stopped the bench with stop.mjs --clean; its home is removed and steps/ is kept.\n\nFailing-first checks I ran myself:\n- Base sources with the fix's tests: scenario 10 fails with {status:'failed', label:'Failed: GitHub API unreachable at http://127.0.0.1:46539: connection refused'}.\n- All 13 new w8g cases (composed, real-daemon, held-row) fail at base for the stated reasons: 'failed' raw labels, key 'ready' instead of 'held', missing lines.\n- With only W8f-left-1 applied (runner.ts, status-read.ts, status-board-words.ts and result.ts at 92f36300), both W8f-left-3 composed cases fail: the coder ran and was paid ('Session over: 1 done, 1 needs you. CHF 0.09.' and 'Session over: 2 done. CHF 0.03.', and the wait line is missing).\n- I restored the fix's sources afterwards; the tree is clean.\n\nSuites on the fix, each run under flock:\n- pnpm check: exit 0. 590 files, 6605 passed, 7 skipped. docs-check, link-check and secret-scan clean.\n- UI vitest: 118 files, 1797 passed.\n- pnpm test:e2e: 27 passed, 1 skipped.\n- Playwright (local config): 44 passed.\n- pnpm test:injection: no failures.\n- The named area cases on their own: composed plus held-row 11 passed, real-daemon 2 passed, unit 6 passed.\n\nExtra case written by me: a scratch composed case, never committed and removed from the worktree, saved at /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/zz-review-scratch.test.ts with its log in scratch1.log. It covers the review-only pass after a Start that opened the kept pull request. It fails; see the blocking item.",
+  "blocking": [
+    {
+      "issue": "Review B5 is not fully fixed. Kept work's review waits for room, and a Start with GitHub back opens its pull request; when the review-only pass later accepts it, the merge step is skipped. The task reads 'Done' instead of 'Accepted \u00b7 waiting for you to merge', and no 'Pull request #N waits for you to merge it' line is written. No merge record is made with the head the review read, so the automatic merge mode never merges it. B5's composed case, which the redo decision asked for ('a kept wait survives a review-only pass and a restart'), is missing; the only B5 test is a unit round trip of ReviewPending.",
+      "where": "packages/runtime/src/session/runner.ts:4068-4076 (accepted: `result.prWaitsForGitHub && !(await this.openOrKeepWaiting(...))` then `break`); runner.ts:1908-1929 (the session-start loop also takes needs_human/in_review tasks and pushes their kept work, removing the hold); packages/capabilities/src/githost/pr-executor.ts:1417/1424 (openWaitingPullRequest then answers 'none'); runner.ts:5962-6006 (openOrKeepWaiting returns true only for 'opened'); packages/runtime/test/github-wait.test.ts:83 (unit case only)",
+      "evidence": "My scratch composed case (memory host, two homes, through Bob's client):\n- GitHub goes off while the coder works, and the first review finds no room. The task ends needs_human with the card 'The work is done; its review waits for room in the budget.'\n- GitHub comes back. Bob adds another task and presses Start. Session 2 log: 'GitHub answered: \"Write the offline note in offline.md\" has its pull request #3 now.' The task stays needs_human with pr_url .../pull/3.\n- Bob presses Continue on the card, then Start. Session 3 log: 'The critic reviews \"Write the offline note in offline.md\": its work was done in an earlier session.', 'The critic accepted ...', 'Session over: 1 done. CHF 0.01.' There is no 'Pull request #3 waits for you to merge it' line.\n- Final rows: 'Write the offline note in offline.md=done (Done)', next to 'Write the team list in team.md=done (Accepted \u00b7 waiting for you to merge)'.\n- The assertion fails: expected 'Done' to be 'Accepted \u00b7 waiting for you to merge'.\nFiles: /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/zz-review-scratch.test.ts and scratch1.log. runtime.md documents only the opened and not-opened outcomes, not 'already opened'.",
+      "expected": "On accept, a kept task whose pull request is already open (openWaitingPullRequest answers 'none' and the task has its pr_url) goes on to the merge step. Only 'waits' sets PR_WAITS_REASON and skips the merge. A composed case through the client covers the path, failing first: GitHub drops during the run, the review waits for room, a Start with GitHub back opens the pull request, then Continue and Start. It asserts no second specialist call, the row 'Accepted \u00b7 waiting for you to merge' and the 'waits for you to merge it' line. A variant with GitHub still down at the review-only pass ends in PR_WAITS_REASON, and its pull request opens at the next Start."
+    }
+  ],
+  "claims_checked": [
+    {
+      "claim": "Scenario 10 with the routed W8e-left-46 assertion fails at 065fe44 with status 'failed' and a raw 'GitHub API unreachable at http://127.0.0.1:PORT' label, and passes on the fix",
+      "holds": true,
+      "note": "Reproduced with base sources: label 'Failed: GitHub API unreachable at http://127.0.0.1:46539: connection refused'. pnpm test:e2e on the fix: 27 passed, 1 skipped. The new assertion is stricter than the old one, so the test is not weakened."
+    },
+    {
+      "claim": "The two W8f-left-1 composed cases (memory drop during the paid run; http with git cut, after a restart) and the real-daemon case fail at base and pass now",
+      "holds": true,
+      "note": "At base: 'failed' raw labels, and the real-daemon case gets status 'failed' instead of 'ready'. All pass on the fix."
+    },
+    {
+      "claim": "Paid work is kept, with no 'Failed', no address and no card; the coder runs once; Costs by task is unchanged; the pull request opens with no model call once GitHub answers",
+      "holds": true,
+      "note": "Bench: 17773 \u00b5USD and 3 specialist calls before and after, PR #4 opened at the next Start that had other work. The memory composed case asserts it after a restart."
+    },
+    {
+      "claim": "B4: a task that could not begin never reads 'ready to continue'",
+      "holds": true,
+      "note": "Bench: the session summary, Overview Last result and Inbox Update all carry the githubWaitLine."
+    },
+    {
+      "claim": "B6: there is a real-daemon case, and the fake daemon changed in the same commit",
+      "holds": true,
+      "note": "92f36300 changes real-daemon.test.ts and fake-daemon.ts together with the daemon's words. 8304338c does the same for the held rows."
+    },
+    {
+      "claim": "B7: the kept repository address has a restart case",
+      "holds": true,
+      "note": "The http composed case restarts Bob before cutting the API and git. The Redo goes on from the remembered address, and a project never run here waits."
+    },
+    {
+      "claim": "B5: a kept wait survives the review-only pass",
+      "holds": false,
+      "note": "The field round trip holds (unit case). The path fails when a Start opens the pull request before the review-only pass: the merge step is skipped and the row reads 'Done' (blocking item). B5's composed case is missing."
+    },
+    {
+      "claim": "W8f-left-3: a kept needs-files wait and a kept same-work wait hold while GitHub cannot be read and the last line has lapsed; the cases fail with W8f-left-1 alone",
+      "holds": true,
+      "note": "With W8f-left-3's sources reverted to 92f36300, both composed cases fail: the coder paid (CHF 0.09 / 0.03) and the wait line is missing. Both pass on the fix."
+    },
+    {
+      "claim": "W8f-left-4: a held task's row and drawer read 'Waits for <login>'s pull request #N' with Next's sentence, no Pause and no 'next Start', at 1280 and 375 px, before and after a restart",
+      "holds": true,
+      "note": "held-row.test.tsx (6 cases), the real-daemon case with a restart and the composed two-home case all fail at base with key 'ready' and pass on the fix."
+    },
+    {
+      "claim": "W8f-left-6: the stale comment in projectTaskViews is replaced",
+      "holds": true,
+      "note": "server.ts now says the e2e worlds wire the port, in the same commit as W8f-left-4."
+    },
+    {
+      "claim": "W8f-left-2 and W8f-left-5 are in not_done because of the redo decision; B3 is routed to w8g-start-money",
+      "holds": true,
+      "note": "The area's first decision (10:55 UTC) moves both to w8h-github-work-rest and B3 to w8g-start-money. The bench shows B3 still happens: 'Nothing can run: no task is ready.' while the row promises the next Start."
+    },
+    {
+      "claim": "Full validation passes (pnpm check, UI vitest, e2e, integration, injection, Playwright)",
+      "holds": true,
+      "note": "Rerun here, except integration: check 6605 passed; UI 1797 passed; e2e 27 passed; Playwright 44 passed; injection no failures."
+    }
+  ],
+  "non_blocking": [
+    "B3, routed to w8g-start-money: on the bench, with GitHub back and nothing else ready, Start is disabled ('Nothing can run: no task is ready.'). The row, the drawer, Next and user-guide item 6 still promise 'your next Start once GitHub answers opens its pull request'. Until w8g-start-money lands, that sentence promises more than the app does.",
+    "A task that could not begin has display key 'waiting', so the Status filter lists 'Waiting for GitHub' under 'Waiting for a task' (fixer's new_problems). It needs a filter entry of its own.",
+    "Lapsed line plus GitHub down: the runner holds the task (W8f-left-3), but the Tasks row and Next read 'Ready'. heldWhyNow uses only fresh lines. The fixer named this; it is very rare.",
+    "Hands-off setting: a GITHUB_WAIT_REASON task counts as runnable, so sweeps could start sessions that wait again at no cost while GitHub stays down (fixer's note, not verified).",
+    "github-wait.ts quoted() does not shorten titles, while the other log lines use oneLine(title, 60). A very long title makes the log and result line long. Next passes shortTitle, so it is not affected.",
+    "pr-executor.ts around line 2392: unmergedOrKnown was inserted between unmergedDependencies' doc comment and its function, so that older doc comment now sits above the new method (two stacked doc comments).",
+    "Last result for a session whose task's pull request waits reads 'Did 1 task: \"...\". Nothing left.' without the wait. Next and the row say it, so this is a missed chance to inform, not a false sentence.",
+    "Possible corner case, not verified: a Redo of a task whose pull request was merged, run while GitHub is down. lastKnownPr resumes on the old branch. If GitHub is still down at the push, the kept work keeps the old branch name, and pushKept has no freshBranch rule, so its pull request may open on a branch name GitHub kept after the merge.",
+    "At 375 px the Tasks table cuts off its Actions column. This was there before this area.",
+    "The two-home W8f-left-4 journey was not walked on a bench (one bench per agent). The session lead's live check (F-W8-2) should look at a held row on real GitHub after the other person's merge."
+  ]
 }

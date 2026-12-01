@@ -36,5 +36,6 @@
     "ui": "/tmp/frbench/rv-w8g-ghw/ui.log"
   },
   "steps": "/tmp/frbench/rv-w8g-ghw/steps",
-  "startedAt": "2026-12-01T11:49:40.982Z"
+  "startedAt": "2026-12-01T11:49:40.982Z",
+  "stoppedAt": "2026-12-01T11:57:01.142Z"
 }

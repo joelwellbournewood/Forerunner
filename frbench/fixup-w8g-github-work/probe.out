@@ -1,0 +1,9 @@
+PROBE needs_human "Write the offline note in offline.md" is done; its review waits for room in its budget. 7083 12000 [["coder",7083]]
+PROBE LINES You started the session with a budget of CHF 5.00.
+The coder started "Write the offline note in offline.md" (about CHF 0.01).
+Changed offline.md.
+The coder finished "Write the offline note in offline.md" (CHF 0.01).
+"Write the offline note in offline.md" is kept on this computer because GitHub did not answer; its pull request opens at your next Start once GitHub answers.
+"Write the offline note in offline.md" is done; its review waits for room in its budget of CHF 0.01.
+Session over: 1 review waits for room. CHF 0.01.
+PROBE CARDS [["\"Write the offline note in offline.md\" is done; its review waits for room in its budget","The work is done; its review waits for room in the budget.",["Continue (CHF 0.04 more)","Cancel task"]]]
