@@ -187,6 +187,13 @@ export interface ScenarioWorldOptions {
   schedulerTickMs?: number;
   /** Real-time bound on holds and event waits. */
   holdTimeoutMs?: number;
+  /**
+   * w8f-journey (W8e-left-48, D9: each person runs their own Forerunner, so a store's project is
+   * worked on by one person's agents): the project's `settings.members` holds Alice (J's agent)
+   * only, never M's. Default false: the older scenarios keep their two-agent list until they are
+   * re-based (scenario 4 is on two homes, scenario 8 uses this).
+   */
+  onePerson?: boolean;
 }
 
 export interface ScenarioHuman {
@@ -891,7 +898,7 @@ export async function scenarioWorld(opts: ScenarioWorldOptions = {}): Promise<Sc
   const bob = await makeInstall(m, mInput.agentName);
   await store.project.patch(projectId, {
     settings: {
-      members: [alice.agent.id, bob.agent.id],
+      members: opts.onePerson ? [alice.agent.id] : [alice.agent.id, bob.agent.id],
       ...(opts.project?.settings ?? {}),
     },
   });

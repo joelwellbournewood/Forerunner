@@ -12,6 +12,7 @@
     "vitest.config.ts",
     "playwright.config.ts",
     "e2e",
+    "../../tests/e2e/scenarios/04-collision.scenario.test.ts",
     "../../tests/e2e/scenarios/10-two-people.scenario.test.ts"
   ]
 }

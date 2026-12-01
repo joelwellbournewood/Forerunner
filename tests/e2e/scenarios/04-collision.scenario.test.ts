@@ -2,231 +2,177 @@
  * Scenario 4, "Collision" (spec, Phase 8): "Both agents try to take the same task. One wins the
  * claim, the other messages and moves on."
  *
- * Fake provider, no network beyond 127.0.0.1, simulated clock. Two ready tasks; Alice and Bob
- * start a session at the same moment and both plan the same first task. The scenario makes the
- * race deterministic with holds, in both halves: both planners wait with their plans made (both
- * name the same first task), Alice is released first and claims it, Bob is released once she
- * holds the claim, Alice's specialist waits until Bob has started the next task, and Bob's
- * specialist on that task waits until Alice's session has ended, so she finds his claim when
- * she reaches it and the second skip is pinned to the same reason as the first. The claim
- * itself, the peer overlap check, the message to the holder, the move to the next task and the
- * clean end are the production runner's. Asserted on task rows, run rows, messages, events,
- * audit rows and the git host: one run and one PR per task, no duplicate work, both sessions
- * completed.
+ * w8f-journey (W8e-left-48, 2026-12-01; the owner's D9 of 2026-11-09: every person runs their
+ * own Forerunner on their own PC and the two meet on GitHub): re-based on two homes. Before, the
+ * scenario world put both people's agents in one shared store's `settings.members`
+ * (tests/e2e/src/scenario-world.ts), a list the app never writes for two people, and the two
+ * raced for a claim row in that store. Now Ada and Bob each run their own Forerunner (two
+ * composed homes, each on its own SQLite store, credentials and GitHub login; one stand-in GitHub
+ * with the users ada and bob and the organisation team: apps/ui/test/two-installs.ts, the harness
+ * scenario 10 uses), work on "Team site" together and both press Start at the same moment on the
+ * same work. Claims across Forerunners are announcements on the project's status issue (D-W8-6):
+ * the earlier announcement keeps the work; the other home stops before its first commit, says so
+ * in one line of its session's log ("messages") and goes on with its next task ("moves on").
+ * Asserted through each person's client and on the host: one branch and one pull request for the
+ * shared work, each home's next task done with its own pull request, no write by either login to
+ * the other's pull requests, both sessions ended.
  *
- * Windows and Android: the same code runs on both (paths and processes through
- * @forerunner/platform); the final-build runs are recorded in gates.md.
+ * Windows and Linux: the same code runs on both (composeTwo's homes and paths go through
+ * @forerunner/platform); CI runs it in `pnpm test:e2e`.
  */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { coderOn, coderWrites, criticAccepts } from "../src/scenario-scripts.ts";
-import { type ScenarioWorld, scenarioWorld } from "../src/scenario-world.ts";
-import { specialistTurn } from "../src/world.ts";
+import { describe, expect, it } from "vitest";
+import type { DaemonClient } from "../../../apps/ui/src/api/client.ts";
+import { composeTwo, type Home } from "../../../apps/ui/test/two-installs.ts";
+import { settleSessions } from "../../../packages/runtime/test/helpers.ts";
 
-const START = "2026-11-03T08:00:00Z"; // 09:00 Europe/Zurich
+const SAME = "Write the contact page in contact.md";
 
-describe("scenario 4: collision", () => {
-  let w: ScenarioWorld;
-  beforeAll(async () => {
-    w = await scenarioWorld({ start: START });
-  });
-  afterAll(async () => {
-    await w?.close();
-  });
+async function until(what: string, ok: () => Promise<boolean>, saw: () => Promise<string>) {
+  const end = Date.now() + 60_000;
+  while (!(await ok())) {
+    if (Date.now() > end) throw new Error(`still waiting after 60 s for ${what}: ${await saw()}`);
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
 
-  it("both agents try to take the same task: one wins the claim, the other messages the holder and moves on; no duplicate work; both sessions end cleanly", async () => {
-    const TA = "Rate limiter";
-    const TB = "Retry policy";
-    w.provider.pushReplies(
-      ...coderWrites(TA, { "src/rate-limit.ts": "export const limit = 100;\n" }),
-      ...coderWrites(TB, { "src/retry.ts": "export const retries = 3;\n" }),
-      ...criticAccepts(),
-    );
-    const tA = await w.addTask({
-      title: TA,
-      outcome: "src/rate-limit.ts exports the limit",
-      priority: 90,
-    });
-    const tB = await w.addTask({
-      title: TB,
-      outcome: "src/retry.ts exports the retry count",
-      priority: 80,
-    });
+const principalOf = async (client: DaemonClient) => {
+  const me = await client.me();
+  const agent = (await client.agents()).find(
+    (a) => a.ownerHumanId === me.id && a.kind === "principal",
+  );
+  if (!agent) throw new Error("no principal agent");
+  return agent;
+};
 
-    // Both plan the same two tasks; Alice claims first; Bob goes on only once she holds the
-    // claim; Alice works only after Bob moved on to tB; Bob works on tB only after Alice's
-    // session ended, so she meets his claim on tB.
-    const alicePlans = w.holdPlan(w.alice);
-    const bobPlans = w.holdPlan(w.bob);
-    const aliceWorks = w.holdModelCalls((req) => specialistTurn(req) && coderOn(TA)(req));
-    const bobWorks = w.holdModelCalls((req) => specialistTurn(req) && coderOn(TB)(req));
-    const aliceClaimed = w.waitForEvent(w.alice, "task.started", (e) => e.payload.taskId === tA.id);
-    const bobMovedOn = w.waitForEvent(w.bob, "task.started", (e) => e.payload.taskId === tB.id);
+const statusesOf = (home: Home, projectId: string) => async () =>
+  (await home.client.tasks(projectId)).map((t) => `${t.title}=${t.status}`).join(", ");
 
-    const aliceRun = w.runSession(w.alice);
-    const bobRun = w.runSession(w.bob);
-    const [alicePlanCtx, bobPlanCtx] = await Promise.all([alicePlans.waiting, bobPlans.waiting]);
-    expect(alicePlanCtx.readyTasks.map((t) => t.id)).toEqual([tA.id, tB.id]);
-    expect(bobPlanCtx.readyTasks.map((t) => t.id)).toEqual([tA.id, tB.id]);
-    alicePlans.release();
-    await aliceClaimed;
-    const claimedRow = await w.store.task.mustGet(tA.id);
-    expect(claimedRow.claimed_by).toBe(w.alice.agent.id);
-    expect(claimedRow.status).toBe("in_progress");
-    bobPlans.release();
-    await bobMovedOn;
-    await bobWorks.waiting;
-    const bobClaim = await w.store.task.mustGet(tB.id);
-    expect(bobClaim.claimed_by).toBe(w.bob.agent.id);
-    expect(bobClaim.status).toBe("in_progress");
-    aliceWorks.release();
-    const alice = await aliceRun;
-    expect(await w.store.session.active(w.alice.agent.id)).toEqual([]);
-    bobWorks.release();
-    const bob = await bobRun;
+/** One session the person starts, waited for until it ends. */
+async function startAndWait(home: Home, projectId: string) {
+  const agent = await principalOf(home.client);
+  const started = await home.client.startSession({ agentId: agent.id, projectId });
+  const sessionId = started.session?.id ?? "";
+  expect(sessionId, await statusesOf(home, projectId)()).not.toBe("");
+  await until(
+    `${home.humanName}'s session to end`,
+    async () => (await home.client.session(sessionId)).status !== "running",
+    statusesOf(home, projectId),
+  );
+  await settleSessions(home.rt);
+  await home.rt.statusBoard.settled();
+  return sessionId;
+}
 
-    // --- Clause: both agents tried to take the same task --------------------------------------
-    const aliceEvents = await w.eventsOf(alice.sessionId);
-    const bobEvents = await w.eventsOf(bob.sessionId);
-    expect(alice.plan?.items.map((i) => i.taskId)).toEqual([tA.id, tB.id]);
-    expect(bob.plan?.items.map((i) => i.taskId)).toEqual([tA.id, tB.id]);
-    expect(alice.brief.tasks.readyCount).toBe(2);
-    expect(bob.brief.tasks.readyCount).toBe(2);
+describe("scenario 4: collision (two homes, D9)", () => {
+  it("Ada and Bob press Start at the same moment on the same work: the earlier announcement keeps it, the other stops before its first commit with one line and moves on to its next task; one pull request per task, none written to by the other", async () => {
+    const two = await composeTwo({ host: "memory" });
+    try {
+      const { ada, bob } = two;
+      const made = await ada.client.createProject({
+        name: "Team site",
+        goal: "A small site for the team",
+        repos: ["team/shared"],
+      });
+      await bob.client.createProject({
+        name: "Team site",
+        goal: "A small site for the team",
+        repos: ["team/shared"],
+        switch: true,
+        together: { project: made.id },
+      });
+      const task = (title: string, file: string, priority: "high" | "medium") => ({
+        title,
+        outcome: `${file} holds what the title says.`,
+        riskTier: 1 as const,
+        specialist: "coder",
+        priority,
+      });
+      // The same work in both homes (its title and file), first in both sessions; each person's
+      // own next task after it.
+      const adaSame = await ada.client.createTask(made.id, task(SAME, "contact.md", "high"));
+      const bobSame = await bob.client.createTask(made.id, task(SAME, "contact.md", "high"));
+      const adaNext = await ada.client.createTask(
+        made.id,
+        task("Write the FAQ page in faq.md", "faq.md", "medium"),
+      );
+      const bobNext = await bob.client.createTask(
+        made.id,
+        task("Write the team page in team.md", "team.md", "medium"),
+      );
+      const [adaSession, bobSession] = await Promise.all([
+        startAndWait(ada, made.id),
+        startAndWait(bob, made.id),
+      ]);
 
-    // --- Clause: one wins the claim ---------------------------------------------------------
-    const aliceStarted = aliceEvents.filter((e) => e.type === "task.started");
-    expect(aliceStarted.map((e) => (e.payload as { taskId: string }).taskId)).toEqual([tA.id]);
-    const claimReason = (await w.store.task.mustGet(tA.id)).owner_agent_id;
-    expect(claimReason).toBe(w.alice.agent.id);
-
-    // --- Clause: the other messages the holder and moves on -----------------------------------
-    const overlap = bobEvents.find((e) => e.type === "peer.overlap")?.payload as {
-      kind: string;
-      peerId: string;
-      taskId: string;
-      plannedTaskId: string;
-    };
-    expect(overlap).toMatchObject({
-      kind: "task_claimed",
-      peerId: w.alice.agent.id,
-      taskId: tA.id,
-      plannedTaskId: tA.id,
-    });
-    const skipped = bobEvents.find(
-      (e) => e.type === "task.skipped" && (e.payload as { taskId: string }).taskId === tA.id,
-    );
-    expect(skipped?.payload).toMatchObject({ reason: "held_by", holder: w.alice.agent.id });
-    const note = (await w.inbox(w.alice)).find(
-      (m) => m.type === "info" && m.from_agent_id === w.bob.agent.id && m.task_id === tA.id,
-    );
-    expect(note).toBeDefined();
-    expect(note?.body).toContain(`"${TA}"`);
-    expect(note?.body).toContain("you hold the claim; I moved on");
-    expect(
-      (note?.created_at ?? "") <=
-        (bobEvents.find((e) => e.type === "task.started")?.created_at ?? ""),
-    ).toBe(true);
-    // Alice read it at her next inbox check, between her tasks.
-    expect(note?.read_at).toBeTruthy();
-    expect(
-      aliceEvents.some(
-        (e) => e.type === "inbox.message" && (e.payload as { id?: string }).id === note?.id,
-      ),
-    ).toBe(true);
-    expect(bob.skipped).toContain(tA.id);
-    expect(bob.completed).toEqual([tB.id]);
-    expect(
-      bobEvents
-        .filter((e) => e.type === "task.started")
-        .map((e) => (e.payload as { taskId: string }).taskId),
-    ).toEqual([tB.id]);
-    // The same the other way round: Alice found Bob's claim on tB when she got to it (the feed
-    // is rebuilt before every task), told him and left it alone; his session had no task after
-    // tB, so her note waits in his inbox for his next session.
-    expect(alice.completed).toEqual([tA.id]);
-    expect(alice.skipped).toEqual([tB.id]);
-    const aliceOverlap = aliceEvents.find((e) => e.type === "peer.overlap")?.payload;
-    expect(aliceOverlap).toMatchObject({
-      kind: "task_claimed",
-      peerId: w.bob.agent.id,
-      taskId: tB.id,
-      plannedTaskId: tB.id,
-    });
-    const aliceSkip = aliceEvents.find(
-      (e) => e.type === "task.skipped" && (e.payload as { taskId: string }).taskId === tB.id,
-    )?.payload;
-    expect(aliceSkip).toMatchObject({ reason: "held_by", holder: w.bob.agent.id });
-    const aliceNote = (await w.inbox(w.bob)).find(
-      (m) => m.type === "info" && m.from_agent_id === w.alice.agent.id && m.task_id === tB.id,
-    );
-    expect(aliceNote?.body).toContain(`"${TB}"`);
-    expect(aliceNote?.body).toContain("you hold the claim; I moved on");
-    const bobStartedB = bobEvents.find(
-      (e) => e.type === "task.started" && (e.payload as { taskId: string }).taskId === tB.id,
-    );
-    expect((aliceNote?.created_at ?? "") >= (bobStartedB?.created_at ?? "z")).toBe(true);
-    expect(
-      (aliceNote?.created_at ?? "z") <=
-        ((await w.store.session.mustGet(alice.sessionId)).ended_at ?? ""),
-    ).toBe(true);
-
-    // --- Clause: no duplicate work ------------------------------------------------------------
-    for (const [task, agentId] of [
-      [tA, w.alice.agent.id],
-      [tB, w.bob.agent.id],
-    ] as const) {
-      const runs = (await w.store.run.forTask(task.id)).filter((r) => r.specialist === "coder");
-      expect(runs).toHaveLength(1);
-      expect(runs[0]?.author_agent).toBe(agentId);
-      expect(runs[0]?.outcome).toBe("completed");
-      const row = await w.store.task.mustGet(task.id);
-      expect(row.status).toBe("done");
-      expect(row.owner_agent_id).toBe(agentId);
-      expect(row.claimed_by).toBeNull();
-      expect(row.pr_url).toBeTruthy();
-      expect((await w.store.review.forTask(task.id)).map((r) => r.verdict)).toEqual(["accept"]);
-    }
-    const prs = await w.pullRequests({ state: "open" });
-    expect(prs).toHaveLength(2);
-    expect(new Set(prs.map((p) => p.head.ref)).size).toBe(2);
-    expect(prs.map((p) => p.title).sort()).toEqual([TA, TB].sort());
-    const writes = (await w.auditRows({ tool: "write_file" })).filter((r) => r.allowed);
-    expect(writes).toHaveLength(2);
-    expect(new Set(writes.map((r) => r.agent_id))).toEqual(
-      new Set([w.alice.agent.id, w.bob.agent.id]),
-    );
-
-    // --- Clause: both sessions end cleanly ----------------------------------------------------
-    for (const [result, install] of [
-      [alice, w.alice],
-      [bob, w.bob],
-    ] as const) {
-      expect(result.status).toBe("completed");
-      expect(result.stopReason).toBe("completed");
-      const row = await w.store.session.mustGet(result.sessionId);
-      expect(row.status).toBe("completed");
-      expect(row.ended_at).toBeTruthy();
-      expect(row.handoff).toMatchObject({ stop_reason: "completed" });
-      const ended = (await w.eventsOf(result.sessionId)).find((e) => e.type === "session.ended");
-      expect(ended?.payload).toMatchObject({ status: "completed", stopReason: "completed" });
+      // One wins: exactly one home's copy of the shared work has a branch.
+      const same = [
+        { home: ada, login: "ada", row: await ada.rt.store.task.mustGet(adaSame.id) },
+        { home: bob, login: "bob", row: await bob.rt.store.task.mustGet(bobSame.id) },
+      ];
+      const won = same.filter((s) => s.row.branch);
+      const lost = same.filter((s) => !s.row.branch);
       expect(
-        (await w.auditRows({ sessionId: result.sessionId })).filter((r) => !r.allowed),
-      ).toHaveLength(0);
-      expect(await w.store.task.claimedBy(install.agent.id)).toEqual([]);
-      expect(await w.store.session.active(install.agent.id)).toEqual([]);
+        won.map((s) => s.login),
+        same.map((s) => `${s.login}: ${s.row.status}`).join(", "),
+      ).toHaveLength(1);
+      const winner = won[0] as (typeof same)[number];
+      const loser = lost[0] as (typeof same)[number];
+
+      // The other says so in one line of its session's log, naming the other Forerunner and the
+      // work (as the later announcement, or as work left to it; the same title is not said twice,
+      // so no 'as "X"'), and made no commit for it. Seen: '"Write the contact page in contact.md"
+      // left to ada's Forerunner: announced on GitHub.', its next task, then 'Session over: 1
+      // done, 1 not started.'.
+      const loserSession = loser.home === ada ? adaSession : bobSession;
+      const lines = (await loser.home.client.sessionEvents(loserSession))
+        .filter((e) => e.audience !== "detail")
+        .map((e) => e.text);
+      expect(
+        lines.filter(
+          (l) =>
+            l ===
+              `${winner.login}'s Forerunner announced "${SAME}" first; nothing was done here.` ||
+            l === `"${SAME}" left to ${winner.login}'s Forerunner: announced on GitHub.`,
+        ),
+        lines.join("\n"),
+      ).toHaveLength(1);
+
+      // ... and moves on: each home's next task ran in the same session and waits for its own
+      // person's Merge in a pull request of its own.
+      const prs = await two.pullRequests();
+      for (const [home, login, id] of [
+        [ada, "ada", adaNext.id],
+        [bob, "bob", bobNext.id],
+      ] as const) {
+        const row = await home.rt.store.task.mustGet(id);
+        expect(["done", "in_review"], `${login}: ${row.title}=${row.status}`).toContain(row.status);
+        const pr = prs.find((p) => p.head.ref === row.branch);
+        expect(pr?.authorLogin, `${login}'s ${row.title}`).toBe(login);
+      }
+      // One pull request for the shared work, by the home that kept it.
+      const samePrs = prs.filter((p) => p.title === SAME);
+      expect(samePrs.map((p) => p.authorLogin)).toEqual([winner.login]);
+
+      // Neither login wrote to the other's pull requests.
+      for (const [login, other] of [
+        ["ada", "bob"],
+        ["bob", "ada"],
+      ] as const) {
+        const theirs = prs.filter((p) => p.authorLogin === other).map((p) => p.number);
+        expect(two.writesBy(login).filter((w) => w.number && theirs.includes(w.number))).toEqual(
+          [],
+        );
+      }
+      // Both sessions ended.
+      for (const [home, id] of [
+        [ada, adaSession],
+        [bob, bobSession],
+      ] as const)
+        expect((await home.client.session(id)).status).not.toBe("running");
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
     }
-    const handoffs = await w.store.message.list({ type: "handoff" });
-    expect(handoffs).toHaveLength(2);
-    expect(handoffs.every((m) => m.requires_ack)).toBe(true);
-    expect(new Set(handoffs.map((m) => m.to_agent_id))).toEqual(
-      new Set([w.alice.agent.id, w.bob.agent.id]),
-    );
-    const summaries = [await w.inbox(w.j), await w.inbox(w.m)].map((box) =>
-      box.filter((m) => m.type === "info"),
-    );
-    // One Update line per session (design §3.8), naming the project and the one task each did;
-    // the task the other agent took is done, so nothing is left to name.
-    expect(summaries[0]?.[0]?.body).toMatch(/^Sample service: did 1 task: "/);
-    expect(summaries[1]?.[0]?.body).toMatch(/^Sample service: did 1 task: "/);
-    expect(summaries[0]?.[0]?.body).not.toBe(summaries[1]?.[0]?.body);
-  }, 90_000);
+  }, 300_000);
 });
