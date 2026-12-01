@@ -11732,8 +11732,9 @@ default []), and the Start dialog's `planSentence` says it when nothing else run
 carries `pullRequestsOpened` / `pullRequestsWaiting` (result.ts' "kept pull requests" builder says
 `prOpenedLine` / `prStillWaitsLine`, and "Nothing could run: no task is ready." is no longer said
 for such a Start). The end line counts them: 'Session over: 1 pull request opened.'
-(`session.ended` payload `pullRequestsOpened`; event-lines.ts says "Session over" instead of
-"Ended: nothing could run" when one opened). The fake daemon's start check mirrors the field and
+(`session.ended` payload `pullRequestsOpened`). A Start whose only work was opening them ends with
+the stop reason `completed` (its status badge "Done"; bench walk: it read "Ended: nothing could
+run"), one that found GitHub still away with `nothing_runnable`. The fake daemon's start check mirrors the field and
 the blocker. Tests: two-installs-feed-tail.test.ts "w8g-start-money, wave 8: a pull request that
 waits for GitHub is a Start of its own" (two homes: GitHub off during the run, a Start while it
 is still away, then back: opened with no model call, GET /costs unchanged, a restart);

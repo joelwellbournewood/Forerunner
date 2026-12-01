@@ -3454,8 +3454,10 @@ describe("w8g-start-money, wave 8: a pull request that waits for GitHub is a Sta
         said.filter((l) => l === prOpenedLine(OFFLINE, number)),
         said.join("\n"),
       ).toHaveLength(1);
-      // The session did that much: its end line and result say so, never "nothing could run".
+      // The session did that much: its end line, status and result say so, never "nothing
+      // could run".
       expect(said[said.length - 1]).toBe("Session over: 1 pull request opened.");
+      expect((await bob.client.session(second)).status).toBe("completed");
       expect((await bob.client.session(second)).summary).toBe(
         `${prOpenedLine(OFFLINE, number)}\nLeft 1 reviewed pull request for you to merge.`,
       );

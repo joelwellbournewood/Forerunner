@@ -381,12 +381,7 @@ export function personLine(type: string, p: Payload, chfPerUsd: number): string 
         return counts ? `Session over: ${counts}.${money}` : `Session over.${money}`;
       // fixup-w8-l4-leftovers (L4i-left-28): "Stopped at" only when it spent all of the limit.
       const status = sessionStatusText(s("status"), s("stopReason"), p.limitPassed === true);
-      // W8g-ghw-B3: a start that opened kept work's pull requests and found nothing else to run
-      // is over, not "Ended: nothing could run".
-      const head =
-        status === "Done" || (s("stopReason") === "nothing_runnable" && n("pullRequestsOpened") > 0)
-          ? "Session over"
-          : status;
+      const head = status === "Done" ? "Session over" : status;
       // U-078: the tasks that wait for a credential are said by the wait's line, not again as
       // "not started".
       const said =

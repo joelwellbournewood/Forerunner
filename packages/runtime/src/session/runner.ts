@@ -2385,7 +2385,10 @@ export class SessionRunner {
         }
         // Nothing runnable means nothing is consumed, reviewed or graded (design §4.8).
         // D4: a task larger than the work budget runs too, in its turn (OP-0).
-        if (approvalItems.length === 0) stopReason = NOTHING_RUNNABLE;
+        // w8g-start-money (W8g-ghw-B3): a Start whose only work was opening kept work's pull
+        // requests did that work: it is done, not "Ended: nothing could run".
+        if (approvalItems.length === 0)
+          stopReason = keptPullRequests.opened.length > 0 ? "completed" : NOTHING_RUNNABLE;
         // 3. Execute, claim-before-work, inbox re-check between tasks. The session keeps going
         // (design §4.2): once the plan is run it looks again and takes the tasks that became
         // ready meanwhile (their dependencies finished), the ones the critic sent back (the next
