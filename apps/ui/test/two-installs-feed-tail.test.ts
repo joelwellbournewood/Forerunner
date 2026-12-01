@@ -3106,3 +3106,88 @@ describe("w8f-feed-tail, wave 8: the feed's repeated reads are 304s, and none af
     }
   }, 300_000);
 });
+
+/**
+ * w8f-feed-tail, wave 8 (W8e-left-60; design §5: "you" only for the person looking): one person
+ * on two computers (two installs of the GitHub login ada, `logins: { bob: "ada" }`). Before, each
+ * computer's 'On GitHub' block named the other "ada's Forerunner" ('... waits for ada to merge
+ * it.'), and its pull request rows said "ada's Forerunner opened #3; ada merges it." on Ada's own
+ * screen. Now the other install is "Your other computer", its pull request 'Your other computer
+ * opened #3; merge it there.', information only (no Merge: its task is that computer's), and no
+ * Updates line is told about it.
+ */
+describe("w8f-feed-tail, wave 8: your own other computer is named as yours (W8e-left-60)", () => {
+  it("memory, ada on both homes: each home's block names the other 'Your other computer' with its pull request waiting for you to merge it there, each pull request row says 'Your other computer opened #N; merge it there.' with no Merge, no Updates line about it, and neither home writes to the other's pull request", async () => {
+    const two = await composeTwo({ host: "memory", logins: { bob: "ada" } });
+    const { ada, bob } = two;
+    try {
+      const host = two.memory;
+      if (!host) throw new Error("memory host");
+      const made = await teamSite(two);
+      const titles = {
+        ada: "Write the about page in about.md",
+        bob: "Write the news page in news.md",
+      };
+      for (const home of [ada, bob]) {
+        await home.client.createTask(made.id, {
+          title: titles[home.key],
+          outcome: `${titles[home.key]} is done`,
+          riskTier: 1,
+          specialist: "coder",
+        });
+        await startAndWait(home, made.id, async () => `${home.humanName}'s session`);
+        await home.rt.statusBoard.settled();
+      }
+      const prs = await two.pullRequests();
+      const numberOf = (title: string) => {
+        const pr = prs.find((p) => p.title === title && p.authorLogin === "ada");
+        if (!pr) throw new Error(`no pull request "${title}"`);
+        return pr.number;
+      };
+      const n = { ada: numberOf(titles.ada), bob: numberOf(titles.bob) };
+      const writesBefore = host.writes.length;
+      for (const [home, other] of [
+        [ada, bob],
+        [bob, ada],
+      ] as const) {
+        const project = await home.rt.store.project.mustGet(made.id);
+        await home.rt.githubFeed.poll(project);
+        const block = await home.client.onGitHub(made.id);
+        expect(block.writers.map((w) => w.name)).toEqual(["Your other computer"]);
+        const lines = block.writers[0]?.lines.map((l) => l.text) ?? [];
+        expect(lines, JSON.stringify(lines)).toContain(
+          `#${n[other.key]} "${titles[other.key]}" waits for you to merge it on your other computer.`,
+        );
+        expect(lines.join("\n")).not.toMatch(/ada's Forerunner|waits for ada/);
+        const rows = (await home.client.projectPullRequests(made.id)).waiting.filter(
+          (r) => r.kind === "other",
+        );
+        expect(
+          rows.map((r) => ({
+            number: r.number,
+            yours: r.yours,
+            sentence: r.merge?.sentence,
+            canMerge: r.merge?.canMerge,
+          })),
+        ).toEqual([
+          {
+            number: n[other.key],
+            yours: true,
+            sentence: `Your other computer opened #${n[other.key]}; merge it there.`,
+            canMerge: false,
+          },
+        ]);
+        // No Updates line about the person's own other computer.
+        const me = await home.client.me();
+        const told = (await home.client.inbox(me.id)).messages.map((m) => m.body);
+        expect(told.filter((l) => /^ada's Forerunner (on|works on) /.test(l))).toEqual([]);
+      }
+      // Reading and listing wrote nothing (to the other's pull request or anything else).
+      expect(host.writes.slice(writesBefore)).toEqual([]);
+    } finally {
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});

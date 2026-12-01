@@ -165,12 +165,21 @@ function filesPart(files: readonly string[]): string {
   return files.length ? ` (${files.slice(0, 5).join(", ")})` : "";
 }
 
+/**
+ * w8f-feed-tail (W8e-left-60): the name of a writer whose login is this install's own: the
+ * person's other computer (one person, two installs of one GitHub login), never "ada's
+ * Forerunner" on Ada's own screen (design §5: "you" only for the person looking).
+ */
+export const YOUR_OTHER_COMPUTER = "Your other computer";
+
 /** The block's lines of one writer, from a read (exact text, tested). */
 export function writerLines(
   read: StoredStatusRead,
   w: StoredStatusRead["writers"][number],
   nowMs: number,
   first: boolean,
+  /** W8e-left-60: the writer is the person's other computer (this install's own login). */
+  own = false,
 ): OnGitHubLine[] {
   const mine = (a: AnnouncedWork) =>
     a.login.toLowerCase() === w.login.toLowerCase() &&
@@ -188,7 +197,9 @@ export function writerLines(
   for (const a of announced.filter((x) => x.kind === "waiting"))
     lines.push({
       kind: "waiting",
-      text: `${a.number !== undefined ? `#${a.number} ` : ""}"${a.title}" waits for ${w.login} to merge it.`,
+      text: own
+        ? `${a.number !== undefined ? `#${a.number} ` : ""}"${a.title}" waits for you to merge it on your other computer.`
+        : `${a.number !== undefined ? `#${a.number} ` : ""}"${a.title}" waits for ${w.login} to merge it.`,
       url: a.url ?? null,
     });
   for (const a of announced.filter((x) => x.kind === "paused")) {
@@ -221,8 +232,15 @@ export function writerLines(
   return lines;
 }
 
-/** The block from a read (no GitHub call). */
-export function onGitHubOf(read: StoredStatusRead | null, nowMs: number): OnGitHubView {
+/**
+ * The block from a read (no GitHub call). `me`: this install's GitHub login (the status board's
+ * record); a writer with it is the person's other computer (W8e-left-60).
+ */
+export function onGitHubOf(
+  read: StoredStatusRead | null,
+  nowMs: number,
+  me: string | null = null,
+): OnGitHubView {
   if (!read) return { writers: [], readLine: null };
   const seen = new Set<string>();
   const writers: OnGitHubWriter[] = [];
@@ -231,11 +249,12 @@ export function onGitHubOf(read: StoredStatusRead | null, nowMs: number): OnGitH
     const first = !seen.has(login);
     seen.add(login);
     const fresh = nowMs - Date.parse(w.seenAt) <= 14 * 24 * 60 * 60_000;
+    const own = !!me && login === me.toLowerCase();
     writers.push({
-      name: forerunnerOf(w.login),
+      name: own ? YOUR_OTHER_COMPUTER : forerunnerOf(w.login),
       login: w.login,
       lapsed: fresh ? null : notSeenSinceWords(w.seenAt, nowMs),
-      lines: writerLines(read, w, nowMs, first),
+      lines: writerLines(read, w, nowMs, first, own),
     });
   }
   return { writers, readLine: `Read from GitHub ${ageWords(read.at, nowMs)}.` };
@@ -272,14 +291,15 @@ export class GitHubFeed {
   view(project: ProjectRow): OnGitHubView {
     const now = this.deps.clock.now();
     this.shown.set(project.id, now);
-    const last = this.deps.board.read(project.id).lastRead;
+    const board = this.deps.board.read(project.id);
+    const last = board.lastRead;
     if (
       !this.closed &&
       this.reads(project) &&
       (!last || now - Date.parse(last.at) > FEED_SHOWN_POLL_MS)
     )
       void this.poll(project);
-    return onGitHubOf(last, now);
+    return onGitHubOf(last, now, board.login);
   }
 
   /**

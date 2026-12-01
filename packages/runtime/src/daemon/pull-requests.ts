@@ -136,6 +136,12 @@ export interface ProjectPullRequestsDeps {
    */
   takeOuts?: Pick<TaskTakeOut, "openOf" | "settle" | "merged">;
   /**
+   * w8f-feed-tail (W8e-left-60): this install's GitHub login (the status board's record); an
+   * other Forerunner's pull request with it is the person's own, from their other computer.
+   * Absent or null: not known (every such row is another person's).
+   */
+  ownLogin?: (projectId: string) => string | null;
+  /**
    * d1109-onerepo-link (W15-01 through the index): the install marker this computer's copy of
    * the project's repository holds (`ProjectDocs.copyMarker`); an unmarked docs pull request is
    * never the project's while it names another project. Absent: not read.
@@ -213,8 +219,13 @@ const prName = (n: number) => `#${n}`;
  */
 export { isOtherForerunnerPr };
 
-/** The row's line (exact text): "ada's Forerunner opened #3; ada merges it." */
-export function otherForerunnerSentence(by: string | null, n: number): string {
+/**
+ * The row's line (exact text): "ada's Forerunner opened #3; ada merges it." w8f-feed-tail
+ * (W8e-left-60): one the person's other computer opened (this install's own GitHub login):
+ * "Your other computer opened #3; merge it there." (its task is that computer's).
+ */
+export function otherForerunnerSentence(by: string | null, n: number, yours = false): string {
+  if (yours) return `Your other computer opened ${prName(n)}; merge it there.`;
   return by
     ? `${by}'s Forerunner opened ${prName(n)}; ${by} merges it.`
     : `Another Forerunner opened ${prName(n)}; its person merges it.`;
@@ -587,9 +598,12 @@ export class ProjectPullRequests {
         // no Close; the merge, the take-out, the conflict notices and the watcher act only
         // through this install's task rows, so nothing here ever writes to it.
         const by = pr.authorLogin ?? null;
+        const me = this.deps.ownLogin?.(project.id) ?? null;
+        const yours = !!by && !!me && by.toLowerCase() === me.toLowerCase();
         rows.push({
           kind: "other",
           by,
+          ...(yours ? { yours: true } : {}),
           taskId: null,
           title: pr.title.replace(/\s+/g, " ").trim().slice(0, 200) || `Pull request #${pr.number}`,
           number: pr.number,
@@ -599,7 +613,7 @@ export class ProjectPullRequests {
           merge: {
             state: "blocked",
             canMerge: false,
-            sentence: otherForerunnerSentence(by, pr.number),
+            sentence: otherForerunnerSentence(by, pr.number, yours),
             first: [],
           },
         });

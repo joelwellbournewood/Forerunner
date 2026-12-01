@@ -3674,3 +3674,4 @@ model watch's buttons say why they are off".
   held-display.ts), said without a login or a number, in the rows, the drawer, Next, the header
   and the start check (W8g-ghw2-lapsed). apps/ui/test/feed-tail.test.tsx is this area's UI case
   file.
+- The Overview's other pull requests (`OtherPullRequests`, SummaryTab.tsx): a row with `yours` (the person's own GitHub login, from their other computer) is listed under "Your other computer's pull requests" (W8e-left-60, w8f-feed-tail).

@@ -11618,3 +11618,23 @@ nothing of team/shared).
 ### The feed's repeated reads and Quit, on the stand-in's log (W8e-left-57)
 
 Tests only, no behaviour changed: two-installs-feed-tail.test.ts 'w8f-feed-tail, wave 8: the feed's repeated reads are 304s, and none after Quit' (http: after Bob's session wrote his status comment, Ada's second pass with nothing changed reads the issue list, the comments, bob's permission and the pulls list as 304s with their If-None-Match; after her Quit a pass and a view of the closed feed read nothing; her next start reads again), and apps/ui/test/feed-tail.test.tsx 'the Overview's rows follow one feed frame' (one `project.changed` frame brings ada's line to the block and carol's pull request row under "carol's pull requests" on the same mounted page). The log shows three permission reads of bob per pass (the writer filter, the open lines' roles and the issue's lookup): W8e-left-62 makes it one. Talk's first line (the run indicator's compact form) shows what runs on this computer and holds nothing the feed reads, so the frame has nothing to change there (not done: see the area's report).
+
+### Your own other computer is named as yours (W8e-left-60)
+
+One person with two installs of one GitHub login (two writer keys, two comments; W8b-left-5 (a)):
+each computer's 'On GitHub' block named the other "ada's Forerunner" ('#3 "X" waits for ada to
+merge it.') and its pull request rows said "ada's Forerunner opened #3; ada merges it." on Ada's
+own screen, against design §5 ("you" only for the person looking). Now `onGitHubOf(read, now, me)`
+names a writer whose login is this install's own `YOUR_OTHER_COMPUTER` ("Your other computer")
+and its Waiting for Merge line '#3 "X" waits for you to merge it on your other computer.';
+`otherForerunnerSentence(by, n, yours)` says 'Your other computer opened #3; merge it there.' and
+the row carries `yours: true` (api-types, appended), which the Overview lists under "Your other
+computer's pull requests". Still information only (no Merge: its task rows are the other
+computer's), and no Updates line (tellNew skips this install's own login). The board records its
+login at its first read too (`readBoard`, when none was recorded), so a computer that has only
+read knows it; `ProjectPullRequestsDeps.ownLogin` (compose: the board's record) gives it to the
+listing. Old text: "ada's Forerunner" / '... waits for ada to merge it.' / "ada's Forerunner opened
+#3; ada merges it." for the same login; another person's lines are unchanged. Tests:
+two-installs-feed-tail.test.ts 'w8f-feed-tail, wave 8: your own other computer is named as
+yours' (logins { bob: 'ada' }, both homes, no write), apps/ui/test/feed-tail.test.tsx (the
+heading).

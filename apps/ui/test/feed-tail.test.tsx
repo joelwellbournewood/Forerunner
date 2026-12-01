@@ -184,3 +184,47 @@ describe("w8f-feed-tail, wave 8: the Overview's rows follow one feed frame (W8e-
     expect(screen.getByTestId("summary")).toBe(summary);
   });
 });
+
+/**
+ * W8e-left-60 (design §5): the person's own pull request from their other computer (the same
+ * GitHub login) is under "Your other computer's pull requests" with the daemon's sentence, never
+ * under their own login's name; information only, no Merge.
+ */
+describe("w8f-feed-tail, wave 8: your other computer's pull requests (W8e-left-60)", () => {
+  it("a row marked yours is under 'Your other computer's pull requests' with 'Your other computer opened #5; merge it there.' and Open on GitHub only", async () => {
+    const harness = createHarness();
+    harness.daemon.state.onGitHub = { proj_atlas: { writers: [], readLine: null } };
+    harness.daemon.state.pullRequests.proj_atlas = {
+      waiting: [
+        {
+          kind: "other" as const,
+          by: "ada",
+          yours: true,
+          taskId: null,
+          title: "Write the news page in news.md",
+          number: 5,
+          url: "https://github.test/team/shared/pull/5",
+          branch: "fr/ada-5",
+          review: null,
+          merge: {
+            state: "blocked" as const,
+            canMerge: false,
+            sentence: "Your other computer opened #5; merge it there.",
+            first: [],
+          },
+        },
+      ],
+      error: null,
+    };
+    renderApp("/projects/proj_atlas/summary", harness);
+    const group = await screen.findByTestId("prs-other");
+    expect(within(group).getByRole("heading")).toHaveTextContent(
+      /^Your other computer's pull requests$/,
+    );
+    expect(within(group).getByTestId("pr-other-sentence")).toHaveTextContent(
+      "Your other computer opened #5; merge it there.",
+    );
+    expect(within(group).queryByRole("button")).toBeNull();
+    expect(group.textContent).not.toMatch(/ada's/);
+  });
+});

@@ -2385,3 +2385,4 @@ task it waited for is such work.
   request'), never "Ready": a Start would leave it. Once GitHub answers, the words name their pull
   request again.
 - Your Overview names the other person's pull request that holds your task within about five minutes of it opening, even when you have not opened the project since they joined; before, it said "Ready" until you opened it.
+- If you run Forerunner on two computers with one GitHub account, each computer's **On GitHub** block calls the other "Your other computer", and its pull requests say 'Your other computer opened #3; merge it there.': you merge them on the computer that made them.

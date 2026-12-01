@@ -1644,6 +1644,11 @@ export const ProjectPullRequestView = z.object({
    * GitHub only, never Merge, Stop or a page of this app; each Forerunner merges its own.
    */
   by: z.string().nullable().optional(),
+  /**
+   * w8f-feed-tail (W8e-left-60): for `other`, true when `by` is this install's own GitHub login:
+   * the person's own pull request, opened on their other computer (merged there). Absent else.
+   */
+  yours: z.boolean().optional(),
   taskId: z.string().nullable(),
   /**
    * The task's title, or what the docs PR holds in words; for `listed`, "Docs pull request #N"

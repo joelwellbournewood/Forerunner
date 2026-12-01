@@ -741,6 +741,10 @@ export class StatusBoard implements StatusBoardPort {
       this.update(project.id, (s) => {
         s.lastRead = stored;
         s.lastReadFailed = null;
+        // w8f-feed-tail (W8e-left-60): this install's login, known from its first read (before,
+        // from its first write only): the feed and the pull request rows tell the person's
+        // other computer (the same login) from another person's Forerunner.
+        if (!s.login) s.login = login;
       });
       await this.tellFlagged(project.id, flags);
       return { ok: true, reason: null, read: stored };
