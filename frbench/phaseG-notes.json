@@ -323,6 +323,145 @@
    "never_cut": false,
    "text": "Remaining W8e-left-25 guard limit: a second device bound through config.json humanId or email still counts as made here (can rename) where the human has no desktop row on the store. Decide whether that case should be refused too (identity.ts humanMadeHere, last line).",
    "source": "runW8-W8f-fixup-w8f-own-devices.json notes_for_other_areas[1]"
+  },
+  {
+   "id": "W8f-left-58",
+   "target": "session-lead",
+   "severity": "words",
+   "never_cut": false,
+   "text": "CHANGELOG [Unreleased] lines proposed by the W8f areas, for the session lead to write from the quoted suggestions: w8f-feed-nc fix (a kept push brought up to date and not paid again; same work waits for the other's pull request; the first announcement GitHub recorded keeps the work) and fixup (the session summary says the wait; a task that only shares a file is not held after a send-back; the latest announcement counts; chat gives the merge's day and time); w8f-start-money fix (a start without a budget says when the cap pauses it; the Start dialog leaves out the other's work; a kept start refused at the reset says so; warnings name the project or task; Start a session by itself no longer promises a session) and fixup (the stopped bar says what is left of the cap; a missed start shows what is left now; a kept start without a budget says it runs only if the cap covers it); w8f-own-devices fix (its ten lines) and fixup (own database from before this version renames again); w8f-own-devices-tail fix (a name or zone in every window, the suggestion card at once, an unknown project in words, the Sessions list's two new kinds) and fixup (Talk offers nothing for an unknown project).",
+   "sources": [
+    "runW8-W8f-fix-w8f-feed-nc.json notes_for_other_areas[7] (raw 16)",
+    "runW8-W8f-fixup-w8f-feed-nc.json notes_for_other_areas[6] (raw 33)",
+    "runW8-W8f-fix-w8f-start-money.json notes_for_other_areas[9] (raw 69)",
+    "runW8-W8f-fixup-w8f-start-money.json notes_for_other_areas[6] (raw 82)",
+    "runW8-W8f-fix-w8f-own-devices.json notes_for_other_areas[7] (raw 107)",
+    "runW8-W8f-fixup-w8f-own-devices.json notes_for_other_areas[4] (raw 116)",
+    "runW8-W8f-fix-w8f-own-devices-tail.json notes_for_other_areas[7] (raw 140)",
+    "runW8-W8f-fixup-w8f-own-devices-tail.json notes_for_other_areas[5] (raw 156)"
+   ],
+   "still_open_evidence": "git grep -i w8f CHANGELOG.md finds nothing at 065fe44."
+  },
+  {
+   "id": "W8f-left-59",
+   "target": "session-lead",
+   "severity": "polish",
+   "never_cut": false,
+   "text": "UPDATE-LOG lines for W8f (each area's fix and fixup line and merge wave 39 at 065fe44, with CI when known), from w8f-feed-nc's suggested lines and the reports, with the history notes: ADR 0122 got two dated amendments (fix and fixup of w8f-feed-nc), ADR 0123 two (w8f-own-devices fix and fixup, 'the computer that made the human'), ADR 0118 one (W8e-left-8, docs/decisions/0118-who-starts-a-session.md:319), ADR 0116 one (2026-12-01, the two new Sessions kinds); no ADR number was taken (0124 stays SK's, 0125 is next) and no migration added (0012 is next); W8e-left-2's corrected acceptance line ('with the setting off his brief carries only what her status comment keeps') is recorded in runtime.md with its proof; w8f-journey edited daemon/session-list.ts (planningGist for nothing_new) though W8f-19 gave it to w8f-words-fake (rule W8g-7 keeps it).",
+   "sources": [
+    "runW8-W8f-fix-w8f-feed-nc.json notes_for_other_areas[6] (raw 15)",
+    "runW8-W8f-fix-w8f-feed-nc.json notes_for_other_areas[8] (raw 17)",
+    "runW8-W8f-fixup-w8f-feed-nc.json notes_for_other_areas[5] (raw 32)",
+    "runW8-W8f-fixup-w8f-feed-nc.json notes_for_other_areas[7] (raw 34)",
+    "runW8-W8f-fixup-w8f-feed-nc.json notes_for_other_areas[9] (raw 36)",
+    "runW8-W8f-fix-w8f-own-devices.json notes_for_other_areas[8] (raw 108)",
+    "runW8-W8f-fixup-w8f-own-devices.json notes_for_other_areas[5] (raw 117)",
+    "runW8-W8f-fix-w8f-own-devices-tail.json notes_for_other_areas[6] (raw 139)",
+    "runW8-W8f-fixup-w8f-own-devices-tail.json notes_for_other_areas[4] (raw 155)",
+    "runW8-W8f-review-w8f-journey.json non_blocking[2] (raw 188)"
+   ],
+   "still_open_evidence": "git grep w8f docs/status/UPDATE-LOG.md finds nothing at 065fe44."
+  },
+  {
+   "id": "W8f-left-60",
+   "target": "session-lead",
+   "severity": "tests",
+   "never_cut": false,
+   "text": "CI-only watches (decision (f)): (1) W8e-left-50's new required window-check step ('the Overview's Last result is the session's end, naming each task it finished', scripts/desktop-window-check.mjs) runs only on windows-latest in the Desktop app workflow and has not run on CI: watch the first Desktop app run on 065fe44 or later; (2) W8f-flake-1's fix (c1ece59: apps/ui/test/two-installs-feed-tail.test.ts:1174 and tests/e2e/scenarios/10-two-people.scenario.test.ts:669 say the reset as the app does, on any day) needs one green CI run between 22:00 and 24:00 Zurich time; the merge's UI run was at 04:27 UTC. A failure is a finding for the next triage.",
+   "sources": [
+    "runW8-W8f-fix-w8f-journey.json not_done[2] (raw 169)",
+    "runW8-W8f-review-w8f-journey.json non_blocking[10] (raw 196)",
+    "runW8-W8f-merge.json problems_left[6] (raw 203)",
+    "runW8-W8f-fixup-w8f-start-money.json new_problems[0] (raw 74)",
+    "runW8-W8f-fix-w8f-own-devices.json new_problems[0] (raw 97)",
+    "runW8-W8f-fix-w8f-own-devices.json notes_for_other_areas[5] (raw 105)",
+    "runW8-W8f-fixup-w8f-own-devices.json new_problems[0] (raw 111)",
+    "runW8-W8f-review-w8f-own-devices.json non_blocking[5] (raw 123)",
+    "runW8-W8f-fix-w8f-journey.json notes_for_other_areas[8] (raw 185)"
+   ],
+   "still_open_evidence": "The merge report: 'Not yet proven on CI'; the window step ran only as a local --attach dry run."
+  },
+  {
+   "id": "W8f-left-61",
+   "target": "session-lead",
+   "severity": "minor",
+   "never_cut": false,
+   "text": "Decision (g), stays with the session lead (phaseG-notes.json W8f-own-devices-NB3): the person's agent name (setup's agentName and Settings > Your agent, saved through the rename route) and the time zone can still be changed from the person's second device without notice; the fixer says this is deliberate. Confirm against the owner's words (own PC, own data) and record it in an ADR 0123 amendment or the user guide, or route a fix later.",
+   "sources": [
+    "runW8-W8f-review-w8f-own-devices.json non_blocking[2] (raw 120)"
+   ],
+   "still_open_evidence": "Unchanged at 065fe44 (the w8f-own-devices guard covers POST /setup/profile's human name only)."
+  },
+  {
+   "id": "W8f-left-62",
+   "target": "session-lead",
+   "severity": "minor",
+   "never_cut": false,
+   "text": "Decision (g), stays with the session lead (phaseG-notes.json W8f-own-devices-guard): the remaining W8e-left-25 guard limit: a second device bound through config.json's humanId or email still counts as made here (can rename) where the human has no desktop row on the store (packages/runtime/src/daemon/identity.ts:163-167, humanMadeHere's last line); the fixup narrowed it to that case. Decide whether that case is refused too. Deadline: decided before w8g-own-devices starts, so a change to that line is built there with W8f-left-10 (the same line, identity.ts:163-167); otherwise W8f-left-10 leaves the config/email branch as it is and a later decision is built in the session lead's own commit before F (humanMadeHere's last line only, with its compose-identity case), since no later W8g area owns identity.ts. Decided 2026-12-01 by the session lead: see session_lead_decisions (k).",
+   "sources": [
+    "runW8-W8f-fix-w8f-own-devices.json not_done[1] (raw 95)",
+    "runW8-W8f-fixup-w8f-own-devices.json notes_for_other_areas[1] (raw 113)"
+   ],
+   "still_open_evidence": "identity.ts:167 returns true for source 'config' or 'email' with no desktop row."
+  },
+  {
+   "id": "W8f-left-63",
+   "target": "session-lead",
+   "severity": "polish",
+   "never_cut": false,
+   "text": "ADR 0118's W8e-left-8 amendment (docs/decisions/0118-who-starts-a-session.md:319, 'Amendment of 2026-11-30 (w8f-start-money, W8e-left-8)') lists each start path by file without the line numbers the item asked for: the session lead adds them, re-found at 065fe44, or records that file names suffice.",
+   "sources": [
+    "runW8-W8f-review-w8f-start-money.json non_blocking[6] (raw 89)",
+    "runW8-W8f-fixup-w8f-start-money.json not_done[2] (raw 72)"
+   ],
+   "still_open_evidence": "0118-who-starts-a-session.md:319 onward names files only."
+  },
+  {
+   "id": "W8f-left-64",
+   "target": "session-lead",
+   "severity": "polish",
+   "never_cut": false,
+   "text": "Decision (e) to record: w8f-journey appended NOTHING_NEW_RULE to intake.ts's plan-only instruction (packages/runtime/src/session/intake.ts:2657, :3299), so the nothing-new answer applies to any plan-only intake whose block quoted held work, solo projects included, beyond shared rule W8f-10 ('fully covered together plan only'); the session lead keeps it for solo projects on condition that a partly new brief still plans its new part (test W8f-left-40, live check W8f-left-57). Record it as a dated amendment of the ADR that holds the plan-only form (docs/decisions/0117-one-repository-one-project.md or 0122) or in the UPDATE-LOG history; rule W8g-6 replaces W8f-10.",
+   "sources": [
+    "runW8-W8f-review-w8f-journey.json non_blocking[1] (raw 187)",
+    "runW8-W8f-merge.json problems_left[7] (raw 204)"
+   ],
+   "still_open_evidence": "No ADR or history line records it at 065fe44 (the journey's report left it for the session lead)."
+  },
+  {
+   "id": "W8f-left-65",
+   "target": "session-lead",
+   "severity": "polish",
+   "never_cut": false,
+   "text": "Working-rule notes from the W8f reports for AGENTS.md or docs/maintainers/testing.md: SimulatedClock.set is async, so a test must await it or the scheduler's ticks never reach the time set (an earlier W8e note about a kept start was a test artifact of this); do not run prettier on this repository, biome formats it (prettier reformatted whole files in one w8f-start-money commit, redone before it was kept).",
+   "sources": [
+    "runW8-W8f-fix-w8f-start-money.json new_problems[1] (raw 58)",
+    "runW8-W8f-fix-w8f-start-money.json notes_for_other_areas[7] (raw 67)",
+    "runW8-W8f-fix-w8f-start-money.json notes_for_other_areas[8] (raw 68)"
+   ],
+   "still_open_evidence": "git grep -i prettier AGENTS.md docs/maintainers and 'SimulatedClock.set' docs/maintainers/testing.md find nothing at 065fe44."
+  },
+  {
+   "id": "W8f-left-69",
+   "target": "session-lead",
+   "severity": "words",
+   "never_cut": true,
+   "text": "A judgment on a never-cut line, for the session lead to record before w8g-github-work starts (never cut: W8e-left-43's acceptance 'Next ... and its card say it waits for ada's pull request #N to be merged'): w8f-feed-nc filed no Inbox card for a task waiting for another Forerunner's pull request. The fixer's reason (fix-w8f-feed-nc not_done[5], quoted): 'The task stays 'ready' and waits, so there is nothing for the person to answer and a card would be noise.' Shared rule W8f-15 only said where the card words go if they are built ('only if W8e-left-43's card words are built here'); it did not make the card optional, so the earlier drop's reason ('W8f-15 made the card optional') was wrong. Record one: (1) no card for a task that waits: the row, the drawer, Next and the session log say the wait (W8f-left-4 builds the row and drawer), in session_lead_decisions and a dated ADR 0122 amendment line; or (2) a card: w8g-github-work builds it with W8f-left-4 under W8g-4's request-words.ts held branch (exact text, a real-daemon GET /inbox case, the fake daemon in the same commit). Decided 2026-12-01 by the session lead: see session_lead_decisions (j).",
+   "sources": [
+    "runW8-W8f-fix-w8f-feed-nc.json not_done[5] (raw 5)"
+   ],
+   "still_open_evidence": "git grep at 065fe44: daemon/request-words.ts has no held branch for a task waiting for another Forerunner's pull request; no session lead decision records 'no card'."
+  },
+  {
+   "id": "W8f-left-70",
+   "target": "session-lead",
+   "severity": "words",
+   "never_cut": true,
+   "text": "A judgment on a never-cut line, for the session lead to record before phase H (never cut: W8e-left-8's acceptance 'on the phone's row before the press (a mobile UI case)'): w8f-start-money built no phone screen for the month's-cap sentence. The fixer's reason (fix-w8f-start-money not_done[9], quoted): 'No phone screen sends a plain start; the phone's own Start is a plan envelope measured at the project's budget, so it is refused instead. monthPause is in the phone's plain start row result only, which the approvals web shape reads.' ADR 0118's amendment of 2026-11-30 lists the phone's own Start as the first kind and the phone's plain start row as the second (docs/decisions/0118-who-starts-a-session.md:328-329). Record one: confirm the kind-(1) reading, citing the real-daemon case that asserts the phone envelope's refusal (apps/ui/test/real-daemon.test.ts:34305, in the W8e-left-8 describe at :34230), in session_lead_decisions; or keep the mobile UI case owed by the phone round (W8f-left-66).",
+   "sources": [
+    "runW8-W8f-fix-w8f-start-money.json not_done[9] (raw 56)"
+   ],
+   "still_open_evidence": "git grep monthPause -- apps/approvals-web finds nothing at 065fe44; no session lead decision records the kind-(1) reading."
   }
  ]
 }

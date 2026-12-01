@@ -62,6 +62,28 @@
     "Check finding 'live checks under fixed[].check_in_the_app': new F-W8-2 item."
    ],
    "routed_from": "F"
+  },
+  {
+   "id": "W8f-left-66",
+   "target": "phase-H",
+   "severity": "minor",
+   "never_cut": true,
+   "text": "Phone only (never cut: W8e-left-8's acceptance asks for the month's-cap sentence 'on the phone's row before the press (a mobile UI case)'): the phone's plain-start result row carries monthPause (the approvals web shape reads it), but no phone screen sends a plain start, and apps/approvals-web shows no monthPause anywhere. The fixer read the phone's own Start as a plan envelope measured at the project's budget, so of kind (1) and refused instead (fix-w8f-start-money not_done[9]); the refusal is asserted by the real-daemon case 'a start that names a budget or is measured at the project's is refused in one sentence: the Start dialog, chat's start, the phone's own Start and Continue on a budget card' (apps/ui/test/real-daemon.test.ts:34305, in the W8e-left-8 describe at :34230), and the reading is the session lead's to confirm (W8f-left-70). On the phone round: check whether any phone path starts without a budget; if one does, the month's cap sentence shows on its row before the press, in a mobile UI case; if none does and the session lead confirmed the reading, the phone's own Start shows the refusal's sentence on its row.",
+   "sources": [
+    "runW8-W8f-fix-w8f-start-money.json not_done[9] (raw 56)"
+   ],
+   "still_open_evidence": "git grep monthPause -- apps/approvals-web finds nothing at 065fe44."
+  },
+  {
+   "id": "W8f-left-67",
+   "target": "phase-H",
+   "severity": "minor",
+   "never_cut": false,
+   "text": "Phone only: the phone's chat and voice paths (through the state service) were not checked for a projectId this computer does not have; only the desktop daemon's POST /chat, /chat/stream and /voice/sessions answer 404 NO_SUCH_PROJECT (fixup-w8f-own-devices-tail). On the phone round, with a project the desktop no longer has: the phone shows a sentence, no raw error, and no turn runs.",
+   "sources": [
+    "runW8-W8f-fixup-w8f-own-devices-tail.json new_problems[1] (raw 150)"
+   ],
+   "still_open_evidence": "Not checked in W8f (fixup-w8f-own-devices-tail new_problems)."
   }
  ]
 }

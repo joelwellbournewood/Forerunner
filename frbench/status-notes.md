@@ -356,3 +356,10 @@
 - CI 346 on 065fe44: sandbox image, Docker full-review, gitleaks, dependency audit green; check (windows-latest) and check (ubuntu-latest) still running. Desktop app 100: tauri build ubuntu green; windows (with the new window-check step) running.
 - Routing workflow wi79x6qzp still in the route step.
 - Usage 57% at 04:43. Disk ~9.4 GB.
+
+## 2026-12-01 05:25 UTC, W8g launched
+- Routing wi79x6qzp done: 217 raw -> 71 items (25 never cut), 25 dropped with evidence; two checks found 23 issues, all accepted in the revise (check_answers). 8 areas; F 8, session-lead 10, phase-H 2.
+- Session lead's decisions recorded in w8f-leftovers-routed.json: (i) W8f-left-1 rule (A): work goes on, paid work kept as pending push, words label; no-copy start waits with no paid run. (j) W8f-left-69: no Inbox card for a task waiting for the other's PR (row, drawer, Next, Ready line, log say it; ADR 0122 amendment by w8g-github-work). (k) W8f-left-62: config.json bind with no desktop row keeps renaming (CLI-only reach; avoid false refusal). (l) split: W8g (5 never-cut-carrying areas, wave 40), W8h (start-tail, words-fake, chat-tail, wave 41).
+- /tmp/frbench/create-w8g-areas.cjs applied (wave8-plan.json, phaseE.json, phaseH, phaseG notes). Note: .bak-w8g copies were overwritten by an idempotency re-run; the pre-change files are in the 05:00 plan-file backup commit.
+- CI 346 on 065fe44 green (Windows + Linux). Desktop app 100: builds green, window check (windows) still running at 05:20.
+- W8g built (build-wave8-args W8g 065fe44 + add-w8f-fixnotes W8g; ARGS keys = order) and launched: task wnr2ivi0p, run wf_fe3a49b9-5a5. Check-in trigger trig_018ikSHDn9KEHgQg9XmMuvgX updated. Dashboard v104.
