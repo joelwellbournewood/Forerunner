@@ -2391,12 +2391,6 @@ export class PrTaskExecutor implements TaskExecutor {
   }
 
   /**
-   * The done tasks `task` waits for (and those they wait for) whose pull requests are still
-   * open on the host, deepest first: the work its branch must hold. A dependency whose pull
-   * request was merged is on the default branch already; one closed without a merge was
-   * dropped by the person; a task not done (cancelled) is not built on.
-   */
-  /**
    * W8f-left-1: `unmergedDependencies`, or when GitHub does not answer, read from this copy: a
    * done dependency with a pull request whose branch is here and not in the default branch yet.
    */
@@ -2423,6 +2417,12 @@ export class PrTaskExecutor implements TaskExecutor {
     }
   }
 
+  /**
+   * The done tasks `task` waits for (and those they wait for) whose pull requests are still
+   * open on the host, deepest first: the work its branch must hold. A dependency whose pull
+   * request was merged is on the default branch already; one closed without a merge was
+   * dropped by the person; a task not done (cancelled) is not built on.
+   */
   private async unmergedDependencies(task: TaskRow, target: Target): Promise<UnmergedDependency[]> {
     const out: UnmergedDependency[] = [];
     const seen = new Set<string>([task.id]);
