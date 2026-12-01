@@ -1,6 +1,7 @@
 import { errorMessage, ForerunnerError, log } from "@forerunner/platform";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
+import { NO_SUCH_PROJECT } from "../daemon/api-types.ts";
 import { isLinkRefusalCause } from "../sources/repository-words.ts";
 import { type DataAssets, normalizeKind } from "./assets.ts";
 import type { DataImporter } from "./import.ts";
@@ -144,13 +145,20 @@ export function createDataRoutes(deps: DataRoutesDeps): Hono {
         const { untrusted: _data, ...details } = err.details;
         return c.json({ code: "conflict", message: err.message, details }, 409);
       }
-      return c.json({ code: err.code, message: err.message, details: err.details }, statusFor(err));
+      // fixup-w8f-own-devices-tail (W8e-left-38): a project this computer does not have is said
+      // in words, without its id, as the main app's routes say it.
+      const message =
+        err.code === "not_found" && err.details.table === "project" ? NO_SUCH_PROJECT : err.message;
+      return c.json({ code: err.code, message, details: err.details }, statusFor(err));
     }
     logger.error("unhandled", { error: errorMessage(err) });
     return c.json({ code: "internal", message: errorMessage(err) }, 500);
   });
 
   app.get("/projects/:id/data", async (c) => {
+    // fixup-w8f-own-devices-tail: 404 NO_SUCH_PROJECT for a project this computer does not have
+    // (before: 200 with an empty list, as if the project had no data).
+    await deps.assets.mustHaveProject(c.req.param("id"));
     const views = await deps.assets.list(c.req.param("id"));
     return c.json(DataAssetList.parse(views));
   });
@@ -199,6 +207,8 @@ export function createDataRoutes(deps: DataRoutesDeps): Hono {
   app.post("/projects/:id/data/import", async (c) => {
     const projectId = c.req.param("id");
     const b = await jsonBody(c, ImportDataBody);
+    // fixup-w8f-own-devices-tail: the project first, before the folder, archive or repository.
+    await deps.assets.mustHaveProject(projectId);
     const path = (b.path ?? b.locator) as string;
     const actor = deps.actor(c);
     if (b.source === "github") {

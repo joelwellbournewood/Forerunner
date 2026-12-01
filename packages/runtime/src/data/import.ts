@@ -798,7 +798,8 @@ export class DataImporter {
   private async checkProject(projectId: string): Promise<void> {
     if (!(await this.deps.store.project.exists(projectId))) {
       throw new ForerunnerError("not_found", `project ${projectId} not found`, {
-        details: { projectId },
+        // fixup-w8f-own-devices-tail: the routes answer NO_SUCH_PROJECT for it.
+        details: { projectId, table: "project", id: projectId },
       });
     }
   }

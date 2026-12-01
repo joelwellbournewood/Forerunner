@@ -50,6 +50,31 @@ describe("w8f-own-devices-tail, wave 8: a project this computer does not have (W
     expect(postedCalls(harness, "/chat")).toEqual([]);
   });
 
+  // fixup-w8f-own-devices-tail (review of 2026-12-01): the box went, but the voice row stayed:
+  // "Press Talk to speak", a Talk button and the Reply switch, and a press said "or type below"
+  // under a panel with nothing to type into (or, with voice installed, started a turn about the
+  // project this computer does not have). Talk offers no voice there, as for a closed project.
+  it("Talk on a project this computer does not have offers no voice: no Talk button, no Reply switch, nothing said about typing", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness({
+      voice: { available: false, reason: "no speech-to-text provider is configured" },
+    });
+    renderApp("/projects/01a2c3d4-gone/summary", harness);
+    await screen.findByTestId("error-banner");
+    await user.click(screen.getByTestId("talk-open"));
+    const talk = await screen.findByTestId("conversation");
+    await waitFor(() =>
+      expect(within(talk).getByTestId("conversation-about").textContent).toBe(NO_SUCH_PROJECT),
+    );
+    expect(within(talk).queryByTestId("voice-phase")).toBeNull();
+    expect(within(talk).queryByTestId("voice-talk")).toBeNull();
+    expect(within(talk).queryByTestId("voice-send")).toBeNull();
+    expect(within(talk).queryByTestId("voice-reply-mode")).toBeNull();
+    expect(within(talk).queryByTestId("voice-reason")).toBeNull();
+    expect(talk).not.toHaveTextContent("type below");
+    expect(postedCalls(harness, "/voice/sessions")).toEqual([]);
+  });
+
   it("Talk on a project not read yet shows no message box until its card arrives, then the box for it", async () => {
     const user = userEvent.setup();
     const token = "test-token";
@@ -89,8 +114,12 @@ describe("w8f-own-devices-tail, wave 8: a project this computer does not have (W
     // Before: the box showed at once, for a project the panel had not read.
     await new Promise((r) => setTimeout(r, 50));
     expect(within(talk).queryByTestId("conversation-input")).toBeNull();
+    // fixup-w8f-own-devices-tail: no voice either while the project is being read.
+    expect(within(talk).queryByTestId("voice-talk")).toBeNull();
+    expect(within(talk).queryByTestId("voice-reply-mode")).toBeNull();
     release();
     expect(await within(talk).findByTestId("conversation-input")).toBeInTheDocument();
+    expect(within(talk).getByTestId("voice-talk")).toBeEnabled();
     await waitFor(() =>
       expect(within(talk).getByTestId("conversation-about")).toHaveTextContent(
         "About Kite club: the same conversation as its Chat tab.",

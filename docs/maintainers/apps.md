@@ -3570,3 +3570,16 @@ waits for Claude (W8e-left-1)' and 'a merge outside a session clears your Waitin
   "Loading the project…" while its card is read) and, for one this computer does not have, says
   the sentence in place of "About …" with no box. The fake daemon's project 404s say the same.
   Tests: unknown-project.test.tsx and real-daemon.test.ts.
+- Review of 2026-12-01 (fixup-w8f-own-devices-tail): Talk offers no voice either until it knows
+  the project on screen (`voiceOffered`: known and not closed). While a project not in the list
+  is read, and for one this computer does not have, there is no voice row (no "Press Talk to
+  speak", no Talk button, no Reply switch) and no reason line, so nothing says "type below" over
+  a panel with no box. A voice request (the hotkey, the palette's Talk) waits for the read as
+  before and is spent without a turn when the read fails; a turn that listens or waits when the
+  project on screen stops being known (gone from this computer) is ended as for a closed project:
+  the microphone stops, the voice session ends and nothing is sent. The fake daemon's `POST
+  /voice/sessions`, `POST /chat` and `POST /chat/stream` answer 404 `NO_SUCH_PROJECT` for a
+  `projectId` it does not have, as the daemon now does. Tests: unknown-project.test.tsx (no voice
+  row for an unknown project, none while it is read) and hotkey.test.tsx
+  "fixup-w8f-own-devices-tail, wave 8" (the hotkey and the palette start nothing; a listening
+  turn is ended).

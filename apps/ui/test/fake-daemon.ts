@@ -5725,6 +5725,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.post("/chat", async (c) => {
     const parsed = ChatRequestBody.safeParse(await c.req.json());
     if (!parsed.success) return errorBody(c, 400, "validation", parsed.error.message);
+    // fixup-w8f-own-devices-tail (W8e-left-38), as the daemon: a line about a project this
+    // computer does not have is refused with the sentence (the daemon said 500 before).
+    const chatProject = parsed.data.projectId;
+    if (chatProject && !state.projects.some((p) => p.id === chatProject))
+      return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     const extra = state.nextChatTurn;
     state.nextChatTurn = null;
     state.chatPosts.push({ text: parsed.data.text, oneOff: parsed.data.oneOff === true });
@@ -5770,6 +5775,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.post("/chat/stream", async (c) => {
     const parsed = ChatRequestBody.safeParse(await c.req.json());
     if (!parsed.success) return errorBody(c, 400, "validation", parsed.error.message);
+    // fixup-w8f-own-devices-tail (W8e-left-38), as the daemon (and POST /chat).
+    const chatProject = parsed.data.projectId;
+    if (chatProject && !state.projects.some((p) => p.id === chatProject))
+      return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     const extra = state.nextChatTurn;
     state.nextChatTurn = null;
     state.chatPosts.push({ text: parsed.data.text, oneOff: parsed.data.oneOff === true });
@@ -5929,6 +5938,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.post("/voice/sessions", async (c) => {
     const parsed = StartVoiceSessionBody.safeParse(await c.req.json().catch(() => ({})));
     if (!parsed.success) return errorBody(c, 400, "validation", parsed.error.message);
+    // fixup-w8f-own-devices-tail (W8e-left-38), as the daemon: no voice session about a
+    // project this computer does not have.
+    const voiceProject = parsed.data.projectId;
+    if (voiceProject && !state.projects.some((p) => p.id === voiceProject))
+      return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     if (!state.voiceStatus.available)
       return c.json({ code: "voice.unavailable", message: state.voiceStatus.reason }, 503);
     const view: VoiceSessionView = {

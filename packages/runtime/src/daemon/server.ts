@@ -3119,6 +3119,9 @@ export function createDaemonApp(
     const body = await parse(c, ChatRequestBody);
     const refused = notYourConversation(c, body.humanId);
     if (refused) return refused;
+    // fixup-w8f-own-devices-tail (W8e-left-38): a line about a project this computer does not
+    // have answers 404 NO_SUCH_PROJECT (before: 500 "FOREIGN KEY constraint failed").
+    if (body.projectId) await rt.store.project.mustGet(body.projectId);
     if (!rt.conversation) throw new ForerunnerError("provider_auth", NO_MODEL_CREDENTIAL);
     const r = await rt.conversation.chat({
       humanId: body.humanId,
@@ -3141,6 +3144,8 @@ export function createDaemonApp(
     const body = await parse(c, ChatRequestBody);
     const refused = notYourConversation(c, body.humanId);
     if (refused) return refused;
+    // fixup-w8f-own-devices-tail (W8e-left-38): as POST /chat, before the stream opens.
+    if (body.projectId) await rt.store.project.mustGet(body.projectId);
     if (!rt.conversation) throw new ForerunnerError("provider_auth", NO_MODEL_CREDENTIAL);
     const conv = rt.conversation;
     return streamSSE(c, async (stream) => {
@@ -3811,6 +3816,9 @@ export function createDaemonApp(
 
   app.post("/voice/sessions", async (c) => {
     const body = await parse(c, StartVoiceSessionBody);
+    // fixup-w8f-own-devices-tail (W8e-left-38): no voice session about a project this computer
+    // does not have (404 NO_SUCH_PROJECT through onError), as Talk offers no voice there.
+    if (body.projectId) await rt.store.project.mustGet(body.projectId);
     const session = await rt.voice.start(body);
     return c.json(voiceSessionView(session, chf()), 201);
   });

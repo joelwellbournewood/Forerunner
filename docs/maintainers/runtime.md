@@ -11289,3 +11289,15 @@ and composes again.
   `plan.startedBy.continues` names it), with no run and no money; no migration. Tests:
   packages/state/test/suite.ts "w8f-own-devices-tail, wave 8" (SQLite and Postgres) and
   real-daemon.test.ts (GET /projects/:id/sessions, composed twice on one home).
+- Review of 2026-12-01 (fixup-w8f-own-devices-tail, W8e-left-38's siblings): `server.ts`'
+  `POST /voice/sessions`, `POST /chat` and `POST /chat/stream` read a `projectId` first
+  (`store.project.mustGet`), so a voice session or a line about a project this computer does not
+  have answers 404 `NO_SUCH_PROJECT` (before: the voice session started, failing only when voice
+  was not installed; the chat routes answered 500 "FOREIGN KEY constraint failed"). The Data
+  tab's routes (`data/routes.ts`, which have their own error handler) answer the same sentence:
+  `DataAssets.mustHaveProject` throws `not_found` with `details.table` 'project' (as do
+  `register`, `upload` and the importer's `checkProject`), `GET /projects/:id/data` checks it
+  first (before: 200 with an empty list) and `POST /projects/:id/data/import` checks it before
+  the folder, archive or repository. Tests: real-daemon.test.ts "w8f-own-devices-tail, wave 8:
+  a project this computer does not have is said in words" (voice and chat, and the Data tab's
+  three routes).

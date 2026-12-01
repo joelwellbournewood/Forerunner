@@ -35879,6 +35879,159 @@ describe("w8f-own-devices-tail, wave 8: a project this computer does not have is
       await rt.close();
     }
   }, 60_000);
+
+  // fixup-w8f-own-devices-tail (review of 2026-12-01): Talk offers no voice for a project this
+  // computer does not have, and the daemon starts no voice session about one either: before,
+  // POST /voice/sessions took any projectId and failed only when voice was not installed.
+  it("POST /voice/sessions for a project this computer does not have answers 404 with the sentence; for a known project it gets past that check", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8f-no-project-voice-"));
+    homes.push(home);
+    const clock = new SimulatedClock("2026-11-30T08:00:00Z");
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: new ScriptedProvider([{ text: "ok" }], clock),
+      registryDir: REGISTRY,
+      identity: { humanName: "Ada", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    try {
+      const { app, token } = createDaemonApp(rt);
+      const client = createClient(
+        {
+          baseUrl: "http://daemon.test",
+          token,
+          source: "env",
+          installId: null,
+          platform: null,
+          shellVersion: null,
+        },
+        (input, init) => Promise.resolve(app.request(input, init)),
+      );
+      const gone = "01a2c3d4-0000-7000-8000-000000000000";
+      const err = await client
+        .startVoiceSession({ mode: "push_to_talk", replyMode: "voice", projectId: gone })
+        .then(
+          () => null,
+          (e: unknown) => e,
+        );
+      expect(err).toBeInstanceOf(ApiError);
+      expect((err as ApiError).status).toBe(404);
+      expect(describeError(err)).toBe(NO_SUCH_PROJECT);
+      expect(rt.voice.list()).toEqual([]);
+      // A project this computer has passes the check: this daemon has no voice installed, so
+      // it answers what it always did (503 with the reason), not the sentence.
+      const project = await client.createProject({ name: "Kite club", goal: "Fly kites" });
+      const known = await client
+        .startVoiceSession({ mode: "push_to_talk", replyMode: "voice", projectId: project.id })
+        .then(
+          () => null,
+          (e: unknown) => e,
+        );
+      expect(known).toBeInstanceOf(ApiError);
+      expect((known as ApiError).status).toBe(503);
+      expect(describeError(known)).not.toBe(NO_SUCH_PROJECT);
+      // Sibling (rule 8): a line about a project this computer does not have, by POST /chat and
+      // by the stream the Chat tab uses, gets the same sentence (before: 500 "FOREIGN KEY
+      // constraint failed").
+      const line = {
+        humanId: rt.human.id,
+        agentId: rt.agent.id,
+        projectId: gone,
+        projectTab: true,
+        text: "what is left?",
+        source: "text" as const,
+      };
+      for (const [route, send] of [
+        ["POST /chat", () => client.chat(line)],
+        ["POST /chat/stream", () => streamChat(client, line)],
+      ] as const) {
+        const refused = await send().then(
+          () => null,
+          (e: unknown) => e,
+        );
+        expect(refused, route).toBeInstanceOf(ApiError);
+        expect((refused as ApiError).status, route).toBe(404);
+        expect(describeError(refused), route).toBe(NO_SUCH_PROJECT);
+      }
+    } finally {
+      await rt.close();
+    }
+  }, 60_000);
+
+  // fixup-w8f-own-devices-tail (review of 2026-12-01, rule 8): the Data tab's routes have their
+  // own error handler. For a project this computer does not have, GET answered 200 with an empty
+  // list (as if the project had no data) and the writes answered "project <id> not found".
+  it("the Data tab's routes for a project this computer does not have answer 404 with the sentence, no id", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8f-no-project-data-"));
+    homes.push(home);
+    const clock = new SimulatedClock("2026-11-30T08:00:00Z");
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: new ScriptedProvider([{ text: "ok" }], clock),
+      registryDir: REGISTRY,
+      identity: { humanName: "Ada", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    try {
+      const { app, token } = createDaemonApp(rt);
+      const client = createClient(
+        {
+          baseUrl: "http://daemon.test",
+          token,
+          source: "env",
+          installId: null,
+          platform: null,
+          shellVersion: null,
+        },
+        (input, init) => Promise.resolve(app.request(input, init)),
+      );
+      const gone = "01a2c3d4-0000-7000-8000-000000000000";
+      const calls: Array<[string, () => Promise<unknown>]> = [
+        ["GET /projects/:id/data", () => client.dataAssets(gone)],
+        [
+          "POST /projects/:id/data",
+          () =>
+            client.registerDataAsset(gone, {
+              locator: "https://example.com/members.csv",
+              kind: "table",
+            }),
+        ],
+        [
+          "POST /projects/:id/data/import",
+          () => client.importProject(gone, { source: "folder", locator: "/tmp/nothing-here" }),
+        ],
+      ];
+      for (const [route, call] of calls) {
+        const err = await call().then(
+          () => null,
+          (e: unknown) => e,
+        );
+        expect(err, route).toBeInstanceOf(ApiError);
+        expect((err as ApiError).status, route).toBe(404);
+        expect(describeError(err), route).toBe(NO_SUCH_PROJECT);
+        expect(describeError(err), route).not.toContain("01a2c3d4");
+      }
+      // A project this computer has still lists its data (none yet).
+      const project = await client.createProject({ name: "Kite club", goal: "Fly kites" });
+      expect(await client.dataAssets(project.id)).toEqual([]);
+    } finally {
+      await rt.close();
+    }
+  }, 60_000);
 });
 
 // w8f-own-devices-tail, wave 8 (W8e-left-40, W8b-left-30): the Sessions list left out a session

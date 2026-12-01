@@ -183,6 +183,10 @@ export function ConversationPanel({
   const projectKnown = !projectOnScreen || !!onScreenCard || !!offCard;
   const unknownProject =
     projectOnScreen && !projectKnown && !offList.loading && offList.error ? offList.error : null;
+  // fixup-w8f-own-devices-tail (review of 2026-12-01): no voice either until the project is
+  // known, as for a closed one: no Talk button, no Reply switch, no "type below" over a panel
+  // with no box, and a voice request (the hotkey, the palette's Talk) starts no turn about it.
+  const voiceOffered = projectKnown && !isClosed;
   // Spoken turns from this opening on are shown by the voice lines below, not twice.
   const [openedAt, setOpenedAt] = useState(() => new Date().toISOString());
   useEffect(() => {
@@ -687,14 +691,15 @@ export function ConversationPanel({
     if (!closedKnown) return;
     lastRequest.current = voiceRequest;
     // A closed project's chat is kept to read: the hotkey and the palette start no voice turn
-    // there (no microphone, no voice session), as Talk shows no Talk button.
-    if (isClosed) return;
+    // there (no microphone, no voice session), as Talk shows no Talk button. Nor on a project
+    // whose read failed (fixup-w8f-own-devices-tail): the request is spent without a turn.
+    if (!voiceOffered) return;
     const current = phaseRef.current;
     if (current === "listening") void finishTurn();
     // While the reply is generated or spoken a press is the barge-in.
     else if (current === "idle" || current === "unavailable" || current === "waiting")
       void startTurn();
-  }, [open, voiceRequest, closedKnown, isClosed, startTurn, finishTurn]);
+  }, [open, voiceRequest, closedKnown, voiceOffered, startTurn, finishTurn]);
 
   // Closing ends the turn and the voice session.
   const endVoice = useCallback(() => {
@@ -714,13 +719,16 @@ export function ConversationPanel({
   // the project on screen is closed into another (from the phone, or chat) is ended, its words
   // sent to no chat: the microphone stops and the voice session ends. A reason such as "or type
   // below" goes too, as the panel has no message box then.
+  // fixup-w8f-own-devices-tail: the same when the project on screen is no longer one Talk knows
+  // (gone from this computer, or still being read): the voice row is gone then, so a listening
+  // turn would keep the microphone on with no Send.
   useEffect(() => {
-    if (!isClosed) return;
+    if (voiceOffered) return;
     if (phaseRef.current === "idle" && !sessionRef.current && !captureRef.current) return;
     endVoice();
     setPhaseBoth("idle");
     setReason(null);
-  }, [isClosed, endVoice, setPhaseBoth]);
+  }, [voiceOffered, endVoice, setPhaseBoth]);
 
   const close = useCallback(() => {
     endVoice();
@@ -761,7 +769,7 @@ export function ConversationPanel({
             ) : null}
           </p>
         ) : null}
-        {closedChat ? null : (
+        {!voiceOffered ? null : (
           <div className="flex flex-wrap items-center gap-2">
             <Badge
               tone={phase === "listening" ? "good" : phase === "unavailable" ? "warn" : "neutral"}
@@ -799,7 +807,7 @@ export function ConversationPanel({
             />
           </div>
         )}
-        {reason && !closedChat ? (
+        {reason && voiceOffered ? (
           <output
             className="block text-xs text-amber-800 dark:text-amber-300"
             data-testid="voice-reason"

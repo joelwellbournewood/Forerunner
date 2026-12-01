@@ -1,3 +1,4 @@
+import { NO_SUCH_PROJECT } from "@forerunner/runtime/daemon/api-types";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
@@ -678,5 +679,111 @@ describe("l4-chat-carried, run L4: the hotkey and the palette's Talk on a joined
       { pressed: true, replyMode: "voice" },
     ]);
     expect(within(talk).queryByTestId("voice-phase")).toBeNull();
+  });
+});
+
+/**
+ * fixup-w8f-own-devices-tail, wave 8 (W8e-left-38, review of 2026-12-01): Talk on a project this
+ * computer does not have (an old link, a project of the person's other computer) showed no
+ * message box, but the hotkey and the palette's Talk still started a voice turn about it once
+ * its read failed, and without voice the panel said "or type below" with nothing to type into.
+ * A voice request there is spent without a turn, as on a closed project; a turn that listens
+ * when the project on screen goes away from this computer is ended, its words never sent.
+ */
+describe("fixup-w8f-own-devices-tail, wave 8: the hotkey and the palette's Talk on a project this computer does not have (W8e-left-38)", () => {
+  it("the hotkey there opens Talk with the sentence and starts no capture and no voice session", async () => {
+    const shell = fakeBridge();
+    const mic = fakeCapture();
+    const harness = createHarness();
+    renderDesktop("/projects/01a2c3d4-gone/summary", shell.bridge, mic.factory, harness);
+    await screen.findByTestId("error-banner");
+    await waitFor(() => expect(shell.listeners()).toBe(1));
+
+    // The first press opens Talk while the project is still being read; it waits for the read.
+    shell.press();
+    const talk = await screen.findByTestId("conversation");
+    await waitFor(() =>
+      expect(within(talk).getByTestId("conversation-about").textContent).toBe(NO_SUCH_PROJECT),
+    );
+    // A second press (the one that would send a listening turn) starts nothing either.
+    shell.press();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(mic.log).toEqual([]);
+    expect(postedCalls(harness, "/voice/sessions")).toEqual([]);
+    expect(harness.daemon.state.voiceSessions.size).toBe(0);
+    expect(within(talk).queryByTestId("voice-phase")).toBeNull();
+    expect(within(talk).queryByTestId("voice-talk")).toBeNull();
+    expect(within(talk).queryByTestId("conversation-input")).toBeNull();
+  });
+
+  it("the palette's Talk there with voice not installed reads no voice status and says nothing about typing", async () => {
+    const user = userEvent.setup();
+    const shell = fakeBridge();
+    const mic = fakeCapture();
+    const harness = createHarness({
+      voice: { available: false, reason: "no speech-to-text provider is configured" },
+    });
+    const status = harness.client.voiceStatus.bind(harness.client);
+    let statusReads = 0;
+    harness.client.voiceStatus = async (...args) => {
+      statusReads += 1;
+      return status(...args);
+    };
+    renderDesktop("/projects/01a2c3d4-gone/summary", shell.bridge, mic.factory, harness);
+    await screen.findByTestId("error-banner");
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    const box = await screen.findByTestId("command-palette");
+    await user.type(within(box).getByTestId("command-input"), "talk to your agent");
+    await user.keyboard("{Enter}");
+    const talk = await screen.findByTestId("conversation");
+    await waitFor(() =>
+      expect(within(talk).getByTestId("conversation-about").textContent).toBe(NO_SUCH_PROJECT),
+    );
+    await new Promise((r) => setTimeout(r, 50));
+    expect(within(talk).queryByTestId("voice-reason")).toBeNull();
+    expect(talk).not.toHaveTextContent("type below");
+    expect(statusReads).toBe(0);
+    expect(mic.log).toEqual([]);
+    expect(postedCalls(harness, "/voice/sessions")).toEqual([]);
+  });
+
+  it("a turn that listens when the project on screen goes away from this computer is ended: the microphone stops, the voice session ends and nothing is sent", async () => {
+    const shell = fakeBridge();
+    const mic = fakeCapture();
+    const harness = createHarness();
+    renderDesktop("/projects/proj_beacon/summary", shell.bridge, mic.factory, harness);
+    await waitFor(() => expect(shell.listeners()).toBe(1));
+    await waitFor(() =>
+      expect(harness.store.getState().projects.some((p) => p.id === "proj_beacon")).toBe(true),
+    );
+    shell.press();
+    const talk = await screen.findByTestId("conversation");
+    await waitFor(() =>
+      expect(within(talk).getByTestId("voice-phase").textContent).toMatch(/^Listening/),
+    );
+    const session = [...harness.daemon.state.voiceSessions.keys()][0] ?? "";
+    // Beacon is gone from this computer while the turn listens: the list no longer has it and
+    // its read answers 404.
+    const { state } = harness.daemon;
+    state.projects = state.projects.filter((p) => p.id !== "proj_beacon");
+    act(() => {
+      harness.store.dispatch({
+        type: "projects",
+        projects: harness.store.getState().projects.filter((p) => p.id !== "proj_beacon"),
+      });
+    });
+    await waitFor(() =>
+      expect(postedCalls(harness, `/voice/sessions/${session}/stop`)).toHaveLength(1),
+    );
+    expect(mic.log).toEqual(["start", "stop"]);
+    await waitFor(() =>
+      expect(within(talk).getByTestId("conversation-about").textContent).toBe(NO_SUCH_PROJECT),
+    );
+    // The release was never sent: the words heard so far go to no chat.
+    expect(postedCalls(harness, `/voice/sessions/${session}/press`).map((c) => c.body)).toEqual([
+      { pressed: true, replyMode: "voice" },
+    ]);
+    expect(within(talk).queryByTestId("voice-phase")).toBeNull();
+    expect(within(talk).queryByTestId("voice-send")).toBeNull();
   });
 });
