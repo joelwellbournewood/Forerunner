@@ -45,6 +45,12 @@ const STOP_ALL = {
   label: "Stop all",
   explain: "Stops every running session now. No session starts until you allow it again.",
 } as const;
+/**
+ * w8g-own-devices (W8f-left-8): Stop all's line while a session of the person's other computer
+ * (or cloud runner) is listed: Stop all ends this computer's sessions only, and says so.
+ */
+const STOP_ALL_HERE =
+  "Stops every session running on this computer now. No session starts here until you allow it again.";
 
 /** Cancel on a session that waits to go on (V-2): what pressing it does, the daemon's words. */
 export { CANCEL_WAIT_EXPLAIN };
@@ -61,9 +67,11 @@ export function useRunning(projectId?: string | null): RunningView[] {
  * else (a session that only waits to go on leaves it).
  */
 export function runTitle(running: readonly RunningView[]): string {
+  // w8g-own-devices (W8f-left-8): a session whose computer was not seen lately is not said to run.
   const first =
-    running.find((r) => r.state !== "waiting" && r.state !== "calibrating") ??
-    running.find((r) => r.state === "calibrating");
+    running.find(
+      (r) => r.state !== "waiting" && r.state !== "calibrating" && r.elsewhere !== "gone",
+    ) ?? running.find((r) => r.state === "calibrating");
   if (!first) return "Forerunner";
   return first.state === "calibrating"
     ? "● The critic's monthly check · Forerunner"
@@ -127,10 +135,13 @@ function RunEntry({
   onAskStopAllDone?: () => void;
 }) {
   const waiting = run.state === "waiting";
-  const elapsed = waiting ? null : elapsedWords(run.since, now);
+  // w8g-own-devices (W8f-left-8): a session whose computer was not seen lately says when it was
+  // last seen; nothing pulses and no minutes count for it.
+  const gone = run.elsewhere === "gone";
+  const elapsed = waiting || gone ? null : elapsedWords(run.since, now);
   const words = (
     <>
-      {waiting ? null : (
+      {waiting || gone ? null : (
         <span
           aria-hidden
           className="inline-block h-2 w-2 shrink-0 animate-pulse rounded-full bg-blue-600 dark:bg-blue-300"
@@ -265,6 +276,11 @@ function StopMenu({
 }) {
   const client = useClient();
   const store = useUiStore();
+  // w8g-own-devices (W8f-left-8): another device's session listed: Stop all says it stops this
+  // computer's sessions.
+  const stopAllExplain = useUiState((s) => s.running).some((r) => r.elsewhere)
+    ? STOP_ALL_HERE
+    : STOP_ALL.explain;
   const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState<Asking>(null);
   const [busy, setBusy] = useState(false);
@@ -352,7 +368,7 @@ function StopMenu({
             />
           ) : asking === "all" ? (
             <Question
-              text={STOP_ALL.explain}
+              text={stopAllExplain}
               confirm="Stop all"
               busy={busy}
               testId="kill-confirm"
@@ -383,7 +399,7 @@ function StopMenu({
               {run.stop.includes("all") ? (
                 <MenuItem
                   label={STOP_ALL.label}
-                  explain={STOP_ALL.explain}
+                  explain={stopAllExplain}
                   testId="kill-switch"
                   disabled={busy}
                   onClick={() => setAsking("all")}

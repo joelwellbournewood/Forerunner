@@ -2,7 +2,7 @@ import { formatChf } from "@forerunner/billing";
 import { ForerunnerError } from "@forerunner/platform";
 import type { HumanRequestRow, SessionRow, StateStore, TaskRow } from "@forerunner/state";
 import { moneyWords } from "../session/money-words.ts";
-import { isIntakeSession, namesOf } from "../session/recovery.ts";
+import { elsewhereOf, isIntakeSession, namesOf } from "../session/recovery.ts";
 import {
   type LastSessionOutcome,
   type NamedTask,
@@ -29,7 +29,7 @@ import type {
   SessionTaskView,
 } from "./api-types.ts";
 import { joinedFromOf, joinedIntoOf, sessionsBeforeJoinSentence } from "./join-words.ts";
-import { sessionRunText } from "./run-indicator.ts";
+import { type RunHere, sessionRunText } from "./run-indicator.ts";
 import { startedByReason } from "./started-by-words.ts";
 import { loadTaskDisplayContext, taskDisplay } from "./task-display.ts";
 import { shortTitle, withoutIds } from "./task-words.ts";
@@ -607,9 +607,10 @@ export async function workingWords(
   store: StateStore,
   row: SessionRow,
   _tasks?: readonly TaskRow[],
+  here?: RunHere,
 ): Promise<string> {
   if (isIntakeSession(row)) return planningGist({ state: "drafting" });
-  return sessionRunText(store, row);
+  return sessionRunText(store, row, null, here);
 }
 
 /** The task a working session runs now: its last task.started with no task.finished after it. */
@@ -655,6 +656,12 @@ export interface ProjectSessionsOptions {
   chfPerUsd: number;
   /** The tasks a session left waiting that still wait now (the daemon's `stillBlocked`). */
   blockedNow?: (handoff: unknown) => Promise<EndedWaits>;
+  /**
+   * w8g-own-devices (W8f-left-8): this computer's device, the person's zone and now: another
+   * device's working session whose computer was not seen within the claim's TTL reads when it
+   * was last seen, and its length stops at that moment.
+   */
+  here?: RunHere;
 }
 
 /** One row of the list (also the chat's recall of a session, d1109-chat-recall). */
@@ -667,9 +674,19 @@ export async function sessionRowView(
     tasks?: readonly TaskRow[];
     cachedOutcome?: LastSessionOutcome | null;
     blockedNow?: (handoff: unknown) => Promise<EndedWaits>;
+    here?: RunHere;
   },
 ): Promise<ProjectSessionRowView> {
   const working = WORKING.has(row.status);
+  // w8g-own-devices (W8f-left-8, rule W8g-7): another device's working session whose computer
+  // was not seen within the claim's TTL: its length runs to the last sign of that computer, not
+  // on with the clock here (the gist says when it was last seen, `sessionRunText`).
+  const gone =
+    working && ctx.here ? await elsewhereOf(store, row, ctx.here).catch(() => null) : null;
+  const goneMs =
+    gone?.gone && gone.lastSeen
+      ? Math.max(0, Date.parse(gone.lastSeen) - Date.parse(row.started_at ?? row.created_at))
+      : null;
   const planning = isIntakeSession(row);
   const spent = spentOf(ctx.spend, row, ctx.chfPerUsd);
   const record = planning || working ? null : await sessionRecord(store, row, ctx.cachedOutcome);
@@ -677,7 +694,7 @@ export async function sessionRowView(
     ? countsOf(record)
     : { done: 0, failed: 0, paused: 0, needsYou: 0, cancelled: 0, leftForYou: 0 };
   const gist = working
-    ? await workingWords(store, row, ctx.tasks)
+    ? await workingWords(store, row, ctx.tasks, ctx.here)
     : planning
       ? planningGist(await planningFactsOf(store, row))
       : sessionGist(record as SessionRecord);
@@ -687,7 +704,7 @@ export async function sessionRowView(
     id: row.id,
     startedAt: row.started_at ?? row.created_at,
     endedAt: working ? null : row.ended_at,
-    durationMs: durationOf(row),
+    durationMs: goneMs ?? durationOf(row),
     working,
     planning,
     gist: withoutIds(gist),
@@ -764,6 +781,7 @@ export async function projectSessionsView(
       ...(tasks ? { tasks } : {}),
       cachedOutcome: cachedFor(row.id),
       ...(opts.blockedNow ? { blockedNow: opts.blockedNow } : {}),
+      ...(opts.here ? { here: opts.here } : {}),
     });
   const working: ProjectSessionRowView[] = [];
   for (const r of workingRows) working.push(await view(r));

@@ -2,6 +2,7 @@ import { DEFAULT_CHF_PER_USD, usdToChfMicro } from "@forerunner/billing";
 import { type Clock, errorMessage, log } from "@forerunner/platform";
 import type { SessionRow, StateStore, TaskRow } from "@forerunner/state";
 import { holdsTask } from "../daemon/task-words.ts";
+import { clockTime } from "./credential-wait.ts";
 import type { LastSessionOutcome } from "./result.ts";
 
 /**
@@ -50,10 +51,93 @@ export function sessionOfThisDevice(
  * w8f-own-devices (W8e-left-26): what Stop now and Stop after this task answer for a session
  * another of the person's devices runs (exact text tested; the fake daemon answers alike).
  */
-export function runsElsewhereSentence(s: Pick<SessionRow, "runner">): string {
+export function runsElsewhereSentence(
+  s: Pick<SessionRow, "runner">,
+  seen?: ElsewhereSeen | null,
+  clock?: { timezone?: string | undefined; nowMs: number },
+): string {
+  if (seen?.gone && clock) return goneComputerSentence(seen, clock);
   return s.runner === "cloud"
     ? "This session runs on your cloud runner, not on this computer, so it keeps running."
     : "This session runs on your other computer, not on this one, so it keeps running.";
+}
+
+/**
+ * w8g-own-devices (W8f-left-8): how long the person's other computer may go unseen before its
+ * session is no longer said to run: the claim's TTL (after it, the computer's claims lapse too).
+ */
+export const OTHER_COMPUTER_GONE_MS = 30 * 60_000;
+
+/** Where a session another of the person's devices runs is, and whether it was seen lately. */
+export interface ElsewhereSeen {
+  where: "cloud" | "computer";
+  /**
+   * The other computer's last sign: its device row's `last_seen` (else when the row was added)
+   * or the session row's last write, whichever is later; null for the cloud runner.
+   */
+  lastSeen: string | null;
+  /** Not seen within `OTHER_COMPUTER_GONE_MS`: crashed, asleep or off. */
+  gone: boolean;
+}
+
+/**
+ * w8g-own-devices (W8f-left-8): for a working session another of the person's devices runs
+ * (`sessionOfThisDevice` false), where it runs and when that computer was last seen; null for
+ * this device's own rows and ended ones. Before, a session whose computer was gone (crashed or
+ * asleep for good) read as working with a growing minute count, and Stop answered that it
+ * "keeps running", which nothing here could know. The cloud runner keeps its own words.
+ */
+export async function elsewhereOf(
+  store: Pick<StateStore, "device">,
+  row: Pick<SessionRow, "runner" | "device_id" | "status" | "updated_at">,
+  here: { deviceId: string | null | undefined; nowMs: number },
+): Promise<ElsewhereSeen | null> {
+  if (!["planned", "running", "paused"].includes(row.status)) return null;
+  if (sessionOfThisDevice(row, here.deviceId)) return null;
+  if (row.runner === "cloud") return { where: "cloud", lastSeen: null, gone: false };
+  const device = row.device_id
+    ? await store.device.get(row.device_id).catch(() => undefined)
+    : undefined;
+  const signs = [device?.last_seen ?? device?.created_at, row.updated_at]
+    .filter((t): t is string => typeof t === "string" && Number.isFinite(Date.parse(t)))
+    .sort();
+  const lastSeen = signs.at(-1) ?? null;
+  const gone = !lastSeen || here.nowMs - Date.parse(lastSeen) > OTHER_COMPUTER_GONE_MS;
+  return { where: "computer", lastSeen, gone };
+}
+
+/** "at 09:05" today, "on Wed 4 Nov, 09:05" on another day, in the person's zone. */
+export function lastSeenWords(
+  iso: string,
+  clock: { timezone?: string | undefined; nowMs: number },
+): string {
+  const t = clockTime(iso, clock.timezone, clock.nowMs);
+  return /^\d{2}:\d{2}$/.test(t) ? `at ${t}` : `on ${t}`;
+}
+
+/**
+ * Stop now and Stop after this task on a session whose computer was not seen within the claim's
+ * TTL (exact text tested; the fake daemon answers alike): when it was last seen, and what ends
+ * its session (Forerunner starting there again ends it as interrupted), never "keeps running".
+ */
+export function goneComputerSentence(
+  seen: Pick<ElsewhereSeen, "lastSeen">,
+  clock: { timezone?: string | undefined; nowMs: number },
+): string {
+  const when = seen.lastSeen
+    ? `was last seen ${lastSeenWords(seen.lastSeen, clock)}`
+    : "has not been seen";
+  return `Your other computer ${when}: its session ends when Forerunner starts there again, or goes on if it wakes.`;
+}
+
+/** The run bar's and the Sessions row's words for it: "on your other computer, last seen at 09:05". */
+export function goneComputerWhat(
+  seen: Pick<ElsewhereSeen, "lastSeen">,
+  clock: { timezone?: string | undefined; nowMs: number },
+): string {
+  return seen.lastSeen
+    ? `on your other computer, last seen ${lastSeenWords(seen.lastSeen, clock)}`
+    : "on your other computer, not seen lately";
 }
 
 /** What a task a dead session held reads after the recovery (the task's reason). */

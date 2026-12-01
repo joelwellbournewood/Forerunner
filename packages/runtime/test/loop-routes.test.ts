@@ -935,7 +935,9 @@ describe("a solo daemon's own desktop device", () => {
     // BLOCKERS.md).
     expect(rt.remote.enabled).toBe(false);
     expect(rt.remote.watcher).toBeNull();
-    expect(rt.remote.presence).toBeNull();
+    // w8g-own-devices (W8f-left-8): the desktop row's heartbeat runs on every store with the
+    // services (the person's other computer reads it to tell a gone computer's session).
+    expect(rt.remote.presence?.stats.running).toBe(true);
     const desktop = rt.remote.device;
     expect(desktop).toMatchObject({ kind: "desktop", owner_human_id: rt.human.id, revoked: false });
     const me = await json(await req("/me"));

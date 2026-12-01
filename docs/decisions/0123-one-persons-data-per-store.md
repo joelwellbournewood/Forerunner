@@ -156,3 +156,14 @@ the cloud runner's live session row as interrupted. See the area's report.
   exist, at every start; and the person's other computer, once bound through its own later row,
   had config.json's humanId recorded and could rename from its next start. The guard's line and
   its sentence are unchanged.
+
+## Amendment 2026-12-01 (w8g-own-devices): a session on the person's other computer that is gone
+
+- W8f-left-8: a session row another of the person's desktops runs is still never ended here
+  (W8e-left-26), but once that computer was not seen within the claim's TTL (30 minutes; its
+  device row's `last_seen`, or the session row's last write) nothing here says it keeps running:
+  the run bar and the Sessions row say when it was last seen and Stop answers "Your other
+  computer was last seen at 09:05: its session ends when Forerunner starts there again, or goes
+  on if it wakes." (its start ends it as interrupted, the recovery above). The desktop row's
+  heartbeat now runs whenever the services run, on any store, so a live computer is told from a
+  gone one. The cloud runner's words are unchanged.

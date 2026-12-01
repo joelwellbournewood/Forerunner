@@ -25,15 +25,18 @@ export function sessionsHeading(count: number): string {
  * A row's second line: when, how long, its task counts, how it ended and what it cost, and why
  * it started when the person did not press Start; each part only when it says something. A
  * working session says how long it has worked so far. Every word but the clock and the length
- * is the daemon's.
+ * is the daemon's. w8g-own-devices (W8f-left-8): a working session of another computer that
+ * was not seen lately carries its length to that computer's last sign (`durationMs`), which
+ * does not grow with the clock here.
  */
 export function sessionRowLine(row: ProjectSessionRowView, now = Date.now()): string {
   const when = row.startedAt ? formatClock(row.startedAt, now) : "";
-  const long = row.working
-    ? row.startedAt
-      ? elapsedWords(row.startedAt, now)
-      : ""
-    : durationWords(row.durationMs);
+  const long =
+    row.working && row.durationMs === null
+      ? row.startedAt
+        ? elapsedWords(row.startedAt, now)
+        : ""
+      : durationWords(row.durationMs);
   return [when, long, row.countsWords, row.endedWords, row.spentWords, row.startedBy]
     .filter((part): part is string => !!part)
     .join(" · ");

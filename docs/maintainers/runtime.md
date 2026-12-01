@@ -11418,3 +11418,34 @@ back to ready, so a second start paid for the same work again.
   start check counts 0 ready, the task stays in review, two model calls, GET /costs unchanged;
   the sleep case fails without `renewAll`), packages/state/test/suite.ts "a claim is renewed
   while the critic reviews its task".
+
+### A session on your other computer that is gone (W8f-left-8, never cut)
+
+The desktop's Stop now / Stop after this task on another device's session answered
+`runsElsewhereSentence` ("... so it keeps running.") even when that computer had crashed or
+slept for good, and the run bar and the Sessions row showed it working with growing minutes.
+
+- `session/recovery.ts`: `OTHER_COMPUTER_GONE_MS` (30 min, the claim's TTL), `elsewhereOf(store,
+  row, here)` (null for this device's rows; for another desktop's working row its last sign:
+  the device row's `last_seen`, else its `created_at`, or the session row's `updated_at`,
+  whichever is later; `gone` past the TTL; the cloud runner keeps its words), `lastSeenWords`,
+  `goneComputerSentence` ('Your other computer was last seen at 09:05: its session ends when
+  Forerunner starts there again, or goes on if it wakes.'), `goneComputerWhat`.
+  `runsElsewhereSentence(row, seen?, clock?)` answers the gone sentence for a gone computer.
+- server.ts' stop and pause routes read `elsewhereOf` (rule W8g-13: the words only).
+- run-indicator.ts: `RunIndicatorDeps.here()` (compose: the claim device, the person's zone,
+  now); `runViews` marks another device's entry `elsewhere: "running" | "gone"` (RunningView,
+  appended, optional) and says 'Club site · on your other computer, last seen at 09:05' for a gone
+  one; `runningHealth` never picks a gone entry as working (`waiting: true`);
+  `sessionRunText(store, row, critic, here?)` says the same for the Sessions row.
+- session-list.ts (rule W8g-7, that branch only): `ProjectSessionsOptions.here` /
+  `sessionRowView` ctx `here`; a gone working row's `durationMs` runs to the last sign (the UI's
+  `sessionRowLine` shows `durationMs` for a working row that has one).
+- compose.ts: the desktop row's heartbeat (`DesktopPresence`) runs whenever the services run with
+  the row, on any store (before: only with remote commands on, so never on a `sqlite:` store);
+  loop-routes.test.ts' solo-install case now expects it running.
+- Tests: apps/ui/test/real-daemon.test.ts "w8g-own-devices, wave 8: a session on your other
+  computer that is gone is never said to keep running" (two desktops of one person on one
+  store, the other's held session, this computer's clock 31 minutes on: bar, Sessions row, Stop,
+  Stop after this task and /health; seen lately it keeps 'keeps running'), run-indicator.test.tsx
+  (the UI on the fake daemon's `goneElsewhere` / `runsElsewhere`, Stop all's line).

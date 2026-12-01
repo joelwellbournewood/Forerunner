@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import type { RunningView, SessionView } from "../src/api/client.ts";
 import type { EventSourceLike, StreamOptions } from "../src/api/sse.ts";
+import { sessionRowLine } from "../src/pages/project/SessionsTab.tsx";
 import { createHarness, postedCalls, renderApp } from "./helpers.tsx";
 
 /**
@@ -1014,5 +1015,96 @@ describe("l4-starts-carried, run L4", () => {
       expect(postedCalls(harness, "/projects/proj_beacon/continuation/cancel")).toHaveLength(1),
     );
     await waitFor(() => expect(within(header).getByTestId("start-session")).toBeInTheDocument());
+  });
+});
+
+/**
+ * w8g-own-devices, wave 8 (W8f-left-8, never cut): a session the person's other computer runs,
+ * when that computer was not seen within the claim's TTL, read as working with growing minutes,
+ * and Stop said it "keeps running". Now the bar says when it was last seen (no pulse, no
+ * minutes), Stop answers when it was last seen and what ends it, and Stop all says it stops this
+ * computer's sessions while another device's session is listed. The fake daemon answers as the
+ * daemon does (real-daemon.test.ts 'w8g-own-devices, wave 8: a session on your other computer').
+ */
+describe("w8g-own-devices, wave 8: a session on your other computer that is gone (W8f-left-8)", () => {
+  const GONE =
+    "Your other computer was last seen at 09:05: its session ends when Forerunner starts there again, or goes on if it wakes.";
+  const STOP_ALL_HERE =
+    "Stops every session running on this computer now. No session starts here until you allow it again.";
+
+  it("the bar says when it was last seen, with no minutes; Stop now answers when it was last seen", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    running(harness);
+    harness.daemon.state.goneElsewhere = { sess_live: "2026-11-30T09:05:00.000Z" };
+    renderApp("/inbox", harness);
+    const bar = await screen.findByTestId("run-indicator-bar");
+    expect(within(bar).getByTestId("run-text")).toHaveTextContent(
+      "Atlas · on your other computer, last seen at 09:05",
+    );
+    expect(within(bar).queryByTestId("run-elapsed")).toBeNull();
+    // Nothing here says it runs: the window's title stays.
+    expect(document.title).toBe("Forerunner");
+    await user.click(within(bar).getByTestId("run-stop"));
+    await user.click(screen.getByTestId("run-stop-now"));
+    await user.click(screen.getByTestId("run-stop-now-confirm"));
+    expect(await screen.findByTestId("kill-error")).toHaveTextContent(GONE);
+    expect(postedCalls(harness, "/sessions/sess_live/stop")).toHaveLength(1);
+    // The session still reads as listed: nothing here ended it.
+    expect(within(bar).getByTestId("run-text")).toHaveTextContent(
+      "Atlas · on your other computer, last seen at 09:05",
+    );
+  });
+
+  it("Stop after this task answers the same", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    running(harness);
+    harness.daemon.state.goneElsewhere = { sess_live: "2026-11-30T09:05:00.000Z" };
+    renderApp("/settings", harness);
+    const bar = await screen.findByTestId("run-indicator-bar");
+    await user.click(within(bar).getByTestId("run-stop"));
+    await user.click(screen.getByTestId("run-stop-after"));
+    expect(await screen.findByTestId("kill-error")).toHaveTextContent(GONE);
+  });
+
+  it("Stop all says it stops this computer's sessions while another device's session is listed", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    running(harness);
+    harness.daemon.state.runsElsewhere = { sess_live: "pc" };
+    renderApp("/changes", harness);
+    const bar = await screen.findByTestId("run-indicator-bar");
+    // Seen lately: its words and minutes as any working session's.
+    expect(within(bar).getByTestId("run-text")).toHaveTextContent(
+      'Atlas · the coder works on "Add the search box"',
+    );
+    expect(within(bar).getByTestId("run-elapsed")).toHaveTextContent("3 min");
+    await user.click(within(bar).getByTestId("run-stop"));
+    expect(screen.getByTestId("kill-switch")).toHaveTextContent(`Stop all${STOP_ALL_HERE}`);
+    await user.click(screen.getByTestId("kill-switch"));
+    expect(screen.getByTestId("kill-confirm")).toHaveTextContent(STOP_ALL_HERE);
+  });
+
+  it("the Sessions row's length stops at the gone computer's last sign (durationMs), a live one counts on", () => {
+    const now = Date.parse("2026-11-30T10:00:00.000Z");
+    const row = {
+      id: "sess_live",
+      startedAt: "2026-11-30T09:00:00.000Z",
+      endedAt: null,
+      durationMs: 5 * 60_000,
+      working: true,
+      planning: false,
+      gist: "Atlas · on your other computer, last seen at 09:05",
+      tasks: { done: 0, failed: 0, paused: 0, needsYou: 0, cancelled: 0, leftForYou: 0 },
+      countsWords: null,
+      endedWords: null,
+      spent: { usdMicro: 0, chfMicro: 0 },
+      spentWords: null,
+      startedBy: null,
+    } as unknown as Parameters<typeof sessionRowLine>[0];
+    expect(sessionRowLine(row, now)).toBe(sessionRowLine(row, now + 10 * 60_000));
+    const live = { ...row, durationMs: null };
+    expect(sessionRowLine(live, now)).not.toBe(sessionRowLine(live, now + 10 * 60_000));
   });
 });

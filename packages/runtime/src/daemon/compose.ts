@@ -5066,6 +5066,13 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     store,
     criticAgentId: criticAgent.id,
     folds: runFolds,
+    // w8g-own-devices (W8f-left-8): another device's session says where it runs, and when its
+    // computer was last seen once that is longer ago than the claim's TTL.
+    here: async () => ({
+      deviceId: claimHolder.deviceId,
+      timezone: await zoneNow(),
+      nowMs: clock.now(),
+    }),
     // l4-cred-engine L4-creds-9: the person's own session that goes on after a credential wait
     // (by "continuation") waits in line as their start does, and is named as next too.
     pendingPersonStarts: () =>
@@ -6716,7 +6723,11 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       privateKey: async () => (await ensureInstallWrapKey(vault)).privateKey,
     });
   }
-  if (remoteEnabled && remoteDevice) {
+  // w8g-own-devices (W8f-left-8): the heartbeat runs whenever the services run with this
+  // install's row, on any store (before: only with remote commands on, so off on a `sqlite:`
+  // store). It is how the person's other computer on the same store tells this computer's
+  // running session from a session whose computer is gone (`elsewhereOf`).
+  if ((services || remoteEnabled) && remoteDevice) {
     presence = new DesktopPresence({
       store,
       clock,
@@ -6726,6 +6737,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         60_000,
       ),
     });
+  }
+  if (remoteEnabled && remoteDevice) {
     const pcDeviceId = remoteDevice.id;
     remoteWatcher = new RemoteCommandWatcher({
       store,

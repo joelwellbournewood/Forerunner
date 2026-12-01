@@ -3927,6 +3927,13 @@ export const RunningView = z.object({
    * (a session waiting on the subscription's share). Absent when none (and from an older daemon).
    */
   links: z.array(z.object({ label: z.string(), to: z.string() })).optional(),
+  /**
+   * w8g-own-devices (W8f-left-8): a session another of the person's devices runs: 'running'
+   * while that device was seen within the claim's TTL, 'gone' when it was not (the text then
+   * says when it was last seen, and nothing pulses or counts). Stop all stops this computer's
+   * sessions only, and its line says so while such an entry is listed. Absent: this computer's.
+   */
+  elsewhere: z.enum(["running", "gone"]).optional(),
 });
 export type RunningView = z.infer<typeof RunningView>;
 

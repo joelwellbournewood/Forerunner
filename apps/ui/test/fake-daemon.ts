@@ -290,7 +290,11 @@ import {
 } from "../../../packages/commands/src/commands/settings.ts";
 import { NAME_MADE_ELSEWHERE_SENTENCE } from "../../../packages/runtime/src/daemon/identity.ts";
 import { settingsBodyRefusal } from "../../../packages/runtime/src/daemon/settings-route.ts";
-import { runsElsewhereSentence } from "../../../packages/runtime/src/session/recovery.ts";
+import {
+  goneComputerSentence,
+  goneComputerWhat,
+  runsElsewhereSentence,
+} from "../../../packages/runtime/src/session/recovery.ts";
 import type { HumanView } from "../src/api/client.ts";
 import type {
   ChangeCardView,
@@ -636,6 +640,14 @@ export interface FakeDaemonState {
    * after this task leave them running and answer 409 with `runsElsewhereSentence`.
    */
   runsElsewhere?: Record<string, "cloud" | "pc">;
+  /**
+   * w8g-own-devices (W8f-left-8): sessions of the person's other computer that was not seen
+   * within the claim's TTL, by id, with when it was last seen (ISO). As the daemon, the run bar
+   * says 'on your other computer, last seen at 09:05' (`elsewhere: "gone"`), and Stop now and
+   * Stop after this task answer 409 with `goneComputerSentence`. A session in `runsElsewhere`
+   * reads `elsewhere: "running"`.
+   */
+  goneElsewhere?: Record<string, string>;
   /** What `POST /secrets/store` kept, by name (U-054); the routes never send a value back. */
   storedSecrets: Map<string, string>;
   /** `/agents`; `POST /agents/:id/rename` renames one of them (U-025). */
@@ -1984,7 +1996,12 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         ...(runState === "working" && credential?.on ? { on: credential.on } : {}),
         ...(credential?.asking ? { asking: credential.asking.count } : {}),
       };
-      const text = runText({ projectName: project.name, ...words });
+      // w8g-own-devices (W8f-left-8), as the daemon: a gone computer's session says when it was
+      // last seen.
+      const goneAt = state.goneElsewhere?.[s.id];
+      const text = goneAt
+        ? `${project.name} · ${goneComputerWhat({ lastSeen: goneAt }, { timezone: "UTC", nowMs: Date.parse(goneAt) })}`
+        : runText({ projectName: project.name, ...words });
       views.push({
         key: s.id,
         sessionId: s.id,
@@ -1999,6 +2016,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         nextProject: null,
         explain: null,
         ...(credential?.asking ? { links: [{ label: "Answer", to: credential.asking.to }] } : {}),
+        ...(goneAt
+          ? { elsewhere: "gone" as const }
+          : state.runsElsewhere?.[s.id]
+            ? { elsewhere: "running" as const }
+            : {}),
       });
     }
     for (const extra of state.runningExtra)
@@ -2007,6 +2029,18 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   };
   /** d1109-run-visible: the `run.changed` frame, as the daemon sends it when the list changed. */
   const emitRunning = () => emit("run.changed", fakeRunning());
+  /**
+   * w8g-own-devices (W8f-left-8): what Stop answers for a working session of the other computer
+   * that was not seen lately (as the daemon's `goneComputerSentence`), else null.
+   */
+  const goneSentenceOf = (s: { id: string; status: string }): string | null => {
+    const goneAt = state.goneElsewhere?.[s.id];
+    if (!goneAt || !["running", "paused", "planned"].includes(s.status)) return null;
+    return goneComputerSentence(
+      { lastSeen: goneAt },
+      { timezone: "UTC", nowMs: Date.parse(goneAt) },
+    );
+  };
   /** The reset's time in a credential wait's sentence ("... until 09:30 (...)"), or null. */
   const fakeResetAt = (text: string): string | null => /until (\d\d:\d\d)/.exec(text)?.[1] ?? null;
   /**
@@ -4570,6 +4604,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const elsewhere = state.runsElsewhere?.[s.id];
     if (elsewhere && ["running", "paused", "planned"].includes(s.status))
       return errorBody(c, 409, "conflict", runsElsewhereSentence({ runner: elsewhere }));
+    // w8g-own-devices (W8f-left-8), as the daemon: a gone computer's session is never said to
+    // keep running.
+    const gone = goneSentenceOf(s);
+    if (gone) return errorBody(c, 409, "conflict", gone);
     if (["running", "paused", "planned"].includes(s.status)) {
       // As the real daemon: Stop now ends it, says who stopped it, and is no error; an ended
       // session has no current task.
@@ -4591,6 +4629,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const elsewhere = state.runsElsewhere?.[s.id];
     if (elsewhere && ["running", "paused", "planned"].includes(s.status))
       return errorBody(c, 409, "conflict", runsElsewhereSentence({ runner: elsewhere }));
+    // w8g-own-devices (W8f-left-8), as Stop now.
+    const gone = goneSentenceOf(s);
+    if (gone) return errorBody(c, 409, "conflict", gone);
     // As the real daemon: the row is paused and reads "Stopping after this task"; the scripted
     // run ends it after its task with "Stopped after the task, as asked".
     if (s.status === "running") {

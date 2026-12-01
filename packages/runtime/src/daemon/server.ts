@@ -63,6 +63,7 @@ import {
   ProjectPlanBody,
 } from "../session/project-plan.ts";
 import {
+  elsewhereOf,
   endDeadSession,
   isIntakeSession,
   namesOf,
@@ -2080,6 +2081,12 @@ export function createDaemonApp(
         before,
         chfPerUsd: chf(),
         blockedNow: (handoff) => stillBlocked(rt.store, handoff),
+        // w8g-own-devices (W8f-left-8): another device's session whose computer is gone.
+        here: {
+          deviceId: rt.sessionDeviceId(),
+          timezone: (await rt.store.human.get(rt.human.id).catch(() => undefined))?.timezone,
+          nowMs: rt.clock.now(),
+        },
       }),
     );
   });
@@ -2594,6 +2601,15 @@ export function createDaemonApp(
   // reason "Stopped by you"; what it wrote stays in the folder (ADR 0102). A session nothing in
   // this process runs (a ghost a dead daemon left, design §4.10) is ended here: before, Stop on
   // it changed nothing and it held the agent's one session for good.
+  // w8g-own-devices (W8f-left-8): what Stop now and Stop after this task answer for another
+  // device's session: where it runs while that computer was seen within the claim's TTL, else
+  // when it was last seen and what ends its session (never "keeps running").
+  const elsewhereStopWords = async (s: SessionRow) => {
+    const nowMs = rt.clock.now();
+    const seen = await elsewhereOf(rt.store, s, { deviceId: rt.sessionDeviceId(), nowMs });
+    const timezone = (await rt.store.human.get(rt.human.id).catch(() => undefined))?.timezone;
+    return runsElsewhereSentence(s, seen, { timezone, nowMs });
+  };
   app.post("/sessions/:id/stop", async (c) => {
     const s = await rt.store.session.mustGet(c.req.param("id"));
     // d1109-run-visible: Stop now on the critic's monthly check stops its run (it ends its row).
@@ -2608,7 +2624,7 @@ export function createDaemonApp(
       ["running", "paused", "planned"].includes(s.status) &&
       !sessionOfThisDevice(s, rt.sessionDeviceId())
     )
-      throw new ForerunnerError("validation", runsElsewhereSentence(s), {
+      throw new ForerunnerError("validation", await elsewhereStopWords(s), {
         details: { reason: "runs_elsewhere" },
       });
     if (live)
@@ -2645,7 +2661,7 @@ export function createDaemonApp(
       ["running", "paused", "planned"].includes(s.status) &&
       !sessionOfThisDevice(s, rt.sessionDeviceId())
     )
-      throw new ForerunnerError("validation", runsElsewhereSentence(s), {
+      throw new ForerunnerError("validation", await elsewhereStopWords(s), {
         details: { reason: "runs_elsewhere" },
       });
     if (live && s.status === "running") {
