@@ -18,16 +18,16 @@ trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/frbench" "$STAGE/workflow-scripts"
 ( cd /tmp/frbench && find . -type f \
     ! -path './workflow-scripts/*' ! -name '*.log' ! -name '*.png' ! -name '*.jpg' \
-    ! -path '*/screenshots/*' ! -path './bench*' ! -path '*/node_modules/*' ! -name 'heavy.lock' \
+    ! -path '*/screenshots/*' ! -path './bench/*' ! -path './bench-*/*' ! -path '*/node_modules/*' ! -name 'heavy.lock' \
     -size -20M -print0 | xargs -0 -r cp -p --parents -t "$STAGE/frbench" )
 cp -p "$REPO"/.claude/worktrees/_wf-scripts/*.js "$STAGE/workflow-scripts/" 2>/dev/null || true
 cp -p "$SP"/*.cjs "$SP"/*.html "$SP"/*.sh "$STAGE/workflow-scripts/" 2>/dev/null || true
 export GIT_INDEX_FILE=$(mktemp)
 rm -f "$GIT_INDEX_FILE"
 git read-tree "$PARENT"
-git rm -r -q --cached frbench 2>/dev/null || true
-git --work-tree="$STAGE" add -f frbench
-git --work-tree="$STAGE" add -f workflow-scripts
+
+git --work-tree="$STAGE" add -f --ignore-removal frbench
+git --work-tree="$STAGE" add -f --ignore-removal workflow-scripts
 TREE=$(git write-tree)
 rm -f "$GIT_INDEX_FILE"; unset GIT_INDEX_FILE
 if [ "$TREE" = "$(git rev-parse "$PARENT^{tree}")" ]; then echo "backup: no change ($PARENT)"; exit 0; fi
