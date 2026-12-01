@@ -466,3 +466,6 @@ Run: `pnpm vitest run --project unit packages/runtime/test/data-*.test.ts`.
 - K.2 Data tab backend (routes and view shape).
 - U.4, U.16 `data_asset` rows and the project's `data_assets` list.
 - S.2 content is data (untrusted tool output), S.6 deleting data needs a human.
+
+## The Sessions list rule (w8f-own-devices-tail, 2026-11-30)
+SessionRepo.listedWhere also lists a session stopped for the plan's approval (handoff.stop_reason plan_awaiting_approval) and one another session of the project continues (plan.startedBy.continues names it), on SQLite and Postgres, with no migration (W8e-left-40). Test: test/suite.ts.

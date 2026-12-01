@@ -2329,3 +2329,5 @@ task it waited for is such work.
 - Opening a project this computer does not have (an old link, or a project of your other
   computer) says "This computer has no such project. Open one from Home." Talk takes no message
   for it.
+- The Sessions list also shows a session that stopped to wait for your approval of the plan, and
+  one a later session went on with, even when it ran nothing.

@@ -35880,3 +35880,95 @@ describe("w8f-own-devices-tail, wave 8: a project this computer does not have is
     }
   }, 60_000);
 });
+
+// w8f-own-devices-tail, wave 8 (W8e-left-40, W8b-left-30): the Sessions list left out a session
+// that stopped to wait for the plan's approval and one another session goes on with, when they
+// had run nothing and spent nothing. Both are listed through GET /projects/:id/sessions, and
+// still after the daemon starts again on the same home.
+describe("w8f-own-devices-tail, wave 8: the Sessions list shows every stopped session the person meets (W8e-left-40)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("a session stopped for the plan's approval and one a later session continues are listed, before and after a restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8f-listed-"));
+    homes.push(home);
+    const open = async () => {
+      const clock = new SimulatedClock("2026-11-30T08:00:00Z");
+      const rt = await composeRuntime({
+        env: { FORERUNNER_HOME: home },
+        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+        config: null,
+        clock,
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+        vault: new MemoryVault(),
+        provider: new ScriptedProvider([{ text: "ok" }], clock),
+        registryDir: REGISTRY,
+        identity: { humanName: "Ada", agentName: "Alice" },
+        appVersion: "0.0.0-ui-contract",
+        sandboxDetection: NO_ENGINE,
+        startServices: false,
+      });
+      const { app, token } = createDaemonApp(rt);
+      const client = createClient(
+        {
+          baseUrl: "http://daemon.test",
+          token,
+          source: "env",
+          installId: null,
+          platform: null,
+          shellVersion: null,
+        },
+        (input, init) => Promise.resolve(app.request(input, init)),
+      );
+      return { rt, client, clock };
+    };
+    const a = await open();
+    let projectId = "";
+    const expected: string[] = [];
+    try {
+      const project = await a.client.createProject({ name: "Quote page", goal: "Quotes" });
+      projectId = project.id;
+      const ended = async (fields: Record<string, unknown>, handoff: Record<string, unknown>) => {
+        await a.clock.advance(1_000);
+        const row = await a.rt.store.session.insert({
+          agent_id: a.rt.agent.id,
+          project_id: project.id,
+          reason: "who asked for the session",
+          author_agent: a.rt.agent.id,
+          ...fields,
+        } as never);
+        const on = await a.rt.store.session.setStatus(row.id, row.version, "running");
+        await a.rt.store.session.setStatus(on.id, on.version, "stopped", {
+          handoff: handoff as never,
+        });
+        return row.id;
+      };
+      const awaits = await ended(
+        { trigger: "schedule", plan: {} },
+        { stop_reason: "plan_awaiting_approval" },
+      );
+      const continued = await ended(
+        { trigger: "message", plan: {} },
+        { stop_reason: "budget_exhausted" },
+      );
+      const goesOn = await ended(
+        { trigger: "manual", plan: { startedBy: { by: "continuation", continues: continued } } },
+        { stop_reason: "done" },
+      );
+      expected.push(goesOn, continued, awaits);
+      const view = await a.client.projectSessions(project.id);
+      expect(view.rows.map((r) => r.id)).toEqual(expected);
+      expect(view.count).toBe(3);
+    } finally {
+      await a.rt.close();
+    }
+    const b = await open();
+    try {
+      const view = await b.client.projectSessions(projectId);
+      expect(view.rows.map((r) => r.id)).toEqual(expected);
+      expect(view.count).toBe(3);
+    } finally {
+      await b.rt.close();
+    }
+  }, 60_000);
+});

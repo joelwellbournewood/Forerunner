@@ -11283,3 +11283,9 @@ and composes again.
   `store.project.mustGet`, views.ts' performance read, session-list.ts' Sessions list, which
   said "No such project.") with it, never "project 01a2… not found". Test: real-daemon.test.ts
   "w8f-own-devices-tail, wave 8: a project this computer does not have is said in words".
+- `state` `SessionRepo.listedWhere` (W8e-left-40, W8b-left-30; packages/state): the Sessions list
+  also lists a session that stopped to wait for the plan's approval (`handoff.stop_reason`
+  `plan_awaiting_approval`) and one another session of the project goes on with (a row whose
+  `plan.startedBy.continues` names it), with no run and no money; no migration. Tests:
+  packages/state/test/suite.ts "w8f-own-devices-tail, wave 8" (SQLite and Postgres) and
+  real-daemon.test.ts (GET /projects/:id/sessions, composed twice on one home).

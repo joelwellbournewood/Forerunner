@@ -3032,5 +3032,59 @@ export function defineStateSuite(target: SuiteTarget): void {
         expect(await store.task.count({ title: "root-in-tx" })).toBe(0);
       });
     });
+
+    // w8f-own-devices-tail, wave 8 (W8e-left-40, W8b-left-30): the Sessions list's rule left out
+    // two stopped sessions the person meets elsewhere: one that stopped to wait for the plan's
+    // approval (the Inbox's plan card points to it) and one another session goes on with (the
+    // continuation's first line names it, "Goes on with your session of 14:05."). Neither ran a
+    // task or spent money; both are listed now, here and in the count.
+    describe("w8f-own-devices-tail, wave 8: the Sessions list shows every stopped session the person meets (W8e-left-40)", () => {
+      it("lists a session stopped for the plan's approval and one another session continues, with no run and no money", async () => {
+        const ids = (rows: { id: string }[]) => rows.map((r) => r.id);
+        const project = await store.project.insert({ name: "Approvals" });
+        const ended = async (fields: Record<string, unknown>, handoff: Record<string, unknown>) => {
+          await clock.advance(1_000);
+          const row = await store.session.insert({
+            agent_id: s.alice.id,
+            project_id: project.id,
+            reason: "who asked for the session",
+            author_agent: s.alice.id,
+            ...fields,
+          });
+          const on = await store.session.setStatus(row.id, row.version, "running");
+          await store.session.setStatus(on.id, on.version, "stopped", {
+            handoff: handoff as never,
+          });
+          return row;
+        };
+        // An automatic start that stopped to wait for the plan's approval (no startedBy).
+        const awaits = await ended(
+          { trigger: "schedule", plan: {} },
+          { stop_reason: "plan_awaiting_approval" },
+        );
+        // An automatic start that stopped at a limit with nothing run, which a later session
+        // goes on with: listed because the later one continues it.
+        const continued = await ended(
+          { trigger: "message", plan: {} },
+          { stop_reason: "budget_exhausted" },
+        );
+        // An automatic start that found nothing and that nothing continues: still not listed.
+        await ended({ trigger: "schedule", plan: {} }, { stop_reason: "nothing_runnable" });
+        const goesOn = await ended(
+          {
+            trigger: "manual",
+            plan: { startedBy: { by: "continuation", continues: continued.id } },
+          },
+          { stop_reason: "done" },
+        );
+        const rows = await store.session.pageForProject(project.id, { limit: 50 });
+        expect(new Set(ids(rows))).toEqual(new Set([goesOn.id, continued.id, awaits.id]));
+        expect(ids(rows)).toEqual([goesOn.id, continued.id, awaits.id]);
+        expect(await store.session.listedCountForProject(project.id)).toBe(3);
+        expect(
+          ids(await store.session.pageForProject(project.id, { limit: 50, ended: true })),
+        ).toEqual([goesOn.id, continued.id, awaits.id]);
+      });
+    });
   });
 }

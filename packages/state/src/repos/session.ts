@@ -173,13 +173,21 @@ export class SessionRepo extends Repository<SessionRow> {
     const stopReason = sqlite
       ? `json_extract(s."handoff", '$.stop_reason')`
       : `(s."handoff" ->> 'stop_reason')`;
+    // w8f-own-devices-tail (W8e-left-40, W8b-left-30): also a session that stopped to wait for
+    // the plan's approval (the Inbox's plan card points to it) and one another session goes on
+    // with (that session's first line names it): before, the list left both out when they had
+    // run nothing and spent nothing.
+    const continuesIt = sqlite
+      ? `json_extract(c2."plan", '$.startedBy.continues') = s."id"`
+      : `(c2."plan" -> 'startedBy' ->> 'continues') = s."id"`;
     return `s."project_id" = ? AND s."summary" <> 'conversation' AND (
       s."status" IN ('planned', 'running', 'paused')
       OR EXISTS (SELECT 1 FROM "run" r WHERE r."session_id" = s."id")
       OR EXISTS (SELECT 1 FROM "cost_ledger" c WHERE c."session_id" = s."id")
       OR ${intake}
       OR ${startedBy} IN ('person', 'continuation')
-      OR ${stopReason} = 'credential_wait')`;
+      OR ${stopReason} IN ('credential_wait', 'plan_awaiting_approval')
+      OR EXISTS (SELECT 1 FROM ${this.qt} c2 WHERE c2."project_id" = s."project_id" AND ${continuesIt}))`;
   }
 
   /**
