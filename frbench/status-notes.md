@@ -311,3 +311,9 @@
 - fix:w8f-own-devices-tail done at 95641e7 (5 signed commits; -35, -36, -37, -38, -40 store half; pnpm check, UI, integration incl. Postgres, e2e, Playwright, injection green). not_done (below cut line, none never cut): -40 fake half, -89, -41, -39, bench walks. Saved runW8-W8f-fix-w8f-own-devices-tail.json. dc5-10 removed.
 - review:w8f-own-devices-tail running in dc5-11.
 - Usage: no new rate_limit_event in the latest page; 50% at 22:36 stands. Disk 9.4 GB. Dashboard v95.
+
+## 2026-12-01 01:30 UTC, W8f check-in 15
+- review:w8f-own-devices-tail: fix-needed, 1 blocking (Talk on an unknown project still offers voice; 'takes no message' false). Saved runW8-W8f-review-w8f-own-devices-tail.json. dc5-11 removed.
+- fixup:w8f-own-devices-tail running in dc5-12: 3 signed commits (7a806d1 no voice, f39a79d ADR 0116 amendment + guide polling line, 7be67bf no empty area); fix/w8f-own-devices-tail already = 7be67bf.
+- Non-blocking: none never cut (NB4 guide polling claim and NB5 loading Talk button addressed by the fixup commits; NB1 raw id in data import 404 and NB3 CHF 0.00 row are words -> W8f leftover routing; NB6 below-cut items -> routing; NB9 -> F live check).
+- Usage: no new rate_limit_event in the latest page; 50% at 22:36. Disk 9.4 GB. Dashboard v96.

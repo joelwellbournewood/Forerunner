@@ -1,0 +1,85 @@
+{
+ "verdict": "fix-needed",
+ "acceptance_walk": "Bench \"review-w8f-own-devices-tail\" (daemon 49473, UI 3073, --provider bench, started from the worktree at 95641e7). Screenshots and texts are in /tmp/frbench/review-w8f-own-devices-tail/steps/. The bench is stopped and its home is deleted.\n\nSetup: a project \"Quote page\" made from a brief, approved, and one session that did 2 tasks (session 01a22f09-fe3e…).\n\nW8e-left-35 / -36 (two windows, one daemon). Windows A and B are separate browser contexts, both on that session page.\n- Step 01: B's heading reads \"Quote page · session at 00:38\" (UTC).\n- Steps 02-04: in A, Settings > Open the setup assistant > Back to Welcome, then type the name Ada and America/New_York, then Continue.\n- Step 05: with no reload, B shows \"Quote page · session at 19:38\".\n- Steps 06-08: B is on Settings showing Ada. A saves \"Ada Lovelace\" under Your name. With no reload, B's field shows \"Ada Lovelace\". The agent stayed \"Ada's agent\", so no rename frame was involved.\n- Steps 09-11: a zone-only save (Europe/Zurich, name unchanged, agents before and after [\"Ada's agent\",\"Critic\"]). B's heading and every log time move from 19:38 to 01:38 with no reload. This is isolated proof that the setup save itself now sends the frame.\n\nW8e-left-38:\n- Step 12: /projects/01a2c3d4-gone/summary shows the banner \"This computer has no such project. Open one from Home.\" with Retry and no id.\n- Steps 13-14: Talk there shows the sentence in place of \"About …\" and no message box. It still shows \"Press Talk to speak\", a Talk button and the Reply switch. Pressing Talk shows \"Voice is not installed. Install it in Settings → Voice, or type below.\" and there is nothing below to type in (see blocking).\n- Steps 16-17: Talk on Quote page still has its box and answers \"what is left?\". After moving in-app to the unknown project, Talk shows the sentence and no box.\n- probe.cjs against the real daemon: 18 main-app project routes (GET project, summary, tasks, files, docs, pull-requests, decisions, start-check, intake, queue, milestones, reviews, peers, join-preview, sessions, conversation, /performance?projectId=) all answer 404 with the sentence. GET /projects/<gone>/data answers 200 [] (the data sub-app).\n\nW8e-left-40:\n- Step 15: a project \"Kite club\" at autonomy level 1 and a Start. The session stopped for plan approval, and the Sessions tab lists \"Nothing finished. 01:47 · under a minute · Ended with a plan for you to approve · CHF 0.00\".\n- A person-started stop was already listed at base (startedBy person), so the bench cannot show the new rule. The new rule (trigger schedule, and continued rows) is proven by the real-daemon compose-twice case.\n\nW8e-left-37 was not walked on the bench (the race cannot be injected there). It is covered by the real-daemon case through client.answerRequest with an injected write.\n\nTests run:\n- Against base source: I reverted packages/runtime/src/{daemon/server.ts, setup/routes.ts, daemon/session-list.ts, daemon/views.ts, session/task-proposal.ts} and packages/state/src/repos/session.ts to e293764. All 4 new real-daemon cases fail:\n  - -35 timed out: \"heard [\\\"inbox.changed\\\"]\", B still on Europe/Zurich.\n  - -37: got 'You answered \"Make these changes\".'\n  - -38: got \"project 01a2c3d4-0000-7000-8000-000000000000 not found\".\n  - -40: 1 row instead of 3.\n- task-proposal-sync: 2 new cases fail at base (applied 0). sqlite suite: 1 new case fails at base.\n- With base ConversationPanel/ProjectPage/fake: unknown-project.test.tsx 3/3 fail, and the me-races \"follows the person's new zone\" case fails.\n- On the branch: all of these pass.\n- Full runs on the branch: UI vitest 116 files / 1773 passed; pnpm test 587 files, 6589 passed, 7 skipped; Playwright (local config) 40 passed; the Postgres state suite against a private PG 16 (since stopped and deleted) 71/71, including the new listedWhere case.\n- Not rerun: pnpm check lint/docs, test:integration, test:e2e, test:injection.",
+ "blocking": [
+  {
+   "issue": "Talk on a project this computer does not have (W8e-left-38) still offers voice. The voice row ('Press Talk to speak', the Talk button, the Reply switch) stays. Pressing Talk tells the person to 'type below' under a panel that has no box. With voice installed, the Talk button or the hotkey starts a voice turn for the unknown project. The fix's own rule and its user-guide line ('Talk takes no message for it.') are therefore false. The closed-project sibling in the same component (C4-left-9) hides both the box and voice.",
+   "where": "apps/ui/src/shell/ConversationPanel.tsx:183-185 (projectKnown/unknownProject gate only <Conversation>), :687 (hotkey gated by closedKnown, which is true once the card read errored), :765-797 (voice row rendered whenever !closedChat); packages/runtime/src/daemon/server.ts:3812 (POST /voice/sessions has no project check)",
+   "evidence": "Bench step /tmp/frbench/review-w8f-own-devices-tail/steps/14-c-talk-on-unknown-project-after-pressing-talk.png. Talk on /projects/01a2c3d4-gone/summary shows 'Voice unavailable', a Talk button, the Reply switch and 'Voice is not installed. Install it in Settings → Voice, or type below.' above 'This computer has no such project. Open one from Home.', with 0 message boxes. Before this fix the box existed, so 'type below' was true; the fix created this contradictory screen, which breaks design §5 rule 9 (no promises the code does not keep). The probe of the real daemon shows POST /voice/sessions with projectId=<gone> fails only because voice is not installed (503); there is no project check. unknown-project.test.tsx asserts no conversation-input and nothing posted to /chat, but nothing about voice-talk or /voice/sessions. The fix's comment says 'Talk takes words only about a project it knows', and docs/user-guide.md says 'Talk takes no message for it.'",
+   "expected": "For a project on screen that is unknown or still being read, Talk shows no voice row, as for a closed project. The hotkey/palette request waits for projectKnown, not closedKnown, and is spent without starting a turn when the read fails. No sentence says 'type below' when no box is shown. Add a UI case: Talk on an unknown project has no voice-talk button, and a hotkey request posts nothing to /voice/sessions (fake with voice available). Optionally the daemon refuses POST /voice/sessions for an unknown projectId with NO_SUCH_PROJECT, with a real-daemon case and the fake in the same commit."
+  }
+ ],
+ "claims_checked": [
+  {
+   "claim": "W8e-left-35: the real-daemon two-window case fails before the fix (B hears only inbox.changed) and passes after",
+   "holds": true,
+   "note": "Reverted setup/routes.ts and server.ts to e293764: timed out with heard [\"inbox.changed\"] and B on Europe/Zurich. Passes on 95641e7. The bench zone-only save (no rename) reached window B without a reload."
+  },
+  {
+   "claim": "me-races 'follows the person's new zone' without renameAgent fails on a fake without the frame",
+   "holds": true,
+   "note": "Failed with the base fake-daemon.ts (and base ConversationPanel/ProjectPage). Passes on the branch. This is a stricter test, not a weaker one."
+  },
+  {
+   "claim": "W8e-left-36: new me-races case asserts exact 'Session at 19:00' then 'Atlas · session at 21:00'",
+   "holds": true,
+   "note": "Passes. It is coverage only. I did not repeat the setPersonZone mutation."
+  },
+  {
+   "claim": "W8e-left-37: task-proposal-sync fresh and crash-leftover cases return applied 0 before, 1 after; the guard cases pass before and after",
+   "holds": true,
+   "note": "Confirmed by reverting task-proposal.ts: 2 fail at base, the other-sync guard cases pass. The real-daemon case fails at base with 'You answered \"Make these changes\".' and passes now with one split row in Changes."
+  },
+  {
+   "claim": "W8e-left-38: every route's 404 for an unknown project says NO_SUCH_PROJECT",
+   "holds": false,
+   "note": "True for the main app's routes (18 probed on the bench). Not true for the data sub-app, which has its own onError. data/assets.ts:164 and :219 and data/import.ts:800 throw 'project <id> not found' without details.table, and GET /projects/:id/data answers 200 []. Yet the fake now answers NO_SUCH_PROJECT 404 on GET/POST /projects/:id/data and /data/import."
+  },
+  {
+   "claim": "W8e-left-38: the banner says the sentence with no id; Talk shows no box for an unknown or unread project",
+   "holds": true,
+   "note": "Bench steps 12, 13, 17. The real-daemon case fails at base ('project 01a2c3d4-… not found') and unknown-project.test.tsx fails 3/3 at base. The voice row remains (blocking)."
+  },
+  {
+   "claim": "User guide: 'Talk takes no message for it.'",
+   "holds": false,
+   "note": "The voice Talk button and the hotkey still start a turn for the unknown project (bench step 14; POST /voice/sessions has no project check)."
+  },
+  {
+   "claim": "W8e-left-40: listedWhere lists plan_awaiting_approval stops and continued sessions on SQLite and Postgres, no migration, compose-twice case",
+   "holds": true,
+   "note": "The sqlite suite case fails at base. The PG suite passed 71/71 on my private Postgres 16. The real-daemon compose-twice case fails at base (1 row) and passes now. No migration file was added."
+  },
+  {
+   "claim": "Fake daemon changed in the same commit as each changed route (rule 3)",
+   "holds": true,
+   "note": "c7a9504 (setup profile frame) and 43f82a7 (404 sentence) both touch apps/ui/test/fake-daemon.ts. Exception: the data-route sentence drift noted above."
+  },
+  {
+   "claim": "No test weakened",
+   "holds": true,
+   "note": "The only removed assertions are the old 'No such project.' (replaced by NO_SUCH_PROJECT, a design reason) and the renameAgent call in me-races (which makes the case stricter)."
+  },
+  {
+   "claim": "Validation: UI suite 1773 passed, unit 6589 passed, Playwright 40 passed",
+   "holds": true,
+   "note": "Reproduced all three on 95641e7. I did not rerun test:integration, test:e2e, test:injection or pnpm check."
+  },
+  {
+   "claim": "not_done items -39, -40 fake half, -89, -41 are below the cut line with reasons",
+   "holds": true,
+   "note": "All four are listed with reasons. The spec's fall order (-41 first, then -89, -40, -39 last) was not followed: -40's store half was done before -39."
+  }
+ ],
+ "non_blocking": [
+  "Fake drift and sibling (rule 8) of W8e-left-38. apps/ui/test/fake-daemon.ts now answers 404 NO_SUCH_PROJECT on GET/POST /projects/:id/data and POST /data/import. The real daemon answers GET /projects/<gone>/data with 200 [] (bench probe), and POST data/import with 404 'project <id> not found' with the id (packages/runtime/src/data/assets.ts:164 and :219, data/import.ts:800, routed through data/routes.ts:139's own onError). The api-types.ts NO_SUCH_PROJECT comment ('every route's 404') overstates this. It is low visibility, because the project page shows the banner first.",
+  "ADR 0116 point 5 (amended 2026-11-23) still lists who appears on the Sessions list without the two new kinds (stopped for the plan's approval, and continued by another session). Only data.md, runtime.md and migrations.md record the change. It needs a dated amendment appended to docs/decisions/0116-a-project-lists-its-sessions.md.",
+  "Every row W8e-left-40 adds has, by definition, spent nothing, so each one ends with 'CHF 0.00' (bench step 15: '… · Ended with a plan for you to approve · CHF 0.00'). The row format is pre-existing, but FX-CT B2 removed CHF 0.00 from the log line and the task row; consider leaving the figure out when it is zero.",
+  "docs/user-guide.md says a saved name or zone 'shows in every Forerunner window you have open, without a reload'. In polling mode (no SSE, or the fallback after a failed stream) no agent.changed arrives. apps.md says so; the user guide does not. Either the poller re-reads /me, or the guide line is qualified.",
+  "Talk's loading state ('Loading the project…') still enables the voice Talk button. Only the hotkey waits for the card.",
+  "Below the cut line, the -40 item is half done: the fake's limit wake (budget.set's woken line and the start check's wake) is missing. The -89 acceptance case (realtime.test.ts failing at be996f5) is absent. -41 and -39 are not started. The priority order in the spec (-39 last to fall) was not followed. The session lead should route all four onward.",
+  "The W8e-left-37 real-daemon case slips the other write by monkey-patching store.humanRequest.update. That is acceptable for a race, but there is no bench or composed case where a real second writer (for example a session writing the Inbox row) races the answer.",
+  "The -35 negative check (a refused save sends no frame) waits only 50 ms of real time. It is fine as a negative assertion, but it cannot catch a late frame.",
+  "Live/real check for the session lead: on the real app, open two windows (the desktop window and the browser UI) on a session page. In one window, Settings > Open the setup assistant > Welcome; change only the time zone and press Continue. The other window's session heading and log times move without a reload. Then change Your name in Settings, and the other window's Settings field follows. No model and no GitHub are needed."
+ ]
+}
