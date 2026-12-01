@@ -7,7 +7,14 @@ import type { QueryLike } from "../src/agent/sdk.ts";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { createDaemonApp } from "../src/daemon/server.ts";
 import { fileBudgetStopCard } from "../src/session/budget-card.ts";
-import { startPendingOf } from "../src/session/prepared-work.ts";
+import { GITHUB_WAIT_REASON } from "../src/session/github-wait.ts";
+import {
+  keepStartPending,
+  preparedLine,
+  prepareWork,
+  startPendingOf,
+} from "../src/session/prepared-work.ts";
+import type { StartRequest } from "../src/session/triggers.ts";
 import { SECRET_NAMES } from "../src/setup/wizard.ts";
 import {
   AcceptingCriticProvider,
@@ -380,5 +387,84 @@ describe("w8-start-money, wave 8: turning 'Start a session by itself' on with ta
     );
     await nothingMore(w.rt);
     expect(await sessionsOf(w.rt, project.id)).toHaveLength(1);
+  }, 60_000);
+});
+
+/**
+ * w8g-start-money, wave 8 (W8g-ghw2-handsoff; w8g-github-work's review): a ready task that could
+ * not begin because GitHub did not answer (`GITHUB_WAIT_REASON`) runs at the person's next Start
+ * once GitHub answers (its row says so). "Start a session by itself" never counts it as work a
+ * session starts for: before, a kept hands-off start (the sweep) and prepared work with no task
+ * named (a credential back) started a session that only waited for GitHub again. Consistent with
+ * W8g-ghw-B3: a pull request that waits for GitHub is the person's Start's, not the setting's.
+ */
+describe("w8g-start-money, wave 8: a task that waits for GitHub starts no session by itself (W8g-ghw2-handsoff)", () => {
+  async function waitingForGitHub(w: World) {
+    const { project, task } = await draftTask(w.rt);
+    await turnOn(w, project.id);
+    // The state a session leaves when the task could not begin: ready, with the wait's reason.
+    await w.rt.store.task.patch(task.id, { status: "ready", reason: GITHUB_WAIT_REASON });
+    return { project, task };
+  }
+
+  it("the sweep: a kept hands-off start whose only ready task waits for GitHub starts no session and is dropped, after a restart too", async () => {
+    const clock = new SimulatedClock(START);
+    const w1 = await compose({ clock });
+    const { project, task } = await waitingForGitHub(w1);
+    await keepStartPending(w1.rt.store, project.id, { since: clock.nowIso(), why: "deferred" });
+    await settleSessions(w1.rt);
+    await w1.rt.close();
+    open.splice(open.indexOf(w1.rt), 1);
+    const w2 = await compose({ home: w1.home, clock });
+    await w2.rt.scheduler.tick();
+    await w2.rt.scheduler.tick();
+    await nothingMore(w2.rt);
+    expect(await sessionsOf(w2.rt, project.id)).toEqual([]);
+    expect(startPendingOf(await w2.rt.store.project.mustGet(project.id))).toBeNull();
+    expect(await w2.rt.store.task.mustGet(task.id)).toMatchObject({
+      status: "ready",
+      reason: GITHUB_WAIT_REASON,
+    });
+  }, 60_000);
+
+  it("prepared work with no task named (a credential back): the setting starts nothing for a task that waits for GitHub and says it runs at the next Start; a task made ready beside it starts one", async () => {
+    const clock = new SimulatedClock(START);
+    const w = await compose({ clock });
+    const { project } = await waitingForGitHub(w);
+    const starts: StartRequest[] = [];
+    const deps = {
+      store: w.rt.store,
+      start: async (req: StartRequest) => {
+        starts.push(req);
+        return { id: "s", result: "started" as const };
+      },
+      now: () => clock.nowIso(),
+    };
+    const req = {
+      agentId: w.rt.agent.id,
+      projectId: project.id,
+      reason: "a Claude credential it waited for can serve again",
+      by: "system" as const,
+    };
+    expect(await prepareWork(deps, req)).toEqual({
+      outcome: "waits_start",
+      line: preparedLine("waits_start"),
+    });
+    expect(starts).toEqual([]);
+    // Work the person made ready beside it is the setting's: one start.
+    const other = await w.rt.store.task.insert({
+      project_id: project.id,
+      title: "Write the outro",
+      outcome: "the outro is written",
+      acceptance_criteria: ["it is written"],
+      risk_tier: 0,
+      status: "ready",
+      priority: 4,
+      est_cost_usd_micro: 100_000,
+      reason: "seed",
+    });
+    expect((await prepareWork(deps, req))?.outcome).toBe("started");
+    expect(starts.map((s) => s.by)).toEqual(["hands_off"]);
+    expect((await w.rt.store.task.mustGet(other.id)).status).toBe("ready");
   }, 60_000);
 });

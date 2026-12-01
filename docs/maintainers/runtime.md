@@ -11753,3 +11753,18 @@ code never reprices between the card and Approve and start (both read the learne
 then), so the 'changed' branch is gone. A mutation that prices the start line 10% higher fails
 the case ('It promised 2 tasks, about CHF 0.29.' against '... CHF 0.26.'); the old case passed it.
 
+### A task that waits for GitHub starts no session by itself (W8g-ghw2-handsoff)
+
+With "Start a session by itself" on, a ready task with `GITHUB_WAIT_REASON` counted as work: a
+kept hands-off start (`sweepStartPending` in compose) and prepared work that names no task (a
+Claude credential back, `credentialWaits.wake`) started a session that only waited for GitHub
+again (no model call, but a session row and its lines). Now `startsByItselfFor(task)`
+(session/prepared-work.ts) leaves such a task out of what the setting starts for: `prepareWork`
+answers `waits_start` ("It runs at your next Start.") when nothing else it prepared is ready, and
+the sweep drops a kept start whose only ready work waits for GitHub. Joining a session that runs
+is unchanged (no cost), and the person's own Start still runs it (its row: "It runs at your next
+Start once GitHub answers."), as a waiting pull request is the person's Start's too
+(W8g-ghw-B3). Tests: start-by-itself.test.ts "w8g-start-money, wave 8: a task that waits for
+GitHub starts no session by itself" (the sweep across a restart; prepared work with no task
+named, then a task made ready beside it starts one).
+

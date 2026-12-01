@@ -328,6 +328,7 @@ import {
   previewWork,
   startPendingOf,
   startsByItself,
+  startsByItselfFor,
 } from "../session/prepared-work.ts";
 import { pushUnfinishedOf } from "../session/push-unfinished.ts";
 import { lapseClaims, recoverInterruptedSessions } from "../session/recovery.ts";
@@ -4686,7 +4687,11 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       if (quietHours.isQuiet(now) || kill.isFrozen({ agentId: agent.id })) continue;
       if (scheduler.activeStart(agent.id) || scheduler.pendingStarts(agent.id).length) continue;
       if (scheduler.isHeld(agent.id)) continue;
-      const work = await store.task.readyTasks(p.id, { limit: 1 }).catch(() => []);
+      // w8g-start-money (W8g-ghw2-handsoff): a task that waits for GitHub is the person's next
+      // Start's (`startsByItselfFor`); with only such work the kept start is dropped.
+      const work = (await store.task.readyTasks(p.id, { limit: 100 }).catch(() => [])).filter(
+        startsByItselfFor,
+      );
       if (!work.length) {
         await dropStartPending(store, p.id);
         continue;

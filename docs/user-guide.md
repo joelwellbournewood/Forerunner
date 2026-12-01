@@ -2396,4 +2396,7 @@ task it waited for is such work.
   costs nothing.' If GitHub answers, the pull request opens with no model call; if it still does
   not, the session log says 'GitHub still did not answer: the pull request of "Write the offline
   note" opens at your next Start once it does.'
+- With "Start a session by itself" on, a task that waits for GitHub ("Waiting for GitHub") starts
+  no session by itself: it runs at your next Start once GitHub answers. Other work you make ready
+  still starts one.
 
