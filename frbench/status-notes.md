@@ -363,3 +363,7 @@
 - /tmp/frbench/create-w8g-areas.cjs applied (wave8-plan.json, phaseE.json, phaseH, phaseG notes). Note: .bak-w8g copies were overwritten by an idempotency re-run; the pre-change files are in the 05:00 plan-file backup commit.
 - CI 346 on 065fe44 green (Windows + Linux). Desktop app 100: builds green, window check (windows) still running at 05:20.
 - W8g built (build-wave8-args W8g 065fe44 + add-w8f-fixnotes W8g; ARGS keys = order) and launched: task wnr2ivi0p, run wf_fe3a49b9-5a5. Check-in trigger trig_018ikSHDn9KEHgQg9XmMuvgX updated. Dashboard v104.
+
+## 2026-12-01 05:35 UTC, W8g check-in 1
+- Desktop app 100 on 065fe44: green (tauri build windows + ubuntu, desktop window check windows-latest: W8e-left-50's new step passes on CI). With CI 346 green, W8f is fully green.
+- W8g: fix:w8g-github-work running in wf_fe3a49b9-5a5-1 (no commits yet). Usage: no newer event than 57% at 04:43. Disk 9.7 GB. Dashboard v105.
