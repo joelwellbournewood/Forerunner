@@ -11961,3 +11961,16 @@ task's branch meanwhile"). For the runner nothing changes: `openWaitingPullReque
 answers `opened` (also when the work went on a branch of its own because what was pushed meanwhile
 conflicts with it; the task then names that branch and its pull request), and a conflict inside a
 run is the usual `needs_human` with its card.
+
+### A redo kept while GitHub was away opens on a fresh branch (w8h-github-work-rest, 2026-12-01)
+
+W8g-ghw2-redo-branch (never cut until disproved: it was real). A Redo of a task whose pull request
+was merged, run while GitHub did not answer, goes on from the task's old branch (`lastKnownPr`:
+the merged pull request's), and its work is kept under that name. The run's own push gives a redo
+after a merge a fresh name (`freshBranch`), but `pushKept` had no such rule: once GitHub answered,
+the redo's pull request opened on the merged one's branch. `pushKept` now applies `freshBranch`
+when no pull request is open on the kept branch: a merged or closed one there gives the work a
+fresh name (`-r2`, ...), pushed without force, and the task names it. Test:
+apps/ui/test/two-installs-feed-tail.test.ts "w8h-github-work-rest, wave 8: a redo kept while
+GitHub was away opens its pull request on a fresh branch (W8g-ghw2-redo-branch)" (failed on the
+base: the redo's pull request's head was the merged one's branch).

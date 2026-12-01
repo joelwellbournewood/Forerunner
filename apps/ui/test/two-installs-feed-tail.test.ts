@@ -4180,3 +4180,90 @@ describe("w8h-github-work-rest, wave 8: kept work is pushed without overwriting 
     }
   }, 300_000);
 });
+
+/**
+ * w8h-github-work-rest, wave 8 (W8g-ghw2-redo-branch, never cut until disproved). Bob's pull
+ * request is merged on GitHub; he presses Redo while GitHub does not answer this computer. The
+ * run goes on from the task's old branch (the last known pull request's), and its work is kept
+ * while GitHub stays away. A run's own push gives a redo after a merge a fresh branch
+ * (`freshBranch`); the kept push did not, so once GitHub answered the redo's pull request opened
+ * on the branch of the merged one.
+ */
+describe("w8h-github-work-rest, wave 8: a redo kept while GitHub was away opens its pull request on a fresh branch (W8g-ghw2-redo-branch)", () => {
+  it("memory: Bob's pull request is merged on GitHub; his Redo runs while GitHub does not answer and its work is kept; once GitHub answers, his Start opens the redo's pull request on a branch of its own (never the merged one's), with no specialist call", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { bob } = two;
+    try {
+      const host = two.memory;
+      if (!host) throw new Error("memory host");
+      const made = await teamSite(two);
+      const title = "Write the about page in about.md";
+      const task = await bob.client.createTask(made.id, {
+        title,
+        outcome: `${title} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const statuses = async () =>
+        (await bob.client.tasks(made.id))
+          .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
+          .join(", ");
+      await startAndWait(bob, made.id, statuses);
+      const [first] = (await two.pullRequests()).filter((p) => p.authorLogin === "bob");
+      if (!first) throw new Error("no pull request of bob's");
+      const oldBranch = first.head.ref;
+      await host.asLogin("bob").mergePullRequest(two.repo, first.number);
+      // Redo, as the row's button sends it, then GitHub stops answering this computer.
+      const done = (await bob.client.tasks(made.id)).find((t) => t.id === task.id);
+      await bob.client.taskAction(task.id, {
+        version: done?.version ?? 0,
+        action: "redo",
+        note: "Add one line about the team",
+      });
+      bob.githubOff();
+      await startAndWait(bob, made.id, statuses);
+      const runsOf = async () =>
+        (await bob.rt.store.run.list({ task_id: task.id } as never)).filter(
+          (r) => r.specialist === "coder",
+        ).length;
+      const runs = await runsOf();
+      expect(runs, await statuses()).toBe(2);
+      const kept = (await bob.client.tasks(made.id)).find((t) => t.id === task.id);
+      expect(kept?.display?.label, await statuses()).toBe(PR_WAITS_LABEL);
+      // GitHub answers again; Bob's Start (another task ready) opens the redo's pull request.
+      bob.githubOn();
+      await bob.client.createTask(made.id, {
+        title: "Write the team list in team.md",
+        outcome: "team.md lists the team",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndWait(bob, made.id, statuses);
+      const row = await bob.rt.store.task.mustGet(task.id);
+      const mine = (await two.pullRequests()).filter(
+        (p) => p.authorLogin === "bob" && p.title === title,
+      );
+      expect(
+        mine.map((p) => [
+          p.number === first.number ? "first" : "redo",
+          p.merged ? "merged" : p.state,
+        ]),
+        await statuses(),
+      ).toEqual([
+        ["first", "merged"],
+        ["redo", "open"],
+      ]);
+      const redo = mine.find((p) => p.number !== first.number);
+      expect(
+        { head: redo?.head.ref, url: row.pr_url, branch: row.branch },
+        `the merged pull request's branch is ${oldBranch}`,
+      ).toEqual({ head: row.branch, url: redo?.htmlUrl, branch: expect.not.stringMatching(/^$/) });
+      expect(redo?.head.ref).not.toBe(oldBranch);
+      expect(await runsOf()).toBe(runs);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});

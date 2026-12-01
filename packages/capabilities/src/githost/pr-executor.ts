@@ -1276,9 +1276,22 @@ export class PrTaskExecutor implements TaskExecutor {
       await git.createBranch(branch, kept.sha);
       existingPr = undefined;
     }
+    // w8h-github-work-rest (W8g-ghw2-redo-branch, never cut): the run's own push rule (`freshBranch`)
+    // for kept work too. A redo of a task whose pull request was merged, run while GitHub did not
+    // answer, went on from the merged branch and kept that name; with no pull request open on it,
+    // its pull request opened on the merged one's branch. It goes on a fresh branch now.
+    let freshFromMerged = false;
+    if (!existingPr && branch === kept.branch) {
+      const fresh = await this.freshBranch(git, target, branch);
+      if (fresh !== branch) {
+        branch = fresh;
+        await git.createBranch(branch, kept.sha);
+        freshFromMerged = true;
+      }
+    }
     // As the run's own push decided it; a record kept before W8e-left-4 has no `force`, and one
     // kept while GitHub did not answer knew no pull request: its pull request decides.
-    let force = kept.force ?? !!existingPr;
+    let force = freshFromMerged ? false : (kept.force ?? !!existingPr);
     // w8h-github-work-rest (W8g-ghw-push, never cut): a commit pushed to the task's branch on
     // GitHub while the work was kept here (the branch moved from the head this computer knew,
     // `hostSha`) is brought in by a merge first, so the push below never forces over it. Before,
