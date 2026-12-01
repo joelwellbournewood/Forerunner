@@ -203,6 +203,7 @@ import {
   oversizedSentence,
   reviewMayWaitLine,
 } from "@forerunner/runtime/daemon/oversize-words";
+import { heldDisplay } from "@forerunner/runtime/daemon/held-display";
 import { planTaskViews } from "@forerunner/runtime/daemon/plan-tasks";
 import type { StartsWait } from "@forerunner/runtime/daemon/project-status";
 import {
@@ -3307,10 +3308,24 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         ? "this_project"
         : null,
     });
+  // w8g-github-work (W8f-left-4), as the daemon's projectTaskViews: a ready task another
+  // Forerunner's work holds (state.heldWhy, or state.heldByOthers alone: it works on it) reads
+  // so in Next's words, with no readyClause.
+  const heldOf = (projectId: string, taskId: string) => {
+    const why = state.heldWhy?.[projectId]?.[taskId];
+    if (why) return why;
+    const login = state.heldByOthers?.[projectId]?.[taskId];
+    return login ? { login, why: "working" as const } : null;
+  };
   const taskViewsOf = (projectId: string) =>
     withChecks(
       projectTaskViews(state.tasks, projectId, state.requests, sandboxReady(), state.taskMeta),
-    ).map((t) => ({ ...t, readyClause: readyClauseOf(projectId) }));
+    ).map((t) => {
+      const why = heldOf(projectId, t.id);
+      return why && t.display?.key === "ready"
+        ? { ...t, display: heldDisplay(t.title, why, t.display) }
+        : { ...t, readyClause: readyClauseOf(projectId) };
+    });
   const viewOf = (task: TaskView): TaskView =>
     taskViewsOf(task.projectId).find((v) => v.id === task.id) ?? task;
   /** The task as the screen showed it, or the daemon's 409 naming what it is now. */

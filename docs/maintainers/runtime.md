@@ -11361,3 +11361,22 @@ done, no 'Failed', address or 'unreachable'); apps/ui/test/two-installs-feed-tai
 after a restart: a Redo with its copy kept, a new task and a never-run project waiting; the
 lapsed needs-files and same-work waits); real-daemon.test.ts "w8g-github-work, wave 8: a task
 that waits for GitHub says so on its row and in Next" (with a restart).
+
+### A held task's row and drawer (W8f-left-4, W8f-left-6, 2026-12-01)
+
+`server.ts` `projectTaskViews` (GET /projects/:id/tasks, GET /tasks/:id and every action's
+answer) reads `heldWhyNow` (the status board's last good read, no GitHub call; a world without a
+board holds nothing) and gives a ready task another Forerunner's work holds the display key
+`held` (appended to `TASK_DISPLAY_KEYS`, filter 'Waiting for another Forerunner', Next's rank of
+a ready task) through `daemon/held-display.ts` `heldDisplay`: label 'Waits for bob's pull
+request #7', 'Waits while ada's Forerunner works on it' or 'Waits for another Forerunner's pull
+request'; detail Next's own sentence (`heldSentence`: `sameWorkWaitsLine`, `waitsForMergeLine`,
+`heldWords`); no `readyClause`. Computed when shown, so a needs-files reason the next Start has
+not cleared yet says nothing once the reader no longer sees the pull request waiting. `overviewNext`
+reads the held branches for the `held` key too. The comment over `readyClause` says what is true
+(W8f-left-6: every world that serves the route wires `preparedContext`). Tests:
+two-installs-feed-tail.test.ts "w8g-github-work, wave 8: a task the other's pull request holds
+says so on its Tasks row and drawer (W8f-left-4)" (with a restart, and Ready again after the
+merge), real-daemon.test.ts "w8g-github-work, wave 8: a task another Forerunner's pull request
+holds reads so on GET /projects/:id/tasks" (with a restart), held-row.test.tsx (the UI at 1280
+and 375 px). ADR 0122's amendment of 2026-12-01 records decision (j): no Inbox card.

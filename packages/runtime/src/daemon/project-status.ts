@@ -713,6 +713,8 @@ const NEXT_RANK: Record<TaskDisplay["key"], number> = {
   draft: 9,
   done: 10,
   cancelled: 11,
+  // w8g-github-work (W8f-left-4): with the ready ones, as Next said it before the key existed.
+  held: 2,
 };
 
 /**
@@ -748,11 +750,13 @@ export function overviewNext(
         ? githubWaitNext(shortTitle(task.title, 60))
         : // fixup-w8-feed-tail (W8d-left-9): before, '"X": Ready', inviting a Start that skips it.
           // w8f-feed-nc (W8e-left-6, -43): one held for another Forerunner's pull request names it.
-          heldWhy && heldWhy.why !== "working" && display.key === "ready"
+          heldWhy &&
+            heldWhy.why !== "working" &&
+            (display.key === "ready" || display.key === "held")
           ? heldWhy.why === "same_work"
             ? sameWorkWaitsLine(task.title, heldWhy)
             : waitsForMergeLine(task.title, heldWhy)
-          : heldBy && display.key === "ready"
+          : heldBy && (display.key === "ready" || display.key === "held")
             ? heldWords(task.title, heldBy)
             : `"${shortTitle(task.title, 60)}": ${display.label}`,
   );

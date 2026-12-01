@@ -1,0 +1,44 @@
+/**
+ * w8g-github-work (W8f-left-4, never cut: a false sentence the person reads): a ready task that
+ * another Forerunner's work holds (`heldByOthersWhy`, read from the status board's last good read,
+ * no GitHub call) says so on its Tasks row and in its drawer, in Next's own words, with no "it runs
+ * at your next Start" and no Pause offered as if it would run. Before, its row read "Ready" with
+ * Pause and Cancel while every Start left it (`projectTaskViews` built every row with
+ * `taskDisplay` alone). Computed when shown, so the drawer never keeps a stale sentence once the
+ * reader no longer sees the other's pull request waiting.
+ *
+ * Browser-safe (the fake daemon builds the same rows): words only.
+ */
+import { sameWorkWaitsLine, waitsForMergeLine } from "../loop/status-board-words.ts";
+import type { TaskDisplay } from "./api-types.ts";
+import type { HeldByOther } from "./held-by-others.ts";
+import { heldWords } from "./project-status.ts";
+import { shortTitle } from "./task-words.ts";
+
+/** The row's label: who holds it, in a few words (exact text). */
+export function heldLabel(why: HeldByOther): string {
+  const login = shortTitle(why.login, 40);
+  if (why.why === "working")
+    return login ? `Waits while ${login}'s Forerunner works on it` : "Waits for another Forerunner";
+  return login && why.number !== undefined
+    ? `Waits for ${login}'s pull request #${why.number}`
+    : "Waits for another Forerunner's pull request";
+}
+
+/** The drawer's line: Next's sentence for the task (exact text). */
+export function heldSentence(title: string, why: HeldByOther): string {
+  if (why.why === "working") return heldWords(title, why.login);
+  return why.why === "same_work" ? sameWorkWaitsLine(title, why) : waitsForMergeLine(title, why);
+}
+
+/** A ready task's display while another Forerunner's work holds it (key `held`). */
+export function heldDisplay(title: string, why: HeldByOther, base: TaskDisplay): TaskDisplay {
+  return {
+    ...base,
+    key: "held",
+    label: heldLabel(why),
+    tone: "neutral",
+    detail: heldSentence(title, why),
+    blocker: null,
+  };
+}

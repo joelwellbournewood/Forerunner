@@ -2367,3 +2367,67 @@ describe("w8g-github-work, wave 8: a kept wait for the other's files holds while
     }
   }, 300_000);
 });
+
+/**
+ * w8g-github-work, wave 8 (W8f-left-4, never cut: a false sentence the person reads): a ready task
+ * another Forerunner's work holds says so on its Tasks row and in its drawer (GET
+ * /projects/:id/tasks and GET /tasks/:id), in Next's exact words, read from the board's last good
+ * read (no GitHub call), with no "it runs at your next Start" (no readyClause). Before, its row
+ * read "Ready" with Pause and Cancel and Pause's line said it runs at your next Start.
+ */
+describe("w8g-github-work, wave 8: a task the other's pull request holds says so on its Tasks row and drawer (W8f-left-4)", () => {
+  it("memory: Bob's pull request for 'Write the about page in about.md' waits for his Merge; Ada's same task reads 'Waits for bob's pull request #N' with Next's sentence on GET /projects/:id/tasks and GET /tasks/:id, no readyClause, also after her restart; once his pull request is merged and read, it is Ready again", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { ada, bob } = two;
+    try {
+      const host = two.memory;
+      if (!host) throw new Error("memory host");
+      const made = await teamSite(two);
+      const title = "Write the about page in about.md";
+      const spec = { title, outcome: `${title} is done`, riskTier: 1, specialist: "coder" };
+      await bob.client.createTask(made.id, spec);
+      const task = await ada.client.createTask(made.id, spec);
+      await startAndWait(bob, made.id, async () => "bob's session");
+      await bob.rt.statusBoard.settled();
+      const bobPr = (await two.pullRequests()).find(
+        (p) => p.authorLogin === "bob" && p.title === title,
+      );
+      if (!bobPr) throw new Error("no pull request of bob's");
+      await ada.rt.statusBoard.readBoard(await ada.rt.store.project.mustGet(made.id));
+      const said = `"${title}" waits for bob's pull request #${bobPr.number}, which does the same work.`;
+      const expectHeld = async () => {
+        const row = (await ada.client.tasks(made.id)).find((t) => t.id === task.id);
+        expect({
+          status: row?.status,
+          key: row?.display?.key,
+          label: row?.display?.label,
+          detail: row?.display?.detail,
+          readyClause: row?.readyClause ?? null,
+        }).toEqual({
+          status: "ready",
+          key: "held",
+          label: `Waits for bob's pull request #${bobPr.number}`,
+          detail: said,
+          readyClause: null,
+        });
+        const detail = await ada.client.task(task.id);
+        expect(detail.task.display?.label).toBe(`Waits for bob's pull request #${bobPr.number}`);
+        expect(detail.task.display?.detail).toBe(said);
+        expect((await ada.client.projectSummary(made.id)).next).toEqual([said]);
+      };
+      await expectHeld();
+      await ada.restart();
+      await expectHeld();
+      // His pull request is merged on GitHub; her next read no longer sees it waiting.
+      await host.asLogin("bob").mergePullRequest(two.repo, bobPr.number);
+      await ada.rt.statusBoard.readBoard(await ada.rt.store.project.mustGet(made.id));
+      const after = (await ada.client.tasks(made.id)).find((t) => t.id === task.id);
+      expect(after?.display?.key).not.toBe("held");
+      expect(JSON.stringify(after?.display)).not.toContain(`#${bobPr.number}`);
+    } finally {
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});

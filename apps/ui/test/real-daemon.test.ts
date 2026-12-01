@@ -36351,3 +36351,94 @@ describe("w8g-github-work, wave 8: a task that waits for GitHub says so on its r
     }
   }, 120_000);
 });
+
+// w8g-github-work, wave 8 (W8f-left-4): GET /projects/:id/tasks and GET /tasks/:id give a ready
+// task another Forerunner's work holds the display key 'held', its label and Next's sentence
+// (exact text) and no readyClause, from the status board's last good read (no GitHub call), also
+// after the daemon starts again. The fake daemon builds the same row (`heldDisplay`).
+describe("w8g-github-work, wave 8: a task another Forerunner's pull request holds reads so on GET /projects/:id/tasks (W8f-left-4)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("the same work in ada's pull request #7 that waits for her Merge: the row and the drawer say it in Next's words, with no readyClause, before and after a restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8g-held-"));
+    homes.push(home);
+    const bare = join(home, "site.git");
+    await run(["git", "init", "--bare", "-b", "main", bare]);
+    const memory = new MemoryGitHost("alice");
+    await memory.createRepo({ owner: "o", name: "site", private: true, cloneUrl: bare });
+    const over = {
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      gitHost: memory,
+    };
+    let { rt, client } = await composeWithRolePlayer({}, over);
+    try {
+      const site = await client.createProject({ name: "Site", goal: "A site", repos: ["o/site"] });
+      const title = "Write the about page in about.md";
+      const task = await client.createTask(site.id, {
+        title,
+        outcome: `${title} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      // What the status board's last good read kept: ada's pull request #7 for the same work
+      // waits for her Merge (GitHub's words, as the reader keeps them).
+      const file = (rt.statusBoard as unknown as { file(id: string): string }).file(site.id);
+      mkdirSync(join(file, ".."), { recursive: true });
+      writeFileSync(
+        file,
+        JSON.stringify({
+          lastRead: {
+            at: rt.clock.nowIso(),
+            issue: 1,
+            writers: [],
+            announced: [
+              {
+                login: "ada",
+                kind: "waiting",
+                title,
+                files: ["about.md"],
+                seenAt: rt.clock.nowIso(),
+                until: null,
+                number: 7,
+                flagged: false,
+              },
+            ],
+            merged: [],
+          },
+        }),
+      );
+      const said = `"${title}" waits for ada's pull request #7, which does the same work.`;
+      const expectHeld = async () => {
+        const row = (await client.tasks(site.id)).find((t) => t.id === task.id);
+        expect({
+          status: row?.status,
+          key: row?.display?.key,
+          label: row?.display?.label,
+          detail: row?.display?.detail,
+          readyClause: row?.readyClause ?? null,
+        }).toEqual({
+          status: "ready",
+          key: "held",
+          label: "Waits for ada's pull request #7",
+          detail: said,
+          readyClause: null,
+        });
+        const detail = await client.task(task.id);
+        expect(detail.task.display?.key).toBe("held");
+        expect(detail.task.display?.detail).toBe(said);
+        expect((await client.projectSummary(site.id)).next).toEqual([said]);
+      };
+      await expectHeld();
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await composeWithRolePlayer({}, over));
+      await expectHeld();
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});

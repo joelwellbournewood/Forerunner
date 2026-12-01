@@ -3597,3 +3597,12 @@ TCP forwarder to the stand-in), which `home.gitOff()` closes (a fetch, clone or 
 refused, as when GitHub is gone) and `await home.gitOn()` opens again. `githubOff()` is unchanged
 (the API only). The fake daemon's `GET /projects/:id/summary` passes each task's reason and pull
 request to `overviewNext`, as the daemon does, so a task that waits for GitHub is said in Next.
+
+### A held task on the Tasks tab (W8f-left-4, 2026-12-01)
+
+`lib/task-actions.ts` `actionsFor` has a `held` branch (Edit, Change what it waits for, Cancel:
+no Pause, which would promise a run no Start makes). The Tasks row and the drawer show the
+daemon's label and sentence as for any status. The fake daemon's `taskViewsOf` applies
+`heldDisplay` to a ready task of `state.heldWhy` (or of `state.heldByOthers` alone: "works on
+it"), with no `readyClause`, as the daemon does. Test: held-row.test.tsx (three holds, at 1280
+and 375 px).
