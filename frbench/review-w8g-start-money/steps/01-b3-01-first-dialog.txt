@@ -1,0 +1,69 @@
+Forerunner
+Kept site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Kept site
+Ready: 1 task waits for your Start
+Start session
+
+A small site
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+
+No session yet.
+
+Next
+"Write the welcome note in welcome.md": Ready
+Your files
+
+On GitHub: bench/seeded
+
+Merging: you press Merge · Change
+
+Waiting for you to merge
+
+Merge puts the work into main with a merge commit; one that builds on others merges them first.
+
+Forerunner's docs, merge them when you like
+
+"The project's standard docs" · pull request #1
+Open
+Merge
+Open this version
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Start a session
+×
+
+This session runs "Write the welcome note in welcome.md" (about CHF 0.06).
+
+Session budget (CHF)
+The project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 150.00.
+Note for this session (optional)
+Goes into the brief of every task this session runs.
+
+Start: works until nothing more can run, the budget is used, or you stop it.
+
+Work you make ready while it runs joins it if its budget has room.
+
+Cancel
+Start

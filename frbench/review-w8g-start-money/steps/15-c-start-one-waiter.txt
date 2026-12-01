@@ -1,0 +1,60 @@
+Forerunner
+Club
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club
+Paused: "Write the club song"
+Open Tasks
+Create a repository
+Start session
+
+Club pages
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+
+No session yet.
+
+Next
+"Sing the club song": Waiting for "Write the club song"
+"Write the club song": Paused by you
+Your files
+/tmp/frbench/review-w8g-start-money/home/data/projects/01a23317-b70c-713d-a410-365bfbe88d21/workspace
+Copy path
+See every file
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Start a session
+×
+
+Nothing can run: "Sing the club song" waits on "Write the club song", which you paused.
+
+Open Tasks
+Resume "Write the club song", or change what it waits for on the Tasks tab.
+Session budget (CHF)
+The project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 149.97.
+Note for this session (optional)
+Goes into the brief of every task this session runs.
+
+Start: works until nothing more can run, the budget is used, or you stop it.
+
+Cancel
+Start

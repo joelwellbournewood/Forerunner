@@ -1,0 +1,270 @@
+{
+  "area": "w8g-start-money",
+  "branch": "fix/w8g-start-money",
+  "head_sha": "9f049a5d729ab10ee6c1d1e09ae547a1cd8536c0",
+  "commits": [
+    {
+      "sha": "f6e9ea57",
+      "subject": "start-money: a pull request that waits for GitHub is a Start of its own, at no cost (W8g-ghw-B3)"
+    },
+    {
+      "sha": "aa25c6df",
+      "subject": "start-money: the start line's figure is tested as the person reads it (W8f-left-24)"
+    },
+    {
+      "sha": "75ffad7f",
+      "subject": "start-money: a task that waits for GitHub starts no session by itself (W8g-ghw2-handsoff)"
+    },
+    {
+      "sha": "d3ef698c",
+      "subject": "start-money: a kept Continue says its money condition; the missed line says what to do; the fake computes both (W8f-left-25, W8f-left-26, W8f-left-27)"
+    },
+    {
+      "sha": "7fa41ef5",
+      "subject": "start-money: the line after a dependency change is plain and within 100 characters (W8f-left-28)"
+    },
+    {
+      "sha": "31a3e9eb",
+      "subject": "start-money: a start that could not follow an answer is said in two sentences (W8f-left-29)"
+    },
+    {
+      "sha": "3f20ccb7",
+      "subject": "start-money: the Start dialog says the cap's refusal with what to do, and one waiter's blocker once (W8f-left-30, W8f-left-31)"
+    },
+    {
+      "sha": "679133c5",
+      "subject": "start-money: a running continuation's Sessions row is tested while it plans (W8f-left-32)"
+    },
+    {
+      "sha": "66778b0f",
+      "subject": "start-money: a scheduled job reads your time zone as it is now, tested (W8f-left-33)"
+    },
+    {
+      "sha": "30589b3f",
+      "subject": "start-money: a Start that only opened a waiting pull request is done, not 'nothing could run' (W8g-ghw-B3)"
+    },
+    {
+      "sha": "5b2dc3e0",
+      "subject": "start-money: a refusal's second sentence is the warning's step only when it says what to do (W8f-left-29)"
+    },
+    {
+      "sha": "9f049a5d",
+      "subject": "start-money: runtime.md says when a refusal's sentence is the warning's step (W8f-left-29)"
+    }
+  ],
+  "fixed": [
+    {
+      "problem": "W8g-ghw-B3 (never cut). A done task whose pull request waits for GitHub says on its row, in Next and in the user guide that 'your next Start once GitHub answers opens its pull request'. But with nothing else ready, the start check refused that Start with 'Nothing can run: no task is ready.'. Sibling found on the bench: a Start that only opened the pull request showed the badge 'Ended: nothing could run' and the result 'Nothing could run: no task is ready.'.",
+      "u_ids": [
+        "W8g-ghw-B3"
+      ],
+      "failing_test_before": "apps/ui/test/two-installs-feed-tail.test.ts 'w8g-start-money, wave 8: a pull request that waits for GitHub is a Start of its own, at no cost (W8g-ghw-B3)'. Before, blocked was {kind: nothing_runnable, sentence: 'Nothing can run: no task is ready.'}. Also apps/ui/test/start-money-w8g.test.tsx (B3 cases): 'Unable to find [data-testid=\"start-session-plan\"]' on the old dialog and fake. New real-daemon case: real-daemon.test.ts 'the start check offers the Start that opens a waiting pull request (W8g-ghw-B3)'.",
+      "how": "Root cause: startBlocked (daemon/start-blocked.ts) let a Start through only when it runs work (runsWork(r) || f.busy). The runner's session start already opens kept pull requests. What changed:\n- startCheck returns pullRequestsWaiting: done tasks with PR_WAITS_REASON, read from the store, no GitHub call.\n- startBlocked lets such a Start through (opensPullRequests), after the Stop all and no-model checks.\n- GET /projects/:id/start-check serves StartCheckView.pullRequestsWaiting (appended).\n- The dialog's planSentence says 'This session opens the waiting pull request of \"X\" if GitHub answers; it costs nothing.' (opensWaitingSentence in github-wait.ts).\n- With GitHub still away, the Start's log and result say 'GitHub still did not answer: the pull request of \"X\" opens at your next Start once it does.' (prStillWaitsLine).\n- A Start that opened one ends with stop reason 'completed' (badge Done) and the end line 'Session over: 1 pull request opened.'. Its result shows prOpenedLine.\n- The fake daemon mirrors the field and the blocker.\nComposed case: two homes on the memory host. GitHub goes off during the run. A Start while GitHub is still away keeps the work. A Start once GitHub is back opens it with no model call and GET /costs unchanged. A restart follows.",
+      "check_in_the_app": "Bench (stand-in, the GitHub stand-in). Make a project on bench/seeded and run one task. Cut GitHub (scripts/bench/cut.mjs <bench> github off), add 'Write the offline note in offline.md' and Start: it reads 'Accepted \u00b7 pull request opens once GitHub answers'. Turn GitHub on and open Start with nothing else ready. The dialog reads 'This session opens the waiting pull request of \"Write the offline note in offline.md\" if GitHub answers; it costs nothing.' and Start is on. Press Start. The session page shows Done, 'GitHub answered: \"...\" has its pull request #4 now.' and 'Session over: 1 pull request opened.'. Before: /tmp/frbench/fix-w8g-start-money-before/steps/02-before-04-start-dialog-pr-waits.png. After: /tmp/frbench/fix-w8g-start-money/steps/02-after-04-start-dialog-pr-waits.png and 03-after-05-session-opened.png. Live check (F-W8-2, real GitHub): with the API unreachable during a task, then reachable, Start with nothing else ready. The dialog sentence is as above, the pull request opens on github.com, and Costs is unchanged."
+    },
+    {
+      "problem": "W8f-left-24 (never cut). W8e-left-11's real-daemon case compared payload numbers, not the start line the person reads. Its 'or says it changed' branch matched /changed from the plan card's/, a sentence the code never produces, so the case passed whatever the line said.",
+      "u_ids": [
+        "W8f-left-24"
+      ],
+      "failing_test_before": "Test-only item. Proof that the new case fails when the start line reprices: a mutation pricing the start line 10% higher fails it with \"It promised 2 tasks, about CHF 0.29.\" against \"... CHF 0.26.\" (log /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/w8f-left-24-mutation.log). The old case passed with the same mutation: it read the payload's estimateUsdMicro, not the line.",
+      "how": "The plan card's money is now one exported function, intakeCardTotal (InboxPage.tsx). The IntakeCard renders from it. The real-daemon case reads the card's figure through it over GET /inbox. It asserts the exact start line from GET /sessions/:id/events: 'It promised 2 tasks, about CHF 0.26.'. The code never reprices between the card and Approve and start, so the 'changed' branch is gone.",
+      "check_in_the_app": "Run a first session so the coder's estimate is learned. Then make a project from a brief, read the plan card's total ('About CHF X for the N tasks.') and press Approve and start. The session page's detail line reads 'It promised N tasks, about CHF X.' with the same X. Live check (F-W8-1): the same with the real model."
+    },
+    {
+      "problem": "W8g-ghw2-handsoff. With 'Start a session by itself' on, a ready task waiting for GitHub (GITHUB_WAIT_REASON) counted as work. A kept hands-off start (the sweep) and prepared work naming no task (a credential back) started a session that only waited for GitHub again.",
+      "u_ids": [
+        "W8g-ghw2-handsoff"
+      ],
+      "failing_test_before": "packages/runtime/test/start-by-itself.test.ts 'w8g-start-money, wave 8: a task that waits for GitHub starts no session by itself'. The sweep case found a session after a restart (expected []). The prepareWork case called start for the waiting task alone.",
+      "how": "startsByItselfFor(task) in session/prepared-work.ts leaves a GITHUB_WAIT_REASON task out of what the setting starts for. prepareWork answers waits_start ('It runs at your next Start.') when nothing else it prepared is ready. compose's sweepStartPending drops a kept start whose only ready work waits for GitHub. Joining a running session and the person's own Start are unchanged, consistent with B3.",
+      "check_in_the_app": "Composed only (the bench cannot hold a kept hands-off start in quiet hours and a GitHub wait together easily). Live (F-W8-2): with the setting on and GitHub down, a task that reads 'Waiting for GitHub' starts no session by itself. Pressing Start runs it once GitHub answers."
+    },
+    {
+      "problem": "W8f-left-25. For a stopped project whose 'Continue where it stopped' would be kept for a credential's reset, the stopped bar said nothing before the press. The kept sentence never reached the person, who learned it only after the reset.",
+      "u_ids": [
+        "W8f-left-25"
+      ],
+      "failing_test_before": "real-daemon.test.ts 'w8g-start-money, wave 8: the stopped bar says a kept Continue's money condition before the press (W8f-left-25)': monthPause was null before (log scratchpad/w8f-left-25-before.log). start-money-w8g.test.tsx: 'Unable to find [data-testid=\"kill-month-pause\"]' on the old fake.",
+      "how": "Root cause: GET /kill skipped every project whose blocker was set, including the startable (kept) one. Now startGate.monthKeptAt(req, startLabel) gives the sentence. It is built by monthKeptAtSentence in daemon/start-words.ts: 'A session of Atlas starts at 09:30 only if this month's cap has its CHF 5.00 budget left (CHF 2.40 now).'. The sentence is in the same monthPause field, and the first stopped project with a sentence speaks. The bar shows it unchanged (kill-month-pause). The fake mirrors it. ADR 0118 has a dated amendment.",
+      "check_in_the_app": "Composed and real-daemon only. The stand-in bench cannot rest a credential through the UI. Live check (F-W8-2): set the monthly cap below the project's session budget. While the subscription is at its limit, start a session, then Stop all. The red bar reads 'A session of <project> starts at HH:MM only if this month's cap has its CHF X budget left (CHF Y now).' before Continue. Press Continue: the start is kept."
+    },
+    {
+      "problem": "W8f-left-26. The missed-start line said what went wrong but not what to do, with no action. It also outranked Stuck and every later line.",
+      "u_ids": [
+        "W8f-left-26"
+      ],
+      "failing_test_before": "real-daemon.test.ts 'the missed-start line says what to do and never hides Stuck (W8f-left-26)'. Before it received action null and the text 'Not started at Sat 31 Oct, 10:02: this month's cap has CHF 1.60 left' (log scratchpad/w8f-left-26-before.log). In the old order the Stuck part was hidden behind the missed line.",
+      "how": "startMissedWords' status now reads 'Not started at 10:02: raise this month's cap in Settings'. It stays within 80 characters also with a day in the time, and the figure is said once, in Next. projectStatusLine gives it Open Settings (/settings). The line is checked after Stuck, Docker and a credential's wait, just before the Ready lines.",
+      "check_in_the_app": "Live (F-W8-2): keep a 'Start at HH:MM' start during a limit, then lower the cap below the project's budget. After the reset the header reads 'Not started at HH:MM: raise this month's cap in Settings' with Open Settings, and Next says the figure. With a failed task that another waits on, the header shows Stuck and Next still lists the missed fact first."
+    },
+    {
+      "problem": "W8f-left-27. The fake daemon did not compute the missed kind or its Next line. Its POST /sessions monthPause was measured against FAKE_SESSION_CAP_USD_MICRO, not the project's session budget.",
+      "u_ids": [
+        "W8f-left-27"
+      ],
+      "failing_test_before": "start-money-w8g.test.tsx 'a missed kept start on the Overview' cases: TypeError, state.startMissed did not exist; the old fake had no missed computation. The W8f-left-27 budget case: the old fake had no project session budget (budget.set's session scope recorded nothing).",
+      "how": "The fake keeps state.startMissed (the daemon's summary_cache fact). Words are computed by startMissedWords with the cap now, on the project line and first in Next, and a start drops the fact. It also keeps state.sessionBudgets, set by budget.set's session scope. The start check, POST /sessions' monthPause and kept answer, the session's budget and GET /kill read it.",
+      "check_in_the_app": "UI test level only (the fake daemon)."
+    },
+    {
+      "problem": "W8f-left-28. afterDependenciesLine's fallback with the hands-off clause was 118 characters. Its goes-on and joins forms were 113 and 103. The fake said 'It runs at your next Start.' for a task made runnable with Start a session by itself on.",
+      "u_ids": [
+        "W8f-left-28"
+      ],
+      "failing_test_before": "packages/commands/test/l4-chat-depth.test.ts 'w8g-start-money, wave 8: the line after a dependency change is plain and within 100 characters' (118, 113 and 103 characters). start-money-w8g.test.tsx: the fake's newly runnable line.",
+      "how": "Changed words:\n- Hands-off clause: 'at your next Start or when you make other work ready'.\n- Fallback: 'It runs after those tasks are done, <when>.'.\n- Goes-on clause: 'when your session goes on if it fits, else your next Start'.\nEvery form is within 100 characters. The fake says the same, and for a newly runnable task with the setting on it gives the prepared hands-off line.",
+      "check_in_the_app": "Turn on 'Start a session by itself' for a project (Settings, with its yes). In the drawer's 'Change what it waits for', make a ready task wait for another. The line reads '... It runs after it is done, at your next Start or when you make other work ready.'."
+    },
+    {
+      "problem": "W8f-left-29. The plan-approval and late-answer warnings quoted a refusal said in whole sentences after a colon. That made three sentences with two things to do. The late one quoted the whole task title, its doc comment read 'the the', and no real-daemon GET /inbox case read the warnings.",
+      "u_ids": [
+        "W8f-left-29"
+      ],
+      "failing_test_before": "real-daemon.test.ts 'a start that could not follow an answer is said in two sentences (W8f-left-29)', two cases through the client's GET /inbox. Before: 'could not be started: That is more than ... Give the session less, or raise the cap in Settings. Start the agent by hand; it will propose the plan again.', and the full 91-character title (log scratchpad/w8f-left-29-before.log).",
+      "how": "startFailedWarning (new session/start-failed-words.ts) puts the refusal's first sentence as the reason, lower case after the colon for common words. Then it gives one thing to do: the refusal's own next sentence when it starts with a verb, else the warning's. The late warning uses shortTitle(60), and the typo is fixed. The plan case runs end to end: a plan approved while the cap is below the project's budget, and the approval sync's start is refused. pnpm check found a sibling: a claim_conflict's 'It can start once that session ends.' is not a step, so the warning's own step is said.",
+      "check_in_the_app": "At Assisted, start a session so the plan waits for approval. Lower the monthly cap below the project's session budget and approve the plan. The Inbox Update reads 'The plan you approved for <project> could not be started: that is more than what is left of your monthly cap (CHF X). Give the session less, or raise the cap in Settings.'."
+    },
+    {
+      "problem": "W8f-left-30. The Start dialog's inline refusal of a budget above the cap said only 'That is more than what is left of your monthly cap (CHF 1.60).' without what to do.",
+      "u_ids": [
+        "W8f-left-30"
+      ],
+      "failing_test_before": "start-money-w8g.test.tsx 'the Start dialog refuses a budget above the cap in the daemon's words': received the one-sentence form.",
+      "how": "monthRefusalSentence (new daemon/month-words.ts, with no imports) is the one source for the start gate, the dialog's budgetProblem and the fake's 409. New Playwright e2e/start-money-widths.spec.ts checks the whole sentence inside the window at 1280 and 375 px.",
+      "check_in_the_app": "Open Start and type 1000000 in Session budget. The red line reads 'That is more than what is left of your monthly cap (CHF X). Give the session less, or raise the cap in Settings.', whole at phone width. Before and after: /tmp/frbench/fix-w8g-start-money-before/steps/04-before-07-budget-refused-375.png and /tmp/frbench/fix-w8g-start-money/steps/06-after-07-budget-refused-375.png."
+    },
+    {
+      "problem": "W8f-left-31. The Start dialog said one waiter's blocker twice: in the box's sentence and again in the waiting list.",
+      "u_ids": [
+        "W8f-left-31"
+      ],
+      "failing_test_before": "start-money-w8g.test.tsx 'the Start dialog says one waiter's blocker once (W8f-left-31)': the list line repeated '\"B\" waits on \"A\", which you paused, so it cannot run. ...'.",
+      "how": "BlockerLines now takes the box's sentence. A waiter the sentence already names gets only what to do, for example 'Resume \"A\", or change what it waits for on the Tasks tab.'. Other waiters keep their whole line.",
+      "check_in_the_app": "Pause 'Write the club song' (Tasks row Pause) and make 'Sing the club song' wait on it. Open Start. The box says 'Nothing can run: \"Sing the club song\" waits on \"Write the club song\", which you paused.' and the list says only 'Resume \"Write the club song\", or change what it waits for on the Tasks tab.'. Before and after: /tmp/frbench/fix-w8g-start-money-before/steps/05-before-08-start-one-waiter.png and /tmp/frbench/fix-w8g-start-money/steps/07-after-08-start-one-waiter.png."
+    },
+    {
+      "problem": "W8f-left-32. A running continuation's Sessions row was reported with startedBy null and 'plans the session' while it plans.",
+      "u_ids": [
+        "W8f-left-32"
+      ],
+      "failing_test_before": "None: checked first, already true on the base. The runner writes plan.startedBy at the session's insert (S-1, startByOf with the wake's by), so the row carries it from its first write. The new tests pass on the base and guard it: continuation.test.ts 'a running continuation's Sessions row while it plans' reads GET /projects/:id/sessions at the continuation's first log line, then after a restart. real-daemon.test.ts 'a continuation's Sessions row while it plans' goes through the client with exact text.",
+      "how": "No code change. While it plans, the row reads 'Limits \u00b7 plans the session' with 'goes on with your session of 10:00' as why it started, so the fact is said once, on the line. The L4 finding predates that insert.",
+      "check_in_the_app": "Live (F-W8-2): a session that waits for the subscription's reset and goes on by itself. Open the Sessions tab right after the reset: the working row's line ends 'goes on with your session of HH:MM'."
+    }
+  ],
+  "not_done": [
+    {
+      "problem": "W8f-left-33 (below the cut line), partly. Two parts are not built: validZone's silent UTC for a missing or unknown zone, and the zone getter for the three 'every' schedulers.",
+      "why": "Checked and tested what decides anything. The monthly calibration and handover schedules are registered again before every tick from the stored zone (compose.ts refreshJobSchedules), and their runs read it again (deps.timezone). Kept starts, quiet hours and the credential wait's reset words read zoneNow() when said (compose.ts :4041, :5110, :5143-5153, :5532). New case: monthly-jobs-wiring.test.ts 'a scheduled job uses your time zone as it is now' (Zurich to Tokyo between two ticks) passes on the base.\n\nThe model watch, its reminders and the memory consolidation are 'every N minutes' schedules. Their due time reads no zone (triggers.ts :333-355), so a getter there changes nothing anyone sees.\n\nvalidZone (packages/runtime/src/session/credential-wait.ts:289-297) still falls back to UTC without a word. Adding ' UTC' would change every clock time a person reads whenever no zone is stored. That wants its own small area with a decision on the words."
+    },
+    {
+      "problem": "Two-person bench journey (scripts/bench/journeys/two-people.cjs) not walked",
+      "why": "It needs two benches at once, and the rule is one bench per agent. B3's two-home behaviour is covered by the composed two-home case. The one-home bench walk on the GitHub stand-in, with the API cut, was done before and after."
+    }
+  ],
+  "validation": [
+    {
+      "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check",
+      "result": "green: lint, paths, typecheck, 596 test files (6655 passed, 7 skipped), docs-check ok (110 files), links, secret-scan clean. The first run found two failures from the W8f-left-29 words (start-gate.test.ts and cloud-runner runner.test.ts); both were fixed in 5b2dc3e0 and the rerun is green."
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+      "result": "green: 5 files passed, 7 skipped (Postgres not set), 30 tests passed"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+      "result": "green: 14 files, 27 passed, 1 skipped"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+      "result": "green: Failures: None"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+      "result": "green: 120 files, 1848 tests"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+      "result": "green: 46 passed, including the new e2e/start-money-widths.spec.ts at 1280 and 375 px"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm --filter @forerunner/live test",
+      "result": "green: 11 files passed, 4 skipped; 63 passed, 17 skipped (live cases off)"
+    },
+    {
+      "command": "git grep -n '^<<<<<<< '",
+      "result": "nothing found"
+    },
+    {
+      "command": "bench walk (sm-walk.cjs before on the base sources, after on the fix)",
+      "result": "before: the problems seen (Start refused, one-sentence refusal, blocker twice). after: 8 of 8 checks pass. Bench stopped and its home removed (stop.mjs --clean)."
+    },
+    {
+      "command": "cargo",
+      "result": "not run: no desktop shell file changed"
+    }
+  ],
+  "screenshots": {
+    "before": [
+      "/tmp/frbench/fix-w8g-start-money-before/steps/01-before-03-tasks-kept.png",
+      "/tmp/frbench/fix-w8g-start-money-before/steps/02-before-04-start-dialog-pr-waits.png",
+      "/tmp/frbench/fix-w8g-start-money-before/steps/03-before-07-budget-refused-1280.png",
+      "/tmp/frbench/fix-w8g-start-money-before/steps/04-before-07-budget-refused-375.png",
+      "/tmp/frbench/fix-w8g-start-money-before/steps/05-before-08-start-one-waiter.png"
+    ],
+    "after": [
+      "/tmp/frbench/fix-w8g-start-money/steps/01-after-03-tasks-kept.png",
+      "/tmp/frbench/fix-w8g-start-money/steps/02-after-04-start-dialog-pr-waits.png",
+      "/tmp/frbench/fix-w8g-start-money/steps/03-after-05-session-opened.png",
+      "/tmp/frbench/fix-w8g-start-money/steps/04-after-06-tasks-opened.png",
+      "/tmp/frbench/fix-w8g-start-money/steps/05-after-07-budget-refused-1280.png",
+      "/tmp/frbench/fix-w8g-start-money/steps/06-after-07-budget-refused-375.png",
+      "/tmp/frbench/fix-w8g-start-money/steps/07-after-08-start-one-waiter.png"
+    ]
+  },
+  "new_problems": [
+    "Rate sibling, found while doing W8f-left-24, not fixed. The plan card turns its USD figures into CHF with the UI's default rate. InboxPage.tsx intakeCardTotal uses usdMicroToChfMicro with no reference, so 0.8. The daemon's start line uses its own rate (compose.ts lastRate, which FORERUNNER_CHF_PER_USD can set). With that variable set, the card's CHF figure and the start line's differ. Fix: give planTasks a Money per task, or a rate reference on the view.",
+    "A Start whose only work was opening a waiting pull request now ends 'completed'. So it posts one Inbox Update, e.g. 'Kept site: GitHub answered: \"Write the offline note in offline.md\" has its pull request #4 now.' (sessionUpdateLine over its result). This seems right (one line per session), but no test asserts it.",
+    "The run indicator bar still says '<project> \u00b7 plans the session' while a continuation plans. The Sessions row says whose session it goes on with on its line. run-indicator.ts belongs to other areas.",
+    "previewWork (chat's read-back of a move) still answers the hands-off 'A session started for it ...' for a task that waits for GitHub with the setting on, because it reads no task rows. prepareWork itself starts nothing for such a task now (W8g-ghw2-handsoff). This is rare: chat changes a task that waits for GitHub."
+  ],
+  "notes_for_other_areas": [
+    "Base: fast-forward of fix/w8f-feed-tail (cbff8ced) plus 12 commits. w8g-journey-tail starts from fix/w8g-start-money at 9f049a5d.",
+    "Changed sentences, old to new:\n- Missed-start status: 'Not started at 10:02: this month's cap has CHF 2.40 left' (no action) is now 'Not started at 10:02: raise this month's cap in Settings' with Open Settings (/settings), checked after Stuck, Docker and the credential wait.\n- afterDependenciesLine hands-off clause: 'at your next Start or in a session that new work you make ready starts' is now 'at your next Start or when you make other work ready'.\n- afterDependenciesLine fallback: 'It runs after the tasks it waits for are done, <when>.' is now 'It runs after those tasks are done, <when>.'.\n- afterDependenciesLine goes-on clause: 'in your session when it goes on, if it fits, else your next Start' is now 'when your session goes on if it fits, else your next Start'.\n- The Start dialog's cap refusal 'That is more than what is left of your monthly cap (CHF X).' now adds ' Give the session less, or raise the cap in Settings.'.\n- Plan-approval and late-answer warnings: '... could not be started: That is more ... (CHF 1.60). Give the session less, or raise the cap in Settings. Start the agent by hand; it will propose the plan again.' is now '... could not be started: that is more ... (CHF 1.60). Give the session less, or raise the cap in Settings.'. The late answer's title is cut with shortTitle(60).",
+    "New sentences:\n- Start dialog: 'This session opens the waiting pull request of \"X\" if GitHub answers; it costs nothing.' ('pull requests of \"A\" and \"B\"' for several).\n- Log and result: 'GitHub still did not answer: the pull request of \"X\" opens at your next Start once it does.'.\n- End line: 'Session over: 1 pull request opened.'.\n- Stopped bar: 'A session of <project> starts at 09:30 only if this month's cap has its CHF 5.00 budget left (CHF 2.40 now).'.\n- Fake daemon only: a newly runnable task with hands-off on gets 'A session started for it (this project starts by itself when work is ready).'.",
+    "New APIs:\n- StartCheck.pullRequestsWaiting and StartCheckView.pullRequestsWaiting (appended, default []).\n- start-blocked.ts opensPullRequests(r).\n- github-wait.ts opensWaitingSentence(titles) and prStillWaitsLine(title).\n- LastSessionOutcome.pullRequestsOpened and pullRequestsWaiting; result.ts 'kept pull requests' builder.\n- session.ended payload pullRequestsOpened (endedCounts: '1 pull request opened').\n- The runner's local keptPullRequests in the session-start open loop (w8g-github-work's region; the stop reason is 'completed' when one opened and nothing else ran).\n- prepared-work.ts startsByItselfFor(task) (compose sweepStartPending uses it).\n- start-gate monthKeptAt(req, startLabel).\n- start-words.ts monthKeptAtSentence.\n- New daemon/month-words.ts monthRefusalSentence (no imports; the UI imports it).\n- New session/start-failed-words.ts refusalParts and startFailedWarning.\n- InboxPage.tsx exports intakeCardTotal(card, planTasks).\n- Fake daemon: state.startMissed, state.sessionBudgets, fakeStartCheck opts.sessionBudgetUsdMicro.",
+    "Files of other areas touched minimally:\n- runner.ts: the session-start open loop and openOrKeepWaiting (still-waits line), the outcome and the ended payload. Rule W8g-1 gave this area only the insert's startedBy, but B3 was routed here from w8g-github-work.\n- event-lines.ts: endedCounts.\n- result.ts: the new builder.\n- server.ts: the start-check view field and GET /kill's loop (W8g-13).\n- compose.ts: sweepStartPending's ready read.\n- InboxPage.tsx: the extraction only, no behaviour change.\n- project.test.tsx: two assertions.\n- tasks.test.tsx: one assertion.",
+    "For w8f-words-fake (W8h): session-list.ts was not touched (W8g-7). A continuation's row while it plans reads gist 'plans the session' plus line 'goes on with your session of HH:MM'.",
+    "Test file for this area's UI cases: apps/ui/test/start-money-w8g.test.tsx. Playwright: apps/ui/e2e/start-money-widths.spec.ts.",
+    "Suggested CHANGELOG lines:\n- 'When GitHub was away while your work finished, Start opens its pull request even when nothing else is ready, and says it costs nothing.'\n- 'Start a session by itself starts nothing for a task that only waits for GitHub.'\n- 'Before Continue where it stopped, the stopped bar says when a start kept for your subscription's reset will run and that it needs this month's cap to have its budget left.'\n- 'A Start the monthly cap stopped says to raise the cap in Settings, with a button, and no longer hides a stuck task.'\n- 'The Start dialog says what to do when the budget is above what is left this month, and says a waiting task's blocker once.'\n- 'Warnings about a plan or answer that could not start are two sentences with one thing to do.'",
+    "Suggested UPDATE-LOG line: 'w8g-start-money (2026-12-01, W8g): W8g-ghw-B3 (never cut; two-home composed case, real-daemon start check, dialog sentence, bench before/after), W8f-left-24 (never cut; the start line read as shown, mutation-checked), W8g-ghw2-handsoff, W8f-left-25 to -31, W8f-left-32 checked (already true, tests added), W8f-left-33 checked and tested (validZone's UTC words left open).'",
+    "Live checks for F (wave8-plan final_check_additions): B3 on real GitHub (the API cut during a task, then Start with nothing else ready); W8f-left-25 with a real subscription limit and the cap below the budget (the stopped bar's sentence before Continue); W8f-left-26 after a real reset (the header's Open Settings); W8f-left-24 with the real model (the plan card's figure and the start line)."
+  ],
+  "tests_changed_for_design": [
+    {
+      "test": "packages/runtime/test/start-gate.test.ts: 'fixup-w8f-start-money ... a missed kept start's words are true when shown (W8e-left-9)' (LINE constant, the month-turn and kept-answer cases) and the W8e-left-9 composed case's line",
+      "why": "W8f-left-26 changed the missed-start status to 'Not started at 10:02: raise this month's cap in Settings'. The figure left now is still asserted, through Next. The intent (true when shown, gone once the cap fits) is kept."
+    },
+    {
+      "test": "packages/runtime/test/start-gate.test.ts: the plan-approval warning case ('The plan you approved for Assisted could not be started: ...')",
+      "why": "W8f-left-29: two sentences with one thing to do."
+    },
+    {
+      "test": "apps/ui/test/real-daemon.test.ts 'fixup-w8f-start-money, wave 8: a missed kept start's line and Next are true when read (W8e-left-9)'",
+      "why": "The missed status line's new words (W8f-left-26)."
+    },
+    {
+      "test": "apps/ui/test/real-daemon.test.ts 'w8f-start-money, wave 8: the start line's figure is the plan card's (W8e-left-11)'",
+      "why": "W8f-left-24 (never cut): it now asserts the start line's text against the card's figure as shown. The payload comparison and the 'changed' branch are gone. The test is stronger."
+    },
+    {
+      "test": "packages/commands/test/l4-chat-depth.test.ts W8e-left-13 cases (two assertions); apps/ui/test/real-daemon.test.ts W8e-left-13 POST /chat and POST /tasks/:id/dependencies case (two); apps/ui/test/tasks.test.tsx 'Change what it waits for with Start a session by itself on'",
+      "why": "W8f-left-28: the hands-off clause is now 'at your next Start or when you make other work ready'."
+    },
+    {
+      "test": "apps/ui/test/project.test.tsx: the W15B-16 budget refusal row ('1000000') and the L4g-left-1 (fixup) waiting-list case's first line",
+      "why": "W8f-left-30: the dialog's refusal adds what to do. W8f-left-31: the waiter the box names gets only its advice line."
+    }
+  ]
+}

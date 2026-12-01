@@ -1,0 +1,87 @@
+Forerunner
+Hands off
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Hands off
+Ready: 1 task waits for your Start
+Create a repository
+Start session
+
+Pages
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+"Write the outro page" now waits for "Write the intro page". It runs after it is done, at your next Start or when you make other work ready.
+Undo
+In Changes
+Task	Status	Who does it	Cost	Critic	Actions
+Write the intro page
+Light review · Medium priority
+	Ready	coder	
+each run stops at CHF 2.40 (the coder's limit)
+	—	
+Pause
+Cancel
+
+Write the outro page
+Light review · Medium priority
+	Waiting for "Write the intro page"	coder	
+each run stops at CHF 2.40 (the coder's limit)
+	—	
+Pause
+Cancel
+Write the outro page
+×
+Waiting for "Write the intro page"
+Light review · Medium priority · coder
+
+It runs once that is done.
+
+What done looks like
+
+outro.md
+
+What you can do
+Pause
+No session runs it until you press Resume.
+Edit
+Change the wording, priority, budget, review level or specialist.
+Change what it waits for
+Pick the tasks that must finish first.
+Cancel
+Drops it.
+It waits for
+"Write the intro page": Ready
+Runs
+
+No run yet.

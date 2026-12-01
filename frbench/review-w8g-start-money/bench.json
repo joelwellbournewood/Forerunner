@@ -1,0 +1,37 @@
+{
+  "name": "review-w8g-start-money",
+  "daemonUrl": "http://127.0.0.1:49513",
+  "uiUrl": "http://127.0.0.1:3113",
+  "home": "/tmp/frbench/review-w8g-start-money/home",
+  "token": "ujJ_yd4mA5a4vcf7qidLGZoKdVNK_RgW",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49513,
+  "uiPort": 3113,
+  "pids": {
+    "daemon": 32111,
+    "ui": 32168,
+    "githost": 32048,
+    "githubProxy": 32081
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49515",
+    "via": "http://127.0.0.1:38831",
+    "login": "bench",
+    "repos": [
+      "bench/empty",
+      "bench/seeded"
+    ]
+  },
+  "daemonNodePid": 32118,
+  "projectsRoot": "/tmp/frbench/review-w8g-start-money/home/data/projects",
+  "modelCallLog": "/tmp/frbench/review-w8g-start-money/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/review-w8g-start-money/daemon.log",
+    "ui": "/tmp/frbench/review-w8g-start-money/ui.log"
+  },
+  "steps": "/tmp/frbench/review-w8g-start-money/steps",
+  "startedAt": "2026-12-01T19:30:00.406Z",
+  "stoppedAt": "2026-12-01T19:34:13.023Z"
+}

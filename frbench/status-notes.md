@@ -476,3 +476,9 @@
 ## 2026-12-01 19:00 UTC, W8g redo check-in 12
 - fix:w8g-start-money running (0b7-9): 10 signed commits at 30589b3: all 12 items built (B3, -24, handsoff, -25..-33, plus a B3 follow-up); validation and report next. Pushed w8g-fix-w8g-start-money = 30589b3. Journal copied (8 results).
 - Usage: no newer event than 71% at 15:48 in two pages.
+
+## 2026-12-01 19:43 UTC, W8g redo check-in 13
+- fix:w8g-start-money done at 9f049a5 (12 signed commits; 11 fixed incl. B3 and -24 never cut). Saved runW8-W8g-fix-w8g-start-money.json. Worktree 0b7-9 removed. Pushed.
+- not_done: W8f-left-33 partly (below cut; what decides anything is checked and tested), two-bench journey.
+- new_problems to route after the review: rate sibling (plan card's CHF uses the UI's default 0.8 rate while the start line uses the daemon's rate, FORERUNNER_CHF_PER_USD: money, never cut unless the fixup takes it); a pull-request-only Start's Inbox Update untested (tests); run bar 'plans the session' for a continuation (words, run-indicator owner); previewWork read-back says 'A session started for it' for a GitHub-wait task with hands-off on (false sentence, rare: never cut, chat).
+- review:w8g-start-money running (0b7-10). Usage: no newer event than 71% at 15:48 in two pages.
