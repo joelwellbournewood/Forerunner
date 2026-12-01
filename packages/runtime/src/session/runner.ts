@@ -136,6 +136,15 @@ import {
   stopReasonOf,
   waitSentence,
 } from "./credential-wait.ts";
+import {
+  GITHUB_WAIT_EVENT,
+  GITHUB_WAIT_REASON,
+  githubWaitLine,
+  PR_WAITS_REASON,
+  prNumberOfUrl,
+  prOpenedLine,
+  prWaitsLine,
+} from "./github-wait.ts";
 import { backLogLine, switchRunLine } from "./credential-words.ts";
 import {
   fileBlockedByFindingsRequest,
@@ -512,7 +521,31 @@ export interface TaskExecutionResult {
    * refused, reviewed now without running the specialist again (`session/review-pending.ts`).
    */
   reviewOnly?: boolean;
+  /**
+   * w8g-github-work (W8f-left-1, rule (A)): GitHub did not answer before the run could begin (no
+   * copy of the repository on this computer and git could not reach GitHub, or the repository's
+   * address is not known here yet). No model was called; the runner puts the task back to ready
+   * with `GITHUB_WAIT_REASON` (no try counted) and it runs at the next Start once GitHub answers.
+   */
+  githubWait?: boolean;
+  /**
+   * `in_review` only (W8f-left-1): the run's work is kept on this computer (its branch and the
+   * folder's hold file) because GitHub did not answer at its push or its pull request; the critic
+   * reviews it here, and its pull request opens with no model call once GitHub answers
+   * (`TaskExecutor.openWaitingPullRequest`).
+   */
+  prWaitsForGitHub?: boolean;
 }
+
+/**
+ * w8g-github-work (W8f-left-1): what opening a kept run's pull request did. `opened`: pushed and
+ * opened (or updated); `waits`: GitHub still does not answer, the work stays kept; `none`: the
+ * task keeps no such work.
+ */
+export type WaitingPullRequest =
+  | { status: "opened"; prUrl: string; branch: string }
+  | { status: "waits" }
+  | { status: "none" };
 
 /** One web search result a run saw ('web-search'), as the critic is told of it. */
 export interface SearchSeen {
@@ -636,6 +669,16 @@ export interface TaskExecutor {
    * worktree is gone, it is on another branch), and the specialist runs again. Absent: no pass.
    */
   prepareReview?(task: TaskRow): Promise<{ worktree?: string } | null>;
+  /**
+   * w8g-github-work (W8f-left-1): the run's work kept on this computer because GitHub did not
+   * answer (`prWaitsForGitHub`) is pushed and its pull request opened, with no model call and no
+   * cost. Never throws for GitHub's sake. Absent: no work is ever kept that way.
+   */
+  openWaitingPullRequest?(ctx: {
+    task: TaskRow;
+    session: SessionRow;
+    token: SignedToken;
+  }): Promise<WaitingPullRequest>;
 }
 
 /**
@@ -1587,6 +1630,9 @@ export class SessionRunner {
       string,
       { title: string; login: string; why?: "same_work" | "needs_files"; number?: number }
     >();
+    // w8g-github-work (W8f-left-1; review B4): the tasks that could not begin because GitHub did
+    // not answer, by id: said with the log's own line in the result, never "ready to continue".
+    const waitedForGitHub = new Map<string, string>();
     const sayGitHubRead = async (read: StatusRead | null) => {
       if (!read || read.none || !project || !this.deps.githubStatus) return;
       if (!read.ok) {
@@ -1853,6 +1899,33 @@ export class SessionRunner {
           .readBoard(project, { wip: true })
           .catch(() => null);
         await sayGitHubRead(githubRead);
+      }
+      // w8g-github-work (W8f-left-1, rule (A)): work kept on this computer because GitHub did
+      // not answer is pushed and its pull request opened now, with no model call and no cost,
+      // before the plan; an accepted task's merge step then runs as after any accept. GitHub
+      // still not answering keeps it, said on its row and in Next.
+      if (project && this.deps.executor.openWaitingPullRequest) {
+        const kept = (
+          await store.task.forProject(project.id, {
+            status: ["done", "in_review", "needs_human"],
+          })
+        ).filter((t) => !!t.branch);
+        for (const t of kept) {
+          const opened = await this.openOrKeepWaiting(t, { session, token, emit }, "start");
+          if (!opened) continue;
+          const now = await store.task.mustGet(t.id);
+          if (now.status !== "done") continue;
+          const merged = await this.mergeReviewed({
+            task: now,
+            session,
+            token,
+            budget,
+            signal: controller.signal,
+            agentId: agent.id,
+            emit,
+          });
+          if (merged) merges.push(merged);
+        }
       }
       await emit("peers.feed", {
         peers: feed.peers.map((p) => ({
@@ -3352,6 +3425,27 @@ export class SessionRunner {
             unregisterTask();
             controller.signal.removeEventListener("abort", onSessionAbort);
           }
+          // w8g-github-work (W8f-left-1, rule (A)): GitHub did not answer before the run could
+          // begin (no copy of the repository here and git could not reach it, or its address is
+          // not known here yet): no model was called. The task goes back to ready (no try
+          // counted, its claim released) and runs at the next Start once GitHub answers; one line
+          // in words, never "Failed", an address or an error code. The session goes on.
+          if (result.githubWait) {
+            inFlight = null;
+            runningTask = null;
+            await releaseIfHeld(task.id, GITHUB_WAIT_REASON);
+            if (project) this.deps.githubStatus?.withdraw?.(project.id, task.id);
+            waitedForGitHub.set(task.id, task.title);
+            skipped.push(task.id);
+            notAgain.add(task.id);
+            await emit(GITHUB_WAIT_EVENT, {
+              taskId: task.id,
+              title: task.title,
+              kind: "cannot_begin",
+              line: githubWaitLine(task.title),
+            });
+            continue;
+          }
           // w8-start-money (W8c-left-1): the GitHub sections this run's brief carried are kept on
           // its Run row, so the sample's fold takes their price out of what the work cost.
           if (githubBrief.github && result.runId)
@@ -3466,6 +3560,15 @@ export class SessionRunner {
               },
               result.costUsdMicro,
             );
+          // w8g-github-work (W8f-left-1): the run's work is kept on this computer because GitHub
+          // did not answer at its push or its pull request; the critic reviews it here.
+          if (result.prWaitsForGitHub && !result.reviewOnly)
+            await emit(GITHUB_WAIT_EVENT, {
+              taskId: task.id,
+              title: task.title,
+              kind: "pull_request_waits",
+              line: prWaitsLine(task.title),
+            });
           // d1116-budget-all (BA-7): the finished hook waits for the task's close
           // (`closeIfFinished`), after the verdict that closes it.
           finishedRuns.set(task.id, {
@@ -3950,6 +4053,19 @@ export class SessionRunner {
               switch (reviewed.decision) {
                 case "accepted": {
                   completed.push(task.id);
+                  // W8f-left-1: accepted work kept because GitHub did not answer: its pull
+                  // request opens now if GitHub answers again, else it waits with its words and
+                  // its merge waits with it, so an earlier pull request's head is never merged
+                  // for work that is not on GitHub yet.
+                  if (
+                    result.prWaitsForGitHub &&
+                    !(await this.openOrKeepWaiting(
+                      await store.task.mustGet(task.id),
+                      { session, token, emit },
+                      "accepted",
+                    ))
+                  )
+                    break;
                   // Level 3 merges the reviewed PR (J.9); the hooks decide, the outcome is
                   // reported either way.
                   const merged = await this.mergeReviewed({
@@ -4473,8 +4589,19 @@ export class SessionRunner {
           }
         : {}),
       leftOver: endState.readyNow
-        .filter((t) => !leftOutIds.has(t.id) && !leftToOthers.has(t.id))
+        .filter(
+          (t) => !leftOutIds.has(t.id) && !leftToOthers.has(t.id) && !waitedForGitHub.has(t.id),
+        )
         .map((t) => ({ id: t.id, title: t.title })),
+      // W8f-left-1 (review B4): what could not begin because GitHub did not answer, in the
+      // log's words (never "ready to continue").
+      ...(endState.readyNow.some((t) => waitedForGitHub.has(t.id))
+        ? {
+            waitsForGitHub: endState.readyNow
+              .filter((t) => waitedForGitHub.has(t.id))
+              .map((t) => ({ id: t.id, title: t.title })),
+          }
+        : {}),
       // W8c-left-7: what waits while another Forerunner works on it (never "ready to continue").
       ...(endState.readyNow.some((t) => leftToOthers.has(t.id))
         ? {
@@ -5787,6 +5914,60 @@ export class SessionRunner {
       outcome.costUsdMicro,
     );
     return outcome;
+  }
+
+  /**
+   * w8g-github-work (W8f-left-1, rule (A)): a run's work kept on this computer because GitHub
+   * did not answer gets its pull request now, with no model call and no cost, when GitHub
+   * answers (one line in the log); otherwise an accepted task keeps its wait on its row, in Next
+   * and in the result (`PR_WAITS_REASON`), and its merge waits with it (it has no pull request).
+   * True when the pull request opened. Never throws for GitHub's sake.
+   */
+  private async openOrKeepWaiting(
+    task: TaskRow,
+    c: {
+      session: SessionRow;
+      token: SignedToken;
+      emit: (t: string, p: Record<string, unknown>, cost?: number) => Promise<void>;
+    },
+    when: "accepted" | "start",
+  ): Promise<boolean> {
+    const { store, executor } = this.deps;
+    if (!executor.openWaitingPullRequest) return false;
+    let r: WaitingPullRequest;
+    try {
+      r = await executor.openWaitingPullRequest({ task, session: c.session, token: c.token });
+    } catch (e) {
+      this.logger.warn("kept work's pull request not opened", {
+        taskId: task.id,
+        error: errorMessage(e),
+      });
+      r = { status: "waits" };
+    }
+    if (r.status === "opened") {
+      await store.task.patch(task.id, {
+        pr_url: r.prUrl,
+        branch: r.branch,
+        ...(task.reason === PR_WAITS_REASON
+          ? { reason: "accepted; its pull request opened once GitHub answered" }
+          : {}),
+      });
+      await c.emit(GITHUB_WAIT_EVENT, {
+        taskId: task.id,
+        title: task.title,
+        kind: "pull_request_opened",
+        prUrl: r.prUrl,
+        line: prOpenedLine(task.title, prNumberOfUrl(r.prUrl)),
+      });
+      return true;
+    }
+    // Accepted while GitHub still does not answer: the task says it waits (a later Start's
+    // read finds the same hold and leaves the task as it is).
+    if (r.status === "waits" && when === "accepted") {
+      const now = await store.task.mustGet(task.id);
+      if (now.status === "done") await store.task.patch(task.id, { reason: PR_WAITS_REASON });
+    }
+    return false;
   }
 
   /**

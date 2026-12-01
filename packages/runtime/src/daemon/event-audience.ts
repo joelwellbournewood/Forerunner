@@ -100,6 +100,8 @@ export const PERSON_EVENT_TYPES: ReadonlySet<string> = new Set([
   "github.status_unread",
   "github.heads_up",
   "github.flagged",
+  // w8g-github-work (W8f-left-1): a task that waits for GitHub, kept work, its pull request opened.
+  "github.waits",
   "change",
   "chat.human",
   "chat.reply",

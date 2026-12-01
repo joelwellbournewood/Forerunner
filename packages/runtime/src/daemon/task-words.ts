@@ -18,6 +18,14 @@ import {
 import { SIGNOFF_SPECIALISTS } from "../loop/verification.ts";
 import { CREDENTIAL_WAIT_REASON } from "../session/credential-wait.ts";
 import {
+  GITHUB_WAIT_DETAIL,
+  GITHUB_WAIT_LABEL,
+  GITHUB_WAIT_REASON,
+  PR_WAITS_DETAIL,
+  PR_WAITS_LABEL,
+  PR_WAITS_REASON,
+} from "../session/github-wait.ts";
+import {
   outerLimitPausedWords,
   pausedBeforeLimit,
   reviewRoomWords,
@@ -637,6 +645,10 @@ export function taskDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay
     case "done": {
       if (/accepted without review/i.test(task.reason))
         return display("done", "Done: accepted without review", "good");
+      // w8g-github-work (W8f-left-1): accepted, its work kept on this computer until GitHub
+      // answers and takes its pull request (a rework's too: its open pull request lacks it).
+      if (task.reason === PR_WAITS_REASON)
+        return display("done", PR_WAITS_LABEL, "good", { detail: PR_WAITS_DETAIL });
       // merge-in-app: a task whose pull request has a merge record says whether its work is in
       // main (before, "Done" whether or not anything was merged, and nothing said which).
       const merge = ctx.merges?.get(task.id);
@@ -893,6 +905,9 @@ export function taskDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay
       // never "Failed: no billing source").
       // Only a task that waited says so (the leftovers of wave 7): under "Wait" a task whose
       // first choice can serve runs, so the project's wait is not every ready task's.
+      // w8g-github-work (W8f-left-1): it could not begin because GitHub did not answer.
+      if (task.reason === GITHUB_WAIT_REASON)
+        return display("waiting", GITHUB_WAIT_LABEL, "warn", { detail: GITHUB_WAIT_DETAIL });
       if (ctx.credentialWait && task.reason === CREDENTIAL_WAIT_REASON)
         return display("waiting", ctx.credentialWait.label, "warn", {
           detail: ctx.credentialWait.detail,

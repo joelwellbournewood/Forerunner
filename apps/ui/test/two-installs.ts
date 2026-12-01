@@ -45,8 +45,12 @@
  *   through the UI's client and a limit knob on `home.credential`; `watcher: { bob: true }` runs
  *   that home's services, so its GitHost watcher is the one compose wires (`rt.githostWatcher`;
  *   the test drives its poll with `pollOnce()`). Without either option nothing changes.
+ * - w8g-github-work (appended, W8f-left-1): `gitCut: { bob: true }` (http only) puts that home's
+ *   git behind a door of its own (`home.gitOff()` / `await home.gitOn()`), so a test can cut git
+ *   as well as the API, as a real outage does; `githubOff()` is unchanged.
  */
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { type AddressInfo, connect, createServer as createNetServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { appDirs, ForerunnerError, join, run, SystemClock } from "@forerunner/platform";
@@ -194,6 +198,14 @@ export interface Home {
   start(): Promise<void>;
   /** w8f-feed-nc (appended, W8f-1): the home's own Claude credentials, with `credentials`. */
   readonly credential?: HomeCredentials;
+  /**
+   * w8g-github-work (appended, W8f-left-1), with `gitCut` (http only): git between this home and
+   * GitHub goes through a door of its own; `gitOff()` closes it (a fetch, a clone or a push then
+   * fails as a refused connection does) and `await gitOn()` opens it again. `githubOff()` is
+   * unchanged: it cuts the API only.
+   */
+  gitOff?(): void;
+  gitOn?(): Promise<void>;
 }
 
 /**
@@ -264,6 +276,87 @@ export interface ComposeTwoOptions {
    * recovered at its start (no earlier daemon of the home crashed).
    */
   watcher?: Partial<Record<PersonKey, true>>;
+  /**
+   * w8g-github-work (appended, W8f-left-1): the homes whose git can be cut as well as the API
+   * (http only), as a real outage cuts both: that home's GitHub client answers each repository's
+   * clone URL on a local door to the stand-in (`gitDoor`), which `home.gitOff()` closes and
+   * `await home.gitOn()` opens again. Without it nothing changes.
+   */
+  gitCut?: Partial<Record<PersonKey, true>>;
+}
+
+/**
+ * w8g-github-work (W8f-left-1): a door to the stand-in GitHub for one home's git, a plain TCP
+ * forwarder on its own port. Closed, a connection to it is refused, as with GitHub gone.
+ */
+async function gitDoor(to: string): Promise<{
+  baseUrl: string;
+  close(): void;
+  open(): Promise<void>;
+  stop(): Promise<void>;
+}> {
+  const target = new URL(to);
+  const sockets = new Set<Socket>();
+  const server = createNetServer((client) => {
+    const upstream = connect(Number(target.port), target.hostname);
+    for (const s of [client, upstream]) {
+      sockets.add(s);
+      s.on("close", () => sockets.delete(s));
+    }
+    client.on("error", () => upstream.destroy());
+    upstream.on("error", () => client.destroy());
+    client.pipe(upstream);
+    upstream.pipe(client);
+  });
+  const listen = (port: number) =>
+    new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(port, "127.0.0.1", () => {
+        server.off("error", reject);
+        resolve();
+      });
+    });
+  await listen(0);
+  const port = (server.address() as AddressInfo).port;
+  let closed: Promise<void> | null = null;
+  const close = () => {
+    if (closed) return;
+    closed = new Promise<void>((resolve) => server.close(() => resolve()));
+    for (const s of sockets) s.destroy();
+  };
+  return {
+    baseUrl: `http://127.0.0.1:${port}`,
+    close,
+    async open() {
+      if (!closed) return;
+      await closed;
+      closed = null;
+      await listen(port);
+    },
+    async stop() {
+      close();
+      await closed;
+    },
+  };
+}
+
+/** w8g-github-work: the home's GitHub client with each clone URL on its door's address. */
+function throughDoor(inner: GitHost, from: string, door: string): GitHost {
+  return new Proxy(inner, {
+    get(target, prop) {
+      const value = Reflect.get(target, prop);
+      if (prop !== "getRepo" || typeof value !== "function") return value;
+      return async (...args: unknown[]) => {
+        const info = (await (value as (...a: unknown[]) => Promise<{ cloneUrl: string }>).apply(
+          target,
+          args,
+        )) as { cloneUrl: string };
+        return info.cloneUrl.startsWith(from)
+          ? { ...info, cloneUrl: `${door}${info.cloneUrl.slice(from.length)}` }
+          : info;
+      };
+    },
+  });
 }
 
 /** The Claude Code calls of a home's scripted subscription, and its limit (cred-world.ts' reply). */
@@ -567,6 +660,8 @@ export async function composeTwo(opts: ComposeTwoOptions): Promise<TwoHomes> {
   }
 
   const homes: Home[] = [];
+  // w8g-github-work: the git doors of the homes with `gitCut`, stopped at close.
+  const doors: { stop(): Promise<void> }[] = [];
   const makeHome = async (key: PersonKey): Promise<Home> => {
     const person = { ...PEOPLE[key], login: opts.logins?.[key] ?? PEOPLE[key].login };
     const home = join(work, `home-${key}`);
@@ -593,6 +688,9 @@ export async function composeTwo(opts: ComposeTwoOptions): Promise<TwoHomes> {
         : undefined;
     const services = opts.watcher?.[key] === true;
     let off = false;
+    // w8g-github-work (W8f-left-1): this home's door for git, with `gitCut`.
+    const door = opts.gitCut?.[key] && http ? await gitDoor(http.baseUrl) : null;
+    if (door) doors.push(door);
     let config: ComposeOptions["config"] = null;
     // The home's GitHub client, made anew at each compose as `fr daemon` makes it
     // (w8-issue-host): its in-memory copies (the ETag reads, the permission reads) end with the
@@ -626,7 +724,10 @@ export async function composeTwo(opts: ComposeTwoOptions): Promise<TwoHomes> {
       };
     }
     const compose = async () => {
-      const gitHost = switchable(githubClient(), () => off);
+      const gitHost = switchable(
+        door && http ? throughDoor(githubClient(), http.baseUrl, door.baseUrl) : githubClient(),
+        () => off,
+      );
       // W8f-1: the watcher's clock poll a day apart (the test drives it), only with `watcher`.
       const homeEnv = services ? { ...env, FORERUNNER_GITHOST_POLL_MS: "86400000" } : env;
       const rt = await composeRuntime({
@@ -743,6 +844,12 @@ export async function composeTwo(opts: ComposeTwoOptions): Promise<TwoHomes> {
       githubOn() {
         off = false;
       },
+      ...(door
+        ? {
+            gitOff: () => door.close(),
+            gitOn: () => door.open(),
+          }
+        : {}),
       get githubIsOff() {
         return off;
       },
@@ -821,6 +928,7 @@ export async function composeTwo(opts: ComposeTwoOptions): Promise<TwoHomes> {
           await settleSessions(h.rt).catch((e: unknown) => failures.push(e));
           await h.rt.close().catch(() => undefined);
         }
+        for (const d of doors) await d.stop().catch(() => undefined);
         await http?.stop().catch(() => undefined);
         try {
           removeHomes([work]);
@@ -832,6 +940,7 @@ export async function composeTwo(opts: ComposeTwoOptions): Promise<TwoHomes> {
     };
   } catch (e) {
     for (const h of homes) await h.rt.close().catch(() => undefined);
+    for (const d of doors) await d.stop().catch(() => undefined);
     await http?.stop().catch(() => undefined);
     removeHomes([work]);
     throw e;

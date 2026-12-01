@@ -8,6 +8,17 @@ import { forerunnerMarker } from "../../../packages/capabilities/src/githost/pr-
 import { FEED_IDLE_POLL_MS } from "../../../packages/runtime/src/daemon/github-feed.ts";
 import { ANNOUNCED_BRIEF_RULE } from "../../../packages/runtime/src/loop/status-read.ts";
 import { clockTime } from "../../../packages/runtime/src/session/credential-wait.ts";
+import {
+  GITHUB_WAIT_DETAIL,
+  GITHUB_WAIT_LABEL,
+  githubWaitLine,
+  githubWaitNext,
+  PR_WAITS_DETAIL,
+  PR_WAITS_LABEL,
+  prOpenedLine,
+  prWaitsLine,
+  prWaitsNext,
+} from "../../../packages/runtime/src/session/github-wait.ts";
 import { settleSessions } from "../../../packages/runtime/test/helpers.ts";
 import { detectRole } from "../../../testenv/src/bench/roles.ts";
 import type { FakeGitHost } from "../../../testenv/src/githost/fake-git-host.ts";
@@ -1885,6 +1896,294 @@ describe("w8f-journey, wave 8: Ada's Updates get one line for each of Bob's sess
         (await ada.client.inbox(me.id)).requests.filter((r) => /bob/.test(`${r.title} ${r.body}`)),
       ).toEqual([]);
       expect(told.join("\n")).not.toMatch(/CHF|USD/);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * w8g-github-work, wave 8 (W8f-left-1, W8e-left-46; the session lead's decisions (c) and (i),
+ * rule (A)): when GitHub does not answer, the work goes on. Paid work is kept on the person's
+ * computer and its pull request opens with no model call once GitHub answers; a task that cannot
+ * begin without GitHub waits with nothing spent. Every sentence exact, through the UI's client;
+ * never "Failed", an address or an error code.
+ */
+describe("w8g-github-work, wave 8: when GitHub does not answer, the work goes on and is kept (W8f-left-1)", () => {
+  const OFFLINE = "Write the offline note in offline.md";
+  const person = (events: { audience?: string; text: string }[]) =>
+    events.filter((e) => e.audience === "person").map((e) => e.text);
+  const RAW = /Failed|https?:|unreachable|ECONNREFUSED|127\.0\.0\.1|connection refused/;
+  /**
+   * Review B4: a task that could not begin is said in the log's words in the session's result,
+   * where the person reads it (the Overview's Last result and the Session page's summary), and
+   * no Update or result says it is "ready to continue" or quotes GitHub's error.
+   */
+  const expectResultSays = async (
+    home: Home,
+    projectId: string,
+    sessionId: string,
+    said: string,
+  ) => {
+    const last = (await home.client.projectSummary(projectId)).lastSession?.summary ?? "";
+    const page = (await home.client.session(sessionId)).summary ?? "";
+    for (const text of [last, page]) {
+      expect(text.split(said).length - 1, text).toBe(1);
+      expect(text).not.toContain("ready to continue");
+      expect(text).not.toMatch(RAW);
+    }
+    const me = await home.client.me();
+    const updates = (await home.client.inbox(me.id)).messages
+      .filter((m) => m.projectId === projectId)
+      .map((m) => m.body)
+      .join(" | ");
+    expect(updates).not.toContain("ready to continue");
+    expect(updates).not.toMatch(RAW);
+  };
+
+  it("memory: GitHub stops answering Bob while his coder works; the paid work is kept on his computer and accepted (its row, log line and Next say its pull request opens once GitHub answers; no 'Failed', address or card); after a restart, with GitHub back, his next Start opens its pull request with no specialist call and the task's spend in GET /costs unchanged", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { bob } = two;
+    try {
+      const made = await teamSite(two);
+      const task = await bob.client.createTask(made.id, {
+        title: OFFLINE,
+        outcome: "offline.md holds one line",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const statuses = async () =>
+        (await bob.client.tasks(made.id))
+          .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
+          .join(", ");
+      const isWork = (r: ModelRequest) =>
+        detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(OFFLINE);
+      const workCalls = () => bob.modelCalls.filter(isWork).length;
+      // GitHub goes away while the coder works: the clone and the first reads went through.
+      const held = bob.holdModelCalls(isWork);
+      const agent = await principalOf(bob.client);
+      const started = await bob.client.startSession({ agentId: agent.id, projectId: made.id });
+      const sessionId = started.session?.id ?? "";
+      await held.waiting;
+      bob.githubOff();
+      held.release();
+      await until(
+        "Bob's session to end",
+        async () => (await bob.client.session(sessionId)).status !== "running",
+        statuses,
+      );
+      await settleSessions(bob.rt);
+      const rowOf = async () => (await bob.client.tasks(made.id)).find((t) => t.id === task.id);
+      const row = await rowOf();
+      expect(
+        { status: row?.status, label: row?.display?.label, detail: row?.display?.detail },
+        await statuses(),
+      ).toEqual({ status: "done", label: PR_WAITS_LABEL, detail: PR_WAITS_DETAIL });
+      const lines = person(await bob.client.sessionEvents(sessionId));
+      expect(
+        lines.filter((l) => l === prWaitsLine(OFFLINE)),
+        lines.join("\n"),
+      ).toHaveLength(1);
+      expect(lines.join("\n")).not.toMatch(RAW);
+      expect((await bob.client.projectSummary(made.id)).next).toContain(prWaitsNext(OFFLINE));
+      const me = await bob.client.me();
+      expect(
+        (await bob.client.inbox(me.id)).requests.filter(
+          (r) => r.taskId === task.id && r.status === "open",
+        ),
+      ).toEqual([]);
+      // Nothing of it reached GitHub's pull requests.
+      expect((await two.pullRequests()).filter((p) => p.authorLogin === "bob")).toEqual([]);
+      const callsBefore = workCalls();
+      expect(callsBefore).toBeGreaterThan(0);
+      const costOf = async () =>
+        (await bob.client.costs({ projectId: made.id })).byTask.find((b) => b.key === task.id)?.cost
+          .usdMicro ?? 0;
+      const spent = await costOf();
+      expect(spent).toBeGreaterThan(0);
+
+      // A restart while GitHub is still away: the kept work and its words stay.
+      await bob.restart();
+      expect((await rowOf())?.display?.label, await statuses()).toBe(PR_WAITS_LABEL);
+
+      // GitHub answers again. Bob adds one more task and presses Start: the kept work's pull
+      // request opens first, with no model call; the new task runs as any task does.
+      bob.githubOn();
+      await bob.client.createTask(made.id, {
+        title: "Write the team list in team.md",
+        outcome: "team.md lists the team",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const second = await startAndWait(bob, made.id, statuses);
+      const opened = (await two.pullRequests()).filter(
+        (p) => p.authorLogin === "bob" && p.title === OFFLINE,
+      );
+      expect(
+        opened.map((p) => p.state),
+        await statuses(),
+      ).toEqual(["open"]);
+      const number = opened[0]?.number ?? 0;
+      expect((await bob.rt.store.task.mustGet(task.id)).pr_url).toMatch(
+        new RegExp(`/pull/${number}$`),
+      );
+      const said = person(await bob.client.sessionEvents(second));
+      expect(
+        said.filter((l) => l === prOpenedLine(OFFLINE, number)),
+        said.join("\n"),
+      ).toHaveLength(1);
+      expect(workCalls()).toBe(callsBefore);
+      expect(await costOf()).toBe(spent);
+      expect((await rowOf())?.display?.label).not.toBe(PR_WAITS_LABEL);
+      expect((await bob.client.projectSummary(made.id)).next ?? []).not.toContain(
+        prWaitsNext(OFFLINE),
+      );
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+
+  it("http: Bob's git is cut as well as the API (a real outage) after a restart; his Redo of a task whose copy is on his computer goes on from it and its work is kept (the repository's address remembered across the restart); a new task with no copy, and a task of a project never run on his computer, wait with no specialist call and their line on the row, log, Next and result (never 'ready to continue'); once GitHub answers his next Starts push the kept work onto its pull request and run the waiting tasks", async () => {
+    const two = await composeTwo({ host: "http", gitCut: { bob: true } });
+    const { bob } = two;
+    try {
+      const made = await teamSite(two);
+      const FIRST = "Write the welcome note in welcome.md";
+      const NEW = "Write the team list in team.md";
+      const NOTES = "Write the notes page in notes.md";
+      const statuses = async () =>
+        (await bob.client.tasks(made.id))
+          .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
+          .join(", ");
+      const callsFor = (title: string) =>
+        bob.modelCalls.filter(
+          (r) => detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(title),
+        ).length;
+      const first = await bob.client.createTask(made.id, {
+        title: FIRST,
+        outcome: "welcome.md says welcome",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndWait(bob, made.id, statuses);
+      const firstPr = (await two.pullRequests()).filter(
+        (p) => p.authorLogin === "bob" && p.title === FIRST,
+      );
+      expect(
+        firstPr.map((p) => p.state),
+        await statuses(),
+      ).toEqual(["open"]);
+      // A project of Bob's own on team/empty, never run on his computer.
+      const notes = await bob.client.createProject({
+        name: "Bob's notes",
+        goal: "Notes for the team",
+        repos: ["team/empty"],
+      });
+      const notesTask = await bob.client.createTask(notes.id, {
+        title: NOTES,
+        outcome: "notes.md holds the notes",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      // The Redo and the new task while GitHub answers; then Bob's computer restarts.
+      const firstRow = (await bob.client.tasks(made.id)).find((t) => t.id === first.id);
+      await bob.client.taskAction(first.id, {
+        version: firstRow?.version ?? 0,
+        action: "redo",
+        note: "Add a second line that says hello.",
+      });
+      const fresh = await bob.client.createTask(made.id, {
+        title: NEW,
+        outcome: "team.md lists the team",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await bob.restart();
+      const firstCalls = callsFor(FIRST);
+      const writesBefore = two.writesBy("bob").length;
+      bob.githubOff();
+      bob.gitOff?.();
+
+      const cut = await startAndWait(bob, made.id, statuses);
+      const rows = await bob.client.tasks(made.id);
+      const redone = rows.find((t) => t.id === first.id);
+      const waiting = rows.find((t) => t.id === fresh.id);
+      expect({ status: redone?.status, label: redone?.display?.label }, await statuses()).toEqual({
+        status: "done",
+        label: PR_WAITS_LABEL,
+      });
+      expect(callsFor(FIRST)).toBeGreaterThan(firstCalls);
+      expect({
+        status: waiting?.status,
+        label: waiting?.display?.label,
+        detail: waiting?.display?.detail,
+      }).toEqual({ status: "ready", label: GITHUB_WAIT_LABEL, detail: GITHUB_WAIT_DETAIL });
+      expect(callsFor(NEW)).toBe(0);
+      const lines = person(await bob.client.sessionEvents(cut));
+      expect(lines.filter((l) => l === prWaitsLine(FIRST))).toHaveLength(1);
+      expect(
+        lines.filter((l) => l === githubWaitLine(NEW)),
+        lines.join("\n"),
+      ).toHaveLength(1);
+      expect(lines.join("\n")).not.toMatch(RAW);
+      expect((await bob.client.projectSummary(made.id)).next).toEqual(
+        expect.arrayContaining([prWaitsNext(FIRST), githubWaitNext(NEW)]),
+      );
+      // Review B4: the result (the Overview's Last result and the Session page) says the wait in
+      // the log's words, never "ready to continue"; nor does any Update.
+      await expectResultSays(bob, made.id, cut, githubWaitLine(NEW));
+      // Nothing reached GitHub while it was away.
+      expect(two.writesBy("bob").length).toBe(writesBefore);
+
+      // A project never run on this computer: its address is not known here, so it waits too.
+      const notesSession = await startAndWait(bob, notes.id, statuses);
+      const notesRow = (await bob.client.tasks(notes.id)).find((t) => t.id === notesTask.id);
+      expect({ status: notesRow?.status, label: notesRow?.display?.label }).toEqual({
+        status: "ready",
+        label: GITHUB_WAIT_LABEL,
+      });
+      expect(callsFor(NOTES)).toBe(0);
+      expect(
+        person(await bob.client.sessionEvents(notesSession)).filter(
+          (l) => l === githubWaitLine(NOTES),
+        ),
+      ).toHaveLength(1);
+      await expectResultSays(bob, notes.id, notesSession, githubWaitLine(NOTES));
+      const costs = await bob.client.costs({ projectId: notes.id });
+      expect(costs.byTask.find((b) => b.key === notesTask.id)?.cost.usdMicro ?? 0).toBe(0);
+
+      // GitHub answers again: the kept rework goes onto its open pull request with no model
+      // call, and the waiting tasks run.
+      bob.githubOn();
+      await bob.gitOn?.();
+      const redoneSpend = async () =>
+        (await bob.client.costs({ projectId: made.id })).byTask.find((b) => b.key === first.id)
+          ?.cost.usdMicro ?? 0;
+      const spentBefore = await redoneSpend();
+      const callsAfterCut = callsFor(FIRST);
+      const back = await startAndWait(bob, made.id, statuses);
+      const said = person(await bob.client.sessionEvents(back));
+      expect(
+        said.filter((l) => l === prOpenedLine(FIRST, firstPr[0]?.number ?? 0)),
+        said.join("\n"),
+      ).toHaveLength(1);
+      const prs = await two.pullRequests();
+      expect(prs.filter((p) => p.authorLogin === "bob" && p.title === FIRST)).toHaveLength(1);
+      expect(
+        prs.filter((p) => p.authorLogin === "bob" && p.title === NEW).map((p) => p.state),
+        await statuses(),
+      ).toEqual(["open"]);
+      expect(callsFor(FIRST)).toBe(callsAfterCut);
+      expect(await redoneSpend()).toBe(spentBefore);
+      await startAndWait(bob, notes.id, statuses);
+      expect(
+        (await bob.client.tasks(notes.id)).find((t) => t.id === notesTask.id)?.status,
+      ).not.toBe("ready");
+      expect(callsFor(NOTES)).toBeGreaterThan(0);
     } finally {
       await settleSessions(two.ada.rt);
       await settleSessions(two.bob.rt);

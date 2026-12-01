@@ -3145,7 +3145,13 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const next = overviewNext(
       projectTaskViews(state.tasks, id, state.requests, state.sandbox.ready, state.taskMeta).map(
         (t) => ({
-          task: { title: t.title, status: t.status as never },
+          // w8g-github-work (W8f-left-1): as the daemon, with its reason and pull request.
+          task: {
+            title: t.title,
+            status: t.status as never,
+            reason: t.reason ?? "",
+            pr_url: t.prUrl ?? null,
+          },
           display: t.display as NonNullable<TaskView["display"]>,
           heldBy: state.heldByOthers?.[id]?.[t.id] ?? null,
           heldWhy: state.heldWhy?.[id]?.[t.id] ?? null,

@@ -7,6 +7,12 @@ import type {
 } from "@forerunner/state";
 import { sameWorkWaitsLine, waitsForMergeLine } from "../loop/status-board-words.ts";
 import { waitHeadWords } from "../session/credential-wait.ts";
+import {
+  GITHUB_WAIT_REASON,
+  githubWaitNext,
+  PR_WAITS_REASON,
+  prWaitsNext,
+} from "../session/github-wait.ts";
 import type { ProjectCard, TaskDisplay } from "./api-types.ts";
 import type { HeldByOther } from "./held-by-others.ts";
 import { outerLimitHold } from "./held-words.ts";
@@ -716,7 +722,11 @@ const NEXT_RANK: Record<TaskDisplay["key"], number> = {
  */
 export function overviewNext(
   items: readonly {
-    task: Pick<TaskRow, "title" | "status">;
+    /**
+     * w8g-github-work (W8f-left-1): with its reason and pull request, so a task that waits for
+     * GitHub (it could not begin, or its accepted work's pull request waits) is said in Next.
+     */
+    task: Pick<TaskRow, "title" | "status"> & Partial<Pick<TaskRow, "reason" | "pr_url">>;
     display: TaskDisplay;
     /** W8d-left-9: the login of the Forerunner whose fresh line holds this ready task. */
     heldBy?: string | null;
@@ -724,19 +734,27 @@ export function overviewNext(
     heldWhy?: HeldByOther | null;
   }[],
 ): string[] {
+  // W8f-left-1: an accepted task whose pull request waits for GitHub is still open work.
+  const prWaits = (task: (typeof items)[number]["task"]) =>
+    task.status === "done" && task.reason === PR_WAITS_REASON;
   const open = items
-    .filter(({ task }) => task.status !== "done" && task.status !== "cancelled")
+    .filter(({ task }) => (task.status !== "done" || prWaits(task)) && task.status !== "cancelled")
     .sort((a, b) => NEXT_RANK[a.display.key] - NEXT_RANK[b.display.key]);
   const lines = open.slice(0, NEXT_LINES).map(({ task, display, heldBy, heldWhy }) =>
-    // fixup-w8-feed-tail (W8d-left-9): before, '"X": Ready', inviting a Start that skips it.
-    // w8f-feed-nc (W8e-left-6, -43): one held for another Forerunner's pull request names it.
-    heldWhy && heldWhy.why !== "working" && display.key === "ready"
-      ? heldWhy.why === "same_work"
-        ? sameWorkWaitsLine(task.title, heldWhy)
-        : waitsForMergeLine(task.title, heldWhy)
-      : heldBy && display.key === "ready"
-        ? heldWords(task.title, heldBy)
-        : `"${shortTitle(task.title, 60)}": ${display.label}`,
+    // W8f-left-1: a task that waits for GitHub, in the log's words.
+    prWaits(task)
+      ? prWaitsNext(shortTitle(task.title, 60))
+      : task.status === "ready" && task.reason === GITHUB_WAIT_REASON
+        ? githubWaitNext(shortTitle(task.title, 60))
+        : // fixup-w8-feed-tail (W8d-left-9): before, '"X": Ready', inviting a Start that skips it.
+          // w8f-feed-nc (W8e-left-6, -43): one held for another Forerunner's pull request names it.
+          heldWhy && heldWhy.why !== "working" && display.key === "ready"
+          ? heldWhy.why === "same_work"
+            ? sameWorkWaitsLine(task.title, heldWhy)
+            : waitsForMergeLine(task.title, heldWhy)
+          : heldBy && display.key === "ready"
+            ? heldWords(task.title, heldBy)
+            : `"${shortTitle(task.title, 60)}": ${display.label}`,
   );
   if (open.length > NEXT_LINES) lines.push(`and ${open.length - NEXT_LINES} more`);
   return lines;

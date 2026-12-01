@@ -36220,3 +36220,134 @@ describe("w8f-journey, wave 8: a brief the project already holds says there is n
     }
   }, 120_000);
 });
+
+// w8g-github-work, wave 8 (W8f-left-1, W8e-left-46; rule (A)): when GitHub does not answer, the
+// work goes on. Through the UI's client against the real daemon: a task that could not begin
+// (its repository's address not known on this computer yet) reads "Waiting for GitHub" with its
+// line, and an accepted task whose pull request could not be opened reads "Accepted · pull request
+// opens once GitHub answers" with its line, on GET /projects/:id/tasks and in GET
+// /projects/:id/summary's Next, exact text, also after the daemon starts again. The fake daemon
+// builds the same rows with the runtime's own words (`taskDisplay`, `overviewNext`).
+describe("w8g-github-work, wave 8: a task that waits for GitHub says so on its row and in Next (W8f-left-1)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("GET /projects/:id/tasks and /summary: 'Waiting for GitHub' and 'Accepted · pull request opens once GitHub answers', each with its one line and its Next line, exact text, before and after a restart; never 'Failed', an address or an error code", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8g-github-wait-"));
+    homes.push(home);
+    const bare = join(home, "site.git");
+    await run(["git", "init", "--bare", "-b", "main", bare]);
+    const seed = new GitOps({
+      cwd: join(home, "seed"),
+      identity: { name: "Seed", email: "seed@example.test" },
+    });
+    await seed.clone(bare);
+    writeFileSync(join(home, "seed", "README.md"), "# site\n");
+    await seed.commitAll("seed");
+    await seed.push("main");
+    const memory = new MemoryGitHost("alice");
+    await memory.createRepo({ owner: "o", name: "site", private: true, cloneUrl: bare });
+    // GitHub's API answers while `off` is false; git (the bare repository) always does.
+    let off = false;
+    const gitHost = new Proxy(memory, {
+      get(target, prop) {
+        const value = Reflect.get(target, prop);
+        if (typeof value !== "function") return value;
+        return (...args: unknown[]) =>
+          off
+            ? Promise.reject(
+                new ForerunnerError(
+                  "provider_error",
+                  "GitHub API unreachable at http://127.0.0.1:9: connection refused",
+                  { retryable: true },
+                ),
+              )
+            : (value as (...a: unknown[]) => unknown).apply(target, args);
+      },
+    }) as MemoryGitHost;
+    const over = {
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      gitHost,
+    };
+    let { rt, client } = await composeWithRolePlayer({}, over);
+    const startAndSettle = async (projectId: string) => {
+      const started = await client.startSession({ agentId: rt.agent.id, projectId });
+      expect(started.result).toBe("started");
+      await settleSessions(rt);
+    };
+    try {
+      const site = await client.createProject({
+        name: "Offline site",
+        goal: "A site",
+        repos: ["o/site"],
+      });
+      const NOTES = "Write the notes page in notes.md";
+      const OFFLINE = "Write the offline note in offline.md";
+      const notes = await client.createTask(site.id, {
+        title: NOTES,
+        outcome: "notes.md holds the notes",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      // GitHub does not answer and this computer never ran the project: it cannot begin.
+      off = true;
+      await startAndSettle(site.id);
+      const rowOf = async (id: string) => (await client.tasks(site.id)).find((t) => t.id === id);
+      expect({
+        status: (await rowOf(notes.id))?.status,
+        label: (await rowOf(notes.id))?.display?.label,
+        detail: (await rowOf(notes.id))?.display?.detail,
+      }).toEqual({
+        status: "ready",
+        label: "Waiting for GitHub",
+        detail: "It runs at your next Start once GitHub answers.",
+      });
+      expect((await client.projectSummary(site.id)).next).toEqual([
+        `"${NOTES}" runs at your next Start once GitHub answers.`,
+      ]);
+      // GitHub answers: it runs (its address is known on this computer from now on).
+      off = false;
+      await startAndSettle(site.id);
+      expect((await rowOf(notes.id))?.status).toBe("done");
+      // GitHub does not answer again: the next task runs from the address known here, its
+      // work is kept and accepted, and its pull request waits for GitHub.
+      const offline = await client.createTask(site.id, {
+        title: OFFLINE,
+        outcome: "offline.md holds one line",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      off = true;
+      await startAndSettle(site.id);
+      const expectWaits = async () => {
+        const row = await rowOf(offline.id);
+        expect({
+          status: row?.status,
+          label: row?.display?.label,
+          detail: row?.display?.detail,
+        }).toEqual({
+          status: "done",
+          label: "Accepted · pull request opens once GitHub answers",
+          detail:
+            "Its work is kept on this computer, and your next Start once GitHub answers opens its pull request.",
+        });
+        expect((await client.projectSummary(site.id)).next).toContain(
+          `"${OFFLINE}": its pull request opens at your next Start once GitHub answers.`,
+        );
+        const shown = JSON.stringify(await client.tasks(site.id));
+        expect(shown).not.toMatch(/Failed|unreachable|127\.0\.0\.1|connection refused/);
+      };
+      await expectWaits();
+      // The daemon starts again on the same home: the rows and Next say the same.
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await composeWithRolePlayer({}, over));
+      await expectWaits();
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});
