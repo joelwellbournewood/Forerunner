@@ -165,7 +165,11 @@ shared database or server. You meet on GitHub:
    GitHub answers opens its pull request without paying again. A task that cannot begin without
    GitHub (your computer has no copy of its repository yet, or does not know the repository's
    address, and cannot reach GitHub) reads 'Waiting for GitHub' with nothing spent and runs at your
-   next Start once GitHub answers.
+   next Start once GitHub answers. (2026-12-01) If someone pushes a commit to the task's branch on
+   GitHub meanwhile, Forerunner brings that commit in before it pushes and never writes over it;
+   when the two change the same lines, the work opens a pull request of its own and that branch
+   stays as it was. If you stop a session while the critic reviews such work, the next Start only
+   reviews it again; it does not pay for the work a second time.
 7. Ask your chat "what did ada's Forerunner do yesterday?": it answers from the status issue and
    the pull requests, with names and dates, quoted as information.
 8. Your Inbox, your choice of which Claude does the work (and your yes to use your API key) and

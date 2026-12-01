@@ -1,7 +1,8 @@
 // @vitest-environment node
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, safeSegment } from "@forerunner/platform";
 import type { ModelRequest } from "@forerunner/runtime/provider/types";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -3862,7 +3863,9 @@ describe("w8h-github-work-rest, wave 8: kept work whose review was stopped is no
         await statuses(),
       ).toEqual(["open"]);
       const number = opened[0]?.number ?? 0;
-      expect(person(await bob.client.sessionEvents(third))).toContain(prOpenedLine(OFFLINE, number));
+      expect(person(await bob.client.sessionEvents(third))).toContain(
+        prOpenedLine(OFFLINE, number),
+      );
       expect(workCalls()).toBe(calls);
       expect(bob.modelCalls.length).toBe(modelCallsBefore);
       expect(await costOf()).toBe(spent);
@@ -3875,6 +3878,305 @@ describe("w8h-github-work-rest, wave 8: kept work whose review was stopped is no
       await settleSessions(two.ada.rt);
       await settleSessions(two.bob.rt);
       await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * w8h-github-work-rest, wave 8 (W8g-ghw-push, never cut: writing to the person's own work on
+ * GitHub). Bob's task has its pull request open; its rework's work is kept on his computer
+ * because GitHub stops answering, and meanwhile a commit is pushed to the task's branch on GitHub
+ * (Bob from another place, or a teammate). Before, the Start once GitHub answered fetched first
+ * and then pushed the kept work with --force-with-lease, which the fetch had just made agree with
+ * GitHub: the pushed commit was overwritten. Now a commit on the branch that this computer did not
+ * know when the work was kept is brought in by a merge first, so it survives.
+ */
+describe("w8h-github-work-rest, wave 8: kept work is pushed without overwriting a commit pushed to its branch meanwhile (W8g-ghw-push)", () => {
+  const title = "Write the about page in about.md";
+
+  /**
+   * Bob's critic sends his task back; GitHub stops answering this computer during the rework,
+   * whose work is kept; meanwhile `file` is committed to the task's branch on GitHub. Then
+   * GitHub answers and Bob's Start (another task ready) pushes the kept rework.
+   */
+  async function keptWhileBranchMoved(
+    two: TwoHomes,
+    scratch: string,
+    file: string,
+    beforeStart?: (taskId: string) => void,
+    /** The commit reaches GitHub after the session ended (the work already kept), not during. */
+    afterSession = false,
+  ) {
+    const { bob } = two;
+    const host = two.memory;
+    if (!host) throw new Error("memory host");
+    const made = await teamSite(two);
+    const task = await bob.client.createTask(made.id, {
+      title,
+      outcome: `${title} is done`,
+      riskTier: 1,
+      specialist: "coder",
+    });
+    const statuses = async () =>
+      (await bob.client.tasks(made.id))
+        .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
+        .join(", ");
+    let reviewed = false;
+    const rework = bob.holdModelCalls((r) => {
+      if (detectRole(r).role === "critic") reviewed = true;
+      return (
+        reviewed &&
+        detectRole(r).role === "specialist" &&
+        JSON.stringify(r.messages).includes(title)
+      );
+    });
+    const agent = await principalOf(bob.client);
+    const started = await bob.client.startSession({ agentId: agent.id, projectId: made.id });
+    await rework.waiting;
+    const [pr] = (await two.pullRequests()).filter((p) => p.authorLogin === "bob");
+    if (!pr) throw new Error("no pull request of bob's");
+    const branch = pr.head.ref;
+    // GitHub stops answering this computer; a commit reaches the task's branch on GitHub.
+    bob.githubOff();
+    const bare = (await host.getRepo(two.repo)).cloneUrl;
+    const pushTheirs = () => {
+      execFileSync("git", ["clone", "-q", "-b", branch, bare, "copy"], { cwd: scratch });
+      const copy = join(scratch, "copy");
+      writeFileSync(join(copy, file), "# Added on GitHub while the work waited\n");
+      const gc = (...args: string[]) =>
+        execFileSync("git", ["-C", copy, ...args], { encoding: "utf8" }).trim();
+      gc("add", file);
+      gc(
+        "-c",
+        "user.name=Bob Ross",
+        "-c",
+        "user.email=bob@example.com",
+        "commit",
+        "-q",
+        "-m",
+        "A note pushed to the branch",
+      );
+      gc("push", "-q", "origin", branch);
+      return gc("rev-parse", "HEAD");
+    };
+    let theirs = afterSession ? "" : pushTheirs();
+    rework.release();
+    await until(
+      "Bob's first session to end",
+      async () => (await bob.client.session(started.session?.id ?? "")).status !== "running",
+      statuses,
+    );
+    await settleSessions(bob.rt);
+    expect((await bob.rt.store.task.mustGet(task.id)).status, await statuses()).toBe("done");
+    // The task's own runs (the other task's brief may quote this title).
+    const runsOf = async () =>
+      (await bob.rt.store.run.list({ task_id: task.id } as never)).filter(
+        (r) => r.specialist === "coder",
+      ).length;
+    const runs = await runsOf();
+    expect(runs).toBeGreaterThan(1);
+    if (afterSession) theirs = pushTheirs();
+    beforeStart?.(task.id);
+    // GitHub answers again; Bob's Start (another task ready) pushes the kept rework.
+    bob.githubOn();
+    await bob.client.createTask(made.id, {
+      title: "Write the team list in team.md",
+      outcome: "team.md lists the team",
+      riskTier: 1,
+      specialist: "coder",
+    });
+    await startAndWait(bob, made.id, statuses);
+    const onGitHub = (...args: string[]) => {
+      try {
+        return execFileSync("git", ["--git-dir", bare, ...args], { encoding: "utf8" }).trim();
+      } catch {
+        return null;
+      }
+    };
+    return { task, pr, branch, theirs, onGitHub, runsOf, runs, statuses };
+  }
+
+  it("memory: Bob's critic sends his task back; GitHub stops answering during the rework, whose work is kept; meanwhile a commit is pushed to the task's branch on GitHub; once GitHub answers, his Start updates the same pull request with the kept rework and that commit survives on its branch, with no specialist call", async () => {
+    const two = await composeTwo({
+      host: "memory",
+      bench: {
+        bob: { FORERUNNER_BENCH_CRITIC_REJECT: title, FORERUNNER_BENCH_CRITIC_REJECT_TIMES: "1" },
+      },
+    });
+    const scratch = mkdtempSync(join(tmpdir(), "fr-w8h-push-"));
+    try {
+      const k = await keptWhileBranchMoved(two, scratch, "PERSON.md", undefined, true);
+      const head = k.onGitHub("rev-parse", `refs/heads/${k.branch}`) ?? "";
+      // The commit pushed meanwhile is still on the branch, under the kept rework.
+      expect(
+        k.onGitHub("merge-base", "--is-ancestor", k.theirs, head),
+        `${k.theirs} on ${k.branch} (${head}): ${k.onGitHub("log", "--oneline", "-5", head)}`,
+      ).toBe("");
+      expect(k.onGitHub("show", `${head}:PERSON.md`)).toContain("Added on GitHub");
+      expect(k.onGitHub("show", `${head}:about.md`) ?? "").not.toBe("");
+      // The same pull request, updated; no specialist call after the rework.
+      const prs = (await two.pullRequests()).filter(
+        (p) => p.authorLogin === "bob" && p.title === title,
+      );
+      expect(prs.map((p) => [p.number, p.state])).toEqual([[k.pr.number, "open"]]);
+      expect(await k.runsOf()).toBe(k.runs);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  }, 300_000);
+
+  it("memory: when the commit pushed meanwhile conflicts with the kept rework (both change about.md), the reviewed rework opens a pull request of its own and the branch with that commit is left exactly as it was: nothing forced over, no specialist call", async () => {
+    const two = await composeTwo({
+      host: "memory",
+      bench: {
+        bob: { FORERUNNER_BENCH_CRITIC_REJECT: title, FORERUNNER_BENCH_CRITIC_REJECT_TIMES: "1" },
+      },
+    });
+    const scratch = mkdtempSync(join(tmpdir(), "fr-w8h-push-conflict-"));
+    try {
+      // The stand-in's rework writes what the first run wrote, so the kept rework is given a
+      // change of its own to about.md here (a commit on its branch, kept as the work).
+      const reworkChanges = (taskId: string) => {
+        const dir = join(two.bob.rt.dirs.worktrees, safeSegment(taskId));
+        const heldFile = join(dir, ".git", "forerunner-push-held.json");
+        const held = JSON.parse(readFileSync(heldFile, "utf8")) as { branch: string; sha: string };
+        const wt = (...args: string[]) =>
+          execFileSync("git", ["-C", dir, ...args], { encoding: "utf8" }).trim();
+        wt("checkout", "-q", held.branch);
+        writeFileSync(join(dir, "about.md"), "# About\n\nThe rework's own words.\n");
+        wt("add", "about.md");
+        wt(
+          "-c",
+          "user.name=Agent",
+          "-c",
+          "user.email=agent@example.com",
+          "commit",
+          "-q",
+          "-m",
+          "Rework",
+        );
+        writeFileSync(heldFile, `${JSON.stringify({ ...held, sha: wt("rev-parse", "HEAD") })}\n`);
+      };
+      const k = await keptWhileBranchMoved(two, scratch, "about.md", reworkChanges, true);
+      // The branch with the commit pushed meanwhile is exactly as it was pushed.
+      expect(k.onGitHub("rev-parse", `refs/heads/${k.branch}`), await k.statuses()).toBe(k.theirs);
+      // The kept rework is on a pull request of its own, on a branch of its own.
+      const row = await two.bob.rt.store.task.mustGet(k.task.id);
+      expect(row.branch, `${await k.statuses()} reason=${row.reason} pr=${row.pr_url}`).not.toBe(
+        k.branch,
+      );
+      const prs = (await two.pullRequests()).filter(
+        (p) => p.authorLogin === "bob" && p.title === title,
+      );
+      expect(
+        prs.map((p) => [p.head.ref, p.state]),
+        await k.statuses(),
+      ).toEqual([
+        [k.branch, "open"],
+        [row.branch, "open"],
+      ]);
+      expect(row.pr_url).toBe(prs[1]?.htmlUrl);
+      expect(await k.runsOf()).toBe(k.runs);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  }, 300_000);
+
+  // The sibling (the same bug class in the run's own push): GitHub answers all along, and a
+  // commit reaches the task's branch while the rework runs. Before, the fetch ahead of the push
+  // made --force-with-lease agree with GitHub and the rework's push overwrote it.
+  it("memory (the run's own push): while Bob's rework runs, a commit is pushed to the task's branch on GitHub; the rework's push brings it in, so it survives under the rework on the same pull request", async () => {
+    const two = await composeTwo({
+      host: "memory",
+      bench: {
+        bob: { FORERUNNER_BENCH_CRITIC_REJECT: title, FORERUNNER_BENCH_CRITIC_REJECT_TIMES: "1" },
+      },
+    });
+    const { bob } = two;
+    const scratch = mkdtempSync(join(tmpdir(), "fr-w8h-push-run-"));
+    try {
+      const host = two.memory;
+      if (!host) throw new Error("memory host");
+      const made = await teamSite(two);
+      await bob.client.createTask(made.id, {
+        title,
+        outcome: `${title} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const statuses = async () =>
+        (await bob.client.tasks(made.id))
+          .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
+          .join(", ");
+      let reviewed = false;
+      const rework = bob.holdModelCalls((r) => {
+        if (detectRole(r).role === "critic") reviewed = true;
+        return (
+          reviewed &&
+          detectRole(r).role === "specialist" &&
+          JSON.stringify(r.messages).includes(title)
+        );
+      });
+      const agent = await principalOf(bob.client);
+      const started = await bob.client.startSession({ agentId: agent.id, projectId: made.id });
+      await rework.waiting;
+      const [pr] = (await two.pullRequests()).filter((p) => p.authorLogin === "bob");
+      if (!pr) throw new Error("no pull request of bob's");
+      const branch = pr.head.ref;
+      const bare = (await host.getRepo(two.repo)).cloneUrl;
+      execFileSync("git", ["clone", "-q", "-b", branch, bare, "copy"], { cwd: scratch });
+      const copy = join(scratch, "copy");
+      writeFileSync(join(copy, "PERSON.md"), "# Added on GitHub while the rework ran\n");
+      const gc = (...args: string[]) =>
+        execFileSync("git", ["-C", copy, ...args], { encoding: "utf8" }).trim();
+      gc("add", "PERSON.md");
+      gc(
+        "-c",
+        "user.name=Bob Ross",
+        "-c",
+        "user.email=bob@example.com",
+        "commit",
+        "-q",
+        "-m",
+        "A note pushed to the branch",
+      );
+      gc("push", "-q", "origin", branch);
+      const theirs = gc("rev-parse", "HEAD");
+      rework.release();
+      await until(
+        "Bob's session to end",
+        async () => (await bob.client.session(started.session?.id ?? "")).status !== "running",
+        statuses,
+      );
+      await settleSessions(bob.rt);
+      const onGitHub = (...args: string[]) => {
+        try {
+          return execFileSync("git", ["--git-dir", bare, ...args], { encoding: "utf8" }).trim();
+        } catch {
+          return null;
+        }
+      };
+      const head = onGitHub("rev-parse", `refs/heads/${branch}`) ?? "";
+      expect(
+        onGitHub("merge-base", "--is-ancestor", theirs, head),
+        `${theirs} on ${branch} (${head}): ${onGitHub("log", "--oneline", "-5", head)}; ${await statuses()}`,
+      ).toBe("");
+      expect(onGitHub("show", `${head}:PERSON.md`)).toContain("Added on GitHub");
+      const prs = (await two.pullRequests()).filter(
+        (p) => p.authorLogin === "bob" && p.title === title,
+      );
+      expect(prs.map((p) => [p.number, p.state])).toEqual([[pr.number, "open"]]);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+      rmSync(scratch, { recursive: true, force: true });
     }
   }, 300_000);
 });

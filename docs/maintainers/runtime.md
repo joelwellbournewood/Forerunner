@@ -2376,7 +2376,7 @@ reader is `budgetStopAnswer` (`wiring/request-answers.ts`), the words `budgetCar
 `budgetPauseLabel` names an outer limit: "Paused at this month's cap", "Paused at the project's
 budget", ...; before, "Needs your decision: its budget is used") (`cardKindOf` → `budget`; the
 UI offers Answer, Edit and Cancel). `budgetStopTitle` names the limit from `BudgetStop.source`
-('"X" stopped at this month\'s cap of CHF 150.00'). Tests:
+('"X" stopped at this month's cap of CHF 150.00'). Tests:
 `continuity-budget.test.ts` (one card, the result, the Tasks tab and the Inbox agree, CHF only,
 the card across a restart, Continue runs the task to done), `task-budget-cap.test.ts`,
 the phase 1 gate, `inbox.test.tsx` and `real-daemon.test.ts` ("continuity") in `apps/ui`.
@@ -11953,3 +11953,11 @@ model call. Only results with `prWaitsForGitHub` are kept so; any other review s
 person still runs the task again at the next session (reported for routing). Test:
 two-installs-feed-tail.test.ts "w8h-github-work-rest, wave 8: kept work whose review was stopped
 is not paid again and opens once GitHub answers (W8g-ghw-B5case)" (with a restart).
+
+### A push never forces over a commit pushed to the task's branch meanwhile (W8g-ghw-push, never cut)
+
+The executor's side is in capabilities.md ("A push never forces over a commit pushed to the
+task's branch meanwhile"). For the runner nothing changes: `openWaitingPullRequest` still
+answers `opened` (also when the work went on a branch of its own because what was pushed meanwhile
+conflicts with it; the task then names that branch and its pull request), and a conflict inside a
+run is the usual `needs_human` with its card.

@@ -1239,3 +1239,41 @@ failures of a clone, fetch or push, a GitHub 5xx included, never a 401, 403 or 4
 - `GitHubHost.listPullRequests` reads its one page with the ETag (`conditionalGet`): a repeated read with nothing changed is GitHub's 304 (outside the rate limit), answered from the copy of the last list (W8e-left-58). Every caller gets it (the status reader, the 'On GitHub' feed, the executor's head lookups). The http stand-in answers every JSON GET with its ETag and a 304 already; the memory host has no ETag. Test: githost-issues.test.ts 'w8f-feed-tail, wave 8: the pulls list is a conditional read' (both stand-ins).
 - `PullRequestInfo.headRepoId` and `baseRepoId` (GitHub's `head.repo.id`, `base.repo.id`; W8e-left-61, w8f-feed-tail): `GitHubHost` maps them, `MemoryGitHost` gives a pull request its repository's id and a fork's head an id of its own, and the http stand-in's fork JSON now carries an id of its own (before, the base's). Test: githost-issues.test.ts 'a pull request says the repository ids of its head and base' (both stand-ins).
 - `IssueCommentInfo.nodeId` (GitHub's `node_id`; the memory host gives `IC_memory_<id>`) and `listIssueCommentEdits(repo, id, { nodeId })`: with the node id `GitHubHost` makes the one GraphQL query and no REST read of the comment first (W8f-left-22, w8f-feed-tail). The W8-host-1 contract case lists `nodeId` among the port's comment fields.
+
+## A push never forces over a commit pushed to the task's branch meanwhile (w8h-github-work-rest, 2026-12-01)
+
+W8g-ghw-push (never cut: writing to the person's own work on GitHub). `git.push`'s force is
+`--force-with-lease` with no expected value, so it compares GitHub's branch with the
+remote-tracking ref; every push path fetches first, which moves that ref to GitHub's head, so the
+lease always agreed and a commit pushed to the task's branch while the work waited (or while the
+run ran) was overwritten.
+
+- `PrTaskExecutor.bringInPushedMeanwhile(git, branch, known)`: after the fetch, when GitHub's head
+  of the branch is neither the head this computer knew (`known`) nor already in the checked-out
+  branch, it is merged in ("Bring in <branch>"); the push that follows is then a fast-forward of
+  what GitHub has, and a branch holding that merge is brought up to date by merging, never
+  rebased (`holdsMergedWork`). The merge is aborted on a conflict and the conflicts reported.
+- `PushHeld.hostSha` (appended): the branch's head on GitHub as this computer knew it when the
+  work was kept: `executeIn` reads the remote-tracking ref before `pushAndOpen`'s fetch (the
+  run's start fetch) and passes it to `keepUntilGitHubAnswers`; the access refusal's hold records
+  the ref after its fetch. A record kept before it has no `hostSha` and is pushed as before.
+- `pushKept` (the kept push of `pushHeldWork` and `openWaitingPullRequest`): brings in what was
+  pushed meanwhile first. On a conflict, inside a run (`conflictCard`) the conflict card is filed
+  ('What was pushed to the branch of "X" on GitHub conflicts with its work in about.md; ...'),
+  its branch pushed only without force; for reviewed work whose pull request only waits for
+  GitHub, the work goes on a branch of its own (`unusedBranch`, no force) with its own pull
+  request, and the branch with the commit pushed meanwhile is left exactly as it was. Its
+  conflict fallback ("as the run left it") is the kept work with what was brought in.
+- The sibling in the run's own push (`pushAndOpen`): the same bring-in after its fetch, against
+  the head read before it (a dropped branch is replaced, as before); a conflict files the same
+  card with no force.
+- `conflict()` takes `pushedMeanwhile` for that card's first sentence and first step ('The work is
+  only on this computer, in <folder>: merge origin/<branch> into it there, resolving <files>, and
+  commit').
+
+Tests: apps/ui/test/two-installs-feed-tail.test.ts "w8h-github-work-rest, wave 8: kept work is
+pushed without overwriting a commit pushed to its branch meanwhile (W8g-ghw-push)": the commit
+pushed after the work was kept survives under the kept rework on the same pull request; a
+conflicting one is left exactly as it was and the rework opens a pull request of its own; and the
+run's own push brings in a commit pushed during the run. All three failed on the base (the branch
+held only Forerunner's commit).
