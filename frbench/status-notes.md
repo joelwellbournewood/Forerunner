@@ -367,3 +367,8 @@
 ## 2026-12-01 05:35 UTC, W8g check-in 1
 - Desktop app 100 on 065fe44: green (tauri build windows + ubuntu, desktop window check windows-latest: W8e-left-50's new step passes on CI). With CI 346 green, W8f is fully green.
 - W8g: fix:w8g-github-work running in wf_fe3a49b9-5a5-1 (no commits yet). Usage: no newer event than 57% at 04:43. Disk 9.7 GB. Dashboard v105.
+
+## 2026-12-01 06:25 UTC, W8g check-in 2
+- fix:w8g-github-work done at 10e6be7 (3 signed commits; W8f-left-1 rule (A) built with composed cases and the e2e patch green; W8f-left-6). Saved runW8-W8g-fix-w8g-github-work.json. NOT DONE (context): never-cut W8f-left-4, -2, -5; W8f-left-3 premise disproved at 065fe44 (a failed read returns the last good read; a lapsed-line case remains); ADR 0122 amendment (j); bench walks.
+- Session lead note added to phaseE.json w8g-github-work decisions (first entry): the FIXUP builds -4, -2, -5, -3 (lapsed-line case) and the ADR 0122 line after the review's blocking items; whatever remains is routed to W8h's first area. Backup phaseE.json.bak-ghw. If the review passes (no fixup), these go to a new first W8h area.
+- review:w8g-github-work running in 5a5-2. 5a5-1 removed. Usage 59% at 06:00. Dashboard v106.
