@@ -1533,7 +1533,18 @@ network there either); the step's name predates the phase 5 and 7 harnesses. The
 cite the local runs and the step, with the CI link of the first run that carried the file.
 The workflow runs on every pull request, on a push to `main`, `claude/**` or `ccr-**`, and by
 hand (`workflow_dispatch` from the Actions tab or the API on any branch), so a build branch
-outside those patterns can still get its CI evidence for `gates.md`.
+outside those patterns can still get its CI evidence for `gates.md`. A push to a session's
+backup copy of a work branch (`claude/<branch>-backup/<name>`, excluded by the negative pattern
+`!claude/*-backup/**` in the same `branches` list) starts no run, in `ci.yml` or in the Desktop
+app workflow (`desktop.yml`); on 1 December 2026 such pushes started about 50 extra runs, many
+cancelled or failing. The work branch it copies (for example `fix/<name>`) is not pushed and is
+outside these patterns, so it gets no push run either: the backup's run was the only CI a fix
+got before its merge, and that run is gone. The work now reaches CI when it is merged into
+`claude/<branch>` and that branch is pushed; a backup can still be run by hand with
+`workflow_dispatch`. The same `ci.yml` runs the dependency audit
+(`pnpm audit --audit-level high`): a high or critical advisory fails it, and the fix is a
+patched version (a raised range, or a `pnpm.overrides` entry in the root `package.json` for a
+dependency of a dependency), never an ignore.
 
 ### How to change it
 
