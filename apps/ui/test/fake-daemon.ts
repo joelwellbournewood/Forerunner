@@ -4057,6 +4057,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           login: heldNow[t.taskId] ?? why?.login ?? "",
           why: why?.why ?? ("working" as const),
           ...(why?.number !== undefined ? { number: why.number } : {}),
+          // fixup-w8f-feed-tail: the person's other computer, as the daemon's start check.
+          ...(why?.yours ? { yours: true } : {}),
         };
       });
       const readyHeld = state.tasks.filter(

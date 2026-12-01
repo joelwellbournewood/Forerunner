@@ -258,6 +258,7 @@ describe("w8f-feed-tail, wave 8 (fixup): a task your other computer's pull reque
     const drawer = await screen.findByTestId("task-drawer");
     expect(within(drawer).getByTestId("task-drawer-body")).toHaveTextContent(said);
     expect((await harness.client.projectSummary("proj_atlas")).next).toEqual([said]);
+    expect((await harness.client.startCheck("proj_atlas")).blocked?.sentence).toBe(said);
     expect(document.body.textContent ?? "").not.toMatch(/ada's pull request|ada's Forerunner/);
   });
 });
