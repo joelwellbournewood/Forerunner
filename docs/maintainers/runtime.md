@@ -11926,3 +11926,14 @@ same work is merged elsewhere offers Mark done on POST /tasks/:id/action (W8f-le
 two restarts); packages/runtime/test/merged-elsewhere.test.ts (the matcher and the exact words);
 apps/ui/test/merged-elsewhere.test.tsx (the row and drawer at 1280 and 375 px, the dialog with no
 note field, the request sent).
+
+### A kept push refused for another reason (W8f-left-5, never cut: the missing case)
+
+pr-executor.ts `pushKept`'s branch for a push GitHub refuses for anything but the account's access
+(W8e-left-4's line) now has its case: two-installs-feed-tail.test.ts "w8h-github-work-rest, wave
+8: a kept push refused for another reason says so and keeps the work (W8f-left-5)" (http). Bob's
+access is lowered during his coder's run, so the push is refused and the work kept; with write
+back, the stand-in's pre-receive refusal (GH007 on his noreply address) refuses the kept push:
+the task is failed with `pushFailedWords`' exact sentence (its card has it whole), the hold file
+stays, no specialist call, GET /costs unchanged, no pull request. No code changed: the case passes
+on the base; a mutation that drops the hold and runs the task again fails it.

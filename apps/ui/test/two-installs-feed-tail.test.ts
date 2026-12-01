@@ -1,7 +1,8 @@
 // @vitest-environment node
 
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join, safeSegment } from "@forerunner/platform";
 import type { ModelRequest } from "@forerunner/runtime/provider/types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GitHubHost } from "../../../packages/capabilities/src/githost/github.ts";
@@ -3652,6 +3653,116 @@ describe("w8h-github-work-rest, wave 8: work the other person already merged is 
     } finally {
       await settleSessions(ada.rt);
       await settleSessions(bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * w8h-github-work-rest, wave 8 (W8f-left-5, never cut: a missing test of W8e-left-4's line). A
+ * kept push that GitHub refuses for a reason other than the account's access (here the
+ * stand-in's pre-receive refusal, GitHub's GH007) ends the try failed in pushFailedWords' exact
+ * sentence and keeps the work for the next try: no model call, nothing paid again. Before, no
+ * case reached pushKept's non-access branch.
+ */
+describe("w8h-github-work-rest, wave 8: a kept push refused for another reason says so and keeps the work (W8f-left-5)", () => {
+  it("http: Bob's access is lowered during his coder's run, so its push is refused and the work kept; with write back, GitHub's pre-receive refusal (GH007) refuses the kept push: Try again and Start leave the task failed with the exact pushFailedWords sentence, the kept work still in his folder, no specialist call and GET /costs unchanged", async () => {
+    const two = await composeTwo({ host: "http" });
+    try {
+      const { bob } = two;
+      const host = two.http as FakeGitHost;
+      const made = await teamSite(two);
+      const title = "Write the about page in about.md";
+      const task = await bob.client.createTask(made.id, {
+        title,
+        outcome: `${title} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const statuses = async () =>
+        (await bob.client.tasks(made.id))
+          .map((t) => `${t.title}=${t.status} (${t.display?.label}: ${t.display?.detail})`)
+          .join(", ");
+      const isWork = (r: ModelRequest) =>
+        detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(title);
+      const workCalls = () => bob.modelCalls.filter(isWork).length;
+      const held = bob.holdModelCalls(isWork);
+      const agent = await principalOf(bob.client);
+      const started = await bob.client.startSession({ agentId: agent.id, projectId: made.id });
+      await held.waiting;
+      host.removeMember("team", "bob");
+      host.setCollaboratorRole("team/shared", "bob", "read");
+      held.release();
+      await until(
+        "Bob's first session to end",
+        async () => (await bob.client.session(started.session?.id ?? "")).status !== "running",
+        statuses,
+      );
+      await settleSessions(bob.rt);
+      expect((await bob.rt.store.task.mustGet(task.id)).status, await statuses()).toBe(
+        "needs_human",
+      );
+      const calls = workCalls();
+      expect(calls).toBeGreaterThan(0);
+      const costOf = async () =>
+        (await bob.client.costs({ projectId: made.id })).byTask.find((b) => b.key === task.id)?.cost
+          .usdMicro ?? 0;
+      const spent = await costOf();
+      expect(spent).toBeGreaterThan(0);
+      const kept = join(
+        bob.rt.dirs.worktrees,
+        safeSegment(task.id),
+        ".git",
+        "forerunner-push-held.json",
+      );
+      expect(existsSync(kept)).toBe(true);
+      const me = await bob.client.me();
+      const card = (await bob.client.inbox(me.id)).requests.find(
+        (r) => r.taskId === task.id && r.status === "open",
+      );
+      // Write access back, but GitHub's pre-receive check now refuses Bob's commits (GH007, on
+      // the noreply address his commits carry): a refusal that is not about his access.
+      host.setCollaboratorRole("team/shared", "bob", "write");
+      host.setEmailPrivate("bob", `${host.store.user("bob")?.id}+bob@users.noreply.github.com`);
+      const logAt = host.requests().length;
+      await bob.client.answerRequest(card?.id ?? "", {
+        version: card?.version ?? 0,
+        answer: "Try again",
+      });
+      await startAndWait(bob, made.id, statuses);
+      const after = host.requests().slice(logAt);
+      // The kept work was pushed (and refused), and no pull request was opened.
+      expect(
+        after.filter((q) => q.method === "POST" && q.path.endsWith("/git-receive-pack")).length,
+        await statuses(),
+      ).toBeGreaterThan(0);
+      expect(
+        after.filter((q) => q.method === "POST" && q.path === "/repos/team/shared/pulls"),
+      ).toEqual([]);
+      const said =
+        'Forerunner could not push the work to team/shared: git said "GH007: Your push would publish a private email address". Press Try again; if it fails again, look at the repository on GitHub.';
+      const row = await bob.rt.store.task.mustGet(task.id);
+      expect({ status: row.status, reason: row.reason }, await statuses()).toEqual({
+        status: "failed",
+        reason: said,
+      });
+      // Its row leads with the sentence (cut to the row's length) and its card has it whole.
+      const shown = (await bob.client.tasks(made.id)).find((t) => t.id === task.id);
+      expect(shown?.display?.label, await statuses()).toMatch(
+        /^Failed: Forerunner could not push the work to team\/shared: git said "GH007/,
+      );
+      const failedCard = (await bob.client.inbox(me.id)).requests.find(
+        (r) => r.taskId === task.id && r.status === "open",
+      );
+      expect(JSON.stringify(failedCard), await statuses()).toContain(said.replace(/"/g, '\\"'));
+      // The work is still kept for the next try; nothing ran or was paid again.
+      expect(existsSync(kept)).toBe(true);
+      expect(workCalls()).toBe(calls);
+      expect(await costOf()).toBe(spent);
+      expect((await two.pullRequests()).filter((p) => p.authorLogin === "bob")).toEqual([]);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
       await two.close();
     }
   }, 300_000);
