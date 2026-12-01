@@ -322,3 +322,10 @@
 - fixup:w8f-own-devices-tail done at 7be67bf (blocking fixed; check, UI 1779, Playwright 40, integration, e2e, injection green). Saved runW8-W8f-fixup-w8f-own-devices-tail.json; fix/w8f-own-devices-tail = 7be67bf. dc5-12 removed. No never-cut leftovers (not_done all below cut line or words; new_problems: other routes may 500 FOREIGN KEY for an unknown project via API only, phone paths unchecked -> W8f leftover routing).
 - fix:w8f-journey running in dc5-13 since ~01:50: c1ece59 W8f-flake-1 done first (exact sentences via app's clockTime, proven failing at 22:30 Zurich, signed).
 - Usage 54% at 02:06 (about 1.1%/h since 22:36; at that pace 86% around Wed 2 Dec ~07:00 UTC, so wrap-up likely Wednesday morning). Disk 9.7 GB. Dashboard v98.
+
+## 2026-12-01 02:16 UTC, container restart; W8f resumed
+- The container restarted ~02:10; task wpr9kay4l stopped mid fix:w8f-journey. /tmp/frbench and the repo survived.
+- Journey worktree dc5-13 had 14 uncommitted files (W8e-left-42 in progress): saved as /tmp/frbench/w8f-journey-wip-20261201T0213.patch (against c1ece59; copy in scratchpad). fix/w8f-journey kept at c1ece59 (W8f-flake-1).
+- Removed dc5-13, deleted worktree-wf_639b5613-dc5-* branches; kept fix/ and fixup- branches.
+- Script ARGS.fixNotes['w8f-journey'] prefixed with a resume note (start from fix/w8f-journey, do not reset it, apply the patch critically). Backup: /tmp/frbench/forerunner-phase-e6-W8f.js.bak-restart1. Only the journey fix prompt changed; earlier stages replayed from cache.
+- Resumed as task w2jwp0nxj (same run wf_639b5613-dc5). Check-in 17 trigger prompt updated to the new task id.

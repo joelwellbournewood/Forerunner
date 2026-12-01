@@ -1,0 +1,1088 @@
+diff --git a/apps/ui/src/pages/project/IntakeBanner.tsx b/apps/ui/src/pages/project/IntakeBanner.tsx
+index 1457de8..2898dd3 100644
+--- a/apps/ui/src/pages/project/IntakeBanner.tsx
++++ b/apps/ui/src/pages/project/IntakeBanner.tsx
+@@ -205,5 +205,19 @@ export function IntakeBanner({ projectId, pollMs }: { projectId: string; pollMs?
+         {retryButton("Try again", "Trying again…")}
+       </div>
+     );
++  // w8f-journey (W8e-left-42): the latest brief added nothing new, because this project's tasks,
++  // another Forerunner's announced work or GitHub already hold all of it. Said in the daemon's
++  // sentence, naming whose work holds it; no failure and nothing to press (before: "Planning
++  // failed: Claude's plan was missing its tasks." with Try again, which planned the same again).
++  if (view.state === "nothing_new" && view.note)
++    return (
++      <output
++        className={`${box} block border-neutral-300 bg-neutral-50 text-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100`}
++        data-testid="intake-banner"
++        data-state="nothing_new"
++      >
++        {view.note}
++      </output>
++    );
+   return null;
+ }
+diff --git a/apps/ui/test/fake-daemon.ts b/apps/ui/test/fake-daemon.ts
+index a66bb17..5099d87 100644
+--- a/apps/ui/test/fake-daemon.ts
++++ b/apps/ui/test/fake-daemon.ts
+@@ -794,6 +794,13 @@ export interface FakeDaemonState {
+    */
+   holdDrafting: Record<string, true>;
+   finishDrafting: Record<string, () => void>;
++  /**
++   * w8f-journey (W8e-left-42): per project id, the daemon's planner left all of the next brief
++   * out (the project, another Forerunner or GitHub already holds it): `POST /projects/:id/intake`
++   * answers the nothing-new view with this sentence and files no card, and the intake status is
++   * `nothing_new` with it as `note` (the background draft too). A test sets it.
++   */
++  intakeNothingNew: Record<string, string>;
+   /**
+    * OJ-06: per closed project id, where Make one project put its work (`ProjectCard.joinedInto`);
+    * `project.join` writes it, its Undo removes it. A joined project leaves `GET /projects`.
+@@ -1838,6 +1845,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
+     guideStopped: {},
+     holdDrafting: {},
+     finishDrafting: {},
++    intakeNothingNew: {},
+     joined: {},
+     joinRefusal: null,
+     joinUndoBlocked: null,
+@@ -2191,6 +2199,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
+     state.guideStopped = {};
+     state.holdDrafting = {};
+     state.finishDrafting = {};
++    state.intakeNothingNew = {};
+     state.joined = {};
+     state.joinRefusal = null;
+     state.joinUndoBlocked = null;
+@@ -2963,13 +2972,21 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
+       };
+       const finish = () => {
+         delete state.finishDrafting[id];
+-        fileIntakeCard(id, project, body.brief, open);
++        // w8f-journey (W8e-left-42), as the daemon: nothing new to plan files no card.
++        if (state.intakeNothingNew[id] !== undefined) nothingNewNow(id);
++        else fileIntakeCard(id, project, body.brief, open);
+       };
+       if (state.holdDrafting[id]) state.finishDrafting[id] = finish;
+       else setTimeout(finish, 0);
+       emit("project.changed", { id });
+       return c.json(intakeOf(id), 202);
+     }
++    // w8f-journey (W8e-left-42), as the daemon: the planner left all of the brief out; the
++    // answer says so in the daemon's sentence and no card is filed.
++    if (!open && state.intakeNothingNew[id] !== undefined) {
++      const sentence = nothingNewNow(id);
++      return c.json({ pending: false, projectId: id, nothingNew: sentence, costUsdMicro: 0 }, 202);
++    }
+     const filed = fileIntakeCard(id, project, body.brief, open);
+     return c.json(
+       {
+@@ -2985,6 +3002,26 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
+       202,
+     );
+   });
++  /**
++   * w8f-journey (W8e-left-42): as the daemon's `proposeNow` for a plan with no new task: the
++   * intake says `nothing_new` with the sentence (no failure, no Try again), and the project changed.
++   */
++  function nothingNewNow(id: string): string {
++    const sentence = state.intakeNothingNew[id] ?? "";
++    state.intake[id] = {
++      projectId: id,
++      state: "nothing_new",
++      requestId: null,
++      outcome: null,
++      appliedAt: null,
++      docs: null,
++      error: null,
++      wait: null,
++      note: sentence,
++    };
++    emit("project.changed", { id });
++    return sentence;
++  }
+   /** The plan card of a brief, as the daemon files it (OR-08's plan-only form included). */
+   function fileIntakeCard(
+     id: string,
+diff --git a/apps/ui/test/nothing-new-plan.test.tsx b/apps/ui/test/nothing-new-plan.test.tsx
+new file mode 100644
+index 0000000..f81316b
+--- /dev/null
++++ b/apps/ui/test/nothing-new-plan.test.tsx
+@@ -0,0 +1,63 @@
++import { screen, waitFor, within } from "@testing-library/react";
++import userEvent from "@testing-library/user-event";
++import { describe, expect, it } from "vitest";
++import { createHarness, postedCalls, renderApp } from "./helpers.tsx";
++
++/**
++ * w8f-journey, wave 8 (W8e-left-42): a brief whose work the project already holds (its own
++ * tasks, another Forerunner's announced work, or work merged on GitHub). The planner leaves all
++ * of it out, and the person reads that there is nothing new to plan and whose work holds it.
++ * Before, the intake refused the empty plan and the project page said "Planning failed: Claude's
++ * plan was missing its tasks." with Try again, which planned the same brief again.
++ */
++describe("w8f-journey, wave 8: Add to it with nothing new to plan (W8e-left-42)", () => {
++  const SENTENCE =
++    "Nothing new to plan: everything this brief asks for is already announced by ada's Forerunner.";
++
++  it("Add to it lands on the project, which says the daemon's sentence: no 'Planning failed', no Try again, and no plan card in the Inbox", async () => {
++    const user = userEvent.setup();
++    const harness = createHarness();
++    harness.daemon.state.intakeNothingNew.proj_atlas = SENTENCE;
++    const cardsBefore = harness.daemon.state.requests.length;
++    renderApp("/", harness);
++    await screen.findAllByTestId("project-card");
++    await user.click(screen.getByTestId("new-project"));
++    const dialog = await screen.findByTestId("new-project-dialog");
++    await user.type(within(dialog).getByLabelText("Name"), "Shop");
++    await user.type(within(dialog).getByLabelText(/Brief/), "Add a shop page.");
++    await user.type(within(dialog).getByLabelText(/Repository link/), "org/atlas");
++    await user.click(within(dialog).getByTestId("create-project"));
++    await user.click(await within(dialog).findByTestId("offer-add"));
++    // What the button sent: Add to it's brief, drafted in the background.
++    await waitFor(() =>
++      expect(postedCalls(harness, "/projects/proj_atlas/intake")).toEqual([
++        expect.objectContaining({ body: { brief: "Add a shop page.", background: true } }),
++      ]),
++    );
++    expect(await screen.findByTestId("project-header")).toHaveTextContent("Atlas");
++    const banner = await screen.findByTestId("intake-banner");
++    await waitFor(() => expect(banner).toHaveAttribute("data-state", "nothing_new"));
++    expect(banner).toHaveTextContent(SENTENCE);
++    expect(banner.textContent).toBe(SENTENCE);
++    expect(screen.queryByText(/Planning failed/)).toBeNull();
++    expect(screen.queryByTestId("intake-retry")).toBeNull();
++    expect(harness.daemon.state.requests.length).toBe(cardsBefore);
++  });
++
++  it("the route's answer through the client: the nothing-new view with the sentence, and the status says nothing_new with it", async () => {
++    const harness = createHarness();
++    harness.daemon.state.intakeNothingNew.proj_atlas = SENTENCE;
++    const view = await harness.client.proposeIntake("proj_atlas", { brief: "Add a shop page." });
++    expect(view).toEqual({
++      pending: false,
++      projectId: "proj_atlas",
++      nothingNew: SENTENCE,
++      costUsdMicro: 0,
++    });
++    expect(await harness.client.intakeStatus("proj_atlas")).toMatchObject({
++      state: "nothing_new",
++      note: SENTENCE,
++      error: null,
++    });
++  });
++});
+diff --git a/apps/ui/test/real-daemon.test.ts b/apps/ui/test/real-daemon.test.ts
+index 69b032f..90801a6 100644
+--- a/apps/ui/test/real-daemon.test.ts
++++ b/apps/ui/test/real-daemon.test.ts
+@@ -58,6 +58,7 @@ import { answersBlockFor } from "@forerunner/runtime/session/person-questions";
+ import { isIntakeSession } from "@forerunner/runtime/session/recovery";
+ import { keepPending } from "@forerunner/runtime/session/review-pending";
+ import { noteStartMissed } from "@forerunner/runtime/session/start-missed";
++import { NOTHING_NEW_RULE } from "@forerunner/runtime/session/intake";
+ import { fileTaskProposal } from "@forerunner/runtime/session/task-proposal";
+ import { SECRET_NAMES } from "@forerunner/runtime/setup/wizard";
+ import { MemoryVault } from "@forerunner/vault";
+@@ -18812,6 +18813,8 @@ describe("d1109-onerepo-link, run C", () => {
+         reused: false,
+         docsTarget: null,
+       });
++      // w8f-journey (W8e-left-42): the answer is a union now (a plan, or nothing new to plan).
++      if (!view.pending) throw new Error(view.nothingNew);
+       // The planner got the plan-only form with the project's tasks as data.
+       expect(intakeCalls.at(-1)?.system).toContain(
+         "A project that already has work gets a new brief. Turn it into the tasks it adds and the order to do them in; write no documents.",
+@@ -26730,6 +26733,8 @@ describe("l4-github-link, run L4", () => {
+         brief: "Add a page of favourite quotes.",
+       });
+       expect(view).toMatchObject({ pending: true, projectId: site.id, docsTarget: null });
++      // w8f-journey (W8e-left-42): the answer is a union now (a plan, or nothing new to plan).
++      if (!view.pending) throw new Error(view.nothingNew);
+       expect(intakeCalls.length).toBe(addBefore + 1);
+       const added = await planCard(client, site.id);
+       expect(added.card?.id).toBe(view.requestId);
+@@ -31382,6 +31387,8 @@ describe("w8-together, wave 8: Add to it answers at once and plans in the backgr
+       expect(await intakeCards(rt, project.id)).toHaveLength(1);
+       // The contract of the route without the option: the proposal, its card reused.
+       const sync = await client.proposeIntake(project.id, {} as { brief: string });
++      // w8f-journey (W8e-left-42): the answer is a union now (a plan, or nothing new to plan).
++      if (!sync.pending) throw new Error(sync.nothingNew);
+       expect(sync.reused).toBe(true);
+       expect(sync.requestId).toBe(after.requestId);
+     } finally {
+@@ -31406,6 +31413,8 @@ describe("w8-together, wave 8: Add to it answers at once and plans in the backgr
+         client.proposeIntake(project.id, {} as { brief: string }),
+         client.proposeIntake(project.id, {} as { brief: string }),
+       ]);
++      // w8f-journey (W8e-left-42): the answer is a union now (a plan, or nothing new to plan).
++      if (!a.pending || !b.pending) throw new Error("nothing new to plan");
+       expect(a.requestId).toBe(b.requestId);
+       expect([a.reused, b.reused].sort()).toEqual([false, true]);
+       expect(calls() - before).toBe(1);
+@@ -36125,3 +36134,86 @@ describe("w8f-own-devices-tail, wave 8: the Sessions list shows every stopped se
+     }
+   }, 60_000);
+ });
++
++describe("w8f-journey, wave 8: a brief the project already holds says there is nothing new to plan (W8e-left-42)", () => {
++  const homes: string[] = [];
++  afterAll(() => removeHomes(homes));
++  /** Every title the stand-in plans for a short or a full web brief (testenv/src/bench/plans.ts). */
++  const PLANNED = [
++    "Build the page in index.html, styles.css and script.js",
++    "Check that index.html, styles.css and script.js work together",
++    "Create the page skeleton in index.html",
++    "Add the page behaviour in script.js",
++    "Style the page in styles.css",
++    "Write the README: what the page does and how to open it",
++  ];
++  const SENTENCE =
++    "Nothing new to plan: everything this brief asks for is already in your tasks.";
++
++  it("POST /projects/:id/intake through the client: the planner, told the block holds the work, plans no task; the answer is the sentence (no card, no failure); the status, the Sessions list and Add to it in the background say it, also after the daemon starts again", async () => {
++    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8f-nothing-new-"));
++    homes.push(home);
++    const over = {
++      env: { FORERUNNER_HOME: home },
++      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
++      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
++    };
++    let { rt, client, intakeCalls } = await composeWithRolePlayer({}, over);
++    try {
++      const site = await client.createProject({ name: "Site", goal: "A site" });
++      for (const title of PLANNED)
++        await client.createTask(site.id, { title, outcome: `${title} is done`, riskTier: 0 });
++      const me = await client.me();
++      const openCards = async () =>
++        (await client.inbox(me.id)).requests.filter(
++          (r) => r.projectId === site.id && r.status === "open",
++        );
++      const view = await client.proposeIntake(site.id, { brief: "Add a shop page." });
++      expect(view).toEqual({
++        pending: false,
++        projectId: site.id,
++        nothingNew: SENTENCE,
++        costUsdMicro: expect.any(Number),
++      });
++      // The planner was told the rule, after "Plan only work that is not already in the
++      // project." (exact text, model-facing), and quoted the project's tasks as data.
++      const asked = intakeCalls.at(-1)?.messages.map((m) => String(m.content)).join("\n") ?? "";
++      expect(asked).toContain(
++        `Plan only work that is not already in the project.\n${NOTHING_NEW_RULE}\n`,
++      );
++      expect(NOTHING_NEW_RULE).toBe(
++        'If the block already holds everything the brief asks for, reply with a plan with no task ("milestones": [], "tasks": []): the person is then told there is nothing new to plan.',
++      );
++      expect(await openCards()).toEqual([]);
++      const status = await client.intakeStatus(site.id);
++      expect(status).toMatchObject({ state: "nothing_new", note: SENTENCE, error: null });
++      // The planning call's row in the Sessions list says it (before: "Drafted a plan.").
++      const sessions = await client.projectSessions(site.id);
++      expect(sessions.rows.filter((r) => r.planning).map((r) => r.gist)).toEqual([SENTENCE]);
++      // Add to it (the dialog's call): drafted in the background, the same sentence after it.
++      const drafting = await client.proposeIntakeInBackground(site.id, {
++        brief: "Add a shop page.",
++      });
++      expect(drafting.state).toBe("drafting");
++      await rt.intake.inFlight(site.id)?.catch(() => null);
++      expect(await client.intakeStatus(site.id)).toMatchObject({
++        state: "nothing_new",
++        note: SENTENCE,
++        error: null,
++      });
++      expect(await openCards()).toEqual([]);
++      // The daemon starts again on the same home: the project page still says it.
++      await settleSessions(rt);
++      await rt.close();
++      ({ rt, client } = await composeWithRolePlayer({}, over));
++      expect(await client.intakeStatus(site.id)).toMatchObject({
++        state: "nothing_new",
++        note: SENTENCE,
++        error: null,
++      });
++    } finally {
++      await settleSessions(rt);
++      await rt.close();
++    }
++  }, 120_000);
++});
+diff --git a/apps/ui/test/two-installs-feed-tail.test.ts b/apps/ui/test/two-installs-feed-tail.test.ts
+index 1567aa2..3072b3a 100644
+--- a/apps/ui/test/two-installs-feed-tail.test.ts
++++ b/apps/ui/test/two-installs-feed-tail.test.ts
+@@ -443,6 +443,8 @@ describe("w8-feed-tail, wave 8: a pull request that waits for Merge holds no fil
+       const proposal = await bob.client.proposeIntake(made.id, {
+         brief: "A one-page site for the team.",
+       });
++      // w8f-journey (W8e-left-42): the answer is a union now (a plan, or nothing new to plan).
++      if (!proposal.pending) throw new Error(proposal.nothingNew);
+       const intake = bob.modelCalls.slice(before).find((r) => detectRole(r).role === "intake");
+       const text = JSON.stringify(intake?.messages ?? "");
+       const block = /<<<TASKS\\n([\s\S]*?)\\nTASKS>>>/.exec(text)?.[1]?.split("\\n") ?? [];
+diff --git a/apps/ui/test/two-installs.test.ts b/apps/ui/test/two-installs.test.ts
+index 7560a8f..15c93a6 100644
+--- a/apps/ui/test/two-installs.test.ts
++++ b/apps/ui/test/two-installs.test.ts
+@@ -2050,6 +2050,8 @@ describe("w8-status-read, wave 8: what the other Forerunner announced or merged
+       const proposal = await bob.client.proposeIntake(made.id, {
+         brief: "A one-page site for the team.",
+       });
++      // w8f-journey (W8e-left-42): the answer is a union now (a plan, or nothing new to plan).
++      if (!proposal.pending) throw new Error(proposal.nothingNew);
+       const intake = bob.modelCalls.slice(before).find((r) => detectRole(r).role === "intake");
+       const text = JSON.stringify(intake?.messages ?? "");
+       const block = /<<<TASKS\\n([\s\S]*?)\\nTASKS>>>/.exec(text)?.[1]?.split("\\n") ?? [];
+diff --git a/packages/runtime/src/conversation/project-facts.ts b/packages/runtime/src/conversation/project-facts.ts
+index 44200d0..78e3810 100644
+--- a/packages/runtime/src/conversation/project-facts.ts
++++ b/packages/runtime/src/conversation/project-facts.ts
+@@ -461,6 +461,8 @@ export interface PlanState {
+   error: string | null;
+   /** What planning waits for, for `waiting` (U-078): the project page's sentence. */
+   wait?: { text: string; reason: string } | null;
++  /** w8f-journey (W8e-left-42): the sentence of `nothing_new` (`nothingNewSentence`). */
++  note?: string | null;
+ }
+ 
+ /**
+@@ -476,8 +478,11 @@ export function planBlock(plan: PlanState): string {
+   return line ? `# Plan from the brief\n${line}` : "";
+ }
+ 
+-function planLine({ state, error, wait }: PlanState): string {
++function planLine({ state, error, wait, note }: PlanState): string {
+   switch (state) {
++    // w8f-journey (W8e-left-42): the latest brief added nothing new; no failure, no Try again.
++    case "nothing_new":
++      return note ?? "Nothing new to plan: the latest brief adds nothing the project does not hold.";
+     // U-078: no failure and nothing to press; the plan is drafted by itself once the
+     // credential serves (a refused one, once the person saves a new one in Settings).
+     case "waiting":
+diff --git a/packages/runtime/src/daemon/api-types.ts b/packages/runtime/src/daemon/api-types.ts
+index c631890..4f38928 100644
+--- a/packages/runtime/src/daemon/api-types.ts
++++ b/packages/runtime/src/daemon/api-types.ts
+@@ -1937,7 +1937,7 @@ export const IntakeRequestBody = z.object({
+ });
+ 
+ /** The intake filed (or reused) its proposal; the inbox holds the request (`202`). */
+-export const IntakeProposalView = z.object({
++export const IntakeProposalFiledView = z.object({
+   pending: z.literal(true),
+   projectId: z.string(),
+   requestId: z.string(),
+@@ -1960,6 +1960,28 @@ export const IntakeProposalView = z.object({
+    */
+   docsTarget: z.enum(["repository", "workspace"]).nullable(),
+ });
++
++/**
++ * w8f-journey (W8e-left-42): the plan-only form's planner left every piece of the brief out,
++ * because the project's tasks, another Forerunner's announced work or the work merged on GitHub
++ * already hold all of it. No card is filed and nothing is written; `nothingNew` is the person's
++ * sentence ("Nothing new to plan: everything this brief asks for is already announced by ada's
++ * Forerunner."), naming whose work holds it. Before, the intake refused such a plan and the
++ * person read "Claude's plan was missing its tasks." (`202`).
++ */
++export const IntakeNothingNewView = z.object({
++  pending: z.literal(false),
++  projectId: z.string(),
++  nothingNew: z.string(),
++  /** What the one planning call cost. */
++  costUsdMicro: z.number().int(),
++});
++
++/** `POST /projects/:id/intake`: the proposal filed (or reused), or nothing new to plan. */
++export const IntakeProposalView = z.discriminatedUnion("pending", [
++  IntakeProposalFiledView,
++  IntakeNothingNewView,
++]);
+ export type IntakeProposalView = z.infer<typeof IntakeProposalView>;
+ 
+ /** `GET /projects/:id/intake`: the project's latest intake and what became of it. */
+@@ -1968,7 +1990,9 @@ export const IntakeStatusView = z.object({
+   /**
+    * `drafting`: the plan is being drafted in the background now (U-046). `waiting` (U-078): the
+    * planning call met a refused or resting Claude credential, the only one that may serve it;
+-   * the plan is drafted by itself once it serves (`wait` says what for).
++   * the plan is drafted by itself once it serves (`wait` says what for). `nothing_new`
++   * (w8f-journey, W8e-left-42): the latest brief added nothing the project, another Forerunner
++   * or GitHub does not already hold; `note` says so and whose work holds it.
+    */
+   state: z.enum([
+     "none",
+@@ -1979,6 +2003,7 @@ export const IntakeStatusView = z.object({
+     "skipped",
+     "failed",
+     "waiting",
++    "nothing_new",
+   ]),
+   requestId: z.string().nullable(),
+   /** The card's outcome once answered: `approved`, `rejected`, or why it was skipped. */
+@@ -1988,6 +2013,11 @@ export const IntakeStatusView = z.object({
+   docs: z.unknown().nullable(),
+   /** Why the last automatic intake failed (`state: "failed"`). */
+   error: z.string().nullable(),
++  /**
++   * w8f-journey (W8e-left-42): the sentence of `state: "nothing_new"` ("Nothing new to plan:
++   * ..."); null otherwise. An older daemon leaves it out.
++   */
++  note: z.string().nullable().optional(),
+   /**
+    * What planning waits for (`state: "waiting"`, U-078): a refusal (until a new key or sign-in
+    * is saved, `save` links to the setup assistant) or a limit (`until`, its reset). `text` is
+@@ -3996,7 +4026,7 @@ export const DAEMON_ROUTES = {
+   mirrorSync:
+     "POST /projects/:id/mirror/sync { full? } (one-way GitHub Projects mirror run: 200 MirrorRunView, or 202 MirrorSyncPendingView while the human decides)",
+   intake:
+-    "POST /projects/:id/intake (IntakeRequestBody -> 202 IntakeProposalView: PM intake, spec A.2, ADR 0055; one planning-rung model call turns the brief into the plan, the standard doc set and a first-session plan, filed as one blocking approval request whose card carries the whole proposal (change_card.key intake:<project>); an open proposal is reused without a call; nothing is written until the answer in the inbox: approve writes milestones and tasks (applyProjectPlan), the docs as a pull request on the project's repository or into its workspace directory, and the first-session plan onto the summary cache and the next-session queue; reject writes a queue note only; 409 conflict with cause validation when the model's reply is malformed or its plan cannot be written (a dependency cycle), with cause claim_conflict when a brief is given while a proposal is open; 503 without a model provider; 404 for an unknown project)",
++    "POST /projects/:id/intake (IntakeRequestBody -> 202 IntakeProposalView: PM intake, spec A.2, ADR 0055; one planning-rung model call turns the brief into the plan, the standard doc set and a first-session plan, filed as one blocking approval request whose card carries the whole proposal (change_card.key intake:<project>); an open proposal is reused without a call; nothing is written until the answer in the inbox: approve writes milestones and tasks (applyProjectPlan), the docs as a pull request on the project's repository or into its workspace directory, and the first-session plan onto the summary cache and the next-session queue; reject writes a queue note only; w8f-journey (W8e-left-42): the plan-only form's plan with no task, because the block already holds the brief, is 202 with pending false and the nothingNew sentence, no card filed and the intake status nothing_new with it as note; 409 conflict with cause validation when the model's reply is malformed or its plan cannot be written (a dependency cycle), with cause claim_conflict when a brief is given while a proposal is open; 503 without a model provider; 404 for an unknown project)",
+   intakeStatus:
+     "GET /projects/:id/intake (IntakeStatusView: the latest intake request and its outcome, where the docs went, or why the last automatic intake failed or an approved proposal could not be written: state failed, outcome apply_failed, the error; state drafting while the background draft runs; state waiting with wait when the planning call met a refused or resting Claude credential, U-078: drafted by itself once it serves)",
+   intakeRetry:
+diff --git a/packages/runtime/src/daemon/project-status.ts b/packages/runtime/src/daemon/project-status.ts
+index 9883d68..78064bc 100644
+--- a/packages/runtime/src/daemon/project-status.ts
++++ b/packages/runtime/src/daemon/project-status.ts
+@@ -56,6 +56,8 @@ export type PlanState =
+   | "failed"
+   | "waiting"
+   | "skipped"
++  /** w8f-journey (W8e-left-42): the latest brief added nothing new; the line says the usual. */
++  | "nothing_new"
+   | null;
+ 
+ export interface ProjectStatusInput {
+diff --git a/packages/runtime/src/daemon/server.ts b/packages/runtime/src/daemon/server.ts
+index 0de8eb8..cba201b 100644
+--- a/packages/runtime/src/daemon/server.ts
++++ b/packages/runtime/src/daemon/server.ts
+@@ -1336,16 +1336,25 @@ export function createDaemonApp(
+       body.brief !== undefined ? { brief: body.brief } : {},
+     );
+     rt.events.emit("project", { id: project.id });
+-    const view: IntakeProposalView = {
+-      pending: true,
+-      projectId: r.projectId,
+-      requestId: r.requestId,
+-      reused: r.reused,
+-      summary: r.summary,
+-      estimateUsdMicro: r.estimateUsdMicro,
+-      costUsdMicro: r.costUsdMicro,
+-      docsTarget: r.docsTarget,
+-    };
++    // w8f-journey (W8e-left-42): the planner left all of the brief out because the project, the
++    // other Forerunner or GitHub already holds it: the sentence that says so, no card.
++    const view: IntakeProposalView = r.pending
++      ? {
++          pending: true,
++          projectId: r.projectId,
++          requestId: r.requestId,
++          reused: r.reused,
++          summary: r.summary,
++          estimateUsdMicro: r.estimateUsdMicro,
++          costUsdMicro: r.costUsdMicro,
++          docsTarget: r.docsTarget,
++        }
++      : {
++          pending: false,
++          projectId: r.projectId,
++          nothingNew: r.nothingNew,
++          costUsdMicro: r.costUsdMicro,
++        };
+     return c.json(view, 202);
+   });
+   const intakeStatusView = (s: Awaited<ReturnType<RuntimeApp["intake"]["status"]>>) =>
+@@ -1358,6 +1367,8 @@ export function createDaemonApp(
+       docs: s.docs,
+       error: s.error,
+       wait: s.wait,
++      // w8f-journey (W8e-left-42): the sentence of `nothing_new`.
++      note: s.note ?? null,
+     }) satisfies IntakeStatusView;
+   app.get("/projects/:id/intake", async (c) =>
+     c.json(intakeStatusView(await rt.intake.status(c.req.param("id")))),
+diff --git a/packages/runtime/src/daemon/session-list.ts b/packages/runtime/src/daemon/session-list.ts
+index a9cb598..7b70c4f 100644
+--- a/packages/runtime/src/daemon/session-list.ts
++++ b/packages/runtime/src/daemon/session-list.ts
+@@ -269,13 +269,16 @@ export function sessionGist(r: SessionRecord): string {
+ 
+ /** What a planning call came to: drafting, a plan filed (its size and fate), or a failure. */
+ export interface PlanningFacts {
+-  state: "drafting" | "drafted" | "failed";
++  /** w8f-journey (W8e-left-42): `nothing_new`, the brief added nothing (`handoff.planning`). */
++  state: "drafting" | "drafted" | "failed" | "nothing_new";
+   /** The plan's tasks, when its card is known. */
+   tasks?: number | null;
+   /** What became of the plan's card. */
+   fate?: "waits" | "approved" | "changed" | "rejected" | null;
+   /** Why it failed, in the words the project page showed (`handoff.planning.failure`). */
+   failure?: string | null;
++  /** The nothing-new sentence (`handoff.planning.nothingNew`). */
++  nothingNew?: string | null;
+ }
+ 
+ /**
+@@ -285,6 +288,9 @@ export interface PlanningFacts {
+  */
+ export function planningGist(p: PlanningFacts): string {
+   if (p.state === "drafting") return "Drafting the plan…";
++  // w8f-journey (W8e-left-42): before, "Drafted a plan." for a call that filed none.
++  if (p.state === "nothing_new")
++    return cut(p.nothingNew?.trim() || "Nothing new to plan.", GIST_MAX);
+   if (p.state === "failed") {
+     const why = (p.failure ?? "").trim();
+     return why ? cut(`Planning failed: ${why}`, GIST_MAX) : "Planning failed.";
+@@ -307,6 +313,13 @@ export function planningGist(p: PlanningFacts): string {
+   }
+ }
+ 
++/** The nothing-new sentence a planning call's row keeps (`handoff.planning.nothingNew`). */
++function planningNothingNewOf(handoff: unknown): string | null {
++  if (!handoff || typeof handoff !== "object" || Array.isArray(handoff)) return null;
++  const p = (handoff as { planning?: { nothingNew?: unknown } }).planning;
++  return typeof p?.nothingNew === "string" && p.nothingNew.trim() ? p.nothingNew : null;
++}
++
+ /** The failure words a planning call's row keeps (`handoff.planning.failure`), or null. */
+ function planningFailureOf(handoff: unknown): string | null {
+   if (!handoff || typeof handoff !== "object" || Array.isArray(handoff)) return null;
+@@ -332,6 +345,8 @@ export async function planningFactsOf(store: StateStore, row: SessionRow): Promi
+   if (WORKING.has(row.status)) return { state: "drafting" };
+   if (row.status !== "completed")
+     return { state: "failed", failure: planningFailureOf(row.handoff) };
++  const nothingNew = planningNothingNewOf(row.handoff);
++  if (nothingNew) return { state: "nothing_new", nothingNew };
+   const card = await planCardOf(store, row.id);
+   if (!card) return { state: "drafted" };
+   const cc = (card.change_card ?? {}) as {
+diff --git a/packages/runtime/src/session/intake.ts b/packages/runtime/src/session/intake.ts
+index 157796a..6ff022a 100644
+--- a/packages/runtime/src/session/intake.ts
++++ b/packages/runtime/src/session/intake.ts
+@@ -53,7 +53,12 @@ import type { TokenIssuer } from "../enforcement/token.ts";
+ import { boundedPlanEstimate, taskSizeFactor } from "../estimates/model.ts";
+ import { guideFactsOf, guideNameOf } from "../loop/guide.ts";
+ import type { ProjectDocsPort } from "../loop/ports.ts";
+-import { type AnnouncedWork, type MergedWork, planOnlyGitHubLines } from "../loop/status-read.ts";
++import {
++  type AnnouncedWork,
++  forerunnerOf,
++  type MergedWork,
++  planOnlyGitHubLines,
++} from "../loop/status-read.ts";
+ import {
+   capEffort,
+   DEFAULT_CEILING,
+@@ -422,7 +427,7 @@ export interface IntakeSyncResult {
+ }
+ 
+ /** What `propose` answers: the request filed (or reused) and the proposal's sizes. */
+-export interface IntakeProposalOutcome {
++export interface IntakeProposalFiled {
+   pending: true;
+   projectId: string;
+   requestId: string;
+@@ -440,6 +445,23 @@ export interface IntakeProposalOutcome {
+   docsTarget: "repository" | "workspace" | null;
+ }
+ 
++/**
++ * w8f-journey (W8e-left-42): the plan-only form's planner left all of the brief out, because
++ * what the block quoted (the project's tasks, another Forerunner's announced work, the work
++ * merged on GitHub) already holds it. No card is filed and nothing is written; `nothingNew` is
++ * the person's sentence (`nothingNewSentence`).
++ */
++export interface IntakeNothingNew {
++  pending: false;
++  projectId: string;
++  nothingNew: string;
++  /** What the planning call cost. */
++  costUsdMicro: number;
++}
++
++/** What `propose` answers: a plan filed (or reused), or nothing new to plan. */
++export type IntakeProposalOutcome = IntakeProposalFiled | IntakeNothingNew;
++
+ /**
+  * Where a project's intake stands. `drafting`: the background job (`enqueue`, `retry`) is
+  * running in this daemon, so the plan is on its way to the Inbox (U-046).
+@@ -452,7 +474,9 @@ export type IntakeState =
+   | "rejected"
+   | "skipped"
+   | "failed"
+-  | "waiting";
++  | "waiting"
++  /** w8f-journey (W8e-left-42): the latest brief added nothing new (`IntakeNothingNew`). */
++  | "nothing_new";
+ 
+ /**
+  * Planning waits for a Claude credential (U-078, `state: "waiting"`): Anthropic refused the only
+@@ -498,6 +522,8 @@ export interface IntakeStatus {
+   error: string | null;
+   /** What planning waits for (`state: "waiting"`, U-078); null otherwise. */
+   wait: IntakeWaitView | null;
++  /** The sentence of `state: "nothing_new"` (w8f-journey, W8e-left-42); null otherwise. */
++  note?: string | null;
+ }
+ 
+ export interface IntakeDeps {
+@@ -771,6 +797,29 @@ function replyObject(text: string): Record<string, unknown> | null {
+   return null;
+ }
+ 
++/**
++ * w8f-journey (W8e-left-42): a reply that is a plan with no task at all (no task under any
++ * milestone and none in `plan.tasks`): what the plan-only form's planner answers when the block
++ * already holds all of the brief (`NOTHING_NEW_RULE`). A reply that is not a plan, or names any
++ * task, is read as before (`readIntakeReply`).
++ */
++function replyHasNoTask(text: string): boolean {
++  const parsed = replyObject(text);
++  const plan = parsed?.plan;
++  if (!isPlainObject(plan)) return false;
++  const milestones = Array.isArray(plan.milestones) ? plan.milestones : [];
++  const tasks = Array.isArray(plan.tasks) ? plan.tasks : [];
++  if (plan.tasks !== undefined && !Array.isArray(plan.tasks)) return false;
++  if (plan.milestones !== undefined && !Array.isArray(plan.milestones)) return false;
++  return (
++    tasks.length === 0 &&
++    milestones.every(
++      (m) =>
++        isPlainObject(m) && (m.tasks === undefined || (Array.isArray(m.tasks) && !m.tasks.length)),
++    )
++  );
++}
++
+ /** A schema path as the model reads it: `plan.milestones[0].tasks[1] ("build").outcome`. */
+ function pathWords(path: readonly PropertyKey[], raw: unknown): string {
+   let out = "";
+@@ -1275,6 +1324,24 @@ export class IntakeService {
+         wait: null,
+       };
+     }
++    // w8f-journey (W8e-left-42): the latest brief added nothing new (`proposeNow`), and no card
++    // was filed after it: said with its sentence, never as a failure and with no Try again.
++    const nothingNewAt =
++      typeof failure?.nothing_new_at === "string" ? failure.nothing_new_at : null;
++    if (nothingNewAt && typeof failure?.note === "string" && !(row && row.created_at > nothingNewAt)) {
++      const before = (row?.change_card ?? {}) as JsonObject;
++      return {
++        projectId,
++        state: "nothing_new",
++        requestId: row?.id ?? null,
++        outcome: typeof before.outcome === "string" ? before.outcome : null,
++        appliedAt: typeof before.applied_at === "string" ? before.applied_at : null,
++        docs: null,
++        error: null,
++        wait: null,
++        note: failure.note,
++      };
++    }
+     // U-078: a draft that met a refused or resting credential waits for it; it did not fail.
+     const waiting = failedAt ? credentialWaitFrom(failure?.wait) : null;
+     const wait = waiting ? await this.waitView(waiting) : null;
+@@ -1818,6 +1885,39 @@ export class IntakeService {
+       checkSize: size === "small" && changes.length === 0,
+       planOnly,
+     });
++    if ("nothingNew" in called) {
++      // w8f-journey (W8e-left-42): nothing new to plan. No card is filed and nothing is written
++      // but the project's intake record, so the project page, the status route and the chat say
++      // it after a restart too (`status`: `nothing_new`), until a later plan or draft.
++      await this.draftRecord(project.id, () => ({
++        nothing_new_at: this.deps.clock.nowIso(),
++        note: called.nothingNew,
++      }));
++      await store.auditLog.append({
++        tool: INTAKE_AUDIT_TOOL,
++        allowed: true,
++        human_id: this.deps.human.id,
++        agent_id: this.deps.agent.id,
++        session_id: called.sessionId,
++        cost_usd_micro: called.costUsdMicro,
++        input_summary: redact(
++          cut(
++            `intake: nothing new to plan for project ${project.id} (brief ${briefText.length} chars${truncated ? ", truncated" : ""})`,
++          ),
++        ),
++        result_summary: redact(cut(called.nothingNew)),
++      });
++      this.logger.info("intake: nothing new to plan", {
++        projectId: project.id,
++        costUsdMicro: called.costUsdMicro,
++      });
++      return {
++        pending: false,
++        projectId: project.id,
++        nothingNew: called.nothingNew,
++        costUsdMicro: called.costUsdMicro,
++      };
++    }
+     // Content the brief (or the goal, or a change) says the person will give is asked for in a
+     // person task the work waits on, whatever the model planned (live L-11: the bakery's menu,
+     // hours and address became placeholders and the person was never asked); a change of the
+@@ -1965,16 +2065,24 @@ export class IntakeService {
+     brief: string,
+     truncated: boolean,
+     ask: { size: IntakePlanSize; checkSize: boolean; planOnly?: PlanOnly | null },
+-  ): Promise<{
+-    proposal: IntakeProposal;
+-    model: string;
+-    costUsdMicro: number;
+-    runId: string;
+-    sessionId: string;
+-    /** 2 when the first reply was refused and the second was taken. */
+-    calls: number;
+-    shortened: string[];
+-  }> {
++  ): Promise<
++    | {
++        proposal: IntakeProposal;
++        model: string;
++        costUsdMicro: number;
++        runId: string;
++        sessionId: string;
++        /** 2 when the first reply was refused and the second was taken. */
++        calls: number;
++        shortened: string[];
++      }
++    | {
++        /** w8f-journey (W8e-left-42): the person's sentence; no plan was drafted. */
++        nothingNew: string;
++        costUsdMicro: number;
++        sessionId: string;
++      }
++  > {
+     const { store, clock } = this.deps;
+     const provider = this.deps.provider as ModelProvider;
+     const config = this.deps.modelConfig();
+@@ -2050,6 +2158,8 @@ export class IntakeService {
+     let note = "";
+     let failure: unknown = null;
+     let costUsdMicro = 0;
++    // w8f-journey (W8e-left-42): the person's sentence when the planner left all of it out.
++    let nothingNewWords: string | null = null;
+     // The first reply, read and shaped, when it was asked for once more only for its size.
+     let oversized: IntakeReadReply | null = null;
+     const taken = (read: IntakeReadReply, calls: number, why = "") => {
+@@ -2140,6 +2250,21 @@ export class IntakeService {
+             },
+           );
+         }
++        // w8f-journey (W8e-left-42): the plan-only form's planner left all of the brief out,
++        // because what the block quoted already holds it (`NOTHING_NEW_RULE`): nothing new to
++        // plan, said with whose work holds it; never a refused plan, and never asked again (a
++        // second call could only invent work the block already holds). A plan with no task for
++        // another reason (no block, or an empty one) is refused as before.
++        const nothingNew =
++          ask.planOnly && !oversized && replyHasNoTask(result.finalText)
++            ? nothingNewSentence(ask.planOnly)
++            : null;
++        if (nothingNew) {
++          outcome = "completed";
++          note = `nothing new to plan${call > 1 ? `, on call ${call}` : ""}`;
++          nothingNewWords = nothingNew;
++          return { nothingNew, costUsdMicro, sessionId: session.id };
++        }
+         let read: IntakeReadReply;
+         try {
+           read = readIntakeReply(result.finalText, {
+@@ -2216,7 +2341,10 @@ export class IntakeService {
+             planning:
+               outcome === "failed"
+                 ? { failure: withoutIds(redact(cut(intakeFailureWords(failure ?? note)))) }
+-                : {},
++                : nothingNewWords
++                  ? // w8f-journey (W8e-left-42): the Sessions list says it, not "Drafted a plan".
++                    { nothingNew: redact(cut(nothingNewWords)) }
++                  : {},
+           },
+         });
+       } catch (e) {
+@@ -2522,7 +2650,7 @@ export class IntakeService {
+       // OR-08: what the project already has, quoted as data (titles are the person's and the
+       // agents' words), so the plan adds only new work.
+       lines.push("", ...alreadyInProjectBlock(planOnly.tasks, planOnly));
+-      lines.push("", "Plan only work that is not already in the project.");
++      lines.push("", "Plan only work that is not already in the project.", NOTHING_NEW_RULE);
+     }
+     lines.push("", "Reply with the JSON object now.");
+     return lines.join("\n");
+@@ -3158,6 +3286,46 @@ export interface PlanOnly {
+   now?: number;
+ }
+ 
++/**
++ * w8f-journey (W8e-left-42): the plan-only form's rule for a brief the block already holds,
++ * after "Plan only work that is not already in the project." (exact text, model-facing): the
++ * planner answers with a plan with no task, and the person is told there is nothing new to plan
++ * (`nothingNewSentence`) instead of reading that planning failed.
++ */
++export const NOTHING_NEW_RULE =
++  'If the block already holds everything the brief asks for, reply with a plan with no task ("milestones": [], "tasks": []): the person is then told there is nothing new to plan.';
++
++/** "a", "a or b", "a, b or c". */
++function orWords(items: readonly string[]): string {
++  if (items.length <= 1) return items[0] ?? "";
++  return `${items.slice(0, -1).join(", ")} or ${items[items.length - 1]}`;
++}
++
++/** "a", "a and b", "a, b and c". */
++function andWords(items: readonly string[]): string {
++  if (items.length <= 1) return items[0] ?? "";
++  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
++}
++
++/**
++ * w8f-journey (W8e-left-42): the person's sentence when the plan-only form's planner left all of
++ * the brief out, naming whose work holds it, from what the block quoted: "Nothing new to plan:
++ * everything this brief asks for is already announced by ada's Forerunner." (the project's own
++ * tasks are "your tasks"; merged work is "merged on GitHub"). Null when the block quoted nothing:
++ * an empty plan then is a plan missing its tasks, and keeps that sentence.
++ */
++export function nothingNewSentence(
++  planOnly: Pick<PlanOnly, "tasks" | "announced" | "merged">,
++): string | null {
++  const holders: string[] = [];
++  if (planOnly.tasks.length) holders.push("in your tasks");
++  const logins = [...new Set((planOnly.announced ?? []).map((a) => a.login))];
++  if (logins.length) holders.push(`announced by ${andWords(logins.map(forerunnerOf))}`);
++  if ((planOnly.merged ?? []).length) holders.push("merged on GitHub");
++  if (!holders.length) return null;
++  return `Nothing new to plan: everything this brief asks for is already ${orWords(holders)}.`;
++}
++
+ /** At most this many of the project's tasks are listed for the plan-only form. */
+ export const PLAN_ONLY_LISTED = 40;
+ 
+@@ -3220,7 +3388,7 @@ function shapeOrNull(
+ }
+ 
+ /** The proposal's sizes as the request states them: the milestones the plan becomes. */
+-function sizes(p: IntakeProposal, shaped: ShapedPlan | null): IntakeProposalOutcome["summary"] {
++function sizes(p: IntakeProposal, shaped: ShapedPlan | null): IntakeProposalFiled["summary"] {
+   return {
+     milestones: shaped ? shaped.milestones.length : p.plan.milestones.length,
+     tasks: p.plan.milestones.reduce((n, m) => n + m.tasks.length, 0) + p.plan.tasks.length,
+diff --git a/packages/runtime/test/intake-nothing-new.test.ts b/packages/runtime/test/intake-nothing-new.test.ts
+new file mode 100644
+index 0000000..d52a0bb
+--- /dev/null
++++ b/packages/runtime/test/intake-nothing-new.test.ts
+@@ -0,0 +1,182 @@
++import { mkdtempSync } from "node:fs";
++import { tmpdir } from "node:os";
++import { appDirs, join, SimulatedClock } from "@forerunner/platform";
++import { MemoryVault } from "@forerunner/vault";
++import { afterAll, beforeAll, describe, expect, it } from "vitest";
++import { planBlock } from "../src/conversation/project-facts.ts";
++import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
++import { planningGist } from "../src/daemon/session-list.ts";
++import type { AnnouncedWork, MergedWork } from "../src/loop/status-read.ts";
++import { NOTHING_NEW_RULE, nothingNewSentence } from "../src/session/intake.ts";
++import { removeHomes, ScriptedProvider, type ScriptReply, settleSessions } from "./helpers.ts";
++
++const REGISTRY = join(process.cwd(), "evals", "registry");
++
++/** An announced line of another Forerunner, as the status issue's reader gives it. */
++const announced = (login: string, title: string): AnnouncedWork => ({
++  login,
++  kind: "waiting",
++  title,
++  files: [],
++  seenAt: "2026-03-05T07:00:00Z",
++  until: null,
++  flagged: false,
++});
++const merged = (title: string): MergedWork => ({
++  number: 3,
++  title,
++  files: [],
++  mergedAt: "2026-03-04T07:00:00Z",
++  login: "ada",
++  flagged: false,
++});
++
++/** A plan with no task at all: what the planner answers when the block holds all of the brief. */
++const EMPTY_PLAN = JSON.stringify({
++  plan: { reason: "everything is already there", milestones: [], tasks: [] },
++  firstSession: { summary: "nothing new", items: [] },
++});
++
++/**
++ * w8f-journey, wave 8 (W8e-left-42): a plan with no task because the plan-only form's block
++ * already holds all of the brief says there is nothing new to plan, and whose work holds it; a
++ * plan missing its tasks for another reason keeps its sentence. Before, both read "Claude's plan
++ * was missing its tasks." (or its first steps), and the project page said "Planning failed".
++ */
++describe("w8f-journey, wave 8: nothing new to plan (W8e-left-42)", () => {
++  it("the sentence names whose work holds the brief, in the person's words, and nothing when the block was empty", () => {
++    const tasks = [{ title: "Write the home page", status: "done" }];
++    expect(nothingNewSentence({ tasks })).toBe(
++      "Nothing new to plan: everything this brief asks for is already in your tasks.",
++    );
++    expect(nothingNewSentence({ tasks: [], announced: [announced("ada", "Home page")] })).toBe(
++      "Nothing new to plan: everything this brief asks for is already announced by ada's Forerunner.",
++    );
++    expect(
++      nothingNewSentence({
++        tasks: [],
++        announced: [
++          announced("ada", "Home page"),
++          announced("ada", "Menu"),
++          announced("carol", "About"),
++        ],
++      }),
++    ).toBe(
++      "Nothing new to plan: everything this brief asks for is already announced by ada's Forerunner and carol's Forerunner.",
++    );
++    expect(nothingNewSentence({ tasks: [], merged: [merged("Home page")] })).toBe(
++      "Nothing new to plan: everything this brief asks for is already merged on GitHub.",
++    );
++    expect(
++      nothingNewSentence({
++        tasks,
++        announced: [announced("ada", "Menu")],
++        merged: [merged("Home page")],
++      }),
++    ).toBe(
++      "Nothing new to plan: everything this brief asks for is already in your tasks, announced by ada's Forerunner or merged on GitHub.",
++    );
++    expect(nothingNewSentence({ tasks: [], announced: [], merged: [] })).toBeNull();
++  });
++
++  it("chat is told it in the plan block (model-facing, exact), and the Sessions list's planning row says it", () => {
++    const note =
++      "Nothing new to plan: everything this brief asks for is already announced by ada's Forerunner.";
++    expect(planBlock({ state: "nothing_new", error: null, note })).toBe(
++      `# Plan from the brief\n${note}`,
++    );
++    expect(planningGist({ state: "nothing_new", nothingNew: note })).toBe(note);
++  });
++
++  describe("composed, the planner scripted", () => {
++    let rt: RuntimeApp;
++    let home = "";
++    const clock = new SimulatedClock("2026-03-05T08:00:00Z");
++    const replies: ScriptReply[] = [];
++    const provider = new ScriptedProvider(replies, clock);
++    beforeAll(async () => {
++      home = mkdtempSync(join(tmpdir(), "fr-intake-nothing-new-"));
++      rt = await composeRuntime({
++        env: { FORERUNNER_HOME: home },
++        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
++        config: null,
++        clock,
++        stateUrl: "sqlite::memory:",
++        vault: new MemoryVault(),
++        provider,
++        registryDir: REGISTRY,
++        identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
++        appVersion: "0.1.0-test",
++        startServices: false,
++      });
++    }, 120_000);
++    afterAll(async () => {
++      await settleSessions(rt).catch(() => undefined);
++      await rt?.close();
++      removeHomes([home]);
++    });
++
++    it("a project with tasks: an empty plan is nothing new to plan, from one call (never asked again), with no card; the planner was told the rule", async () => {
++      const project = await rt.store.project.insert({
++        name: "Site",
++        goal: "A site",
++        stage: "build",
++        repos: [],
++        settings: {},
++        summary_cache: {},
++        author_human: rt.human.id,
++      } as never);
++      await rt.store.task.insert({
++        project_id: project.id,
++        title: "Write the home page",
++        outcome: "index.html exists",
++        status: "done",
++        author_human: rt.human.id,
++      } as never);
++      const callsBefore = provider.calls.length;
++      replies.push({ text: EMPTY_PLAN });
++      const out = await rt.intake.propose(project.id, { brief: "The home page." });
++      expect(out).toEqual({
++        pending: false,
++        projectId: project.id,
++        nothingNew: "Nothing new to plan: everything this brief asks for is already in your tasks.",
++        costUsdMicro: expect.any(Number),
++      });
++      expect(provider.calls.length - callsBefore).toBe(1);
++      const user = String(provider.calls.at(-1)?.messages[0]?.content ?? "");
++      expect(user).toContain(
++        `Plan only work that is not already in the project.\n${NOTHING_NEW_RULE}\n`,
++      );
++      const cards = await rt.store.humanRequest.list({ project_id: project.id } as never);
++      expect(cards).toEqual([]);
++      expect(await rt.intake.status(project.id)).toMatchObject({
++        state: "nothing_new",
++        note: "Nothing new to plan: everything this brief asks for is already in your tasks.",
++        error: null,
++      });
++    });
++
++    it("a new project (no tasks, not worked on together): a plan missing its tasks keeps its sentence, asked once more, and planning failed", async () => {
++      const project = await rt.store.project.insert({
++        name: "Fresh",
++        goal: "A fresh thing",
++        stage: "build",
++        repos: [],
++        settings: {},
++        summary_cache: {},
++        author_human: rt.human.id,
++      } as never);
++      const callsBefore = provider.calls.length;
++      replies.push({ text: EMPTY_PLAN }, { text: EMPTY_PLAN });
++      const failed = await rt.intake.propose(project.id, { brief: "A thing." }).catch((e) => e);
++      expect(failed).toMatchObject({ code: "validation" });
++      expect((failed as { details: { words: string } }).details.words).toMatch(
++        /^Claude's plan was missing its (tasks|first steps)\.$/,
++      );
++      // The other form is never asked about nothing new: it gets the one retry as before.
++      expect(provider.calls.length - callsBefore).toBe(2);
++      const user = String(provider.calls.at(-1)?.messages[0]?.content ?? "");
++      expect(user).not.toContain(NOTHING_NEW_RULE);
++    });
++  });
++});
+diff --git a/tests/e2e/scenarios/10-two-people.scenario.test.ts b/tests/e2e/scenarios/10-two-people.scenario.test.ts
+index 6527437..797b256 100644
+--- a/tests/e2e/scenarios/10-two-people.scenario.test.ts
++++ b/tests/e2e/scenarios/10-two-people.scenario.test.ts
+@@ -227,8 +227,22 @@ describe("w8-journey, wave 8: scenario 10, two people, two Forerunners, one repo
+       // Ada's own brief first: all of it is announced by her, so no plan Bob is offered names any
+       // of it (W8c-left-24; before, the stand-in planned the whole brief again when the block
+       // covered all of it, and Bob's card offered her five tasks a second time).
++      // w8f-journey (W8e-left-42): his planner leaves all of it out, and he is told there is
++      // nothing new to plan and whose work holds it (before: the intake refused the empty plan,
++      // "Claude's plan was missing its tasks.", and this call was caught and ignored).
+       const me = await bob.client.me();
+-      await bob.client.proposeIntake(made.id, { brief: BRIEF }).catch(() => null);
++      expect(await bob.client.proposeIntake(made.id, { brief: BRIEF })).toEqual({
++        pending: false,
++        projectId: made.id,
++        nothingNew:
++          "Nothing new to plan: everything this brief asks for is already announced by ada's Forerunner.",
++        costUsdMicro: expect.any(Number),
++      });
++      expect(await bob.client.intakeStatus(made.id)).toMatchObject({
++        state: "nothing_new",
++        note: "Nothing new to plan: everything this brief asks for is already announced by ada's Forerunner.",
++        error: null,
++      });
+       await bob.rt.intake.inFlight(made.id);
+       const offered = (await bob.client.inbox(me.id)).requests
+         .filter((r) => r.projectId === made.id && r.status === "open")
