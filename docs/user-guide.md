@@ -2352,8 +2352,8 @@ task it waited for is such work.
 
 - A task the critic reviews on this computer stays in review however long the review takes:
   opening Start meanwhile never counts it as ready again and never pays for it twice.
-- A session your other computer runs that it has not been seen for 30 minutes (it crashed, or
-  sleeps) says when it was last seen, in the run bar and in the Sessions list ("Club site · on
+- A session your other computer runs, when that computer has not been seen for 30 minutes (it
+  crashed, or sleeps), says when it was last seen, in the run bar and in the Sessions list ("Club site · on
   your other computer, last seen at 09:05"), and its length no longer counts on. Stop on this
   computer says "Your other computer was last seen at 09:05: its session ends when Forerunner
   starts there again, or goes on if it wakes." While your other computer is seen, Stop still
