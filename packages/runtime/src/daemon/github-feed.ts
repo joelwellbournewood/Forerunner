@@ -175,15 +175,16 @@ function filesPart(files: readonly string[]): string {
 
 /**
  * w8f-feed-tail (W8e-left-64): how long a Working on now line still holds its files, in plain
- * words: "for 28 more min", "for 2 more hours", "for under a minute more".
+ * words: "for 28 more min" (up to two hours), "for 3 more hours", "for under a minute more".
  */
 export function holdsForWords(untilIso: string, nowMs: number): string {
   const ahead = Date.parse(untilIso) - nowMs;
   if (!Number.isFinite(ahead) || ahead < 60_000) return "for under a minute more";
+  // A line holds at most 90 minutes (its 30-minute refresh moves it on): minutes up to two hours,
+  // so 89 minutes are never said as "1 more hour".
   const min = Math.round(ahead / 60_000);
-  if (min < 60) return `for ${min} more min`;
-  const h = Math.round(min / 60);
-  return `for ${h} more hour${h === 1 ? "" : "s"}`;
+  if (min < 120) return `for ${min} more min`;
+  return `for ${Math.floor(min / 60)} more hours`;
 }
 
 const MONTH_INDEX: Record<string, number> = {

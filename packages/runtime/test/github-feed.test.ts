@@ -496,8 +496,8 @@ describe("w8f-feed-tail, wave 8: the block's words are plain and in your time zo
     expect(stampInZone("a moment ago", "Europe/Zurich", jan)).toBe("a moment ago");
     const now = Date.parse("2026-11-24T21:00:00.000Z");
     expect(holdsForWords("2026-11-24T21:00:30.000Z", now)).toBe("for under a minute more");
-    expect(holdsForWords("2026-11-24T22:30:00.000Z", now)).toBe("for 2 more hours");
-    expect(holdsForWords("2026-11-24T22:00:00.000Z", now)).toBe("for 1 more hour");
+    expect(holdsForWords("2026-11-24T22:29:00.000Z", now)).toBe("for 89 more min");
+    expect(holdsForWords("2026-11-25T00:10:00.000Z", now)).toBe("for 3 more hours");
     expect(untilInZone("waits until 00:10 UTC, then it goes on", "Europe/Zurich", now)).toBe(
       "waits until Wed 25 Nov, 01:10, then it goes on",
     );

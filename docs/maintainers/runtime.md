@@ -11662,8 +11662,8 @@ read of bob per read; one `StatusCommentEdits` query and no read of his comment 
 The 'On GitHub' block said 'Works on "X" (about.md); its announcement ends in 28 min.' (a word
 the person never sees explained) and gave the other writer's Last session, Waiting for Claude and
 "not seen since" times in UTC, as the other comment writes them. Now (exact text): 'Works on "X"
-and holds about.md for 28 more min.' (`holdsForWords`: "for under a minute more", "for 1 more
-hour", "for 2 more hours"; 'Works on "X".' when the line names no file), 'Last session (22:00):
+and holds about.md for 28 more min.' (`holdsForWords`: "for under a minute more", "for 89 more
+min" up to two hours, "for 3 more hours"; 'Works on "X".' when the line names no file), 'Last session (22:00):
 ...' (`stampInZone`: the comment's "24 Nov 21:00 UTC" in the person's zone, `clockTime`'s form, a
 late-December stamp read in January is last year's), 'Waiting for Claude: it waits until 23:40,
 then it goes on.' (`untilInZone`) and 'not seen since 21:05' / 'not seen since 21 Nov'
