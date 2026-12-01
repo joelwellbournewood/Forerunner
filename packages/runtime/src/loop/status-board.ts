@@ -663,6 +663,11 @@ export class StatusBoard implements StatusBoardPort {
       // writer filter and the open pull requests' lines): one permission read per login. Before,
       // each built its own, and every writer's permission was read up to three times per read.
       const role = this.roles(host, repo, login);
+      // fixup-w8f-feed-tail (W8e-left-60's sibling): a line of this install's own login is the
+      // person's other computer's work (D-W8-15: two installs of one login are two writers);
+      // marked here, from GitHub's author field and the token's own login (never from GitHub
+      // text), so every screen of this install says "your other computer", never "ada's".
+      const yours = (author: string) => author.toLowerCase() === login.toLowerCase();
       const issue = await this.findIssue(project, repo, host, login, role);
       const writers: StoredStatusRead["writers"] = [];
       const announced: AnnouncedWork[] = [];
@@ -702,12 +707,13 @@ export class StatusBoard implements StatusBoardPort {
                   writer: parsed.writer,
                   flagged: line.flagged,
                   commentId: c.id,
+                  ...(yours(c.author) ? { yours: true } : {}),
                 });
             }
           if (flagged)
             flags.push({
               key: `comment:${c.id}@${c.updatedAt}`,
-              body: flaggedCommentUpdate(c.author, issue.number),
+              body: flaggedCommentUpdate(c.author, issue.number, yours(c.author)),
             });
         }
       }
@@ -725,7 +731,7 @@ export class StatusBoard implements StatusBoardPort {
       for (const line of open) {
         const known = announced.find((a) => a.kind === "waiting" && a.number === line.number);
         if (known) known.url = line.url;
-        else announced.push(line);
+        else announced.push(yours(line.login) ? { ...line, yours: true } : line);
       }
       // A Waiting for Merge line whose pull request GitHub already merged is merged work, said
       // once (the other writer's comment catches up at its next write).
@@ -822,7 +828,7 @@ export class StatusBoard implements StatusBoardPort {
         line.flagged = true;
         flags.push({
           key: `wip:${line.login}:${line.title}`,
-          body: flaggedCommitUpdate(line.login),
+          body: flaggedCommitUpdate(line.login, line.yours === true),
         });
       }
     }

@@ -29,6 +29,12 @@ export interface HeldByOther {
   /** "working": its fresh Working on now or Paused line; the others wait for pull request `number`. */
   why: "working" | "same_work" | "needs_files";
   number?: number;
+  /**
+   * fixup-w8f-feed-tail (W8e-left-60's sibling): the holding line is the person's other
+   * computer's (`AnnouncedWork.yours`, this install's own login): the words say "your other
+   * computer", never "ada's" on Ada's own screen. Absent: another person's Forerunner.
+   */
+  yours?: boolean;
 }
 
 type HeldTask = Pick<
@@ -64,19 +70,34 @@ export function heldByOthersWhy(
     );
     const match = matchAnnounced(files, announced, nowMs, t.title);
     if (match?.kind === "all") {
-      held.set(t.id, { login: match.line.login, why: "working" });
+      held.set(t.id, { login: match.line.login, why: "working", ...yoursOf(match.line) });
       continue;
     }
     const same = sameWorkWaiting(files, announced, nowMs, t.title);
     if (same) {
-      held.set(t.id, { login: same.login, why: "same_work", number: same.number });
+      held.set(t.id, {
+        login: same.login,
+        why: "same_work",
+        number: same.number,
+        ...yoursOf(same),
+      });
       continue;
     }
     const needs = needsOthersFiles(needsFilesOf(t.reason), announced, nowMs);
     if (needs)
-      held.set(t.id, { login: needs.line.login, why: "needs_files", number: needs.line.number });
+      held.set(t.id, {
+        login: needs.line.login,
+        why: "needs_files",
+        number: needs.line.number,
+        ...yoursOf(needs.line),
+      });
   }
   return held;
+}
+
+/** fixup-w8f-feed-tail: `yours: true` for a line of the person's other computer, else nothing. */
+function yoursOf(line: Pick<AnnouncedWork, "yours">): { yours?: true } {
+  return line.yours ? { yours: true } : {};
 }
 
 /** W8g-ghw2-lapsed: the kept waits while GitHub cannot be read (a fresh line, set after, wins). */

@@ -3675,3 +3675,7 @@ model watch's buttons say why they are off".
   and the start check (W8g-ghw2-lapsed). apps/ui/test/feed-tail.test.tsx is this area's UI case
   file.
 - The Overview's other pull requests (`OtherPullRequests`, SummaryTab.tsx): a row with `yours` (the person's own GitHub login, from their other computer) is listed under "Your other computer's pull requests" (W8e-left-60, w8f-feed-tail).
+- The fake daemon's `state.heldWhy[project][task].yours` is the daemon's `HeldByOther.yours`
+  (the holder is the person's other computer): the row, drawer, Next and header say "your other
+  computer's pull request #5" with the daemon's own words functions (fixup-w8f-feed-tail, 2026-12-01;
+  apps/ui/test/feed-tail.test.tsx).

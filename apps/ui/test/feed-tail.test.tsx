@@ -228,3 +228,36 @@ describe("w8f-feed-tail, wave 8: your other computer's pull requests (W8e-left-6
     expect(group.textContent).not.toMatch(/ada's/);
   });
 });
+
+/**
+ * fixup-w8f-feed-tail (W8e-left-60's sibling, design §5: "you" only for the person looking): a
+ * task the person's other computer's pull request holds (the daemon's `HeldByOther.yours`) says
+ * so on its Tasks row, in its drawer, in Next and in the header, never "ada's pull request" on
+ * Ada's own screen. The fake daemon answers with the daemon's own words functions.
+ */
+describe("w8f-feed-tail, wave 8 (fixup): a task your other computer's pull request holds (W8e-left-60's sibling)", () => {
+  it("the row reads 'Waits for your other computer's pull request #5' with no Pause; the drawer, Next and the header say the same wait", async () => {
+    const user = userEvent.setup();
+    const { harness, title } = oneReady(SAME_WORK_REASON);
+    harness.daemon.state.heldByOthers = { proj_atlas: { task_3: "ada" } };
+    harness.daemon.state.heldWhy = {
+      proj_atlas: { task_3: { login: "ada", why: "same_work", number: 5, yours: true } },
+    };
+    const said = `"${title}" waits for your other computer's pull request #5, which does the same work.`;
+    renderApp("/projects/proj_atlas/tasks", harness);
+    expect(await screen.findByTestId("project-status")).toHaveTextContent(
+      "Ready: 1 task waits for your other computer's pull request #5",
+    );
+    const row = await rowOf("task_3");
+    expect(row.getAttribute("data-status")).toBe("held");
+    expect(within(row).getByTestId("task-status")).toHaveTextContent(
+      "Waits for your other computer's pull request #5",
+    );
+    expect(within(row).queryByTestId("action-pause")).toBeNull();
+    await user.click(within(row).getByTestId("task-title"));
+    const drawer = await screen.findByTestId("task-drawer");
+    expect(within(drawer).getByTestId("task-drawer-body")).toHaveTextContent(said);
+    expect((await harness.client.projectSummary("proj_atlas")).next).toEqual([said]);
+    expect(document.body.textContent ?? "").not.toMatch(/ada's pull request|ada's Forerunner/);
+  });
+});

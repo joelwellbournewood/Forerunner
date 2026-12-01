@@ -1695,9 +1695,17 @@ export class SessionRunner {
     // continue here or as this writer's Next on GitHub.
     // fixup-w8f-feed-nc (blocking 1): with why and the pull request when the task waits for
     // another Forerunner's pull request (W8e-left-6, -43), so the result says what Next says.
+    // fixup-w8f-feed-tail (W8e-left-60's sibling): `yours` when the holding line is the person's
+    // other computer's (`AnnouncedWork.yours`), so the result says "your other computer".
     const leftToOthers = new Map<
       string,
-      { title: string; login: string; why?: "same_work" | "needs_files"; number?: number }
+      {
+        title: string;
+        login: string;
+        why?: "same_work" | "needs_files";
+        number?: number;
+        yours?: boolean;
+      }
     >();
     // w8g-github-work (W8f-left-1; review B4): the tasks that could not begin because GitHub did
     // not answer, by id: said with the log's own line in the result, never "ready to continue".
@@ -3045,7 +3053,11 @@ export class SessionRunner {
             if (match?.kind === "all") {
               skipped.push(item.taskId);
               notAgain.add(item.taskId);
-              leftToOthers.set(item.taskId, { title: item.title, login: match.line.login });
+              leftToOthers.set(item.taskId, {
+                title: item.title,
+                login: match.line.login,
+                ...(match.line.yours ? { yours: true } : {}),
+              });
               await emit("task.skipped", {
                 taskId: item.taskId,
                 title: item.title,
@@ -3075,6 +3087,9 @@ export class SessionRunner {
             // W8f-left-3: a kept wait while GitHub cannot be read has no line (no login, no
             // number): it waits all the same, said in words without them.
             const waitFor = same ?? needs?.line ?? null;
+            // fixup-w8f-feed-tail (W8e-left-60's sibling): the person's other computer's pull
+            // request (the line's `yours`), said "your other computer's pull request #3".
+            const yoursHold = same ? fresh?.yours === true : needs?.line?.yours === true;
             if (same || needs) {
               skipped.push(item.taskId);
               notAgain.add(item.taskId);
@@ -3083,6 +3098,7 @@ export class SessionRunner {
                 login: waitFor?.login ?? "",
                 why: same ? "same_work" : "needs_files",
                 ...(waitFor?.number !== undefined ? { number: waitFor.number } : {}),
+                ...(yoursHold ? { yours: true } : {}),
               });
               await emit("task.skipped", {
                 taskId: item.taskId,
@@ -3202,7 +3218,11 @@ export class SessionRunner {
                 );
               skipped.push(task.id);
               notAgain.add(task.id);
-              leftToOthers.set(task.id, { title: task.title, login: first.login });
+              leftToOthers.set(task.id, {
+                title: task.title,
+                login: first.login,
+                ...(first.yours ? { yours: true } : {}),
+              });
               await emit("task.skipped", {
                 taskId: task.id,
                 title: task.title,
@@ -4668,6 +4688,7 @@ export class SessionRunner {
                   by: left?.login ?? "",
                   ...(left?.why ? { why: left.why } : {}),
                   ...(left?.number !== undefined ? { number: left.number } : {}),
+                  ...(left?.yours ? { yours: true } : {}),
                 };
               }),
           }

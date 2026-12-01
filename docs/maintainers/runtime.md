@@ -11639,6 +11639,32 @@ two-installs-feed-tail.test.ts 'w8f-feed-tail, wave 8: your own other computer i
 yours' (logins { bob: 'ada' }, both homes, no write), apps/ui/test/feed-tail.test.tsx (the
 heading).
 
+2026-12-01, fixup-w8f-feed-tail (the review's blocking finding, validation rule 8): the held
+words followed. A line of this install's own login is marked `AnnouncedWork.yours` by
+`readBoard` (from GitHub's author field and the token's own login, never from GitHub text; kept
+in the stored read, so a restart keeps it), and `heldByOthersWhy` carries it to
+`HeldByOther.yours`, the runner to its `leftToOthers` (`LeftToOther.yours`) and the start check
+to `HeldStartTask.yours`. The words (`OTHER_COMPUTER` = "your other computer" and `prOwnerWords`
+in status-board-words.ts, `forerunnerOfLine` in status-read.ts) then say, on the Tasks row
+"Waits for your other computer's pull request #3" / "Waits while your other computer works on
+it", in the drawer, Next, the Start check and the session log '"X" waits for your other
+computer's pull request #3, which does the same work.' / '... to be merged.' / '"X" waits while
+your other computer works on it.', in the header "Ready: 1 task waits for your other computer's
+pull request #3" / "Ready: 1 task waits while your other computer works on it" / "Ready: 2 tasks
+wait for your other computer", and in the session log '"X" left to your other computer:
+announced on GitHub.', 'Your other computer announced "X" first; nothing was done here.',
+'Heads-up: "X" shares about.md with your other computer's work; it goes on.', 'Read the status
+issue on GitHub: 1 task announced by your other computer, ...', and the flagged-text Updates
+"Your other computer's status comment ..." / "A work-in-progress note of your other computer
+...". Before, each said "ada's pull request #3" / "ada's Forerunner" on Ada's own screen while
+the block beside it said "Your other computer". What Forerunner writes on GitHub (the heads-up
+line in its comment) and the briefs and recall records for the model keep the login. Tests:
+two-installs-feed-tail.test.ts 'w8f-feed-tail, wave 8 (fixup): a task your other computer's work
+holds names your other computer' (both holds, logins { bob: 'ada' }, a restart, a Start, no write
+to the other computer's pull request), packages/runtime/test/other-computer-words.test.ts (every
+sentence, exact text), apps/ui/test/feed-tail.test.tsx (the row, drawer, Next and header on the
+fake daemon, `state.heldWhy[...].yours`).
+
 ### A renamed repository keeps the other's pull requests (W8e-left-61)
 
 `isOtherForerunnerPr`'s head pre-filter (status-read.ts `sameRepository`) compares GitHub's repository ids when the host says them (`PullRequestInfo.headRepoId`, `baseRepoId`): the same id is the same repository whatever its name is now, so after a rename or a transfer (GitHub redirects the stored name) the other Forerunner's pull requests stay on the Overview and in the reader; a fork has its own id and is still dropped before the permission read. Without ids the head's full name against the stored name decides, as before. Tests: packages/runtime/test/other-forerunner-pr.test.ts 'a renamed repository keeps the other's pull requests' (rename, transfer, fork, a gone head, no ids), githost-issues.test.ts (both stand-ins say the ids).

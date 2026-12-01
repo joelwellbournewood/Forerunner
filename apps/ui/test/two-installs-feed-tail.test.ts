@@ -3192,3 +3192,168 @@ describe("w8f-feed-tail, wave 8: your own other computer is named as yours (W8e-
     }
   }, 300_000);
 });
+
+/**
+ * fixup-w8f-feed-tail, wave 8 (W8e-left-60's sibling, validation rule 8; design §5: "you" only for
+ * the person looking): one person on two computers (two installs of the GitHub login ada,
+ * `logins: { bob: "ada" }`; `bob` is her second computer). The 'On GitHub' block already named
+ * that install "Your other computer", but a task its work holds said, on her first computer's own
+ * screens, "Waits for ada's pull request #3" (row), '"X" waits for ada's pull request #3, which
+ * does the same work.' (drawer, Next, Start check, session log, result), "Ready: 1 task waits for
+ * ada's pull request #3" (header), and '"X" waits while ada's Forerunner works on it.' /
+ * '"X" left to ada's Forerunner: announced on GitHub.' for her other computer's running work.
+ * Now each says "your other computer".
+ */
+describe("w8f-feed-tail, wave 8 (fixup): a task your other computer's work holds names your other computer (W8e-left-60's sibling)", () => {
+  const ABOUT = "Write the about page in about.md";
+  const NEWS = "Write the news page in news.md";
+  const spec = (title: string) => ({
+    title,
+    outcome: `${title} is done`,
+    riskTier: 1,
+    specialist: "coder",
+  });
+
+  it("memory, ada on both homes: her second computer's pull request for the same task waits for her Merge; on her first computer the task's row, drawer, Next, header and start check say it waits for your other computer's pull request #N, after a restart too; her Start (another task ready) leaves it with that line in the session log and its result, never 'ada's', and writes nothing to that pull request", async () => {
+    const two = await composeTwo({ host: "memory", logins: { bob: "ada" } });
+    const { ada, bob } = two;
+    try {
+      const made = await teamSite(two);
+      await bob.client.createTask(made.id, spec(ABOUT));
+      const task = await ada.client.createTask(made.id, spec(ABOUT));
+      await startAndWait(bob, made.id, async () => "her second computer's session");
+      await bob.rt.statusBoard.settled();
+      const pr = (await two.pullRequests()).find((p) => p.title === ABOUT);
+      if (!pr) throw new Error("no pull request of her second computer's");
+      // Both computers write as ada; from here on, only her first computer acts.
+      const writesBefore = two.writesBy("ada").length;
+      await ada.rt.statusBoard.readBoard(await ada.rt.store.project.mustGet(made.id));
+      const said = `"${ABOUT}" waits for your other computer's pull request #${pr.number}, which does the same work.`;
+      const label = `Waits for your other computer's pull request #${pr.number}`;
+      const expectHeld = async () => {
+        const row = (await ada.client.tasks(made.id)).find((t) => t.id === task.id);
+        expect({
+          key: row?.display?.key,
+          label: row?.display?.label,
+          detail: row?.display?.detail,
+        }).toEqual({ key: "held", label, detail: said });
+        const detail = await ada.client.task(task.id);
+        expect([detail.task.display?.label, detail.task.display?.detail]).toEqual([label, said]);
+        expect((await ada.client.projectSummary(made.id)).next).toEqual([said]);
+        expect((await ada.client.project(made.id)).statusLine?.text).toBe(
+          `Ready: 1 task waits for your other computer's pull request #${pr.number}`,
+        );
+        expect((await ada.client.startCheck(made.id)).blocked?.sentence).toBe(said);
+      };
+      await expectHeld();
+      await ada.restart();
+      await expectHeld();
+      // Her Start with another task ready leaves the held one, in the same words.
+      await ada.client.createTask(made.id, spec(NEWS));
+      const statuses = async () =>
+        (await ada.client.tasks(made.id)).map((t) => `${t.title}=${t.status}`).join(", ");
+      const sessionId = await startAndWait(ada, made.id, statuses);
+      expect((await ada.rt.store.task.mustGet(task.id)).status, await statuses()).toBe("ready");
+      const lines = (await ada.client.sessionEvents(sessionId))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(lines.filter((l) => l === said)).toHaveLength(1);
+      // Her Last result and the Session page's summary say it once (the session did a task, so
+      // its Inbox Update names what was done only).
+      const summary = await ada.client.projectSummary(made.id);
+      for (const text of [
+        summary.lastSession?.summary ?? "",
+        (await ada.client.session(sessionId)).summary ?? "",
+      ])
+        expect(
+          text.split("\n").filter((l) => l.startsWith(said)),
+          text,
+        ).toHaveLength(1);
+      const me = await ada.client.me();
+      const everything = [
+        ...lines,
+        ...(summary.next ?? []),
+        summary.lastSession?.summary ?? "",
+        ...(await ada.client.inbox(me.id)).messages.map((m) => m.body),
+      ].join("\n");
+      expect(everything).not.toMatch(/ada's pull request|ada's Forerunner/);
+      // Her first computer never wrote to her second computer's pull request.
+      expect(
+        two
+          .writesBy("ada")
+          .slice(writesBefore)
+          .filter((w) => w.action.startsWith("pull_request") && w.number === pr.number),
+      ).toEqual([]);
+    } finally {
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+
+  it("memory, ada on both homes: while her first computer's session works on the task, her second computer's same task reads 'Waits while your other computer works on it' on its row, drawer, Next, header and start check (a Start of it alone is refused in those words); a Start with another task ready leaves it with '\"X\" left to your other computer: announced on GitHub.' in the session log and the wait in its result", async () => {
+    const two = await composeTwo({ host: "memory", logins: { bob: "ada" } });
+    const { ada, bob } = two;
+    let release: (() => void) | null = null;
+    try {
+      const made = await teamSite(two);
+      await ada.client.createTask(made.id, spec(ABOUT));
+      const held = ada.holdModelCalls(
+        (r) => detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(ABOUT),
+      );
+      release = () => held.release();
+      const agent = await principalOf(ada.client);
+      await ada.client.startSession({ agentId: agent.id, projectId: made.id });
+      // Her claim is announced on GitHub before any work; the specialist waits here.
+      await held.waiting;
+      await ada.rt.statusBoard.settled();
+      const task = await bob.client.createTask(made.id, spec(ABOUT));
+      await bob.rt.statusBoard.readBoard(await bob.rt.store.project.mustGet(made.id));
+      const said = `"${ABOUT}" waits while your other computer works on it.`;
+      const row = (await bob.client.tasks(made.id)).find((t) => t.id === task.id);
+      expect({
+        key: row?.display?.key,
+        label: row?.display?.label,
+        detail: row?.display?.detail,
+      }).toEqual({
+        key: "held",
+        label: "Waits while your other computer works on it",
+        detail: said,
+      });
+      expect((await bob.client.task(task.id)).task.display?.detail).toBe(said);
+      expect((await bob.client.projectSummary(made.id)).next).toEqual([said]);
+      expect((await bob.client.project(made.id)).statusLine?.text).toBe(
+        "Ready: 1 task waits while your other computer works on it",
+      );
+      expect((await bob.client.startCheck(made.id)).blocked?.sentence).toBe(said);
+      const second = await principalOf(bob.client);
+      const refused = await bob.client
+        .startSession({ agentId: second.id, projectId: made.id, trigger: "manual" })
+        .then(
+          () => null,
+          (e: unknown) => (e instanceof ApiError ? e.message : String(e)),
+        );
+      expect(refused).toBe(said);
+      // With another task ready, her Start leaves the held one in the session log and result.
+      await bob.client.createTask(made.id, spec(NEWS));
+      const statuses = async () =>
+        (await bob.client.tasks(made.id)).map((t) => `${t.title}=${t.status}`).join(", ");
+      const sessionId = await startAndWait(bob, made.id, statuses);
+      const lines = (await bob.client.sessionEvents(sessionId))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(lines).toContain(`"${ABOUT}" left to your other computer: announced on GitHub.`);
+      const result = (await bob.client.session(sessionId)).summary ?? "";
+      expect(
+        result.split("\n").filter((l) => l.startsWith(said)),
+        result,
+      ).toHaveLength(1);
+      expect([...lines, result].join("\n")).not.toMatch(/ada's Forerunner|ada's pull request/);
+    } finally {
+      release?.();
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});

@@ -156,33 +156,47 @@ export function holdsPrivateText(text: string): boolean {
 }
 
 /**
+ * fixup-w8f-feed-tail (W8e-left-60's sibling; design §5: "you" only for the person looking): the
+ * person's other computer (one person, two installs of one GitHub login), as this install's own
+ * screens name it inside a sentence, where another person's Forerunner is "ada's Forerunner". A
+ * line of its work carries `yours` (the status board marks it at its read).
+ */
+export const OTHER_COMPUTER = "your other computer";
+
+/** Whose a pull request is, inside a sentence: "ada's" or "your other computer's". */
+export function prOwnerWords(line: { login?: string | null; yours?: boolean }): string {
+  return line.yours ? `${OTHER_COMPUTER}'s` : `${oneLine(line.login ?? "", 40)}'s`;
+}
+
+/**
  * w8f-feed-nc (W8e-left-6): Next and the session log for a task whose same work another
- * Forerunner's open pull request does, waiting for its Merge (exact text).
+ * Forerunner's open pull request does, waiting for its Merge (exact text). fixup-w8f-feed-tail:
+ * the person's other computer's pull request (`yours`) is "your other computer's pull request #3".
  */
 export function sameWorkWaitsLine(
   title: string,
-  line: { login?: string | null; number?: number },
+  line: { login?: string | null; number?: number; yours?: boolean },
 ): string {
   // w8g-github-work (W8f-left-3's sibling): kept while GitHub cannot be read and the last read
   // no longer names the pull request: in words without the login and the number.
   if (!line.login || line.number === undefined)
     return `"${oneLine(title, 60)}" waits for another Forerunner's pull request, which does the same work.`;
-  return `"${oneLine(title, 60)}" waits for ${oneLine(line.login, 40)}'s pull request #${line.number}, which does the same work.`;
+  return `"${oneLine(title, 60)}" waits for ${prOwnerWords(line)} pull request #${line.number}, which does the same work.`;
 }
 
 /**
  * w8f-feed-nc (W8e-left-43): Next and the session log for a task that needs files only another
- * Forerunner's open pull request has (exact text).
+ * Forerunner's open pull request has (exact text); fixup-w8f-feed-tail: `yours` as above.
  */
 export function waitsForMergeLine(
   title: string,
-  line: { login?: string | null; number?: number },
+  line: { login?: string | null; number?: number; yours?: boolean },
 ): string {
   // w8g-github-work (W8f-left-3): a kept wait while GitHub cannot be read and the last read no
   // longer names the pull request: the same wait, in words without the login and the number.
   if (!line.login || line.number === undefined)
     return `"${oneLine(title, 60)}" waits for another Forerunner's pull request to be merged.`;
-  return `"${oneLine(title, 60)}" waits for ${oneLine(line.login, 40)}'s pull request #${line.number} to be merged.`;
+  return `"${oneLine(title, 60)}" waits for ${prOwnerWords(line)} pull request #${line.number} to be merged.`;
 }
 
 /**

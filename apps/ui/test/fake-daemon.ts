@@ -950,7 +950,19 @@ export interface FakeDaemonState {
    */
   heldWhy?: Record<
     string,
-    Record<string, { login: string; why: "working" | "same_work" | "needs_files"; number?: number }>
+    Record<
+      string,
+      {
+        login: string;
+        why: "working" | "same_work" | "needs_files";
+        number?: number;
+        /**
+         * fixup-w8f-feed-tail (W8e-left-60's sibling): the holder is the person's other computer
+         * (the daemon's `HeldByOther.yours`): the words say "your other computer".
+         */
+        yours?: boolean;
+      }
+    >
   >;
   /**
    * w8f-feed-tail (W8g-ghw2-lapsed), as the daemon's `StatusBoard.lastReadFailed`: the projects

@@ -3,7 +3,11 @@
  * the UI's fake daemon says them exactly as the daemon does (the start check itself reads the
  * store and cannot be loaded beside the UI).
  */
-import { sameWorkWaitsLine, waitsForMergeLine } from "../loop/status-board-words.ts";
+import {
+  OTHER_COMPUTER,
+  sameWorkWaitsLine,
+  waitsForMergeLine,
+} from "../loop/status-board-words.ts";
 import { heldWords } from "./project-status.ts";
 import { shortTitle } from "./task-words.ts";
 
@@ -33,6 +37,8 @@ export interface HeldStartTask {
   why: "working" | "same_work" | "needs_files";
   /** The other Forerunner's pull request it waits for (`same_work`, `needs_files`). */
   number?: number;
+  /** fixup-w8f-feed-tail: the holder is the person's other computer (`HeldByOther.yours`). */
+  yours?: boolean;
 }
 
 /**
@@ -50,10 +56,17 @@ export function heldByOthersSentence(held: readonly HeldStartTask[]): string {
       ? sameWorkWaitsLine(first.title, first)
       : first.why === "needs_files"
         ? waitsForMergeLine(first.title, first)
-        : heldWords(first.title, first.login);
-  const logins = [...new Set(held.map((h) => h.login))];
+        : heldWords(first.title, first.login, first.yours === true);
+  // fixup-w8f-feed-tail (W8e-left-60's sibling): the person's other computer is named so (a
+  // GitHub login holds no space, so it never equals OTHER_COMPUTER).
+  const logins = [...new Set(held.map((h) => (h.yours && h.login ? OTHER_COMPUTER : h.login)))];
   // w8f-feed-tail (W8g-ghw2-lapsed): a kept wait while GitHub cannot be read names no login.
-  const who = logins.length === 1 && logins[0] ? `${logins[0]}'s Forerunner` : "other Forerunners";
+  const who =
+    logins.length === 1 && logins[0]
+      ? logins[0] === OTHER_COMPUTER
+        ? OTHER_COMPUTER
+        : `${logins[0]}'s Forerunner`
+      : "other Forerunners";
   const head = `"${shortTitle(first.title, 60)}" and ${held.length - 1} more`;
   return held.every((h) => h.why === "working")
     ? `${head} wait while ${who} ${logins.length === 1 ? "works" : "work"} on them.`
