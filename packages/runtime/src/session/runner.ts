@@ -1913,7 +1913,7 @@ export class SessionRunner {
         ).filter((t) => !!t.branch);
         for (const t of kept) {
           const opened = await this.openOrKeepWaiting(t, { session, token, emit }, "start");
-          if (!opened) continue;
+          if (opened !== "opened") continue;
           const now = await store.task.mustGet(t.id);
           if (now.status !== "done") continue;
           const merged = await this.mergeReviewed({
@@ -4064,14 +4064,16 @@ export class SessionRunner {
                   // W8f-left-1: accepted work kept because GitHub did not answer: its pull
                   // request opens now if GitHub answers again, else it waits with its words and
                   // its merge waits with it, so an earlier pull request's head is never merged
-                  // for work that is not on GitHub yet.
+                  // for work that is not on GitHub yet. Work no longer kept here (a Start once
+                  // GitHub answered opened its pull request while its review waited, review B5)
+                  // goes on to the merge step as after any accept.
                   if (
                     result.prWaitsForGitHub &&
-                    !(await this.openOrKeepWaiting(
+                    (await this.openOrKeepWaiting(
                       await store.task.mustGet(task.id),
                       { session, token, emit },
                       "accepted",
-                    ))
+                    )) === "waits"
                   )
                     break;
                   // Level 3 merges the reviewed PR (J.9); the hooks decide, the outcome is
@@ -5957,7 +5959,9 @@ export class SessionRunner {
    * did not answer gets its pull request now, with no model call and no cost, when GitHub
    * answers (one line in the log); otherwise an accepted task keeps its wait on its row, in Next
    * and in the result (`PR_WAITS_REASON`), and its merge waits with it (it has no pull request).
-   * True when the pull request opened. Never throws for GitHub's sake.
+   * `opened`: the pull request opened now; `waits`: the work is still kept here; `none`: the task
+   * keeps no such work (its pull request opened at an earlier Start, or it never waited). Never
+   * throws for GitHub's sake.
    */
   private async openOrKeepWaiting(
     task: TaskRow,
@@ -5967,9 +5971,9 @@ export class SessionRunner {
       emit: (t: string, p: Record<string, unknown>, cost?: number) => Promise<void>;
     },
     when: "accepted" | "start",
-  ): Promise<boolean> {
+  ): Promise<WaitingPullRequest["status"]> {
     const { store, executor } = this.deps;
-    if (!executor.openWaitingPullRequest) return false;
+    if (!executor.openWaitingPullRequest) return "none";
     let r: WaitingPullRequest;
     try {
       r = await executor.openWaitingPullRequest({ task, session: c.session, token: c.token });
@@ -5995,7 +5999,7 @@ export class SessionRunner {
         prUrl: r.prUrl,
         line: prOpenedLine(task.title, prNumberOfUrl(r.prUrl)),
       });
-      return true;
+      return "opened";
     }
     // Accepted while GitHub still does not answer: the task says it waits (a later Start's
     // read finds the same hold and leaves the task as it is).
@@ -6003,7 +6007,7 @@ export class SessionRunner {
       const now = await store.task.mustGet(task.id);
       if (now.status === "done") await store.task.patch(task.id, { reason: PR_WAITS_REASON });
     }
-    return false;
+    return r.status;
   }
 
   /**

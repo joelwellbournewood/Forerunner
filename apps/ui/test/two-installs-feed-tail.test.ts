@@ -1,5 +1,6 @@
 // @vitest-environment node
 
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { ModelRequest } from "@forerunner/runtime/provider/types";
 import { describe, expect, it } from "vitest";
@@ -2427,6 +2428,230 @@ describe("w8g-github-work, wave 8: a task the other's pull request holds says so
     } finally {
       await settleSessions(ada.rt);
       await settleSessions(bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * w8g-github-work, wave 8 (fixup, the review's blocking finding on B5): work kept because GitHub
+ * did not answer whose review waited for room. Before, a Start once GitHub answered opened its
+ * pull request, and the later review-only pass that accepted it skipped the merge step: the row
+ * read "Done", no "waits for you to merge it" line was written and no merge record pinned the
+ * head the review read, so no merge mode ever merged it.
+ */
+describe("w8g-github-work, wave 8: kept work whose review waited is merged as any accepted work (W8f-left-1, review B5)", () => {
+  const OFFLINE = "Write the offline note in offline.md";
+  const TEAM = "Write the team list in team.md";
+  const person = (events: { audience?: string; text: string }[]) =>
+    events.filter((e) => e.audience === "person").map((e) => e.text);
+  const leftOpen = (n: number) =>
+    `Pull request #${n} waits for you to merge it: press Merge on the Overview.`;
+  /** The head of the pull request's branch on GitHub (the stand-in's repository). */
+  const headOnGitHub = async (two: TwoHomes, branch: string) => {
+    const info = await two.memory?.getRepo(two.repo);
+    return execFileSync(
+      "git",
+      ["--git-dir", info?.cloneUrl ?? "", "rev-parse", `refs/heads/${branch}`],
+      {
+        encoding: "utf8",
+      },
+    ).trim();
+  };
+
+  /**
+   * Bob's task with a budget of its own (USD 0.012) that lets the coder's run go and leaves too
+   * little for its review; GitHub stops answering while the coder works. The paid work is kept
+   * on his computer and the review waits for room (its card); then his computer restarts.
+   */
+  async function keptWithReviewWaiting(two: TwoHomes) {
+    const { bob } = two;
+    const made = await teamSite(two);
+    const task = await bob.client.createTask(made.id, {
+      title: OFFLINE,
+      outcome: "offline.md holds one line",
+      riskTier: 1,
+      specialist: "coder",
+      budgetUsdMicro: 12_000,
+    });
+    const statuses = async () =>
+      (await bob.client.tasks(made.id))
+        .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
+        .join(", ");
+    const isWork = (r: ModelRequest) =>
+      detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(OFFLINE);
+    const workCalls = () => bob.modelCalls.filter(isWork).length;
+    const held = bob.holdModelCalls(isWork);
+    const agent = await principalOf(bob.client);
+    const started = await bob.client.startSession({ agentId: agent.id, projectId: made.id });
+    const sessionId = started.session?.id ?? "";
+    await held.waiting;
+    bob.githubOff();
+    held.release();
+    await until(
+      "Bob's session to end",
+      async () => (await bob.client.session(sessionId)).status !== "running",
+      statuses,
+    );
+    await settleSessions(bob.rt);
+    const lines = person(await bob.client.sessionEvents(sessionId));
+    expect(
+      lines.filter((l) => l === prWaitsLine(OFFLINE)),
+      lines.join("\n"),
+    ).toHaveLength(1);
+    const me = await bob.client.me();
+    const cardOf = async () =>
+      (await bob.client.inbox(me.id)).requests.find(
+        (r) => r.taskId === task.id && r.status === "open",
+      );
+    expect((await cardOf())?.body, await statuses()).toBe(
+      "The work is done; its review waits for room in the budget.",
+    );
+    expect((await bob.rt.store.task.mustGet(task.id)).pr_url ?? null).toBeNull();
+    expect((await two.pullRequests()).filter((p) => p.authorLogin === "bob")).toEqual([]);
+    const calls = workCalls();
+    expect(calls).toBeGreaterThan(0);
+    // The kept work and its waiting review stay across a restart.
+    await bob.restart();
+    expect((await cardOf())?.status, await statuses()).toBe("open");
+    /** Continue on the card, as the Inbox sends it; then Bob's Start runs the review. */
+    const continueAndStart = async () => {
+      const card = await cardOf();
+      const label = card?.choices?.[0]?.label ?? "";
+      expect(label).toMatch(/^Continue \(CHF \d+\.\d\d more\)$/);
+      const sessionsNow = async () => bob.client.sessions({ projectId: made.id });
+      const before = new Set((await sessionsNow()).map((s) => s.id));
+      await bob.client.answerRequest(card?.id ?? "", {
+        version: card?.version ?? 0,
+        answer: label,
+      });
+      await settleSessions(bob.rt);
+      if ((await bob.rt.store.task.mustGet(task.id)).status === "ready")
+        await startAndWait(bob, made.id, statuses);
+      const ran = (await sessionsNow()).filter((s) => !before.has(s.id));
+      expect(ran, await statuses()).toHaveLength(1);
+      return ran[0]?.id ?? "";
+    };
+    return { made, task, statuses, workCalls, calls, continueAndStart };
+  }
+
+  it("memory: GitHub answers again and Bob's Start (another task ready) opens the kept work's pull request; his Continue and Start then review it with no specialist call, and the accept goes on to the merge step: its row reads 'Accepted · waiting for you to merge', the log says it waits for his merge, and the merge record holds the head the review read", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { bob } = two;
+    try {
+      const k = await keptWithReviewWaiting(two);
+      bob.githubOn();
+      await bob.client.createTask(k.made.id, {
+        title: TEAM,
+        outcome: "team.md lists the team",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const second = await startAndWait(bob, k.made.id, k.statuses);
+      const opened = (await two.pullRequests()).filter(
+        (p) => p.authorLogin === "bob" && p.title === OFFLINE,
+      );
+      expect(
+        opened.map((p) => p.state),
+        await k.statuses(),
+      ).toEqual(["open"]);
+      const number = opened[0]?.number ?? 0;
+      const said = person(await bob.client.sessionEvents(second));
+      expect(
+        said.filter((l) => l === prOpenedLine(OFFLINE, number)),
+        said.join("\n"),
+      ).toHaveLength(1);
+      // Its review still waits: the pull request alone never merges it.
+      expect((await bob.rt.store.task.mustGet(k.task.id)).status).toBe("needs_human");
+      expect(said).not.toContain(leftOpen(number));
+
+      const third = await k.continueAndStart();
+      const lines = person(await bob.client.sessionEvents(third));
+      expect(lines, lines.join("\n")).toContain(
+        `The critic reviews "${OFFLINE}": its work was done in an earlier session.`,
+      );
+      expect(
+        lines.filter((l) => l === leftOpen(number)),
+        lines.join("\n"),
+      ).toHaveLength(1);
+      expect(k.workCalls()).toBe(k.calls);
+      const row = (await bob.client.tasks(k.made.id)).find((t) => t.id === k.task.id);
+      expect({ status: row?.status, label: row?.display?.label }, await k.statuses()).toEqual({
+        status: "done",
+        label: "Accepted · waiting for you to merge",
+      });
+      // The merge record pins the head the review read: the one on GitHub.
+      const pr = (await two.pullRequests()).find((p) => p.number === number);
+      const record = await bob.rt.store.mergeRecord.forTask(k.task.id);
+      expect({ url: record?.pr_url, head: record?.reviewed_head_sha }).toEqual({
+        url: (await bob.rt.store.task.mustGet(k.task.id)).pr_url,
+        head: await headOnGitHub(two, pr?.head.ref ?? ""),
+      });
+      expect((await bob.client.projectSummary(k.made.id)).next ?? []).not.toContain(
+        prWaitsNext(OFFLINE),
+      );
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+
+  it("memory: GitHub still does not answer at the review-only pass; the accepted work keeps its wait (row, Next) and no pull request; once GitHub answers, Bob's next Start opens it with no specialist call and goes on to the merge step", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { bob } = two;
+    try {
+      const k = await keptWithReviewWaiting(two);
+      const review = await k.continueAndStart();
+      const lines = person(await bob.client.sessionEvents(review));
+      expect(lines, lines.join("\n")).toContain(
+        `The critic reviews "${OFFLINE}": its work was done in an earlier session.`,
+      );
+      const rowOf = async () => (await bob.client.tasks(k.made.id)).find((t) => t.id === k.task.id);
+      const waiting = await rowOf();
+      expect(
+        { status: waiting?.status, label: waiting?.display?.label },
+        await k.statuses(),
+      ).toEqual({ status: "done", label: PR_WAITS_LABEL });
+      expect((await bob.client.projectSummary(k.made.id)).next).toContain(prWaitsNext(OFFLINE));
+      expect((await two.pullRequests()).filter((p) => p.authorLogin === "bob")).toEqual([]);
+      expect(await bob.rt.store.mergeRecord.forTask(k.task.id)).toBeUndefined();
+      await bob.restart();
+      expect((await rowOf())?.display?.label, await k.statuses()).toBe(PR_WAITS_LABEL);
+
+      bob.githubOn();
+      await bob.client.createTask(k.made.id, {
+        title: TEAM,
+        outcome: "team.md lists the team",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const next = await startAndWait(bob, k.made.id, k.statuses);
+      const opened = (await two.pullRequests()).filter(
+        (p) => p.authorLogin === "bob" && p.title === OFFLINE,
+      );
+      expect(
+        opened.map((p) => p.state),
+        await k.statuses(),
+      ).toEqual(["open"]);
+      const number = opened[0]?.number ?? 0;
+      const said = person(await bob.client.sessionEvents(next));
+      expect(
+        said.filter((l) => l === prOpenedLine(OFFLINE, number) || l === leftOpen(number)),
+        said.join("\n"),
+      ).toEqual([prOpenedLine(OFFLINE, number), leftOpen(number)]);
+      expect(k.workCalls()).toBe(k.calls);
+      const row = await rowOf();
+      expect({ status: row?.status, label: row?.display?.label }, await k.statuses()).toEqual({
+        status: "done",
+        label: "Accepted · waiting for you to merge",
+      });
+      expect((await bob.rt.store.mergeRecord.forTask(k.task.id))?.reviewed_head_sha).toBe(
+        await headOnGitHub(two, opened[0]?.head.ref ?? ""),
+      );
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
       await two.close();
     }
   }, 300_000);

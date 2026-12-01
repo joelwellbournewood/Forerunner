@@ -11339,13 +11339,20 @@ without GitHub waits with nothing spent. Never "Failed", an address or an error 
   continue" (review B4 of the first build).
 - `TaskExecutionResult.prWaitsForGitHub` (`in_review`): the critic reviews the work in the task's
   folder. On accept, `openOrKeepWaiting` asks `TaskExecutor.openWaitingPullRequest` once: opened,
-  the task gets its `pr_url` and the merge step runs; not, the task keeps `PR_WAITS_REASON` and
-  the merge step is skipped (an earlier pull request's head is never merged for work GitHub does
+  the task gets its `pr_url` and the merge step runs; still kept (GitHub does not answer), the
+  task keeps `PR_WAITS_REASON` and the merge step is skipped (an earlier pull request's head is never merged for work GitHub does
   not have). Every session's start, after the status read and before the plan, asks it for each
   done, in-review or waiting task with a branch (a file check first, no GitHub call when nothing
   is kept) and runs the merge step of a done task whose pull request opened.
 - The review-only pass keeps the wait: `ReviewPending.prWaitsForGitHub` (review-pending.ts) goes
   into `keptResult` (review B5).
+- `openOrKeepWaiting` returns what happened (`opened`, `waits`, `none`; fixup of 2026-12-01, the
+  review's blocking finding on B5). Only `waits` skips the merge step on accept. `none` means the
+  folder keeps no such work any more: a Start once GitHub answered opened its pull request while
+  its review waited for room (the start's loop takes `needs_human` and `in_review` tasks too), so
+  the accept goes on to the merge step, which pins the head the review read in the merge record,
+  as after any accept. Before, that accept skipped the merge step: the row read 'Done', no
+  'waits for you to merge it' line was written and no merge mode ever merged it.
 - W8f-left-3 (money): `needsOthersFilesOf` keeps a needs-files wait while the status read failed
   and the last good read no longer carries the line (it lapsed after 14 days), with no login or
   number; the same-work wait is now kept on the task too (`SAME_WORK_REASON` in status-read.ts,
@@ -11359,8 +11366,12 @@ Tests: tests/e2e/scenarios/10-two-people.scenario.test.ts (the routed failing ca
 done, no 'Failed', address or 'unreachable'); apps/ui/test/two-installs-feed-tail.test.ts
 "w8g-github-work, wave 8" (GitHub drops while the coder works, with a restart; git cut as well,
 after a restart: a Redo with its copy kept, a new task and a never-run project waiting; the
-lapsed needs-files and same-work waits); real-daemon.test.ts "w8g-github-work, wave 8: a task
-that waits for GitHub says so on its row and in Next" (with a restart).
+lapsed needs-files and same-work waits); the same file's "w8g-github-work, wave 8: kept work
+whose review waited is merged as any accepted work" (the review waits for room in the task's
+budget, a restart, then a Start with GitHub back opens the pull request before Continue and the
+review-only pass; and GitHub still down at that pass, opened at the next Start); real-daemon.test.ts
+"w8g-github-work, wave 8: a task that waits for GitHub says so on its row and in Next" (with a
+restart).
 
 ### A held task's row and drawer (W8f-left-4, W8f-left-6, 2026-12-01)
 
