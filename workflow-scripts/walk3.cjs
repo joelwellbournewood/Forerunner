@@ -1,34 +1,61 @@
-// Review walk 3: Settings > Advanced > Devices (two "vm" rows: W8f-left-16), and an unknown
-// project's pages (W8f-left-13).
-const R = require("/home/user/Forerunner/.claude/worktrees/wf_fe3a49b9-5a5-5/scripts/bench/recorder.cjs");
-const N = "review-w8g-own-devices";
-(async () => {
-  const { browser, page } = await R.openApp(N);
+// Bob's Forerunner starts another task (his comment gets a Working on now line again); Ada's
+// open Overview shows the hold in minutes (holdsForWords after the daemon's restart).
+"use strict";
+const fs = require("node:fs");
+const path = require("node:path");
+const WT = "/home/user/Forerunner/.claude/worktrees/wf_a3771eea-0b7-6";
+const R = require(path.join(WT, "scripts/bench/recorder.cjs"));
+const NAME = "fix-w8f-feed-tail";
+const info = JSON.parse(fs.readFileSync(`/tmp/frbench/${NAME}/${"git"}host.json`, "utf8"));
+const token = typeof info.users.bob === "string" ? info.users.bob : info.users.bob.token;
+const gh = async (method, route, body) => {
+  const res = await fetch(`${info.url}${route}`, {
+    method,
+    headers: {
+      authorization: `Bearer ${token}`,
+      accept: "application/vnd.github+json",
+      "content-type": "application/json",
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  if (res.status >= 400) throw new Error(`${method} ${route} -> ${res.status}`);
+  return res.json();
+};
+const hm = (d) =>
+  `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+
+async function main() {
+  const issues = await gh("GET", "/repos/team/shared/issues?state=open");
+  const issue = issues.find((i) => i.title === "Forerunner status: Team site");
+  const comments = await gh("GET", `/repos/team/shared/issues/${issue.number}/comments`);
+  const c = comments.find((x) => x.user.login === "bob");
+  const now = new Date();
+  const until = new Date(now.getTime() + 90 * 60_000);
+  const body = String(c.body)
+    .replace(/\n\n?Nothing in progress\.\n/, `\n\nWorking on now\n- "Write the help page in help.md" · files help.md · since ${hm(now)} · until ${hm(until)} UTC\n`)
+    .replace(/\n\n<!-- forerunner:agent[^]*$/, "\n");
+  await gh("PATCH", `/repos/team/shared/issues/comments/${c.id}`, { body });
+  const projects = await R.api(NAME, "GET", "/projects");
+  const p = (projects.projects ?? projects).find((x) => x.name === "Team site");
+  const app = await R.openApp(NAME, { path: `/projects/${encodeURIComponent(p.id)}/summary` });
   try {
-    const origin = new URL(page.url()).origin;
-    await page.goto(`${origin}/settings`);
-    await page.waitForTimeout(1500);
-    await page.getByTestId("settings-advanced-summary").click();
-    await page.waitForTimeout(1500);
-    const apart = page.getByTestId("device-apart");
-    console.log("apart rows:", await apart.count());
-    for (let i = 0; i < (await apart.count()); i++) console.log(" -", await apart.nth(i).innerText());
-    const first = apart.first();
-    if (await first.count()) await first.scrollIntoViewIfNeeded();
-    const t = await R.step(page, "devices-twins");
-    const i = t.indexOf("Devices");
-    console.log(t.slice(Math.max(0, i - 50), i + 900));
-    for (const sub of ["", "/tasks", "/sessions", "/costs", "/files", "/data"]) {
-      await page.goto(`${origin}/projects/01a00000-0000-7000-8000-000000000000${sub}`);
-      await page.waitForTimeout(1500);
-      const txt = await R.step(page, `unknown-project${sub.replace("/", "-") || "-overview"}`);
-      const main = txt.split("\n").filter((l) => /project|computer|Home/i.test(l));
-      console.log(`unknown ${sub || "/"}:`, JSON.stringify(main.slice(0, 6)));
-    }
+    await R.skipSetup(app.page).catch(() => undefined);
+    const text = await R.until(
+      async () => {
+        const t = await app.page.locator('[data-testid="on-github"]').innerText().catch(() => "");
+        return /holds help\.md for \d+ more min\./.test(t) ? t : null;
+      },
+      240_000,
+      2000,
+      "the block's hold in minutes",
+    ).catch(() => "");
+    await R.step(app.page, "06-on-github-hold-in-minutes", { waitMs: 500 });
+    console.log(text);
   } finally {
-    await browser.close();
+    await app.browser.close().catch(() => undefined);
   }
-})().catch((e) => {
+}
+main().catch((e) => {
   console.error(e);
   process.exit(1);
 });

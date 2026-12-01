@@ -3,14 +3,14 @@
   "daemonUrl": "http://127.0.0.1:49502",
   "uiUrl": "http://127.0.0.1:3102",
   "home": "/tmp/frbench/fix-w8f-feed-tail/home",
-  "token": "pKo_V_-hWFd3FHIxNV2nWXb6mo5pe-Gh",
+  "token": "G0PwMVVbdro5fDjOP_gLK3lJgXPkuedo",
   "provider": "bench",
   "live": false,
   "env": {},
   "daemonPort": 49502,
   "uiPort": 3102,
   "pids": {
-    "daemon": 29755,
+    "daemon": 30388,
     "ui": 29811,
     "githost": 29694,
     "githubProxy": 29728
@@ -29,7 +29,7 @@
     ],
     "org": "team"
   },
-  "daemonNodePid": 29762,
+  "daemonNodePid": 30395,
   "projectsRoot": "/tmp/frbench/fix-w8f-feed-tail/home/data/projects",
   "modelCallLog": "/tmp/frbench/fix-w8f-feed-tail/home/bench/model-calls.jsonl",
   "logs": {
@@ -37,5 +37,13 @@
     "ui": "/tmp/frbench/fix-w8f-feed-tail/ui.log"
   },
   "steps": "/tmp/frbench/fix-w8f-feed-tail/steps",
-  "startedAt": "2026-12-01T15:45:33.157Z"
+  "startedAt": "2026-12-01T15:45:33.157Z",
+  "restarts": [
+    {
+      "at": "2026-12-01T15:49:13.795Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    }
+  ],
+  "stoppedAt": "2026-12-01T15:59:25.933Z"
 }

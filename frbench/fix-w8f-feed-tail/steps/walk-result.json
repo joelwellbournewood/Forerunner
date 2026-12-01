@@ -1,0 +1,22 @@
+{
+  "checks": [
+    {
+      "id": "plain-hold-words",
+      "ok": false,
+      "detail": "On GitHub bob's Forerunner Works on \"Write the about page in about.md\" and holds about.md for 1 more hour. Last session (15:26): did 1 task (\"Write the team page in team.md\"). Read from GitHub just now."
+    },
+    {
+      "id": "no-utc-word",
+      "ok": true,
+      "detail": "the block's times carry no UTC word"
+    },
+    {
+      "id": "one-line-per-session",
+      "ok": true,
+      "detail": "[\"bob's Forerunner on \\\"Team site\\\": did 1 task (\\\"Write the contact page in contact.md\\\").\",\"bob's Forerunner on \\\"Team site\\\": did 1 task (\\\"Write the news page in news.md\\\").\"]"
+    }
+  ],
+  "steps": [
+    "01"
+  ]
+}

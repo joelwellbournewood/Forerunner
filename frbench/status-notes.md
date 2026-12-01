@@ -451,3 +451,7 @@
 ## 2026-12-01 15:35 UTC, owner decision: wrap-up line 96%
 - The owner (in chat, 15:3x UTC): "you say you stop at 86% but change it to 96%". The wrap-up now starts at 96% weekly usage (was about 86%, under the owner's earlier 90% line). At ~1.25%/h from 71% at 15:22, 96% falls around Wed 2 Dec ~11:30 UTC: enough for W8g's merge and a good part of W8h.
 - ~15:50 UTC, owner (in chat): "ok lets say 92%". The wrap-up line is 92% (replaces 96%). From 71% at 15:22 at ~1.25%/h, 92% falls around Wed 2 Dec ~08:00 UTC.
+
+## 2026-12-01 16:12 UTC, W8g redo check-in 8
+- fix:w8f-feed-tail running (0b7-6): 11 signed commits at d1b8e3b, every item including the below-cut ones built (W8g-ghw2-lapsed, W8e-left-95/-21, -20, -58, -57, -60, -61, -62, W8f-left-22, -23, W8e-left-63, -64); validation and report in progress. Pushed w8g-fix-w8f-feed-tail = d1b8e3b. Journal copied.
+- Usage 71% at 15:48. Wrap-up line 92% (owner).
