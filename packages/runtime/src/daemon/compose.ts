@@ -4182,6 +4182,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     timezone: async () => (await store.human.mustGet(human.id)).timezone,
     // Its row made and ended: the bar shows it while it runs and takes it away after.
     onRowChanged: () => pokeRunIndicator(),
+    // w8g-own-devices (W8f-left-11): the row names this runtime's device (known once registered).
+    deviceId: () => claimHolder.deviceId,
   });
   // d1109-run-visible (V-1): the critic's monthly check shows on the run indicator with Stop now
   // and Stop all, so its run can be stopped: Stop all through the kill switch, Stop now through

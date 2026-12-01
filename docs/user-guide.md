@@ -2366,3 +2366,5 @@ task it waited for is such work.
   computer names you there, it says what to set: "If this is your own data from an earlier
   Forerunner, set FORERUNNER_HUMAN to the email or id it has for you, then start Forerunner
   again." Set it and start Forerunner again: your projects open.
+- The critic's monthly check that runs on this computer keeps running, and stays in the run bar,
+  when your other computer starts on the same data.

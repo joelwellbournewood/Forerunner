@@ -11490,3 +11490,15 @@ wave 8: your own data from before says what to set", real-daemon.test.ts (the sa
 the setup state through the client, then the project opening), identity-refused.test.tsx (the
 refused screen); refused-daemon.test.ts, the W8-own-1 and W8e-left-32 compose-identity cases and
 real-daemon.test.ts' "the refused start" now expect the hint (their installs have no record).
+
+### Your other computer never ends this computer's monthly check (W8f-left-11, never cut)
+
+`jobs/calibration.ts` wrote the critic's monthly check's session row with runner `pc` and no
+device, and `sessionOfThisDevice` reads a row with no device as a desktop's from before: another
+desktop of the same person on one store ended this computer's live check as interrupted at its
+start, and the run bar dropped it while it still ran and spent. `CalibrationJobDeps.deviceId`
+(compose passes the claim device, read when the row is made) now names the device on the row.
+Test: packages/runtime/test/calibration-devices.test.ts (two desktops on one store: the second's
+start leaves the first's running check alone and the first's run bar still lists "Forerunner ·
+the critic's monthly check on known examples"; a check row this desk left from before still
+ends at its next start).
