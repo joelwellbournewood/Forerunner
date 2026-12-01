@@ -1044,7 +1044,12 @@ answers the card with the option it shows.
   (`settings.set credential_policy`), a pending one shows the read-back with **Change** (the tap)
   and **Cancel**; **Stop using it** ends a grant, with its line `credential-policy-end-grant-explain`
   (`CredentialPolicyView.grantEndLine`). Advanced keeps only the ability table
-  (`credential-abilities`); the mid-session setting is gone.
+  (`credential-abilities`); the mid-session setting is gone. A read-back left unanswered when the
+  person leaves Settings is answered "no" as the section goes (as the setting dialog's close
+  does), so no approval card for it waits in the Inbox (W8e-left-51, `credential-policy.test.tsx`
+  "leaving Settings with the read-back unanswered"). `e2e/credential-start-widths.spec.ts` walks
+  the presets, the read-back with its Change and Cancel, and the Start dialog with its Start at
+  1280 and 375 px: each inside the window, no sideways scroll.
 - **Start dialog**: `start-session-credential` (the line) and, while the first choice is out,
   `start-session-run-out` with **Use API key** (`useOtherCredential: true`) and **Start at 15:40**
   in the lean's order; the plain Start and its `start-session-explain` line are hidden then, and
