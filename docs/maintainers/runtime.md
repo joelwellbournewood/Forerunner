@@ -11510,3 +11510,21 @@ ends at its next start).
 `at`): a raw reader of the log (an export, the state service) no longer sees the restart as the
 end. The state service watches events by `updated_at` for it (state-service.md). Test:
 packages/runtime/test/interrupted-end-time.test.ts (composed twice: the raw row's created_at).
+
+### A project this computer does not have is said in words on every route (W8f-left-13)
+
+server.ts registers one guard right after the token check (rule W8g-13): `/projects/:id`,
+`/projects/:id/*`, `/cloudflare/projects/:projectId/*` and POST /sessions' body `projectId` read
+the project first (`store.project.mustGet`), so a project this computer does not have is 404
+NO_SUCH_PROJECT through onError on every such route and sub-app, before any body is read. Before:
+GET /projects/:id/runs answered 200 with nothing, POST /projects/:id/tasks, PUT
+/projects/:id/settings and the data routes answered their body refusal, the Cloudflare routes
+their own "no project <id>". No route body changed; a new project route is covered by its path.
+The commands (`commands/shared.ts` `resolveProject`, rule W8g-14) refuse an active project that
+is gone with `NO_SUCH_PROJECT_WORDS` (equal to NO_SUCH_PROJECT, unknown-project-words.test.ts)
+and a name nobody has with 'This computer has no project named "Nowhere".' (before: "the active
+project no longer exists", 'no project named "Nowhere"'). Tests: real-daemon.test.ts
+"w8g-own-devices, wave 8: a project this computer does not have is said in words on every route"
+(walks every project route of DAEMON_ROUTES, POST /sessions through the client, the commands),
+own-devices-routes.test.ts (the fake's commands). project-join.ts' own 'no project named' line is
+not this area's file (rule W8g-14) and stays.

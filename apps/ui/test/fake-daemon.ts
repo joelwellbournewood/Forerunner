@@ -288,6 +288,10 @@ import {
   startByItselfDescription,
   startByItselfEffect,
 } from "../../../packages/commands/src/commands/settings.ts";
+import {
+  NO_SUCH_PROJECT_WORDS,
+  noProjectNamedWords,
+} from "../../../packages/commands/src/commands/shared.ts";
 import { NAME_MADE_ELSEWHERE_SENTENCE } from "../../../packages/runtime/src/daemon/identity.ts";
 import { settingsBodyRefusal } from "../../../packages/runtime/src/daemon/settings-route.ts";
 import {
@@ -7422,6 +7426,12 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   const refuse = (reason: string, code = "validation"): PlanOutcome => ({
     refused: { reason, code },
   });
+  /**
+   * w8g-own-devices (W8f-left-13), as the daemon's `resolveProject`: a project name nobody has
+   * here, or an active project this computer does not have, refused in words.
+   */
+  const noSuchProject = (ref: string | undefined): PlanOutcome =>
+    refuse(ref ? noProjectNamedWords(ref) : NO_SUCH_PROJECT_WORDS, "not_found");
   /** What each slider position does, as `SPEED_QUALITY_EFFECT` in @forerunner/commands says it. */
   const SPEED_QUALITY_EFFECT: Record<-1 | 0 | 1, string> = {
     [-1]: "speed, every mode's default effort one step lower (faster and cheaper) from the next run, turn or planning session",
@@ -7713,7 +7723,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       // OR-07, as the daemon's `repo.take_over`: the Overview's Take it over (medium: the press
       // is the yes); the line goes, and the Undo puts it back.
       const project = projectByRef(projectRef);
-      if (!project) return refuse("no such project", "not_found");
+      if (!project) return noSuchProject(projectRef);
       const line = state.repositoryOverview[project.id];
       const locator = project.repos?.[0] ?? "the repository";
       if (line?.kind !== "elsewhere") return refuse(nothingToTakeOverSentence(locator));
@@ -7760,7 +7770,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       // the project's, under the token's account (the fake host's alice) unless an owner is
       // named; private is medium risk (a yes or a tap), public high (a paired device).
       const project = projectByRef(projectRef);
-      if (!project) return refuse("no such project", "not_found");
+      if (!project) return noSuchProject(projectRef);
       if ((project.repos ?? []).length > 0)
         return refuse(
           `${project.name} already has a repository (${project.repos?.[0]}); one is created only for a project without one`,
@@ -7859,7 +7869,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         };
       }
       const project = projectByRef(projectRef);
-      if (!project) return refuse("no such project");
+      if (!project) return noSuchProject(projectRef);
       if (scope === "project") {
         const fromChf = project.budget.chfMicro / 1_000_000;
         // later #43: 0 is no budget, said so.
@@ -8496,7 +8506,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     }
     if (name === "project.switch") {
       const project = projectByRef(projectRef);
-      if (!project) return refuse("no such project");
+      if (!project) return noSuchProject(projectRef);
       const before = state.projects.find((p) => p.active);
       return {
         name,

@@ -617,6 +617,36 @@ export function createDaemonApp(
     return next();
   });
 
+  // w8g-own-devices (W8f-left-13, rule W8g-13): one guard for every route that names a project:
+  // in its path (the project routes, their sub-apps and Cloudflare's) or in POST /sessions' body,
+  // before any route reads its body or its store. A project this computer does not have (an old
+  // link, a project of the person's other computer) is 404 NO_SUCH_PROJECT through onError, in
+  // words and without its id. Before, such routes answered 200 with nothing (the runs), a body
+  // refusal, or the sub-app's own "no project <id>". No route body is changed; a new project
+  // route is covered by its path.
+  const knownProject = async (id: string | undefined) => {
+    if (id) await rt.store.project.mustGet(id);
+  };
+  app.use("/projects/:id", async (c, next) => {
+    await knownProject(c.req.param("id"));
+    return next();
+  });
+  app.use("/projects/:id/*", async (c, next) => {
+    await knownProject(c.req.param("id"));
+    return next();
+  });
+  app.use("/cloudflare/projects/:projectId/*", async (c, next) => {
+    await knownProject(c.req.param("projectId"));
+    return next();
+  });
+  app.use("/sessions", async (c, next) => {
+    if (c.req.method === "POST") {
+      const body = (await c.req.json().catch(() => ({}))) as { projectId?: unknown };
+      if (typeof body.projectId === "string") await knownProject(body.projectId);
+    }
+    return next();
+  });
+
   const parse = async <T>(
     c: { req: { json(): Promise<unknown> } },
     schema: ZodType<T>,

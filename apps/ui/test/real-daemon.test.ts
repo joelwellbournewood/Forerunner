@@ -23,6 +23,7 @@ import {
 } from "@forerunner/platform";
 import { WRAP_UP_MARK } from "@forerunner/runtime/agent/loop";
 import {
+  DAEMON_ROUTES,
   KILL_ACTIVE_START_MESSAGE,
   NO_SUCH_PROJECT,
   type ProjectSessionsView as ProjectSessionsViewT,
@@ -36826,6 +36827,103 @@ describe("w8g-own-devices, wave 8: your own data from before says what to set (W
       expect((await client.project(project.id)).name).toBe("Club site");
     } finally {
       await named.close();
+    }
+  }, 60_000);
+});
+
+// w8g-own-devices, wave 8 (W8f-left-13, W8e-left-38's siblings): routes that name a project this
+// computer does not have (an old link, a project of the person's other computer) answered 200
+// with nothing, a body refusal, a raw 500 or the commands' lower-case lines. Every route that
+// takes a projectId in its path, POST /sessions and the commands now say it in words: 404
+// NO_SUCH_PROJECT, never a 500 or an id. The sweep walks DAEMON_ROUTES, so a new project route
+// is covered as it is listed.
+describe("w8g-own-devices, wave 8: a project this computer does not have is said in words on every route (W8f-left-13)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+  const SAID = "This computer has no such project. Open one from Home.";
+
+  it("every project route, POST /sessions and the commands answer in words", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8g-no-project-"));
+    homes.push(home);
+    const clock = new SimulatedClock("2026-12-01T08:00:00Z");
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: new ScriptedProvider([{ text: "ok" }], clock),
+      registryDir: REGISTRY,
+      identity: { humanName: "Ada", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    try {
+      const { app, token } = createDaemonApp(rt);
+      const client = createClient(
+        {
+          baseUrl: "http://daemon.test",
+          token,
+          source: "env",
+          installId: null,
+          platform: null,
+          shellVersion: null,
+        },
+        (input, init) => Promise.resolve(app.request(input, init)),
+      );
+      const gone = "01a2c3d4-0000-7000-8000-000000000000";
+      const routes = Object.values(DAEMON_ROUTES)
+        .map((r) => /^(GET|POST|PUT|DELETE|PATCH) (\/[^ ?]*)/.exec(r))
+        .filter((m): m is RegExpExecArray => !!m)
+        .filter((m) => /\/projects\/:(id|projectId)/.test(m[2] as string));
+      expect(routes.length).toBeGreaterThan(30);
+      const answers: string[] = [];
+      for (const m of routes) {
+        const method = m[1] as string;
+        const path = (m[2] as string)
+          .replace(/:(id|projectId)/, gone)
+          .replace(":number", "7")
+          .replace(":path", "README.md");
+        const res = await app.request(path, {
+          method,
+          headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+          ...(method === "GET" ? {} : { body: "{}" }),
+        });
+        const body = (await res.json().catch(() => ({}))) as { message?: string };
+        answers.push(`${method} ${m[2]} -> ${res.status} ${body.message ?? ""}`);
+      }
+      expect(answers.filter((a) => !a.endsWith(`-> 404 ${SAID}`))).toEqual([]);
+      // POST /sessions with a project this computer does not have: in words, before the start gate.
+      const start = await client
+        .startSession({ agentId: rt.agent.id, projectId: gone, trigger: "manual" })
+        .then(
+          () => null,
+          (e: unknown) => e,
+        );
+      expect(start).toMatchObject({ status: 404 });
+      expect(describeError(start)).toBe(SAID);
+      // A command naming a project nobody has here, and one about an active project that is gone.
+      const named = await client.executeCommands({
+        commands: [
+          { name: "task.create", params: { project: "Nowhere", title: "Write the menu" } },
+        ],
+        wordsUsed: "add a task to Nowhere",
+        source: "ui",
+      });
+      expect(named.status).toBe("refused");
+      expect(named.reason).toBe('This computer has no project named "Nowhere".');
+      const active = await client.executeCommands({
+        commands: [{ name: "task.create", params: { title: "Write the menu" } }],
+        wordsUsed: "add a task",
+        source: "ui",
+        projectId: gone,
+      });
+      expect(active.status).toBe("refused");
+      expect(active.reason).toBe(SAID);
+    } finally {
+      await rt.close();
     }
   }, 60_000);
 });

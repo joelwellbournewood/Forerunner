@@ -1298,3 +1298,11 @@ words the task is added with ('Added by you'). The draft clause stays.
   drawer), tasks.test.tsx through the fake daemon (`fakeDependenciesNextLine`).
 - The warnings of a plan's or an answer's failed start (runtime, W8e-left-14) name the project or
   the task, never the request's id.
+
+## A project this computer does not have, in words (w8g-own-devices, W8f-left-13, 2026-12-01)
+
+`resolveProject` (commands/shared.ts) refuses an active project this computer does not have
+with `NO_SUCH_PROJECT_WORDS` ("This computer has no such project. Open one from Home.", the
+daemon's NO_SUCH_PROJECT, kept equal by packages/runtime/test/unknown-project-words.test.ts) and
+a project name nobody has with `noProjectNamedWords(name)` ('This computer has no project named
+"Nowhere".'). Before: "the active project no longer exists" and 'no project named "Nowhere"'.

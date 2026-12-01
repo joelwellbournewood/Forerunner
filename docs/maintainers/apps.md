@@ -3622,3 +3622,9 @@ and 375 px).
   `runsElsewhere` reads `elsewhere: "running"`.
 - Tests: run-indicator.test.tsx "w8g-own-devices, wave 8: a session on your other computer that
   is gone (W8f-left-8)".
+
+### The fake's commands for a project this computer does not have (W8f-left-13)
+
+The fake daemon's command branches that resolve a project answer as `resolveProject` does
+(`noSuchProject`: 'This computer has no project named "X".' or NO_SUCH_PROJECT_WORDS) instead of
+"no such project"; project.join keeps its own line (project-join.ts is not this area's).

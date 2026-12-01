@@ -2368,3 +2368,6 @@ task it waited for is such work.
   again." Set it and start Forerunner again: your projects open.
 - The critic's monthly check that runs on this computer keeps running, and stays in the run bar,
   when your other computer starts on the same data.
+- Every screen and every command about a project this computer does not have says so in words:
+  "This computer has no such project. Open one from Home.", or for a name in chat 'This computer
+  has no project named "Nowhere".'
