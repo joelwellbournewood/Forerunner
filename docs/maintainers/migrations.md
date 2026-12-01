@@ -221,3 +221,11 @@ claim'), the conformance suite's two-devices case (SQLite and FORERUNNER_TEST_PG
 ## No migration for the Sessions list rule (w8f-own-devices-tail, 2026-11-30)
 SessionRepo.listedWhere (W8e-left-40) reads handoff.stop_reason plan_awaiting_approval and a later session's plan.startedBy.continues in the query only; no column, index or migration was added (0012 stays free).
 Tests: packages/state/test/suite.ts "w8f-own-devices-tail, wave 8" on SQLite and FORERUNNER_TEST_PG.
+
+## No migration for the review's claim (w8g-own-devices, 2026-12-01)
+`TaskRepo.renewClaim` (W8f-left-7) now renews a claim whose task is `in_review` as well as
+`claimed` and `in_progress` (holder and device checked as before), so the runtime that reviews a
+task keeps its claim for as long as the critic reviews. The statement's WHERE clause changed
+only; no column, index or migration was added (0012 stays free for the skills area).
+Tests: packages/state/test/suite.ts "w8g-own-devices, wave 8: a claim is renewed while the
+critic reviews its task" on SQLite and FORERUNNER_TEST_PG.

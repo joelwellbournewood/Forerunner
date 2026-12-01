@@ -11391,3 +11391,30 @@ says so on its Tasks row and drawer (W8f-left-4)" (with a restart, and Ready aga
 merge), real-daemon.test.ts "w8g-github-work, wave 8: a task another Forerunner's pull request
 holds reads so on GET /projects/:id/tasks" (with a restart), held-row.test.tsx (the UI at 1280
 and 375 px). ADR 0122's amendment of 2026-12-01 records decision (j): no Inbox card.
+
+## Your own devices, told apart truly (w8g-own-devices, 2026-12-01)
+
+### A review on this computer keeps its task (W8f-left-7, money)
+
+The runner renewed a task's claim every sixth of its TTL only while the specialist's run went on
+(`scheduleRenew` stopped in the run's `finally`). The critic's review came after it: tier-0
+check commands (up to 10 minutes each) and the review's own calls could pass the claim's 30
+minutes, and the next start check (the Start dialog's GET /projects/:id/start-check, POST
+/sessions, the phone, start by itself) ran `lapseClaims`, which puts a lapsed `in_review` claim
+back to ready, so a second start paid for the same work again.
+
+- `SessionRunner.keepClaim(taskId, agentId, ttl)` renews the claim on the timer and registers it
+  in `LiveClaims` (session/live-claims.ts); the run keeps it as before, and the review branch
+  keeps it again until `endReviewHold`. A claim_conflict still stops the run or review
+  (W8-own-4).
+- `TaskRepo.renewClaim` renews an `in_review` claim too (holder and device checked).
+- One `LiveClaims` registry per process (compose passes it to every runner through
+  `runnerDeps.liveClaims`). The start gate's lapse read (`lapseClaims` dep in compose) and the
+  runner's own step 0 call `renewAll()` first, so a computer that slept through a review (its
+  timer had not fired yet) never lapses its own task. Another device's lapsed review claim still
+  lapses (W8e-left-33's case).
+- Tests: packages/runtime/test/lapsed-claims-start.test.ts "w8g-own-devices, wave 8: a review on
+  this computer keeps its task" (simulated clock, the critic's review held past the TTL: the
+  start check counts 0 ready, the task stays in review, two model calls, GET /costs unchanged;
+  the sleep case fails without `renewAll`), packages/state/test/suite.ts "a claim is renewed
+  while the critic reviews its task".

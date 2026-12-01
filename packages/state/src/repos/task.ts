@@ -210,7 +210,10 @@ export class TaskRepo extends Repository<TaskRow> {
   /**
    * Extend the holder's claim. Throws claim_conflict when `agentId` from `deviceId` (W8-own-4;
    * `undefined` checks the agent alone) is not the holder: another of the person's runtimes took
-   * the claim after it lapsed, although the agent id is the same.
+   * the claim after it lapsed, although the agent id is the same. A task under review keeps its
+   * claim too (`KEEPS_CLAIM`), and its runtime renews it for as long as the critic reviews
+   * (w8g-own-devices, W8f-left-7): before, only a claimed or running task could be renewed, so
+   * a review longer than the claim's TTL lapsed and a start check put the task back to ready.
    */
   async renewClaim(
     taskId: string,
@@ -223,7 +226,7 @@ export class TaskRepo extends Repository<TaskRow> {
     const deviceSql = deviceId === undefined ? "" : ` AND ${SAME_DEVICE_SQL}`;
     const [row] = await this.updateWhere(
       { claim_expires: expires },
-      `"id" = ? AND "claimed_by" = ?${deviceSql} AND "status" IN ('claimed', 'in_progress')`,
+      `"id" = ? AND "claimed_by" = ?${deviceSql} AND "status" IN ('claimed', 'in_progress', 'in_review')`,
       deviceId === undefined ? [taskId, agentId] : [taskId, agentId, deviceId],
     );
     if (row) return row;

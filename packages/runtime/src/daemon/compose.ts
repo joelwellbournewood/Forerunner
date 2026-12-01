@@ -302,6 +302,7 @@ import {
 import { waitedForCredential } from "../session/grant-readmit.ts";
 import { IntakeService, type IntakeSyncResult } from "../session/intake.ts";
 import { type LateApprovalSyncResult, syncLateApprovals } from "../session/late-approval.ts";
+import { LiveClaims } from "../session/live-claims.ts";
 import { LiveSessions } from "../session/live-sessions.ts";
 import { aboutWords } from "../session/money-words.ts";
 import {
@@ -3365,8 +3366,12 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // W8-own-4: the device a claim names beside the agent; the desktop's row is known only once
   // it is registered (below), so the runner reads it at each claim.
   const claimHolder: { deviceId: string | null } = { deviceId: opts.claimDeviceId ?? null };
+  // w8g-own-devices (W8f-left-7): the claims every runner of this process holds now, which the
+  // start gate renews before it lapses anything.
+  const liveClaims = new LiveClaims();
   const runnerDeps: Omit<SessionRunnerDeps, "planner"> = {
     claimDevice: () => claimHolder.deviceId,
+    liveClaims,
     store,
     clock,
     tokens,
@@ -5607,13 +5612,18 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     credentialWaitNow: (projectId) => credentialWaits.now(projectId),
     log: logger,
     // w8f-own-devices (W8e-left-33): lapsed claims of the person's agents back to ready before
-    // the one start check counts what is ready.
-    lapseClaims: async () =>
-      lapseClaims({
+    // the one start check counts what is ready. w8g-own-devices (W8f-left-7, money): first every
+    // claim a run or review of this process holds is renewed, so a computer that slept through
+    // a review never puts its own task under review back to ready (another device's lapsed
+    // claim still lapses).
+    lapseClaims: async () => {
+      await liveClaims.renewAll();
+      return lapseClaims({
         store,
         clock,
         agentIds: (await store.agent.forOwner(human.id, { limit: 100 })).map((a) => a.id),
-      }),
+      });
+    },
   });
   scheduleModelWatch(scheduler, { timezone: human.timezone });
   // A model watch report the human put off ("remind me") is asked again when due (U-035).

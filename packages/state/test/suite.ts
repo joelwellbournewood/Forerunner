@@ -3086,5 +3086,43 @@ export function defineStateSuite(target: SuiteTarget): void {
         ).toEqual([goesOn.id, continued.id, awaits.id]);
       });
     });
+
+    // w8g-own-devices, wave 8 (W8f-left-7): a task under review keeps its claim, and the runtime
+    // that reviews it renews it for as long as the review lasts; before, renewing an in_review
+    // claim was refused, so a long review lapsed and a start check put the task back to ready.
+    describe("w8g-own-devices, wave 8: a claim is renewed while the critic reviews its task (W8f-left-7)", () => {
+      it("renews an in_review claim of its holder on its device; another device's renewal is refused", async () => {
+        const t = await store.task.insert({
+          project_id: s.project.id,
+          title: "reviewed for long",
+          status: "ready",
+        });
+        const desk = "dev-desk";
+        const c = await store.task.claim(t.id, s.alice.id, 60_000, clock.now(), {
+          deviceId: desk,
+        });
+        if (!c.ok) throw new Error("claim failed");
+        const working = await store.task.transition(c.task.id, c.task.version, "in_progress", "w");
+        const review = await store.task.transition(
+          working.id,
+          working.version,
+          "in_review",
+          "under review",
+        );
+        expect(review.claimed_by).toBe(s.alice.id);
+        await clock.advance(50_000);
+        const renewed = await store.task.renewClaim(t.id, s.alice.id, 60_000, clock.now(), desk);
+        expect(renewed.status).toBe("in_review");
+        expect(Date.parse(String(renewed.claim_expires))).toBe(clock.now() + 60_000);
+        await expectCode(
+          store.task.renewClaim(t.id, s.alice.id, 60_000, clock.now(), "dev-other"),
+          "claim_conflict",
+        );
+        // Past the first claim's end the renewed claim still holds.
+        await clock.advance(30_000);
+        expect(await store.task.expireClaims()).toHaveLength(0);
+        expect((await store.task.mustGet(t.id)).status).toBe("in_review");
+      });
+    });
   });
 }

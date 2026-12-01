@@ -154,6 +154,7 @@ import {
 } from "./github-wait.ts";
 import { describeRejectedLessons, type RejectedLesson, screenLessons } from "./lessons.ts";
 import { type HeardDelivery, type HeardLine, heardLineOf } from "./live-chat.ts";
+import { LiveClaims } from "./live-claims.ts";
 import type { AdmitHandle, AdmitOutcome, LiveSessions } from "./live-sessions.ts";
 import { moneyWords } from "./money-words.ts";
 import {
@@ -1068,6 +1069,12 @@ export interface SessionRunnerDeps {
    * the moves after a run check it. Absent or null: a runtime with no device row of its own.
    */
   claimDevice?: () => string | null;
+  /**
+   * w8g-own-devices (W8f-left-7): the claims this process's runs and reviews hold, shared by
+   * every runner of the process, which a start check renews before it lapses anything
+   * (`SessionRunner.renewLiveClaims`). Absent: this runner keeps its own.
+   */
+  liveClaims?: LiveClaims;
 }
 
 /**
@@ -1332,7 +1339,68 @@ export function lessonsFromReport(
 export class SessionRunner {
   private readonly logger = log("session");
 
-  constructor(private readonly deps: SessionRunnerDeps) {}
+  private readonly liveClaims: LiveClaims;
+
+  constructor(private readonly deps: SessionRunnerDeps) {
+    this.liveClaims = deps.liveClaims ?? new LiveClaims();
+  }
+
+  /**
+   * w8g-own-devices (W8f-left-7): renews now every claim this process's runs and reviews hold
+   * (a computer that slept through a review: its renewal's timer has not fired yet), before a
+   * start check lapses anything.
+   */
+  async renewLiveClaims(): Promise<void> {
+    await this.liveClaims.renewAll();
+  }
+
+  /**
+   * The claim of `taskId` is renewed every sixth of its TTL while its run or its review goes on
+   * (a one-shot timer would let a long task's claim lapse and a peer take the task), and it is
+   * registered as held here for `renewLiveClaims`. Returns the function that stops it.
+   * w8g-own-devices (W8f-left-7, money): the review keeps it too. Before, the renewal stopped
+   * when the specialist's run ended: a review longer than the TTL (tier-0 check commands up to
+   * 10 minutes each, then the review) lapsed the claim, and the next start check put the task
+   * under review back to ready, so a second start paid for the same work again.
+   * W8-own-4: a renewal refused as claim_conflict means another of the person's runtimes holds
+   * the task now (the same agent from another device, after this one's claim lapsed): the run or
+   * review stops at once and moves and pushes nothing. Before, the error was swallowed and the
+   * run went on spending on a task someone else was doing.
+   */
+  private keepClaim(taskId: string, agentId: string, claimTtlMs: number): () => void {
+    const { store, clock } = this.deps;
+    const renewEveryMs = Math.max(1000, Math.floor(claimTtlMs / 6));
+    let cancelRenew: () => void = () => undefined;
+    let renewing = true;
+    const renewNow = async () => {
+      if (!renewing) return;
+      try {
+        await store.task.renewClaim(taskId, agentId, claimTtlMs, clock.now(), this.claimDevice());
+      } catch (e) {
+        if (isForerunnerError(e, "claim_conflict")) {
+          if (renewing) this.deps.kill.stopTask(taskId, "its claim was taken over");
+          throw e;
+        }
+        this.logger.warn("claim renewal failed", { taskId, error: errorMessage(e) });
+      }
+    };
+    const scheduleRenew = () => {
+      if (!renewing) return;
+      cancelRenew = clock.setTimeout(() => {
+        void renewNow().then(
+          () => scheduleRenew(),
+          () => undefined,
+        );
+      }, renewEveryMs);
+    };
+    scheduleRenew();
+    const forget = this.liveClaims.hold(taskId, renewNow);
+    return () => {
+      renewing = false;
+      cancelRenew();
+      forget();
+    };
+  }
 
   async start(opts: SessionStartOptions): Promise<SessionResult> {
     const { store, clock } = this.deps;
@@ -1814,7 +1882,9 @@ export class SessionRunner {
 
     try {
       // 0. Lapsed claims (a crashed session's) and claims nobody holds go back to ready
-      // first, so the brief and the plan see them (spec §347; U-013).
+      // first, so the brief and the plan see them (spec §347; U-013). The claims this process's
+      // runs and reviews still hold are renewed before (W8f-left-7): never lapsed here.
+      await this.liveClaims.renewAll();
       const released = await store.task.expireClaims(clock.now());
       if (released.length) {
         await emit("task.claims_released", {
@@ -3224,41 +3294,9 @@ export class SessionRunner {
             if (project) this.deps.statusBoard?.taskStarted(project.id, task);
           };
           runningTask = { id: task.id, title: task.title };
-          // The claim is renewed every sixth of its TTL for as long as the task runs: a
-          // one-shot timer would let a long task's claim lapse and a peer take the task.
-          const renewEveryMs = Math.max(1000, Math.floor(claimTtlMs / 6));
-          let cancelRenew: () => void = () => undefined;
-          let renewing = true;
-          // W8-own-4: a renewal refused as claim_conflict means another of the person's runtimes
-          // holds the task now (the same agent from another device, after this one's claim
-          // lapsed): this run stops at once and moves and pushes nothing. Before, the error was
-          // swallowed and the run went on spending on a task someone else was doing.
-          const scheduleRenew = () => {
-            if (!renewing) return;
-            cancelRenew = clock.setTimeout(() => {
-              void store.task
-                .renewClaim(task.id, agent.id, claimTtlMs, clock.now(), this.claimDevice())
-                .then(
-                  () => scheduleRenew(),
-                  (e: unknown) => {
-                    if (isForerunnerError(e, "claim_conflict")) {
-                      if (renewing) this.deps.kill.stopTask(task.id, "its claim was taken over");
-                      return;
-                    }
-                    this.logger.warn("claim renewal failed", {
-                      taskId: task.id,
-                      error: errorMessage(e),
-                    });
-                    scheduleRenew();
-                  },
-                );
-            }, renewEveryMs);
-          };
-          scheduleRenew();
-          const renew = () => {
-            renewing = false;
-            cancelRenew();
-          };
+          // The claim is renewed for as long as the task runs (`keepClaim`); its review keeps it
+          // again (W8f-left-7).
+          const renew = this.keepClaim(task.id, agent.id, claimTtlMs);
           // What the human said since the last task started reaches this task's brief (spec
           // O.9): read now, between the tasks, and given to this task alone.
           // The review-only pass writes no brief: what was said waits for a run.
@@ -3727,7 +3765,12 @@ export class SessionRunner {
               controller: reviewController,
               label: `review of task ${task.id} in session ${session.id}`,
             });
+            // w8g-own-devices (W8f-left-7, money): the claim is renewed through the review as
+            // through the run, so a review longer than the claim's TTL never lets a start check
+            // put the task back to ready and pay for it again.
+            const stopReviewClaim = this.keepClaim(task.id, agent.id, claimTtlMs);
             const endReviewHold = () => {
+              stopReviewClaim();
               unregisterReview();
               controller.signal.removeEventListener("abort", onReviewAbort);
             };
