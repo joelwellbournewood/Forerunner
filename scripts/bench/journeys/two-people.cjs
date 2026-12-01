@@ -1122,8 +1122,10 @@ async function main() {
     ).test(guideBlock.replace(/\\n/g, "\n"));
     const bobPlansGuide = (await titlesOf(B, projectId)).some((t) => t.title === LONG);
     await openPage(two.b, bob, `/projects/${encodeURIComponent(projectId)}`);
+    // w8g-journey-tail (W8f-left-42): the line's sentence beside its Close button.
     const banner = await two.b.page
       .getByTestId("intake-banner")
+      .getByTestId("intake-note")
       .innerText()
       .catch(() => "");
     check(
@@ -1132,6 +1134,8 @@ async function main() {
         /^Nothing new to plan: everything this brief asks for is already .*announced by ada's Forerunner/.test(
           guidePlan?.note ?? "",
         ) &&
+        // w8g-journey-tail (W8f-left-41): only whose work holds it; Bob has no such task.
+        !/in your tasks/.test(guidePlan?.note ?? "") &&
         banner.trim() === guidePlan?.note &&
         guideQuoted &&
         !bobPlansGuide,

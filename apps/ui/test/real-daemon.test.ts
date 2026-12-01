@@ -37474,4 +37474,63 @@ describe("w8g-journey-tail, wave 8: a brief the project holds in part plans its 
       await rt.close();
     }
   }, 120_000);
+
+  // W8f-left-42: the nothing-new line has Close, recorded by the daemon on the project's intake
+  // record, so it stays closed after the daemon starts again; a later brief's line shows again.
+  it("POST /projects/:id/intake/close through the client: the status says closed, also after the daemon starts again; a later nothing-new brief is not closed", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8g-close-note-"));
+    homes.push(home);
+    const over = {
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+    };
+    let { rt, client } = await composeWithRolePlayer({}, over);
+    const SENTENCE =
+      "Nothing new to plan: everything this brief asks for is already in your tasks.";
+    try {
+      const site = await client.createProject({ name: "Team site", goal: "A small site" });
+      for (const title of [
+        "Create the home page in index.html",
+        "Style the site in styles.css",
+        "Write the about page in about.html",
+        "Write the contact page in contact.html",
+        "List the pages in sitemap.xml",
+        "Write the README: what the site holds and how to open it",
+      ])
+        await client.createTask(site.id, { title, outcome: `${title} is done`, riskTier: 0 });
+      const view = await client.proposeIntake(site.id, { brief: BRIEF });
+      expect(view).toMatchObject({ pending: false, nothingNew: SENTENCE });
+      expect(await client.intakeStatus(site.id)).toMatchObject({
+        state: "nothing_new",
+        note: SENTENCE,
+        closed: false,
+      });
+      const closed = await client.closeIntakeNote(site.id);
+      expect(closed).toMatchObject({ state: "nothing_new", note: SENTENCE, closed: true });
+      expect(await client.intakeStatus(site.id)).toMatchObject({ closed: true });
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await composeWithRolePlayer({}, over));
+      expect(await client.intakeStatus(site.id)).toMatchObject({
+        state: "nothing_new",
+        note: SENTENCE,
+        closed: true,
+      });
+      // A later brief the project holds too: its own line, not closed.
+      await client.proposeIntake(site.id, { brief: BRIEF });
+      expect(await client.intakeStatus(site.id)).toMatchObject({
+        state: "nothing_new",
+        note: SENTENCE,
+        closed: false,
+      });
+      // A project with no nothing-new line: Close changes nothing.
+      const other = await client.createProject({ name: "Other", goal: "Another thing" });
+      const before = await client.intakeStatus(other.id);
+      expect(await client.closeIntakeNote(other.id)).toEqual(before);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
 });

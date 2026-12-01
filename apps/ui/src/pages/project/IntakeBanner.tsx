@@ -207,17 +207,44 @@ export function IntakeBanner({ projectId, pollMs }: { projectId: string; pollMs?
     );
   // w8f-journey (W8e-left-42): the latest brief added nothing new, because this project's tasks,
   // another Forerunner's announced work or GitHub already hold all of it. Said in the daemon's
-  // sentence, naming whose work holds it; no failure and nothing to press (before: "Planning
-  // failed: Claude's plan was missing its tasks." with Try again, which planned the same again).
-  if (view.state === "nothing_new" && view.note)
+  // sentence, naming whose work holds it; no failure (before: "Planning failed: Claude's plan was
+  // missing its tasks." with Try again, which planned the same again). w8g-journey-tail
+  // (W8f-left-42): with Close, which the daemon records (`POST /projects/:id/intake/close`), so
+  // the line stays away on every tab and after a restart; before, it stood above every tab until
+  // the next brief. A later brief's own line shows again.
+  if (view.state === "nothing_new" && view.note && !view.closed) {
+    const close = async () => {
+      if (busy) return;
+      setBusy(true);
+      setError(null);
+      try {
+        const next = await client.closeIntakeNote(projectId);
+        status.setData(() => next);
+      } catch (err) {
+        setError(describeError(err));
+      } finally {
+        setBusy(false);
+      }
+    };
     return (
       <output
-        className={`${box} block border-neutral-300 bg-neutral-50 text-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100`}
+        className={`${box} flex flex-wrap items-center gap-2 border-neutral-300 bg-neutral-50 text-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100`}
         data-testid="intake-banner"
         data-state="nothing_new"
       >
-        {view.note}
+        <span className="flex-1" data-testid="intake-note">
+          {view.note}
+        </span>
+        <Button onClick={() => void close()} disabled={busy} data-testid="intake-close">
+          Close
+        </Button>
+        {error ? (
+          <span className="w-full" data-testid="intake-close-error">
+            {error}
+          </span>
+        ) : null}
       </output>
     );
+  }
   return null;
 }

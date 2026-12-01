@@ -8012,6 +8012,16 @@ no store, git host or file system, so the UI's fake daemon imports it).
   `two-installs.test.ts` (a together project: Ada's announced work holds part, then all, of Bob's
   brief while he has his own task and GitHub has merged work) and the real daemon's
   "w8g-journey-tail, wave 8".
+  w8g-journey-tail (2026-12-01, W8f-left-42): the line can be closed. `POST
+  /projects/:id/intake/close` (`IntakeService.closeNothingNew`, 200 `IntakeStatusView`) writes
+  `nothing_new_closed_at` beside `nothing_new_at` on the project's intake record; `status` keeps
+  `nothing_new` and its `note` (chat's plan block and the Sessions list still say it) and adds
+  `closed: true` (the view's `closed`, false otherwise), also after a restart. The next
+  nothing-new answer writes a new record without the mark, so its line shows again; any other
+  status is answered as it stands, nothing written; 404 for an unknown project. The UI's
+  `IntakeBanner` shows nothing for a closed line. Tests: the real daemon's "w8g-journey-tail,
+  wave 8" (close, restart, a later brief, a project with no line), `apps/ui
+  test/nothing-new-plan.test.tsx`.
 - **The Overview's line** (`RepositoryUse.overviewOf`, `ProjectCard.repositoryElsewhere` through
   `ProjectCardFacts.repositoryElsewhere`): `together` for a together project; `elsewhere` when
   this computer's copy's marker (`deps.copyMarker`) names an id that is not this project's, not

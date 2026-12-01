@@ -3174,6 +3174,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       error: null,
       wait: null,
       note: sentence,
+      // w8g-journey-tail (W8f-left-42): a new nothing-new line is not closed.
+      closed: false,
     };
     emit("project.changed", { id });
     return sentence;
@@ -3257,6 +3259,18 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const id = c.req.param("id");
     if (!state.projects.some((p) => p.id === id))
       return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
+    return c.json(intakeOf(id));
+  });
+  // w8g-journey-tail (W8f-left-42), as the daemon: Close on the nothing-new line is kept (the
+  // status says `closed: true` until a later brief's own line); any other status as it stands.
+  app.post("/projects/:id/intake/close", (c) => {
+    const id = c.req.param("id");
+    if (!state.projects.some((p) => p.id === id))
+      return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
+    const current = intakeOf(id);
+    if (current.state !== "nothing_new" || current.closed) return c.json(current);
+    state.intake[id] = { ...current, closed: true };
+    emit("project.changed", { id });
     return c.json(intakeOf(id));
   });
   app.post("/projects/:id/intake/retry", (c) => {

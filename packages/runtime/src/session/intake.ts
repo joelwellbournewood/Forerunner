@@ -529,6 +529,11 @@ export interface IntakeStatus {
   wait: IntakeWaitView | null;
   /** The sentence of `state: "nothing_new"` (w8f-journey, W8e-left-42); null otherwise. */
   note?: string | null;
+  /**
+   * w8g-journey-tail (W8f-left-42): the person closed that sentence (`closeNothingNew`), so the
+   * project page no longer shows it; a later brief's own sentence is not closed. False otherwise.
+   */
+  closed?: boolean;
 }
 
 export interface IntakeDeps {
@@ -1349,6 +1354,8 @@ export class IntakeService {
         error: null,
         wait: null,
         note: failure.note,
+        // w8g-journey-tail (W8f-left-42): closed by the person (`closeNothingNew`).
+        closed: typeof failure.nothing_new_closed_at === "string",
       };
     }
     // U-078: a draft that met a refused or resting credential waits for it; it did not fail.
@@ -1413,6 +1420,26 @@ export class IntakeService {
             : null,
       wait: null,
     };
+  }
+
+  /**
+   * w8g-journey-tail (W8f-left-42): the person closed the project page's "Nothing new to plan:
+   * ..." line (`POST /projects/:id/intake/close`). Recorded on the project's intake record
+   * (`nothing_new_closed_at` beside `nothing_new_at`), so it stays closed after a restart; the
+   * next nothing-new answer writes a new record, whose sentence shows again. The status keeps
+   * `nothing_new` and its `note` (chat and the Sessions list still say it); only `closed` turns
+   * true. Any other status is answered as it stands, nothing written.
+   */
+  async closeNothingNew(projectId: string): Promise<IntakeStatus> {
+    const now = await this.status(projectId);
+    if (now.state !== "nothing_new" || now.closed) return now;
+    const at = this.deps.clock.nowIso();
+    await this.draftRecord(projectId, (record) =>
+      record && typeof record.nothing_new_at === "string"
+        ? { ...record, nothing_new_closed_at: at }
+        : record,
+    );
+    return this.status(projectId);
   }
 
   /** A planning wait in the person's words, in their time zone (U-078). */
