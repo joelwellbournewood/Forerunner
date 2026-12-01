@@ -1,0 +1,44 @@
+Forerunner
+Team site
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Team site
+Waiting for you: "Add the team's questions to faq.md and…"
+Answer
+Start session
+
+A small site for the team
+
+Nothing new to plan: everything this brief asks for is already announced by ada's Forerunner.
+Close
+Overview
+Tasks
+Chat
+Files
+More ▾
+Sessions
+Plan
+Docs
+Reviews
+Costs
+Data
+2 of 10 present
+The other Forerunner keeps these docs on GitHub; this project keeps only its status.
+Refresh
+Doc	Path	State	Size	Updated
+Guide	AGENTS.md	The other Forerunner of "Team site" writes this doc on GitHub; this project does not write docs.	—	—
+Guide for Claude Code	CLAUDE.md	The other Forerunner of "Team site" writes this doc on GitHub; this project does not write docs.	—	—
+Readme	README.md	currentfrom this PC's copy of the repository	33 B	1 Dec 2026, 21:01
+Overview	docs/overview.md	The other Forerunner of "Team site" writes this doc on GitHub; this project does not write docs.	—	—
+Architecture	docs/architecture.md	The other Forerunner of "Team site" writes this doc on GitHub; this project does not write docs.	—	—
+Decisions	docs/decisions/README.md	The other Forerunner of "Team site" writes this doc on GitHub; this project does not write docs.	—	—
+Runbook	docs/runbook.md	The other Forerunner of "Team site" writes this doc on GitHub; this project does not write docs.	—	—
+Data	docs/data.md	The other Forerunner of "Team site" writes this doc on GitHub; this project does not write docs.	—	—
+Testing	docs/testing.md	The other Forerunner of "Team site" writes this doc on GitHub; this project does not write docs.	—	—
+Status	docs/status.md	currentStatus on GitHub: last updated 21:04; it updates when GitHub answers.	1.2 KB	1 Dec 2026, 21:04

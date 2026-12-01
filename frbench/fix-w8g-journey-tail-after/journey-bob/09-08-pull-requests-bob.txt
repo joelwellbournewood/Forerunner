@@ -1,0 +1,87 @@
+Forerunner
+Team site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Team site
+Done: all 2 tasks. 2 pull requests wait for you to merge.
+Open Overview
+Start session
+
+A small site for the team
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+Did 1 task: "Add the contact page in contact.md".
+Left 1 reviewed pull request for you to merge. Nothing left. CHF 0.02.
+
+1 min ago · Open the session · All 3 sessions
+
+Your files
+
+On GitHub: team/shared
+
+Merging: you press Merge · Change
+
+Waiting for you to merge
+
+Merge puts the work into main with a merge commit; one that builds on others merges them first.
+
+Reviewed by the critic
+
+"Show a random quote on the home page in quote.js" · pull request #9
+Open
+Merge
+Open this version
+"Add the contact page in contact.md" · pull request #10
+Open
+Merge
+Open this version
+
+Changed by the last session: contact.md
+
+On GitHub
+
+ada's Forerunner
+
+#3 "Create the home page in index.html" waits for ada to merge it.
+Open on GitHub
+#4 "Write the about page in about.html" waits for ada to merge it.
+Open on GitHub
+#5 "Write the contact page in contact.html" waits for ada to merge it.
+Open on GitHub
+#8 "Style the site in styles.css" waits for ada to merge it.
+Open on GitHub
+#11 "Write the contact page in contact.md" waits for ada to merge it.
+Open on GitHub
+#12 "Write the FAQ page in faq.md" waits for ada to merge it.
+Open on GitHub
+#7 "Write the README: what the site holds and how to open it" waits for ada to merge it.
+Open on GitHub
+#6 "List the pages in sitemap.xml" waits for ada to merge it.
+Open on GitHub
+Last session (21:03): did 2 tasks ("Write the contact page in contact.md", "Write the FAQ page in faq.md").
+
+Read from GitHub just now.
+
+Shared on GitHub with another Forerunner: each keeps its own tasks.
+Details
+
+Research reads: any public website · Change
+Decisions
+The plan for Team site: Approved. (Bob, 1 Dec)
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

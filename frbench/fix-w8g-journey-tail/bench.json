@@ -49,5 +49,6 @@
       "hard": false,
       "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
     }
-  ]
+  ],
+  "stoppedAt": "2026-12-01T21:06:48.521Z"
 }

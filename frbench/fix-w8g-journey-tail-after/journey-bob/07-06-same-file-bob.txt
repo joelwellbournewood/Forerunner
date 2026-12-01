@@ -1,0 +1,48 @@
+Forerunner
+Team site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Team site · session at 21:02
+Done
+Bob's agent
+Open the project
+All sessions
+Steps
+10
+Spent of this session's budget
+CHF 0.02 of CHF 5.00 (0%)
+Pull requests
+"Add the contact page in contact.md" · pull request #10
+Open
+Tasks in this session
+"Add the contact page in contact.md"
+Done
+CHF 0.02
+
+Did 1 task: "Add the contact page in contact.md". Left 1 reviewed pull request for you to merge. Nothing left. CHF 0.02.
+
+Read aloud
+Details
+Follow
+21:02
+You started the session with a budget of CHF 5.00.
+21:02
+The coder started "Add the contact page in contact.md" (about CHF 0.03).
+21:03
+Changed contact.md, in pull request #10.
+21:03
+The coder finished "Add the contact page in contact.md" (CHF 0.01).
+CHF 0.01
+21:03
+The critic accepted "Add the contact page in contact.md".
+CHF 0.01
+21:03
+Pull request #10 waits for you to merge it: press Merge on the Overview.
+21:03
+Session over: 1 done. CHF 0.02.

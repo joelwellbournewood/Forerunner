@@ -1,0 +1,39 @@
+Forerunner
+Team site
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Team site
+Waiting for you: "Add the team's questions to faq.md and…"
+Answer
+Start session
+
+A small site for the team
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Sessions
+Plan
+Docs
+Reviews
+Costs
+Data
+5 sessions
+Did 1 task: "Write the team page in team.md".
+21:04 · under a minute · 1 done · Done · CHF 0.02
+Did 1 task: "Add the team's questions to faq.md and help.md".
+21:04 · under a minute · 1 done · Done · CHF 0.02
+Did 1 task: "Add the contact page in contact.md".
+21:02 · under a minute · 1 done · Done · CHF 0.02
+Did 1 task: "Show a random quote on the home page in quote.js".
+21:01 · under a minute · 1 done · Done · CHF 0.02
+Drafted a plan of 1 task; you approved it.
+21:01 · under a minute · less than CHF 0.01

@@ -492,3 +492,4 @@
 ## 2026-12-01 21:08 UTC, W8g redo check-in 15
 - fix:w8g-journey-tail running (0b7-11): 7 signed commits at 5c025e6 (W8f-left-40..43, -45..-48, -50 lint); validation and report next. Pushed w8g-fix-w8g-journey-tail = 5c025e6. Journal copied (10 results).
 - Usage: no newer event than 71% at 15:48 in two pages.
+- 21:10 UTC (owner asked "check now"): fix:w8g-journey-tail done at 5c025e6 (9 commits in the area, 9 fixed incl. W8f-left-40 never cut; check 6663, integration, e2e green). Saved runW8-W8g-fix-w8g-journey-tail.json. Worktree 0b7-11 removed. not_done: -49 (third home, below cut), -50 rest (22 lint warnings in other areas' files). new_problems: fake intakeOf lacks `closed` (fake drift, to w8f-words-fake later if the review agrees). review:w8g-journey-tail running (0b7-12). All 5 fix branches backed up. Main still 065fe44 (merge not started).
