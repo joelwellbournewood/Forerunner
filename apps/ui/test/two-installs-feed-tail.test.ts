@@ -3767,3 +3767,114 @@ describe("w8h-github-work-rest, wave 8: a kept push refused for another reason s
     }
   }, 300_000);
 });
+
+/**
+ * w8h-github-work-rest, wave 8 (W8g-ghw-B5case, never cut: the missing composed case of review
+ * B5). The W8g fixup's two cases above stop the review by its budget (the review waits for room);
+ * this one stops it as the person does: GitHub drops while Bob's coder works, and his Stop now
+ * ends the session while the critic reviews the kept work. The next Start, with GitHub still
+ * down, reviews it with no specialist call and keeps it waiting for GitHub; once GitHub answers,
+ * the next Start opens its pull request with no model call, and the work is never paid again.
+ */
+describe("w8h-github-work-rest, wave 8: kept work whose review was stopped is not paid again and opens once GitHub answers (W8g-ghw-B5case)", () => {
+  const OFFLINE = "Write the offline note in offline.md";
+  const person = (events: { audience?: string; text: string }[]) =>
+    events.filter((e) => e.audience === "person").map((e) => e.text);
+
+  it("memory: GitHub drops while Bob's coder works; his Stop now ends the session during the critic's review; a Start while GitHub is still down reviews the kept work with no specialist call and keeps its wait (row and Next), after a restart too; once GitHub answers his next Start opens its pull request with no model call and its spend in GET /costs unchanged", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { bob } = two;
+    try {
+      const made = await teamSite(two);
+      const task = await bob.client.createTask(made.id, {
+        title: OFFLINE,
+        outcome: "offline.md holds one line",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const statuses = async () =>
+        (await bob.client.tasks(made.id))
+          .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
+          .join(", ");
+      const isWork = (r: ModelRequest) =>
+        detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(OFFLINE);
+      const isReview = (r: ModelRequest) =>
+        detectRole(r).role === "critic" && JSON.stringify(r.messages).includes(OFFLINE);
+      const workCalls = () => bob.modelCalls.filter(isWork).length;
+      const coder = bob.holdModelCalls(isWork);
+      const agent = await principalOf(bob.client);
+      const started = await bob.client.startSession({ agentId: agent.id, projectId: made.id });
+      const first = started.session?.id ?? "";
+      await coder.waiting;
+      bob.githubOff();
+      const critic = bob.holdModelCalls(isReview);
+      coder.release();
+      await critic.waiting;
+      // The work is kept here (GitHub did not answer); the person stops the session during its
+      // review.
+      expect(
+        person(await bob.client.sessionEvents(first)).filter((l) => l === prWaitsLine(OFFLINE)),
+      ).toHaveLength(1);
+      await bob.client.stopSession(first);
+      critic.release();
+      await until(
+        "Bob's stopped session to end",
+        async () => (await bob.client.session(first)).status !== "running",
+        statuses,
+      );
+      await settleSessions(bob.rt);
+      const calls = workCalls();
+      expect(calls).toBeGreaterThan(0);
+      expect((await two.pullRequests()).filter((p) => p.authorLogin === "bob")).toEqual([]);
+      const costOf = async () =>
+        (await bob.client.costs({ projectId: made.id })).byTask.find((b) => b.key === task.id)?.cost
+          .usdMicro ?? 0;
+
+      // GitHub is still down at the next Start: the review runs, no specialist call; the
+      // accepted work keeps waiting for GitHub.
+      const second = await startAndWait(bob, made.id, statuses);
+      const reviewLines = person(await bob.client.sessionEvents(second));
+      expect(reviewLines, reviewLines.join("\n")).toContain(
+        `The critic reviews "${OFFLINE}": its work was done in an earlier session.`,
+      );
+      expect(workCalls(), await statuses()).toBe(calls);
+      const rowOf = async () => (await bob.client.tasks(made.id)).find((t) => t.id === task.id);
+      const waiting = await rowOf();
+      expect({ status: waiting?.status, label: waiting?.display?.label }, await statuses()).toEqual(
+        { status: "done", label: PR_WAITS_LABEL },
+      );
+      expect((await bob.client.projectSummary(made.id)).next).toContain(prWaitsNext(OFFLINE));
+      expect((await two.pullRequests()).filter((p) => p.authorLogin === "bob")).toEqual([]);
+      await bob.restart();
+      expect((await rowOf())?.display?.label, await statuses()).toBe(PR_WAITS_LABEL);
+      const spent = await costOf();
+      expect(spent).toBeGreaterThan(0);
+
+      // GitHub answers again: the next Start opens its pull request, with no model call.
+      bob.githubOn();
+      const modelCallsBefore = bob.modelCalls.length;
+      const third = await startAndWait(bob, made.id, statuses);
+      const opened = (await two.pullRequests()).filter(
+        (p) => p.authorLogin === "bob" && p.title === OFFLINE,
+      );
+      expect(
+        opened.map((p) => p.state),
+        await statuses(),
+      ).toEqual(["open"]);
+      const number = opened[0]?.number ?? 0;
+      expect(person(await bob.client.sessionEvents(third))).toContain(prOpenedLine(OFFLINE, number));
+      expect(workCalls()).toBe(calls);
+      expect(bob.modelCalls.length).toBe(modelCallsBefore);
+      expect(await costOf()).toBe(spent);
+      const row = await rowOf();
+      expect({ status: row?.status, label: row?.display?.label }, await statuses()).toEqual({
+        status: "done",
+        label: "Accepted · waiting for you to merge",
+      });
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});

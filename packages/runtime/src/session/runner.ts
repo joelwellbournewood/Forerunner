@@ -4060,6 +4060,14 @@ export class SessionRunner {
                 // only a claimed or running task, no card was filed and no session plans a task
                 // in review (phase C review).
                 if (now.status === "in_review") {
+                  // w8h-github-work-rest (W8g-ghw-B5case, never cut: money): work kept on this
+                  // computer because GitHub did not answer is finished and paid for; only its
+                  // review and its pull request wait. Its result is kept for the review-only
+                  // pass (as a review a limit refused), so the next session reviews it with no
+                  // specialist call. Before, the next session ran the specialist again from the
+                  // kept work (paid twice).
+                  if (result.prWaitsForGitHub)
+                    await this.keepForReview(now, result, runItem.specialist);
                   const stop = personStopOf(controller.signal.reason);
                   await store.task.restoreStatus(
                     now.id,

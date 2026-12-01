@@ -11937,3 +11937,19 @@ back, the stand-in's pre-receive refusal (GH007 on his noreply address) refuses 
 the task is failed with `pushFailedWords`' exact sentence (its card has it whole), the hold file
 stays, no specialist call, GET /costs unchanged, no pull request. No code changed: the case passes
 on the base; a mutation that drops the hold and runs the task again fails it.
+
+### Kept work whose review was stopped is reviewed, never run again (W8g-ghw-B5case, never cut)
+
+Checked first: the W8g fixup's two composed cases (the describe "kept work whose review waited is
+merged as any accepted work") stop the review by its budget (it waits for room), not as the
+person does. The missing case, written as the item says (holdModelCalls on the critic, Stop now,
+then two Starts), failed: Stop now during the review of work kept because GitHub did not answer
+put the task back to Ready (design section 4.9), and the next session ran the specialist again
+from the kept work, paying twice. Now runner.ts's stopped-review branch keeps such a result for
+the review-only pass (`keepForReview`, as the credential wait's branch and a review a limit
+refused do): the next session reviews it with no specialist call, an accept with GitHub still
+down keeps `PR_WAITS_REASON`, and the Start after GitHub answers opens its pull request with no
+model call. Only results with `prWaitsForGitHub` are kept so; any other review stopped by the
+person still runs the task again at the next session (reported for routing). Test:
+two-installs-feed-tail.test.ts "w8h-github-work-rest, wave 8: kept work whose review was stopped
+is not paid again and opens once GitHub answers (W8g-ghw-B5case)" (with a restart).
