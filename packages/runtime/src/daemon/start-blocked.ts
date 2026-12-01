@@ -190,6 +190,14 @@ export function runsWork(r: Pick<StartCheck, "runnable"> & { oversized?: unknown
   return r.runnable.length > 0 || !!r.oversized;
 }
 
+/**
+ * w8g-start-money (W8g-ghw-B3): whether a session started now opens a waiting pull request
+ * (`StartCheck.pullRequestsWaiting`), with no model call and no cost.
+ */
+export function opensPullRequests(r: Pick<StartCheck, "pullRequestsWaiting">): boolean {
+  return (r.pullRequestsWaiting?.length ?? 0) > 0;
+}
+
 function firstBlocker(r: StartCheck, f: StartBlockedFacts): StartCheckView["blocked"] {
   if (f.stopped)
     return {
@@ -205,7 +213,11 @@ function firstBlocker(r: StartCheck, f: StartBlockedFacts): StartCheckView["bloc
     };
   // A session runs now on this project: the start waits for it, and its work makes more tasks
   // ready. One on another project makes none of these ready (`busyHere`).
-  if (runsWork(r) || f.busy) return null;
+  // w8g-start-money (W8g-ghw-B3): a Start also opens the pull requests of accepted work kept on
+  // this computer because GitHub did not answer, at no cost: what the row and Next promise ("your
+  // next Start once GitHub answers opens its pull request"). Before, with nothing else ready it
+  // was refused with "Nothing can run: no task is ready.".
+  if (runsWork(r) || f.busy || opensPullRequests(r)) return null;
   const tasksTab = `/projects/${encodeURIComponent(f.projectId)}/tasks`;
   const stuck = r.waiting.find((w) =>
     w.waitsOn.some(

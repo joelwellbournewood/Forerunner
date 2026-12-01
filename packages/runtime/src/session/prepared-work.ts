@@ -1,7 +1,8 @@
 import { errorMessage, ForerunnerError, log } from "@forerunner/platform";
-import type { JsonObject, ProjectRow, StateStore } from "@forerunner/state";
+import type { JsonObject, ProjectRow, StateStore, TaskRow } from "@forerunner/state";
 
 import { canonicalSpecialistName } from "../registry/specialist-names.ts";
+import { GITHUB_WAIT_REASON } from "./github-wait.ts";
 import type { AdmitContext, AdmitOutcome, LiveSessions, PrepareBy } from "./live-sessions.ts";
 import type { StartOutcome, StartRequest } from "./triggers.ts";
 
@@ -89,13 +90,23 @@ async function runnableNow(
   store: StateStore,
   projectId: string,
   taskIds: readonly string[] | undefined,
-): Promise<string[]> {
+): Promise<TaskRow[]> {
   // A task planned for the person is no work for a session (live L-11).
   const ready = (await store.task.readyTasks(projectId, { limit: 100 })).filter(
     (t) => !t.specialist || canonicalSpecialistName(t.specialist) !== "person",
   );
-  const ids = ready.map((t) => t.id);
-  return taskIds ? ids.filter((id) => taskIds.includes(id)) : ids;
+  return taskIds ? ready.filter((t) => taskIds.includes(t.id)) : ready;
+}
+
+/**
+ * w8g-start-money (W8g-ghw2-handsoff): whether "Start a session by itself" counts a ready task as
+ * work a session starts for. A task that could not begin because GitHub did not answer
+ * (`GITHUB_WAIT_REASON`) runs at the person's next Start once GitHub answers, as its row says;
+ * a session the setting started for it alone only waited for GitHub again. The kept hands-off
+ * start's sweep (compose) reads the same rule.
+ */
+export function startsByItselfFor(task: Pick<TaskRow, "reason">): boolean {
+  return task.reason !== GITHUB_WAIT_REASON;
 }
 
 /**
@@ -127,7 +138,8 @@ export async function prepareWork(
   if (!req.projectId) return null;
   const { store } = deps;
   try {
-    const runnable = await runnableNow(store, req.projectId, req.taskIds);
+    const runnableRows = await runnableNow(store, req.projectId, req.taskIds);
+    const runnable = runnableRows.map((t) => t.id);
     if (runnable.length === 0) return { outcome: "nothing_to_run", line: null };
     const handle = deps.live?.forProject(req.projectId);
     if (handle) {
@@ -145,6 +157,9 @@ export async function prepareWork(
       return { outcome: "waits_start", line: preparedLine("waits_start") };
     if (deps.frozen?.(req.agentId))
       return { outcome: "stopped_all", line: preparedLine("stopped_all") };
+    // W8g-ghw2-handsoff: what waits for GitHub is the person's next Start's, not the setting's.
+    if (!runnableRows.some(startsByItselfFor))
+      return { outcome: "waits_start", line: preparedLine("waits_start") };
     const entry = await deps.start({
       agentId: req.agentId,
       projectId: req.projectId,

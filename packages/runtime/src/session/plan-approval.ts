@@ -6,6 +6,7 @@ import { answerApplied, markAnswer } from "./answer-mark.ts";
 import { unappliedAnswers } from "./findings.ts";
 import { reportLateStartFailure } from "./late-approval.ts";
 import type { PlanItem } from "./runner.ts";
+import { startFailedWarning } from "./start-failed-words.ts";
 import type { StartOutcome, StartRequest } from "./triggers.ts";
 
 /**
@@ -194,8 +195,13 @@ async function warnStartFailed(deps: PlanReportDeps, row: HumanRequestRow, error
     project_id: row.project_id,
     type: "warning",
     // fixup-w8-start-money: a refusal said in a whole sentence (the month's cap, a removed
-    // project) keeps one full stop.
-    body: `The plan you approved${project ? ` for ${project.name}` : ""} could not be started: ${error.replace(/\.+$/, "")}. Start the agent by hand; it will propose the plan again.`,
+    // project) keeps one full stop. w8g-start-money (W8f-left-29): at most two sentences, with
+    // one thing to do: the refusal's own when it says one (`startFailedWarning`).
+    body: startFailedWarning(
+      `The plan you approved${project ? ` for ${project.name}` : ""}`,
+      error,
+      "Start the agent by hand; it will propose the plan again.",
+    ),
     requires_ack: false,
     author_agent: deps.agentId,
   });

@@ -3679,3 +3679,33 @@ model watch's buttons say why they are off".
   (the holder is the person's other computer): the row, drawer, Next and header say "your other
   computer's pull request #5" with the daemon's own words functions (fixup-w8f-feed-tail, 2026-12-01;
   apps/ui/test/feed-tail.test.tsx).
+
+## Every start tells the money truth once (w8g-start-money, 2026-12-01)
+
+apps/ui/test/start-money-w8g.test.tsx is this area's UI case file.
+
+- The Start dialog (StartSessionDialog.tsx `planSentence`) says what a Start does when it only
+  opens the pull requests of accepted work kept for GitHub (`StartCheckView.pullRequestsWaiting`):
+  'This session opens the waiting pull request of "X" if GitHub answers; it costs nothing.'
+  (`opensWaitingSentence`, session/github-wait.ts), with Start on (W8g-ghw-B3). The fake daemon's
+  start check builds the list from done tasks with `PR_WAITS_REASON` and lets such a Start through,
+  as the daemon's `startBlocked` does.
+- The plan card's money (InboxPage.tsx) is one exported function, `intakeCardTotal(card,
+  planTasks)`: each row's figure (the daemon's `planTasks[].estimateUsdMicro`, else the plan's
+  own), the total as shown (the rows' figures rounded to the centime and added, W15-72) and the
+  total line. IntakeCard renders from it, and the real-daemon case of W8e-left-11 reads the card's
+  figure through it, so the start line is compared with what the person reads (W8f-left-24).
+- The fake daemon's `state.startMissed` and `state.sessionBudgets` (W8f-left-27): a missed kept
+  start's line and Next computed as the daemon does, and the project's own session budget in the
+  start check, POST /sessions and GET /kill. GET /kill's `monthPause` also has the kept form for a
+  project whose Continue would be kept for a credential's reset (W8f-left-25); the stopped bar shows
+  it unchanged (`kill-month-pause`).
+- The Start dialog's budget check (`budgetProblem`) refuses a budget above what is left of the
+  month's cap in the daemon's own words, from `monthRefusalSentence` (daemon/month-words.ts, no
+  imports, shared with the start gate and the fake daemon): "That is more than what is left of your
+  monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings." (W8f-left-30; old:
+  without the second sentence). e2e/start-money-widths.spec.ts checks it whole at 1280 and 375 px.
+- `BlockerLines` takes the box's sentence (`said`): a stuck waiter the sentence names already
+  ('Nothing can run: "B" waits on "A", which you paused.') gets only what to do on its list line
+  ('Resume "A", or change what it waits for on the Tasks tab.'); the others keep their whole line
+  (W8f-left-31; before, the one blocker was said twice).

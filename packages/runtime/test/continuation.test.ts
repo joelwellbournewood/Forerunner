@@ -623,3 +623,68 @@ describe("d1109-starts-engine S-10: the person's session goes on after its crede
     expect(await sessionsOf(w3.rt, project.id)).toHaveLength(2);
   }, 90_000);
 });
+
+/**
+ * w8g-start-money, wave 8 (W8f-left-32; W8e-left-16, W8b-left-29, L4i-left-24): a running
+ * continuation's Sessions row while it plans. Its first write carries `plan.startedBy`
+ * ('continuation', the session it goes on with and that session's time), so its row says "goes on
+ * with your session of 10:00" from its first moment, while it plans and after a restart. Read
+ * through GET /projects/:id/sessions at the continuation's first log line (before the plan).
+ */
+describe("w8g-start-money, wave 8: a running continuation's Sessions row while it plans (W8f-left-32)", () => {
+  type Row = { id: string; working: boolean; gist: string; startedBy: string | null };
+  type Rows = { working: Row[]; rows: Row[] };
+
+  it("its row at its first log line: startedBy 'continuation' on the row and 'goes on with your session of 10:00' on the Sessions row; after a restart the ended row says the same", async () => {
+    const clock = new SimulatedClock(START);
+    const calls: string[] = [];
+    const w1 = await compose({ clock, calls });
+    const { project, task } = await changelog(w1.rt);
+    const first = await personStartsAndWaits(w1, project.id);
+    // At the continuation's first log line (it plans now), read its row as the Sessions tab does.
+    const seen: { startedBy: unknown; row: Row | undefined }[] = [];
+    const append = w1.rt.store.event.append.bind(w1.rt.store.event);
+    w1.rt.store.event.append = (async (sessionId: string, type: string, ...rest: unknown[]) => {
+      const out = await (append as (...a: unknown[]) => Promise<unknown>)(sessionId, type, ...rest);
+      if (type === CONTINUES_EVENT) {
+        const row = await w1.rt.store.session.mustGet(sessionId);
+        const listed = await w1.get<Rows>(`/projects/${project.id}/sessions`);
+        seen.push({
+          startedBy: (row.plan as { startedBy?: unknown } | null)?.startedBy,
+          row: [...listed.json.working, ...listed.json.rows].find((r) => r.id === sessionId),
+        });
+      }
+      return out;
+    }) as typeof w1.rt.store.event.append;
+    await atTheReset(w1);
+    await until(
+      "the task to be done",
+      async () => (await w1.rt.store.task.mustGet(task.id)).status === "done",
+    );
+    await nothingMore(w1.rt);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.startedBy).toMatchObject({
+      by: "continuation",
+      continues: first.id,
+      continuesAt: "10:00",
+    });
+    expect({
+      working: seen[0]?.row?.working,
+      gist: seen[0]?.row?.gist,
+      startedBy: seen[0]?.row?.startedBy,
+    }).toEqual({
+      working: true,
+      // It plans now (true); the row's line says whose session it goes on with, once.
+      gist: "Limits · plans the session",
+      startedBy: "goes on with your session of 10:00",
+    });
+    const second = (await sessionsOf(w1.rt, project.id))[1];
+    await w1.close();
+    // The daemon starts again on the same home: the ended row still says whose session it is.
+    const w2 = await compose({ home: w1.home, clock, calls });
+    const listed = await w2.get<Rows>(`/projects/${project.id}/sessions`);
+    expect(listed.json.rows.find((r) => r.id === second?.id)?.startedBy).toBe(
+      "goes on with your session of 10:00",
+    );
+  }, 90_000);
+});

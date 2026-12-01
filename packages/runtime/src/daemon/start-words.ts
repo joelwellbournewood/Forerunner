@@ -30,6 +30,23 @@ export function monthKeptSentence(budgetChf: string, leftChf: string): string {
   return `It starts then only if this month's cap has its ${budgetChf} budget left (${leftChf} now).`;
 }
 
+/**
+ * w8g-start-money (W8f-left-25): the stopped bar's sentence BEFORE Continue where it stopped, for
+ * a stopped project whose start Continue keeps for a Claude credential's reset (`when`: "at
+ * 09:30", "on 1 Dec", the Start button's own words) while what is left of the month's cap is
+ * below its session budget: the kept answer's words ("A session of X starts at 09:30.") with the
+ * condition `monthKeptSentence` says once it is kept (exact text). Before, the bar said nothing
+ * for it and the person learned it only after the reset, from the missed line.
+ */
+export function monthKeptAtSentence(
+  projectName: string,
+  when: string,
+  budgetChf: string,
+  leftChf: string,
+): string {
+  return `A session of ${projectName} starts ${when} only if this month's cap has its ${budgetChf} budget left (${leftChf} now).`;
+}
+
 /** W8e-left-94: a ready task another Forerunner's work holds, and why (the runner's rule). */
 export interface HeldStartTask {
   title: string;
@@ -92,8 +109,12 @@ export function startMissedWords(o: {
     : `Your Start at ${o.at} did not run`;
   if (o.leftChf === null)
     return { status: null, next: `${head}: the month's cap had too little left then.` };
+  // w8g-start-money (W8f-left-26): the line says what to do (design section 5 rule 8), with the
+  // project line's Open Settings, within 80 characters also with a day in the time ("Sat 31 Oct,
+  // 10:02"); the figure is said once, in Next. Before: "Not started at 10:02: this month's cap
+  // has CHF 2.40 left", with no action.
   return {
-    status: `Not started at ${o.at}: this month's cap has ${o.leftChf} left`,
+    status: `Not started at ${o.at}: raise this month's cap in Settings`,
     next: `${head}: this month's cap has ${o.leftChf} left, below its ${o.budgetChf} budget.`,
   };
 }

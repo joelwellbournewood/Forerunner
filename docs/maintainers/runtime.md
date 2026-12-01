@@ -11360,9 +11360,9 @@ without GitHub waits with nothing spent. Never "Failed", an address or an error 
   number; the same-work wait is now kept on the task too (`SAME_WORK_REASON` in status-read.ts,
   written while its line is fresh, cleared by a read that works; `keptSameWork`). Both are said
   without the login and the number (`waitsForMergeLine`, `sameWorkWaitsLine`).
-- Known limit, for w8g-start-money (review B3): a Start with nothing else ready is refused by the
-  start check, so a kept pull request waits for the next Start that has work; the row and Next
-  promise "your next Start".
+- (2026-12-01, w8g-start-money) The known limit of review B3 (a Start with nothing else ready
+  refused by the start check) is gone: a waiting pull request is a Start of its own, at no cost
+  (see "Every start tells the money truth once" below).
 
 Tests: tests/e2e/scenarios/10-two-people.scenario.test.ts (the routed failing case: in review or
 done, no 'Failed', address or 'unreachable'); apps/ui/test/two-installs-feed-tail.test.ts
@@ -11709,3 +11709,143 @@ feed's start pass after a restart no longer replaces a read made just before it)
 github-feed.test.ts 'the block's words are plain and in your time zone' and the W8-feed-1 case's
 updated line, two-installs-feed-tail.test.ts' Waiting for Claude line in Ada's zone,
 on-github.test.tsx' fixture in the new words.
+
+## Every start tells the money truth once (w8g-start-money, 2026-12-01)
+
+### A pull request that waits for GitHub is a Start of its own, at no cost (W8g-ghw-B3, never cut)
+
+A done task whose pull request waits for GitHub (`PR_WAITS_REASON`) says on its row, in Next and
+in the user guide that "your next Start once GitHub answers opens its pull request", but with
+nothing else ready the start check refused that Start ("Nothing can run: no task is ready.",
+start-blocked.ts' `runsWork(r) || f.busy`). Now `startCheck` returns `pullRequestsWaiting` (the
+project's done tasks with `PR_WAITS_REASON`, read from the store, no GitHub call) and
+`startBlocked` lets such a Start through (`opensPullRequests`), after Stop all and a missing
+model, before every "Nothing can run" sentence; a credential wait never holds it (no model call).
+`GET /projects/:id/start-check` serves the list as `StartCheckView.pullRequestsWaiting` (appended,
+default []), and the Start dialog's `planSentence` says it when nothing else runs:
+'This session opens the waiting pull request of "X" if GitHub answers; it costs nothing.'
+(`opensWaitingSentence` in session/github-wait.ts; several: "the waiting pull requests of "A" and
+"B"", at most three named). The runner's session start already opens them before the plan
+(`openOrKeepWaiting(..., "start")`); now a Start with GitHub still away says so in its log
+('GitHub still did not answer: the pull request of "X" opens at your next Start once it does.',
+`prStillWaitsLine`, event `github.waits` kind `pull_request_waits`), and the session's outcome
+carries `pullRequestsOpened` / `pullRequestsWaiting` (result.ts' "kept pull requests" builder says
+`prOpenedLine` / `prStillWaitsLine`, and "Nothing could run: no task is ready." is no longer said
+for such a Start). The end line counts them: 'Session over: 1 pull request opened.'
+(`session.ended` payload `pullRequestsOpened`). A Start whose only work was opening them ends with
+the stop reason `completed` (its status badge "Done"; bench walk: it read "Ended: nothing could
+run"), one that found GitHub still away with `nothing_runnable`. The fake daemon's start check mirrors the field and
+the blocker. Tests: two-installs-feed-tail.test.ts "w8g-start-money, wave 8: a pull request that
+waits for GitHub is a Start of its own" (two homes: GitHub off during the run, a Start while it
+is still away, then back: opened with no model call, GET /costs unchanged, a restart);
+real-daemon.test.ts "w8g-start-money, wave 8: the start check offers the Start that opens a
+waiting pull request" (with a restart); start-money-w8g.test.tsx (the dialog's exact sentence,
+one and two kept, and the refusal with none).
+
+### The start line's figure is tested as you see it (W8f-left-24, never cut)
+
+W8e-left-11's real-daemon case compared payload numbers (the `session.promised` event's
+`estimateUsdMicro` against the sum of `planTasks[].estimateUsdMicro`) and had an "or says it
+changed" branch matching /changed from the plan card's/, a sentence no code writes, so it passed
+whatever the start line said. Now it reads the start line's text through GET
+/sessions/:id/events ('It promised 2 tasks, about CHF 0.26.') and the card's figure as the card
+shows it (`intakeCardTotal` from InboxPage.tsx over GET /inbox), and asserts the exact line. The
+code never reprices between the card and Approve and start (both read the learned estimate
+then), so the 'changed' branch is gone. A mutation that prices the start line 10% higher fails
+the case ('It promised 2 tasks, about CHF 0.29.' against '... CHF 0.26.'); the old case passed it.
+
+### A task that waits for GitHub starts no session by itself (W8g-ghw2-handsoff)
+
+With "Start a session by itself" on, a ready task with `GITHUB_WAIT_REASON` counted as work: a
+kept hands-off start (`sweepStartPending` in compose) and prepared work that names no task (a
+Claude credential back, `credentialWaits.wake`) started a session that only waited for GitHub
+again (no model call, but a session row and its lines). Now `startsByItselfFor(task)`
+(session/prepared-work.ts) leaves such a task out of what the setting starts for: `prepareWork`
+answers `waits_start` ("It runs at your next Start.") when nothing else it prepared is ready, and
+the sweep drops a kept start whose only ready work waits for GitHub. Joining a session that runs
+is unchanged (no cost), and the person's own Start still runs it (its row: "It runs at your next
+Start once GitHub answers."), as a waiting pull request is the person's Start's too
+(W8g-ghw-B3). Tests: start-by-itself.test.ts "w8g-start-money, wave 8: a task that waits for
+GitHub starts no session by itself" (the sweep across a restart; prepared work with no task
+named, then a task made ready beside it starts one).
+
+### A kept Continue says its money condition before the press (W8f-left-25)
+
+`GET /kill` left out a stopped project whose Continue where it stopped would be kept for a
+credential's reset (its blocker `startable`, the Start button "Start at 09:30"), so the person
+learned only after the reset, from the missed line, that the cap refused it. Now `monthPause` says
+for it "A session of Atlas starts at 09:30 only if this month's cap has its CHF 5.00 budget left
+(CHF 2.40 now)." (`startGate.monthKeptAt(req, startLabel)`, words `monthKeptAtSentence` in
+daemon/start-words.ts), when the project's session budget is above what is left; the first stopped
+project with a sentence speaks. ADR 0118 has a dated amendment. Tests: real-daemon.test.ts
+"w8g-start-money, wave 8: the stopped bar says a kept Continue's money condition before the press"
+(a resting API key, the cap at USD 3.00; Continue's start answers kept with `monthKeptSentence`);
+start-money-w8g.test.tsx (the bar's exact text on the fake).
+
+### The missed-start line says what to do and never hides Stuck (W8f-left-26)
+
+`startMissedWords`' status reads "Not started at 10:02: raise this month's cap in Settings" (old:
+"Not started at 10:02: this month's cap has CHF 2.40 left"), within 80 characters also with a day
+in the time; the figure left now is said once, in Next. `projectStatusLine` gives it Open Settings
+(`/settings`) and checks it after Stuck, Docker and a credential's wait, just before the Ready
+lines (before: right after the other start waits, with no action). Tests: real-daemon.test.ts
+"w8g-start-money, wave 8: the missed-start line says what to do and never hides Stuck"; the earlier
+W8e-left-9 cases (start-gate.test.ts, real-daemon.test.ts) read the new line.
+
+### The fake daemon computes the missed line and measures at the project's budget (W8f-left-27)
+
+apps/ui/test/fake-daemon.ts: `state.startMissed` (the daemon's `summary_cache.start_missed` fact)
+is said on the project line (StartsWait kind `missed`) and first in Next with `startMissedWords`
+and what is left of the cap now, and a start drops it; `state.sessionBudgets` (set by budget.set
+with the session scope) is the project's session budget the start check, POST /sessions' monthPause
+and kept answer, and GET /kill read (before: `FAKE_SESSION_CAP_USD_MICRO` whatever the project's).
+
+### A start that could not follow an answer is said in two sentences (W8f-left-29)
+
+The warnings of plan-approval.ts and late-approval.ts (`warnStartFailed`) quoted a refusal said in
+whole sentences after a colon, so they ran to three sentences with two things to do ("The plan you
+approved for X could not be started: That is more than what is left of your monthly cap (CHF
+1.60). Give the session less, or raise the cap in Settings. Start the agent by hand; it will
+propose the plan again."), and the late answer's quoted the whole task title. Both now use
+`startFailedWarning(head, error, orElse)` (session/start-failed-words.ts): the refusal's first
+sentence as the reason (lower case after the colon when it starts with a common word, figures and
+quoted names kept whole, `refusalParts`), then one thing to do: the refusal's own next sentence when it starts with a verb, or
+the warning's ("Start the agent by hand; ..."). The late answer names the task with `shortTitle(60)`.
+The doc comment's "the the" is fixed. Exact text: "The plan you approved for Plan cap could not be
+started: that is more than what is left of your monthly cap (CHF 1.60). Give the session less, or
+raise the cap in Settings." Tests: real-daemon.test.ts "w8g-start-money, wave 8: a start that could
+not follow an answer is said in two sentences" (GET /inbox through the client: a plan approved
+while the cap is below the project's budget, the approval sync's start refused; a late answer's
+follow-up with a long title); start-failed-words.test.ts.
+
+### The month's cap refusal has one source (W8f-left-30)
+
+`monthRefusalSentence(leftChf)` (daemon/month-words.ts, no imports so the UI bundles it) is the
+start gate's `monthRefusal` text and the Start dialog's inline refusal of a typed budget, so the
+dialog says what to do as the daemon does; the fake daemon's 409 uses it too.
+
+### A running continuation's Sessions row while it plans (W8f-left-32)
+
+Checked, not changed: the runner writes `plan.startedBy` ({ by: "continuation", continues,
+continuesAt }) at the session's insert (S-1, `startByOf` with the wake's `by: kept.by`), so the
+continuation's row carries it from its first write; while it plans, its Sessions row reads
+"Limits · plans the session" with "goes on with your session of 10:00" as why it started (the line
+says the fact once). The L4 finding ("startedBy null while it plans") predates that insert. Tests:
+continuation.test.ts "w8g-start-money, wave 8: a running continuation's Sessions row while it plans"
+(GET /projects/:id/sessions read at the continuation's first log line, then after a restart);
+real-daemon.test.ts "w8g-start-money, wave 8: a continuation's Sessions row while it plans" (the
+client, exact text).
+
+### Scheduled jobs and the person's zone now (W8f-left-33, below the cut line)
+
+Checked: the zone is read at each use where it decides anything. The monthly calibration and
+handover schedules are registered again before every scheduler tick from the stored zone
+(compose.ts `refreshJobSchedules`, `h.timezone`), and their runs read it again (`deps.timezone`);
+kept starts, quiet hours and the credential wait's reset words read `zoneNow()` when they are
+said. The weekly model watch, its reminders and the memory consolidation are "every N minutes"
+schedules whose due time reads no zone (triggers.ts), so their registered zone decides nothing.
+Test: monthly-jobs-wiring.test.ts "w8g-start-money, wave 8: a scheduled job uses your time zone as
+it is now" (Zurich to Tokyo between two ticks; the second starts the calibration on Tokyo's day).
+Not built: `validZone`'s silent UTC for a missing or unknown zone (credential-wait.ts) is still
+said without "UTC"; a word for it changes every clock time a person reads when no zone is stored.
+

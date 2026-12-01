@@ -1287,10 +1287,10 @@ words the task is added with ('Added by you'). The draft clause stays.
   started for it (this project starts by itself when work is ready).") for a ready task, but a
   dependency change that does not make the task newly runnable prepares nothing, so no session
   starts. `dependenciesNextLine` now says, for a task that could run before the change and still
-  can, "It runs at your next Start or in a session that new work you make ready starts."
+  can, "It runs at your next Start or when you make other work ready."
   (before: the false "A session started for it ..."), and `afterDependenciesLine` for one that
-  still waits, "It runs after it is done, at your next Start or in a session that new work you
-  make ready starts." (before: "..., at your next Start.", which never named what does start a
+  still waits, "It runs after it is done, at your next Start or when you make other work
+  ready." (before: "..., at your next Start.", which never named what does start a
   session). A change that makes the task runnable is work made ready: `withNextLine` prepares it
   and the setting's session line stands. The Settings row's description and the yes say the same
   (`startByItselfDescription`, `startByItselfEffect`). Tests: `test/l4-chat-depth.test.ts`
@@ -1306,3 +1306,19 @@ with `NO_SUCH_PROJECT_WORDS` ("This computer has no such project. Open one from 
 daemon's NO_SUCH_PROJECT, kept equal by packages/runtime/test/unknown-project-words.test.ts) and
 a project name nobody has with `noProjectNamedWords(name)` ('This computer has no project named
 "Nowhere".'). Before: "the active project no longer exists" and 'no project named "Nowhere"'.
+
+- **The line after a dependency change, plain and within 100 characters** (w8g-start-money,
+  W8f-left-28, 2026-12-01): `afterDependenciesLine`'s hands-off clause is "at your next Start or
+  when you make other work ready" (old: "at your next Start or in a session that new work you make
+  ready starts", 118 characters in the fallback); its fallback when the undone titles do not fit is
+  "It runs after those tasks are done, <when>." (old: "It runs after the tasks it waits for are
+  done, <when>.", 103 to 118 characters); and the person's session going on reads "when your
+  session goes on if it fits, else your next Start" (old: "in your session when it goes on, if
+  it fits, else your next Start"). Every form is within 100 characters. The fake daemon's
+  `fakeDependenciesNextLine` says the same, and for a task the change makes runnable with the
+  setting on, the prepared hands-off line ("A session started for it (this project starts by
+  itself when work is ready).") as the daemon's `withNextLine`. Tests: `test/l4-chat-depth.test.ts`
+  "w8g-start-money, wave 8: the line after a dependency change is plain and within 100
+  characters"; apps/ui/test/start-money-w8g.test.tsx; the W8e-left-13 cases in l4-chat-depth,
+  real-daemon.test.ts (POST /chat and POST /tasks/:id/dependencies) and tasks.test.tsx read the new
+  words.

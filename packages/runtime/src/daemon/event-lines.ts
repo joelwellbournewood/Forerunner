@@ -172,6 +172,8 @@ function endedCounts(p: Payload): string {
     if (n > 0) parts.push(words(n));
   };
   add("completed", (n) => `${n} done`);
+  // w8g-start-money (W8g-ghw-B3): kept work whose pull request the start opened.
+  add("pullRequestsOpened", (n) => `${n} pull request${n === 1 ? "" : "s"} opened`);
   add("failed", (n) => `${n} failed`);
   add("needsHuman", (n) => `${n} need${n === 1 ? "s" : ""} you`);
   // W15-69: a task paused at a budget is paused, not one that needs you.

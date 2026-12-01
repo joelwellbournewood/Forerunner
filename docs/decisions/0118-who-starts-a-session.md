@@ -345,3 +345,14 @@ budget and is kept for the reset ("Start at 15:40", `POST /sessions` or the phon
 does not get "the work pauses there" in its answer (it would never pause): its `monthPause` reads
 "It starts then only if this month's cap has its CHF 5.00 budget left (CHF 2.40 now)."
 (`monthKeptSentence`, daemon/start-words.ts; `GatePassed.monthKept`).
+
+Amended 2026-12-01 (w8g-start-money, W8f-left-25 and W8f-left-26): the project Continue would keep
+for a credential's reset is no longer left out of the stopped bar's sentence. `GET /kill`'s
+`monthPause` says for it, before the press, when and on what condition it starts: "A session of
+Atlas starts at 09:30 only if this month's cap has its CHF 5.00 budget left (CHF 2.40 now)."
+(`monthKeptAtSentence`, daemon/start-words.ts; `startGate.monthKeptAt`, the Start button's own
+"Start at 09:30"), the first stopped project with a sentence speaking. The kept start is still
+measured at its time (the first kind). Its line when the cap refuses it then reads "Not started at
+10:02: raise this month's cap in Settings" with Open Settings and comes after a Stuck task's line
+(daemon/project-status.ts); the figure left now is said once, first in Next. The table's "a kept
+start's line" above reads so from this date.

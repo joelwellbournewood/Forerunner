@@ -1074,7 +1074,7 @@ describe("Tasks tab (design §3.5)", () => {
     await user.click(within(dialog).getByTestId("save-dependencies"));
     await waitFor(() =>
       expect(screen.getByTestId("task-moved-sentence")).toHaveTextContent(
-        '"Decide the versioning scheme" now waits for "Add the search box to the header". It runs after it is done, at your next Start or in a session that new work you make ready starts.',
+        '"Decide the versioning scheme" now waits for "Add the search box to the header". It runs after it is done, at your next Start or when you make other work ready.',
       ),
     );
   });

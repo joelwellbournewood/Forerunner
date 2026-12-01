@@ -817,13 +817,14 @@ describe("fixup-w8-start-money, wave 8: the starts nobody pressed (L4i-left-1)",
       },
     ]);
     // The person is told in the warning a plan's failed start sends, with one full stop.
+    // w8g-start-money (W8f-left-29): two sentences, one thing to do (the refusal's own).
     const warnings = (
       await w.rt.store.message.list({ to_human_id: w.rt.human.id } as never, { limit: 50 })
     )
       .filter((m) => m.type === "warning" && m.project_id === assisted.projectId)
       .map((m) => m.body);
     expect(warnings).toEqual([
-      `The plan you approved for ${(await w.rt.store.project.mustGet(assisted.projectId)).name} could not be started: That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings. Start the agent by hand; it will propose the plan again.`,
+      `The plan you approved for ${(await w.rt.store.project.mustGet(assisted.projectId)).name} could not be started: that is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.`,
     ]);
   });
 });
@@ -859,7 +860,8 @@ describe("w8f-start-money, wave 8: a kept start the month's cap refuses at its r
     await settleSessions(w.rt);
     expect(await sessionsOf(w.rt, project.id)).toEqual([]);
     expect(await w.rt.continuations.waiting(project.id)).toBeNull();
-    const line = "Not started at 10:02: this month's cap has CHF 2.40 left";
+    // w8g-start-money (W8f-left-26): the line says what to do; the figure is Next's.
+    const line = "Not started at 10:02: raise this month's cap in Settings";
     const next =
       "Your Start at 10:02 did not run: this month's cap has CHF 2.40 left, below its CHF 4.00 budget.";
     const card = await w.get<{ statusLine?: { text: string } }>(`/projects/${project.id}`);
@@ -888,7 +890,8 @@ describe("w8f-start-money, wave 8: a kept start the month's cap refuses at its r
  * until the project's next session started. One compose, the simulated clock.
  */
 describe("fixup-w8f-start-money, wave 8: a missed kept start's words are true when shown (W8e-left-9)", () => {
-  const LINE = (left: string) => `Not started at 10:02: this month's cap has ${left} left`;
+  // w8g-start-money (W8f-left-26): the line says what to do; the figure left now is Next's.
+  const LINE = "Not started at 10:02: raise this month's cap in Settings";
   const NEXT = (left: string) =>
     `Your Start at 10:02 did not run: this month's cap has ${left} left, below its CHF 4.00 budget.`;
 
@@ -947,12 +950,12 @@ describe("fixup-w8f-start-money, wave 8: a missed kept start's words are true wh
     // USD 3.00 cap, nothing spent: CHF 2.40 left, less than the start's CHF 4.00.
     const { w, project, shown } = await missedAtReset(3_000_000);
     let now = await shown();
-    expect(now.line).toBe(LINE("CHF 2.40"));
+    expect(now.line).toBe(LINE);
     expect(now.next[0]).toBe(NEXT("CHF 2.40"));
     // A cap moved since: the figure is the one left now.
     await w.rt.store.human.patch(w.rt.human.id, { monthly_cap_usd_micro: 4_000_000 } as never);
     now = await shown();
-    expect(now.line).toBe(LINE("CHF 3.20"));
+    expect(now.line).toBe(LINE);
     expect(now.next[0]).toBe(NEXT("CHF 3.20"));
     // Raised as Settings raises it (this computer's OK): CHF 80.00, more than the budget.
     const raise = await w.post<{ status: string; pendingId?: string }>("/commands/execute", {
@@ -988,7 +991,7 @@ describe("fixup-w8f-start-money, wave 8: a missed kept start's words are true wh
       tick: "2026-10-31T23:53:00Z",
     });
     let now = await shown();
-    expect(now.line).toBe("Not started at 00:52: this month's cap has CHF 2.40 left");
+    expect(now.line).toBe("Not started at 00:52: raise this month's cap in Settings");
     expect(now.next[0]).toBe(
       "Your Start at 00:52 did not run: this month's cap has CHF 2.40 left, below its CHF 4.00 budget.",
     );
@@ -1038,6 +1041,6 @@ describe("fixup-w8f-start-money, wave 8: a kept start that names no budget says 
     expect(
       (await w.get<{ statusLine?: { text: string } }>(`/projects/${project.id}`)).json.statusLine
         ?.text,
-    ).toBe("Not started at 10:02: this month's cap has CHF 2.40 left");
+    ).toBe("Not started at 10:02: raise this month's cap in Settings");
   });
 });

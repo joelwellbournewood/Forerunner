@@ -1891,7 +1891,11 @@ export const KillBody = z.object({
  * left of the month's cap; when one of them would start now on a project whose session budget is
  * above what is left, the one sentence that says the cap pauses its work there ("This month's cap
  * has CHF 1.60 left: the work pauses there until you raise the cap or the month ends."); null
- * otherwise.
+ * otherwise. w8g-start-money (W8f-left-25): for a stopped project whose start Continue would keep
+ * for a Claude credential's reset, measured then at its budget, the same field says when and on
+ * what condition it starts ("A session of Quote page starts at 09:30 only if this month's cap has
+ * its CHF 5.00 budget left (CHF 2.40 now).", `monthKeptAtSentence`); the first stopped project
+ * with a sentence speaks.
  */
 export const KillStateView = z.object({
   killActive: z.boolean(),
@@ -2363,6 +2367,13 @@ export const StartCheckView = z.object({
   reviewMayWait: z
     .array(z.object({ taskId: z.string(), title: z.string(), line: z.string() }))
     .default([]),
+  /**
+   * w8g-start-money (W8g-ghw-B3): the accepted tasks whose work is kept on this computer because
+   * GitHub did not answer: a Start opens their pull requests first, with no model call and no
+   * cost, so it is not refused when nothing else would run; the dialog then says so
+   * (`opensWaitingSentence` in session/github-wait.ts). Empty from an older daemon.
+   */
+  pullRequestsWaiting: z.array(z.object({ taskId: z.string(), title: z.string() })).default([]),
 });
 export type StartCheckView = z.infer<typeof StartCheckView>;
 

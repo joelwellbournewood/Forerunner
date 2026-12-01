@@ -8,7 +8,7 @@ import {
   waitsForMergeLine,
 } from "../loop/status-board-words.ts";
 import { forerunnerOf } from "../loop/status-read.ts";
-import { githubWaitLine } from "./github-wait.ts";
+import { githubWaitLine, prOpenedLine, prStillWaitsLine } from "./github-wait.ts";
 import { aboutWords, moneyWords, moneyWordsFirst } from "./money-words.ts";
 import { namesOf } from "./recovery.ts";
 import {
@@ -74,6 +74,16 @@ export interface LastSessionOutcome {
    * continue". Never in `leftOver`.
    */
   waitsForGitHub?: NamedTask[];
+  /**
+   * w8g-start-money (W8g-ghw-B3): accepted work kept on this computer whose pull request the
+   * session's start opened once GitHub answered (`number`, null when unknown), said with the
+   * log's own line (`prOpenedLine`); absent when none.
+   */
+  pullRequestsOpened?: (NamedTask & { number: number | null })[];
+  /**
+   * W8g-ghw-B3: such work the start found GitHub still not answering for (`prStillWaitsLine`).
+   */
+  pullRequestsWaiting?: NamedTask[];
   /**
    * Tasks that wait on another one that is not done, with what they wait on; `waitsOnIds` the
    * ids of those tasks (fixup-l4-selftasks-chat: the result names which wait on a decision; an
@@ -535,11 +545,28 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
         : [],
   },
   {
+    // w8g-start-money (W8g-ghw-B3): what the start did with work kept for GitHub, in the log's
+    // words: its pull request opened, or GitHub still did not answer.
+    name: "kept pull requests",
+    line: 2,
+    build: (_f, o) => [
+      ...(o.pullRequestsOpened ?? []).map((t) => prOpenedLine(t.title, t.number)),
+      ...(o.pullRequestsWaiting ?? []).map((t) => prStillWaitsLine(t.title)),
+    ],
+  },
+  {
     // A wait for Docker is the reason nothing ran, whether or not its card already said so.
     name: "nothing could run",
     line: 2,
     build: (f, o) => {
-      const did = o.done.length || f.inReview.length || f.mergedPrs;
+      // W8g-ghw-B3: a Start that only opened (or tried to open) kept work's pull request is
+      // said by its own line above, not as "Nothing could run: no task is ready.".
+      const did =
+        o.done.length ||
+        f.inReview.length ||
+        f.mergedPrs ||
+        o.pullRequestsOpened?.length ||
+        o.pullRequestsWaiting?.length;
       if (did || o.stopReason !== "nothing_runnable" || f.outcome.waitingForDocker.length)
         return [];
       // D4 (d1109-oversize-start): a task whose estimate alone is more than the session's work

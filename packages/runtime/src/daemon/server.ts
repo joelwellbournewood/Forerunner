@@ -2022,6 +2022,8 @@ export function createDaemonApp(
       // the work that fits, with the warning the Start dialog shows; Start is not refused for it.
       oversized: oversizedView(r, rate),
       credential: credential.view,
+      // w8g-start-money (W8g-ghw-B3): kept work a Start opens the pull request of, at no cost.
+      pullRequestsWaiting: r.pullRequestsWaiting ?? [],
       // C4b-left-5: a task whose own budget may leave too little for its review.
       reviewMayWait: (r.reviewMayWait ?? []).map((t) => ({
         taskId: t.taskId,
@@ -2808,6 +2810,14 @@ export function createDaemonApp(
       const found = await rt.startGate
         .blocked(check, projectId, agentId, { credentialWait: true, evenStopped: true })
         .catch(() => null);
+      // w8g-start-money (W8f-left-25): Continue keeps this project's start for a credential's
+      // reset (TR-2, "Start at 09:30"); it is measured then at its budget, so the bar says when
+      // and on what condition it starts (before: nothing, and the reset's missed line told it).
+      if (found?.startable && found.startLabel) {
+        monthPause = await rt.startGate.monthKeptAt({ agentId, projectId }, found.startLabel);
+        if (monthPause) break;
+        continue;
+      }
       if (found) continue;
       monthPause = await rt.startGate.monthPause({ agentId, projectId });
       if (monthPause) break;

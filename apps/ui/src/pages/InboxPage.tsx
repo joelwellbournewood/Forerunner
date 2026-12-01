@@ -393,6 +393,57 @@ export function cannotRunHere(
   return specialists.get(name) ?? null;
 }
 
+/** The daemon's view of one plan task (U-078, C-68), by key, else by title. */
+function planTaskOf(planTasks: HumanRequestView["planTasks"], t: IntakeCardTask) {
+  return planTasks?.find((p) => (t.key !== null ? p.key === t.key : p.title === t.title)) ?? null;
+}
+
+/**
+ * The plan card's money as the person reads it: each task's figure (the daemon's, as the Start
+ * dialog will price the task once written: the learned estimate; else the plan's own) and the
+ * total line ("About CHF 1.04 for the 3 tasks."). W15-72: the total is the sum of the figures
+ * the rows show (each rounded to the centime), so they add up as read; under a centime in all it
+ * reads "less than CHF 0.01". Exported so the real-daemon case reads the card's figure as shown
+ * (w8g-start-money, W8f-left-24: Approve and start's start line says the same figure).
+ */
+export function intakeCardTotal(
+  card: IntakeCardView,
+  planTasks: HumanRequestView["planTasks"],
+): {
+  costOf: (t: IntakeCardTask) => number | undefined;
+  /** The tasks a specialist does (the person's left out). */
+  agentTasks: number;
+  /** The total as the card shows it, in CHF micro-units (the rows' rounded figures). */
+  shownChfMicro: number;
+  totalWords: string;
+} {
+  const tasks = [...card.milestones.flatMap((m) => m.tasks), ...card.looseTasks];
+  const isPerson = (t: IntakeCardTask) => t.specialist === "person";
+  const estimate = new Map(card.firstSession.items.map((i) => [i.key, i.estimateUsdMicro]));
+  const costOf = (t: IntakeCardTask) => {
+    const now = planTaskOf(planTasks, t)?.estimateUsdMicro;
+    if (typeof now === "number") return now;
+    return t.key !== null ? estimate.get(t.key) : undefined;
+  };
+  const agentTasks = tasks.filter((t) => !isPerson(t));
+  const estimated = agentTasks.filter((t) => costOf(t) !== undefined);
+  const shownChf = (usd: number) => Math.round(usdMicroToChfMicro(usd) / 10_000) * 10_000;
+  const exactChf = estimated.reduce((s, t) => s + usdMicroToChfMicro(costOf(t) ?? 0), 0);
+  const shownTotal = estimated.reduce((s, t) => s + shownChf(costOf(t) ?? 0), 0);
+  const shownChfMicro = shownTotal > 0 ? shownTotal : exactChf;
+  return {
+    costOf,
+    agentTasks: agentTasks.length,
+    shownChfMicro,
+    totalWords: planTotalWords({
+      agentTasks: agentTasks.length,
+      estimated: estimated.length,
+      total: chfWords(shownChfMicro),
+      personTasks: agentTasks.length < tasks.length,
+    }),
+  };
+}
+
 /**
  * The plan from the brief, shown once (design §3.3): the tasks in order with who does each and
  * what it costs ("cost not known" where the plan has no estimate), "Needs Docker" beside a
@@ -421,31 +472,10 @@ function IntakeCard({
   /** d1109-cred-screens (CS-4): what happens if the first choice runs out, the daemon's words. */
   credentialLine?: string | null | undefined;
 }) {
-  const hereOf = (t: IntakeCardTask) =>
-    planTasks?.find((p) => (t.key !== null ? p.key === t.key : p.title === t.title)) ?? null;
+  const hereOf = (t: IntakeCardTask) => planTaskOf(planTasks, t);
   const tasks = [...card.milestones.flatMap((m) => m.tasks), ...card.looseTasks];
   const isPerson = (t: IntakeCardTask) => t.specialist === "person";
-  const estimate = new Map(card.firstSession.items.map((i) => [i.key, i.estimateUsdMicro]));
-  // The daemon's figure, as the Start dialog will price the task (the learned estimate; the
-  // leftovers of wave 7), else the plan's own.
-  const costOf = (t: IntakeCardTask) => {
-    const now = hereOf(t)?.estimateUsdMicro;
-    if (typeof now === "number") return now;
-    return t.key !== null ? estimate.get(t.key) : undefined;
-  };
-  const agentTasks = tasks.filter((t) => !isPerson(t));
-  const estimated = agentTasks.filter((t) => costOf(t) !== undefined);
-  // W15-72: the total is the sum of the figures the rows show (each rounded to the centime),
-  // so they add up as read; under a centime in all it reads "less than CHF 0.01".
-  const shownChf = (usd: number) => Math.round(usdMicroToChfMicro(usd) / 10_000) * 10_000;
-  const exactChf = estimated.reduce((s, t) => s + usdMicroToChfMicro(costOf(t) ?? 0), 0);
-  const shownTotal = estimated.reduce((s, t) => s + shownChf(costOf(t) ?? 0), 0);
-  const totalWords = planTotalWords({
-    agentTasks: agentTasks.length,
-    estimated: estimated.length,
-    total: chfWords(shownTotal > 0 ? shownTotal : exactChf),
-    personTasks: agentTasks.length < tasks.length,
-  });
+  const { costOf, totalWords } = intakeCardTotal(card, planTasks);
   const decision = card.docs.find((d) => isDecisionDoc(d.path));
   const decided = intakeDecisionLine(card);
   const titleOf = (key: string) => tasks.find((t) => t.key === key)?.title ?? null;
