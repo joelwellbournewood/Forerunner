@@ -197,6 +197,67 @@ async function main() {
       await shoot(page, `/projects/${s.p2}/tasks`, "back-p2-tasks");
       await shoot(page, `/sessions/${sess2.id}`, "back-p2-session");
     }
+
+    if (phase === "drawer") {
+      const p3 = await R.api(B, "POST", "/projects", { name: "Help site", goal: "A help page", repos: ["team/empty"] }).catch((e) => ({ error: String(e) }));
+      out(`p3: ${JSON.stringify(p3).slice(0, 300)}`);
+      s.p3 = p3.id;
+      save(s);
+      cut("off");
+      s.t5 = await task(s.p1, "Write the help note in help.md", "help.md holds one line");
+      s.t6 = await task(s.p3, "Write the help page in help.md", "help.md holds one line");
+      save(s);
+      let st1 = await pressStart(page, s.p1);
+      await st1.confirm.click();
+      await waitIdle(s.p1);
+      let st3 = await pressStart(page, s.p3);
+      await st3.confirm.click();
+      await waitIdle(s.p3);
+      out(JSON.stringify(brief(await rows(s.p1)), null, 1));
+      out(JSON.stringify(brief(await rows(s.p3)), null, 1));
+      await shoot(page, `/projects/${s.p1}/tasks`, "drawer-p1-tasks");
+      await page.locator(`[data-task-id="${s.t5}"]`).getByTestId("task-title").click();
+      await page.waitForTimeout(1500);
+      await R.step(page, "drawer-p1-pr-waits");
+      await shoot(page, `/projects/${s.p3}/tasks`, "drawer-p3-tasks");
+      await page.locator(`[data-task-id="${s.t6}"]`).getByTestId("task-title").click();
+      await page.waitForTimeout(1500);
+      await R.step(page, "drawer-p3-github-wait");
+      await page.setViewportSize({ width: 375, height: 800 });
+      await shoot(page, `/projects/${s.p1}/tasks`, "mobile-p1-tasks");
+      await shoot(page, `/projects/${s.p3}/tasks`, "mobile-p3-tasks");
+      await shoot(page, `/projects/${s.p3}`, "mobile-p3-overview");
+      cut("on");
+    }
+
+    if (phase === "drawer2") {
+      // API is cut; p1 has t5 ready. p2's repository address is not known here (removed by the reviewer).
+      const t5 = (await rows(s.p1)).find((t) => t.title === "Write the help note in help.md");
+      s.t5 = t5.id;
+      s.t6 = await task(s.p2, "Write the help page in help.md", "help.md holds one line");
+      save(s);
+      const st1 = await pressStart(page, s.p1);
+      await st1.confirm.click();
+      await waitIdle(s.p1);
+      const st3 = await pressStart(page, s.p2);
+      await st3.confirm.click();
+      await waitIdle(s.p2);
+      out(JSON.stringify(brief(await rows(s.p1)), null, 1));
+      out(JSON.stringify(brief(await rows(s.p2)), null, 1));
+      await shoot(page, `/projects/${s.p1}/tasks`, "drawer-p1-tasks");
+      await page.locator(`[data-task-id="${s.t5}"]`).getByTestId("task-title").click();
+      await page.waitForTimeout(1500);
+      await R.step(page, "drawer-p1-pr-waits");
+      await shoot(page, `/projects/${s.p2}/tasks`, "drawer-p2-tasks");
+      await page.locator(`[data-task-id="${s.t6}"]`).getByTestId("task-title").click();
+      await page.waitForTimeout(1500);
+      await R.step(page, "drawer-p2-github-wait");
+      await page.setViewportSize({ width: 375, height: 800 });
+      await shoot(page, `/projects/${s.p1}/tasks`, "mobile-p1-tasks");
+      await shoot(page, `/projects/${s.p2}/tasks`, "mobile-p2-tasks");
+      await shoot(page, `/projects/${s.p2}`, "mobile-p2-overview");
+      cut("on");
+    }
     if (phase === "mobile") {
       await page.setViewportSize({ width: 375, height: 800 });
       await shoot(page, `/projects/${s.p1}/tasks`, "mobile-p1-tasks");
