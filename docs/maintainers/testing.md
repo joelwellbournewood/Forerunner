@@ -54,9 +54,14 @@ says. Everything is exported from `@forerunner/testenv` (`testenv/src/githost/in
 ### Scenario world
 
 `tests/e2e/src/scenario-world.ts` is the world the nine release scenarios run in (spec, Phase 8):
-two humans with one principal agent each on two installs that share one state store, a sample
-project in the fake git host with a plan, the real session runner, PR executor, critic loop and
-memory loop per install, a scheduler per install, the fake mail server and a simulated clock.
+one person's store (J's) with J's install (principal agent Alice) and, with the option `laptop`,
+J's second computer on the same store (its own install, J's agent Bob), a sample project in the
+fake git host with a plan, the real session runner, PR executor, critic loop and memory loop per
+install, a scheduler per install, the fake mail server and a simulated clock. Another person (M)
+is on GitHub only (`world.other`: a login and a GitHub client with M's token). w8g-journey-tail
+(2026-12-01, W8f-left-45; D9: a store is one person's): before, the world put M and M's agent Bob
+on J's store and listed both agents in the project's `settings.members`, which the app never
+writes; two people's Forerunners are composed on two homes (`composeTwo`, scenarios 4 and 10).
 Its PR executor's inner executor (and `scenario-capabilities.ts`'s) forwards `chooseSpecialist`
 as compose's does (ADR 0108), so the log names the specialist that runs as in the app.
 See "Scenarios" below. Other stand-ins (fake Cloudflare, simulated users beyond the two humans):
@@ -1086,6 +1091,11 @@ other projects is quoted in `flagged`. `FORERUNNER_BENCH_TASK_LIST=<title substr
 matching specialist's report with lines "For the task list:" (before its lesson line), `FORERUNNER_BENCH_TASK_LIST_SAYS` gives them,
 "|"-separated. Tests: `testenv/test/bench-task-check.test.ts`, against the runtime's
 `taskCheckSystem`, `taskCheckMessage`, `readTaskCheckReply` and `parseTaskListNotes`.
+w8g-journey-tail (2026-12-01, W8f-left-48): '"a" must wait for "b"' about the step "Check
+<what>" an earlier line of the same report adds gives an order of that new step, which the
+runtime folds into the add and checks (L4i-left-39), so its Details line 'Left out: the order of
+"X": ...' can be walked on the bench (the recipe in scripts/bench/README.md); before, such a line
+changed nothing.
 
 **Chat's recall golden set** (d1109-chat-recall, run C). `testenv/src/bench/recall-home.ts`
 seeds a home of four weeks (`seedRecallHome`: two projects, 24 tasks with 3 renames and 2
@@ -2493,7 +2503,13 @@ says so in a comment and in `gates.md`.
 ### The world
 
 `tests/e2e/src/scenario-world.ts`, `scenarioWorld(options)`; its API is documented at the top
-of the file. What it assembles, and why this way:
+of the file. What it assembles, and why this way (w8g-journey-tail, 2026-12-01, W8f-left-45: the
+store now holds J alone, the project's `settings.members` is what the app writes when J's install
+creates it, Alice, and the second install is J's own laptop, option `laptop`, `world.laptop`; M is
+a GitHub account, `world.other`; the paragraph below names the two-person world it replaced, and
+`onePerson` is gone, since every world is one person's. Scenario 1 is re-based on one person, its
+two-agent clauses retired with their gates.md row; scenarios 2, 3, 5 to 9 run on J alone; the
+phase 5 and phase 7 gates put the second install on J's laptop):
 
 - **One shared store** (`sqlite::memory:`), the local mode of the shared state, as the phase 2
   gate does. Two humans (J with Alice, M with Bob; names, emails, time zones and git logins are
@@ -2553,7 +2569,7 @@ of the file. What it assembles, and why this way:
 
 | # | File | Spec sentence | How the world drives it |
 | --- | --- | --- | --- |
-| 1 | `01-good-day.scenario.test.ts` | Notes left at night, a scheduled session runs, the peer's changes are picked up, work is reviewed, PRs open, a summary and questions arrive by morning | Clock at 00:00 Zurich. Bob runs a late session (one task, PR), M merges it; J leaves two queue items and adds four tasks. Schedules: Bob daily 05:45, Alice 06:00. `advanceTo` 05:45: Bob's scheduled session finishes one task and is held at the first model call of the next (online, claim held, files in flight). `advanceTo` 06:00: Alice's scheduled session acts on Bob's handoff, reads the peer feed (Bob online, 1 claim, files in flight), raises the `files` overlap on the task that touches Bob's file and warns him, does the task on a branch on top of the merged change, has it reviewed (tier 1 accept, `fake-sonnet`), does the tier 3 task (critic verdict `human` on `fake-opus`, a blocking sign-off request to J), opens PRs; the hold is released and Bob finishes. Assertions: the queue rows at night, then `consumed` by one scheduled morning session whose brief carried both in priority order, with that session's `queue.consumed` event and audit row (ids, never the text) and no queue item in the other session's brief (the consumer is derived, not named: the checklist reads only the queuing human's notes, `store.queue.pending(project.id, { humanId })` in `packages/runtime/src/session/checklist.ts`); session rows with `trigger: schedule` at the scheduled minute and the scheduler's log; receipts on the handoff; `peers.feed`, `peer.overlap`, `inbox.acted`, `critic.verdict`, `session.ended` events; review rows per task and the critic's `critic.verdict_adjusted` audit row for the tier 3 accept turned into `human`; PR rows and `pull_request opened` host events; the summary message and the open human request in J's inbox before 07:00; claims released; per session one allowed audit row per `tool_call` run event of its coder runs (each on its run), one `submit_review` row per task review, no row denied; no git token in any row |
+| 1 | `01-good-day.scenario.test.ts` | Notes left at night, a scheduled session runs, the peer's changes are picked up, work is reviewed, PRs open, a summary and questions arrive by morning | w8g-journey-tail (2026-12-01, W8f-left-45): one person. Clock at 00:00 Zurich. M, on GitHub only, pushes the skeleton to main (`world.other.github.putFile`); J leaves two queue items and adds four tasks; Alice's 06:00 schedule takes both notes and does the four tasks on top of M's change (three accepted at tier 1, the tier 3 one to J for sign-off), four pull requests, the Update line and the card before 07:00, no handoff message and no row of M's in J's store. Before: Clock at 00:00 Zurich. Bob runs a late session (one task, PR), M merges it; J leaves two queue items and adds four tasks. Schedules: Bob daily 05:45, Alice 06:00. `advanceTo` 05:45: Bob's scheduled session finishes one task and is held at the first model call of the next (online, claim held, files in flight). `advanceTo` 06:00: Alice's scheduled session acts on Bob's handoff, reads the peer feed (Bob online, 1 claim, files in flight), raises the `files` overlap on the task that touches Bob's file and warns him, does the task on a branch on top of the merged change, has it reviewed (tier 1 accept, `fake-sonnet`), does the tier 3 task (critic verdict `human` on `fake-opus`, a blocking sign-off request to J), opens PRs; the hold is released and Bob finishes. Assertions: the queue rows at night, then `consumed` by one scheduled morning session whose brief carried both in priority order, with that session's `queue.consumed` event and audit row (ids, never the text) and no queue item in the other session's brief (the consumer is derived, not named: the checklist reads only the queuing human's notes, `store.queue.pending(project.id, { humanId })` in `packages/runtime/src/session/checklist.ts`); session rows with `trigger: schedule` at the scheduled minute and the scheduler's log; receipts on the handoff; `peers.feed`, `peer.overlap`, `inbox.acted`, `critic.verdict`, `session.ended` events; review rows per task and the critic's `critic.verdict_adjusted` audit row for the tier 3 accept turned into `human`; PR rows and `pull_request opened` host events; the summary message and the open human request in J's inbox before 07:00; claims released; per session one allowed audit row per `tool_call` run event of its coder runs (each on its run), one `submit_review` row per task review, no row denied; no git token in any row |
 | 2 | `02-email-task.scenario.test.ts` | J emails a task with both PCs off. The cloud runner acknowledges it, does it, and replies with results | Clock at 22:00 Zurich; no desktop device row was ever seen and no PC session runs. `agentMailbox` (`scenario-mail.ts`) configures Alice's mailbox on the world's mail server (mode `read_only`, commands on, J's address registered, the private marker) and `scenarioCloudRunner` (`scenario-cloud-runner.ts`) composes the cloud runner's parts on the world's store: its `device` row (kind `runner`), the `PcPresence` rule, the cloud runner's own `EmailWatch` (production gate, handler and policy, the header verifier trusting the world's mail host, push delivery) and the `StartCloudSessionPort` that starts an email session with runner `cloud`, the runner's device, the per-email cap and the email autonomy level, planned on that task only (the runner's `FocusedPlanner` rule) and run by the install's executor, critic and memory. J sends from his mailbox through the signed submission path with the marker; the scenario advances the clock a second at a time until the handler reports the outcome, awaits the session, then injects a spoofed copy (same From, subject and words, bogus DKIM, from the internet). Assertions: no desktop rows and `pcOnline: false`; the `email.command` audit row (verdict, auth, interpretation, result, `ackLatencyMs`), the ack in J's mailbox within the minute and in the thread; the session row (`email`, `cloud`, device, cap, `completed`) and its events; the task row, the coder run, the critic review, the PR and the file on the host, the ledger on Alice's source; the completion mail in the thread with the PR link and the cost, the sent log, the summary message; the spoof's `allowed: false` row with `ignored: dkim_fail`, the command audit, no new task, session, reply or outbox entry; no token in any row or mail |
 | 4 | `04-collision.scenario.test.ts` | Both agents try to take the same task. One wins the claim, the other messages and moves on | Since W8e-left-48 (2026-12-01, D9) on two homes, not on one store: `composeTwo({ host: "memory" })` (apps/ui/test/two-installs.ts) gives Ada and Bob their own Forerunner on one stand-in GitHub; Bob works together on Ada's "Team site". Each home holds the same work ("Write the contact page in contact.md", priority high) and its own next task; both start a session at once through their own client. Assertions: exactly one home's copy of the shared work has a branch; the other home's session log has exactly one of the two lines ("`<login>`'s Forerunner announced "X" first; nothing was done here." or ""X" left to `<login>`'s Forerunner: announced on GitHub."); each home's next task is done or waits for Merge in a pull request by its own login; one pull request for the shared work, by the home that kept it; `writesBy(login)` holds no write to the other's pull requests; both sessions ended |
 | 5 | `05-budget.scenario.test.ts` | A session hits its cap mid-task and stops cleanly with a handoff | Cap 0.15 USD, three tasks. The second has no estimate (`setEstimate(id, 0)`), so its allowance is the session's remaining budget (the executor caps every run at the session's remaining budget: with an estimate the task's share binds first, which is the phase 1 overspend gate); its specialist keeps calling `read_file` with 4,000-character replies until `SessionBudget.precheck` in `EnforcementHooks.beforeModelCall` refuses the next call. Assertions: run outcome `budget_exceeded`, the ledger's session total under the cap and above 80% of it, the refused call would have crossed it (last estimate plus the tokens it added: a proxy, because the loop keeps the hook's refusal only as the run outcome and the refused call's estimate is not persisted), the 80% warning run event, every `read_file` audited and allowed, `task.finished` and `session.ended` events, session `stopped` with `handoff.stop_reason`, the handoff message to Bob and the summary to J, the third task never started, the task `needs_human` with the claim released and `needs_human -> ready` allowed; then J sets it back to ready and a second session with more budget completes it (two coder runs on the task: `budget_exceeded`, `completed`) |
@@ -3582,6 +3598,12 @@ already in the project" would. Duplicates by meaning only stay a live-check step
 w8f-journey, 2026-12-01, W8e-left-42: the intake answers that with its nothing-new sentence, and
 scenario 10 asserts it on Bob's side, "Nothing new to plan: everything this brief asks for is
 already announced by ada's Forerunner.", where it caught the refusal before.)
+w8g-journey-tail (2026-12-01, W8f-left-40, -41): `planFor` also returns `held`, the plan's titles
+the block holds, and the reply's `plan.reason` quotes them (`reasonOf`): 'planned from the brief
+for Team site; planned what the block does not hold; left out "A", "B"' for a brief held in part
+(only the new part is planned), 'nothing new to plan for Team site: the block already holds "A",
+"B"' for one held whole, as `NOTHING_NEW_RULE` asks of the planner; the intake names only the
+holders of the quoted lines. Test: `testenv/test/bench-role-player.test.ts` "w8g-journey-tail".
 
 **w8f-journey (2026-12-01), the two-person journey presses what the person presses:** the
 person's presses in `scripts/bench/journeys/two-people.cjs` (New project, Work together, Add to
@@ -3595,7 +3617,13 @@ and one that waits on another, `pagesOf`/`pagesTasks` in testenv/src/bench/plans
 `working-now-comes-and-goes` (the stand-in GitHub's comment history), `bob-conflict-notice`,
 `bob-planner-leaves-paused` (W8e-left-42's nothing-new sentence on Bob's page) and
 `flag-reaches-ada`. `scripts/bench-scripts.test.ts` "w8f-journey, wave 8" fails the journey's
-source if a press goes back to a route.
+source if a press goes back to a route. w8g-journey-tail (2026-12-01, W8f-left-46): the Start
+dialog's Start (`confirmStart`) waits 30 s for its notice (started or queued) and otherwise
+throws with what the dialog said, so a Start the app refused stops the journey with that
+sentence (before, the wait's failure was swallowed and the press counted); "w8g-journey-tail,
+wave 8" in the same test file keeps it so. `bob-planner-leaves-paused` reads the sentence from
+the line's `intake-note` (the line has Close beside it, W8f-left-42) and fails when Bob's line
+names "your tasks", which hold none of it (W8f-left-41).
 
 **w8-status-read fix-up (2026-11-29), injection and the journey:** the injection suite's record
 channel gains four places: `status_comment`, `merged_pr` and `wip_commit` (another Forerunner's

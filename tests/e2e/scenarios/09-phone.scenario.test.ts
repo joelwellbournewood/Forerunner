@@ -94,7 +94,8 @@ describe("scenario 9: from the phone, by talking", () => {
       autonomy_level: 2,
       summary_cache: {},
       data_assets: [],
-      settings: { members: [w.alice.agent.id, w.bob.agent.id] },
+      // w8g-journey-tail (W8f-left-45, D9): the members as the app writes them, J's agent alone.
+      settings: { members: [w.alice.agent.id] },
       small_project_mode: false,
       active: true,
       author_human: w.j.id,

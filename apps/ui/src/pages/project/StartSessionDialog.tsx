@@ -214,7 +214,7 @@ function BlockerLines({ check, said = null }: { check: StartCheckView; said?: st
       // run: "B" waits on "A", which you paused.') gets only what to do here; before, its blocker
       // was said twice.
       node: said?.includes(`"${w.title}" waits on`) ? (
-        <>{stuckAdvice(w)}</>
+        stuckAdvice(w)
       ) : (
         <>
           "{w.title}" waits on {waitsOnText(w.waitsOn)}, so it cannot run. {stuckAdvice(w)}
@@ -261,7 +261,7 @@ function BlockerLines({ check, said = null }: { check: StartCheckView; said?: st
       key: `b-${firstLeft.taskId}`,
       testId: "start-session-over-budget",
       node: firstLeft.sentence ? (
-        <>{firstLeft.sentence}</>
+        firstLeft.sentence
       ) : (
         <>
           "{firstLeft.title}" (<AboutMoney value={firstLeft.estimate} />) may be left for next time:

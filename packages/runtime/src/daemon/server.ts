@@ -1407,10 +1407,20 @@ export function createDaemonApp(
       wait: s.wait,
       // w8f-journey (W8e-left-42): the sentence of `nothing_new`.
       note: s.note ?? null,
+      // w8g-journey-tail (W8f-left-42): the person closed that sentence.
+      closed: s.closed ?? false,
     }) satisfies IntakeStatusView;
   app.get("/projects/:id/intake", async (c) =>
     c.json(intakeStatusView(await rt.intake.status(c.req.param("id")))),
   );
+  // w8g-journey-tail (W8f-left-42): Close on the project page's "Nothing new to plan: ..." line,
+  // recorded so it stays closed on every tab and after a restart; the status as it stands now.
+  app.post("/projects/:id/intake/close", async (c) => {
+    const project = await rt.store.project.mustGet(c.req.param("id"));
+    const s = await rt.intake.closeNothingNew(project.id);
+    rt.events.emit("project", { id: project.id });
+    return c.json(intakeStatusView(s));
+  });
   // U-046: the project page's Retry after a failed intake. The draft runs in the background
   // as at creation; the answer is the status at once (`drafting`), which the page follows.
   app.post("/projects/:id/intake/retry", async (c) => {

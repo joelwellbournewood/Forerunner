@@ -125,7 +125,8 @@ describe("Cloudflare: the token reference and the API host come from shared proj
       },
     });
     const dns = cloudflareTools(deps).find((t) => t.name === "cloudflare_dns_upsert");
-    const result = await dns!.execute(
+    if (!dns) throw new Error("no cloudflare_dns_upsert tool");
+    const result = await dns.execute(
       { type: "A", name: "www.example.test", content: "192.0.2.1" },
       ctxFor(project.id),
     );

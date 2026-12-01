@@ -1,23 +1,34 @@
 /**
  * The scenario world: one reusable world for the nine release scenarios (spec, "Phase 8 — Full
  * integration and release 1.0"). Everything runs in-process on the fake provider with no network
- * beyond 127.0.0.1: two humans (J and M) with one principal agent each (Alice and Bob) on two
- * installs that share one state store, a sample project in the fake git host with a plan, the
- * real session runner, PR executor, critic loop and memory loop per install, a scheduler per
- * install, the fake mail server and a simulated clock. Nothing here loosens a limit: the hooks,
- * the budget, the claims, the verdict rules and the retry ladder are the production code paths.
+ * beyond 127.0.0.1: one person's store (J, the owner's D9 of 2026-11-09: every person runs their
+ * own Forerunner, and a store belongs to one person) with J's install (principal agent Alice) and,
+ * with `laptop`, J's second computer on the same store (its own install, J's principal agent
+ * Bob), a sample project in the fake git host with a plan, the real session runner, PR executor,
+ * critic loop and memory loop per install, a scheduler per install, the fake mail server and a
+ * simulated clock. Another person (M) exists only on GitHub (`world.other`), never in J's store.
+ * Nothing here loosens a limit: the hooks, the budget, the claims, the verdict rules and the
+ * retry ladder are the production code paths. w8g-journey-tail (W8f-left-45, 2026-12-01): before,
+ * the world put M and M's agent Bob on J's store and listed both agents in the project's
+ * `settings.members`, a two-person store the app never writes and D9 rules out; two people's
+ * Forerunners meet on GitHub in scenarios 4 and 10 (`composeTwo`, two homes).
  *
  * ## API
  *
  * `scenarioWorld(options)` builds the world; `world.close()` tears it down (temp root removed).
  *
  * People and installs
- * - `world.j`, `world.m`: the humans (`id`, `name`, `email`, `timezone`, `login`, `mailbox`).
- * - `world.alice`, `world.bob`: the installs (`Install`): the human, the principal agent, the
- *   critic agent, the install's own token issuer, kill switch, hooks, driver, critic loop,
- *   memory loop, PR executor, session runner and scheduler, its worktree root, its git host
- *   client (`github`) and the grant a session runs with.
- * - `world.installs`: both, in order; `world.installOf(agentId)` finds one.
+ * - `world.j`: the person (`id`, `name`, `email`, `timezone`, `login`, `mailbox`).
+ * - `world.other`: another person on GitHub only (`login`, `name`, `email`, and `github`, a
+ *   GitHub client with their own token): what they push or merge is GitHub's, never J's store's.
+ * - `world.alice`: J's install (`Install`): the human, the principal agent, the critic agent, the
+ *   install's own token issuer, kill switch, hooks, driver, critic loop, memory loop, PR
+ *   executor, session runner and scheduler, its worktree root, its git host client (`github`)
+ *   and the grant a session runs with.
+ * - `world.laptop` (option `laptop`): J's second computer on J's store (one person's own
+ *   devices, as the state service serves them), an install whose principal agent is J's Bob;
+ *   reading it without the option throws.
+ * - `world.installs`: the installs, in order; `world.installOf(agentId)` finds one.
  *
  * Project and plan
  * - `world.project`: `{ id, milestoneId, repo, fullName, cloneUrl }`; the repository exists in
@@ -180,6 +191,7 @@ export interface ScenarioWorldOptions {
   memory?: boolean;
   /** Start the local mail server with a mailbox per human and agent (default true). */
   mail?: boolean;
+  /** J (the person of the store) and M (the other person, on GitHub only; `agentName` unused). */
   humans?: { j?: Partial<ScenarioHumanInput>; m?: Partial<ScenarioHumanInput> };
   project?: ScenarioProjectInput;
   /** Session cap when a session is started without one (and no project setting applies). */
@@ -191,12 +203,12 @@ export interface ScenarioWorldOptions {
   /** Real-time bound on holds and event waits. */
   holdTimeoutMs?: number;
   /**
-   * w8f-journey (W8e-left-48, D9: each person runs their own Forerunner, so a store's project is
-   * worked on by one person's agents): the project's `settings.members` holds Alice (J's agent)
-   * only, never M's. Default false: the older scenarios keep their two-agent list until they are
-   * re-based (scenario 4 is on two homes, scenario 8 uses this).
+   * w8g-journey-tail (W8f-left-45): J's second computer on J's store (`world.laptop`), with its own
+   * install and J's principal agent of this name (default "Bob"). Default: J's install only. (It
+   * replaces w8f-journey's `onePerson`: the project's `settings.members` is always what the app
+   * writes when J's install creates it, Alice alone.)
    */
-  onePerson?: boolean;
+  laptop?: boolean | { agentName?: string };
 }
 
 export interface ScenarioHuman {
@@ -206,6 +218,14 @@ export interface ScenarioHuman {
   timezone: string;
   login: string;
   mailbox: Mailbox | null;
+}
+
+/** Another person on GitHub (W8f-left-45): their account and a client with their own token. */
+export interface ScenarioGitHubPerson {
+  login: string;
+  name: string;
+  email: string;
+  github: GitHubHost;
 }
 
 export interface ScenarioTaskInput {
@@ -327,9 +347,11 @@ export interface ScenarioWorld {
   /** Mailboxes by address local part: the humans' and the agents' (lower case). */
   mailboxes: Map<string, Mailbox>;
   j: ScenarioHuman;
-  m: ScenarioHuman;
+  /** The other person, on GitHub only (never a row of J's store). */
+  other: ScenarioGitHubPerson;
   alice: Install;
-  bob: Install;
+  /** J's second computer (option `laptop`); reading it without the option throws. */
+  laptop: Install;
   installs: Install[];
   project: ScenarioProject;
   root: string;
@@ -546,7 +568,8 @@ export async function scenarioWorld(opts: ScenarioWorldOptions = {}): Promise<Sc
   const providers = new ProviderRegistry().register(gated);
   const ports = statePorts(store, { chfPerUsd: () => 0.8 });
 
-  // People: two humans, one principal agent each, one critic agent per install (spec H.1).
+  // People (W8f-left-45, D9): J's store holds J alone, with one principal agent per install of
+  // J's and one critic agent per install (spec H.1); M is another person on GitHub only.
   const jInput = withDefaults(opts.humans?.j, {
     name: "J",
     email: "j@example.test",
@@ -561,6 +584,8 @@ export async function scenarioWorld(opts: ScenarioWorldOptions = {}): Promise<Sc
     agentName: "Bob",
     login: "m",
   });
+  const laptopAgentName =
+    (typeof opts.laptop === "object" ? opts.laptop.agentName : undefined) ?? "Bob";
   const insertHuman = async (h: ScenarioHumanInput) =>
     (
       await store.human.insert({
@@ -574,9 +599,8 @@ export async function scenarioWorld(opts: ScenarioWorldOptions = {}): Promise<Sc
       })
     ).id;
   const jId = await insertHuman(jInput);
-  const mId = await insertHuman(mInput);
 
-  // Mail: one local domain, a mailbox per human and per agent.
+  // Mail: one local domain, a mailbox per person (M's is outside J's store) and per agent.
   const domain = jInput.email.split("@")[1] ?? "example.test";
   let mail: LocalMailServer | null = null;
   const mailboxes = new Map<string, Mailbox>();
@@ -591,7 +615,7 @@ export async function scenarioWorld(opts: ScenarioWorldOptions = {}): Promise<Sc
       jInput.email.split("@")[0] ?? "j",
       mInput.email.split("@")[0] ?? "m",
       jInput.agentName.toLowerCase(),
-      mInput.agentName.toLowerCase(),
+      laptopAgentName.toLowerCase(),
     ]) {
       mailboxes.set(local, mail.createMailbox(`${local}@${domain}`, password));
     }
@@ -601,20 +625,26 @@ export async function scenarioWorld(opts: ScenarioWorldOptions = {}): Promise<Sc
     ...jInput,
     mailbox: mailboxes.get(jInput.email.split("@")[0] ?? "") ?? null,
   };
-  const m: ScenarioHuman = {
-    id: mId,
-    ...mInput,
-    mailbox: mailboxes.get(mInput.email.split("@")[0] ?? "") ?? null,
-  };
 
-  // The git host: both humans are users, the project's org has both as members, one classic
-  // token per human (the value stays in memory; the install sends it as a header).
+  // The git host: both people are users, the project's org has both as members, one classic
+  // token per person (the value stays in memory; the install sends it as a header). M's token
+  // is only `world.other.github`'s: M's own Forerunner is not in this world.
   const gitHost = await FakeGitHost.start({ rootDir: join(root, "githost"), clock });
   gitHost.createUser({ login: j.login, name: j.name, email: j.email });
-  gitHost.createUser({ login: m.login, name: m.name, email: m.email });
+  gitHost.createUser({ login: mInput.login, name: mInput.name, email: mInput.email });
+  const other: ScenarioGitHubPerson = {
+    login: mInput.login,
+    name: mInput.name,
+    email: mInput.email,
+    github: new GitHubHost({
+      token: gitHost.createToken({ owner: mInput.login, kind: "classic", scopes: ["repo"] }).token,
+      baseUrl: gitHost.baseUrl,
+      clock,
+    }),
+  };
   const owner = opts.project?.owner ?? "sample";
   const repoName = opts.project?.repo ?? "service";
-  gitHost.createOrg({ login: owner, members: [j.login, m.login] });
+  gitHost.createOrg({ login: owner, members: [j.login, mInput.login] });
   const repoSummary = await gitHost.createRepo({
     owner,
     name: repoName,
@@ -637,7 +667,7 @@ export async function scenarioWorld(opts: ScenarioWorldOptions = {}): Promise<Sc
   const projectId = (
     await store.project.insert({
       name: opts.project?.name ?? "Sample service",
-      goal: opts.project?.goal ?? "A small service the two agents build together",
+      goal: opts.project?.goal ?? "A small sample service",
       repos: [fullName],
       stage: "build",
       status: "active",
@@ -929,14 +959,18 @@ export async function scenarioWorld(opts: ScenarioWorldOptions = {}): Promise<Sc
   };
 
   const alice = await makeInstall(j, jInput.agentName);
-  const bob = await makeInstall(m, mInput.agentName);
+  // W8f-left-45: J's second computer, J's own (one person's devices on one store, D9).
+  const laptop = opts.laptop ? await makeInstall(j, laptopAgentName) : null;
+  // The members as the app writes them when J's install creates the project
+  // (`create-project.ts`: the creating agent alone). Before (W8f-left-45), Alice and M's Bob:
+  // a two-person list on one store that the app never writes.
   await store.project.patch(projectId, {
     settings: {
-      members: opts.onePerson ? [alice.agent.id] : [alice.agent.id, bob.agent.id],
+      members: [alice.agent.id],
       ...(opts.project?.settings ?? {}),
     },
   });
-  const installs = [alice, bob];
+  const installs = laptop ? [alice, laptop] : [alice];
   const project: ScenarioProject = { id: projectId, milestoneId, repo, fullName, cloneUrl };
 
   const installOf = (agentId: string): Install => {
@@ -956,9 +990,12 @@ export async function scenarioWorld(opts: ScenarioWorldOptions = {}): Promise<Sc
     mail,
     mailboxes,
     j,
-    m,
+    other,
     alice,
-    bob,
+    get laptop(): Install {
+      if (!laptop) throw new Error("the world has no second computer: pass `laptop: true`");
+      return laptop;
+    },
     installs,
     project,
     root,

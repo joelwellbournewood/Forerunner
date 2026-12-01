@@ -473,11 +473,26 @@ export function SettingChangeDialog({
     );
   };
 
+  // w8g-journey-tail (W8f-left-43's sibling): the change whose answer (Yes or No) is on its way;
+  // closing the dialog then sends nothing more for it (before, a second "no" went out for the
+  // same change, and either could reach the daemon first). Cleared when the answer failed.
+  const answering = useRef<string | null>(null);
+  const answerOnce = (pendingId: string, body: Parameters<typeof client.confirmCommand>[1]) => {
+    if (busy) return;
+    answering.current = pendingId;
+    void run(() =>
+      client.confirmCommand(pendingId, body).catch((e: unknown) => {
+        if (answering.current === pendingId) answering.current = null;
+        throw e;
+      }),
+    );
+  };
+
   const confirm = (answer: "yes" | "no") => {
     if (result?.status !== "pending" || !result.pendingId) return;
     const pendingId = result.pendingId;
     if (answer === "no") {
-      void run(() => client.confirmCommand(pendingId, { answer: "no" }));
+      answerOnce(pendingId, { answer: "no" });
       return;
     }
     // A tap in the app answers a medium-risk card; a high-risk card needs this paired device
@@ -485,21 +500,19 @@ export function SettingChangeDialog({
     // Without an id (`/me` not loaded yet, or it failed) the device answer goes without one
     // and the daemon-token route answers with its own desktop row; a daemon that has no row
     // (its `/me` names none) refuses that, and the dialog shows the refusal.
-    void run(() =>
+    answerOnce(
+      pendingId,
       result.decision === "needs_device"
-        ? client.confirmCommand(pendingId, {
-            answer: "device",
-            ...(desktopDeviceId ? { deviceId: desktopDeviceId } : {}),
-          })
-        : client.confirmCommand(pendingId, { answer: "tap" }),
+        ? { answer: "device", ...(desktopDeviceId ? { deviceId: desktopDeviceId } : {}) }
+        : { answer: "tap" },
     );
   };
 
   // Closing the dialog (x, Escape, Cancel) while a change waits for a Yes answers it "no", so
   // no confirmation card is left waiting in the Inbox (walk lifecycle: an "approval needed"
-  // card stayed after the preview was closed).
+  // card stayed after the preview was closed); one already answered is left to that answer.
   const finish = () => {
-    if (result?.status === "pending" && result.pendingId)
+    if (result?.status === "pending" && result.pendingId && result.pendingId !== answering.current)
       void client.confirmCommand(result.pendingId, { answer: "no" }).catch(() => {});
     onChanged();
     onClose();

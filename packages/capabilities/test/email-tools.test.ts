@@ -19,6 +19,12 @@ import {
 
 let world: World | undefined;
 
+/** The world of the running case; reading it outside one fails here (no non-null assertion). */
+function worldNow(): World {
+  if (!world) throw new Error("no world: the case did not set one up");
+  return world;
+}
+
 afterEach(async () => {
   await world?.stop();
   world = undefined;
@@ -84,7 +90,7 @@ describe("email ToolSpecs: shape", () => {
       settings: world.settings,
       identity: world.identity,
       sentLog: world.sentLog,
-      mailboxFor: async () => world!.mailbox,
+      mailboxFor: async () => worldNow().mailbox,
       clock: world.clock,
     });
     expect(registry.names()).toEqual(["email_draft", "email_list", "email_read", "email_send"]);
@@ -193,7 +199,8 @@ describe("email_read and email_list return untrusted references", () => {
     const stored = await strangerInjects(world);
     const message = await world.mailbox.fetch(stored.id);
     expect(message?.attachments[0]?.content?.toString("utf8")).toContain("secret spreadsheet");
-    expect(describeInbound(message!)).not.toContain("secret spreadsheet");
+    if (!message) throw new Error("the stored message was not found");
+    expect(describeInbound(message)).not.toContain("secret spreadsheet");
   });
 });
 

@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { appDirs, join, SimulatedClock } from "@forerunner/platform";
 import { MemoryVault } from "@forerunner/vault";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { ModelCallLog } from "../../../testenv/src/bench/call-log.ts";
+import { benchOptionsFromEnv, createRolePlayer } from "../../../testenv/src/bench/role-player.ts";
 import { planBlock } from "../src/conversation/project-facts.ts";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { planningGist } from "../src/daemon/session-list.ts";
@@ -180,3 +182,164 @@ describe("w8f-journey, wave 8: nothing new to plan (W8e-left-42)", () => {
     });
   });
 });
+
+/**
+ * w8g-journey-tail, wave 8 (W8f-left-40, never cut; the session lead's decision (e) of
+ * 2026-12-01: NOTHING_NEW_RULE is "Kept for solo projects too, on condition that a partly new
+ * brief still plans its new part"): a brief the block holds only in part plans the part it does
+ * not hold, on a solo project's own tasks (here) and on a together project's announced work
+ * (apps/ui/test/two-installs.test.ts, the same key); the rule's text exact. W8f-left-41: the
+ * nothing-new sentence names only whose work holds the brief, read from the block's lines the
+ * planner's reason quotes (before: every holder the block quoted, "already in your tasks,
+ * announced by ada's Forerunner or merged on GitHub." on Bob's page when only Ada's line held it).
+ */
+describe("w8g-journey-tail, wave 8: a partly held brief plans its new part; nothing new names only whose work holds it (W8f-left-40, W8f-left-41)", () => {
+  /** The stand-in's site of three pages (testenv/src/bench/plans.ts `pagesTasks`). */
+  const BRIEF =
+    "A small static site for the team: a home page, an about page and a contact page; plain HTML and CSS; no build step";
+  const SITE = [
+    "Create the home page in index.html",
+    "Style the site in styles.css",
+    "Write the about page in about.html",
+    "Write the contact page in contact.html",
+    "List the pages in sitemap.xml",
+    "Write the README: what the site holds and how to open it",
+  ];
+
+  it("NOTHING_NEW_RULE is the model-facing text, exact: an empty plan quotes what holds the brief, and a brief held in part plans the rest", () => {
+    expect(NOTHING_NEW_RULE).toBe(
+      'If the block already holds everything the brief asks for, reply with a plan with no task ("milestones": [], "tasks": []) and quote in plan.reason the titles from the block that hold it: the person is then told there is nothing new to plan. If the block holds only part of the brief, plan the part it does not hold.',
+    );
+  });
+
+  it("the sentence names only the holders whose lines the planner's reason quotes; with none quoted, every holder the block named", () => {
+    const block = {
+      tasks: [{ title: "Write the home page", status: "done" }],
+      announced: [
+        announced("ada", "Menu"),
+        announced("carol", "About page"),
+        { ...announced("bob", "News page"), yours: true },
+      ],
+      merged: [merged("Contact page")],
+    };
+    const lead = "Nothing new to plan: everything this brief asks for is already";
+    // Only Ada's line holds it: Bob's page names Ada, not his own tasks or GitHub.
+    expect(nothingNewSentence(block, 'Everything is in the block: "Menu" (announced).')).toBe(
+      `${lead} announced by ada's Forerunner.`,
+    );
+    expect(
+      nothingNewSentence(block, "The block holds “write the home page” and “Contact page”."),
+    ).toBe(`${lead} in your tasks or merged on GitHub.`);
+    expect(nothingNewSentence(block, "'About page' covers it.")).toBe(
+      `${lead} announced by carol's Forerunner.`,
+    );
+    // A line of the person's own login is their other computer, never "bob's Forerunner".
+    expect(nothingNewSentence(block, 'Held by "News page".')).toBe(
+      `${lead} announced by your other computer.`,
+    );
+    expect(nothingNewSentence(block, '"Menu", "About page" and "News page" hold it.')).toBe(
+      `${lead} announced by ada's Forerunner, carol's Forerunner and your other computer.`,
+    );
+    // A title only inside a longer quote, or no quote at all, names no line: every holder.
+    const all = `${lead} in your tasks, announced by ada's Forerunner, carol's Forerunner and your other computer or merged on GitHub.`;
+    expect(nothingNewSentence(block, 'The "Menu page" is held.')).toBe(all);
+    expect(nothingNewSentence(block, "everything is already there")).toBe(all);
+    expect(nothingNewSentence(block)).toBe(all);
+    expect(nothingNewSentence({ tasks: [], announced: [], merged: [] }, '"Menu"')).toBeNull();
+  });
+
+  describe("composed with the stand-in model (testenv/src/bench), on one home", () => {
+    let rt: RuntimeApp;
+    let home = "";
+    const clock = new SimulatedClock("2026-03-05T08:00:00Z");
+    const compose = async () => {
+      const log = new ModelCallLog({ file: join(home, "model-calls.jsonl") });
+      return composeRuntime({
+        env: { FORERUNNER_HOME: home },
+        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+        config: null,
+        clock,
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+        vault: new MemoryVault(),
+        provider: createRolePlayer(benchOptionsFromEnv({ FORERUNNER_BENCH_DELAY_MS: "0" }, log)),
+        registryDir: REGISTRY,
+        identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+        appVersion: "0.1.0-test",
+        startServices: false,
+      });
+    };
+    beforeAll(async () => {
+      home = mkdtempSync(join(tmpdir(), "fr-intake-partly-new-"));
+      rt = await compose();
+    }, 120_000);
+    afterAll(async () => {
+      await settleSessions(rt).catch(() => undefined);
+      await rt?.close();
+      removeHomes([home]);
+    });
+    const siteWithTasks = async (name: string) => {
+      const project = await rt.store.project.insert({
+        name,
+        goal: "A small site for the team",
+        stage: "build",
+        repos: [],
+        settings: {},
+        summary_cache: {},
+        author_human: rt.human.id,
+      } as never);
+      for (const title of SITE)
+        await rt.store.task.insert({
+          project_id: project.id,
+          title,
+          outcome: `${title} is done`,
+          status: "done",
+          author_human: rt.human.id,
+        } as never);
+      return project;
+    };
+
+    it("a solo project whose own tasks hold part of the brief: the plan holds only the new part's task, its card is filed, the status waits for the answer, and no 'Nothing new to plan'", async () => {
+      const project = await siteWithTasks("Team site");
+      const out = await rt.intake.propose(project.id, { brief: `${BRIEF}; a guide for members` });
+      if (!out.pending) throw new Error(`nothing new: ${out.nothingNew}`);
+      expect(out.summary.tasks).toBe(1);
+      const card = await rt.store.humanRequest.mustGet(out.requestId);
+      const proposal = (card.change_card as unknown as { proposal: { plan: PlanJson } }).proposal;
+      expect(planTitles(proposal.plan)).toEqual(["Write the guide for members"]);
+      const status = await rt.intake.status(project.id);
+      expect(status.state).toBe("pending");
+      expect(status.note ?? null).toBeNull();
+      expect(JSON.stringify(status)).not.toContain("Nothing new to plan");
+    });
+
+    it("a solo project whose own tasks hold all of the brief: nothing new to plan, naming its tasks only, and the same after a restart", async () => {
+      const project = await siteWithTasks("Club site");
+      const out = await rt.intake.propose(project.id, { brief: BRIEF });
+      const sentence =
+        "Nothing new to plan: everything this brief asks for is already in your tasks.";
+      expect(out).toEqual({
+        pending: false,
+        projectId: project.id,
+        nothingNew: sentence,
+        costUsdMicro: expect.any(Number),
+      });
+      await settleSessions(rt);
+      await rt.close();
+      rt = await compose();
+      expect(await rt.intake.status(project.id)).toMatchObject({
+        state: "nothing_new",
+        note: sentence,
+      });
+    });
+  });
+});
+
+interface PlanJson {
+  milestones: { tasks: { title: string }[] }[];
+  tasks: { title: string }[];
+}
+
+/** Every task title of a plan as the card stores it, in order. */
+function planTitles(plan: PlanJson): string[] {
+  return [...plan.milestones.flatMap((m) => m.tasks), ...plan.tasks].map((t) => t.title);
+}

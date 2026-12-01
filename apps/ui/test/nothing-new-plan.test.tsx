@@ -38,7 +38,14 @@ describe("w8f-journey, wave 8: Add to it with nothing new to plan (W8e-left-42)"
     const banner = await screen.findByTestId("intake-banner");
     await waitFor(() => expect(banner).toHaveAttribute("data-state", "nothing_new"));
     expect(banner).toHaveTextContent(SENTENCE);
-    expect(banner.textContent).toBe(SENTENCE);
+    // w8g-journey-tail (W8f-left-42): the sentence, and Close as its only button (before: the
+    // sentence alone, which could not be put away).
+    expect(within(banner).getByTestId("intake-note").textContent).toBe(SENTENCE);
+    expect(
+      within(banner)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Close"]);
     expect(screen.queryByText(/Planning failed/)).toBeNull();
     expect(screen.queryByTestId("intake-retry")).toBeNull();
     expect(harness.daemon.state.requests.length).toBe(cardsBefore);
@@ -59,5 +66,98 @@ describe("w8f-journey, wave 8: Add to it with nothing new to plan (W8e-left-42)"
       note: SENTENCE,
       error: null,
     });
+  });
+});
+
+/**
+ * w8g-journey-tail, wave 8 (W8f-left-41): the banner names only whose work holds the brief, in
+ * the daemon's words (`nothingNewWords`, which the fake daemon says too): before, every holder
+ * the planner's block quoted ("already in your tasks, announced by ada's Forerunner or merged on
+ * GitHub." on Bob's page when only Ada's line held it), and a line of the person's own login
+ * read "bob's Forerunner" on Bob's own screen.
+ */
+describe("w8g-journey-tail, wave 8: nothing new names only whose work holds the brief (W8f-left-41)", () => {
+  it("the person's other computer holds it: the banner says so, exact, and nothing else", async () => {
+    const harness = createHarness();
+    harness.daemon.state.intakeNothingNew.proj_atlas = {
+      tasks: false,
+      announced: [{ login: "bob", yours: true }],
+      merged: false,
+    };
+    const view = await harness.client.proposeIntake("proj_atlas", { brief: "Add a shop page." });
+    const sentence =
+      "Nothing new to plan: everything this brief asks for is already announced by your other computer.";
+    expect(view).toEqual({
+      pending: false,
+      projectId: "proj_atlas",
+      nothingNew: sentence,
+      costUsdMicro: 0,
+    });
+    renderApp("/projects/proj_atlas", harness);
+    const banner = await screen.findByTestId("intake-banner");
+    expect(within(banner).getByTestId("intake-note").textContent).toBe(sentence);
+  });
+
+  it("your tasks and ada's Forerunner hold it, GitHub's merged work does not: both, and only both", async () => {
+    const harness = createHarness();
+    harness.daemon.state.intakeNothingNew.proj_atlas = {
+      tasks: true,
+      announced: [{ login: "ada" }],
+      merged: false,
+    };
+    await harness.client.proposeIntake("proj_atlas", { brief: "Add a shop page." });
+    renderApp("/projects/proj_atlas", harness);
+    const banner = await screen.findByTestId("intake-banner");
+    expect(within(banner).getByTestId("intake-note").textContent).toBe(
+      "Nothing new to plan: everything this brief asks for is already in your tasks or announced by ada's Forerunner.",
+    );
+  });
+});
+
+/**
+ * w8g-journey-tail, wave 8 (W8f-left-42): the nothing-new line sat above the tabs on every tab
+ * (Overview, Docs, ...) until the next brief, with no way to put it away (seen on the Docs tab in
+ * the w8f-journey review's step 13). Now it has Close, which the daemon records (`POST
+ * /projects/:id/intake/close`), so it stays closed on every tab and after the app starts again;
+ * a later brief's own line shows again.
+ */
+describe("w8g-journey-tail, wave 8: the nothing-new line can be closed (W8f-left-42)", () => {
+  const SENTENCE = "Nothing new to plan: everything this brief asks for is already in your tasks.";
+
+  it("Close sends the close and the line is gone, on the Docs tab and after the page is opened again; a later brief's line shows again", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    harness.daemon.state.intakeNothingNew.proj_atlas = SENTENCE;
+    await harness.client.proposeIntake("proj_atlas", { brief: "Add a shop page." });
+    const first = renderApp("/projects/proj_atlas/docs", harness);
+    const banner = await screen.findByTestId("intake-banner");
+    expect(banner).toHaveAttribute("data-state", "nothing_new");
+    expect(within(banner).getByTestId("intake-note").textContent).toBe(SENTENCE);
+    await user.click(within(banner).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByTestId("intake-banner")).toBeNull());
+    expect(postedCalls(harness, "/projects/proj_atlas/intake/close")).toEqual([
+      expect.objectContaining({ method: "POST" }),
+    ]);
+    // The daemon keeps it: the project page opened again (the Overview) shows no line.
+    first.unmount();
+    const getsBefore = harness.daemon.state.gets.length;
+    const again = renderApp("/projects/proj_atlas", harness);
+    await screen.findByTestId("project-header");
+    // The page read the plan's status again before the line is looked for.
+    await waitFor(() =>
+      expect(harness.daemon.state.gets.slice(getsBefore)).toContain("/projects/proj_atlas/intake"),
+    );
+    await new Promise((r) => setTimeout(r, 50));
+    expect(await harness.client.intakeStatus("proj_atlas")).toMatchObject({
+      state: "nothing_new",
+      closed: true,
+    });
+    expect(screen.queryByTestId("intake-banner")).toBeNull();
+    // A later brief that adds nothing new says so again.
+    again.unmount();
+    await harness.client.proposeIntake("proj_atlas", { brief: "Add a shop page, again." });
+    renderApp("/projects/proj_atlas", harness);
+    const later = await screen.findByTestId("intake-banner");
+    expect(within(later).getByTestId("intake-note").textContent).toBe(SENTENCE);
   });
 });

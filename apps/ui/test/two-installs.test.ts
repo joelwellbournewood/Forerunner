@@ -3006,3 +3006,184 @@ describe("w8-shared-repo, wave 8: repository access, the invitation (W8-repo-4)"
     }
   }, 240_000);
 });
+
+/**
+ * w8g-journey-tail, wave 8 (W8f-left-40, never cut; decision (e) of 2026-12-01: NOTHING_NEW_RULE
+ * is "Kept for solo projects too, on condition that a partly new brief still plans its new part";
+ * W8f-left-41): Bob's plan in a project worked on together, through his UI's client. A brief Ada's
+ * announced work holds in part plans the rest, and its card shows those tasks; a brief her work
+ * holds whole says there is nothing new to plan naming her Forerunner only, though Bob has tasks
+ * of his own and GitHub has merged work (before: "already in your tasks, announced by ada's
+ * Forerunner or merged on GitHub.", every holder the block quoted).
+ */
+describe("w8g-journey-tail, wave 8: a partly held brief plans its new part, and nothing new names only whose work holds it (W8f-left-40, W8f-left-41)", () => {
+  const BRIEF =
+    "A small static site for the team: a home page, an about page and a contact page; plain HTML and CSS; no build step";
+  const memoryOf = (two: TwoHomes) => two.memory as MemoryGitHost;
+  async function teamSite(two: TwoHomes) {
+    const made = await two.ada.client.createProject({
+      name: "Team site",
+      goal: "A small site for the team",
+      repos: ["team/shared"],
+    });
+    const together = await two.bob.client.createProject({
+      name: "Bob's site",
+      goal: "The team's site",
+      repos: ["team/shared"],
+      switch: true,
+      together: { project: made.id },
+    });
+    expect(together.id).toBe(made.id);
+    return made;
+  }
+  const adaComment = async (two: TwoHomes) => {
+    const issue = (await memoryOf(two).listIssues(two.repo, { state: "open" })).find(
+      (i) => readStatusIssueKey(i.body) !== null,
+    );
+    if (!issue) return "";
+    const read = await memoryOf(two).listIssueComments(two.repo, issue.number);
+    return read.comments.find((c) => c.author === "ada")?.body ?? "";
+  };
+  /** Ada's task runs (its specialist call held) until her comment says she works on it. */
+  async function adaWorksOn(two: TwoHomes, projectId: string, title: string) {
+    const { ada } = two;
+    const held = ada.holdModelCalls((req) => detectRole(req).role === "specialist");
+    await ada.client.createTask(projectId, {
+      title,
+      outcome: `${title} is done`,
+      riskTier: 1,
+      specialist: "coder",
+    });
+    const agent = await principalOf(ada.client);
+    await ada.client.startSession({ agentId: agent.id, projectId });
+    await held.waiting;
+    await until(
+      "Ada's Working on now line on GitHub",
+      async () => {
+        await ada.rt.statusBoard.settled();
+        return (await adaComment(two)).includes(`Working on now\n- "${title}"`);
+      },
+      () => adaComment(two),
+    );
+    return held;
+  }
+  /** Bob's planning call's block, as the stand-in model was given it. */
+  const blockOf = (two: TwoHomes, from: number) => {
+    const intake = two.bob.modelCalls.slice(from).find((r) => detectRole(r).role === "intake");
+    const text = (intake?.messages ?? []).map((m) => String(m.content)).join("\n");
+    return /<<<TASKS\n([\s\S]*?)\nTASKS>>>/.exec(text)?.[1]?.split("\n") ?? [];
+  };
+
+  it("memory: Ada works on the home page; Bob's brief of the three-page site plans the other five tasks, his plan card shows them, and nothing says 'Nothing new to plan'", async () => {
+    const two = await composeTwo({ host: "memory" });
+    try {
+      const { ada, bob } = two;
+      const made = await teamSite(two);
+      const held = await adaWorksOn(two, made.id, "Create the home page in index.html");
+      const callsAt = bob.modelCalls.length;
+      const proposal = await bob.client.proposeIntake(made.id, { brief: BRIEF });
+      if (!proposal.pending) throw new Error(`nothing new: ${proposal.nothingNew}`);
+      expect(blockOf(two, callsAt)).toContain(
+        '- Announced on GitHub by ada\'s Forerunner: "Create the home page in index.html" (files index.html)',
+      );
+      const me = await bob.client.me();
+      const card = (await bob.client.inbox(me.id)).requests.find(
+        (r) => r.id === proposal.requestId,
+      );
+      expect(card?.planTasks?.map((t) => t.title)).toEqual([
+        "Style the site in styles.css",
+        "Write the about page in about.html",
+        "Write the contact page in contact.html",
+        "List the pages in sitemap.xml",
+        "Write the README: what the site holds and how to open it",
+      ]);
+      expect(proposal.summary.tasks).toBe(5);
+      const status = await bob.client.intakeStatus(made.id);
+      expect(status.state).toBe("pending");
+      expect(status.note ?? null).toBeNull();
+      expect(JSON.stringify(card)).not.toContain("Nothing new to plan");
+      held.release();
+      await settleSessions(ada.rt);
+    } finally {
+      await two.close();
+    }
+  }, 300_000);
+
+  it("memory: Ada works on one of the brief's two tasks and the other waits for her Merge; Bob, with a task of his own and Ada's other work merged, reads that everything is already announced by ada's Forerunner, before and after his daemon starts again", async () => {
+    const two = await composeTwo({ host: "memory" });
+    try {
+      const { ada, bob } = two;
+      const made = await teamSite(two);
+      // Bob's project plans small (one milestone, one to three tasks): the brief is two tasks.
+      const small = await bob.client.executeCommands({
+        commands: [
+          {
+            name: "settings.set",
+            params: { key: "small_project_mode", value: true, project: made.id },
+          },
+        ],
+        source: "ui",
+        projectId: made.id,
+        confirm: "tap",
+      });
+      expect(small.status).toBe("done");
+      const waits = await runOneTask(
+        ada,
+        two,
+        made.id,
+        "Build the page in index.html, styles.css and script.js",
+      );
+      expect(waits.pr?.merged ?? false, await waits.statuses()).toBe(false);
+      const notes = await runOneTask(ada, two, made.id, "Write the notes page in notes.md");
+      await memoryOf(two)
+        .asLogin("ada")
+        .mergePullRequest(two.repo, notes.pr?.number ?? 0);
+      const held = await adaWorksOn(
+        two,
+        made.id,
+        "Check that index.html, styles.css and script.js work together",
+      );
+      await bob.client.createTask(made.id, {
+        title: "Write the news page in news.md",
+        outcome: "news.md lists the team's news",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const callsAt = bob.modelCalls.length;
+      const view = await bob.client.proposeIntake(made.id, {
+        brief: "A one-page site for the team.",
+      });
+      // The block quoted Bob's own task, Ada's merged work and her two announced lines.
+      const block = blockOf(two, callsAt);
+      expect(block).toContain('- "Write the news page in news.md" (to do)');
+      expect(block.filter((l) => l.startsWith("- Merged on GitHub: "))).toEqual([
+        '- Merged on GitHub: "Write the notes page in notes.md" (files notes.md)',
+      ]);
+      expect(
+        block.filter((l) => l.startsWith("- Announced on GitHub by ada's Forerunner: ")),
+      ).toHaveLength(2);
+      const SENTENCE =
+        "Nothing new to plan: everything this brief asks for is already announced by ada's Forerunner.";
+      expect(view).toEqual({
+        pending: false,
+        projectId: made.id,
+        nothingNew: SENTENCE,
+        costUsdMicro: expect.any(Number),
+      });
+      expect(await bob.client.intakeStatus(made.id)).toMatchObject({
+        state: "nothing_new",
+        note: SENTENCE,
+      });
+      held.release();
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      await bob.restart();
+      expect(await bob.client.intakeStatus(made.id)).toMatchObject({
+        state: "nothing_new",
+        note: SENTENCE,
+      });
+    } finally {
+      await two.close();
+    }
+  }, 300_000);
+});

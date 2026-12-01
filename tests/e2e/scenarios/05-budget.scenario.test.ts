@@ -161,14 +161,15 @@ describe("scenario 5: budget", () => {
       next: [t3.id],
       spent_usd_micro: ledger,
     });
-    const handoff = (await w.inbox(w.bob)).find((m) => m.type === "handoff");
-    expect(handoff).toMatchObject({
-      from_agent_id: w.alice.agent.id,
-      to_agent_id: w.bob.agent.id,
-      project_id: w.project.id,
-      requires_ack: true,
-    });
-    expect(handoff?.body).toBe(session.summary);
+    // w8g-journey-tail (W8f-left-45, D9): J's store holds J's agent alone, so the handoff is the
+    // session's own record above (what the next session reads), and no handoff message goes to
+    // another agent. Before, the world put M's agent Bob in J's project and Alice's handoff
+    // message went to him: two people on one store, which D9 rules out.
+    expect(
+      (await w.store.message.list()).filter(
+        (m) => m.type === "handoff" && m.from_agent_id === w.alice.agent.id,
+      ),
+    ).toEqual([]);
     // The result (design §5): the pause first, by the limit its card names, then what was done,
     // how it ended and what is left.
     expect(session.summary.split("\n")).toEqual([

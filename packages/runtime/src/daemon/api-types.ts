@@ -2033,6 +2033,12 @@ export const IntakeStatusView = z.object({
    */
   note: z.string().nullable().optional(),
   /**
+   * w8g-journey-tail (W8f-left-42): the person closed the `nothing_new` sentence (`POST
+   * /projects/:id/intake/close`), so the project page does not show it; a later brief's own
+   * sentence is not closed. False otherwise; an older daemon leaves it out.
+   */
+  closed: z.boolean().optional(),
+  /**
    * What planning waits for (`state: "waiting"`, U-078): a refusal (until a new key or sign-in
    * is saved, `save` links to the setup assistant) or a limit (`until`, its reset). `text` is
    * the project page's sentence, `short` the status sentence's. Null otherwise; an older daemon
@@ -4059,6 +4065,8 @@ export const DAEMON_ROUTES = {
     "GET /projects/:id/intake (IntakeStatusView: the latest intake request and its outcome, where the docs went, or why the last automatic intake failed or an approved proposal could not be written: state failed, outcome apply_failed, the error; state drafting while the background draft runs; state waiting with wait when the planning call met a refused or resting Claude credential, U-078: drafted by itself once it serves)",
   intakeRetry:
     "POST /projects/:id/intake/retry (-> 202 IntakeStatusView: U-046, the project page's Retry after a failed intake; drafts the proposal again in the background and answers drafting at once, also for a plan that waits for a Claude credential (U-078); a plan waiting in the Inbox, a running draft or an answered intake is answered as it stands with no model call; 503 without a model provider, 404 for an unknown project)",
+  intakeClose:
+    "POST /projects/:id/intake/close (-> 200 IntakeStatusView: w8g-journey-tail W8f-left-42, Close on the project page's nothing-new line; recorded on the project's intake record, so the status keeps state nothing_new and its note with closed true, also after a restart; a later nothing-new brief's line is not closed; any other status is answered as it stands, nothing written; 404 for an unknown project)",
   extensions: "GET /extensions?kind=",
   extensionCatalog: "GET /extensions/catalog",
   extension: "GET /extensions/:id",

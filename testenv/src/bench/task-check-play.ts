@@ -14,7 +14,9 @@ import { firstUserText } from "./roles.ts";
  * - a line `nothing checks <what>` adds the step "Check <what>" after the reporting task, before
  *   the changeable tasks that wait for it; `nothing checks <what>, for the <specialist>` gives
  *   the step to that specialist (l4-selftasks-111);
- * - `"<a>" is the same as "<b>"` drops a; `"<a>" must wait for "<b>"` orders a after b;
+ * - `"<a>" is the same as "<b>"` drops a; `"<a>" must wait for "<b>"` orders a after b, also
+ *   when a is the step "Check <what>" an earlier line of the same reply adds (the runtime folds
+ *   that order into the add and checks its wait, w8g-journey-tail W8f-left-48);
  * - `"<a>" is urgent` raises a's priority to high (an edit with no new title);
  * - `"<a>" is done when <what>` sets what done looks like for a to <what> and adds it to its
  *   criteria (an edit of outcome and criteria, l4-selftasks-112 (d));
@@ -283,6 +285,20 @@ export function taskCheckReply(req: ModelRequest): string {
           kind: "order",
           task: waiting.title,
           waitsFor: [...new Set([...waiting.waitsFor, wait[2] as string])],
+          why: why(`The report says it needs "${cut(wait[2] as string, 60)}" first.`),
+        });
+        continue;
+      }
+      // w8g-journey-tail (W8f-left-48, W8e-left-52): an order of a step this reply adds, as the
+      // live model wrote one: the runtime folds it into that add (l4-selftasks-104) and checks
+      // each wait (L4i-left-39), so a wait it refuses reads 'Left out: the order of "X": ...'.
+      const newStep =
+        wait && done.has((wait[1] as string).trim()) ? (wait[1] as string).trim() : null;
+      if (wait && newStep && (byTitle.has(wait[2] as string) || done.has(wait[2] as string))) {
+        changes.push({
+          kind: "order",
+          task: newStep,
+          waitsFor: [wait[2] as string],
           why: why(`The report says it needs "${cut(wait[2] as string, 60)}" first.`),
         });
       }

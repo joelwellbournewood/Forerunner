@@ -605,6 +605,11 @@ export interface DaemonClient {
   /** Retry a failed plan (U-046): drafted again in the background; answers `drafting`. */
   retryIntake(projectId: string): Promise<IntakeStatusView>;
   /**
+   * w8g-journey-tail (W8f-left-42): Close on the "Nothing new to plan: ..." line (`POST
+   * /projects/:id/intake/close`); the daemon records it and answers the status (`closed: true`).
+   */
+  closeIntakeNote(projectId: string): Promise<IntakeStatusView>;
+  /**
    * d1109-onerepo-link (OR-08): a new brief for a project that exists (the New project offer's
    * Add to it): the intake plans only the new work and files its plan card in the Inbox
    * (`POST /projects/:id/intake`, 202).
@@ -1142,6 +1147,7 @@ export function createClient(config: DaemonConfig, fetchImpl?: FetchLike): Daemo
     intakeStatus: (id, signal) =>
       get(routePath("intakeStatus", { id }), IntakeStatusViewSchema, undefined, signal),
     retryIntake: (id) => post(routePath("intakeRetry", { id }), IntakeStatusViewSchema, {}),
+    closeIntakeNote: (id) => post(routePath("intakeClose", { id }), IntakeStatusViewSchema, {}),
     proposeIntake: (id, body) => post(routePath("intake", { id }), IntakeProposalViewSchema, body),
     proposeIntakeInBackground: (id, body) =>
       post(routePath("intake", { id }), IntakeStatusViewSchema, { ...body, background: true }),

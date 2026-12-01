@@ -66,7 +66,7 @@ export function registerCollaboratorRoutes(app: HostApp, ctx: RouteContext): voi
       throw new HttpError(403, "Must have admin rights to Repository.");
     const login = c.req.param("login") ?? "";
     const user = store.user(login);
-    if (!user || user.type !== "User") throw new HttpError(404, "Not Found");
+    if (user?.type !== "User") throw new HttpError(404, "Not Found");
     const body = (await c.req.json().catch(() => ({}))) as { permission?: unknown };
     const role = roleOfPermission(body.permission);
     if (!role) throw new HttpError(422, "Validation Failed");

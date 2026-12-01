@@ -64,10 +64,9 @@ describe("scenario 8: handover", () => {
   let w: ScenarioWorld;
   let fresh: FreshInstall;
   beforeAll(async () => {
+    // w8f-journey (W8e-left-48), w8g-journey-tail (W8f-left-45), D9: J's store, J alone.
     w = await scenarioWorld({
       start: START,
-      // w8f-journey (W8e-left-48, D9): J's store, J's agents only.
-      onePerson: true,
       project: {
         name: "clamp",
         goal: "A one-function library with its docs",
@@ -204,9 +203,10 @@ describe("scenario 8: handover", () => {
     }
     expect(readdirSync(fresh.memoryRoot).length).toBeGreaterThan(0);
     // The handoff itself: to the project's peer, with the summary, requiring an ack.
-    // w8f-journey (W8e-left-48, D9): the project's agents are J's own (`onePerson`); before, the
-    // world listed M's agent as a member of J's store's project and the handoff went to both, a
-    // two-person store D9 rules out. M's agent gets none.
+    // w8f-journey (W8e-left-48), w8g-journey-tail (W8f-left-45), D9: the project's agents are J's
+    // own; before, the world listed M's agent as a member of J's store's project and the handoff
+    // went to both, a two-person store D9 rules out. Now M is not in J's store at all, and the
+    // handoff goes to J's agent, the one member, and to no one else.
     const handoffOf = async (peer: typeof w.alice) =>
       (await w.inbox(peer)).find((m) => m.type === "handoff" && m.from_agent_id === fresh.agent.id);
     expect(await handoffOf(w.alice)).toMatchObject({
@@ -214,7 +214,11 @@ describe("scenario 8: handover", () => {
       project_id: w.project.id,
       body: result.summary,
     });
-    expect(await handoffOf(w.bob)).toBeUndefined();
+    const handoffs = (await w.store.message.list()).filter(
+      (m) => m.type === "handoff" && m.from_agent_id === fresh.agent.id,
+    );
+    expect(handoffs.map((m) => m.to_agent_id)).toEqual([w.alice.agent.id]);
+    expect((await w.store.human.list()).map((h) => h.id)).toEqual([w.j.id]);
     expect(session.summary).toBe(result.summary);
     expect(result.summary).toMatch(/^Did 1 task: "Fix the clamp upper bound"\./);
     expect(session.handoff).toMatchObject({ done: [task.id], stop_reason: "completed" });

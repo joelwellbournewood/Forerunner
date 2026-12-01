@@ -7992,6 +7992,36 @@ no store, git host or file system, so the UI's fake daemon imports it).
   its tasks." and its one retry. `POST /projects/:id/intake` answers `IntakeNothingNewView` (202,
   `IntakeProposalView` is a union on `pending`). Tests: `test/intake-nothing-new.test.ts`, the
   real daemon's "w8f-journey, wave 8", scenario 10.
+  w8g-journey-tail (2026-12-01, W8f-left-40, -41; the session lead's decision (e): the rule is
+  "Kept for solo projects too, on condition that a partly new brief still plans its new part"):
+  `NOTHING_NEW_RULE` now reads 'If the block already holds everything the brief asks for, reply
+  with a plan with no task ("milestones": [], "tasks": []) and quote in plan.reason the titles
+  from the block that hold it: the person is then told there is nothing new to plan. If the block
+  holds only part of the brief, plan the part it does not hold.' `nothingNewSentence(planOnly,
+  reason)` names only the holders of the block lines whose titles the reply's `plan.reason`
+  (`replyReason`) quotes whole, in double or single quotes, any case, typographic quotes read as
+  straight ones (`quotedForm`: the block's own cleaning, GitHub titles through `cleanTitle`
+  first); the names come from the block's data, never from the reply. With no line quoted it is
+  every holder the block named, as before (an "or" list, true if vaguer). The words are
+  `nothingNewWords` in `session/intake-words.ts` (the UI's fake daemon says them too): "in your
+  tasks", "announced by ada's Forerunner" (a line of this install's own login, `yours`: "announced
+  by your other computer"; before, "bob's Forerunner" on Bob's own screen), "merged on GitHub".
+  The stand-in's reply quotes what it left out (`reasonOf` in `testenv/src/bench/plans.ts`).
+  Tests: `test/intake-nothing-new.test.ts` "w8g-journey-tail, wave 8" (the rule's text, each
+  sentence, a solo project held in part and whole on the stand-in, after a restart), the UI's
+  `two-installs.test.ts` (a together project: Ada's announced work holds part, then all, of Bob's
+  brief while he has his own task and GitHub has merged work) and the real daemon's
+  "w8g-journey-tail, wave 8".
+  w8g-journey-tail (2026-12-01, W8f-left-42): the line can be closed. `POST
+  /projects/:id/intake/close` (`IntakeService.closeNothingNew`, 200 `IntakeStatusView`) writes
+  `nothing_new_closed_at` beside `nothing_new_at` on the project's intake record; `status` keeps
+  `nothing_new` and its `note` (chat's plan block and the Sessions list still say it) and adds
+  `closed: true` (the view's `closed`, false otherwise), also after a restart. The next
+  nothing-new answer writes a new record without the mark, so its line shows again; any other
+  status is answered as it stands, nothing written; 404 for an unknown project. The UI's
+  `IntakeBanner` shows nothing for a closed line. Tests: the real daemon's "w8g-journey-tail,
+  wave 8" (close, restart, a later brief, a project with no line), `apps/ui
+  test/nothing-new-plan.test.tsx`.
 - **The Overview's line** (`RepositoryUse.overviewOf`, `ProjectCard.repositoryElsewhere` through
   `ProjectCardFacts.repositoryElsewhere`): `together` for a together project; `elsewhere` when
   this computer's copy's marker (`deps.copyMarker`) names an id that is not this project's, not

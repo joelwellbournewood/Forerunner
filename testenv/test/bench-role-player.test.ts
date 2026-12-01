@@ -1566,3 +1566,58 @@ describe("w8f-journey, wave 8: the stand-in plans a three-page site as six tasks
     expect(none.tasks).toEqual([]);
   });
 });
+
+/**
+ * w8g-journey-tail, wave 8 (W8f-left-40, -41): the stand-in's play for a brief the plan-only
+ * block holds in part or in whole, as NOTHING_NEW_RULE asks of the planner: the new part is
+ * planned and the reason says what was left out; an empty plan quotes in its reason the block's
+ * titles that hold the brief, so the intake names only whose lines they are.
+ */
+describe("w8g-journey-tail, wave 8: the stand-in plans a partly held brief's new part and quotes what holds the rest (W8f-left-40, -41)", () => {
+  const options = { kind: "default" as const, personTask: false, risk2: [] };
+  const BRIEF =
+    "A small static site for the team: a home page, an about page and a contact page; plain HTML and CSS; no build step";
+  const input = (brief: string, leaveOut: string[]) => ({
+    project: "Team site",
+    goal: "A small site for the team",
+    brief,
+    smallProject: false,
+    leaveOut,
+  });
+  const reasonOf = (r: Record<string, unknown>) => (r.plan as { reason: string }).reason;
+
+  it("a partly held brief: only the new part's task, its reason quotes what was left out; a wholly held one: no task, its reason quotes the holding titles; neither held: the plan's own reason", async () => {
+    const { planFor } = await import("../src/bench/plans.ts");
+    const site = planFor(input(BRIEF, []), options).tasks.map((t) => t.title);
+    const partly = intakeProposal(
+      input(`${BRIEF}; a guide for members`, site.slice(0, 2)),
+      options,
+    );
+    const titles = (r: Record<string, unknown>) =>
+      (r.plan as { milestones: { tasks: { title: string }[] }[] }).milestones.flatMap((m) =>
+        m.tasks.map((t) => t.title),
+      );
+    expect(titles(partly)).toEqual([...site.slice(2), "Write the guide for members"]);
+    expect(reasonOf(partly)).toBe(
+      'planned from the brief for Team site; planned what the block does not hold; left out "Create the home page in index.html", "Style the site in styles.css"',
+    );
+    // The block's titles in any case are the same work (titlesInBlock reads them lower case).
+    const none = intakeProposal(
+      input(`${BRIEF}; a guide for members`, [
+        ...site.map((t) => t.toLowerCase()),
+        "write the guide for members",
+      ]),
+      options,
+    );
+    expect(titles(none)).toEqual([]);
+    expect(reasonOf(none)).toBe(
+      `nothing new to plan for Team site: the block already holds ${[...site, "Write the guide for members"].map((t) => `"${t}"`).join(", ")}`.slice(
+        0,
+        480,
+      ),
+    );
+    expect(reasonOf(intakeProposal(input(BRIEF, []), options))).toBe(
+      "planned from the brief for Team site",
+    );
+  });
+});

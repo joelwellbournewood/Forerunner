@@ -249,13 +249,27 @@ async function openStart(side, b, who, projectId) {
   return side.page.getByTestId("start-session-dialog");
 }
 
-/** The Start dialog's Start; waits for the dialog to say the session started. */
+/**
+ * The Start dialog's Start; waits for the dialog to say the session started (or is queued).
+ * w8g-journey-tail (W8f-left-46): a Start whose notice never shows is a failed press, said with
+ * what the dialog showed; before, the wait's failure was swallowed, so a Start the app refused
+ * passed as pressed (the w8f-journey review's step 10 caught the dialog still open).
+ */
 async function confirmStart(who, dialog) {
   await press(who, dialog.getByTestId("confirm-start-session"), "Start");
-  await dialog
+  const shown = await dialog
     .getByTestId("start-session-notice")
     .waitFor({ state: "visible", timeout: 30_000 })
-    .catch(() => undefined);
+    .then(
+      () => true,
+      () => false,
+    );
+  if (!shown) {
+    const saw = (await dialog.innerText().catch(() => "")).replace(/\s+/g, " ").trim();
+    throw new Error(
+      `${who}'s Start showed no notice that the session started within 30 s; the dialog said: ${saw.slice(0, 400) || "nothing (it was gone)"}`,
+    );
+  }
 }
 
 async function startFromPage(side, b, who, projectId) {
@@ -1122,8 +1136,10 @@ async function main() {
     ).test(guideBlock.replace(/\\n/g, "\n"));
     const bobPlansGuide = (await titlesOf(B, projectId)).some((t) => t.title === LONG);
     await openPage(two.b, bob, `/projects/${encodeURIComponent(projectId)}`);
+    // w8g-journey-tail (W8f-left-42): the line's sentence beside its Close button.
     const banner = await two.b.page
       .getByTestId("intake-banner")
+      .getByTestId("intake-note")
       .innerText()
       .catch(() => "");
     check(
@@ -1132,6 +1148,8 @@ async function main() {
         /^Nothing new to plan: everything this brief asks for is already .*announced by ada's Forerunner/.test(
           guidePlan?.note ?? "",
         ) &&
+        // w8g-journey-tail (W8f-left-41): only whose work holds it; Bob has no such task.
+        !/in your tasks/.test(guidePlan?.note ?? "") &&
         banner.trim() === guidePlan?.note &&
         guideQuoted &&
         !bobPlansGuide,

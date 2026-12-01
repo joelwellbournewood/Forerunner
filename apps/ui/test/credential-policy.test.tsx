@@ -161,6 +161,36 @@ describe("d1109-cred-screens, run C: Which Claude does the work (CS-1)", () => {
     expect(harness.daemon.state.settingValues.credential_policy).toBeUndefined();
   });
 
+  it("w8g-journey-tail (W8f-left-43): Change, then leaving Settings before its answer returns, sends exactly one answer, the yes, and the preset is changed", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    // The yes is on its way (slow network): it reaches the daemon only once released.
+    const confirm = harness.client.confirmCommand.bind(harness.client);
+    let release = () => {};
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    harness.client.confirmCommand = async (id, body) => {
+      if (body.answer === "tap") await gate;
+      return confirm(id, body);
+    };
+    renderApp("/settings", harness);
+    const section = await screen.findByTestId("credential-policy");
+    const key = await within(section).findByTestId("credential-preset-subscription_then_key");
+    await user.click(within(key).getByRole("radio"));
+    const panel = await within(section).findByTestId("credential-policy-confirm");
+    await user.click(within(panel).getByRole("button", { name: "Change" }));
+    // The person goes Home before the answer to Change came back.
+    await user.click(screen.getByRole("link", { name: "Home" }));
+    await waitFor(() => expect(screen.queryByTestId("credential-policy")).toBeNull());
+    release();
+    await waitFor(() => expect(harness.daemon.state.pendingCommands.size).toBe(0));
+    await new Promise((r) => setTimeout(r, 50));
+    const confirms = harness.daemon.state.calls.filter((c) => c.path.endsWith("/confirm"));
+    expect(confirms.map((c) => c.body)).toEqual([{ answer: "tap" }]);
+    expect(harness.daemon.state.settingValues.credential_policy).toBe("subscription_then_key");
+  });
+
   it("Cancel on the yes sends no and keeps the preset", async () => {
     const user = userEvent.setup();
     const harness = createHarness();

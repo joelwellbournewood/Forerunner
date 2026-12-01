@@ -27,6 +27,14 @@ export interface PlanShape {
    * the plan's reason: the tasks removed and added, and the words it could not place.
    */
   changed: string[];
+  /**
+   * w8g-journey-tail (W8f-left-40, -41): the titles of the brief's tasks the plan-only block
+   * already holds (a line of the same title, any case), left out of the plan. The reply's reason
+   * quotes them
+   * (NOTHING_NEW_RULE: an empty plan quotes the block's titles that hold the brief), so a partly
+   * held brief plans only its new part and an empty plan says whose lines hold it.
+   */
+  held: string[];
 }
 
 export interface PlanOptions {
@@ -623,6 +631,8 @@ export function planFor(input: IntakeInput, opts: PlanOptions): PlanShape {
   // its nothing-new sentence ("Nothing new to plan: ..."); before, it refused it ("the plan has
   // no task", "Claude's plan was missing its tasks.").
   const known = new Set((input.leaveOut ?? []).map((t) => t.toLowerCase()));
+  // w8g-journey-tail (W8f-left-40, -41): what the block holds is said in the reason.
+  const held = tasks.filter((t) => known.has(t.title.toLowerCase())).map((t) => t.title);
   if (known.size) {
     const kept = tasks.filter((t) => !known.has(t.title.toLowerCase()));
     const keys = new Set(kept.map((t) => t.key));
@@ -682,7 +692,29 @@ export function planFor(input: IntakeInput, opts: PlanOptions): PlanShape {
     tasks,
     decision,
     changed: asked.changed,
+    held,
   };
+}
+
+/**
+ * The plan's reason (in the model-call log, and read by the intake for an empty plan): what the
+ * person's changes did, and (w8g-journey-tail, W8f-left-40, -41) the block's titles that hold
+ * part or all of the brief, quoted, as NOTHING_NEW_RULE asks of an empty plan: "nothing new to
+ * plan: the block already holds "A" and "B"", or for a plan of the new part "planned what the
+ * block does not hold; left out "A"".
+ */
+function reasonOf(plan: PlanShape, name: string): string {
+  const quoted = plan.held.map((t) => `"${t}"`).join(", ");
+  const parts = [
+    plan.tasks.length || !plan.held.length
+      ? `planned from the brief for ${name}`
+      : `nothing new to plan for ${name}: the block already holds ${quoted}`,
+    plan.tasks.length && plan.held.length
+      ? `planned what the block does not hold; left out ${quoted}`
+      : null,
+    plan.changed.length ? `the person's changes: ${plan.changed.join("; ")}` : null,
+  ].filter((p): p is string => p !== null);
+  return parts.join("; ").slice(0, 480);
 }
 
 /** The intake reply object (IntakeProposalBody in packages/runtime/src/session/intake.ts). */
@@ -714,13 +746,9 @@ export function intakeProposal(input: IntakeInput, opts: PlanOptions): Record<st
       };
   return {
     plan: {
-      // What the person's changes did, in words (the plan's reason is in the model-call log).
-      reason: plan.changed.length
-        ? `planned from the brief for ${name}; the person's changes: ${plan.changed.join("; ")}`.slice(
-            0,
-            480,
-          )
-        : `planned from the brief for ${name}`,
+      // What the person's changes did, and what the block holds, in words (the plan's reason is
+      // in the model-call log; an empty plan's is read by the intake, W8f-left-41).
+      reason: reasonOf(plan, name),
       milestones: [
         {
           name: plan.milestone,
