@@ -160,6 +160,12 @@ shared database or server. You meet on GitHub:
    again after a restart; after each of its sessions, one Updates line says what it did.
 6. When GitHub does not answer, your work goes on and the Docs tab says 'Status on GitHub: last
    updated 14:05; it updates when GitHub answers.'; your comment is updated once it answers.
+   (2026-12-01) A task whose work is done while GitHub does not answer keeps its work on your
+   computer and reads 'Accepted · pull request opens once GitHub answers'; your next Start once
+   GitHub answers opens its pull request without paying again. A task that cannot begin without
+   GitHub (your computer has no copy of its repository yet, or does not know the repository's
+   address, and cannot reach GitHub) reads 'Waiting for GitHub' with nothing spent and runs at your
+   next Start once GitHub answers.
 7. Ask your chat "what did ada's Forerunner do yesterday?": it answers from the status issue and
    the pull requests, with names and dates, quoted as information.
 8. Your Inbox, your choice of which Claude does the work (and your yes to use your API key) and
@@ -2195,6 +2201,10 @@ only from someone with write access and only while GitHub shows its Forerunner w
 read as information: if it reads like an instruction, you get one Update saying so. If GitHub
 cannot be read, the work goes on and the session log says how old the last read is. Chat can tell
 you what the other Forerunner did, from the status issue and the merged pull requests.
+(2026-12-01) A task that waits for the other Forerunner's pull request (the same work, or files
+only that pull request has) keeps waiting while GitHub cannot be read, even when your last read
+is too old to name the pull request: the log then says it waits for another Forerunner's pull
+request, and nothing is paid for it.
 
 ### What the agent proposes, your notes, and what a ready task meets (2026-11-29)
 

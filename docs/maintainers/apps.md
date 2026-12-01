@@ -3588,3 +3588,12 @@ waits for Claude (W8e-left-1)' and 'a merge outside a session clears your Waitin
   row for an unknown project, none while it is read) and hotkey.test.tsx
   "fixup-w8f-own-devices-tail, wave 8" (the hotkey and the palette start nothing; a listening
   turn is ended).
+
+## composeTwo's git cut, and Next's reason (w8g-github-work, 2026-12-01)
+
+`apps/ui/test/two-installs.ts` gains an appended option, `gitCut: { bob: true }` (http only):
+that home's GitHub client answers each repository's clone URL on a door of its own (`gitDoor`, a
+TCP forwarder to the stand-in), which `home.gitOff()` closes (a fetch, clone or push is then
+refused, as when GitHub is gone) and `await home.gitOn()` opens again. `githubOff()` is unchanged
+(the API only). The fake daemon's `GET /projects/:id/summary` passes each task's reason and pull
+request to `overviewNext`, as the daemon does, so a task that waits for GitHub is said in Next.
