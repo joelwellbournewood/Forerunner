@@ -452,3 +452,42 @@ describe("w8f-start-money, wave 8: the 'When work is ready' row says the tasks r
     );
   });
 });
+
+/**
+ * w8g-journey-tail, wave 8 (W8f-left-43's sibling in the setting dialog): closing the dialog
+ * (×, Escape, Cancel) answers a waiting yes "no", so no card is left in the Inbox; but a Yes
+ * already on its way is the answer. Before, × while the Yes was being sent sent a "no" for
+ * the same change too, and whichever reached the daemon first won (CreateRepoDialog had the
+ * guard since TM-8; CredentialPolicySection gets it in the same commit).
+ */
+describe("w8g-journey-tail, wave 8: the setting dialog answers a change once (W8f-left-43)", () => {
+  it("Yes, then × before its answer returns: exactly one answer, the yes, and the setting is changed", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    const confirm = harness.client.confirmCommand.bind(harness.client);
+    let release = () => {};
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    harness.client.confirmCommand = async (id, body) => {
+      if (body.answer === "tap") await gate;
+      return confirm(id, body);
+    };
+    renderApp("/settings", harness);
+    const row = await rowFor("project.start_by_itself");
+    await user.click(within(row).getByTestId("setting-change"));
+    const dialog = await screen.findByTestId("setting-dialog");
+    await user.selectOptions(within(dialog).getByTestId("setting-value"), "true");
+    await user.click(within(dialog).getByTestId("setting-apply"));
+    await within(dialog).findByTestId("command-pending");
+    await user.click(within(dialog).getByTestId("command-yes"));
+    // The person closes the dialog (its ×) before the answer to Yes came back.
+    await user.click(within(dialog).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByTestId("setting-dialog")).toBeNull());
+    release();
+    await waitFor(() => expect(harness.daemon.state.pendingCommands.size).toBe(0));
+    await new Promise((r) => setTimeout(r, 50));
+    const confirms = harness.daemon.state.calls.filter((c) => c.path.endsWith("/confirm"));
+    expect(confirms.map((c) => c.body)).toEqual([{ answer: "tap" }]);
+  });
+});

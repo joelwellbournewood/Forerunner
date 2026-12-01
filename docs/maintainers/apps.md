@@ -1047,7 +1047,13 @@ answers the card with the option it shows.
   (`credential-abilities`); the mid-session setting is gone. A read-back left unanswered when the
   person leaves Settings is answered "no" as the section goes (as the setting dialog's close
   does), so no approval card for it waits in the Inbox (W8e-left-51, `credential-policy.test.tsx`
-  "leaving Settings with the read-back unanswered"). `e2e/credential-start-widths.spec.ts` walks
+  "leaving Settings with the read-back unanswered"). w8g-journey-tail (W8f-left-43): one whose
+  Change or Cancel is on its way is answered already (the `answering` ref), so leaving before
+  that answer returns sends nothing more; before, a second "no" went out for the same id and
+  either could reach the daemon first (test "Change, then leaving Settings before its answer
+  returns"). The setting dialog's close (`SettingChangeDialog`'s `finish`, `answerOnce`) has the same guard
+  (`settings-all.test.tsx` "the setting dialog answers a change once"), as `CreateRepoDialog`'s
+  has had since TM-8. `e2e/credential-start-widths.spec.ts` walks
   the presets, the read-back with its Change and Cancel, and the Start dialog with its Start at
   1280 and 375 px: each inside the window, no sideways scroll.
 - **Start dialog**: `start-session-credential` (the line) and, while the first choice is out,

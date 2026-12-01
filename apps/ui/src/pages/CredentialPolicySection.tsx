@@ -36,10 +36,15 @@ export function CredentialPolicySection() {
   // a choice made on a screen the person left is kept waiting in the Inbox.
   const waiting = useRef<string | null>(null);
   waiting.current = pending?.result.pendingId ?? null;
+  // w8g-journey-tail (W8f-left-43): the read-back whose answer (Change or Cancel) is on its way
+  // is answered already: leaving Settings before it returns sends nothing more for it. Before, a
+  // second "no" went out for the same id, and either could reach the daemon first.
+  const answering = useRef<string | null>(null);
   useEffect(
     () => () => {
       const id = waiting.current;
-      if (id) void client.confirmCommand(id, { answer: "no" }).catch(() => {});
+      if (id && id !== answering.current)
+        void client.confirmCommand(id, { answer: "no" }).catch(() => {});
     },
     [client],
   );
@@ -97,8 +102,17 @@ export function CredentialPolicySection() {
     const p = pending;
     if (!p?.result.pendingId) return;
     const pendingId = p.result.pendingId;
+    if (busy) return;
+    answering.current = pendingId;
     void run(async () => {
-      const r = await client.confirmCommand(pendingId, { answer: yes ? "tap" : "no" });
+      let r: CommandResultJson;
+      try {
+        r = await client.confirmCommand(pendingId, { answer: yes ? "tap" : "no" });
+      } catch (e) {
+        // Not answered after all (the daemon did not take it): leaving still withdraws it.
+        if (answering.current === pendingId) answering.current = null;
+        throw e;
+      }
       setPending(null);
       if (yes && (r.status === "done" || r.status === "partial")) setSaved(true);
       else if (yes) setError(inAppText(r.reason ?? "Not changed."));
