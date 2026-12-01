@@ -3551,3 +3551,35 @@ waits for Claude (W8e-left-1)' and 'a merge outside a session clears your Waitin
 - The fake daemon (apps/ui/test/fake-daemon.ts): `humanMadeElsewhere`, `runsElsewhere`,
   `projectSettings` (the take-over record), `stateUrl`; POST /sessions' agent check first; 404
   for an unknown project on the pull request routes (own-devices-routes.test.ts).
+
+## Your own devices' smaller corners (w8f-own-devices-tail, 2026-11-30)
+
+- A name or zone saved in the setup assistant (or Settings, Your name) reaches every open window
+  (W8e-left-35): the daemon's `POST /setup/profile` sends `agent.changed` after it writes, and the
+  shell's handler reads `/me` again (`refreshIdentity`), so the clocks follow the new zone without
+  a reload. The fake daemon's `POST /setup/profile` sends the frame alike after it writes `me`.
+  In polling mode (no SSE) no frame arrives and a reload is still needed. Tests: me-races.test.tsx
+  ("a session page on screen follows the person's new zone when /me is read again", now without a
+  rename) and real-daemon.test.ts.
+- A screen drawn before `/me` answers (W8e-left-36, W8a-left-15): the session page's heading
+  reads "Session at 19:00" in this computer's zone while `/me` is held, then "Atlas · session at
+  21:00" (the person's zone, Zurich) once it answers, without a reload (me-races.test.tsx).
+- A project this computer does not have (W8e-left-38): the project page's banner is the daemon's
+  `NO_SUCH_PROJECT` with Retry (the fallback is the same sentence); Talk (`ConversationPanel`)
+  shows no message box until it knows the project on screen (a project not in the list shows
+  "Loading the project…" while its card is read) and, for one this computer does not have, says
+  the sentence in place of "About …" with no box. The fake daemon's project 404s say the same.
+  Tests: unknown-project.test.tsx and real-daemon.test.ts.
+- Review of 2026-12-01 (fixup-w8f-own-devices-tail): Talk offers no voice either until it knows
+  the project on screen (`voiceOffered`: known and not closed). While a project not in the list
+  is read, and for one this computer does not have, there is no voice row (no "Press Talk to
+  speak", no Talk button, no Reply switch) and no reason line, so nothing says "type below" over
+  a panel with no box. A voice request (the hotkey, the palette's Talk) waits for the read as
+  before and is spent without a turn when the read fails; a turn that listens or waits when the
+  project on screen stops being known (gone from this computer) is ended as for a closed project:
+  the microphone stops, the voice session ends and nothing is sent. The fake daemon's `POST
+  /voice/sessions`, `POST /chat` and `POST /chat/stream` answer 404 `NO_SUCH_PROJECT` for a
+  `projectId` it does not have, as the daemon now does. Tests: unknown-project.test.tsx (no voice
+  row for an unknown project, none while it is read) and hotkey.test.tsx
+  "fixup-w8f-own-devices-tail, wave 8" (the hotkey and the palette start nothing; a listening
+  turn is ended).

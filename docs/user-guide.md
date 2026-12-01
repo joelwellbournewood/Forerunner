@@ -2320,3 +2320,15 @@ With "Start a session by itself" on, changing what a ready task waits for starts
 (2026-11-30): its line says "It runs at your next Start or in a session that new work you make
 ready starts." Only work you make ready starts a session by itself; removing the last unfinished
 task it waited for is such work.
+
+### Your own devices' smaller corners (2026-11-30)
+
+- A new name or time zone you save in the setup assistant or in Settings shows in every
+  Forerunner window you have open, without a reload; the times on each screen move to the new
+  zone. A window whose header says "connected (polling)" shows it after you reload it.
+- Opening a project this computer does not have (an old link, or a project of your other
+  computer) says "This computer has no such project. Open one from Home." Talk takes no message
+  and no voice for it: it has no message box and no Talk button there, and the hotkey and the
+  palette's Talk start nothing. While Talk still reads a project it shows neither.
+- The Sessions list also shows a session that stopped to wait for your approval of the plan, and
+  one a later session went on with, even when it ran nothing.

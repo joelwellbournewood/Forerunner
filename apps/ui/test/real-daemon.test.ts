@@ -24,6 +24,7 @@ import {
 import { WRAP_UP_MARK } from "@forerunner/runtime/agent/loop";
 import {
   KILL_ACTIVE_START_MESSAGE,
+  NO_SUCH_PROJECT,
   type ProjectSessionsView as ProjectSessionsViewT,
 } from "@forerunner/runtime/daemon/api-types";
 import {
@@ -104,15 +105,17 @@ import {
   isRouteMissing,
 } from "../src/api/client.ts";
 import { followSandboxPull } from "../src/api/sandbox.ts";
-import { readSseStream } from "../src/api/sse.ts";
+import { parseDaemonEvent, readSseStream } from "../src/api/sse.ts";
 import { chfToMicro, formatChf, formatMoney } from "../src/lib/money.ts";
 import { currentFromLog, taskStepsFromLog } from "../src/lib/session-steps.ts";
+import { memoryStorage } from "../src/lib/storage.ts";
 import {
   actionExplain,
   reviewLevelName,
   reviewLevelValue,
   specialistName,
 } from "../src/lib/task-actions.ts";
+import { setPersonZone } from "../src/lib/time.ts";
 import {
   intakeCardOf,
   intakeDecisionLine,
@@ -122,6 +125,8 @@ import {
 import { goalFromBrief } from "../src/pages/NewProjectDialog.tsx";
 import { planningFailedLine } from "../src/pages/project/IntakeBanner.tsx";
 import { latestRunByTask, taskCapWords } from "../src/pages/project/TasksTab.tsx";
+import { refreshIdentity } from "../src/store/context.tsx";
+import { createStore } from "../src/store/store.ts";
 
 /**
  * The UI's own client against the real daemon (U-008 in docs/status/UPDATE-LOG.md). The screen
@@ -16104,7 +16109,8 @@ describe("d1109-sessions, run C", () => {
       const missing = await client.projectSessions("no-such-project").catch((e: unknown) => e);
       expect(missing).toBeInstanceOf(ApiError);
       expect((missing as ApiError).status).toBe(404);
-      expect((missing as ApiError).message).toBe("No such project.");
+      // w8f-own-devices-tail (W8e-left-38): the one sentence every route gives for it.
+      expect((missing as ApiError).message).toBe(NO_SUCH_PROJECT);
       const bad = await client
         .projectSessions(project.id, { before: "not-a-cursor" })
         .catch((e: unknown) => e);
@@ -35590,4 +35596,532 @@ describe("w8f-own-devices, wave 8: the refused /health says its sentence once (W
     expect(JSON.stringify(health).split(sentence)).toHaveLength(2);
     expect(health.stateUrl).toBe("postgres://[REDACTED]@db.example:5432/forerunner");
   });
+});
+
+// w8f-own-devices-tail, wave 8 (W8e-left-35, W8a-left-14): a name or time zone saved in the setup
+// assistant reached only the window that saved it: POST /setup/profile published nothing on
+// /events, so another open window (a second app window, the phone's browser) kept the old name
+// and the old zone's clocks until a reload. The route now announces the save with the frame on
+// which every window reads /me again (agent.changed, the same frame a rename sends).
+describe("w8f-own-devices-tail, wave 8: a name or zone saved in setup reaches every open window (W8e-left-35)", () => {
+  const homes: string[] = [];
+  afterAll(() => {
+    setPersonZone(null);
+    return removeHomes(homes);
+  });
+
+  it("window A saves a new name and zone through POST /setup/profile; window B, live on /events, reads /me again and shows both without a reload", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8f-profile-event-"));
+    homes.push(home);
+    const clock = new SystemClock();
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: new ScriptedProvider([{ text: "ok" }], clock),
+      registryDir: REGISTRY,
+      identity: { humanName: "Ada", agentName: "Alice", timezone: "Europe/Zurich" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    const events = new AbortController();
+    try {
+      const { app, token } = createDaemonApp(rt);
+      const config = {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env" as const,
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      };
+      const windowOf = () => {
+        const client = createClient(config, (input, init) =>
+          Promise.resolve(app.request(input, init)),
+        );
+        return { client, store: createStore(config, memoryStorage()) };
+      };
+      const a = windowOf();
+      const b = windowOf();
+      await refreshIdentity(b.client, b.store);
+      expect(b.store.getState().me).toMatchObject({ name: "Ada", timezone: "Europe/Zurich" });
+      // Window B listens as the app does: each frame parsed by the app's own parser, and on
+      // agent.changed the app's own handler (refreshIdentity) reads /me and /agents again.
+      const heard: string[] = [];
+      const res = await b.client.raw({
+        method: "GET",
+        path: "/events",
+        accept: "text/event-stream",
+        signal: events.signal,
+      });
+      void (async () => {
+        try {
+          for await (const f of readSseStream(res)) {
+            const ev = parseDaemonEvent(f.event, f.data);
+            if (!ev) continue;
+            heard.push(ev.event);
+            if (ev.event === "agent.changed") await refreshIdentity(b.client, b.store);
+          }
+        } catch {
+          // closed at the end of the test
+        }
+      })();
+      // Window A: the setup assistant's Continue (name and zone; the agent's name unchanged).
+      const saved = await a.client.setupProfile({
+        name: "Ada Lovelace",
+        timezone: "America/New_York",
+        agentName: "Alice",
+      });
+      expect(saved.agentName).toBe("Alice");
+      await eventually(
+        async () => b.store.getState().me?.timezone === "America/New_York",
+        "window B to read the new zone from /me",
+        async () =>
+          `heard ${JSON.stringify(heard)}; B has ${JSON.stringify(b.store.getState().me)}`,
+        10_000,
+      );
+      expect(b.store.getState().me).toMatchObject({
+        name: "Ada Lovelace",
+        timezone: "America/New_York",
+      });
+      // A refused or empty save announces nothing: an unknown zone is 400 and writes nothing.
+      const before = heard.filter((e) => e === "agent.changed").length;
+      await expect(a.client.setupProfile({ timezone: "Mars/Olympus" })).rejects.toMatchObject({
+        status: 400,
+      });
+      await new Promise((r) => setTimeout(r, 50));
+      expect(heard.filter((e) => e === "agent.changed")).toHaveLength(before);
+    } finally {
+      events.abort();
+      await rt.close();
+    }
+  }, 60_000);
+});
+
+// w8f-own-devices-tail, wave 8 (W8e-left-37, W8c-left-19): the suggestion card's mark is a
+// compare-and-set on the row's version (L4h-left-5); any other write to the row between the
+// sync's list and its mark made the mark miss, and the card the person had just answered said
+// "Making the changes…" until the next sync. The daemon composed as the app composes it, the
+// person's answer sent through the UI's client with the option the Inbox shows.
+describe("w8f-own-devices-tail, wave 8: a suggestion card settles at the person's answer (W8e-left-37)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes.splice(0)));
+
+  it("another write to the card's row between the sync's list and its mark: the answer's outcome and GET /inbox say the change is made, once", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8f-proposal-once-"));
+    homes.push(home);
+    const env = { FORERUNNER_HOME: home };
+    const a = await composeWithRolePlayer(
+      {},
+      { env, dirs: appDirs({ env }), stateUrl: `sqlite:${join(home, "state.sqlite")}` },
+    );
+    try {
+      const project = await a.client.createProject({
+        name: "Quote page",
+        goal: "A page that quotes prices",
+        autonomyLevel: 1,
+      });
+      const style = await a.client.createTask(project.id, {
+        title: "Style the page",
+        outcome: "The page has its layout and colours",
+        acceptanceCriteria: ["the layout is a grid", "the colours match the logo"],
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const split = {
+        name: "task.split",
+        params: {
+          task: style.id,
+          parts: [
+            { title: "Style the page: layout", acceptance_criteria: ["the layout is a grid"] },
+            {
+              title: "Style the page: colours",
+              acceptance_criteria: ["the colours match the logo"],
+            },
+          ],
+          order: "in_turn",
+          why: "The coder said it is two jobs.",
+        },
+      };
+      const cardId =
+        (await fileTaskProposal(a.rt.store, {
+          project: await a.rt.store.project.mustGet(project.id),
+          humanId: a.rt.human.id,
+          agentId: a.rt.agent.id,
+          sessionId: null,
+          notes: [],
+          fence: {
+            changes: [
+              {
+                change: {
+                  kind: "split",
+                  task: "Style the page",
+                  parts: [
+                    {
+                      title: "Style the page: layout",
+                      acceptanceCriteria: ["the layout is a grid"],
+                    },
+                    {
+                      title: "Style the page: colours",
+                      acceptanceCriteria: ["the colours match the logo"],
+                    },
+                  ],
+                  order: "in_turn",
+                },
+                why: "The coder said it is two jobs.",
+                taskIds: [style.id],
+              },
+            ],
+            quotes: [],
+            askFirst: [],
+          } as never,
+          callsOf: async () => [split],
+        } as never)) ?? "";
+      expect(cardId).not.toBe("");
+      // Another write to the card's row lands after the sync listed the answered card and
+      // before it marks it (here the row's blocking flag written again, as any other writer
+      // does): the first update of the card the sync sends meets a moved version.
+      const humanRequests = a.rt.store.humanRequest;
+      const update = humanRequests.update.bind(humanRequests);
+      let slipped = false;
+      humanRequests.update = (async (id: string, version: number, patch: never) => {
+        const card = (patch as { change_card?: { outcome?: unknown } }).change_card;
+        if (id === cardId && !slipped && card?.outcome === "applying") {
+          slipped = true;
+          await humanRequests.patch(cardId, { blocking: false });
+        }
+        return update(id, version, patch);
+      }) as typeof humanRequests.update;
+      const before = (await a.client.inbox(a.rt.human.id)).requests.find((r) => r.id === cardId);
+      const answered = await a.client.answerRequest(cardId, {
+        version: before?.version ?? 0,
+        answer: before?.options[0],
+      });
+      expect(slipped).toBe(true);
+      expect(answered.outcome).toBe("Changed 1 task; your next Start runs it.");
+      const after = (await a.client.inbox(a.rt.human.id)).requests.find((r) => r.id === cardId);
+      expect(after?.outcome).toBe("Changed 1 task; your next Start runs it.");
+      expect((await a.client.tasks(project.id)).map((t) => t.title)).toEqual([
+        "Style the page: layout",
+        "Style the page: colours",
+      ]);
+      const splitLine =
+        'Split "Style the page" into "Style the page: layout" and "Style the page: colours".';
+      expect(
+        (await a.client.changes({ projectId: project.id })).filter((c) => c.sentence === splitLine),
+      ).toHaveLength(1);
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  }, 120_000);
+});
+
+// w8f-own-devices-tail, wave 8 (W8e-left-38, W8c-left-20): a project this computer does not have
+// reached the page as the daemon's raw text with its id ("project 01a2… not found"). Every route's
+// 404 for it now says NO_SUCH_PROJECT, which the page and Talk show as they get it.
+describe("w8f-own-devices-tail, wave 8: a project this computer does not have is said in words (W8e-left-38)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("GET /projects/:id, its conversation and its sessions answer 404 with the sentence, no id; the client's banner text is the sentence", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8f-no-project-"));
+    homes.push(home);
+    const clock = new SimulatedClock("2026-11-30T08:00:00Z");
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: new ScriptedProvider([{ text: "ok" }], clock),
+      registryDir: REGISTRY,
+      identity: { humanName: "Ada", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    try {
+      const { app, token } = createDaemonApp(rt);
+      const client = createClient(
+        {
+          baseUrl: "http://daemon.test",
+          token,
+          source: "env",
+          installId: null,
+          platform: null,
+          shellVersion: null,
+        },
+        (input, init) => Promise.resolve(app.request(input, init)),
+      );
+      const gone = "01a2c3d4-0000-7000-8000-000000000000";
+      const reads: Array<[string, () => Promise<unknown>]> = [
+        ["GET /projects/:id", () => client.project(gone)],
+        ["GET /projects/:id/conversation", () => client.conversation(gone)],
+        ["GET /projects/:id/sessions", () => client.projectSessions(gone)],
+      ];
+      for (const [route, read] of reads) {
+        const err = await read().then(
+          () => null,
+          (e: unknown) => e,
+        );
+        expect(err, route).toBeInstanceOf(ApiError);
+        expect((err as ApiError).status, route).toBe(404);
+        expect(describeError(err), route).toBe(NO_SUCH_PROJECT);
+        expect(describeError(err), route).not.toContain("01a2c3d4");
+      }
+    } finally {
+      await rt.close();
+    }
+  }, 60_000);
+
+  // fixup-w8f-own-devices-tail (review of 2026-12-01): Talk offers no voice for a project this
+  // computer does not have, and the daemon starts no voice session about one either: before,
+  // POST /voice/sessions took any projectId and failed only when voice was not installed.
+  it("POST /voice/sessions for a project this computer does not have answers 404 with the sentence; for a known project it gets past that check", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8f-no-project-voice-"));
+    homes.push(home);
+    const clock = new SimulatedClock("2026-11-30T08:00:00Z");
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: new ScriptedProvider([{ text: "ok" }], clock),
+      registryDir: REGISTRY,
+      identity: { humanName: "Ada", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    try {
+      const { app, token } = createDaemonApp(rt);
+      const client = createClient(
+        {
+          baseUrl: "http://daemon.test",
+          token,
+          source: "env",
+          installId: null,
+          platform: null,
+          shellVersion: null,
+        },
+        (input, init) => Promise.resolve(app.request(input, init)),
+      );
+      const gone = "01a2c3d4-0000-7000-8000-000000000000";
+      const err = await client
+        .startVoiceSession({ mode: "push_to_talk", replyMode: "voice", projectId: gone })
+        .then(
+          () => null,
+          (e: unknown) => e,
+        );
+      expect(err).toBeInstanceOf(ApiError);
+      expect((err as ApiError).status).toBe(404);
+      expect(describeError(err)).toBe(NO_SUCH_PROJECT);
+      expect(rt.voice.list()).toEqual([]);
+      // A project this computer has passes the check: this daemon has no voice installed, so
+      // it answers what it always did (503 with the reason), not the sentence.
+      const project = await client.createProject({ name: "Kite club", goal: "Fly kites" });
+      const known = await client
+        .startVoiceSession({ mode: "push_to_talk", replyMode: "voice", projectId: project.id })
+        .then(
+          () => null,
+          (e: unknown) => e,
+        );
+      expect(known).toBeInstanceOf(ApiError);
+      expect((known as ApiError).status).toBe(503);
+      expect(describeError(known)).not.toBe(NO_SUCH_PROJECT);
+      // Sibling (rule 8): a line about a project this computer does not have, by POST /chat and
+      // by the stream the Chat tab uses, gets the same sentence (before: 500 "FOREIGN KEY
+      // constraint failed").
+      const line = {
+        humanId: rt.human.id,
+        agentId: rt.agent.id,
+        projectId: gone,
+        projectTab: true,
+        text: "what is left?",
+        source: "text" as const,
+      };
+      for (const [route, send] of [
+        ["POST /chat", () => client.chat(line)],
+        ["POST /chat/stream", () => streamChat(client, line)],
+      ] as const) {
+        const refused = await send().then(
+          () => null,
+          (e: unknown) => e,
+        );
+        expect(refused, route).toBeInstanceOf(ApiError);
+        expect((refused as ApiError).status, route).toBe(404);
+        expect(describeError(refused), route).toBe(NO_SUCH_PROJECT);
+      }
+    } finally {
+      await rt.close();
+    }
+  }, 60_000);
+
+  // fixup-w8f-own-devices-tail (review of 2026-12-01, rule 8): the Data tab's routes have their
+  // own error handler. For a project this computer does not have, GET answered 200 with an empty
+  // list (as if the project had no data) and the writes answered "project <id> not found".
+  it("the Data tab's routes for a project this computer does not have answer 404 with the sentence, no id", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8f-no-project-data-"));
+    homes.push(home);
+    const clock = new SimulatedClock("2026-11-30T08:00:00Z");
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: new ScriptedProvider([{ text: "ok" }], clock),
+      registryDir: REGISTRY,
+      identity: { humanName: "Ada", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    try {
+      const { app, token } = createDaemonApp(rt);
+      const client = createClient(
+        {
+          baseUrl: "http://daemon.test",
+          token,
+          source: "env",
+          installId: null,
+          platform: null,
+          shellVersion: null,
+        },
+        (input, init) => Promise.resolve(app.request(input, init)),
+      );
+      const gone = "01a2c3d4-0000-7000-8000-000000000000";
+      const calls: Array<[string, () => Promise<unknown>]> = [
+        ["GET /projects/:id/data", () => client.dataAssets(gone)],
+        [
+          "POST /projects/:id/data",
+          () =>
+            client.registerDataAsset(gone, {
+              locator: "https://example.com/members.csv",
+              kind: "table",
+            }),
+        ],
+        [
+          "POST /projects/:id/data/import",
+          () => client.importProject(gone, { source: "folder", locator: "/tmp/nothing-here" }),
+        ],
+      ];
+      for (const [route, call] of calls) {
+        const err = await call().then(
+          () => null,
+          (e: unknown) => e,
+        );
+        expect(err, route).toBeInstanceOf(ApiError);
+        expect((err as ApiError).status, route).toBe(404);
+        expect(describeError(err), route).toBe(NO_SUCH_PROJECT);
+        expect(describeError(err), route).not.toContain("01a2c3d4");
+      }
+      // A project this computer has still lists its data (none yet).
+      const project = await client.createProject({ name: "Kite club", goal: "Fly kites" });
+      expect(await client.dataAssets(project.id)).toEqual([]);
+    } finally {
+      await rt.close();
+    }
+  }, 60_000);
+});
+
+// w8f-own-devices-tail, wave 8 (W8e-left-40, W8b-left-30): the Sessions list left out a session
+// that stopped to wait for the plan's approval and one another session goes on with, when they
+// had run nothing and spent nothing. Both are listed through GET /projects/:id/sessions, and
+// still after the daemon starts again on the same home.
+describe("w8f-own-devices-tail, wave 8: the Sessions list shows every stopped session the person meets (W8e-left-40)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("a session stopped for the plan's approval and one a later session continues are listed, before and after a restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8f-listed-"));
+    homes.push(home);
+    const open = async () => {
+      const clock = new SimulatedClock("2026-11-30T08:00:00Z");
+      const rt = await composeRuntime({
+        env: { FORERUNNER_HOME: home },
+        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+        config: null,
+        clock,
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+        vault: new MemoryVault(),
+        provider: new ScriptedProvider([{ text: "ok" }], clock),
+        registryDir: REGISTRY,
+        identity: { humanName: "Ada", agentName: "Alice" },
+        appVersion: "0.0.0-ui-contract",
+        sandboxDetection: NO_ENGINE,
+        startServices: false,
+      });
+      const { app, token } = createDaemonApp(rt);
+      const client = createClient(
+        {
+          baseUrl: "http://daemon.test",
+          token,
+          source: "env",
+          installId: null,
+          platform: null,
+          shellVersion: null,
+        },
+        (input, init) => Promise.resolve(app.request(input, init)),
+      );
+      return { rt, client, clock };
+    };
+    const a = await open();
+    let projectId = "";
+    const expected: string[] = [];
+    try {
+      const project = await a.client.createProject({ name: "Quote page", goal: "Quotes" });
+      projectId = project.id;
+      const ended = async (fields: Record<string, unknown>, handoff: Record<string, unknown>) => {
+        await a.clock.advance(1_000);
+        const row = await a.rt.store.session.insert({
+          agent_id: a.rt.agent.id,
+          project_id: project.id,
+          reason: "who asked for the session",
+          author_agent: a.rt.agent.id,
+          ...fields,
+        } as never);
+        const on = await a.rt.store.session.setStatus(row.id, row.version, "running");
+        await a.rt.store.session.setStatus(on.id, on.version, "stopped", {
+          handoff: handoff as never,
+        });
+        return row.id;
+      };
+      const awaits = await ended(
+        { trigger: "schedule", plan: {} },
+        { stop_reason: "plan_awaiting_approval" },
+      );
+      const continued = await ended(
+        { trigger: "message", plan: {} },
+        { stop_reason: "budget_exhausted" },
+      );
+      const goesOn = await ended(
+        { trigger: "manual", plan: { startedBy: { by: "continuation", continues: continued } } },
+        { stop_reason: "done" },
+      );
+      expected.push(goesOn, continued, awaits);
+      const view = await a.client.projectSessions(project.id);
+      expect(view.rows.map((r) => r.id)).toEqual(expected);
+      expect(view.count).toBe(3);
+    } finally {
+      await a.rt.close();
+    }
+    const b = await open();
+    try {
+      const view = await b.client.projectSessions(projectId);
+      expect(view.rows.map((r) => r.id)).toEqual(expected);
+      expect(view.count).toBe(3);
+    } finally {
+      await b.rt.close();
+    }
+  }, 60_000);
 });

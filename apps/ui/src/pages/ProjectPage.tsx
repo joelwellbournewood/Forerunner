@@ -1,3 +1,4 @@
+import { NO_SUCH_PROJECT } from "@forerunner/runtime/daemon/api-types";
 import { joinedTasksSentence } from "@forerunner/runtime/daemon/join-words";
 import { useEffect, useState } from "react";
 import { Link, Navigate, NavLink, useLocation, useParams } from "react-router";
@@ -100,7 +101,7 @@ export function ProjectPage() {
   const view = cached ?? project.data;
   if (!view && project.loading) return <Loading what="project" />;
   if (!view)
-    return <ErrorBanner message={project.error ?? "Project not found."} onRetry={project.reload} />;
+    return <ErrorBanner message={project.error ?? NO_SUCH_PROJECT} onRetry={project.reload} />;
 
   const base = `/projects/${encodeURIComponent(id)}`;
   // W15B-02: a project whose creation was undone (GET /projects/:id says `archived`) starts

@@ -153,6 +153,7 @@ import {
   type MirrorRunView,
   MirrorSyncBody,
   type MirrorSyncPendingView,
+  NO_SUCH_PROJECT,
   NOT_YOUR_AGENT_START,
   type OnGitHubView,
   PERFORMANCE_DEFAULT_DAYS,
@@ -560,8 +561,14 @@ export function createDaemonApp(
       // 422 with the code, so the page shows the reason instead of a server error.
       // The kill switch keeps its own code, so a screen can tell it from a version conflict.
       const code = status === 409 && err.code !== "killed" ? "conflict" : err.code;
+      // w8f-own-devices-tail (W8e-left-38): a project this computer does not have is said in
+      // words, without its id, by every route (before: "project 01a2… not found" on the page).
+      const message =
+        err.code === "not_found" && err.details?.table === "project"
+          ? NO_SUCH_PROJECT
+          : err.message;
       return c.json(
-        { code, message: err.message, details: { ...(err.details ?? {}), cause: err.code } },
+        { code, message, details: { ...(err.details ?? {}), cause: err.code } },
         status,
       );
     }
@@ -886,6 +893,12 @@ export function createDaemonApp(
       humanId: rt.human.id,
       // w8f-own-devices (W8e-left-25): the person's other device renames nobody in setup.
       humanMadeHere: rt.humanMadeHere,
+      // w8f-own-devices-tail (W8e-left-35): a saved name or zone reaches every open window: they
+      // read /me again on agent.changed, as after a rename.
+      onProfileSaved: async () => {
+        const row = await rt.store.agent.get(rt.agent.id);
+        rt.events.emit("agent", { id: rt.agent.id, name: row?.name ?? rt.agent.name });
+      },
       appVersion: rt.appVersion,
       restarter: rt.restarter,
       ...(rt.fetchImpl ? { fetchImpl: rt.fetchImpl } : {}),
@@ -3106,6 +3119,9 @@ export function createDaemonApp(
     const body = await parse(c, ChatRequestBody);
     const refused = notYourConversation(c, body.humanId);
     if (refused) return refused;
+    // fixup-w8f-own-devices-tail (W8e-left-38): a line about a project this computer does not
+    // have answers 404 NO_SUCH_PROJECT (before: 500 "FOREIGN KEY constraint failed").
+    if (body.projectId) await rt.store.project.mustGet(body.projectId);
     if (!rt.conversation) throw new ForerunnerError("provider_auth", NO_MODEL_CREDENTIAL);
     const r = await rt.conversation.chat({
       humanId: body.humanId,
@@ -3128,6 +3144,8 @@ export function createDaemonApp(
     const body = await parse(c, ChatRequestBody);
     const refused = notYourConversation(c, body.humanId);
     if (refused) return refused;
+    // fixup-w8f-own-devices-tail (W8e-left-38): as POST /chat, before the stream opens.
+    if (body.projectId) await rt.store.project.mustGet(body.projectId);
     if (!rt.conversation) throw new ForerunnerError("provider_auth", NO_MODEL_CREDENTIAL);
     const conv = rt.conversation;
     return streamSSE(c, async (stream) => {
@@ -3798,6 +3816,9 @@ export function createDaemonApp(
 
   app.post("/voice/sessions", async (c) => {
     const body = await parse(c, StartVoiceSessionBody);
+    // fixup-w8f-own-devices-tail (W8e-left-38): no voice session about a project this computer
+    // does not have (404 NO_SUCH_PROJECT through onError), as Talk offers no voice there.
+    if (body.projectId) await rt.store.project.mustGet(body.projectId);
     const session = await rt.voice.start(body);
     return c.json(voiceSessionView(session, chf()), 201);
   });

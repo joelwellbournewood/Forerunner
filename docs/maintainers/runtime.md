@@ -11252,3 +11252,52 @@ and composes again.
   dead session still ends at the press. Test: interrupted-end-time.test.ts (composed twice).
   `crashContinueOf` (daemon/views.ts) now measures "a later session began" from the restart's
   Update, since the interrupted row's `ended_at` is earlier than the restart.
+
+## Your own devices' smaller corners (w8f-own-devices-tail, 2026-11-30)
+
+- `setup/routes.ts` `POST /setup/profile` (W8e-left-35, W8a-left-14): after the human row's
+  patch (a new name or time zone), the route calls `SetupRoutesDeps.onProfileSaved`; server.ts
+  hands it `rt.events.emit("agent", { id, name })` for the principal, which `/events` streams as
+  `agent.changed`, the frame on which every open window reads `/me` and `/agents` again
+  (`refreshIdentity`). The call is after the write, so a window that reads at once sees the new
+  name and zone; a refused save (403 for a name this install did not make, 400 for an unknown
+  zone) and a save with no name or zone (the agent's name alone, which `renamePrincipal`
+  announces itself) call nothing. Before, only the window that saved re-read `/me`; another
+  window kept the old name and the old zone's clocks until a reload. Test: real-daemon.test.ts
+  "w8f-own-devices-tail, wave 8" (two windows on one daemon; window B on `/events` with the
+  app's own parser and handler).
+- `session/task-proposal.ts` `syncTaskProposals` (W8e-left-37, W8c-left-19): the mark's
+  compare-and-set (L4h-left-5) missed on any version bump between the sync's list and its
+  update, so a card another write had touched waited for the next sync (the Inbox said 'You
+  answered "Make these changes".' instead of its outcome). Each mark now counts up the card's
+  `mark` (a crash's leftover keeps its outcome and `applying_at`; the settled card drops
+  `mark`), and on a missed mark the sync reads the row again (`sameMarkState`): when no other
+  sync has marked or settled it since (same outcome, mark time and count), it settles it at once,
+  up to three tries; another sync's mark still leaves the card to that sync. Tests:
+  task-proposal-sync.test.ts "w8f-own-devices-tail, wave 8" (an unrelated write before the mark,
+  fresh and crash-left; another sync's mark and re-mark still skip) and real-daemon.test.ts (the
+  answer through the UI's client gives the outcome at once, one change in Changes).
+- `NO_SUCH_PROJECT` (api-types.ts; W8e-left-38, W8c-left-20): "This computer has no such
+  project. Open one from Home." `server.ts`' error handler answers every route's 404 for a
+  project this computer does not have (a `not_found` whose details name the `project` table:
+  `store.project.mustGet`, views.ts' performance read, session-list.ts' Sessions list, which
+  said "No such project.") with it, never "project 01a2… not found". Test: real-daemon.test.ts
+  "w8f-own-devices-tail, wave 8: a project this computer does not have is said in words".
+- `state` `SessionRepo.listedWhere` (W8e-left-40, W8b-left-30; packages/state): the Sessions list
+  also lists a session that stopped to wait for the plan's approval (`handoff.stop_reason`
+  `plan_awaiting_approval`) and one another session of the project goes on with (a row whose
+  `plan.startedBy.continues` names it), with no run and no money; no migration. Tests:
+  packages/state/test/suite.ts "w8f-own-devices-tail, wave 8" (SQLite and Postgres) and
+  real-daemon.test.ts (GET /projects/:id/sessions, composed twice on one home).
+- Review of 2026-12-01 (fixup-w8f-own-devices-tail, W8e-left-38's siblings): `server.ts`'
+  `POST /voice/sessions`, `POST /chat` and `POST /chat/stream` read a `projectId` first
+  (`store.project.mustGet`), so a voice session or a line about a project this computer does not
+  have answers 404 `NO_SUCH_PROJECT` (before: the voice session started, failing only when voice
+  was not installed; the chat routes answered 500 "FOREIGN KEY constraint failed"). The Data
+  tab's routes (`data/routes.ts`, which have their own error handler) answer the same sentence:
+  `DataAssets.mustHaveProject` throws `not_found` with `details.table` 'project' (as do
+  `register`, `upload` and the importer's `checkProject`), `GET /projects/:id/data` checks it
+  first (before: 200 with an empty list) and `POST /projects/:id/data/import` checks it before
+  the folder, archive or repository. Tests: real-daemon.test.ts "w8f-own-devices-tail, wave 8:
+  a project this computer does not have is said in words" (voice and chat, and the Data tab's
+  three routes).

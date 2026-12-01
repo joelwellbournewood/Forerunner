@@ -160,11 +160,7 @@ export class DataAssets {
     opts: { audit?: boolean } = {},
   ): Promise<DataAssetView> {
     const projectId = input.projectId;
-    if (!(await this.store.project.exists(projectId))) {
-      throw new ForerunnerError("not_found", `project ${projectId} not found`, {
-        details: { projectId },
-      });
-    }
+    await this.mustHaveProject(projectId);
     const source = input.source.trim();
     if (!source) throw new ForerunnerError("validation", "source must not be empty");
     if (input.kind !== undefined && !(DATA_ASSET_KINDS as readonly string[]).includes(input.kind)) {
@@ -215,9 +211,7 @@ export class DataAssets {
         { details: { tooLarge: true, maxBytes: this.limits.uploadMaxBytes } },
       );
     }
-    if (!(await this.store.project.exists(input.projectId))) {
-      throw new ForerunnerError("not_found", `project ${input.projectId} not found`);
-    }
+    await this.mustHaveProject(input.projectId);
     const dir = this.projectDataDir(input.projectId);
     mkdirSync(dir, { recursive: true });
     const id = newId(this.clock.now());
@@ -409,6 +403,18 @@ export class DataAssets {
   async list(projectId: string): Promise<DataAssetView[]> {
     const rows = await this.store.dataAsset.forProject(projectId);
     return rows.map((r) => this.view(r));
+  }
+
+  /**
+   * A project this computer does not have is not_found with details naming the project table,
+   * which the routes answer with NO_SUCH_PROJECT (fixup-w8f-own-devices-tail, W8e-left-38).
+   */
+  async mustHaveProject(projectId: string): Promise<void> {
+    if (!(await this.store.project.exists(projectId))) {
+      throw new ForerunnerError("not_found", `project ${projectId} not found`, {
+        details: { projectId, table: "project", id: projectId },
+      });
+    }
   }
 
   async get(id: string): Promise<DataAssetView> {

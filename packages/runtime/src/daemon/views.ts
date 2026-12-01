@@ -2454,7 +2454,10 @@ export async function performanceView(
   let offset: -1 | 0 | 1 = 0;
   if (projectId) {
     const project = await store.project.get(projectId);
-    if (!project) throw new ForerunnerError("not_found", `project ${projectId} not found`);
+    if (!project)
+      throw new ForerunnerError("not_found", `project ${projectId} not found`, {
+        details: { table: "project", id: projectId },
+      });
     offset = speedQualityOffsetOf(project.settings);
   }
 

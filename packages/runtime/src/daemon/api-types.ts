@@ -3977,7 +3977,7 @@ export const DAEMON_ROUTES = {
   decisions: "GET /projects/:id/decisions",
   peers: "GET /projects/:id/peers (what the other agents on the project are doing)",
   markRead: "POST /messages/:id/read",
-  chat: "POST /chat (JSON) | POST /chat/stream (SSE: a turn frame {turnId, startedAt}, step frames {text, at, reset?} while it answers, tokens, then a final reply event; d1109-chat-depth)",
+  chat: "POST /chat (JSON) | POST /chat/stream (SSE: a turn frame {turnId, startedAt}, step frames {text, at, reset?} while it answers, tokens, then a final reply event; d1109-chat-depth); 404 NO_SUCH_PROJECT for a projectId this computer does not have (fixup-w8f-own-devices-tail)",
   chatStop:
     "POST /chat/turns/:id/stop (ChatStopView: Stop ends the turn's runs as killed; changes it made stay with their Undo; {stopped: false} for a turn that ended; 403 for another person's turn)",
   chatAnswerNow:
@@ -4129,7 +4129,7 @@ export const DAEMON_ROUTES = {
   voiceStatus:
     "GET /voice/status (VoiceStatusView: available with the providers picked, or the reason voice is unavailable)",
   startVoiceSession:
-    "POST /voice/sessions { projectId?, language?, mode?, replyMode?: voice|text } (201 VoiceSessionView; replyMode text streams every reply as text only, no TTS and no audio; 503 unavailable with the reason when no provider or no model credential is configured)",
+    "POST /voice/sessions { projectId?, language?, mode?, replyMode?: voice|text } (201 VoiceSessionView; replyMode text streams every reply as text only, no TTS and no audio; 404 NO_SUCH_PROJECT for a projectId this computer does not have (fixup-w8f-own-devices-tail); 503 unavailable with the reason when no provider or no model credential is configured)",
   voiceSession:
     "GET /voice/sessions/:id (VoiceSessionView with recentTurns, the last 8 ended turns)",
   stopVoiceSession: "POST /voice/sessions/:id/stop (VoiceSessionView; immediate in every state)",
@@ -4154,9 +4154,9 @@ export const DAEMON_ROUTES = {
   speakEvents:
     "GET /speak/:id/events?afterSeq= (JSON SpeakEventView[]; 409 when afterSeq is not a number; a numeric Last-Event-ID resumes after the later of the two) | Accept: text/event-stream (SSE speak.event frames: sentence, audio with the voice loop's PCM frame, speaking_start, speaking_end, error, speak.done; heartbeat; ?token= accepted)",
   events:
-    "GET /events (SSE: session.event, inbox.changed, session.changed, project.changed, agent.changed ({ id, name }: an agent was renamed; re-read /me and /agents), extension.changed, restart.requested, notification, desktop.indicator, speak.started, run.changed (RunningView[]: what runs now, d1109-run-visible), heartbeat; ?client=shell or X-Forerunner-Client: shell marks a stream that shows notification frames as toasts; ?speech=play marks a stream whose client plays the speak.started utterances)",
+    "GET /events (SSE: session.event, inbox.changed, session.changed, project.changed, agent.changed ({ id, name }: an agent was renamed, or POST /setup/profile saved the person's name or time zone (w8f-own-devices-tail, W8e-left-35); re-read /me and /agents), extension.changed, restart.requested, notification, desktop.indicator, speak.started, run.changed (RunningView[]: what runs now, d1109-run-visible), heartbeat; ?client=shell or X-Forerunner-Client: shell marks a stream that shows notification frames as toasts; ?speech=play marks a stream whose client plays the speak.started utterances)",
   projectSessions:
-    "GET /projects/:id/sessions?before=&limit= (ProjectSessionsView: the project's Sessions list, d1109-sessions, ADR 0116: the sessions that ran a task, spent money or work now, planning calls included, never the conversation; the working ones on top (first page), then the ended ones newest first by start, `limit` a page (20, at most 50), `next` the opaque cursor of the page after (null on the last; it stays valid across a restart); `count` in all, no money total; each row's words are the daemon's and its figure the cost ledger's as booked, read when shown; `chat` 'Chat about this project: CHF 0.30.' when above zero; 404 'No such project.'; 400 for a cursor it cannot read)",
+    "GET /projects/:id/sessions?before=&limit= (ProjectSessionsView: the project's Sessions list, d1109-sessions, ADR 0116: the sessions that ran a task, spent money or work now, planning calls included, never the conversation; the working ones on top (first page), then the ended ones newest first by start, `limit` a page (20, at most 50), `next` the opaque cursor of the page after (null on the last; it stays valid across a restart); `count` in all, no money total; each row's words are the daemon's and its figure the cost ledger's as booked, read when shown; `chat` 'Chat about this project: CHF 0.30.' when above zero; 404 NO_SUCH_PROJECT (w8f-own-devices-tail, W8e-left-38); 400 for a cursor it cannot read)",
   joinPreview:
     "GET /projects/:id/join-preview?with= (JoinPreviewView: d1109-onerepo-join OJ-05, the Make one project dialog's facts for the projects on this computer that share the project's repository or folder, `with` a comma-separated list of the other ids to show (all of them when empty): each with its open and done tasks, open pull requests, spent so far in CHF, budget per session, project budget, who merges and what research reads; per project as the kept one what moves, what stays, each of its settings that differs and the sentence that holds the join now (null when nothing does); read only; 404 for an unknown project)",
   running:
@@ -4202,3 +4202,13 @@ export const TakeOverRetryAnswer = z.object({
   prUrl: z.string().nullable(),
 });
 export type TakeOverRetryAnswer = z.infer<typeof TakeOverRetryAnswer>;
+
+/**
+ * w8f-own-devices-tail, wave 8 (W8e-left-38, W8c-left-20): every route's 404 for a project this
+ * computer does not have (an old link, a bookmark, a project of the person's other computer)
+ * says this, in words and without the id; the project page and Talk show it as it comes. The
+ * main app's onError answers it for any not_found whose details name the project table; the
+ * Data tab's routes (data/routes.ts, their own onError) do the same, and POST /chat, POST
+ * /chat/stream and POST /voice/sessions check a projectId first (fixup-w8f-own-devices-tail).
+ */
+export const NO_SUCH_PROJECT = "This computer has no such project. Open one from Home.";

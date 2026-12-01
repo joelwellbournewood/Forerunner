@@ -68,6 +68,7 @@ import {
   isStorableSecretName,
   KILL_ACTIVE_START_MESSAGE,
   KillBody,
+  NO_SUCH_PROJECT,
   NOT_YOUR_AGENT_START,
   ProjectSessionsView,
   RenameAgentBody,
@@ -2840,12 +2841,12 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   });
   app.get("/projects/:id", (c) => {
     const p = state.projects.find((x) => x.id === c.req.param("id"));
-    return p ? c.json(projectCardOf(p)) : errorBody(c, 404, "not_found", "no such project");
+    return p ? c.json(projectCardOf(p)) : errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
   });
   // OJ-05 (d1109-onerepo-join): the Make one project dialog's facts, as the test set them.
   app.get("/projects/:id/join-preview", (c) => {
     const p = state.projects.find((x) => x.id === c.req.param("id"));
-    if (!p) return errorBody(c, 404, "not_found", "no such project");
+    if (!p) return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     // w8-together (OJ-11): the together form, as the daemon's `togetherPreview` gives it for the
     // Overview's line (the repository's project named there; GitHub's answer is the test's).
     if (c.req.query("together") === "1") return c.json(togetherPreviewOf(p));
@@ -2918,7 +2919,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.post("/projects/:id/intake", async (c) => {
     const id = c.req.param("id");
     const project = state.projects.find((p) => p.id === id);
-    if (!project) return errorBody(c, 404, "not_found", "no such project");
+    if (!project) return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     const body = (await c.req.json().catch(() => ({}))) as {
       brief?: string;
       background?: boolean;
@@ -3062,13 +3063,13 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.get("/projects/:id/intake", (c) => {
     const id = c.req.param("id");
     if (!state.projects.some((p) => p.id === id))
-      return errorBody(c, 404, "not_found", "no such project");
+      return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     return c.json(intakeOf(id));
   });
   app.post("/projects/:id/intake/retry", (c) => {
     const id = c.req.param("id");
     if (!state.projects.some((p) => p.id === id))
-      return errorBody(c, 404, "not_found", "no such project");
+      return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     const current = intakeOf(id);
     // As the daemon: a failed, rejected (Draft a new plan), waiting (U-078) or never run intake
     // is drafted again.
@@ -3102,7 +3103,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.get("/projects/:id/summary", (c) => {
     const id = c.req.param("id");
     const p = state.projects.find((x) => x.id === id);
-    if (!p) return errorBody(c, 404, "not_found", "no such project");
+    if (!p) return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     // As the daemon: "Next" is computed when read from the tasks as they are now.
     const next = overviewNext(
       projectTaskViews(state.tasks, id, state.requests, state.sandbox.ready, state.taskMeta).map(
@@ -3198,7 +3199,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.post("/projects/:id/speak", (c) => {
     const id = c.req.param("id");
     const p = state.projects.find((x) => x.id === id);
-    if (!p) return errorBody(c, 404, "not_found", "no such project");
+    if (!p) return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     if (options.voiceUnavailable)
       return c.json({ code: "unavailable", message: "no TTS provider available" }, 503);
     const text = SUMMARIES[id]?.spoken ?? `${p.name} has not run yet.`;
@@ -3344,7 +3345,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const id = c.req.param("id");
     const project = state.projects.find((p) => p.id === id);
     if (!project) {
-      return errorBody(c, 404, "not_found", "no such project");
+      return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     }
     // OJ-06, as the daemon's executor: a project closed into another takes no new task.
     const closed = joinedRefusalOf(id);
@@ -3880,7 +3881,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.get("/projects/:id/start-check", (c) => {
     const id = c.req.param("id");
     if (!state.projects.some((p) => p.id === id)) {
-      return errorBody(c, 404, "not_found", "no such project");
+      return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     }
     const raw = Number(c.req.query("budgetUsdMicro") ?? "");
     const monthLeftUsd = options.monthLeftUsdMicro ?? FAKE_MONTH_LEFT_USD_MICRO;
@@ -4022,7 +4023,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.get("/projects/:id/decisions", (c) => {
     const id = c.req.param("id");
     if (!state.projects.some((p) => p.id === id)) {
-      return errorBody(c, 404, "not_found", "no such project");
+      return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     }
     return c.json(DECISIONS.filter((d) => d.projectId === id));
   });
@@ -4030,14 +4031,14 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.get("/projects/:id/github", (c) => {
     const id = c.req.param("id");
     if (!state.projects.some((p) => p.id === id))
-      return errorBody(c, 404, "not_found", "no such project");
+      return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     return c.json(state.onGitHub?.[id] ?? { writers: [], readLine: null });
   });
 
   app.get("/projects/:id/peers", (c) => {
     const id = c.req.param("id");
     if (!state.projects.some((p) => p.id === id)) {
-      return errorBody(c, 404, "not_found", "no such project");
+      return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     }
     return c.json(PEERS[id] ?? { generatedAt: new Date().toISOString(), projectId: id, peers: [] });
   });
@@ -4057,11 +4058,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   });
   // d1109-sessions (ADR 0116), as the daemon: the project's sessions, the working ones on top
   // (first page) in the project's working sentence, then the ended ones newest first, a page at
-  // a time with an opaque cursor; 404 "No such project.", 400 for a cursor it cannot read.
+  // a time with an opaque cursor; 404 NO_SUCH_PROJECT (as the daemon), 400 for a cursor it cannot read.
   app.get("/projects/:id/sessions", (c) => {
     const id = c.req.param("id");
     const project = state.projects.find((p) => p.id === id);
-    if (!project) return errorBody(c, 404, "not_found", "No such project.");
+    if (!project) return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     const rawLimit = Number(c.req.query("limit") ?? "20");
     const limit = Math.max(1, Math.min(50, Number.isInteger(rawLimit) ? rawLimit : 20));
     const before = c.req.query("before");
@@ -4132,7 +4133,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   // wait for the next Start ("; then it runs at your next Start.").
   app.post("/projects/:id/continuation/cancel", (c) => {
     const project = state.projects.find((p) => p.id === c.req.param("id"));
-    if (!project) return errorBody(c, 404, "not_found", "no such project");
+    if (!project) return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     // d1109-run-visible (V-5): the session page's block says what is true after Cancel.
     for (const sess of state.sessions)
       if (sess.projectId === project.id && sess.id in state.waitBlockAfterCancel) {
@@ -5693,7 +5694,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.get("/projects/:id/conversation", (c) => {
     const id = c.req.param("id");
     if (!state.projects.some((p) => p.id === id))
-      return errorBody(c, 404, "not_found", `project ${id} not found`);
+      return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     return c.json(conversationOf(id));
   });
   app.get("/conversation", (c) => c.json(conversationOf("")));
@@ -5724,6 +5725,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.post("/chat", async (c) => {
     const parsed = ChatRequestBody.safeParse(await c.req.json());
     if (!parsed.success) return errorBody(c, 400, "validation", parsed.error.message);
+    // fixup-w8f-own-devices-tail (W8e-left-38), as the daemon: a line about a project this
+    // computer does not have is refused with the sentence (the daemon said 500 before).
+    const chatProject = parsed.data.projectId;
+    if (chatProject && !state.projects.some((p) => p.id === chatProject))
+      return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     const extra = state.nextChatTurn;
     state.nextChatTurn = null;
     state.chatPosts.push({ text: parsed.data.text, oneOff: parsed.data.oneOff === true });
@@ -5769,6 +5775,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.post("/chat/stream", async (c) => {
     const parsed = ChatRequestBody.safeParse(await c.req.json());
     if (!parsed.success) return errorBody(c, 400, "validation", parsed.error.message);
+    // fixup-w8f-own-devices-tail (W8e-left-38), as the daemon (and POST /chat).
+    const chatProject = parsed.data.projectId;
+    if (chatProject && !state.projects.some((p) => p.id === chatProject))
+      return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     const extra = state.nextChatTurn;
     state.nextChatTurn = null;
     state.chatPosts.push({ text: parsed.data.text, oneOff: parsed.data.oneOff === true });
@@ -5928,6 +5938,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.post("/voice/sessions", async (c) => {
     const parsed = StartVoiceSessionBody.safeParse(await c.req.json().catch(() => ({})));
     if (!parsed.success) return errorBody(c, 400, "validation", parsed.error.message);
+    // fixup-w8f-own-devices-tail (W8e-left-38), as the daemon: no voice session about a
+    // project this computer does not have.
+    const voiceProject = parsed.data.projectId;
+    if (voiceProject && !state.projects.some((p) => p.id === voiceProject))
+      return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     if (!state.voiceStatus.available)
       return c.json({ code: "voice.unavailable", message: state.voiceStatus.reason }, 503);
     const view: VoiceSessionView = {
@@ -6946,7 +6961,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
 
   app.put("/projects/:id/settings", async (c) => {
     const p = state.projects.find((x) => x.id === c.req.param("id"));
-    if (!p) return errorBody(c, 404, "not_found", "no such project");
+    if (!p) return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     const body = (await c.req.json()) as { version?: number; settings?: Record<string, unknown> };
     if (typeof body.version !== "number") return errorBody(c, 400, "validation", "version");
     // 'sites', as the daemon: the rule goes through settings.set (a yes before it widens), and
@@ -6981,7 +6996,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   });
   app.post("/projects/:id/mirror/sync", (c) => {
     const p = state.projects.find((x) => x.id === c.req.param("id"));
-    if (!p) return errorBody(c, 404, "not_found", "no such project");
+    if (!p) return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     return c.json({
       projectId: p.id,
       githubProjectId: "PVT_1",
@@ -7044,7 +7059,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.get("/projects/:id/reviews", (c) => {
     const id = c.req.param("id");
     if (!state.projects.some((p) => p.id === id)) {
-      return errorBody(c, 404, "not_found", "no such project");
+      return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     }
     const limit = Math.min(1000, Number(c.req.query("limit") ?? 200));
     const rows = state.reviews.filter((r) => REVIEW_PROJECTS[r.id] === id);
@@ -9216,7 +9231,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.get("/projects/:id/queue", (c) => {
     const id = c.req.param("id");
     if (!state.projects.some((p) => p.id === id)) {
-      return errorBody(c, 404, "not_found", "no such project");
+      return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     }
     const status = c.req.query("status");
     return c.json(
@@ -9228,7 +9243,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.post("/projects/:id/queue", async (c) => {
     const id = c.req.param("id");
     if (!state.projects.some((p) => p.id === id)) {
-      return errorBody(c, 404, "not_found", "no such project");
+      return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     }
     // OJ-06, as the daemon: a project closed into another has no next session to note for.
     const closed = joinedRefusalOf(id);
@@ -9266,7 +9281,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.get("/projects/:id/milestones", (c) => {
     const id = c.req.param("id");
     if (!state.projects.some((p) => p.id === id)) {
-      return errorBody(c, 404, "not_found", "no such project");
+      return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     }
     return c.json(state.milestones.filter((m) => m.projectId === id));
   });
@@ -9382,6 +9397,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     // As the daemon: the human row too, so `/me` names the person so (Settings → Your name).
     if (body.name) me.name = body.name;
     if (body.timezone) me.timezone = body.timezone;
+    // w8f-own-devices-tail (W8e-left-35), as the daemon: a saved name or zone reaches every open
+    // window, which reads /me again on agent.changed (after the write, so the read is fresh).
+    if ((body.name || body.timezone) && agent)
+      emit("agent.changed", { id: agent.id, name: agent.name });
     return c.json(setupView());
   });
   app.post("/setup/anthropic", async (c) => {
@@ -10031,14 +10050,14 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.get("/projects/:id/data", (c) => {
     const id = c.req.param("id");
     if (!state.projects.some((p) => p.id === id)) {
-      return errorBody(c, 404, "not_found", "no such project");
+      return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     }
     return c.json(state.dataAssets.filter((a) => a.projectIds.includes(id)));
   });
   app.post("/projects/:id/data", async (c) => {
     const id = c.req.param("id");
     if (!state.projects.some((p) => p.id === id)) {
-      return errorBody(c, 404, "not_found", "no such project");
+      return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     }
     // l4-chat-depth (L4-chat-204), as the daemon: a closed project takes no new data.
     const joinedData = joinedRefusalOf(id);
@@ -10081,7 +10100,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.post("/projects/:id/data/import", async (c) => {
     const id = c.req.param("id");
     if (!state.projects.some((p) => p.id === id)) {
-      return errorBody(c, 404, "not_found", "no such project");
+      return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     }
     // l4-chat-depth (L4-chat-204), as the daemon: a closed project takes no import.
     const joinedImport = joinedRefusalOf(id);
@@ -10160,7 +10179,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.get("/projects/:id/docs", (c) => {
     const id = c.req.param("id");
     if (!state.projects.some((p) => p.id === id)) {
-      return errorBody(c, 404, "not_found", "no such project");
+      return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     }
     const rows = state.docs[id];
     // As the daemon (C2-left-13, L4-creds-23): a together project writes no docs, so each doc it
@@ -10212,7 +10231,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.get("/projects/:id/pull-requests", (c) => {
     const id = c.req.param("id");
     const project = state.projects.find((p) => p.id === id);
-    if (!project) return errorBody(c, 404, "not_found", "no such project");
+    if (!project) return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     const repository = repositoryOf(project.repos);
     const prs = state.pullRequests[id];
     state.pullRequestReads[id] = (state.pullRequestReads[id] ?? 0) + 1;
@@ -10263,7 +10282,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const id = c.req.param("id");
     const project = state.projects.find((p) => p.id === id);
     // w8f-own-devices (W8e-left-29, W8a-left-17), as the daemon: an unknown project is 404.
-    if (!project) return errorBody(c, 404, "not_found", "no such project");
+    if (!project) return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     const number = Number(c.req.param("number"));
     if (!Number.isInteger(number) || number <= 0)
       return errorBody(c, 400, "validation", "not a pull request number");
@@ -10342,7 +10361,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const id = c.req.param("id");
     const project = state.projects.find((p) => p.id === id);
     // w8f-own-devices (W8e-left-29, W8a-left-17), as the daemon: an unknown project is 404.
-    if (!project) return errorBody(c, 404, "not_found", "no such project");
+    if (!project) return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     const number = Number(c.req.param("number"));
     if (!Number.isInteger(number) || number <= 0)
       return errorBody(c, 400, "validation", "not a pull request number");
@@ -10377,7 +10396,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.post("/projects/:id/take-over/retry", (c) => {
     const id = c.req.param("id");
     const project = state.projects.find((p) => p.id === id);
-    if (!project) return errorBody(c, 404, "not_found", "no such project");
+    if (!project) return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     const refused = (sentence: string) => c.json({ state: "refused", sentence, prUrl: null });
     const line = state.repositoryOverview[id];
     // w8f-own-devices (W8e-left-29, W8a-left-17), as the daemon's `tookOverOf`: the take-over is
@@ -10434,7 +10453,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const id = c.req.param("id");
     const project = state.projects.find((p) => p.id === id);
     // w8f-own-devices (W8e-left-29, W8a-left-17), as the daemon: an unknown project is 404.
-    if (!project) return errorBody(c, 404, "not_found", "no such project");
+    if (!project) return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     const number = Number(c.req.param("number"));
     if (!Number.isInteger(number) || number <= 0)
       return errorBody(c, 400, "validation", "not a pull request number");
@@ -10466,7 +10485,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.get("/projects/:id/files", (c) => {
     const id = c.req.param("id");
     if (!state.projects.some((p) => p.id === id))
-      return errorBody(c, 404, "not_found", "no such project");
+      return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     const folder = state.folders[id] ?? null;
     const files = folder ? (state.files[id] ?? []) : [];
     const dirs = new Map<string, string>();
@@ -10522,7 +10541,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     }
     const projectId = c.req.query("projectId") || null;
     if (projectId && !state.projects.some((p) => p.id === projectId)) {
-      return errorBody(c, 404, "not_found", `project ${projectId} not found`);
+      return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     }
     const window = Math.min(days, 90);
     const generated = Date.parse(PERFORMANCE.generatedAt);
