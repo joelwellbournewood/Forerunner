@@ -344,3 +344,10 @@
 - w8g-never-cut.json now 8 items (backup .bak-ci19).
 - dc5-13, dc5-14 removed. merge:wave39 running in the main checkout: merges 5757258 .. 065fe44 done; validation in progress.
 - Usage: no newer rate_limit_event (55% at 02:38). Disk 9.4 GB. Dashboard v102.
+
+## 2026-12-01 04:40 UTC, W8f merged and pushed
+- W8f (task w2jwp0nxj) done: merged and pushed at 065fe44 (be996f5..065fe44, 65 commits, all signed, verified on origin). Validation: pnpm check, integration, e2e, live dry runs, injection 108/108, CI-like unit 6599 + UI 1784, approvals-web, Playwright 44, secrets clean, schema doc current; smoke 25/25. No migration, 0012 still free. Saved runW8-W8f-merge.json and runW8-W8f-result.json.
+- CI 346 (46576965153) and Desktop app 100 (46576965194) in progress on 065fe44.
+- Merge problems_left: W8e-left-46 (never cut, in w8g-never-cut), W8e-left-95 (to w8f-feed-tail), same-work merged sibling (already never cut item 1), feed timing, below-cut items, CI watches (window step, late-evening flake), NOTHING_NEW_RULE scope (decision (e) in routing), smaller items, F additions.
+- Collected leftovers: /tmp/frbench/collect-w8f-leftovers.cjs -> leftovers-W8f-raw.json (217). Routing workflow wi79x6qzp (wf_908bcf09-bc1): route, two checks (coverage/never-cut; ownership/sizing), revise -> /tmp/frbench/w8f-leftovers-routed.json. Session-lead decisions (a)..(h) in its prompt.
+- Check-in 20 trigger prompt rewritten for the new state. Dashboard v103.

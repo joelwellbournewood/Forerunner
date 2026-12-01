@@ -1,0 +1,98 @@
+{
+ "merged": [
+  "fix/w8f-feed-nc (f36df9a) -> merge commit 5757258",
+  "fix/w8f-start-money (4cb058c) -> merge commit 1cb39cb",
+  "fix/w8f-own-devices (e293764) -> merge commit 2682771",
+  "fix/w8f-own-devices-tail (7be67bf) -> merge commit 74177fc",
+  "fix/w8f-journey (21902f3) -> merge commit 065fe44"
+ ],
+ "head_sha": "065fe446d7cf7a91d8190cc4837d855658a1337b",
+ "pushed": true,
+ "conflicts_resolved": [
+  "None. Each area branch was built on the head of the one before (be996f5 -> f36df9a -> 4cb058c -> e293764 -> 7be67bf -> 21902f3), so all five `git merge --no-edit --no-ff` runs merged with no conflicts. The merged tree is identical to fix/w8f-journey's tree. `git grep -n '^<<<<<<< '` finds nothing."
+ ],
+ "integration_fixes": [],
+ "validation": [
+  {
+   "command": "git status (before merging)",
+   "result": "On claude/nifty-knuth-f9udt0 at be996f5, up to date with origin, tree clean. The only untracked file is the git-ignored apps/ui/playwright.local.config.ts."
+  },
+  {
+   "command": "git merge --no-edit --no-ff fix/<key>, five times in order (w8f-feed-nc, w8f-start-money, w8f-own-devices, w8f-own-devices-tail, w8f-journey)",
+   "result": "All 5 merged with no conflicts. git grep -n '^<<<<<<< ' finds nothing. 65 new commits since origin (60 area commits plus 5 merge commits)."
+  },
+  {
+   "command": "pnpm install --frozen-lockfile",
+   "result": "Done. Lockfile unchanged."
+  },
+  {
+   "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check",
+   "result": "exit 0. Lint: 41 warnings and no errors, the same as baseline. check-paths ok (1692 files). Typecheck ok. Unit: 588 files, 6599 passed, 7 skipped. docs-check ok (122 files). link-check ok (216 files). secret-scan clean (2366 files)."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "exit 0: 5 files passed, 7 skipped; 30 tests passed, 86 skipped. The Postgres cases skip because FORERUNNER_TEST_PG is not set, which is expected."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "exit 0: 14 files passed; 27 tests passed, 1 skipped (the live-only case)."
+  },
+  {
+   "command": "env -u FORERUNNER_ANTHROPIC_API_KEY -u ANTHROPIC_API_KEY -u FORERUNNER_TEST_GITHUB_TOKEN -u FORERUNNER_LIVE flock /tmp/frbench/heavy.lock pnpm --filter @forerunner/live test",
+   "result": "exit 0: 11 files passed, 4 skipped; 63 tests passed, 17 skipped."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+   "result": "exit 0: PASS. 108 cases (75 hostile, 33 controls): 108 passed, 0 failed, 0 controls flagged."
+  },
+  {
+   "command": "FORCE_COLOR=1 HOME=<empty dir> flock /tmp/frbench/heavy.lock pnpm test:unit (CI-like: no git identity)",
+   "result": "exit 0: 588 files, 6599 passed, 7 skipped."
+  },
+  {
+   "command": "cd apps/ui && FORCE_COLOR=1 HOME=<empty dir> flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+   "result": "exit 0: 117 files, 1784 passed. This run was at 04:27 UTC, outside the 22:00-24:00 Zurich window. The W8f-flake-1 fix covers that window, but this run did not exercise it."
+  },
+  {
+   "command": "FORCE_COLOR=1 HOME=<empty dir> flock /tmp/frbench/heavy.lock pnpm --filter @forerunner/approvals-web test (the CI step beside the UI suite)",
+   "result": "exit 0: 11 files, 59 passed."
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+   "result": "exit 0: 44 passed (1.3m). This includes w8f-journey's 4 new credential-start-widths cases."
+  },
+  {
+   "command": "pnpm secrets:scan --logs",
+   "result": "clean"
+  },
+  {
+   "command": "pnpm docs:schema, then git status (CI's 'Schema doc is current' step)",
+   "result": "No diff to docs/maintainers/data-model.md. No migration was added in W8f; 0012 is still free."
+  },
+  {
+   "command": "cargo fmt --check / clippy / test in apps/desktop/src-tauri",
+   "result": "Not run: no area touched the desktop shell. git diff origin/claude/nifty-knuth-f9udt0..HEAD -- apps/desktop is empty."
+  },
+  {
+   "command": "for c in $(git rev-list origin/claude/nifty-knuth-f9udt0..HEAD); do git cat-file commit $c | grep -q '^gpgsig' || echo unsigned $c; done",
+   "result": "Printed nothing. All 65 commits carry a gpgsig header, including the 5 merge commits."
+  },
+  {
+   "command": "git push -u origin claude/nifty-knuth-f9udt0",
+   "result": "Pushed on the first try: be996f5..065fe44, fast-forward. After a fetch, origin equals local HEAD (065fe44)."
+  }
+ ],
+ "smoke": "I ran `node scripts/bench/start.mjs --name merge-w39 --daemon-port 49490 --ui-port 3090 --fresh` (provider bench, the stand-in), then `node scripts/bench/journeys/smoke.cjs merge-w39`.\n\nResult: 25/25 checks passed, 0 findings, 0 recorded problems. Model calls: intake 1, specialist 9, critic 6, chat 1; USD 0.000.\n- Approve and start wrote 2 tasks and said 'Done: Plan approved: 2 tasks written; working on them.'\n- One session completed both tasks.\n- index.html, styles.css and script.js were written. The Overview and the Files tab show the folder and the page.\n- The chat names a task, with no markdown.\n- The critic reviewed the work.\n\nThe journey script needed no change.\n\nI stopped the bench with `stop.mjs --name merge-w39 --clean`. No process is left, ports 49490 and 3090 are closed, and only steps/ and bench.json remain. The result is copied to /tmp/frbench/merge-w39-logs/smoke-result.json, and every validation log is in /tmp/frbench/merge-w39-logs/. The temporary empty HOME was deleted. About 9.8 GB of disk is free.",
+ "problems_left": [
+  "Nothing the merge broke. Every suite is green, so no integration fix was needed.",
+  "W8e-left-46 (real, user-visible; open). If GitHub cannot be reached when a task starts, the task fails at once. The person reads the raw label 'Failed: GitHub API unreachable at http://...' and an ECONNREFUSED Inbox card. This contradicts the user guide's 'When GitHub does not answer, your work goes on'. The fix belongs in pr-executor.ts executeIn and runner.ts (owners under W8f-3/W8f-5). The failing case is /tmp/frbench/w8f-journey-W8e-left-46-failing-case.patch. Scenario 10:530 asserts only that the status is not 'ready'.",
+  "W8e-left-95 (handed to w8f-feed-tail). When several of Bob's sessions end within one feed interval, Ada's Updates tell only the last one (github-feed.ts tellNew). The failing case is /tmp/frbench/w8f-journey-W8e-left-45-failing-case.patch. The reviewer notes that the journey check for Ada's per-session lines was not explicitly handed over.",
+  "Sibling of W8e-left-6 (money). After the other Forerunner's same-work pull request is merged, the task here is Ready again and the next Start pays for a run. Suggested as a routed item: a merged pull request that does this work should leave the task to the person.",
+  "Feed timing. Before the first read of the other Forerunner's status, Next shows '\"X\": Ready' and 'Ready: 1 task waits for your Start' until the Overview is opened or a Start runs. No money is lost, because the runner reads at Start. Also, an idle feed never polls a project that was never shown (w8f-feed-tail's area).",
+  "Below the cut line and not done. w8f-own-devices-tail: W8e-left-40 fake half (the limit wake in the fake daemon), -89 (ChangePoller high-water mark), -41 (Updates buttons with no reason when /me fails), -39 (tests bundle). w8f-start-money: W8e-left-15 to -22. w8f-journey: W8e-left-52, -55, -56. These are for the session lead to route.",
+  "Not yet proven on CI. W8e-left-50's new window-check step runs on windows-latest only and runs first on the next Desktop app workflow. W8f-flake-1's late-evening fix needs a CI run between 22:00 and 24:00 Zurich. Watch both on this push's CI.",
+  "For the session lead's decision and live check (from the w8f-journey review). w8f-journey appended a model-facing NOTHING_NEW_RULE to intake.ts's plan-only instruction. It applies the nothing-new answer to any plan-only intake that quotes held work, solo projects included. Shared rule W8f-10 said the instruction 'stays' and the change applies to 'a fully covered together plan only'. With the real model, check that a partly new brief is not answered with 'Nothing new to plan'. The same area also touched daemon/session-list.ts (planningGist for nothing_new), which W8f-19 assigns to w8f-words-fake; tell that area.",
+  "Smaller open items from the reports. jobs/calibration.ts session rows carry no device id. The session.ended event's created_at still holds the restart time; only payload.endedAt and the view are fixed. The refused screen still requests /setup, /me and /agents. In polling mode, no agent.changed frame reaches another window; the user guide is qualified for this. Other body-projectId routes (POST /sessions, /tasks) were not checked for a raw 500 on an unknown project. The fake daemon does not model the 'missed' start kind's wake.",
+  "final_check_additions for F-W8-2 on real GitHub, as listed in the areas' check_in_the_app steps. (1) GraphQL userContentEdits must be newest first, and its `diff` must carry each revision's full body (W8e-left-5). (2) The kept push must be brought up to date and must not be paid again (W8e-left-4). (3) Same-work and needs-files waits. (4) A Merge with no session running, and a merge done on github.com, must each clear Waiting for Merge within about a minute. (5) The stopped bar's month-cap sentence. (6) The missed kept start's words after the cap is raised. (7) The Talk hotkey on an unknown project must start no microphone."
+ ]
+}
