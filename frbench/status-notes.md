@@ -407,3 +407,8 @@
 - Args rebuilt (build-wave8-args W8g 065fe44 + add-w8f-fixnotes W8g + REDO fixNotes/fixupNotes). Launched task we32n7zbn, run wf_a3771eea-0b7.
 - Branch backup loop b742iqo72 (scratchpad/push-branches-loop.sh w8g wf_a3771eea-0b7): pushes fix/* and fixup-* every 5 min to claude/nifty-knuth-f9udt0-backup/w8g-*, copies the journal to /tmp/frbench/journals/.
 - pnpm install done (4.6 s). Usage 65% at 10:27. Disk 60 GB free. Dashboard v112. Check-in 1 (redo) trig_01Fe4QjTZ2RmgY2sSh9e5fYj at 11:14.
+
+## 2026-12-01 11:15 UTC, W8g redo check-in 1
+- fix:w8g-github-work running (wf_a3771eea-0b7-1): 5 signed commits at 898bc56 (92f3630 W8f-left-1, f603f3c -3, b3b2562 docs, 8304338 -4/-6, 898bc56 lint). The map made it fast: the four in-scope items in 40 minutes.
+- Backup loop pushed each step to claude/nifty-knuth-f9udt0-backup/w8g-fix-w8g-github-work (= 898bc56). Journal copy in /tmp/frbench/journals/.
+- Usage: no newer event than 65% at 10:27 in two pages. Disk 59 GB free. Dashboard v113.
