@@ -499,3 +499,9 @@
 - merge:wave40 running in the main checkout: claude/nifty-knuth-f9udt0 at 63948f9 locally (all five merges; not pushed yet); validation in progress. Did not touch the main checkout; worktree 0b7-12 left until the merge ends.
 - Routed with /tmp/frbench/route-w8g-jt-redo.cjs (tag '(w8g-journey-tail redo rest)'; backups *.bak-jt2): W8g-jt2-guide-only (never cut: the guide's 'names only whose work holds the brief' vs the code's fallback) first in w8f-words-fake; -closeerror, -fakeclosed, -stale at its end (now 24 items: split at W8h launch); F-W8-1 W8g-jt2-live. w8h-never-cut.json 21.
 - Usage 78% at 21:27 (~1.24%/h; 92% around Wed 2 Dec ~08:45 UTC).
+
+## 2026-12-01 22:12 UTC, W8g merged and pushed; audit fix running
+- W8g (task we32n7zbn, run wf_a3771eea-0b7) done: merged and pushed at 63948f9 (065fe44..63948f9: 59 commits, all signed, verified on origin). Validation: pnpm check (6663 unit), integration, e2e, injection, UI, smoke 25/25, no conflicts, no migration. Saved runW8-W8g-merge.json and runW8-W8g-result.json. Worktree 0b7-12 and worktree-* branches removed.
+- CI 376 (46756163068) on 63948f9: dependency audit FAILED (new advisories today: cross-spawn critical GHSA-ghv9-86vm-4v8m via @modelcontextprotocol/sdk; react-router high GHSA-2rq8-3rm6-2w8f + turbo-stream, via apps/approvals-web); gitleaks green; the rest running. Desktop app 125 (46756163183) running.
+- The same audit failure explains the red CI on the backup branches since ~12:30. Found: every backup push of a fix branch triggered CI and the Desktop app (~45 runs on 1 Dec; the repo is public, so no money).
+- Launched the audit fix as workflow w40vkjksw (run wf_7054fc7a-d0e): fix (bump react-router in approvals-web, cross-spawn via newer sdk or override; exclude claude/*-backup/** from the push triggers of ci.yml and desktop.yml with its maintainer doc line), independent review, fixup if needed, merge with full validation and push.

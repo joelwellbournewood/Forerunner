@@ -1,0 +1,92 @@
+{
+  "merged": [
+    "fix/w8g-github-work (4a0d7fdc) -> merge commit 45a1d1d2",
+    "fix/w8g-own-devices (a9209e07) -> merge commit c2025e4a",
+    "fix/w8f-feed-tail (cbff8ced) -> merge commit b5e781d3",
+    "fix/w8g-start-money (9f049a5d) -> merge commit e85d1d50",
+    "fix/w8g-journey-tail (5c025e6d) -> merge commit 63948f94"
+  ],
+  "head_sha": "63948f9458a40e1d89d0a978ca26bbf2f278fe9a",
+  "pushed": true,
+  "conflicts_resolved": [
+    "None. Each area branch started from the one before it (github-work, then own-devices, feed-tail, start-money, journey-tail), and I checked that each is an ancestor of the next. All five --no-ff merges went through with no conflicts. The merged tree equals fix/w8g-journey-tail's tree (dc3fad2e). git grep -n '^<<<<<<< ' finds nothing. Because nothing was resolved by hand, the shared_files ownership rules were not needed."
+  ],
+  "integration_fixes": [],
+  "validation": [
+    {
+      "command": "git status (before merging)",
+      "result": "On claude/nifty-knuth-f9udt0 at 065fe446, the same commit as origin. The tree was clean."
+    },
+    {
+      "command": "git merge --no-edit --no-ff fix/<key>, five times in order (w8g-github-work, w8g-own-devices, w8f-feed-tail, w8g-start-money, w8g-journey-tail)",
+      "result": "All 5 merged with no conflicts. That is 59 new commits since origin: 54 area commits and 5 merge commits."
+    },
+    {
+      "command": "pnpm install --frozen-lockfile",
+      "result": "Done. The lockfile did not change."
+    },
+    {
+      "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check",
+      "result": "exit 0.\n- Lint: 22 warnings, 0 errors. These are the leftovers journey-tail reported (sdk-driver and other tests, executor.ts:2754, task.ts:1279 and :1631).\n- check-paths: ok (1708 files). Typecheck: ok.\n- Unit: 596 files, 6663 passed, 7 skipped.\n- docs-check: ok (140 files). link-check: ok (216 files). secret-scan: clean (2383 files)."
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+      "result": "exit 0: 5 files passed, 7 skipped; 30 tests passed, 88 skipped. The Postgres cases skip because FORERUNNER_TEST_PG is not set, which is expected."
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+      "result": "exit 0: 14 files passed; 27 tests passed, 1 skipped (the live-only phase 3 case)."
+    },
+    {
+      "command": "env -u FORERUNNER_ANTHROPIC_API_KEY -u ANTHROPIC_API_KEY -u FORERUNNER_TEST_GITHUB_TOKEN -u FORERUNNER_LIVE flock /tmp/frbench/heavy.lock pnpm --filter @forerunner/live test",
+      "result": "exit 0: 11 files passed, 4 skipped; 63 tests passed, 17 skipped."
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+      "result": "exit 0: PASS. 108 cases (75 hostile, 33 controls), 108 passed, 0 failed. Failures: None."
+    },
+    {
+      "command": "FORCE_COLOR=1 HOME=<empty dir> flock /tmp/frbench/heavy.lock pnpm test:unit (like CI: no git identity)",
+      "result": "exit 0: 596 files, 6663 passed, 7 skipped."
+    },
+    {
+      "command": "cd apps/ui && FORCE_COLOR=1 HOME=<empty dir> flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+      "result": "exit 0: 120 files, 1857 passed."
+    },
+    {
+      "command": "FORCE_COLOR=1 HOME=<empty dir> flock /tmp/frbench/heavy.lock pnpm --filter @forerunner/approvals-web test (the CI step beside the UI suite)",
+      "result": "exit 0: 11 files, 59 passed."
+    },
+    {
+      "command": "cp /tmp/frbench/pw-local.config.template.ts apps/ui/playwright.local.config.ts && cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+      "result": "exit 0: 46 passed (1.0 min), including start-money's new e2e/start-money-widths.spec.ts. I removed the local config afterwards; it was never committed."
+    },
+    {
+      "command": "pnpm docs:schema, then git status (CI's 'Schema doc is current' step)",
+      "result": "No diff. No migration was added, so 0012 is still free."
+    },
+    {
+      "command": "node scripts/secret-scan.mjs --logs",
+      "result": "clean"
+    },
+    {
+      "command": "cargo fmt --check / clippy / test in apps/desktop/src-tauri",
+      "result": "Not run: no area touched the desktop shell. git diff 065fe446..HEAD -- apps/desktop is empty."
+    },
+    {
+      "command": "for c in $(git rev-list origin/claude/nifty-knuth-f9udt0..HEAD); do git cat-file commit $c | grep -q '^gpgsig' || echo unsigned $c; done",
+      "result": "Printed nothing. All 59 commits carry a gpgsig header, including the 5 merge commits."
+    },
+    {
+      "command": "git push -u origin claude/nifty-knuth-f9udt0",
+      "result": "Pushed on the first try as a fast-forward (065fe446..63948f94). After a fetch, origin equals local HEAD at 63948f94."
+    }
+  ],
+  "smoke": "Bench run: node scripts/bench/start.mjs --name merge-w40 --daemon-port 49530 --ui-port 3130 --fresh, with the stand-in model (provider bench), then node scripts/bench/journeys/smoke.cjs merge-w40.\n\nResult: 25/25 checks passed, 0 findings, 0 recorded problems. Model calls: intake 1, specialist 9, critic 6, chat 1, USD 0.000 in total.\n- Approve and start wrote 2 tasks and said 'Done: Plan approved: 2 tasks written; working on them.'\n- One session completed both tasks, and the session page shows Done.\n- index.html, styles.css and script.js were written, and index.html links the other two.\n- The Overview shows the project's folder, and the Files tab lists index.html.\n- The chat reply names a task and has no markdown.\n- The critic reviewed the work.\n\nThe journey script needed no change.\n\nI stopped the bench with stop.mjs --name merge-w40 --clean. Its processes (24408, 24469, 24415) are gone. Only steps/ and bench.json are kept under /tmp/frbench/merge-w40/; the result is in /tmp/frbench/merge-w40/steps/smoke-result.json.",
+  "problems_left": [
+    "Nothing failed after the merge. Every suite is green, and the merged tree is exactly the tree each area's last full validation ran on.",
+    "The areas left these items for routing; none is a merge break:\n- github-work: W8f-left-2 and W8f-left-5 go to w8h-github-work-rest. 'Waiting for GitHub' is listed under the Status filter 'Waiting for a task'. github-wait.ts quoted() does not shorten long titles. Last result does not name a pull request that is still waiting. Not verified: a Redo of a merged task while GitHub is down.\n- own-devices: W8f-left-9 case (b) still has its failing-case patch. Stop now and Stop after this task are still offered for another computer's session, and so is the session page's Working. W8f-left-15 only covers a load at '/'. project-join.ts still refuses in lower case. W8f-left-19 is not done.\n- feed-tail: Talk's line against W8-feed-4's acceptance needs a decision. Model-facing briefs and chat recall still name the person's other computer by its login.\n- start-money: the plan card converts USD to CHF at the UI's default rate, while the start line uses FORERUNNER_CHF_PER_USD. validZone still falls back to UTC silently. monthKeptAtSentence is longer than 100 characters.\n- journey-tail: W8f-left-49 (a third home) is not done. 22 lint warnings remain outside its files. The fake daemon's default intake status has no closed field.",
+    "The two-person bench journey (two-people.cjs) was not walked on the merged result: it needs two benches, and the rule is one bench per agent. journey-tail's fixer walked it at 5c025e6d, whose tree is the merged tree: 43/43 checks passed.",
+    "apps/ui/playwright.local.config.ts is untracked but not git-ignored on this checkout. I removed it after the Playwright run so it cannot be committed by accident."
+  ]
+}
