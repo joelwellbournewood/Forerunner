@@ -1,0 +1,47 @@
+{
+ "why": "Never-cut items (money, security, privacy, a false sentence the person reads) still open after a W8f area; built in W8g or a pass before F. Session lead classifies reviewer non-blocking items by the never-cut rule.",
+ "items": [
+  {
+   "area": "w8f-feed-nc",
+   "stage": "after fixup (reviewer non-blocking, classed never cut by the session lead: money)",
+   "problem": "After the other Forerunner's same-work pull request is merged, the task here reads Ready again and the next Start pays for a run of work the other person already did.",
+   "why": "fixup-w8f-feed-nc f36df9a not_done; the hold ends at merge with no done/duplicate rule."
+  },
+  {
+   "area": "w8f-feed-nc",
+   "stage": "after fixup (reviewer non-blocking, classed never cut: money)",
+   "problem": "When GitHub cannot be read at Start, a task kept waiting for the other's pull request by its reason gets one paid try.",
+   "why": "fixup-w8f-feed-nc not_done."
+  },
+  {
+   "area": "w8f-feed-nc",
+   "stage": "after fixup (reviewer non-blocking, classed never cut: false sentence)",
+   "problem": "While a task waits for the other's pull request, its Tasks row still reads Ready with Pause/Cancel and the drawer says it runs at your next Start; before the first read of the other's status, Overview shows Ready: 1 task waits for your Start for over 200 s.",
+   "why": "fixup-w8f-feed-nc not_done."
+  },
+  {
+   "area": "w8f-own-devices",
+   "stage": "after fixup (reviewer non-blocking, classed never cut by the session lead: money)",
+   "problem": "lapseClaims can move an in_review task back to ready while a live review on this computer still holds it: the runner stops renewing the claim when the run ends (runner.ts:3177/3350, renew() in finally), so during a long critic stage (tier-0 checks up to 10 min each plus a 10-min deep review) the claim can expire, and any start check (GET start-check, POST /sessions, the phone, start-by-itself) restores it to ready, so a second start can pay for the same work again.",
+   "why": "review:w8f-own-devices non_blocking[0] (W8e-left-33 risk, not demonstrated end to end: the stand-in critic timed out first); fixup-w8f-own-devices e293764 fixed only the two blocking items. Suggested: skip tasks with a live run or review in this process, or keep the claim renewed through the review; a composed case with a long critic stage proves it."
+  },
+  {
+   "area": "w8f-own-devices",
+   "stage": "after fixup (reviewer non-blocking, classed never cut: false sentence)",
+   "problem": "When the person’s other computer is gone (crashed), this computer still shows its session as Working with a growing minute count, Stop says ‘...so it keeps running.’, and the run bar’s ‘Stop all’ (‘Stops every running session now’) leaves that row listed as working; nothing here can end the row until that device starts again.",
+   "why": "review:w8f-own-devices non_blocking[1] (W8e-left-26 words, seen on the bench). Suggested: wording that does not promise it runs, using the device’s last_seen."
+  },
+  {
+   "area": "w8f-own-devices",
+   "stage": "after fixup (fixup not_done, W8e-left-32 is never cut: false sentence)",
+   "problem": "The person’s own computer reads ‘not made here’ and Settings > Your name shows the ‘other computer’ refusal when its desktop row is not the human’s first on the store: (a) the person revoked this computer’s first row in Settings > Devices and it registered a new one; (b) before device rows existed the creating install never ran with services, so another computer registered first.",
+   "why": "fixup-w8f-own-devices not_done[0]: nothing on the store says which install made the human; firstDesktopOf (daemon/identity.ts) is the best evidence. Needs a durable maker mark (an install record or the first row kept even when revoked) or a decision by the session lead."
+  },
+  {
+   "area": "w8f-own-devices",
+   "stage": "after fixup (fixup not_done, false sentence, narrow reach)",
+   "problem": "Where the human has no desktop row on the store, a bind by FORERUNNER_HUMAN or the caller reads ‘not made here’ and its rename shows the ‘other computer’ sentence even if no other computer exists (only CLI one-shots and composed tests without services reach it; every desktop app registers its row at start).",
+   "why": "fixup-w8f-own-devices not_done[1]; identity.ts humanMadeHere last line. Fix the words for this case (no claim about another computer) or decide it unreachable in the app with a test that proves it."
+  }
+ ]
+}

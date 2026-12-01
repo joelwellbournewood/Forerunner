@@ -1,0 +1,236 @@
+{
+ "area": "w8f-journey",
+ "branch": "fix/w8f-journey",
+ "head_sha": "21902f3ec8b4817e887de8ae9e002ce1668a4f33",
+ "commits": [
+  {
+   "sha": "c1ece59",
+   "subject": "tests: the three API-key wait cases say the reset as the app does, on any day (W8f-flake-1)"
+  },
+  {
+   "sha": "eebf838",
+   "subject": "intake: a brief the project already holds says there is nothing new to plan (W8e-left-42)"
+  },
+  {
+   "sha": "c1cdc72",
+   "subject": "tests: Ada's Updates get a line for each of Bob's sessions her feed reads between (W8e-left-45)"
+  },
+  {
+   "sha": "6ee09ed",
+   "subject": "bench: the two-person journey presses what the person presses and checks each step's sub-points (W8e-left-44, W8e-left-47)"
+  },
+  {
+   "sha": "cc02bb3",
+   "subject": "e2e: scenario 4 on two homes, scenario 8 with one person's agents (W8e-left-48)"
+  },
+  {
+   "sha": "b40f865",
+   "subject": "e2e: the older worlds read what prepared work meets now, as compose does (W8e-left-49)"
+  },
+  {
+   "sha": "9f42e0f",
+   "subject": "window check: the session's end is read in the window (W8e-left-50)"
+  },
+  {
+   "sha": "21902f3",
+   "subject": "settings: leaving with a credential read-back unanswered withdraws it; both widths walked (W8e-left-51)"
+  }
+ ],
+ "fixed": [
+  {
+   "problem": "W8f-flake-1: three tests built the expected 'until HH:MM' from Date.now()+2h with a time-only Zurich formatter, so they failed between 22:00 and 24:00 Zurich, when the app prints a date-qualified time.",
+   "u_ids": [
+    "W8f-flake-1"
+   ],
+   "failing_test_before": "tests/e2e/scenarios/10-two-people.scenario.test.ts:690 and apps/ui/test/two-installs-feed-tail.test.ts:1200 and :1331, run with the clock at 22:30 Zurich (done in the earlier run, commit c1ece59; not redone)",
+   "how": "The tests now build the expected sentence the way the app does, so each still asserts the exact sentence on any day. The app was not changed.",
+   "check_in_the_app": "No app change. Run the three cases late in the evening, Zurich time: they pass."
+  },
+  {
+   "problem": "W8e-left-42: when a brief asked only for work the project already held (in your tasks, announced by the other Forerunner, or merged on GitHub), plan-only intake failed with 'Claude's plan was missing its tasks.'",
+   "u_ids": [
+    "W8e-left-42"
+   ],
+   "failing_test_before": "packages/runtime/test/intake-nothing-new.test.ts; apps/ui/test/nothing-new-plan.test.tsx; apps/ui/test/real-daemon.test.ts describe 'w8f-journey, wave 8: a brief the project already holds says there is nothing new to plan (W8e-left-42)'; tests/e2e/scenarios/10-two-people.scenario.test.ts (Bob's Add to it)",
+   "how": "intake.ts: new NOTHING_NEW_RULE in the plan-only prompt. An empty plan-only reply returns {nothingNew}, with no second model call. nothingNewSentence words the result from the block's lines, for example 'Nothing new to plan: everything this brief asks for is already announced by ada's Forerunner.' IntakeProposalView is now a union on `pending`. The intake status gains state nothing_new with a note, which the planning line, Sessions gist and project status show. IntakeBanner shows the note. The fake daemon mirrors this. Docs: runtime.md, apps.md, testing.md, user-guide.md.",
+   "check_in_the_app": "Two people on team/shared. Bob opens New project with Ada's brief and presses Add to it. The banner reads 'Nothing new to plan: everything this brief asks for is already announced by ada's Forerunner.' with no error. Bench screenshot: /tmp/frbench/fix-w8f-journey-after/bob-steps/12-11-nothing-new-bob.png"
+  },
+  {
+   "problem": "W8e-left-45: nothing checked that Ada's Updates get a line for each of Bob's sessions.",
+   "u_ids": [
+    "W8e-left-45"
+   ],
+   "failing_test_before": "None failed for this part: the case was missing. apps/ui/test/two-installs-feed-tail.test.ts describe 'w8f-journey, wave 8: Ada's Updates get one line for each of Bob's sessions (W8e-left-45)' now covers it. The part that does fail (several sessions inside one feed interval) is in not_done.",
+   "how": "A composed two-home case on the memory host. Ada's feed reads between Bob's sessions (the interval passes, then tick). The case expects one line per session: 'bob's Forerunner on \"Team site\": did 1 task (\"<title>\").' It also expects no card and no money.",
+   "check_in_the_app": "Ada keeps Team site open while Bob runs two sessions more than 5 minutes apart. Her Updates show one line for each session."
+  },
+  {
+   "problem": "W8e-left-44 and W8e-left-47: the two-person bench journey sent routes (POST /projects, /sessions, the request answer, the merge) instead of pressing what the person presses. It also left several sub-points unchecked: six tasks, the dependent branch holding its dependency, Working on now coming and going, Bob's conflict notice, the planner leaving paused work, the flag reaching Ada, and the presses themselves.",
+   "u_ids": [
+    "W8e-left-44",
+    "W8e-left-47"
+   ],
+   "failing_test_before": "scripts/bench-scripts.test.ts describe 'w8f-journey, wave 8: the two-person journey presses what the person presses and checks each step's sub-points (W8e-left-44, -47)'; testenv/test/bench-role-player.test.ts 'w8f-journey, wave 8: the stand-in plans a three-page site as six tasks (W8e-left-47)'",
+   "how": "two-people.cjs: press/newProject/approvePlan/openStart/confirmStart/mergeFromOverview helpers click New project, Create project, Work together, Add to it, Approve and start, Start and Merge in the open pages, and record each press. The route-based approve is gone. New checks in two-people-checks.cjs, 42 in all, none known: ada-six-tasks, dependent-holds-dependency, working-now-comes-and-goes (GraphQL StatusCommentEdits revisions), bob-conflict-notice, bob-planner-leaves-paused, flag-reaches-ada, person-presses-clicked. In the stand-in, plans.ts pagesOf/pagesTasks plans a three-page site as six tasks. Bench README and testing.md updated.",
+   "check_in_the_app": "node scripts/bench/journeys/two-people.cjs on the two benches: 42/42 passed (before: 35/35, with the sub-points unchecked). Screenshots: /tmp/frbench/fix-w8f-journey-after/{ada-steps,bob-steps}, for example 10-10-conflict-notice-bob.png and 03-03-offer-bob.png."
+  },
+  {
+   "problem": "W8e-left-48: scenarios 04-collision and 08-handover patched settings.members to a two-person list on one shared store (scenario-world.ts), which the app never writes and D9 rules out.",
+   "u_ids": [
+    "W8e-left-48"
+   ],
+   "failing_test_before": "None failed: the old scenario 4 passed on the shared store, and that was the defect (it proved a race two people never run). The rewritten tests/e2e/scenarios/04-collision.scenario.test.ts and the changed 08-handover.scenario.test.ts pass in pnpm test:e2e.",
+   "how": "Scenario 4 now runs on composeTwo with two homes. Ada and Bob hold the same work and each has a next task, and both press Start at once. The test asserts: exactly one branch; one log line on the losing side ('<login>'s Forerunner announced \"X\" first; nothing was done here.' or '\"X\" left to <login>'s Forerunner: announced on GitHub.'); each home's next task done or in review with a pull request by its own login; one pull request for the shared work; no writes to the other's pull requests; both sessions ended. Scenario 8 uses the new scenarioWorld option onePerson, so the handoff goes to J's own agent only. gates.md rows 4 and 8 and the testing.md table were updated. The 04 file joins scenario 10 in apps/ui/tsconfig.json.",
+   "check_in_the_app": "No app change. pnpm test:e2e: 14 files pass."
+  },
+  {
+   "problem": "W8e-left-49: the older e2e worlds (scenario-world.ts, gate5-daemon.ts) composed without preparedContext. A TaskView's readyClause therefore always said 'it runs at your next Start', even while a session ran.",
+   "u_ids": [
+    "W8e-left-49"
+   ],
+   "failing_test_before": "tests/e2e/scenarios/phase5-gate.integration.test.ts 'the week ran only through the UI and the phone ...': readyClauses.whileRunning was 'it runs at your next Start', expected 'it joins the running session if it fits' (log /tmp/frbench/w8f-journey-W8e-left-49-before.log)",
+   "how": "Each scenario-world install now has its own LiveSessions (passed to the runner as `live`, as compose does). It also has preparedContext built with preparedContextOf over the store, the live sessions, the scheduler's activeStart, kill.isFrozen and keptContinuationOf. The world has no quiet hours. gate5-daemon passes it to the RuntimeApp. UiClient.tasks() was added. The Monday of the week reads J's Tasks tab before, during (Alice's coder call held) and after the session. The exact lines asserted are: 'it runs at your next Start', 'it joins the running session if it fits', 'it runs at your next Start'.",
+   "check_in_the_app": "No app change: the app already wires the port through compose. In the app, a task made ready while a session runs on its project says 'it joins the running session if it fits'."
+  },
+  {
+   "problem": "W8e-left-50: the desktop window check passed without seeing the session run. 'a session starts' and 'the session ends' came from the API only.",
+   "u_ids": [
+    "W8e-left-50"
+   ],
+   "failing_test_before": "scripts/desktop-window-check.test.ts describe \"w8f-journey (W8e-left-50): the session's end, read in the window\" (namesOf and lastResultVerdict did not exist)",
+   "how": "Once the session has ended, the window check opens the Overview and reads Last result (data-testid=last-result). lastResultVerdict requires that text to equal the session's own summary word for word (whitespace aside), and its first line to name every done task in the app's words ('Did 2 tasks: \"A\" and \"B\".'). namesOf mirrors the runtime's recovery.ts. testing.md documents the check.",
+   "check_in_the_app": "Dry run with --attach on a fresh bench in the preinstalled Chromium. New check: \"ok the Overview's Last result is the session's end, naming each task it finished: Did 2 tasks: \\\"Build the random quote page in index.html, styles.css and script.js\\\" and \\\"Check that index.html, styles.css and script.js work together\\\". Nothing left. CHF 0.04.\" Every required check passed (/tmp/frbench/fix-w8f-journey-win-window-after/result.json). On Windows, the Desktop app workflow's window check job runs the same step on its next run."
+  },
+  {
+   "problem": "W8e-left-51: an unanswered 'Which Claude does the work' read-back stayed in the Inbox as an approval card after the person left Settings. There were also no Playwright cases for the credential section and the Start dialog at 375 and 1280 px.",
+   "u_ids": [
+    "W8e-left-51"
+   ],
+   "failing_test_before": "apps/ui/test/credential-policy.test.tsx 'w8f-journey (W8e-left-51): leaving Settings with the read-back unanswered withdraws it, so no card waits in the Inbox' (the fake daemon still held 1 pending command after Home)",
+   "how": "CredentialPolicySection keeps the pending read-back id in a ref and answers it 'no' on unmount, as the setting dialog's close does. New apps/ui/e2e/credential-start-widths.spec.ts covers both widths: the presets, the read-back (exact text) with Change and Cancel, and the Start dialog with its Start. Each must sit inside the window, with no sideways scroll. apps.md updated.",
+   "check_in_the_app": "Settings > Which Claude does the work: pick 'Subscription first, then API key'. The read-back appears. Go Home without pressing Change or Cancel. The Inbox has no approval card for it, and the setting is unchanged. At 375 px both the section and the Start dialog fit without sideways scroll."
+  }
+ ],
+ "not_done": [
+  {
+   "problem": "W8e-left-46: a GitHub that cannot be reached at a task's start fails the task at once with the raw label 'Failed: GitHub API unreachable at http://127.0.0.1:PORT: connection refused' and a Try again card. If GitHub drops later in the task, openOrUpdatePr throws after the work has been paid for. This contradicts the user guide ('When GitHub does not answer, your work goes on') and journey step 13.",
+   "why": "The fix belongs in packages/capabilities pr-executor.ts executeIn (listPullRequests, about line 1328) and runner.ts. Those files are owned by feed-nc/words-fake (W8f-3) and no W8f area may edit runner.ts (W8f-5). The failing case and its log: /tmp/frbench/w8f-journey-W8e-left-46-failing-case.patch, /tmp/frbench/w8f-journey-W8e-left-46-failing-case.log, probe /tmp/frbench/w8f-journey-W8e-left-46-probe.json."
+  },
+  {
+   "problem": "W8e-left-45 (the rest): when several of Bob's sessions end inside one feed interval, Ada's Updates tell only the last one.",
+   "why": "The cause is github-feed.ts tellNew, which belongs to w8f-feed-tail (W8f-2). Handed over as W8e-left-95 with the failing case /tmp/frbench/w8f-journey-W8e-left-45-failing-case.patch (log /tmp/frbench/w8f-journey-W8e-left-45-case.log)."
+  },
+  {
+   "problem": "W8e-left-50 (CI part): the new window step has not run on the Desktop app workflow.",
+   "why": "Never push. The window check job runs on windows-latest only (desktop.yml:106-137). The step passed in the local --attach dry run against a bench; the first CI run comes with the next push."
+  },
+  {
+   "problem": "W8e-left-52: the stand-in's task check never folds an order into an add, so the 'Left out: the order of \"X\": ...' Details line cannot be walked on the bench.",
+   "why": "Cut line, not reached. The play rule would go in testenv/src/bench/task-check-play.ts (taskCheckReply, line 158), plus a bench step with a screenshot."
+  },
+  {
+   "problem": "W8e-left-55: start.mjs cannot bind a second home to the first home's store as the same person (FORERUNNER_HUMAN is not threaded), so the lost-claim line and the identity guard's own-device path are composed cases only.",
+   "why": "Cut line, not reached. scripts/bench/start.mjs passes extra env only at about line 155 (FORERUNNER_GITHUB_API) and has no option for the person."
+  },
+  {
+   "problem": "W8e-left-56: there is no optional third home (Carol) in the two-person journey.",
+   "why": "Cut line (the last to fall), not reached. privateOnGithub defaults its logins to ['ada','bob'] (scripts/bench/journeys/two-people-checks.cjs:271)."
+  }
+ ],
+ "validation": [
+  {
+   "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check",
+   "result": "exit 0: lint (41 warnings in files this area did not touch, no errors), paths, typecheck, 588 test files with 6599 passed and 7 skipped, docs-check ok (122 files), docs links, secret scan"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "exit 0: 5 files passed, 7 skipped (30 tests passed, 86 skipped; the skipped files need stand-ins not running here)"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "exit 0: 14 files passed (27 tests, 1 skipped: the live-only phase 3 case)"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+   "result": "exit 0: PASS, 108 cases (75 hostile, 33 controls), 0 failed"
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+   "result": "exit 0: 117 files, 1784 tests passed"
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+   "result": "exit 0: 44 passed, including the 4 new width cases"
+  },
+  {
+   "command": "node scripts/bench/journeys/two-people.cjs fix-w8f-journey fix-w8f-journey-bob (stand-in, --provider bench)",
+   "result": "42/42 passed (before: 35/35 with the sub-points unchecked)"
+  },
+  {
+   "command": "node scripts/desktop-window-check.mjs --attach http://127.0.0.1:9341 --app-origin http://127.0.0.1:3064 --home /tmp/frbench/fix-w8f-journey-win/home --out /tmp/frbench/fix-w8f-journey-win-window-after",
+   "result": "exit 0: every required check passed, including the new Last result check; the shell hand-offs are skipped under --attach"
+  },
+  {
+   "command": "git grep -n \"^<<<<<<< \"",
+   "result": "nothing found"
+  },
+  {
+   "command": "cargo (apps/desktop/src-tauri)",
+   "result": "not run: the desktop shell did not change"
+  },
+  {
+   "command": "node scripts/bench/stop.mjs --name fix-w8f-journey-bob --clean; --name fix-w8f-journey --clean; --name fix-w8f-journey-win --clean",
+   "result": "all benches stopped, no process left; the browser PID I started was stopped"
+  }
+ ],
+ "screenshots": {
+  "before": [
+   "/tmp/frbench/fix-w8f-journey-before/ada-steps",
+   "/tmp/frbench/fix-w8f-journey-before/bob-steps",
+   "/tmp/frbench/fix-w8f-journey-win-window-before/08-overview-after-the-session.png"
+  ],
+  "after": [
+   "/tmp/frbench/fix-w8f-journey-after/ada-steps",
+   "/tmp/frbench/fix-w8f-journey-after/bob-steps",
+   "/tmp/frbench/fix-w8f-journey-after/bob-steps/12-11-nothing-new-bob.png",
+   "/tmp/frbench/fix-w8f-journey-after/bob-steps/10-10-conflict-notice-bob.png",
+   "/tmp/frbench/fix-w8f-journey-after/bob-steps/03-03-offer-bob.png",
+   "/tmp/frbench/fix-w8f-journey-win-window-after/08-overview-after-the-session.png"
+  ]
+ },
+ "new_problems": [
+  "An idle GitHub feed never polls a project that was never shown when there is no other writer and it is not together. tick skips it, so Ada's Updates stay empty until she opens the project once (packages/runtime/src/daemon/github-feed.ts, owned by w8f-feed-tail). The W8e-left-45 case has Ada view onGitHub once for this reason.",
+  "tests/e2e/src/scenario-world.ts:901 still gives every other older scenario (1, 2, 3, 5, 6, 7, 9 and the phase 7 gate) the two-agent settings.members list on one store. Only 4 (two homes) and 8 (onePerson) were moved off it.",
+  "packages/runtime/src/daemon/server.ts:1474 still says 'A test world without the port (the e2e worlds) reads the next Start's words'. That is stale now that the e2e worlds wire preparedContext; W8f-7 lets me edit server.ts only for the intake answer.",
+  "pnpm lint reports 41 warnings (no errors) in files this area did not touch: packages/capabilities/test/security-*.test.ts, email-tools.test.ts, testenv/src/githost/routes-collaborators.ts and apps/ui/src/pages/project/StartSessionDialog.tsx."
+ ],
+ "notes_for_other_areas": [
+  "Intake: an empty plan-only reply is now a result, not an error. POST /projects/:id/intake answers {pending:false, projectId, nothingNew, costUsdMicro} (IntakeNothingNewView); IntakeProposalView is a z.discriminatedUnion on `pending`, so narrow `pending` before reading requestId. GET intake status gains state 'nothing_new' with `note`. nothingNewSentence (intake.ts) gives 'Nothing new to plan: everything this brief asks for is already {in your tasks | announced by X's Forerunner | merged on GitHub}.' and replaces 'Claude's plan was missing its tasks.' The fake daemon has state.intakeNothingNew / nothingNewNow(id).",
+  "Stand-in: testenv/src/bench/plans.ts pagesOf/pagesTasks. A brief naming 'a X page, a Y page and a Z page' plans six tasks (home, styles dependsOn home, two pages, sitemap.xml, README), plus a guide or quote task when the brief asks for one.",
+  "Bench journey helpers in scripts/bench/journeys/two-people.cjs: press(who, locator, what) records result.pressed, plus newProject, approvePlan, openStart/confirmStart, startFromPage, mergeFromOverview, newestSession, commentRevisions (GraphQL StatusCommentEdits) and workingNowOf. scripts/bench-scripts.test.ts forbids route-based presses in that file.",
+  "e2e harness: scenarioWorld({ onePerson: true }) keeps the project's members to J's agent. Each Install now has `live` (LiveSessions, passed to its runner) and `preparedContext(projectId)` (preparedContextOf as compose wires it). gate5-daemon passes it to the RuntimeApp. UiClient.tasks(projectId) reads GET /projects/:id/tasks.",
+  "Window check: scripts/desktop-window-check.mjs exports namesOf and lastResultVerdict. The new required check is \"the Overview's Last result is the session's end, naming each task it finished\". If the session summary wording changes (session/result.ts 'Did N tasks: ...'), update namesOf and the test with it.",
+  "UI: CredentialPolicySection answers its unanswered read-back 'no' on unmount. apps/ui/e2e/credential-start-widths.spec.ts walks the credential section and the Start dialog at 1280 and 375 px.",
+  "W8e-left-95 (handed to w8f-feed-tail): with several of Bob's sessions inside one feed interval, tellNew tells only the last. Failing case: /tmp/frbench/w8f-journey-W8e-left-45-failing-case.patch.",
+  "W8e-left-46 (for pr-executor/runner owners): a GitHub that cannot be reached at a task's start throws from executeIn's listPullRequests (pr-executor.ts about line 1328) and fails the task with the raw 'GitHub API unreachable at ...' label. Failing case: /tmp/frbench/w8f-journey-W8e-left-46-failing-case.patch.",
+  "Suggested live checks: Bob's Add to it on a brief Ada already announced (with the real model) should give the nothing-new banner; the window check on the next Desktop app workflow run should show the Last result check passing on Windows."
+ ],
+ "tests_changed_for_design": [
+  {
+   "test": "tests/e2e/scenarios/04-collision.scenario.test.ts",
+   "why": "D9: two people never share a store. Rewritten on two homes (composeTwo): the earlier announcement on GitHub keeps the work, the other home says so in one log line and goes on with its next task. Before, both agents raced for a claim row in one store's members list, which the app never writes."
+  },
+  {
+   "test": "tests/e2e/scenarios/08-handover.scenario.test.ts",
+   "why": "D9: J's store holds J's agents only (onePerson). The handoff goes to J's own peer, and none to Bob, who is not in this world's project. Before, it expected handoffs to both Alice and Bob."
+  },
+  {
+   "test": "apps/ui/test/two-installs*.ts, four real-daemon cases in apps/ui/test/real-daemon.test.ts, tests/e2e/scenarios/10-two-people.scenario.test.ts",
+   "why": "IntakeProposalView is now a union on `pending` (W8e-left-42). The cases narrow `pending` before reading requestId. Scenario 10 now asserts Bob's Add to it on Ada's announced brief gives {pending:false, nothingNew: 'Nothing new to plan: everything this brief asks for is already announced by ada's Forerunner.'} instead of an error."
+  },
+  {
+   "test": "scripts/bench/journeys/two-people.cjs",
+   "why": "W8e-left-44: the route-based approve and POST presses were removed; each person's action is a click in their open page."
+  }
+ ]
+}

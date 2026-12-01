@@ -42,6 +42,12 @@
    "stage": "after fixup (fixup not_done, false sentence, narrow reach)",
    "problem": "Where the human has no desktop row on the store, a bind by FORERUNNER_HUMAN or the caller reads ‘not made here’ and its rename shows the ‘other computer’ sentence even if no other computer exists (only CLI one-shots and composed tests without services reach it; every desktop app registers its row at start).",
    "why": "fixup-w8f-own-devices not_done[1]; identity.ts humanMadeHere last line. Fix the words for this case (no claim about another computer) or decide it unreachable in the app with a test that proves it."
+  },
+  {
+   "area": "w8f-journey",
+   "stage": "after review (fix not_done W8e-left-46 and reviewer non-blocking[0], classed never cut: money and a false sentence)",
+   "problem": "When GitHub cannot be reached at a task’s start, the task fails at once with the raw label ‘Failed: GitHub API unreachable at http://127.0.0.1:PORT: connection refused’ and an Inbox card quoting ECONNREFUSED, which contradicts the user guide (‘When GitHub does not answer, your work ...’ waits); and if GitHub drops later in the task, openOrUpdatePr throws after the work has been paid for, so paid work is not kept as waiting for GitHub.",
+   "why": "runW8-W8f-fix-w8f-journey.json not_done[0] (W8e-left-46) and runW8-W8f-review-w8f-journey.json non_blocking[0] (reviewer: real, user-visible, route before F). Suggested: a GitHub-unreachable start waits with a words sentence (no URL, no error code) and a later drop keeps the paid work as a pending push."
   }
  ]
 }

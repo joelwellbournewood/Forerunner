@@ -1,0 +1,79 @@
+{
+ "verdict": "pass",
+ "acceptance_walk": "I worked in a detached worktree at fix/w8f-journey (21902f3). Bench pair (stand-in only, --provider bench): Ada is \"review-w8f-journey\" (daemon 49474, UI 3074, stand-in GitHub 49476, users ada and bob, org team, FORERUNNER_BENCH_LONG set) and Bob is \"review-w8f-journey-bob\" (daemon 49475, UI 3075, sharing that stand-in). I ran `node scripts/bench/journeys/two-people.cjs review-w8f-journey review-w8f-journey-bob`. Result: 42/42 passed, nothing known, nothing failed. Every person action was a click in the open pages. The log shows \"ada pressed New project / Create project / Approve and start\", \"bob pressed Work together\", \"bob pressed Add to it\", \"Start session / Start\" for both, and Merge; person-presses-clicked counted 32 presses with none missing. The new sub-point checks all passed with concrete detail:\n- ada-six-tasks: 6 tasks; \"Style the site in styles.css\" waits on the home page.\n- dependent-holds-dependency: #8 holds #3's commits.\n- working-now-comes-and-goes: 24 revisions of Ada's comment.\n- bob-conflict-notice: \"Add the team's questions to faq.md and help.md\" conflicts with main.\n- bob-planner-leaves-paused: nothing_new banner.\n- flag-reaches-ada: 1 flag line; nothing merged; settings unchanged.\n\nResult file: /tmp/frbench/review-w8f-journey/steps/two-people-result.json.\n\nScreenshots I looked at:\n- /tmp/frbench/review-w8f-journey-bob/steps/12-11-nothing-new-bob.png: the Overview shows the banner \"Nothing new to plan: everything this brief asks for is already in your tasks, announced by ada's Forerunner or merged on GitHub.\" It has no \"Planning failed\", no Try again and no plan card.\n- 10-10-conflict-notice-bob.png: the Needs you card '\"Add the team's questions...\" conflicts with main' with Answer.\n- 14-13-github-off-bob.png: the Docs note 'Status on GitHub: last updated 03:41; it updates when GitHub answers.'\n- /tmp/frbench/review-w8f-journey/steps/02-02-project-ada.png: \"(0 of 6 done)\", work continuing by itself after Approve and start.\n\nAfter the walk I read Bob's daemon through its API. The step-13 task \"Write the offline note in offline.md\" is status failed with the label \"Failed: GitHub API unreachable at http://127.0.0.1:41645: the server refused the connection...\" and an Inbox card \"What failed: ... (ECONNREFUSED: connect ECONNREFUSED 127.0.0.1:41645)\". This confirms the bug the fixer left in not_done as W8e-left-46. It is not this area's code, and the journey's step 13 does not check it.\n\nW8e-left-51 on the bench: the benches store no Claude credential, so Settings shows only the single-credential sentence and the read-back cannot be reached there. It is covered by the UI case and the Playwright widths spec, both of which I ran.\n\nFailing first, against the area's base 7be67bf in a separate worktree with the fix's test files copied in:\n- apps/ui/test/credential-policy.test.tsx: the W8e-left-51 case fails (\"expected 1 to be +0\", one pending command left).\n- tests/e2e/scenarios/10-two-people.scenario.test.ts: fails at Bob's proposeIntake with \"ApiError: intake: the model's proposal is malformed: ... plan: the plan has no task\".\nBoth pass on the fix.\n\nSuites on the fix, each under flock:\n- Unit tests named by the fixer (intake-nothing-new, bench-role-player, desktop-window-check, bench-scripts): 130 passed.\n- pnpm test:e2e: 14 files, 27 passed, 1 skipped.\n- apps/ui vitest: 117 files, 1784 passed.\n- Playwright (local config): 44 passed, including the 4 credential-start-widths cases at 1280 and 375 px.\n- pnpm test:injection: exit 0.\n- pnpm check (DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0): 588 files, 6599 passed, 7 skipped; docs-check ok; links ok; secret scan clean.\n\nBoth benches were stopped with stop.mjs --clean; no process is left, and only the steps/ folders were kept. --clean also deleted my temporary base worktree, which sat under the bench folder; I removed its git registration with `git worktree remove --force`.",
+ "blocking": [],
+ "claims_checked": [
+  {
+   "claim": "W8f-flake-1: the three API-key wait cases build the expected reset time with the app's own formatter (clockTime) and still assert the exact sentence",
+   "holds": true,
+   "note": "Read the diff: credential-words.ts uses clockTime, and the tests compute it at fromMs and at Date.now(). Assertion strength is the same (length 1 plus exact text). Not re-run at 22:30 Zurich (no faketime on this machine)."
+  },
+  {
+   "claim": "W8e-left-42: a plan-only brief the project already holds answers the nothing-new sentence through the client, files no card, and survives a restart; scenario 10 asserts it without the catch",
+   "holds": true,
+   "note": "The real-daemon describe covers propose, background and restart. The fake daemon changed in the same commit (eebf838). Scenario 10 fails on base with 'the plan has no task' and passes on the fix. Seen on the bench in Bob's page."
+  },
+  {
+   "claim": "W8e-left-44: the journey's person actions are clicks in the open pages, and bench-scripts.test.ts forbids route presses",
+   "holds": true,
+   "note": "42/42 on my walk with 32 presses. Setup (tasks, settings.set push_unfinished_work, chat) still goes through routes, as the item allows."
+  },
+  {
+   "claim": "W8e-left-47: one check per sub-point (steps 2, 8, 9, 10, 11, 12), none known, header not rewritten to drop any",
+   "holds": true,
+   "note": "All six passed with concrete detail on my walk."
+  },
+  {
+   "claim": "W8e-left-45: Ada gets one Updates line per Bob session when each ends in its own feed interval; several sessions inside one interval handed over as W8e-left-95",
+   "holds": true,
+   "note": "The composed case is in its own describe and passes in the UI suite. The failing variant's patch and log are in /tmp/frbench. No journey check for Ada's per-session lines was added; it is implicitly handed over (see non_blocking)."
+  },
+  {
+   "claim": "W8e-left-46 is in not_done because the fix belongs in pr-executor.ts and runner.ts, which shared_files W8f-3 and W8f-5 reserve for other areas",
+   "holds": true,
+   "note": "Confirmed on the bench: the task fails with a raw 'GitHub API unreachable at http://...' label and an ECONNREFUSED card. The fixer's patch and log show the strengthened assertion fails. Scenario 10:530 still asserts only status not 'ready', which passes on 'failed'."
+  },
+  {
+   "claim": "W8e-left-48: scenario 4 runs on two homes; scenario 8 uses onePerson; gates.md rows updated",
+   "holds": true,
+   "note": "Both pass in pnpm test:e2e. Scenario 8 still composes M's install on J's store; only the members list changed (see non_blocking)."
+  },
+  {
+   "claim": "W8e-left-49: the older e2e worlds wire preparedContext as compose does; phase 5 asserts the three exact readyClause lines",
+   "holds": true,
+   "note": "Matches compose.ts:4623 (no quiet hours). Passes in test:e2e."
+  },
+  {
+   "claim": "W8e-left-50: the window check reads the Overview's Last result and requires it to equal the session summary and name every done task",
+   "holds": true,
+   "note": "Unit cases pass. The fixer's --attach result.json shows the new check passing. The CI run on Windows is pending (in not_done)."
+  },
+  {
+   "claim": "W8e-left-51: leaving Settings with the read-back unanswered answers it 'no', and Playwright covers both widths",
+   "holds": true,
+   "note": "The UI case fails on base and passes on the fix. The 4 Playwright cases pass."
+  },
+  {
+   "claim": "Validation: pnpm check, test:e2e, test:injection, UI vitest and Playwright all green",
+   "holds": true,
+   "note": "Re-run by me, all exit 0. test:integration not re-run: this area does not touch it."
+  },
+  {
+   "claim": "W8e-left-52, -55 and -56 are in not_done with a reason (below the cut line, not reached)",
+   "holds": true
+  }
+ ],
+ "non_blocking": [
+  "W8e-left-46 is a real, user-visible bug and should be routed before F, even though it is correctly left in not_done for this area. With GitHub unreachable at a task's start the task fails, and the person reads the raw label 'Failed: GitHub API unreachable at http://127.0.0.1:41645: the server refused the connection...' and an Inbox card 'What failed: ... (ECONNREFUSED: connect ECONNREFUSED 127.0.0.1:41645)'. That breaks design §5 (no URLs or raw errors) and the user guide's promise 'When GitHub does not answer, your work goes on' (docs/user-guide.md:161, :244). Scenario 10 line 530 still only asserts the status is not 'ready', which passes on 'failed', under a comment that says 'his work goes on'. The two-person journey's step 13 does not check the task either. Owners: pr-executor.ts executeIn and runner.ts (W8f-3, W8f-5).",
+  "Shared-file rule W8f-10 says intake.ts's plan-only instruction (:2525) 'stays', and that w8f-journey changes the empty-plan answer 'for a fully covered together plan only'. The fix appends the new model-facing NOTHING_NEW_RULE to that instruction. It also applies the nothing-new path to any plan-only intake whose block quoted something, solo projects included ('already in your tasks'). The exact text is asserted, but the session lead should decide on this and live-check it with the real model: a model that returns an empty plan for a partly new brief would now be told 'Nothing new to plan' with no retry, where before the empty plan was refused and asked again once.",
+  "This area also edited packages/runtime/src/daemon/session-list.ts (planningGist / planningFactsOf for nothing_new). W8f-19 assigns that file to w8f-words-fake. It is a needed sibling (otherwise the row says 'Drafted a plan.'), but w8f-words-fake should be told in notes_for_other_areas.",
+  "The nothing-new sentence names every holder category the block quoted, not the one that actually holds the brief. On my walk Bob's banner said 'already in your tasks, announced by ada's Forerunner or merged on GitHub.', but Bob had no such task; only Ada's paused task held it. Not false (it is an 'or' list), but vaguer than design §5 asks.",
+  "The nothing_new banner sits above the tabs on every project tab (Overview, Docs and so on) until the next brief, with no way to clear it. Seen on the Docs tab in step 13 (14-13-github-off-bob.png).",
+  "W8e-left-45: the item asks for a journey check of Ada's per-session Updates lines and the composed case. Only the composed case was added. The hand-over note to W8e-left-95 (w8f-feed-tail) names the failing composed patch but does not say that the journey check is handed over too (W8f-14 lets w8f-feed-tail add it only if it was handed over).",
+  "W8e-left-48: scenario 8's onePerson changes only settings.members. The world still composes M's install and agent on J's store, so it is not re-based on two homes, which is what the item says. Below the cut line, but 'fixed' overstates it. The fixer's own new_problems notes that every other older scenario still uses the two-agent members list.",
+  "CredentialPolicySection answers 'no' on unmount for any pending id still in state. If the person presses Change and leaves Settings before that confirm returns, a second 'no' is sent for the same id. The daemon is likely to ignore it, but the order of the two requests is not guaranteed.",
+  "In two-people.cjs, confirmStart swallows a missing 'Started' notice (.catch(() => undefined)), so a Start that never showed its notice is not a failed press. In my walk, step 10's screenshot (10-10-conflict-notice-bob.png) caught the Start dialog still open over the Overview.",
+  "The W8e-left-45 composed case reaches into the feed's private file() method and rewrites lastPollAt in its state file to move time on. It works, but it depends on the feed's internal layout rather than a clock it controls.",
+  "The CI part of W8e-left-50 (window check on Windows, Desktop app workflow) and the W8f-flake-1 late-evening run are still unproven here. The session lead should watch the first push's Desktop app run and a CI run between 22:00 and 24:00 Zurich."
+ ]
+}

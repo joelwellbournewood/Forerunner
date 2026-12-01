@@ -337,3 +337,10 @@
 ## 2026-12-01 03:35 UTC, W8f check-in 18
 - fix:w8f-journey still running (dc5-13): fix/w8f-journey at 21902f3, c1ece59 kept; 4 more signed commits (cc02bb3 -48 scenarios 4/8 on two homes, b40f865 -49 older worlds read prepared work, 9f42e0f -50 window check session end, 21902f3 -51 Settings read-back withdrawn on leave). Left: -52, -55, -56, docs, validation, report.
 - Usage: no newer rate_limit_event (55% at 02:38). Disk 9.7 GB. Dashboard v100.
+
+## 2026-12-01 04:20 UTC, W8f check-in 19
+- fix:w8f-journey done at 21902f3 (c1ece59 kept; 9 signed commits). Saved runW8-W8f-fix-w8f-journey.json. not_done: -46 (GitHub unreachable at start: raw label, task fails; a later drop throws after paid work) -> w8g-never-cut (money + false sentence); -45 rest handed as W8e-left-95 to w8f-feed-tail with failing patch /tmp/frbench/w8f-journey-W8e-left-45-failing-case.patch; -50 CI part (watch first Desktop app run); -52, -55, -56 below cut line.
+- review:w8f-journey: pass. Saved runW8-W8f-review-w8f-journey.json. No fixup. Non-blocking for routing: nothing-new rule applies to solo plan-only intakes too (shared rule W8f-10), session-list.ts edit (w8f-words-fake must be told), vague holder list, banner on every tab with no clear, -45 journey check handover, -48 scenario 8 not truly two homes, CredentialPolicySection double 'no', confirmStart swallows missing notice, private file() in test, CI/late-evening checks for the session lead.
+- w8g-never-cut.json now 8 items (backup .bak-ci19).
+- dc5-13, dc5-14 removed. merge:wave39 running in the main checkout: merges 5757258 .. 065fe44 done; validation in progress.
+- Usage: no newer rate_limit_event (55% at 02:38). Disk 9.4 GB. Dashboard v102.
