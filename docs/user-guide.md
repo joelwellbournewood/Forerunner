@@ -2384,3 +2384,4 @@ task it waited for is such work.
   its Tasks row, in its drawer, in Next and in the header ('Waits for another Forerunner's pull
   request'), never "Ready": a Start would leave it. Once GitHub answers, the words name their pull
   request again.
+- Your Overview names the other person's pull request that holds your task within about five minutes of it opening, even when you have not opened the project since they joined; before, it said "Ready" until you opened it.

@@ -11576,3 +11576,20 @@ sessions' (w8f-journey's failing patch committed green: two of Bob's sessions in
 interval give Ada two lines). Both composed cases move time on a clock the test controls
 (`intervalPasses`: Date faked alone and moved by the idle interval) instead of rewriting the
 feed's private file. The journey's step 15 checks it (`ada-told-per-session`, scripts/bench).
+
+### The other's pull request is named before anything is shown (W8f-left-20, never cut)
+
+`GitHubFeed.tick` read a project only when a screen had shown it in the last two minutes, it was
+worked on together, or its last read had another writer. The first person's own project, never
+opened since the second person joined, was never read, so her Overview's Next said '"X": Ready'
+and the header 'Ready: 1 task waits for your Start' while the other's pull request already held
+the work (a Start then said 'Session over: 1 not started.'). Now every active project with a
+repository whose status issue is on is read every minute while shown and every five minutes
+otherwise (`reads(p)`); one never read (no `lastPollAt`) is due at once, and `start()` makes its
+first pass at once (the feed's start), so Next and the Ready line name the other's pull request
+within the idle interval of it opening. `close()` waits for that first pass too. The idle reads
+are GitHub's conditional reads (the issue, its comments, the collaborator roles and, since
+W8e-left-58, the pulls list's first page: a 304 when nothing changed); a project whose issue was
+never found lists the open issues once per read. Test: two-installs-feed-tail.test.ts
+'w8f-feed-tail, wave 8: the other's pull request is named before anything is shown' (Ada never
+opens her project; failed at 065fe44 with '"X": Ready' and 'Ready: 1 task waits for your Start').

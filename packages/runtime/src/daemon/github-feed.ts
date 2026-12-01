@@ -8,8 +8,11 @@
  *   status comment carries none). Asking for it marks the project as shown, so the poller reads
  *   it within about a minute; a read older than a minute is made again in the background.
  * - the poller (`start`): every minute for a project a screen showed in the last two minutes,
- *   every five minutes otherwise, for a project worked on together or whose issue has another
- *   writer; the reads are GitHub's ETag reads (a repeated read is a 304, outside the rate limit).
+ *   every five minutes otherwise, for every project with a repository whose status issue is on
+ *   (w8f-feed-tail, W8f-left-20: before, only one worked on together or whose issue had another
+ *   writer, so the first person never heard of the second until a screen showed the project);
+ *   its first pass runs at the feed's start; the reads are GitHub's ETag reads (a repeated read
+ *   is a 304, outside the rate limit).
  *   A change of what the block shows is one `project` event, the `/events` stream's
  *   `project.changed` frame, so the Overview, its pull request rows and Talk read again without a
  *   reload. Reading GitHub costs no model money and starts nothing.
@@ -37,7 +40,6 @@ import {
   notSeenSinceWords,
   parseLastSessionLine,
 } from "../loop/status-read.ts";
-import { isTogether } from "../sources/repository-words.ts";
 
 /** The feed's record beside the status board's (one file per project). */
 export const GITHUB_FEED_FILE = "github-feed.json";
@@ -254,6 +256,9 @@ export class GitHubFeed {
   private readonly reading = new Map<string, Promise<void>>();
   private cancel: (() => void) | null = null;
   private closed = false;
+  private started = false;
+  /** The pass made at the feed's start (W8f-left-20; Quit waits for it). */
+  private first: Promise<void> | null = null;
 
   constructor(private readonly deps: GitHubFeedDeps) {}
 
@@ -267,9 +272,14 @@ export class GitHubFeed {
     return onGitHubOf(last, now);
   }
 
-  /** Starts the poller (the daemon's start); a second call does nothing. */
+  /**
+   * Starts the poller (the daemon's start); a second call does nothing. w8f-feed-tail
+   * (W8f-left-20): its first pass runs now, so a project with a repository that was never read
+   * is read at the feed's start, not a minute later.
+   */
   start(): void {
-    if (this.cancel || this.closed) return;
+    if (this.started || this.closed) return;
+    this.started = true;
     const every = Math.max(1000, this.deps.pollMs ?? FEED_SHOWN_POLL_MS);
     const next = () => {
       this.cancel = this.deps.clock.setTimeout(() => {
@@ -279,26 +289,41 @@ export class GitHubFeed {
         });
       }, every);
     };
-    next();
+    this.first = this.tick().finally(() => {
+      if (!this.closed) next();
+    });
   }
 
-  /** One pass of the poller over the projects that are due (tests call it directly). */
+  /**
+   * One pass of the poller over the projects that are due (tests call it directly): every
+   * project with a repository whose status issue is on, every minute while a screen shows it and
+   * every five minutes otherwise; one never read is due at once.
+   *
+   * w8f-feed-tail (W8f-left-20, never cut: a false sentence the person reads): before, a project
+   * that was never shown, had no other writer in its last read and was not worked on together
+   * was never read, so the first person's Overview said '"X": Ready' and 'Ready: 1 task waits for
+   * your Start' while the other's pull request already held the work (a Start then did nothing).
+   * The idle reads are GitHub's conditional reads (a 304 when nothing changed).
+   */
   async tick(): Promise<void> {
     if (this.closed) return;
     const projects = await this.deps.store.project.active({ limit: 500 }).catch(() => []);
     const now = this.deps.clock.now();
     for (const p of projects) {
       if (this.closed) return;
-      if (!statusRepoOf(p) || !statusIssuePolicy(p).on) continue;
+      if (!this.reads(p)) continue;
       const shownAt = this.shown.get(p.id);
       const shownNow = shownAt !== undefined && now - shownAt <= FEED_SHOWN_FOR_MS;
       const st = this.state(p.id);
-      const others = (this.deps.board.read(p.id).lastRead?.writers.length ?? 0) > 0;
-      if (!shownNow && !others && !isTogether(p)) continue;
       const due = shownNow ? FEED_SHOWN_POLL_MS : FEED_IDLE_POLL_MS;
       if (st.lastPollAt && now - Date.parse(st.lastPollAt) < due - 1000) continue;
       await this.poll(p);
     }
+  }
+
+  /** Whether the feed reads this project at all: a repository and its status issue on. */
+  private reads(p: ProjectRow): boolean {
+    return !!statusRepoOf(p) && statusIssuePolicy(p).on;
   }
 
   /** Reads the project's status from GitHub now (once at a time), then says what changed. */
@@ -334,7 +359,7 @@ export class GitHubFeed {
     this.closed = true;
     this.cancel?.();
     this.cancel = null;
-    await Promise.allSettled([...this.reading.values()]);
+    await Promise.allSettled([...this.reading.values(), ...(this.first ? [this.first] : [])]);
   }
 
   /** The Updates lines (W8-feed-5, -6), each told once (kept across a restart). */

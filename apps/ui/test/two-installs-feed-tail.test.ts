@@ -1836,8 +1836,9 @@ describe("w8f-start-money, wave 8: the Start dialog counts only the work this Fo
  * for Bob's later sessions. Here Ada's app is idle (no project page open), so her feed reads
  * GitHub at the idle interval (`FEED_IDLE_POLL_MS`, five minutes), and each of Bob's sessions
  * ends in its own interval. Ada opened her project once before, so her feed knows Bob's comment
- * (an idle feed that never read the board polls nothing: `tick` skips a project never shown, with
- * no other writer read and not together). The interval passes on a clock the test controls
+ * (at w8f-journey an idle feed never read a project never shown, with no other writer read and not
+ * together; w8f-feed-tail's W8f-left-20 reads every project with a repository). The interval
+ * passes on a clock the test controls
  * (w8f-feed-tail, W8f-left-21: the process's Date, which the homes' clock reads, moved on by the
  * interval; before, the case rewrote the feed's private file), and `tick()` is what the poller
  * runs, with its own due rule. Two sessions of Bob's within ONE interval gave Ada one line, for
@@ -2894,6 +2895,64 @@ describe("w8f-feed-tail, wave 8: a kept wait is said, not 'Ready', while GitHub 
       bob.githubOn();
       await bob.rt.statusBoard.readBoard(await bob.rt.store.project.mustGet(made.id));
       expect((await shown(bob, made.id, task.id)).next).toEqual([named]);
+    } finally {
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * w8f-feed-tail, wave 8 (W8f-left-20, never cut: a false sentence the person reads): before,
+ * Ada's feed read a project only when a screen had shown it, it was worked on together, or its
+ * last read had another writer; her own project, never opened since Bob joined, was never read,
+ * so her Overview's Next said '"X": Ready' and her header 'Ready: 1 task waits for your Start'
+ * while Bob's pull request already held the work (a Start then did nothing). Now every project
+ * with a repository is read at the feed's start and at the idle interval. Through Ada's client,
+ * her Overview never opened, on the clock the test controls.
+ */
+describe("w8f-feed-tail, wave 8: the other's pull request is named before anything is shown (W8f-left-20)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  it("memory: Ada never opens her project; her feed's pass reads it with no other writer yet; Bob's pull request for the same task opens; at her next pass after the idle interval her Next and header name his pull request, never 'Ready' for a Start", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { ada, bob } = two;
+    try {
+      const made = await teamSite(two);
+      const intervalPassed = intervalPasses();
+      const title = "Write the about page in about.md";
+      const spec = { title, outcome: `${title} is done`, riskTier: 1, specialist: "coder" };
+      await ada.client.createTask(made.id, spec);
+      await bob.client.createTask(made.id, spec);
+      // Her feed's pass while nothing of Bob's is on GitHub yet (her app is open, idle).
+      const adaWrites = two.writesBy("ada").length;
+      const adaCalls = ada.modelCalls.length;
+      await ada.rt.githubFeed.tick();
+      await startAndWait(bob, made.id, async () => "bob's session");
+      await bob.rt.statusBoard.settled();
+      const bobPr = (await two.pullRequests()).find(
+        (p) => p.authorLogin === "bob" && p.title === title,
+      );
+      if (!bobPr) throw new Error("no pull request of bob's");
+      // Her next pass, one idle interval later.
+      await intervalPassed();
+      await ada.rt.githubFeed.tick();
+      const saw = async () =>
+        JSON.stringify({
+          next: (await ada.client.projectSummary(made.id)).next,
+          header: (await ada.client.project(made.id)).statusLine?.text,
+        });
+      expect((await ada.client.projectSummary(made.id)).next, await saw()).toEqual([
+        `"${title}" waits for bob's pull request #${bobPr.number}, which does the same work.`,
+      ]);
+      expect((await ada.client.project(made.id)).statusLine?.text, await saw()).toBe(
+        `Ready: 1 task waits for bob's pull request #${bobPr.number}`,
+      );
+      // Reading GitHub wrote nothing and called no model on her side.
+      expect(two.writesBy("ada").slice(adaWrites)).toEqual([]);
+      expect(ada.modelCalls.length).toBe(adaCalls);
     } finally {
       await settleSessions(ada.rt);
       await settleSessions(bob.rt);
