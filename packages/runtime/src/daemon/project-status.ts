@@ -530,12 +530,19 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
     if (why.length === readyAll.length && why.some((h) => h.why !== "working")) {
       const prs = [...new Set(why.map((h) => h.number))];
       const waits = plural(readyAll.length, "task waits", "tasks wait");
+      // w8f-feed-tail (W8g-ghw2-lapsed): a kept wait while GitHub cannot be read has no login
+      // and no number: "another Forerunner's pull request", as Next says it.
+      const unnamed = why.some((h) => !h.login || h.number === undefined);
       return {
         kind: "ready",
         text: fitStatus(
-          logins.length === 1 && prs.length === 1 && why.every((h) => h.why !== "working")
-            ? `Ready: ${waits} for ${logins[0]}'s pull request #${prs[0]}`
-            : `Ready: ${waits} for ${logins.length === 1 ? `${logins[0]}'s Forerunner` : "other Forerunners"}`,
+          unnamed && why.every((h) => h.why !== "working")
+            ? readyAll.length === 1
+              ? `Ready: ${waits} for another Forerunner's pull request`
+              : `Ready: ${waits} for other Forerunners' pull requests`
+            : logins.length === 1 && prs.length === 1 && why.every((h) => h.why !== "working")
+              ? `Ready: ${waits} for ${logins[0]}'s pull request #${prs[0]}`
+              : `Ready: ${waits} for ${logins.length === 1 && logins[0] ? `${logins[0]}'s Forerunner` : "other Forerunners"}`,
         ),
         action: null,
       };

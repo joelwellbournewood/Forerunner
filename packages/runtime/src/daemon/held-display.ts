@@ -9,7 +9,12 @@
  *
  * Browser-safe (the fake daemon builds the same rows): words only.
  */
-import { sameWorkWaitsLine, waitsForMergeLine } from "../loop/status-board-words.ts";
+import {
+  needsFilesOf,
+  SAME_WORK_REASON,
+  sameWorkWaitsLine,
+  waitsForMergeLine,
+} from "../loop/status-board-words.ts";
 import type { TaskDisplay } from "./api-types.ts";
 import type { HeldByOther } from "./held-by-others.ts";
 import { heldWords } from "./project-status.ts";
@@ -41,4 +46,21 @@ export function heldDisplay(title: string, why: HeldByOther, base: TaskDisplay):
     detail: heldSentence(title, why),
     blocker: null,
   };
+}
+
+/**
+ * w8f-feed-tail (W8g-ghw2-lapsed): the wait a ready task keeps on itself (its reason) while
+ * GitHub cannot be read, as the runner keeps it (W8f-left-3): the same work, or files only
+ * another Forerunner's pull request has; null for any other task. Said without a login or a
+ * number (the last read no longer names that pull request).
+ */
+export function keptWaitOf(task: {
+  status: string;
+  claimed_by?: string | null;
+  reason?: string | null;
+}): HeldByOther | null {
+  if (task.status !== "ready" || task.claimed_by) return null;
+  if (task.reason === SAME_WORK_REASON) return { login: "", why: "same_work" };
+  if (needsFilesOf(task.reason).length) return { login: "", why: "needs_files" };
+  return null;
 }

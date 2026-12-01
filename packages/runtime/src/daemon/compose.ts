@@ -4303,8 +4303,13 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         githubTokens: (id) => githubTokensNow(id),
         // w8f-start-money (W8e-left-94): the ready tasks another Forerunner's work holds, from
         // the status board's last read (no GitHub call), as Next and the runner read them.
-        heldByOthers: (id, tasks) =>
-          heldByOthersWhy(tasks, statusBoard.read(id).lastRead?.announced ?? [], clock.now()),
+        // w8f-feed-tail (W8g-ghw2-lapsed): a kept wait while GitHub cannot be read too.
+        heldByOthers: (id, tasks) => {
+          const board = statusBoard.read(id);
+          return heldByOthersWhy(tasks, board.lastRead?.announced ?? [], clock.now(), {
+            readFailed: !!board.lastReadFailed,
+          });
+        },
       },
       project.id,
       cap,

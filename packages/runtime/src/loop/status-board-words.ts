@@ -185,6 +185,35 @@ export function waitsForMergeLine(
   return `"${oneLine(title, 60)}" waits for ${oneLine(line.login, 40)}'s pull request #${line.number} to be merged.`;
 }
 
+/**
+ * w8g-github-work (W8f-left-3's sibling): the task's reason while it waits for another
+ * Forerunner's pull request that does the same work (`sameWorkWaiting`), so the wait holds while
+ * GitHub cannot be read and the last read no longer names that pull request; a read that works
+ * decides again (and clears it once the pull request is gone).
+ */
+export const SAME_WORK_REASON =
+  "Waits for another Forerunner's pull request, which does the same work.";
+
+/**
+ * W8e-left-43: the task's reason while it waits for another Forerunner's files: one sentence (the
+ * drawer shows it) that the reader reads back (`needsFilesOf`), so the wait survives a restart.
+ */
+export function needsFilesReason(files: readonly string[]): string {
+  return `Needs ${filesWords([...files]) || "files"} from another Forerunner's pull request that waits for Merge.`;
+}
+
+/** The files of a `needsFilesReason` sentence, or [] for any other reason. */
+export function needsFilesOf(reason: string | null | undefined): string[] {
+  const m = /^Needs (.+) from another Forerunner's pull request that waits for Merge\.$/.exec(
+    (reason ?? "").trim(),
+  );
+  if (!m?.[1]) return [];
+  return m[1]
+    .split(/, | and /)
+    .map((f) => f.trim())
+    .filter((f) => f && !/^\d+ more$/.test(f) && f !== "files");
+}
+
 /** One line of free text, cut at a word with "…" when longer than `max`. */
 export function oneLine(text: string, max: number): string {
   // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters become spaces.

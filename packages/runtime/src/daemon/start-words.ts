@@ -52,7 +52,8 @@ export function heldByOthersSentence(held: readonly HeldStartTask[]): string {
         ? waitsForMergeLine(first.title, first)
         : heldWords(first.title, first.login);
   const logins = [...new Set(held.map((h) => h.login))];
-  const who = logins.length === 1 ? `${logins[0]}'s Forerunner` : "other Forerunners";
+  // w8f-feed-tail (W8g-ghw2-lapsed): a kept wait while GitHub cannot be read names no login.
+  const who = logins.length === 1 && logins[0] ? `${logins[0]}'s Forerunner` : "other Forerunners";
   const head = `"${shortTitle(first.title, 60)}" and ${held.length - 1} more`;
   return held.every((h) => h.why === "working")
     ? `${head} wait while ${who} ${logins.length === 1 ? "works" : "work"} on them.`

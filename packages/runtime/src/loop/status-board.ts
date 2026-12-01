@@ -168,6 +168,14 @@ export interface StatusBoardState {
   headsUp: Record<string, { title: string; login: string; files: string[] }>;
   /** W8b-left-3: the session waits for its Claude credential (the Waiting for Claude line). */
   claudeWait: ClaudeWaitLine | null;
+  /**
+   * w8f-feed-tail (W8g-ghw2-lapsed): when the last read could not reach GitHub (it did not
+   * answer, refused the read, or there is no GitHub key here for a project with a repository);
+   * null once a read works. While it is set the runner keeps a task's same-work or needs-files
+   * wait (`!read.ok`, W8f-left-3), so the screens say that wait too (`heldByOthersWhy`'s
+   * `readFailed`), never "Ready". Kept in the file, so a restart keeps it.
+   */
+  lastReadFailed?: string | null;
 }
 
 /** w8-status-read: one read of the status issue and the merged pull requests, as kept. */
@@ -625,7 +633,12 @@ export class StatusBoard implements StatusBoardPort {
     const repo = statusRepoOf(project);
     const host = repo ? await this.deps.host().catch(() => null) : null;
     const last = this.read(project.id).lastRead;
-    if (!repo || !host) return { ok: false, reason: null, read: last, none: true };
+    if (!repo || !host) {
+      // W8g-ghw2-lapsed: a repository and no GitHub key here is a read that cannot be made: the
+      // runner keeps its waits then too (`read.ok` is false).
+      if (repo) this.markReadFailed(project.id, true);
+      return { ok: false, reason: null, read: last, none: true };
+    }
     try {
       const login = await this.login(host);
       const deviceId = this.deps.writerId();
@@ -712,13 +725,31 @@ export class StatusBoard implements StatusBoardPort {
       };
       this.update(project.id, (s) => {
         s.lastRead = stored;
+        s.lastReadFailed = null;
       });
       await this.tellFlagged(project.id, flags);
       return { ok: true, reason: null, read: stored };
     } catch (e) {
       logger.info("status issue not read", { projectId: project.id, error: errorMessage(e) });
+      this.markReadFailed(project.id, true);
       return { ok: false, reason: notReadReason(issueRefusalOf(e)), read: last };
     }
+  }
+
+  /**
+   * w8f-feed-tail (W8g-ghw2-lapsed): whether the last read of the project's status could not
+   * reach GitHub (kept in the file until a read works).
+   */
+  lastReadFailed(projectId: string): boolean {
+    return !!this.read(projectId).lastReadFailed;
+  }
+
+  private markReadFailed(projectId: string, failed: boolean): void {
+    const now = this.read(projectId).lastReadFailed ?? null;
+    if (failed ? now !== null : now === null) return;
+    this.update(projectId, (s) => {
+      s.lastReadFailed = failed ? this.deps.clock.nowIso() : null;
+    });
   }
 
   /**

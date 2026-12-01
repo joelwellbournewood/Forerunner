@@ -405,36 +405,15 @@ export function needsOthersFiles(
   return found;
 }
 
-export { sameWorkWaitsLine, waitsForMergeLine } from "./status-board-words.ts";
-
-/**
- * w8g-github-work (W8f-left-3's sibling): the task's reason while it waits for another
- * Forerunner's pull request that does the same work (`sameWorkWaiting`), so the wait holds while
- * GitHub cannot be read and the last read no longer names that pull request; a read that works
- * decides again (and clears it once the pull request is gone).
- */
-export const SAME_WORK_REASON =
-  "Waits for another Forerunner's pull request, which does the same work.";
-
-/**
- * W8e-left-43: the task's reason while it waits for another Forerunner's files: one sentence (the
- * drawer shows it) that the reader reads back (`needsFilesOf`), so the wait survives a restart.
- */
-export function needsFilesReason(files: readonly string[]): string {
-  return `Needs ${filesWords([...files]) || "files"} from another Forerunner's pull request that waits for Merge.`;
-}
-
-/** The files of a `needsFilesReason` sentence, or [] for any other reason. */
-export function needsFilesOf(reason: string | null | undefined): string[] {
-  const m = /^Needs (.+) from another Forerunner's pull request that waits for Merge\.$/.exec(
-    (reason ?? "").trim(),
-  );
-  if (!m?.[1]) return [];
-  return m[1]
-    .split(/, | and /)
-    .map((f) => f.trim())
-    .filter((f) => f && !/^\d+ more$/.test(f) && f !== "files");
-}
+// w8f-feed-tail (W8g-ghw2-lapsed): the kept waits' reasons live in the browser-safe words module,
+// so the fake daemon and held-display.ts read them too; re-exported here as before.
+export {
+  needsFilesOf,
+  needsFilesReason,
+  SAME_WORK_REASON,
+  sameWorkWaitsLine,
+  waitsForMergeLine,
+} from "./status-board-words.ts";
 
 /**
  * w8-github-feed (W8-feed-5): another writer's Last session line read back strictly (the format

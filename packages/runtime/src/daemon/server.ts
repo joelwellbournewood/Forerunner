@@ -1086,15 +1086,21 @@ export function createDaemonApp(
    * fixup-w8-feed-tail (W8d-left-9): the ready tasks another Forerunner's fresh line holds, from
    * the status board's last good read (no GitHub call), for Next and the Ready line.
    */
-  const heldByOthersNow = (projectId: string, tasks: readonly TaskRow[]) =>
-    heldByOthers(tasks, rt.statusBoard.read(projectId).lastRead?.announced ?? [], rt.clock.now());
+  // w8f-feed-tail (W8g-ghw2-lapsed): while the board's last read could not reach GitHub, a kept
+  // same-work or needs-files wait holds too, as the runner holds it (never "Ready").
+  const boardNow = (projectId: string) => {
+    const s = rt.statusBoard.read(projectId);
+    return { announced: s.lastRead?.announced ?? [], readFailed: !!s.lastReadFailed };
+  };
+  const heldByOthersNow = (projectId: string, tasks: readonly TaskRow[]) => {
+    const b = boardNow(projectId);
+    return heldByOthers(tasks, b.announced, rt.clock.now(), { readFailed: b.readFailed });
+  };
   // w8f-feed-nc (W8e-left-6, -43): why, for the words of Next and the Ready line.
-  const heldWhyNow = (projectId: string, tasks: readonly TaskRow[]) =>
-    heldByOthersWhy(
-      tasks,
-      rt.statusBoard.read(projectId).lastRead?.announced ?? [],
-      rt.clock.now(),
-    );
+  const heldWhyNow = (projectId: string, tasks: readonly TaskRow[]) => {
+    const b = boardNow(projectId);
+    return heldByOthersWhy(tasks, b.announced, rt.clock.now(), { readFailed: b.readFailed });
+  };
   /**
    * d1109-run-visible (V-3): what waits to start for a project, for its status sentence: the
    * person's session kept to go on after its credential wait (the wait's own words), a Start kept

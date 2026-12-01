@@ -11528,3 +11528,28 @@ project no longer exists", 'no project named "Nowhere"'). Tests: real-daemon.tes
 (walks every project route of DAEMON_ROUTES, POST /sessions through the client, the commands),
 own-devices-routes.test.ts (the fake's commands). project-join.ts' own 'no project named' line is
 not this area's file (rule W8g-14) and stays.
+
+## The other Forerunner on screen: fresh, cheap and plain (w8f-feed-tail, 2026-12-01)
+
+### A kept wait is said while GitHub cannot be read (W8g-ghw2-lapsed, never cut)
+
+The status board keeps `lastReadFailed` in status-issue.json: the time of the last read that
+could not reach GitHub (it did not answer, refused the read, or there is no GitHub key for a
+project with a repository), null once a read works (`StatusBoard.lastReadFailed(projectId)`). While
+it is set the runner keeps a task's same-work or needs-files wait (`!read.ok`, W8f-left-3), so the
+screens say it too: `heldByOthersWhy(tasks, announced, now, { readFailed })` holds every ready,
+unclaimed task whose reason keeps a wait (`keptWaitOf`, held-display.ts: `SAME_WORK_REASON` or a
+`needsFilesReason` sentence) with no login and no number, and a fresh line still names its pull
+request. server.ts' `heldWhyNow` and `heldByOthersNow` (the Tasks rows, the drawer, Next and the
+header) and the one start check (compose's `heldByOthers`) pass it. Words (exact): the row
+'Waits for another Forerunner's pull request', Next and the drawer '"X" waits for another
+Forerunner's pull request, which does the same work.' or '... to be merged.', the header 'Ready: 1
+task waits for another Forerunner's pull request' ('Ready: 2 tasks wait for other Forerunners'
+pull requests'); the Start check's several-task line says 'other Forerunners' when no login is
+known. Before: 'Ready', '"X": Ready' and 'Ready: 1 task waits for your Start', and a Start that left
+the task. `SAME_WORK_REASON`, `needsFilesReason` and `needsFilesOf` moved to the browser-safe
+status-board-words.ts (status-read.ts re-exports them), so the fake daemon reads them. Tests:
+two-installs-feed-tail.test.ts 'w8f-feed-tail, wave 8: a kept wait is said, not 'Ready', while
+GitHub cannot be read' (both waits, a restart, GitHub back), packages/runtime/test/held-kept.test.ts,
+apps/ui/test/feed-tail.test.tsx (the row, the drawer and Next on the fake daemon's
+`githubReadFailed`).
