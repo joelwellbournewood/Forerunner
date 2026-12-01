@@ -512,3 +512,10 @@
 - W8h split with /tmp/frbench/split-w8h-areas.cjs (tag '(W8h split)'; backups *.bak-split): 8 areas: w8h-github-work-rest 7 (5 nc), w8h-github-words 6 (3 nc), w8h-own-devices-rest 8 (3 nc), w8g-start-tail 7 (4 nc), w8h-start-tests 7, w8f-words-fake 14 (1 nc), w8h-words-redo 10, w8f-chat-tail 6 (2 nc).
 - W8h built (build-wave8-args W8h 63948f9 + add-w8f-fixnotes W8h) and launched: task wanclyvgw, run wf_d7627aa5-b94. Its fix stage merges claude/nifty-knuth-f9udt0 first, so areas pick up the audit fix once merged. Backups: push fix/* and fixup-* to claude/nifty-knuth-f9udt0-backup/w8h-* at each check-in.
 - Usage: no newer event than 78% at 21:27.
+
+## 2026-12-01 23:12 UTC, check-in 18
+- CI 376 on 63948f9: all jobs green except the dependency audit (check windows + ubuntu, Docker full-review, sandbox image, gitleaks). Desktop app 125: tauri builds windows + ubuntu and the desktop window check green. So W8g itself is green; only the new advisories are red.
+- Audit fix (wf_7054fc7a-d0e): fix 3a15f4c (cross-spawn ^7.1.0 override -> 7.1.2, react-router ^7.18.5 in approvals-web and ui -> 7.18.7, ws ^8.23.0 in mobile, voice, state-api -> 8.23.1; audit exits 0; CHANGELOG Security entry; ci.yml/desktop.yml '!claude/*-backup/**'); review fix-needed (1 blocking: a false doc sentence 'the work branch it copies gets the runs'; the fix branches are local only, so the backup's run was a fix's only CI before its merge); fixup 0f19f06 corrected testing.md, the ci.yml comment and (in a new commit body) 3a15f4c's claim. merge:w8g-audit running: local main at af78b12 (merge), not pushed yet. Remaining advisories: 6 moderate + 2 low (hono, @hono/node-server, fast-xml-parser), below CI's level.
+- Trade-off noted: with the backup exclusion, an area's commits get no CI until the sub-run merge (the merge stage runs the full suites locally and CI runs on the push).
+- W8h (wf_d7627aa5-b94): fix:w8h-github-work-rest running (0b... worktree wf_d7627aa5-b94-1), no commits yet.
+- Usage: no newer event than 78% at 21:27 in two pages.
