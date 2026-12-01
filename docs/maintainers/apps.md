@@ -3637,3 +3637,12 @@ with a `me`). `useSetupGate` (SetupPage.tsx) asks /setup only once /health answe
 refused. Before, each of those reads answered 409 with the sentence and the bench logged it as a
 problem. Test: identity-refused.test.tsx "w8g-own-devices, wave 8: the refused screen reads
 nothing but /health" (the fake's GET log holds /health only).
+
+### Two devices with one name (W8f-left-16)
+
+`pages/DevicesSection.tsx` `apartWords`: a row whose name another listed row shares (two
+Forerunners of one person on one computer: one host name) shows under the name which Forerunner
+it is and when it was added, to the second: "This Forerunner, added 30 Nov 2026, 10:00:05" /
+"Another Forerunner, added 30 Nov 2026, 10:00:41" (another kind: "Added ..."). A row with a name
+of its own shows nothing more. Test: settings-devices.test.tsx "w8g-own-devices, wave 8: two
+devices with one name are told apart in words".

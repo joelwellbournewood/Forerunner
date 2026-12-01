@@ -2371,3 +2371,5 @@ task it waited for is such work.
 - Every screen and every command about a project this computer does not have says so in words:
   "This computer has no such project. Open one from Home.", or for a name in chat 'This computer
   has no project named "Nowhere".'
+- Settings > Devices tells two devices with the same name apart: under each name it says which
+  Forerunner it is ("This Forerunner" or "Another Forerunner") and when it was added.

@@ -28,6 +28,29 @@ export function formatPairingCode(code: string): string {
 }
 
 /** Active devices first in the daemon's order (newest pairing first), then the revoked ones. */
+/**
+ * w8g-own-devices (W8f-left-16): what tells a row apart when another listed row has the same
+ * name (two Forerunners of one person on one computer: one host name): which Forerunner it is
+ * and when it was added, to the second ("This Forerunner, added 30 Nov 2026, 10:00:05"); null
+ * for a row whose name is its own. Before, only the "this device" badge told them apart.
+ */
+export function apartWords(device: DaemonDeviceView, listed: DaemonDeviceView[]): string | null {
+  const name = device.name.trim().toLowerCase();
+  const twins = listed.filter((d) => d.id !== device.id && d.name.trim().toLowerCase() === name);
+  if (twins.length === 0) return null;
+  const added = addedAt(device.pairedAt);
+  if (device.kind !== "desktop") return `Added ${added}`;
+  return `${device.current ? "This Forerunner" : "Another Forerunner"}, added ${added}`;
+}
+
+/** "30 Nov 2026, 10:00:05": the date and the time to the second, in the person's zone. */
+function addedAt(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  // Every zone's offset is whole minutes: the second is the same in each.
+  return `${formatDateTime(iso)}:${String(d.getUTCSeconds()).padStart(2, "0")}`;
+}
+
 export function splitDevices(devices: DaemonDeviceView[]): {
   active: DaemonDeviceView[];
   revoked: DaemonDeviceView[];
@@ -225,10 +248,13 @@ function DeviceRow({
   device,
   now,
   onRevoke,
+  apart,
 }: {
   device: DaemonDeviceView;
   now: number;
   onRevoke?: () => void;
+  /** W8f-left-16: what tells it apart from a listed row with the same name. */
+  apart?: string | null;
 }) {
   return (
     <tr
@@ -243,6 +269,14 @@ function DeviceRow({
           <Badge tone="info" testId="device-current">
             this device
           </Badge>
+        ) : null}
+        {apart ? (
+          <span
+            className="block text-xs text-neutral-600 dark:text-neutral-400"
+            data-testid="device-apart"
+          >
+            {apart}
+          </span>
         ) : null}
       </td>
       <td className="py-1 pr-2">
@@ -440,6 +474,7 @@ export function DevicesSection({
                     key={d.id}
                     device={d}
                     now={now}
+                    apart={apartWords(d, active)}
                     {...(d.current ? {} : { onRevoke: () => setRevoking(d) })}
                   />
                 ))}
@@ -452,7 +487,7 @@ export function DevicesSection({
                 </summary>
                 <DeviceTable>
                   {revoked.map((d) => (
-                    <DeviceRow key={d.id} device={d} now={now} />
+                    <DeviceRow key={d.id} device={d} now={now} apart={apartWords(d, revoked)} />
                   ))}
                 </DeviceTable>
               </details>
