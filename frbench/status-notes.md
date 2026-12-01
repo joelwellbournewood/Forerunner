@@ -299,3 +299,10 @@
 - Non-blocking to class after the fixup report: NB1 (lapseClaims moves in_review back to ready during a live review: money, never cut), NB2 (W8e-left-26 'so it keeps running' when the other device is dead: false sentence, never cut) -> w8g-never-cut.json if the fixup leaves them. NB3 (agent name/zone from second device) -> session lead (phase G notes). NB4 ('vm','vm' rows) -> W8g leftovers routing.
 - Wall-clock test flake (fails 21:00-23:00 UTC): 10-two-people.scenario.test.ts:690, two-installs-feed-tail.test.ts:1200/:1331. Added as W8f-flake-1 to w8f-journey (phaseE.json problems + triage, do first; backup phaseE.json.bak-flake). The journey fixer reads phaseE.json at start.
 - Usage 50% at 22:36. Disk 9.5 GB free. Dashboard v93.
+
+## 2026-12-01 00:10 UTC, W8f check-in 13
+- fixup:w8f-own-devices done at e293764 (both blocking fixed; pnpm check, integration, e2e, UI, Playwright green; fix/w8f-own-devices = e293764). Saved runW8-W8f-fixup-w8f-own-devices.json. dc5-9 removed.
+- w8g-never-cut.json now 7 items: + NB1 (claim lapse during long review: money), NB2 ('keeps running' when other device dead: false sentence), fixup not_done[0] (own computer's rename names 'other computer' after revoked first row), not_done[1] (FORERUNNER_HUMAN bind, narrow). Backups *.bak-ci13.
+- phaseG-notes.json: + W8f-own-devices-NB3 (agent name/zone from second device), W8f-own-devices-guard (config.json bind still renames where no desktop row).
+- Note for W8g build: these 4 own-devices never-cut items need an owning W8g area (W8g areas are feed-tail, words-fake, chat-tail; none owns identity.ts/presence/runner claims): route via the W8f leftover routing, likely a new W8g area.
+- fix:w8f-own-devices-tail running in dc5-10 (3 signed commits: -35/-36, -37, -38). Disk 9.5 GB. Dashboard v94.

@@ -1,0 +1,112 @@
+{
+ "area": "w8f-own-devices",
+ "branch": "fix/w8f-own-devices",
+ "head_sha": "e2937648381b4aee875c62cbf78d12012f8352d0",
+ "commits": [
+  {
+   "sha": "18577d4",
+   "subject": "devices: a revoked desktop row is never reused, case kept in the new shape (W8e-left-30)"
+  },
+  {
+   "sha": "e293764",
+   "subject": "identity: the computer that made you renames you, however it binds (W8e-left-25, W8e-left-32)"
+  }
+ ],
+ "fixed": [
+  {
+   "problem": "Review finding 1 (blocking, a test weakened with no design reason). Commit 331e546 rewrote the remote-presence case and dropped the step that revokes a row and its `revoked: false` assertion. After that, the guard in registerDesktopDevice that never reuses a revoked desktop row (presence.ts findOrRegister: `existing && !existing.revoked && existing.owner_human_id === humanId`) had no test covering it.",
+   "u_ids": [
+    "W8e-left-30"
+   ],
+   "failing_test_before": "packages/runtime/test/remote-presence.test.ts 'never adopts a row by its name when the identity file is missing or stale: it registers its own'. With the `!existing.revoked` check removed from presence.ts, the restored case fails: 'expected <id> not to be <id>', because the revoked row was handed back. With the check in place, the case passes.",
+   "how": "The case keeps its W8e-left-30 shape and adds the revoked step. It revokes the row the identity file names and registers again. It then asserts a fresh, unrevoked row that differs from both the revoked row and the row named like this machine. It also asserts that the identity file now names the new row and that the next start reuses it. The other-human check now runs against that row. The file's header comment no longer says rows are found by name. Test only: no source changed.",
+   "check_in_the_app": "No screen for this. Settings > Devices: revoke this computer's own desktop row from another device, then restart Forerunner on this computer. Settings > Devices lists a new row for it marked current, and the revoked row stays revoked."
+  },
+  {
+   "problem": "Review finding 2 (blocking, W8e-left-32 never cut). An install from before the install record, on a store of its own that is not its default store (its own Postgres), was bound only by its own device row there. Compose then set humanMadeHere to false. Settings > Your name on the person's only computer said 'This computer uses Forerunner data made on your other computer, so your name is changed there.' and saved nothing. Because no install record is written for that bind, this happened on every start. Next to it was the opposite hole. Once the person's other computer had bound through its own later device row, the app start recorded config.json humanId for it. humanMadeHere counted a config.json bind as made here, so that computer could rename from its next start.",
+   "u_ids": [
+    "W8e-left-32",
+    "W8e-left-25"
+   ],
+   "failing_test_before": "packages/runtime/test/compose-identity.test.ts 'bound by its own device row, the first its person has there: her name is hers to change, also after a restart' failed: humanMadeHere was false. 'her other computer, whose device row there came later, renames nobody however it binds' failed: the config.json bind read true. apps/ui/test/real-daemon.test.ts (W8e-left-25's describe) 'her own computer from before the record, on its own store, renames her; her laptop that ran there later does not' failed: setupProfile answered 403 through the UI's client on her own computer.",
+   "how": "Fixed as the reviewer's option (a). Root cause: identity.ts humanMadeHere decided from the bind's source alone and read nothing on the store. New identity.ts firstDesktopOf reads whose desktop device row was the human's first on the store: oldest by created_at, revoked rows included, and a revoked first row counts as another's. Every desktop app registers its row at each start, so the first row belongs to the computer whose first start made the human. Compose reads it only when there is no install record and the store is not the install's default store. It reads before the row is registered again in that start. If that first row is this install's own live row (the key its identity file names), humanMadeHere is true however this start binds: its device row, config.json, FORERUNNER_HUMAN or the caller. If the first row is another install's, humanMadeHere is false, also for a bind by config.json's humanId. Only where the human has no desktop row on the store does the old rule apply: config.json counts, the caller and FORERUNNER_HUMAN do not. Nothing else changed: no sentence, route or fake-daemon answer. The fake's humanMadeElsewhere flag still stands for 'not made here'. Docs: a dated amendment appended to ADR 0123, maintainers/runtime.md, and the user guide's 2026-11-30 paragraph.",
+   "check_in_the_app": "I walked this on the bench with the stand-in only. The screenshots are in /tmp/frbench/fixup-w8f-own-devices-shots/after/.\n1) Ada's home was started with --env FORERUNNER_STATE_URL=sqlite:<own file> and named Ada. I then deleted install-human.json; config.json had no humanId. On restart the daemon log said source 'only', a bind by its device row. Settings > Your name > 'Ada Lovelace' > Save showed 'Saved. Forerunner calls you Ada Lovelace.' and /me read Ada Lovelace (01-01-desk-bound-by-its-device-row-your-name.png). After another restart (source 'config') a rename back to Ada saved too.\n2) A fresh second home pointed at that store showed only 'Forerunner', 'not connected to your data' and the sentence; Ctrl+K opened nothing (01-01-fresh-pointed-at-adas-store-refused-screen.png).\n3) I restarted that second home three times. Each time Settings > Your name > Save showed 'This computer uses Forerunner data made on your other computer, so your name is changed there.' and /me stayed Ada (02-, 03- and 04-laptop-*.png). First with FORERUNNER_HUMAN=<Ada's id> (source env). Then without it, so it bound by its own later row (source only). Then a third time (source config): at c5bb2e1 this renamed her.\n4) I deleted Ada's record and config humanId again. With the laptop's row now on the store, her desk still saved 'Ada Lovelace' (03-03-desk-device-row-with-laptop-row-there-your-name.png).\nLive check for the session lead: on a real install that ran on its own Postgres before this version, delete install-human.json in the settings folder and remove humanId from config.json, then start the app. Settings > Your name > Save of a new name saves it. On a second computer of the same person pointed at that Postgres, Save shows the 'other computer' sentence and the name stays, also after a restart."
+  }
+ ],
+ "not_done": [
+  {
+   "problem": "The person's own computer reads 'not made here' and its rename shows the 'other computer' sentence when its desktop row is not the human's first on the store. This happens in two cases. (a) The person revoked that computer's first row in Settings > Devices and it registered a new one, so the first row is revoked. (b) Before device rows existed, the creating install never ran with services, so another computer registered its row first.",
+   "why": "Nothing on the store says which install made the human. The human's first desktop row is the best evidence available, and every desktop app registers its row at each start. Both cases are rare. In both, another computer of the person does exist, but the sentence names the wrong one. Treating a revoked first row as this install's own would let a computer the person revoked rename them."
+  },
+  {
+   "problem": "Where the human has no desktop row on the store at all, the source still decides, as the fixer built it. A config.json bind counts as made here. A bind by FORERUNNER_HUMAN or the caller does not, and its rename shows the 'other computer' sentence even if no other computer exists.",
+   "why": "In the app this means no desktop app ever ran on that store as that person, because every desktop registers its row at start. Only CLI one-shots and composed tests without services or remote reach it. W8e-left-25's existing real-daemon proof case lives there and stays as it was."
+  }
+ ],
+ "validation": [
+  {
+   "command": "DOCS_CHECK_BASE=claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check",
+   "result": "Green (exit 0): lint, path lint, typecheck, unit 587 files 6584 passed 7 skipped (6582 before plus the two new compose-identity cases), docs check, links, secret scan clean (2362 files)."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "Green: 5 files passed, 7 skipped; 30 passed, 85 skipped (the Postgres cases skip without FORERUNNER_TEST_PG, as expected)."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "Green: 14 files, 27 passed, 1 skipped (run at 23:3x UTC, which is after midnight in Zurich, so the wall-clock flake in scenario 10 did not trigger)."
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+   "result": "Green: 115 files, 1765 passed. The two two-installs-feed-tail.test.ts wall-clock cases from w8f-feed-nc passed because the run was after midnight in Zurich."
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+   "result": "40 passed. No UI source changed; I ran it anyway."
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm --filter @forerunner/runtime exec tsc --noEmit -p .",
+   "result": "exit 0"
+  },
+  {
+   "command": "npx vitest run --project unit packages/runtime/test/remote-presence.test.ts (with the !existing.revoked check removed from presence.ts, then restored)",
+   "result": "With the check removed, 1 failed: the revoked row was reused. Restored: 3 passed."
+  },
+  {
+   "command": "bench fixup-w8f-own-devices-ada, then fixup-w8f-own-devices (--provider bench, daemon 49482, UI 3082, one at a time, both on FORERUNNER_STATE_URL=sqlite:/tmp/frbench/fixup-w8f-own-devices-db/own.sqlite)",
+   "result": "Ada's desk, bound by its own device row: rename saved, and saved again after a restart and again with the laptop's row on the store. A fresh second home: the refused screen, health.sandbox.reason 'Not checked.', stateUrl names the store. The laptop bound by env, by its later row, then by config humanId: rename refused each time with the exact sentence, /me still Ada. I stopped both benches with --clean and deleted the shared store directory."
+  },
+  {
+   "command": "cargo checks",
+   "result": "Not run: no desktop shell file changed."
+  },
+  {
+   "command": "git status; git grep -n '^<<<<<<< '",
+   "result": "Worktree clean; no conflict markers; fix/w8f-own-devices at e293764."
+  }
+ ],
+ "tests_changed_for_design": [],
+ "screenshots": {
+  "before": [],
+  "after": [
+   "/tmp/frbench/fixup-w8f-own-devices-shots/after/01-01-desk-bound-by-its-device-row-your-name.png",
+   "/tmp/frbench/fixup-w8f-own-devices-shots/after/02-02-desk-restarted-config-bind-your-name.png",
+   "/tmp/frbench/fixup-w8f-own-devices-shots/after/03-03-desk-device-row-with-laptop-row-there-your-name.png",
+   "/tmp/frbench/fixup-w8f-own-devices-shots/after/01-01-fresh-pointed-at-adas-store-refused-screen.png",
+   "/tmp/frbench/fixup-w8f-own-devices-shots/after/02-02-laptop-bound-by-env-your-name.png",
+   "/tmp/frbench/fixup-w8f-own-devices-shots/after/03-03-laptop-bound-by-its-later-row-your-name.png",
+   "/tmp/frbench/fixup-w8f-own-devices-shots/after/04-04-laptop-bound-by-config-humanid-your-name.png"
+  ]
+ },
+ "new_problems": [
+  "The fixer's new_problems still stand and none were touched here. The wall-clock tests in tests/e2e/scenarios/10-two-people.scenario.test.ts (W8e-left-10) and apps/ui/test/two-installs-feed-tail.test.ts:1200/:1331 fail between 22:00 and 24:00 Zurich time. jobs/calibration.ts rows carry no device id. The refused screen still requests /setup, /me and /agents."
+ ],
+ "notes_for_other_areas": [
+  "New API: daemon/identity.ts exports firstDesktopOf(store, humanId, ownDeviceKey) and the type FirstDesktop ('this' | 'other'). humanMadeHere takes an optional firstDesktop input. Compose reads firstDesktopOf only when there is no install record and the store is not the install's default store. It reads before registerDesktopDevice runs in that start. No sentence changed: NAME_MADE_ELSEWHERE_SENTENCE is the same text.",
+  "This narrows the fixer's not_done item 2 (the W8e-left-25 guard limit). A second device bound through config.json's humanId or email no longer counts as made here when the human has a desktop row on the store that is not this install's. It still counts where the human has no desktop row there. The session lead decides whether the remaining case should be refused too (identity.ts humanMadeHere, last line).",
+  "Tests added in this fixup: compose-identity.test.ts (the W8e-left-32 describe) has two new cases, and real-daemon.test.ts has one new case inside the W8e-left-25 describe. Later areas keep them. A change that makes a desktop row register later in compose, or skips registering it, would break the evidence humanMadeHere reads.",
+  "For w8f-own-devices-tail (W8e-left-35, the setup routes' event): the POST /setup/profile guard is unchanged in place and order. It still answers 403 before any write.",
+  "Suggested CHANGELOG line for the session lead: 'Forerunner on its own database from before this version lets you change your name again; your other computer still changes it only on the first one, however it was set up.'",
+  "ADR: one dated amendment appended to ADR 0123 ('Amendment 2026-11-30 (fixup-w8f-own-devices): the computer that made the human'). No new ADR number was used, so 0125 is still free. No migration was added, so 0012 is still free."
+ ]
+}

@@ -1,0 +1,23 @@
+{
+ "why": "Never-cut items (money, security, privacy, a false sentence the person reads) still open after a W8f area; built in W8g or a pass before F. Session lead classifies reviewer non-blocking items by the never-cut rule.",
+ "items": [
+  {
+   "area": "w8f-feed-nc",
+   "stage": "after fixup (reviewer non-blocking, classed never cut by the session lead: money)",
+   "problem": "After the other Forerunner's same-work pull request is merged, the task here reads Ready again and the next Start pays for a run of work the other person already did.",
+   "why": "fixup-w8f-feed-nc f36df9a not_done; the hold ends at merge with no done/duplicate rule."
+  },
+  {
+   "area": "w8f-feed-nc",
+   "stage": "after fixup (reviewer non-blocking, classed never cut: money)",
+   "problem": "When GitHub cannot be read at Start, a task kept waiting for the other's pull request by its reason gets one paid try.",
+   "why": "fixup-w8f-feed-nc not_done."
+  },
+  {
+   "area": "w8f-feed-nc",
+   "stage": "after fixup (reviewer non-blocking, classed never cut: false sentence)",
+   "problem": "While a task waits for the other's pull request, its Tasks row still reads Ready with Pause/Cancel and the drawer says it runs at your next Start; before the first read of the other's status, Overview shows Ready: 1 task waits for your Start for over 200 s.",
+   "why": "fixup-w8f-feed-nc not_done."
+  }
+ ]
+}

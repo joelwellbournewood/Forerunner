@@ -307,6 +307,22 @@
     "runW8-W8e-merge.json problems_left[5] (raw 225)"
    ],
    "still_open_evidence": "pr-executor.ts:580 at be996f5."
+  },
+  {
+   "id": "W8f-own-devices-NB3",
+   "target": "session-lead",
+   "severity": "decision",
+   "never_cut": false,
+   "text": "Sibling of W8e-left-25: the person’s agent name (setup agentName and Settings > Your agent, saved via the rename route) and the time zone can still be changed from the person’s second device without notice; the fixer says this is deliberate. Session lead: confirm against the owner’s words (own PC, own data) and record it in the ADR 0123 amendment or the user guide, or route a fix.",
+   "source": "runW8-W8f-review-w8f-own-devices.json non_blocking[2]"
+  },
+  {
+   "id": "W8f-own-devices-guard",
+   "target": "session-lead",
+   "severity": "decision",
+   "never_cut": false,
+   "text": "Remaining W8e-left-25 guard limit: a second device bound through config.json humanId or email still counts as made here (can rename) where the human has no desktop row on the store. Decide whether that case should be refused too (identity.ts humanMadeHere, last line).",
+   "source": "runW8-W8f-fixup-w8f-own-devices.json notes_for_other_areas[1]"
   }
  ]
 }
