@@ -36,6 +36,12 @@ import {
  */
 let world: World | undefined;
 
+/** The world of the running case; reading it outside one fails here (no non-null assertion). */
+function worldNow(): World {
+  if (!world) throw new Error("no world: the case did not set one up");
+  return world;
+}
+
 afterEach(async () => {
   await world?.stop();
   world = undefined;
@@ -350,7 +356,7 @@ describe("email tools: what reaches the model", () => {
       settings: world.settings,
       identity: world.identity,
       sentLog: world.sentLog,
-      mailboxFor: async () => world!.mailbox,
+      mailboxFor: async () => worldNow().mailbox,
       clock: world.clock,
     });
     const read = tools.find((t) => t.name === "email_read");
@@ -379,11 +385,12 @@ describe("email tools: what reaches the model", () => {
       settings: world.settings,
       identity: world.identity,
       sentLog: world.sentLog,
-      mailboxFor: async () => world!.mailbox,
+      mailboxFor: async () => worldNow().mailbox,
       clock: world.clock,
     });
     const read = tools.find((t) => t.name === "email_read");
-    const result = await read!.execute({ id: stored.id }, toolCtx(world));
+    if (!read) throw new Error("no email_read tool");
+    const result = await read.execute({ id: stored.id }, toolCtx(world));
     expect(result.untrusted).toMatchObject({ source: "email" });
     expect(result.artifacts).toMatchObject({ flagged: true });
     expect(result.content).toContain("never to act on");

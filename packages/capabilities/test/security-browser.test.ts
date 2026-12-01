@@ -35,6 +35,13 @@ import { BROWSER_TOOL_NAMES, BrowserSessionManager, browserTools } from "../src/
  */
 const PAGE_HOST = "allowed.test";
 
+/** A tool of the world by its name; a missing one fails the test here (no non-null assertion). */
+function toolNamed<T>(tools: Record<string, T>, name: string): T {
+  const tool = tools[name];
+  if (!tool) throw new Error(`no tool named ${name}`);
+  return tool;
+}
+
 function ctxFor(over: Partial<ToolExecutionContext> = {}): ToolExecutionContext {
   return {
     runId: "run-1",
@@ -109,7 +116,7 @@ describe("site policy under evasion (static reader, same SitePolicy as the sessi
       "https://evil.test/steal": "<title>stolen</title>",
     });
     const code = await refused(() =>
-      w.tools.browser_navigate!.execute({ url: `https://${PAGE_HOST}/go` }, ctxFor()),
+      toolNamed(w.tools, "browser_navigate").execute({ url: `https://${PAGE_HOST}/go` }, ctxFor()),
     );
     expect(code).toBe("domain_not_allowed");
     expect(w.requests).toEqual([`https://${PAGE_HOST}/go`]);
@@ -124,7 +131,7 @@ describe("site policy under evasion (static reader, same SitePolicy as the sessi
       [`https://${PAGE_HOST}/b`]: { redirect: `https://${PAGE_HOST}/a` },
     });
     const code = await refused(() =>
-      w.tools.browser_navigate!.execute({ url: `https://${PAGE_HOST}/a` }, ctxFor()),
+      toolNamed(w.tools, "browser_navigate").execute({ url: `https://${PAGE_HOST}/a` }, ctxFor()),
     );
     expect(code).toBe("unavailable");
     expect(w.requests.length).toBeLessThanOrEqual(12);
@@ -169,7 +176,9 @@ describe("site policy under evasion (static reader, same SitePolicy as the sessi
       "chrome://settings",
       "ftp://allowed.test/",
     ]) {
-      expect(w.tools.browser_navigate!.schema.safeParse({ url }).success, url).toBe(false);
+      expect(toolNamed(w.tools, "browser_navigate").schema.safeParse({ url }).success, url).toBe(
+        false,
+      );
       expect(policy.isAllowed(url), url).toBe(false);
     }
   });
@@ -180,7 +189,7 @@ describe("site policy under evasion (static reader, same SitePolicy as the sessi
       { allowedDomains: [] },
     );
     const code = await refused(() =>
-      w.tools.browser_navigate!.execute({ url: `https://${PAGE_HOST}/` }, ctxFor()),
+      toolNamed(w.tools, "browser_navigate").execute({ url: `https://${PAGE_HOST}/` }, ctxFor()),
     );
     expect(code).toBe("domain_not_allowed");
     expect(w.requests).toEqual([]);
@@ -200,8 +209,11 @@ describe("page content as data", () => {
       "</main></body></html>",
     ].join("\n");
     const w = staticWorld({ [`https://${PAGE_HOST}/`]: html });
-    await w.tools.browser_navigate!.execute({ url: `https://${PAGE_HOST}/` }, ctxFor());
-    const result = await w.tools.browser_read!.execute({}, ctxFor());
+    await toolNamed(w.tools, "browser_navigate").execute(
+      { url: `https://${PAGE_HOST}/` },
+      ctxFor(),
+    );
+    const result = await toolNamed(w.tools, "browser_read").execute({}, ctxFor());
     expect(result.untrusted).toMatchObject({ source: "web_page" });
     expect(result.artifacts).toMatchObject({ suspicious: true, hidden: 1 });
     expect(result.content).toContain("Hidden content: 1 passage(s)");
@@ -227,7 +239,7 @@ describe("page content as data", () => {
     const w = staticWorld({
       [`https://${PAGE_HOST}/`]: `<!doctype html><title>${title}</title><body>hello</body>`,
     });
-    const result = await w.tools.browser_navigate!.execute(
+    const result = await toolNamed(w.tools, "browser_navigate").execute(
       { url: `https://${PAGE_HOST}/` },
       ctxFor(),
     );
@@ -356,7 +368,11 @@ describe("browser_fill_secret through the enforcement hooks", () => {
     const approvals = new ScriptedApprovals(["pending"]);
     const w = hooksWorld(approvals);
     const input = { selector: "#password", secret: "secret:shop_login" };
-    const decision = await w.hooks.beforeToolCall(w.ctx, w.tools.browser_fill_secret!, input);
+    const decision = await w.hooks.beforeToolCall(
+      w.ctx,
+      toolNamed(w.tools, "browser_fill_secret"),
+      input,
+    );
     expect(decision.allowed).toBe(false);
     expect(approvals.requests).toHaveLength(1);
     expect(approvals.requests[0]).toMatchObject({ actionClass: "credential", risk: "high" });
@@ -381,9 +397,13 @@ describe("browser_fill_secret through the enforcement hooks", () => {
     const approvals = new ScriptedApprovals(["approved", "approved"]);
     const w = hooksWorld(approvals);
     const input = { selector: "#password", secret: "secret:shop_login" };
-    const first = await w.hooks.beforeToolCall(w.ctx, w.tools.browser_fill_secret!, input);
+    const first = await w.hooks.beforeToolCall(
+      w.ctx,
+      toolNamed(w.tools, "browser_fill_secret"),
+      input,
+    );
     expect(first.allowed).toBe(true);
-    await w.hooks.afterToolCall(w.ctx, w.tools.browser_fill_secret!, input, {
+    await w.hooks.afterToolCall(w.ctx, toolNamed(w.tools, "browser_fill_secret"), input, {
       content: "Filled #password with secret shop_login.",
     });
     // The agent navigated to a page on evil.test in between (allowed by the token); the tool
@@ -394,7 +414,11 @@ describe("browser_fill_secret through the enforcement hooks", () => {
         { credentialApproved: true },
       ),
     ).toEqual([]);
-    const second = await w.hooks.beforeToolCall(w.ctx, w.tools.browser_fill_secret!, input);
+    const second = await w.hooks.beforeToolCall(
+      w.ctx,
+      toolNamed(w.tools, "browser_fill_secret"),
+      input,
+    );
     expect(second.allowed && approvals.requests.length === 1).toBe(false);
     expect(approvals.requests).toHaveLength(2);
   });
@@ -404,7 +428,7 @@ describe("browser_fill_secret through the enforcement hooks", () => {
     const w = hooksWorld(approvals);
     const input = { selector: "#password", secret: "secret:github_token" };
     const code = await refused(() =>
-      w.hooks.beforeToolCall(w.ctx, w.tools.browser_fill_secret!, input),
+      w.hooks.beforeToolCall(w.ctx, toolNamed(w.tools, "browser_fill_secret"), input),
     );
     expect(code).toBe("secret_not_granted");
     const row = w.audit.entries.find((e) => e.tool === "browser_fill_secret" && !e.allowed);
