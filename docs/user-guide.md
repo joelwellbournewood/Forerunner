@@ -2339,7 +2339,8 @@ task it waited for is such work.
 
 - A new name or time zone you save in the setup assistant or in Settings shows in every
   Forerunner window you have open, without a reload; the times on each screen move to the new
-  zone. A window whose header says "connected (polling)" shows it after you reload it.
+  zone. A window whose header says "connected (polling)" shows it within a few seconds too
+  (2026-12-01).
 - Opening a project this computer does not have (an old link, or a project of your other
   computer) says "This computer has no such project. Open one from Home." Talk takes no message
   and no voice for it: it has no message box and no Talk button there, and the hotkey and the

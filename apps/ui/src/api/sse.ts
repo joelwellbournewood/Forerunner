@@ -410,8 +410,31 @@ export function subscribeDaemonEvents(
   handlers: StreamHandlers,
   options: StreamOptions & { speechPlayer?: boolean } = {},
 ): StreamSubscription {
+  // w8g-own-devices (W8f-left-17): what the last tick read of the person's name and zone and the
+  // agents' names; a change (saved in another window) is passed on as agent.changed, the frame
+  // on which a window reads /me and /agents again. Before, polling had no such frame, and a
+  // name or zone saved elsewhere showed here only after a reload.
+  let identitySeen: string | null = null;
   const poller: Poller = {
     async tick() {
+      try {
+        const [me, agents] = await Promise.all([client.me(), client.agents()]);
+        const seen = JSON.stringify([
+          me.name,
+          me.timezone,
+          agents.map((a) => [a.id, a.name]).sort(),
+        ]);
+        if (identitySeen !== null && seen !== identitySeen) {
+          const principal = agents.find((a) => a.kind === "principal") ?? agents[0];
+          handlers.onEvent({
+            event: "agent.changed",
+            data: { id: principal?.id ?? me.id, name: principal?.name ?? me.name },
+          });
+        }
+        identitySeen = seen;
+      } catch {
+        // a transient failure: the next tick reads again
+      }
       const inbox = await client.inbox(humanId);
       handlers.onEvent({
         event: "inbox.changed",

@@ -3646,3 +3646,13 @@ it is and when it was added, to the second: "This Forerunner, added 30 Nov 2026,
 "Another Forerunner, added 30 Nov 2026, 10:00:41" (another kind: "Added ..."). A row with a name
 of its own shows nothing more. Test: settings-devices.test.tsx "w8g-own-devices, wave 8: two
 devices with one name are told apart in words".
+
+### A polling window follows a name or zone saved elsewhere (W8f-left-17)
+
+`subscribeDaemonEvents`' poller (api/sse.ts) reads /me and /agents on each tick and passes
+`agent.changed` on when the person's name or zone, or an agent's name, moved since the last tick
+(the first tick only notes them); the store then reads /me and /agents again as on the event
+stream's frame. Before, polling carried no such frame, and the user guide said a polling window
+shows a new name or zone only after a reload (that qualification is gone). Test:
+me-races.test.tsx "w8g-own-devices, wave 8: a name or zone saved in another window reaches a
+polling window".

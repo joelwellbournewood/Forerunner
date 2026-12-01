@@ -184,3 +184,25 @@ describe("w8-two-homes, wave 8: state read from /me before it answers", () => {
     expect(formatTime("2026-10-19T19:00:00Z")).toBe("15:00");
   });
 });
+
+/**
+ * w8g-own-devices, wave 8 (W8f-left-17): in polling mode (no event stream, or the fallback after
+ * a failed one) no agent.changed reached a window, so a name or a zone saved in another window
+ * showed here only after a reload. The poller now reads /me and /agents on its tick and passes
+ * agent.changed on when the name, the zone or an agent's name moved.
+ */
+describe("w8g-own-devices, wave 8: a name or zone saved in another window reaches a polling window (W8f-left-17)", () => {
+  it("the zone and the name saved elsewhere reach this window without a reload", async () => {
+    const harness = createHarness();
+    renderApp("/settings", harness, { pollIntervalMs: 40 });
+    await waitFor(() => expect(harness.store.getState().me?.timezone).toBe("Europe/Zurich"));
+    await waitFor(() => expect(harness.store.getState().connection.streamMode).toBe("polling"));
+    // Another window saves a new zone and name.
+    const other = createClient(testConfig("test-token"), fetchFromApp(harness.daemon.app));
+    await other.setupProfile({ name: "Alice B.", timezone: "America/New_York" });
+    await waitFor(() => expect(harness.store.getState().me?.timezone).toBe("America/New_York"), {
+      timeout: 10_000,
+    });
+    expect(harness.store.getState().me?.name).toBe("Alice B.");
+  });
+});
