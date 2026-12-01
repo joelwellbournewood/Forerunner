@@ -3679,3 +3679,15 @@ model watch's buttons say why they are off".
   (the holder is the person's other computer): the row, drawer, Next and header say "your other
   computer's pull request #5" with the daemon's own words functions (fixup-w8f-feed-tail, 2026-12-01;
   apps/ui/test/feed-tail.test.tsx).
+
+## Every start tells the money truth once (w8g-start-money, 2026-12-01)
+
+apps/ui/test/start-money-w8g.test.tsx is this area's UI case file.
+
+- The Start dialog (StartSessionDialog.tsx `planSentence`) says what a Start does when it only
+  opens the pull requests of accepted work kept for GitHub (`StartCheckView.pullRequestsWaiting`):
+  'This session opens the waiting pull request of "X" if GitHub answers; it costs nothing.'
+  (`opensWaitingSentence`, session/github-wait.ts), with Start on (W8g-ghw-B3). The fake daemon's
+  start check builds the list from done tasks with `PR_WAITS_REASON` and lets such a Start through,
+  as the daemon's `startBlocked` does.
+

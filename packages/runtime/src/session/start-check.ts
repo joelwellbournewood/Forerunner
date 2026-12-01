@@ -10,6 +10,7 @@ import {
   withinTaskBudget,
 } from "../estimates/model.ts";
 import { continuableTasks } from "./budget-card.ts";
+import { PR_WAITS_REASON } from "./github-wait.ts";
 import { cutFollowers, followersOf } from "./promise.ts";
 import { reviewWaitsFor } from "./review-pending.ts";
 import {
@@ -133,6 +134,14 @@ export interface StartCheck {
    * run order. Empty without the port.
    */
   heldByOthers: StartCheckHeld[];
+  /**
+   * w8g-start-money (W8g-ghw-B3): the accepted tasks whose work is kept on this computer because
+   * GitHub did not answer (`PR_WAITS_REASON`): a session started now opens their pull requests
+   * first, with no model call and no cost (`SessionRunner`'s start), so such a Start is not
+   * refused even when nothing else would run. In the order they were made. Absent from a check
+   * built by hand: none.
+   */
+  pullRequestsWaiting?: { taskId: string; title: string }[];
 }
 
 /** W8e-left-94: a ready task another Forerunner's work holds, and why (the runner's rule). */
@@ -465,11 +474,18 @@ export async function startCheck(
         });
     }
   }
+  // W8g-ghw-B3: accepted work whose pull request waits for GitHub; a Start opens it at no cost.
+  const pullRequestsWaiting = (
+    await store.task.forProject(projectId, { status: "done" }, { limit: 10_000 })
+  )
+    .filter((t) => t.reason === PR_WAITS_REASON)
+    .map((t) => ({ taskId: t.id, title: t.title }));
   return {
     projectId,
     sessionBudgetUsdMicro,
     workBudgetUsdMicro,
     ready: ready.length,
+    pullRequestsWaiting,
     reviewMayWait,
     runnable: runs.map(named),
     heldByOthers,

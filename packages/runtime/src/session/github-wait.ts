@@ -57,6 +57,33 @@ export function prWaitsNext(title: string): string {
   return `${quoted(title)}: its pull request opens at your next Start once GitHub answers.`;
 }
 
+/**
+ * w8g-start-money (W8g-ghw-B3): the session log's line when a Start found GitHub still not
+ * answering for kept work: it stays kept, and the next Start tries again (no model call).
+ */
+export function prStillWaitsLine(title: string): string {
+  return `GitHub still did not answer: the pull request of ${quoted(title)} opens at your next Start once it does.`;
+}
+
+/**
+ * w8g-start-money (W8g-ghw-B3): the Start dialog's sentence when the only thing a Start does is
+ * open the pull requests of accepted work kept on this computer because GitHub did not answer
+ * (`StartCheck.pullRequestsWaiting`): it opens them if GitHub answers, with no model call. At
+ * most three named, then "and N more" (design section 5 rule 5).
+ */
+export function opensWaitingSentence(titles: readonly string[]): string {
+  const names = titles.map(quoted);
+  const list =
+    names.length > 3
+      ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`
+      : names.length <= 1
+        ? (names[0] ?? "")
+        : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return titles.length === 1
+    ? `This session opens the waiting pull request of ${list} if GitHub answers; it costs nothing.`
+    : `This session opens the waiting pull requests of ${list} if GitHub answers; it costs nothing.`;
+}
+
 /** The pull request number of a GitHub pull request URL, or null. */
 export function prNumberOfUrl(url: string | null | undefined): number | null {
   const m = /\/pull\/(\d+)/.exec(url ?? "");

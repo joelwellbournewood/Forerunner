@@ -2363,6 +2363,13 @@ export const StartCheckView = z.object({
   reviewMayWait: z
     .array(z.object({ taskId: z.string(), title: z.string(), line: z.string() }))
     .default([]),
+  /**
+   * w8g-start-money (W8g-ghw-B3): the accepted tasks whose work is kept on this computer because
+   * GitHub did not answer: a Start opens their pull requests first, with no model call and no
+   * cost, so it is not refused when nothing else would run; the dialog then says so
+   * (`opensWaitingSentence` in session/github-wait.ts). Empty from an older daemon.
+   */
+  pullRequestsWaiting: z.array(z.object({ taskId: z.string(), title: z.string() })).default([]),
 });
 export type StartCheckView = z.infer<typeof StartCheckView>;
 

@@ -36927,3 +36927,136 @@ describe("w8g-own-devices, wave 8: a project this computer does not have is said
     }
   }, 60_000);
 });
+
+// w8g-start-money, wave 8 (W8g-ghw-B3, never cut): GET /projects/:id/start-check offers a Start
+// that only opens the pull request of accepted work kept on this computer because GitHub did not
+// answer (`pullRequestsWaiting`), at no cost; POST /sessions is not refused; with GitHub still
+// away its log says so, and once GitHub answers the Start opens it with no model call. The fake
+// daemon serves the same field and the dialog says it (start-money-w8g.test.tsx).
+describe("w8g-start-money, wave 8: the start check offers the Start that opens a waiting pull request (W8g-ghw-B3)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("GET /projects/:id/start-check: blocked null and pullRequestsWaiting with the kept task, before and after a restart; POST /sessions starts; with GitHub away the log says it still waits; once GitHub answers it opens with no model call, and the check is refused again", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8g-start-pr-"));
+    homes.push(home);
+    const bare = join(home, "site.git");
+    await run(["git", "init", "--bare", "-b", "main", bare]);
+    const seed = new GitOps({
+      cwd: join(home, "seed"),
+      identity: { name: "Seed", email: "seed@example.test" },
+    });
+    await seed.clone(bare);
+    writeFileSync(join(home, "seed", "README.md"), "# site\n");
+    await seed.commitAll("seed");
+    await seed.push("main");
+    const memory = new MemoryGitHost("alice");
+    await memory.createRepo({ owner: "o", name: "site", private: true, cloneUrl: bare });
+    let off = false;
+    const gitHost = new Proxy(memory, {
+      get(target, prop) {
+        const value = Reflect.get(target, prop);
+        if (typeof value !== "function") return value;
+        return (...args: unknown[]) =>
+          off
+            ? Promise.reject(
+                new ForerunnerError(
+                  "provider_error",
+                  "GitHub API unreachable at http://127.0.0.1:9: connection refused",
+                  { retryable: true },
+                ),
+              )
+            : (value as (...a: unknown[]) => unknown).apply(target, args);
+      },
+    }) as MemoryGitHost;
+    const over = {
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      gitHost,
+    };
+    let { rt, client, specialistCalls, criticCalls } = await composeWithRolePlayer({}, over);
+    const startAndSettle = async (projectId: string) => {
+      const started = await client.startSession({ agentId: rt.agent.id, projectId });
+      expect(started.result).toBe("started");
+      await settleSessions(rt);
+      return started.session?.id ?? "";
+    };
+    try {
+      const site = await client.createProject({
+        name: "Kept site",
+        goal: "A site",
+        repos: ["o/site"],
+      });
+      const OFFLINE = "Write the offline note in offline.md";
+      // A first task runs with GitHub answering, so this computer has the project's copy.
+      await client.createTask(site.id, {
+        title: "Write the notes page in notes.md",
+        outcome: "notes.md holds the notes",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndSettle(site.id);
+      const offline = await client.createTask(site.id, {
+        title: OFFLINE,
+        outcome: "offline.md holds one line",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      off = true;
+      await startAndSettle(site.id);
+      expect((await client.tasks(site.id)).find((t) => t.id === offline.id)?.display?.label).toBe(
+        "Accepted · pull request opens once GitHub answers",
+      );
+      const offers = async () => {
+        const check = await client.startCheck(site.id);
+        expect({
+          blocked: check.blocked,
+          runnable: check.runnable,
+          pullRequestsWaiting: check.pullRequestsWaiting,
+        }).toEqual({
+          blocked: null,
+          runnable: [],
+          pullRequestsWaiting: [{ taskId: offline.id, title: OFFLINE }],
+        });
+      };
+      await offers();
+      // The daemon starts again on the same home: the same offer.
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client, specialistCalls, criticCalls } = await composeWithRolePlayer({}, over));
+      await offers();
+      const calls = () => specialistCalls.length + criticCalls.length;
+      expect(calls()).toBe(0);
+      const spentBefore = (await client.costs({ projectId: site.id })).totals.usdMicro;
+      // GitHub still away: the Start goes ahead and its log says the pull request still waits.
+      const away = await startAndSettle(site.id);
+      const awayLines = (await client.sessionEvents(away))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(awayLines).toContain(
+        `GitHub still did not answer: the pull request of "${OFFLINE}" opens at your next Start once it does.`,
+      );
+      await offers();
+      // GitHub answers: the Start opens it, with no model call and nothing spent.
+      off = false;
+      const opened = await startAndSettle(site.id);
+      const lines = (await client.sessionEvents(opened))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(
+        lines.filter((l) => l.startsWith(`GitHub answered: "${OFFLINE}" has its pull request #`)),
+        lines.join("\n"),
+      ).toHaveLength(1);
+      expect(lines[lines.length - 1]).toBe("Session over: 1 pull request opened.");
+      expect(calls()).toBe(0);
+      expect((await client.costs({ projectId: site.id })).totals.usdMicro).toBe(spentBefore);
+      const after = await client.startCheck(site.id);
+      expect(after.pullRequestsWaiting).toEqual([]);
+      expect(after.blocked?.sentence).toBe("Nothing can run: no task is ready.");
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});

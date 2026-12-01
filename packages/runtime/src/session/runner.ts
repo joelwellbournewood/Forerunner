@@ -150,6 +150,7 @@ import {
   PR_WAITS_REASON,
   prNumberOfUrl,
   prOpenedLine,
+  prStillWaitsLine,
   prWaitsLine,
 } from "./github-wait.ts";
 import { describeRejectedLessons, type RejectedLesson, screenLessons } from "./lessons.ts";
@@ -1549,6 +1550,14 @@ export class SessionRunner {
     const blockedByFindings: string[] = [];
     const reviews: SessionReviewRecord[] = [];
     const merges: MergeOutcome[] = [];
+    /**
+     * w8g-start-money (W8g-ghw-B3): kept work whose pull request this session's start opened
+     * (GitHub answered) or found still waiting, for its result and end line.
+     */
+    const keptPullRequests: {
+      opened: { id: string; title: string; number: number | null }[];
+      waits: { id: string; title: string }[];
+    } = { opened: [], waits: [] };
     /** What the human said during the session (spec O.9), collected between tasks. */
     const heard: HeardDelivery[] = [];
     /**
@@ -1991,8 +2000,14 @@ export class SessionRunner {
         ).filter((t) => !!t.branch);
         for (const t of kept) {
           const opened = await this.openOrKeepWaiting(t, { session, token, emit }, "start");
+          if (opened === "waits") keptPullRequests.waits.push({ id: t.id, title: t.title });
           if (opened !== "opened") continue;
           const now = await store.task.mustGet(t.id);
+          keptPullRequests.opened.push({
+            id: t.id,
+            title: t.title,
+            number: prNumberOfUrl(now.pr_url),
+          });
           if (now.status !== "done") continue;
           const merged = await this.mergeReviewed({
             task: now,
@@ -4627,6 +4642,9 @@ export class SessionRunner {
       ? await store.human.get(agent.owner_human_id).catch(() => undefined)
       : undefined;
     const outcome: LastSessionOutcome = {
+      // W8g-ghw-B3: the pull requests of kept work this start opened, or found still waiting.
+      ...(keptPullRequests.opened.length ? { pullRequestsOpened: keptPullRequests.opened } : {}),
+      ...(keptPullRequests.waits.length ? { pullRequestsWaiting: keptPullRequests.waits } : {}),
       done: doneNow.map(named),
       failed: failedNow.map((id) => ({
         ...named(id),
@@ -5335,6 +5353,10 @@ export class SessionRunner {
       ...(personStop ? { stopSaid: true } : {}),
       spentUsdMicro: spent,
       completed: completed.length,
+      // W8g-ghw-B3: a session whose start opened kept work's pull requests did that much.
+      ...(keptPullRequests.opened.length
+        ? { pullRequestsOpened: keptPullRequests.opened.length }
+        : {}),
       inReview: inReview.length,
       failed: failed.length,
       // What needs the person now, as the result says it: a task the person paused is theirs,
@@ -6071,6 +6093,15 @@ export class SessionRunner {
       const now = await store.task.mustGet(task.id);
       if (now.status === "done") await store.task.patch(task.id, { reason: PR_WAITS_REASON });
     }
+    // w8g-start-money (W8g-ghw-B3): a Start pressed to open it, with GitHub still away, says so
+    // in one line (before: only "Ended: nothing could run: nothing done.").
+    if (r.status === "waits" && when === "start")
+      await c.emit(GITHUB_WAIT_EVENT, {
+        taskId: task.id,
+        title: task.title,
+        kind: "pull_request_waits",
+        line: prStillWaitsLine(task.title),
+      });
     return r.status;
   }
 

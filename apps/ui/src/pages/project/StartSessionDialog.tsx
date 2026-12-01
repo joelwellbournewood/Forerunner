@@ -1,4 +1,5 @@
 import { oversizedPlanClause } from "@forerunner/runtime/daemon/oversize-words";
+import { opensWaitingSentence } from "@forerunner/runtime/session/github-wait";
 import { type FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { describeError, type StartCheckView, type StartSessionView } from "../../api/client.ts";
@@ -165,6 +166,10 @@ export function planSentence(check: StartCheckView): string | null {
   // daemon's `comesAfter`), so they are not counted before it.
   const big = check.oversized ?? null;
   const [first, ...rest] = check.runnable;
+  // w8g-start-money (W8g-ghw-B3): with nothing else to run, a Start still opens the pull
+  // requests of accepted work kept on this computer while GitHub did not answer, at no cost.
+  const opens = check.pullRequestsWaiting ?? [];
+  if (!first && !big && opens.length > 0) return opensWaitingSentence(opens.map((p) => p.title));
   if (!first) return big ? oversizedPlanClause(big.title, true, big.comesAfter ?? []) : null;
   const head = `This session runs "${first.title}" (${about([first])})`;
   const now = rest.length > 0 ? ` and ${rest.length} more (${about(rest)})` : "";

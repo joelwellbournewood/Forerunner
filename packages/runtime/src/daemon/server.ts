@@ -2022,6 +2022,8 @@ export function createDaemonApp(
       // the work that fits, with the warning the Start dialog shows; Start is not refused for it.
       oversized: oversizedView(r, rate),
       credential: credential.view,
+      // w8g-start-money (W8g-ghw-B3): kept work a Start opens the pull request of, at no cost.
+      pullRequestsWaiting: r.pullRequestsWaiting ?? [],
       // C4b-left-5: a task whose own budget may leave too little for its review.
       reviewMayWait: (r.reviewMayWait ?? []).map((t) => ({
         taskId: t.taskId,

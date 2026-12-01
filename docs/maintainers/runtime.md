@@ -11360,9 +11360,9 @@ without GitHub waits with nothing spent. Never "Failed", an address or an error 
   number; the same-work wait is now kept on the task too (`SAME_WORK_REASON` in status-read.ts,
   written while its line is fresh, cleared by a read that works; `keptSameWork`). Both are said
   without the login and the number (`waitsForMergeLine`, `sameWorkWaitsLine`).
-- Known limit, for w8g-start-money (review B3): a Start with nothing else ready is refused by the
-  start check, so a kept pull request waits for the next Start that has work; the row and Next
-  promise "your next Start".
+- (2026-12-01, w8g-start-money) The known limit of review B3 (a Start with nothing else ready
+  refused by the start check) is gone: a waiting pull request is a Start of its own, at no cost
+  (see "Every start tells the money truth once" below).
 
 Tests: tests/e2e/scenarios/10-two-people.scenario.test.ts (the routed failing case: in review or
 done, no 'Failed', address or 'unreachable'); apps/ui/test/two-installs-feed-tail.test.ts
@@ -11709,3 +11709,34 @@ feed's start pass after a restart no longer replaces a read made just before it)
 github-feed.test.ts 'the block's words are plain and in your time zone' and the W8-feed-1 case's
 updated line, two-installs-feed-tail.test.ts' Waiting for Claude line in Ada's zone,
 on-github.test.tsx' fixture in the new words.
+
+## Every start tells the money truth once (w8g-start-money, 2026-12-01)
+
+### A pull request that waits for GitHub is a Start of its own, at no cost (W8g-ghw-B3, never cut)
+
+A done task whose pull request waits for GitHub (`PR_WAITS_REASON`) says on its row, in Next and
+in the user guide that "your next Start once GitHub answers opens its pull request", but with
+nothing else ready the start check refused that Start ("Nothing can run: no task is ready.",
+start-blocked.ts' `runsWork(r) || f.busy`). Now `startCheck` returns `pullRequestsWaiting` (the
+project's done tasks with `PR_WAITS_REASON`, read from the store, no GitHub call) and
+`startBlocked` lets such a Start through (`opensPullRequests`), after Stop all and a missing
+model, before every "Nothing can run" sentence; a credential wait never holds it (no model call).
+`GET /projects/:id/start-check` serves the list as `StartCheckView.pullRequestsWaiting` (appended,
+default []), and the Start dialog's `planSentence` says it when nothing else runs:
+'This session opens the waiting pull request of "X" if GitHub answers; it costs nothing.'
+(`opensWaitingSentence` in session/github-wait.ts; several: "the waiting pull requests of "A" and
+"B"", at most three named). The runner's session start already opens them before the plan
+(`openOrKeepWaiting(..., "start")`); now a Start with GitHub still away says so in its log
+('GitHub still did not answer: the pull request of "X" opens at your next Start once it does.',
+`prStillWaitsLine`, event `github.waits` kind `pull_request_waits`), and the session's outcome
+carries `pullRequestsOpened` / `pullRequestsWaiting` (result.ts' "kept pull requests" builder says
+`prOpenedLine` / `prStillWaitsLine`, and "Nothing could run: no task is ready." is no longer said
+for such a Start). The end line counts them: 'Session over: 1 pull request opened.'
+(`session.ended` payload `pullRequestsOpened`; event-lines.ts says "Session over" instead of
+"Ended: nothing could run" when one opened). The fake daemon's start check mirrors the field and
+the blocker. Tests: two-installs-feed-tail.test.ts "w8g-start-money, wave 8: a pull request that
+waits for GitHub is a Start of its own" (two homes: GitHub off during the run, a Start while it
+is still away, then back: opened with no model call, GET /costs unchanged, a restart);
+real-daemon.test.ts "w8g-start-money, wave 8: the start check offers the Start that opens a
+waiting pull request" (with a restart); start-money-w8g.test.tsx (the dialog's exact sentence,
+one and two kept, and the refusal with none).

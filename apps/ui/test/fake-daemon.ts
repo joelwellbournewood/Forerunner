@@ -254,6 +254,7 @@ import {
   needsOf,
 } from "@forerunner/runtime/session/credential-choice";
 import { nothingRunsYetSentence } from "@forerunner/runtime/session/credential-wait";
+import { PR_WAITS_REASON } from "@forerunner/runtime/session/github-wait";
 import { INTERRUPTED_UPDATE_LEAD } from "@forerunner/runtime/session/recovery-words";
 import { NO_MODEL_CHAT_REPLY, SETUP_ASSISTANT_PATH } from "@forerunner/runtime/setup/no-model";
 import { type ChooserFacts, DEFAULT_CHOOSER_FACTS } from "@forerunner/runtime/wiring/billing-pick";
@@ -1586,13 +1587,21 @@ function fakeStartCheck(
   const stuckOn = waiting
     .flatMap((w) => w.waitsOn.map((d) => ({ w, d })))
     .find(({ d }) => ["failed", "cancelled", "needs_human", null].includes(d.status));
+  // w8g-start-money (W8g-ghw-B3), as the daemon's start check: accepted work kept for GitHub
+  // whose pull request a Start opens at no cost, so such a Start is not refused.
+  const pullRequestsWaiting = tasks
+    .filter((t) => t.projectId === projectId && t.status === "done" && t.reason === PR_WAITS_REASON)
+    .map((t) => ({ taskId: t.id, title: t.title }));
   const blocked: StartCheckView["blocked"] = opts.killActive
     ? {
         kind: "stopped",
         sentence: "Sessions are stopped (Stop all), so nothing can start.",
         action: { kind: "resume", label: "Allow sessions again", to: null },
       }
-    : runnable.length > 0 || oversized || (opts.busy && opts.busyHere)
+    : runnable.length > 0 ||
+        oversized ||
+        (opts.busy && opts.busyHere) ||
+        pullRequestsWaiting.length > 0
       ? null
       : stuckOn
         ? stuckOn.d.status === "needs_human"
@@ -1660,6 +1669,7 @@ function fakeStartCheck(
     monthLeft: money(FAKE_MONTH_LEFT_USD_MICRO),
     // w8f-start-money (W8e-left-8): set by the route, which knows whether a budget was asked.
     monthPause: null,
+    pullRequestsWaiting,
     busy: opts.busy ?? false,
     planning: false,
     waitingForSandbox:
@@ -4074,6 +4084,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         held.length > 0 &&
         view.runnable.length === 0 &&
         !view.oversized &&
+        view.pullRequestsWaiting.length === 0 &&
         (view.blocked === null || generic)
       )
         view.blocked = {

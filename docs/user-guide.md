@@ -2387,3 +2387,13 @@ task it waited for is such work.
 - Your Overview names the other person's pull request that holds your task within about five minutes of it opening, even when you have not opened the project since they joined; before, it said "Ready" until you opened it.
 - If you run Forerunner on two computers with one GitHub account, each computer's **On GitHub** block calls the other "Your other computer", and its pull requests say 'Your other computer opened #3; merge it there.': you merge them on the computer that made them. A task that waits for the other computer's work says so in the same words: its row reads "Waits for your other computer's pull request #3" (or "Waits while your other computer works on it"), and Next, the header, the Start dialog and the session log say it too.
 - The **On GitHub** block says what the other Forerunner holds and for how long ('Works on "Write the about page" and holds about.md for 28 more min.'), and its times (its last session, its wait for Claude, when it was last seen) are in your time zone.
+
+### Every start tells the money truth once (2026-12-01)
+
+- A task whose work was accepted while GitHub did not answer reads "Accepted · pull request opens
+  once GitHub answers". Press Start even when nothing else is ready: the Start dialog says
+  'This session opens the waiting pull request of "Write the offline note" if GitHub answers; it
+  costs nothing.' If GitHub answers, the pull request opens with no model call; if it still does
+  not, the session log says 'GitHub still did not answer: the pull request of "Write the offline
+  note" opens at your next Start once it does.'
+

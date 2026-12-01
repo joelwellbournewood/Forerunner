@@ -172,6 +172,8 @@ function endedCounts(p: Payload): string {
     if (n > 0) parts.push(words(n));
   };
   add("completed", (n) => `${n} done`);
+  // w8g-start-money (W8g-ghw-B3): kept work whose pull request the start opened.
+  add("pullRequestsOpened", (n) => `${n} pull request${n === 1 ? "" : "s"} opened`);
   add("failed", (n) => `${n} failed`);
   add("needsHuman", (n) => `${n} need${n === 1 ? "s" : ""} you`);
   // W15-69: a task paused at a budget is paused, not one that needs you.
@@ -379,7 +381,12 @@ export function personLine(type: string, p: Payload, chfPerUsd: number): string 
         return counts ? `Session over: ${counts}.${money}` : `Session over.${money}`;
       // fixup-w8-l4-leftovers (L4i-left-28): "Stopped at" only when it spent all of the limit.
       const status = sessionStatusText(s("status"), s("stopReason"), p.limitPassed === true);
-      const head = status === "Done" ? "Session over" : status;
+      // W8g-ghw-B3: a start that opened kept work's pull requests and found nothing else to run
+      // is over, not "Ended: nothing could run".
+      const head =
+        status === "Done" || (s("stopReason") === "nothing_runnable" && n("pullRequestsOpened") > 0)
+          ? "Session over"
+          : status;
       // U-078: the tasks that wait for a credential are said by the wait's line, not again as
       // "not started".
       const said =

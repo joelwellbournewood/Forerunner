@@ -14,9 +14,11 @@ import {
   GITHUB_WAIT_LABEL,
   githubWaitLine,
   githubWaitNext,
+  opensWaitingSentence,
   PR_WAITS_DETAIL,
   PR_WAITS_LABEL,
   prOpenedLine,
+  prStillWaitsLine,
   prWaitsLine,
   prWaitsNext,
 } from "../../../packages/runtime/src/session/github-wait.ts";
@@ -3353,6 +3355,125 @@ describe("w8f-feed-tail, wave 8 (fixup): a task your other computer's work holds
       release?.();
       await settleSessions(ada.rt);
       await settleSessions(bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+describe("w8g-start-money, wave 8: a pull request that waits for GitHub is a Start of its own, at no cost (W8g-ghw-B3)", () => {
+  const OFFLINE = "Write the offline note in offline.md";
+  const person = (events: { audience?: string; text: string }[]) =>
+    events.filter((e) => e.audience === "person").map((e) => e.text);
+
+  it("memory: GitHub stops answering Bob while his coder works, so the accepted work is kept on his computer; with nothing else ready his start check is not refused and says the Start opens the waiting pull request at no cost; a Start while GitHub is still away keeps it and says so; once GitHub answers his Start opens it with no specialist call, GET /costs unchanged, and the next start check is refused again", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { bob } = two;
+    try {
+      const made = await teamSite(two);
+      const task = await bob.client.createTask(made.id, {
+        title: OFFLINE,
+        outcome: "offline.md holds one line",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const statuses = async () =>
+        (await bob.client.tasks(made.id))
+          .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
+          .join(", ");
+      const isWork = (r: ModelRequest) =>
+        detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(OFFLINE);
+      const workCalls = () => bob.modelCalls.filter(isWork).length;
+      const held = bob.holdModelCalls(isWork);
+      const agent = await principalOf(bob.client);
+      const started = await bob.client.startSession({ agentId: agent.id, projectId: made.id });
+      const sessionId = started.session?.id ?? "";
+      await held.waiting;
+      bob.githubOff();
+      held.release();
+      await until(
+        "Bob's session to end",
+        async () => (await bob.client.session(sessionId)).status !== "running",
+        statuses,
+      );
+      await settleSessions(bob.rt);
+      const rowOf = async () => (await bob.client.tasks(made.id)).find((t) => t.id === task.id);
+      expect((await rowOf())?.display?.label, await statuses()).toBe(PR_WAITS_LABEL);
+      const callsBefore = workCalls();
+      const costOf = async () =>
+        (await bob.client.costs({ projectId: made.id })).byTask.find((b) => b.key === task.id)?.cost
+          .usdMicro ?? 0;
+      const spent = await costOf();
+      expect(spent).toBeGreaterThan(0);
+      const allSpent = async () => (await bob.client.costs({ projectId: made.id })).totals.usdMicro;
+      const totalBefore = await allSpent();
+      const modelCallsBefore = bob.modelCalls.length;
+
+      // Nothing else is ready: the start check offers the Start, which opens the waiting pull
+      // request and costs nothing (before: "Nothing can run: no task is ready.").
+      const check = await bob.client.startCheck(made.id);
+      expect(
+        { blocked: check.blocked, ready: check.ready, runnable: check.runnable },
+        await statuses(),
+      ).toEqual({ blocked: null, ready: 0, runnable: [] });
+      expect(check.pullRequestsWaiting).toEqual([{ taskId: task.id, title: OFFLINE }]);
+      expect(opensWaitingSentence([OFFLINE])).toBe(
+        `This session opens the waiting pull request of "${OFFLINE}" if GitHub answers; it costs nothing.`,
+      );
+
+      // GitHub is still away: the Start is not refused; the work stays kept and says so.
+      const away = await startAndWait(bob, made.id, statuses);
+      const awayLines = person(await bob.client.sessionEvents(away));
+      expect(
+        awayLines.filter((l) => l === prStillWaitsLine(OFFLINE)),
+        awayLines.join("\n"),
+      ).toHaveLength(1);
+      // Its result (the Overview's Last result and the session page) says the same, never
+      // "Nothing could run: no task is ready.".
+      expect((await bob.client.session(away)).summary).toBe(prStillWaitsLine(OFFLINE));
+      expect((await bob.client.projectSummary(made.id)).lastSession?.summary).toBe(
+        prStillWaitsLine(OFFLINE),
+      );
+      expect((await rowOf())?.display?.label).toBe(PR_WAITS_LABEL);
+      expect((await two.pullRequests()).filter((p) => p.authorLogin === "bob")).toEqual([]);
+      expect(await allSpent()).toBe(totalBefore);
+
+      // GitHub answers again: the same Start opens it, with no model call and no cost.
+      bob.githubOn();
+      expect((await bob.client.startCheck(made.id)).blocked).toBeNull();
+      const second = await startAndWait(bob, made.id, statuses);
+      const opened = (await two.pullRequests()).filter(
+        (p) => p.authorLogin === "bob" && p.title === OFFLINE,
+      );
+      expect(
+        opened.map((p) => p.state),
+        await statuses(),
+      ).toEqual(["open"]);
+      const number = opened[0]?.number ?? 0;
+      const said = person(await bob.client.sessionEvents(second));
+      expect(
+        said.filter((l) => l === prOpenedLine(OFFLINE, number)),
+        said.join("\n"),
+      ).toHaveLength(1);
+      // The session did that much: its end line and result say so, never "nothing could run".
+      expect(said[said.length - 1]).toBe("Session over: 1 pull request opened.");
+      expect((await bob.client.session(second)).summary).toBe(
+        `${prOpenedLine(OFFLINE, number)}\nLeft 1 reviewed pull request for you to merge.`,
+      );
+      expect(workCalls()).toBe(callsBefore);
+      expect(bob.modelCalls.length).toBe(modelCallsBefore);
+      expect(await costOf()).toBe(spent);
+      expect(await allSpent()).toBe(totalBefore);
+      expect((await rowOf())?.display?.label).not.toBe(PR_WAITS_LABEL);
+      // Nothing waits any more: a Start would do nothing, so it is refused again.
+      const after = await bob.client.startCheck(made.id);
+      expect(after.pullRequestsWaiting).toEqual([]);
+      expect(after.blocked?.sentence).toBe("Nothing can run: no task is ready.");
+      // After a restart the opened pull request stays opened and nothing waits.
+      await bob.restart();
+      expect((await bob.client.startCheck(made.id)).pullRequestsWaiting).toEqual([]);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
       await two.close();
     }
   }, 300_000);
