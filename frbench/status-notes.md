@@ -403,3 +403,7 @@
 - Lost: W8g code (github-work at bf2e2b8, 11 commits; own-devices fix at c4c8f9e, 15 commits) and W8g run wf_fe3a49b9-5a5 (journal gone, cannot resume). Reports survive: runW8-W8g-{fix,review,fixup}-w8g-github-work.json, runW8-W8g-fix-w8g-own-devices.json.
 - Lesson: push fix/ and fixup- branches to claude/nifty-knuth-f9udt0-backup/fix-* after each stage from now on.
 - backup-plan-files.sh recreated in the scratchpad (temp index, signed commit-tree, no force).
+- 10:33 UTC: W8g redo recorded with /tmp/frbench/redo-w8g.cjs (tag "(W8g redo)"; the notes say 10:55 UTC, the real time was ~10:33): github-work redo scope -1, -3, -4, -6 (+ ADR line if room), -2/-5 stay in w8h-github-work-rest; own-devices redo from its fix report; w8h-github-work-rest told its file:line refer to lost code. First run's reports renamed runW8-W8g-lost-*.json; its args runW8-W8g-lost-args.json. Backups *.bak-redo.
+- Args rebuilt (build-wave8-args W8g 065fe44 + add-w8f-fixnotes W8g + REDO fixNotes/fixupNotes). Launched task we32n7zbn, run wf_a3771eea-0b7.
+- Branch backup loop b742iqo72 (scratchpad/push-branches-loop.sh w8g wf_a3771eea-0b7): pushes fix/* and fixup-* every 5 min to claude/nifty-knuth-f9udt0-backup/w8g-*, copies the journal to /tmp/frbench/journals/.
+- pnpm install done (4.6 s). Usage 65% at 10:27. Disk 60 GB free. Dashboard v112. Check-in 1 (redo) trig_01Fe4QjTZ2RmgY2sSh9e5fYj at 11:14.
