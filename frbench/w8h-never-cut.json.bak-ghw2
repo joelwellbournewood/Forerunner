@@ -1,0 +1,47 @@
+{
+ "why": "Never-cut items (money, security, privacy, writing to another person's or the person's own work, a false sentence the person reads, a missing test of a never-cut line) still open after a W8g area; built in W8h. The session lead classes reviewer non-blocking items by the never-cut rule.",
+ "items": [
+  {
+   "area": "w8g-github-work",
+   "stage": "after fixup (bf2e2b8)",
+   "problem": "W8f-left-2: Money (never cut; left by w8g-github-work's fix and fixup for context): once the other Forerunner merges its pull request for the same work, the task here becomes Ready again and the next Start pays for a run. Build: next to sameWorkWaiting in packages/runtime/src/loop/status-read.ts (about :366-384) a matcher over githubRead.read.merged (same title and every file); use it in the before-claim leav",
+   "why": "Routed to W8h's first area w8h-github-work-rest. (w8g-github-work rest)"
+  },
+  {
+   "area": "w8g-github-work",
+   "stage": "after fixup (bf2e2b8)",
+   "problem": "W8f-left-5: A missing test of a never-cut line (W8e-left-4): pushHeldWork's non-access push failure has no case. The branch is in pushKept (packages/capabilities/src/githost/pr-executor.ts, the catch after git.push); an 'unreachable' failure now ends in githubWait. Write the http case in the shape of two-installs-feed-tail.test.ts 'a kept push is brought up to date' (about :782) with the kept push rejected by",
+   "why": "Routed to W8h's first area w8h-github-work-rest. (w8g-github-work rest)"
+  },
+  {
+   "area": "w8g-github-work",
+   "stage": "after fixup (bf2e2b8)",
+   "problem": "W8g-ghw-B5case: A missing test of a never-cut line (W8f-left-1, review blocking 5): the composed case 'GitHub drops during the run, the review is refused, then GitHub is down at the next session and comes back' was not written (the data path has a unit case; prepareReview's guard is covered by reading only). Write it in apps/ui/test/two-installs-feed-tail.test.ts with holdModelCalls on the critic role and stopSes",
+   "why": "Routed to W8h's first area w8h-github-work-rest. (w8g-github-work rest)"
+  },
+  {
+   "area": "w8g-github-work",
+   "stage": "after fixup (bf2e2b8)",
+   "problem": "W8g-ghw-4ui: A missing test of a never-cut line (W8f-left-4): UI cases at 375 px and desktop width for a held task's row and drawer. Add next to the heldWhy case in apps/ui/test/project.test.tsx (about :1290): harness.daemon.state.heldWhy set, the row label and the drawer line in Next's exact words at both widths, and no Pause.",
+   "why": "Routed to W8h's first area w8h-github-work-rest. (w8g-github-work rest)"
+  },
+  {
+   "area": "w8g-github-work",
+   "stage": "after fixup (bf2e2b8)",
+   "problem": "W8g-ghw-guide: A false sentence the person reads (w8g-github-work review non-blocking 2): docs/user-guide.md:166 says 'A task that has not begun on this computer yet cannot begin without GitHub: its row reads 'Waiting for GitHub''. On the bench, with only GitHub's API down, a new task with no copy cloned over git from the remembered address, ran and was kept. Make the sentence true for both cases (API down but g",
+   "why": "Routed to W8h's first area w8h-github-work-rest. (w8g-github-work rest)"
+  },
+  {
+   "area": "w8g-github-work",
+   "stage": "after fixup (bf2e2b8)",
+   "problem": "W8g-ghw-push: Writing to the person's own work on GitHub (w8g-github-work review non-blocking 4): openWaitingPullRequest (packages/capabilities/src/githost/pr-executor.ts) pushes the kept commit without the rebuild step (ADR 0111) and force-pushes when the host branch is not an ancestor of the kept commit, which can overwrite a commit the person pushed to their own task branch on GitHub while the work waited. B",
+   "why": "Routed to W8h's first area w8h-github-work-rest. (w8g-github-work rest)"
+  },
+  {
+   "area": "w8g-github-work",
+   "stage": "after fixup (bf2e2b8)",
+   "problem": "W8g-ghw-B3: A false sentence the person reads (never cut; w8g-github-work's review blocking 3, left by its fixup because the files are this area's under rule W8g-8): a done task whose pull request waits for GitHub says on its row, in Next and in the user guide that 'your next Start once GitHub answers opens its",
+   "why": "Routed to w8g-start-money (W8g, not started yet; rule W8g-8 owns the files). (w8g-github-work rest)"
+  }
+ ]
+}

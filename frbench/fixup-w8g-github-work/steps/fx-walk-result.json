@@ -1,0 +1,114 @@
+{
+  "checks": [
+    {
+      "name": "1. the first task is accepted with its pull request",
+      "ok": true,
+      "detail": "done Accepted · waiting for you to merge"
+    },
+    {
+      "name": "2. the offline note is kept: row and drawer line in words",
+      "ok": true,
+      "detail": "{\"key\":\"done\",\"label\":\"Accepted · pull request opens once GitHub answers\",\"tone\":\"good\",\"detail\":\"Its work is kept on this computer, and your next Start once GitHub answers opens its pull request.\",\"agentName\":null,\"since\":null,\"blocker\":null}"
+    },
+    {
+      "name": "2. the log says the offline note is kept, no Failed, no address",
+      "ok": true,
+      "detail": "You started the session with a budget of CHF 5.00. | GitHub status not read: GitHub did not answer; the last good read is from just now. | The coder started \"Write the offline note in offline.md\" (about CHF 0.03). | Changed offline.md. | The coder finished \"Write the offline note in offline.md\" (CHF 0.01). | \"Write the offline note in offline.md\" is kept on this computer because GitHub did not answer; its pull request opens at your next Start once GitHub answers. | The critic accepted \"Write the offline note in offline.md\". | The coder started \"Write the away note in away.md\" (about CHF 0.01). | Changed away.md. | The coder finished \"Write the away note in away.md\" (CHF 0.01). | \"Write the away note in away.md\" is kept on this computer because GitHub did not answer; its pull request opens at your next Start once GitHub answers. | \"Write the away note in away.md\" is done; its review waits for room in its budget of CHF 0.01. | Session over: 1 done, 1 review waits for room. CHF 0.02."
+    },
+    {
+      "name": "2. the away note's work is kept and its review waits for room (B5 setup)",
+      "ok": true,
+      "detail": "needs_human Review waits for room in its budget | You started the session with a budget of CHF 5.00. | GitHub status not read: GitHub did not answer; the last good read is from just now. | The coder started \"Write the offline note in offline.md\" (about CHF 0.03). | Changed offline.md. | The coder finished \"Write the offline note in offline.md\" (CHF 0.01). | \"Write the offline note in offline.md\" is kept on this computer because GitHub did not answer; its pull request opens at your next Start once GitHub answers. | The critic accepted \"Write the offline note in offline.md\". | The coder started \"Write the away note in away.md\" (about CHF 0.01). | Changed away.md. | The coder finished \"Write the away note in away.md\" (CHF 0.01). | \"Write the away note in away.md\" is kept on this computer because GitHub did not answer; its pull request opens at your next Start once GitHub answers. | \"Write the away note in away.md\" is done; its review waits for room in its budget of CHF 0.01. | Session over: 1 done, 1 review waits for room. CHF 0.02."
+    },
+    {
+      "name": "2. Next says the offline note's pull request opens at the next Start",
+      "ok": true,
+      "detail": "[\"\\\"Write the away note in away.md\\\": Review waits for room in its budget\",\"\\\"Write the offline note in offline.md\\\": its pull request opens at your next Start once GitHub answers.\"]"
+    },
+    {
+      "name": "2. one card for the away note says the review waits for room; none for the offline note",
+      "ok": true,
+      "detail": "{\"title\":\"\\\"Write the away note in away.md\\\" is done; its review waits for room in its budget\",\"body\":\"The work is done; its review waits for room in the budget.\",\"choices\":[\"Continue (CHF 0.03 more)\",\"Cancel task\"]}"
+    },
+    {
+      "name": "3. the log says both pull requests opened once GitHub answered",
+      "ok": true,
+      "detail": "You started the session with a budget of CHF 5.00. | GitHub answered: \"Write the offline note in offline.md\" has its pull request #4 now. | Pull request #4 waits for you to merge it: press Merge on the Overview. | GitHub answered: \"Write the away note in away.md\" has its pull request #5 now. | The coder started \"Write the team list in team.md\" (about CHF 0.02). | Changed team.md, in pull request #6. | The coder finished \"Write the team list in team.md\" (CHF 0.01). | The critic accepted \"Write the team list in team.md\". | Pull request #6 waits for you to merge it: press Merge on the Overview. | Session over: 1 done. CHF 0.01."
+    },
+    {
+      "name": "3. the offline note reads Accepted · waiting for you to merge; the away note's review still waits",
+      "ok": true,
+      "detail": "Accepted · waiting for you to merge / needs_human Review waits for room in its budget"
+    },
+    {
+      "name": "3. no coder call and no spend for the kept works",
+      "ok": true,
+      "detail": "{\"offline\":[3,3],\"away\":[3,3]}"
+    },
+    {
+      "name": "4. B5: the critic reviews the kept work with no coder call",
+      "ok": true,
+      "detail": "You started the session with a budget of CHF 5.00. | The critic reviews \"Write the away note in away.md\": its work was done in an earlier session. | The critic accepted \"Write the away note in away.md\". | Pull request #5 waits for you to merge it: press Merge on the Overview. | Session over: 1 done. CHF 0.01."
+    },
+    {
+      "name": "4. B5: the accept goes on to the merge step: the log says it waits for your merge",
+      "ok": true,
+      "detail": "You started the session with a budget of CHF 5.00. | The critic reviews \"Write the away note in away.md\": its work was done in an earlier session. | The critic accepted \"Write the away note in away.md\". | Pull request #5 waits for you to merge it: press Merge on the Overview. | Session over: 1 done. CHF 0.01."
+    },
+    {
+      "name": "4. B5: the row reads Accepted · waiting for you to merge (before the fix: Done)",
+      "ok": true,
+      "detail": "done Accepted · waiting for you to merge"
+    },
+    {
+      "name": "4. B5: the Overview lists its pull request waiting for Merge",
+      "ok": true,
+      "detail": "[[1,\"The project's standard docs\"],[3,\"Write the welcome note in welcome.md\"],[4,\"Write the offline note in offline.md\"],[5,\"Write the away note in away.md\"],[6,\"Write the team list in team.md\"]]"
+    },
+    {
+      "name": "5. the task waits: row, log, nothing spent",
+      "ok": true,
+      "detail": "{\"key\":\"waiting\",\"label\":\"Waiting for GitHub\",\"tone\":\"warn\",\"detail\":\"It runs at your next Start once GitHub answers.\",\"agentName\":null,\"since\":null,\"blocker\":null} | You started the session with a budget of CHF 5.00. | GitHub status not read: GitHub did not answer; it was not read before. | \"Write the notes page in notes.md\" could not begin because GitHub did not answer; it runs at your next Start once GitHub answers. | Session over: 1 not started."
+    },
+    {
+      "name": "5. Last result says it, never ready to continue",
+      "ok": true,
+      "detail": "\"Write the notes page in notes.md\" could not begin because GitHub did not answer; it runs at your next Start once GitHub answers."
+    },
+    {
+      "name": "6. with GitHub back the next Start runs it",
+      "ok": true,
+      "detail": "done Accepted · waiting for you to merge | You started the session with a budget of CHF 5.00. | The coder started \"Write the notes page in notes.md\" (about CHF 0.02). | Changed notes.md, in pull request #2. | The coder finished \"Write the notes page in notes.md\" (CHF 0.01). | The critic accepted \"Write the notes page in notes.md\". | Pull request #2 waits for you to merge it: press Merge on the Overview. | Session over: 1 done. CHF 0.01."
+    },
+    {
+      "name": "no page or route problems recorded",
+      "ok": true,
+      "detail": "[]"
+    }
+  ],
+  "notes": [
+    {
+      "welcomeCoder": 3,
+      "welcomeCost": 17562,
+      "welcomeUsd": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "awayBudget": 12000
+    },
+    {
+      "awayCoder": 3,
+      "offlineCoder": 3,
+      "offlineCost": 17779,
+      "awayCost": 7296
+    },
+    {
+      "afterContinue": "done Accepted · waiting for you to merge"
+    }
+  ],
+  "projectId": "01a231ab-68d3-7479-abb3-561996e455f5",
+  "problems": []
+}

@@ -1,0 +1,42 @@
+Forerunner
+Team site
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Inbox
+Refresh
+Needs you (1)
+Team site
+Task: Write the away note in away.md
+just now
+
+"Write the away note in away.md" is done; its review waits for room in its budget
+
+The work is done; its review waits for room in the budget.
+
+Continue (CHF 0.03 more)
+Adds CHF 0.03 to its budget and starts a session that runs only its review.
+Cancel task
+Drops it; its work is set aside unless a later task built on it.
+Updates
+Mark all read (3)
+
+Team site: did 1 task: "Write the team list in team.md".
+
+Agent · just now
+Mark read
+
+Team site: did 1 task: "Write the offline note in offline.md".
+
+Agent · just now
+Mark read
+
+Team site: did 1 task: "Write the welcome note in welcome.md".
+
+Agent · just now
+Mark read

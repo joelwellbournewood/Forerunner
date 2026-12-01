@@ -1,0 +1,56 @@
+Forerunner
+Team site
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Team site
+Waiting for you: "Write the away note in away.md"
+Answer
+Start session
+
+A small site for the team
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Needs you
+"Write the away note in away.md" is done; its review waits for room in its budget
+Answer
+Last result
+Read aloud
+
+"Write the away note in away.md" is done; its review waits for room in its budget of CHF 0.01: continue or cancel it in the Inbox.
+Did 1 task: "Write the offline note in offline.md".
+CHF 0.02.
+
+just now · Open the session · All 2 sessions
+
+Next
+"Write the away note in away.md": Review waits for room in its budget
+"Write the offline note in offline.md": its pull request opens at your next Start once GitHub answers.
+Your files
+
+On GitHub: team/shared
+
+Merging: you press Merge · Change
+
+GitHub did not answer, so the pull requests are not listed. Try again later.
+
+Changed by the last session: offline.md, away.md
+
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

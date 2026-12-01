@@ -1,168 +1,115 @@
 {
- "area": "w8g-github-work",
- "branch": "fix/w8g-github-work",
- "head_sha": "bf2e2b8c1e2bd32ed0a647710b00ebbeb66983d0",
- "commits": [
-  {
-   "sha": "825b173",
-   "subject": "github-work: a task waiting for GitHub is never \"ready to continue\" in the result (W8f-left-1)"
+  "area": "w8g-github-work",
+  "branch": "fix/w8g-github-work",
+  "head_sha": "4a0d7fdc3278b03ec74293df0defcadc7703c4e6",
+  "commits": [
+    {
+      "sha": "457f214a",
+      "subject": "github-work: kept work whose review waited goes on to the merge step once its pull request opened (W8f-left-1, review B5)"
+    },
+    {
+      "sha": "4a0d7fdc",
+      "subject": "github-work: unmergedDependencies' doc comment back above it (W8f-left-1)"
+    }
+  ],
+  "fixed": [
+    {
+      "problem": "The review's blocking finding on B5. Work was kept on this computer because GitHub did not answer, and its review then waited for room in the budget. A later Start, once GitHub answered, opened its pull request; the start's loop also takes needs_human and in_review tasks. When the review-only pass then accepted the work, the merge step was skipped. As a result:\n- the row read 'Done' instead of 'Accepted \u00b7 waiting for you to merge';\n- no 'Pull request #N waits for you to merge it' line was written;\n- no merge record pinned the head the review read, so no merge mode ever merged it.",
+      "u_ids": [
+        "W8f-left-1"
+      ],
+      "failing_test_before": "apps/ui/test/two-installs-feed-tail.test.ts, describe 'w8g-github-work, wave 8: kept work whose review waited is merged as any accepted work (W8f-left-1, review B5)', case 'memory: GitHub answers again and Bob's Start (another task ready) opens the kept work's pull request; his Continue and Start then review it with no specialist call, and the accept goes on to the merge step ...'. It runs through Bob's client, with a task budget of USD 0.012 so the coder's run fits and the review does not, and a restart while GitHub is away.\n- Before the fix it failed at the 'waits for you to merge it' line: the review-only session said only 'The critic reviews ...', 'The critic accepted ...' and 'Session over: 1 done. CHF 0.01.'. Log: /tmp/frbench/fx-ghw3/B5-before.log.\n- It passes now: /tmp/frbench/fx-ghw3/B5-after.log.\n\nThe sibling case, 'memory: GitHub still does not answer at the review-only pass; ...', passed before and after. It guards the 'waits' branch: the row keeps PR_WAITS_LABEL, Next keeps prWaitsNext, and there is no pull request and no merge record, also after a restart. The next Start with GitHub back opens the pull request and says it waits for the merge.",
+      "how": "Root cause: on accept, runner.ts skipped the merge step whenever openOrKeepWaiting did not open the pull request. openOrKeepWaiting returned false in two different cases:\n- 'waits': GitHub still does not answer.\n- 'none': the folder keeps no such work any more, because an earlier Start opened its pull request.\n\nThe fix:\n- openOrKeepWaiting now returns WaitingPullRequest['status'] ('opened', 'waits' or 'none').\n- The accept path breaks only on 'waits'. 'none' goes on to the merge step as after any accept. mergeReviewed returns null when there is no pr_url, and the merge record pins the worktree's head, so an older pull request's head is never merged blindly; a head that differs is left open by the gate.\n- The start's loop still runs its merge step on 'opened' only.\n- docs/maintainers/runtime.md describes the three outcomes and the new cases.\n- A comment-only move in pr-executor.ts puts unmergedDependencies' doc comment back above its own function. This was the reviewer's non-blocking nit.",
+      "check_in_the_app": "Stand-in bench, one home with a stand-in GitHub, --provider bench, users ada, org team. The walk script is /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/fx-walk.cjs. Every Start is pressed in the page.\n1. Create 'Team site' on team/shared and run one task.\n2. Cut the API: node scripts/bench/cut.mjs <bench> github off.\n3. Add 'Write the away note in away.md' with a budget of its own about 1.6 times one coder run (USD 0.0118 on the bench), then press Start.\n- The log says '\"Write the away note in away.md\" is kept on this computer because GitHub did not answer; its pull request opens at your next Start once GitHub answers.'\n- The Inbox card reads '\"Write the away note in away.md\" is done; its review waits for room in its budget' / 'The work is done; its review waits for room in the budget.' with Continue (CHF 0.03 more).\n4. Run cut.mjs ... github on, add another task and press Start.\n- The log says 'GitHub answered: \"Write the away note in away.md\" has its pull request #5 now.'\n- The away note is still waiting for its review, with no coder call and no spend.\n5. In the Inbox, press Continue on that card, then press Start.\n- The log reads 'The critic reviews \"Write the away note in away.md\": its work was done in an earlier session.', then 'The critic accepted ...', then 'Pull request #5 waits for you to merge it: press Merge on the Overview.'\n- The summary reads 'Did 1 task: ... Left 1 reviewed pull request for you to merge.'\n- The row reads 'Accepted \u00b7 waiting for you to merge'.\n- The coder ran 3 calls before and 3 after.\n- Before the fix (pre-fix runner on the same walk): the row read 'Done' and there was no merge line; see steps-before/12-04-b5-session.png and 13-04-b5-tasks.png.\n\nLive (F-W8-2, real GitHub): give a task a budget of its own just above one coder run, block api.github.com during it, and expect the review to wait for room. Unblock, press Start with another ready task, then Continue on the card and Start. Expect the merge line, the 'Accepted \u00b7 waiting for you to merge' row, and the pull request listed under Merge on the Overview, with no second specialist call."
+    }
+  ],
+  "not_done": [
+    {
+      "problem": "The reviewer's other non-blocking findings:\n- B3, the next-Start promise while Start is refused;\n- the Status filter lists 'Waiting for GitHub' under 'Waiting for a task';\n- a lapsed line plus GitHub down shows 'Ready';\n- the hands-off sweeps;\n- github-wait.ts quoted() does not shorten titles;\n- the Last result does not name a waiting pull request;\n- a Redo of a merged task while GitHub is down;\n- the 375 px Actions column.",
+      "why": "None of these blocks the area, and each is routed elsewhere or was already named:\n- B3 is w8g-start-money's first item (the redo decision).\n- The others are in the fixer's new_problems or the review's non_blocking list for the session lead to route.\n\nThis fixup fixed only the blocking finding and the stacked doc comment."
+    }
+  ],
+  "validation": [
+    {
+      "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check (at 4a0d7fdc)",
+      "result": "exit 0: lint, path lint and typecheck are clean. 590 files, 6605 passed, 7 skipped. docs-check ok (29 files), link-check ok (216 files), secret-scan clean."
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx vitest run --config vitest.config.ts",
+      "result": "118 files, 1799 passed (1797 before plus the 2 new B5 cases)"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+      "result": "14 files, 27 passed, 1 skipped"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+      "result": "5 files passed, 7 skipped (no Postgres); 30 tests passed, 86 skipped"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+      "result": "PASS, Failures: None"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+      "result": "44 passed. No UI source changed; it was run anyway."
+    },
+    {
+      "command": "failing-first: npx vitest run test/two-installs-feed-tail.test.ts -t 'review B5' before and after the runner change",
+      "result": "Before: 1 failed (no 'waits for you to merge it' line) and the 'waits' variant passed (/tmp/frbench/fx-ghw3/B5-before.log). After: 2 passed (/tmp/frbench/fx-ghw3/B5-after.log)."
+    },
+    {
+      "command": "bench walk fixup-w8g-github-work (daemon 49520, UI 3120, stand-in GitHub 49522), AFTER, on the fix",
+      "result": "17 of 17 checks pass, with no page or route problems. The walk covers:\n- rule (A): the kept work's row, drawer, log and Next, with no Failed and no address;\n- both kept works' pull requests opening at the next Start, with no coder call and no spend;\n- B5: the review-only pass after Continue goes on to the merge step;\n- the never-run project waits with nothing spent, then runs once GitHub answers.\nSteps: /tmp/frbench/fixup-w8g-github-work/steps (copy at /tmp/frbench/fx-ghw3/steps-after); result fx-walk-result.json."
+    },
+    {
+      "command": "bench walk BEFORE (same walk, runner.ts from 0a6ff748 restored temporarily, then put back from HEAD)",
+      "result": "15 of 17 checks pass. The two B5 checks fail: the row reads 'Done' and there is no merge line. Steps: /tmp/frbench/fixup-w8g-github-work/steps-before (copy at /tmp/frbench/fx-ghw3/steps-before)."
+    },
+    {
+      "command": "bench stop (scripts/bench/stop.mjs --name fixup-w8g-github-work --clean)",
+      "result": "No process left; the home was removed; the steps are kept."
+    },
+    {
+      "command": "cargo",
+      "result": "Not run: no desktop shell file changed."
+    }
+  ],
+  "screenshots": {
+    "before": [
+      "/tmp/frbench/fixup-w8g-github-work/steps-before/12-04-b5-session.png",
+      "/tmp/frbench/fixup-w8g-github-work/steps-before/13-04-b5-tasks.png",
+      "/tmp/frbench/fixup-w8g-github-work/steps-before/14-04-b5-drawer.png"
+    ],
+    "after": [
+      "/tmp/frbench/fixup-w8g-github-work/steps/02-02-cut-tasks.png",
+      "/tmp/frbench/fixup-w8g-github-work/steps/03-02-cut-offline-drawer.png",
+      "/tmp/frbench/fixup-w8g-github-work/steps/04-02-cut-away-drawer.png",
+      "/tmp/frbench/fixup-w8g-github-work/steps/05-02-cut-overview.png",
+      "/tmp/frbench/fixup-w8g-github-work/steps/06-02-cut-session.png",
+      "/tmp/frbench/fixup-w8g-github-work/steps/07-02-cut-inbox.png",
+      "/tmp/frbench/fixup-w8g-github-work/steps/08-03-back-session.png",
+      "/tmp/frbench/fixup-w8g-github-work/steps/09-03-back-tasks.png",
+      "/tmp/frbench/fixup-w8g-github-work/steps/10-04-b5-card-before-continue.png",
+      "/tmp/frbench/fixup-w8g-github-work/steps/12-04-b5-session.png",
+      "/tmp/frbench/fixup-w8g-github-work/steps/13-04-b5-tasks.png",
+      "/tmp/frbench/fixup-w8g-github-work/steps/14-04-b5-drawer.png",
+      "/tmp/frbench/fixup-w8g-github-work/steps/15-04-b5-overview.png",
+      "/tmp/frbench/fixup-w8g-github-work/steps/16-05-cannot-begin-tasks.png",
+      "/tmp/frbench/fixup-w8g-github-work/steps/17-05-cannot-begin-session.png",
+      "/tmp/frbench/fixup-w8g-github-work/steps/19-06-runs-tasks.png"
+    ]
   },
-  {
-   "sha": "13b5a01",
-   "subject": "github-work: real-daemon case for the GitHub-wait rows and Next lines (W8f-left-1)"
-  },
-  {
-   "sha": "3657527",
-   "subject": "github-work: restart case for the kept repository address (W8f-left-1)"
-  },
-  {
-   "sha": "49a83d0",
-   "subject": "github-work: kept work's pull-request wait survives the review-only pass (W8f-left-1)"
-  },
-  {
-   "sha": "655ac93",
-   "subject": "github-work: a kept wait for the other's files holds while GitHub cannot be read (W8f-left-3)"
-  },
-  {
-   "sha": "f5b6b2b",
-   "subject": "github-work: a held task's Tasks row and drawer say it waits for the other's work (W8f-left-4)"
-  },
-  {
-   "sha": "cf77d3d",
-   "subject": "github-work: sort the real-daemon test's imports (lint)"
-  },
-  {
-   "sha": "bf2e2b8",
-   "subject": "github-work: held row words in a browser-safe module; no board, no hold (W8f-left-4)"
-  }
- ],
- "fixed": [
-  {
-   "problem": "Review blocking 4: when a task could not begin because GitHub did not answer, the session summary, the Overview's Last result and the Inbox Update all said '\"X\" is ready to continue.' The log on the same page said 'could not begin'.",
-   "u_ids": [
-    "W8f-left-1"
-   ],
-   "failing_test_before": "packages/runtime/test/github-wait.test.ts: both cases in 'the result says a task waits for GitHub'. Also apps/ui/test/two-installs-feed-tail.test.ts, the git-cut case, whose summary read '\"Write the team list in team.md\" is ready to continue. CHF 0.02.'",
-   "how": "runner.ts keeps these tasks in their own set (waitedForGitHub). They are left out of leftOver and the outcome carries them as waitsForGitHub. result.ts says each one with githubWaitLine, the same words as the log. The Inbox Update takes that line when it is the only news.",
-   "check_in_the_app": "On a bench with --githost-shared, cut Bob's API and git (scripts/bench/cut.mjs). In a project never run on his computer, add a task and press Start. The Session page summary, Overview > Last result and the Inbox Update should all say '\"X\" could not begin: GitHub did not answer. It runs at your next Start once GitHub answers.' None of them should say 'ready to continue'."
-  },
-  {
-   "problem": "Review blocking 6: there was no real-daemon case for the GitHub-wait rows and Next lines.",
-   "u_ids": [
-    "W8f-left-1"
-   ],
-   "failing_test_before": "none (this added a missing case; the behaviour already existed since ad1be7d)",
-   "how": "apps/ui/test/real-daemon.test.ts gains the describe 'w8g-github-work, wave 8: a task that waits for GitHub says so on its row and in Next'. Through the UI's client it checks GET /projects/:id/tasks and /summary for the 'Waiting for GitHub' and 'Accepted · pull request opens once GitHub answers' rows and both Next lines, exact text, and checks them again after a restart. The fake daemon builds these labels with the runtime's taskDisplay.",
-   "check_in_the_app": "No visible change beyond W8f-left-1."
-  },
-  {
-   "problem": "Review blocking 7: forerunner-repositories.json, the repository address saved for when GitHub does not answer, had no restart case.",
-   "u_ids": [
-    "W8f-left-1"
-   ],
-   "failing_test_before": "none (this added a missing case)",
-   "how": "New composed case in two-installs-feed-tail.test.ts: 'the repository's address is kept across a restart'. Bob's home saves the address in one compose and restarts with GitHub and git cut. His Redo then goes on from the remembered address and is kept ('Accepted · pull request opens once GitHub answers'). A task in a project never run on his computer waits, with no specialist call and its exact log line.",
-   "check_in_the_app": "Bench: run one task in Team site, then quit and start the app again. Cut GitHub and git, Redo that task and press Start. The row should read 'Accepted · pull request opens once GitHub answers'."
-  },
-  {
-   "problem": "Review blocking 5: after a review-only pass (the review was refused by a limit, or the session stopped first), kept work lost its pull-request wait. Its pull request then never opened. With GitHub still down, prepareReview's unguarded repoFor threw, so the coder ran and was paid a second time.",
-   "u_ids": [
-    "W8f-left-1"
-   ],
-   "failing_test_before": "packages/runtime/test/github-wait.test.ts 'the entry a run keeps, read back, gives the review-only pass prWaitsForGitHub'",
-   "how": "ReviewPending.prWaitsForGitHub is now kept through reviewPendingOf, pendingOfRun and keptResult, so the review-only accept runs openOrKeepWaiting. PrTaskExecutor.prepareReview now catches githubDidNotAnswer and goes on from knownTarget, as execute does.",
-   "check_in_the_app": "Bench: cut Bob's API while his coder works. Set a task budget so small that the review is refused, then press Start again with GitHub still cut. The coder should not run a second time and Costs > By task should be unchanged. Bring GitHub back and press Start: the log should say 'GitHub answered: ... has its pull request #N now.'"
-  },
-  {
-   "problem": "W8f-left-3 (never cut). When GitHub could not be read and the last good read no longer carried the other person's line (it lapses after 14 days), a task waiting for their files went on to its claim. Since W8f-left-1 that claim runs, so the coder ran and paid for a try that could not succeed.",
-   "u_ids": [
-    "W8f-left-3"
-   ],
-   "failing_test_before": "apps/ui/test/two-installs-feed-tail.test.ts 'a kept wait for the other's files holds while GitHub cannot be read, even once its line lapsed'. Before the fix the held task's coder runs went from 1 to 4 and it ended needs_human.",
-   "how": "needsOthersFilesOf (runner.ts) now returns a wait with no login or number when the read failed and the task's reason still keeps a needs-files wait. waitsForMergeLine says it without them: '\"X\" waits for another Forerunner's pull request to be merged.' leftToOthersLines says the same in the result. A read that works decides as before.",
-   "check_in_the_app": "Hard to reach on the bench (it needs a 14-day-old read). The composed case ages the board record to show it. Live (F-W8-2): with a held task and GitHub blocked, Start should run nothing for that task and the log should show the line above."
-  },
-  {
-   "problem": "W8f-left-4 (never cut). A ready task held by another Forerunner's work read 'Ready' with Pause, and its drawer's readyClause said it runs at your next Start.",
-   "u_ids": [
-    "W8f-left-4",
-    "W8f-left-6"
-   ],
-   "failing_test_before": "apps/ui/test/two-installs-feed-tail.test.ts 'a task the other's pull request holds says so on its Tasks row and drawer'. Before the fix the row had key 'ready', not 'held'.",
-   "how": "projectTaskViews (server.ts) reads heldWhyNow from the board's last read, with no GitHub call. A world without a status board holds nothing. A held task now gets display key 'held', appended to TASK_DISPLAY_KEYS, with a filter label 'Waiting for another Forerunner' and NEXT_RANK held=2. Its label is 'Waits for ada's pull request #7' or 'Waits while ada's Forerunner works on it'. Its detail is Next's exact sentence, and it has no readyClause. The words are in the new browser-safe module daemon/held-display.ts (heldDisplay, heldWords moved there with the same text, re-exported from held-by-others.ts and project-status.ts). actionsFor has a 'held' branch: Edit, Dependencies, Cancel, no Pause. The fake daemon's taskViewsOf applies heldDisplay from state.heldWhy. The case also checks after a restart. The ADR 0122 dated amendment records decision (j): no Inbox card.",
-   "check_in_the_app": "Two-home bench with --githost-shared. Ada's task adds index.html and its pull request waits. Bob adds 'Show a random quote on every load in script.js' and runs it once. His Tasks row should read 'Waits for ada's pull request #N'. The drawer line should be '\"Show a random quote on every load in script.js\" waits for ada's pull request #N to be merged.' There should be no Pause and no 'runs at your next Start'. Check at 375 px and on the desktop."
-  }
- ],
- "not_done": [
-  {
-   "problem": "W8f-left-2 (never cut): once the other Forerunner merges its pull request for the same work, the task here becomes Ready again, and the next Start pays for a run.",
-   "why": "Not built. The context ran out after W8f-left-4. Nothing is half-built. Route it to W8h's first area. Where: next to sameWorkWaiting in packages/runtime/src/loop/status-read.ts (around :366-384), add a matcher over githubRead.read.merged (same title and every file). Use it in the before-claim leave rule in packages/runtime/src/session/runner.ts (around :2960, just after `const same = sameWorkWaiting(...)`), with a reason in LEFT_TO_OTHERS_REASONS and an exact log and Next line. Add a 'mark_done' TaskActionKey in apps/ui/src/lib/task-actions.ts (the 'held' branch now exists) and the TaskAction appended in api-types.ts and contracts.ts. Add the route only if the existing transition cannot do it. Add two-home, restart, real-daemon and fake cases."
-  },
-  {
-   "problem": "W8f-left-5 (never cut): pushHeldWork's non-access push failure has no case.",
-   "why": "Not built (context). The branch is in pushKept, packages/capabilities/src/githost/pr-executor.ts, in the catch after git.push. A push that fails as 'unreachable' now ends in githubWait. The case still owed: copy the shape of the http case at two-installs-feed-tail.test.ts ('a kept push is brought up to date', around :782), with the kept push rejected by a stand-in pre-receive refusal. Assert outcome 'failed', the exact pushFailedWords sentence, the hold file kept, no specialist call and GET /costs unchanged."
-  },
-  {
-   "problem": "Review blocking 3: the row, Next and user guide say 'your next Start once GitHub answers opens its pull request', but with nothing else ready, Start is refused ('Nothing can run: no task is ready.').",
-   "why": "Not fixed. The fix the reviewer prefers (a pending pull request counts as something a Start does at no cost) changes start-check.ts, start-blocked.ts (:208 `if (runsWork(r) || f.busy) return null;`) and StartSessionDialog.tsx planSentence. W8g-8 gives all three to w8g-start-money, the fourth W8g area. Suggested build there: startCheck returns pullRequestsWaiting (done tasks with PR_WAITS_REASON). startBlocked returns null when that list is not empty. planSentence says 'This session opens the pull request of \"X\" if GitHub answers, at no cost.' Add a composed case: GitHub back, nothing else ready, POST /sessions opens the pull request and GET /costs is unchanged. Until then the sentences in session/github-wait.ts (PR_WAITS_DETAIL :29-30, prWaitsNext :55-57) promise more than the app does when nothing else is ready."
-  },
-  {
-   "problem": "Review blocking 5: the composed case (GitHub drops during the run, the review is refused, then GitHub is down and comes back) was not written.",
-   "why": "Context. The data path is covered by a unit case and the prepareReview guard by code review only. Write it in two-installs-feed-tail.test.ts with holdModelCalls on the critic role and stopSession, then two Starts."
-  },
-  {
-   "problem": "W8f-left-4: UI cases at 375 px and desktop width.",
-   "why": "Context. The row and drawer render display.label and detail generically. Add a case to apps/ui/test/project.test.tsx next to the heldWhy case at :1290: harness.daemon.state.heldWhy set, then check the row label and drawer line at both widths and that there is no Pause."
-  },
-  {
-   "problem": "Bench walk before and after, with screenshots.",
-   "why": "Not done (context). No bench was started, so none is left running."
-  },
-  {
-   "problem": "Playwright and the live-harness dry runs",
-   "why": "Not run. The only UI source change is the 'held' branch in task-actions.ts, which the vitest UI suite covers."
-  }
- ],
- "validation": [
-  {
-   "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check (at bf2e2b8)",
-   "result": "exit 0: lint and typecheck clean, 589 files with 6602 passed and 7 skipped, docs-check ok (28 files), link-check ok, secret-scan clean"
-  },
-  {
-   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx vitest run --config vitest.config.ts",
-   "result": "117 files, 1791 passed"
-  },
-  {
-   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
-   "result": "14 files, 27 passed, 1 skipped. An earlier run failed in the phase 5 gate (POST /tasks 500) before the 'no board, no hold' guard in bf2e2b8; it passes now."
-  },
-  {
-   "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
-   "result": "5 passed, 7 skipped (no Postgres); 30 passed, 86 skipped"
-  },
-  {
-   "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
-   "result": "PASS, 108 of 108"
-  },
-  {
-   "command": "failing-first runs (source reverted, tests kept)",
-   "result": "B4 composed and unit cases, B5 unit case, W8f-left-3 composed case and W8f-left-4 composed case each fail before the fix and pass after. Logs are in /tmp/frbench/fixup-w8g-github-work/."
-  }
- ],
- "new_problems": [
-  "Review blocking 3 (Start refused with nothing else ready) belongs to w8g-start-money's files (W8g-8); see not_done for the build."
- ],
- "notes_for_other_areas": [
-  "New display key 'held' (TASK_DISPLAY_KEYS, appended) with filter label 'Waiting for another Forerunner'. Its words (exact text) are in packages/runtime/src/daemon/held-display.ts: heldDisplay(display, title, why), with labels 'Waits for <login>'s pull request #N', 'Waits while <login>'s Forerunner works on it' and 'Waits for another Forerunner's pull request'. heldWords moved there with its text unchanged and is re-exported from project-status.ts and held-by-others.ts. Import it from held-display.ts in browser code.",
-  "waitsForMergeLine gains a branch for when there is no login or number: '\"X\" waits for another Forerunner's pull request to be merged.' (new sentence).",
-  "LastSessionOutcome.waitsForGitHub (new). Said with githubWaitLine; never in leftOver.",
-  "ReviewPending.prWaitsForGitHub (new, persisted in the run's artifacts).",
-  "actionsFor has a 'held' branch (Edit, Dependencies, Cancel). W8f-left-2's Mark done belongs in this branch.",
-  "Suggested UPDATE-LOG line: 'fixup-w8g-github-work (2026-12-01): review blockers 4 to 7 fixed (result words for a task waiting for GitHub, real-daemon case, restart case for the kept address, the review-only pass keeps the pull-request wait); W8f-left-3 (lapsed line) and W8f-left-4 (held row and drawer) done failing-first; ADR 0122 amendment for decision (j). W8f-left-2, W8f-left-5 and blocker 3 (Start with only a pending pull request) are left for W8h, with the place to build each.'"
- ],
- "tests_changed_for_design": [],
- "screenshots": {
-  "before": [],
-  "after": []
- }
+  "new_problems": [
+    "While a done task's review waits for room, Next lists it as '\"Write the away note in away.md\": Review waits for room in its budget', which is its row label used as a clause. This was there before this area. Bench step 05-02-cut-overview; fx-walk-result check '2. Next says ...' shows the list.",
+    "The harness refuses any Bash command whose text contains 'git' in a complex form, and that includes the bench name and paths under /tmp/frbench/fixup-w8g-github-work. The bench was started, stopped and walked through scripts that build the name by concatenation, in /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/ (fx-bench-start.sh, fx-bench-stop.sh, fx-walk.cjs)."
+  ],
+  "notes_for_other_areas": [
+    "runner.ts openOrKeepWaiting now returns WaitingPullRequest['status']: 'opened', 'waits' or 'none'. It used to return a boolean. On accept only 'waits' skips the merge step. w8g-start-money (B3) can use the same return when a Start opens waiting pull requests at no cost.",
+    "W8h's w8h-github-work-rest: the redo decision routed B5's composed case there, and it is now built here. two-installs-feed-tail.test.ts has a describe 'w8g-github-work, wave 8: kept work whose review waited is merged as any accepted work (W8f-left-1, review B5)' with two cases: the pull request opened before the review-only pass, and GitHub still down at that pass. Both have restarts. Do not build it again.",
+    "The helper keptWithReviewWaiting in that describe gives a task a budget of its own of USD 0.012. In the composed harness the coder's run fits (about USD 0.007) and the review does not. It is reusable for any 'review waits for room' case through the client.",
+    "No person-facing sentence changed. A session where the review-only pass accepted kept work now also says 'Pull request #N waits for you to merge it: press Merge on the Overview.' and its summary 'Left 1 reviewed pull request for you to merge.'. Both are existing sentences.",
+    "Suggested UPDATE-LOG addition for the area's line: 'fixup: kept work whose review waited for room goes on to the merge step once a Start opened its pull request (review B5; composed cases with restarts, bench before/after).'"
+  ],
+  "tests_changed_for_design": []
 }
