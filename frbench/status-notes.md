@@ -317,3 +317,8 @@
 - fixup:w8f-own-devices-tail running in dc5-12: 3 signed commits (7a806d1 no voice, f39a79d ADR 0116 amendment + guide polling line, 7be67bf no empty area); fix/w8f-own-devices-tail already = 7be67bf.
 - Non-blocking: none never cut (NB4 guide polling claim and NB5 loading Talk button addressed by the fixup commits; NB1 raw id in data import 404 and NB3 CHF 0.00 row are words -> W8f leftover routing; NB6 below-cut items -> routing; NB9 -> F live check).
 - Usage: no new rate_limit_event in the latest page; 50% at 22:36. Disk 9.4 GB. Dashboard v96.
+
+## 2026-12-01 02:15 UTC, W8f check-in 16
+- fixup:w8f-own-devices-tail done at 7be67bf (blocking fixed; check, UI 1779, Playwright 40, integration, e2e, injection green). Saved runW8-W8f-fixup-w8f-own-devices-tail.json; fix/w8f-own-devices-tail = 7be67bf. dc5-12 removed. No never-cut leftovers (not_done all below cut line or words; new_problems: other routes may 500 FOREIGN KEY for an unknown project via API only, phone paths unchecked -> W8f leftover routing).
+- fix:w8f-journey running in dc5-13 since ~01:50: c1ece59 W8f-flake-1 done first (exact sentences via app's clockTime, proven failing at 22:30 Zurich, signed).
+- Usage 54% at 02:06 (about 1.1%/h since 22:36; at that pace 86% around Wed 2 Dec ~07:00 UTC, so wrap-up likely Wednesday morning). Disk 9.7 GB. Dashboard v98.

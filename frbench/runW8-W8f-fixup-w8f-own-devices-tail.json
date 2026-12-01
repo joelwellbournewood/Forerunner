@@ -1,0 +1,165 @@
+{
+ "area": "w8f-own-devices-tail",
+ "branch": "fix/w8f-own-devices-tail",
+ "head_sha": "7be67bfaef29b6751f1957824d044f7d0ebdb799",
+ "commits": [
+  {
+   "sha": "7a806d1",
+   "subject": "talk: no voice and no line about a project this computer does not have (W8e-left-38)"
+  },
+  {
+   "sha": "f39a79d",
+   "subject": "docs: ADR 0116 lists the two new kinds; the guide says what a polling window and Talk do (W8e-left-40, W8e-left-35, W8e-left-38)"
+  },
+  {
+   "sha": "7be67bf",
+   "subject": "talk: no empty conversation area under the sentence for a project this computer does not have (W8e-left-38)"
+  }
+ ],
+ "fixed": [
+  {
+   "problem": "Blocking (review of 2026-12-01): Talk on a project this computer does not have hid the message box but kept the voice row ('Press Talk to speak', the Talk button, the Reply switch). Pressing Talk without voice said 'Voice is not installed. Install it in Settings → Voice, or type below.' over a panel with nothing to type into. With voice installed, the Talk button, the hotkey or the palette's Talk started a voice turn about the unknown project. So the user guide's 'Talk takes no message for it' was false. Root cause: apps/ui/src/shell/ConversationPanel.tsx gated only <Conversation> on projectKnown. The voice row and the reason line were gated on closedChat. The voice-request effect was gated on closedKnown, which turns true once the card read errors. The daemon's POST /voice/sessions (server.ts) took any projectId.",
+   "u_ids": [
+    "W8e-left-38",
+    "W8c-left-20"
+   ],
+   "failing_test_before": "apps/ui/test/unknown-project.test.tsx 'Talk on a project this computer does not have offers no voice: no Talk button, no Reply switch, nothing said about typing' (failed: voice-phase present). The held-read case 'Talk on a project not read yet shows no message box until its card arrives' now also asserts no voice-talk and no Reply switch while the project is read (failed: Talk button present). apps/ui/test/hotkey.test.tsx 'fixup-w8f-own-devices-tail, wave 8' has 3 cases: the hotkey there (failed: mic.log ['start','stop'], a voice session was started), the palette's Talk with voice not installed (failed: the 'type below' reason was shown), and a listening turn when the project goes away (failed: no /stop sent). apps/ui/test/real-daemon.test.ts 'POST /voice/sessions for a project this computer does not have answers 404 with the sentence; for a known project it gets past that check' (failed: 503 instead of 404). Each fails at 95641e7 and passes now.",
+   "how": "ConversationPanel adds voiceOffered = projectKnown && !isClosed. It gates the voice row (badge, Talk/Send, Reply switch) and the reason line. The voice request (hotkey or palette) still waits for the read (closedKnown). When the read fails, the request is spent without a turn (if (!voiceOffered) return). A turn that listens or waits when the project on screen stops being known (gone from this computer, or still being read) is ended as for a closed project: the microphone stops, the voice session ends and nothing is sent. For an unknown project the fixed-height conversation area is left out, so no empty box sits under the sentence. In the daemon, POST /voice/sessions reads the projectId first (store.project.mustGet), and server.ts' onError maps that to 404 NO_SUCH_PROJECT. The fake daemon's POST /voice/sessions answers the same 404 (same commit, rule 3). Docs: apps.md, runtime.md, api-types DAEMON_ROUTES startVoiceSession, user-guide line.",
+   "check_in_the_app": "Open http://<app>/projects/01a2c3d4-gone/summary (or any project id this computer does not have). The banner says 'This computer has no such project. Open one from Home.' Press Talk in the header: the panel shows the same sentence and nothing else. There is no 'Press Talk to speak', no Talk button, no Reply switch, no message box, no 'type below', and no tall empty area. Press Ctrl+K, type 'talk to your agent' and press Enter: the same, with nothing said about voice. In the desktop app, press the Talk hotkey on that page: Talk opens with the sentence, and no microphone or voice session starts. Open a project you have: Talk shows its voice row and its box again. Live check (session lead, real app with voice installed, no model spend needed): on the unknown project page, press the hotkey twice. The microphone indicator never turns on, and the daemon log shows no voice session start. Bench evidence: /tmp/frbench/fixup-w8f-own-devices-tail/steps/02-b-talk-on-unknown-project.png, 03-c-palette-talk-on-unknown-project.png, 06-f-talk-on-unknown-project-no-empty-area.png (Talk dialog 94 px high), 04-d-talk-on-known-project-after-pressing-talk.png. Reviewer's before: /tmp/frbench/review-w8f-own-devices-tail/steps/14-c-talk-on-unknown-project-after-pressing-talk.png."
+  },
+  {
+   "problem": "Sibling of the blocking finding (rule 8): a line about a project this computer does not have, sent by POST /chat or POST /chat/stream (the Chat tab's route), got 500 'FOREIGN KEY constraint failed' from the daemon. The fake daemon accepted it and answered.",
+   "u_ids": [
+    "W8e-left-38"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts, same case as above: the POST /chat and POST /chat/stream loop through client.chat and the app's streamChat. A probe at 95641e7 showed POST /chat answering 500 'FOREIGN KEY constraint failed'.",
+   "how": "server.ts' POST /chat and POST /chat/stream run store.project.mustGet(projectId) after the not-your-conversation check and before the model check. That gives 404 NO_SUCH_PROJECT, before the stream opens. The fake daemon's /chat and /chat/stream answer the same 404 for a projectId not in its state. All UI chat and voice test files still pass (12 files, 178 cases).",
+   "check_in_the_app": "Not reachable from the screens now, since Talk has no box for such a project. Bench probe (steps/probe-results.json): POST /chat and POST /chat/stream with projectId 01a2c3d4-0000-7000-8000-000000000000 answer 404 'This computer has no such project. Open one from Home.'"
+  },
+  {
+   "problem": "Non-blocking finding (fake drift, rule 8): the Data tab's routes have their own error handler (packages/runtime/src/data/routes.ts). For a project this computer does not have, GET /projects/:id/data answered 200 [] (as if the project had no data). POST /projects/:id/data/import answered 'no folder at …' or 'project <id> not found' with the id. The fake daemon answered 404 NO_SUCH_PROJECT, so the real daemon and the fake disagreed, and the NO_SUCH_PROJECT comment ('every route's 404') was not true.",
+   "u_ids": [
+    "W8e-left-38"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts 'the Data tab's routes for a project this computer does not have answer 404 with the sentence, no id' (GET /projects/:id/data, POST /projects/:id/data, POST /projects/:id/data/import through client.dataAssets, registerDataAsset, importProject). It fails with the data sources at 95641e7: 'GET /projects/:id/data: expected null to be an instance of ApiError'.",
+   "how": "DataAssets.mustHaveProject throws not_found with details { projectId, table: 'project', id }, and register and upload use it. The importer's checkProject carries the same details. data/routes.ts' onError answers NO_SUCH_PROJECT for a not_found naming the project table. GET /projects/:id/data checks the project first. POST /projects/:id/data/import checks it before the folder, archive or repository. A known project still lists its data (200 []). The api-types NO_SUCH_PROJECT comment now names where the sentence comes from.",
+   "check_in_the_app": "The project page shows the banner first, so the person does not reach the Data tab for such a project. Bench probe: GET, POST /projects/:gone/data and POST /projects/:gone/data/import answer 404 with the sentence; GET /projects/<Quote page>/data answers 200."
+  },
+  {
+   "problem": "Non-blocking findings (docs): ADR 0116 point 5 did not list the two kinds W8e-left-40 added. The user guide promised a saved name or zone in every window without a reload, but a window in polling mode gets no agent.changed frame. The user guide's Talk line was false (see the blocking finding).",
+   "u_ids": [
+    "W8e-left-40",
+    "W8e-left-35",
+    "W8e-left-38"
+   ],
+   "failing_test_before": "Docs only, no test.",
+   "how": "docs/decisions/0116-a-project-lists-its-sessions.md has a dated amendment of 2026-12-01: point 5 also lists stop_reason 'plan_awaiting_approval' and sessions another session's plan.startedBy.continues names. No migration. docs/user-guide.md (my section) adds 'A window whose header says \"connected (polling)\" shows it after you reload it.' The Talk line now reads 'Talk takes no message and no voice for it: it has no message box and no Talk button there, and the hotkey and the palette's Talk start nothing. While Talk still reads a project it shows neither.'",
+   "check_in_the_app": "Read docs/user-guide.md 'Your own devices' smaller corners (2026-11-30)' and the ADR 0116 amendment."
+  }
+ ],
+ "not_done": [
+  {
+   "problem": "W8e-left-40, fake half: the fake daemon still does not model the limit wake (budget.set's woken line and the start check's wake).",
+   "why": "Below the cut line and not part of the review's blocking findings. Unchanged from the fixer's report; route onward with its plan (state.limitWaits in apps/ui/test/fake-daemon.ts' budget.set branch, a UI case)."
+  },
+  {
+   "problem": "W8e-left-89: the state service's ChangePoller does not announce a row stamped behind its high-water mark (services/state-api/src/realtime.ts).",
+   "why": "Below the cut line, not started by the fixer and not in this fixup's blocking scope. Route onward; the acceptance case is an appended services/state-api/test/realtime.test.ts that fails at be996f5."
+  },
+  {
+   "problem": "W8e-left-41: when GET /me fails, the Updates page's model-watch buttons stay disabled with no reason.",
+   "why": "Below the cut line (first to fall), not started. Route onward."
+  },
+  {
+   "problem": "W8e-left-39: the W8c-left-22 tests bundle (L4i-left-51 continuation cases, L4-creds-12, the L4-creds-13 bench half, L4-creds-14).",
+   "why": "Below the cut line and the largest item, not started. Route onward."
+  },
+  {
+   "problem": "Reviewer's note: every Sessions row W8e-left-40 adds ends with 'CHF 0.00'.",
+   "why": "The row format is in packages/runtime/src/daemon/session-list.ts, which belongs to another W8f area (w8f-words-fake, W8f-19), and it predates this area. Not changed; the session lead should route it to the owner of the Sessions row words."
+  },
+  {
+   "problem": "Reviewer's note: in polling mode no agent.changed frame reaches another window (apps/ui/src/api/sse.ts subscribeDaemonEvents poller).",
+   "why": "I qualified the user guide line (a window whose header says 'connected (polling)' shows the change after a reload) instead of adding a /me and /agents read to every 5 s poll tick. The poller change is a separate UI change; route it if the owner wants the change without a reload in polling mode too."
+  },
+  {
+   "problem": "Reviewer's notes on test strength: the W8e-left-37 race is slipped in by monkey-patching store.humanRequest.update, and the -35 negative check waits 50 ms.",
+   "why": "Both are acceptable as they stand (the reviewer said so); not changed."
+  }
+ ],
+ "validation": [
+  {
+   "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check",
+   "result": "exit 0: lint clean, check-paths ok (1689 files), typecheck ok, unit tests 587 files 6589 passed 7 skipped, docs-check ok (97 files), link-check ok (216 files), secret scan ok"
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx vitest run --config vitest.config.ts",
+   "result": "116 files, 1779 passed (1773 before + 6 new UI cases)"
+  },
+  {
+   "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+   "result": "40 passed"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+   "result": "exit 0: 5 files passed, 7 skipped (30 passed, 86 skipped). Postgres-backed suites skip without FORERUNNER_TEST_PG, as expected; no packages/state code changed in this fixup"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+   "result": "14 files passed (27 passed, 1 skipped)"
+  },
+  {
+   "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+   "result": "PASS, 108 cases (75 hostile, 33 controls), 0 failed"
+  },
+  {
+   "command": "npx tsc --noEmit for apps/ui and packages/runtime (under the heavy lock)",
+   "result": "both exit 0"
+  },
+  {
+   "command": "Failing-first checks: the server.ts and data sources at 95641e7 restored by hand, real-daemon -t 'W8e-left-38'; the UI cases run before the ConversationPanel change",
+   "result": "The voice case failed at 95641e7 (503, not 404), as did the Data tab case (GET answered 200 []). The UI cases failed 5 of 5 before the ConversationPanel change. All pass now."
+  },
+  {
+   "command": "Bench fixup-w8f-own-devices-tail (daemon 49483, UI 3083, --provider bench): walk.cjs, walk2.cjs, probe.cjs",
+   "result": "Talk on the unknown project, opened from the header and from the palette, has no voice badge, Talk button, Reply switch, box or 'type below', and the dialog is 94 px high. Talk on the known project 'Quote page' keeps its voice row and box, and pressing Talk says 'type below' over a real box. The 7 daemon routes probed for the unknown project all answer 404 with the sentence. The walk's first strict check failed 5 probes only because it also searched the machine-only details.id field; probe.cjs checks the message the person sees, and all 7 pass. Bench stopped with scripts/bench/stop.mjs and its home deleted; steps are kept in /tmp/frbench/fixup-w8f-own-devices-tail/steps/"
+  },
+  {
+   "command": "git grep -n '^<<<<<<< '",
+   "result": "nothing"
+  },
+  {
+   "command": "cargo checks",
+   "result": "not run: no desktop shell file changed"
+  }
+ ],
+ "tests_changed_for_design": [],
+ "screenshots": {
+  "before": [
+   "/tmp/frbench/review-w8f-own-devices-tail/steps/13-c-talk-on-unknown-project.png",
+   "/tmp/frbench/review-w8f-own-devices-tail/steps/14-c-talk-on-unknown-project-after-pressing-talk.png"
+  ],
+  "after": [
+   "/tmp/frbench/fixup-w8f-own-devices-tail/steps/01-a-unknown-project-page.png",
+   "/tmp/frbench/fixup-w8f-own-devices-tail/steps/02-b-talk-on-unknown-project.png",
+   "/tmp/frbench/fixup-w8f-own-devices-tail/steps/03-c-palette-talk-on-unknown-project.png",
+   "/tmp/frbench/fixup-w8f-own-devices-tail/steps/04-d-talk-on-known-project-after-pressing-talk.png",
+   "/tmp/frbench/fixup-w8f-own-devices-tail/steps/05-e-talk-on-known-project-after-a-question.png",
+   "/tmp/frbench/fixup-w8f-own-devices-tail/steps/06-f-talk-on-unknown-project-no-empty-area.png",
+   "/tmp/frbench/fixup-w8f-own-devices-tail/steps/07-g-talk-on-known-project-again.png"
+  ]
+ },
+ "new_problems": [
+  "Not audited: other daemon routes that take a projectId in the body (for example POST /sessions or POST /tasks) may also fail with a raw 500 'FOREIGN KEY constraint failed' for a project this computer does not have, as POST /chat did before this fixup. Evidence: POST /chat's 500 at 95641e7 came from conversation.chat creating a session row for the missing project. The screens do not send these routes for an unknown project, so the risk is low; a sweep should probe each route with an unknown projectId.",
+  "The phone's chat and voice paths (through the state service) were not checked for an unknown projectId; only the desktop daemon's routes were changed."
+ ],
+ "notes_for_other_areas": [
+  "ConversationPanel (W8f-11, my part only): voiceOffered = projectKnown && !isClosed now gates the voice row, the reason line and every voice request (hotkey or palette). A request on a project whose read failed is spent without a turn. A listening or waiting turn ends when the project on screen stops being known, as for a closed project. An unknown project renders no conversation area under its sentence.",
+  "Daemon (server.ts): POST /voice/sessions, POST /chat and POST /chat/stream run store.project.mustGet(projectId) first, so a projectId this computer does not have answers 404 NO_SUCH_PROJECT (POST /chat and /chat/stream answered 500 'FOREIGN KEY constraint failed' before). The fake daemon's three routes answer the same. A new test that posts /chat or /voice/sessions to the fake must use a project in its state.",
+  "Data sub-app (packages/runtime/src/data): DataAssets.mustHaveProject(projectId) throws not_found with details { projectId, table: 'project', id }. data/routes.ts' onError answers NO_SUCH_PROJECT for it. GET /projects/:id/data now answers 404 for an unknown project (it answered 200 [] before); POST /projects/:id/data/import checks the project before its source.",
+  "No new person-facing sentence; NO_SUCH_PROJECT is unchanged. User guide lines changed in my section. Old: 'Talk takes no message for it.' New: 'Talk takes no message and no voice for it: it has no message box and no Talk button there, and the hotkey and the palette's Talk start nothing. While Talk still reads a project it shows neither.' Added after the name-or-zone line: 'A window whose header says \"connected (polling)\" shows it after you reload it.'",
+  "ADR 0116: dated amendment of 2026-12-01 appended (point 5 lists plan_awaiting_approval stops and continued sessions). No new ADR (0125 still free); no migration (0012 still free).",
+  "Suggested CHANGELOG line: 'Talk offers no voice and no message box for a project this computer does not have, and the app takes no line or voice turn about one.'",
+  "final_check_additions (no model or GitHub needed): with voice installed in the real app, open a project link this computer does not have and press the Talk hotkey twice. No microphone starts and Talk shows only 'This computer has no such project. Open one from Home.' On a project you have, the same hotkey starts a turn."
+ ]
+}
