@@ -24,7 +24,8 @@ const LOWER_AFTER_COLON = new Set([
 
 /**
  * A refusal's first sentence (its reason, without the full stop, lower-cased after a colon when it
- * starts with a common word) and its next sentence (what to do), or null when it says none.
+ * starts with a common word) and its next sentence when that says what to do (it starts with a
+ * verb, not "It", "The", ...), or null when it says none.
  */
 export function refusalParts(error: string): { reason: string; todo: string | null } {
   const text = error.replace(/\s+/g, " ").trim();
@@ -33,7 +34,10 @@ export function refusalParts(error: string): { reason: string; todo: string | nu
   const cut = /[.!?]\s+(?=[A-Z])/.exec(text);
   const first = cut ? text.slice(0, cut.index) : text;
   const rest = cut ? text.slice(cut.index + cut[0].length) : "";
-  const next = /^(.*?[.!?])(?:\s+[A-Z]|$)/.exec(rest)?.[1] ?? (rest ? `${rest}.` : null);
+  const said = /^(.*?[.!?])(?:\s+[A-Z]|$)/.exec(rest)?.[1] ?? (rest ? `${rest}.` : null);
+  // What to do starts with a verb ("Give the session less, ..."); a sentence that goes on
+  // telling what happened ("It can start once that session ends.") is not one.
+  const next = said && !LOWER_AFTER_COLON.has(/^\S+/.exec(said)?.[0] ?? "") ? said : null;
   const word = /^\S+/.exec(first)?.[0] ?? "";
   const reason = (
     LOWER_AFTER_COLON.has(word) ? `${word.toLowerCase()}${first.slice(word.length)}` : first

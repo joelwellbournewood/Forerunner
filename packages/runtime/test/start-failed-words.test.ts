@@ -36,6 +36,18 @@ describe("w8g-start-money, wave 8: a refusal quoted in the start-failed warning 
     );
   });
 
+  it("a second sentence that tells more of what happened is no step: the warning's own is said", () => {
+    expect(
+      startFailedWarning(
+        "The plan you approved for Sample",
+        "J's agent is already working in another session, so this one did not start. It can start once that session ends.",
+        ORELSE,
+      ),
+    ).toBe(
+      "The plan you approved for Sample could not be started: J's agent is already working in another session, so this one did not start. Start the agent by hand; it will propose the plan again.",
+    );
+  });
+
   it("a figure or a quoted name never ends the first sentence; a third sentence is dropped", () => {
     expect(
       refusalParts(

@@ -817,13 +817,14 @@ describe("fixup-w8-start-money, wave 8: the starts nobody pressed (L4i-left-1)",
       },
     ]);
     // The person is told in the warning a plan's failed start sends, with one full stop.
+    // w8g-start-money (W8f-left-29): two sentences, one thing to do (the refusal's own).
     const warnings = (
       await w.rt.store.message.list({ to_human_id: w.rt.human.id } as never, { limit: 50 })
     )
       .filter((m) => m.type === "warning" && m.project_id === assisted.projectId)
       .map((m) => m.body);
     expect(warnings).toEqual([
-      `The plan you approved for ${(await w.rt.store.project.mustGet(assisted.projectId)).name} could not be started: That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings. Start the agent by hand; it will propose the plan again.`,
+      `The plan you approved for ${(await w.rt.store.project.mustGet(assisted.projectId)).name} could not be started: that is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.`,
     ]);
   });
 });
