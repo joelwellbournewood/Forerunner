@@ -2228,15 +2228,19 @@ function dependenciesSentence(title: string, titles: readonly string[]): string 
  * ready, `prepareWork`), so its line promises no start and names what does start one.
  */
 const HANDS_OFF_PREVIEW = /starts by itself/;
-const HANDS_OFF_WHEN = "at your next Start or in a session that new work you make ready starts";
+/**
+ * w8g-start-money (W8f-left-28): plain and short; before, "at your next Start or in a session that
+ * new work you make ready starts" (118 characters in the fallback line).
+ */
+const HANDS_OFF_WHEN = "at your next Start or when you make other work ready";
 
 /**
  * When a task that still waits runs (l4-chat-depth, L4-chat-207; ADR 0118 point 3: a chat change
  * says what happens next): after the tasks it waits for that are not done, then when, read from
  * the prepared line (read-only). "It runs after it is done, at your next Start." when every task
- * named in the sentence before is undone; else the undone ones by name, at most 100 characters.
- * With "Start a session by itself" on: "..., at your next Start or in a session that new work you
- * make ready starts." (W8e-left-13).
+ * named in the sentence before is undone; else the undone ones by name, at most 100 characters
+ * (else "It runs after those tasks are done, ..."). With "Start a session by itself" on: "..., at
+ * your next Start or when you make other work ready." (W8e-left-13, W8f-left-28).
  */
 function afterDependenciesLine(
   preview: string | null,
@@ -2250,7 +2254,7 @@ function afterDependenciesLine(
       : /^Ready: it joins this session/.test(preview)
         ? "in this session if budget is left, else your next Start"
         : /^Ready: it joins your session when it goes on/.test(preview)
-          ? "in your session when it goes on, if it fits, else your next Start"
+          ? "when your session goes on if it fits, else your next Start"
           : /quiet hours/.test(preview)
             ? "once your quiet hours are over"
             : HANDS_OFF_PREVIEW.test(preview)
@@ -2260,7 +2264,9 @@ function afterDependenciesLine(
   const one = undone.length === 1;
   const who = all ? (one ? "it is" : "they are") : `${namesList(undone)} ${one ? "is" : "are"}`;
   const line = `It runs after ${who} done, ${when}.`;
-  return line.length <= 100 ? line : `It runs after the tasks it waits for are done, ${when}.`;
+  // W8f-left-28: every form of the fallback within 100 characters ("those tasks": the sentence
+  // before names them); before, "It runs after the tasks it waits for are done, ..." ran to 118.
+  return line.length <= 100 ? line : `It runs after those tasks are done, ${when}.`;
 }
 
 /**

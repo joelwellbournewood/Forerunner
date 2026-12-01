@@ -96,6 +96,63 @@ describe("w8g-start-money, wave 8: a pull request that waits for GitHub is a Sta
   });
 });
 
+/**
+ * W8f-left-28: with "Start a session by itself" on, a change to what a task waits for says when it
+ * runs in plain words within 100 characters; a task the change makes runnable is prepared work, so
+ * its line is the prepared hands-off one, as the daemon's (before, the fake said "It runs at your
+ * next Start." for it).
+ */
+describe("w8g-start-money, wave 8: the line after a dependency change with 'Start a session by itself' on (W8f-left-28)", () => {
+  const rowOf = async (id: string) =>
+    (await screen.findAllByTestId("task-row")).find(
+      (r) => r.getAttribute("data-task-id") === id,
+    ) as HTMLElement;
+
+  async function changeWaits(harness: Harness, tick: RegExp) {
+    const user = userEvent.setup();
+    renderApp("/projects/proj_atlas/tasks", harness);
+    await user.click(within(await rowOf("task_3")).getByTestId("task-title"));
+    await user.click(
+      await within(await screen.findByTestId("task-drawer")).findByTestId(
+        "drawer-action-dependencies",
+      ),
+    );
+    const dialog = await screen.findByTestId("dependencies-dialog");
+    await user.click(within(dialog).getByLabelText(tick));
+    await user.click(within(dialog).getByTestId("save-dependencies"));
+  }
+
+  it("a task the change makes runnable: 'A session started for it (this project starts by itself when work is ready).'", async () => {
+    const harness = createHarness();
+    harness.daemon.state.settingValues["start_by_itself:proj_atlas"] = true;
+    const t3 = harness.daemon.state.tasks.find((t) => t.id === "task_3");
+    if (!t3) throw new Error("no task_3");
+    t3.status = "ready";
+    t3.dependsOn = ["task_2"];
+    await changeWaits(harness, /Add the search box to the header/);
+    await waitFor(() =>
+      expect(screen.getByTestId("task-moved-sentence").textContent).toBe(
+        `"${t3.title}" waits for no other task now. A session started for it (this project starts by itself when work is ready).`,
+      ),
+    );
+  });
+
+  it("a task that still waits: 'It runs after it is done, at your next Start or when you make other work ready.'", async () => {
+    const harness = createHarness();
+    harness.daemon.state.settingValues["start_by_itself:proj_atlas"] = true;
+    const t3 = harness.daemon.state.tasks.find((t) => t.id === "task_3");
+    if (!t3) throw new Error("no task_3");
+    t3.status = "ready";
+    t3.dependsOn = [];
+    await changeWaits(harness, /Add the search box to the header/);
+    await waitFor(() =>
+      expect(screen.getByTestId("task-moved-sentence").textContent).toBe(
+        `"${t3.title}" now waits for "Add the search box to the header". It runs after it is done, at your next Start or when you make other work ready.`,
+      ),
+    );
+  });
+});
+
 /** A running session of proj_atlas that Stop all then ends (the fake's kill switch records it). */
 async function stoppedAtlas(harness: Harness) {
   const base = harness.daemon.state.sessions[0] as SessionView;

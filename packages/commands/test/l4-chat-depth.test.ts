@@ -128,7 +128,7 @@ describe("w8f-start-money, wave 8: a dependency change with 'Start a session by 
       ctx: w.ctx({ source: "ui", activeProjectId: w.game.id }),
     });
     expect(r.status === "done" ? r.sentence : "").toBe(
-      '"Write the FAQ" waits for no other task now. It runs at your next Start or in a session that new work you make ready starts.',
+      '"Write the FAQ" waits for no other task now. It runs at your next Start or when you make other work ready.',
     );
     expect(prepared).toEqual([]);
   });
@@ -149,7 +149,7 @@ describe("w8f-start-money, wave 8: a dependency change with 'Start a session by 
       ctx: w.ctx({ source: "ui", activeProjectId: w.game.id }),
     });
     expect(r.status === "done" ? r.sentence : "").toBe(
-      '"Write the FAQ" now waits for "Write the README". It runs after it is done, at your next Start or in a session that new work you make ready starts.',
+      '"Write the FAQ" now waits for "Write the README". It runs after it is done, at your next Start or when you make other work ready.',
     );
     expect(prepared).toEqual([]);
   });
@@ -245,5 +245,77 @@ describe("l4-chat-depth, run L4: a closed project takes no new work, a yes after
     );
     expect((await w.store.task.mustGet(faq.id)).depends_on).toEqual([]);
     expect((await w.store.humanRequest.mustGet(pendingId)).status).toBe("answered");
+  });
+});
+
+/**
+ * w8g-start-money, wave 8 (W8f-left-28; W8e-left-13's words): the line after a dependency change
+ * keeps afterDependenciesLine's own rule, every form within 100 characters (design section 5
+ * rule 1), and the hands-off clause is plain: "at your next Start or when you make other work
+ * ready". Before, the fallback with it read 'It runs after the tasks it waits for are done, at
+ * your next Start or in a session that new work you make ready starts.' (118 characters).
+ */
+describe("w8g-start-money, wave 8: the line after a dependency change is plain and within 100 characters (W8f-left-28)", () => {
+  const LONG_A = "Write the long introduction to the club's garden with every season";
+  const LONG_B = "Write the long list of the club's tools with where each one is kept";
+  const PREVIEWS: [string, string | null][] = [
+    ["no session", null],
+    [
+      "Stop all",
+      "Ready: sessions are stopped; it runs at your next Start once you allow them again.",
+    ],
+    [
+      "a session runs",
+      "Ready: it joins this session if budget is left after its own tasks, else your next Start.",
+    ],
+    [
+      "the person's session goes on",
+      "Ready: it joins your session when it goes on, if it fits, else your next Start.",
+    ],
+    ["quiet hours", "Ready: it runs after your quiet hours."],
+    ["hands-off", "A session started for it (this project starts by itself when work is ready)."],
+  ];
+
+  /** A done task beside two long undone ones: the line names the undone ones, or cannot. */
+  async function waitsForLong(preview: string | null) {
+    const w = await world();
+    w.ports.previewWork = async () => preview;
+    const done = await task(w, "Write the README", { status: "done" });
+    const a = await task(w, LONG_A);
+    const b = await task(w, LONG_B);
+    const faq = await task(w, "Write the FAQ");
+    const r = await w.executor.execute({
+      name: "task.dependencies",
+      params: { task: faq.id, add: [done.id, a.id, b.id] },
+      ctx: w.ctx({ source: "ui", activeProjectId: w.game.id }),
+    });
+    const sentence = r.status === "done" ? r.sentence : "";
+    return sentence.slice(sentence.indexOf("It runs"));
+  }
+
+  for (const [what, preview] of PREVIEWS)
+    it(`two long undone titles beside a done one (${what}): the line names no title and is within 100 characters`, async () => {
+      const line = await waitsForLong(preview);
+      expect(line.length, line).toBeLessThanOrEqual(100);
+      expect(line).toMatch(/^It runs after those tasks are done, /);
+    });
+
+  it("hands-off: the exact line, for the long titles and for all of them undone", async () => {
+    const handsOff = "A session started for it (this project starts by itself when work is ready).";
+    expect(await waitsForLong(handsOff)).toBe(
+      "It runs after those tasks are done, at your next Start or when you make other work ready.",
+    );
+    const w = await world();
+    w.ports.previewWork = async () => handsOff;
+    const readme = await task(w, "Write the README");
+    const faq = await task(w, "Write the FAQ");
+    const r = await w.executor.execute({
+      name: "task.dependencies",
+      params: { task: faq.id, add: [readme.id] },
+      ctx: w.ctx({ source: "ui", activeProjectId: w.game.id }),
+    });
+    expect(r.status === "done" ? r.sentence : "").toBe(
+      '"Write the FAQ" now waits for "Write the README". It runs after it is done, at your next Start or when you make other work ready.',
+    );
   });
 });

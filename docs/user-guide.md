@@ -2334,9 +2334,11 @@ the dialog says '"Write the about page in about.md" waits while ada's Forerunner
 with no Start.
 
 With "Start a session by itself" on, changing what a ready task waits for starts no session for it
-(2026-11-30): its line says "It runs at your next Start or in a session that new work you make
-ready starts." Only work you make ready starts a session by itself; removing the last unfinished
-task it waited for is such work.
+(2026-11-30): its line says "It runs at your next Start or when you make other work ready."
+(2026-12-01; before, "... or in a session that new work you make ready starts."). Only work you
+make ready starts a session by itself; removing the last unfinished task it waited for is such
+work, and its line then says "A session started for it (this project starts by itself when work
+is ready)."
 
 ### Your own devices' smaller corners (2026-11-30)
 

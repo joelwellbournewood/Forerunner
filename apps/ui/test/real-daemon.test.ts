@@ -24725,7 +24725,7 @@ describe("l4-chat-depth, run L4", () => {
       );
       const yes = await a.chat(project.id, "yes");
       expect(yes.reply).toBe(
-        '"Write the FAQ" now waits for "Write the README". It runs after it is done, at your next Start or in a session that new work you make ready starts.',
+        '"Write the FAQ" now waits for "Write the README". It runs after it is done, at your next Start or when you make other work ready.',
       );
       // The README is done (seeded); the drawer's "Change what it waits for", nothing ticked:
       // the FAQ could run before and still can, so nothing starts and none is promised.
@@ -24737,7 +24737,7 @@ describe("l4-chat-depth, run L4", () => {
         dependsOn: [],
       });
       expect(own.change?.sentence).toBe(
-        '"Write the FAQ" waits for no other task now. It runs at your next Start or in a session that new work you make ready starts.',
+        '"Write the FAQ" waits for no other task now. It runs at your next Start or when you make other work ready.',
       );
       expect(a.rt.scheduler.isActive(a.agentId)).toBe(false);
       expect(a.rt.scheduler.pendingFor(a.agentId)).toBeUndefined();

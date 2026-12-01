@@ -1244,7 +1244,7 @@ function errorBody(c: Context, status: 400 | 401 | 403 | 404 | 409, code: string
  * l4-chat-depth (L4-chat-207), as `task.dependencies` says it: when a ready task runs after a
  * change to what it waits for (the fake runs no session, so the next Start). w8f-start-money
  * (W8e-left-13): with "Start a session by itself" on, a task that could run before the change, or
- * still waits, runs "at your next Start or in a session that new work you make ready starts".
+ * still waits, runs "at your next Start or when you make other work ready".
  */
 function fakeDependenciesNextLine(
   tasks: readonly TaskView[],
@@ -1257,9 +1257,14 @@ function fakeDependenciesNextLine(
     .filter((t): t is TaskView => !!t);
   const undone = deps.filter((d) => d.status !== "done");
   const when = handsOff.byItself
-    ? "at your next Start or in a session that new work you make ready starts"
+    ? "at your next Start or when you make other work ready"
     : "at your next Start";
-  if (!undone.length) return ` It runs ${handsOff.wasRunnable ? when : "at your next Start"}.`;
+  // w8g-start-money (W8f-left-28), as the daemon: a task this change makes runnable is prepared
+  // work, so with the setting on its line is the prepared hands-off one (`withNextLine`).
+  if (!undone.length)
+    return handsOff.byItself && !handsOff.wasRunnable
+      ? " A session started for it (this project starts by itself when work is ready)."
+      : ` It runs ${handsOff.wasRunnable ? when : "at your next Start"}.`;
   const one = undone.length === 1;
   const who =
     undone.length === deps.length
@@ -1268,7 +1273,7 @@ function fakeDependenciesNextLine(
         : "they are"
       : `${undone.map((d) => `"${d.title}"`).join(" and ")} ${one ? "is" : "are"}`;
   const line = `It runs after ${who} done, ${when}.`;
-  return ` ${line.length <= 100 ? line : `It runs after the tasks it waits for are done, ${when}.`}`;
+  return ` ${line.length <= 100 ? line : `It runs after those tasks are done, ${when}.`}`;
 }
 
 /**
