@@ -431,3 +431,7 @@
 - fix:w8g-own-devices running (0b7-4): 2 signed commits so far (18bea10 W8f-left-7, 3ad4037 W8f-left-8), backed up as w8g-fix-w8g-own-devices.
 - Usage: no newer event than 67% at 11:46 in two pages.
 - 13:58 UTC: the second backup loop (belh3nqzl) ended at its 2-hour limit. The harness says not to restart a command that ran to the longest timeout, and a local post-commit backup hook was refused by auto mode (not retried). From now on the check-ins push fix/* and fixup-* to the backup namespace once each (fast-forward only) and copy the journal before the plan-file backup. Pushed now: w8g-fix-w8g-own-devices = 33f5f14. Check-in 5 trigger prompt updated.
+
+## 2026-12-01 14:05 UTC, W8g redo check-in 5
+- fix:w8g-own-devices running (0b7-4): 12 signed commits at 33f5f14: all 6 never-cut items (W8f-left-7, -8, -9/-10, -68, -11) and -12 to -18 built; validation and report in progress. Pushed: w8g-fix-w8g-own-devices = 33f5f14. Journal copied.
+- Usage: no newer event than 67% at 11:46 in two pages. Disk 59 GB free.
