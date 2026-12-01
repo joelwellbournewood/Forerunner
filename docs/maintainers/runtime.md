@@ -10665,10 +10665,12 @@ brief's GitHub sections as a separate figure (see the area's report).
 
 - `daemon/github-feed.ts` (`GitHubFeed`, `rt.githubFeed`): the 'On GitHub' block and its poller.
   One source: the status board's reader (`StatusBoard.readBoard`), whose last good read is kept
-  in status-issue.json, so `GET /projects/:id/github` (`view`) makes no GitHub call. Asking for
-  the block marks the project as shown; the poller (started by a daemon, `statusDaemon`) reads a
-  shown project every minute and any other project worked on together or with another writer
-  every five minutes (`FORERUNNER_GITHUB_POLL_MS` sets the tick). The issue, its comments and the
+  in status-issue.json, so `GET /projects/:id/github` (`view`) is answered from it (w8f-feed-tail:
+  a read older than a minute is made again in the background, only where the poller reads). Asking
+  for the block marks the project as shown; the poller (started by a daemon, `statusDaemon`) reads
+  a shown project every minute and (w8f-feed-tail) every other project with a repository whose
+  status issue is on every five minutes, from its start (`FORERUNNER_GITHUB_POLL_MS` sets the
+  tick). The issue, its comments and the
   permission reads are GitHub's ETag reads (w8-issue-host); a change of what the block shows is
   one `project` event (the `/events` stream's `project.changed`). `close()` runs before the
   status board's close, so nothing of the poller runs after Quit.
@@ -11593,3 +11595,22 @@ W8e-left-58, the pulls list's first page: a 304 when nothing changed); a project
 never found lists the open issues once per read. Test: two-installs-feed-tail.test.ts
 'w8f-feed-tail, wave 8: the other's pull request is named before anything is shown' (Ada never
 opens her project; failed at 065fe44 with '"X": Ready' and 'Ready: 1 task waits for your Start').
+
+### The feed's reads are conditional, and only where the poller reads (W8e-left-58)
+
+`GitHubFeed.view` started a full `readBoard` whenever the last read was over a minute old, also
+for a project whose status issue switch is off, and `GitHubHost.listPullRequests` was an
+unconditional GET (the status reader and the feed read it every few minutes per project), while
+view's doc comment, the paragraph above ("makes no GitHub call") and ADR 0122's amendment said
+otherwise. Now `view` reads in the background only where `tick` would (`reads(p)`: a repository
+and its status issue on), answering from the last read either way, and the pulls list's one page
+is a conditional read (`conditionalGet`: its ETag; a repeated read with nothing changed is a 304
+answered from the last list, outside the rate limit), for every caller. The http stand-in already
+answers every JSON GET with its ETag and a 304; the memory host has no ETag to keep.
+`GitHubFeed.settled()` waits for the reads under way (tests wait for it instead of for time).
+ADR 0122 has a dated amendment (2026-12-01, w8f-feed-tail) saying what is built. Tests:
+githost-issues.test.ts 'w8f-feed-tail, wave 8: the pulls list is a conditional read' (both
+stand-ins; the http log's [200, 304, 200]), two-installs-feed-tail.test.ts 'w8f-feed-tail, wave
+8: the feed's reads are conditional, and none with the switch off' (http: Ada's second pulls list
+is a 304 with the If-None-Match; after turning the status issue off, a view and a pass read
+nothing of team/shared).

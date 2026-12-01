@@ -1075,3 +1075,36 @@ for (const kind of ["http", "memory"] as const) {
     });
   });
 }
+
+for (const kind of ["http", "memory"] as const) {
+  describe(`w8f-feed-tail, wave 8: the pulls list is a conditional read (W8e-left-58, ${kind})`, () => {
+    let w: World;
+    beforeAll(async () => {
+      w = kind === "http" ? await httpWorld() : await memoryWorld();
+    });
+    afterAll(async () => {
+      await w?.close();
+    });
+
+    it("a repeated read of the pulls list with nothing changed is GitHub's 304 with the If-None-Match, answered with the same list and no rate-limit point; a new pull request is read in full", async () => {
+      await w.openPullRequest(BOARD, "fr/w8e58-first");
+      const first = await w.as("ada").listPullRequests(BOARD, { state: "all", sort: "updated" });
+      const rateBefore = await w.as("ada").rateLimit();
+      const again = await w.as("ada").listPullRequests(BOARD, { state: "all", sort: "updated" });
+      expect(again).toEqual(first);
+      if (w.http) {
+        const reads = readsOf(w, "/repos/team/board/pulls");
+        expect(reads.map((r) => [r.status, !!r.ifNoneMatch])).toEqual([
+          [200, false],
+          [304, true],
+        ]);
+        expect((await w.as("ada").rateLimit()).remaining).toBe(rateBefore.remaining);
+      }
+      const n = await w.openPullRequest(BOARD, "fr/w8e58-second");
+      const third = await w.as("ada").listPullRequests(BOARD, { state: "all", sort: "updated" });
+      expect(third.map((p) => p.number)).toContain(n);
+      if (w.http)
+        expect(readsOf(w, "/repos/team/board/pulls").map((r) => r.status)).toEqual([200, 304, 200]);
+    });
+  });
+}

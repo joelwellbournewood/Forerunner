@@ -678,9 +678,12 @@ export class GitHubHost implements GitHost {
     // this repository is qualified with its owner.
     if (opts.head)
       params.set("head", opts.head.includes(":") ? opts.head : `${repo.owner}:${opts.head}`);
-    const pulls = (await this.request<Json[]>("GET", `${this.repoPath(repo)}/pulls?${params}`)).map(
-      toPr,
-    );
+    // w8f-feed-tail (W8e-left-58): the one page is a conditional read (its ETag): a repeated read
+    // with nothing changed is GitHub's 304, outside the rate limit, answered from the last list.
+    // The 'On GitHub' feed and the status reader read it every few minutes per project.
+    const pulls = (
+      await this.conditionalGet<Json[]>(`${this.repoPath(repo)}/pulls?${params}`)
+    ).body.map(toPr);
     const branch = opts.head?.includes(":")
       ? opts.head.slice(opts.head.indexOf(":") + 1)
       : opts.head;

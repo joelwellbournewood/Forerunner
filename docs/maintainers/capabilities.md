@@ -1233,3 +1233,7 @@ failures of a clone, fetch or push, a GitHub 5xx included, never a 401, 403 or 4
 - `pushHeldWork`: a `waitsForGitHub` hold taken up by a run (a send-back, a Redo) becomes the
   run's work in progress (`wipRef`); an access hold's push while GitHub does not answer waits
   (`githubWait`), the hold kept. Its access branch is unchanged.
+
+## The pulls list is a conditional read (w8f-feed-tail, 2026-12-01)
+
+- `GitHubHost.listPullRequests` reads its one page with the ETag (`conditionalGet`): a repeated read with nothing changed is GitHub's 304 (outside the rate limit), answered from the copy of the last list (W8e-left-58). Every caller gets it (the status reader, the 'On GitHub' feed, the executor's head lookups). The http stand-in answers every JSON GET with its ETag and a 304 already; the memory host has no ETag. Test: githost-issues.test.ts 'w8f-feed-tail, wave 8: the pulls list is a conditional read' (both stand-ins).

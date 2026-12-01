@@ -262,12 +262,22 @@ export class GitHubFeed {
 
   constructor(private readonly deps: GitHubFeedDeps) {}
 
-  /** The block for a screen (no GitHub call now); marks the project as shown. */
+  /**
+   * The block for a screen, answered from the last read (the answer waits for no GitHub call);
+   * marks the project as shown, so the poller reads it every minute. w8f-feed-tail
+   * (W8e-left-58): a read older than a minute (or none) is made again in the background, only
+   * where the poller would read: a project with a repository whose status issue is on. Before,
+   * a project with the switch off was read at every view.
+   */
   view(project: ProjectRow): OnGitHubView {
     const now = this.deps.clock.now();
     this.shown.set(project.id, now);
     const last = this.deps.board.read(project.id).lastRead;
-    if (!this.closed && (!last || now - Date.parse(last.at) > FEED_SHOWN_POLL_MS))
+    if (
+      !this.closed &&
+      this.reads(project) &&
+      (!last || now - Date.parse(last.at) > FEED_SHOWN_POLL_MS)
+    )
       void this.poll(project);
     return onGitHubOf(last, now);
   }
@@ -352,6 +362,14 @@ export class GitHubFeed {
     } finally {
       this.reading.delete(project.id);
     }
+  }
+
+  /**
+   * w8f-feed-tail (W8e-left-58, -63): every read under way (a view's, the start's pass), ended;
+   * tests wait for it instead of for time.
+   */
+  async settled(): Promise<void> {
+    await Promise.allSettled([...this.reading.values(), ...(this.first ? [this.first] : [])]);
   }
 
   /** Quit and the daemon's close: nothing of the poller runs after it. */

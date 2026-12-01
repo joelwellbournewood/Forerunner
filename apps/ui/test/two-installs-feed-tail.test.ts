@@ -2960,3 +2960,66 @@ describe("w8f-feed-tail, wave 8: the other's pull request is named before anythi
     }
   }, 300_000);
 });
+
+/**
+ * w8f-feed-tail, wave 8 (W8e-left-58, W8e-left-57's request-log case): the feed's reads are
+ * cheap and only where they are wanted. On the stand-in GitHub's request log: Ada's feed reading
+ * her project again with nothing changed gets GitHub's 304 for the pulls list (with the
+ * If-None-Match; before, the pulls list was an unconditional GET every time), and once she turns
+ * the project's status issue off, neither her Overview's 'On GitHub' block (the view) nor her
+ * feed's pass reads anything of the repository for it (before, the view read at every look).
+ */
+describe("w8f-feed-tail, wave 8: the feed's reads are conditional, and none with the switch off (W8e-left-58)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  it("http: Ada's feed reads her project twice: the second pulls list is a 304 with the If-None-Match; with the status issue off, a view and a pass read nothing of team/shared", async () => {
+    const two = await composeTwo({ host: "http" });
+    const { ada } = two;
+    try {
+      const http = two.http;
+      if (!http) throw new Error("http host");
+      const made = await teamSite(two);
+      const intervalPassed = intervalPasses();
+      const adaReads = () =>
+        http
+          .requests()
+          .filter(
+            (r) =>
+              r.auth?.login === "ada" &&
+              r.method === "GET" &&
+              r.path.startsWith("/repos/team/shared"),
+          );
+      const pulls = () => adaReads().filter((r) => r.path === "/repos/team/shared/pulls");
+      await ada.rt.githubFeed.tick();
+      const afterFirst = pulls().length;
+      expect(afterFirst).toBeGreaterThan(0);
+      await intervalPassed();
+      await ada.rt.githubFeed.tick();
+      const second = pulls().slice(afterFirst);
+      expect(
+        second.map((r) => [r.status, !!r.ifNoneMatch]),
+        JSON.stringify(second),
+      ).toEqual([[304, true]]);
+      // She turns the project's status issue off (Settings): nothing is read for it any more.
+      const off = await ada.client.executeCommands({
+        commands: [
+          { name: "settings.set", params: { key: "status_issue", value: false, project: made.id } },
+        ],
+        source: "ui",
+      });
+      expect(off.status).toBe("done");
+      const before = adaReads().length;
+      await intervalPassed();
+      await ada.client.onGitHub(made.id);
+      await ada.rt.githubFeed.tick();
+      // Any read the view started has ended (none should have started).
+      await ada.rt.githubFeed.settled();
+      expect(adaReads().slice(before)).toEqual([]);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
