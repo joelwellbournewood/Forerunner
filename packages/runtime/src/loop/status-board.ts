@@ -387,6 +387,8 @@ export class StatusBoard implements StatusBoardPort {
     string,
     { updatedAt: string; revisions: Promise<{ at: string; body: string }[] | null> }
   >();
+  /** W8f-left-22: each comment's node id, from the last list read (`owner/name#id`). */
+  private readonly commentNodes = new Map<string, string>();
 
   constructor(private readonly deps: StatusBoardDeps) {}
 
@@ -657,13 +659,18 @@ export class StatusBoard implements StatusBoardPort {
       const login = await this.login(host);
       const deviceId = this.deps.writerId();
       const own = deviceId ? writerKeyOf(deviceId, project.id) : null;
-      const issue = await this.findIssue(project, repo, host, login);
+      // w8f-feed-tail (W8e-left-62): one role reader for the whole read (the issue's lookup, the
+      // writer filter and the open pull requests' lines): one permission read per login. Before,
+      // each built its own, and every writer's permission was read up to three times per read.
+      const role = this.roles(host, repo, login);
+      const issue = await this.findIssue(project, repo, host, login, role);
       const writers: StoredStatusRead["writers"] = [];
       const announced: AnnouncedWork[] = [];
       const flags: { key: string; body: string }[] = [];
       if (issue) {
-        const role = this.roles(host, repo, login);
         const read = await host.listIssueComments(repo, issue.number);
+        for (const c of read.comments)
+          if (c.nodeId) this.commentNodes.set(`${repo.owner}/${repo.name}#${c.id}`, c.nodeId);
         const seen = new Set<string>();
         // Newest first: one comment per writer (its login and writer key), the newest.
         for (const c of [...read.comments].sort((a, b) => b.id - a.id)) {
@@ -713,7 +720,7 @@ export class StatusBoard implements StatusBoardPort {
       const merged = await this.readMerged(project, repo, host, {
         logins: new Set(writers.map((w) => w.login.toLowerCase())),
         lines: open,
-        roleOf: this.roles(host, repo, login),
+        roleOf: role,
       });
       for (const line of open) {
         const known = announced.find((a) => a.kind === "waiting" && a.number === line.number);
@@ -827,6 +834,7 @@ export class StatusBoard implements StatusBoardPort {
     repo: RepoRef,
     host: GitHost,
     login: string,
+    role: (login: string) => Promise<RepoRole> = this.roles(host, repo, login),
   ): Promise<IssueInfo | null> {
     const stored = this.read(project.id).issue;
     if (stored) {
@@ -842,7 +850,7 @@ export class StatusBoard implements StatusBoardPort {
       )
         return known;
     }
-    return this.lowestIssue(project, repo, host, this.roles(host, repo, login));
+    return this.lowestIssue(project, repo, host, role);
   }
 
   /**
@@ -1120,7 +1128,8 @@ export class StatusBoard implements StatusBoardPort {
     if (kept && kept.updatedAt === updatedAt) return kept.revisions;
     const edits = host.listIssueCommentEdits?.bind(host);
     if (!edits) return Promise.resolve(null);
-    const revisions = edits(repo, commentId).catch(() => {
+    const nodeId = this.commentNodes.get(key);
+    const revisions = edits(repo, commentId, nodeId ? { nodeId } : {}).catch(() => {
       if (this.revisionReads.get(key)?.revisions === revisions) this.revisionReads.delete(key);
       return null;
     });

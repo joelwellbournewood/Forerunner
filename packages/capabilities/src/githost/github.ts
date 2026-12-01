@@ -952,9 +952,19 @@ export class GitHubHost implements GitHost {
     );
   }
 
-  /** W8e-left-5: the comment's revisions, oldest first (its node id read first, then GraphQL). */
-  async listIssueCommentEdits(repo: RepoRef, id: number): Promise<{ at: string; body: string }[]> {
-    const raw = await this.request<Json>("GET", `${this.repoPath(repo)}/issues/comments/${id}`);
+  /**
+   * W8e-left-5: the comment's revisions, oldest first (its node id, then GraphQL). w8f-feed-tail
+   * (W8f-left-22): with `opts.nodeId` (the list read's `node_id`) the comment is not read first:
+   * one GraphQL query.
+   */
+  async listIssueCommentEdits(
+    repo: RepoRef,
+    id: number,
+    opts: { nodeId?: string } = {},
+  ): Promise<{ at: string; body: string }[]> {
+    const raw: Json = opts.nodeId
+      ? { node_id: opts.nodeId }
+      : await this.request<Json>("GET", `${this.repoPath(repo)}/issues/comments/${id}`);
     const r = await this.graphql<{
       node: {
         createdAt?: string;
@@ -1736,6 +1746,8 @@ function toIssueComment(r: Json, issueNumber?: number): IssueCommentInfo {
     createdAt,
     updatedAt: typeof r.updated_at === "string" ? r.updated_at : createdAt,
     htmlUrl: String(r.html_url ?? ""),
+    // W8f-left-22: its edit history is then one GraphQL query.
+    ...(typeof r.node_id === "string" && r.node_id ? { nodeId: r.node_id } : {}),
   };
 }
 

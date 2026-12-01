@@ -768,6 +768,8 @@ export class MemoryGitHost implements GitHost {
       createdAt: c.createdAt,
       updatedAt: c.updatedAt ?? c.createdAt,
       htmlUrl: c.htmlUrl,
+      // w8f-feed-tail (W8f-left-22): GitHub's node id, as the list read gives it.
+      nodeId: `IC_memory_${c.id}`,
     };
   }
 

@@ -11642,3 +11642,17 @@ heading).
 ### A renamed repository keeps the other's pull requests (W8e-left-61)
 
 `isOtherForerunnerPr`'s head pre-filter (status-read.ts `sameRepository`) compares GitHub's repository ids when the host says them (`PullRequestInfo.headRepoId`, `baseRepoId`): the same id is the same repository whatever its name is now, so after a rename or a transfer (GitHub redirects the stored name) the other Forerunner's pull requests stay on the Overview and in the reader; a fork has its own id and is still dropped before the permission read. Without ids the head's full name against the stored name decides, as before. Tests: packages/runtime/test/other-forerunner-pr.test.ts 'a renamed repository keeps the other's pull requests' (rename, transfer, fork, a gone head, no ids), githost-issues.test.ts (both stand-ins say the ids).
+
+### One permission read per login, one edits read per comment (W8e-left-62, W8f-left-22)
+
+`StatusBoard.readBoard` builds one role reader per read (`roles(host, repo, login)`) and gives it
+to the issue's lookup (`findIssue`/`lowestIssue`), the writer filter and the open pull requests'
+lines (`readMerged`'s `roleOf`); before, each built its own and the stand-in's log showed three
+permission reads of the other writer per read. A comment's revisions are read once per version of
+the comment (`revisionsOf`, kept by its GitHub `updated_at`), shared by `announceFirst`'s two
+`stampedFirst` calls and the feed's `sessionLinesOf`, and with the comment's node id from the list
+read (`IssueCommentInfo.nodeId`; `listIssueCommentEdits(repo, id, { nodeId })`), so it is one
+GraphQL query with no REST read of the comment first. Tests:
+packages/runtime/test/feed-tail-reads.test.ts (the http stand-in's request log: one permission
+read of bob per read; one `StatusCommentEdits` query and no read of his comment per
+`announceFirst`).

@@ -232,7 +232,8 @@ for (const kind of ["http", "memory"] as const) {
       }
       // The body comes back as data, with the agent's mark the port adds to what it writes.
       expect(read.comments[0]?.body).toBe(`ada works here\n\n${AGENT_TEXT_MARKER}`);
-      // Exactly the port's fields, nothing GitHub's REST comment lacks (no editor).
+      // Exactly the port's fields, nothing GitHub's REST comment lacks (no editor); w8f-feed-tail
+      // (W8f-left-22): with its node id, so its edit history is one GraphQL query.
       expect(Object.keys(read.comments[0] ?? {}).sort()).toEqual(
         [
           "author",
@@ -243,6 +244,7 @@ for (const kind of ["http", "memory"] as const) {
           "htmlUrl",
           "id",
           "issueNumber",
+          "nodeId",
           "updatedAt",
         ].sort(),
       );

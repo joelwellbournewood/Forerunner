@@ -3692,3 +3692,4 @@ log. The case still asserts one coder run in all.
 ## The stand-in's forks and the feed's clock (w8f-feed-tail, 2026-12-01)
 
 - The http stand-in's fork JSON (`store.ts` `forkJson`) carries an id of its own (the base's plus 1,000,000), as a fork has on GitHub; before, it carried the base's id (W8e-left-61). The memory host does the same for `openForkPullRequest`.
+- (2026-12-01, W8f-left-23) `MemoryGitHost.getFile` reads only what `putFile` wrote, never what a run pushed with git to the repository's bare clone, so on the memory host `StatusBoard.filesOnGitHub` (the needs-files check) finds only `putFile` content and the memory cases lean on the "files its own runs changed" rule; the http stand-in (and GitHub) read the real branches. A case about files a run pushed belongs on the http stand-in.
