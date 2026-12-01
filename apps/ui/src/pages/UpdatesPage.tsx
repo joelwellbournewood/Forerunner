@@ -135,6 +135,14 @@ export function UpdatesPage() {
   // press before /me answered went as "human", recorded for nobody. The buttons stay off until
   // then (`answerOff`), and a press that still gets here sends nothing.
   const answerOff = busy !== null || !me?.id;
+  // w8g-own-devices (W8f-left-18, W8e-left-41): why the buttons are off when /me failed (the
+  // identity guard refused it, or the daemon does not answer), beside them in words; nothing
+  // while /me is still on its way. Before, they stayed off with no reason.
+  const answerOffWhy = me?.id
+    ? null
+    : connection.status === "disconnected"
+      ? "Forerunner is not answering."
+      : connection.error;
   const answer = (decision: ModelWatchAnswerInput["decision"]) => {
     if (!report || !me?.id) return;
     const by = me.id;
@@ -577,6 +585,14 @@ export function UpdatesPage() {
                 >
                   Remind me later
                 </Button>
+                {answerOffWhy ? (
+                  <span
+                    className="self-center text-xs text-neutral-600 dark:text-neutral-400"
+                    data-testid="model-watch-off-why"
+                  >
+                    {answerOffWhy}
+                  </span>
+                ) : null}
               </div>
             ) : null}
           </div>

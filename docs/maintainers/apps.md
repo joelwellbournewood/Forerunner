@@ -3656,3 +3656,12 @@ stream's frame. Before, polling carried no such frame, and the user guide said a
 shows a new name or zone only after a reload (that qualification is gone). Test:
 me-races.test.tsx "w8g-own-devices, wave 8: a name or zone saved in another window reaches a
 polling window".
+
+### The model watch's buttons say why they are off (W8f-left-18)
+
+`pages/UpdatesPage.tsx` (rule W8g-11: `answerOff` and its line only): when /me failed (the
+identity guard refused it, or the daemon does not answer), the line beside the disabled Adopt,
+Run evaluations, Ignore and Remind me later says why (`model-watch-off-why`): the store's
+connection error (the daemon's sentence), or "Forerunner is not answering." while disconnected;
+nothing while /me is still on its way. Test: me-races.test.tsx "w8g-own-devices, wave 8: the
+model watch's buttons say why they are off".

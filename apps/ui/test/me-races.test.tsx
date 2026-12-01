@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type FetchLike } from "../src/api/client.ts";
@@ -204,5 +204,48 @@ describe("w8g-own-devices, wave 8: a name or zone saved in another window reache
       timeout: 10_000,
     });
     expect(harness.store.getState().me?.name).toBe("Alice B.");
+  });
+});
+
+/**
+ * w8g-own-devices, wave 8 (W8f-left-18, W8e-left-41): when GET /me fails (the identity guard
+ * refuses, or the daemon does not answer), the Updates page's model-watch buttons stayed disabled
+ * with no reason. The page now says why beside them: the refusal's sentence, or that Forerunner
+ * is not answering.
+ */
+describe("w8g-own-devices, wave 8: the model watch's buttons say why they are off (W8f-left-18)", () => {
+  it("/me refused: the refusal's sentence beside the disabled buttons; a slow /me shows no reason", async () => {
+    const said =
+      "This computer uses Forerunner data made on your other computer, so your name is changed there.";
+    const token = "test-token";
+    const daemon = createFakeDaemon({ eventDelayMs: 20, tokenDelayMs: 0, token });
+    const base = fetchFromApp(daemon.app);
+    const fetchImpl: FetchLike = async (input, init) =>
+      new URL(input).pathname === "/me"
+        ? new Response(JSON.stringify({ code: "conflict", message: said, details: {} }), {
+            status: 409,
+            headers: { "content-type": "application/json" },
+          })
+        : base(input, init);
+    const config = testConfig(token);
+    const harness: Harness = {
+      client: createClient(config, fetchImpl),
+      store: createStore(config, memoryStorage()),
+      storage: memoryStorage(),
+      daemon,
+    };
+    renderApp("/updates", harness);
+    const latest = await screen.findByTestId("model-watch-latest");
+    expect(within(latest).getByTestId("model-watch-adopt")).toBeDisabled();
+    expect(await within(latest).findByTestId("model-watch-off-why")).toHaveTextContent(said);
+
+    // /me still on its way: the buttons wait with no reason shown.
+    cleanup();
+    const slow = heldMeHarness();
+    renderApp("/updates", slow);
+    const pending = await screen.findByTestId("model-watch-latest");
+    expect(within(pending).getByTestId("model-watch-adopt")).toBeDisabled();
+    expect(within(pending).queryByTestId("model-watch-off-why")).toBeNull();
+    slow.releaseMe();
   });
 });
