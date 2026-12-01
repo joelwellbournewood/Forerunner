@@ -4,6 +4,7 @@ import { leftOutSentence, waitsForNextSessionSentence } from "../daemon/oversize
 import { plainReason } from "../daemon/task-words.ts";
 import { sameWorkWaitsLine, waitsForMergeLine } from "../loop/status-board-words.ts";
 import { forerunnerOf } from "../loop/status-read.ts";
+import { githubWaitLine } from "./github-wait.ts";
 import { aboutWords, moneyWords, moneyWordsFirst } from "./money-words.ts";
 import { namesOf } from "./recovery.ts";
 import {
@@ -58,6 +59,12 @@ export interface LastSessionOutcome {
    * Start leaves them too while its line is fresh. Never in `leftOver`.
    */
   leftToOthers?: LeftToOther[];
+  /**
+   * w8g-github-work (W8f-left-1; review B4): ready tasks that could not begin because GitHub did
+   * not answer: said with the session log's own line (`githubWaitLine`), never "ready to
+   * continue". Never in `leftOver`.
+   */
+  waitsForGitHub?: NamedTask[];
   /**
    * Tasks that wait on another one that is not done, with what they wait on; `waitsOnIds` the
    * ids of those tasks (fixup-l4-selftasks-chat: the result names which wait on a decision; an
@@ -300,7 +307,9 @@ export function leftToOthersLines(list: readonly LeftToOther[]): string[] {
   const byLogin = new Map<string, NamedTask[]>();
   const waits: string[] = [];
   for (const t of list) {
-    if (t.why && t.number !== undefined) {
+    // W8f-left-3: a kept wait with no number (GitHub could not be read, the line lapsed)
+    // is said in words without it, never as the other "works on it".
+    if (t.why) {
       const line = { login: t.by || "another person", number: t.number };
       waits.push(
         t.why === "same_work" ? sameWorkWaitsLine(t.title, line) : waitsForMergeLine(t.title, line),
@@ -614,7 +623,11 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
       }
       // W8c-left-7: the tasks left to another Forerunner wait while it works on them (before:
       // '... are ready to continue.', which the next Start did not do while its line was fresh).
-      const others = leftToOthersLines(o.leftToOthers ?? []);
+      const others = [
+        ...leftToOthersLines(o.leftToOthers ?? []),
+        // W8f-left-1 (review B4): a task that could not begin waits for GitHub, in the log's words.
+        ...(o.waitsForGitHub ?? []).map((t) => githubWaitLine(t.title)),
+      ];
       if (why.length) return [...why, ...others];
       // Ready tasks that wait for a credential are said by the wait's sentence, not as ready
       // to continue (U-078: they start by themselves).

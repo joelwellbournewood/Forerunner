@@ -7,7 +7,7 @@ import {
   log,
   safeSegment,
 } from "@forerunner/platform";
-import type { TaskExecutionResult, TaskExecutor } from "@forerunner/runtime";
+import type { TaskExecutionResult, TaskExecutor, WaitingPullRequest } from "@forerunner/runtime";
 import type {
   HumanRequestRow,
   JsonObject,
@@ -19,6 +19,7 @@ import { ensureBaseBranch } from "./base-branch.ts";
 // branch-rules.ts reads DEPS_BASE_REF from this module; both are used only inside functions.
 import { holdsMergedWork, ownChangeId } from "./branch-rules.ts";
 import { GitOps, type GitTokenSource, gitAuthFor, resolveGitToken } from "./git.ts";
+import { GITHUB_DID_NOT_ANSWER } from "./github.ts";
 import {
   copyLocalOnlyBack,
   copyLocalOnlyIn,
@@ -341,6 +342,62 @@ interface PushHeld {
    * there. Absent from a record kept before.
    */
   force?: boolean;
+  /**
+   * w8g-github-work (W8f-left-1): kept because GitHub did not answer at the run's push or its
+   * pull request (not refused for the account's access): the pull request opens with no model
+   * call once GitHub answers (`openWaitingPullRequest`), and a later run of the task (a send-back,
+   * a Redo) goes on from this commit as its work in progress.
+   */
+  waitsForGitHub?: boolean;
+  /** The session whose run did the work: its pull request says "Opened by Forerunner in" it. */
+  sessionId?: string;
+  startedAt?: string | null;
+}
+
+/**
+ * w8g-github-work (W8f-left-1): each project's repository address (its clone URL, the repository
+ * and its default branch) as GitHub last gave it, in the task folders' root, so a task goes on
+ * from it when GitHub does not answer. Only what GitHub answers to anyone with the repository's
+ * read access; no token, no person's data.
+ */
+export const KNOWN_REPOSITORIES_FILE = "forerunner-repositories.json";
+
+/**
+ * w8g-github-work (W8f-left-1): whether `e` says GitHub did not answer (a refused connection,
+ * DNS, a timeout, an answer cut short), never an answer that refused: the API client's own
+ * error (`GITHUB_DID_NOT_ANSWER`, or its words from a client that does not mark it), and git's
+ * network failures (a fetch, a clone or a push that never reached GitHub, or a GitHub 5xx).
+ */
+export function githubDidNotAnswer(e: unknown): boolean {
+  if (e instanceof ForerunnerError) {
+    if (e.details.reason === GITHUB_DID_NOT_ANSWER) return true;
+    if (
+      e.code === "provider_error" &&
+      /^GitHub API (?:unreachable at |at \S+ did not answer in time)/.test(e.message)
+    )
+      return true;
+    if (e.code === "timeout" && /^git (?:clone|fetch|push|ls-remote)\b/.test(e.message))
+      return true;
+  }
+  const said = errorMessage(e);
+  if (!/^git (?:clone|fetch|push|ls-remote)\b[^:\r\n]*? failed:/i.test(said)) return false;
+  const status = /returned error: (\d{3})/i.exec(said)?.[1];
+  if (status) return status.startsWith("5");
+  return pushFailure(e).kind === "unreachable";
+}
+
+/**
+ * W8f-left-1: a task that cannot begin without GitHub (no copy of the repository here and git
+ * cannot reach GitHub, or its address is not known here yet): no model call, no cost; the runner
+ * says it in words (`githubWait`).
+ */
+function githubWaitResult(): TaskExecutionResult {
+  return {
+    outcome: "needs_human",
+    summary: "GitHub did not answer, so the task could not begin.",
+    costUsdMicro: 0,
+    githubWait: true,
+  };
 }
 
 /**
@@ -979,7 +1036,16 @@ export class PrTaskExecutor implements TaskExecutor {
 
   async execute(ctx: ExecuteCtx): Promise<TaskExecutionResult> {
     const { task } = ctx;
-    const target = await this.deps.repoFor(task);
+    let target: Target | null;
+    try {
+      target = await this.targetOf(task);
+    } catch (e) {
+      // W8f-left-1: GitHub does not answer and its address was never known here: the task
+      // waits, with no model call.
+      if (!githubDidNotAnswer(e)) throw e;
+      this.logger.info("GitHub did not answer: the task waits", { taskId: task.id });
+      return githubWaitResult();
+    }
     if (!target) {
       const workspace = (await this.deps.workspaceFor?.(task)) ?? null;
       if (workspace) return this.inWorkspace(ctx, workspace);
@@ -993,16 +1059,102 @@ export class PrTaskExecutor implements TaskExecutor {
     const dir = join(this.deps.worktreeRoot, safeSegment(task.id));
     // A rebuild of this task's branch (a dependency merged, closed or redone) waits for the run.
     return inWorktree(dir, async () => {
+      // W8f-left-1: whether the run was paid for; GitHub's no-answer before it is a wait.
+      const ran = { paid: false };
       try {
-        const result = await this.executeIn(ctx, target, dir);
+        const result = await this.executeIn(ctx, target, dir, ran);
         // merged-copy: the person changed a Local only file during the run; the task's result
         // says so first, never the pull request or the commit (they name no Local only file).
         const kept = this.localOnlyWords.get(task.id);
         return kept ? { ...result, summary: `${kept}\n\n${result.summary}` } : result;
+      } catch (e) {
+        if (ran.paid || !githubDidNotAnswer(e)) throw e;
+        this.logger.info("GitHub did not answer before the run began: the task waits", {
+          taskId: task.id,
+          error: errorMessage(e),
+        });
+        return githubWaitResult();
       } finally {
         this.localOnlyWords.delete(task.id);
       }
     });
+  }
+
+  /**
+   * W8f-left-1: the task's repository (`repoFor`), remembered on this computer at each answer;
+   * when GitHub does not answer, the address remembered last for its project (the same
+   * repository). Throws GitHub's no-answer when none is known here.
+   */
+  private async targetOf(task: TaskRow): Promise<Target | null> {
+    try {
+      const target = await this.deps.repoFor(task);
+      if (target) this.rememberTarget(task.project_id, target);
+      return target;
+    } catch (e) {
+      if (!githubDidNotAnswer(e)) throw e;
+      const known = await this.knownTarget(task);
+      if (known) {
+        this.logger.info("GitHub did not answer: the repository's address known here is used", {
+          taskId: task.id,
+        });
+        return known;
+      }
+      throw e;
+    }
+  }
+
+  private knownTargetsPath(): string {
+    return join(this.deps.worktreeRoot, KNOWN_REPOSITORIES_FILE);
+  }
+
+  private readKnownTargets(): Record<string, Target> {
+    try {
+      const raw = JSON.parse(readFileSync(this.knownTargetsPath(), "utf8")) as unknown;
+      return raw && typeof raw === "object" && !Array.isArray(raw)
+        ? (raw as Record<string, Target>)
+        : {};
+    } catch {
+      return {};
+    }
+  }
+
+  private rememberTarget(projectId: string, target: Target): void {
+    const known = this.readKnownTargets();
+    const was = known[projectId];
+    if (
+      was?.clone === target.clone &&
+      was.base === target.base &&
+      was.repo?.owner === target.repo.owner &&
+      was.repo?.name === target.repo.name
+    )
+      return;
+    known[projectId] = { clone: target.clone, repo: target.repo, base: target.base };
+    try {
+      mkdirSync(this.deps.worktreeRoot, { recursive: true });
+      writeFileSync(this.knownTargetsPath(), `${JSON.stringify(known)}\n`, "utf8");
+    } catch (e) {
+      this.logger.warn("the repository's address not kept for when GitHub does not answer", {
+        projectId,
+        error: errorMessage(e),
+      });
+    }
+  }
+
+  /** The address kept for the task's project, while the project still names that repository. */
+  private async knownTarget(task: TaskRow): Promise<Target | null> {
+    const t = this.readKnownTargets()[task.project_id];
+    if (
+      !t ||
+      typeof t.clone !== "string" ||
+      typeof t.base !== "string" ||
+      typeof t.repo?.owner !== "string" ||
+      typeof t.repo?.name !== "string"
+    )
+      return null;
+    const project = await this.deps.store.project.get(task.project_id);
+    const named = (project?.repos[0] ?? "").toLowerCase().replace(/\.git$/, "");
+    const full = `${t.repo.owner}/${t.repo.name}`.toLowerCase();
+    return named === full || named.endsWith(`/${full}`) ? t : null;
   }
 
   /** W8d-left-4: where the folder keeps a refused push's finished work. */
@@ -1046,6 +1198,32 @@ export class PrTaskExecutor implements TaskExecutor {
     dir: string,
   ): Promise<TaskExecutionResult | null> {
     const { task } = ctx;
+    const kept = await this.readHeld(git, dir, task.id);
+    if (!kept) return null;
+    // W8f-left-1: work kept because GitHub did not answer, taken up by a run of the task (the
+    // critic sent it back, a Redo, Try again): the run goes on from it as its work in progress,
+    // and its own push opens the pull request. Nothing of it is dropped or paid for again.
+    if (kept.waitsForGitHub) {
+      await git.setRef(wipRef(task.id), kept.sha);
+      rmSync(this.pushHeldPath(dir), { force: true });
+      return null;
+    }
+    try {
+      return await this.pushKept(ctx, target, git, dir, kept, { conflictCard: true });
+    } catch (e) {
+      // W8f-left-1: GitHub did not answer: the work stays kept (the hold file is still there)
+      // and the task waits; the next try once GitHub answers pushes it with no model call.
+      if (!githubDidNotAnswer(e)) throw e;
+      this.logger.info("kept work not pushed: GitHub did not answer", { taskId: task.id });
+      return githubWaitResult();
+    }
+  }
+
+  /**
+   * The kept work of the folder (`PUSH_HELD_FILE`), when it is the task's and its branch still
+   * holds that commit; a record that is not (any more) is removed.
+   */
+  private async readHeld(git: GitOps, dir: string, taskId: string): Promise<PushHeld | null> {
     const file = this.pushHeldPath(dir);
     if (!existsSync(file)) return null;
     let held: PushHeld | null = null;
@@ -1055,29 +1233,62 @@ export class PrTaskExecutor implements TaskExecutor {
       held = null;
     }
     const at = held ? await git.resolveRef(`refs/heads/${held.branch}`) : null;
-    if (!held || held.taskId !== task.id || !at || at !== held.sha) {
+    if (!held || held.taskId !== taskId || !at || at !== held.sha) {
       rmSync(file, { force: true });
       return null;
     }
-    const kept: PushHeld = held;
+    return held;
+  }
+
+  /**
+   * Pushes kept work and opens (or updates) its pull request, with no model call and no cost of
+   * its own (W8d-left-4, W8e-left-4; W8f-left-1 for work kept because GitHub did not answer).
+   * GitHub's no-answer is thrown, the hold kept. `conflictCard: false` (the pull request of
+   * work already reviewed, W8f-left-1): a base that moved and conflicts is no reason to keep
+   * the work from GitHub; the commit is pushed as the run left it and its merge says the
+   * conflict, as for any pull request whose base moved after it was opened.
+   */
+  private async pushKept(
+    ctx: Pick<ExecuteCtx, "task" | "session" | "token">,
+    target: Target,
+    git: GitOps,
+    dir: string,
+    kept: PushHeld,
+    opts: { conflictCard: boolean },
+  ): Promise<TaskExecutionResult | null> {
+    const { task } = ctx;
+    const file = this.pushHeldPath(dir);
     await git.checkout(kept.branch);
-    const existingPr = (
+    let existingPr = (
       await this.deps.host.listPullRequests(target.repo, { state: "open", head: kept.branch })
     )[0];
-    // As the run's own push decided it; a record kept before W8e-left-4 has no `force`: its
-    // pull request decides (the work-in-progress and dropped cases were not recorded then).
+    // R-branch: a pull request on this branch that another task opened is never this one's.
+    let branch = kept.branch;
+    if (existingPr && openedForAnotherTask(existingPr, task.id)) {
+      branch = await this.unusedBranch(git, target, taskBranchName(task));
+      await git.createBranch(branch, kept.sha);
+      existingPr = undefined;
+    }
+    // As the run's own push decided it; a record kept before W8e-left-4 has no `force`, and one
+    // kept while GitHub did not answer knew no pull request: its pull request decides.
     const force = kept.force ?? !!existingPr;
     let unmerged = await this.unmergedDependencies(task, target);
-    const conflict = (
+    const conflict = async (
       conflicts: string[],
       how: { merging?: boolean; rebuild?: DependentRebuild },
-    ) => {
+    ): Promise<TaskExecutionResult | null> => {
+      if (!opts.conflictCard) {
+        // The commit as the run left it, pushed below; nothing of a step half done stays.
+        await git.abortUnfinished();
+        await git.createBranch(branch, kept.sha);
+        return null;
+      }
       // The conflict card holds the work now (its branch is pushed for the person to resolve).
       rmSync(file, { force: true });
-      return this.conflict(ctx, {
+      return this.conflict(ctx as ExecuteCtx, {
         git,
         dir,
-        branch: kept.branch,
+        branch,
         target,
         conflicts,
         costUsdMicro: 0,
@@ -1088,33 +1299,45 @@ export class PrTaskExecutor implements TaskExecutor {
     };
     // What it builds on may have gone away since (merged by squash or rebase, closed).
     const rebuilt = await this.rebuildBranch(git, task, target);
-    if (rebuilt?.rebuilt && !rebuilt.after)
-      return conflict(rebuilt.conflicts, { merging: true, rebuild: rebuilt });
-    if (rebuilt?.rebuilt) unmerged = await this.unmergedDependencies(task, target);
-    const merging = await holdsMergedWork(git, `origin/${target.base}`);
-    const synced = merging
-      ? await this.mergeMoved(git, target, unmerged)
-      : await git.rebaseOnto(`origin/${target.base}`);
-    if (!synced.ok) return conflict(synced.conflicts, { merging });
+    let asRunLeftIt = false;
+    if (rebuilt?.rebuilt && !rebuilt.after) {
+      const carded = await conflict(rebuilt.conflicts, { merging: true, rebuild: rebuilt });
+      if (carded) return carded;
+      asRunLeftIt = true;
+    }
+    if (!asRunLeftIt) {
+      if (rebuilt?.rebuilt) unmerged = await this.unmergedDependencies(task, target);
+      const merging = await holdsMergedWork(git, `origin/${target.base}`);
+      const synced = merging
+        ? await this.mergeMoved(git, target, unmerged)
+        : await git.rebaseOnto(`origin/${target.base}`);
+      if (!synced.ok) {
+        const carded = await conflict(synced.conflicts, { merging });
+        if (carded) return carded;
+        asRunLeftIt = true;
+      }
+    }
     const excluded = await this.excludedFolders(git, target);
-    if (!(await this.holdsOwnChange(git, target, excluded, true))) {
+    if (!asRunLeftIt && !(await this.holdsOwnChange(git, target, excluded, true))) {
       rmSync(file, { force: true });
       await git.setRef(RUN_UNPUSHED_REF, null);
       return this.endUpToDate(task, target, existingPr, {
         outcome: "failed",
         summary: kept.summary,
         costUsdMicro: 0,
-        branch: kept.branch,
+        branch,
         checksPassed: false,
       });
     }
     // Brought up to date (a rebase gives new commits): still Forerunner's own, and still the
     // kept work, so a refusal now keeps the new head for the next try.
     const head = await git.headSha();
-    if (head !== kept.sha) await this.keepPushHeld(git, dir, { ...kept, sha: head });
+    if (head !== kept.sha || branch !== kept.branch)
+      await this.keepPushHeld(git, dir, { ...kept, branch, sha: head });
     try {
-      await git.push(kept.branch, { force, defaultBranch: target.base });
+      await git.push(branch, { force, defaultBranch: target.base });
     } catch (e) {
+      if (githubDidNotAnswer(e)) throw e;
       const hold =
         !isNeverPushed(e) && pushFailure(e).kind === "refused"
           ? await this.accessHoldOf(task)
@@ -1124,9 +1347,10 @@ export class PrTaskExecutor implements TaskExecutor {
           outcome: "needs_human",
           summary: hold,
           costUsdMicro: 0,
-          branch: kept.branch,
+          branch,
           workKept: true,
         };
+      // The push guard refused it (a Local only file in it): the task runs again.
       if (isNeverPushed(e)) {
         rmSync(file, { force: true });
         return null;
@@ -1134,38 +1358,145 @@ export class PrTaskExecutor implements TaskExecutor {
       // Kept for the next try, which pushes it again with no model call.
       return {
         outcome: "failed",
-        summary: pushFailedWords(`${target.repo.owner}/${target.repo.name}`, kept.branch, e),
+        summary: pushFailedWords(`${target.repo.owner}/${target.repo.name}`, branch, e),
         costUsdMicro: 0,
-        branch: kept.branch,
+        branch,
       };
     }
-    rmSync(file, { force: true });
     await git.setRef(RUN_UNPUSHED_REF, null);
-    if (task.branch !== kept.branch)
-      await this.deps.store.task.patch(task.id, { branch: kept.branch });
+    if (task.branch !== branch) await this.deps.store.task.patch(task.id, { branch });
+    // The pull request says the session that did the work (kept with it), not the one that
+    // pushed it once GitHub answered.
+    const session =
+      kept.sessionId && kept.sessionId !== ctx.session.id
+        ? {
+            ...ctx.session,
+            id: kept.sessionId,
+            started_at: kept.startedAt ?? null,
+            created_at: kept.startedAt ?? ctx.session.created_at,
+          }
+        : ctx.session;
     const prUrl = await this.openOrUpdatePr(
-      ctx,
+      { ...(ctx as ExecuteCtx), session },
       target,
-      kept.branch,
+      branch,
       existingPr,
       kept.summary,
       unmerged,
       kept.changedFiles,
     );
+    rmSync(file, { force: true });
     await git.setRef(wipRef(task.id), null);
     await git.setRef(wipFromBaseRef(task.id), null);
-    this.logger.info("kept work pushed after its access came back", {
-      taskId: task.id,
-      branch: kept.branch,
-      prUrl,
-    });
+    this.logger.info("kept work pushed", { taskId: task.id, branch, prUrl });
     return {
       outcome: "in_review",
       summary: kept.summary,
       costUsdMicro: 0,
       prUrl,
-      branch: kept.branch,
+      branch,
       changedFiles: kept.changedFiles,
+    };
+  }
+
+  /**
+   * W8f-left-1: opens the pull request of a run's work kept on this computer because GitHub did
+   * not answer (`prWaitsForGitHub`), with no model call and no cost: its branch is brought up to
+   * date as the run's own push would have, pushed with the force the run's push would have used,
+   * and its pull request opened or updated. GitHub still not answering keeps it (`waits`);
+   * nothing kept so is `none` (no GitHub call at all). Never throws for GitHub's sake.
+   */
+  async openWaitingPullRequest(ctx: {
+    task: TaskRow;
+    session: ExecuteCtx["session"];
+    token: ExecuteCtx["token"];
+  }): Promise<WaitingPullRequest> {
+    const { task } = ctx;
+    const dir = join(this.deps.worktreeRoot, safeSegment(task.id));
+    // Read first, with no GitHub call: most tasks keep nothing.
+    if (!existsSync(this.pushHeldPath(dir))) return { status: "none" };
+    return inWorktree(dir, async () => {
+      try {
+        const target = await this.targetOf(task);
+        if (!target) return { status: "none" };
+        const git = await this.gitFor(target, dir);
+        const kept = await this.readHeld(git, dir, task.id);
+        if (!kept?.waitsForGitHub) return { status: "none" };
+        await git.fetch();
+        const done = await this.pushKept(ctx, target, git, dir, kept, { conflictCard: false });
+        if (done?.outcome === "in_review" && done.prUrl)
+          return { status: "opened", prUrl: done.prUrl, branch: done.branch ?? kept.branch };
+        this.logger.warn("kept work's pull request not opened", {
+          taskId: task.id,
+          outcome: done?.outcome ?? null,
+        });
+        return { status: "waits" };
+      } catch (e) {
+        if (!githubDidNotAnswer(e))
+          this.logger.warn("kept work's pull request not opened", {
+            taskId: task.id,
+            error: errorMessage(e),
+          });
+        return { status: "waits" };
+      }
+    });
+  }
+
+  /**
+   * W8f-left-1: everything of a paid run from the fetch before its push to its pull request,
+   * when GitHub did not answer there: the work is kept on this computer (its branch and the
+   * hold file, as an access refusal keeps it) and the task goes to its review here; its pull
+   * request opens with no model call once GitHub answers.
+   */
+  private async keepUntilGitHubAnswers(
+    ctx: ExecuteCtx,
+    c: {
+      git: GitOps;
+      dir: string;
+      branch: string;
+      target: Target;
+      result: TaskExecutionResult;
+      force: boolean | undefined;
+    },
+  ): Promise<TaskExecutionResult> {
+    const { git, dir, branch, target, result } = c;
+    // A step the drop cut short (a rebase, a merge) is ended: the commit stays.
+    await git.abortUnfinished().catch(() => [] as string[]);
+    if ((await git.currentBranch().catch(() => branch)) !== branch) await git.checkout(branch);
+    let changedFiles: string[] = [];
+    try {
+      const excluded = await this.excludedFolders(git, target);
+      changedFiles = (
+        (await git.hasRef(DEPS_BASE_REF))
+          ? await git.filesBetween(DEPS_BASE_REF)
+          : await git.changedFiles(`origin/${target.base}`)
+      ).filter((f) => underNeverPushed([f], excluded).length === 0);
+    } catch {
+      // informational (the review reads the folder itself)
+    }
+    const sha = await git.headSha();
+    await this.keepPushHeld(git, dir, {
+      taskId: ctx.task.id,
+      branch,
+      sha,
+      summary: result.summary,
+      changedFiles,
+      ...(c.force !== undefined ? { force: c.force } : {}),
+      waitsForGitHub: true,
+      sessionId: ctx.session.id,
+      startedAt: ctx.session.started_at ?? ctx.session.created_at ?? null,
+    });
+    this.logger.info("work kept on this computer: GitHub did not answer", {
+      taskId: ctx.task.id,
+      branch,
+    });
+    return {
+      ...result,
+      outcome: "in_review",
+      branch,
+      changedFiles,
+      prWaitsForGitHub: true,
+      worktree: result.worktree ?? dir,
     };
   }
 
@@ -1269,6 +1600,7 @@ export class PrTaskExecutor implements TaskExecutor {
     ctx: ExecuteCtx,
     target: Target,
     dir: string,
+    ran: { paid: boolean },
   ): Promise<TaskExecutionResult> {
     const { task } = ctx;
     let branch = task.branch || this.deps.branchFor?.(task) || taskBranchName(task);
@@ -1280,7 +1612,16 @@ export class PrTaskExecutor implements TaskExecutor {
     // finishes (`continueResolved`), never a crash's leftover to end.
     const answered = await this.conflictAnswer(task);
     if (existsSync(join(dir, ".git"))) {
-      await git.fetch();
+      // W8f-left-1 (rule (A)): GitHub does not answer: the run goes on from this computer's
+      // copy as the last fetch left it; its pull request is read again before its push.
+      try {
+        await git.fetch();
+      } catch (e) {
+        if (!githubDidNotAnswer(e)) throw e;
+        this.logger.info("GitHub did not answer the fetch: the run goes on from the copy here", {
+          taskId: task.id,
+        });
+      }
       // W8d-left-4: finished work whose push was refused is pushed now, with no model call.
       const pushed = await this.pushHeldWork(ctx, target, git, dir);
       if (pushed) return pushed;
@@ -1324,9 +1665,18 @@ export class PrTaskExecutor implements TaskExecutor {
       return this.continueResolved(ctx, { git, dir, branch, target, answered });
     }
     const dropped = answered?.outcome === "dropped";
-    let existingPr: PullRequestInfo | undefined = (
-      await this.deps.host.listPullRequests(target.repo, { state: "open", head: branch })
-    )[0];
+    // W8f-left-1: GitHub does not answer: the open pull request is not known now; the branch as
+    // GitHub last had it (in this copy) stands in for it, and it is read again before the push.
+    let prUnknown = false;
+    let existingPr: PullRequestInfo | undefined;
+    try {
+      existingPr = (
+        await this.deps.host.listPullRequests(target.repo, { state: "open", head: branch })
+      )[0];
+    } catch (e) {
+      if (!githubDidNotAnswer(e)) throw e;
+      prUnknown = true;
+    }
     // R-branch (leftovers7-merge): a pull request on this branch that another task opened is
     // never this task's to resume or push onto. A name made before branch names were unique
     // per task (two tasks titled alike within 65 s shared one) moves to the task's own name.
@@ -1338,7 +1688,7 @@ export class PrTaskExecutor implements TaskExecutor {
     // A redo of a task whose pull request was merged or closed starts again on a fresh branch
     // (the old name with a short suffix): a branch GitHub keeps after a merge (delete-on-merge
     // off) never makes its push fail, and the old pull request stays as it was.
-    if (task.branch && !existingPr && !another)
+    if (task.branch && !existingPr && !another && !prUnknown)
       branch = await this.freshBranch(git, target, task.branch);
     if (branch !== task.branch) await this.deps.store.task.patch(task.id, { branch });
     // budget-resume: the task's own work in progress (a pause, a question, a stop) on its local
@@ -1352,11 +1702,13 @@ export class PrTaskExecutor implements TaskExecutor {
     const wip = dropped ? restarted : await this.workInProgress(git, task, branch);
     if (!wip) await git.setRef(wipRef(task.id), null);
     if (!restarted) await git.setRef(wipFromBaseRef(task.id), null);
-    const resume = (!!existingPr && !dropped) || !!wip;
+    const lastKnownPr =
+      prUnknown && !!task.branch && (await git.hasRef(`origin/${branch}`).catch(() => false));
+    const resume = ((!!existingPr || lastKnownPr) && !dropped) || !!wip;
     // C-49 (ADR 0106): the done tasks this one waits for whose pull requests are not merged
     // yet. Their branches are merged into this task's before it runs, so it sees their work;
     // its own pull request still targets the default branch.
-    let unmerged = await this.unmergedDependencies(task, target);
+    const unmerged = await this.unmergedOrKnown(task, target, git);
     if (resume) {
       if (wip) {
         // The local branch as the last run left it (never `checkout -B` from the host); what a
@@ -1392,7 +1744,11 @@ export class PrTaskExecutor implements TaskExecutor {
       await this.dropStaleMarker(git);
       // What it builds on went away since (merged by squash or rebase, closed, redone,
       // cancelled): the branch is rebuilt first, so the run works on a true branch (ADR 0111).
-      const rebuilt = await this.rebuildBranch(git, ctx.task, target);
+      // W8f-left-1: when GitHub does not answer, before its push.
+      const rebuilt = await this.rebuildBranch(git, ctx.task, target).catch((e: unknown) => {
+        if (!githubDidNotAnswer(e)) throw e;
+        return null;
+      });
       if (rebuilt?.rebuilt && !rebuilt.after)
         return this.conflict(ctx, {
           git,
@@ -1480,6 +1836,8 @@ export class PrTaskExecutor implements TaskExecutor {
       this.deps.inner.withWorktree ? this.deps.inner.withWorktree(dir) : this.deps.inner,
       git,
     );
+    // W8f-left-1: from here on the run is paid for; GitHub's no-answer keeps its work.
+    ran.paid = true;
     const result = await inner.execute({ ...ctx, task: { ...task, branch } });
     // budget-resume: a run that stopped before its work was done keeps it as a commit on the
     // task's own branch (its next run continues from it); a failed run's leftovers are set
@@ -1505,7 +1863,14 @@ export class PrTaskExecutor implements TaskExecutor {
     // that commits nothing holds nothing, although a pull request is open (before, main's head
     // was force-pushed to it and the empty pull request went to review and then to Merge); a run
     // that continues a paused task's work and adds nothing more still holds that work.
-    if (!(await this.holdsOwnChange(git, target, excluded, commit.committed || !!existingPr))) {
+    if (
+      !(await this.holdsOwnChange(
+        git,
+        target,
+        excluded,
+        commit.committed || !!existingPr || lastKnownPr,
+      ))
+    ) {
       const why = dropped ? "redone" : "empty";
       const closed = existingPr ? await this.closeEmptied(target, existingPr, task, why) : false;
       return {
@@ -1520,7 +1885,88 @@ export class PrTaskExecutor implements TaskExecutor {
         checksPassed: false,
       };
     }
+    // W8f-left-1 (rule (A)): from the fetch before the push to the pull request, GitHub's
+    // no-answer keeps the paid work on this computer (`keepUntilGitHubAnswers`); its pull request
+    // opens with no model call once GitHub answers. The force the push would use, when known.
+    const forceKnown = prUnknown
+      ? undefined
+      : !!existingPr || ((dropped || !!wip) && (await git.hasRef(`origin/${branch}`)));
+    try {
+      return await this.pushAndOpen(ctx, {
+        git,
+        dir,
+        target,
+        result,
+        excluded,
+        dropped,
+        wip,
+        answered,
+        branch,
+        existingPr,
+        prUnknown,
+        unmerged,
+        onBranch: (b) => {
+          branch = b;
+        },
+      });
+    } catch (e) {
+      if (!githubDidNotAnswer(e)) throw e;
+      return this.keepUntilGitHubAnswers(ctx, {
+        git,
+        dir,
+        branch,
+        target,
+        result,
+        force: forceKnown,
+      });
+    }
+  }
+
+  /**
+   * A paid run's work, from the fetch before its push to its pull request: brought up to date
+   * (rebuilt, rebased or merged), pushed and its pull request opened or updated. With
+   * `prUnknown` (GitHub did not answer at the run's start, W8f-left-1) the open pull request is
+   * read again first. GitHub's no-answer is thrown (`executeIn` keeps the work).
+   */
+  private async pushAndOpen(
+    ctx: ExecuteCtx,
+    c: {
+      git: GitOps;
+      dir: string;
+      target: Target;
+      result: TaskExecutionResult;
+      excluded: readonly string[];
+      dropped: boolean;
+      wip: string | null;
+      answered: ConflictAnswer | null;
+      branch: string;
+      existingPr: PullRequestInfo | undefined;
+      prUnknown: boolean;
+      unmerged: UnmergedDependency[];
+      onBranch: (branch: string) => void;
+    },
+  ): Promise<TaskExecutionResult> {
+    const { task } = ctx;
+    const { git, dir, target, result, excluded, dropped, wip, answered } = c;
+    let { branch, existingPr, unmerged } = c;
     await git.fetch();
+    if (c.prUnknown) {
+      // W8f-left-1: read again now that the run is done, as the run's start would have.
+      existingPr = (
+        await this.deps.host.listPullRequests(target.repo, { state: "open", head: branch })
+      )[0];
+      let own = branch;
+      if (existingPr && openedForAnotherTask(existingPr, task.id)) {
+        own = await this.unusedBranch(git, target, taskBranchName(task));
+        existingPr = undefined;
+      } else if (!existingPr && task.branch) own = await this.freshBranch(git, target, branch);
+      if (own !== branch) {
+        await git.createBranch(own, "HEAD");
+        branch = own;
+        c.onBranch(own);
+        await this.deps.store.task.patch(task.id, { branch });
+      }
+    }
     // A branch the host still has from before the drop is replaced, never built on.
     const replace = dropped && (await git.hasRef(`origin/${branch}`));
     // What it builds on may have gone away during the run: rebuilt before it is pushed.
@@ -1594,6 +2040,8 @@ export class PrTaskExecutor implements TaskExecutor {
         defaultBranch: target.base,
       });
     } catch (e) {
+      // W8f-left-1: the push never reached GitHub: the work is kept (`executeIn`).
+      if (githubDidNotAnswer(e)) throw e;
       // w8-shared-repo (W8-repo-1, D-W8-10): GitHub refused the push because this account may
       // not push there (any more): the task waits on the one sentence of what to ask for, its
       // work kept in its folder, instead of failing with git's words.
@@ -1939,6 +2387,33 @@ export class PrTaskExecutor implements TaskExecutor {
         taskId: task.id,
         error: errorMessage(e),
       });
+    }
+  }
+
+  /**
+   * W8f-left-1: `unmergedDependencies`, or when GitHub does not answer, read from this copy: a
+   * done dependency with a pull request whose branch is here and not in the default branch yet.
+   */
+  private async unmergedOrKnown(
+    task: TaskRow,
+    target: Target,
+    git: GitOps,
+  ): Promise<UnmergedDependency[]> {
+    try {
+      return await this.unmergedDependencies(task, target);
+    } catch (e) {
+      if (!githubDidNotAnswer(e)) throw e;
+      const out: UnmergedDependency[] = [];
+      for (const dep of await this.dependencyTasks(task)) {
+        const number = Number(/\/pull\/(\d+)/.exec(dep.pr_url ?? "")?.[1] ?? Number.NaN);
+        if (dep.status !== "done" || !dep.branch || !dep.pr_url || !Number.isFinite(number))
+          continue;
+        const ref = `origin/${dep.branch}`;
+        if (!(await git.hasRef(ref)) || (await git.isAncestor(ref, `origin/${target.base}`)))
+          continue;
+        out.push({ taskId: dep.id, title: dep.title, branch: dep.branch, number, url: dep.pr_url });
+      }
+      return out;
     }
   }
 
@@ -3426,7 +3901,13 @@ export class PrTaskExecutor implements TaskExecutor {
    * git refuses): the specialist runs again, as before. It writes no commit and pushes nothing.
    */
   async prepareReview(task: TaskRow): Promise<{ worktree?: string } | null> {
-    const target = await this.deps.repoFor(task);
+    // W8f-left-1 (review B5): when GitHub does not answer, from the address known here (the
+    // review reads this computer's folder only); none known: the review waits for the run.
+    const target = await this.targetOf(task).catch((e: unknown) => {
+      if (githubDidNotAnswer(e)) return undefined;
+      throw e;
+    });
+    if (target === undefined) return null;
     if (!target) {
       const workspace = (await this.deps.workspaceFor?.(task)) ?? null;
       return workspace && existsSync(join(workspace, ".git")) ? { worktree: workspace } : null;

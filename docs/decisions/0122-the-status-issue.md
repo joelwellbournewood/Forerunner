@@ -215,3 +215,18 @@ pull request is merged; then it goes to the status issue." (W8b-left-8).
 - Of the files a failed try's review names, only those it is missing make it wait for another
   Forerunner's open pull request: never a file its own runs changed, nor one GitHub has on its
   branch or the base branch. A task that only shares files goes on, as D-W8-38 says.
+
+## Amendment, 2026-12-01 (w8g-github-work: W8f-left-3, W8f-left-4; the session lead's decision (j))
+
+- No Inbox card for a task that waits for another Forerunner's pull request (decision (j),
+  W8f-left-69, option 1): there is nothing for the person to answer, and their Forerunner never
+  writes to the other person's pull request, so a card would be noise. The wait is said where the
+  task is seen, in one set of exact words: its Tasks row and drawer (display key `held`: 'Waits
+  for bob's pull request #7' with Next's sentence, no Pause offered and no "it runs at your next
+  Start"), Next, the Overview's Ready line and the session log.
+- Both waits (the same work, and files only that pull request has) hold while GitHub cannot be
+  read, also when the last good read is older than the 14 days a Waiting for Merge line stays
+  fresh: the task's reason keeps the wait (`SAME_WORK_REASON`, `needsFilesReason`) and the log
+  says it without the login and the number ('"X" waits for another Forerunner's pull request,
+  which does the same work.' / '"X" waits for another Forerunner's pull request to be merged.').
+  A read that works decides again. Nothing is paid for a try that cannot succeed.

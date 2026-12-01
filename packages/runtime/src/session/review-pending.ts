@@ -31,6 +31,11 @@ export interface ReviewPending {
   workHash: string;
   prUrl?: string;
   branch?: string;
+  /**
+   * w8g-github-work (W8f-left-1; review B5): the run's work is kept on this computer because
+   * GitHub did not answer; the pass's accept opens its pull request or keeps the wait.
+   */
+  prWaitsForGitHub?: boolean;
   webRule?: string;
   searchSeen?: SearchSeen[];
 }
@@ -72,6 +77,7 @@ export function reviewPendingOf(
     workHash: workHash(result.worktree, changedFiles),
     ...(result.prUrl ? { prUrl: result.prUrl } : {}),
     ...(result.branch ? { branch: result.branch } : {}),
+    ...(result.prWaitsForGitHub ? { prWaitsForGitHub: true } : {}),
     ...(result.webRule ? { webRule: result.webRule } : {}),
     ...(result.searchSeen?.length ? { searchSeen: result.searchSeen } : {}),
   };
@@ -98,6 +104,7 @@ export function pendingOfRun(run: Pick<RunRow, "artifacts">): ReviewPending | nu
       workHash: p.workHash,
       ...(typeof p.prUrl === "string" ? { prUrl: p.prUrl } : {}),
       ...(typeof p.branch === "string" ? { branch: p.branch } : {}),
+      ...(p.prWaitsForGitHub === true ? { prWaitsForGitHub: true } : {}),
       ...(typeof p.webRule === "string" ? { webRule: p.webRule } : {}),
       ...(Array.isArray(p.searchSeen)
         ? {
@@ -185,6 +192,7 @@ export function keptResult(
     ...(pending.changedFiles.length ? { changedFiles: pending.changedFiles } : {}),
     ...(pending.prUrl ? { prUrl: pending.prUrl } : {}),
     ...(pending.branch ? { branch: pending.branch } : {}),
+    ...(pending.prWaitsForGitHub ? { prWaitsForGitHub: true } : {}),
     ...(pending.webRule ? { webRule: pending.webRule } : {}),
     ...(pending.searchSeen?.length ? { searchSeen: pending.searchSeen } : {}),
     ...(webSources.length ? { webSources } : {}),

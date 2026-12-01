@@ -11316,3 +11316,78 @@ and composes again.
   the folder, archive or repository. Tests: real-daemon.test.ts "w8f-own-devices-tail, wave 8:
   a project this computer does not have is said in words" (voice and chat, and the Data tab's
   three routes).
+
+## When GitHub does not answer, the work goes on (w8g-github-work, 2026-12-01)
+
+Rule (A) of the session lead's decisions (c) and (i) (W8f-left-1, W8e-left-46): a task whose copy
+of the repository is on this computer runs; work it finished while GitHub did not answer is kept
+here and its pull request opens with no model call once GitHub answers; a task that cannot begin
+without GitHub waits with nothing spent. Never "Failed", an address or an error code.
+
+- `session/github-wait.ts`: the words (exact text, browser-safe) and two task reasons.
+  `GITHUB_WAIT_REASON` ('waits for GitHub to answer: back to ready') marks a ready task that could
+  not begin (row 'Waiting for GitHub', 'It runs at your next Start once GitHub answers.'; log and
+  result `githubWaitLine`; Next `githubWaitNext`). `PR_WAITS_REASON` ('its pull request opens once
+  GitHub answers') marks an accepted task whose work is kept (row 'Accepted · pull request opens
+  once GitHub answers'; log `prWaitsLine` at the run's end; Next `prWaitsNext`, which lists this
+  done task). `prOpenedLine` says the pull request once it opened. `GITHUB_WAIT_EVENT`
+  ('github.waits') is a person event whose `line` is said (`kind`: cannot_begin,
+  pull_request_waits, pull_request_opened).
+- `TaskExecutionResult.githubWait`: the runner releases the claim with `GITHUB_WAIT_REASON` (no
+  try counted, no start line, no `task.finished`), withdraws the Working on now line and goes on
+  with the session; the outcome's `waitsForGitHub` says it in the result, never "ready to
+  continue" (review B4 of the first build).
+- `TaskExecutionResult.prWaitsForGitHub` (`in_review`): the critic reviews the work in the task's
+  folder. On accept, `openOrKeepWaiting` asks `TaskExecutor.openWaitingPullRequest` once: opened,
+  the task gets its `pr_url` and the merge step runs; still kept (GitHub does not answer), the
+  task keeps `PR_WAITS_REASON` and the merge step is skipped (an earlier pull request's head is never merged for work GitHub does
+  not have). Every session's start, after the status read and before the plan, asks it for each
+  done, in-review or waiting task with a branch (a file check first, no GitHub call when nothing
+  is kept) and runs the merge step of a done task whose pull request opened.
+- The review-only pass keeps the wait: `ReviewPending.prWaitsForGitHub` (review-pending.ts) goes
+  into `keptResult` (review B5).
+- `openOrKeepWaiting` returns what happened (`opened`, `waits`, `none`; fixup of 2026-12-01, the
+  review's blocking finding on B5). Only `waits` skips the merge step on accept. `none` means the
+  folder keeps no such work any more: a Start once GitHub answered opened its pull request while
+  its review waited for room (the start's loop takes `needs_human` and `in_review` tasks too), so
+  the accept goes on to the merge step, which pins the head the review read in the merge record,
+  as after any accept. Before, that accept skipped the merge step: the row read 'Done', no
+  'waits for you to merge it' line was written and no merge mode ever merged it.
+- W8f-left-3 (money): `needsOthersFilesOf` keeps a needs-files wait while the status read failed
+  and the last good read no longer carries the line (it lapsed after 14 days), with no login or
+  number; the same-work wait is now kept on the task too (`SAME_WORK_REASON` in status-read.ts,
+  written while its line is fresh, cleared by a read that works; `keptSameWork`). Both are said
+  without the login and the number (`waitsForMergeLine`, `sameWorkWaitsLine`).
+- Known limit, for w8g-start-money (review B3): a Start with nothing else ready is refused by the
+  start check, so a kept pull request waits for the next Start that has work; the row and Next
+  promise "your next Start".
+
+Tests: tests/e2e/scenarios/10-two-people.scenario.test.ts (the routed failing case: in review or
+done, no 'Failed', address or 'unreachable'); apps/ui/test/two-installs-feed-tail.test.ts
+"w8g-github-work, wave 8" (GitHub drops while the coder works, with a restart; git cut as well,
+after a restart: a Redo with its copy kept, a new task and a never-run project waiting; the
+lapsed needs-files and same-work waits); the same file's "w8g-github-work, wave 8: kept work
+whose review waited is merged as any accepted work" (the review waits for room in the task's
+budget, a restart, then a Start with GitHub back opens the pull request before Continue and the
+review-only pass; and GitHub still down at that pass, opened at the next Start); real-daemon.test.ts
+"w8g-github-work, wave 8: a task that waits for GitHub says so on its row and in Next" (with a
+restart).
+
+### A held task's row and drawer (W8f-left-4, W8f-left-6, 2026-12-01)
+
+`server.ts` `projectTaskViews` (GET /projects/:id/tasks, GET /tasks/:id and every action's
+answer) reads `heldWhyNow` (the status board's last good read, no GitHub call; a world without a
+board holds nothing) and gives a ready task another Forerunner's work holds the display key
+`held` (appended to `TASK_DISPLAY_KEYS`, filter 'Waiting for another Forerunner', Next's rank of
+a ready task) through `daemon/held-display.ts` `heldDisplay`: label 'Waits for bob's pull
+request #7', 'Waits while ada's Forerunner works on it' or 'Waits for another Forerunner's pull
+request'; detail Next's own sentence (`heldSentence`: `sameWorkWaitsLine`, `waitsForMergeLine`,
+`heldWords`); no `readyClause`. Computed when shown, so a needs-files reason the next Start has
+not cleared yet says nothing once the reader no longer sees the pull request waiting. `overviewNext`
+reads the held branches for the `held` key too. The comment over `readyClause` says what is true
+(W8f-left-6: every world that serves the route wires `preparedContext`). Tests:
+two-installs-feed-tail.test.ts "w8g-github-work, wave 8: a task the other's pull request holds
+says so on its Tasks row and drawer (W8f-left-4)" (with a restart, and Ready again after the
+merge), real-daemon.test.ts "w8g-github-work, wave 8: a task another Forerunner's pull request
+holds reads so on GET /projects/:id/tasks" (with a restart), held-row.test.tsx (the UI at 1280
+and 375 px). ADR 0122's amendment of 2026-12-01 records decision (j): no Inbox card.

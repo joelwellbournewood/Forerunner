@@ -387,6 +387,9 @@ export const TASK_DISPLAY_KEYS = [
   "failed",
   "done",
   "cancelled",
+  // w8g-github-work (W8f-left-4, appended): a ready task another Forerunner's work holds (it
+  // waits for that Forerunner's pull request, or while it works on it); no Start runs it now.
+  "held",
 ] as const;
 export type TaskDisplayKey = (typeof TASK_DISPLAY_KEYS)[number];
 
@@ -404,6 +407,8 @@ export const TASK_DISPLAY_FILTERS: ReadonlyArray<{ key: TaskDisplayKey; label: s
   { key: "draft", label: "Draft" },
   { key: "done", label: "Done" },
   { key: "cancelled", label: "Cancelled" },
+  // w8g-github-work (W8f-left-4, appended).
+  { key: "held", label: "Waiting for another Forerunner" },
 ];
 
 export const TaskDisplay = z.object({

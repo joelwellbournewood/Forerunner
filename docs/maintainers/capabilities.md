@@ -1202,3 +1202,34 @@ field (and the values in it) until the person deletes the field on GitHub.
 stable sort, so two revisions stamped in the same second stay oldest first (the status reader
 walks back from the newest; githost-issues.test.ts, 'two edits GitHub stamped in the same second
 keep their order', both stand-ins).
+
+## When GitHub does not answer: the work goes on and is kept (w8g-github-work, 2026-12-01)
+
+W8f-left-1 (rule (A)): `PrTaskExecutor` tells GitHub not answering apart from an answer that
+refused (`githubDidNotAnswer`: `GitHubHost`'s errors now carry `details.reason`
+`GITHUB_DID_NOT_ANSWER`; the same words from a client that does not mark them; git's network
+failures of a clone, fetch or push, a GitHub 5xx included, never a 401, 403 or 404).
+
+- The repository's address: `targetOf` remembers each project's clone URL, repository and
+  default branch at each answer in `<worktrees>/forerunner-repositories.json`
+  (`KNOWN_REPOSITORIES_FILE`, no token) and uses it when `repoFor` gets no answer, as long as
+  the project still names that repository. None known: the task waits (`githubWait`, no model
+  call). `prepareReview` uses it too.
+- Before the run: the start fetch failing goes on from the copy; a clone failing (or any no-answer
+  before the paid run) waits. The open pull request unknown (`prUnknown`): the branch as the copy
+  last saw it on GitHub stands in for it (a resume), the rename and fresh-branch reads wait, and
+  `unmergedOrKnown` reads the dependencies from the copy.
+- After the run: `pushAndOpen` holds everything from the fetch before the push to
+  `openOrUpdatePr` (with `prUnknown`, the open pull request is read again first). A no-answer
+  there keeps the paid work (`keepUntilGitHubAnswers`: the hold file with `waitsForGitHub`, the
+  run's session and the force when known, and `RUN_UNPUSHED_REF`) and returns `in_review` with
+  `prWaitsForGitHub`.
+- `openWaitingPullRequest(ctx)`: reads the hold file first (no GitHub call when nothing is kept),
+  then pushes it through `pushKept` (pushHeldWork's old body: brought up to date, the run's force,
+  another task's pull request on the branch never used) with `conflictCard: false` (a base that
+  moved and conflicts pushes the commit as the run left it; the merge step says the conflict) and
+  opens or updates its pull request saying the session that did the work. GitHub still not
+  answering: `waits`, the hold kept.
+- `pushHeldWork`: a `waitsForGitHub` hold taken up by a run (a send-back, a Redo) becomes the
+  run's work in progress (`wipRef`); an access hold's push while GitHub does not answer waits
+  (`githubWait`), the hold kept. Its access branch is unchanged.

@@ -112,6 +112,13 @@ export const GITHUB_REQUEST_TIMEOUT_MS = 30_000;
 /** Bound on pages followed through `Link: rel="next"` (100 per page: 10,000 items). */
 export const MAX_LIST_PAGES = 100;
 
+/**
+ * w8g-github-work (W8f-left-1): the `details.reason` of every error that says GitHub did not
+ * answer (a refused connection, DNS, a timeout, a body cut short): the executor tells it apart
+ * from an answer that refused, so the work goes on and is kept until GitHub answers.
+ */
+export const GITHUB_DID_NOT_ANSWER = "github_did_not_answer";
+
 /** The `next` URL of a GitHub `Link` header, or null when this was the last page. */
 export function nextPageUrl(link: string | null | undefined): string | null {
   if (!link) return null;
@@ -365,13 +372,13 @@ export class GitHubHost implements GitHost {
         throw new ForerunnerError(
           "provider_error",
           `GitHub API at ${this.origin ?? this.baseUrl} did not answer in time`,
-          { retryable: true },
+          { retryable: true, details: { reason: GITHUB_DID_NOT_ANSWER } },
         );
       const token = (this.headers.Authorization ?? "").replace(/^Bearer /, "");
       throw new ForerunnerError(
         "provider_error",
         `GitHub API unreachable at ${this.origin ?? this.baseUrl}: ${describeNetworkError(e, [token])}`,
-        { retryable: true },
+        { retryable: true, details: { reason: GITHUB_DID_NOT_ANSWER } },
       );
     }
   }
@@ -391,14 +398,14 @@ export class GitHubHost implements GitHost {
         throw new ForerunnerError(
           "provider_error",
           `GitHub API at ${this.origin ?? this.baseUrl} did not answer in time`,
-          { retryable: true },
+          { retryable: true, details: { reason: GITHUB_DID_NOT_ANSWER } },
         );
       if (e instanceof SyntaxError) throw e;
       const token = (this.headers.Authorization ?? "").replace(/^Bearer /, "");
       throw new ForerunnerError(
         "provider_error",
         `GitHub API unreachable at ${this.origin ?? this.baseUrl}: ${describeNetworkError(e, [token])}`,
-        { retryable: true },
+        { retryable: true, details: { reason: GITHUB_DID_NOT_ANSWER } },
       );
     }
   }

@@ -200,7 +200,8 @@ import { resultSwitchLine, sessionSwitchLine } from "./credential-policy-view.ts
 import { planCredentialLine, startCredential } from "./credential-start.ts";
 import { decisionViews } from "./decision-views.ts";
 import { createDocsRoutes } from "./docs-routes.ts";
-import { heldByOthers, heldByOthersWhy } from "./held-by-others.ts";
+import { type HeldByOther, heldByOthers, heldByOthersWhy } from "./held-by-others.ts";
+import { heldDisplay } from "./held-display.ts";
 import { heldDependency } from "./held-words.ts";
 import { joinPreview, sharesRepositoryWith, togetherPreview } from "./join-preview.ts";
 import { joinedIntoOf } from "./join-words.ts";
@@ -1471,19 +1472,32 @@ export function createDaemonApp(
         .map((b) => [b.key as string, b.usd_micro]),
     );
     // W8b-left-14: what a task made ready meets now, read once for the project (read-only).
-    // A test world without the port (the e2e worlds) reads the next Start's words.
+    // W8f-left-6: every world that serves this route wires the port (compose, and the e2e worlds
+    // since w8f-journey, W8e-left-49); a runtime without it reads the next Start's words.
     const readyClause = preparedExplain(
       (await rt.preparedContext?.(projectId).catch(() => undefined)) ?? ({} as PreparedContext),
     );
-    return runOrder(rows).map((t, i) =>
-      taskView(t, chf(), specialistLimit, {
-        display: taskDisplay(t, ctx),
+    // w8g-github-work (W8f-left-4): a ready task another Forerunner's work holds says so in
+    // Next's words, from the board's last good read (no GitHub call; a world without a status
+    // board holds nothing), with no "it runs at your next Start".
+    let held = new Map<string, HeldByOther>();
+    try {
+      held = heldWhyNow(projectId, rows);
+    } catch {
+      held = new Map();
+    }
+    return runOrder(rows).map((t, i) => {
+      const base = taskDisplay(t, ctx);
+      const why = held.get(t.id);
+      const display = why && base.key === "ready" ? heldDisplay(t.title, why, base) : base;
+      return taskView(t, chf(), specialistLimit, {
+        display,
         runOrder: i,
         check: taskCheck(t, ctx.reviews?.get(t.id)),
         ...(booked.has(t.id) ? { spentUsdMicro: booked.get(t.id) } : {}),
-        readyClause,
-      }),
-    );
+        ...(display.key === "held" ? {} : { readyClause }),
+      });
+    });
   };
   const oneTaskView = async (t: TaskRow): Promise<TaskView> =>
     (await projectTaskViews(t.project_id)).find((v) => v.id === t.id) ??

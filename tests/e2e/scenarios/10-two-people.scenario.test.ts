@@ -527,7 +527,13 @@ describe("w8-journey, wave 8: scenario 10, two people, two Forerunners, one repo
         priority: "high",
       });
       await startAndWait(bob, made.id);
-      expect((await bob.rt.store.task.mustGet(offline.id)).status).not.toBe("ready");
+      // W8e-left-46: "his work goes on", as Bob reads it through his client: the task's row is in
+      // review or done (its work kept, not failed), and its line says so in words.
+      const offlineRow = (await bob.client.tasks(made.id)).find((t) => t.id === offline.id);
+      expect({ status: offlineRow?.status, label: offlineRow?.display?.label }).toEqual({
+        status: expect.stringMatching(/^(in_review|done)$/),
+        label: expect.not.stringMatching(/Failed|https?:|unreachable/),
+      });
       const docsNote = JSON.stringify(await bob.client.docs(made.id));
       expect(docsNote).toMatch(
         /Status on GitHub: last updated [^"]+; it updates when GitHub answers\./,

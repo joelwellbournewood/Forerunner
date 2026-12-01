@@ -104,6 +104,10 @@ export function actionsFor(
       return ["pause", "edit", "dependencies", "cancel"];
     case "stuck":
       return ["dependencies", "edit", "cancel"];
+    // w8g-github-work (W8f-left-4): another Forerunner's work holds it; no Start runs it now, so
+    // no Pause is offered as if it would run.
+    case "held":
+      return ["edit", "dependencies", "cancel"];
     case "running":
       return ["stop", "cancel"];
     case "review":

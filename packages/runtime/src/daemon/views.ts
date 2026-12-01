@@ -995,6 +995,9 @@ function lineOf(type: string, p: Record<string, unknown>, chfPerUsd: number): st
     case "github.heads_up":
     case "github.flagged":
       return s("line") || "Read the status issue on GitHub.";
+    // w8g-github-work (W8f-left-1): its own line, built from the task's title.
+    case "github.waits":
+      return s("line") || "A task waits for GitHub to answer.";
     // L4-github-110: the notes are given now, in the session that uses them (before: "Gave 1 note
     // for the next session to ..." at the start of the very session that ran the task).
     case "task.notes":

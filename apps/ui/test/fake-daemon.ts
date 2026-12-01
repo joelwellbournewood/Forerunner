@@ -189,6 +189,7 @@ import {
   policyChangeWords,
 } from "@forerunner/runtime/daemon/credential-policy-view";
 import { eventAudience } from "@forerunner/runtime/daemon/event-audience";
+import { heldDisplay } from "@forerunner/runtime/daemon/held-display";
 import {
   type HeldTask,
   heldBlocker,
@@ -3145,7 +3146,13 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const next = overviewNext(
       projectTaskViews(state.tasks, id, state.requests, state.sandbox.ready, state.taskMeta).map(
         (t) => ({
-          task: { title: t.title, status: t.status as never },
+          // w8g-github-work (W8f-left-1): as the daemon, with its reason and pull request.
+          task: {
+            title: t.title,
+            status: t.status as never,
+            reason: t.reason ?? "",
+            pr_url: t.prUrl ?? null,
+          },
           display: t.display as NonNullable<TaskView["display"]>,
           heldBy: state.heldByOthers?.[id]?.[t.id] ?? null,
           heldWhy: state.heldWhy?.[id]?.[t.id] ?? null,
@@ -3301,10 +3308,24 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         ? "this_project"
         : null,
     });
+  // w8g-github-work (W8f-left-4), as the daemon's projectTaskViews: a ready task another
+  // Forerunner's work holds (state.heldWhy, or state.heldByOthers alone: it works on it) reads
+  // so in Next's words, with no readyClause.
+  const heldOf = (projectId: string, taskId: string) => {
+    const why = state.heldWhy?.[projectId]?.[taskId];
+    if (why) return why;
+    const login = state.heldByOthers?.[projectId]?.[taskId];
+    return login ? { login, why: "working" as const } : null;
+  };
   const taskViewsOf = (projectId: string) =>
     withChecks(
       projectTaskViews(state.tasks, projectId, state.requests, sandboxReady(), state.taskMeta),
-    ).map((t) => ({ ...t, readyClause: readyClauseOf(projectId) }));
+    ).map((t) => {
+      const why = heldOf(projectId, t.id);
+      return why && t.display?.key === "ready"
+        ? { ...t, display: heldDisplay(t.title, why, t.display) }
+        : { ...t, readyClause: readyClauseOf(projectId) };
+    });
   const viewOf = (task: TaskView): TaskView =>
     taskViewsOf(task.projectId).find((v) => v.id === task.id) ?? task;
   /** The task as the screen showed it, or the daemon's 409 naming what it is now. */
