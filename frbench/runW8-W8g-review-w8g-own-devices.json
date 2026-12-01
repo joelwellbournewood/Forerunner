@@ -1,0 +1,98 @@
+{
+  "verdict": "pass",
+  "acceptance_walk": "Worktree detached at fix/w8g-own-devices a9209e07 (a fast-forward of fix/w8g-github-work 4a0d7fdc plus 13 commits), pnpm install --frozen-lockfile. Bench \"review-w8g-own-devices\" ran the real daemon on 49511 and the UI on 3111 with --provider bench, started --fresh. Home A was set up with \"Set up later\", then got a project \"Club site\" and one task \"Fix the menu page\" through the API.\n\nHome B, the person's other computer, ran as a daemon only, to stay at one bench. It used the bench's startDaemon with FORERUNNER_STATE_URL=sqlite:<A home>/data/state.sqlite, FORERUNNER_HUMAN=<Ada id> and FORERUNNER_BENCH_DELAY_MS=60000, and host name \"vm\".\n\n1. W8f-left-16. Settings > Advanced > Devices on A shows two \"vm\" rows: \"Another Forerunner, added 1 Dec 2026, 14:22:48\" and \"vm [this device] This Forerunner, added 1 Dec 2026, 14:21:35\". Screenshot: /tmp/frbench/review-w8g-own-devices/steps/14-a-devices-two-vm-rows-advanced.png.\n\n2. W8f-left-8, other computer seen lately. B started a session through POST /sessions. A's GET /running gave elsewhere \"running\". The run bar and Home read 'Club site \u00b7 the coder works on \"Fix the menu page\"' (steps/04-a-home-other-computer-seen.png). Stop now on A answered 409 \"This session runs on your other computer, not on this one, so it keeps running.\"\n\n3. W8f-left-8, other computer gone. I killed B's daemon node process and its supervisor, both PIDs I had started. In the store I set B's device last_seen and the session's updated_at 40 minutes back, and its started_at 43 minutes back. On A:\n- The run bar, Home's \"Working now\" and the project row read \"Club site \u00b7 on your other computer, last seen at 13:43\", with no pulse and no minutes (steps/05).\n- The Stop menu's Stop all line reads \"Stops every session running on this computer now. No session starts here until you allow it again.\" The same line shows in its question (steps/06, 07).\n- Stop now answers \"Your other computer was last seen at 13:43: its session ends when Forerunner starts there again, or goes on if it wakes.\" (steps/09).\n- The Sessions tab row reads \"Club site \u00b7 on your other computer, last seen at 13:43 / 13:40 \u00b7 4 min \u00b7 CHF 0.00 so far\". The API gave durationMs 210000, fixed (steps/10).\n- The Overview uses the same words (steps/12).\n- /health.running read {text: \"Club site \u00b7 on your other computer, last seen at 13:43\", waiting: true}.\n- Not fixed on screen, and the fixer reported both: Stop now's question before the press still says \"Stops the current task at once. It goes back to Ready; ...\" (steps/08). The session page still says \"Working\" and \"Live\" and offers Stop buttons (steps/13).\n\n4. W8f-left-13. An old link to /projects/<unknown id> shows \"This computer has no such project. Open one from Home.\" on the Overview and on the tasks, sessions, runs, costs, data, docs and files tabs (steps/15, 16). Through curl, POST /sessions with an unknown projectId, POST /projects/nope/tasks and GET /projects/nope/runs each answer 404 with the same sentence.\n\n5. W8f-left-68 and W8f-left-15. I stopped A without --clean and started bench \"review-w8g-own-devices-c\" fresh with FORERUNNER_STATE_URL set to A's store and no FORERUNNER_HUMAN. The app shows only \"not connected to your data\" and the refusal with the hint (/tmp/frbench/review-w8g-own-devices-c/steps/01-c-refused-screen.png). Loading \"/\" sent only GET /health. Opening /settings directly sent 11 more reads, each answered 409 and logged in problems.jsonl (see non_blocking).\n\nThe benches are stopped and their homes removed with --clean. Home B's daemon was killed and its home deleted. The steps/ folders are kept.\n\nTests, failing first. I checked out claude/nifty-knuth-f9udt0's packages/runtime/src, packages/state/src, apps/ui/src, packages/commands/src and services/state-api/src under the branch's tests, then restored them.\n- W8f-left-7 (lapsed-claims-start) failed with \"expected 1 to be +0\": the start check counted the task under review as ready.\n- W8f-left-8 (real-daemon) failed with a toMatchObject mismatch on /running. Its run-indicator UI cases failed too.\n- W8f-left-9 and -10 failed in compose-identity and real-daemon: \"This computer uses Forerunner data made on your other computer, so your name is changed there.\"\n- W8f-left-68 failed with the sentence missing the hint.\n- W8f-left-11 failed: the calibration row's device was null.\n- W8f-left-14 failed: realtime returned [].\n- W8f-left-13 failed: 7 routes did not answer in words.\n- W8f-left-15, -16, -17 and -18 failed in their UI cases.\nAll pass on the branch. I applied the W8f-left-9(b) failing-case patch to the branch: it still fails (\"expected false to be true\"), as reported.\n\nSuites on the branch, each under flock with nothing else running:\n- DOCS_CHECK_BASE=claude/nifty-knuth-f9udt0 pnpm check: exit 0. 592 files, 6618 passed and 7 skipped. docs-check ok (65 files), link-check ok (216 files), secret-scan clean.\n- UI vitest: 118 files, 1814 passed.\n- Playwright (local config): 44 passed.\n- pnpm test:e2e: 27 passed, 1 skipped.\n- pnpm test:integration: 30 passed, 88 skipped (Postgres).\n- pnpm test:injection: PASS, 108 of 108.",
+  "blocking": [],
+  "claims_checked": [
+    {
+      "claim": "W8f-left-7: a review longer than the claim's TTL keeps the task in review; the start check counts it 0; no second specialist call; GET /costs unchanged; another device's lapsed review claim still lapses",
+      "holds": true,
+      "note": "The lapsed-claims-start case fails on base ('expected 1 to be +0') and passes on the branch. keepClaim is used for both the run and the review, and endReviewHold stops it on every normal path. renewClaim now accepts in_review. LiveClaims.renewAll runs before lapseClaims in compose's start gate and in runner step 0. The W8e-left-33 case still passes. All three SessionRunner constructions spread runnerDeps, so they share the one LiveClaims."
+    },
+    {
+      "claim": "W8f-left-8: past the TTL the run bar, the Sessions row and Stop say when the other computer was last seen; Stop all says 'on this computer'; a computer seen lately keeps 'keeps running'",
+      "holds": true,
+      "note": "Seen on the bench (steps 04-10) and in real-daemon.test.ts, which fails on base. The Stop now question text before the press and the session page are siblings still wrong; the fixer reported both."
+    },
+    {
+      "claim": "W8f-left-9 (a): own computer renames after its first row was revoked; install record written at a start whose row is the first",
+      "holds": true,
+      "note": "The compose-identity and real-daemon cases fail on base and pass now. No migration: 0011 is still the last one."
+    },
+    {
+      "claim": "W8f-left-9 (b) stays a failing case in not_done",
+      "holds": true,
+      "note": "The patch applied with fuzz and fails on this branch, as reported."
+    },
+    {
+      "claim": "W8f-left-10: an app start bound by FORERUNNER_HUMAN where she had no desktop row registers its row first and Settings > Your name saves",
+      "holds": true,
+      "note": "Fails on base. It matches what every later start already read under the first-row rule, so it is not a regression. Decision (k)'s config/email branch is untouched."
+    },
+    {
+      "claim": "W8f-left-68: the pre-record own-data refusal adds what to set; the email, config and record cases keep D-W8-1's sentence alone",
+      "holds": true,
+      "note": "Bench C shows the hint. The compose-identity and real-daemon cases fail on base. ADR 0123 has a dated amendment."
+    },
+    {
+      "claim": "W8f-left-11: the calibration row carries the device; the other desktop's start leaves it running",
+      "holds": true,
+      "note": "calibration-devices.test.ts fails on base (device null) and passes now."
+    },
+    {
+      "claim": "W8f-left-12: the interrupted session.ended row's created_at is the last-worked time; no migration",
+      "holds": true,
+      "note": "The suite.ts case and the interrupted-end-time assertions pass. The poller now watches the event table by updated_at, so the backdated row is still announced (realtime test)."
+    },
+    {
+      "claim": "W8f-left-13: every project route, POST /sessions and the commands answer in words",
+      "holds": true,
+      "note": "Seen on the bench and through curl. The real-daemon sweep fails on base and passes now. No /projects/<literal> route exists that the guard could catch by mistake."
+    },
+    {
+      "claim": "W8f-left-14: rows stamped up to 5 minutes behind the mark reach the phone",
+      "holds": true,
+      "note": "The realtime case fails on base and passes now."
+    },
+    {
+      "claim": "W8f-left-15: the refused screen reads nothing but /health",
+      "holds": false,
+      "note": "Holds only when the app loads at '/'. A load at /settings sent GET /setup plus 10 settings reads, each a 409 in problems.jsonl (bench C, step 01). It is polish below the cut line, so it is non-blocking."
+    },
+    {
+      "claim": "W8f-left-16: two devices with one name are told apart in words",
+      "holds": true,
+      "note": "Bench screenshot 14 shows it."
+    },
+    {
+      "claim": "W8f-left-17 and W8f-left-18: a polling window follows a name or zone saved elsewhere; the model watch says why its buttons are off",
+      "holds": true,
+      "note": "The me-races cases fail on base and pass now. Not walked on the bench."
+    },
+    {
+      "claim": "W8f-left-19 in not_done with a reason",
+      "holds": true,
+      "note": "Below the cut line, first to fall. The claim TTL has no setting, as the fixer says (runner.ts:1415)."
+    },
+    {
+      "claim": "Validation: pnpm check, the UI suite, Playwright, e2e, integration and injection all green",
+      "holds": true,
+      "note": "I reproduced every count."
+    },
+    {
+      "claim": "No forbidden files edited; no new ADR; migration 0012 and ADR 0125 still free",
+      "holds": true
+    }
+  ],
+  "non_blocking": [
+    "W8f-left-8 sibling, and a writing rule 9 issue on the area's own journey. For a session on the other computer, gone or seen, the run bar's menu still offers Stop after this task and Stop now. Their explain and question line, 'Stops the current task at once. It goes back to Ready; what it wrote so far stays in the folder.', promises what this computer cannot do, and only the press then refuses with the true sentence (bench step 08-a-stop-now-question-gone.png). This predates the area (W8e-left-26 kept the buttons) and the fixer reported it. Route it to the RunIndicator words owner: either offer no Stop now or Stop after this task for an entry with `elsewhere` (run-indicator.ts runViews `stop`), or give those entries an explain line that tells the truth.",
+    "W8f-left-15 is fixed only for a start at '/'. With /health refused, a full load at another route (bench C: /settings; the desktop shell also reloads at the current route after a daemon restart) mounts that page before /health answers, because Shell.tsx renders <Outlet/> while health is null. The page then sends its own reads: GET /setup, /settings, /settings/models, /devices, /sources, /voice/*, /sandbox and others, each a 409 in problems.jsonl. The item names 'the page loaders' (Shell.tsx:172) as the cause. Rendering nothing until /health has answered would close it.",
+    "Sessions tab: a gone computer's working row still shows the pulsing blue dot (SessionsTab.tsx:337 animate-pulse) while the run bar drops the pulse. Rule W8g-7 allowed changing the Working flag.",
+    "The session page (GET /sessions/:id), reached through 'Open running session', still shows 'Working', 'Live', Stop after this task and Stop now for a gone computer's session (bench step 13). Chat recall's sessionRowView passes no `here`. The fixer reported both as siblings.",
+    "The W8f-left-68 hint asks the person to set FORERUNNER_HUMAN to 'the email or id it has for you'. The setup assistant records no email (U-050), so most people would need the id, which the refused app never shows; this sits uneasily with writing rule 3 ('names, not ids') and rule 8 ('what to do'). The spec asked for this wording. Also, the full refusal is now three sentences, about 250 characters. Session lead's call.",
+    "Shared-file note for the merge: rule W8g-11 gives this area only RunIndicator.tsx's Stop all line, but it also changed RunEntry's dot and minutes and runTitle for a gone entry, plus SessionsTab.tsx sessionRowLine, which is not in its files list. W8f-left-8's 'no growing minutes' needed these changes, and notes_for_other_areas discloses them. w8f-feed-tail's compact form is untouched.",
+    "realtime.ts late-row pass: each poll re-reads up to 500 rows per watched table from the 5-minute window, oldest first. When more than 500 event rows fall in the window, late rows near the mark can be missed, and every pass adds one query per table. Fine for its purpose; worth noting in state-service.md if the event table is busy.",
+    "keepClaim of the review starts before transition/mustGet. Only a thrown store read between them (an exceptional DB error) would leave its renewal timer and LiveClaims entry running until the process ends. Rare; not a regression in practice.",
+    "The unknown-project page offers 'Retry', which cannot help for a 404. This predates the area.",
+    "The bench walk of W8f-left-8 backdated last_seen, updated_at and started_at in the store instead of waiting 31 minutes, the same shortcut the fixer used. The live check with two real desktops powered off for 31 minutes belongs in final_check_additions, as the report says."
+  ]
+}

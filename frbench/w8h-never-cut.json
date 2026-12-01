@@ -58,6 +58,30 @@
       "text": "Writing to the person's own work on GitHub, not verified (never cut until disproved; w8g-github-work review non-blocking): a Redo of a task whose pull request was merged, run while GitHub is down: lastKnownPr resumes on the old branch; if GitHub is still down at the push, the kept work keeps the old branch name and pushKept has no freshBranch rule, so its pull request may open on a branch name GitHub kept after the merge. Write the failing case first (composed, stand-in GitHub down at the push, then back); if real, give pushKept the same fresh-branch rule as the normal push; if not, record the evidence.",
       "area": "w8h-github-work-rest",
       "note": "(w8g-github-work redo rest)"
+    },
+    {
+      "id": "W8g-od2-stopmenu",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A false sentence the person reads (never cut; review non-blocking 1, the fixer's new problem): for a session on the other computer, gone or seen, the run bar's menu still offers Stop after this task and Stop now, and their explain and question line 'Stops the current task at once. It goes back to Ready; what it wrote so far stays in the folder.' promises what this computer cannot do; only the press then refuses with the true sentence (bench step 08-a-stop-now-question-gone.png). Offer no Stop now or Stop after this task for an entry with `elsewhere` (packages/runtime ... run-indicator.ts runViews `stop`; apps/ui RunIndicator.tsx), or give those entries an explain line that tells the truth. Done: UI cases for a seen and a gone other-computer entry (no false question), the fake daemon in step.",
+      "area": "w8h-own-devices-rest",
+      "note": "(w8g-own-devices redo rest)"
+    },
+    {
+      "id": "W8g-od2-sessionpage",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A false sentence the person reads (never cut; review non-blocking 4, the fixer's sibling): the session page (GET /sessions/:id, reached through 'Open running session') still shows 'Working', 'Live', Stop after this task and Stop now for a gone computer's session (bench step 13), and chat recall's sessionRowView (packages/runtime/src/conversation/recall.ts) passes no `here`, so chat calls it working too. Use the same gone/seen words as the run bar (W8f-left-8). Done: a real-daemon case for GET /sessions/:id, a UI case for the page, a recall case, the fake daemon in step.",
+      "area": "w8h-own-devices-rest",
+      "note": "(w8g-own-devices redo rest)"
+    },
+    {
+      "id": "W8g-od2-pulse",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A false status the person reads (never cut; review non-blocking 3): on the Sessions tab a gone computer's working row still shows the pulsing blue dot (apps/ui SessionsTab.tsx:337 animate-pulse) while the run bar drops the pulse. Drop it for a gone entry, with a UI case.",
+      "area": "w8h-own-devices-rest",
+      "note": "(w8g-own-devices redo rest)"
     }
   ]
 }

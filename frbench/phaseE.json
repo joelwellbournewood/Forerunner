@@ -8298,7 +8298,8 @@
         "[tests] W8e-left-74: 'Nothing ran.' (session/result.ts NOTHING_RAN) has no real-daemon or UI case, and the user guide promises it; the fixer could not show a path that reaches it. Done: a real-daemon case reaching it with exact text, or, if no path reaches it, NOTHING_RAN and the guide's promise removed. (W8e leftovers) Sources: /tmp/frbench/w8e-leftovers-routed.json (routing wf_dd955891-49a, checked and revised) and runW8-W8e-*.json.",
         "[tests] W8e-left-75: W8d-left-20's other siblings: session/recovery.ts endedOutcome (:225) and the session-end log lines keep their own money words; no case covers zero spend there. Done: a crash-recovery case (compose twice, nothing spent) whose Interrupted line and log end line name no CHF 0.00, exact text. (W8e leftovers) Sources: /tmp/frbench/w8e-leftovers-routed.json (routing wf_dd955891-49a, checked and revised) and runW8-W8e-*.json.",
         "[polish] W8e-left-78: W8d-left-28 (polish bundle): (a) alreadyInProjectBlock falls back to the host clock (`github.now ?? Date.now()`, packages/runtime/src/session/intake.ts:3204); (b) the Docs tab's Status row shows the red 'missing' badge before the first session and 'issue #12' as plain text (apps/ui/src/pages/project/DocsTab.tsx:159); (c) the intake's docs pull request body lists '.forerunner/project.json' as a bare bullet (docsChangeWords' others part, loop/docs.ts). Done as wave 8's W8d-left-28 spec says. (W8e leftovers) Sources: /tmp/frbench/w8e-leftovers-routed.json (routing wf_dd955891-49a, checked and revised) and runW8-W8e-*.json.",
-        "[polish] W8e-left-79: agentNameRecord reads at most 10,000 rename rows in ascending order and takes the last (packages/runtime/src/daemon/agent-name.ts:54, `{ limit: 10_000 }`), so with more rows it reads the 10,000th. Done: the newest row read directly (ORDER BY created_at DESC LIMIT 1 or the repository's newest-first read), a unit case. (W8e leftovers) Sources: /tmp/frbench/w8e-leftovers-routed.json (routing wf_dd955891-49a, checked and revised) and runW8-W8e-*.json."
+        "[polish] W8e-left-79: agentNameRecord reads at most 10,000 rename rows in ascending order and takes the last (packages/runtime/src/daemon/agent-name.ts:54, `{ limit: 10_000 }`), so with more rows it reads the 10,000th. Done: the newest row read directly (ORDER BY created_at DESC LIMIT 1 or the repository's newest-first read), a unit case. (W8e leftovers) Sources: /tmp/frbench/w8e-leftovers-routed.json (routing wf_dd955891-49a, checked and revised) and runW8-W8e-*.json.",
+        "[words] W8g-od2-lowercase: Lower-case internal refusals the person can read (the fix's new problems 3 and 4): packages/commands/src/commands/project-join.ts:105 'no project named \"X\"' / 'several projects match \"X\"' (W8f-left-13's sibling; the fake's project.join keeps 'no such project') and packages/commands/src/commands/shared.ts 'several projects match \"X\"' and 'no active project; say which project'. Write them as sentences the person reads (design section 5), with the fake daemon in step and cases asserting the exact words. (w8g-own-devices redo rest) Sources: runW8-W8g-fix-w8g-own-devices.json (a9209e0), runW8-W8g-review-w8g-own-devices.json (pass)."
       ],
       "decisions": [
         "Session lead, 2026-11-30: this area was made from W8e's leftovers by the routing workflow wf_dd955891-49a (route, independent check, revise; /tmp/frbench/w8e-leftovers-routed.json). Its never-cut items come first and are never left in not_done; an item a recorded decision rules out is left as a failing case with the quoted decision for the session lead. The owner's feature status table (30 Nov) is information only and adds nothing here.",
@@ -8319,7 +8320,8 @@
         "Session lead, 2026-12-01, session lead: (i) W8f-left-1: rule (A): When GitHub cannot be reached, the work goes on: a task whose copy is already here runs, its paid work is kept as a pending push, and the task reads in_review or done with a label in words (no URL, no error code), as docs/user-guide.md:161 and :2196 promise and the failing case /tmp/frbench/w8f-journey-W8e-left-46-failing-case.patch asserts. A task that cannot begin without GitHub (no copy yet, so the clone fails before any model call) waits with no paid run and says so in words. Rule (B) is not taken.",
         "Session lead, 2026-12-01, session lead: (j) W8f-left-69: no Inbox card for a task that waits for another Forerunner's pull request: Option (1): no card. There is nothing for the person to answer, and their Forerunner never writes to the other person's pull request, so a card would be noise. The wait is said where the task is seen: its Tasks row and drawer (W8f-left-4 builds them), Next, the Overview's Ready line and the session log, in one set of exact words. W8e-left-43's acceptance line ('its card') reads as the task's own row and drawer. w8g-github-work appends a dated amendment line to ADR 0122 recording this.",
         "Session lead, 2026-12-01, session lead: (k) W8f-left-62: the config.json bind with no desktop row stays able to rename: Not refused. It is reachable only where no desktop app ever ran on that store as that person (every desktop app registers its row at start), so in the app it is a CLI one-shot or a test; refusing it risks a false refusal of the person's own name on their own install (W8e-left-32's never-cut side), and the owner's words are 'if multiple people will be running it they will be using their own api and subscription and running it on their pc'. W8f-left-10 leaves humanMadeHere's config/email branch as it is; the session lead records this in ADR 0123's history at hand-over.",
-        "Session lead, 2026-12-01, session lead: (l) Sub-runs: The eight routed areas run as two sub-runs, as W8e's leftovers did: W8g (wave 40) = the five areas that carry never-cut items, in the routed order (w8g-github-work, w8g-own-devices, w8f-feed-tail, w8g-start-money, w8g-journey-tail); W8h (wave 41) = w8g-start-tail, w8f-words-fake, w8f-chat-tail, from W8g's merge. SK and the helpers come after W8h."
+        "Session lead, 2026-12-01, session lead: (l) Sub-runs: The eight routed areas run as two sub-runs, as W8e's leftovers did: W8g (wave 40) = the five areas that carry never-cut items, in the routed order (w8g-github-work, w8g-own-devices, w8f-feed-tail, w8g-start-money, w8g-journey-tail); W8h (wave 41) = w8g-start-tail, w8f-words-fake, w8f-chat-tail, from W8g's merge. SK and the helpers come after W8h.",
+        "Session lead, 2026-12-01 15:30 UTC (w8g-own-devices redo rest): added W8g-od2-lowercase (lower-case refusals in project-join.ts and commands/shared.ts) from the W8g redo of w8g-own-devices; below the cut line's never-cut items."
       ],
       "u_entries": [],
       "root_causes": [],
@@ -8368,10 +8370,11 @@
         "W8e-left-74",
         "W8e-left-75",
         "W8e-left-78",
-        "W8e-left-79"
+        "W8e-left-79",
+        "W8g-od2-lowercase"
       ],
       "counts": {
-        "items": 13,
+        "items": 14,
         "never_cut": 0
       }
     },
@@ -8917,6 +8920,84 @@
       "counts": {
         "items": 12,
         "never_cut": 8
+      }
+    },
+    {
+      "key": "w8h-own-devices-rest",
+      "title": "What w8g-own-devices left: a session on your other computer that is gone or seen is never offered a Stop it cannot do or called working anywhere (run bar, session page, Sessions tab, chat), the refused screen asks nothing it cannot answer, and the smaller own-device corners.",
+      "problems": [
+        "[words, never cut] W8g-od2-stopmenu: A false sentence the person reads (never cut; review non-blocking 1, the fixer's new problem): for a session on the other computer, gone or seen, the run bar's menu still offers Stop after this task and Stop now, and their explain and question line 'Stops the current task at once. It goes back to Ready; what it wrote so far stays in the folder.' promises what this computer cannot do; only the press then refuses with the true sentence (bench step 08-a-stop-now-question-gone.png). Offer no Stop now or Stop after this task for an entry with `elsewhere` (packages/runtime ... run-indicator.ts runViews `stop`; apps/ui RunIndicator.tsx), or give those entries an explain line that tells the truth. Done: UI cases for a seen and a gone other-computer entry (no false question), the fake daemon in step. (w8g-own-devices redo rest) Sources: runW8-W8g-fix-w8g-own-devices.json (a9209e0), runW8-W8g-review-w8g-own-devices.json (pass).",
+        "[words, never cut] W8g-od2-sessionpage: A false sentence the person reads (never cut; review non-blocking 4, the fixer's sibling): the session page (GET /sessions/:id, reached through 'Open running session') still shows 'Working', 'Live', Stop after this task and Stop now for a gone computer's session (bench step 13), and chat recall's sessionRowView (packages/runtime/src/conversation/recall.ts) passes no `here`, so chat calls it working too. Use the same gone/seen words as the run bar (W8f-left-8). Done: a real-daemon case for GET /sessions/:id, a UI case for the page, a recall case, the fake daemon in step. (w8g-own-devices redo rest) Sources: runW8-W8g-fix-w8g-own-devices.json (a9209e0), runW8-W8g-review-w8g-own-devices.json (pass).",
+        "[words, never cut] W8g-od2-pulse: A false status the person reads (never cut; review non-blocking 3): on the Sessions tab a gone computer's working row still shows the pulsing blue dot (apps/ui SessionsTab.tsx:337 animate-pulse) while the run bar drops the pulse. Drop it for a gone entry, with a UI case. (w8g-own-devices redo rest) Sources: runW8-W8g-fix-w8g-own-devices.json (a9209e0), runW8-W8g-review-w8g-own-devices.json (pass).",
+        "[words] W8g-od2-humanhint: Session lead's decision on review non-blocking 5: the W8f-left-68 refusal asks the person to set FORERUNNER_HUMAN to 'the email or id it has for you', but setup records no email (U-050) and the refused app never shows the id. Keep the rule, and make the hint say exactly what to do: name the value to set (the person's own id, shown only on their own computer, as the one exception to 'names, not ids' because it is a value they must type) or the command that prints it, in at most two sentences. A UI case asserts the exact words. (w8g-own-devices redo rest) Sources: runW8-W8g-fix-w8g-own-devices.json (a9209e0), runW8-W8g-review-w8g-own-devices.json (pass).",
+        "[minor] W8g-od2-routes: W8f-left-15 is fixed only for a start at '/': with /health refused, a full load at another route (/settings; the desktop shell also reloads at the current route after a daemon restart) mounts that page before /health answers because Shell.tsx renders <Outlet/> while health is null, and the page's own reads each log a 409 in problems.jsonl (review non-blocking 2). Render nothing until /health has answered; a UI case at /settings with /health refused. (w8g-own-devices redo rest) Sources: runW8-W8g-fix-w8g-own-devices.json (a9209e0), runW8-W8g-review-w8g-own-devices.json (pass).",
+        "[minor] W8g-od2-keepclaim: keepClaim of the review starts before transition/mustGet; a thrown store read between them would leave its renewal timer and LiveClaims entry running until the process ends (review non-blocking 8). Start it after the read, or stop it in a finally; a unit case with a throwing store. (w8g-own-devices redo rest) Sources: runW8-W8g-fix-w8g-own-devices.json (a9209e0), runW8-W8g-review-w8g-own-devices.json (pass).",
+        "[polish] W8g-od2-retry: The unknown-project page offers 'Retry', which cannot help for a 404 (review non-blocking 9, there before W8g). Offer the way back to the project list instead. (w8g-own-devices redo rest) Sources: runW8-W8g-fix-w8g-own-devices.json (a9209e0), runW8-W8g-review-w8g-own-devices.json (pass).",
+        "[polish] W8g-od2-realtime-doc: realtime.ts late-row pass re-reads up to 500 rows per watched table from the 5-minute window each poll; when more than 500 event rows fall in the window, late rows near the mark can be missed (review non-blocking 7). Note the limit in docs/maintainers/state-service.md. (w8g-own-devices redo rest) Sources: runW8-W8g-fix-w8g-own-devices.json (a9209e0), runW8-W8g-review-w8g-own-devices.json (pass)."
+      ],
+      "decisions": [
+        "Session lead, 2026-12-01 15:30 UTC (w8g-own-devices redo rest): this area takes what the W8g redo of w8g-own-devices left (review passed at a9209e0, no fixup). Its never-cut items come first and are never left in not_done. Start from W8h's first area's branch. It owns, for these items: the run bar's menu (run-indicator.ts runViews stop and RunIndicator.tsx menu for elsewhere entries), the session page's gone/seen words, SessionsTab.tsx's dot for a gone entry, conversation/recall.ts sessionRowView's here, Shell.tsx's wait for /health, the identity refusal's hint, the unknown-project page's button, keepClaim's start, and the state-service doc line. w8f-feed-tail's compact run-bar form and its feed files stay w8f-feed-tail's.",
+        "Session lead, 2026-12-01: this area was made or extended from W8f's leftovers by the routing workflow wf_908bcf09-bc1 (route, two independent checks, revise; /tmp/frbench/w8f-leftovers-routed.json). Its never-cut items come first and are never left in not_done; an item a recorded decision rules out is left as a failing case with the quoted decision for the session lead. The owner's feature status table (30 Nov) is information only and adds nothing here.",
+        "Session lead, 2026-12-01, session lead: (a) The 8 never-cut items of /tmp/frbench/w8g-never-cut.json: Never cut: never below a cut line, never dropped, built first in their areas. Routed as W8f-left-1 (w8f-journey's W8e-left-46), W8f-left-2, -3 and -4 with W8f-left-20 (w8f-feed-nc's three; its third item, a false sentence on two screens, is split by file: the Tasks row and drawer to w8g-github-work, the Overview before the first read to w8f-feed-tail, both never cut), and W8f-left-7 to -10 (w8f-own-devices' four). After the routing check the never-cut set also holds W8f-left-5, -11, -68, -69, -70, -66 and -71 (routing_notes[1]); none of the 8 was dropped or put below a cut line.",
+        "Session lead, 2026-12-01, session lead: (b) An owning W8g area for the 4 own-devices never-cut items: New area w8g-own-devices owns daemon/identity.ts, remote presence, the runner's claim renewal and the Stop and run-bar words for another device's session (W8f-left-7 to -10 first, with W8f-left-68 and -11, never cut after the routing check, right behind them), with the own-devices minor items after them.",
+        "Session lead, 2026-12-01, session lead: (c) W8e-left-46 is never cut: GitHub unreachable at a task's start (raw label and a failed task) and a later drop that throws after paid work: owned by the area that owns pr-executor.ts executeIn and the runner's start path, w8g-github-work (W8f-left-1, first in the first W8g area); its failing case is /tmp/frbench/w8f-journey-W8e-left-46-failing-case.patch. As routed after the check: rule (A), the one the failing case (status in_review or done) and docs/user-guide.md:161 and :2196 state: the work goes on and paid work is kept as a pending push; a task that cannot begin without GitHub waits with no paid run. Rule (B) (the task waits whenever GitHub does not answer at its start) only if the session lead says so before w8g-github-work starts. Its live half is W8f-left-71 (F-W8-2).",
+        "Session lead, 2026-12-01, session lead: (d) W8e-left-95 to w8f-feed-tail with the journey check: Several of Bob's sessions ending inside one feed interval (Ada's Updates tell only the last) goes to w8f-feed-tail together with the journey check of Ada's per-session Updates lines; failing case /tmp/frbench/w8f-journey-W8e-left-45-failing-case.patch. Routed as W8f-left-21, built in W8e-left-95's commit.",
+        "Session lead, 2026-12-01, session lead: (e) w8f-journey's NOTHING_NEW_RULE: Kept for solo projects too, on condition that a partly new brief still plans its new part. Routed: the stand-in test to the W8g area that owns intake.ts (w8g-journey-tail, W8f-left-40, never cut because it guards W8e-left-42's never-cut sentence), the real-model check to F (F-W8-1, W8f-left-57; F-W8-1's homes run the bench provider, so that one planning call needs the real model or is reported not_seen), the record to the session lead (W8f-left-64); rule W8g-6 replaces W8f-10.",
+        "Session lead, 2026-12-01, session lead: (f) Live, real-GitHub and CI checks: Live and real-GitHub checks owed (the merge report's final_check_additions included) go to target F with their run: F-W8-1 W8f-left-52, -54, -56, -57; F-W8-2 W8f-left-51, -53, -55, and after the routing check -71 (W8f-left-1's live half). CI-only watches (the window-check step on the Desktop app workflow, the late-evening run of the W8f-flake-1 tests) go to the session lead (W8f-left-60).",
+        "Session lead, 2026-12-01, session lead: (g) Own-devices notes already in /tmp/frbench/phaseG-notes.json: The agent name and time zone changed from the person's second device (W8f-own-devices-NB3) and the config.json bind that still renames where the human has no desktop row (W8f-own-devices-guard) stay session lead decisions: W8f-left-61 and -62, target session-lead, not a W8g area.",
+        "Session lead, 2026-12-01, session lead (checked by the router): (h) Next free numbers at 065fe44: ADR: 0125 (docs/decisions ends at 0123-one-persons-data-per-store.md; 0124 stays reserved for skills-run's docs/decisions/0124-agents-use-skills.md). Migration: 0012 (packages/state/src/migrations ends at 0011-task-claim-device.ts; W8f added none). No W8g area plans a migration (W8f-left-9's maker mark lives in the install record), so SK's skills-agents takes 0012, unless W8f-left-9's fallback under W8g-0 takes it; then skills-agents takes 0013.",
+        "Session lead, 2026-12-01, session lead: Status table (session lead's note): The owner's feature status table (/tmp/frbench/status-table/g*.json) is information only: nothing is routed from it.",
+        "Session lead, 2026-12-01, session lead: (i) W8f-left-1: rule (A): When GitHub cannot be reached, the work goes on: a task whose copy is already here runs, its paid work is kept as a pending push, and the task reads in_review or done with a label in words (no URL, no error code), as docs/user-guide.md:161 and :2196 promise and the failing case /tmp/frbench/w8f-journey-W8e-left-46-failing-case.patch asserts. A task that cannot begin without GitHub (no copy yet, so the clone fails before any model call) waits with no paid run and says so in words. Rule (B) is not taken.",
+        "Session lead, 2026-12-01, session lead: (j) W8f-left-69: no Inbox card for a task that waits for another Forerunner's pull request: Option (1): no card. There is nothing for the person to answer, and their Forerunner never writes to the other person's pull request, so a card would be noise. The wait is said where the task is seen: its Tasks row and drawer (W8f-left-4 builds them), Next, the Overview's Ready line and the session log, in one set of exact words. W8e-left-43's acceptance line ('its card') reads as the task's own row and drawer. w8g-github-work appends a dated amendment line to ADR 0122 recording this.",
+        "Session lead, 2026-12-01, session lead: (k) W8f-left-62: the config.json bind with no desktop row stays able to rename: Not refused. It is reachable only where no desktop app ever ran on that store as that person (every desktop app registers its row at start), so in the app it is a CLI one-shot or a test; refusing it risks a false refusal of the person's own name on their own install (W8e-left-32's never-cut side), and the owner's words are 'if multiple people will be running it they will be using their own api and subscription and running it on their pc'. W8f-left-10 leaves humanMadeHere's config/email branch as it is; the session lead records this in ADR 0123's history at hand-over.",
+        "Session lead, 2026-12-01, session lead: (l) Sub-runs: The eight routed areas run as two sub-runs, as W8e's leftovers did: W8g (wave 40) = the five areas that carry never-cut items, in the routed order (w8g-github-work, w8g-own-devices, w8f-feed-tail, w8g-start-money, w8g-journey-tail); W8h (wave 41) = w8g-start-tail, w8f-words-fake, w8f-chat-tail, from W8g's merge. SK and the helpers come after W8h."
+      ],
+      "u_entries": [],
+      "root_causes": [],
+      "fix_scope": "Wave 8 area w8h-own-devices-rest, sub-run W8h (wave 41). Items in this order: W8g-od2-stopmenu, W8g-od2-sessionpage, W8g-od2-pulse, W8g-od2-humanhint, W8g-od2-routes, W8g-od2-keepclaim, W8g-od2-retry, W8g-od2-realtime-doc. (w8g-own-devices redo rest)",
+      "files": [
+        "packages/runtime/src/daemon/identity.ts (IDENTITY_FOREIGN_SENTENCE :34-35 for W8f-left-68, writeInstallHumanRecord :55, NAME_MADE_ELSEWHERE_SENTENCE :106, firstDesktopOf :119-135, humanMadeHere :142-167) and remote/presence.ts (the device's last_seen for W8f-left-8); compose.ts' identity and presence wiring (the install record written at a start whose row is the human's first, :1815-1830) and the device id passed into the calibration job's deps (beside :4135) only (shared W8g-5)",
+        "packages/runtime/src/session/runner.ts: scheduleRenew and renew (:3146-3180), renew()'s call (:3350) and the claim through the review stage only (shared W8g-1); session/recovery.ts lapseClaims (:345-362), runsElsewhereSentence (:53-57) and the interrupted end's created time; daemon/start-gate.ts' lapse read only (shared W8g-8)",
+        "packages/runtime/src/daemon/server.ts: the stop and pause routes' words for another device's session (:2583, :2625; the throws at :2597, :2634) and one shared projectId guard at the top of the routes that take one (POST /sessions :2109 before the start gate, POST /projects/:id/tasks :1547), no route body changed (shared W8g-13); daemon/run-indicator.ts sessionRunText (:412) and its row for another device's session; daemon/session-list.ts sessionRowView's branch for another device's stale row only if its Working flag or minutes must change (shared W8g-7); packages/commands/src/commands/shared.ts' unknown-project refusals (:130, :141) only (shared W8g-14)",
+        "apps/ui/src/shell/RunIndicator.tsx: the Stop all line (:46) only (w8f-feed-tail keeps the compact form); apps/ui/src/shell/Shell.tsx and store/context.tsx: no reads under a refused /health; pages/DevicesSection.tsx' row label (:241-246); api/sse.ts' daemon events poller (:413-448); pages/UpdatesPage.tsx answerOff (:137) and its line only (shared W8g-11, which restates W8f-12)",
+        "packages/runtime/src/jobs/calibration.ts' session insert (:302-317) only; packages/state/src/repos/event.ts AppendEventOptions (:8-12) and packages/state/test/suite.ts (appended), no migration; only as W8f-left-9's fallback under W8g-0: packages/state/src/schema.ts (one human or device column), migrations/0012-*.ts and migrations/index.ts, repos/human.ts or repos/device.ts, the SQLite and Postgres suite cases and docs/maintainers/data-model.md (shared W8g-5)",
+        "services/state-api/src/realtime.ts ChangePoller (:395-430) and test/realtime.test.ts (appended) (shared W8g-5)",
+        "scripts/bench: one bench step on a second home started with start.mjs' existing --env option (start.mjs:4, :121), no start.mjs change (shared W8g-9)",
+        "tests: packages/runtime/test/compose-identity.test.ts, remote-presence.test.ts, apps/ui/test/real-daemon.test.ts, own-devices-routes.test.ts, apps/ui/test/fake-daemon.ts (identityRefused requests and sentence, devices rows, the stop words, unknown-project refusals; shared W8g-10)",
+        "docs: ADR 0123 dated amendment (the maker mark kept in the install record, the last-seen words, the pre-record install's words and the correction of :138-139's 'a fresh install'), docs/user-guide.md 'Your own devices', docs/maintainers/runtime.md, apps.md, state-api's doc"
+      ],
+      "acceptance": [
+        "W8g-od2-stopmenu: UI cases for a seen and a gone other-computer entry (no false question), the fake daemon in step.",
+        "W8g-od2-sessionpage: a real-daemon case for GET /sessions/:id, a UI case for the page, a recall case, the fake daemon in step.",
+        "W8g-od2-pulse: built with its failing-first case at the person's boundary, as the item says.",
+        "W8g-od2-humanhint: built with its failing-first case at the person's boundary, as the item says.",
+        "W8g-od2-routes: built with its failing-first case at the person's boundary, as the item says.",
+        "W8g-od2-keepclaim: built with its failing-first case at the person's boundary, as the item says.",
+        "W8g-od2-retry: built with its failing-first case at the person's boundary, as the item says.",
+        "W8g-od2-realtime-doc: built with its failing-first case at the person's boundary, as the item says."
+      ],
+      "depends_on": [
+        "w8g-own-devices (merged in W8g)",
+        "w8h-github-work-rest"
+      ],
+      "handoff_items": [],
+      "owner_questions": [],
+      "size": "Small-medium: 8 items, 3 never cut. Cut line: the three never-cut items first; then -humanhint, -routes, -keepclaim; -retry and -realtime-doc may end in not_done with the evidence.",
+      "sub_run": "W8h",
+      "wave": 41,
+      "items": [
+        "W8g-od2-stopmenu",
+        "W8g-od2-sessionpage",
+        "W8g-od2-pulse",
+        "W8g-od2-humanhint",
+        "W8g-od2-routes",
+        "W8g-od2-keepclaim",
+        "W8g-od2-retry",
+        "W8g-od2-realtime-doc"
+      ],
+      "counts": {
+        "items": 8,
+        "never_cut": 3
       }
     }
   ],
@@ -18483,6 +18564,78 @@
       "area": "w8h-github-work-rest",
       "evidence": "Sources: runW8-W8g-fix-w8g-github-work.json (0a6ff74), runW8-W8g-review-w8g-github-work.json, runW8-W8g-fixup-w8g-github-work.json (fixup head 4a0d7fd).",
       "note": "(w8g-github-work redo rest)"
+    },
+    {
+      "n": "W8g-od2-stopmenu",
+      "item": "W8g-od2-stopmenu: A false sentence the person reads (never cut; review non-blocking 1, the fixer's new problem): for a session on the other computer, gone or seen, the run bar's menu still offers Stop after this task and Stop now, and their explain and question line 'Stops the current task at once. It goes back to Ready; what it wrote so far stays in the folder.' promises what this computer cannot do; only the press then refuses with the true sentence (bench step 08-a-stop-now-question-gone.png). Offer no Stop now or Stop after this task for an entry with `elsewhere` (packages/runtime ... run-indicator.ts runViews `stop`; apps/ui RunIndicator.tsx), or give those entries an explain line that tells the truth. Done: UI cases for a seen and a gone other-computer entry (no false question), the fake daemon in step.",
+      "decision": "fix",
+      "area": "w8h-own-devices-rest",
+      "evidence": "Sources: runW8-W8g-fix-w8g-own-devices.json (a9209e0), runW8-W8g-review-w8g-own-devices.json (pass).",
+      "note": "(w8g-own-devices redo rest) never cut"
+    },
+    {
+      "n": "W8g-od2-sessionpage",
+      "item": "W8g-od2-sessionpage: A false sentence the person reads (never cut; review non-blocking 4, the fixer's sibling): the session page (GET /sessions/:id, reached through 'Open running session') still shows 'Working', 'Live', Stop after this task and Stop now for a gone computer's session (bench step 13), and chat recall's sessionRowView (packages/runtime/src/conversation/recall.ts) passes no `here`, so chat calls it working too. Use the same gone/seen words as the run bar (W8f-left-8). Done: a real-daemon case for GET /sessions/:id, a UI case for the page, a recall case, the fake daemon in step.",
+      "decision": "fix",
+      "area": "w8h-own-devices-rest",
+      "evidence": "Sources: runW8-W8g-fix-w8g-own-devices.json (a9209e0), runW8-W8g-review-w8g-own-devices.json (pass).",
+      "note": "(w8g-own-devices redo rest) never cut"
+    },
+    {
+      "n": "W8g-od2-pulse",
+      "item": "W8g-od2-pulse: A false status the person reads (never cut; review non-blocking 3): on the Sessions tab a gone computer's working row still shows the pulsing blue dot (apps/ui SessionsTab.tsx:337 animate-pulse) while the run bar drops the pulse. Drop it for a gone entry, with a UI case.",
+      "decision": "fix",
+      "area": "w8h-own-devices-rest",
+      "evidence": "Sources: runW8-W8g-fix-w8g-own-devices.json (a9209e0), runW8-W8g-review-w8g-own-devices.json (pass).",
+      "note": "(w8g-own-devices redo rest) never cut"
+    },
+    {
+      "n": "W8g-od2-humanhint",
+      "item": "W8g-od2-humanhint: Session lead's decision on review non-blocking 5: the W8f-left-68 refusal asks the person to set FORERUNNER_HUMAN to 'the email or id it has for you', but setup records no email (U-050) and the refused app never shows the id. Keep the rule, and make the hint say exactly what to do: name the value to set (the person's own id, shown only on their own computer, as the one exception to 'names, not ids' because it is a value they must type) or the command that prints it, in at most two sentences. A UI case asserts the exact words.",
+      "decision": "fix",
+      "area": "w8h-own-devices-rest",
+      "evidence": "Sources: runW8-W8g-fix-w8g-own-devices.json (a9209e0), runW8-W8g-review-w8g-own-devices.json (pass).",
+      "note": "(w8g-own-devices redo rest)"
+    },
+    {
+      "n": "W8g-od2-routes",
+      "item": "W8g-od2-routes: W8f-left-15 is fixed only for a start at '/': with /health refused, a full load at another route (/settings; the desktop shell also reloads at the current route after a daemon restart) mounts that page before /health answers because Shell.tsx renders <Outlet/> while health is null, and the page's own reads each log a 409 in problems.jsonl (review non-blocking 2). Render nothing until /health has answered; a UI case at /settings with /health refused.",
+      "decision": "fix",
+      "area": "w8h-own-devices-rest",
+      "evidence": "Sources: runW8-W8g-fix-w8g-own-devices.json (a9209e0), runW8-W8g-review-w8g-own-devices.json (pass).",
+      "note": "(w8g-own-devices redo rest)"
+    },
+    {
+      "n": "W8g-od2-keepclaim",
+      "item": "W8g-od2-keepclaim: keepClaim of the review starts before transition/mustGet; a thrown store read between them would leave its renewal timer and LiveClaims entry running until the process ends (review non-blocking 8). Start it after the read, or stop it in a finally; a unit case with a throwing store.",
+      "decision": "fix",
+      "area": "w8h-own-devices-rest",
+      "evidence": "Sources: runW8-W8g-fix-w8g-own-devices.json (a9209e0), runW8-W8g-review-w8g-own-devices.json (pass).",
+      "note": "(w8g-own-devices redo rest)"
+    },
+    {
+      "n": "W8g-od2-retry",
+      "item": "W8g-od2-retry: The unknown-project page offers 'Retry', which cannot help for a 404 (review non-blocking 9, there before W8g). Offer the way back to the project list instead.",
+      "decision": "fix",
+      "area": "w8h-own-devices-rest",
+      "evidence": "Sources: runW8-W8g-fix-w8g-own-devices.json (a9209e0), runW8-W8g-review-w8g-own-devices.json (pass).",
+      "note": "(w8g-own-devices redo rest)"
+    },
+    {
+      "n": "W8g-od2-realtime-doc",
+      "item": "W8g-od2-realtime-doc: realtime.ts late-row pass re-reads up to 500 rows per watched table from the 5-minute window each poll; when more than 500 event rows fall in the window, late rows near the mark can be missed (review non-blocking 7). Note the limit in docs/maintainers/state-service.md.",
+      "decision": "fix",
+      "area": "w8h-own-devices-rest",
+      "evidence": "Sources: runW8-W8g-fix-w8g-own-devices.json (a9209e0), runW8-W8g-review-w8g-own-devices.json (pass).",
+      "note": "(w8g-own-devices redo rest)"
+    },
+    {
+      "n": "W8g-od2-lowercase",
+      "item": "W8g-od2-lowercase: Lower-case internal refusals the person can read (the fix's new problems 3 and 4): packages/commands/src/commands/project-join.ts:105 'no project named \"X\"' / 'several projects match \"X\"' (W8f-left-13's sibling; the fake's project.join keeps 'no such project') and packages/commands/src/commands/shared.ts 'several projects match \"X\"' and 'no active project; say which project'. Write them as sentences the person reads (design section 5), with the fake daemon in step and cases asserting the exact words.",
+      "decision": "fix",
+      "area": "w8f-words-fake",
+      "evidence": "Sources: runW8-W8g-fix-w8g-own-devices.json (a9209e0), runW8-W8g-review-w8g-own-devices.json (pass).",
+      "note": "(w8g-own-devices redo rest)"
     }
   ],
   "wave7_live_check_after_merge": "After the whole wave is merged, the full suite is green, CI is green on Windows and Linux and the Desktop app workflow ran, the session lead walks six journeys with the real model (details and pass criteria: /tmp/frbench/phaseE7-live.md). Cap USD 4.00 in total, stopping at a clean point; GitHub only on joelwellbournewood/forerunner-sandbox; nothing printed or committed of any key. (1) Merging, about USD 1.10, bench-live: a 3-task chain left at 'You press Merge' (Overview, the dependents' words, Open this version, Merge in order as merge commits, Files within a minute without a session, Take this work out naming the dependent), then a 2-task chain whose first PR is squash-merged on GitHub's website (the dependent rebuilt, only its own commits, merges cleanly), then 'Merge automatically after review' with one task. (2) Credentials, about USD 0.20, on the routed provider (no --provider flag; bench-live ignores the vault): an invalid key in the bench's vault gives one 'Anthropic refused your API key' card and a waiting task; saving the real key starts it by itself; a research plan card says where it runs and why. (3) Budgets, about USD 0.90, bench-live: a coder task whose budget is about three times the reserve its run's log names hears the wrap-up, pauses with a local commit, and Continue finishes it with one review; a tiny budget (CHF 0.02) pauses with the save only and no wrap-up text; Cancel on a paused task names the stuck dependent. (4) Research with web search, about USD 1.00, bench-live: the server tool with max_uses at most 10, blocks sent back unchanged, no 400 (a '*.' block-list entry included), sources only from opened pages, the cost well under 2026-11-02's USD 1.32; then 'Only these websites: developer.mozilla.org' refuses another site and the report names the rule. (5) Costs, about USD 0.40: smoke.cjs --live on a fresh bench, each kind within about x2 of the plan card's estimate, cache reads after the first call. (6) The window: the Desktop app workflow's window check on Windows with Ctrl+click on Inbox (no model cost). Reserve about USD 0.40 for one retry. The subscription-only items (Claude Code stopped at a budget stop and counted once; the page reader, the WebSearch lists and the wrapper on the subscription; the SDK refusal card) go to the owner's checklist step 6, with what to look for; the three owner questions go to the owner with the U-entries. Findings go to a fix round with the same pipeline; spend is added to NEXT-SESSION.md.",

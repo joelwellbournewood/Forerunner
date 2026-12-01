@@ -441,3 +441,9 @@
 - not_done: W8f-left-9 case (b) (no evidence anywhere; failing case kept, as decided), -19 bench step (below cut), BEFORE screenshots, Postgres runs (CI).
 - new_problems to route after the review: (1) Stop after this task / Stop now offered for a gone computer's session, Stop now's question false until the daemon refuses; Home's block under 'Working' (false sentence, never cut); (2) session page GET /sessions/:id and chat recall sessionRowView still call a gone computer's session working (false sentence, never cut); (3) project-join.ts:105 lower-case refusals (words; owner of project-join); (4) commands/shared.ts other refusals lower-case (words); (5) simulated-clock critic timeout note (info); (6) bench daemonNodePid note (bench).
 - review:w8g-own-devices running (0b7-5). Usage 70% at 14:29 (~1.25%/h; 86% around 03:30 UTC Wed). W8g's remaining three areas and the merge may just fit; W8h goes to next week.
+
+## 2026-12-01 15:32 UTC, W8g redo check-in 7
+- review:w8g-own-devices: PASS (no fixup). Saved runW8-W8g-review-w8g-own-devices.json. Worktree 0b7-5 removed. Area done at a9209e0 (13 signed commits).
+- Routed with /tmp/frbench/route-w8g-od-redo.cjs (tag '(w8g-own-devices redo rest)'; backups *.bak-od2): new W8h area w8h-own-devices-rest, second in W8h (8 items, 3 never cut: Stop menu for an elsewhere entry, session page + chat recall, Sessions tab pulse; then the FORERUNNER_HUMAN hint (session lead's decision: say exactly what to set, the person's own id as the one exception), refused-screen routes, keepClaim start, unknown-project Retry, realtime doc); W8g-od2-lowercase to w8f-words-fake; F-W8-2 addition W8g-od2-gone-live. w8h-never-cut.json 12. W8h order: w8h-github-work-rest, w8h-own-devices-rest, w8g-start-tail, w8f-words-fake, w8f-chat-tail.
+- fix:w8f-feed-tail running (0b7-6): 6 signed commits at 6b8e2d7 (W8g-ghw2-lapsed first, then W8e-left-95/-21, -20, -58, -57, -60); pushed.
+- Usage 71% at 15:22.
