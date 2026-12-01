@@ -1,0 +1,7 @@
+overview banner: Nothing new to plan: everything this brief asks for is already in your tasks.
+docs tab banner shown: true
+close button: false
+partly new banner: Waiting for you: approve the plan.
+Open
+card names the guide: true
+card names a held task: false

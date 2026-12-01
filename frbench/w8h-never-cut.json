@@ -106,6 +106,46 @@
       "text": "A sentence the person reads that names them in the third person (never cut; the fixup's not_done, W8e-left-60's sibling through the model): with one person on two computers and one GitHub login, chat's recall records (packages/runtime/src/conversation/recall.ts: 'ada's Forerunner works on ...') and the briefs' 'Announced on GitHub by ada's Forerunner: ...' (status-read.ts announcedBriefLines and the plan-only block) name the person's own other computer by their login, so chat can answer Ada 'ada's Forerunner works on X'. Give these model-facing lines 'your other computer' when the login is this install's own, assert the exact text the model receives, and a chat case where the answer names the other computer. The status comment on GitHub keeps the login (everyone reads GitHub).",
       "area": "w8f-chat-tail",
       "note": "(w8f-feed-tail redo rest)"
+    },
+    {
+      "id": "W8g-sm2-rate",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money (never cut; the fixer's new problem, W8e-left-11's sibling): the Inbox plan card converts its USD figures to CHF with the UI's default rate (apps/ui InboxPage.tsx intakeCardTotal: usdMicroToChfMicro with no reference, 0.8), while the daemon's start line uses its own rate (compose.ts lastRate, settable by FORERUNNER_CHF_PER_USD, or the ledger rate). With that variable set the card's CHF and the start line's differ silently. Give planTasks a Money per task, or a rate reference on the plan view, so both use the daemon's rate; a composed case with the variable set (card and start line show the same CHF), the fake daemon in step.",
+      "area": "w8g-start-tail",
+      "note": "(w8g-start-money redo rest)"
+    },
+    {
+      "id": "W8g-sm2-monthkept",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A sentence that states as fact what only one button does (never cut; review non-blocking 2): monthKeptAtSentence ('A session of Atlas starts at 09:30 only if this month's cap has its CHF 5.00 budget left (CHF 2.40 now).') says a session starts at 09:30 before the press, true only if the person presses Continue, not Allow sessions again; and it is at least 104 characters (over 120 with a long name or a day), while its sibling monthPauseSentence is exactly 100. Make it conditional on the press and at most 100 characters (design section 5 rule 1); exact-text cases in commands and real-daemon.",
+      "area": "w8g-start-tail",
+      "note": "(w8g-start-money redo rest)"
+    },
+    {
+      "id": "W8g-sm2-holdgone",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A promise the app cannot keep (never cut; review non-blocking 3, B3's edge): pullRequestsWaiting is read from task.reason === PR_WAITS_REASON only; if the kept work's hold file is gone, openWaitingPullRequest returns 'none' and the reason stays, so the Start dialog promises 'opens the waiting pull request' on every Start while each session ends 'Nothing could run'. When the hold file is gone, clear the reason and say what happened in one line (the kept work is not here any more), and the dialog promises nothing; a composed case with the hold file removed.",
+      "area": "w8g-start-tail",
+      "note": "(w8g-start-money redo rest)"
+    },
+    {
+      "id": "W8g-sm2-adaside",
+      "severity": "tests",
+      "never_cut": true,
+      "text": "A missing test of a never-cut line (review non-blocking 6): B3's two-home composed case asserts nothing about Ada's side: that the pull request Bob's Start opens once GitHub answers never writes to, comments on, closes or rebuilds Ada's pull requests (two.writesBy('bob') touches none of hers). Add the assertion to the composed case.",
+      "area": "w8g-start-tail",
+      "note": "(w8g-start-money redo rest)"
+    },
+    {
+      "id": "W8g-sm2-preview",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A false read-back (never cut; the fixer's new problem): previewWork (chat's read-back of a move) still answers the hands-off 'A session started for it ...' for a task that waits for GitHub with the hands-off setting on, because it reads no task rows; prepareWork itself starts nothing for such a task now (W8g-ghw2-handsoff). Make the read-back say what will happen (nothing starts until GitHub answers); a chat case with exact text.",
+      "area": "w8f-chat-tail",
+      "note": "(w8g-start-money redo rest)"
     }
   ]
 }

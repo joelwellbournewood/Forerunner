@@ -1,0 +1,33 @@
+Forerunner
+Team site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Home
+Projects
+Describe what you want; the agent drafts a plan for you to approve.
+New project
+Team site
+Ready: 6 tasks wait for your Start
+Continue
+0 of 6 done
+New project
+×
+Name
+Goal
+One sentence: what done looks like. Optional: left empty, the first sentence you write below is the goal.
+Brief
+What you want, in your words. Without a repository, a sentence or two gets a small plan (up to three tasks); a list of features gets a full one.
+Repository link
+Optional. A GitHub URL to import from.
+
+bench/seeded is already the project "Team site". Open it, or add this to it as new work.
+
+Open it
+Add to it
+Cancel

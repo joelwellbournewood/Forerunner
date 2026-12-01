@@ -1,0 +1,79 @@
+{
+  "verdict": "pass",
+  "acceptance_walk": "I ran a bench called \"review-w8g-start-money\" (daemon 49513, UI 3113, the GitHub stand-in on 49515, --provider bench) from my worktree, which was at fix/w8g-start-money 9f049a5d. The walk script is /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/review-walk.cjs. The results are in /tmp/frbench/review-w8g-start-money/review-walk.json and the screenshots in /tmp/frbench/review-w8g-start-money/steps/. All 12 checks passed. I looked at every screenshot. I created projects and tasks through the daemon's routes. Every Start, the Tasks-row Pause and the drawer's 'Change what it waits for' were clicked in the UI.\n\nW8g-ghw-B3:\n- Project \"Kept site\" on bench/seeded. I pressed Start in the dialog and the first task was accepted with PR #3.\n- I cut GitHub with `cut.mjs github off`, added \"Write the offline note in offline.md\" and pressed Start. The row read \"Accepted \u00b7 pull request opens once GitHub answers\" (04-b3-04-tasks-kept.png). The Overview's Next read '\"Write the offline note in offline.md\": its pull request opens at your next Start once GitHub answers.' (03-b3-03-overview-kept.png).\n- GitHub still cut, nothing else ready: the Start dialog read 'This session opens the waiting pull request of \"Write the offline note in offline.md\" if GitHub answers; it costs nothing.' and Start was enabled (05).\n- I pressed Start. The session page shows the badge \"Ended: nothing could run\" and the result 'GitHub still did not answer: the pull request of \"...\" opens at your next Start once it does.' The log ends \"Ended: nothing could run: nothing done.\" No Inbox Update was posted (06).\n- I turned GitHub back on. The dialog said the same sentence (07). I pressed Start. The session page shows Done with 'GitHub answered: \"...\" has its pull request #4 now. Left 1 reviewed pull request for you to merge.' and the log line 'Session over: 1 pull request opened.' (08). The model-call log went 12 to 12 and GET /costs was unchanged.\n- The Inbox shows one Update, 'Kept site: GitHub answered: ... #4 now.' (09). The Overview lists PRs #3, #4 and #1 under 'Waiting for you to merge' (10). A further Start is refused again with 'Nothing can run: no task is ready.' (11).\n\nW8f-left-30: I typed 1000000 in Session budget at 1280 and 375 px. The red line read 'That is more than what is left of your monthly cap (CHF 149.97). Give the session less, or raise the cap in Settings.' It is whole and inside the window, and Start is off (12, 13).\n\nW8f-left-31: I paused \"Write the club song\" with the Tasks row's Pause. The \"Sing\" task waits on it. The Start box says 'Nothing can run: \"Sing the club song\" waits on \"Write the club song\", which you paused.' followed by the single list line 'Resume \"Write the club song\", or change what it waits for on the Tasks tab.' (15).\n\nW8f-left-28: with \"Start a session by itself\" on (settings.set confirmed with yes), I used the drawer's 'Change what it waits for' to make \"Write the outro page\" wait on \"Write the intro page\". The line read '\"Write the outro page\" now waits for \"Write the intro page\". It runs after it is done, at your next Start or when you make other work ready.' (16).\n\nScreens against the design: the Start dialog's one job, Start's explanation, the disabled Start with its reason and button, the one-line log entries and the badges (Done, Ended) match sections 3.6, 3.7 and 3.8. The text is CHF only, uses names not ids, and shows no raw states.\n\nNot walkable on the stand-in bench: W8f-left-25 (needs a resting credential), W8f-left-26 (needs a missed-start fact) and W8g-ghw2-handsoff. For those I ran the real-daemon and composed cases, and the UI cases on the fake daemon. I stopped the bench with stop.mjs --clean; steps/ is kept.\n\nFailing first:\n- I put the fix's runtime and commands sources back to their versions at cbff8ced, the parent of this area's commits. github-wait.ts kept its two new word functions so the tests compile. The B3 two-home case and the B3 real-daemon case both fail at the start check's assertion: blocked was still 'Nothing can run: ...'. The W8f-left-25 (GET /kill), W8f-left-26 (statusLine), W8f-left-29 plan and late-answer (GET /inbox) real-daemon cases fail too. The handsoff composed cases fail: the sweep found a session, and prepareWork answered 'started'. The W8f-left-32 cases pass on the base, as the fixer said.\n- W8f-left-24: I priced the start line 10% higher in event-lines.ts. The new case fails under that change, and the old case (cbff8ced's file) passes under the same change. That confirms the old case was weak and the new one catches a silent reprice.\n\nValidation, each run one at a time with `flock /tmp/frbench/heavy.lock`:\n- pnpm check (DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0): green. 596 files, 6655 passed, 7 skipped; docs-check ok (110 files); links ok; secret-scan clean.\n- UI vitest: 120 files, 1848 passed.\n- Playwright (local config): 46 passed, including e2e/start-money-widths.spec.ts.\n- pnpm test:integration: 5 files passed, 7 skipped (Postgres not set); 30 tests passed.\n- pnpm test:e2e: 14 files, 27 passed, 1 skipped.\n- pnpm test:injection: Failures: None.\n- The area's named tests all pass.\n- No conflict markers. The worktree is left clean.",
+  "blocking": [],
+  "claims_checked": [
+    {
+      "claim": "W8g-ghw-B3: the start check lets a Start through when only a pull request waits for GitHub; the dialog says the exact sentence; GitHub still away is said; once back, the Start opens the pull request with no model call and GET /costs unchanged; the end line is 'Session over: 1 pull request opened.'",
+      "holds": true,
+      "note": "Both the two-home case and the real-daemon case fail with the base runtime sources and pass on the branch. The bench walk shows every screen as claimed (before and after GitHub returns). The model-call log and costs were unchanged."
+    },
+    {
+      "claim": "W8f-left-24: the real-daemon case reads the start line as text and the card's figure as the card shows it, and fails when the start line reprices",
+      "holds": true,
+      "note": "I made the start line's figure 10% higher. The new case fails and the old case from cbff8ced passes under the same change."
+    },
+    {
+      "claim": "W8g-ghw2-handsoff: a task that waits for GitHub starts no session by itself (the sweep and prepareWork)",
+      "holds": true,
+      "note": "Both composed cases fail against the base prepared-work.ts and compose.ts and pass on the branch. The sweep case includes a restart."
+    },
+    {
+      "claim": "W8f-left-25: GET /kill says the kept Continue's money condition before the press; the stopped bar shows it",
+      "holds": true,
+      "note": "The real-daemon case fails on base (monthPause null). The fake-daemon UI case shows the exact text in kill-month-pause."
+    },
+    {
+      "claim": "W8f-left-26: the missed line says what to do, with Open Settings, and comes after Stuck; Next keeps the fact first",
+      "holds": true,
+      "note": "The real-daemon case fails on base. The changed start-gate assertions still check the figure through Next, so the intent is kept and nothing is weakened."
+    },
+    {
+      "claim": "W8f-left-27: the fake computes the missed kind, its Next line and monthPause from the project's budget",
+      "holds": true,
+      "note": "start-money-w8g.test.tsx cases pass. The fake changed in the same commit as the route."
+    },
+    {
+      "claim": "W8f-left-28: every form of afterDependenciesLine is within 100 characters and uses the plain hands-off clause",
+      "holds": true,
+      "note": "The commands case checks the length of all six preview forms. On the bench the line reads exactly as claimed. The new goes-on clause has no exact-text assertion anywhere (see non_blocking)."
+    },
+    {
+      "claim": "W8f-left-29: the plan-approval and late-answer warnings are two sentences, the title is cut, the typo is fixed, and real-daemon GET /inbox cases exist",
+      "holds": true,
+      "note": "Both real-daemon cases fail on base and pass on the branch."
+    },
+    {
+      "claim": "W8f-left-30 and W8f-left-31: the dialog's refusal says what to do; one waiter's blocker is said once",
+      "holds": true,
+      "note": "The UI cases, the Playwright spec and the bench walk at 1280 and 375 px all confirm."
+    },
+    {
+      "claim": "W8f-left-32: already true on the base; tests added",
+      "holds": true,
+      "note": "The real-daemon case passes against base runtime sources. The composed continuation case reads the row at the first log line and again after a restart."
+    },
+    {
+      "claim": "W8f-left-33 partly not done (validZone's silent UTC and the zone getter for 'every' schedules), with reasons",
+      "holds": true,
+      "note": "The item is below the cut line. I confirmed that triggers.ts 'every' schedules read no zone and that refreshJobSchedules registers the schedules again before every tick."
+    },
+    {
+      "claim": "All validation suites green",
+      "holds": true,
+      "note": "I ran each one again. The counts match the fixer's report."
+    }
+  ],
+  "non_blocking": [
+    "Acceptance gap in the exact-text rule ('every changed sentence exact text in a real-daemon case'). The new goes-on clause 'when your session goes on if it fits, else your next Start' is asserted nowhere with exact text; the commands case only checks its length and a regex. The fallback 'It runs after those tasks are done, <when>.' is exact only in the commands case, not in real-daemon.test.ts. Neither had an exact-text test before, so no test was weakened. The item's own Done line (the hands-off clause, exact in the commands and real-daemon chat cases) is met. Suggest one real-daemon case per form.",
+    "Length. monthKeptAtSentence is at least 104 characters even with a five-letter project name: 'A session of Atlas starts at 09:30 only if this month's cap has its CHF 5.00 budget left (CHF 2.40 now).' With a longer name, or a day in the time ('at Tue 1 Dec, 09:30'), it passes 120. Its sibling on the same bar, monthPauseSentence, is exactly 100. If the bar's sentence counts as a consequence line, design section 5 rule 1 caps it at 100. It also states 'A session of X starts at 09:30' as a fact before the press. That is only true if the person presses Continue, not Allow sessions again; the sibling sentence has the same conditional framing.",
+    "B3 edge case. pullRequestsWaiting is read from task.reason === PR_WAITS_REASON only. If the kept work's hold file is gone, openWaitingPullRequest returns 'none' and the reason stays. The dialog would then promise 'opens the waiting pull request' on every Start while each session ends with 'Nothing could run'. The row already says the same, so this is not new, but B3 now adds a Start that does nothing.",
+    "B3: the 'kept pull requests' result builder adds one sentence per kept pull request on result line 2. It has no 'and N more' cap (design section 5 rule 5) when several are kept at once.",
+    "B3: a Start made while GitHub is still away shows the badge 'Ended: nothing could run' and the log line 'Ended: nothing could run: nothing done.' next to the 'GitHub still did not answer ...' result. This is true, but slightly redundant.",
+    "Rule 11: the two-person bench journey was not walked before or after, because the environment allows one bench per agent. The two-home composed case covers B3, but it asserts nothing about Ada's side, such as two.writesBy('bob') never touching her pull requests. The runner path that opens the pull request belongs to w8g-github-work.",
+    "Test hygiene. The W8f-left-25 real-daemon case creates mkdtempSync('fr-ui-real-w8g-kept-continue-') and never removes it (no removeHomes or rmSync).",
+    "The fixer's new_problems stand and should be routed. (1) The plan card converts with the UI's default rate of 0.8 while the daemon's start line uses FORERUNNER_CHF_PER_USD or the ledger rate. With that variable set, the card and start-line figures differ silently, which is a sibling of W8e-left-11. (2) No test asserts the single Inbox Update that the PR-only session posts. I saw it on the bench: 'Kept site: GitHub answered: \"Write the offline note in offline.md\" has its pull request #4 now.' (3) previewWork's hands-off read-back for a task that waits for GitHub. (4) The run indicator still says 'plans the session' for a continuation.",
+    "B3 touched runner.ts beyond rule W8g-1 (the open loop, the outcome and the ended payload). This is justified because B3 was routed here from w8g-github-work, and the change is minimal.",
+    "Live checks owed to F, as the fixer listed: B3 on real GitHub (F-W8-2), W8f-left-25 and -26 with a real subscription limit, and W8f-left-24 with the real model (F-W8-1)."
+  ]
+}

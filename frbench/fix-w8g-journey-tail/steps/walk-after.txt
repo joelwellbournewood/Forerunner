@@ -1,0 +1,12 @@
+overview banner: Nothing new to plan: everything this brief asks for is already in your tasks.
+Close
+docs tab banner shown: true
+close button: true
+after Close, banner shown: false
+daemon restarted: 0
+after restart, overview banner shown: false
+status after restart: {"state":"nothing_new","note":"Nothing new to plan: everything this brief asks for is already in your tasks.","closed":true}
+partly new banner: Waiting for you: approve the plan.
+Open
+card names the guide: true
+card names a held task: false
