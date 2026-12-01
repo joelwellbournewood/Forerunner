@@ -333,3 +333,7 @@
 ## 2026-12-01 02:55 UTC, W8f check-in 17
 - Resumed fix:w8f-journey (task w2jwp0nxj) built on fix/w8f-journey: c1ece59 kept; new signed commits eebf838 (W8e-left-42 nothing new to plan), c1cdc72 (W8e-left-45 Ada's Updates lines), 6ee09ed (W8e-left-44/-47 bench journey clicks and sub-point checks). Worktree dc5-13 clean.
 - Usage 55% at 02:38. Disk 9.7 GB. Dashboard v99.
+
+## 2026-12-01 03:35 UTC, W8f check-in 18
+- fix:w8f-journey still running (dc5-13): fix/w8f-journey at 21902f3, c1ece59 kept; 4 more signed commits (cc02bb3 -48 scenarios 4/8 on two homes, b40f865 -49 older worlds read prepared work, 9f42e0f -50 window check session end, 21902f3 -51 Settings read-back withdrawn on leave). Left: -52, -55, -56, docs, validation, report.
+- Usage: no newer rate_limit_event (55% at 02:38). Disk 9.7 GB. Dashboard v100.
