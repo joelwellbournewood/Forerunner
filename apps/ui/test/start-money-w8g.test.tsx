@@ -309,3 +309,84 @@ describe("w8g-start-money, wave 8: a missed kept start on the Overview (W8f-left
     );
   });
 });
+
+/**
+ * W8f-left-31 (W8e-left-15, W8b-left-20): one waiter on a held dependency is said once: the box's
+ * sentence names the blocker, and its list line says only what to do. Before, the list said the
+ * same blocker again ('"B" waits on "A", which you paused, so it cannot run. Resume "A", ...').
+ */
+describe("w8g-start-money, wave 8: the Start dialog says one waiter's blocker once (W8f-left-31)", () => {
+  it('\'Nothing can run: "B" waits on "A", which you paused.\' then the list line \'Resume "A", or change what it waits for on the Tasks tab.\'', async () => {
+    const harness = quietAtlas();
+    const [held, waiter] = harness.daemon.state.tasks.filter((x) => x.projectId === "proj_atlas");
+    if (!held || !waiter) throw new Error("two tasks of proj_atlas");
+    held.status = "needs_human";
+    harness.daemon.state.taskMeta.pausedByPerson.add(held.id);
+    waiter.status = "ready";
+    waiter.dependsOn = [held.id];
+    const { dialog } = await openStart(harness);
+    const box = await within(dialog).findByTestId("start-session-cannot-run");
+    expect(within(box).getByTestId("start-session-blocked").textContent).toBe(
+      `Nothing can run: "${waiter.title}" waits on "${held.title}", which you paused.`,
+    );
+    expect(
+      within(box)
+        .getAllByTestId("start-session-waiting")
+        .map((l) => l.textContent),
+    ).toEqual([`Resume "${held.title}", or change what it waits for on the Tasks tab.`]);
+    expect(box.textContent?.split(`waits on "${held.title}"`).length).toBe(2);
+  });
+
+  it("with two waiters, the one the box names is said once and the other keeps its whole line", async () => {
+    const harness = quietAtlas();
+    const [held, waiter, other] = harness.daemon.state.tasks.filter(
+      (x) => x.projectId === "proj_atlas",
+    );
+    if (!held || !waiter || !other) throw new Error("three tasks of proj_atlas");
+    held.status = "needs_human";
+    harness.daemon.state.taskMeta.pausedByPerson.add(held.id);
+    for (const t of [waiter, other]) {
+      t.status = "ready";
+      t.dependsOn = [held.id];
+    }
+    const { dialog } = await openStart(harness);
+    const box = await within(dialog).findByTestId("start-session-cannot-run");
+    const sentence = within(box).getByTestId("start-session-blocked").textContent ?? "";
+    // The box names the first waiter in the start check's order; the other keeps its whole line.
+    const [named, rest] = sentence.includes(`"${waiter.title}" waits on`)
+      ? [waiter, other]
+      : [other, waiter];
+    expect(sentence).toBe(
+      `Nothing can run: "${named.title}" waits on "${held.title}", which you paused.`,
+    );
+    const lines = within(box)
+      .getAllByTestId("start-session-waiting")
+      .map((l) => l.textContent ?? "");
+    expect(new Set(lines)).toEqual(
+      new Set([
+        `Resume "${held.title}", or change what it waits for on the Tasks tab.`,
+        `"${rest.title}" waits on "${held.title}", which you paused, so it cannot run. Resume "${held.title}", or change what it waits for on the Tasks tab.`,
+      ]),
+    );
+    expect(lines).toHaveLength(2);
+  });
+});
+
+/**
+ * W8f-left-30: a budget typed above what is left of the month's cap is refused in the dialog in
+ * the daemon's own words, with what to do (`monthRefusalSentence`); before, the dialog said only
+ * what was wrong. The widths are Playwright's (e2e/start-money-widths.spec.ts).
+ */
+describe("w8g-start-money, wave 8: the Start dialog refuses a budget above the cap in the daemon's words (W8f-left-30)", () => {
+  it("'That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.' and Start off", async () => {
+    const harness = createHarness({ monthLeftUsdMicro: 2_000_000 });
+    const { user, dialog } = await openStart(harness);
+    const budget = within(dialog).getByRole("textbox", { name: /Session budget/ });
+    await user.clear(budget);
+    await user.type(budget, "3");
+    expect(within(dialog).getByTestId("start-session-budget-error").textContent).toBe(
+      "That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.",
+    );
+    expect(within(dialog).getByTestId("confirm-start-session")).toBeDisabled();
+  });
+});

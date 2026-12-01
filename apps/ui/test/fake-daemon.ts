@@ -197,6 +197,7 @@ import {
   outerLimitHold,
 } from "@forerunner/runtime/daemon/held-words";
 import { NO_WEB_LIMITATION } from "@forerunner/runtime/daemon/model-settings-view";
+import { monthRefusalSentence } from "@forerunner/runtime/daemon/month-words";
 import {
   comesAfterSentence,
   leftOutSentence,
@@ -4527,7 +4528,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       return c.json(
         {
           code: "conflict",
-          message: `That is more than what is left of your monthly cap (${formatChf(Math.round(monthLeftUsd * 0.8))}). Give the session less, or raise the cap in Settings.`,
+          message: monthRefusalSentence(formatChf(Math.round(monthLeftUsd * 0.8))),
           details: { cause: "validation", leftUsdMicro: monthLeftUsd },
         },
         409,

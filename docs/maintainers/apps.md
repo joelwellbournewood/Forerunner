@@ -3700,4 +3700,12 @@ apps/ui/test/start-money-w8g.test.tsx is this area's UI case file.
   start check, POST /sessions and GET /kill. GET /kill's `monthPause` also has the kept form for a
   project whose Continue would be kept for a credential's reset (W8f-left-25); the stopped bar shows
   it unchanged (`kill-month-pause`).
-
+- The Start dialog's budget check (`budgetProblem`) refuses a budget above what is left of the
+  month's cap in the daemon's own words, from `monthRefusalSentence` (daemon/month-words.ts, no
+  imports, shared with the start gate and the fake daemon): "That is more than what is left of your
+  monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings." (W8f-left-30; old:
+  without the second sentence). e2e/start-money-widths.spec.ts checks it whole at 1280 and 375 px.
+- `BlockerLines` takes the box's sentence (`said`): a stuck waiter the sentence names already
+  ('Nothing can run: "B" waits on "A", which you paused.') gets only what to do on its list line
+  ('Resume "A", or change what it waits for on the Tasks tab.'); the others keep their whole line
+  (W8f-left-31; before, the one blocker was said twice).

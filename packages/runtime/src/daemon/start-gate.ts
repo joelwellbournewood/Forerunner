@@ -39,6 +39,7 @@ import { type Clock, ForerunnerError } from "@forerunner/platform";
 import type { ProjectRow, StateStore } from "@forerunner/state";
 import type { StartCheck } from "../session/start-check.ts";
 import type { StartCheckView } from "./api-types.ts";
+import { monthRefusalSentence } from "./month-words.ts";
 import { busyHere, heldFacts, startBlocked as startBlockedReason } from "./start-blocked.ts";
 import { monthKeptAtSentence, monthKeptSentence, monthPauseSentence } from "./start-words.ts";
 
@@ -224,7 +225,7 @@ export function createStartGate(deps: StartGateDeps): StartGate {
     if (budgetUsdMicro === undefined) return null;
     const left = await monthLeftUsdMicro();
     if (left === null || budgetUsdMicro <= left) return null;
-    return `That is more than what is left of your monthly cap (${formatChf(usdToChfMicro(left, chf()))}). Give the session less, or raise the cap in Settings.`;
+    return monthRefusalSentence(formatChf(usdToChfMicro(left, chf())));
   };
   const monthPause = async (req: GateRequest) => {
     if (req.budgetUsdMicro !== undefined || !req.projectId) return null;

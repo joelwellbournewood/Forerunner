@@ -542,7 +542,11 @@ describe("Project page", () => {
       // W15B-16 (w15-words): CHF with its two decimals.
       ["0", "The budget must be more than CHF 0.00."],
       ["-5", "The budget must be more than CHF 0.00."],
-      ["1000000", "That is more than what is left of your monthly cap (CHF 120.00)."],
+      // w8g-start-money (W8f-left-30): the daemon's words, with what to do.
+      [
+        "1000000",
+        "That is more than what is left of your monthly cap (CHF 120.00). Give the session less, or raise the cap in Settings.",
+      ],
     ] as const) {
       await user.clear(budget);
       await user.type(budget, typed);
@@ -1075,7 +1079,8 @@ describe("l4-starts-carried, run L4", () => {
         .getAllByTestId("start-session-waiting")
         .map((l) => l.textContent),
     ).toEqual([
-      '"Write the club rules" waits on "Decide the versioning scheme", paused at the project\'s budget of CHF 0.06, so it cannot run. Raise the project\'s budget in Settings, or change what it waits for on the Tasks tab.',
+      // w8g-start-money (W8f-left-31): the waiter the box's sentence names gets only what to do.
+      "Raise the project's budget in Settings, or change what it waits for on the Tasks tab.",
       '"Sing the club song" waits on "Write the club song", which you paused, so it cannot run. Resume "Write the club song", or change what it waits for on the Tasks tab.',
       '"Wave the club flag" waits on "Draw the club flag", which is paused, so it cannot run. Resume "Draw the club flag", or change what it waits for on the Tasks tab.',
     ]);

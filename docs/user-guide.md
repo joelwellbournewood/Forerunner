@@ -2408,3 +2408,8 @@ is ready)."
   subscription's reset, the stopped bar says before you press it when and on what condition it
   starts, for example "A session of Atlas starts at 09:30 only if this month's cap has its CHF 5.00
   budget left (CHF 2.40 now)." Before, the bar said nothing for such a project.
+- In the Start dialog, a budget above what is left of your monthly cap now says what to do too:
+  "That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise
+  the cap in Settings." When one task waits on another that holds it, the dialog says the blocker
+  once and its list line says only what to do ("Resume "Write the club song", or change what it
+  waits for on the Tasks tab.").

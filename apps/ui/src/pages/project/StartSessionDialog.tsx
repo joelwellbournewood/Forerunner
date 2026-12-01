@@ -1,3 +1,4 @@
+import { monthRefusalSentence } from "@forerunner/runtime/daemon/month-words";
 import { oversizedPlanClause } from "@forerunner/runtime/daemon/oversize-words";
 import { opensWaitingSentence } from "@forerunner/runtime/session/github-wait";
 import { type FormEvent, useEffect, useState } from "react";
@@ -203,13 +204,18 @@ function namesWithEstimates(tasks: readonly { title: string; estimate: MoneyLike
  * than the budget. At most three, then "and N more". Tasks that only wait on this session's own
  * work are not listed: they run as it goes on.
  */
-function BlockerLines({ check }: { check: StartCheckView }) {
+function BlockerLines({ check, said = null }: { check: StartCheckView; said?: string | null }) {
   const lines: { key: string; testId: string; node: React.ReactNode }[] = [];
   for (const w of check.waiting.filter(stuck))
     lines.push({
       key: `w-${w.taskId}`,
       testId: "start-session-waiting",
-      node: (
+      // w8g-start-money (W8f-left-31): the waiter the box's sentence names already ('Nothing can
+      // run: "B" waits on "A", which you paused.') gets only what to do here; before, its blocker
+      // was said twice.
+      node: said?.includes(`"${w.title}" waits on`) ? (
+        <>{stuckAdvice(w)}</>
+      ) : (
         <>
           "{w.title}" waits on {waitsOnText(w.waitsOn)}, so it cannot run. {stuckAdvice(w)}
         </>
@@ -303,8 +309,9 @@ export function budgetProblem(text: string, monthLeft: MoneyLike | null): string
       : "The budget must be an amount in CHF, like 5.00.";
   // W15B-16: CHF with its two decimals (design §5 rule 7), never "CHF 0".
   if (chf <= 0) return "The budget must be more than CHF 0.00.";
+  // w8g-start-money (W8f-left-30): the daemon's own refusal, with what to do.
   if (monthLeft && chf > monthLeft.chfMicro)
-    return `That is more than what is left of your monthly cap (${chfWords(monthLeft.chfMicro)}).`;
+    return monthRefusalSentence(chfWords(monthLeft.chfMicro));
   return null;
 }
 
@@ -555,7 +562,7 @@ export function StartSessionDialog({
                     a Retry.
                   </p>
                 ) : null}
-                {data ? <BlockerLines check={data} /> : null}
+                {data ? <BlockerLines check={data} said={blocked.sentence} /> : null}
               </div>
             ) : data?.oversized ? (
               // D4 (d1109-oversize-start): the warning, with Start on: the task larger than the

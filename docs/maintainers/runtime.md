@@ -11817,3 +11817,8 @@ not follow an answer is said in two sentences" (GET /inbox through the client: a
 while the cap is below the project's budget, the approval sync's start refused; a late answer's
 follow-up with a long title); start-failed-words.test.ts.
 
+### The month's cap refusal has one source (W8f-left-30)
+
+`monthRefusalSentence(leftChf)` (daemon/month-words.ts, no imports so the UI bundles it) is the
+start gate's `monthRefusal` text and the Start dialog's inline refusal of a typed budget, so the
+dialog says what to do as the daemon does; the fake daemon's 409 uses it too.
