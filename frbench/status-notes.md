@@ -306,3 +306,8 @@
 - phaseG-notes.json: + W8f-own-devices-NB3 (agent name/zone from second device), W8f-own-devices-guard (config.json bind still renames where no desktop row).
 - Note for W8g build: these 4 own-devices never-cut items need an owning W8g area (W8g areas are feed-tail, words-fake, chat-tail; none owns identity.ts/presence/runner claims): route via the W8f leftover routing, likely a new W8g area.
 - fix:w8f-own-devices-tail running in dc5-10 (3 signed commits: -35/-36, -37, -38). Disk 9.5 GB. Dashboard v94.
+
+## 2026-12-01 00:50 UTC, W8f check-in 14
+- fix:w8f-own-devices-tail done at 95641e7 (5 signed commits; -35, -36, -37, -38, -40 store half; pnpm check, UI, integration incl. Postgres, e2e, Playwright, injection green). not_done (below cut line, none never cut): -40 fake half, -89, -41, -39, bench walks. Saved runW8-W8f-fix-w8f-own-devices-tail.json. dc5-10 removed.
+- review:w8f-own-devices-tail running in dc5-11.
+- Usage: no new rate_limit_event in the latest page; 50% at 22:36 stands. Disk 9.4 GB. Dashboard v95.

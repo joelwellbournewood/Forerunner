@@ -1,0 +1,169 @@
+{
+ "area": "w8f-own-devices-tail",
+ "branch": "fix/w8f-own-devices-tail",
+ "head_sha": "95641e7c4350f5f38fd6b30c3f1cfdba3e05c470",
+ "commits": [
+  {
+   "sha": "c7a9504",
+   "subject": "setup: a name or zone saved in setup reaches every open window (W8e-left-35, W8e-left-36)"
+  },
+  {
+   "sha": "381dcf9",
+   "subject": "proposals: a suggestion card settles in one sync after another write to its row (W8e-left-37)"
+  },
+  {
+   "sha": "43f82a7",
+   "subject": "projects: a project this computer does not have is said in words, and Talk waits for its card (W8e-left-38)"
+  },
+  {
+   "sha": "f0d5cc8",
+   "subject": "state: the Sessions list shows a session stopped for the plan's approval and one another continues (W8e-left-40)"
+  },
+  {
+   "sha": "95641e7",
+   "subject": "docs: the Sessions list rule needs no migration (W8e-left-40)"
+  }
+ ],
+ "fixed": [
+  {
+   "problem": "W8e-left-35 (W8a-left-14): a name or time zone saved in the setup assistant (or Settings, Your name) reached only the window that saved it. POST /setup/profile published nothing on /events, so another open window kept the old name and the old zone's clocks until a reload. me-races.test.tsx's comment claimed the save sent the frame, but the case renamed the agent to get one.",
+   "u_ids": [
+    "W8e-left-35",
+    "W8a-left-14"
+   ],
+   "failing_test_before": "apps/ui/test/real-daemon.test.ts \"w8f-own-devices-tail, wave 8: a name or zone saved in setup reaches every open window (W8e-left-35)\". Window B on /events, using the app's own parser and refreshIdentity, timed out with heard [\"inbox.changed\"] and B still on Europe/Zurich. Also apps/ui/test/me-races.test.tsx \"a session page on screen follows the person's new zone when /me is read again\", now without the renameAgent call: it fails on a fake without the frame (checked by mutation).",
+   "how": "setup/routes.ts adds SetupRoutesDeps.onProfileSaved. It is called once after the human row's patch, and only when a name or zone was saved. A refused save (403 or 400) or an agent-name-only save calls nothing. server.ts passes rt.events.emit('agent', {id, name}) for the principal, which /events streams as agent.changed; every window then re-reads /me and /agents. The fake daemon's POST /setup/profile sends the frame the same way, after it writes me. The api-types /events description was updated.",
+   "check_in_the_app": "Open Forerunner in two windows (the desktop window and http://127.0.0.1:<ui port> in a browser), both on a session page. In window A, Settings > Open the setup assistant: change the time zone to America/New_York and press Continue. Window B's session heading time and every clock move to New York time without a reload. Change Your name in Settings in window A: window B's name follows. Live check: the same with the real app, no model needed."
+  },
+  {
+   "problem": "W8e-left-36 (W8a-left-15): no case covered a screen drawn before /me answers that should show the person's zone once /me arrives.",
+   "u_ids": [
+    "W8e-left-36",
+    "W8a-left-15"
+   ],
+   "failing_test_before": "New coverage, no bug: apps/ui/test/me-races.test.tsx \"a session page drawn before /me answers shows the person's zone once /me arrives\". It holds /me, asserts the heading is exactly 'Session at 19:00' (UTC, no project yet), releases /me and asserts exactly 'Atlas · session at 21:00'. It passes on the base, where L4i-left-62's fix holds. It fails when the store's setPersonZone call is removed (checked by mutation).",
+   "how": "Test only.",
+   "check_in_the_app": "On a slow start, open a session page. Its heading time switches from the computer's zone to your zone as soon as the app has read who you are, with no reload."
+  },
+  {
+   "problem": "W8e-left-37 (W8c-left-19): settleProposal's compare-and-set answered 'skipped' on any version bump between the sync's list and its mark, not only on another sync's mark. A suggestion card that another write had touched waited for the next sync, and the answer's outcome read 'You answered \"Make these changes\".' instead of what changed.",
+   "u_ids": [
+    "W8e-left-37",
+    "W8c-left-19"
+   ],
+   "failing_test_before": "packages/runtime/test/task-proposal-sync.test.ts \"w8f-own-devices-tail, wave 8: a suggestion card settles in one sync (W8e-left-37)\": the fresh-card and crash-leftover cases returned applied 0 instead of 1. apps/ui/test/real-daemon.test.ts \"a suggestion card settles at the person's answer (W8e-left-37)\" got the outcome 'You answered \"Make these changes\".' instead of 'Changed 1 task; your next Start runs it.' (checked by disabling the retry).",
+   "how": "Each mark now counts up the card's `mark`. A crash leftover keeps its outcome and applying_at, and the settled card drops `mark`. When a mark misses, syncTaskProposals reads the row again. If sameMarkState holds (same outcome, applying_at and mark count, status still answered), it settles the card in the same sync, with three tries at most. If another sync marked or re-marked the card, it stays that sync's: two guard cases pass before and after the change.",
+   "check_in_the_app": "Have the agent suggest a task change (a split) so the Inbox shows the suggestion card, and press 'Make these changes'. The card says 'Changed 1 task; your next Start runs it.' at once, and Changes shows one row, even if something else touched the card in the same moment (bench: answer while a session is writing to the Inbox)."
+  },
+  {
+   "problem": "W8e-left-38 (W8c-left-20): a project this computer does not have reached the page as the daemon's raw error with its id ('project 01a2… not found'), and the Sessions list said 'No such project.'. Talk showed its message box for a project it had not read yet.",
+   "u_ids": [
+    "W8e-left-38",
+    "W8c-left-20"
+   ],
+   "failing_test_before": "apps/ui/test/unknown-project.test.tsx (3 cases: the banner's exact words with no id, Talk on an unknown project with no box and nothing posted to /chat, Talk with no box until a held GET /projects/:id answers). apps/ui/test/real-daemon.test.ts \"a project this computer does not have is said in words (W8e-left-38)\" (GET /projects/:id, its conversation and its sessions; the sessions route said 'No such project.').",
+   "how": "api-types.ts adds NO_SUCH_PROJECT: 'This computer has no such project. Open one from Home.' server.ts' onError answers that sentence for every not_found whose details name the project table. That covers store.project.mustGet everywhere, views.ts' performance read and session-list.ts' Sessions list, which now carry details.table. The ProjectPage fallback uses the same sentence. ConversationPanel renders the conversation only for a project it knows: a project still being read shows 'Loading the project…', and one this computer does not have shows the sentence in place of 'About …', with no box. The fake daemon's project 404s say the same sentence.",
+   "check_in_the_app": "Open http://<app>/projects/01a2c3d4-gone/summary (or an old notification for a project that is gone). The page says 'This computer has no such project. Open one from Home.' with Retry and no id. Open Talk there: it shows the same sentence and no message box."
+  },
+  {
+   "problem": "W8e-left-40 (W8b-left-30), store half: the Sessions list's listedWhere left out a session stopped to wait for the plan's approval and a session that another session continues, when they had run nothing and spent nothing.",
+   "u_ids": [
+    "W8e-left-40",
+    "W8b-left-30"
+   ],
+   "failing_test_before": "packages/state/test/suite.ts \"w8f-own-devices-tail, wave 8: the Sessions list shows every stopped session the person meets (W8e-left-40)\" on SQLite: the list held only the continuation (checked by reverting the fix). It passes on Postgres too, run against a private FORERUNNER_TEST_PG server: 71 of 71. apps/ui/test/real-daemon.test.ts (W8e-left-40), composed twice on one home through GET /projects/:id/sessions, was written after the fix and passes before and after the restart.",
+   "how": "listedWhere now also lists handoff.stop_reason IN ('credential_wait', 'plan_awaiting_approval'), and any session of the project whose plan.startedBy.continues names the row (EXISTS subquery, SQLite json_extract and Postgres ->>). No migration.",
+   "check_in_the_app": "After a session stops to wait for your approval of the plan, open the project's Sessions tab: that session is listed. After a continuation runs, the session it went on with is listed too. Both rows stay after you quit and reopen Forerunner."
+  }
+ ],
+ "not_done": [
+  {
+   "problem": "W8e-left-40, fake half: the fake daemon does not model the limit wake (budget.set's woken line '1 paused task is ready again: it runs at your next Start.', and the start check's wake).",
+   "why": "Below the cut line. Context and time ran out after the store half. It needs a state.limitWaits model in apps/ui/test/fake-daemon.ts' budget.set branch (~7695) and a logChange hook so apply can append withWoken's line (packages/commands/src/commands/budget.ts:304, runtime session/budget-card.ts:696 wokenLine), plus a UI case."
+  },
+  {
+   "problem": "W8e-left-89 (W8-own-7): the state service's ChangePoller reads only rows at or past its high-water mark (services/state-api/src/realtime.ts run() ~:395), so a row from a device whose clock is behind is never announced.",
+   "why": "Below the cut line, not reached. Planned fix: a second query per table for rows in [mark - lookback, mark), floored at the poller's start, de-duplicated by SeenKeys. Test: an appended realtime.test.ts case that stamps a task one minute behind the mark after a newer row and asserts one announcement over two polls. No code was committed for it."
+  },
+  {
+   "problem": "W8e-left-41 (W8a-left-16): when GET /me fails, the Updates page's model-watch buttons stay disabled with no reason (apps/ui/src/pages/UpdatesPage.tsx answerOff ~:137).",
+   "why": "Below the cut line (first to fall), not reached."
+  },
+  {
+   "problem": "W8e-left-39 (W8c-left-22 tests bundle): the L4i-left-51 continuation cases, L4-creds-12 (background jobs not done after a held call, with one log line), the L4-creds-13 bench half, and L4-creds-14 (BA-7 composed restart cases, BA-3 effort-max case).",
+   "why": "Below the cut line and the largest item (about 8 cases plus possible new behaviour for L4-creds-12's log line). Not reached after the items above the cut line, -40 and the full validation."
+  },
+  {
+   "problem": "Bench walks before and after with screenshots.",
+   "why": "Not done. Context was spent on the above-cut-line items and the full suites. All changes are covered at the person's boundary by UI tests (fake daemon) and real-daemon cases through the UI's client. No bench was started, so none needs stopping."
+  }
+ ],
+ "validation": [
+  {
+   "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check",
+   "result": "lint clean (1958 files); unit tests 587 files, 6589 passed, 7 skipped; first run's docs check failed because packages/state needed docs/maintainers/migrations.md, fixed in 95641e7; `pnpm docs:check` then ok (92 files)"
+  },
+  {
+   "command": "cd apps/ui && pnpm vitest run --config vitest.config.ts",
+   "result": "116 files, 1773 passed"
+  },
+  {
+   "command": "FORERUNNER_TEST_PG=postgres://…@localhost:54363/forerunner_test pnpm test:integration",
+   "result": "11 passed, 1 skipped (116 tests, 4 skipped)"
+  },
+  {
+   "command": "FORERUNNER_TEST_PG=… npx vitest run --project integration packages/state/test/postgres.integration.test.ts",
+   "result": "71 passed (includes the new listedWhere case on Postgres)"
+  },
+  {
+   "command": "pnpm test:e2e",
+   "result": "14 files passed (27 passed, 1 skipped)"
+  },
+  {
+   "command": "cd apps/ui && npx playwright test --config playwright.local.config.ts",
+   "result": "40 passed"
+  },
+  {
+   "command": "pnpm test:injection",
+   "result": "PASS, 108 cases, 0 failed"
+  },
+  {
+   "command": "git grep -n '^<<<<<<< '",
+   "result": "nothing"
+  },
+  {
+   "command": "cargo checks",
+   "result": "not run: no desktop shell file changed"
+  }
+ ],
+ "tests_changed_for_design": [
+  {
+   "test": "apps/ui/test/me-races.test.tsx \"a session page on screen follows the person's new zone when /me is read again\"",
+   "why": "The renameAgent call that produced the agent.changed frame was removed. The setup assistant's save now sends the frame itself (W8e-left-35), so the case is stricter."
+  },
+  {
+   "test": "apps/ui/test/real-daemon.test.ts SL-10 Sessions list refusal assertion (~line 16112)",
+   "why": "The 404 for an unknown project now says NO_SUCH_PROJECT ('This computer has no such project. Open one from Home.') instead of 'No such project.' (W8e-left-38)."
+  }
+ ],
+ "screenshots": {
+  "before": [],
+  "after": []
+ },
+ "new_problems": [
+  "Polling mode (no SSE, or the fallback after a failed stream) never delivers agent.changed (apps/ui/src/api/sse.ts subscribeDaemonEvents poller), so a rename or a profile save in another window reaches a polling window only after a reload. The poller could re-read /me on each tick, or compare me.timezone/name.",
+  "Sub-apps with their own onError (packages/runtime/src/data/routes.ts and others listed by `grep -rln '.onError(' packages/runtime/src`) would still pass a project's raw not_found text through, if any of them reads a project. None was found doing so; this was not exhaustively audited.",
+  "Sibling of W8e-left-38: packages/commands refusals still say 'no such project' in lower case through refuse() in the fake (apps/ui/test/fake-daemon.ts ~7549, 7603, 7650, 7749, 8386). Check whether the daemon's command refusals for an unknown project use the same words."
+ ],
+ "notes_for_other_areas": [
+  "New sentence (exact): NO_SUCH_PROJECT in packages/runtime/src/daemon/api-types.ts = 'This computer has no such project. Open one from Home.' The old texts it replaces: 'project <id> not found' (any route's 404 via store.project.mustGet) and 'No such project.' (GET /projects/:id/sessions). server.ts onError maps any not_found with details.table === 'project' to it. A route that throws its own project not_found should pass details { table: 'project', id }.",
+  "Small change in w8f-words-fake's file (W8f-19): packages/runtime/src/daemon/session-list.ts:704 projectSessionsView's not_found now carries details { table: 'project', id }. Its message text is unchanged but is no longer shown, because the handler answers NO_SUCH_PROJECT.",
+  "Small change in server.ts (W8f-6/-7): createSetupRoutes gets onProfileSaved, which emits rt.events 'agent' for the principal. setup/routes.ts SetupRoutesDeps.onProfileSaved runs after w8f-own-devices' humanMadeHere guard and after the human row's patch.",
+  "New API: the task proposal card's change_card carries `mark` (a number) while being applied, and settled cards drop it. Readers of change_card should ignore it.",
+  "ConversationPanel (W8f-11, my part only): Talk renders <Conversation> only when the project on screen is known (in the list or read by GET /projects/:id). Otherwise it shows Loading 'the project', or the daemon's 404 sentence in conversation-about. w8f-feed-tail's first-line work in ConversationPanel sits beside this.",
+  "Fake daemon: every project 404 now says NO_SUCH_PROJECT (imported from api-types). POST /setup/profile emits agent.changed after writing me.",
+  "State: SessionRepo.listedWhere lists stop_reason plan_awaiting_approval and continued sessions. No migration (0012 still free). No ADR used (0125 still free).",
+  "Suggested CHANGELOG lines: 'A new name or time zone saved in setup shows in every open window without a reload.' 'Making the changes on a suggestion card is done at once even if something else touched the card.' 'Opening a project this computer does not have says so in words; Talk takes no message for it.' 'The Sessions list shows a session that stopped for your approval of the plan, and one a later session went on with.'",
+  "Live/real checks for the session lead (final_check_additions): two windows on one real daemon, change the zone in the setup assistant in one, and the other's clocks follow. No model or GitHub is needed."
+ ]
+}
