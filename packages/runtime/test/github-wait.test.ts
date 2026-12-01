@@ -73,6 +73,7 @@ describe("w8g-github-work, wave 8: the words of a task that waits for GitHub (W8
       },
       inReview: [],
       leftOutForBudget: [],
+      sessionCapChfMicro: 5_000_000,
       openTasks: 1,
     }).join("\n");
     expect(text).toContain(githubWaitLine(title));
