@@ -15,7 +15,7 @@
 import { checkRepoAccess } from "./auth.ts";
 import { type HostApp, HttpError, readJson } from "./http.ts";
 import type { RouteContext } from "./routes-repos.ts";
-import type { IssueRecord, Json, RepoRecord } from "./store.ts";
+import type { CommentRecord, IssueRecord, Json, RepoRecord } from "./store.ts";
 
 const PINNED_MAX = 3;
 
@@ -124,6 +124,36 @@ export function registerGraphqlRoutes(app: HostApp, ctx: RouteContext): void {
             data: {
               pinIssue: {
                 issue: { id: nodeId, number: issue.number, isPinned: true },
+              },
+            },
+          });
+        }
+        // w8f-feed-nc (W8e-left-5): an issue comment's edit history, as GitHub's
+        // `userContentEdits` (newest first, each with the body of that revision in `diff`).
+        case "StatusCommentEdits": {
+          const nodeId = String(variables.id ?? "");
+          const m = /^IssueComment:(\d+)$/.exec(Buffer.from(nodeId, "base64").toString("utf8"));
+          let found: { repo: RepoRecord; comment: CommentRecord } | null = null;
+          for (const repo of store.repos.values()) {
+            const comment = m ? repo.comments.get(Number(m[1])) : undefined;
+            if (comment) found = { repo, comment };
+          }
+          if (!found || checkRepoAccess(auth.subject, found.repo, "issues", "read") !== "ok")
+            throw new GqlFailure({
+              type: "NOT_FOUND",
+              path: ["node"],
+              message: `Could not resolve to a node with the global id of '${nodeId}'.`,
+            });
+          const { comment } = found;
+          const edits = [...(comment.edits ?? [])].reverse();
+          return c.json({
+            data: {
+              node: {
+                createdAt: comment.createdAt,
+                body: comment.body,
+                userContentEdits: {
+                  nodes: edits.map((e) => ({ editedAt: e.at, diff: e.body })),
+                },
               },
             },
           });

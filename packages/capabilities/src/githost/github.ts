@@ -12,6 +12,7 @@ import {
   fieldKindOf,
   GQL_ADD_DRAFT,
   GQL_ARCHIVE_ITEM,
+  GQL_COMMENT_EDITS,
   GQL_CREATE_FIELD,
   GQL_CREATE_PROJECT,
   GQL_FIELDS,
@@ -939,6 +940,32 @@ export class GitHubHost implements GitHost {
         body: markAgentText(body),
       }),
     );
+  }
+
+  /** W8e-left-5: the comment's revisions, oldest first (its node id read first, then GraphQL). */
+  async listIssueCommentEdits(repo: RepoRef, id: number): Promise<{ at: string; body: string }[]> {
+    const raw = await this.request<Json>("GET", `${this.repoPath(repo)}/issues/comments/${id}`);
+    const r = await this.graphql<{
+      node: {
+        createdAt?: string;
+        body?: string;
+        userContentEdits?: { nodes?: { editedAt?: string; diff?: string | null }[] };
+      } | null;
+    }>(GQL_COMMENT_EDITS, { id: String(raw.node_id ?? "") });
+    // GitHub serves the edits newest first: reversed before the stable sort, two edits in the
+    // same second keep their order (fixup-w8f-feed-nc: the reader walks back from the newest).
+    const edits = [...(r.node?.userContentEdits?.nodes ?? [])]
+      .reverse()
+      .filter((e) => typeof e.editedAt === "string" && typeof e.diff === "string")
+      .map((e) => ({ at: String(e.editedAt), body: String(e.diff) }))
+      .sort((a, b) => a.at.localeCompare(b.at));
+    if (edits.length) return edits;
+    return [
+      {
+        at: String(r.node?.createdAt ?? raw.created_at ?? ""),
+        body: String(r.node?.body ?? raw.body ?? ""),
+      },
+    ];
   }
 
   /**

@@ -191,3 +191,27 @@ pull request is merged; then it goes to the status issue." (W8b-left-8).
   shares index.html with ada's Forerunner's pull request #3, which waits for Merge; it goes on.')
   and the task runs (W8c-left-3; the decisions name only Working on now and Paused as holding,
   D-W8-38). A merged pull request is dated by GitHub's merge time, not its last activity.
+
+## Amendment, 2026-11-30 (w8f-feed-nc, W8e-left-5, -6, -43)
+
+- Which announcement keeps the work (D-W8-8) is read from GitHub's own stamps only: the reader
+  dates another writer's Working on now line by the first revision of its comment that carried it
+  (the comment's edit history, GraphQL `userContentEdits`; `GitHost.listIssueCommentEdits`), never
+  by the comment's last edit and never by a time the writer wrote (D-W8-38). Before, a comment
+  rewritten for another task made the earlier announcement look later, and both homes kept the
+  same file. The same-second tie rule stays.
+- A Waiting for Merge line still holds no files (D-W8-38), except for the same work: a task whose
+  every file is in that line under the same title waits for that pull request, and a task whose
+  failed try needs files only another Forerunner's open pull request has waits for its Merge
+  (one paid try at most). Both are ready again when the reader no longer sees the pull request
+  waiting. Next says '"X" waits for bob's pull request #7, which does the same work.' or
+  '"X" waits for ada's pull request #5 to be merged.'
+
+## Amendment, 2026-11-30 (fixup-w8f-feed-nc, W8e-left-5, -43)
+
+- The revision that dates another writer's line is the first of the latest unbroken run of its
+  comment's revisions that carry it (walked back from the newest the read saw), so a line taken
+  back and announced again dates from its new announcement, not its first one.
+- Of the files a failed try's review names, only those it is missing make it wait for another
+  Forerunner's open pull request: never a file its own runs changed, nor one GitHub has on its
+  branch or the base branch. A task that only shares files goes on, as D-W8-38 says.

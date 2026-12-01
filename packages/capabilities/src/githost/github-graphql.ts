@@ -111,6 +111,17 @@ export const GQL_PINNED_ISSUES = `query StatusPinnedIssues($owner: String!, $nam
   }
 }`;
 
+/** W8e-left-5: an issue comment's edit history (newest first; `diff` is that revision's body). */
+export const GQL_COMMENT_EDITS = `query StatusCommentEdits($id: ID!) {
+  node(id: $id) {
+    ... on IssueComment {
+      createdAt
+      body
+      userContentEdits(first: 100) { nodes { editedAt diff } }
+    }
+  }
+}`;
+
 /** Pin an issue by its node id (GitHub's `pinIssue`; REST has no pin). */
 export const GQL_PIN_ISSUE = `mutation StatusPinIssue($issueId: ID!) {
   pinIssue(input: { issueId: $issueId }) {

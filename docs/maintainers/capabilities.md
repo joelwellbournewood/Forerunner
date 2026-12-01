@@ -1182,3 +1182,23 @@ field (and the values in it) until the person deletes the field on GitHub.
   the access is back, pushes that branch and opens its pull request with no model call and no
   cost of its own (`pushHeldWork`); a branch that no longer holds the commit runs again. Both
   holds (the first refusal and a push refused again) return `workKept: true` (fixup-w8-feed-tail).
+
+## Kept pushes and comment revisions (w8f-feed-nc, 2026-11-30)
+
+- `pr-executor.ts` `pushHeldWork` (W8e-left-4): the finished work of a push GitHub refused for
+  the account's access is brought up to date before it is pushed, the way the run's own push
+  is (what it builds on rebuilt, the default branch merged in or rebased onto, a branch with no
+  change of its own left closed), and pushed with the force the run's own push decided (kept as
+  `force` in `forerunner-push-held.json`; a record without it forces for an open pull request).
+  A conflict files the conflict card at no cost; a push that fails for another reason keeps the
+  work for the next try. Nothing of it calls the model.
+- `GitHost.listIssueCommentEdits(repo, id)` (optional, W8e-left-5): a comment's revisions with
+  the times GitHub stamped them, oldest first (GitHubHost: the comment's node id, then GraphQL
+  `StatusCommentEdits` over `userContentEdits`; MemoryGitHost keeps each revision in its world).
+
+## Comment revisions in GitHub's order (fixup-w8f-feed-nc, 2026-11-30)
+
+`GitHubHost.listIssueCommentEdits` reverses GitHub's newest-first `userContentEdits` before its
+stable sort, so two revisions stamped in the same second stay oldest first (the status reader
+walks back from the newest; githost-issues.test.ts, 'two edits GitHub stamped in the same second
+keep their order', both stand-ins).

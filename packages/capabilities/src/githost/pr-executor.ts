@@ -335,6 +335,12 @@ interface PushHeld {
   sha: string;
   summary: string;
   changedFiles: string[];
+  /**
+   * W8e-left-4: whether the run's own push was a forced one (an open pull request, a branch
+   * the person dropped, work in progress pushed earlier), so the kept push is forced exactly
+   * there. Absent from a record kept before.
+   */
+  force?: boolean;
 }
 
 /**
@@ -1022,6 +1028,16 @@ export class PrTaskExecutor implements TaskExecutor {
    * branch (still at the kept commit) is pushed and its pull request opened, with no model call
    * and no cost of its own: the run's cost stays the first run's. A push refused again keeps the
    * work and waits on the same sentence; a branch that no longer holds the commit runs again.
+   *
+   * W8e-left-4 (w8f-feed-nc): the kept head is brought up to date first, the way the run's own
+   * push brings it (what it builds on rebuilt, the default branch merged in or rebased onto),
+   * and pushed with the force the run's own push would have used (an open pull request, a
+   * branch the person dropped, work in progress pushed earlier), so a base that moved since the
+   * refusal, or a rework that replaces its pull request's branch, is pushed with no model call.
+   * Before, it was pushed without force and not brought up to date: git refused it as not a
+   * fast-forward, the kept work was dropped and the task ran (and was paid for) again. A
+   * conflict files the conflict card (no model call, no cost); a push that fails for another
+   * reason keeps the work for the next try, which pushes it again with no model call.
    */
   private async pushHeldWork(
     ctx: ExecuteCtx,
@@ -1043,9 +1059,61 @@ export class PrTaskExecutor implements TaskExecutor {
       rmSync(file, { force: true });
       return null;
     }
-    await git.checkout(held.branch);
+    const kept: PushHeld = held;
+    await git.checkout(kept.branch);
+    const existingPr = (
+      await this.deps.host.listPullRequests(target.repo, { state: "open", head: kept.branch })
+    )[0];
+    // As the run's own push decided it; a record kept before W8e-left-4 has no `force`: its
+    // pull request decides (the work-in-progress and dropped cases were not recorded then).
+    const force = kept.force ?? !!existingPr;
+    let unmerged = await this.unmergedDependencies(task, target);
+    const conflict = (
+      conflicts: string[],
+      how: { merging?: boolean; rebuild?: DependentRebuild },
+    ) => {
+      // The conflict card holds the work now (its branch is pushed for the person to resolve).
+      rmSync(file, { force: true });
+      return this.conflict(ctx, {
+        git,
+        dir,
+        branch: kept.branch,
+        target,
+        conflicts,
+        costUsdMicro: 0,
+        force,
+        superseded: null,
+        ...how,
+      });
+    };
+    // What it builds on may have gone away since (merged by squash or rebase, closed).
+    const rebuilt = await this.rebuildBranch(git, task, target);
+    if (rebuilt?.rebuilt && !rebuilt.after)
+      return conflict(rebuilt.conflicts, { merging: true, rebuild: rebuilt });
+    if (rebuilt?.rebuilt) unmerged = await this.unmergedDependencies(task, target);
+    const merging = await holdsMergedWork(git, `origin/${target.base}`);
+    const synced = merging
+      ? await this.mergeMoved(git, target, unmerged)
+      : await git.rebaseOnto(`origin/${target.base}`);
+    if (!synced.ok) return conflict(synced.conflicts, { merging });
+    const excluded = await this.excludedFolders(git, target);
+    if (!(await this.holdsOwnChange(git, target, excluded, true))) {
+      rmSync(file, { force: true });
+      await git.setRef(RUN_UNPUSHED_REF, null);
+      return this.endUpToDate(task, target, existingPr, {
+        outcome: "failed",
+        summary: kept.summary,
+        costUsdMicro: 0,
+        branch: kept.branch,
+        checksPassed: false,
+      });
+    }
+    // Brought up to date (a rebase gives new commits): still Forerunner's own, and still the
+    // kept work, so a refusal now keeps the new head for the next try.
+    const head = await git.headSha();
+    if (head !== kept.sha) await this.keepPushHeld(git, dir, { ...kept, sha: head });
     try {
-      await git.push(held.branch, { force: false, defaultBranch: target.base });
+      await git.push(kept.branch, { force, defaultBranch: target.base });
     } catch (e) {
       const hold =
         !isNeverPushed(e) && pushFailure(e).kind === "refused"
@@ -1056,43 +1124,48 @@ export class PrTaskExecutor implements TaskExecutor {
           outcome: "needs_human",
           summary: hold,
           costUsdMicro: 0,
-          branch: held.branch,
+          branch: kept.branch,
           workKept: true,
         };
-      rmSync(file, { force: true });
-      return null;
+      if (isNeverPushed(e)) {
+        rmSync(file, { force: true });
+        return null;
+      }
+      // Kept for the next try, which pushes it again with no model call.
+      return {
+        outcome: "failed",
+        summary: pushFailedWords(`${target.repo.owner}/${target.repo.name}`, kept.branch, e),
+        costUsdMicro: 0,
+        branch: kept.branch,
+      };
     }
     rmSync(file, { force: true });
     await git.setRef(RUN_UNPUSHED_REF, null);
-    if (task.branch !== held.branch)
-      await this.deps.store.task.patch(task.id, { branch: held.branch });
-    const existingPr = (
-      await this.deps.host.listPullRequests(target.repo, { state: "open", head: held.branch })
-    )[0];
-    const unmerged = await this.unmergedDependencies(task, target);
+    if (task.branch !== kept.branch)
+      await this.deps.store.task.patch(task.id, { branch: kept.branch });
     const prUrl = await this.openOrUpdatePr(
       ctx,
       target,
-      held.branch,
+      kept.branch,
       existingPr,
-      held.summary,
+      kept.summary,
       unmerged,
-      held.changedFiles,
+      kept.changedFiles,
     );
     await git.setRef(wipRef(task.id), null);
     await git.setRef(wipFromBaseRef(task.id), null);
     this.logger.info("kept work pushed after its access came back", {
       taskId: task.id,
-      branch: held.branch,
+      branch: kept.branch,
       prUrl,
     });
     return {
       outcome: "in_review",
-      summary: held.summary,
+      summary: kept.summary,
       costUsdMicro: 0,
       prUrl,
-      branch: held.branch,
-      changedFiles: held.changedFiles,
+      branch: kept.branch,
+      changedFiles: kept.changedFiles,
     };
   }
 
@@ -1512,11 +1585,12 @@ export class PrTaskExecutor implements TaskExecutor {
     // budget-resume: work in progress pushed earlier ("Push unfinished work to GitHub") is
     // Forerunner's own branch with no pull request yet: a rebase onto the base replaces it.
     const pushedWip = !!wip && !existingPr && (await git.hasRef(`origin/${branch}`));
+    const forced = !!existingPr || replace || pushedWip;
     try {
       // W15B-01: brought up to date (a rebase gives new commits), still Forerunner's own.
       await this.markOwnUnpushed(git);
       await git.push(branch, {
-        force: !!existingPr || replace || pushedWip,
+        force: forced,
         defaultBranch: target.base,
       });
     } catch (e) {
@@ -1535,6 +1609,7 @@ export class PrTaskExecutor implements TaskExecutor {
           sha: await git.headSha(),
           summary: result.summary,
           changedFiles,
+          force: forced,
         });
         return {
           outcome: "needs_human",

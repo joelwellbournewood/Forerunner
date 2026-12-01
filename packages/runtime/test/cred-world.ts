@@ -101,7 +101,7 @@ export async function* providerReply(call: SdkCall): AsyncIterable<SdkMessage> {
 export const SUBSCRIPTION_REPORT = "Done on the subscription. Lesson: none.";
 
 /** A task run on the subscription (the SDK driver). */
-async function* runReply(n: number, text = SUBSCRIPTION_REPORT): AsyncIterable<SdkMessage> {
+export async function* runReply(n: number, text = SUBSCRIPTION_REPORT): AsyncIterable<SdkMessage> {
   yield { type: "system", subtype: "init", session_id: `sdk-world-${n}` };
   yield {
     type: "assistant",
@@ -146,7 +146,7 @@ export const REFUSED_SIGN_IN_TEXT =
  * Claude Code when the subscription's limit is reached, in Agent SDK 0.3.304's shape: the
  * rejected rate-limit event, the synthetic error message, the error result, then the throw.
  */
-async function* limitReply(resetMs: number): AsyncIterable<SdkMessage> {
+export async function* limitReply(resetMs: number): AsyncIterable<SdkMessage> {
   yield { type: "system", subtype: "init", session_id: "cc-limit" };
   yield {
     type: "rate_limit_event",

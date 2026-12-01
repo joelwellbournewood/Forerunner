@@ -79,8 +79,14 @@ import {
   leftToLine,
   type MergedWork,
   matchAnnounced,
+  needsFilesOf,
+  needsFilesReason,
+  needsOthersFiles,
+  sameWorkWaiting,
+  sameWorkWaitsLine,
   statusNotReadLine,
   statusReadLine,
+  waitsForMergeLine,
 } from "../loop/status-read.ts";
 import { isSandboxNotReady } from "../sandbox/readiness.ts";
 import type { SchemaSyncPort } from "../update/sync.ts";
@@ -153,6 +159,7 @@ import {
   extractPathHints,
   overlapBlocks,
   overlapMessage,
+  pathsOverlap,
   renderPeerFeed,
   TASK_FILES_EVENT,
 } from "./peers.ts";
@@ -659,6 +666,15 @@ export interface GitHubStatusPort {
     taskId: string,
     info: { title: string; login: string; files: string[] },
   ): void;
+  /**
+   * fixup-w8f-feed-nc (blocking 2): of `paths`, those GitHub has at any of `refs` (a branch, or
+   * null for the default branch): a read that costs no model money. Null when it cannot tell.
+   */
+  filesOnGitHub?(
+    project: ProjectRow,
+    paths: readonly string[],
+    refs: readonly (string | null)[],
+  ): Promise<string[] | null>;
 }
 
 /** The finding a review sent the work back for (W15-58): its first blocking one, else its first. */
@@ -1565,7 +1581,12 @@ export class SessionRunner {
     // w8-github-feed (W8c-left-7): the tasks this session left to another Forerunner (its
     // announcement on GitHub covers them): said once by their left-to line, never as ready to
     // continue here or as this writer's Next on GitHub.
-    const leftToOthers = new Map<string, { title: string; login: string }>();
+    // fixup-w8f-feed-nc (blocking 1): with why and the pull request when the task waits for
+    // another Forerunner's pull request (W8e-left-6, -43), so the result says what Next says.
+    const leftToOthers = new Map<
+      string,
+      { title: string; login: string; why?: "same_work" | "needs_files"; number?: number }
+    >();
     const sayGitHubRead = async (read: StatusRead | null) => {
       if (!read || read.none || !project || !this.deps.githubStatus) return;
       if (!read.ok) {
@@ -2888,6 +2909,40 @@ export class SessionRunner {
                 by: match.line.login,
                 announcedTitle: match.line.title,
                 line: leftToLine(item.title, match.line),
+              });
+              continue;
+            }
+            // w8f-feed-nc (W8e-left-6): the same work (every file, the same title) in another
+            // Forerunner's open pull request that waits for its Merge is not done twice: the task
+            // waits for that pull request. A task that only shares files goes on (D-W8-38).
+            // W8e-left-43: a task whose failed try needs files only another Forerunner's open
+            // pull request has waits for its Merge: one paid try at most; once the reader no
+            // longer sees that pull request waiting (merged), it is ready again.
+            const announced = githubRead?.read?.announced ?? [];
+            const same = sameWorkWaiting(files, announced, clock.now(), item.title);
+            const needs = same
+              ? null
+              : await this.needsOthersFilesOf(project, item.taskId, announced, !!read?.ok);
+            const waitFor = same ?? needs?.line ?? null;
+            if (waitFor) {
+              skipped.push(item.taskId);
+              notAgain.add(item.taskId);
+              leftToOthers.set(item.taskId, {
+                title: item.title,
+                login: waitFor.login,
+                why: same ? "same_work" : "needs_files",
+                ...(waitFor.number !== undefined ? { number: waitFor.number } : {}),
+              });
+              await emit("task.skipped", {
+                taskId: item.taskId,
+                title: item.title,
+                reason: same ? "same_work_waiting" : "waits_for_pull_request",
+                by: waitFor.login,
+                number: waitFor.number,
+                ...(needs ? { files: needs.files } : {}),
+                line: same
+                  ? sameWorkWaitsLine(item.title, waitFor)
+                  : waitsForMergeLine(item.title, waitFor),
               });
               continue;
             }
@@ -4425,11 +4480,16 @@ export class SessionRunner {
         ? {
             leftToOthers: endState.readyNow
               .filter((t) => leftToOthers.has(t.id))
-              .map((t) => ({
-                id: t.id,
-                title: t.title,
-                by: leftToOthers.get(t.id)?.login ?? "",
-              })),
+              .map((t) => {
+                const left = leftToOthers.get(t.id);
+                return {
+                  id: t.id,
+                  title: t.title,
+                  by: left?.login ?? "",
+                  ...(left?.why ? { why: left.why } : {}),
+                  ...(left?.number !== undefined ? { number: left.number } : {}),
+                };
+              }),
           }
         : {}),
       waiting: endState.waitingNow.map(waitingOf),
@@ -5410,6 +5470,82 @@ export class SessionRunner {
       estimateLeftUsdMicro(whole, await keptWorkFor(this.deps.store, task)).usdMicro,
       task,
     );
+  }
+
+  /**
+   * w8f-feed-nc (W8e-left-43): the files a ready task's failed try needs that only another
+   * Forerunner's open pull request has, and that pull request's line; null when none. The files
+   * come from the task's reason once it waits (`needsFilesReason`, so the wait survives a
+   * restart), else from the open findings of its last review (a task that never failed needs
+   * nothing: its first try is the one paid try). The reason is written when the wait starts.
+   *
+   * fixup-w8f-feed-nc (blocking 2, D-W8-38: a task that only shares files goes on): only files
+   * the failed try is missing hold it. A file its own runs changed (`task.files`), or one GitHub
+   * has on its branch or the base branch (`filesOnGitHub`, a read that costs no model money),
+   * never makes it wait, whatever the finding says about it; when GitHub cannot tell, the files
+   * its runs changed are still left out. Once the reader no longer sees the pull request waiting
+   * (`readOk`: this read worked), a kept wait's reason is cleared, so the drawer stops saying it
+   * and a later pull request touching the same file holds nothing.
+   */
+  private async needsOthersFilesOf(
+    project: ProjectRow | null,
+    taskId: string,
+    announced: readonly AnnouncedWork[],
+    readOk: boolean,
+  ): Promise<{ line: AnnouncedWork; files: string[] } | null> {
+    const { store, clock } = this.deps;
+    const row = await store.task.get(taskId).catch(() => undefined);
+    if (!row) return null;
+    const kept = needsFilesOf(row.reason);
+    let candidates = kept;
+    if (!kept.length && row.attempt > 0 && announced.some((l) => l.kind === "waiting")) {
+      const findings = await store.finding
+        .list({ task_id: taskId } as never, { limit: 200 })
+        .catch(() => []);
+      const text = findings
+        .filter((f) => f.status === "open")
+        .map((f) => `${f.description}\n${f.required_action}`)
+        .join("\n");
+      const named = text ? extractPathHints(text, 8) : [];
+      const own = named.length ? await this.filesChangedBy(taskId) : [];
+      candidates = named.filter((f) => !own.some((o) => pathsOverlap(f, o)));
+    }
+    const hit = candidates.length ? needsOthersFiles(candidates, announced, clock.now()) : null;
+    let needs = hit;
+    // A file GitHub has on the task's branch or the base branch is not missing (a kept wait too:
+    // once the file reached main, a later pull request touching it holds nothing).
+    if (hit && project) {
+      const there = await this.deps.githubStatus
+        ?.filesOnGitHub?.(project, hit.files, [row.branch, null])
+        .catch(() => null);
+      const missing = there ? hit.files.filter((f) => !there.includes(f)) : hit.files;
+      needs = missing.length ? { line: hit.line, files: missing } : null;
+    }
+    const reason = needs ? needsFilesReason(needs.files) : kept.length && readOk ? "" : null;
+    if (reason !== null && row.reason !== reason)
+      await store.task.patch(taskId, { reason }).catch((e: unknown) =>
+        this.logger.warn("the wait for another Forerunner's files was not kept", {
+          taskId,
+          error: errorMessage(e),
+        }),
+      );
+    return needs;
+  }
+
+  /** fixup-w8f-feed-nc (blocking 2): every file the task's own runs changed (`task.files`). */
+  private async filesChangedBy(taskId: string): Promise<string[]> {
+    const { store } = this.deps;
+    const runs = await store.run.forTask(taskId).catch(() => []);
+    const files = new Set<string>();
+    for (const sessionId of new Set(runs.map((r) => r.session_id))) {
+      for (const e of await store.event.list(sessionId, 0, 10_000).catch(() => [])) {
+        if (e.type !== TASK_FILES_EVENT) continue;
+        const p = e.payload as { taskId?: unknown; files?: unknown };
+        if (p.taskId !== taskId || !Array.isArray(p.files)) continue;
+        for (const f of p.files) if (typeof f === "string") files.add(f);
+      }
+    }
+    return [...files];
   }
 
   /**

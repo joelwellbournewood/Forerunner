@@ -1023,3 +1023,55 @@ describe("w8-issue-host, wave 8: a paged read with the ETag past an exactly full
     ]);
   });
 });
+
+for (const kind of ["http", "memory"] as const) {
+  describe(`w8f-feed-nc, wave 8: an issue comment's revisions with GitHub's stamps (W8e-left-5, ${kind})`, () => {
+    let w: World;
+    beforeAll(async () => {
+      w = kind === "http" ? await httpWorld() : await memoryWorld();
+    });
+    afterAll(async () => {
+      await w?.close();
+    });
+
+    it("listIssueCommentEdits gives the creation and each edit, oldest first, each with the time GitHub stamped it (the comment's updated_at of that edit); an unedited comment gives its creation", async () => {
+      const issue = await w
+        .as("ada")
+        .createIssue(BOARD, { title: "Forerunner status: Edits", body: "status" });
+      await w.clock.advance(60_000);
+      const made = await w.as("ada").commentOnIssue(BOARD, issue.number, "first");
+      const plain = await w.as("bob").commentOnIssue(BOARD, issue.number, "untouched");
+      await w.clock.advance(60_000);
+      const second = await w.as("ada").updateIssueComment(BOARD, made.id, "second");
+      await w.clock.advance(60_000);
+      const third = await w.as("ada").updateIssueComment(BOARD, made.id, "third");
+      const edits = await w.as("bob").listIssueCommentEdits?.(BOARD, made.id);
+      expect(
+        edits?.map((e) => [e.at, e.body.replace(/\n*<!--[\s\S]*?-->\n*/g, "").trim()]),
+      ).toEqual([
+        [made.createdAt, "first"],
+        [second.updatedAt, "second"],
+        [third.updatedAt, "third"],
+      ]);
+      const once = await w.as("ada").listIssueCommentEdits?.(BOARD, plain.id);
+      expect(once?.map((e) => e.at)).toEqual([plain.createdAt]);
+    });
+
+    it("fixup-w8f-feed-nc: two edits GitHub stamped in the same second keep their order, oldest first (the reader walks back from the newest)", async () => {
+      const issue = await w
+        .as("ada")
+        .createIssue(BOARD, { title: "Forerunner status: Same second", body: "status" });
+      await w.clock.advance(60_000);
+      const made = await w.as("ada").commentOnIssue(BOARD, issue.number, "made");
+      await w.clock.advance(60_000);
+      await w.as("ada").updateIssueComment(BOARD, made.id, "taken back");
+      await w.as("ada").updateIssueComment(BOARD, made.id, "announced again");
+      const edits = await w.as("bob").listIssueCommentEdits?.(BOARD, made.id);
+      expect(edits?.map((e) => e.body.replace(/\n*<!--[\s\S]*?-->\n*/g, "").trim())).toEqual([
+        "made",
+        "taken back",
+        "announced again",
+      ]);
+    });
+  });
+}

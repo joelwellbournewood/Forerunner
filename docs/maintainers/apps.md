@@ -3481,3 +3481,31 @@ was lowercased ('Change status issue on github for Team site'). Test: `settings-
 scenario 10 (`tests/e2e/scenarios/10-two-people.scenario.test.ts`) imports this app's client
 through `test/two-installs.ts`, so `tsconfig.json` here typechecks it (it needs the DOM lib) and
 the root `tsconfig.node.json` leaves it out.
+
+## The fake daemon's held-for-a-pull-request copy (w8f-feed-nc, 2026-11-30)
+
+The fake daemon's `state.heldWhy` (per project, task id to `{ login, why, number }`) is the
+daemon's `heldByOthersWhy`: set beside `state.heldByOthers`, a task held for another
+Forerunner's pull request reads in Next and the Ready line as the daemon says it ('"X" waits for
+ada's pull request #7 to be merged.', 'Ready: 1 task waits for ada's pull request #7'). The case is in
+`apps/ui/test/project.test.tsx` (W8e-left-6, -43).
+
+## composeTwo's credentials and watcher options (fixup-w8f-feed-nc, 2026-11-30)
+
+`apps/ui/test/two-installs.ts` gains two appended options; without them nothing changes.
+
+- `credentials: { bob: { mode, policy } }` composes that home as `fr daemon` does with the
+  person's own Claude credentials, with no injected provider: `mode: "api"` is the routed
+  provider over the Messages API stand-in (the home's role player answers it), as
+  `--provider bench-api`; `mode: "subscription"` is cred-world.ts' scripted Claude Code (its
+  `providerReply`, `runReply` and `limitReply`) with the same stand-in as the API key.
+  `policy: "wait" | "ask"` is chosen through the UI's client (settings.set credential_policy:
+  "Subscription first, then wait" or "then ask me"). `home.credential` has `limit(untilMs)` (the
+  first credential at its usage limit until then, or null), `sdkCalls` and `keyCalls()`.
+- `watcher: { bob: true }` runs that home's services, so its GitHost watcher is the one compose
+  wires (`rt.githostWatcher`); its clock poll is a day apart and the test drives `pollOnce()`.
+  Sessions are not recovered at its start.
+
+Cases using them: two-installs-feed-tail.test.ts, 'what the other person reads while your work
+waits for Claude (W8e-left-1)' and 'a merge outside a session clears your Waiting for Merge line
+(W8e-left-59)'.

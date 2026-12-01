@@ -1284,3 +1284,53 @@ describe("w8-start-money, wave 8: the Start dialog names a task you paused (L4i-
     expect(dialog).not.toHaveTextContent("no task is ready");
   });
 });
+
+/**
+ * w8f-feed-nc, wave 8 (W8e-left-6, -43): a ready task held for another Forerunner's pull request
+ * names it in Next and the Ready line (the fake daemon's `heldWhy`, as the daemon's
+ * `heldByOthersWhy` from the board's last read). Before: '"X" waits while ada's Forerunner works
+ * on it.' although her work only waited for her Merge.
+ */
+describe("w8f-feed-nc, wave 8: a ready task that waits for another Forerunner's pull request (W8e-left-6, -43)", () => {
+  const setUp = (why: "same_work" | "needs_files") => {
+    const harness = createHarness();
+    harness.daemon.state.requests = harness.daemon.state.requests.filter(
+      (r) => r.projectId !== "proj_atlas",
+    );
+    harness.daemon.state.sessions = harness.daemon.state.sessions.filter(
+      (x) => x.projectId !== "proj_atlas" || !["planned", "running", "paused"].includes(x.status),
+    );
+    for (const t of harness.daemon.state.tasks.filter((x) => x.projectId === "proj_atlas")) {
+      t.status = t.id === "task_3" ? "ready" : "done";
+      t.dependsOn = [];
+    }
+    harness.daemon.state.heldByOthers = { proj_atlas: { task_3: "ada" } };
+    harness.daemon.state.heldWhy = { proj_atlas: { task_3: { login: "ada", why, number: 7 } } };
+    const title = harness.daemon.state.tasks.find((t) => t.id === "task_3")?.title ?? "";
+    return { harness, title };
+  };
+
+  for (const [why, line] of [
+    [
+      "same_work",
+      (t: string) => `"${t}" waits for ada's pull request #7, which does the same work.`,
+    ],
+    ["needs_files", (t: string) => `"${t}" waits for ada's pull request #7 to be merged.`],
+  ] as const)
+    it(`${why}: Next names ada's pull request #7 and the header reads 'Ready: 1 task waits for ada's pull request #7', with no Continue`, async () => {
+      const { harness, title } = setUp(why);
+      renderApp("/projects/proj_atlas/summary", harness);
+      const status = await screen.findByTestId("project-status");
+      await waitFor(() =>
+        expect(status.textContent).toBe("Ready: 1 task waits for ada's pull request #7"),
+      );
+      const row = screen.getByTestId("project-status-row");
+      expect(within(row).queryByRole("button", { name: "Continue" })).toBeNull();
+      const next = await screen.findByTestId("next");
+      expect(
+        within(next)
+          .getAllByRole("listitem")
+          .map((l) => l.textContent),
+      ).toEqual([line(title.length > 60 ? `${title.slice(0, 59)}…` : title)]);
+    });
+});

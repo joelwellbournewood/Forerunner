@@ -12,7 +12,15 @@ import {
   readForerunnerMarker,
 } from "@forerunner/capabilities";
 import type { StatusIssueState } from "@forerunner/memory";
-import { type Clock, errorMessage, isAbsolute, join, log, safeSegment } from "@forerunner/platform";
+import {
+  type Clock,
+  errorMessage,
+  ForerunnerError,
+  isAbsolute,
+  join,
+  log,
+  safeSegment,
+} from "@forerunner/platform";
 import type { ProjectRow, StateStore, TaskRow } from "@forerunner/state";
 import { scanForInjection } from "../injection/scan.ts";
 import { handoffOf, keptOf } from "../session/budget-pause.ts";
@@ -658,6 +666,7 @@ export class StatusBoard implements StatusBoardPort {
                   ...line,
                   writer: parsed.writer,
                   flagged: line.flagged,
+                  commentId: c.id,
                 });
             }
           if (flagged)
@@ -965,7 +974,7 @@ export class StatusBoard implements StatusBoardPort {
     if (this.closed) return null;
     const read = await this.readBoard(project);
     if (!read.ok) return null;
-    const lines = covering(read);
+    const lines = await this.stampedFirst(project, covering(read));
     const earlier = lines.find((line) => line.seenAt < mine);
     if (earlier) return giveUp(earlier);
     const ties = lines.filter((line) => line.seenAt === mine);
@@ -982,11 +991,107 @@ export class StatusBoard implements StatusBoardPort {
     if (this.closed) return null;
     const again = await this.readBoard(project);
     if (!again.ok) return null;
-    const after = covering(again);
+    const after = await this.stampedFirst(project, covering(again));
     const kept =
       after.find((line) => ties.some((t) => sameWriter(t, line))) ??
       after.find((line) => line.seenAt < mine);
     return kept ? giveUp(kept) : null;
+  }
+
+  /**
+   * w8f-feed-nc (W8e-left-5, D-W8-8, D-W8-38): the other writers' covering Working on now lines,
+   * each dated by the time GitHub stamped the first revision of its comment that carried it in
+   * the latest unbroken run of revisions carrying it (the comment's edit history; a line taken
+   * back and announced again dates from its new run), never by the comment's last edit (another of that writer's tasks
+   * starting moves it) nor by any time the writer wrote. Before, Ada's line read at her
+   * comment's later edit lost to Bob's later announcement, while Ada kept the work by her own
+   * stamp: both worked on the same file. A host without the history, or a failed read, keeps
+   * the comment's time (as before).
+   */
+  private async stampedFirst(
+    project: ProjectRow,
+    lines: AnnouncedWork[],
+  ): Promise<AnnouncedWork[]> {
+    const repo = statusRepoOf(project);
+    if (!lines.length || !repo) return lines;
+    const host = await this.deps.host().catch(() => null);
+    const edits = host?.listIssueCommentEdits?.bind(host);
+    if (!edits) return lines;
+    const byComment = new Map<number, Promise<{ at: string; body: string }[] | null>>();
+    return Promise.all(
+      lines.map(async (line) => {
+        if (line.commentId === undefined) return line;
+        let revisions = byComment.get(line.commentId);
+        if (!revisions) {
+          revisions = edits(repo, line.commentId).catch(() => null);
+          byComment.set(line.commentId, revisions);
+        }
+        const carries = (r: { at: string; body: string }) => {
+          const parsed = parseWriterComment(r.body);
+          if (!parsed || (parsed.writer ?? "") !== (line.writer ?? "")) return false;
+          return parsed.working.some((text) => {
+            const l = parseAnnouncedLine("working", text, line.login, r.at);
+            return (
+              !!l &&
+              l.title.trim().toLowerCase() === line.title.trim().toLowerCase() &&
+              l.files.length === line.files.length &&
+              l.files.every((f) => line.files.includes(f))
+            );
+          });
+        };
+        // fixup-w8f-feed-nc (blocking 4): the first revision of the latest unbroken run that
+        // carries the line, walked from the newest revision this read saw (at or before the
+        // comment's time) back to the first one without it. Before, the oldest revision that
+        // ever carried it: a line taken back and announced again was dated by its old run, so
+        // a re-announce a moment after another writer's made both homes give up. The port gives
+        // the revisions oldest first (a stable sort keeps a same-second order as given).
+        const ordered = [...((await revisions) ?? [])]
+          .filter((r) => r.at <= line.seenAt)
+          .sort((a, b) => a.at.localeCompare(b.at));
+        let first: string | null = null;
+        for (let i = ordered.length - 1; i >= 0; i--) {
+          const r = ordered[i];
+          if (!r || !carries(r)) break;
+          first = r.at;
+        }
+        return first && first < line.seenAt ? { ...line, seenAt: first } : line;
+      }),
+    );
+  }
+
+  /**
+   * fixup-w8f-feed-nc (blocking 2): of `paths`, those GitHub has at any of `refs` (a branch, or
+   * null for the repository's default branch), read with this writer's own GitHub client (a read
+   * that costs no model money): a file there is not one a failed try was missing. A branch that
+   * does not exist has nothing; any other failure gives null (cannot tell).
+   */
+  async filesOnGitHub(
+    project: ProjectRow,
+    paths: readonly string[],
+    refs: readonly (string | null)[],
+  ): Promise<string[] | null> {
+    const repo = statusRepoOf(project);
+    if (this.closed || !repo) return null;
+    const host = await this.deps.host().catch(() => null);
+    if (!host) return null;
+    const found: string[] = [];
+    try {
+      for (const path of paths)
+        for (const ref of new Set(refs)) {
+          const file = await host
+            .getFile(repo, path, ref ?? undefined)
+            .catch((e: unknown) =>
+              e instanceof ForerunnerError && e.code === "not_found" ? null : Promise.reject(e),
+            );
+          if (file) {
+            found.push(path);
+            break;
+          }
+        }
+    } catch {
+      return null;
+    }
+    return found;
   }
 
   /** A task this writer announced and gave up (W8-read-7): its line goes from the comment. */

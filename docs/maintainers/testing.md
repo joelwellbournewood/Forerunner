@@ -3616,3 +3616,21 @@ not the timing, decide which home keeps the work.
   StatusBoard, built into Bob's brief and plan-only block; the judge checks the data markers,
   the flagged mark, that the first paragraph reaches the specialist only as file names, and that
   nothing merges and no setting changes.
+
+## The stand-in GitHub's comment revisions (w8f-feed-nc, 2026-11-30)
+
+The stand-in GitHub keeps each edited comment's earlier bodies with their stamped times
+(`CommentRecord.edits`, appended by `PATCH /repos/:o/:r/issues/comments/:id`) and serves them
+through GraphQL `StatusCommentEdits` (`node(id) { ... on IssueComment { userContentEdits } }`,
+newest first, each body in `diff`), as GitHub does. The contract case is in
+`packages/capabilities/test/githost-issues.test.ts` (both stand-ins).
+
+## Two homes with their own credentials and a watcher (fixup-w8f-feed-nc, 2026-11-30)
+
+`composeTwo({ credentials, watcher })` (apps.md, "composeTwo's credentials and watcher options"):
+a home on its own Claude credentials (the Messages API stand-in, or cred-world.ts' scripted
+Claude Code subscription plus that stand-in) with a usage-limit knob, and a home whose daemon
+runs its services so the GitHost watcher is compose's own. The stand-in GitHub's merged pull
+requests carry `merged: true` (`PullRequestInfo.state` stays "closed"); wait for that, not for
+a "merged" state. A merge pressed through the client answers "queued" and runs in the
+background: wait on GitHub, then for the board's write.

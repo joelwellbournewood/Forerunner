@@ -880,6 +880,15 @@ export interface FakeDaemonState {
    * say they wait while it works on them. A test sets it.
    */
   heldByOthers?: Record<string, Record<string, string>>;
+  /**
+   * w8f-feed-nc (W8e-left-6, -43), as the daemon's `heldByOthersWhy`: per project, why a task of
+   * `heldByOthers` is held; one that waits for another Forerunner's pull request names it in
+   * Next and the Ready line. A test sets it beside `heldByOthers`.
+   */
+  heldWhy?: Record<
+    string,
+    Record<string, { login: string; why: "working" | "same_work" | "needs_files"; number?: number }>
+  >;
   /** How many times `GET /projects/:id/pull-requests` was read, by project (the Overview's polling). */
   pullRequestReads: Record<string, number>;
   /**
@@ -2513,6 +2522,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         (r) => r.kind === "docs" && r.merge?.canMerge !== false,
       ).length,
       heldByOthers: new Map(Object.entries(state.heldByOthers?.[p.id] ?? {})),
+      heldWhy: new Map(Object.entries(state.heldWhy?.[p.id] ?? {})),
       // U-078, as the daemon: a plan that waits for a credential, and tasks that wait for one.
       planWait: state.intake[p.id]?.wait
         ? {
@@ -3033,6 +3043,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           task: { title: t.title, status: t.status as never },
           display: t.display as NonNullable<TaskView["display"]>,
           heldBy: state.heldByOthers?.[id]?.[t.id] ?? null,
+          heldWhy: state.heldWhy?.[id]?.[t.id] ?? null,
         }),
       ),
     );

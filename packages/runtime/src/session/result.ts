@@ -2,6 +2,7 @@ import { formatChf } from "@forerunner/billing";
 import type { StateStore, TaskRow, WaitingTask } from "@forerunner/state";
 import { leftOutSentence, waitsForNextSessionSentence } from "../daemon/oversize-words.ts";
 import { plainReason } from "../daemon/task-words.ts";
+import { sameWorkWaitsLine, waitsForMergeLine } from "../loop/status-board-words.ts";
 import { forerunnerOf } from "../loop/status-read.ts";
 import { aboutWords, moneyWords, moneyWordsFirst } from "./money-words.ts";
 import { namesOf } from "./recovery.ts";
@@ -30,6 +31,18 @@ export interface NamedTask {
 }
 
 /**
+ * A ready task a session left to another Forerunner (`by`, its GitHub login). fixup-w8f-feed-nc
+ * (blocking 1): `why` and `number` when it waits for that Forerunner's pull request rather than
+ * its work (W8e-left-6 the same work, W8e-left-43 files only that pull request has), so the
+ * result says Next's sentence; absent for a fresh Working on now line, as before.
+ */
+export type LeftToOther = NamedTask & {
+  by: string;
+  why?: "same_work" | "needs_files";
+  number?: number;
+};
+
+/**
  * What the last session did, for the Overview and Chat (`summary_cache.last_session.outcome`):
  * the lists behind the result's lines, so a screen can link each task instead of parsing text.
  */
@@ -44,7 +57,7 @@ export interface LastSessionOutcome {
    * GitHub covers them (`by`, its GitHub login): they wait while it works on them, and the next
    * Start leaves them too while its line is fresh. Never in `leftOver`.
    */
-  leftToOthers?: (NamedTask & { by: string })[];
+  leftToOthers?: LeftToOther[];
   /**
    * Tasks that wait on another one that is not done, with what they wait on; `waitsOnIds` the
    * ids of those tasks (fixup-l4-selftasks-chat: the result names which wait on a decision; an
@@ -278,14 +291,31 @@ const titlesOf = (l: readonly NamedTask[]) => l.map((t) => t.title);
 /**
  * w8-github-feed (W8c-left-7; exact text): '"X" waits while ada's Forerunner works on it.' /
  * '"X" and "Y" wait while ada's Forerunner works on them.', one line per other Forerunner.
+ * fixup-w8f-feed-nc (blocking 1): a task that waits for another Forerunner's pull request gets
+ * Next's own sentence, one line each: '"X" waits for bob's pull request #7, which does the same
+ * work.' / '"X" waits for ada's pull request #5 to be merged.' (before, "works on it", which
+ * was false: that Forerunner's pull request only waits for its Merge).
  */
-export function leftToOthersLines(list: readonly (NamedTask & { by: string })[]): string[] {
+export function leftToOthersLines(list: readonly LeftToOther[]): string[] {
   const byLogin = new Map<string, NamedTask[]>();
-  for (const t of list) byLogin.set(t.by, [...(byLogin.get(t.by) ?? []), t]);
-  return [...byLogin].map(
-    ([by, tasks]) =>
-      `${namesOf(titlesOf(tasks))} ${plural(tasks.length, "waits", "wait")} while ${forerunnerOf(by || "another person")} works on ${tasks.length === 1 ? "it" : "them"}.`,
-  );
+  const waits: string[] = [];
+  for (const t of list) {
+    if (t.why && t.number !== undefined) {
+      const line = { login: t.by || "another person", number: t.number };
+      waits.push(
+        t.why === "same_work" ? sameWorkWaitsLine(t.title, line) : waitsForMergeLine(t.title, line),
+      );
+      continue;
+    }
+    byLogin.set(t.by, [...(byLogin.get(t.by) ?? []), t]);
+  }
+  return [
+    ...[...byLogin].map(
+      ([by, tasks]) =>
+        `${namesOf(titlesOf(tasks))} ${plural(tasks.length, "waits", "wait")} while ${forerunnerOf(by || "another person")} works on ${tasks.length === 1 ? "it" : "them"}.`,
+    ),
+    ...waits,
+  ];
 }
 
 /**

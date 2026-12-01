@@ -49,11 +49,17 @@ import {
   leftToLine,
   type MergedWork,
   matchAnnounced,
+  needsFilesOf,
+  needsFilesReason,
+  needsOthersFiles,
   notSeenSinceWords,
   parseWipMessage,
   planOnlyGitHubLines,
+  sameWorkWaiting,
+  sameWorkWaitsLine,
   statusNotReadLine,
   statusReadLine,
+  waitsForMergeLine,
 } from "../src/loop/status-read.ts";
 import { alreadyInProjectBlock } from "../src/session/intake.ts";
 import { removeHomes } from "./helpers.ts";
@@ -2284,5 +2290,286 @@ describe("w8-feed-tail, wave 8: the status issue's title and what the board writ
     expect((await fresh.listIssues(REPO, { state: "all" })).map((i) => i.title)).toEqual([
       "Forerunner status: Team site",
     ]);
+  });
+});
+
+describe("w8f-feed-nc, wave 8: the same work and the files only another's pull request has (W8e-left-6, -43)", () => {
+  const now = Date.parse("2026-11-30T10:00:00.000Z");
+  const waiting = (over: Partial<AnnouncedWork> = {}): AnnouncedWork => ({
+    login: "bob",
+    kind: "waiting",
+    title: "Write the about page in about.md",
+    files: ["about.md", "index.html"],
+    seenAt: "2026-11-30T09:00:00.000Z",
+    until: null,
+    number: 7,
+    flagged: false,
+    ...over,
+  });
+
+  it("sameWorkWaiting: every file under the same title in a fresh waiting line; another title, a file it lacks, a working line or a stale line match nothing", () => {
+    const title = "Write the about page in about.md";
+    expect(
+      sameWorkWaiting(["about.md"], [waiting()], now, ` ${title.toUpperCase()} `)?.number,
+    ).toBe(7);
+    expect(
+      sameWorkWaiting(["about.md"], [waiting()], now, "Add the team list to about.md"),
+    ).toBeNull();
+    expect(sameWorkWaiting(["about.md", "team.md"], [waiting()], now, title)).toBeNull();
+    expect(sameWorkWaiting([], [waiting()], now, title)).toBeNull();
+    expect(
+      sameWorkWaiting(
+        ["about.md"],
+        [waiting({ kind: "working", until: "2026-11-30T11:00:00.000Z" })],
+        now,
+        title,
+      ),
+    ).toBeNull();
+    expect(
+      sameWorkWaiting(["about.md"], [waiting({ seenAt: "2026-11-01T09:00:00.000Z" })], now, title),
+    ).toBeNull();
+  });
+
+  it("needsOthersFiles: the needed files a fresh waiting line has, the newest line first; the reason sentence reads back its files", () => {
+    const older = waiting({
+      login: "ada",
+      number: 3,
+      files: ["index.html"],
+      seenAt: "2026-11-30T08:00:00.000Z",
+    });
+    expect(needsOthersFiles(["index.html", "script.js"], [older, waiting()], now)).toEqual({
+      line: waiting(),
+      files: ["index.html"],
+    });
+    expect(needsOthersFiles(["script.js"], [waiting()], now)).toBeNull();
+    const reason = needsFilesReason(["index.html", "styles/site.css"]);
+    expect(reason).toBe(
+      "Needs index.html, styles/site.css from another Forerunner's pull request that waits for Merge.",
+    );
+    expect(needsFilesOf(reason)).toEqual(["index.html", "styles/site.css"]);
+    expect(needsFilesOf("retry after critic revise: 1 finding(s)")).toEqual([]);
+    expect(sameWorkWaitsLine("Write the about page in about.md", waiting())).toBe(
+      '"Write the about page in about.md" waits for bob\'s pull request #7, which does the same work.',
+    );
+    expect(waitsForMergeLine("Show a quote in script.js", older)).toBe(
+      '"Show a quote in script.js" waits for ada\'s pull request #3 to be merged.',
+    );
+  });
+});
+
+describe("w8f-feed-nc, wave 8: the announcement GitHub stamped first keeps the work, read from the comment's edits (W8e-left-5)", () => {
+  // The two-board world of the w8-status-read describe above (its own copy: describes are append-only).
+  const dirs: string[] = [];
+  const stores: StateStore[] = [];
+  afterEach(async () => {
+    for (const s of stores.splice(0)) await s.close().catch(() => undefined);
+    removeHomes(dirs.splice(0));
+  });
+
+  async function world(opts: { project?: Partial<ProjectRow>; bodyIntervalMs?: number } = {}) {
+    const clock = new SimulatedClock("2026-11-24T21:00:00.000Z");
+    const github = new MemoryGitHost("github-setup");
+    github.now = () => clock.nowIso();
+    await github.createRepo({ ...REPO, private: true });
+    github.setCollaboratorRole(REPO, "github-setup", "admin");
+    github.setCollaboratorRole(REPO, "ada", "write");
+    github.setCollaboratorRole(REPO, "bob", "write");
+    github.setCollaboratorRole(REPO, "carol", "read");
+    const make = async (login: string, device: string, agentName: string) => {
+      const root = mkdtempSync(join(tmpdir(), `fr-status-read-${login}-`));
+      dirs.push(root);
+      const store = await openStore({ url: "sqlite::memory:", clock });
+      stores.push(store);
+      const human = await store.human.insert({
+        name: login,
+        email: `${login}@example.test`,
+        timezone: "UTC",
+        notify_prefs: {},
+        default_autonomy: 2,
+        monthly_cap_usd_micro: 150_000_000,
+        locale: "en",
+      });
+      const agent = await store.agent.insert({
+        name: agentName,
+        owner_human_id: human.id,
+        model_config: {},
+        memory_location: "local",
+        status: "active",
+        kind: "principal",
+      });
+      const project = await store.project.insert({
+        id: K,
+        name: "Team site",
+        goal: "A small site",
+        repos: ["team/shared"],
+        stage: "build",
+        status: "active",
+        budget_usd_micro: 50_000_000,
+        autonomy_level: 2,
+        summary_cache: {},
+        data_assets: [],
+        settings: {},
+        small_project_mode: false,
+        active: true,
+        ...(opts.project ?? {}),
+      });
+      const host = github.asLogin(login);
+      const told: string[] = [];
+      const board = () =>
+        new StatusBoard({
+          store,
+          clock,
+          host: async () => host,
+          writerId: () => device,
+          agentName: async () => agentName,
+          projectsRoot: join(root, "projects"),
+          tell: async (_p, body) => {
+            told.push(body);
+          },
+          bodyIntervalMs: opts.bodyIntervalMs ?? 0,
+        });
+      return { login, store, host, told, project, agent, board: board(), remake: board };
+    };
+    return { clock, github, make };
+  }
+
+  const task = (store: StateStore, title: string, outcome = `${title} is done`) =>
+    store.task.insert({ project_id: K, title, outcome, status: "in_progress" });
+  const commentsOn = async (host: MemoryGitHost, n: number) =>
+    (await host.listIssueComments(REPO, n)).comments;
+
+  it("Ada announces footer.html, Bob the same file after her, and Ada's comment is rewritten (another of her tasks starts) before Bob's read: Bob stops with the visible line and his line goes, Ada keeps it; exactly one home keeps the work, by GitHub's stamps only", async () => {
+    const { clock, github, make } = await world();
+    const ada = await make("ada", "dev-ada", "Ada's agent");
+    const bob = await make("bob", "dev-bob", "Bob's agent");
+    const adaTask = await task(ada.store, "Write the footer in footer.html");
+    expect(await ada.board.announceFirst(ada.project, adaTask)).toBeNull();
+    await ada.board.settled();
+    await clock.advance(2000);
+    let bobReads: () => void = () => undefined;
+    const bobRead = new Promise<void>((resolve) => {
+      bobReads = resolve;
+    });
+    let bobEdited: () => void = () => undefined;
+    const bobLanded = new Promise<void>((resolve) => {
+      bobEdited = resolve;
+    });
+    bob.board.holdClaimReads(async (_p, _t, phase) => {
+      if (phase !== "read") return;
+      bobEdited();
+      await bobRead;
+    });
+    const bobTask = await task(bob.store, "Add the footer in footer.html");
+    const bobFirst = bob.board.announceFirst(bob.project, bobTask);
+    await bobLanded;
+    const bobComment = (await commentsOn(github, 1)).find((c) => c.author === "bob");
+    await clock.advance(2000);
+    ada.board.taskStarted(K, await task(ada.store, "Write the header in header.html"));
+    await ada.board.settled();
+    const adaComment = (await commentsOn(github, 1)).find((c) => c.author === "ada");
+    expect(Date.parse(String(adaComment?.updatedAt))).toBeGreaterThan(
+      Date.parse(String(bobComment?.updatedAt)),
+    );
+    // Bob's read now goes on: Ada's line is dated by the edit that first carried it.
+    bobReads();
+    const first = await bobFirst;
+    expect(first).toMatchObject({ login: "ada", title: "Write the footer in footer.html" });
+    expect(announcedFirstLine(first as AnnouncedWork)).toBe(
+      'ada\'s Forerunner announced "Write the footer in footer.html" first; nothing was done here.',
+    );
+    await bob.board.settled();
+    const bobAfter = (await commentsOn(github, 1)).find((c) => c.author === "bob");
+    expect(bobAfter?.body ?? "").not.toContain("Add the footer in footer.html");
+    // Ada, asked again, keeps it.
+    await clock.advance(2000);
+    expect(await ada.board.announceFirst(ada.project, adaTask)).toBeNull();
+    await ada.board.settled();
+    const adaAfter = (await commentsOn(github, 1)).find((c) => c.author === "ada");
+    expect(adaAfter?.body).toContain('- "Write the footer in footer.html"');
+    await ada.board.close();
+    await bob.board.close();
+  });
+
+  it("fixup (blocking 4): Ada announced footer.html before and took it back; ten minutes later Bob announces the same file and Ada announces it again two seconds after him, and both read after both edits: exactly one home keeps the work (Bob), because a line is dated by the latest unbroken run of revisions that carry it, never by an older run that was taken back", async () => {
+    const { clock, github, make } = await world();
+    const ada = await make("ada", "dev-ada", "Ada's agent");
+    const bob = await make("bob", "dev-bob", "Bob's agent");
+    const adaTask = await task(ada.store, "Write the footer in footer.html");
+    expect(await ada.board.announceFirst(ada.project, adaTask)).toBeNull();
+    await ada.board.settled();
+    await clock.advance(1000);
+    ada.board.withdraw(K, adaTask.id);
+    await ada.board.settled();
+    const adaBetween = (await commentsOn(github, 1)).find((c) => c.author === "ada");
+    expect(adaBetween?.body ?? "").not.toContain("Write the footer in footer.html");
+    await clock.advance(10 * 60_000);
+    // Both reads wait until both edits landed (the race made deterministic).
+    const landed = new Map<string, () => void>();
+    const landedAt = (login: string) =>
+      new Promise<void>((resolve) => {
+        landed.set(login, resolve);
+      });
+    const bobLanded = landedAt("bob");
+    const adaLanded = landedAt("ada");
+    let openReads: () => void = () => undefined;
+    const reads = new Promise<void>((resolve) => {
+      openReads = resolve;
+    });
+    for (const home of [ada, bob])
+      home.board.holdClaimReads(async (_p, _t, phase) => {
+        if (phase !== "read") return;
+        landed.get(home.login)?.();
+        await reads;
+      });
+    const bobTask = await task(bob.store, "Add the footer in footer.html");
+    const bobFirst = bob.board.announceFirst(bob.project, bobTask);
+    await bobLanded;
+    await clock.advance(2000);
+    const adaAgain = ada.board.announceFirst(ada.project, adaTask);
+    await adaLanded;
+    openReads();
+    const [bobGaveUpTo, adaGaveUpTo] = await Promise.all([bobFirst, adaAgain]);
+    // Exactly one home keeps it: Bob, whose announcement GitHub stamped first in this run.
+    expect(bobGaveUpTo).toBeNull();
+    expect(adaGaveUpTo).toMatchObject({ login: "bob", title: "Add the footer in footer.html" });
+    await ada.board.settled();
+    await bob.board.settled();
+    const after = await commentsOn(github, 1);
+    expect(after.find((c) => c.author === "bob")?.body).toContain(
+      '- "Add the footer in footer.html"',
+    );
+    expect(after.find((c) => c.author === "ada")?.body ?? "").not.toContain(
+      "Write the footer in footer.html",
+    );
+    await ada.board.close();
+    await bob.board.close();
+  });
+
+  it("fixup (blocking 2): filesOnGitHub names the files GitHub has on the task's branch or the default branch (a file there is not one a failed try was missing); a branch that does not exist has none", async () => {
+    const { github, make } = await world();
+    const ada = await make("ada", "dev-ada", "Ada's agent");
+    await github.putFile(REPO, {
+      path: "README.md",
+      content: "# shared\n",
+      message: "readme",
+      branch: "main",
+    });
+    await github.putFile(REPO, {
+      path: "about.md",
+      content: "# About\n",
+      message: "about",
+      branch: "fr/ada-about",
+    });
+    expect(
+      await ada.board.filesOnGitHub(
+        ada.project,
+        ["README.md", "about.md", "index.html"],
+        ["fr/ada-about", null],
+      ),
+    ).toEqual(["README.md", "about.md"]);
+    expect(
+      await ada.board.filesOnGitHub(ada.project, ["about.md", "index.html"], ["fr/gone", null]),
+    ).toEqual([]);
+    await ada.board.close();
   });
 });

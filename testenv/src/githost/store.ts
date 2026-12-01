@@ -46,6 +46,11 @@ export interface CommentRecord {
   user: string;
   createdAt: string;
   updatedAt: string;
+  /**
+   * w8f-feed-nc (W8e-left-5): every earlier body with the time GitHub stamped it (the creation,
+   * then each edit), as GraphQL's `userContentEdits` serve them; absent until the first edit.
+   */
+  edits?: { at: string; body: string }[];
 }
 
 export type ReviewState = "APPROVED" | "CHANGES_REQUESTED" | "COMMENTED" | "PENDING";

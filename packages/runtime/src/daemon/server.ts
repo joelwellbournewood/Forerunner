@@ -190,7 +190,7 @@ import { resultSwitchLine, sessionSwitchLine } from "./credential-policy-view.ts
 import { planCredentialLine, startCredential } from "./credential-start.ts";
 import { decisionViews } from "./decision-views.ts";
 import { createDocsRoutes } from "./docs-routes.ts";
-import { heldByOthers } from "./held-by-others.ts";
+import { heldByOthers, heldByOthersWhy } from "./held-by-others.ts";
 import { heldDependency } from "./held-words.ts";
 import { joinPreview, sharesRepositoryWith, togetherPreview } from "./join-preview.ts";
 import { joinedIntoOf } from "./join-words.ts";
@@ -1030,6 +1030,13 @@ export function createDaemonApp(
    */
   const heldByOthersNow = (projectId: string, tasks: readonly TaskRow[]) =>
     heldByOthers(tasks, rt.statusBoard.read(projectId).lastRead?.announced ?? [], rt.clock.now());
+  // w8f-feed-nc (W8e-left-6, -43): why, for the words of Next and the Ready line.
+  const heldWhyNow = (projectId: string, tasks: readonly TaskRow[]) =>
+    heldByOthersWhy(
+      tasks,
+      rt.statusBoard.read(projectId).lastRead?.announced ?? [],
+      rt.clock.now(),
+    );
   /**
    * d1109-run-visible (V-3): what waits to start for a project, for its status sentence: the
    * person's session kept to go on after its credential wait (the wait's own words), a Start kept
@@ -1135,6 +1142,7 @@ export function createDaemonApp(
       docsWaiting: (projectId) => rt.pullRequests.docsWaiting(projectId),
       // fixup-w8-feed-tail (W8d-left-9): ready tasks another Forerunner's fresh line holds.
       heldByOthers: heldByOthersNow,
+      heldWhy: heldWhyNow,
       // OR-07 (d1109-onerepo-link): the repository is also a project not on this computer.
       repositoryElsewhere: (project) => rt.repositoryUse.overviewOf(project),
       // OJ-01 (d1109-onerepo-join): other projects here on the same repository or folder.
@@ -1355,6 +1363,7 @@ export function createDaemonApp(
       await projectSummary(rt.store, c.req.param("id"), chf(), {
         sandboxReady: sandboxNow(),
         heldByOthers: heldByOthersNow,
+        heldWhy: heldWhyNow,
       }),
     ),
   );

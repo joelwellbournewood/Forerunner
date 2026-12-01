@@ -271,8 +271,11 @@ export function registerIssueRoutes(app: HostApp, ctx: RouteContext): void {
     if (comment.user.toLowerCase() === login.toLowerCase()) requireParticipation(c, repo);
     else requireRepo(c, store, "issues", "write");
     const body = await readJson(c);
+    const before = { at: comment.updatedAt, body: comment.body };
     comment.body = requireStr(body, "body", "IssueComment");
     comment.updatedAt = store.clock.nowIso();
+    // W8e-left-5: the edit history GraphQL's userContentEdits serves (the creation first).
+    comment.edits = [...(comment.edits ?? [before]), { at: comment.updatedAt, body: comment.body }];
     const issue = repo.issues.get(comment.issueNumber);
     if (issue) {
       store.emit(
