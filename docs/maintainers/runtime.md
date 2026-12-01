@@ -11809,7 +11809,7 @@ approved for X could not be started: That is more than what is left of your mont
 propose the plan again."), and the late answer's quoted the whole task title. Both now use
 `startFailedWarning(head, error, orElse)` (session/start-failed-words.ts): the refusal's first
 sentence as the reason (lower case after the colon when it starts with a common word, figures and
-quoted names kept whole, `refusalParts`), then one thing to do: the refusal's own next sentence, or
+quoted names kept whole, `refusalParts`), then one thing to do: the refusal's own next sentence when it starts with a verb, or
 the warning's ("Start the agent by hand; ..."). The late answer names the task with `shortTitle(60)`.
 The doc comment's "the the" is fixed. Exact text: "The plan you approved for Plan cap could not be
 started: that is more than what is left of your monthly cap (CHF 1.60). Give the session less, or
