@@ -11974,3 +11974,18 @@ fresh name (`-r2`, ...), pushed without force, and the task names it. Test:
 apps/ui/test/two-installs-feed-tail.test.ts "w8h-github-work-rest, wave 8: a redo kept while
 GitHub was away opens its pull request on a fresh branch (W8g-ghw2-redo-branch)" (failed on the
 base: the redo's pull request's head was the merged one's branch).
+
+### A long title is shortened in the waits' lines (W8g-ghw2-title)
+
+`session/github-wait.ts`'s `quoted` shortens a title as the other log lines do (the rule of
+`oneLine(title, 60)`, copied as `shortLine` so the module stays free of node imports: the UI's
+Start dialog reads `opensWaitingSentence`). Before, a very long title made the log line and the
+result long. Test: packages/runtime/test/github-wait.test.ts "w8h-github-work-rest, wave 8: a long
+title is shortened in the waits' lines (W8g-ghw2-title)" (every line, against `oneLine`).
+
+### Decision (j), recorded (W8g-ghw-adr)
+
+Checked: ADR 0122's amendment of 2026-12-01 (w8g-github-work) already records decision (j): no
+Inbox card for a task that waits for another Forerunner's pull request; its row, drawer, Next,
+the Ready line and the session log say it. This area appended the amendment for the merged
+same-work rule and Mark done (W8f-left-2) after it.

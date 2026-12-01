@@ -1,15 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { waitsForMergeLine } from "../src/loop/status-board-words.ts";
+import { oneLine, waitsForMergeLine } from "../src/loop/status-board-words.ts";
 import { sameWorkWaitsLine } from "../src/loop/status-read.ts";
 import {
   GITHUB_WAIT_DETAIL,
   GITHUB_WAIT_LABEL,
   githubWaitLine,
   githubWaitNext,
+  opensWaitingSentence,
   PR_WAITS_DETAIL,
   PR_WAITS_LABEL,
   prNumberOfUrl,
   prOpenedLine,
+  prStillWaitsLine,
   prWaitsLine,
   prWaitsNext,
 } from "../src/session/github-wait.ts";
@@ -139,5 +141,31 @@ describe("w8g-github-work, wave 8: a kept wait said without the login and the nu
       `"${t}" waits for another Forerunner's pull request to be merged.`,
       `"Add the team list" waits for another Forerunner's pull request, which does the same work.`,
     ]);
+  });
+});
+
+/**
+ * w8h-github-work-rest, wave 8 (W8g-ghw2-title): the waits' lines quote a long title shortened as
+ * the other log lines do (`oneLine(title, 60)`), so a very long title never makes the log line or
+ * the result long.
+ */
+describe("w8h-github-work-rest, wave 8: a long title is shortened in the waits' lines (W8g-ghw2-title)", () => {
+  it("every line that quotes the title quotes oneLine(title, 60)", () => {
+    const long =
+      "Write the long offline note in offline.md that explains every step of the team's day in full";
+    const short = oneLine(long, 60);
+    expect(short.length).toBeLessThanOrEqual(60);
+    for (const line of [
+      githubWaitLine(long),
+      prWaitsLine(long),
+      prOpenedLine(long, 4),
+      prStillWaitsLine(long),
+      githubWaitNext(long),
+      prWaitsNext(long),
+      opensWaitingSentence([long]),
+    ]) {
+      expect(line).toContain(`"${short}"`);
+      expect(line).not.toContain(long);
+    }
   });
 });
