@@ -2362,3 +2362,7 @@ task it waited for is such work.
 - After you revoke your first computer in Settings > Devices on your other computer, your first
   computer still changes your name when it starts again; a computer you revoked that did not make
   your data still says it is changed on your other computer.
+- If you point Forerunner at your own data from an earlier Forerunner and nothing on this
+  computer names you there, it says what to set: "If this is your own data from an earlier
+  Forerunner, set FORERUNNER_HUMAN to the email or id it has for you, then start Forerunner
+  again." Set it and start Forerunner again: your projects open.

@@ -11473,3 +11473,20 @@ slept for good, and the run bar and the Sessions row showed it working with grow
   own computer renames you" (the laptop's revoke through the client, the desk's rename; the
   FORERUNNER_HUMAN start's rename). compose-identity.test.ts' fixup-w8f-own-devices case now
   expects the record written.
+
+### Your own data from before says what to set (W8f-left-68, never cut)
+
+An install from before the install record, on a store of its own, with no humanId or humanEmail
+in config.json and no desktop row of its own there, was refused only with D-W8-1's sentence. Its
+`foreign` lookup (`why: "only"`, no record) is now `unproven`, and the refusal (the composed
+error, the refused daemon's `/health` and routes, `fr doctor`'s line) is
+`IDENTITY_FOREIGN_OWN_DATA_SENTENCE`: D-W8-1's sentence plus "If this is your own data from an
+earlier Forerunner, set FORERUNNER_HUMAN to the email or id it has for you, then start Forerunner
+again." Nothing is bound or recorded until the person sets it. A record naming someone else, a
+config.json id naming nobody and an email naming nobody keep D-W8-1's sentence alone. Judged not
+to weaken D-W8-1: the refusal stands and the words only name a setting the app already reads
+(the store's credentials already give that). Tests: compose-identity.test.ts "w8g-own-devices,
+wave 8: your own data from before says what to set", real-daemon.test.ts (the same, /health and
+the setup state through the client, then the project opening), identity-refused.test.tsx (the
+refused screen); refused-daemon.test.ts, the W8-own-1 and W8e-left-32 compose-identity cases and
+real-daemon.test.ts' "the refused start" now expect the hint (their installs have no record).

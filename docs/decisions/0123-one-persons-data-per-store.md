@@ -172,3 +172,10 @@ the cloud runner's live session row as interrupted. See the area's report.
   revoked first row whose key is this install's own still counts as made here. W8f-left-10: a
   start that registers the human's first desktop row reads it again after registering and made
   the human by the same first-row rule. No store column was added.
+- W8f-left-68 (2026-12-01), correcting the W8e-left-32 amendment's "a fresh install pointed at
+  that store": that install cannot be told from the person's own install from before the record
+  on its own store (no record, no config.json selector, no device row of it there). It is still
+  refused, and the refusal adds what to set to open one's own data: "If this is your own data from
+  an earlier Forerunner, set FORERUNNER_HUMAN to the email or id it has for you, then start
+  Forerunner again." D-W8-1's decision is unchanged; a record naming someone else and an email
+  naming nobody keep its sentence alone.

@@ -33908,8 +33908,10 @@ describe("w8-start-money, wave 8: the one start check (L4i-left-1)", () => {
 // carries it, and the setup state and the setup assistant's Save are refused in it.
 describe("w8-own-devices, wave 8: the refused start", () => {
   it("the client reads the refusal from /health and meets the same sentence on the setup routes", async () => {
+    // w8g-own-devices (W8f-left-68): Bob's install has no record, so the refusal also says what
+    // the person sets to open their own data from an earlier Forerunner.
     const sentence =
-      "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together.";
+      "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together. If this is your own data from an earlier Forerunner, set FORERUNNER_HUMAN to the email or id it has for you, then start Forerunner again.";
     const adaHome = mkdtempSync(join(tmpdir(), "fr-ui-refused-ada-"));
     const adaStore = `sqlite:${join(adaHome, "state.sqlite")}`;
     const clock = new SimulatedClock("2026-11-30T09:00:00Z");
@@ -36736,5 +36738,94 @@ describe("w8g-own-devices, wave 8: your own computer renames you (W8f-left-9, W8
     const client = clientOf(desk);
     expect((await client.devices()).devices.map((d) => d.name)).toContain("ada-desk");
     expect((await client.setupProfile({ name: "Ada Lovelace" })).name).toBe("Ada Lovelace");
+  }, 60_000);
+});
+
+// w8g-own-devices, wave 8 (W8f-left-68, never cut): the person's own install from before the
+// install record, on a store of its own with no settings naming them and no device row there, was
+// refused only as another person's data. The refusal now says what to set; set, the data opens.
+// Through the UI's client: the refused daemon's /health and setup route, then the composed start.
+describe("w8g-own-devices, wave 8: your own data from before says what to set (W8f-left-68)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("/health carries the refusal with what to set; with FORERUNNER_HUMAN set her project opens", async () => {
+    const sentence =
+      "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together. If this is your own data from an earlier Forerunner, set FORERUNNER_HUMAN to the email or id it has for you, then start Forerunner again.";
+    const installHome = mkdtempSync(join(tmpdir(), "fr-ui-w8g-own-data-"));
+    const dataHome = mkdtempSync(join(tmpdir(), "fr-ui-w8g-own-data-store-"));
+    homes.push(installHome, dataHome);
+    const stateUrl = `sqlite:${join(dataHome, "own.sqlite")}`;
+    const clock = new SimulatedClock("2026-12-01T09:00:00Z");
+    const compose = (env: Record<string, string> = {}, extra: Partial<ComposeOptions> = {}) =>
+      composeRuntime({
+        env: { FORERUNNER_HOME: installHome, ...env },
+        dirs: appDirs({ env: { FORERUNNER_HOME: installHome } }),
+        config: null,
+        clock,
+        stateUrl,
+        vault: new MemoryVault(),
+        provider: new ScriptedProvider([{ text: "ok" }], clock),
+        registryDir: REGISTRY,
+        appVersion: "0.0.0-ui-contract",
+        sandboxDetection: NO_ENGINE,
+        startServices: false,
+        ...extra,
+      });
+    // Her earlier Forerunner made her there (no services ran: no device row).
+    const first = await compose({}, { identity: { humanName: "Ada", email: "ada@example.test" } });
+    const project = await first.store.project.insert({ name: "Club site", goal: "Menus" });
+    await first.close();
+    // From before the install record.
+    rmSync(join(appDirs({ env: { FORERUNNER_HOME: installHome } }).config, "install-human.json"), {
+      force: true,
+    });
+    const refusal = await compose().then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect((refusal as Error).message).toBe(sentence);
+    const { app, token } = createRefusedDaemonApp({
+      dirs: appDirs({ env: { FORERUNNER_HOME: installHome } }),
+      appVersion: "0.0.0-ui-contract",
+      profile: "default",
+      stateUrl,
+      sentence: (refusal as Error).message,
+      clock,
+    });
+    const refused = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    expect((await refused.health()).refused).toEqual({ code: "identity_foreign", sentence });
+    expect(describeError(await refused.setupStatus().catch((e: unknown) => e))).toBe(sentence);
+    // She sets FORERUNNER_HUMAN to the email her data has for her.
+    const named = await compose({ FORERUNNER_HUMAN: "ada@example.test" });
+    try {
+      const { app: own, token: ownToken } = createDaemonApp(named);
+      const client = createClient(
+        {
+          baseUrl: "http://daemon.test",
+          token: ownToken,
+          source: "env",
+          installId: null,
+          platform: null,
+          shellVersion: null,
+        },
+        (input, init) => Promise.resolve(own.request(input, init)),
+      );
+      expect((await client.health()).refused).toBeUndefined();
+      expect((await client.projects()).map((p) => p.name)).toContain("Club site");
+      expect((await client.project(project.id)).name).toBe("Club site");
+    } finally {
+      await named.close();
+    }
   }, 60_000);
 });

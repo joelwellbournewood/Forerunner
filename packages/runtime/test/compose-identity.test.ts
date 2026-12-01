@@ -637,10 +637,12 @@ describe("w8-own-devices, wave 8: one person's data per store (W8-own-1, W8-own-
       () => null,
       (e: unknown) => e,
     );
+    // w8g-own-devices (W8f-left-68): Bob's install has no record yet, so nothing tells it from
+    // Ada's own install from before the record: D-W8-1's sentence says what she would set.
     expect(refusal(refused)).toEqual({
       code: "identity_foreign",
       message:
-        "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together.",
+        "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together. If this is your own data from an earlier Forerunner, set FORERUNNER_HUMAN to the email or id it has for you, then start Forerunner again.",
     });
     const adaStore = await openStore({ url: ada.ownStore, clock });
     try {
@@ -676,7 +678,7 @@ describe("w8-own-devices, wave 8: one person's data per store (W8-own-1, W8-own-
       expect(check).toEqual({
         ok: false,
         detail:
-          "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together.",
+          "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together. If this is your own data from an earlier Forerunner, set FORERUNNER_HUMAN to the email or id it has for you, then start Forerunner again.",
       });
 
       // Following the words (his own Forerunner): his own store, his own person; Ada's unchanged.
@@ -886,8 +888,10 @@ describe("w8f-own-devices, wave 8: an install from before the record on a store 
       (e: unknown) => e,
     );
     expect(code(refused)).toBe("identity_foreign");
+    // w8g-own-devices (W8f-left-68): still refused, and since nothing tells this install from the
+    // person's own install from before the record, the refusal says what to set to open it.
     expect((refused as Error).message).toBe(
-      "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together.",
+      "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together. If this is your own data from an earlier Forerunner, set FORERUNNER_HUMAN to the email or id it has for you, then start Forerunner again.",
     );
   });
 });
@@ -1053,5 +1057,92 @@ describe("w8g-own-devices, wave 8: your own computer is never the other computer
       status: 200,
       body: { name: "Ada Lovelace" },
     });
+  });
+});
+
+// w8g-own-devices, wave 8 (W8f-left-68, never cut): an install from before the install record, on
+// a store of its own (its own Postgres), with no humanId or humanEmail in config.json and no
+// desktop row of its own there, was refused only with D-W8-1's sentence, which told the person
+// their own data was someone else's and gave no way to open it. Nothing tells that install from
+// another person's, so the refusal stands and now says what to set; a record naming someone else
+// and an email naming nobody keep D-W8-1's sentence alone; an install that names no human still
+// opens nothing.
+describe("w8g-own-devices, wave 8: your own data from before says what to set (W8f-left-68)", () => {
+  const clock = new SimulatedClock("2026-12-01T09:00:00Z");
+  const open: RuntimeApp[] = [];
+  afterAll(async () => {
+    for (const rt of open) await rt.close().catch(() => undefined);
+  });
+  const D_W8_1 =
+    "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together.";
+  const WITH_HINT =
+    "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together. If this is your own data from an earlier Forerunner, set FORERUNNER_HUMAN to the email or id it has for you, then start Forerunner again.";
+  const refusedWith = (p: Promise<unknown>) =>
+    p.then(
+      () => null,
+      (e: unknown) => ({ code: code(e), message: e instanceof Error ? e.message : String(e) }),
+    );
+
+  it("her own store from before the record, with no settings naming her and no device row: refused with what to set; set, her project opens", async () => {
+    const installHome = home("fr-w8g-own-data-");
+    const storeUrl = `sqlite:${join(home("fr-w8g-own-data-store-"), "own.sqlite")}`;
+    // Her earlier Forerunner made her there with no device row (no services ran).
+    const first = await compose(installHome, storeUrl, clock, {
+      identity: { humanName: "Ada", email: "ada@example.test" },
+    });
+    const ada = first.human.id;
+    const project = await first.store.project.insert({ name: "Club site", goal: "Menus" });
+    expect(await first.store.device.list({ owner_human_id: ada })).toEqual([]);
+    await first.close();
+    const dirs = appDirs({ env: { FORERUNNER_HOME: installHome } });
+    rmSync(join(dirs.config, "install-human.json"), { force: true });
+
+    expect(await refusedWith(compose(installHome, storeUrl, clock))).toEqual({
+      code: "identity_foreign",
+      message: WITH_HINT,
+    });
+    // fr doctor says the same before any start; nothing was bound or recorded.
+    const store = await openStore({ url: storeUrl, clock });
+    try {
+      expect(
+        describeIdentityCheck(
+          await lookupInstallHuman(store, installIdentitySelectors({ env: {} })),
+        ),
+      ).toEqual({ ok: false, detail: WITH_HINT });
+      expect(await store.human.count()).toBe(1);
+    } finally {
+      await store.close();
+    }
+    expect(existsSync(join(dirs.config, "install-human.json"))).toBe(false);
+
+    // She sets FORERUNNER_HUMAN to the email her data has for her: her project opens.
+    const named = await compose(installHome, storeUrl, clock, {
+      env: { FORERUNNER_HOME: installHome, [HUMAN_ENV]: "ada@example.test" },
+    });
+    open.push(named);
+    expect(named.human.id).toBe(ada);
+    expect((await named.store.project.mustGet(project.id)).name).toBe("Club site");
+  });
+
+  it("an install that made someone else, or names an email nobody has there, keeps D-W8-1's sentence alone", async () => {
+    const adaHome = home("fr-w8g-own-data-ada-");
+    const adaStore = `sqlite:${join(home("fr-w8g-own-data-ada-store-"), "own.sqlite")}`;
+    await (await compose(adaHome, adaStore, clock, { identity: { humanName: "Ada" } })).close();
+    // Bob's own Forerunner made Bob on his own store (its record names Bob).
+    const bobHome = home("fr-w8g-own-data-bob-");
+    const bobStore = `sqlite:${join(home("fr-w8g-own-data-bob-store-"), "own.sqlite")}`;
+    await (await compose(bobHome, bobStore, clock, { identity: { humanName: "Bob" } })).close();
+    expect(await refusedWith(compose(bobHome, adaStore, clock))).toEqual({
+      code: "identity_foreign",
+      message: D_W8_1,
+    });
+    const carolHome = home("fr-w8g-own-data-carol-");
+    expect(
+      await refusedWith(
+        compose(carolHome, adaStore, clock, {
+          config: minimalConfig(adaStore, { humanEmail: "carol@example.test" }),
+        }),
+      ),
+    ).toEqual({ code: "identity_foreign", message: D_W8_1 });
   });
 });

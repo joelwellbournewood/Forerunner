@@ -10,8 +10,13 @@ import { IDENTITY_FOREIGN_SENTENCE } from "../src/daemon/identity.ts";
 import { createRefusedDaemonApp } from "../src/daemon/refused.ts";
 
 const REGISTRY = join(process.cwd(), "evals", "registry");
-const SENTENCE =
+const D_W8_1 =
   "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together.";
+/**
+ * w8g-own-devices (W8f-left-68): Bob's install has no record, so nothing tells it from Ada's own
+ * install from before the record: the refusal adds what to set to open one's own data.
+ */
+const SENTENCE = `${D_W8_1} If this is your own data from an earlier Forerunner, set FORERUNNER_HUMAN to the email or id it has for you, then start Forerunner again.`;
 
 /**
  * w8-own-devices, wave 8 (W8-own-1, D-W8-1): an install pointed at another person's store does
@@ -49,7 +54,7 @@ describe("w8-own-devices, wave 8: the refused start's daemon", () => {
     );
     expect(isForerunnerError(refusal) ? refusal.code : null).toBe("identity_foreign");
     expect((refusal as Error).message).toBe(SENTENCE);
-    expect(IDENTITY_FOREIGN_SENTENCE).toBe(SENTENCE);
+    expect(IDENTITY_FOREIGN_SENTENCE).toBe(D_W8_1);
 
     const { app, token } = createRefusedDaemonApp({
       dirs: appDirs({ env: { FORERUNNER_HOME: bobHome } }),

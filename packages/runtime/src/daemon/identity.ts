@@ -34,6 +34,18 @@ import type { SetupConfig } from "../setup/wizard.ts";
 export const IDENTITY_FOREIGN_SENTENCE =
   "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together.";
 
+/**
+ * w8g-own-devices (W8f-left-68): what the person sets to open their own data, added to D-W8-1's
+ * sentence where nothing tells their own install from before the record from another person's
+ * install (no record in the settings folder, no config.json selector, no device row of this
+ * install on the store): the refusal stands and nothing is bound until they set it.
+ */
+export const IDENTITY_FOREIGN_OWN_DATA_HINT =
+  "If this is your own data from an earlier Forerunner, set FORERUNNER_HUMAN to the email or id it has for you, then start Forerunner again.";
+
+/** D-W8-1's sentence with the hint (exact text tested; the fake daemon's copy says the same). */
+export const IDENTITY_FOREIGN_OWN_DATA_SENTENCE = `${IDENTITY_FOREIGN_SENTENCE} ${IDENTITY_FOREIGN_OWN_DATA_HINT}`;
+
 /** The file in the install's settings folder that names the human this install created. */
 export const INSTALL_HUMAN_FILE = "install-human.json";
 
@@ -238,8 +250,17 @@ export type InstallHumanLookup =
    * this install's human there: `only` (one human this install did not create), `email` (the
    * configured email names nobody on a store that holds someone) or `config` (the recorded id
    * names nobody on a store that holds someone). Refused in IDENTITY_FOREIGN_SENTENCE's words.
+   * w8g-own-devices (W8f-left-68): `unproven` when nothing tells the person's own install from
+   * before the record from another person's (`only` with no record): the refusal then adds what
+   * to set (`IDENTITY_FOREIGN_OWN_DATA_SENTENCE`). A record naming someone else, a config.json id
+   * or an email naming nobody keep D-W8-1's sentence alone.
    */
-  | { kind: "foreign"; humans: number; why: "only" | "email" | "config" };
+  | { kind: "foreign"; humans: number; why: "only" | "email" | "config"; unproven?: true };
+
+/** The refusal's sentence for a `foreign` lookup (W8f-left-68). */
+export function foreignSentence(lookup: { unproven?: true }): string {
+  return lookup.unproven ? IDENTITY_FOREIGN_OWN_DATA_SENTENCE : IDENTITY_FOREIGN_SENTENCE;
+}
 
 /** The selectors of one start from the composition inputs: the caller's, the environment's, `config.json`'s. */
 export function installIdentitySelectors(input: {
@@ -346,7 +367,15 @@ export async function lookupInstallHuman(
         ? sel.createdHumanId === only.id
         : sel.ownStore === true || sel.ranHereAs === only.id);
     if (only && mine) return { kind: "bound", human: only, source: "only", selector: null };
-    if (only) return { kind: "foreign", humans: 1, why: "only" };
+    // W8f-left-68: with no record, nothing here tells the person's own install from before the
+    // record (its own store, no device row of it there) from another person's install.
+    if (only)
+      return {
+        kind: "foreign",
+        humans: 1,
+        why: "only",
+        ...(sel.createdHumanId === undefined ? { unproven: true as const } : {}),
+      };
   }
   const rows = await store.human.list(undefined, { limit: AMBIGUITY_LIST_LIMIT });
   return { kind: "ambiguous", humans, rows: rows.map(summary) };
@@ -421,7 +450,7 @@ export async function bindInstallHuman(
         { details: { selector: lookup.selector, source: lookup.source } },
       );
     case "foreign":
-      throw new ForerunnerError("identity_foreign", IDENTITY_FOREIGN_SENTENCE, {
+      throw new ForerunnerError("identity_foreign", foreignSentence(lookup), {
         details: { humans: lookup.humans, why: lookup.why },
       });
   }
@@ -466,7 +495,7 @@ export function describeIdentityCheck(lookup: InstallHumanLookup): { ok: boolean
         detail: `no human with id or email ${lookup.selector} (from ${SOURCE_LABEL[lookup.source]}): ${IDENTITY_REMEDY} (${IDENTITY_REMEDY_CLI})`,
       };
     case "foreign":
-      return { ok: false, detail: IDENTITY_FOREIGN_SENTENCE };
+      return { ok: false, detail: foreignSentence(lookup) };
   }
 }
 
