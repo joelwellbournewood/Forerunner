@@ -96,7 +96,7 @@ describe("w8f-feed-tail, wave 8: the kept waits while GitHub cannot be read (W8g
       ]),
     ).toBe('"A" and 1 more wait for other Forerunners.');
     expect(heldByOthersSentence([{ title: "A", login: "", why: "needs_files" }])).toBe(
-      "\"A\" waits for another Forerunner's pull request to be merged.",
+      '"A" waits for another Forerunner\'s pull request to be merged.',
     );
   });
 });
