@@ -6,8 +6,9 @@ on:
   # Development branches too: the Playwright UI tests and the installed-app check run before a
   # release, and every push leaves installers the owner can try (docs/setup-guide.md, "Trying a
   # build before it is released"). The concurrency group cancels an older run of the same branch.
+  # Not the session's backup copies of its work branches (claude/<branch>-backup/<name>).
   push:
-    branches: [main, "claude/**"]
+    branches: [main, "claude/**", "!claude/*-backup/**"]
     paths: ["apps/**", "packages/**", "testenv/src/bench/**", "testenv/src/provider/**", "scripts/*runtime-payload*", "scripts/installed-check.*", "scripts/desktop-window-check.*", "evals/registry/**", ".github/workflows/desktop.yml"]
   workflow_dispatch:
 

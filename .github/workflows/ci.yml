@@ -3,7 +3,9 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, "claude/**", "ccr-**"]
+    # Not the session's backup copies of its work branches (claude/<branch>-backup/<name>):
+    # the work branch itself gets the run.
+    branches: [main, "claude/**", "ccr-**", "!claude/*-backup/**"]
   workflow_dispatch:
 
 concurrency:
