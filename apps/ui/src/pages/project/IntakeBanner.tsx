@@ -205,5 +205,19 @@ export function IntakeBanner({ projectId, pollMs }: { projectId: string; pollMs?
         {retryButton("Try again", "Trying again…")}
       </div>
     );
+  // w8f-journey (W8e-left-42): the latest brief added nothing new, because this project's tasks,
+  // another Forerunner's announced work or GitHub already hold all of it. Said in the daemon's
+  // sentence, naming whose work holds it; no failure and nothing to press (before: "Planning
+  // failed: Claude's plan was missing its tasks." with Try again, which planned the same again).
+  if (view.state === "nothing_new" && view.note)
+    return (
+      <output
+        className={`${box} block border-neutral-300 bg-neutral-50 text-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100`}
+        data-testid="intake-banner"
+        data-state="nothing_new"
+      >
+        {view.note}
+      </output>
+    );
   return null;
 }

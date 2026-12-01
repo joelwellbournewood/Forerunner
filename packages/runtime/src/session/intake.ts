@@ -53,7 +53,12 @@ import type { TokenIssuer } from "../enforcement/token.ts";
 import { boundedPlanEstimate, taskSizeFactor } from "../estimates/model.ts";
 import { guideFactsOf, guideNameOf } from "../loop/guide.ts";
 import type { ProjectDocsPort } from "../loop/ports.ts";
-import { type AnnouncedWork, type MergedWork, planOnlyGitHubLines } from "../loop/status-read.ts";
+import {
+  type AnnouncedWork,
+  forerunnerOf,
+  type MergedWork,
+  planOnlyGitHubLines,
+} from "../loop/status-read.ts";
 import {
   capEffort,
   DEFAULT_CEILING,
@@ -422,7 +427,7 @@ export interface IntakeSyncResult {
 }
 
 /** What `propose` answers: the request filed (or reused) and the proposal's sizes. */
-export interface IntakeProposalOutcome {
+export interface IntakeProposalFiled {
   pending: true;
   projectId: string;
   requestId: string;
@@ -441,6 +446,23 @@ export interface IntakeProposalOutcome {
 }
 
 /**
+ * w8f-journey (W8e-left-42): the plan-only form's planner left all of the brief out, because
+ * what the block quoted (the project's tasks, another Forerunner's announced work, the work
+ * merged on GitHub) already holds it. No card is filed and nothing is written; `nothingNew` is
+ * the person's sentence (`nothingNewSentence`).
+ */
+export interface IntakeNothingNew {
+  pending: false;
+  projectId: string;
+  nothingNew: string;
+  /** What the planning call cost. */
+  costUsdMicro: number;
+}
+
+/** What `propose` answers: a plan filed (or reused), or nothing new to plan. */
+export type IntakeProposalOutcome = IntakeProposalFiled | IntakeNothingNew;
+
+/**
  * Where a project's intake stands. `drafting`: the background job (`enqueue`, `retry`) is
  * running in this daemon, so the plan is on its way to the Inbox (U-046).
  */
@@ -452,7 +474,9 @@ export type IntakeState =
   | "rejected"
   | "skipped"
   | "failed"
-  | "waiting";
+  | "waiting"
+  /** w8f-journey (W8e-left-42): the latest brief added nothing new (`IntakeNothingNew`). */
+  | "nothing_new";
 
 /**
  * Planning waits for a Claude credential (U-078, `state: "waiting"`): Anthropic refused the only
@@ -498,6 +522,8 @@ export interface IntakeStatus {
   error: string | null;
   /** What planning waits for (`state: "waiting"`, U-078); null otherwise. */
   wait: IntakeWaitView | null;
+  /** The sentence of `state: "nothing_new"` (w8f-journey, W8e-left-42); null otherwise. */
+  note?: string | null;
 }
 
 export interface IntakeDeps {
@@ -769,6 +795,29 @@ function replyObject(text: string): Record<string, unknown> | null {
     if (isPlainObject(parsed) && isPlainObject(parsed.plan)) return parsed;
   }
   return null;
+}
+
+/**
+ * w8f-journey (W8e-left-42): a reply that is a plan with no task at all (no task under any
+ * milestone and none in `plan.tasks`): what the plan-only form's planner answers when the block
+ * already holds all of the brief (`NOTHING_NEW_RULE`). A reply that is not a plan, or names any
+ * task, is read as before (`readIntakeReply`).
+ */
+function replyHasNoTask(text: string): boolean {
+  const parsed = replyObject(text);
+  const plan = parsed?.plan;
+  if (!isPlainObject(plan)) return false;
+  const milestones = Array.isArray(plan.milestones) ? plan.milestones : [];
+  const tasks = Array.isArray(plan.tasks) ? plan.tasks : [];
+  if (plan.tasks !== undefined && !Array.isArray(plan.tasks)) return false;
+  if (plan.milestones !== undefined && !Array.isArray(plan.milestones)) return false;
+  return (
+    tasks.length === 0 &&
+    milestones.every(
+      (m) =>
+        isPlainObject(m) && (m.tasks === undefined || (Array.isArray(m.tasks) && !m.tasks.length)),
+    )
+  );
 }
 
 /** A schema path as the model reads it: `plan.milestones[0].tasks[1] ("build").outcome`. */
@@ -1273,6 +1322,28 @@ export class IntakeService {
         docs: null,
         error: DRAFT_LOST_WORDS,
         wait: null,
+      };
+    }
+    // w8f-journey (W8e-left-42): the latest brief added nothing new (`proposeNow`), and no card
+    // was filed after it: said with its sentence, never as a failure and with no Try again.
+    const nothingNewAt =
+      typeof failure?.nothing_new_at === "string" ? failure.nothing_new_at : null;
+    if (
+      nothingNewAt &&
+      typeof failure?.note === "string" &&
+      !(row && row.created_at > nothingNewAt)
+    ) {
+      const before = (row?.change_card ?? {}) as JsonObject;
+      return {
+        projectId,
+        state: "nothing_new",
+        requestId: row?.id ?? null,
+        outcome: typeof before.outcome === "string" ? before.outcome : null,
+        appliedAt: typeof before.applied_at === "string" ? before.applied_at : null,
+        docs: null,
+        error: null,
+        wait: null,
+        note: failure.note,
       };
     }
     // U-078: a draft that met a refused or resting credential waits for it; it did not fail.
@@ -1818,6 +1889,39 @@ export class IntakeService {
       checkSize: size === "small" && changes.length === 0,
       planOnly,
     });
+    if ("nothingNew" in called) {
+      // w8f-journey (W8e-left-42): nothing new to plan. No card is filed and nothing is written
+      // but the project's intake record, so the project page, the status route and the chat say
+      // it after a restart too (`status`: `nothing_new`), until a later plan or draft.
+      await this.draftRecord(project.id, () => ({
+        nothing_new_at: this.deps.clock.nowIso(),
+        note: called.nothingNew,
+      }));
+      await store.auditLog.append({
+        tool: INTAKE_AUDIT_TOOL,
+        allowed: true,
+        human_id: this.deps.human.id,
+        agent_id: this.deps.agent.id,
+        session_id: called.sessionId,
+        cost_usd_micro: called.costUsdMicro,
+        input_summary: redact(
+          cut(
+            `intake: nothing new to plan for project ${project.id} (brief ${briefText.length} chars${truncated ? ", truncated" : ""})`,
+          ),
+        ),
+        result_summary: redact(cut(called.nothingNew)),
+      });
+      this.logger.info("intake: nothing new to plan", {
+        projectId: project.id,
+        costUsdMicro: called.costUsdMicro,
+      });
+      return {
+        pending: false,
+        projectId: project.id,
+        nothingNew: called.nothingNew,
+        costUsdMicro: called.costUsdMicro,
+      };
+    }
     // Content the brief (or the goal, or a change) says the person will give is asked for in a
     // person task the work waits on, whatever the model planned (live L-11: the bakery's menu,
     // hours and address became placeholders and the person was never asked); a change of the
@@ -1965,16 +2069,24 @@ export class IntakeService {
     brief: string,
     truncated: boolean,
     ask: { size: IntakePlanSize; checkSize: boolean; planOnly?: PlanOnly | null },
-  ): Promise<{
-    proposal: IntakeProposal;
-    model: string;
-    costUsdMicro: number;
-    runId: string;
-    sessionId: string;
-    /** 2 when the first reply was refused and the second was taken. */
-    calls: number;
-    shortened: string[];
-  }> {
+  ): Promise<
+    | {
+        proposal: IntakeProposal;
+        model: string;
+        costUsdMicro: number;
+        runId: string;
+        sessionId: string;
+        /** 2 when the first reply was refused and the second was taken. */
+        calls: number;
+        shortened: string[];
+      }
+    | {
+        /** w8f-journey (W8e-left-42): the person's sentence; no plan was drafted. */
+        nothingNew: string;
+        costUsdMicro: number;
+        sessionId: string;
+      }
+  > {
     const { store, clock } = this.deps;
     const provider = this.deps.provider as ModelProvider;
     const config = this.deps.modelConfig();
@@ -2050,6 +2162,8 @@ export class IntakeService {
     let note = "";
     let failure: unknown = null;
     let costUsdMicro = 0;
+    // w8f-journey (W8e-left-42): the person's sentence when the planner left all of it out.
+    let nothingNewWords: string | null = null;
     // The first reply, read and shaped, when it was asked for once more only for its size.
     let oversized: IntakeReadReply | null = null;
     const taken = (read: IntakeReadReply, calls: number, why = "") => {
@@ -2140,6 +2254,21 @@ export class IntakeService {
             },
           );
         }
+        // w8f-journey (W8e-left-42): the plan-only form's planner left all of the brief out,
+        // because what the block quoted already holds it (`NOTHING_NEW_RULE`): nothing new to
+        // plan, said with whose work holds it; never a refused plan, and never asked again (a
+        // second call could only invent work the block already holds). A plan with no task for
+        // another reason (no block, or an empty one) is refused as before.
+        const nothingNew =
+          ask.planOnly && !oversized && replyHasNoTask(result.finalText)
+            ? nothingNewSentence(ask.planOnly)
+            : null;
+        if (nothingNew) {
+          outcome = "completed";
+          note = `nothing new to plan${call > 1 ? `, on call ${call}` : ""}`;
+          nothingNewWords = nothingNew;
+          return { nothingNew, costUsdMicro, sessionId: session.id };
+        }
         let read: IntakeReadReply;
         try {
           read = readIntakeReply(result.finalText, {
@@ -2216,7 +2345,10 @@ export class IntakeService {
             planning:
               outcome === "failed"
                 ? { failure: withoutIds(redact(cut(intakeFailureWords(failure ?? note)))) }
-                : {},
+                : nothingNewWords
+                  ? // w8f-journey (W8e-left-42): the Sessions list says it, not "Drafted a plan".
+                    { nothingNew: redact(cut(nothingNewWords)) }
+                  : {},
           },
         });
       } catch (e) {
@@ -2522,7 +2654,7 @@ export class IntakeService {
       // OR-08: what the project already has, quoted as data (titles are the person's and the
       // agents' words), so the plan adds only new work.
       lines.push("", ...alreadyInProjectBlock(planOnly.tasks, planOnly));
-      lines.push("", "Plan only work that is not already in the project.");
+      lines.push("", "Plan only work that is not already in the project.", NOTHING_NEW_RULE);
     }
     lines.push("", "Reply with the JSON object now.");
     return lines.join("\n");
@@ -3158,6 +3290,46 @@ export interface PlanOnly {
   now?: number;
 }
 
+/**
+ * w8f-journey (W8e-left-42): the plan-only form's rule for a brief the block already holds,
+ * after "Plan only work that is not already in the project." (exact text, model-facing): the
+ * planner answers with a plan with no task, and the person is told there is nothing new to plan
+ * (`nothingNewSentence`) instead of reading that planning failed.
+ */
+export const NOTHING_NEW_RULE =
+  'If the block already holds everything the brief asks for, reply with a plan with no task ("milestones": [], "tasks": []): the person is then told there is nothing new to plan.';
+
+/** "a", "a or b", "a, b or c". */
+function orWords(items: readonly string[]): string {
+  if (items.length <= 1) return items[0] ?? "";
+  return `${items.slice(0, -1).join(", ")} or ${items[items.length - 1]}`;
+}
+
+/** "a", "a and b", "a, b and c". */
+function andWords(items: readonly string[]): string {
+  if (items.length <= 1) return items[0] ?? "";
+  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
+/**
+ * w8f-journey (W8e-left-42): the person's sentence when the plan-only form's planner left all of
+ * the brief out, naming whose work holds it, from what the block quoted: "Nothing new to plan:
+ * everything this brief asks for is already announced by ada's Forerunner." (the project's own
+ * tasks are "your tasks"; merged work is "merged on GitHub"). Null when the block quoted nothing:
+ * an empty plan then is a plan missing its tasks, and keeps that sentence.
+ */
+export function nothingNewSentence(
+  planOnly: Pick<PlanOnly, "tasks" | "announced" | "merged">,
+): string | null {
+  const holders: string[] = [];
+  if (planOnly.tasks.length) holders.push("in your tasks");
+  const logins = [...new Set((planOnly.announced ?? []).map((a) => a.login))];
+  if (logins.length) holders.push(`announced by ${andWords(logins.map(forerunnerOf))}`);
+  if ((planOnly.merged ?? []).length) holders.push("merged on GitHub");
+  if (!holders.length) return null;
+  return `Nothing new to plan: everything this brief asks for is already ${orWords(holders)}.`;
+}
+
 /** At most this many of the project's tasks are listed for the plan-only form. */
 export const PLAN_ONLY_LISTED = 40;
 
@@ -3220,7 +3392,7 @@ function shapeOrNull(
 }
 
 /** The proposal's sizes as the request states them: the milestones the plan becomes. */
-function sizes(p: IntakeProposal, shaped: ShapedPlan | null): IntakeProposalOutcome["summary"] {
+function sizes(p: IntakeProposal, shaped: ShapedPlan | null): IntakeProposalFiled["summary"] {
   return {
     milestones: shaped ? shaped.milestones.length : p.plan.milestones.length,
     tasks: p.plan.milestones.reduce((n, m) => n + m.tasks.length, 0) + p.plan.tasks.length,

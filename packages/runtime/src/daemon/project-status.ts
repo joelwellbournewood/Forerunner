@@ -56,6 +56,8 @@ export type PlanState =
   | "failed"
   | "waiting"
   | "skipped"
+  /** w8f-journey (W8e-left-42): the latest brief added nothing new; the line says the usual. */
+  | "nothing_new"
   | null;
 
 export interface ProjectStatusInput {

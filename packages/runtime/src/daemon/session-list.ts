@@ -269,13 +269,16 @@ export function sessionGist(r: SessionRecord): string {
 
 /** What a planning call came to: drafting, a plan filed (its size and fate), or a failure. */
 export interface PlanningFacts {
-  state: "drafting" | "drafted" | "failed";
+  /** w8f-journey (W8e-left-42): `nothing_new`, the brief added nothing (`handoff.planning`). */
+  state: "drafting" | "drafted" | "failed" | "nothing_new";
   /** The plan's tasks, when its card is known. */
   tasks?: number | null;
   /** What became of the plan's card. */
   fate?: "waits" | "approved" | "changed" | "rejected" | null;
   /** Why it failed, in the words the project page showed (`handoff.planning.failure`). */
   failure?: string | null;
+  /** The nothing-new sentence (`handoff.planning.nothingNew`). */
+  nothingNew?: string | null;
 }
 
 /**
@@ -285,6 +288,9 @@ export interface PlanningFacts {
  */
 export function planningGist(p: PlanningFacts): string {
   if (p.state === "drafting") return "Drafting the plan…";
+  // w8f-journey (W8e-left-42): before, "Drafted a plan." for a call that filed none.
+  if (p.state === "nothing_new")
+    return cut(p.nothingNew?.trim() || "Nothing new to plan.", GIST_MAX);
   if (p.state === "failed") {
     const why = (p.failure ?? "").trim();
     return why ? cut(`Planning failed: ${why}`, GIST_MAX) : "Planning failed.";
@@ -305,6 +311,13 @@ export function planningGist(p: PlanningFacts): string {
     default:
       return `${size}.`;
   }
+}
+
+/** The nothing-new sentence a planning call's row keeps (`handoff.planning.nothingNew`). */
+function planningNothingNewOf(handoff: unknown): string | null {
+  if (!handoff || typeof handoff !== "object" || Array.isArray(handoff)) return null;
+  const p = (handoff as { planning?: { nothingNew?: unknown } }).planning;
+  return typeof p?.nothingNew === "string" && p.nothingNew.trim() ? p.nothingNew : null;
 }
 
 /** The failure words a planning call's row keeps (`handoff.planning.failure`), or null. */
@@ -332,6 +345,8 @@ export async function planningFactsOf(store: StateStore, row: SessionRow): Promi
   if (WORKING.has(row.status)) return { state: "drafting" };
   if (row.status !== "completed")
     return { state: "failed", failure: planningFailureOf(row.handoff) };
+  const nothingNew = planningNothingNewOf(row.handoff);
+  if (nothingNew) return { state: "nothing_new", nothingNew };
   const card = await planCardOf(store, row.id);
   if (!card) return { state: "drafted" };
   const cc = (card.change_card ?? {}) as {

@@ -1937,7 +1937,7 @@ export const IntakeRequestBody = z.object({
 });
 
 /** The intake filed (or reused) its proposal; the inbox holds the request (`202`). */
-export const IntakeProposalView = z.object({
+export const IntakeProposalFiledView = z.object({
   pending: z.literal(true),
   projectId: z.string(),
   requestId: z.string(),
@@ -1960,6 +1960,28 @@ export const IntakeProposalView = z.object({
    */
   docsTarget: z.enum(["repository", "workspace"]).nullable(),
 });
+
+/**
+ * w8f-journey (W8e-left-42): the plan-only form's planner left every piece of the brief out,
+ * because the project's tasks, another Forerunner's announced work or the work merged on GitHub
+ * already hold all of it. No card is filed and nothing is written; `nothingNew` is the person's
+ * sentence ("Nothing new to plan: everything this brief asks for is already announced by ada's
+ * Forerunner."), naming whose work holds it. Before, the intake refused such a plan and the
+ * person read "Claude's plan was missing its tasks." (`202`).
+ */
+export const IntakeNothingNewView = z.object({
+  pending: z.literal(false),
+  projectId: z.string(),
+  nothingNew: z.string(),
+  /** What the one planning call cost. */
+  costUsdMicro: z.number().int(),
+});
+
+/** `POST /projects/:id/intake`: the proposal filed (or reused), or nothing new to plan. */
+export const IntakeProposalView = z.discriminatedUnion("pending", [
+  IntakeProposalFiledView,
+  IntakeNothingNewView,
+]);
 export type IntakeProposalView = z.infer<typeof IntakeProposalView>;
 
 /** `GET /projects/:id/intake`: the project's latest intake and what became of it. */
@@ -1968,7 +1990,9 @@ export const IntakeStatusView = z.object({
   /**
    * `drafting`: the plan is being drafted in the background now (U-046). `waiting` (U-078): the
    * planning call met a refused or resting Claude credential, the only one that may serve it;
-   * the plan is drafted by itself once it serves (`wait` says what for).
+   * the plan is drafted by itself once it serves (`wait` says what for). `nothing_new`
+   * (w8f-journey, W8e-left-42): the latest brief added nothing the project, another Forerunner
+   * or GitHub does not already hold; `note` says so and whose work holds it.
    */
   state: z.enum([
     "none",
@@ -1979,6 +2003,7 @@ export const IntakeStatusView = z.object({
     "skipped",
     "failed",
     "waiting",
+    "nothing_new",
   ]),
   requestId: z.string().nullable(),
   /** The card's outcome once answered: `approved`, `rejected`, or why it was skipped. */
@@ -1988,6 +2013,11 @@ export const IntakeStatusView = z.object({
   docs: z.unknown().nullable(),
   /** Why the last automatic intake failed (`state: "failed"`). */
   error: z.string().nullable(),
+  /**
+   * w8f-journey (W8e-left-42): the sentence of `state: "nothing_new"` ("Nothing new to plan:
+   * ..."); null otherwise. An older daemon leaves it out.
+   */
+  note: z.string().nullable().optional(),
   /**
    * What planning waits for (`state: "waiting"`, U-078): a refusal (until a new key or sign-in
    * is saved, `save` links to the setup assistant) or a limit (`until`, its reset). `text` is
@@ -3996,7 +4026,7 @@ export const DAEMON_ROUTES = {
   mirrorSync:
     "POST /projects/:id/mirror/sync { full? } (one-way GitHub Projects mirror run: 200 MirrorRunView, or 202 MirrorSyncPendingView while the human decides)",
   intake:
-    "POST /projects/:id/intake (IntakeRequestBody -> 202 IntakeProposalView: PM intake, spec A.2, ADR 0055; one planning-rung model call turns the brief into the plan, the standard doc set and a first-session plan, filed as one blocking approval request whose card carries the whole proposal (change_card.key intake:<project>); an open proposal is reused without a call; nothing is written until the answer in the inbox: approve writes milestones and tasks (applyProjectPlan), the docs as a pull request on the project's repository or into its workspace directory, and the first-session plan onto the summary cache and the next-session queue; reject writes a queue note only; 409 conflict with cause validation when the model's reply is malformed or its plan cannot be written (a dependency cycle), with cause claim_conflict when a brief is given while a proposal is open; 503 without a model provider; 404 for an unknown project)",
+    "POST /projects/:id/intake (IntakeRequestBody -> 202 IntakeProposalView: PM intake, spec A.2, ADR 0055; one planning-rung model call turns the brief into the plan, the standard doc set and a first-session plan, filed as one blocking approval request whose card carries the whole proposal (change_card.key intake:<project>); an open proposal is reused without a call; nothing is written until the answer in the inbox: approve writes milestones and tasks (applyProjectPlan), the docs as a pull request on the project's repository or into its workspace directory, and the first-session plan onto the summary cache and the next-session queue; reject writes a queue note only; w8f-journey (W8e-left-42): the plan-only form's plan with no task, because the block already holds the brief, is 202 with pending false and the nothingNew sentence, no card filed and the intake status nothing_new with it as note; 409 conflict with cause validation when the model's reply is malformed or its plan cannot be written (a dependency cycle), with cause claim_conflict when a brief is given while a proposal is open; 503 without a model provider; 404 for an unknown project)",
   intakeStatus:
     "GET /projects/:id/intake (IntakeStatusView: the latest intake request and its outcome, where the docs went, or why the last automatic intake failed or an approved proposal could not be written: state failed, outcome apply_failed, the error; state drafting while the background draft runs; state waiting with wait when the planning call met a refused or resting Claude credential, U-078: drafted by itself once it serves)",
   intakeRetry:

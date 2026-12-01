@@ -258,6 +258,10 @@ you open it again ('Planning failed: planning was stopped before it finished.' a
 'Planning failed: Forerunner closed before the plan from your brief was drafted.' after a crash),
 and **Try again** drafts it from the same brief. A plan that failed or waited for Claude is
 drafted again from the brief you gave with Add to it, not from the project's first brief.
+If the project already holds everything a brief asks for (in your tasks, announced by the other
+Forerunner on GitHub, or merged there), the page says so instead of a plan, naming whose work holds
+it: 'Nothing new to plan: everything this brief asks for is already announced by ada's
+Forerunner.' No card waits in your Inbox and nothing is written (2026-12-01).
 
 A new task you ask for in chat in your own words is added at once, with Undo; one whose title or
 description the chat wrote itself is read back first ('Add "Write the FAQ" to Help?').

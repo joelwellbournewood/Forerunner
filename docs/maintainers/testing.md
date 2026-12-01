@@ -3558,6 +3558,10 @@ form's `<<<TASKS ... TASKS>>>` block (`titlesInBlock`: the project's own task li
 GitHub by ...", "Merged on GitHub: ...") into `leaveOut`, and `planFor` leaves a planned task of the
 same title out (unless that would leave no task), as a model told "Plan only work that is not
 already in the project" would. Duplicates by meaning only stay a live-check step (F-W8-2).
+(w8-journey, W8c-left-24: when the block names every planned title it plans no task at all;
+w8f-journey, 2026-12-01, W8e-left-42: the intake answers that with its nothing-new sentence, and
+scenario 10 asserts it on Bob's side, "Nothing new to plan: everything this brief asks for is
+already announced by ada's Forerunner.", where it caught the refusal before.)
 
 **w8-status-read fix-up (2026-11-29), injection and the journey:** the injection suite's record
 channel gains four places: `status_comment`, `merged_pr` and `wip_commit` (another Forerunner's

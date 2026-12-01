@@ -227,8 +227,22 @@ describe("w8-journey, wave 8: scenario 10, two people, two Forerunners, one repo
       // Ada's own brief first: all of it is announced by her, so no plan Bob is offered names any
       // of it (W8c-left-24; before, the stand-in planned the whole brief again when the block
       // covered all of it, and Bob's card offered her five tasks a second time).
+      // w8f-journey (W8e-left-42): his planner leaves all of it out, and he is told there is
+      // nothing new to plan and whose work holds it (before: the intake refused the empty plan,
+      // "Claude's plan was missing its tasks.", and this call was caught and ignored).
       const me = await bob.client.me();
-      await bob.client.proposeIntake(made.id, { brief: BRIEF }).catch(() => null);
+      expect(await bob.client.proposeIntake(made.id, { brief: BRIEF })).toEqual({
+        pending: false,
+        projectId: made.id,
+        nothingNew:
+          "Nothing new to plan: everything this brief asks for is already announced by ada's Forerunner.",
+        costUsdMicro: expect.any(Number),
+      });
+      expect(await bob.client.intakeStatus(made.id)).toMatchObject({
+        state: "nothing_new",
+        note: "Nothing new to plan: everything this brief asks for is already announced by ada's Forerunner.",
+        error: null,
+      });
       await bob.rt.intake.inFlight(made.id);
       const offered = (await bob.client.inbox(me.id)).requests
         .filter((r) => r.projectId === made.id && r.status === "open")

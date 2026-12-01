@@ -518,8 +518,10 @@ export function planFor(input: IntakeInput, opts: PlanOptions): PlanShape {
   tasks = asked.tasks;
   // w8-status-read: what the project already has (or another Forerunner does) is left out.
   // w8-journey (W8c-left-24): every title, when the block names them all: a plan with no task,
-  // as a model that leaves out what is already done or announced would answer (the intake then
-  // refuses it: "the plan has no task"). Before, it kept the whole plan in that case.
+  // as a model that leaves out what is already done or announced would answer. Before, it kept
+  // the whole plan in that case. w8f-journey (W8e-left-42): the intake answers such a plan with
+  // its nothing-new sentence ("Nothing new to plan: ..."); before, it refused it ("the plan has
+  // no task", "Claude's plan was missing its tasks.").
   const known = new Set((input.leaveOut ?? []).map((t) => t.toLowerCase()));
   if (known.size) {
     const kept = tasks.filter((t) => !known.has(t.title.toLowerCase()));

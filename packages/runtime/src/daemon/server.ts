@@ -1336,16 +1336,25 @@ export function createDaemonApp(
       body.brief !== undefined ? { brief: body.brief } : {},
     );
     rt.events.emit("project", { id: project.id });
-    const view: IntakeProposalView = {
-      pending: true,
-      projectId: r.projectId,
-      requestId: r.requestId,
-      reused: r.reused,
-      summary: r.summary,
-      estimateUsdMicro: r.estimateUsdMicro,
-      costUsdMicro: r.costUsdMicro,
-      docsTarget: r.docsTarget,
-    };
+    // w8f-journey (W8e-left-42): the planner left all of the brief out because the project, the
+    // other Forerunner or GitHub already holds it: the sentence that says so, no card.
+    const view: IntakeProposalView = r.pending
+      ? {
+          pending: true,
+          projectId: r.projectId,
+          requestId: r.requestId,
+          reused: r.reused,
+          summary: r.summary,
+          estimateUsdMicro: r.estimateUsdMicro,
+          costUsdMicro: r.costUsdMicro,
+          docsTarget: r.docsTarget,
+        }
+      : {
+          pending: false,
+          projectId: r.projectId,
+          nothingNew: r.nothingNew,
+          costUsdMicro: r.costUsdMicro,
+        };
     return c.json(view, 202);
   });
   const intakeStatusView = (s: Awaited<ReturnType<RuntimeApp["intake"]["status"]>>) =>
@@ -1358,6 +1367,8 @@ export function createDaemonApp(
       docs: s.docs,
       error: s.error,
       wait: s.wait,
+      // w8f-journey (W8e-left-42): the sentence of `nothing_new`.
+      note: s.note ?? null,
     }) satisfies IntakeStatusView;
   app.get("/projects/:id/intake", async (c) =>
     c.json(intakeStatusView(await rt.intake.status(c.req.param("id")))),

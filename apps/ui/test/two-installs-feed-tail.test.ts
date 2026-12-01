@@ -443,6 +443,8 @@ describe("w8-feed-tail, wave 8: a pull request that waits for Merge holds no fil
       const proposal = await bob.client.proposeIntake(made.id, {
         brief: "A one-page site for the team.",
       });
+      // w8f-journey (W8e-left-42): the answer is a union now (a plan, or nothing new to plan).
+      if (!proposal.pending) throw new Error(proposal.nothingNew);
       const intake = bob.modelCalls.slice(before).find((r) => detectRole(r).role === "intake");
       const text = JSON.stringify(intake?.messages ?? "");
       const block = /<<<TASKS\\n([\s\S]*?)\\nTASKS>>>/.exec(text)?.[1]?.split("\\n") ?? [];
