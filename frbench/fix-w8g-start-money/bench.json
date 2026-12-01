@@ -1,0 +1,37 @@
+{
+  "name": "fix-w8g-start-money",
+  "daemonUrl": "http://127.0.0.1:49503",
+  "uiUrl": "http://127.0.0.1:3103",
+  "home": "/tmp/frbench/fix-w8g-start-money/home",
+  "token": "61-TlEfMS987CoMNWC_vL6HZ4u423oOb",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49503,
+  "uiPort": 3103,
+  "pids": {
+    "daemon": 10832,
+    "ui": 10885,
+    "githost": 10781,
+    "githubProxy": 10806
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49505",
+    "via": "http://127.0.0.1:33557",
+    "login": "bench",
+    "repos": [
+      "bench/empty",
+      "bench/seeded"
+    ]
+  },
+  "daemonNodePid": 10839,
+  "projectsRoot": "/tmp/frbench/fix-w8g-start-money/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fix-w8g-start-money/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fix-w8g-start-money/daemon.log",
+    "ui": "/tmp/frbench/fix-w8g-start-money/ui.log"
+  },
+  "steps": "/tmp/frbench/fix-w8g-start-money/steps",
+  "startedAt": "2026-12-01T18:51:14.262Z",
+  "stoppedAt": "2026-12-01T18:52:01.043Z"
+}

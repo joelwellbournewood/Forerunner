@@ -472,3 +472,7 @@
 - Routed with /tmp/frbench/route-w8g-feed-redo.cjs (tag '(w8f-feed-tail redo rest)'; backups *.bak-feed2): never cut W8g-feed2-cutline (block silent that GitHub cannot be read) and -firstsight (sessionsSince first sight) to w8h-github-work-rest after its never-cut items; W8g-feed2-reads (perf) there before the ADR line; never cut W8g-feed2-recall-login (chat/briefs name own other computer by login) first in w8f-chat-tail; -tests, -zone, -inbox to w8f-words-fake; F-W8-1 W8g-feed2-live; decision: W8-feed-4's Talk line corrected, not built (recorded in w8f-feed-tail and wave8-plan.json decisions). w8h-never-cut.json 15.
 - NOTE for W8h launch: w8h-github-work-rest is now 15 items (8 never cut): split it in two before W8h starts (context ran out at 6 items before).
 - fix:w8g-start-money running (0b7-9): f6e9ea5 W8g-ghw-B3 done first. Usage: no newer event than 71% at 15:48 in two pages.
+
+## 2026-12-01 19:00 UTC, W8g redo check-in 12
+- fix:w8g-start-money running (0b7-9): 10 signed commits at 30589b3: all 12 items built (B3, -24, handsoff, -25..-33, plus a B3 follow-up); validation and report next. Pushed w8g-fix-w8g-start-money = 30589b3. Journal copied (8 results).
+- Usage: no newer event than 71% at 15:48 in two pages.

@@ -1,0 +1,43 @@
+{
+  "phase": "before",
+  "checks": [
+    {
+      "name": "1. the first task is accepted with its pull request",
+      "ok": true,
+      "detail": "done Accepted · waiting for you to merge 01a232ef-e209-718b-a3a5-f75eeaf3067e"
+    },
+    {
+      "name": "2. while GitHub is away the work is kept and accepted",
+      "ok": true,
+      "detail": "done Accepted · pull request opens once GitHub answers 01a232ef-f888-708a-ba6f-21886064b9a8"
+    },
+    {
+      "name": "3. with nothing else ready the Start dialog (base) refuses",
+      "ok": true,
+      "detail": "Start a session × Nothing can run: no task is ready. Open Tasks Give your agent work first: add a task on the Tasks tab, click Make ready on a draft there, or ask in Chat, for example \"add a task: write the README\". Session budget (CHF) The project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 149.97. Note for this session (optional) G"
+    },
+    {
+      "name": "6. the dialog's cap refusal at 1280 px (base)",
+      "ok": true,
+      "detail": "That is more than what is left of your monthly cap (CHF 149.97)."
+    },
+    {
+      "name": "6. the dialog's cap refusal at 375 px (base)",
+      "ok": true,
+      "detail": "That is more than what is left of your monthly cap (CHF 149.97)."
+    },
+    {
+      "name": "7. one waiter's blocker (base) said twice",
+      "ok": true,
+      "detail": "\"Sing the club song\" waits on \"Write the club song\", which you paused, so it cannot run. Resume \"Write the club song\", or change what it waits for on the Tasks tab."
+    }
+  ],
+  "texts": {
+    "tasksKept": "Forerunner\nKept site before\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nKept site before\nDone: all 2 tasks. 2 pull requests wait for you to merge.\nOpen Overview\nStart session\n\nA small site\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nStatus\nAll\nRunning\nBeing reviewed\nNeeds your answer\nReady\nWaiting for a task\nStuck\nWaiting for Docker\nPaused\nFailed\nDraft\nDone\nCancelled\nWaiting for another Forerunner\nWho does it\nAnyone\ncoder\nSearch\nRefresh\nNew task\nTask\tStatus\tWho does it\tCost\tCritic\tActions\nWrite the welcome note in welcome.md\nLight review · Medium priority · PR\n\tAccepted · waiting for you to merge\tcoder\tCHF 0.01\tReviewed\t\nRedo\n\nWrite the offline note in offline.md\nLight review · Medium priority\n\tAccepted · pull request opens once GitHub answers\tcoder\tCHF 0.01\tReviewed\t\nRedo",
+    "dialog": "Start a session\n×\n\nNothing can run: no task is ready.\n\nOpen Tasks\n\nGive your agent work first: add a task on the Tasks tab, click Make ready on a draft there, or ask in Chat, for example \"add a task: write the README\".\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 149.97.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nCancel\nStart",
+    "budget1280": "That is more than what is left of your monthly cap (CHF 149.97).",
+    "budget375": "That is more than what is left of your monthly cap (CHF 149.97).",
+    "waiter": "Start a session\n×\n\nNothing can run: \"Sing the club song\" waits on \"Write the club song\", which you paused.\n\nOpen Tasks\n\"Sing the club song\" waits on \"Write the club song\", which you paused, so it cannot run. Resume \"Write the club song\", or change what it waits for on the Tasks tab.\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 149.97.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nCancel\nStart"
+  },
+  "projectId": "01a232ef-d86a-71da-bffe-0a26f642ccbd"
+}
