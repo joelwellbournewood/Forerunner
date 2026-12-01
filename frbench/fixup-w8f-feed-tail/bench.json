@@ -1,0 +1,54 @@
+{
+  "name": "fixup-w8f-feed-tail",
+  "daemonUrl": "http://127.0.0.1:49522",
+  "uiUrl": "http://127.0.0.1:3122",
+  "home": "/tmp/frbench/fixup-w8f-feed-tail/home",
+  "token": "D0dqEfaAbvw557A7SDpAEtdv1yiEPC2p",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49522,
+  "uiPort": 3122,
+  "pids": {
+    "daemon": 16489,
+    "ui": 15444,
+    "githost": 15324,
+    "githubProxy": 15357
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49524",
+    "via": "http://127.0.0.1:40939",
+    "login": "ada",
+    "repos": [
+      "team/shared",
+      "team/empty"
+    ],
+    "users": [
+      "ada",
+      "bob"
+    ],
+    "org": "team"
+  },
+  "daemonNodePid": 16496,
+  "projectsRoot": "/tmp/frbench/fixup-w8f-feed-tail/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fixup-w8f-feed-tail/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fixup-w8f-feed-tail/daemon.log",
+    "ui": "/tmp/frbench/fixup-w8f-feed-tail/ui.log"
+  },
+  "steps": "/tmp/frbench/fixup-w8f-feed-tail/steps",
+  "startedAt": "2026-12-01T17:48:51.335Z",
+  "restarts": [
+    {
+      "at": "2026-12-01T17:49:38.470Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    },
+    {
+      "at": "2026-12-01T17:50:21.053Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    }
+  ],
+  "stoppedAt": "2026-12-01T17:50:40.983Z"
+}

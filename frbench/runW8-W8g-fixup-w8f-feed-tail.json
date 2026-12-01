@@ -1,0 +1,107 @@
+{
+  "area": "w8f-feed-tail",
+  "branch": "fix/w8f-feed-tail",
+  "head_sha": "cbff8ced31d30930d54bbd146703c2a040a5ec41",
+  "commits": [
+    {
+      "sha": "f16272f1",
+      "subject": "feed-tail: a task your other computer's work holds names your other computer (W8e-left-60)"
+    },
+    {
+      "sha": "cbff8ced",
+      "subject": "feed-tail: the fake's start check says your other computer too (W8e-left-60)"
+    }
+  ],
+  "fixed": [
+    {
+      "problem": "The reviewer's blocking finding was W8e-left-60's sibling (validation rule 8). One person uses two computers with one GitHub login. The 'On GitHub' block already called the other install 'Your other computer'. But on the same Overview, a task held by that computer's work still used her own login in the third person on her own screen. The row said \"Waits for ada's pull request #3\". The drawer, Next, Start check, session log and result said '\"X\" waits for ada's pull request #3, which does the same work.' The header said \"Ready: 1 task waits for ada's pull request #3\". While the other computer was working on the task, the row said \"Waits while ada's Forerunner works on it\" and the log said '\"X\" left to ada's Forerunner: announced on GitHub.'",
+      "u_ids": [
+        "W8e-left-60"
+      ],
+      "failing_test_before": "apps/ui/test/two-installs-feed-tail.test.ts 'w8f-feed-tail, wave 8 (fixup): a task your other computer's work holds names your other computer (W8e-left-60's sibling)'. Same-work case: it got label \"Waits for ada's pull request #3\" and detail '... waits for ada's pull request #3, which does the same work.'. Working case: it got \"Waits while ada's Forerunner works on it\". Also apps/ui/test/feed-tail.test.tsx 'w8f-feed-tail, wave 8 (fixup): a task your other computer's pull request holds': its header read \"Ready: 1 task waits for ada's pull request #5\". Both were run against the area base's runtime sources (d1b8e3b0). The new file packages/runtime/test/other-computer-words.test.ts checks every sentence as exact text.",
+      "how": "Root cause: every held sentence named its holder by login, and nothing told a sentence that the line came from this install's own login. Fix: StatusBoard.readBoard now marks such a line AnnouncedWork.yours. It uses GitHub's author field and the token's own login, never GitHub text. The mark covers comment lines and open pull request lines, and it is kept in the stored read, so it survives a restart. The flag then flows on: heldByOthersWhy copies it to HeldByOther.yours; the runner copies it to leftToOthers and LeftToOther.yours; the start check copies it to HeldStartTask.yours. In status-board-words.ts, OTHER_COMPUTER = 'your other computer' and prOwnerWords are used by sameWorkWaitsLine and waitsForMergeLine. In status-read.ts, forerunnerOfLine is used by leftToLine, announcedFirstLine, headsUpLine, statusReadLine and the flagged comment and commit Updates. heldLabel, heldSentence, heldWords, the Ready line (project-status.ts holderOf/holderForerunner), heldByOthersSentence and leftToOthersLines now say 'your other computer' for such lines. Lines of another person keep their login. Text Forerunner writes on GitHub and the model's briefs and recall records also keep the login. The fake daemon's state.heldWhy[...].yours and its start check carry the flag the same way.",
+      "check_in_the_app": "Bench walk done on one bench (fixup-w8f-feed-tail, stand-in model, GitHub stand-in with ada and bob in team). Ada's other computer was played on the stand-in with her own token: branch fr/ada-pc2-about, pull request #2 'Write the about page in about.md' with Forerunner's mark, and a status comment with another writer key listing it under Waiting for Merge. Ada has the same task. Results: the header read 'Ready: 1 task waits for your other computer's pull request #2' within 3 s of the Overview opening. Next and the Start dialog said '\"Write the about page in about.md\" waits for your other computer's pull request #2, which does the same work.' The Tasks row read 'Waits for your other computer's pull request #2' with no Pause, and the drawer showed the same sentence (steps 01-04). After restart-daemon.mjs everything was the same (step 05). She added 'Write the news page in news.md' and pressed Start session, then Start, in the page. The session log line and the result said the same sentence once, 'Session over: 1 done, 1 not started.', with no write to pull request #2 (steps 06-08). BEFORE: the daemon on d1b8e3b0's sources read 'Waits for ada's pull request #2' and 'Ready: 1 task waits for ada's pull request #2' (step 00). Screenshots are in /tmp/frbench/fixup-w8f-feed-tail/steps/. Live check (F-W8-1, real GitHub, no model money needed for the read): one person on two computers with one login and the same task on both. Computer A runs the task, so its pull request waits for Merge. On computer B: the Tasks row reads 'Waits for your other computer's pull request #N'; Next, the drawer and the Start dialog read '\"<title>\" waits for your other computer's pull request #N, which does the same work.'; the header reads 'Ready: 1 task waits for your other computer's pull request #N'. While A's session is still working on it, B reads 'Waits while your other computer works on it'. 'ada' (the login) never appears in those sentences on B."
+    }
+  ],
+  "not_done": [
+    {
+      "problem": "Model-facing text still names the person's other computer by login: the briefs' 'Announced on GitHub by ada's Forerunner: ...' (status-read.ts announcedBriefLines / the plan-only block) and chat's recall records (conversation/recall.ts 'ada's Forerunner works on ...').",
+      "why": "These are prompts for the model, not sentences on a screen, and they are true as they stand. Changing them means changing model-facing text and asserting its exact wording, which is outside this blocking finding. A chat reply could still repeat \"ada's Forerunner\" to the person. That belongs to the chat area, which can use AnnouncedWork.yours (now set at read time)."
+    },
+    {
+      "problem": "The heads-up line Forerunner writes in its own status comment on GitHub ('... shares files with ada's Forerunner').",
+      "why": "Left as it is on purpose: everyone reads GitHub, so the login is the right name there. Only this install's own screens say 'your other computer'."
+    }
+  ],
+  "validation": [
+    {
+      "command": "DOCS_CHECK_BASE=claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check (at f16272f1)",
+      "result": "exit 0: lint (only existing warnings), path lint, typecheck, 595 test files with 6640 passed and 7 skipped, docs-check ok (87 files), link-check ok, secret-scan clean"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+      "result": "exit 0: 5 files passed, 7 skipped (Postgres, no FORERUNNER_TEST_PG); 30 tests passed, 88 skipped"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+      "result": "exit 0: 14 files; 27 passed, 1 skipped"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+      "result": "exit 0: PASS, 108 of 108"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts (at cbff8ced)",
+      "result": "exit 0: 119 files, 1828 tests passed"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+      "result": "exit 0: 44 passed (the local config was removed afterwards)"
+    },
+    {
+      "command": "failing first: the new composed and UI cases run against d1b8e3b0's packages/runtime/src",
+      "result": "Both composed cases failed: \"Waits for ada's pull request #3\" and \"Waits while ada's Forerunner works on it\". The UI case failed: \"Ready: 1 task waits for ada's pull request #5\". All pass with the fix."
+    },
+    {
+      "command": "bench fixup-w8f-feed-tail (49522/3122, --provider bench, GitHub stand-in 49524): walk1, restart-daemon, walk2, plus a before shot on the base sources",
+      "result": "Every expected sentence was seen; screenshots 00-08 are in /tmp/frbench/fixup-w8f-feed-tail/steps/. The bench was stopped with --clean."
+    },
+    {
+      "command": "git grep -n '^<<<<<<< '",
+      "result": "nothing found"
+    },
+    {
+      "command": "cargo checks",
+      "result": "not run: no desktop shell file changed"
+    }
+  ],
+  "screenshots": {
+    "before": [
+      "/tmp/frbench/fixup-w8f-feed-tail/steps/00-00-before-tasks-row-names-ada.png"
+    ],
+    "after": [
+      "/tmp/frbench/fixup-w8f-feed-tail/steps/01-01-overview-your-other-computer.png",
+      "/tmp/frbench/fixup-w8f-feed-tail/steps/02-02-start-dialog-your-other-computer.png",
+      "/tmp/frbench/fixup-w8f-feed-tail/steps/03-03-tasks-row-your-other-computer.png",
+      "/tmp/frbench/fixup-w8f-feed-tail/steps/04-04-drawer-your-other-computer.png",
+      "/tmp/frbench/fixup-w8f-feed-tail/steps/05-05-tasks-row-after-restart.png",
+      "/tmp/frbench/fixup-w8f-feed-tail/steps/07-07-session-log-your-other-computer.png",
+      "/tmp/frbench/fixup-w8f-feed-tail/steps/08-08-overview-after-start.png"
+    ]
+  },
+  "tests_changed_for_design": [],
+  "new_problems": [
+    "A session that did a task has an Inbox Update that names only what it did, not the task it left for another Forerunner's pull request. The new composed case checks the Last result and the Session page instead, the way expectSaidOnce checks them for a session that did nothing. This was already the case for every login before this change.",
+    "The reviewer's non-blocking points still stand: Settings has no Time zone row (it is set in the setup assistant's first step, POST /setup/profile), so live steps saying 'set Settings zone' should say that; while GitHub is cut, the On GitHub block shows no line saying GitHub cannot be read; and the Overview's pull request listing still makes unconditional reads of the repository, rules and branch."
+  ],
+  "notes_for_other_areas": [
+    "New field: AnnouncedWork.yours. StatusBoard.readBoard sets it on a line whose login is this install's own (the person's other computer). It comes from GitHub's author field and the token's own login, never from GitHub text, and is kept in status-issue.json's lastRead. A read stored before this commit lacks it until the next read: within a minute while the project is shown, five minutes otherwise. It flows to HeldByOther.yours (heldByOthersWhy), LeftToOther.yours (the runner's leftToOthers into last_session.outcome) and HeldStartTask.yours (the start check). The fake daemon's state.heldWhy[project][task].yours does the same.",
+    "New words helpers: OTHER_COMPUTER ('your other computer') and prOwnerWords(line) in loop/status-board-words.ts (browser-safe), and forerunnerOfLine(line) in loop/status-read.ts. heldWords(title, login, yours) and flaggedCommentUpdate(login, issue, yours) / flaggedCommitUpdate(login, yours) take an optional flag.",
+    "Changed sentences, only when the line is the person's other computer (another person's are unchanged): \"Waits for ada's pull request #3\" -> \"Waits for your other computer's pull request #3\"; \"Waits while ada's Forerunner works on it\" -> \"Waits while your other computer works on it\"; '\"X\" waits for ada's pull request #3, which does the same work.' -> '\"X\" waits for your other computer's pull request #3, which does the same work.'; '... to be merged.' likewise; '\"X\" waits while ada's Forerunner works on it.' -> '\"X\" waits while your other computer works on it.'; \"Ready: 1 task waits for ada's pull request #3\" -> \"Ready: 1 task waits for your other computer's pull request #3\"; \"Ready: 1 task waits while ada's Forerunner works on it\" -> \"Ready: 1 task waits while your other computer works on it\"; \"Ready: 2 tasks wait for ada's Forerunner\" -> \"Ready: 2 tasks wait for your other computer\"; Start check '\"A\" and 1 more wait while ada's Forerunner works on them.' / '... wait for ada's Forerunner.' -> '... your other computer works on them.' / '... wait for your other computer.'; session log '\"X\" left to ada's Forerunner: announced on GitHub.' -> '\"X\" left to your other computer: announced on GitHub.'; 'ada's Forerunner announced \"X\" first; ...' -> 'Your other computer announced \"X\" first; ...'; 'Heads-up: ... with ada's Forerunner's pull request #3, ...' / \"... with ada's Forerunner's work; ...\" -> '... with your other computer's pull request #3, ...' / \"... with your other computer's work; ...\"; 'Read the status issue on GitHub: 1 task announced by ada's Forerunner, ...' -> '... announced by your other computer, ...'; Updates \"ada's Forerunner's status comment on issue #1 reads like ...\" -> \"Your other computer's status comment on issue #1 reads like ...\" and 'A work-in-progress note of ada's Forerunner ...' -> 'A work-in-progress note of your other computer ...'.",
+    "For w8g-start-money: heldByOthersSentence reads HeldStartTask.yours. A rewording of the held sentences should keep the 'your other computer' branch and the exact-text cases in packages/runtime/test/other-computer-words.test.ts.",
+    "For the chat area (W8h w8f-chat-tail or later): the briefs and recall records still name the other computer by login (see not_done). AnnouncedWork.yours is available to change that.",
+    "Suggested CHANGELOG line: 'On two computers with one GitHub account, a task the other computer's work holds says so in your words: \"Waits for your other computer's pull request #3\", in its row, Next, the header, the Start dialog and the session log.'",
+    "Suggested UPDATE-LOG addition to w8f-feed-tail's line: 'fixup: W8e-left-60's sibling (the held words name your other computer; composed two-home case with logins { bob: ada }, a restart, a Start; UI and unit cases); full suite green.'",
+    "No migration (0012 still free), no ADR number taken, no owner question opened. Docs: docs/maintainers/runtime.md (dated paragraph under W8e-left-60), docs/maintainers/apps.md (the fake's yours), docs/user-guide.md (the two-computers line)."
+  ]
+}

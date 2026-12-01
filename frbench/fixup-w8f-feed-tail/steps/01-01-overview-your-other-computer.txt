@@ -1,0 +1,62 @@
+Forerunner
+Team site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Team site
+Ready: 1 task waits for your other computer's pull request #2
+Start session
+
+A small site for the team
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+
+No session yet.
+
+Next
+"Write the about page in about.md" waits for your other computer's pull request #2, which does the same work.
+Your files
+
+On GitHub: team/shared
+
+Merging: you press Merge · Change
+
+Waiting for you to merge
+
+Merge puts the work into main with a merge commit; one that builds on others merges them first.
+
+Forerunner's docs, merge them when you like
+
+"The project's standard docs" · pull request #1
+Open
+Merge
+Open this version
+On GitHub
+
+Your other computer
+
+#2 "Write the about page in about.md" waits for you to merge it on your other computer.
+Open on GitHub
+Last session (17:39): did 1 task ("Write the about page in about.md").
+
+Read from GitHub just now.
+
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

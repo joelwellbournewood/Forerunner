@@ -82,6 +82,30 @@
       "text": "A false status the person reads (never cut; review non-blocking 3): on the Sessions tab a gone computer's working row still shows the pulsing blue dot (apps/ui SessionsTab.tsx:337 animate-pulse) while the run bar drops the pulse. Drop it for a gone entry, with a UI case.",
       "area": "w8h-own-devices-rest",
       "note": "(w8g-own-devices redo rest)"
+    },
+    {
+      "id": "W8g-feed2-cutline",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A false impression the person reads (never cut; review non-blocking 3, the fixup's note): while GitHub cannot be read and the lines have lapsed, the Overview's On GitHub block still says 'Read from GitHub 1 minute ago.' (the last good read) and shows the old line, with no word that GitHub cannot be read now (bench step 10 of the review). Add one line saying GitHub cannot be read right now and since when, using the persisted last-read-failed mark W8g-ghw2-lapsed added to status-board.ts; a composed case with GitHub cut at the client, and the fake daemon in step.",
+      "area": "w8h-github-work-rest",
+      "note": "(w8f-feed-tail redo rest)"
+    },
+    {
+      "id": "W8g-feed2-firstsight",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A missing sentence the user guide promises (never cut; W8e-left-95's sibling, the fixer's new problem): sessionsSince tells only the current line when nothing was told yet for a writer (first sight with no Last session line, then several of the other Forerunner's sessions before the next read), so Ada's Updates name only the last of Bob's sessions. Tell each session not yet told, also on first sight; a composed two-home case with three sessions before the first read.",
+      "area": "w8h-github-work-rest",
+      "note": "(w8f-feed-tail redo rest)"
+    },
+    {
+      "id": "W8g-feed2-recall-login",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A sentence the person reads that names them in the third person (never cut; the fixup's not_done, W8e-left-60's sibling through the model): with one person on two computers and one GitHub login, chat's recall records (packages/runtime/src/conversation/recall.ts: 'ada's Forerunner works on ...') and the briefs' 'Announced on GitHub by ada's Forerunner: ...' (status-read.ts announcedBriefLines and the plan-only block) name the person's own other computer by their login, so chat can answer Ada 'ada's Forerunner works on X'. Give these model-facing lines 'your other computer' when the login is this install's own, assert the exact text the model receives, and a chat case where the answer names the other computer. The status comment on GitHub keeps the login (everyone reads GitHub).",
+      "area": "w8f-chat-tail",
+      "note": "(w8f-feed-tail redo rest)"
     }
   ]
 }
