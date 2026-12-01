@@ -2694,6 +2694,7 @@
    "key": "w8g-start-money",
    "title": "Every start tells the money truth once and in plain words: the start line's figure is tested as you see it, a Continue kept for a reset says what it will need, a missed start says what to do, the Start dialog and the carried start-money words agree with the daemon, and scheduled jobs use your time zone as it is now.",
    "problems": [
+    "[major, never cut] W8g-ghw-B3: A false sentence the person reads (never cut; w8g-github-work's review blocking 3, left by its fixup because the files are this area's under rule W8g-8): a done task whose pull request waits for GitHub says on its row, in Next and in the user guide that 'your next Start once GitHub answers opens its pull request' (packages/runtime/src/session/github-wait.ts PR_WAITS_DETAIL :29-30, prWaitsNext :55-57; docs/user-guide.md), but with nothing else ready the start check refuses the Start ('Nothing can run: no task is ready.', packages/runtime/src/session/start-blocked.ts :208 `if (runsWork(r) || f.busy) return null;`). Build the reviewer's preferred fix: a pull request waiting to be opened counts as something a Start does at no cost (startCheck returns the waiting pull requests; start-blocked lets such a Start through; StartSessionDialog's planSentence says it opens the waiting pull request and costs nothing); a Start then opens it when GitHub answers. Done: two-home composed case (GitHub off during the run, back after: the Start is not refused and opens the pull request with no model call; GET /costs unchanged), the Start dialog's exact sentence in a UI case, the fake daemon in the same commit, a real-daemon start-check case. (w8g-github-work rest) Sources: runW8-W8g-fix-w8g-github-work.json, runW8-W8g-review-w8g-github-work.json, runW8-W8g-fixup-w8g-github-work.json (fixup head bf2e2b8).",
     "[tests, never cut] W8f-left-24: A weakened test of a never-cut acceptance line (W8e-left-11, W8b-left-27: 'a start line whose working estimate differs from the card's either matches it or says it changed'): the real-daemon case (apps/ui/test/real-daemon.test.ts:34533-34600) compares payload numbers, not the start line the person reads, and its 'or says it changed' branch matches /changed from the plan card's/, a sentence the code never produces (git grep finds it only in the test), so the case passes whatever the line says. Done: the case reads the start line's text through GET /sessions/:id/events and asserts the exact 'It promised N tasks, about CHF X.' with the card's figure from GET /inbox; either the code never reprices silently (and the 'changed' branch goes) or it says the change in an exact sentence that a learned-estimate case produces; the case fails when the start line's figure differs from the card's. (W8f leftovers) Sources: /tmp/frbench/w8f-leftovers-routed.json (routing wf_908bcf09-bc1, two independent checks, revised) and runW8-W8f-*.json.",
     "[major] W8f-left-25: A money sentence a start path never shows (the sibling of W8e's decision (b) of 2026-11-30, the month's cap, W8e-left-8; not never cut: the kept start is measured at its budget at the reset, so nothing is spent unseen): for a stopped project whose 'Continue where it stopped' would be kept for a credential's reset, the stopped bar says nothing before the press (its kept start is measured at its time, not paused) and the press ignores POST /sessions' answer (apps/ui/src/shell/ShellBars.tsx:106-111), so the kept sentence ('It starts then only if this month's cap has its CHF 5.00 budget left (CHF 2.40 now).', monthKeptSentence) is never shown and the person learns only after the reset, from the missed line. Done: the bar shows the kept answer's sentence after Continue (or GET /kill says it before the press, as monthPause does), exact text in a UI case on the fake daemon and a real-daemon case through the client during a subscription limit with the cap below the budget. Saying it before the press goes through GET /kill's branch in server.ts (:2734) under W8g-13. (W8f leftovers) Sources: /tmp/frbench/w8f-leftovers-routed.json (routing wf_908bcf09-bc1, two independent checks, revised) and runW8-W8f-*.json.",
     "[words] W8f-left-26: The missed-start line ('Your Start at 10:02 did not run: this month's cap has CHF 2.40 left, below its CHF 4.00 budget.') says what went wrong but not what to do: its status line has no action (packages/runtime/src/daemon/project-status.ts:465, action null; design section 5 rule 8), and it outranks Stuck and every later line for as long as it is stored (onGrant's refusal now gets the words, fixup notes). Done: the line names what to do (raise the monthly cap in Settings, with the action), and a Stuck task's line is not hidden behind it (one place per fact, the missed fact kept in Next); exact text in a real-daemon case through the client and the fake daemon. (W8f leftovers) Sources: /tmp/frbench/w8f-leftovers-routed.json (routing wf_908bcf09-bc1, two independent checks, revised) and runW8-W8f-*.json.",
@@ -2723,7 +2724,7 @@
    ],
    "u_entries": [],
    "root_causes": [],
-   "fix_scope": "Wave 8 area w8g-start-money, sub-run W8g (wave 40). Items in this order: W8f-left-24, W8f-left-25, W8f-left-26, W8f-left-27, W8f-left-28, W8f-left-29, W8f-left-30, W8f-left-31, W8f-left-32, W8f-left-33. (W8f leftovers)",
+   "fix_scope": "Wave 8 area w8g-start-money, sub-run W8g (wave 40). Items in this order: W8g-ghw-B3, W8f-left-24, W8f-left-25, W8f-left-26, W8f-left-27, W8f-left-28, W8f-left-29, W8f-left-30, W8f-left-31, W8f-left-32, W8f-left-33. (W8f leftovers)",
    "files": [
     "apps/ui/src/shell/ShellBars.tsx StoppedBar (:53-145) (W8f-left-25; shared W8g-11); server.ts GET /kill's monthPause branch (:2734) only if W8f-left-25 says the kept sentence before the press (shared W8g-13)",
     "packages/runtime/src/daemon/project-status.ts' missed branch and its order before Stuck (:463-480) and views.ts' startMissedNext in projectSummary (:519-524, :644) (W8f-left-26; shared W8g-3); daemon/start-words.ts, session/start-missed.ts, start-gate.ts, start-check.ts, start-blocked.ts (shared W8g-8)",
@@ -2751,6 +2752,7 @@
    "sub_run": "W8g",
    "wave": 40,
    "items": [
+    "W8g-ghw-B3",
     "W8f-left-24",
     "W8f-left-25",
     "W8f-left-26",
@@ -2763,8 +2765,8 @@
     "W8f-left-33"
    ],
    "counts": {
-    "items": 10,
-    "never_cut": 1
+    "items": 11,
+    "never_cut": 2
    }
   },
   {
@@ -2910,6 +2912,79 @@
     "items": 7,
     "never_cut": 0
    }
+  },
+  {
+   "key": "w8h-github-work-rest",
+   "title": "What w8g-github-work could not finish: work the other person already merged is never paid for again, a kept push that fails says so, the outage's pull request is pushed without overwriting your own commits, and the guide says only what is true.",
+   "problems": [
+    "[major, never cut] W8f-left-2: Money (never cut; left by w8g-github-work's fix and fixup for context): once the other Forerunner merges its pull request for the same work, the task here becomes Ready again and the next Start pays for a run. Build: next to sameWorkWaiting in packages/runtime/src/loop/status-read.ts (about :366-384) a matcher over githubRead.read.merged (same title and every file); use it in the before-claim leave rule in packages/runtime/src/session/runner.ts (about :2960, just after `const same = sameWorkWaiting(...)`), leaving the task to the person with one log line and Next's words; offer a 'Mark done' action (task-actions.ts, TasksTab/TaskDrawer held branch, api-types/contracts; a route only if needed). Two-home composed case (Bob merges; Ada's Start pays nothing for it), restart case, real-daemon and fake-daemon cases. (w8g-github-work rest) Sources: runW8-W8g-fix-w8g-github-work.json, runW8-W8g-review-w8g-github-work.json, runW8-W8g-fixup-w8g-github-work.json (fixup head bf2e2b8).",
+    "[tests, never cut] W8f-left-5: A missing test of a never-cut line (W8e-left-4): pushHeldWork's non-access push failure has no case. The branch is in pushKept (packages/capabilities/src/githost/pr-executor.ts, the catch after git.push); an 'unreachable' failure now ends in githubWait. Write the http case in the shape of two-installs-feed-tail.test.ts 'a kept push is brought up to date' (about :782) with the kept push rejected by a stand-in pre-receive refusal: outcome 'failed', the exact pushFailedWords sentence, the hold file kept, no specialist call, GET /costs unchanged. (w8g-github-work rest) Sources: runW8-W8g-fix-w8g-github-work.json, runW8-W8g-review-w8g-github-work.json, runW8-W8g-fixup-w8g-github-work.json (fixup head bf2e2b8).",
+    "[tests, never cut] W8g-ghw-B5case: A missing test of a never-cut line (W8f-left-1, review blocking 5): the composed case 'GitHub drops during the run, the review is refused, then GitHub is down at the next session and comes back' was not written (the data path has a unit case; prepareReview's guard is covered by reading only). Write it in apps/ui/test/two-installs-feed-tail.test.ts with holdModelCalls on the critic role and stopSession, then two Starts: the kept work is not paid again and its pull request opens once GitHub answers. (w8g-github-work rest) Sources: runW8-W8g-fix-w8g-github-work.json, runW8-W8g-review-w8g-github-work.json, runW8-W8g-fixup-w8g-github-work.json (fixup head bf2e2b8).",
+    "[tests, never cut] W8g-ghw-4ui: A missing test of a never-cut line (W8f-left-4): UI cases at 375 px and desktop width for a held task's row and drawer. Add next to the heldWhy case in apps/ui/test/project.test.tsx (about :1290): harness.daemon.state.heldWhy set, the row label and the drawer line in Next's exact words at both widths, and no Pause. (w8g-github-work rest) Sources: runW8-W8g-fix-w8g-github-work.json, runW8-W8g-review-w8g-github-work.json, runW8-W8g-fixup-w8g-github-work.json (fixup head bf2e2b8).",
+    "[words, never cut] W8g-ghw-guide: A false sentence the person reads (w8g-github-work review non-blocking 2): docs/user-guide.md:166 says 'A task that has not begun on this computer yet cannot begin without GitHub: its row reads 'Waiting for GitHub''. On the bench, with only GitHub's API down, a new task with no copy cloned over git from the remembered address, ran and was kept. Make the sentence true for both cases (API down but git up; both down), checked by a composed case for each, and keep the row's words in step. (w8g-github-work rest) Sources: runW8-W8g-fix-w8g-github-work.json, runW8-W8g-review-w8g-github-work.json, runW8-W8g-fixup-w8g-github-work.json (fixup head bf2e2b8).",
+    "[major, never cut] W8g-ghw-push: Writing to the person's own work on GitHub (w8g-github-work review non-blocking 4): openWaitingPullRequest (packages/capabilities/src/githost/pr-executor.ts) pushes the kept commit without the rebuild step (ADR 0111) and force-pushes when the host branch is not an ancestor of the kept commit, which can overwrite a commit the person pushed to their own task branch on GitHub while the work waited. Bring it in line with executeIn's push (rebuild, then mergeMoved or rebaseOnto, no force over commits that are not Forerunner's own), with a case where the person pushed a commit to the branch while GitHub was down for this computer: the commit survives. (w8g-github-work rest) Sources: runW8-W8g-fix-w8g-github-work.json, runW8-W8g-review-w8g-github-work.json, runW8-W8g-fixup-w8g-github-work.json (fixup head bf2e2b8).",
+    "[words] W8g-ghw-adr: Decision (j) record (session lead, 2026-12-01): append a dated amendment to docs/decisions/0122-*.md: no Inbox card for a task that waits for another Forerunner's pull request; the row, drawer, Next, the Ready line and the session log say it. (w8g-github-work rest) Sources: runW8-W8g-fix-w8g-github-work.json, runW8-W8g-review-w8g-github-work.json, runW8-W8g-fixup-w8g-github-work.json (fixup head bf2e2b8)."
+   ],
+   "decisions": [
+    "Session lead, 2026-12-01 08:25 UTC: this area takes what w8g-github-work's fix and fixup left for lack of context (both ran out after the larger items). Its never-cut items come first and are never left in not_done. Start from W8g's merge. Rule W8g-2 (w8g-github-work's regions of pr-executor.ts, runner.ts, status-read.ts, server.ts projectTaskViews, task-actions.ts and the two-installs tests) applies to this area as it did to w8g-github-work. (w8g-github-work rest)",
+    "Session lead, 2026-12-01: this area was made or extended from W8f's leftovers by the routing workflow wf_908bcf09-bc1 (route, two independent checks, revise; /tmp/frbench/w8f-leftovers-routed.json). Its never-cut items come first and are never left in not_done; an item a recorded decision rules out is left as a failing case with the quoted decision for the session lead. The owner's feature status table (30 Nov) is information only and adds nothing here.",
+    "Session lead, 2026-12-01, session lead: (a) The 8 never-cut items of /tmp/frbench/w8g-never-cut.json: Never cut: never below a cut line, never dropped, built first in their areas. Routed as W8f-left-1 (w8f-journey's W8e-left-46), W8f-left-2, -3 and -4 with W8f-left-20 (w8f-feed-nc's three; its third item, a false sentence on two screens, is split by file: the Tasks row and drawer to w8g-github-work, the Overview before the first read to w8f-feed-tail, both never cut), and W8f-left-7 to -10 (w8f-own-devices' four). After the routing check the never-cut set also holds W8f-left-5, -11, -68, -69, -70, -66 and -71 (routing_notes[1]); none of the 8 was dropped or put below a cut line.",
+    "Session lead, 2026-12-01, session lead: (b) An owning W8g area for the 4 own-devices never-cut items: New area w8g-own-devices owns daemon/identity.ts, remote presence, the runner's claim renewal and the Stop and run-bar words for another device's session (W8f-left-7 to -10 first, with W8f-left-68 and -11, never cut after the routing check, right behind them), with the own-devices minor items after them.",
+    "Session lead, 2026-12-01, session lead: (c) W8e-left-46 is never cut: GitHub unreachable at a task's start (raw label and a failed task) and a later drop that throws after paid work: owned by the area that owns pr-executor.ts executeIn and the runner's start path, w8g-github-work (W8f-left-1, first in the first W8g area); its failing case is /tmp/frbench/w8f-journey-W8e-left-46-failing-case.patch. As routed after the check: rule (A), the one the failing case (status in_review or done) and docs/user-guide.md:161 and :2196 state: the work goes on and paid work is kept as a pending push; a task that cannot begin without GitHub waits with no paid run. Rule (B) (the task waits whenever GitHub does not answer at its start) only if the session lead says so before w8g-github-work starts. Its live half is W8f-left-71 (F-W8-2).",
+    "Session lead, 2026-12-01, session lead: (d) W8e-left-95 to w8f-feed-tail with the journey check: Several of Bob's sessions ending inside one feed interval (Ada's Updates tell only the last) goes to w8f-feed-tail together with the journey check of Ada's per-session Updates lines; failing case /tmp/frbench/w8f-journey-W8e-left-45-failing-case.patch. Routed as W8f-left-21, built in W8e-left-95's commit.",
+    "Session lead, 2026-12-01, session lead: (e) w8f-journey's NOTHING_NEW_RULE: Kept for solo projects too, on condition that a partly new brief still plans its new part. Routed: the stand-in test to the W8g area that owns intake.ts (w8g-journey-tail, W8f-left-40, never cut because it guards W8e-left-42's never-cut sentence), the real-model check to F (F-W8-1, W8f-left-57; F-W8-1's homes run the bench provider, so that one planning call needs the real model or is reported not_seen), the record to the session lead (W8f-left-64); rule W8g-6 replaces W8f-10.",
+    "Session lead, 2026-12-01, session lead: (f) Live, real-GitHub and CI checks: Live and real-GitHub checks owed (the merge report's final_check_additions included) go to target F with their run: F-W8-1 W8f-left-52, -54, -56, -57; F-W8-2 W8f-left-51, -53, -55, and after the routing check -71 (W8f-left-1's live half). CI-only watches (the window-check step on the Desktop app workflow, the late-evening run of the W8f-flake-1 tests) go to the session lead (W8f-left-60).",
+    "Session lead, 2026-12-01, session lead: (g) Own-devices notes already in /tmp/frbench/phaseG-notes.json: The agent name and time zone changed from the person's second device (W8f-own-devices-NB3) and the config.json bind that still renames where the human has no desktop row (W8f-own-devices-guard) stay session lead decisions: W8f-left-61 and -62, target session-lead, not a W8g area.",
+    "Session lead, 2026-12-01, session lead (checked by the router): (h) Next free numbers at 065fe44: ADR: 0125 (docs/decisions ends at 0123-one-persons-data-per-store.md; 0124 stays reserved for skills-run's docs/decisions/0124-agents-use-skills.md). Migration: 0012 (packages/state/src/migrations ends at 0011-task-claim-device.ts; W8f added none). No W8g area plans a migration (W8f-left-9's maker mark lives in the install record), so SK's skills-agents takes 0012, unless W8f-left-9's fallback under W8g-0 takes it; then skills-agents takes 0013.",
+    "Session lead, 2026-12-01, session lead: Status table (session lead's note): The owner's feature status table (/tmp/frbench/status-table/g*.json) is information only: nothing is routed from it.",
+    "Session lead, 2026-12-01, session lead: (i) W8f-left-1: rule (A): When GitHub cannot be reached, the work goes on: a task whose copy is already here runs, its paid work is kept as a pending push, and the task reads in_review or done with a label in words (no URL, no error code), as docs/user-guide.md:161 and :2196 promise and the failing case /tmp/frbench/w8f-journey-W8e-left-46-failing-case.patch asserts. A task that cannot begin without GitHub (no copy yet, so the clone fails before any model call) waits with no paid run and says so in words. Rule (B) is not taken.",
+    "Session lead, 2026-12-01, session lead: (j) W8f-left-69: no Inbox card for a task that waits for another Forerunner's pull request: Option (1): no card. There is nothing for the person to answer, and their Forerunner never writes to the other person's pull request, so a card would be noise. The wait is said where the task is seen: its Tasks row and drawer (W8f-left-4 builds them), Next, the Overview's Ready line and the session log, in one set of exact words. W8e-left-43's acceptance line ('its card') reads as the task's own row and drawer. w8g-github-work appends a dated amendment line to ADR 0122 recording this.",
+    "Session lead, 2026-12-01, session lead: (k) W8f-left-62: the config.json bind with no desktop row stays able to rename: Not refused. It is reachable only where no desktop app ever ran on that store as that person (every desktop app registers its row at start), so in the app it is a CLI one-shot or a test; refusing it risks a false refusal of the person's own name on their own install (W8e-left-32's never-cut side), and the owner's words are 'if multiple people will be running it they will be using their own api and subscription and running it on their pc'. W8f-left-10 leaves humanMadeHere's config/email branch as it is; the session lead records this in ADR 0123's history at hand-over.",
+    "Session lead, 2026-12-01, session lead: (l) Sub-runs: The eight routed areas run as two sub-runs, as W8e's leftovers did: W8g (wave 40) = the five areas that carry never-cut items, in the routed order (w8g-github-work, w8g-own-devices, w8f-feed-tail, w8g-start-money, w8g-journey-tail); W8h (wave 41) = w8g-start-tail, w8f-words-fake, w8f-chat-tail, from W8g's merge. SK and the helpers come after W8h."
+   ],
+   "u_entries": [],
+   "root_causes": [],
+   "fix_scope": "Wave 8 area w8h-github-work-rest, sub-run W8h (wave 41). Items in this order: W8f-left-2, W8f-left-5, W8g-ghw-B5case, W8g-ghw-4ui, W8g-ghw-guide, W8g-ghw-push, W8g-ghw-adr. (w8g-github-work rest)",
+   "files": [
+    "packages/runtime/src/session/runner.ts: the before-claim leave rule (:2880-2950; the merged same-work rule and the unreadable-GitHub wait beside sameWorkWaiting), needsOthersFilesOf (:5490-5535), and the run's outcome for a GitHub-unreachable executor error and for a run whose pull request waits for GitHub (in review or done with its words label, the pending push; the catch before the run's finally, about :3320-3347, and what follows it) (shared W8g-1)",
+    "packages/capabilities/src/githost/pr-executor.ts: executeIn's start fetch and clone (:1281-1296), its open-pull-request read (:1327-1329), the fetch and rebuild before the push (:1523 up to openOrUpdatePr's call) and openOrUpdatePr's failure path (:3366), keeping paid work as a pending push with keepPushHeld and the hold file as pushHeldWork reads them (its access branch unchanged); pushHeldWork's non-access branch (:1133-1140) tests only unless its case fails; github.ts only one typed 'GitHub did not answer' error in its request wrapper (:373, :400) if W8f-left-1's case needs it; apps/ui/test/two-installs.ts: one appended option that cuts git as well as the API for one home, githubOff() unchanged (shared W8g-2)",
+    "packages/runtime/src/loop/status-read.ts: a merged same-work matcher beside sameWorkWaiting (:366-407) only; daemon/held-by-others.ts; the held lines of Next in project-status.ts and views.ts' projectSummary (:565-572) for the new line only (shared W8g-3, by region)",
+    "packages/runtime/src/daemon/task-display.ts and task-words.ts (the held label, the drawer's reason computed when shown); daemon/request-words.ts one held branch only if the session lead's W8f-left-69 decides a card (shared W8g-4); server.ts projectTaskViews (:1458-1487, the comment :1474) and a Mark done route beside the task routes only if W8f-left-2 needs one (shared W8g-13)",
+    "apps/ui/src/lib/task-actions.ts: TaskActionKey (:21) and actionsFor's branch for a held task (no Pause; Mark done when the same work is merged, :101-104 today); apps/ui/src/pages/project/TasksTab.tsx and TaskDrawer.tsx' held branch only; one TaskAction or TaskDisplayKey entry appended in packages/runtime/src/daemon/api-types.ts and apps/ui/src/api/contracts.ts (W8g-0 append-only) (shared W8g-4)",
+    "tests/e2e/scenarios/10-two-people.scenario.test.ts: the assertion at :530 only (the W8e-left-46 patch) (shared W8g-9)",
+    "tests: apps/ui/test/two-installs-feed-tail.test.ts (own describes), apps/ui/test/real-daemon.test.ts, apps/ui/test/fake-daemon.ts (the task views' held label and actions, and the GitHub-down sentence; shared W8g-10), a UI case for the Tasks row and drawer, packages/capabilities tests for pushHeldWork's non-access branch",
+    "docs: docs/user-guide.md :161 and :2196 kept true, with one dated sentence for a task that cannot begin without GitHub (shared W8g-12); docs/maintainers/runtime.md and capabilities.md dated paragraphs; ADR 0122 dated amendment for the merged same-work rule (and W8f-left-69's record if the session lead decides no card)"
+   ],
+   "acceptance": [
+    "W8f-left-2: built with its failing-first case at the person's boundary, as the item says.",
+    "W8f-left-5: built with its failing-first case at the person's boundary, as the item says.",
+    "W8g-ghw-B5case: built with its failing-first case at the person's boundary, as the item says.",
+    "W8g-ghw-4ui: built with its failing-first case at the person's boundary, as the item says.",
+    "W8g-ghw-guide: built with its failing-first case at the person's boundary, as the item says.",
+    "W8g-ghw-push: built with its failing-first case at the person's boundary, as the item says.",
+    "W8g-ghw-adr: built with its failing-first case at the person's boundary, as the item says."
+   ],
+   "depends_on": [
+    "w8g-github-work (merged in W8g)"
+   ],
+   "handoff_items": [],
+   "owner_questions": [],
+   "size": "Medium: 7 items, 6 never cut. Cut line: none above the ADR line; the ADR line is last.",
+   "sub_run": "W8h",
+   "wave": 41,
+   "items": [
+    "W8f-left-2",
+    "W8f-left-5",
+    "W8g-ghw-B5case",
+    "W8g-ghw-4ui",
+    "W8g-ghw-guide",
+    "W8g-ghw-push",
+    "W8g-ghw-adr"
+   ],
+   "counts": {
+    "items": 7,
+    "never_cut": 6
+   }
   }
  ],
  "sub_runs": [
@@ -3003,12 +3078,13 @@
   {
    "name": "W8h",
    "keys": [
+    "w8h-github-work-rest",
     "w8g-start-tail",
     "w8f-words-fake",
     "w8f-chat-tail"
    ],
    "wave": 41,
-   "note": "W8h (session lead, 2026-12-01): the leftovers' second half, after W8g is merged: w8g-start-tail (the start-money tail and the W8e-left-39 tests bundle), w8f-words-fake (carried words and the fake daemon's drift) and w8f-chat-tail (chat's carried items). None carries a never-cut item. Sequential, one merge at the end. Same rules as W8g (migration only if unavoidable; ADR numbers from 0125 on, after W8g's; SK's and the helpers' items not taken)."
+   "note": "W8h (session lead, 2026-12-01): the leftovers' second half, after W8g is merged: w8g-start-tail (the start-money tail and the W8e-left-39 tests bundle), w8f-words-fake (carried words and the fake daemon's drift) and w8f-chat-tail (chat's carried items). None carries a never-cut item. Sequential, one merge at the end. Same rules as W8g (migration only if unavoidable; ADR numbers from 0125 on, after W8g's; SK's and the helpers' items not taken). Session lead, 2026-12-01 08:25 UTC: w8h-github-work-rest runs first in W8h; it carries never-cut items w8g-github-work could not finish. (w8g-github-work rest)"
   }
  ],
  "merge_order": [

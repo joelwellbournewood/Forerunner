@@ -381,3 +381,10 @@
 ## 2026-12-01 07:40 UTC, W8g check-in 4
 - fixup:w8g-github-work still running (5a5-3): 8 signed commits at bf2e2b8; W8f-left-4 done (f5b6b2b, bf2e2b8). Still to go: -2, -5, B3, ADR 0122 (j) line.
 - Usage 61% at 07:38. Disk 9.8 GB. Dashboard v108.
+
+## 2026-12-01 08:30 UTC, W8g check-in 5
+- fixup:w8g-github-work done at bf2e2b8 (fix/w8g-github-work = bf2e2b8; 11 signed commits in the area). Fixed: B4, B6, B7, B5, -3 (lapsed line), -4. Saved runW8-W8g-fixup-w8g-github-work.json. 5a5-3 removed.
+- Left: never-cut W8f-left-2, -5; B5 composed case; -4 UI width cases; B3 ('next Start opens its PR' while Start refused). Also review NB2 (guide 'cannot begin without GitHub' false when only API down: still in docs/user-guide.md:166) and NB4 (openWaitingPullRequest: no rebuild, force push over the person's own branch commits) not fixed; ADR 0122 (j) line not written.
+- /tmp/frbench/route-w8g-github-work-rest.cjs (idempotent, tag '(w8g-github-work rest)'): B3 -> w8g-start-money first item (never cut; W8g-8 owns start-check/start-blocked/StartSessionDialog; area not started yet, reads phaseE.json at start); new W8h first area w8h-github-work-rest (7 items, 6 never cut: -2, -5, B5 case, -4 UI, guide line, push; ADR line) in wave8-plan.json, phaseE.json, triage, sub_runs W8h; /tmp/frbench/w8h-never-cut.json created (7). Backups *.bak-ghwrest.
+- fix:w8g-own-devices running in 5a5-4 (4eacc87: W8f-left-7 review keeps the claim).
+- Usage 62% at 08:12. Disk 9.8 GB. Dashboard v109.
