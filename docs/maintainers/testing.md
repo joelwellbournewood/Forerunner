@@ -1091,6 +1091,11 @@ other projects is quoted in `flagged`. `FORERUNNER_BENCH_TASK_LIST=<title substr
 matching specialist's report with lines "For the task list:" (before its lesson line), `FORERUNNER_BENCH_TASK_LIST_SAYS` gives them,
 "|"-separated. Tests: `testenv/test/bench-task-check.test.ts`, against the runtime's
 `taskCheckSystem`, `taskCheckMessage`, `readTaskCheckReply` and `parseTaskListNotes`.
+w8g-journey-tail (2026-12-01, W8f-left-48): '"a" must wait for "b"' about the step "Check
+<what>" an earlier line of the same report adds gives an order of that new step, which the
+runtime folds into the add and checks (L4i-left-39), so its Details line 'Left out: the order of
+"X": ...' can be walked on the bench (the recipe in scripts/bench/README.md); before, such a line
+changed nothing.
 
 **Chat's recall golden set** (d1109-chat-recall, run C). `testenv/src/bench/recall-home.ts`
 seeds a home of four weeks (`seedRecallHome`: two projects, 24 tasks with 3 renames and 2

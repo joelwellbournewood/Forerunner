@@ -234,3 +234,47 @@ describe("d1109-selftasks-chat, run C: the stand-in plays a priority edit (revie
     ]);
   });
 });
+
+/**
+ * w8g-journey-tail, wave 8 (W8f-left-48, W8e-left-52, W8c-left-27): the stand-in folds an order
+ * into an add as the live model did: a line ordering the step another line of the same report
+ * adds gives an order of that new step, which the runtime folds into the add and checks
+ * (L4i-left-39), so its 'Left out: the order of "X": ...' Details line can be walked on the bench.
+ * Before, the stand-in answered such a line with nothing (it ordered only stored tasks).
+ */
+describe("w8g-journey-tail, wave 8: the stand-in orders a step it adds (W8f-left-48)", () => {
+  it("an add, then the order of that new step, both read by the runtime's strict reader", async () => {
+    const reply = readTaskCheckReply(
+      await textOf(
+        player(),
+        checkRequest([
+          { text: "nothing checks that the links work." },
+          { text: '"Check that the links work" must wait for "Publish".' },
+        ]),
+      ),
+    );
+    if (!reply.ok) throw new Error(reply.reason);
+    expect(reply.refused).toEqual([]);
+    expect(reply.changes.map((c) => [c.kind, "task" in c ? c.task : c.title])).toEqual([
+      ["add", "Check that the links work"],
+      ["order", "Check that the links work"],
+    ]);
+    expect(reply.changes[1]).toEqual({
+      kind: "order",
+      task: "Check that the links work",
+      waitsFor: ["Publish"],
+      why: `${STAND_IN} The report says it needs "Publish" first.`,
+    });
+  });
+
+  it("an order of a step no line adds and no task holds changes nothing", async () => {
+    const reply = readTaskCheckReply(
+      await textOf(
+        player(),
+        checkRequest([{ text: '"Check that the links work" must wait for "Publish".' }]),
+      ),
+    );
+    if (!reply.ok) throw new Error(reply.reason);
+    expect(reply.changes).toEqual([]);
+  });
+});
