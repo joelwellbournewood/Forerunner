@@ -320,16 +320,24 @@ export async function endDeadSession(
     handoff: handoff as never,
     now: endedAt,
   });
-  await store.event.append(fresh.id, "session.ended", {
-    status: "stopped",
-    stopReason: opts.stopReason,
-    // W8e-left-34: the moment the session ended, which the log line shows (`eventView`'s `at`).
-    endedAt,
-    released: tasks.map((t) => ({ taskId: t.id, title: t.title })),
-    // The end line's counts and money, as a session that ended by itself says them.
-    completed: done.length,
-    spentUsdMicro,
-  } as never);
+  await store.event.append(
+    fresh.id,
+    "session.ended",
+    {
+      status: "stopped",
+      stopReason: opts.stopReason,
+      // W8e-left-34: the moment the session ended, which the log line shows (`eventView`'s `at`).
+      endedAt,
+      released: tasks.map((t) => ({ taskId: t.id, title: t.title })),
+      // The end line's counts and money, as a session that ended by itself says them.
+      completed: done.length,
+      spentUsdMicro,
+    } as never,
+    0,
+    // w8g-own-devices (W8f-left-12): the stored row says it too (its created_at), so a raw read
+    // of the log (an export, the state service) never shows the restart as the end.
+    opts.stopReason === INTERRUPTED_STOP_REASON ? { createdAt: endedAt } : {},
+  );
   await recordLastSession(deps, ended, { summary, stopReason: opts.stopReason, outcome }).catch(
     (e: unknown) =>
       logger.warn("the interrupted session was not recorded as the project's last", {

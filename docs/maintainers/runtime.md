@@ -11502,3 +11502,11 @@ Test: packages/runtime/test/calibration-devices.test.ts (two desktops on one sto
 start leaves the first's running check alone and the first's run bar still lists "Forerunner ·
 the critic's monthly check on known examples"; a check row this desk left from before still
 ends at its next start).
+
+### An interrupted session's end row keeps the time it last worked (W8f-left-12)
+
+`endDeadSession` appends the session.ended line with `createdAt: endedAt` when the stop reason is
+`interrupted` (W8e-left-34 already set the row's `ended_at`, the payload's `endedAt` and the view's
+`at`): a raw reader of the log (an export, the state service) no longer sees the restart as the
+end. The state service watches events by `updated_at` for it (state-service.md). Test:
+packages/runtime/test/interrupted-end-time.test.ts (composed twice: the raw row's created_at).

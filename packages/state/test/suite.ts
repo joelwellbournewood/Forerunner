@@ -3124,5 +3124,30 @@ export function defineStateSuite(target: SuiteTarget): void {
         expect((await store.task.mustGet(t.id)).status).toBe("in_review");
       });
     });
+
+    // w8g-own-devices, wave 8 (W8f-left-12): an interrupted session's end line is written at the
+    // restart but ended when the session last worked; the row keeps that time as its created_at
+    // (a raw read of the log: an export, the state service), the seq still orders the log, and
+    // updated_at stays the write's time.
+    describe("w8g-own-devices, wave 8: an event appended with its own time keeps it (W8f-left-12)", () => {
+      it("an event appended with its own time keeps it; the seq still orders the log", async () => {
+        const first = await store.event.append(s.session.id, "session.progress", { n: 1 });
+        await clock.advance(60_000);
+        const earlier = "2026-03-01T08:00:00.000Z";
+        const end = await store.event.append(
+          s.session.id,
+          "session.ended",
+          { status: "stopped" },
+          0,
+          { createdAt: earlier },
+        );
+        expect(end.created_at).toBe(earlier);
+        expect(end.updated_at).toBe(clock.nowIso());
+        expect(end.seq).toBe(first.seq + 1);
+        const log = await store.event.list(s.session.id);
+        expect(log.at(-1)?.id).toBe(end.id);
+        expect(log.at(-1)?.created_at).toBe(earlier);
+      });
+    });
   });
 }

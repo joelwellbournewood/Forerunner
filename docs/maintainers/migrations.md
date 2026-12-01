@@ -229,3 +229,10 @@ task keeps its claim for as long as the critic reviews. The statement's WHERE cl
 only; no column, index or migration was added (0012 stays free for the skills area).
 Tests: packages/state/test/suite.ts "w8g-own-devices, wave 8: a claim is renewed while the
 critic reviews its task" on SQLite and FORERUNNER_TEST_PG.
+
+## No migration for an event's own time (w8g-own-devices, 2026-12-01)
+`AppendEventOptions.createdAt` (W8f-left-12) lets the crash recovery's session.ended line of an
+interrupted session keep the time the session last worked as its `created_at`; the column
+existed, so no migration was added. The seq still orders the log; `updated_at` is the write's
+time. Tests: packages/state/test/suite.ts "an event appended with its own time keeps it" on
+SQLite and FORERUNNER_TEST_PG.

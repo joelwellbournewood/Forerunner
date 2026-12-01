@@ -95,5 +95,11 @@ describe("w8f-own-devices, wave 8: an interrupted session ends when it last work
     ).json()) as { type: string; at: string }[];
     const end = events.find((e) => e.type === "session.ended");
     expect(end?.at).toBe(LAST_WORKED);
+    // w8g-own-devices (W8f-left-12): the stored session.ended row itself carries the time it
+    // last worked (a raw reader of the log: an export, the state service), not the restart's;
+    // the seq still orders it last.
+    const raw = (await monday.store.event.list(row.id)).find((e) => e.type === "session.ended");
+    expect(raw?.created_at).toBe(LAST_WORKED);
+    expect(raw?.seq).toBe((await monday.store.event.latestSeq(row.id)) || -1);
   }, 60_000);
 });
