@@ -249,13 +249,27 @@ async function openStart(side, b, who, projectId) {
   return side.page.getByTestId("start-session-dialog");
 }
 
-/** The Start dialog's Start; waits for the dialog to say the session started. */
+/**
+ * The Start dialog's Start; waits for the dialog to say the session started (or is queued).
+ * w8g-journey-tail (W8f-left-46): a Start whose notice never shows is a failed press, said with
+ * what the dialog showed; before, the wait's failure was swallowed, so a Start the app refused
+ * passed as pressed (the w8f-journey review's step 10 caught the dialog still open).
+ */
 async function confirmStart(who, dialog) {
   await press(who, dialog.getByTestId("confirm-start-session"), "Start");
-  await dialog
+  const shown = await dialog
     .getByTestId("start-session-notice")
     .waitFor({ state: "visible", timeout: 30_000 })
-    .catch(() => undefined);
+    .then(
+      () => true,
+      () => false,
+    );
+  if (!shown) {
+    const saw = (await dialog.innerText().catch(() => "")).replace(/\s+/g, " ").trim();
+    throw new Error(
+      `${who}'s Start showed no notice that the session started within 30 s; the dialog said: ${saw.slice(0, 400) || "nothing (it was gone)"}`,
+    );
+  }
 }
 
 async function startFromPage(side, b, who, projectId) {

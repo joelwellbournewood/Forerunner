@@ -1037,3 +1037,26 @@ describe("w8f-feed-tail, wave 8: the journey checks one Updates line per session
     expect(checks.perSessionTold(his.slice(0, 1), []).ok).toBe(true);
   });
 });
+
+describe("w8g-journey-tail, wave 8: a Start whose notice never shows fails the press (W8f-left-46)", () => {
+  const source = readFileSync(join(BENCH, "journeys", "two-people.cjs"), "utf8");
+  /** A function's text in the journey: from its `async function` line to the next one. */
+  const body = (name: string) => {
+    const from = source.indexOf(`async function ${name}(`);
+    if (from < 0) throw new Error(`no ${name} in two-people.cjs`);
+    const next = source.indexOf("\nasync function ", from + 1);
+    return source.slice(from, next < 0 ? undefined : next);
+  };
+
+  it("confirmStart throws with what the dialog said when its notice does not show; no press in the journey swallows its own wait", () => {
+    const start = body("confirmStart");
+    expect(start).toContain('getByTestId("start-session-notice")');
+    expect(start).toContain("throw new Error(");
+    expect(start).toContain("the dialog said:");
+    expect(start).not.toMatch(/\.catch\(\(\) => undefined\)/);
+    // A press is a click in the page, waited for until it is there and enabled; nothing after it
+    // turns a failure into a pass (its poll of "enabled" reads a gone button as not yet).
+    expect(body("press")).not.toMatch(/\.catch\(\(\) => undefined\)/);
+    expect(body("press")).toContain("await target.click();");
+  });
+});

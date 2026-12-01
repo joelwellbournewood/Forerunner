@@ -18,9 +18,12 @@
  * budget"): Bob's "fix the tasks" naming Ada's announced task reads and changes only his own list;
  * his credential policy's read-back card is in his Inbox only; Ada's paused task's card (Continue,
  * Cancel task) is in her Inbox only, and her Continue raises her task's budget and her spend, never
- * Bob's. The ask card and its grant need a Claude subscription at its limit, which the stand-in
- * has no path for (scripts/bench/README.md, API mode): they are per home in
- * packages/runtime/test/credential-ask.test.ts and the real-daemon CS-3 case, and live in F-W8-2.
+ * Bob's. The ask card and its grant, "Use your API key until HH:MM?", are the last describe here
+ * (w8f-start-money, W8e-left-10): each home composed with its own Claude subscription at its limit
+ * (composeTwo's `credentials` option, mode 'subscription'), Ada's card in her Inbox only, her yes
+ * on her credential row only while Bob's own limit still asks him, nothing of it on GitHub. The
+ * live half, with the owner's two accounts and a real subscription limit, is W8e-left-86 in
+ * F-W8-2. (w8g-journey-tail, W8f-left-47: before, this said the stand-in had no path for it.)
  *
  * Waits never rely on how long real work takes: each waits for the state it names (at most 60 s
  * per wait, with what it saw), and every session is let go and settled before the homes close.

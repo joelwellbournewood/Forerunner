@@ -3612,7 +3612,13 @@ and one that waits on another, `pagesOf`/`pagesTasks` in testenv/src/bench/plans
 `working-now-comes-and-goes` (the stand-in GitHub's comment history), `bob-conflict-notice`,
 `bob-planner-leaves-paused` (W8e-left-42's nothing-new sentence on Bob's page) and
 `flag-reaches-ada`. `scripts/bench-scripts.test.ts` "w8f-journey, wave 8" fails the journey's
-source if a press goes back to a route.
+source if a press goes back to a route. w8g-journey-tail (2026-12-01, W8f-left-46): the Start
+dialog's Start (`confirmStart`) waits 30 s for its notice (started or queued) and otherwise
+throws with what the dialog said, so a Start the app refused stops the journey with that
+sentence (before, the wait's failure was swallowed and the press counted); "w8g-journey-tail,
+wave 8" in the same test file keeps it so. `bob-planner-leaves-paused` reads the sentence from
+the line's `intake-note` (the line has Close beside it, W8f-left-42) and fails when Bob's line
+names "your tasks", which hold none of it (W8f-left-41).
 
 **w8-status-read fix-up (2026-11-29), injection and the journey:** the injection suite's record
 channel gains four places: `status_comment`, `merged_pr` and `wip_commit` (another Forerunner's
