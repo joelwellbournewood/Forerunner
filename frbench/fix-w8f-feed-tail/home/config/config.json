@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "profile": "default",
+  "timezone": "UTC",
+  "githubApiBase": "http://127.0.0.1:39823",
+  "anthropicApiBase": "https://api.anthropic.com",
+  "repos": [],
+  "credentials": {
+    "github": true,
+    "anthropic": false,
+    "anthropicSubscription": false
+  },
+  "stateUrl": "sqlite:/tmp/frbench/fix-w8f-feed-tail/home/data/state.sqlite",
+  "humanId": "01a23248-59dd-72b7-ac99-ac086a474f1d",
+  "setupAcknowledgedAt": "2026-12-01T15:46:20.978Z"
+}

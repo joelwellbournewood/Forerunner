@@ -1,0 +1,58 @@
+{
+ "v": 1,
+ "issue": null,
+ "pinned": null,
+ "commentId": null,
+ "sent": null,
+ "sentAt": null,
+ "pending": null,
+ "login": "ada",
+ "place": "not_yet",
+ "placeRepo": null,
+ "placeName": null,
+ "public": null,
+ "working": {},
+ "lastSession": null,
+ "told": {},
+ "bodyAt": null,
+ "oldPrChecked": false,
+ "guide": null,
+ "lastRead": {
+  "at": "2026-12-01T15:47:32.490Z",
+  "issue": 2,
+  "writers": [
+   {
+    "login": "bob",
+    "agentName": "Bob's agent",
+    "seenAt": "2026-12-01T15:46:24.067Z",
+    "flagged": false,
+    "writer": "b0b0b0b0b0b0b0b0",
+    "lastSession": "Last session (1 Dec 15:26 UTC): did 1 task: \"Write the team page in team.md\".",
+    "waitsForClaude": null,
+    "commentId": 1018
+   }
+  ],
+  "announced": [
+   {
+    "login": "bob",
+    "kind": "working",
+    "title": "Write the about page in about.md",
+    "files": [
+     "about.md"
+    ],
+    "seenAt": "2026-12-01T15:46:24.067Z",
+    "until": "2026-12-01T17:16:00.000Z",
+    "flagged": false,
+    "writer": "b0b0b0b0b0b0b0b0",
+    "commentId": 1018
+   }
+  ],
+  "merged": []
+ },
+ "mergedMark": null,
+ "flagTold": [],
+ "announcedAt": {},
+ "headsUp": {},
+ "claudeWait": null,
+ "lastReadFailed": null
+}

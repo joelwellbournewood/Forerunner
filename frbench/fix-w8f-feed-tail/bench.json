@@ -1,0 +1,41 @@
+{
+  "name": "fix-w8f-feed-tail",
+  "daemonUrl": "http://127.0.0.1:49502",
+  "uiUrl": "http://127.0.0.1:3102",
+  "home": "/tmp/frbench/fix-w8f-feed-tail/home",
+  "token": "pKo_V_-hWFd3FHIxNV2nWXb6mo5pe-Gh",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49502,
+  "uiPort": 3102,
+  "pids": {
+    "daemon": 29755,
+    "ui": 29811,
+    "githost": 29694,
+    "githubProxy": 29728
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49504",
+    "via": "http://127.0.0.1:39823",
+    "login": "ada",
+    "repos": [
+      "team/shared",
+      "team/empty"
+    ],
+    "users": [
+      "ada",
+      "bob"
+    ],
+    "org": "team"
+  },
+  "daemonNodePid": 29762,
+  "projectsRoot": "/tmp/frbench/fix-w8f-feed-tail/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fix-w8f-feed-tail/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fix-w8f-feed-tail/daemon.log",
+    "ui": "/tmp/frbench/fix-w8f-feed-tail/ui.log"
+  },
+  "steps": "/tmp/frbench/fix-w8f-feed-tail/steps",
+  "startedAt": "2026-12-01T15:45:33.157Z"
+}

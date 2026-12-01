@@ -450,3 +450,4 @@
 
 ## 2026-12-01 15:35 UTC, owner decision: wrap-up line 96%
 - The owner (in chat, 15:3x UTC): "you say you stop at 86% but change it to 96%". The wrap-up now starts at 96% weekly usage (was about 86%, under the owner's earlier 90% line). At ~1.25%/h from 71% at 15:22, 96% falls around Wed 2 Dec ~11:30 UTC: enough for W8g's merge and a good part of W8h.
+- ~15:50 UTC, owner (in chat): "ok lets say 92%". The wrap-up line is 92% (replaces 96%). From 71% at 15:22 at ~1.25%/h, 92% falls around Wed 2 Dec ~08:00 UTC.

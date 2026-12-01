@@ -257,3 +257,4 @@ Reading (session lead): a helper may do whatever its parent asks within the pare
 
 ## 2026-12-01 ~15:35 UTC (owner, in chat)
 "you say you stop at 86% but change it to 96%": the weekly wrap-up starts at 96% usage (replaces the 90% line, practised as about 86%).
+~15:50 UTC (owner, in chat): "ok lets say 92%": the weekly wrap-up starts at 92% usage (replaces 96%).
