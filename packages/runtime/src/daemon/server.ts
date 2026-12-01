@@ -63,6 +63,7 @@ import {
   ProjectPlanBody,
 } from "../session/project-plan.ts";
 import {
+  elsewhereOf,
   endDeadSession,
   isIntakeSession,
   namesOf,
@@ -613,6 +614,36 @@ export function createDaemonApp(
     const b = Buffer.from(token);
     if (a.length !== b.length || !timingSafeEqual(a, b))
       return c.json({ code: "unauthorized", message: "missing or invalid daemon token" }, 401);
+    return next();
+  });
+
+  // w8g-own-devices (W8f-left-13, rule W8g-13): one guard for every route that names a project:
+  // in its path (the project routes, their sub-apps and Cloudflare's) or in POST /sessions' body,
+  // before any route reads its body or its store. A project this computer does not have (an old
+  // link, a project of the person's other computer) is 404 NO_SUCH_PROJECT through onError, in
+  // words and without its id. Before, such routes answered 200 with nothing (the runs), a body
+  // refusal, or the sub-app's own "no project <id>". No route body is changed; a new project
+  // route is covered by its path.
+  const knownProject = async (id: string | undefined) => {
+    if (id) await rt.store.project.mustGet(id);
+  };
+  app.use("/projects/:id", async (c, next) => {
+    await knownProject(c.req.param("id"));
+    return next();
+  });
+  app.use("/projects/:id/*", async (c, next) => {
+    await knownProject(c.req.param("id"));
+    return next();
+  });
+  app.use("/cloudflare/projects/:projectId/*", async (c, next) => {
+    await knownProject(c.req.param("projectId"));
+    return next();
+  });
+  app.use("/sessions", async (c, next) => {
+    if (c.req.method === "POST") {
+      const body = (await c.req.json().catch(() => ({}))) as { projectId?: unknown };
+      if (typeof body.projectId === "string") await knownProject(body.projectId);
+    }
     return next();
   });
 
@@ -2080,6 +2111,12 @@ export function createDaemonApp(
         before,
         chfPerUsd: chf(),
         blockedNow: (handoff) => stillBlocked(rt.store, handoff),
+        // w8g-own-devices (W8f-left-8): another device's session whose computer is gone.
+        here: {
+          deviceId: rt.sessionDeviceId(),
+          timezone: (await rt.store.human.get(rt.human.id).catch(() => undefined))?.timezone,
+          nowMs: rt.clock.now(),
+        },
       }),
     );
   });
@@ -2594,6 +2631,15 @@ export function createDaemonApp(
   // reason "Stopped by you"; what it wrote stays in the folder (ADR 0102). A session nothing in
   // this process runs (a ghost a dead daemon left, design §4.10) is ended here: before, Stop on
   // it changed nothing and it held the agent's one session for good.
+  // w8g-own-devices (W8f-left-8): what Stop now and Stop after this task answer for another
+  // device's session: where it runs while that computer was seen within the claim's TTL, else
+  // when it was last seen and what ends its session (never "keeps running").
+  const elsewhereStopWords = async (s: SessionRow) => {
+    const nowMs = rt.clock.now();
+    const seen = await elsewhereOf(rt.store, s, { deviceId: rt.sessionDeviceId(), nowMs });
+    const timezone = (await rt.store.human.get(rt.human.id).catch(() => undefined))?.timezone;
+    return runsElsewhereSentence(s, seen, { timezone, nowMs });
+  };
   app.post("/sessions/:id/stop", async (c) => {
     const s = await rt.store.session.mustGet(c.req.param("id"));
     // d1109-run-visible: Stop now on the critic's monthly check stops its run (it ends its row).
@@ -2608,7 +2654,7 @@ export function createDaemonApp(
       ["running", "paused", "planned"].includes(s.status) &&
       !sessionOfThisDevice(s, rt.sessionDeviceId())
     )
-      throw new ForerunnerError("validation", runsElsewhereSentence(s), {
+      throw new ForerunnerError("validation", await elsewhereStopWords(s), {
         details: { reason: "runs_elsewhere" },
       });
     if (live)
@@ -2645,7 +2691,7 @@ export function createDaemonApp(
       ["running", "paused", "planned"].includes(s.status) &&
       !sessionOfThisDevice(s, rt.sessionDeviceId())
     )
-      throw new ForerunnerError("validation", runsElsewhereSentence(s), {
+      throw new ForerunnerError("validation", await elsewhereStopWords(s), {
         details: { reason: "runs_elsewhere" },
       });
     if (live && s.status === "running") {

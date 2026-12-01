@@ -4,6 +4,7 @@ import { encode } from "uqr";
 import { describe, expect, it } from "vitest";
 import { qrModules, qrPath } from "../src/components/QrCode.tsx";
 import { formatCountdown } from "../src/lib/clock.ts";
+import { setPersonZone } from "../src/lib/time.ts";
 import { parsePairingPayload } from "../src/mobile/pairing.ts";
 import {
   DevicesSection,
@@ -319,5 +320,43 @@ describe("Settings -> Devices (spec R.2)", () => {
     );
     expect(document.body.textContent).not.toContain(token);
     expect(screen.getByTestId("pairing-start")).toBeDisabled();
+  });
+});
+
+/**
+ * w8g-own-devices, wave 8 (W8f-left-16): with two Forerunners of one person on one computer (two
+ * homes, one store), Settings > Devices listed two desktop rows with the same host name ('vm',
+ * 'vm'); only the 'this device' badge told them apart, so the person could not tell which row to
+ * revoke. Rows that share a name now say which Forerunner each is and when it was added.
+ */
+describe("w8g-own-devices, wave 8: two devices with one name are told apart in words (W8f-left-16)", () => {
+  it("each 'vm' row says which Forerunner it is and when it was added; a row with its own name says nothing more", async () => {
+    setPersonZone("UTC");
+    try {
+      const clock = steppedClock();
+      const harness = createHarness({ now: clock.now });
+      const desktop = harness.daemon.state.devices.find((d) => d.id === "dev_desktop");
+      if (!desktop) throw new Error("fixture changed");
+      desktop.name = "vm";
+      desktop.pairedAt = "2026-11-30T10:00:05.000Z";
+      harness.daemon.state.devices.push({
+        ...desktop,
+        id: "dev_desktop_2",
+        current: false,
+        pairedAt: "2026-11-30T10:00:41.000Z",
+      });
+      renderWith(<DevicesSection clock={clock} tickMs={10} pollMs={20} />, harness);
+      await waitFor(() => expect(activeRows()).toHaveLength(3));
+      const row = (id: string) => activeRows().find((r) => r.dataset.device === id) as HTMLElement;
+      expect(within(row("dev_desktop")).getByTestId("device-apart")).toHaveTextContent(
+        "This Forerunner, added 30 Nov 2026, 10:00:05",
+      );
+      expect(within(row("dev_desktop_2")).getByTestId("device-apart")).toHaveTextContent(
+        "Another Forerunner, added 30 Nov 2026, 10:00:41",
+      );
+      expect(within(row("dev_phone")).queryByTestId("device-apart")).toBeNull();
+    } finally {
+      setPersonZone(null);
+    }
   });
 });

@@ -304,6 +304,11 @@ export async function bootstrapStore(
       patch: { status: "connected", health, error: null },
     });
     store.dispatch({ type: "killActive", active: health.killActive });
+    // w8g-own-devices (W8f-left-15): a start refused because this computer points at another
+    // person's data answers every other route with its sentence; the screen shows only that,
+    // so nothing else is read (before: /me, /agents, /projects, /running and the desktop
+    // status, each a 409 the bench logged as a problem).
+    if (health.refused) return true;
   } catch (error) {
     store.dispatch({
       type: "connection",

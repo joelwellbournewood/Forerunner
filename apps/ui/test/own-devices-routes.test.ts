@@ -77,3 +77,28 @@ describe("w8f-own-devices, wave 8: the fake's take-over retry and pull request r
     });
   });
 });
+
+// w8g-own-devices, wave 8 (W8f-left-13): the fake's commands refuse a project this computer does
+// not have in the daemon's words (real-daemon.test.ts "w8g-own-devices, wave 8: a project this
+// computer does not have is said in words on every route"); before: "no such project".
+describe("w8g-own-devices, wave 8: the fake's commands say a project this computer does not have in words (W8f-left-13)", () => {
+  it("a project name nobody has, and an active project that is gone", async () => {
+    const daemon = createFakeDaemon({ token: "tok" });
+    const client = createClient(testConfig("tok"), fetchFromApp(daemon.app));
+    const named = await client.executeCommands({
+      commands: [{ name: "project.switch", params: { project: "Nowhere" } }],
+      wordsUsed: "switch to Nowhere",
+      source: "ui",
+    });
+    expect(named.status).toBe("refused");
+    expect(named.reason).toBe('This computer has no project named "Nowhere".');
+    for (const p of daemon.state.projects) p.active = false;
+    const active = await client.executeCommands({
+      commands: [{ name: "project.switch", params: {} }],
+      wordsUsed: "switch project",
+      source: "ui",
+    });
+    expect(active.status).toBe("refused");
+    expect(active.reason).toBe("This computer has no such project. Open one from Home.");
+  });
+});

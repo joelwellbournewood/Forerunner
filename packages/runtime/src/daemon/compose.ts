@@ -302,6 +302,7 @@ import {
 import { waitedForCredential } from "../session/grant-readmit.ts";
 import { IntakeService, type IntakeSyncResult } from "../session/intake.ts";
 import { type LateApprovalSyncResult, syncLateApprovals } from "../session/late-approval.ts";
+import { LiveClaims } from "../session/live-claims.ts";
 import { LiveSessions } from "../session/live-sessions.ts";
 import { aboutWords } from "../session/money-words.ts";
 import {
@@ -1832,12 +1833,32 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // device, bound by a selector to a store another install made, renames nobody in setup.
   // fixup-w8f-own-devices: without a record and off its own default store, the human's first
   // desktop row on the store says which computer made them (identity.ts firstDesktopOf).
-  const recordedNow = readInstallHumanRecord(dirs);
+  let recordedNow = readInstallHumanRecord(dirs);
   const firstDesktop =
     identity.source !== "created" && recordedNow === undefined && !ownStore
       ? await firstDesktopOf(store, human.id, ownDeviceKey)
       : undefined;
-  const madeHere = humanMadeHere({
+  /**
+   * w8g-own-devices (W8f-left-9): a start whose row is the human's first on the store (this
+   * install made them) writes the install record, so the answer outlives the row: after the
+   * person revokes this computer's row in Settings > Devices it registers a new row and key, and
+   * the record still says made here. Nothing is written on the in-memory store.
+   */
+  const recordMadeHere = () => {
+    if (stateUrl === "sqlite::memory:") return;
+    try {
+      if (writeInstallHumanRecord(dirs, human.id)) {
+        recordedNow = human.id;
+        logger.info("install identity recorded: this computer's row is its human's first", {
+          humanId: human.id,
+        });
+      }
+    } catch (e) {
+      logger.warn("install identity not recorded", { error: errorMessage(e) });
+    }
+  };
+  if (firstDesktop === "this") recordMadeHere();
+  let madeHere = humanMadeHere({
     identity,
     recordedHumanId: recordedNow,
     ownStore,
@@ -3365,8 +3386,12 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // W8-own-4: the device a claim names beside the agent; the desktop's row is known only once
   // it is registered (below), so the runner reads it at each claim.
   const claimHolder: { deviceId: string | null } = { deviceId: opts.claimDeviceId ?? null };
+  // w8g-own-devices (W8f-left-7): the claims every runner of this process holds now, which the
+  // start gate renews before it lapses anything.
+  const liveClaims = new LiveClaims();
   const runnerDeps: Omit<SessionRunnerDeps, "planner"> = {
     claimDevice: () => claimHolder.deviceId,
+    liveClaims,
     store,
     clock,
     tokens,
@@ -4157,6 +4182,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     timezone: async () => (await store.human.mustGet(human.id)).timezone,
     // Its row made and ended: the bar shows it while it runs and takes it away after.
     onRowChanged: () => pokeRunIndicator(),
+    // w8g-own-devices (W8f-left-11): the row names this runtime's device (known once registered).
+    deviceId: () => claimHolder.deviceId,
   });
   // d1109-run-visible (V-1): the critic's monthly check shows on the run indicator with Stop now
   // and Stop all, so its run can be stopped: Stop all through the kill switch, Stop now through
@@ -5061,6 +5088,13 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     store,
     criticAgentId: criticAgent.id,
     folds: runFolds,
+    // w8g-own-devices (W8f-left-8): another device's session says where it runs, and when its
+    // computer was last seen once that is longer ago than the claim's TTL.
+    here: async () => ({
+      deviceId: claimHolder.deviceId,
+      timezone: await zoneNow(),
+      nowMs: clock.now(),
+    }),
     // l4-cred-engine L4-creds-9: the person's own session that goes on after a credential wait
     // (by "continuation") waits in line as their start does, and is named as next too.
     pendingPersonStarts: () =>
@@ -5607,13 +5641,18 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     credentialWaitNow: (projectId) => credentialWaits.now(projectId),
     log: logger,
     // w8f-own-devices (W8e-left-33): lapsed claims of the person's agents back to ready before
-    // the one start check counts what is ready.
-    lapseClaims: async () =>
-      lapseClaims({
+    // the one start check counts what is ready. w8g-own-devices (W8f-left-7, money): first every
+    // claim a run or review of this process holds is renewed, so a computer that slept through
+    // a review never puts its own task under review back to ready (another device's lapsed
+    // claim still lapses).
+    lapseClaims: async () => {
+      await liveClaims.renewAll();
+      return lapseClaims({
         store,
         clock,
         agentIds: (await store.agent.forOwner(human.id, { limit: 100 })).map((a) => a.id),
-      }),
+      });
+    },
   });
   scheduleModelWatch(scheduler, { timezone: human.timezone });
   // A model watch report the human put off ("remind me") is asked again when due (U-035).
@@ -6705,8 +6744,27 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // Read from the vault at every unwrap: the vault is the only holder of the private key.
       privateKey: async () => (await ensureInstallWrapKey(vault)).privateKey,
     });
+    // w8g-own-devices (W8f-left-10): where the human had no desktop row on the store (a store
+    // only command-line one-shots used), this start's row is now their first: this computer made
+    // them, by the first-row rule every later start reads, and the record keeps it. Before, a
+    // start bound by FORERUNNER_HUMAN or by the caller read "not made here" and Settings > Your
+    // name named an "other computer" that did not exist. A start that registers no row (a
+    // one-shot, a test home) is unchanged.
+    if (!madeHere && firstDesktop === undefined && recordedNow === undefined && !ownStore) {
+      const nowFirst = await firstDesktopOf(store, human.id, readDesktopDeviceKey(dirs)).catch(
+        () => undefined,
+      );
+      if (nowFirst === "this") {
+        recordMadeHere();
+        madeHere = true;
+      }
+    }
   }
-  if (remoteEnabled && remoteDevice) {
+  // w8g-own-devices (W8f-left-8): the heartbeat runs whenever the services run with this
+  // install's row, on any store (before: only with remote commands on, so off on a `sqlite:`
+  // store). It is how the person's other computer on the same store tells this computer's
+  // running session from a session whose computer is gone (`elsewhereOf`).
+  if ((services || remoteEnabled) && remoteDevice) {
     presence = new DesktopPresence({
       store,
       clock,
@@ -6716,6 +6774,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         60_000,
       ),
     });
+  }
+  if (remoteEnabled && remoteDevice) {
     const pcDeviceId = remoteDevice.id;
     remoteWatcher = new RemoteCommandWatcher({
       store,

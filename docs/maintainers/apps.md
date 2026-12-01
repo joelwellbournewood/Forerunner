@@ -3606,3 +3606,62 @@ daemon's label and sentence as for any status. The fake daemon's `taskViewsOf` a
 `heldDisplay` to a ready task of `state.heldWhy` (or of `state.heldByOthers` alone: "works on
 it"), with no `readyClause`, as the daemon does. Test: held-row.test.tsx (three holds, at 1280
 and 375 px).
+
+## Your own devices, told apart truly (w8g-own-devices, 2026-12-01)
+
+### A session on your other computer that is gone (W8f-left-8)
+
+- `shell/RunIndicator.tsx`: an entry with `elsewhere: "gone"` shows no pulsing dot and no
+  elapsed minutes, and `runTitle` never names it; Stop all's line (menu and question) reads
+  "Stops every session running on this computer now. No session starts here until you allow it
+  again." while any entry has `elsewhere` (the old line otherwise).
+- `pages/project/SessionsTab.tsx` `sessionRowLine`: a working row with a `durationMs` (the
+  daemon's gone computer) shows that length, not the growing elapsed time.
+- Fake daemon: `state.goneElsewhere` (session id to last-seen ISO) answers the run bar's words,
+  `elsewhere: "gone"` and the Stop and Stop after this task refusal as the daemon; a session in
+  `runsElsewhere` reads `elsewhere: "running"`.
+- Tests: run-indicator.test.tsx "w8g-own-devices, wave 8: a session on your other computer that
+  is gone (W8f-left-8)".
+
+### The fake's commands for a project this computer does not have (W8f-left-13)
+
+The fake daemon's command branches that resolve a project answer as `resolveProject` does
+(`noSuchProject`: 'This computer has no project named "X".' or NO_SUCH_PROJECT_WORDS) instead of
+"no such project"; project.join keeps its own line (project-join.ts is not this area's).
+
+### The refused screen reads nothing but /health (W8f-left-15)
+
+`bootstrapStore` (store/context.tsx) returns after a `/health` that carries `refused`: no /me,
+/agents, /projects, /running, desktop status or Inbox read, and no event stream (it starts only
+with a `me`). `useSetupGate` (SetupPage.tsx) asks /setup only once /health answered and is not
+refused. Before, each of those reads answered 409 with the sentence and the bench logged it as a
+problem. Test: identity-refused.test.tsx "w8g-own-devices, wave 8: the refused screen reads
+nothing but /health" (the fake's GET log holds /health only).
+
+### Two devices with one name (W8f-left-16)
+
+`pages/DevicesSection.tsx` `apartWords`: a row whose name another listed row shares (two
+Forerunners of one person on one computer: one host name) shows under the name which Forerunner
+it is and when it was added, to the second: "This Forerunner, added 30 Nov 2026, 10:00:05" /
+"Another Forerunner, added 30 Nov 2026, 10:00:41" (another kind: "Added ..."). A row with a name
+of its own shows nothing more. Test: settings-devices.test.tsx "w8g-own-devices, wave 8: two
+devices with one name are told apart in words".
+
+### A polling window follows a name or zone saved elsewhere (W8f-left-17)
+
+`subscribeDaemonEvents`' poller (api/sse.ts) reads /me and /agents on each tick and passes
+`agent.changed` on when the person's name or zone, or an agent's name, moved since the last tick
+(the first tick only notes them); the store then reads /me and /agents again as on the event
+stream's frame. Before, polling carried no such frame, and the user guide said a polling window
+shows a new name or zone only after a reload (that qualification is gone). Test:
+me-races.test.tsx "w8g-own-devices, wave 8: a name or zone saved in another window reaches a
+polling window".
+
+### The model watch's buttons say why they are off (W8f-left-18)
+
+`pages/UpdatesPage.tsx` (rule W8g-11: `answerOff` and its line only): when /me failed (the
+identity guard refused it, or the daemon does not answer), the line beside the disabled Adopt,
+Run evaluations, Ignore and Remind me later says why (`model-watch-off-why`): the store's
+connection error (the daemon's sentence), or "Forerunner is not answering." while disconnected;
+nothing while /me is still on its way. Test: me-races.test.tsx "w8g-own-devices, wave 8: the
+model watch's buttons say why they are off".

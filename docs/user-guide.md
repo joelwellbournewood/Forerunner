@@ -2339,10 +2339,38 @@ task it waited for is such work.
 
 - A new name or time zone you save in the setup assistant or in Settings shows in every
   Forerunner window you have open, without a reload; the times on each screen move to the new
-  zone. A window whose header says "connected (polling)" shows it after you reload it.
+  zone. A window whose header says "connected (polling)" shows it within a few seconds too
+  (2026-12-01).
 - Opening a project this computer does not have (an old link, or a project of your other
   computer) says "This computer has no such project. Open one from Home." Talk takes no message
   and no voice for it: it has no message box and no Talk button there, and the hotkey and the
   palette's Talk start nothing. While Talk still reads a project it shows neither.
 - The Sessions list also shows a session that stopped to wait for your approval of the plan, and
   one a later session went on with, even when it ran nothing.
+
+### Your own devices, told apart truly (2026-12-01)
+
+- A task the critic reviews on this computer stays in review however long the review takes:
+  opening Start meanwhile never counts it as ready again and never pays for it twice.
+- A session your other computer runs, when that computer has not been seen for 30 minutes (it
+  crashed, or sleeps), says when it was last seen, in the run bar and in the Sessions list ("Club site · on
+  your other computer, last seen at 09:05"), and its length no longer counts on. Stop on this
+  computer says "Your other computer was last seen at 09:05: its session ends when Forerunner
+  starts there again, or goes on if it wakes." While your other computer is seen, Stop still
+  says that its session keeps running there. While a session of your other computer or your
+  cloud runner is listed, Stop all says "Stops every session running on this computer now. No
+  session starts here until you allow it again."
+- After you revoke your first computer in Settings > Devices on your other computer, your first
+  computer still changes your name when it starts again; a computer you revoked that did not make
+  your data still says it is changed on your other computer.
+- If you point Forerunner at your own data from an earlier Forerunner and nothing on this
+  computer names you there, it says what to set: "If this is your own data from an earlier
+  Forerunner, set FORERUNNER_HUMAN to the email or id it has for you, then start Forerunner
+  again." Set it and start Forerunner again: your projects open.
+- The critic's monthly check that runs on this computer keeps running, and stays in the run bar,
+  when your other computer starts on the same data.
+- Every screen and every command about a project this computer does not have says so in words:
+  "This computer has no such project. Open one from Home.", or for a name in chat 'This computer
+  has no project named "Nowhere".'
+- Settings > Devices tells two devices with the same name apart: under each name it says which
+  Forerunner it is ("This Forerunner" or "Another Forerunner") and when it was added.

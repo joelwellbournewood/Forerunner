@@ -9,6 +9,13 @@ export interface AppendEventOptions {
   redacted?: boolean;
   authorAgent?: string | null;
   authorHuman?: string | null;
+  /**
+   * w8g-own-devices (W8f-left-12): the moment the event happened when it is written later (ISO):
+   * the crash recovery's session.ended line of a session that last worked on Friday, written at
+   * Monday's restart. Its `created_at` (what an export or the state service reads) is then that
+   * moment; the seq still orders the log and `updated_at` stays the write's time. No migration.
+   */
+  createdAt?: string;
 }
 
 /** Append-only session log. No update or delete methods exist, and the table has triggers. */
@@ -49,6 +56,7 @@ export class EventRepo {
             redacted: opts.redacted ?? false,
             author_agent: opts.authorAgent ?? null,
             author_human: opts.authorHuman ?? null,
+            ...(opts.createdAt ? { created_at: opts.createdAt } : {}),
           });
         });
       } catch (e) {

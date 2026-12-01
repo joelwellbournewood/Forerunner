@@ -328,10 +328,20 @@ const WATCHED: readonly WatchedTable[] = [
   { table: "review", type: "review.changed", column: "updated_at" },
   { table: "finding", type: "finding.changed", column: "updated_at" },
   { table: "device", type: "device.changed", column: "updated_at" },
-  { table: "event", type: "session.event", column: "created_at" },
+  // w8g-own-devices (W8f-left-12): events by the write's time. An interrupted session's end line
+  // is written at the restart with the time the session last worked as its created_at, which a
+  // poller reading created_at had already passed.
+  { table: "event", type: "session.event", column: "updated_at" },
 ];
 
 const POLL_LIMIT = 500;
+/**
+ * w8g-own-devices (W8f-left-14, W8e-left-89): how far behind its mark a pass reads again. A row
+ * is stamped by the writer's clock, so a device whose clock is behind writes rows stamped before
+ * the mark after it moved past them; they are read again within this window (never before the
+ * poller's start) and announced once (the bus's seen keys).
+ */
+export const LATE_ROW_LOOKBACK_MS = 5 * 60_000;
 /** Missing rows already warned about; cleared when it grows past this (an anomaly, not a flow). */
 const MISSING_WARNED_MAX = 1_000;
 
@@ -344,6 +354,8 @@ export interface ChangePollerOptions {
   since?: string;
   /** Called after every pass (scheduled or `pollOnce`); the service sweeps its limiters here. */
   onTick?: () => void;
+  /** How far behind its mark each pass reads again (default `LATE_ROW_LOOKBACK_MS`). */
+  lookbackMs?: number;
 }
 
 /**
@@ -363,8 +375,12 @@ export class ChangePoller {
   private readonly missingWarned = new Set<string>();
   polls = 0;
 
+  /** Where this poller started reading: the late-row window never reaches before it. */
+  private readonly startedAt: string;
+
   constructor(private readonly opts: ChangePollerOptions) {
     const start = opts.since ?? opts.clock.nowIso();
+    this.startedAt = start;
     for (const w of WATCHED) this.marks.set(w.table, start);
   }
 
@@ -400,8 +416,27 @@ export class ChangePoller {
 
   private async run(): Promise<void> {
     this.polls += 1;
+    const lookbackMs = Math.max(0, this.opts.lookbackMs ?? LATE_ROW_LOOKBACK_MS);
     for (const w of WATCHED) {
       const mark = this.marks.get(w.table) ?? this.opts.clock.nowIso();
+      // W8f-left-14: rows stamped behind the mark by a writer whose clock is behind, read again
+      // in their own query (they never hold the mark back), from no earlier than the start.
+      const behindFrom = new Date(Date.parse(mark) - lookbackMs).toISOString();
+      const from = behindFrom > this.startedAt ? behindFrom : this.startedAt;
+      const late =
+        lookbackMs > 0 && from < mark
+          ? await this.opts.store.db.query<Row>(
+              `SELECT * FROM "${w.table}" WHERE "${w.column}" >= ? AND "${w.column}" < ? ORDER BY "${w.column}", "id" LIMIT ?`,
+              [from, mark, POLL_LIMIT],
+            )
+          : [];
+      for (const row of late) {
+        const id = String(row.id);
+        const version = row.version === undefined ? "1" : String(row.version);
+        if (!this.opts.bus.markSeen(w.table, id, version)) continue;
+        const event = await this.describe(w, row, id, Number(version));
+        if (event) this.opts.bus.publish(event);
+      }
       const rows = await this.opts.store.db.query<Row>(
         `SELECT * FROM "${w.table}" WHERE "${w.column}" >= ? ORDER BY "${w.column}", "id" LIMIT ?`,
         [mark, POLL_LIMIT],

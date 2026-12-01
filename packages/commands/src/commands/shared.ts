@@ -110,6 +110,18 @@ export function projectsNamedBy<T extends { id: string; name: string }>(
   return projects.filter((p) => hasWords(normaliseProjectName(p.name), n));
 }
 
+/**
+ * w8g-own-devices (W8f-left-13): the refusal for an active project this computer does not have,
+ * the daemon's NO_SUCH_PROJECT word for word (unknown-project-words.test.ts keeps them equal;
+ * the commands cannot import the daemon's types). Before: "the active project no longer exists".
+ */
+export const NO_SUCH_PROJECT_WORDS = "This computer has no such project. Open one from Home.";
+
+/** w8g-own-devices (W8f-left-13): a project name nobody has here (before: 'no project named "X"'). */
+export function noProjectNamedWords(named: string): string {
+  return `This computer has no project named "${named}".`;
+}
+
 /** The project a command applies to: the named one, else the active one. */
 export async function resolveProject(
   ctx: CommandContext,
@@ -127,7 +139,7 @@ export async function resolveProject(
         details: { candidates: matches.map((m) => m.name) },
       });
     }
-    throw new ForerunnerError("not_found", `no project named "${named}"`, {
+    throw new ForerunnerError("not_found", noProjectNamedWords(named.trim()), {
       details: { named, known: all.map((p) => p.name) },
     });
   }
@@ -138,7 +150,7 @@ export async function resolveProject(
   }
   const active = await store.project.get(ctx.activeProjectId);
   if (!active) {
-    throw new ForerunnerError("not_found", "the active project no longer exists", {
+    throw new ForerunnerError("not_found", NO_SUCH_PROJECT_WORDS, {
       details: { projectId: ctx.activeProjectId },
     });
   }

@@ -68,3 +68,45 @@ describe("w8f-own-devices, wave 8: the refused screen offers nothing that leads 
     expect(screen.getAllByText(SENTENCE)).toHaveLength(1);
   });
 });
+
+/**
+ * w8g-own-devices, wave 8 (W8f-left-68): the person's own install from before the install record
+ * (its own store, no settings naming them, no device row there) is refused with what to set to
+ * open their own data; the refused screen shows the whole refusal, nothing else (the daemon's
+ * words: real-daemon.test.ts 'w8g-own-devices, wave 8: your own data from before says what to
+ * set'; the fake's identityRefused carries the same copy).
+ */
+describe("w8g-own-devices, wave 8: your own data from before says what to set (W8f-left-68)", () => {
+  it("the refused screen shows the refusal with what to set, once", async () => {
+    const withHint = `${SENTENCE} If this is your own data from an earlier Forerunner, set FORERUNNER_HUMAN to the email or id it has for you, then start Forerunner again.`;
+    const daemon = createFakeDaemon({ token: "tok" });
+    daemon.state.identityRefused = withHint;
+    const client = createClient(testConfig("tok"), fetchFromApp(daemon.app));
+    expect((await client.health()).refused).toEqual({
+      code: "identity_foreign",
+      sentence: withHint,
+    });
+    render(<App client={client} store={createStore(testConfig("tok"), memoryStorage())} />);
+    expect(await screen.findByTestId("identity-refused")).toHaveTextContent(withHint);
+    expect(screen.getAllByText(withHint)).toHaveLength(1);
+  });
+});
+
+/**
+ * w8g-own-devices, wave 8 (W8f-left-15): the refused screen still asked /setup, /me, /agents,
+ * /projects, /running and the desktop status on load, each answered 409 with the sentence and
+ * logged as a problem by the bench. With /health refused the app sends no other read.
+ */
+describe("w8g-own-devices, wave 8: the refused screen reads nothing but /health (W8f-left-15)", () => {
+  it("only /health is asked", async () => {
+    const daemon = createFakeDaemon({ token: "tok" });
+    daemon.state.identityRefused = SENTENCE;
+    const client = createClient(testConfig("tok"), fetchFromApp(daemon.app));
+    render(<App client={client} store={createStore(testConfig("tok"), memoryStorage())} />);
+    expect(await screen.findByTestId("identity-refused")).toHaveTextContent(SENTENCE);
+    // Real time for any read the start would send after /health.
+    await new Promise((r) => setTimeout(r, 300));
+    expect(new Set(daemon.state.gets)).toEqual(new Set(["/health"]));
+    expect(daemon.state.calls).toEqual([]);
+  });
+});

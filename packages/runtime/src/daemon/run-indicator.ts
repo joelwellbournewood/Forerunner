@@ -6,6 +6,7 @@ import {
   otherCredentialOf,
   waitSentence,
 } from "../session/credential-wait.ts";
+import { type ElsewhereSeen, elsewhereOf, goneComputerWhat } from "../session/recovery.ts";
 import { keptContinuationOf, keptStartOf } from "../wiring/billing-pick.ts";
 import type { RunningHealth, RunningView } from "./api-types.ts";
 import { isIntakeSession } from "./project-status.ts";
@@ -23,6 +24,7 @@ import {
   summaryAfterWait,
   runText as wordsText,
 } from "./run-words.ts";
+import { shortTitle } from "./task-words.ts";
 
 export * from "./run-words.ts";
 
@@ -221,6 +223,29 @@ export interface RunIndicatorDeps {
    * open ask card, and where the card is (`/inbox#card-<id>`); null when none waits on it.
    */
   askWaiting?(projectId: string): Promise<{ count: number; to: string } | null>;
+  /**
+   * w8g-own-devices (W8f-left-8): this computer's device row, the person's time zone and now, so
+   * another device's session reads where it runs and, when that computer was not seen within the
+   * claim's TTL, when it was last seen. Absent: every entry reads as this computer's.
+   */
+  here?(): Promise<RunHere>;
+}
+
+/** w8g-own-devices (W8f-left-8): which device is here, the person's zone and now. */
+export interface RunHere {
+  deviceId: string | null;
+  timezone?: string | undefined;
+  nowMs: number;
+}
+
+/** The words of another device's session whose computer is gone ('Club site · on your ...'). */
+function goneText(
+  projectName: string,
+  seen: ElsewhereSeen,
+  here: RunHere,
+): { what: string; text: string } {
+  const what = goneComputerWhat(seen, here);
+  return { what, text: `${shortTitle(projectName, 40)} · ${what}` };
 }
 
 const RUNNING = ["planned", "running", "paused"] as const;
@@ -290,6 +315,7 @@ export async function runViews(deps: RunIndicatorDeps): Promise<RunningView[]> {
       ? ((await deps.store.project.get(projectId).catch(() => undefined))?.name ?? null)
       : null;
   const pending = deps.pendingPersonStarts();
+  const here = deps.here ? await deps.here().catch(() => undefined) : undefined;
   const views: RunningView[] = [];
   const busy = new Set<string>();
   for (const row of rows) {
@@ -333,7 +359,13 @@ export async function runViews(deps: RunIndicatorDeps): Promise<RunningView[]> {
       ...(state === "working" && fold.on ? { on: fold.on } : {}),
       ...(asking && asking.count > 0 ? { asking: asking.count } : {}),
     };
-    const f = fitted({ ...words, projectName, nextProject: then });
+    // w8g-own-devices (W8f-left-8): another device's session says where it runs, and when that
+    // computer was not seen within the claim's TTL, when it was last seen (never that it works).
+    const seen = here ? await elsewhereOf(deps.store, row, here).catch(() => null) : null;
+    const f =
+      seen?.gone && here
+        ? goneText(projectName, seen, here)
+        : fitted({ ...words, projectName, nextProject: then });
     views.push({
       key: row.id,
       sessionId: row.id,
@@ -345,9 +377,10 @@ export async function runViews(deps: RunIndicatorDeps): Promise<RunningView[]> {
       since: row.started_at ?? row.created_at,
       stop: stopChoices(state),
       cancel: false,
-      nextProject: then,
+      nextProject: seen?.gone ? null : then,
       explain: null,
       ...(asking && asking.count > 0 ? { links: [{ label: "Answer", to: asking.to }] } : {}),
+      ...(seen ? { elsewhere: seen.gone ? ("gone" as const) : ("running" as const) } : {}),
     });
   }
   // The person's own sessions that wait to go on, when nothing of their project runs now.
@@ -387,8 +420,11 @@ export async function runViews(deps: RunIndicatorDeps): Promise<RunningView[]> {
  * not "Forerunner — Forerunner is working"), else a session that only waits to go on.
  */
 export function runningHealth(views: readonly RunningView[]): RunningHealth | null {
+  // w8g-own-devices (W8f-left-8): a session whose computer is gone is not said to run here.
   const first =
-    views.find((v) => v.state !== "waiting" && v.state !== "calibrating") ??
+    views.find(
+      (v) => v.state !== "waiting" && v.state !== "calibrating" && v.elsewhere !== "gone",
+    ) ??
     views.find((v) => v.state === "calibrating") ??
     views[0];
   if (!first) return null;
@@ -396,7 +432,7 @@ export function runningHealth(views: readonly RunningView[]): RunningHealth | nu
     projectName: first.projectName,
     what: first.what,
     text: first.text,
-    waiting: first.state === "waiting",
+    waiting: first.state === "waiting" || first.elsewhere === "gone",
     ...(first.state === "calibrating" ? { check: true } : {}),
   };
 }
@@ -411,14 +447,21 @@ export function runningHealth(views: readonly RunningView[]): RunningHealth | nu
  */
 export async function sessionRunText(
   store: StateStore,
-  row: Pick<SessionRow, "id" | "agent_id" | "project_id" | "plan" | "status">,
+  row: Pick<
+    SessionRow,
+    "id" | "agent_id" | "project_id" | "plan" | "status" | "runner" | "device_id" | "updated_at"
+  >,
   criticAgentId: string | null = null,
+  here?: RunHere,
 ): Promise<string> {
   if (isCalibrationSession(row, criticAgentId))
     return runText({ projectName: CALIBRATION_NAME, state: "calibrating" });
   const projectName = row.project_id
     ? ((await store.project.get(row.project_id).catch(() => undefined))?.name ?? "")
     : "";
+  // w8g-own-devices (W8f-left-8): as the bar, another device's session whose computer is gone.
+  const seen = here ? await elsewhereOf(store, row, here).catch(() => null) : null;
+  if (seen?.gone && here) return goneText(projectName || "Your project", seen, here).text;
   const folds = runFoldsOf(store);
   const fold = await foldOf(store, folds, row.id);
   // The one read now goes last, so the oldest kept is the one dropped.

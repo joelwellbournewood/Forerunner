@@ -11391,3 +11391,140 @@ says so on its Tasks row and drawer (W8f-left-4)" (with a restart, and Ready aga
 merge), real-daemon.test.ts "w8g-github-work, wave 8: a task another Forerunner's pull request
 holds reads so on GET /projects/:id/tasks" (with a restart), held-row.test.tsx (the UI at 1280
 and 375 px). ADR 0122's amendment of 2026-12-01 records decision (j): no Inbox card.
+
+## Your own devices, told apart truly (w8g-own-devices, 2026-12-01)
+
+### A review on this computer keeps its task (W8f-left-7, money)
+
+The runner renewed a task's claim every sixth of its TTL only while the specialist's run went on
+(`scheduleRenew` stopped in the run's `finally`). The critic's review came after it: tier-0
+check commands (up to 10 minutes each) and the review's own calls could pass the claim's 30
+minutes, and the next start check (the Start dialog's GET /projects/:id/start-check, POST
+/sessions, the phone, start by itself) ran `lapseClaims`, which puts a lapsed `in_review` claim
+back to ready, so a second start paid for the same work again.
+
+- `SessionRunner.keepClaim(taskId, agentId, ttl)` renews the claim on the timer and registers it
+  in `LiveClaims` (session/live-claims.ts); the run keeps it as before, and the review branch
+  keeps it again until `endReviewHold`. A claim_conflict still stops the run or review
+  (W8-own-4).
+- `TaskRepo.renewClaim` renews an `in_review` claim too (holder and device checked).
+- One `LiveClaims` registry per process (compose passes it to every runner through
+  `runnerDeps.liveClaims`). The start gate's lapse read (`lapseClaims` dep in compose) and the
+  runner's own step 0 call `renewAll()` first, so a computer that slept through a review (its
+  timer had not fired yet) never lapses its own task. Another device's lapsed review claim still
+  lapses (W8e-left-33's case).
+- Tests: packages/runtime/test/lapsed-claims-start.test.ts "w8g-own-devices, wave 8: a review on
+  this computer keeps its task" (simulated clock, the critic's review held past the TTL: the
+  start check counts 0 ready, the task stays in review, two model calls, GET /costs unchanged;
+  the sleep case fails without `renewAll`), packages/state/test/suite.ts "a claim is renewed
+  while the critic reviews its task".
+
+### A session on your other computer that is gone (W8f-left-8, never cut)
+
+The desktop's Stop now / Stop after this task on another device's session answered
+`runsElsewhereSentence` ("... so it keeps running.") even when that computer had crashed or
+slept for good, and the run bar and the Sessions row showed it working with growing minutes.
+
+- `session/recovery.ts`: `OTHER_COMPUTER_GONE_MS` (30 min, the claim's TTL), `elsewhereOf(store,
+  row, here)` (null for this device's rows; for another desktop's working row its last sign:
+  the device row's `last_seen`, else its `created_at`, or the session row's `updated_at`,
+  whichever is later; `gone` past the TTL; the cloud runner keeps its words), `lastSeenWords`,
+  `goneComputerSentence` ('Your other computer was last seen at 09:05: its session ends when
+  Forerunner starts there again, or goes on if it wakes.'), `goneComputerWhat`.
+  `runsElsewhereSentence(row, seen?, clock?)` answers the gone sentence for a gone computer.
+- server.ts' stop and pause routes read `elsewhereOf` (rule W8g-13: the words only).
+- run-indicator.ts: `RunIndicatorDeps.here()` (compose: the claim device, the person's zone,
+  now); `runViews` marks another device's entry `elsewhere: "running" | "gone"` (RunningView,
+  appended, optional) and says 'Club site · on your other computer, last seen at 09:05' for a gone
+  one; `runningHealth` never picks a gone entry as working (`waiting: true`);
+  `sessionRunText(store, row, critic, here?)` says the same for the Sessions row.
+- session-list.ts (rule W8g-7, that branch only): `ProjectSessionsOptions.here` /
+  `sessionRowView` ctx `here`; a gone working row's `durationMs` runs to the last sign (the UI's
+  `sessionRowLine` shows `durationMs` for a working row that has one).
+- compose.ts: the desktop row's heartbeat (`DesktopPresence`) runs whenever the services run with
+  the row, on any store (before: only with remote commands on, so never on a `sqlite:` store);
+  loop-routes.test.ts' solo-install case now expects it running.
+- Tests: apps/ui/test/real-daemon.test.ts "w8g-own-devices, wave 8: a session on your other
+  computer that is gone is never said to keep running" (two desktops of one person on one
+  store, the other's held session, this computer's clock 31 minutes on: bar, Sessions row, Stop,
+  Stop after this task and /health; seen lately it keeps 'keeps running'), run-indicator.test.tsx
+  (the UI on the fake daemon's `goneElsewhere` / `runsElsewhere`, Stop all's line).
+
+### Your own computer is never "the other computer" (W8f-left-9, W8f-left-10, never cut)
+
+- `identity.ts` `firstDesktopOf`: the human's first desktop row counts as this install's when its
+  key is this install's own, revoked or not (before: a revoked first row read "other", so after
+  the person revoked this computer's row from their other computer, its next start, with a new
+  row and key, said "made on your other computer"). A computer the person revoked that did not
+  make them stays "other" (its row is not the first).
+- compose.ts: a start whose first row is this one (no record, off the default store) writes the
+  install record (`install-human.json`, `recordMadeHere`), so the answer outlives the row and its
+  key; compose reads `firstDesktopOf` before `registerDesktopDevice` replaces a revoked row's key.
+  W8f-left-10: where the human had no desktop row on the store, the start reads it again right
+  after registering its own row: when that row is now the human's first, this computer made them
+  (the record keeps it). A start that registers no row (a one-shot, a test home) is unchanged, so
+  the W8e-left-25 cases hold; decision (k)'s config/email branch of `humanMadeHere` is untouched.
+- No store change and no migration (0012 stays free). W8f-left-9's case (b), a maker that never
+  registered a row while another computer registered the first, has no evidence anywhere and is
+  a failing case for the session lead.
+- Tests: compose-identity.test.ts "w8g-own-devices, wave 8: your own computer is never the other
+  computer" (record written, a revoked first row before and after the record, a revoked later row
+  stays other, FORERUNNER_HUMAN with no row); real-daemon.test.ts "w8g-own-devices, wave 8: your
+  own computer renames you" (the laptop's revoke through the client, the desk's rename; the
+  FORERUNNER_HUMAN start's rename). compose-identity.test.ts' fixup-w8f-own-devices case now
+  expects the record written.
+
+### Your own data from before says what to set (W8f-left-68, never cut)
+
+An install from before the install record, on a store of its own, with no humanId or humanEmail
+in config.json and no desktop row of its own there, was refused only with D-W8-1's sentence. Its
+`foreign` lookup (`why: "only"`, no record) is now `unproven`, and the refusal (the composed
+error, the refused daemon's `/health` and routes, `fr doctor`'s line) is
+`IDENTITY_FOREIGN_OWN_DATA_SENTENCE`: D-W8-1's sentence plus "If this is your own data from an
+earlier Forerunner, set FORERUNNER_HUMAN to the email or id it has for you, then start Forerunner
+again." Nothing is bound or recorded until the person sets it. A record naming someone else, a
+config.json id naming nobody and an email naming nobody keep D-W8-1's sentence alone. Judged not
+to weaken D-W8-1: the refusal stands and the words only name a setting the app already reads
+(the store's credentials already give that). Tests: compose-identity.test.ts "w8g-own-devices,
+wave 8: your own data from before says what to set", real-daemon.test.ts (the same, /health and
+the setup state through the client, then the project opening), identity-refused.test.tsx (the
+refused screen); refused-daemon.test.ts, the W8-own-1 and W8e-left-32 compose-identity cases and
+real-daemon.test.ts' "the refused start" now expect the hint (their installs have no record).
+
+### Your other computer never ends this computer's monthly check (W8f-left-11, never cut)
+
+`jobs/calibration.ts` wrote the critic's monthly check's session row with runner `pc` and no
+device, and `sessionOfThisDevice` reads a row with no device as a desktop's from before: another
+desktop of the same person on one store ended this computer's live check as interrupted at its
+start, and the run bar dropped it while it still ran and spent. `CalibrationJobDeps.deviceId`
+(compose passes the claim device, read when the row is made) now names the device on the row.
+Test: packages/runtime/test/calibration-devices.test.ts (two desktops on one store: the second's
+start leaves the first's running check alone and the first's run bar still lists "Forerunner ·
+the critic's monthly check on known examples"; a check row this desk left from before still
+ends at its next start).
+
+### An interrupted session's end row keeps the time it last worked (W8f-left-12)
+
+`endDeadSession` appends the session.ended line with `createdAt: endedAt` when the stop reason is
+`interrupted` (W8e-left-34 already set the row's `ended_at`, the payload's `endedAt` and the view's
+`at`): a raw reader of the log (an export, the state service) no longer sees the restart as the
+end. The state service watches events by `updated_at` for it (state-service.md). Test:
+packages/runtime/test/interrupted-end-time.test.ts (composed twice: the raw row's created_at).
+
+### A project this computer does not have is said in words on every route (W8f-left-13)
+
+server.ts registers one guard right after the token check (rule W8g-13): `/projects/:id`,
+`/projects/:id/*`, `/cloudflare/projects/:projectId/*` and POST /sessions' body `projectId` read
+the project first (`store.project.mustGet`), so a project this computer does not have is 404
+NO_SUCH_PROJECT through onError on every such route and sub-app, before any body is read. Before:
+GET /projects/:id/runs answered 200 with nothing, POST /projects/:id/tasks, PUT
+/projects/:id/settings and the data routes answered their body refusal, the Cloudflare routes
+their own "no project <id>". No route body changed; a new project route is covered by its path.
+The commands (`commands/shared.ts` `resolveProject`, rule W8g-14) refuse an active project that
+is gone with `NO_SUCH_PROJECT_WORDS` (equal to NO_SUCH_PROJECT, unknown-project-words.test.ts)
+and a name nobody has with 'This computer has no project named "Nowhere".' (before: "the active
+project no longer exists", 'no project named "Nowhere"'). Tests: real-daemon.test.ts
+"w8g-own-devices, wave 8: a project this computer does not have is said in words on every route"
+(walks every project route of DAEMON_ROUTES, POST /sessions through the client, the commands),
+own-devices-routes.test.ts (the fake's commands). project-join.ts' own 'no project named' line is
+not this area's file (rule W8g-14) and stays.

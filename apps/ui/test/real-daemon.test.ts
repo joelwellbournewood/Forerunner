@@ -23,6 +23,7 @@ import {
 } from "@forerunner/platform";
 import { WRAP_UP_MARK } from "@forerunner/runtime/agent/loop";
 import {
+  DAEMON_ROUTES,
   KILL_ACTIVE_START_MESSAGE,
   NO_SUCH_PROJECT,
   type ProjectSessionsView as ProjectSessionsViewT,
@@ -33908,8 +33909,10 @@ describe("w8-start-money, wave 8: the one start check (L4i-left-1)", () => {
 // carries it, and the setup state and the setup assistant's Save are refused in it.
 describe("w8-own-devices, wave 8: the refused start", () => {
   it("the client reads the refusal from /health and meets the same sentence on the setup routes", async () => {
+    // w8g-own-devices (W8f-left-68): Bob's install has no record, so the refusal also says what
+    // the person sets to open their own data from an earlier Forerunner.
     const sentence =
-      "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together.";
+      "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together. If this is your own data from an earlier Forerunner, set FORERUNNER_HUMAN to the email or id it has for you, then start Forerunner again.";
     const adaHome = mkdtempSync(join(tmpdir(), "fr-ui-refused-ada-"));
     const adaStore = `sqlite:${join(adaHome, "state.sqlite")}`;
     const clock = new SimulatedClock("2026-11-30T09:00:00Z");
@@ -36441,4 +36444,486 @@ describe("w8g-github-work, wave 8: a task another Forerunner's pull request hold
       await rt.close();
     }
   }, 120_000);
+});
+
+// w8g-own-devices, wave 8 (W8f-left-8, never cut): when the person's other computer is gone
+// (crashed or asleep for good), this computer still showed its session as working with a growing
+// minute count, and Stop answered 'This session runs on your other computer, not on this one, so
+// it keeps running.', which nothing here could know. Now, once that computer was not seen within
+// the claim's TTL (its device row's last_seen, or the session's last write), the run bar, the
+// Sessions row and Stop say when it was last seen and what ends its session; a computer seen
+// lately keeps 'keeps running'. One store, the person's two desktops composed on it.
+describe("w8g-own-devices, wave 8: a session on your other computer that is gone is never said to keep running (W8f-left-8)", () => {
+  const homes: string[] = [];
+  const open: RuntimeApp[] = [];
+  afterAll(async () => {
+    for (const rt of open) await rt.close().catch(() => undefined);
+    removeHomes(homes);
+  });
+  const T0 = "2026-11-30T08:00:00Z";
+  const clientOf = (rt: RuntimeApp) => {
+    const { app, token } = createDaemonApp(rt);
+    return createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+  };
+  const refusal = (p: Promise<unknown>) =>
+    p.then(
+      () => null,
+      (e: unknown) => e,
+    );
+
+  it("past the claim's TTL the run bar, the Sessions row and Stop say when it was last seen; seen lately it keeps running", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "fr-ui-gone-data-"));
+    const homeA = mkdtempSync(join(tmpdir(), "fr-ui-gone-desk-"));
+    const homeB = mkdtempSync(join(tmpdir(), "fr-ui-gone-other-"));
+    homes.push(dataDir, homeA, homeB);
+    const stateUrl = `sqlite:${join(dataDir, "state.sqlite")}`;
+    const compose = (
+      home: string,
+      clock: SimulatedClock,
+      extra: Partial<ComposeOptions>,
+      script: ConstructorParameters<typeof ScriptedProvider>[0] = [{ text: "ok" }],
+    ) =>
+      composeRuntime({
+        env: { FORERUNNER_HOME: home },
+        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+        config: null,
+        clock,
+        stateUrl,
+        vault: new MemoryVault(),
+        provider: new AcceptingCriticProvider(new ScriptedProvider(script, clock)),
+        registryDir: REGISTRY,
+        appVersion: "0.0.0-ui-contract",
+        sandboxDetection: NO_ENGINE,
+        startServices: false,
+        statusDaemon: false,
+        ...extra,
+      }).then((rt) => {
+        open.push(rt);
+        return rt;
+      });
+    const first = await compose(homeA, new SimulatedClock(T0), {
+      identity: { humanName: "Ada", agentName: "Alice", timezone: "UTC" },
+    });
+    const ada = first.human.id;
+    const agentId = first.agent.id;
+    const project = await first.store.project.insert({
+      name: "Club site",
+      goal: "Menus that work",
+      autonomy_level: 2,
+    });
+    await first.store.task.insert({
+      project_id: project.id,
+      title: "Fix the menu",
+      outcome: "The menu opens on phones",
+      acceptance_criteria: ["opens"],
+      risk_tier: 0,
+      status: "ready",
+      priority: 5,
+      est_cost_usd_micro: 100_000,
+      reason: "seed",
+    });
+    const device = (name: string) =>
+      first.store.device.register({
+        owner_human_id: ada,
+        name,
+        platform: "linux",
+        public_key: `${name}-public-key`,
+        kind: "desktop",
+      });
+    const deskA = await device("ada-laptop");
+    const deskB = await device("ada-desk");
+    await first.close();
+
+    // Her other computer starts a session; its model call is held.
+    const other = await compose(
+      homeB,
+      new SimulatedClock(T0),
+      { identity: { humanId: ada, agentId }, claimDeviceId: deskB.id },
+      [WAITING_CALL],
+    );
+    const started = await clientOf(other).startSession({
+      agentId,
+      projectId: project.id,
+      trigger: "manual",
+    });
+    const sessionId = started.session?.id ?? "";
+    await eventually(
+      async () =>
+        (await other.store.event.ofTypes(sessionId, ["task.started"], { limit: 1 })).length > 0,
+      "the other computer's task to start",
+      async () => JSON.stringify(started),
+      15_000,
+    );
+    await other.store.device.seen(deskB.id, T0);
+
+    // This computer, while the other was seen lately: its session keeps running, in the old words.
+    const deskClock = new SimulatedClock(T0);
+    const desk = await compose(homeA, deskClock, { claimDeviceId: deskA.id });
+    const client = clientOf(desk);
+    const entry = async () => (await client.running()).find((r) => r.sessionId === sessionId);
+    expect(await entry()).toMatchObject({
+      text: 'Club site · the coder works on "Fix the menu"',
+      elsewhere: "running",
+    });
+    expect(describeError(await refusal(client.stopSession(sessionId)))).toBe(
+      "This session runs on your other computer, not on this one, so it keeps running.",
+    );
+
+    // The other computer is not seen for longer than the claim's TTL (30 minutes).
+    await deskClock.advance(31 * 60_000);
+    const gone =
+      "Your other computer was last seen at 08:00: its session ends when Forerunner starts there again, or goes on if it wakes.";
+    expect(await entry()).toMatchObject({
+      text: "Club site · on your other computer, last seen at 08:00",
+      elsewhere: "gone",
+    });
+    const stopped = await refusal(client.stopSession(sessionId));
+    expect(stopped).toMatchObject({ status: 409 });
+    expect(describeError(stopped)).toBe(gone);
+    expect(describeError(await refusal(client.pauseSession(sessionId)))).toBe(gone);
+    expect((await desk.store.session.mustGet(sessionId)).status).toBe("running");
+    expect((await client.health()).running).toMatchObject({ waiting: true });
+    // The Sessions row says the same, and its length stops at the last sign of that computer.
+    const row = async () =>
+      (await client.projectSessions(project.id)).working.find((r) => r.id === sessionId);
+    const listed = await row();
+    expect(listed).toMatchObject({
+      working: true,
+      gist: "Club site · on your other computer, last seen at 08:00",
+    });
+    expect(listed?.durationMs).not.toBeNull();
+    await deskClock.advance(10 * 60_000);
+    expect((await row())?.durationMs).toBe(listed?.durationMs);
+
+    await other.kill.stop({ sessionId }, "test over", { freeze: false, by: "you" });
+    await settleSessions(other);
+    await settleSessions(desk);
+  }, 90_000);
+});
+
+// w8g-own-devices, wave 8 (W8f-left-9, W8f-left-10; never cut): Settings > Your name on the
+// person's own computer answered "This computer uses Forerunner data made on your other computer,
+// so your name is changed there." after they revoked that computer's first row from their other
+// computer (Settings > Devices), and on a desktop app start bound by FORERUNNER_HUMAN to a store
+// where they had no desktop row. Through the UI's client against the real daemon, exact text.
+describe("w8g-own-devices, wave 8: your own computer renames you (W8f-left-9, W8f-left-10)", () => {
+  const homes: string[] = [];
+  const open: RuntimeApp[] = [];
+  afterAll(async () => {
+    for (const rt of open) await rt.close().catch(() => undefined);
+    removeHomes(homes);
+  });
+  const NAME_MADE_ELSEWHERE =
+    "This computer uses Forerunner data made on your other computer, so your name is changed there.";
+  const mk = (prefix: string) => {
+    const dir = mkdtempSync(join(tmpdir(), prefix));
+    homes.push(dir);
+    return dir;
+  };
+  const compose = (home: string, stateUrl: string, extra: Partial<ComposeOptions> = {}) => {
+    const clock = new SimulatedClock("2026-12-01T08:00:00Z");
+    return composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl,
+      vault: new MemoryVault(),
+      provider: new ScriptedProvider([{ text: "ok" }], clock),
+      registryDir: REGISTRY,
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+      ...extra,
+    }).then((rt) => {
+      open.push(rt);
+      return rt;
+    });
+  };
+  const clientOf = (rt: RuntimeApp) => {
+    const { app, token } = createDaemonApp(rt);
+    return createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+  };
+  const refusal = (p: Promise<unknown>) =>
+    p.then(
+      () => null,
+      (e: unknown) => e,
+    );
+  const config = (stateUrl: string, humanId: string) => ({
+    version: 1 as const,
+    profile: "default",
+    timezone: "UTC",
+    githubApiBase: "http://gh.test",
+    anthropicApiBase: "http://an.test",
+    repos: [],
+    credentials: { github: false, anthropic: false, anthropicSubscription: false },
+    stateUrl,
+    humanId,
+  });
+
+  it("revoked from her laptop in Settings > Devices, her desk's first row: the desk still renames her, also after a restart", async () => {
+    const deskHome = mk("fr-ui-w8g-revoke-desk-");
+    const stateUrl = `sqlite:${join(mk("fr-ui-w8g-revoke-data-"), "own.sqlite")}`;
+    const deskRemote = { enabled: true, deviceName: "ada-desk" };
+    // Her desk made her on its own store (its own Postgres), from before the install record.
+    const made = await compose(deskHome, stateUrl, {
+      identity: { humanName: "Ada", agentName: "Alice" },
+      remote: deskRemote,
+    });
+    const ada = made.human.id;
+    const deskRow = made.sessionDeviceId() as string;
+    await made.close();
+    rmSync(join(appDirs({ env: { FORERUNNER_HOME: deskHome } }).config, "install-human.json"), {
+      force: true,
+    });
+    // Her laptop, bound by its settings, revokes the desk's row in Settings > Devices.
+    const laptop = await compose(mk("fr-ui-w8g-revoke-laptop-"), stateUrl, {
+      config: config(stateUrl, ada),
+      remote: { enabled: true, deviceName: "ada-laptop" },
+    });
+    const revoked = await clientOf(laptop).revokeDevice(deskRow);
+    expect(revoked.device.revoked).toBe(true);
+    expect(describeError(await refusal(clientOf(laptop).setupProfile({ name: "Ada L." })))).toBe(
+      NAME_MADE_ELSEWHERE,
+    );
+    await laptop.close();
+    // The desk starts again with a new row: Settings > Your name saves.
+    const desk = await compose(deskHome, stateUrl, {
+      config: config(stateUrl, ada),
+      remote: deskRemote,
+    });
+    expect(desk.sessionDeviceId()).not.toBe(deskRow);
+    expect((await clientOf(desk).setupProfile({ name: "Ada Lovelace" })).name).toBe("Ada Lovelace");
+    await desk.close();
+    const again = await compose(deskHome, stateUrl, {
+      config: config(stateUrl, ada),
+      remote: deskRemote,
+    });
+    expect((await clientOf(again).setupProfile({ name: "Ada" })).name).toBe("Ada");
+    expect((await clientOf(again).me()).name).toBe("Ada");
+  }, 60_000);
+
+  it("W8f-left-10: an app start named by FORERUNNER_HUMAN where she had no desktop row registers its row first, and Settings > Your name saves", async () => {
+    const stateUrl = `sqlite:${join(mk("fr-ui-w8g-env-data-"), "own.sqlite")}`;
+    // A command-line one-shot made her there: no desktop row of hers.
+    const oneShot = await compose(mk("fr-ui-w8g-env-cli-"), stateUrl, {
+      identity: { humanName: "Ada", agentName: "Alice" },
+    });
+    const ada = oneShot.human.id;
+    await oneShot.close();
+    const deskHome = mk("fr-ui-w8g-env-desk-");
+    const desk = await compose(deskHome, stateUrl, {
+      env: { FORERUNNER_HOME: deskHome, FORERUNNER_HUMAN: ada },
+      remote: { enabled: true, deviceName: "ada-desk" },
+    });
+    const client = clientOf(desk);
+    expect((await client.devices()).devices.map((d) => d.name)).toContain("ada-desk");
+    expect((await client.setupProfile({ name: "Ada Lovelace" })).name).toBe("Ada Lovelace");
+  }, 60_000);
+});
+
+// w8g-own-devices, wave 8 (W8f-left-68, never cut): the person's own install from before the
+// install record, on a store of its own with no settings naming them and no device row there, was
+// refused only as another person's data. The refusal now says what to set; set, the data opens.
+// Through the UI's client: the refused daemon's /health and setup route, then the composed start.
+describe("w8g-own-devices, wave 8: your own data from before says what to set (W8f-left-68)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("/health carries the refusal with what to set; with FORERUNNER_HUMAN set her project opens", async () => {
+    const sentence =
+      "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together. If this is your own data from an earlier Forerunner, set FORERUNNER_HUMAN to the email or id it has for you, then start Forerunner again.";
+    const installHome = mkdtempSync(join(tmpdir(), "fr-ui-w8g-own-data-"));
+    const dataHome = mkdtempSync(join(tmpdir(), "fr-ui-w8g-own-data-store-"));
+    homes.push(installHome, dataHome);
+    const stateUrl = `sqlite:${join(dataHome, "own.sqlite")}`;
+    const clock = new SimulatedClock("2026-12-01T09:00:00Z");
+    const compose = (env: Record<string, string> = {}, extra: Partial<ComposeOptions> = {}) =>
+      composeRuntime({
+        env: { FORERUNNER_HOME: installHome, ...env },
+        dirs: appDirs({ env: { FORERUNNER_HOME: installHome } }),
+        config: null,
+        clock,
+        stateUrl,
+        vault: new MemoryVault(),
+        provider: new ScriptedProvider([{ text: "ok" }], clock),
+        registryDir: REGISTRY,
+        appVersion: "0.0.0-ui-contract",
+        sandboxDetection: NO_ENGINE,
+        startServices: false,
+        ...extra,
+      });
+    // Her earlier Forerunner made her there (no services ran: no device row).
+    const first = await compose({}, { identity: { humanName: "Ada", email: "ada@example.test" } });
+    const project = await first.store.project.insert({ name: "Club site", goal: "Menus" });
+    await first.close();
+    // From before the install record.
+    rmSync(join(appDirs({ env: { FORERUNNER_HOME: installHome } }).config, "install-human.json"), {
+      force: true,
+    });
+    const refusal = await compose().then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect((refusal as Error).message).toBe(sentence);
+    const { app, token } = createRefusedDaemonApp({
+      dirs: appDirs({ env: { FORERUNNER_HOME: installHome } }),
+      appVersion: "0.0.0-ui-contract",
+      profile: "default",
+      stateUrl,
+      sentence: (refusal as Error).message,
+      clock,
+    });
+    const refused = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    expect((await refused.health()).refused).toEqual({ code: "identity_foreign", sentence });
+    expect(describeError(await refused.setupStatus().catch((e: unknown) => e))).toBe(sentence);
+    // She sets FORERUNNER_HUMAN to the email her data has for her.
+    const named = await compose({ FORERUNNER_HUMAN: "ada@example.test" });
+    try {
+      const { app: own, token: ownToken } = createDaemonApp(named);
+      const client = createClient(
+        {
+          baseUrl: "http://daemon.test",
+          token: ownToken,
+          source: "env",
+          installId: null,
+          platform: null,
+          shellVersion: null,
+        },
+        (input, init) => Promise.resolve(own.request(input, init)),
+      );
+      expect((await client.health()).refused).toBeUndefined();
+      expect((await client.projects()).map((p) => p.name)).toContain("Club site");
+      expect((await client.project(project.id)).name).toBe("Club site");
+    } finally {
+      await named.close();
+    }
+  }, 60_000);
+});
+
+// w8g-own-devices, wave 8 (W8f-left-13, W8e-left-38's siblings): routes that name a project this
+// computer does not have (an old link, a project of the person's other computer) answered 200
+// with nothing, a body refusal, a raw 500 or the commands' lower-case lines. Every route that
+// takes a projectId in its path, POST /sessions and the commands now say it in words: 404
+// NO_SUCH_PROJECT, never a 500 or an id. The sweep walks DAEMON_ROUTES, so a new project route
+// is covered as it is listed.
+describe("w8g-own-devices, wave 8: a project this computer does not have is said in words on every route (W8f-left-13)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+  const SAID = "This computer has no such project. Open one from Home.";
+
+  it("every project route, POST /sessions and the commands answer in words", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8g-no-project-"));
+    homes.push(home);
+    const clock = new SimulatedClock("2026-12-01T08:00:00Z");
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: new ScriptedProvider([{ text: "ok" }], clock),
+      registryDir: REGISTRY,
+      identity: { humanName: "Ada", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    try {
+      const { app, token } = createDaemonApp(rt);
+      const client = createClient(
+        {
+          baseUrl: "http://daemon.test",
+          token,
+          source: "env",
+          installId: null,
+          platform: null,
+          shellVersion: null,
+        },
+        (input, init) => Promise.resolve(app.request(input, init)),
+      );
+      const gone = "01a2c3d4-0000-7000-8000-000000000000";
+      const routes = Object.values(DAEMON_ROUTES)
+        .map((r) => /^(GET|POST|PUT|DELETE|PATCH) (\/[^ ?]*)/.exec(r))
+        .filter((m): m is RegExpExecArray => !!m)
+        .filter((m) => /\/projects\/:(id|projectId)/.test(m[2] as string));
+      expect(routes.length).toBeGreaterThan(30);
+      const answers: string[] = [];
+      for (const m of routes) {
+        const method = m[1] as string;
+        const path = (m[2] as string)
+          .replace(/:(id|projectId)/, gone)
+          .replace(":number", "7")
+          .replace(":path", "README.md");
+        const res = await app.request(path, {
+          method,
+          headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+          ...(method === "GET" ? {} : { body: "{}" }),
+        });
+        const body = (await res.json().catch(() => ({}))) as { message?: string };
+        answers.push(`${method} ${m[2]} -> ${res.status} ${body.message ?? ""}`);
+      }
+      expect(answers.filter((a) => !a.endsWith(`-> 404 ${SAID}`))).toEqual([]);
+      // POST /sessions with a project this computer does not have: in words, before the start gate.
+      const start = await client
+        .startSession({ agentId: rt.agent.id, projectId: gone, trigger: "manual" })
+        .then(
+          () => null,
+          (e: unknown) => e,
+        );
+      expect(start).toMatchObject({ status: 404 });
+      expect(describeError(start)).toBe(SAID);
+      // A command naming a project nobody has here, and one about an active project that is gone.
+      const named = await client.executeCommands({
+        commands: [
+          { name: "task.create", params: { project: "Nowhere", title: "Write the menu" } },
+        ],
+        wordsUsed: "add a task to Nowhere",
+        source: "ui",
+      });
+      expect(named.status).toBe("refused");
+      expect(named.reason).toBe('This computer has no project named "Nowhere".');
+      const active = await client.executeCommands({
+        commands: [{ name: "task.create", params: { title: "Write the menu" } }],
+        wordsUsed: "add a task",
+        source: "ui",
+        projectId: gone,
+      });
+      expect(active.status).toBe("refused");
+      expect(active.reason).toBe(SAID);
+    } finally {
+      await rt.close();
+    }
+  }, 60_000);
 });

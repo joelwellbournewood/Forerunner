@@ -156,3 +156,26 @@ the cloud runner's live session row as interrupted. See the area's report.
   exist, at every start; and the person's other computer, once bound through its own later row,
   had config.json's humanId recorded and could rename from its next start. The guard's line and
   its sentence are unchanged.
+
+## Amendment 2026-12-01 (w8g-own-devices): the person's own devices and data told apart truly
+
+- W8f-left-8: a session row another of the person's desktops runs is still never ended here
+  (W8e-left-26), but once that computer was not seen within the claim's TTL (30 minutes; its
+  device row's `last_seen`, or the session row's last write) nothing here says it keeps running:
+  the run bar and the Sessions row say when it was last seen and Stop answers "Your other
+  computer was last seen at 09:05: its session ends when Forerunner starts there again, or goes
+  on if it wakes." (its start ends it as interrupted, the recovery above). The desktop row's
+  heartbeat now runs whenever the services run, on any store, so a live computer is told from a
+  gone one. The cloud runner's words are unchanged.
+- W8f-left-9 (2026-12-01): the computer that made the human keeps that answer in its install
+  record, written at a start whose own row is the human's first desktop row on the store; a
+  revoked first row whose key is this install's own still counts as made here. W8f-left-10: a
+  start that registers the human's first desktop row reads it again after registering and made
+  the human by the same first-row rule. No store column was added.
+- W8f-left-68 (2026-12-01), correcting the W8e-left-32 amendment's "a fresh install pointed at
+  that store": that install cannot be told from the person's own install from before the record
+  on its own store (no record, no config.json selector, no device row of it there). It is still
+  refused, and the refusal adds what to set to open one's own data: "If this is your own data from
+  an earlier Forerunner, set FORERUNNER_HUMAN to the email or id it has for you, then start
+  Forerunner again." D-W8-1's decision is unchanged; a record naming someone else and an email
+  naming nobody keep its sentence alone.

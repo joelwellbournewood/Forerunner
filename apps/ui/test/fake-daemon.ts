@@ -288,9 +288,17 @@ import {
   startByItselfDescription,
   startByItselfEffect,
 } from "../../../packages/commands/src/commands/settings.ts";
+import {
+  NO_SUCH_PROJECT_WORDS,
+  noProjectNamedWords,
+} from "../../../packages/commands/src/commands/shared.ts";
 import { NAME_MADE_ELSEWHERE_SENTENCE } from "../../../packages/runtime/src/daemon/identity.ts";
 import { settingsBodyRefusal } from "../../../packages/runtime/src/daemon/settings-route.ts";
-import { runsElsewhereSentence } from "../../../packages/runtime/src/session/recovery.ts";
+import {
+  goneComputerSentence,
+  goneComputerWhat,
+  runsElsewhereSentence,
+} from "../../../packages/runtime/src/session/recovery.ts";
 import type { HumanView } from "../src/api/client.ts";
 import type {
   ChangeCardView,
@@ -636,6 +644,14 @@ export interface FakeDaemonState {
    * after this task leave them running and answer 409 with `runsElsewhereSentence`.
    */
   runsElsewhere?: Record<string, "cloud" | "pc">;
+  /**
+   * w8g-own-devices (W8f-left-8): sessions of the person's other computer that was not seen
+   * within the claim's TTL, by id, with when it was last seen (ISO). As the daemon, the run bar
+   * says 'on your other computer, last seen at 09:05' (`elsewhere: "gone"`), and Stop now and
+   * Stop after this task answer 409 with `goneComputerSentence`. A session in `runsElsewhere`
+   * reads `elsewhere: "running"`.
+   */
+  goneElsewhere?: Record<string, string>;
   /** What `POST /secrets/store` kept, by name (U-054); the routes never send a value back. */
   storedSecrets: Map<string, string>;
   /** `/agents`; `POST /agents/:id/rename` renames one of them (U-025). */
@@ -1984,7 +2000,12 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         ...(runState === "working" && credential?.on ? { on: credential.on } : {}),
         ...(credential?.asking ? { asking: credential.asking.count } : {}),
       };
-      const text = runText({ projectName: project.name, ...words });
+      // w8g-own-devices (W8f-left-8), as the daemon: a gone computer's session says when it was
+      // last seen.
+      const goneAt = state.goneElsewhere?.[s.id];
+      const text = goneAt
+        ? `${project.name} · ${goneComputerWhat({ lastSeen: goneAt }, { timezone: "UTC", nowMs: Date.parse(goneAt) })}`
+        : runText({ projectName: project.name, ...words });
       views.push({
         key: s.id,
         sessionId: s.id,
@@ -1999,6 +2020,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         nextProject: null,
         explain: null,
         ...(credential?.asking ? { links: [{ label: "Answer", to: credential.asking.to }] } : {}),
+        ...(goneAt
+          ? { elsewhere: "gone" as const }
+          : state.runsElsewhere?.[s.id]
+            ? { elsewhere: "running" as const }
+            : {}),
       });
     }
     for (const extra of state.runningExtra)
@@ -2007,6 +2033,18 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   };
   /** d1109-run-visible: the `run.changed` frame, as the daemon sends it when the list changed. */
   const emitRunning = () => emit("run.changed", fakeRunning());
+  /**
+   * w8g-own-devices (W8f-left-8): what Stop answers for a working session of the other computer
+   * that was not seen lately (as the daemon's `goneComputerSentence`), else null.
+   */
+  const goneSentenceOf = (s: { id: string; status: string }): string | null => {
+    const goneAt = state.goneElsewhere?.[s.id];
+    if (!goneAt || !["running", "paused", "planned"].includes(s.status)) return null;
+    return goneComputerSentence(
+      { lastSeen: goneAt },
+      { timezone: "UTC", nowMs: Date.parse(goneAt) },
+    );
+  };
   /** The reset's time in a credential wait's sentence ("... until 09:30 (...)"), or null. */
   const fakeResetAt = (text: string): string | null => /until (\d\d:\d\d)/.exec(text)?.[1] ?? null;
   /**
@@ -4570,6 +4608,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const elsewhere = state.runsElsewhere?.[s.id];
     if (elsewhere && ["running", "paused", "planned"].includes(s.status))
       return errorBody(c, 409, "conflict", runsElsewhereSentence({ runner: elsewhere }));
+    // w8g-own-devices (W8f-left-8), as the daemon: a gone computer's session is never said to
+    // keep running.
+    const gone = goneSentenceOf(s);
+    if (gone) return errorBody(c, 409, "conflict", gone);
     if (["running", "paused", "planned"].includes(s.status)) {
       // As the real daemon: Stop now ends it, says who stopped it, and is no error; an ended
       // session has no current task.
@@ -4591,6 +4633,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const elsewhere = state.runsElsewhere?.[s.id];
     if (elsewhere && ["running", "paused", "planned"].includes(s.status))
       return errorBody(c, 409, "conflict", runsElsewhereSentence({ runner: elsewhere }));
+    // w8g-own-devices (W8f-left-8), as Stop now.
+    const gone = goneSentenceOf(s);
+    if (gone) return errorBody(c, 409, "conflict", gone);
     // As the real daemon: the row is paused and reads "Stopping after this task"; the scripted
     // run ends it after its task with "Stopped after the task, as asked".
     if (s.status === "running") {
@@ -7381,6 +7426,12 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   const refuse = (reason: string, code = "validation"): PlanOutcome => ({
     refused: { reason, code },
   });
+  /**
+   * w8g-own-devices (W8f-left-13), as the daemon's `resolveProject`: a project name nobody has
+   * here, or an active project this computer does not have, refused in words.
+   */
+  const noSuchProject = (ref: string | undefined): PlanOutcome =>
+    refuse(ref ? noProjectNamedWords(ref) : NO_SUCH_PROJECT_WORDS, "not_found");
   /** What each slider position does, as `SPEED_QUALITY_EFFECT` in @forerunner/commands says it. */
   const SPEED_QUALITY_EFFECT: Record<-1 | 0 | 1, string> = {
     [-1]: "speed, every mode's default effort one step lower (faster and cheaper) from the next run, turn or planning session",
@@ -7672,7 +7723,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       // OR-07, as the daemon's `repo.take_over`: the Overview's Take it over (medium: the press
       // is the yes); the line goes, and the Undo puts it back.
       const project = projectByRef(projectRef);
-      if (!project) return refuse("no such project", "not_found");
+      if (!project) return noSuchProject(projectRef);
       const line = state.repositoryOverview[project.id];
       const locator = project.repos?.[0] ?? "the repository";
       if (line?.kind !== "elsewhere") return refuse(nothingToTakeOverSentence(locator));
@@ -7719,7 +7770,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       // the project's, under the token's account (the fake host's alice) unless an owner is
       // named; private is medium risk (a yes or a tap), public high (a paired device).
       const project = projectByRef(projectRef);
-      if (!project) return refuse("no such project", "not_found");
+      if (!project) return noSuchProject(projectRef);
       if ((project.repos ?? []).length > 0)
         return refuse(
           `${project.name} already has a repository (${project.repos?.[0]}); one is created only for a project without one`,
@@ -7818,7 +7869,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         };
       }
       const project = projectByRef(projectRef);
-      if (!project) return refuse("no such project");
+      if (!project) return noSuchProject(projectRef);
       if (scope === "project") {
         const fromChf = project.budget.chfMicro / 1_000_000;
         // later #43: 0 is no budget, said so.
@@ -8455,7 +8506,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     }
     if (name === "project.switch") {
       const project = projectByRef(projectRef);
-      if (!project) return refuse("no such project");
+      if (!project) return noSuchProject(projectRef);
       const before = state.projects.find((p) => p.active);
       return {
         name,

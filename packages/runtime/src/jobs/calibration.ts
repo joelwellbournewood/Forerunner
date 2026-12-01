@@ -197,6 +197,14 @@ export interface CalibrationJobDeps {
    * it ends; the job emits on no bus of its own). Default: nothing.
    */
   onRowChanged?: (sessionId: string) => void;
+  /**
+   * w8g-own-devices (W8f-left-11): this runtime's device row, read when the run's session row is
+   * made, which the row names as every session row compose starts does. Before, the row had no
+   * device, the crash recovery reads such a row as a desktop's from before, and another desktop
+   * of the same person on one store ended this computer's live check as interrupted at its start.
+   * Absent or null: a runtime with no device row of its own (the row names none, as before).
+   */
+  deviceId?: () => string | null;
 }
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -299,6 +307,7 @@ export class CalibrationJob {
     // l4-cred-screens (L4-creds-29): the plural as the number says (before: "eval task(s)").
     const planSummary = `critic calibration over ${evalSet.length} eval ${evalSet.length === 1 ? "task" : "tasks"}`;
     const runAs = this.deps.criticAgentId;
+    const deviceId = this.deps.deviceId?.() ?? null;
     const session = await store.session.insert({
       agent_id: runAs,
       project_id: null,
@@ -314,6 +323,8 @@ export class CalibrationJob {
       summary: "",
       handoff: {},
       runner: "pc",
+      // W8f-left-11: the device that runs it, so another desktop's recovery leaves it alone.
+      ...(deviceId ? { device_id: deviceId } : {}),
       author_agent: runAs,
     });
     this.rowChanged(session.id);
