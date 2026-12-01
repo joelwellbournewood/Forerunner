@@ -48,7 +48,7 @@
       "severity": "words",
       "never_cut": true,
       "text": "A false label the person reads (never cut; w8g-github-work review non-blocking): a ready task that could not begin because GitHub did not answer has display key 'waiting', so the Tasks tab's Status filter lists 'Waiting for GitHub' under 'Waiting for a task', which it is not. Give it a key or filter entry of its own (append-only in packages/runtime/src/daemon/api-types.ts; TasksTab filter), with a UI case and the fake daemon in step.",
-      "area": "w8h-github-work-rest",
+      "area": "w8h-github-words",
       "note": "(w8g-github-work redo rest)"
     },
     {
@@ -88,7 +88,7 @@
       "severity": "words",
       "never_cut": true,
       "text": "A false impression the person reads (never cut; review non-blocking 3, the fixup's note): while GitHub cannot be read and the lines have lapsed, the Overview's On GitHub block still says 'Read from GitHub 1 minute ago.' (the last good read) and shows the old line, with no word that GitHub cannot be read now (bench step 10 of the review). Add one line saying GitHub cannot be read right now and since when, using the persisted last-read-failed mark W8g-ghw2-lapsed added to status-board.ts; a composed case with GitHub cut at the client, and the fake daemon in step.",
-      "area": "w8h-github-work-rest",
+      "area": "w8h-github-words",
       "note": "(w8f-feed-tail redo rest)"
     },
     {
@@ -96,7 +96,7 @@
       "severity": "words",
       "never_cut": true,
       "text": "A missing sentence the user guide promises (never cut; W8e-left-95's sibling, the fixer's new problem): sessionsSince tells only the current line when nothing was told yet for a writer (first sight with no Last session line, then several of the other Forerunner's sessions before the next read), so Ada's Updates name only the last of Bob's sessions. Tell each session not yet told, also on first sight; a composed two-home case with three sessions before the first read.",
-      "area": "w8h-github-work-rest",
+      "area": "w8h-github-words",
       "note": "(w8f-feed-tail redo rest)"
     },
     {

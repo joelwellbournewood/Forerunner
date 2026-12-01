@@ -505,3 +505,10 @@
 - CI 376 (46756163068) on 63948f9: dependency audit FAILED (new advisories today: cross-spawn critical GHSA-ghv9-86vm-4v8m via @modelcontextprotocol/sdk; react-router high GHSA-2rq8-3rm6-2w8f + turbo-stream, via apps/approvals-web); gitleaks green; the rest running. Desktop app 125 (46756163183) running.
 - The same audit failure explains the red CI on the backup branches since ~12:30. Found: every backup push of a fix branch triggered CI and the Desktop app (~45 runs on 1 Dec; the repo is public, so no money).
 - Launched the audit fix as workflow w40vkjksw (run wf_7054fc7a-d0e): fix (bump react-router in approvals-web, cross-spawn via newer sdk or override; exclude claude/*-backup/** from the push triggers of ci.yml and desktop.yml with its maintainer doc line), independent review, fixup if needed, merge with full validation and push.
+
+## 2026-12-01 22:35 UTC, check-in 17: W8h split and launched
+- Audit fix (w40vkjksw, wf_7054fc7a-d0e): fix:w8g-audit has 2 signed commits (a1cdb8e deps: patched cross-spawn, react-router and ws; 3a15f4c ci: no runs for backup branches), validating; backed up as w8g-fix-w8g-audit.
+- CI 376 on 63948f9: only the dependency audit red so far (sandbox image, Docker full-review, gitleaks green; check ubuntu/windows running). Desktop app 125 builds running.
+- W8h split with /tmp/frbench/split-w8h-areas.cjs (tag '(W8h split)'; backups *.bak-split): 8 areas: w8h-github-work-rest 7 (5 nc), w8h-github-words 6 (3 nc), w8h-own-devices-rest 8 (3 nc), w8g-start-tail 7 (4 nc), w8h-start-tests 7, w8f-words-fake 14 (1 nc), w8h-words-redo 10, w8f-chat-tail 6 (2 nc).
+- W8h built (build-wave8-args W8h 63948f9 + add-w8f-fixnotes W8h) and launched: task wanclyvgw, run wf_d7627aa5-b94. Its fix stage merges claude/nifty-knuth-f9udt0 first, so areas pick up the audit fix once merged. Backups: push fix/* and fixup-* to claude/nifty-knuth-f9udt0-backup/w8h-* at each check-in.
+- Usage: no newer event than 78% at 21:27.
