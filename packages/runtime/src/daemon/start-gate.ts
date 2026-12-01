@@ -40,7 +40,7 @@ import type { ProjectRow, StateStore } from "@forerunner/state";
 import type { StartCheck } from "../session/start-check.ts";
 import type { StartCheckView } from "./api-types.ts";
 import { busyHere, heldFacts, startBlocked as startBlockedReason } from "./start-blocked.ts";
-import { monthKeptSentence, monthPauseSentence } from "./start-words.ts";
+import { monthKeptAtSentence, monthKeptSentence, monthPauseSentence } from "./start-words.ts";
 
 export { monthPauseSentence } from "./start-words.ts";
 
@@ -150,6 +150,13 @@ export interface StartGate {
    */
   monthPause(req: GateRequest): Promise<string | null>;
   /**
+   * w8g-start-money (W8f-left-25): for a start that names no budget and would be kept for a
+   * credential's reset (`startLabel`, the Start button's "Start at 09:30"), the stopped bar's
+   * sentence before Continue where it stopped (`monthKeptAtSentence`), or null when the project's
+   * session budget fits what is left of the month's cap (or no cap, or no time in the label).
+   */
+  monthKeptAt(req: GateRequest, startLabel: string): Promise<string | null>;
+  /**
    * Why a Start now would do nothing (design §3.6): the Start dialog's blocker, read the same way
    * for the dialog, `POST /sessions`, chat and the phone.
    */
@@ -234,6 +241,23 @@ export function createStartGate(deps: StartGateDeps): StartGate {
     const budget = await budgetOf(req);
     if (left === null || budget === undefined || budget <= left) return null;
     return monthKeptSentence(
+      formatChf(usdToChfMicro(budget, chf())),
+      formatChf(usdToChfMicro(left, chf())),
+    );
+  };
+  /** W8f-left-25: `monthKept`'s words for the stopped bar, before Continue (see the interface). */
+  const monthKeptAt = async (req: GateRequest, startLabel: string) => {
+    if (req.budgetUsdMicro !== undefined || !req.projectId) return null;
+    const when = startLabel.replace(/^Start /, "");
+    if (!/^(at|on) \S/.test(when)) return null;
+    const left = await monthLeftUsdMicro();
+    const budget = await budgetOf(req);
+    if (left === null || budget === undefined || budget <= left) return null;
+    const project = await deps.store.project.get(req.projectId).catch(() => undefined);
+    if (!project) return null;
+    return monthKeptAtSentence(
+      project.name,
+      when,
       formatChf(usdToChfMicro(budget, chf())),
       formatChf(usdToChfMicro(left, chf())),
     );
@@ -383,6 +407,7 @@ export function createStartGate(deps: StartGateDeps): StartGate {
     monthLeftUsdMicro,
     monthRefusal,
     monthPause,
+    monthKeptAt,
     blocked,
     prelude,
     refusals,

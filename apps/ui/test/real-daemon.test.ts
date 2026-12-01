@@ -34783,8 +34783,10 @@ describe("fixup-w8f-start-money, wave 8: a missed kept start's line and Next are
       });
       const tz = rt.human.timezone;
       const when = clockTime(at, tz, Date.now());
+      // w8g-start-money (W8f-left-26): the line says what to do (its own case below); the
+      // figure left now is Next's.
       expect((await client.project(project.id)).statusLine?.text).toBe(
-        `Not started at ${when}: this month's cap has CHF 1.60 left`,
+        `Not started at ${when}: raise this month's cap in Settings`,
       );
       expect((await client.projectSummary(project.id)).next?.[0]).toBe(
         `Your Start at ${when} did not run: this month's cap has CHF 1.60 left, below its CHF 4.00 budget.`,
@@ -37067,4 +37069,186 @@ describe("w8g-start-money, wave 8: the start check offers the Start that opens a
       await rt.close();
     }
   }, 120_000);
+});
+
+// w8g-start-money, wave 8 (W8f-left-25): a stopped project whose Continue where it stopped is kept
+// for a Claude credential's reset ("Start at 09:30"), with this month's cap below its session
+// budget: GET /kill says, before the press, when and on what condition it starts (the kept
+// answer's words with the cap's condition); Continue's own start (POST /sessions, no budget) is
+// kept and its answer says the condition again. Before, GET /kill said nothing for it (its kept
+// start is measured at its time, not paused) and the person learned it only after the reset.
+describe("w8g-start-money, wave 8: the stopped bar says a kept Continue's money condition before the press (W8f-left-25)", () => {
+  it("GET /kill: 'A session of Kept page starts at 09:30 only if this month's cap has its CHF 5.00 budget left (CHF 2.40 now).'; Continue's start is kept with 'It starts then only if ...'; with the cap raised nothing is said", async () => {
+    const key = ["sk-ant-api03-", "keptcontinue", "8".repeat(40)].join(""); // not-a-secret
+    const clock = new SimulatedClock("2026-11-09T08:00:00Z");
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8g-kept-continue-"));
+    const model = createRolePlayer(
+      benchOptionsFromEnv(
+        { FORERUNNER_BENCH_DELAY_MS: "0" },
+        new ModelCallLog({ file: join(home, "model-calls.jsonl") }),
+      ),
+    );
+    const standIn = messagesApiStandIn({ model, clock, answerFor: keyRule({}) });
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl: "sqlite::memory:",
+      vault: new MemoryVault({ anthropic_api_key: key }),
+      fetchImpl: standInFetch(standIn, {
+        fallback: async () => new Response("not here", { status: 404 }),
+      }),
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    const { app, token } = createDaemonApp(rt);
+    const client = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    try {
+      const agentId = rt.agent.id;
+      const project = await client.createProject({ name: "Kept page", goal: "A page" });
+      await client.createTask(project.id, {
+        title: "Write the kept page",
+        outcome: "The page is written",
+        acceptanceCriteria: ["it is written"],
+        priority: "medium",
+        status: "ready",
+        dependsOn: [],
+        budgetUsdMicro: 0,
+        specialist: "coder",
+        riskTier: 0,
+      });
+      // A session of the project ran and Stop all ended it (the kill switch's own record).
+      const session = await rt.store.session.insert({
+        agent_id: agentId,
+        project_id: project.id,
+        trigger: "manual",
+        plan: {},
+        budget_cap_usd_micro: 6_250_000,
+        step_cap: 10,
+        spent_usd_micro: 0,
+        steps: 0,
+      } as never);
+      rt.kill.register({
+        agentId,
+        sessionId: session.id,
+        controller: new AbortController(),
+        label: "run",
+      } as never);
+      await client.kill({ scope: "all", reason: "stop all from the UI" });
+      // The only key rests until 08:30 UTC (09:30 in Zurich): Continue's start is kept for then.
+      const src = (await rt.store.billingSource.list({} as never, { limit: 20 })).find(
+        (s) => s.kind === "api_key",
+      );
+      if (!src) throw new Error("no api_key source");
+      await rt.store.billingSource.patch(src.id, {
+        limits: { ...src.limits, restingUntil: "2026-11-09T08:30:00Z" },
+      });
+      // Room this month: nothing is said.
+      expect(await client.killState()).toEqual({
+        killActive: true,
+        stoppedProjects: [project.id],
+        monthPause: null,
+      });
+      // CHF 2.40 left of the month (USD 3.00); the project's session budget is CHF 5.00.
+      await rt.store.human.patch(rt.human.id, { monthly_cap_usd_micro: 3_000_000 } as never);
+      expect(await client.killState()).toEqual({
+        killActive: true,
+        stoppedProjects: [project.id],
+        monthPause:
+          "A session of Kept page starts at 09:30 only if this month's cap has its CHF 5.00 budget left (CHF 2.40 now).",
+      });
+      // Continue where it stopped, as the bar sends it: the resume, then a start with no budget.
+      expect((await client.resume()).stoppedProjects).toEqual([project.id]);
+      expect((await client.startCheck(project.id)).blocked?.startLabel).toBe("Start at 09:30");
+      const kept = await client.startSession({
+        agentId,
+        projectId: project.id,
+        trigger: "manual",
+        reason: "continue where it stopped",
+      });
+      expect(kept).toMatchObject({
+        result: "kept",
+        session: null,
+        sentence: "A session of Kept page starts at 09:30.",
+        monthPause:
+          "It starts then only if this month's cap has its CHF 5.00 budget left (CHF 2.40 now).",
+      });
+      // Stopped again with the cap raised to USD 80: the bar says nothing of the cap.
+      await client.kill({ scope: "all", reason: "stop all from the UI" });
+      await rt.store.human.patch(rt.human.id, { monthly_cap_usd_micro: 80_000_000 } as never);
+      expect((await client.killState()).monthPause).toBeNull();
+    } finally {
+      await rt.kill.stop("all", "test over", { by: "you", freeze: false }).catch(() => undefined);
+      await rt.close();
+    }
+  }, 120_000);
+});
+
+// w8g-start-money, wave 8 (W8f-left-26): the missed-start line says what to do, with the
+// project line's Open Settings (design section 5 rule 8), and it no longer hides a Stuck task:
+// with a failed task holding another, the line is the Stuck line and Next keeps the missed fact
+// first. Through the UI's client; the fake daemon computes the same (start-money-w8g.test.tsx).
+describe("w8g-start-money, wave 8: the missed-start line says what to do and never hides Stuck (W8f-left-26)", () => {
+  it("GET /projects/:id: 'Not started at HH:MM: raise this month's cap in Settings' with Open Settings; with a failed task another waits on, the Stuck line, and Next still says the missed fact first", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, {});
+    try {
+      const project = await client.createProject({ name: "Missed and stuck", goal: "A page" });
+      const first = await client.createTask(project.id, {
+        title: "Write the header",
+        outcome: "the header is written",
+        acceptanceCriteria: [],
+        riskTier: 0,
+        priority: "medium",
+        status: "ready",
+        budgetUsdMicro: 0,
+      });
+      await rt.store.human.patch(rt.human.id, { monthly_cap_usd_micro: 2_000_000 } as never);
+      const at = "2026-10-31T09:02:00.000Z";
+      await noteStartMissed(rt.store, project.id, {
+        at,
+        continuation: false,
+        budgetUsdMicro: 5_000_000,
+      });
+      const when = clockTime(at, rt.human.timezone, Date.now());
+      const missedNext = `Your Start at ${when} did not run: this month's cap has CHF 1.60 left, below its CHF 4.00 budget.`;
+      expect((await client.project(project.id)).statusLine).toMatchObject({
+        text: `Not started at ${when}: raise this month's cap in Settings`,
+        action: { kind: "link", label: "Open Settings", to: "/settings" },
+      });
+      expect((await client.projectSummary(project.id)).next?.[0]).toBe(missedNext);
+      // The first task failed and a second one waits on it: the line is the Stuck line.
+      await client.createTask(project.id, {
+        title: "Style the header",
+        outcome: "the header is styled",
+        acceptanceCriteria: [],
+        riskTier: 0,
+        priority: "medium",
+        status: "ready",
+        dependsOn: [first.id],
+        budgetUsdMicro: 0,
+      });
+      await rt.store.task.patch(first.id, { status: "failed", reason: "the model call failed" });
+      expect((await client.project(project.id)).statusLine?.text).toBe(
+        'Stuck: "Write the header" failed; 1 task waits on it',
+      );
+      expect((await client.projectSummary(project.id)).next?.[0]).toBe(missedNext);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 90_000);
 });

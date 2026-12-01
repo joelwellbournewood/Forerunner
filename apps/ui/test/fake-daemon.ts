@@ -217,8 +217,10 @@ import { requestWords, resetDay } from "@forerunner/runtime/daemon/request-words
 import { runText, startOfferOf, stopChoices } from "@forerunner/runtime/daemon/run-words";
 import {
   heldByOthersSentence,
+  monthKeptAtSentence,
   monthKeptSentence,
   monthPauseSentence,
+  startMissedWords,
 } from "@forerunner/runtime/daemon/start-words";
 import {
   quoted,
@@ -253,7 +255,7 @@ import {
   credentialChoiceFor,
   needsOf,
 } from "@forerunner/runtime/session/credential-choice";
-import { nothingRunsYetSentence } from "@forerunner/runtime/session/credential-wait";
+import { clockTime, nothingRunsYetSentence } from "@forerunner/runtime/session/credential-wait";
 import { PR_WAITS_REASON } from "@forerunner/runtime/session/github-wait";
 import { INTERRUPTED_UPDATE_LEAD } from "@forerunner/runtime/session/recovery-words";
 import { NO_MODEL_CHAT_REPLY, SETUP_ASSISTANT_PATH } from "@forerunner/runtime/setup/no-model";
@@ -719,6 +721,19 @@ export interface FakeDaemonState {
    * behind another session); its status line says it. Cancel drops a continuation or kept start.
    */
   startsWait: Record<string, StartsWait>;
+  /**
+   * w8g-start-money (W8f-left-27), as the daemon's `summary_cache.start_missed`: a kept start the
+   * month's cap refused at its time (`at` ISO, the person's session going on or a Start, the budget
+   * it would have run with, USD micro). The project's line and Next say it in words computed when
+   * read (`startMissedWords` with what is left of the cap now); the project's next start drops it.
+   */
+  startMissed: Record<string, { at: string; continuation: boolean; budgetUsdMicro: number }>;
+  /**
+   * w8g-start-money (W8f-left-27), as the daemon's project session budget (`sessionCapOf`, set by
+   * budget.set with the session scope), USD micro by project; absent: the default
+   * (`FAKE_SESSION_CAP_USD_MICRO`). The start check, POST /sessions' monthPause and GET /kill read it.
+   */
+  sessionBudgets: Record<string, number>;
   /**
    * d1109-run-visible (V-5): a session's wait block after Cancel, by session id, as the daemon's
    * `waitBlockOf` reads it then (a test seeds both the block on the session and this one).
@@ -1441,6 +1456,8 @@ function fakeStartCheck(
     continuing?: ReadonlySet<string>;
     /** L4g-left-1: what holds the tasks that wait on the person (`fakeHeld`). */
     held?: { needsYou: HeldTask | null; held: Record<string, HeldTask> };
+    /** W8f-left-27: the project's own session budget (USD micro), as the daemon's `sessionCapOf`. */
+    sessionBudgetUsdMicro?: number;
   } = {},
 ): StartCheckView {
   const byId = new Map(tasks.map((t) => [t.id, t]));
@@ -1453,7 +1470,7 @@ function fakeStartCheck(
         (t.status === "ready" || (t.status === "needs_human" && !!opts.continuing?.has(t.id))),
     )
     .sort((a, b) => rank[b.priority] - rank[a.priority]);
-  const cap = budgetUsdMicro ?? FAKE_SESSION_CAP_USD_MICRO;
+  const cap = budgetUsdMicro ?? opts.sessionBudgetUsdMicro ?? FAKE_SESSION_CAP_USD_MICRO;
   const work = Math.floor(cap * 0.8);
   const runnable: StartCheckView["runnable"] = [];
   const overBudget: (StartCheckView["overBudget"][number] & { at: number })[] = [];
@@ -1900,6 +1917,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     runReview: {},
     continuesOf: {},
     startsWait: {},
+    startMissed: {},
+    sessionBudgets: {},
     waitBlockAfterCancel: {},
     projectSessions: clone(PROJECT_SESSIONS),
     projectSessionsChat: {},
@@ -2343,6 +2362,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     state.runReview = {};
     state.continuesOf = {};
     state.startsWait = {};
+    state.startMissed = {};
+    state.sessionBudgets = {};
     return c.json({ ok: true });
   });
   // l4-starts-sessions (L4-money-208): a person's session waiting to go on, for a browser test:
@@ -2646,6 +2667,23 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
    */
   const webAccessFake = (projectId: string): WebAccess =>
     webAccessOf({ web_access: state.settingValues[`web_access:${projectId}`] as never });
+  /**
+   * w8g-start-money (W8f-left-27), as the daemon's `missedWordsOf`: a kept start the month's cap
+   * refused (`state.startMissed`), in words computed now from what is left of the cap now (the
+   * daemon's `startMissedWords`, the time in the person's zone); null when none.
+   */
+  const missedNow = (projectId: string): { status: string | null; next: string } | null => {
+    const missed = state.startMissed[projectId];
+    if (!missed) return null;
+    const left = options.monthLeftUsdMicro ?? FAKE_MONTH_LEFT_USD_MICRO;
+    const chfOf = (usd: number) => formatChf(Math.round(usd * 0.8));
+    return startMissedWords({
+      continuation: missed.continuation,
+      at: clockTime(missed.at, me.timezone ?? undefined, Date.now()),
+      leftChf: missed.budgetUsdMicro > left ? chfOf(left) : null,
+      budgetChf: chfOf(missed.budgetUsdMicro),
+    });
+  };
   const projectCardOf = (p: ProjectCard): ProjectCard => {
     const tasks = projectTaskViews(
       state.tasks,
@@ -2724,8 +2762,14 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       joinedInto: state.joined[p.id]
         ? { text: state.joined[p.id]?.text ?? "", projectId: state.joined[p.id]?.projectId ?? "" }
         : null,
-      // d1109-run-visible (V-3), as the daemon: what waits to start, while nothing of it runs.
-      startsWait: working ? null : (state.startsWait[p.id] ?? null),
+      // d1109-run-visible (V-3), as the daemon: what waits to start, while nothing of it runs;
+      // w8g-start-money (W8f-left-27): a kept start the month's cap refused, in words computed now.
+      startsWait: working
+        ? null
+        : (state.startsWait[p.id] ??
+          (missedNow(p.id)?.status
+            ? { kind: "missed" as const, head: missedNow(p.id)?.status ?? "" }
+            : null)),
     });
     const includes = Object.entries(state.joined)
       .filter(([, j]) => j.projectId === p.id)
@@ -3256,6 +3300,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         }),
       ),
     );
+    // w8g-start-money (W8f-left-27), as the daemon: a kept start the month's cap refused, first.
+    const missedNext = missedNow(id)?.next;
+    if (missedNext) next.unshift(missedNext);
     const base = SUMMARIES[id] ?? {
       goal: p.goal,
       stage: p.stage,
@@ -4051,6 +4098,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         busyHere: options.busyProjectId === id,
         continuing: fakeContinuing(state.requests),
         held: fakeHeld(state.tasks, state.requests, state.taskMeta.pausedByPerson, id),
+        ...(state.sessionBudgets[id] ? { sessionBudgetUsdMicro: state.sessionBudgets[id] } : {}),
       },
     );
     // w8f-start-money (W8e-left-94), as the daemon's one start check: a ready task another
@@ -4481,11 +4529,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       );
     // w8f-start-money (W8e-left-8), as the daemon: a start that names no budget runs with the
     // project's; its answer says when the month's cap pauses the work there.
-    const monthPause = fakeMonthPause(
-      parsed.data.budgetUsdMicro,
-      FAKE_SESSION_CAP_USD_MICRO,
-      monthLeftUsd,
-    );
+    // w8g-start-money (W8f-left-27), as the daemon's `budgetOf`: the project's session budget.
+    const projectBudgetUsd =
+      (parsed.data.projectId ? state.sessionBudgets[parsed.data.projectId] : undefined) ??
+      FAKE_SESSION_CAP_USD_MICRO;
+    const monthPause = fakeMonthPause(parsed.data.budgetUsdMicro, projectBudgetUsd, monthLeftUsd);
     const pause = monthPause ? { monthPause } : {};
     const at = resting?.startable ? fakeResetAt(resting.text) : null;
     if (parsed.data.projectId && resting && at) {
@@ -4507,7 +4555,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           ...(monthPause
             ? {
                 monthPause: monthKeptSentence(
-                  formatChf(Math.round(FAKE_SESSION_CAP_USD_MICRO * 0.8)),
+                  formatChf(Math.round(projectBudgetUsd * 0.8)),
                   formatChf(Math.round(monthLeftUsd * 0.8)),
                 ),
               }
@@ -4557,10 +4605,13 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       agent,
       projectId: parsed.data.projectId ?? null,
       trigger: parsed.data.trigger,
-      budgetUsdMicro: parsed.data.budgetUsdMicro ?? 6_250_000,
+      // W8f-left-27, as the daemon: a start that names no budget runs with the project's.
+      budgetUsdMicro: parsed.data.budgetUsdMicro ?? projectBudgetUsd,
       note: parsed.data.note,
     });
     if (parsed.data.continues) state.continuesOf[session.id] = parsed.data.continues;
+    // w8g-start-money (W8f-left-27), as the daemon's `dropStartMissed`: a start clears the fact.
+    if (parsed.data.projectId) delete state.startMissed[parsed.data.projectId];
     // As the daemon's `closeByStart` (d1109-oversize-pause, OP-0): the session takes a task paused
     // at a session's budget (or its specialist's limit) that got further in its turn; its card
     // closes with the Done line and the task is ready again. A pause at its own budget, one that
@@ -4753,9 +4804,27 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       const view = fakeStartCheck(state.tasks, id, null, state.sandbox, {
         continuing: fakeContinuing(state.requests),
         held: fakeHeld(state.tasks, state.requests, state.taskMeta.pausedByPerson, id),
+        ...(state.sessionBudgets[id] ? { sessionBudgetUsdMicro: state.sessionBudgets[id] } : {}),
       });
       if (view.blocked || (!view.runnable.length && !view.oversized)) continue;
-      if (state.credentialWaitNow[id]) continue;
+      // w8g-start-money (W8f-left-25), as the daemon: Continue keeps this project's start for a
+      // credential's reset ("Start at 09:30"), measured then at its budget: when and on what
+      // condition it starts.
+      const resting = state.credentialWaitNow[id];
+      const at = resting?.startable ? fakeResetAt(resting.text) : null;
+      if (resting && at) {
+        const budget = view.sessionBudget.usdMicro;
+        if (budget > monthLeftUsd)
+          monthPause = monthKeptAtSentence(
+            state.projects.find((p) => p.id === id)?.name ?? "the project",
+            `at ${at}`,
+            formatChf(Math.round(budget * 0.8)),
+            formatChf(Math.round(monthLeftUsd * 0.8)),
+          );
+        if (monthPause) break;
+        continue;
+      }
+      if (resting) continue;
       monthPause = fakeMonthPause(undefined, view.sessionBudget.usdMicro, monthLeftUsd);
       if (monthPause) break;
     }
@@ -7988,7 +8057,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           },
           risk,
         ),
-        apply: () => ({ before: { sessionBudgetChf: 5 }, after: { sessionBudgetChf: amountChf } }),
+        apply: () => {
+          // w8g-start-money (W8f-left-27): the project's session budget, as the daemon keeps it.
+          state.sessionBudgets[project.id] = Math.round((amountChf * 1_000_000) / 0.8);
+          return { before: { sessionBudgetChf: 5 }, after: { sessionBudgetChf: amountChf } };
+        },
       };
     }
     if (name === "model.settings.set") {

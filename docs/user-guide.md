@@ -2321,9 +2321,12 @@ pauses there until you raise the cap or the month ends.": the stopped bar says i
 start is kept for your subscription's reset, its answer says instead that it starts then only if
 the cap has its budget left. A Start
 you kept for the credential's reset that the cap then refuses says on the project "Not started at
-10:02: this month's cap has CHF 2.40 left", with what is left at the moment you look; once you
-raise the cap or the month turns, the line goes and Overview's Next still says "Your Start at
-10:02 did not run: the month's cap had too little left then." until the next session starts.
+10:02: raise this month's cap in Settings" with Open Settings (2026-12-01: a Stuck task's line comes
+first; before, "Not started at 10:02: this month's cap has CHF 2.40 left" with no button), and
+Overview's Next says "Your Start at 10:02 did not run: this month's cap has CHF 2.40 left, below its
+CHF 4.00 budget.", with what is left at the moment you look; once you raise the cap or the month
+turns, the line goes and Next still says "Your Start at 10:02 did not run: the month's cap had too
+little left then." until the next session starts.
 
 The Start dialog counts and prices only the work your Forerunner can run: a task the other
 person's Forerunner works on now (its line on GitHub) is left out, and when it is the only one,
@@ -2399,4 +2402,7 @@ task it waited for is such work.
 - With "Start a session by itself" on, a task that waits for GitHub ("Waiting for GitHub") starts
   no session by itself: it runs at your next Start once GitHub answers. Other work you make ready
   still starts one.
-
+- When sessions are stopped and "Continue where it stopped" would keep a project's start for your
+  subscription's reset, the stopped bar says before you press it when and on what condition it
+  starts, for example "A session of Atlas starts at 09:30 only if this month's cap has its CHF 5.00
+  budget left (CHF 2.40 now)." Before, the bar said nothing for such a project.

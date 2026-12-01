@@ -2810,6 +2810,14 @@ export function createDaemonApp(
       const found = await rt.startGate
         .blocked(check, projectId, agentId, { credentialWait: true, evenStopped: true })
         .catch(() => null);
+      // w8g-start-money (W8f-left-25): Continue keeps this project's start for a credential's
+      // reset (TR-2, "Start at 09:30"); it is measured then at its budget, so the bar says when
+      // and on what condition it starts (before: nothing, and the reset's missed line told it).
+      if (found?.startable && found.startLabel) {
+        monthPause = await rt.startGate.monthKeptAt({ agentId, projectId }, found.startLabel);
+        if (monthPause) break;
+        continue;
+      }
       if (found) continue;
       monthPause = await rt.startGate.monthPause({ agentId, projectId });
       if (monthPause) break;

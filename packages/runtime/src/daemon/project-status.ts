@@ -472,7 +472,6 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
     };
   if (sw?.kind === "held")
     return { kind: "paused", text: "Starts after your quiet hours", action: null };
-  if (sw?.kind === "missed") return { kind: "paused", text: fitStatus(sw.head), action: null };
 
   // 3. Stuck: a task that failed or was cancelled holds others back; or Docker is not ready.
   const stuck = input.tasks.filter((t) => keyOf(t) === "stuck");
@@ -516,6 +515,17 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
       action: save ? { kind: "link", label: save.label, to: save.to } : null,
     };
   }
+
+  // w8g-start-money (W8f-left-26): a kept start the month's cap refused at its time, after Stuck,
+  // Docker and a credential's wait (one place per fact: the missed fact stays first in Next),
+  // with what to do and Open Settings (design section 5 rule 8). Before, it outranked them all
+  // with no action.
+  if (sw?.kind === "missed")
+    return {
+      kind: "paused",
+      text: fitStatus(sw.head),
+      action: { kind: "link", label: "Open Settings", to: "/settings" },
+    };
 
   // 4. Work that can run now. Continue opens the Start dialog, so the line offers it only when
   // the dialog would start (`start-blocked.ts`): without Claude it is Connect Claude, and with

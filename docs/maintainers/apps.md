@@ -3695,4 +3695,9 @@ apps/ui/test/start-money-w8g.test.tsx is this area's UI case file.
   own), the total as shown (the rows' figures rounded to the centime and added, W15-72) and the
   total line. IntakeCard renders from it, and the real-daemon case of W8e-left-11 reads the card's
   figure through it, so the start line is compared with what the person reads (W8f-left-24).
+- The fake daemon's `state.startMissed` and `state.sessionBudgets` (W8f-left-27): a missed kept
+  start's line and Next computed as the daemon does, and the project's own session budget in the
+  start check, POST /sessions and GET /kill. GET /kill's `monthPause` also has the kept form for a
+  project whose Continue would be kept for a credential's reset (W8f-left-25); the stopped bar shows
+  it unchanged (`kill-month-pause`).
 

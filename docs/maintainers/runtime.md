@@ -11768,3 +11768,33 @@ Start once GitHub answers."), as a waiting pull request is the person's Start's 
 GitHub starts no session by itself" (the sweep across a restart; prepared work with no task
 named, then a task made ready beside it starts one).
 
+### A kept Continue says its money condition before the press (W8f-left-25)
+
+`GET /kill` left out a stopped project whose Continue where it stopped would be kept for a
+credential's reset (its blocker `startable`, the Start button "Start at 09:30"), so the person
+learned only after the reset, from the missed line, that the cap refused it. Now `monthPause` says
+for it "A session of Atlas starts at 09:30 only if this month's cap has its CHF 5.00 budget left
+(CHF 2.40 now)." (`startGate.monthKeptAt(req, startLabel)`, words `monthKeptAtSentence` in
+daemon/start-words.ts), when the project's session budget is above what is left; the first stopped
+project with a sentence speaks. ADR 0118 has a dated amendment. Tests: real-daemon.test.ts
+"w8g-start-money, wave 8: the stopped bar says a kept Continue's money condition before the press"
+(a resting API key, the cap at USD 3.00; Continue's start answers kept with `monthKeptSentence`);
+start-money-w8g.test.tsx (the bar's exact text on the fake).
+
+### The missed-start line says what to do and never hides Stuck (W8f-left-26)
+
+`startMissedWords`' status reads "Not started at 10:02: raise this month's cap in Settings" (old:
+"Not started at 10:02: this month's cap has CHF 2.40 left"), within 80 characters also with a day
+in the time; the figure left now is said once, in Next. `projectStatusLine` gives it Open Settings
+(`/settings`) and checks it after Stuck, Docker and a credential's wait, just before the Ready
+lines (before: right after the other start waits, with no action). Tests: real-daemon.test.ts
+"w8g-start-money, wave 8: the missed-start line says what to do and never hides Stuck"; the earlier
+W8e-left-9 cases (start-gate.test.ts, real-daemon.test.ts) read the new line.
+
+### The fake daemon computes the missed line and measures at the project's budget (W8f-left-27)
+
+apps/ui/test/fake-daemon.ts: `state.startMissed` (the daemon's `summary_cache.start_missed` fact)
+is said on the project line (StartsWait kind `missed`) and first in Next with `startMissedWords`
+and what is left of the cap now, and a start drops it; `state.sessionBudgets` (set by budget.set
+with the session scope) is the project's session budget the start check, POST /sessions' monthPause
+and kept answer, and GET /kill read (before: `FAKE_SESSION_CAP_USD_MICRO` whatever the project's).

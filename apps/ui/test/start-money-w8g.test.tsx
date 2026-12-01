@@ -1,7 +1,9 @@
+import { clockTime } from "@forerunner/runtime/session/credential-wait";
 import { PR_WAITS_REASON } from "@forerunner/runtime/session/github-wait";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import type { SessionView } from "../src/api/client.ts";
 import { createHarness, type Harness, postedCalls, renderApp } from "./helpers.tsx";
 
 /**
@@ -91,5 +93,162 @@ describe("w8g-start-money, wave 8: a pull request that waits for GitHub is a Sta
       "Nothing can run: no task is ready.",
     );
     expect(within(dialog).getByTestId("confirm-start-session")).toBeDisabled();
+  });
+});
+
+/** A running session of proj_atlas that Stop all then ends (the fake's kill switch records it). */
+async function stoppedAtlas(harness: Harness) {
+  const base = harness.daemon.state.sessions[0] as SessionView;
+  harness.daemon.state.sessions.push({
+    ...base,
+    id: "sess_stopped",
+    projectId: "proj_atlas",
+    status: "running",
+    endedAt: null,
+    startedAt: new Date(Date.now() - 60_000).toISOString(),
+  });
+  await harness.client.kill({ scope: "all", reason: "stop all from the UI" });
+}
+
+const RESTING =
+  "Nothing can run until 09:30 (your API key's limit). Press Start at 09:30 and the work starts then.";
+
+/**
+ * W8f-left-25: a stopped project whose Continue where it stopped is kept for a credential's reset
+ * ("Start at 09:30"), with this month's cap below its session budget: the stopped bar says, before
+ * the press, when and on what condition it starts (GET /kill, the daemon's one sentence). Before,
+ * it said nothing and the person learned it only after the reset.
+ */
+describe("w8g-start-money, wave 8: the stopped bar says a kept Continue's money condition (W8f-left-25)", () => {
+  it("the bar shows 'A session of Atlas starts at 09:30 only if this month's cap has its CHF 5.00 budget left (CHF 2.40 now).' before Continue; Continue is sent naming no budget", async () => {
+    const harness = createHarness({ monthLeftUsdMicro: 3_000_000 });
+    await stoppedAtlas(harness);
+    harness.daemon.state.credentialWaitNow.proj_atlas = {
+      text: RESTING,
+      save: null,
+      startable: true,
+    };
+    const user = userEvent.setup();
+    renderApp("/", harness, { pollIntervalMs: 40 });
+    const bar = await screen.findByTestId("kill-banner");
+    expect((await within(bar).findByTestId("kill-month-pause")).textContent).toBe(
+      "A session of Atlas starts at 09:30 only if this month's cap has its CHF 5.00 budget left (CHF 2.40 now).",
+    );
+    expect(postedCalls(harness, "/sessions")).toEqual([]);
+    await user.click(within(bar).getByTestId("kill-continue"));
+    await waitFor(() => expect(postedCalls(harness, "/sessions")).toHaveLength(1));
+    const body = (postedCalls(harness, "/sessions")[0]?.body ?? {}) as Record<string, unknown>;
+    expect(body.projectId).toBe("proj_atlas");
+    expect(body.budgetUsdMicro).toBeUndefined();
+  });
+
+  it("with the cap above the project's budget the bar says nothing of the cap", async () => {
+    const harness = createHarness();
+    await stoppedAtlas(harness);
+    harness.daemon.state.credentialWaitNow.proj_atlas = {
+      text: RESTING,
+      save: null,
+      startable: true,
+    };
+    renderApp("/", harness, { pollIntervalMs: 40 });
+    const bar = await screen.findByTestId("kill-banner");
+    await waitFor(() => expect(harness.daemon.state.gets).toContain("/kill"));
+    expect(within(bar).queryByTestId("kill-month-pause")).toBeNull();
+  });
+});
+
+/**
+ * W8f-left-26 and W8f-left-27: the fake computes a missed kept start's line and Next as the
+ * daemon does (from the fact and what is left of the cap now): the line says what to do, with
+ * Open Settings, after a Stuck task's line; Next says the fact first.
+ */
+describe("w8g-start-money, wave 8: a missed kept start on the Overview (W8f-left-26, W8f-left-27)", () => {
+  const AT = "2026-10-31T09:02:00.000Z";
+
+  function missedAtlas() {
+    // CHF 1.60 left; the start would have run with CHF 4.00.
+    const harness = createHarness({ monthLeftUsdMicro: 2_000_000 });
+    harness.daemon.state.requests = harness.daemon.state.requests.filter(
+      (r) => r.projectId !== "proj_atlas",
+    );
+    harness.daemon.state.sessions = harness.daemon.state.sessions.filter(
+      (x) => x.projectId !== "proj_atlas" || !["planned", "running", "paused"].includes(x.status),
+    );
+    for (const t of harness.daemon.state.tasks.filter((x) => x.projectId === "proj_atlas")) {
+      t.status = t.id === "task_3" ? "ready" : "done";
+      t.dependsOn = [];
+      t.riskTier = 1;
+    }
+    harness.daemon.state.startMissed.proj_atlas = {
+      at: AT,
+      continuation: false,
+      budgetUsdMicro: 5_000_000,
+    };
+    return harness;
+  }
+
+  it("the project line reads 'Not started at …: raise this month's cap in Settings' with Open Settings, and Next says the figure left now first", async () => {
+    const harness = missedAtlas();
+    const when = clockTime(AT, (await harness.client.me()).timezone ?? undefined, Date.now());
+    renderApp("/projects/proj_atlas", harness);
+    await screen.findByTestId("summary");
+    await waitFor(() =>
+      expect(screen.getAllByTestId("project-status")[0]?.textContent).toBe(
+        `Not started at ${when}: raise this month's cap in Settings`,
+      ),
+    );
+    const action = screen.getAllByTestId("project-status-action")[0];
+    expect(action?.textContent).toBe("Open Settings");
+    expect(action?.getAttribute("href")).toBe("/settings");
+    const next = await screen.findByTestId("next");
+    await waitFor(() =>
+      expect(within(next).getAllByRole("listitem")[0]?.textContent).toBe(
+        `Your Start at ${when} did not run: this month's cap has CHF 1.60 left, below its CHF 4.00 budget.`,
+      ),
+    );
+  });
+
+  it("W8f-left-27: a start that names no budget is measured at the project's own session budget, as the daemon's: below what is left of the cap no month's-cap sentence, at the default above it the sentence", async () => {
+    // CHF 1.60 left of the month; the default session budget is CHF 5.00.
+    const harness = createHarness({ monthLeftUsdMicro: 2_000_000 });
+    const pause =
+      "This month's cap has CHF 1.60 left: the work pauses there until you raise the cap or the month ends.";
+    expect((await harness.client.startCheck("proj_atlas")).monthPause).toBe(pause);
+    // The project's session budget lowered to CHF 1.50, as Settings sends it.
+    const set = await harness.client.executeCommands({
+      commands: [
+        { name: "budget.set", params: { scope: "session", project: "proj_atlas", amountChf: 1.5 } },
+      ],
+      source: "ui",
+    });
+    if (set.status === "pending")
+      await harness.client.confirmCommand(set.pendingId ?? "", { answer: "yes" });
+    const check = await harness.client.startCheck("proj_atlas");
+    expect(check.sessionBudget.chfMicro).toBe(1_500_000);
+    expect(check.monthPause).toBeNull();
+    const agentId = (await harness.client.agents())[0]?.id ?? "";
+    const started = await harness.client.startSession({ agentId, projectId: "proj_atlas" });
+    expect(started.monthPause ?? null).toBeNull();
+  });
+
+  it("a Stuck task's line is not hidden behind it; Next keeps the missed fact first", async () => {
+    const harness = missedAtlas();
+    const [first, waiter] = harness.daemon.state.tasks.filter((x) => x.projectId === "proj_atlas");
+    if (!first || !waiter) throw new Error("two tasks of proj_atlas");
+    first.status = "failed";
+    waiter.status = "ready";
+    waiter.dependsOn = [first.id];
+    const when = clockTime(AT, (await harness.client.me()).timezone ?? undefined, Date.now());
+    renderApp("/projects/proj_atlas", harness);
+    await screen.findByTestId("summary");
+    await waitFor(() =>
+      expect(screen.getAllByTestId("project-status")[0]?.textContent).toMatch(/^Stuck: /),
+    );
+    const next = await screen.findByTestId("next");
+    await waitFor(() =>
+      expect(within(next).getAllByRole("listitem")[0]?.textContent).toBe(
+        `Your Start at ${when} did not run: this month's cap has CHF 1.60 left, below its CHF 4.00 budget.`,
+      ),
+    );
   });
 });
