@@ -32,6 +32,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError, type DaemonClient } from "../../../apps/ui/src/api/client.ts";
 import { composeTwo, type Home, type TwoHomes } from "../../../apps/ui/test/two-installs.ts";
 import { readStatusIssueKey } from "../../../packages/runtime/src/loop/status-board-words.ts";
+import { clockTime } from "../../../packages/runtime/src/session/credential-wait.ts";
 import { removeHomes, settleSessions } from "../../../packages/runtime/test/helpers.ts";
 import { detectRole } from "../../../testenv/src/bench/roles.ts";
 import { readCheckRequest } from "../../../testenv/src/bench/task-check-play.ts";
@@ -648,14 +649,22 @@ describe("w8-journey, wave 8: scenario 10, two people, two Forerunners, one repo
  * home's client, on the stand-in GitHub.
  */
 describe("w8f-start-money, wave 8: scenario 10, each person's API-key question stays in their own Forerunner (W8e-left-10)", () => {
-  /** HH:MM in Zurich (the homes' zone), as the card says a time. */
-  const zurich = (ms: number) =>
-    new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Europe/Zurich",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    }).format(new Date(ms));
+  /**
+   * The card's title for a reset at `resetMs`, its time said in Zurich (the homes' zone) by the
+   * app's own formatter: "Use your API key until 15:40?" on the day it is read, "Use your API
+   * key until Wed 2 Dec, 00:30?" once the reset falls on the next day there (W8f-flake-1: a
+   * time-only formatter failed this case between 22:00 and 24:00 Zurich). The words are
+   * computed when the card is read, so the title is said at each moment from `fromMs` to now:
+   * one title unless midnight in Zurich passed in between.
+   */
+  const titlesSaid = (resetMs: number, fromMs: number) => [
+    ...new Set(
+      [fromMs, Date.now()].map(
+        (nowMs) =>
+          `Use your API key until ${clockTime(new Date(resetMs).toISOString(), "Europe/Zurich", nowMs)}?`,
+      ),
+    ),
+  ];
   /** The open "Use your API key until ...?" cards of a home's Inbox, by title. */
   const asks = async (home: Home) => {
     const me = await home.client.me();
@@ -687,7 +696,7 @@ describe("w8f-start-money, wave 8: scenario 10, each person's API-key question s
         together: { project: made.id },
       });
       const resetMs = Math.ceil((Date.now() + 2 * 3_600_000) / 60_000) * 60_000;
-      const title = `Use your API key until ${zurich(resetMs)}?`;
+      const adaFrom = Date.now();
       // 1 Ada's subscription is at its limit: her session ends to wait and asks her only.
       ada.credential?.limit(resetMs);
       await ada.client.createTask(made.id, {
@@ -698,7 +707,8 @@ describe("w8f-start-money, wave 8: scenario 10, each person's API-key question s
       });
       await startAndWait(ada, made.id);
       const adaCards = await asks(ada);
-      expect(adaCards.map((r) => r.title)).toEqual([title]);
+      expect(adaCards).toHaveLength(1);
+      expect(titlesSaid(resetMs, adaFrom)).toContain(adaCards[0]?.title);
       expect(await asks(bob)).toEqual([]);
       expect(ada.credential?.keyCalls()).toBe(0);
       // 2 Her yes: it stands on her credential row only; Bob's has none.
@@ -710,6 +720,7 @@ describe("w8f-start-money, wave 8: scenario 10, each person's API-key question s
       expect((await bob.client.credentialPolicy()).grant).toBe(false);
       // 3 Bob's own subscription reaches its limit: his Forerunner asks him; Ada's yes is not his.
       bob.credential?.limit(resetMs);
+      const bobFrom = Date.now();
       await bob.client.createTask(made.id, {
         title: "Add the about page in about.md",
         outcome: "about.md has the team's about page",
@@ -717,7 +728,9 @@ describe("w8f-start-money, wave 8: scenario 10, each person's API-key question s
         specialist: "coder",
       });
       await startAndWait(bob, made.id);
-      expect((await asks(bob)).map((r) => r.title)).toEqual([title]);
+      const bobCards = await asks(bob);
+      expect(bobCards).toHaveLength(1);
+      expect(titlesSaid(resetMs, bobFrom)).toContain(bobCards[0]?.title);
       expect(bob.credential?.keyCalls()).toBe(0);
       expect((await bob.client.credentialPolicy()).grant).toBe(false);
       // 4 Nothing of the question, the yes or its money reaches GitHub: no write by either

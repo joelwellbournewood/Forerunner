@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { GitHubHost } from "../../../packages/capabilities/src/githost/github.ts";
 import { forerunnerMarker } from "../../../packages/capabilities/src/githost/pr-executor.ts";
 import { ANNOUNCED_BRIEF_RULE } from "../../../packages/runtime/src/loop/status-read.ts";
+import { clockTime } from "../../../packages/runtime/src/session/credential-wait.ts";
 import { settleSessions } from "../../../packages/runtime/test/helpers.ts";
 import { detectRole } from "../../../testenv/src/bench/roles.ts";
 import type { FakeGitHost } from "../../../testenv/src/githost/fake-git-host.ts";
@@ -1163,14 +1164,20 @@ describe("w8f-feed-nc, wave 8 (fixup): a task that only shares files with the ot
  * what the other person reads while one of them waits for Claude (composeTwo's `credentials`).
  */
 describe("w8f-feed-nc, wave 8: what the other person reads while your work waits for Claude (W8e-left-1)", () => {
-  /** HH:MM in Zurich (the homes' zone), as the cards and lines say a time. */
-  const zurich = (ms: number) =>
-    new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Europe/Zurich",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    }).format(new Date(ms));
+  /**
+   * A reset at `resetMs` as the cards and lines say it in Zurich (the homes' zone), by the app's
+   * own formatter: "15:40" on the day it is said, "Wed 2 Dec, 00:30" once the reset falls on the
+   * next day there (W8f-flake-1: a time-only formatter failed these cases between 22:00 and
+   * 24:00 Zurich). Said at each moment from `fromMs` to now: one text unless midnight in Zurich
+   * passed in between.
+   */
+  const said = (resetMs: number, fromMs: number) => [
+    ...new Set(
+      [fromMs, Date.now()].map((nowMs) =>
+        clockTime(new Date(resetMs).toISOString(), "Europe/Zurich", nowMs),
+      ),
+    ),
+  ];
 
   it("memory, the option's own case: Bob's subscription (scripted Claude Code) reaches its limit under 'Subscription first, then ask me'; 'Use your API key until HH:MM?' is filed in his Inbox only, Ada's Inbox has no such card, and neither credential was paid for the task", async () => {
     const two = await composeTwo({
@@ -1181,6 +1188,7 @@ describe("w8f-feed-nc, wave 8: what the other person reads while your work waits
     try {
       const made = await teamSite(two);
       const resetMs = Math.ceil((Date.now() + 2 * 3_600_000) / 60_000) * 60_000;
+      const from = Date.now();
       bob.credential?.limit(resetMs);
       await bob.client.createTask(made.id, {
         title: "Add the contact page in contact.md",
@@ -1197,7 +1205,9 @@ describe("w8f-feed-nc, wave 8: what the other person reads while your work waits
           )
           .map((r) => r.title);
       };
-      expect(await asks(bob)).toEqual([`Use your API key until ${zurich(resetMs)}?`]);
+      const bobAsks = await asks(bob);
+      expect(bobAsks).toHaveLength(1);
+      expect(said(resetMs, from).map((u) => `Use your API key until ${u}?`)).toContain(bobAsks[0]);
       expect(await asks(ada)).toEqual([]);
       // The subscription was asked and refused at its limit; the key was not used.
       expect(bob.credential?.sdkCalls.length ?? 0).toBeGreaterThan(0);
@@ -1313,6 +1323,7 @@ describe("w8f-feed-nc, wave 8: what the other person reads while your work waits
         (await two.pullRequests()).filter((p) => p.authorLogin === "bob").map((p) => p.title),
       ).toEqual([first]);
       const resetMs = Math.ceil((Date.now() + 2 * 3_600_000) / 60_000) * 60_000;
+      const from = Date.now();
       bob.credential?.limit(resetMs);
       const second = "Add the contact page in contact.md";
       await bob.client.createTask(made.id, {
@@ -1325,12 +1336,15 @@ describe("w8f-feed-nc, wave 8: what the other person reads while your work waits
       const lines = (await bob.client.sessionEvents(sessionId))
         .filter((e) => e.audience === "person")
         .map((e) => e.text);
+      const stopLines = lines.filter((l) => l.startsWith("Your API key reached its usage limit"));
+      expect(stopLines, lines.join("\n")).toHaveLength(1);
       expect(
-        lines.filter((l) => l.startsWith("Your API key reached its usage limit")),
+        said(resetMs, from).map(
+          (u) =>
+            `Your API key reached its usage limit; "${second}" waits until ${u} (your API key's limit); then your session goes on.`,
+        ),
         lines.join("\n"),
-      ).toEqual([
-        `Your API key reached its usage limit; "${second}" waits until ${zurich(resetMs)} (your API key's limit); then your session goes on.`,
-      ]);
+      ).toContain(stopLines[0]);
       expect((await bob.client.tasks(made.id)).find((t) => t.title === second)?.status).toBe(
         "ready",
       );
