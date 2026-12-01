@@ -1,148 +1,154 @@
-// w8f-feed-tail's AFTER walk on one bench (Ada's home) against the GitHub stand-in, where Bob's
-// Forerunner is played by writing his status comment with his own token, as his Forerunner writes
-// it: the 'On GitHub' block's plain words in Ada's zone (W8e-left-64), the first-writer line and
-// one Updates line per session of Bob's (W8e-left-95, W8f-left-21), all without a reload.
-"use strict";
-const fs = require("node:fs");
+// Review walk for w8g-journey-tail (W8f-left-40, -41, -42) on the bench, as a person.
 const path = require("node:path");
-const WT = "/home/user/Forerunner/.claude/worktrees/wf_a3771eea-0b7-6";
-const R = require(path.join(WT, "scripts/bench/recorder.cjs"));
-const NAME = "fix-w8f-feed-tail";
-const info = JSON.parse(fs.readFileSync(`/tmp/frbench/${NAME}/${"git"}host.json`, "utf8"));
-const tokenOf = (login) => {
-  const u = info.users[login];
-  return typeof u === "string" ? u : (u?.token ?? "");
+const { execFileSync } = require("node:child_process");
+const REPO = process.argv[2];
+const N = process.argv[3];
+const R = require(path.join(REPO, "scripts/bench/recorder.cjs"));
+
+const BRIEF =
+  "A small static site for the team: a home page, an about page and a contact page; plain HTML and CSS; no build step";
+const SITE = [
+  "Create the home page in index.html",
+  "Style the site in styles.css",
+  "Write the about page in about.html",
+  "Write the contact page in contact.html",
+  "List the pages in sitemap.xml",
+  "Write the README: what the site holds and how to open it",
+];
+const out = [];
+const log = (...a) => {
+  const s = a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" ");
+  out.push(s);
+  console.log(s);
 };
-const result = { checks: [], steps: [] };
-const check = (id, ok, detail) => result.checks.push({ id, ok: !!ok, detail: String(detail).slice(0, 600) });
 
-async function gh(login, method, route, body) {
-  const res = await fetch(`${info.url}${route}`, {
-    method,
-    headers: {
-      authorization: `Bearer ${tokenOf(login)}`,
-      accept: "application/vnd.github+json",
-      "content-type": "application/json",
-    },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
-  const text = await res.text();
-  if (res.status >= 400) throw new Error(`${method} ${route} -> ${res.status}: ${text.slice(0, 300)}`);
-  return text ? JSON.parse(text) : null;
-}
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const hm = (d) => `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
-const stamp = (d) => `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${hm(d)} UTC`;
-
-function bobComment(key, lastSession, working) {
-  const now = new Date();
-  const lines = [
-    `<!-- forerunner:status-writer v1 key=${key} writer=b0b0b0b0b0b0b0b0 -->`,
-    `**Bob's agent (Forerunner)** · bob · updated ${stamp(now)}`,
-    "",
-  ];
-  if (working) {
-    const until = new Date(now.getTime() + 90 * 60_000);
-    lines.push(
-      "Working on now",
-      `- "${working}" · files about.md · since ${hm(now)} · until ${hm(until)} UTC`,
-      "",
-    );
-  } else lines.push("Nothing in progress.", "");
-  lines.push(lastSession, "");
-  return lines.join("\n");
+async function newProjectOffer(page, name, brief) {
+  await page.goto(new URL("/", page.url()).toString());
+  await page.getByTestId("new-project").first().click();
+  const dlg = page.getByRole("dialog");
+  await dlg.getByLabel("Name").fill(name);
+  await dlg.getByLabel("Brief").fill(brief);
+  await dlg.getByLabel("Repository link").fill("bench/seeded");
+  await dlg.getByTestId("create-project").click();
+  await dlg.getByTestId("link-offer").waitFor({ state: "visible", timeout: 30_000 });
+  return dlg;
 }
 
 async function main() {
-  const b = R.bench(NAME);
-  const app = await R.openApp(NAME, { freshProfile: true });
-  const page = app.page;
-  try {
-    await R.skipSetup(page).catch(() => undefined);
-    const project = await R.api(NAME, "POST", "/projects", {
-      name: "Team site",
-      goal: "A small site for the team",
-      repos: ["team/shared"],
+  // Setup not under test: the project linked to bench/seeded with the six site tasks.
+  const made = await R.api(N, "POST", "/projects", {
+    name: "Team site",
+    goal: "A small site for the team",
+    repos: ["bench/seeded"],
+  });
+  const pid = made.id;
+  for (const title of SITE)
+    await R.api(N, "POST", `/projects/${pid}/tasks`, {
+      title,
+      outcome: `${title} is done`,
+      riskTier: 0,
     });
-    const key = project.id;
-    await page.goto(`${b.uiUrl}/projects/${encodeURIComponent(key)}/summary`, {
-      waitUntil: "domcontentloaded",
-    });
-    await R.skipSetup(page).catch(() => undefined);
-    result.steps.push(await R.step(page, "01-overview-alone", { waitMs: 1500 }).then(() => "01"));
-    // Bob's Forerunner: the status issue and his comment (one session done, one task under way).
-    const issue = await gh("bob", "POST", "/repos/team/shared/issues", {
-      title: "Forerunner status: Team site",
-      body: `<!-- forerunner:status v1 key=${key} -->\nEach person and agent keeps one comment below up to date.`,
-    });
-    const first = new Date(Date.now() - 20 * 60_000);
-    const comment = await gh("bob", "POST", `/repos/team/shared/issues/${issue.number}/comments`, {
-      body: bobComment(
-        key,
-        `Last session (${stamp(first)}): did 1 task: "Write the team page in team.md".`,
-        "Write the about page in about.md",
-      ),
-    });
-    // Ada's open Overview shows it without a reload (her feed reads a shown project each minute).
-    const block = await R.until(
-      async () => {
-        const t = await page.locator('[data-testid="on-github"]').innerText().catch(() => "");
-        return t.includes("holds about.md") ? t : null;
-      },
-      240_000,
-      2000,
-      "Bob's lines in Ada's On GitHub block",
-    ).catch(() => "");
-    check(
-      "plain-hold-words",
-      /Works on "Write the about page in about\.md" and holds about\.md for \d+ more min\./.test(block),
-      block.replace(/\s+/g, " ").slice(0, 400),
-    );
-    check("no-utc-word", !/\bUTC\b/.test(block), "the block's times carry no UTC word");
-    await R.step(page, "02-on-github-plain-words", { waitMs: 500 });
-    // Two of Bob's sessions end before Ada's feed reads again.
-    for (const title of ["Write the news page in news.md", "Write the contact page in contact.md"]) {
-      const at = new Date();
-      await gh("bob", "PATCH", `/repos/team/shared/issues/comments/${comment.id}`, {
-        body: bobComment(key, `Last session (${stamp(at)}): did 1 task: "${title}".`, null),
-      });
-      await new Promise((r) => setTimeout(r, 1500));
-    }
-    const me = await R.api(NAME, "GET", "/me");
-    const lines = await R.until(
-      async () => {
-        const inbox = await R.api(NAME, "GET", `/inbox?humanId=${encodeURIComponent(me.id)}`);
-        const l = (inbox.messages ?? [])
-          .map((m) => String(m.body ?? ""))
-          .filter((x) => x.startsWith(`bob's Forerunner on "Team site": `));
-        return l.length >= 2 ? l : null;
-      },
-      240_000,
-      3000,
-      "two Updates lines of Bob's sessions",
-    ).catch(() => []);
-    check(
-      "one-line-per-session",
-      lines.length === 2 &&
-        lines.some((l) => l.includes("news.md")) &&
-        lines.some((l) => l.includes("contact.md")),
-      JSON.stringify(lines),
-    );
-    await page.goto(`${b.uiUrl}/inbox`, { waitUntil: "domcontentloaded" });
-    await R.step(page, "03-updates-one-per-session", { waitMs: 1500 });
-    await page.goto(`${b.uiUrl}/projects/${encodeURIComponent(key)}/summary`, {
-      waitUntil: "domcontentloaded",
-    });
-    await R.step(page, "04-on-github-last-session-in-zone", { waitMs: 2500 });
-  } finally {
-    await app.browser.close().catch(() => undefined);
+  log("project", pid);
+
+  const { browser, page } = await R.openApp(N);
+  await page.waitForLoadState("networkidle").catch(() => {});
+  await R.skipSetup(page);
+
+  // 1. Wholly held brief through New project -> offer -> Add to it.
+  const dlg = await newProjectOffer(page, "Club site", BRIEF);
+  log("offer:", (await dlg.getByTestId("link-offer-sentence").innerText()).trim());
+  await R.step(page, "offer");
+  await dlg.getByTestId("offer-add").click();
+  const banner = page.getByTestId("intake-banner");
+  await page.waitForSelector('[data-testid="intake-banner"][data-state="nothing_new"]', {
+    timeout: 60_000,
+  });
+  log("url after Add to it:", page.url());
+  const note = (await banner.getByTestId("intake-note").innerText()).trim();
+  log("overview note:", note);
+  log(
+    "buttons in the line:",
+    await banner.getByRole("button").evaluateAll((bs) => bs.map((b) => b.textContent)),
+  );
+  log("Planning failed shown:", /Planning failed/.test(await page.innerText("body")));
+  await R.step(page, "nothing-new-overview");
+
+  // Docs tab (under More).
+  await page.goto(new URL(`/projects/${pid}/docs`, page.url()).toString());
+  await page.waitForSelector('[data-testid="intake-banner"][data-state="nothing_new"]', {
+    timeout: 30_000,
+  });
+  log("docs tab shows the line:", (await banner.getByTestId("intake-note").innerText()).trim());
+  await R.step(page, "nothing-new-docs");
+
+  // Close.
+  await banner.getByTestId("intake-close").click();
+  await page.waitForSelector('[data-testid="intake-banner"]', { state: "detached", timeout: 15_000 });
+  log("after Close on Docs: banner gone");
+  await R.step(page, "closed-docs");
+  for (const tab of ["summary", "tasks", "files"]) {
+    await page.goto(new URL(`/projects/${pid}/${tab}`, page.url()).toString());
+    await page.waitForLoadState("networkidle").catch(() => {});
+    await page.waitForTimeout(800);
+    log(`tab ${tab} banner count:`, await page.getByTestId("intake-banner").count());
   }
-  fs.writeFileSync(`/tmp/frbench/${NAME}/steps/walk-result.json`, JSON.stringify(result, null, 2));
-  console.log(JSON.stringify(result, null, 2));
+  log("status after close:", await R.api(N, "GET", `/projects/${pid}/intake`));
+
+  // Chat / sessions list still say it? (status keeps note)
+  // 2. Restart the daemon.
+  execFileSync("node", [path.join(REPO, "scripts/bench/restart-daemon.mjs"), "--name", N], {
+    stdio: "inherit",
+  });
+  await page.waitForTimeout(3000);
+  await page.goto(new URL(`/projects/${pid}`, page.url()).toString());
+  await page.waitForLoadState("networkidle").catch(() => {});
+  await page.waitForTimeout(1500);
+  log("after restart overview banner count:", await page.getByTestId("intake-banner").count());
+  await R.step(page, "after-restart-overview");
+  log("status after restart:", await R.api(N, "GET", `/projects/${pid}/intake`));
+
+  // 3. A later brief that adds nothing: its own line shows again.
+  const dlg2 = await newProjectOffer(page, "Club site again", BRIEF);
+  await dlg2.getByTestId("offer-add").click();
+  await page.waitForSelector('[data-testid="intake-banner"][data-state="nothing_new"]', {
+    timeout: 60_000,
+  });
+  log("later brief note:", (await banner.getByTestId("intake-note").innerText()).trim());
+  await R.step(page, "later-nothing-new");
+
+  // 4. Partly held brief: plans only the new part.
+  const dlg3 = await newProjectOffer(page, "Team site guide", `${BRIEF}; a guide for members`);
+  await dlg3.getByTestId("offer-add").click();
+  await page.waitForSelector('[data-testid="intake-banner"][data-state="pending"]', {
+    timeout: 90_000,
+  });
+  const pendingText = (await banner.innerText()).trim();
+  log("partly new banner:", pendingText);
+  log("Nothing new on page:", /Nothing new to plan/.test(await page.innerText("body")));
+  await R.step(page, "partly-new-overview");
+  await page.goto(new URL("/inbox", page.url()).toString());
+  await page.waitForLoadState("networkidle").catch(() => {});
+  await page.waitForTimeout(1500);
+  const inbox = await R.step(page, "partly-new-card");
+  log(
+    "inbox card lines:",
+    inbox
+      .split("\n")
+      .filter((l) => /Plan for|guide|index\.html|styles\.css|about|contact|sitemap|README/i.test(l))
+      .slice(0, 20),
+  );
+  log("status:", await R.api(N, "GET", `/projects/${pid}/intake`));
+  await browser.close();
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+main()
+  .then(() => {
+    require("node:fs").writeFileSync(
+      path.join(R.bench ? "/tmp" : "/tmp", `walk-${N}.txt`),
+      out.join("\n"),
+    );
+  })
+  .catch((e) => {
+    console.error("WALK FAILED:", e);
+    process.exit(1);
+  });

@@ -493,3 +493,9 @@
 - fix:w8g-journey-tail running (0b7-11): 7 signed commits at 5c025e6 (W8f-left-40..43, -45..-48, -50 lint); validation and report next. Pushed w8g-fix-w8g-journey-tail = 5c025e6. Journal copied (10 results).
 - Usage: no newer event than 71% at 15:48 in two pages.
 - 21:10 UTC (owner asked "check now"): fix:w8g-journey-tail done at 5c025e6 (9 commits in the area, 9 fixed incl. W8f-left-40 never cut; check 6663, integration, e2e green). Saved runW8-W8g-fix-w8g-journey-tail.json. Worktree 0b7-11 removed. not_done: -49 (third home, below cut), -50 rest (22 lint warnings in other areas' files). new_problems: fake intakeOf lacks `closed` (fake drift, to w8f-words-fake later if the review agrees). review:w8g-journey-tail running (0b7-12). All 5 fix branches backed up. Main still 065fe44 (merge not started).
+
+## 2026-12-01 21:52 UTC, W8g redo check-in 16
+- review:w8g-journey-tail: PASS (no fixup). Saved runW8-W8g-review-w8g-journey-tail.json. All five W8g areas done.
+- merge:wave40 running in the main checkout: claude/nifty-knuth-f9udt0 at 63948f9 locally (all five merges; not pushed yet); validation in progress. Did not touch the main checkout; worktree 0b7-12 left until the merge ends.
+- Routed with /tmp/frbench/route-w8g-jt-redo.cjs (tag '(w8g-journey-tail redo rest)'; backups *.bak-jt2): W8g-jt2-guide-only (never cut: the guide's 'names only whose work holds the brief' vs the code's fallback) first in w8f-words-fake; -closeerror, -fakeclosed, -stale at its end (now 24 items: split at W8h launch); F-W8-1 W8g-jt2-live. w8h-never-cut.json 21.
+- Usage 78% at 21:27 (~1.24%/h; 92% around Wed 2 Dec ~08:45 UTC).

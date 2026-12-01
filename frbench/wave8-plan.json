@@ -2375,6 +2375,7 @@
       "key": "w8f-words-fake",
       "title": "The carried words and tests close: a crash never opens a second take-out pull request, a wait or a refused change is said once, a session that spent nothing shows no money anywhere, GitHub's refusals read as plain sentences, and the fake daemon says what the daemon says",
       "problems": [
+        "[words, never cut] W8g-jt2-guide-only: A guide sentence that may promise more than the app does (never cut until the live check shows it true; review non-blocking 4): docs/user-guide.md says 'The sentence names only whose work holds the brief', but when the model's plan.reason quotes no title the code falls back to every holder as an 'or' list. Either make the fallback name only the holders whose titles match the brief (a stand-in case where plan.reason quotes nothing), or soften the guide's 'only' to what the code does; keep the guide and the code in step. (w8g-journey-tail redo rest) Sources: runW8-W8g-fix-w8g-journey-tail.json (5c025e6), runW8-W8g-review-w8g-journey-tail.json (pass).",
         "[minor] W8e-left-65: W8d-left-18 (first in this area; the w8-carried-tail reviewer noted the cut order was inverted): a crash after the take-out pull request opened but before its record was written opens a second take-out pull request on GitHub, which the other Forerunner also sees: loop/take-out.ts opens the pull request and only then calls this.keep(...) (:279), and the next try checks only record.take_out_pr_number, not an open pull request with the head '<task branch>-take-out'; finishTakeOuts (session/pr-answers.ts:423) pages every answered decision card of the person on each sync. Done: the opened pull request is found by its head branch (or recorded first) before opening another, the scan reads only rows marked taken out, a composed case with a crash point between openPullRequest and keep opens exactly one take-out pull request; writesBy shows no write to another's pull request. (W8e leftovers) Sources: /tmp/frbench/w8e-leftovers-routed.json (routing wf_dd955891-49a, checked and revised) and runW8-W8e-*.json.",
         "[tests] W8e-left-66: W8d-left-25: (a) the budget-pause, oversized-task, stop-by and capabilities-wiring tests close without settleSessions and remove homes by hand; (b) a Left-to-do item is cut at 200 characters inside a word (MAX_ITEM_CHARS, packages/runtime/src/session/budget-pause.ts:59, :384-386) and emptyChangeSummary (capabilities/githost/pr-executor.ts) misses a full stop before a closing quote and cuts inside a parenthesis; (c) the budget card does not name a cut-off reply. Done as wave 8's W8d-left-25 spec says. (W8e leftovers) Sources: /tmp/frbench/w8e-leftovers-routed.json (routing wf_dd955891-49a, checked and revised) and runW8-W8e-*.json.",
         "[words] W8e-left-67: W8d-left-26 (one place per fact): a refused card's 'Done: You answered \"Yes\".' then an Update that the change 'was not applied' (packages/runtime/src/daemon/request-words.ts:1362-1383); the Overview says the wait four times; 'Goes on with ...' twice (daemon/started-by-words.ts); the queued start's Cancel consequence only in a tooltip; 'No session yet.' while a start waits (apps/ui/src/pages/project/SummaryTab.tsx:396). Done as wave 8's W8d-left-26 spec says, StartSessionDialog.tsx untouched (W8e-left-15's). (W8e leftovers) Sources: /tmp/frbench/w8e-leftovers-routed.json (routing wf_dd955891-49a, checked and revised) and runW8-W8e-*.json.",
@@ -2394,7 +2395,10 @@
         "[words] W8g-feed2-inbox: A session that did a task has an Inbox Update naming only what it did, not the task it left for another Forerunner's pull request (the fixup's new problem; there before W8g, for every login). Add the left task to the Update; a composed case. (w8f-feed-tail redo rest) Sources: runW8-W8g-fix-w8f-feed-tail.json (d1b8e3b), runW8-W8g-review-w8f-feed-tail.json, runW8-W8g-fixup-w8f-feed-tail.json (fixup head cbff8ce).",
         "[words] W8g-sm2-runbar: The run indicator bar says '<project> · plans the session' while a continuation plans; the Sessions row already says whose session it goes on with (the fixer's new problem; run-indicator.ts). Say the same on the bar. (w8g-start-money redo rest) Sources: runW8-W8g-fix-w8g-start-money.json (9f049a5), runW8-W8g-review-w8g-start-money.json (pass).",
         "[words] W8g-sm2-badge: A Start made while GitHub is still away shows the badge 'Ended: nothing could run' and the log line 'Ended: nothing could run: nothing done.' next to the 'GitHub still did not answer ...' result: true but redundant (review non-blocking 5). Let the result line carry it once. (w8g-start-money redo rest) Sources: runW8-W8g-fix-w8g-start-money.json (9f049a5), runW8-W8g-review-w8g-start-money.json (pass).",
-        "[tests] W8g-sm2-tmpdir: Test hygiene (review non-blocking 7): the W8f-left-25 real-daemon case creates mkdtempSync('fr-ui-real-w8g-kept-continue-') and never removes it; remove it in afterEach (removeHomes or rmSync). (w8g-start-money redo rest) Sources: runW8-W8g-fix-w8g-start-money.json (9f049a5), runW8-W8g-review-w8g-start-money.json (pass)."
+        "[tests] W8g-sm2-tmpdir: Test hygiene (review non-blocking 7): the W8f-left-25 real-daemon case creates mkdtempSync('fr-ui-real-w8g-kept-continue-') and never removes it; remove it in afterEach (removeHomes or rmSync). (w8g-start-money redo rest) Sources: runW8-W8g-fix-w8g-start-money.json (9f049a5), runW8-W8g-review-w8g-start-money.json (pass).",
+        "[tests] W8g-jt2-closeerror: IntakeBanner's close failure path (intake-close-error, describeError) has no UI case; validation rule 9 asks for the error text a person reads to be tested (review non-blocking 3). Add a UI case with the close refused. (w8g-journey-tail redo rest) Sources: runW8-W8g-fix-w8g-journey-tail.json (5c025e6), runW8-W8g-review-w8g-journey-tail.json (pass).",
+        "[minor] W8g-jt2-fakeclosed: The fake daemon's default intakeOf has no `closed` field while the real daemon always sends closed: false (fix new problem, review non-blocking 2). Send closed: false from the fake. (w8g-journey-tail redo rest) Sources: runW8-W8g-fix-w8g-journey-tail.json (5c025e6), runW8-W8g-review-w8g-journey-tail.json (pass).",
+        "[polish] W8g-jt2-stale: tests/e2e/scenarios/08-handover.scenario.test.ts:13 still says the peer is 'the world's `onePerson`', which no longer exists; and apps/ui/test/settings-all.test.tsx 'Yes, then × before its answer returns: ... and the setting is changed' asserts only the single tap (review non-blocking 5, 6). Fix the comment; assert the changed setting or rename the case. (w8g-journey-tail redo rest) Sources: runW8-W8g-fix-w8g-journey-tail.json (5c025e6), runW8-W8g-review-w8g-journey-tail.json (pass)."
       ],
       "decisions": [
         "Session lead, 2026-11-30: this area was made from W8e's leftovers by the routing workflow wf_dd955891-49a (route, independent check, revise; /tmp/frbench/w8e-leftovers-routed.json). Its never-cut items come first and are never left in not_done; an item a recorded decision rules out is left as a failing case with the quoted decision for the session lead. The owner's feature status table (30 Nov) is information only and adds nothing here.",
@@ -2418,7 +2422,8 @@
         "Session lead, 2026-12-01, session lead: (l) Sub-runs: The eight routed areas run as two sub-runs, as W8e's leftovers did: W8g (wave 40) = the five areas that carry never-cut items, in the routed order (w8g-github-work, w8g-own-devices, w8f-feed-tail, w8g-start-money, w8g-journey-tail); W8h (wave 41) = w8g-start-tail, w8f-words-fake, w8f-chat-tail, from W8g's merge. SK and the helpers come after W8h.",
         "Session lead, 2026-12-01 15:30 UTC (w8g-own-devices redo rest): added W8g-od2-lowercase (lower-case refusals in project-join.ts and commands/shared.ts) from the W8g redo of w8g-own-devices; below the cut line's never-cut items.",
         "Session lead, 2026-12-01 18:20 UTC (w8f-feed-tail redo rest): added W8g-feed2-tests, W8g-feed2-zone, W8g-feed2-inbox from the W8g redo of w8f-feed-tail, below the cut line's never-cut items.",
-        "Session lead, 2026-12-01 20:25 UTC (w8g-start-money redo rest): added W8g-sm2-runbar, W8g-sm2-badge, W8g-sm2-tmpdir from the W8g redo of w8g-start-money, below the cut line's never-cut items."
+        "Session lead, 2026-12-01 20:25 UTC (w8g-start-money redo rest): added W8g-sm2-runbar, W8g-sm2-badge, W8g-sm2-tmpdir from the W8g redo of w8g-start-money, below the cut line's never-cut items.",
+        "Session lead, 2026-12-01 21:50 UTC (w8g-journey-tail redo rest): added W8g-jt2-guide-only first (never cut) and W8g-jt2-closeerror, W8g-jt2-fakeclosed, W8g-jt2-stale at the end, from the W8g redo of w8g-journey-tail (review passed at 5c025e6)."
       ],
       "u_entries": [],
       "root_causes": [],
@@ -2455,6 +2460,7 @@
       "sub_run": "W8h",
       "wave": 41,
       "items": [
+        "W8g-jt2-guide-only",
         "W8e-left-65",
         "W8e-left-66",
         "W8e-left-67",
@@ -2474,11 +2480,14 @@
         "W8g-feed2-inbox",
         "W8g-sm2-runbar",
         "W8g-sm2-badge",
-        "W8g-sm2-tmpdir"
+        "W8g-sm2-tmpdir",
+        "W8g-jt2-closeerror",
+        "W8g-jt2-fakeclosed",
+        "W8g-jt2-stale"
       ],
       "counts": {
-        "items": 20,
-        "never_cut": 0
+        "items": 24,
+        "never_cut": 1
       }
     },
     {
@@ -3585,6 +3594,12 @@
         "run": "F-W8-1",
         "never_cut": false,
         "text": "Real model and a real subscription limit (w8g-start-money redo): W8f-left-24's start line figure against the real ledger; W8f-left-25 and -26 (a Continue kept for the reset, the missed line) with a real subscription limit. (w8g-start-money redo rest)"
+      },
+      {
+        "id": "W8g-jt2-live",
+        "run": "F-W8-1",
+        "never_cut": false,
+        "text": "Real model (w8g-journey-tail redo): (a) a brief the project holds in part gets a plan of only the new part; (b) a wholly held brief's empty plan quotes the holding titles in plan.reason, so the nothing-new line names only that holder (otherwise W8g-jt2-guide-only softens the guide). (w8g-journey-tail redo rest)"
       }
     ]
   },

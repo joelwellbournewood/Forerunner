@@ -1,61 +1,68 @@
-// Bob's Forerunner starts another task (his comment gets a Working on now line again); Ada's
-// open Overview shows the hold in minutes (holdsForWords after the daemon's restart).
-"use strict";
-const fs = require("node:fs");
+// Review walk for W8f-left-43: Change in "Which Claude does the work", then Home before the
+// answer returns: exactly one answer goes out (the yes), and the preset is changed.
 const path = require("node:path");
-const WT = "/home/user/Forerunner/.claude/worktrees/wf_a3771eea-0b7-6";
-const R = require(path.join(WT, "scripts/bench/recorder.cjs"));
-const NAME = "fix-w8f-feed-tail";
-const info = JSON.parse(fs.readFileSync(`/tmp/frbench/${NAME}/${"git"}host.json`, "utf8"));
-const token = typeof info.users.bob === "string" ? info.users.bob : info.users.bob.token;
-const gh = async (method, route, body) => {
-  const res = await fetch(`${info.url}${route}`, {
-    method,
-    headers: {
-      authorization: `Bearer ${token}`,
-      accept: "application/vnd.github+json",
-      "content-type": "application/json",
-    },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
-  if (res.status >= 400) throw new Error(`${method} ${route} -> ${res.status}`);
-  return res.json();
-};
-const hm = (d) =>
-  `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+const REPO = process.argv[2];
+const N = process.argv[3];
+const R = require(path.join(REPO, "scripts/bench/recorder.cjs"));
 
 async function main() {
-  const issues = await gh("GET", "/repos/team/shared/issues?state=open");
-  const issue = issues.find((i) => i.title === "Forerunner status: Team site");
-  const comments = await gh("GET", `/repos/team/shared/issues/${issue.number}/comments`);
-  const c = comments.find((x) => x.user.login === "bob");
-  const now = new Date();
-  const until = new Date(now.getTime() + 90 * 60_000);
-  const body = String(c.body)
-    .replace(/\n\n?Nothing in progress\.\n/, `\n\nWorking on now\n- "Write the help page in help.md" · files help.md · since ${hm(now)} · until ${hm(until)} UTC\n`)
-    .replace(/\n\n<!-- forerunner:agent[^]*$/, "\n");
-  await gh("PATCH", `/repos/team/shared/issues/comments/${c.id}`, { body });
-  const projects = await R.api(NAME, "GET", "/projects");
-  const p = (projects.projects ?? projects).find((x) => x.name === "Team site");
-  const app = await R.openApp(NAME, { path: `/projects/${encodeURIComponent(p.id)}/summary` });
-  try {
-    await R.skipSetup(app.page).catch(() => undefined);
-    const text = await R.until(
-      async () => {
-        const t = await app.page.locator('[data-testid="on-github"]').innerText().catch(() => "");
-        return /holds help\.md for \d+ more min\./.test(t) ? t : null;
-      },
-      240_000,
-      2000,
-      "the block's hold in minutes",
-    ).catch(() => "");
-    await R.step(app.page, "06-on-github-hold-in-minutes", { waitMs: 500 });
-    console.log(text);
-  } finally {
-    await app.browser.close().catch(() => undefined);
-  }
+  const { browser, page } = await R.openApp(N);
+  await page.waitForLoadState("networkidle").catch(() => {});
+  await R.skipSetup(page);
+  const confirms = [];
+  page.on("request", (req) => {
+    if (/\/confirm$/.test(new URL(req.url()).pathname) && req.method() === "POST")
+      confirms.push({ url: new URL(req.url()).pathname, body: req.postData() });
+  });
+  // The answer to Change is slow: held 4 s in the page before it goes on to the daemon.
+  await page.route("**/commands/**/confirm", async (route) => {
+    const body = route.request().postData() ?? "";
+    if (body.includes('"tap"')) await new Promise((r) => setTimeout(r, 4000));
+    await route.continue();
+  });
+  await page.goto(new URL("/settings", page.url()).toString());
+  await page.waitForLoadState("networkidle").catch(() => {});
+  const section = page.getByTestId("credential-policy");
+  await section.waitFor({ state: "visible", timeout: 20_000 });
+  await section.scrollIntoViewIfNeeded();
+  const before = await R.api(N, "GET", "/settings").catch(() => null);
+  const presets = await section.locator('[data-testid^="credential-preset-"]').evaluateAll((els) =>
+    els.map((e) => ({ id: e.getAttribute("data-testid"), checked: !!e.querySelector("input:checked") })),
+  );
+  console.log("presets:", JSON.stringify(presets));
+  const target = presets.find((p) => !p.checked);
+  if (!target) throw new Error("no other preset to choose");
+  await section.getByTestId(target.id).getByRole("radio").click();
+  const panel = section.getByTestId("credential-policy-confirm");
+  await panel.waitFor({ state: "visible", timeout: 15_000 });
+  await R.step(page, "credential-readback");
+  console.log("read-back:", (await panel.innerText()).replace(/\s+/g, " ").trim());
+  await panel.getByRole("button", { name: "Change" }).click();
+  // Leave Settings at once, before the answer returns.
+  await page.getByRole("link", { name: "Home" }).first().click();
+  await page.waitForTimeout(7000);
+  console.log("confirm requests:", JSON.stringify(confirms));
+  await page.goto(new URL("/settings", page.url()).toString());
+  await page.waitForLoadState("networkidle").catch(() => {});
+  await section.waitFor({ state: "visible", timeout: 20_000 });
+  await section.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(1000);
+  const after = await section.locator('[data-testid^="credential-preset-"]').evaluateAll((els) =>
+    els.map((e) => ({ id: e.getAttribute("data-testid"), checked: !!e.querySelector("input:checked") })),
+  );
+  console.log("presets after:", JSON.stringify(after));
+  console.log("chosen now is the target:", after.find((p) => p.checked)?.id === target.id);
+  await R.step(page, "credential-after");
+  await page.goto(new URL("/inbox", page.url()).toString());
+  await page.waitForLoadState("networkidle").catch(() => {});
+  await page.waitForTimeout(1000);
+  const inbox = await R.step(page, "credential-inbox");
+  console.log("inbox Needs you:", inbox.split("\n").filter((l) => /Needs you|Which Claude|approval/i.test(l)));
+  void before;
+  await browser.close();
 }
+
 main().catch((e) => {
-  console.error(e);
+  console.error("WALK FAILED:", e);
   process.exit(1);
 });

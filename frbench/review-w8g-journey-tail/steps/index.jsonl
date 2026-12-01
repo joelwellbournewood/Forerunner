@@ -1,0 +1,3 @@
+{"n":1,"label":"credential-readback","url":"http://127.0.0.1:3114/settings","time":"2026-12-01T21:15:22.598Z","png":"/tmp/frbench/review-w8g-journey-tail/steps/01-credential-readback.png","txt":"/tmp/frbench/review-w8g-journey-tail/steps/01-credential-readback.txt"}
+{"n":2,"label":"credential-after","url":"http://127.0.0.1:3114/settings","time":"2026-12-01T21:15:31.912Z","png":"/tmp/frbench/review-w8g-journey-tail/steps/02-credential-after.png","txt":"/tmp/frbench/review-w8g-journey-tail/steps/02-credential-after.txt"}
+{"n":3,"label":"credential-inbox","url":"http://127.0.0.1:3114/inbox","time":"2026-12-01T21:15:33.972Z","png":"/tmp/frbench/review-w8g-journey-tail/steps/03-credential-inbox.png","txt":"/tmp/frbench/review-w8g-journey-tail/steps/03-credential-inbox.txt"}

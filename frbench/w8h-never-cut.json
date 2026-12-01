@@ -146,6 +146,14 @@
       "text": "A false read-back (never cut; the fixer's new problem): previewWork (chat's read-back of a move) still answers the hands-off 'A session started for it ...' for a task that waits for GitHub with the hands-off setting on, because it reads no task rows; prepareWork itself starts nothing for such a task now (W8g-ghw2-handsoff). Make the read-back say what will happen (nothing starts until GitHub answers); a chat case with exact text.",
       "area": "w8f-chat-tail",
       "note": "(w8g-start-money redo rest)"
+    },
+    {
+      "id": "W8g-jt2-guide-only",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A guide sentence that may promise more than the app does (never cut until the live check shows it true; review non-blocking 4): docs/user-guide.md says 'The sentence names only whose work holds the brief', but when the model's plan.reason quotes no title the code falls back to every holder as an 'or' list. Either make the fallback name only the holders whose titles match the brief (a stand-in case where plan.reason quotes nothing), or soften the guide's 'only' to what the code does; keep the guide and the code in step.",
+      "area": "w8f-words-fake",
+      "note": "(w8g-journey-tail redo rest)"
     }
   ]
 }

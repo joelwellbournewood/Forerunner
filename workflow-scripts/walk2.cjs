@@ -1,37 +1,73 @@
-// After the daemon restart (holdsForWords in minutes up to two hours): the block once more.
-"use strict";
-const fs = require("node:fs");
+// Review walk for W8f-left-48: the stand-in's task check orders a step it adds.
 const path = require("node:path");
-const WT = "/home/user/Forerunner/.claude/worktrees/wf_a3771eea-0b7-6";
-const R = require(path.join(WT, "scripts/bench/recorder.cjs"));
-const NAME = "fix-w8f-feed-tail";
+const REPO = process.argv[2];
+const N = process.argv[3];
+const R = require(path.join(REPO, "scripts/bench/recorder.cjs"));
 
 async function main() {
-  const b = R.bench(NAME);
-  const projects = await R.api(NAME, "GET", "/projects");
-  const p = (projects.projects ?? projects).find((x) => x.name === "Team site");
-  const app = await R.openApp(NAME, { path: `/projects/${encodeURIComponent(p.id)}/summary` });
-  try {
-    await R.skipSetup(app.page).catch(() => undefined);
-    const text = await R.until(
-      async () => {
-        const t = await app.page.locator('[data-testid="on-github"]').innerText().catch(() => "");
-        return /holds about\.md for \d+ more min\./.test(t) ? t : null;
-      },
-      180_000,
-      2000,
-      "the block's hold in minutes",
-    ).catch(() => "");
-    console.log("URL", app.page.url(), (await app.page.evaluate(() => document.body.innerText)).slice(0, 600));
-    await R.step(app.page, "05-on-github-hold-in-minutes", { waitMs: 500 });
-    console.log("stepped");
-    fs.writeFileSync(`/tmp/frbench/${NAME}/steps/walk2-result.txt`, text);
-    console.log(text);
-  } finally {
-    await app.browser.close().catch(() => undefined);
-  }
+  const made = await R.api(N, "POST", "/projects", { name: "Page", goal: "One page for the team" });
+  const pid = made.id;
+  const create = await R.api(N, "POST", `/projects/${pid}/tasks`, {
+    title: "Create the page",
+    outcome: "index.html holds the page",
+    riskTier: 0,
+    priority: "high",
+    specialist: "coder",
+  });
+  await R.api(N, "POST", `/projects/${pid}/tasks`, {
+    title: "Style the page",
+    outcome: "styles.css styles the page",
+    riskTier: 0,
+    specialist: "coder",
+    dependsOn: [create.id],
+  });
+  const { browser, page } = await R.openApp(N);
+  await page.goto(new URL(`/projects/${pid}`, page.url()).toString());
+  await page.waitForLoadState("networkidle").catch(() => {});
+  await page.getByTestId("start-session").first().click();
+  const dialog = page.getByTestId("start-session-dialog");
+  await dialog.waitFor({ state: "visible", timeout: 15_000 });
+  await R.step(page, "order-start-dialog");
+  await dialog.getByTestId("confirm-start-session").click();
+  await dialog.getByTestId("start-session-notice").waitFor({ state: "visible", timeout: 30_000 });
+  console.log("notice:", (await dialog.getByTestId("start-session-notice").innerText()).trim());
+  // Wait for the session to end.
+  const sessionId = await R.until(
+    async () => {
+      const list = await R.api(N, "GET", `/projects/${pid}/sessions`).catch(() => null);
+      const rows = list?.sessions ?? list?.rows ?? list ?? [];
+      const row = Array.isArray(rows) ? rows[0] : null;
+      return row?.id ?? null;
+    },
+    60_000,
+    1000,
+    "a session row",
+  );
+  console.log("session", sessionId);
+  await R.waitForSession(N, sessionId, 300_000);
+  await page.goto(new URL(`/sessions/${sessionId}`, page.url()).toString());
+  await page.waitForLoadState("networkidle").catch(() => {});
+  await page.getByLabel("Details").check();
+  await page.waitForTimeout(1500);
+  const text = await R.step(page, "order-details");
+  const lines = text.split("\n").filter((l) => /Left out|order of|Check the finished/.test(l));
+  console.log("details lines:", JSON.stringify(lines, null, 1));
+  await page.goto(new URL("/inbox", page.url()).toString());
+  await page.waitForLoadState("networkidle").catch(() => {});
+  await page.waitForTimeout(1500);
+  const inbox = await R.step(page, "order-card");
+  console.log(
+    "card lines:",
+    JSON.stringify(
+      inbox.split("\n").filter((l) => /Page|suggests|Add "|Check the finished|before|Asks/.test(l)),
+      null,
+      1,
+    ),
+  );
+  await browser.close();
 }
+
 main().catch((e) => {
-  console.error(e);
+  console.error("WALK FAILED:", e);
   process.exit(1);
 });

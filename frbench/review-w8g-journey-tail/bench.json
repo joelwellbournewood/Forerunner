@@ -1,0 +1,27 @@
+{
+  "name": "review-w8g-journey-tail",
+  "daemonUrl": "http://127.0.0.1:49514",
+  "uiUrl": "http://127.0.0.1:3114",
+  "home": "/tmp/frbench/review-w8g-journey-tail/home",
+  "token": "sXLEJ2KAkFjj016q0YkozCdiTprQh9gi",
+  "provider": "bench-api",
+  "live": false,
+  "env": {},
+  "daemonPort": 49514,
+  "uiPort": 3114,
+  "pids": {
+    "daemon": 9957,
+    "ui": 10006
+  },
+  "daemonNodePid": 9964,
+  "projectsRoot": "/tmp/frbench/review-w8g-journey-tail/home/data/projects",
+  "modelCallLog": "/tmp/frbench/review-w8g-journey-tail/home/bench/model-calls.jsonl",
+  "apiRequestLog": "/tmp/frbench/review-w8g-journey-tail/home/bench/api-requests.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/review-w8g-journey-tail/daemon.log",
+    "ui": "/tmp/frbench/review-w8g-journey-tail/ui.log"
+  },
+  "steps": "/tmp/frbench/review-w8g-journey-tail/steps",
+  "startedAt": "2026-12-01T21:15:00.665Z",
+  "stoppedAt": "2026-12-01T21:15:43.681Z"
+}

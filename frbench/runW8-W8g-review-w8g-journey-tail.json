@@ -1,0 +1,73 @@
+{
+  "verdict": "pass",
+  "acceptance_walk": "Bench \"review-w8g-journey-tail\" (daemon 49514, UI 3114), started from my worktree at 5c025e6d with --provider bench and --githost 49516, plus the task-list env for W8f-left-48. Script: /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/walk.cjs. Screenshots: /tmp/frbench/review-w8g-journey-tail/steps/.\n\n(1) Setup through the API: a project \"Team site\" linked to bench/seeded with the six site tasks.\n- In the UI I opened New project with the same repository and the wholly held brief. The offer said 'bench/seeded is already the project \"Team site\". Open it, or add this to it as new work.' (01-offer.png). I pressed Add to it.\n- It landed on the Overview. The line read exactly 'Nothing new to plan: everything this brief asks for is already in your tasks.' and its only button was Close. No 'Planning failed' (02-nothing-new-overview.png).\n- The line also showed on More > Docs (03-nothing-new-docs.png).\n- I pressed Close on Docs. The line was gone (04-closed-docs.png), and the Overview, Tasks and Files tabs had no banner. GET /projects/:id/intake said state nothing_new with the note and closed: true.\n- I restarted the daemon with restart-daemon.mjs. The Overview still had no line (05-after-restart-overview.png), and GET still said closed: true.\n- A later brief that adds nothing, through New project then Add to it, showed its own line again (06-later-nothing-new.png).\n\n(2) Partly held brief (the brief plus '; a guide for members') through New project then Add to it.\n- The page said 'Waiting for you: approve the plan.' with Open, and no 'Nothing new to plan' (07).\n- The Inbox card read 'Plan for \"Team site\": 1 task' with only '1. Write the guide for members \u00b7 coder \u00b7 about CHF 0.07', plus Approve and start, Change the plan and Reject with their design lines (08-partly-new-card.png). The status was pending, note null, closed false.\n\n(3) W8f-left-48 (walk2.cjs): a project \"Page\" with \"Create the page\" (high) and \"Style the page\" waiting for it.\n- I pressed Start session, then Start; the notice was 'Started: ...'.\n- After the session, with Details on, the log read 'Left out: the order of \"Check the finished page end to end\": \"Check the finished page end to end\" would wait for itself through another task.' (10-order-details.png).\n- The Inbox card suggested only the add: 'Add \"Check the finished page end to end\" before \"Style the page\".' (11-order-card.png).\n\n(4) W8f-left-43 (walk3.cjs). The fixer said this could not be walked on the bench. I walked it on a restarted bench with --provider bench-api --api-key ok --subscription.\n- Settings > Which Claude does the work: I chose 'Subscription first, ask before API key'. The read-back showed; I pressed Change.\n- The page held the yes 4 s before it went on, and I clicked Home at once.\n- Only one POST /commands/:id/confirm went out, with {\"answer\":\"tap\"}. On reopening Settings the new preset was selected, and the Inbox said 'Nothing needs you.'\n\nEvery screen matched design \u00a73.3/\u00a75: one sentence naming who holds the brief, a 'Close' button (one word, verb), no ids, no raw states, CHF only, the plan card unchanged.\n\nI did not run a second bench for the two-person journey (one bench per agent). I read the fixer's two-people result instead: 43/43 passed, 0 known. Bob's step 11 screenshot (/tmp/frbench/fix-w8g-journey-tail-after/journey-bob/12-11-nothing-new-bob.png) reads 'Nothing new to plan: everything this brief asks for is already announced by ada's Forerunner.' with Close. The composed two-home case covers the same at the person's boundary.\n\nBench stopped with stop.mjs --clean; no process left. Only steps/ and bench.json are kept.",
+  "blocking": [],
+  "claims_checked": [
+    {
+      "claim": "W8f-left-40 (never cut): composed cases on the stand-in, solo and together, plus a real-daemon proposeIntake case, show a partly held brief plans only its new part; NOTHING_NEW_RULE is asserted exactly",
+      "holds": true,
+      "note": "intake-nothing-new.test.ts, two-installs.test.ts and real-daemon.test.ts 'w8g-journey-tail' all pass. On base intake.ts (9f049a5d) the exact-rule case fails ('Received' the old rule). The solo partly-held case passes on base, as the fixer says (pure coverage). Under my mutant, where every plan-only reply counts as nothing new, it fails. Walked on the bench: the card shows 1 task, 'Write the guide for members'."
+    },
+    {
+      "claim": "W8f-left-41: the sentence names only the holders whose block lines the reason quotes; your own login reads 'your other computer'",
+      "holds": true,
+      "note": "On base intake.ts the unit case fails with 'already in your tasks, announced by ada's Forerunner, carol's Forerunner and bob's Forerunner or merged on GitHub.' The two-installs case fails with the three-holder sentence. Both pass on the branch. Names come from block data only; the reply's reason is only matched. The fake daemon uses the same nothingNewWords."
+    },
+    {
+      "claim": "W8f-left-42: Close is recorded by POST /projects/:id/intake/close, stays closed after a restart, and a later brief's line shows again; real-daemon case and fake in the same commit",
+      "holds": true,
+      "note": "Commit ebbbd9d4 holds server.ts, api-types (DAEMON_ROUTES.intakeClose), client.closeIntakeNote, fake-daemon.ts, real-daemon.test.ts and nothing-new-plan.test.tsx. Both new cases fail on base sources (no Close button; the route is missing). Walked on the bench, including a daemon restart."
+    },
+    {
+      "claim": "W8f-left-43: CredentialPolicySection and SettingChangeDialog send one answer when the person leaves or closes before the answer returns",
+      "holds": true,
+      "note": "credential-policy.test.tsx and settings-all.test.tsx fail on base (they got 'no' then 'tap') and pass on the branch. Bench walk with a 4 s delayed confirm: exactly one confirm {answer: tap}, preset changed, no card left."
+    },
+    {
+      "claim": "W8f-left-45: every scenario world is one person's store; scenario 1 re-based, the gates' second install is J's laptop; gates.md rows say why",
+      "holds": true,
+      "note": "pnpm test:e2e: 14 files, 27 passed / 1 skipped. Retired clauses (Bob's sessions, agent handoffs, peer feed, overlap warning) are named in scenario 1's gates.md row with D9 as the reason; the item allows retirement with a gates.md row. No scenarioWorld user still references w.m, w.bob or onePerson (four-weeks.ts' w.bob is gateWorld, which is not in the item's list)."
+    },
+    {
+      "claim": "W8f-left-46: confirmStart throws with the dialog's text when the Started notice does not show",
+      "holds": true,
+      "note": "The bench-scripts.test.ts source test fails on the base two-people.cjs and passes on the branch. The fixer's journey shows 43/43."
+    },
+    {
+      "claim": "W8f-left-47: scenario 10's header says what the file covers and where the live half is",
+      "holds": true,
+      "note": "The header now names the last describe (composeTwo credentials) and W8e-left-86 in F-W8-2."
+    },
+    {
+      "claim": "W8f-left-48: the stand-in's task check orders a step it adds, so the 'Left out: the order of' Details line can be walked",
+      "holds": true,
+      "note": "bench-task-check.test.ts fails on base and passes on the branch. Walked on my bench: the Details line and the add-only card both show."
+    },
+    {
+      "claim": "W8f-left-50: the named files are lint-clean; 22 warnings remain elsewhere",
+      "holds": true,
+      "note": "pnpm check: 22 warnings, 0 errors, none in the named files. The edits replace non-null assertions with lookups that throw (toolNamed, worldNow) and change no assertion."
+    },
+    {
+      "claim": "W8f-left-49 is in not_done with a reason",
+      "holds": true,
+      "note": "It is below the cut line, with where the work goes. However, the spec's fall order puts -50 first; see non_blocking."
+    },
+    {
+      "claim": "Validation suites green",
+      "holds": true,
+      "note": "I re-ran: pnpm check exit 0 (596 files, 6663 passed); pnpm test:integration 5 passed / 7 skipped; pnpm test:e2e 27 passed / 1 skipped; pnpm test:injection PASS 108/108; UI vitest 120 files / 1857 passed; Playwright with the local config 46 passed; the live harness with every live key unset 63 passed / 17 skipped; no conflict markers."
+    }
+  ],
+  "non_blocking": [
+    "Order of the cut: the area's size note says below-the-cut items fall 'the last first' (-50 before -49). The fixer built -50 (named files) and left -49 (the optional third home, Carol). Both are polish; -49 is in not_done with its reason and where the work goes.",
+    "The fake daemon's default intakeOf has no `closed` field; the real daemon always sends closed: false. The schema field is optional, so this is harmless, but the fake differs from the real daemon (the fixer reported this in new_problems).",
+    "IntakeBanner's close failure path (intake-close-error, describeError) has no UI case. Validation rule 9 asks for the text a person reads on an error to be tested.",
+    "docs/user-guide.md says 'The sentence names only whose work holds the brief'. When the model's plan.reason quotes no title, the code falls back to every holder as an 'or' list. The live check (F-W8-1) should confirm the real model quotes titles; otherwise soften the guide's 'only'.",
+    "Stale comment: tests/e2e/scenarios/08-handover.scenario.test.ts:13 still says the peer is 'the world's `onePerson`', but onePerson no longer exists.",
+    "apps/ui/test/settings-all.test.tsx 'Yes, then \u00d7 before its answer returns: exactly one answer, the yes, and the setting is changed': its title promises 'the setting is changed' but it asserts only the single tap. The credential-policy case does assert the changed preset.",
+    "W8f-left-46's test reads two-people.cjs' source text (contains 'throw new Error(' and no '.catch(() => undefined)'), not behaviour; acceptable for a bench script, but weaker than a run.",
+    "The Close on the nothing-new line has no one-line explanation beside it. It is self-explanatory, and design \u00a73 lists no such action for this banner.",
+    "Live checks for the session lead (F-W8-1): with the real model, (a) a brief the project holds in part gets a plan of only the new part, and (b) a wholly held brief's empty plan quotes the holding titles in plan.reason, so the line names only that holder. Without (b), the sentence falls back to the 'or' list."
+  ]
+}
