@@ -1,10 +1,13 @@
 // @vitest-environment node
 
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { ModelRequest } from "@forerunner/runtime/provider/types";
 import { describe, expect, it } from "vitest";
 import { GitHubHost } from "../../../packages/capabilities/src/githost/github.ts";
 import { forerunnerMarker } from "../../../packages/capabilities/src/githost/pr-executor.ts";
+import { FEED_IDLE_POLL_MS } from "../../../packages/runtime/src/daemon/github-feed.ts";
 import { ANNOUNCED_BRIEF_RULE } from "../../../packages/runtime/src/loop/status-read.ts";
+import { clockTime } from "../../../packages/runtime/src/session/credential-wait.ts";
 import { settleSessions } from "../../../packages/runtime/test/helpers.ts";
 import { detectRole } from "../../../testenv/src/bench/roles.ts";
 import type { FakeGitHost } from "../../../testenv/src/githost/fake-git-host.ts";
@@ -442,6 +445,8 @@ describe("w8-feed-tail, wave 8: a pull request that waits for Merge holds no fil
       const proposal = await bob.client.proposeIntake(made.id, {
         brief: "A one-page site for the team.",
       });
+      // w8f-journey (W8e-left-42): the answer is a union now (a plan, or nothing new to plan).
+      if (!proposal.pending) throw new Error(proposal.nothingNew);
       const intake = bob.modelCalls.slice(before).find((r) => detectRole(r).role === "intake");
       const text = JSON.stringify(intake?.messages ?? "");
       const block = /<<<TASKS\\n([\s\S]*?)\\nTASKS>>>/.exec(text)?.[1]?.split("\\n") ?? [];
@@ -1163,14 +1168,20 @@ describe("w8f-feed-nc, wave 8 (fixup): a task that only shares files with the ot
  * what the other person reads while one of them waits for Claude (composeTwo's `credentials`).
  */
 describe("w8f-feed-nc, wave 8: what the other person reads while your work waits for Claude (W8e-left-1)", () => {
-  /** HH:MM in Zurich (the homes' zone), as the cards and lines say a time. */
-  const zurich = (ms: number) =>
-    new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Europe/Zurich",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    }).format(new Date(ms));
+  /**
+   * A reset at `resetMs` as the cards and lines say it in Zurich (the homes' zone), by the app's
+   * own formatter: "15:40" on the day it is said, "Wed 2 Dec, 00:30" once the reset falls on the
+   * next day there (W8f-flake-1: a time-only formatter failed these cases between 22:00 and
+   * 24:00 Zurich). Said at each moment from `fromMs` to now: one text unless midnight in Zurich
+   * passed in between.
+   */
+  const said = (resetMs: number, fromMs: number) => [
+    ...new Set(
+      [fromMs, Date.now()].map((nowMs) =>
+        clockTime(new Date(resetMs).toISOString(), "Europe/Zurich", nowMs),
+      ),
+    ),
+  ];
 
   it("memory, the option's own case: Bob's subscription (scripted Claude Code) reaches its limit under 'Subscription first, then ask me'; 'Use your API key until HH:MM?' is filed in his Inbox only, Ada's Inbox has no such card, and neither credential was paid for the task", async () => {
     const two = await composeTwo({
@@ -1181,6 +1192,7 @@ describe("w8f-feed-nc, wave 8: what the other person reads while your work waits
     try {
       const made = await teamSite(two);
       const resetMs = Math.ceil((Date.now() + 2 * 3_600_000) / 60_000) * 60_000;
+      const from = Date.now();
       bob.credential?.limit(resetMs);
       await bob.client.createTask(made.id, {
         title: "Add the contact page in contact.md",
@@ -1197,7 +1209,9 @@ describe("w8f-feed-nc, wave 8: what the other person reads while your work waits
           )
           .map((r) => r.title);
       };
-      expect(await asks(bob)).toEqual([`Use your API key until ${zurich(resetMs)}?`]);
+      const bobAsks = await asks(bob);
+      expect(bobAsks).toHaveLength(1);
+      expect(said(resetMs, from).map((u) => `Use your API key until ${u}?`)).toContain(bobAsks[0]);
       expect(await asks(ada)).toEqual([]);
       // The subscription was asked and refused at its limit; the key was not used.
       expect(bob.credential?.sdkCalls.length ?? 0).toBeGreaterThan(0);
@@ -1313,6 +1327,7 @@ describe("w8f-feed-nc, wave 8: what the other person reads while your work waits
         (await two.pullRequests()).filter((p) => p.authorLogin === "bob").map((p) => p.title),
       ).toEqual([first]);
       const resetMs = Math.ceil((Date.now() + 2 * 3_600_000) / 60_000) * 60_000;
+      const from = Date.now();
       bob.credential?.limit(resetMs);
       const second = "Add the contact page in contact.md";
       await bob.client.createTask(made.id, {
@@ -1325,12 +1340,15 @@ describe("w8f-feed-nc, wave 8: what the other person reads while your work waits
       const lines = (await bob.client.sessionEvents(sessionId))
         .filter((e) => e.audience === "person")
         .map((e) => e.text);
+      const stopLines = lines.filter((l) => l.startsWith("Your API key reached its usage limit"));
+      expect(stopLines, lines.join("\n")).toHaveLength(1);
       expect(
-        lines.filter((l) => l.startsWith("Your API key reached its usage limit")),
+        said(resetMs, from).map(
+          (u) =>
+            `Your API key reached its usage limit; "${second}" waits until ${u} (your API key's limit); then your session goes on.`,
+        ),
         lines.join("\n"),
-      ).toEqual([
-        `Your API key reached its usage limit; "${second}" waits until ${zurich(resetMs)} (your API key's limit); then your session goes on.`,
-      ]);
+      ).toContain(stopLines[0]);
       expect((await bob.client.tasks(made.id)).find((t) => t.title === second)?.status).toBe(
         "ready",
       );
@@ -1778,6 +1796,96 @@ describe("w8f-start-money, wave 8: the Start dialog counts only the work this Fo
       expect(check.runnable[0]?.estimate.usdMicro).toBeGreaterThan(0);
     } finally {
       release?.();
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * w8f-journey, wave 8 (W8e-left-45): the user guide promises, in "How two people work on one
+ * repository" step 5, "after each of its sessions, one Updates line says what it did", both ways.
+ * The journey checked it on Bob's side only, and on the w8-journey review walk Ada got no line
+ * for Bob's later sessions. Here Ada's app is idle (no project page open), so her feed reads
+ * GitHub at the idle interval (`FEED_IDLE_POLL_MS`, five minutes), and each of Bob's sessions
+ * ends in its own interval. Ada opened her project once before, so her feed knows Bob's comment
+ * (an idle feed that never read the board polls nothing: `tick` skips a project never shown, with
+ * no other writer read and not together). The interval is passed by moving the feed's last read
+ * back by it (the homes run on the real clock; `tick()` is what the poller runs, with its own due
+ * rule). Two sessions of Bob's within ONE interval give Ada one line, for the later one only: that
+ * case fails on this code (its line is built in daemon/github-feed.ts `tellNew`, which
+ * w8f-feed-tail owns, W8f-2) and is handed over as W8e-left-95 (w8f-journey's report, not_done).
+ */
+describe("w8f-journey, wave 8: Ada's Updates get one line for each of Bob's sessions (W8e-left-45)", () => {
+  it("memory: Bob's sessions, each ended within its own idle interval of Ada's feed, give Ada one Updates line each, naming the task it did", async () => {
+    const two = await composeTwo({ host: "memory" });
+    try {
+      const { ada, bob } = two;
+      const made = await teamSite(two);
+      const feedFile = (ada.rt.githubFeed as unknown as { file(id: string): string }).file(made.id);
+      // The idle interval passed since Ada's feed last read GitHub: the next tick is due.
+      const intervalPassed = () => {
+        if (!existsSync(feedFile)) return;
+        const s = JSON.parse(readFileSync(feedFile, "utf8")) as { lastPollAt: string | null };
+        s.lastPollAt = new Date(Date.now() - FEED_IDLE_POLL_MS - 1000).toISOString();
+        writeFileSync(feedFile, JSON.stringify(s));
+      };
+      const linesOf = async (home: Home) => {
+        const me = await home.client.me();
+        return (await home.client.inbox(me.id)).messages.map((m) => m.body);
+      };
+      const saw = async () =>
+        `Bob's tasks: ${(await bob.client.tasks(made.id)).map((t) => `${t.title}=${t.status}`).join(", ")}; Ada's Updates: ${JSON.stringify(await linesOf(ada))}`;
+      const bobSession = async (title: string) => {
+        await bob.client.createTask(made.id, {
+          title,
+          outcome: `${title} is done`,
+          riskTier: 1,
+          specialist: "coder",
+        });
+        await startAndWait(bob, made.id, saw);
+        await bob.rt.statusBoard.settled();
+      };
+      const sessionLine = (title: string) =>
+        `bob's Forerunner on "Team site": did 1 task ("${title}").`;
+      // Bob's first session makes his comment. Ada opens her project once (her Overview reads
+      // the On GitHub block), so her feed sees him for the first time: the first-writer line
+      // (his session then is what his comment was when she first saw it). Then she leaves it.
+      await bobSession("Write the team page in team.md");
+      await ada.client.onGitHub(made.id);
+      await until(
+        "the first-writer line in Ada's Updates",
+        async () =>
+          (await linesOf(ada)).includes(
+            `bob's Forerunner works on "Team site" too: its work shows under On GitHub.`,
+          ),
+        saw,
+      );
+      // Each later session of Bob's ends within its own idle interval of Ada's feed.
+      for (const title of ["Write the news page in news.md", "Write the about page in about.md"]) {
+        await bobSession(title);
+        intervalPassed();
+        await ada.rt.githubFeed.tick();
+        expect(await linesOf(ada), await saw()).toContain(sessionLine(title));
+      }
+      const told = (await linesOf(ada)).filter((l) =>
+        l.startsWith(`bob's Forerunner on "Team site": `),
+      );
+      expect(new Set(told), await saw()).toEqual(
+        new Set([
+          sessionLine("Write the news page in news.md"),
+          sessionLine("Write the about page in about.md"),
+        ]),
+      );
+      expect(told).toHaveLength(2);
+      // Never a card, and nothing about money.
+      const me = await ada.client.me();
+      expect(
+        (await ada.client.inbox(me.id)).requests.filter((r) => /bob/.test(`${r.title} ${r.body}`)),
+      ).toEqual([]);
+      expect(told.join("\n")).not.toMatch(/CHF|USD/);
+    } finally {
       await settleSessions(two.ada.rt);
       await settleSessions(two.bob.rt);
       await two.close();

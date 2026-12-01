@@ -143,6 +143,24 @@ describe("d1109-cred-screens, run C: Which Claude does the work (CS-1)", () => {
     expect(confirms.map((c) => c.body)).toEqual([{ answer: "tap" }]);
   });
 
+  it("w8f-journey (W8e-left-51): leaving Settings with the read-back unanswered withdraws it, so no card waits in the Inbox", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    renderApp("/settings", harness);
+    const section = await screen.findByTestId("credential-policy");
+    const key = await within(section).findByTestId("credential-preset-subscription_then_key");
+    await user.click(within(key).getByRole("radio"));
+    await within(section).findByTestId("credential-policy-confirm");
+    expect(harness.daemon.state.pendingCommands.size).toBe(1);
+    // The person goes Home without pressing Change or Cancel.
+    await user.click(screen.getByRole("link", { name: "Home" }));
+    await waitFor(() => expect(screen.queryByTestId("credential-policy")).toBeNull());
+    await waitFor(() => expect(harness.daemon.state.pendingCommands.size).toBe(0));
+    const confirms = harness.daemon.state.calls.filter((c) => c.path.endsWith("/confirm"));
+    expect(confirms.map((c) => c.body)).toEqual([{ answer: "no" }]);
+    expect(harness.daemon.state.settingValues.credential_policy).toBeUndefined();
+  });
+
   it("Cancel on the yes sends no and keeps the preset", async () => {
     const user = userEvent.setup();
     const harness = createHarness();

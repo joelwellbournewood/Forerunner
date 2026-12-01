@@ -795,6 +795,13 @@ export interface FakeDaemonState {
   holdDrafting: Record<string, true>;
   finishDrafting: Record<string, () => void>;
   /**
+   * w8f-journey (W8e-left-42): per project id, the daemon's planner left all of the next brief
+   * out (the project, another Forerunner or GitHub already holds it): `POST /projects/:id/intake`
+   * answers the nothing-new view with this sentence and files no card, and the intake status is
+   * `nothing_new` with it as `note` (the background draft too). A test sets it.
+   */
+  intakeNothingNew: Record<string, string>;
+  /**
    * OJ-06: per closed project id, where Make one project put its work (`ProjectCard.joinedInto`);
    * `project.join` writes it, its Undo removes it. A joined project leaves `GET /projects`.
    */
@@ -1838,6 +1845,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     guideStopped: {},
     holdDrafting: {},
     finishDrafting: {},
+    intakeNothingNew: {},
     joined: {},
     joinRefusal: null,
     joinUndoBlocked: null,
@@ -2191,6 +2199,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     state.guideStopped = {};
     state.holdDrafting = {};
     state.finishDrafting = {};
+    state.intakeNothingNew = {};
     state.joined = {};
     state.joinRefusal = null;
     state.joinUndoBlocked = null;
@@ -2963,12 +2972,20 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       };
       const finish = () => {
         delete state.finishDrafting[id];
-        fileIntakeCard(id, project, body.brief, open);
+        // w8f-journey (W8e-left-42), as the daemon: nothing new to plan files no card.
+        if (state.intakeNothingNew[id] !== undefined) nothingNewNow(id);
+        else fileIntakeCard(id, project, body.brief, open);
       };
       if (state.holdDrafting[id]) state.finishDrafting[id] = finish;
       else setTimeout(finish, 0);
       emit("project.changed", { id });
       return c.json(intakeOf(id), 202);
+    }
+    // w8f-journey (W8e-left-42), as the daemon: the planner left all of the brief out; the
+    // answer says so in the daemon's sentence and no card is filed.
+    if (!open && state.intakeNothingNew[id] !== undefined) {
+      const sentence = nothingNewNow(id);
+      return c.json({ pending: false, projectId: id, nothingNew: sentence, costUsdMicro: 0 }, 202);
     }
     const filed = fileIntakeCard(id, project, body.brief, open);
     return c.json(
@@ -2985,6 +3002,26 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       202,
     );
   });
+  /**
+   * w8f-journey (W8e-left-42): as the daemon's `proposeNow` for a plan with no new task: the
+   * intake says `nothing_new` with the sentence (no failure, no Try again), and the project changed.
+   */
+  function nothingNewNow(id: string): string {
+    const sentence = state.intakeNothingNew[id] ?? "";
+    state.intake[id] = {
+      projectId: id,
+      state: "nothing_new",
+      requestId: null,
+      outcome: null,
+      appliedAt: null,
+      docs: null,
+      error: null,
+      wait: null,
+      note: sentence,
+    };
+    emit("project.changed", { id });
+    return sentence;
+  }
   /** The plan card of a brief, as the daemon files it (OR-08's plan-only form included). */
   function fileIntakeCard(
     id: string,

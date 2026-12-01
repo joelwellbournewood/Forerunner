@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
   type CommandResultJson,
@@ -31,6 +31,18 @@ export function CredentialPolicySection() {
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<{ id: PresetId; result: CommandResultJson } | null>(null);
   const [saved, setSaved] = useState(false);
+  // w8f-journey (W8e-left-51): the read-back waiting for Change or Cancel. Leaving Settings
+  // without either answers it "no" (as the setting dialog's close does), so no approval card for
+  // a choice made on a screen the person left is kept waiting in the Inbox.
+  const waiting = useRef<string | null>(null);
+  waiting.current = pending?.result.pendingId ?? null;
+  useEffect(
+    () => () => {
+      const id = waiting.current;
+      if (id) void client.confirmCommand(id, { answer: "no" }).catch(() => {});
+    },
+    [client],
+  );
 
   const reload = async (signal?: AbortSignal) => {
     try {

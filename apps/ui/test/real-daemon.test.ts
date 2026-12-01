@@ -54,6 +54,7 @@ import { fileCannotRunCard } from "@forerunner/runtime/session/cannot-run-card";
 import { clockTime } from "@forerunner/runtime/session/credential-wait";
 import { conflictNoticeSentence } from "@forerunner/runtime/session/dependent-branches";
 import { fileFailedTaskCard, fileReviewFailedRequest } from "@forerunner/runtime/session/findings";
+import { NOTHING_NEW_RULE } from "@forerunner/runtime/session/intake";
 import { answersBlockFor } from "@forerunner/runtime/session/person-questions";
 import { isIntakeSession } from "@forerunner/runtime/session/recovery";
 import { keepPending } from "@forerunner/runtime/session/review-pending";
@@ -18812,6 +18813,8 @@ describe("d1109-onerepo-link, run C", () => {
         reused: false,
         docsTarget: null,
       });
+      // w8f-journey (W8e-left-42): the answer is a union now (a plan, or nothing new to plan).
+      if (!view.pending) throw new Error(view.nothingNew);
       // The planner got the plan-only form with the project's tasks as data.
       expect(intakeCalls.at(-1)?.system).toContain(
         "A project that already has work gets a new brief. Turn it into the tasks it adds and the order to do them in; write no documents.",
@@ -26730,6 +26733,8 @@ describe("l4-github-link, run L4", () => {
         brief: "Add a page of favourite quotes.",
       });
       expect(view).toMatchObject({ pending: true, projectId: site.id, docsTarget: null });
+      // w8f-journey (W8e-left-42): the answer is a union now (a plan, or nothing new to plan).
+      if (!view.pending) throw new Error(view.nothingNew);
       expect(intakeCalls.length).toBe(addBefore + 1);
       const added = await planCard(client, site.id);
       expect(added.card?.id).toBe(view.requestId);
@@ -31382,6 +31387,8 @@ describe("w8-together, wave 8: Add to it answers at once and plans in the backgr
       expect(await intakeCards(rt, project.id)).toHaveLength(1);
       // The contract of the route without the option: the proposal, its card reused.
       const sync = await client.proposeIntake(project.id, {} as { brief: string });
+      // w8f-journey (W8e-left-42): the answer is a union now (a plan, or nothing new to plan).
+      if (!sync.pending) throw new Error(sync.nothingNew);
       expect(sync.reused).toBe(true);
       expect(sync.requestId).toBe(after.requestId);
     } finally {
@@ -31406,6 +31413,8 @@ describe("w8-together, wave 8: Add to it answers at once and plans in the backgr
         client.proposeIntake(project.id, {} as { brief: string }),
         client.proposeIntake(project.id, {} as { brief: string }),
       ]);
+      // w8f-journey (W8e-left-42): the answer is a union now (a plan, or nothing new to plan).
+      if (!a.pending || !b.pending) throw new Error("nothing new to plan");
       expect(a.requestId).toBe(b.requestId);
       expect([a.reused, b.reused].sort()).toEqual([false, true]);
       expect(calls() - before).toBe(1);
@@ -36124,4 +36133,90 @@ describe("w8f-own-devices-tail, wave 8: the Sessions list shows every stopped se
       await b.rt.close();
     }
   }, 60_000);
+});
+
+describe("w8f-journey, wave 8: a brief the project already holds says there is nothing new to plan (W8e-left-42)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+  /** Every title the stand-in plans for a short or a full web brief (testenv/src/bench/plans.ts). */
+  const PLANNED = [
+    "Build the page in index.html, styles.css and script.js",
+    "Check that index.html, styles.css and script.js work together",
+    "Create the page skeleton in index.html",
+    "Add the page behaviour in script.js",
+    "Style the page in styles.css",
+    "Write the README: what the page does and how to open it",
+  ];
+  const SENTENCE = "Nothing new to plan: everything this brief asks for is already in your tasks.";
+
+  it("POST /projects/:id/intake through the client: the planner, told the block holds the work, plans no task; the answer is the sentence (no card, no failure); the status, the Sessions list and Add to it in the background say it, also after the daemon starts again", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8f-nothing-new-"));
+    homes.push(home);
+    const over = {
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+    };
+    let { rt, client, intakeCalls } = await composeWithRolePlayer({}, over);
+    try {
+      const site = await client.createProject({ name: "Site", goal: "A site" });
+      for (const title of PLANNED)
+        await client.createTask(site.id, { title, outcome: `${title} is done`, riskTier: 0 });
+      const me = await client.me();
+      const openCards = async () =>
+        (await client.inbox(me.id)).requests.filter(
+          (r) => r.projectId === site.id && r.status === "open",
+        );
+      const view = await client.proposeIntake(site.id, { brief: "Add a shop page." });
+      expect(view).toEqual({
+        pending: false,
+        projectId: site.id,
+        nothingNew: SENTENCE,
+        costUsdMicro: expect.any(Number),
+      });
+      // The planner was told the rule, after "Plan only work that is not already in the
+      // project." (exact text, model-facing), and quoted the project's tasks as data.
+      const asked =
+        intakeCalls
+          .at(-1)
+          ?.messages.map((m) => String(m.content))
+          .join("\n") ?? "";
+      expect(asked).toContain(
+        `Plan only work that is not already in the project.\n${NOTHING_NEW_RULE}\n`,
+      );
+      expect(NOTHING_NEW_RULE).toBe(
+        'If the block already holds everything the brief asks for, reply with a plan with no task ("milestones": [], "tasks": []): the person is then told there is nothing new to plan.',
+      );
+      expect(await openCards()).toEqual([]);
+      const status = await client.intakeStatus(site.id);
+      expect(status).toMatchObject({ state: "nothing_new", note: SENTENCE, error: null });
+      // The planning call's row in the Sessions list says it (before: "Drafted a plan.").
+      const sessions = await client.projectSessions(site.id);
+      expect(sessions.rows.filter((r) => r.planning).map((r) => r.gist)).toEqual([SENTENCE]);
+      // Add to it (the dialog's call): drafted in the background, the same sentence after it.
+      const drafting = await client.proposeIntakeInBackground(site.id, {
+        brief: "Add a shop page.",
+      });
+      expect(drafting.state).toBe("drafting");
+      await rt.intake.inFlight(site.id)?.catch(() => null);
+      expect(await client.intakeStatus(site.id)).toMatchObject({
+        state: "nothing_new",
+        note: SENTENCE,
+        error: null,
+      });
+      expect(await openCards()).toEqual([]);
+      // The daemon starts again on the same home: the project page still says it.
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await composeWithRolePlayer({}, over));
+      expect(await client.intakeStatus(site.id)).toMatchObject({
+        state: "nothing_new",
+        note: SENTENCE,
+        error: null,
+      });
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
 });

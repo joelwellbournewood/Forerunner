@@ -461,6 +461,8 @@ export interface PlanState {
   error: string | null;
   /** What planning waits for, for `waiting` (U-078): the project page's sentence. */
   wait?: { text: string; reason: string } | null;
+  /** w8f-journey (W8e-left-42): the sentence of `nothing_new` (`nothingNewSentence`). */
+  note?: string | null;
 }
 
 /**
@@ -476,8 +478,13 @@ export function planBlock(plan: PlanState): string {
   return line ? `# Plan from the brief\n${line}` : "";
 }
 
-function planLine({ state, error, wait }: PlanState): string {
+function planLine({ state, error, wait, note }: PlanState): string {
   switch (state) {
+    // w8f-journey (W8e-left-42): the latest brief added nothing new; no failure, no Try again.
+    case "nothing_new":
+      return (
+        note ?? "Nothing new to plan: the latest brief adds nothing the project does not hold."
+      );
     // U-078: no failure and nothing to press; the plan is drafted by itself once the
     // credential serves (a refused one, once the person saves a new one in Settings).
     case "waiting":

@@ -97,6 +97,15 @@ describe("phase 5 gate: a simulated week through the UI and the phone (fake prov
     // Tuesday's tier 3 task went to J (sign-off) with its PR open and closed on his "accept"
     // that afternoon (RT-P5-1 closed); every other task closed with a PR in its session:
     // thirteen pull requests on the two repositories, thirteen tasks done.
+    // w8f-journey (W8e-left-49): J's Tasks tab says what a task made ready meets now, read
+    // through his daemon's preparedContext port (wired as compose wires it): the next Start
+    // before Alice's Monday session, the running session while it works on his task, the next
+    // Start again once it ended.
+    expect(report.days[0]?.readyClauses).toEqual({
+      before: "it runs at your next Start",
+      whileRunning: "it joins the running session if it fits",
+      after: "it runs at your next Start",
+    });
     const tuesday = report.days[1]?.sessions.find((s) => s.agent === "Alice");
     expect(tuesday).toMatchObject({ completed: 0, needsHuman: 1 });
     expect(report.sessions.tasksDone).toBe(13);

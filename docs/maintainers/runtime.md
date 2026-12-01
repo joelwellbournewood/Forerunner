@@ -7977,6 +7977,21 @@ no store, git host or file system, so the UI's fake daemon imports it).
   `docsTarget: null` (`IntakeProposalView.docsTarget` is nullable), so the Inbox's total line
   (`intakeTotalLine`, apps/ui InboxPage) says no place documents go. An open plan is refused
   with `openPlanSentence` (`session/intake-words.ts`).
+  w8f-journey (2026-12-01, W8e-left-42): the plan-only form also tells the planner
+  `NOTHING_NEW_RULE` (exact text, after "Plan only work that is not already in the project."): when
+  the block already holds everything the brief asks for, it answers a plan with no task. Such a
+  reply (`replyHasNoTask`: no task under any milestone and none in `plan.tasks`, the first session
+  not read) is not refused and not asked again: `propose` answers `IntakeNothingNew` (`pending:
+  false`, `nothingNew`: `nothingNewSentence(planOnly)`, "Nothing new to plan: everything this brief
+  asks for is already in your tasks, announced by ada's Forerunner or merged on GitHub.", naming only
+  the holders the block quoted), files no card, writes the project's intake record
+  `{nothing_new_at, note}` (so `status` says `nothing_new` with `note` after a restart too, until a
+  later card, draft or failure), the planning row's `handoff.planning.nothingNew` (the Sessions
+  list's gist, `planningGist`) and an audit line; chat's plan block says the note (`planLine`).
+  With an empty block (`nothingNewSentence` null) an empty plan keeps "Claude's plan was missing
+  its tasks." and its one retry. `POST /projects/:id/intake` answers `IntakeNothingNewView` (202,
+  `IntakeProposalView` is a union on `pending`). Tests: `test/intake-nothing-new.test.ts`, the
+  real daemon's "w8f-journey, wave 8", scenario 10.
 - **The Overview's line** (`RepositoryUse.overviewOf`, `ProjectCard.repositoryElsewhere` through
   `ProjectCardFacts.repositoryElsewhere`): `together` for a together project; `elsewhere` when
   this computer's copy's marker (`deps.copyMarker`) names an id that is not this project's, not

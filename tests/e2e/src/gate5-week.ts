@@ -186,6 +186,12 @@ export interface DayReport {
   summaryRead: boolean;
   /** What happened in the afternoon, in words, for the evidence file. */
   afternoon: string[];
+  /**
+   * w8f-journey (W8e-left-49), Monday only: the line J's Tasks tab gives a task made ready
+   * (`TaskView.readyClause`) before Alice's 06:00 session, while it works on the day's task and
+   * after it ended, read through J's daemon (its `preparedContext` port as compose wires it).
+   */
+  readyClauses?: { before: string | null; whileRunning: string | null; after: string | null };
 }
 
 export interface VoiceReport {
@@ -501,8 +507,28 @@ async function runMorning(x: Phase5World, day: number): Promise<DayReport> {
     must(bob.status === "completed", `Bob's day ${n} session ${bob.status}`);
     sessions.push(sessionReport("Bob", row, bob.completed.length, bob.needsHuman.length));
   }
+  // w8f-journey (W8e-left-49): on Monday, J's Tasks tab is read before, while and after Alice's
+  // session works on the day's task (held at its first write).
+  const readyOf = async () =>
+    (await x.j.daemon.ui.tasks(w.project.id)).find((t) => t.id === created.id)?.readyClause ?? null;
+  const before = day === 0 ? await readyOf() : null;
+  const held =
+    day === 0
+      ? w.holdModelCalls(
+          (req) =>
+            (req.tools ?? []).some((t) => t.name === "write_file") &&
+            JSON.stringify(req.messages[0]?.content ?? "").includes(serviceTitle),
+        )
+      : null;
   await w.advanceTo(atZurich(day, "06:00"));
+  let whileRunning: string | null = null;
+  if (held) {
+    await held.waiting;
+    whileRunning = await readyOf();
+    held.release();
+  }
   const alice = await w.scheduledResult(w.alice);
+  const after = day === 0 ? await readyOf() : null;
   const aliceRow = await w.store.session.mustGet(alice.sessionId);
   must(aliceRow.trigger === "schedule", `Alice's day ${n} session trigger ${aliceRow.trigger}`);
   must(alice.status === "completed", `Alice's day ${n} session ${alice.status}`);
@@ -543,6 +569,7 @@ async function runMorning(x: Phase5World, day: number): Promise<DayReport> {
     sessions,
     summaryRead: true,
     afternoon: [],
+    ...(day === 0 ? { readyClauses: { before, whileRunning, after } } : {}),
   };
 }
 

@@ -1510,3 +1510,59 @@ describe("l4-selftasks-carried, run L4: the stand-in writes nothing about a wait
     expect(failed.verdict).toBe("revise");
   });
 });
+
+describe("w8f-journey, wave 8: the stand-in plans a three-page site as six tasks (W8e-left-47)", () => {
+  const options = { kind: "default" as const, personTask: false, risk2: [] };
+  const BRIEF =
+    "A small static site for the team: a home page, an about page and a contact page; plain HTML and CSS; no build step";
+
+  it("six tasks: two pairs that wait on nothing and one task that waits on another; a brief naming fewer pages keeps its plan", async () => {
+    const { pagesOf, planFor } = await import("../src/bench/plans.ts");
+    expect(pagesOf(BRIEF)).toEqual(["home", "about", "contact"]);
+    expect(pagesOf("A one-page site for the team.")).toBeNull();
+    const plan = planFor(
+      {
+        project: "Team site",
+        goal: "A small site for the team",
+        brief: BRIEF,
+        smallProject: false,
+      },
+      options,
+    );
+    expect(plan.tasks.map((t) => [t.title, t.dependsOn])).toEqual([
+      ["Create the home page in index.html", []],
+      ["Style the site in styles.css", ["home"]],
+      ["Write the about page in about.html", []],
+      ["Write the contact page in contact.html", []],
+      ["List the pages in sitemap.xml", []],
+      ["Write the README: what the site holds and how to open it", []],
+    ]);
+    // A second Forerunner's brief of the same site names the same titles, plus its own work.
+    const bob = planFor(
+      {
+        project: "Team site",
+        goal: "A small site for the team",
+        brief: `${BRIEF}; a random quote on the home page; a guide for members`,
+        smallProject: false,
+        leaveOut: plan.tasks.map((t) => t.title),
+      },
+      options,
+    );
+    expect(bob.tasks.map((t) => [t.title, t.dependsOn])).toEqual([
+      ["Write the guide for members", []],
+      ["Show a random quote on the home page in quote.js", []],
+    ]);
+    // Every title in the block: a plan with no task.
+    const none = planFor(
+      {
+        project: "Team site",
+        goal: "A small site for the team",
+        brief: `${BRIEF}; a guide for members`,
+        smallProject: false,
+        leaveOut: [...plan.tasks.map((t) => t.title), "Write the guide for members"],
+      },
+      options,
+    );
+    expect(none.tasks).toEqual([]);
+  });
+});

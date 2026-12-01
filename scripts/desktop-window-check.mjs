@@ -22,7 +22,8 @@
 //      diagnostics say what WebView2 did with the switch: `diagnoseWebview`), and drives that
 //      page over raw CDP (apps/mobile/e2e/cdp.mjs, the Android emulator job's driver): Set up
 //      later, New project with a one-line brief, the plan card in the Inbox, Approve and start,
-//      the session to its end, the Tasks tab;
+//      the session to its end (its Last result on the Overview, word for word the session's
+//      summary: `lastResultVerdict`), the Tasks tab;
 //   4. then the shell's hand-offs, each read back from the shell's own log
 //      (<home>/logs/desktop-shell.log: "handed to the system browser (link|new window): <url>",
 //      "handed to the file manager: <folder>"): the PR link on the Tasks tab (the task's pr_url is
@@ -1270,6 +1271,59 @@ function urlPath(u) {
 }
 
 /**
+ * Quoted titles as the app lists them in a session's end (the runtime's `namesOf`,
+ * packages/runtime/src/session/recovery.ts): '"a"', '"a" and "b"', '"a", "b" and "c"', and past
+ * three '"a", "b", "c" and 2 more'.
+ * @param {readonly string[]} titles
+ * @param {number} [max]
+ */
+export function namesOf(titles, max = 3) {
+  const quoted = titles.map((t) => `"${t}"`);
+  if (quoted.length <= 1) return quoted.join("");
+  if (quoted.length <= max)
+    return `${quoted.slice(0, -1).join(", ")} and ${quoted[quoted.length - 1]}`;
+  return `${quoted.slice(0, max).join(", ")} and ${quoted.length - max} more`;
+}
+
+/**
+ * w8f-journey (W8e-left-50): the session's end as the window shows it. Before, the check took
+ * the session's end from the daemon's API alone ("a session starts", then "the session ends"),
+ * so a window that never showed it passed. Now the Overview's Last result must be, word for
+ * word, the session's own summary (whitespace aside: the window breaks it into lines), and its
+ * first line must name every task the session finished in the app's words ('Did 2 tasks: "A"
+ * and "B".', the runtime's session/result.ts), in the order the window gives them.
+ * @param {string} shown the Last result's text in the window
+ * @param {{ summary: string | null | undefined, doneTitles: readonly string[] }} o
+ * @returns {{ ok: boolean, detail: string }}
+ */
+export function lastResultVerdict(shown, { summary, doneTitles }) {
+  const norm = (/** @type {unknown} */ s) =>
+    String(s ?? "")
+      .replace(/\s+/g, " ")
+      .trim();
+  const text = String(shown ?? "");
+  const at = (/** @type {string} */ t) => {
+    const i = text.indexOf(`"${t}"`);
+    return i < 0 ? Number.MAX_SAFE_INTEGER : i;
+  };
+  const ordered = [...doneTitles].sort((a, b) => at(a) - at(b));
+  const n = doneTitles.length;
+  const did = `Did ${n} ${n === 1 ? "task" : "tasks"}: ${namesOf(ordered)}.`;
+  const first = (text.split("\n")[0] ?? "").trim();
+  const ok =
+    n > 0 &&
+    doneTitles.every((t) => text.includes(`"${t}"`)) &&
+    first === did &&
+    norm(text) === norm(summary);
+  return {
+    ok,
+    detail: ok
+      ? norm(text)
+      : `shown: ${norm(text)}; expected the first line: ${did}; the session's summary: ${norm(summary)}`,
+  };
+}
+
+/**
  * "The window stays on the app's page" after a click that must not move it: the address after
  * the click is one of the app's pages and the very address before it. Strict on purpose: a page
  * that moves after the click fails, whatever moved it. `before` is read once the page has
@@ -1902,8 +1956,34 @@ async function main() {
       tasks.map((t) => `${t.title}: ${t.status}`).join("; "),
     );
     await page.getByTestId("tab-summary").click();
-    await sleep(1_500);
+    // w8f-journey (W8e-left-50): the session's end in the window, not only in the API: the
+    // Overview's Last result is the session's own summary and names each task it finished.
+    const lastResult = await until("the Overview's Last result", 20_000, 500, async () => {
+      const t = await page
+        .getByTestId("last-result")
+        .innerText({ timeout: 2_000 })
+        .catch(() => "");
+      return lastResultVerdict(t, { summary: ended.summary, doneTitles: done.map((d) => d.title) })
+        .ok
+        ? t
+        : null;
+    }).catch(async () =>
+      page
+        .getByTestId("last-result")
+        .innerText({ timeout: 2_000 })
+        .catch(() => ""),
+    );
+    await sleep(500);
     await shot("overview after the session");
+    const endShown = lastResultVerdict(lastResult, {
+      summary: ended.summary,
+      doneTitles: done.map((d) => d.title),
+    });
+    check(
+      "the Overview's Last result is the session's end, naming each task it finished",
+      endShown.ok,
+      endShown.detail,
+    );
     await page.getByTestId("tab-tasks").click();
     await sleep(1_500);
     await shot("tasks tab");
