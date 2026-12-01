@@ -388,3 +388,7 @@
 - /tmp/frbench/route-w8g-github-work-rest.cjs (idempotent, tag '(w8g-github-work rest)'): B3 -> w8g-start-money first item (never cut; W8g-8 owns start-check/start-blocked/StartSessionDialog; area not started yet, reads phaseE.json at start); new W8h first area w8h-github-work-rest (7 items, 6 never cut: -2, -5, B5 case, -4 UI, guide line, push; ADR line) in wave8-plan.json, phaseE.json, triage, sub_runs W8h; /tmp/frbench/w8h-never-cut.json created (7). Backups *.bak-ghwrest.
 - fix:w8g-own-devices running in 5a5-4 (4eacc87: W8f-left-7 review keeps the claim).
 - Usage 62% at 08:12. Disk 9.8 GB. Dashboard v109.
+
+## 2026-12-01 09:05 UTC, W8g check-in 6
+- fix:w8g-own-devices running (5a5-4): 14 signed commits at fea0ae3 (W8f-left-7, -8, -9, -10, -68, -11 never cut; -12..-18). Still running.
+- Usage: no newer event than 62% at 08:12 in two pages. Disk 9.5 GB. Dashboard v110.

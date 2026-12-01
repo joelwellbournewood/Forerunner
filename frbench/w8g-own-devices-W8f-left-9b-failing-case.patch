@@ -1,0 +1,39 @@
+--- a/packages/runtime/test/compose-identity.test.ts	2026-12-01 08:23:59.938157498 +0000
++++ b/packages/runtime/test/compose-identity.test.ts	2026-12-01 08:23:59.938157498 +0000
+@@ -1022,3 +1022,36 @@
+     ).toBe(false);
+   });
+ });
++
++// w8g-own-devices (W8f-left-9 (b), a failing case for the session lead, not committed): the
++// computer that made Ada never ran with services before device rows existed, so her other
++// computer registered the first desktop row; nothing on the store or in either settings folder
++// says which install made her, and the maker's own rename is refused.
++describe("w8g-own-devices, wave 8: W8f-left-9 (b) the maker without a device row (failing case)", () => {
++  const clock = new SimulatedClock("2026-12-01T08:00:00Z");
++  it("the computer that made her before device rows existed renames her", async () => {
++    const makerHome = home("fr-own-b-maker-");
++    const storeUrl = `sqlite:${join(home("fr-own-b-data-"), "own.sqlite")}`;
++    const first = await compose(makerHome, storeUrl, clock, { identity: { humanName: "Ada" } });
++    const ada = first.human.id;
++    await first.close();
++    rmSync(join(appDirs({ env: { FORERUNNER_HOME: makerHome } }).config, "install-human.json"), {
++      force: true,
++    });
++    const laptopHome = home("fr-own-b-laptop-");
++    const laptop = await compose(laptopHome, storeUrl, clock, {
++      remote: { enabled: true, deviceName: "ada-laptop" },
++      config: minimalConfig(storeUrl, { humanId: ada }),
++    });
++    await laptop.close();
++    const maker = await compose(makerHome, storeUrl, clock, {
++      remote: { enabled: true, deviceName: "ada-desk" },
++      config: minimalConfig(storeUrl, { humanId: ada }),
++    });
++    try {
++      expect(maker.humanMadeHere).toBe(true);
++    } finally {
++      await maker.close();
++    }
++  });
++});
