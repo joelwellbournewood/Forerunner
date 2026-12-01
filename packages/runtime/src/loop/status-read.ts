@@ -652,7 +652,10 @@ export function briefGitHubSections(
  */
 export async function isOtherForerunnerPr(
   project: { id: string },
-  pr: Pick<PullRequestInfo, "body" | "authorLogin" | "authorAssociation" | "headRepo">,
+  pr: Pick<
+    PullRequestInfo,
+    "body" | "authorLogin" | "authorAssociation" | "headRepo" | "headRepoId" | "baseRepoId"
+  >,
   repo: RepoRef,
   roleOf: (login: string) => Promise<RepoRole>,
 ): Promise<boolean> {
@@ -661,11 +664,7 @@ export async function isOtherForerunnerPr(
   const author = pr.authorLogin ?? "";
   if (!author) return false;
   if (pr.authorAssociation === "NONE") return false;
-  if (
-    pr.headRepo !== undefined &&
-    (pr.headRepo ?? "").toLowerCase() !== `${repo.owner}/${repo.name}`.toLowerCase()
-  )
-    return false;
+  if (!sameRepository(pr, repo)) return false;
   let role: RepoRole = "none";
   try {
     role = await roleOf(author);
@@ -673,6 +672,24 @@ export async function isOtherForerunnerPr(
     role = "none";
   }
   return hasWriteAccess(role);
+}
+
+/**
+ * w8f-feed-tail (W8e-left-61): whether the pull request's head branch is in the repository itself
+ * (Forerunner pushes its task branches there), not in a fork. By GitHub's repository ids when the
+ * host says them: the same id is the same repository whatever its name is now, so a repository
+ * renamed or transferred since the project stored its name (GitHub redirects the old one) keeps
+ * the other Forerunner's pull requests; a fork has its own id. Else by the head's full name
+ * against the stored name (as before); a head whose repository is gone is never the same.
+ */
+function sameRepository(
+  pr: Pick<PullRequestInfo, "headRepo" | "headRepoId" | "baseRepoId">,
+  repo: RepoRef,
+): boolean {
+  if (typeof pr.headRepoId === "number" && typeof pr.baseRepoId === "number")
+    return pr.headRepoId === pr.baseRepoId;
+  if (pr.headRepo === undefined) return true;
+  return (pr.headRepo ?? "").toLowerCase() === `${repo.owner}/${repo.name}`.toLowerCase();
 }
 
 /**

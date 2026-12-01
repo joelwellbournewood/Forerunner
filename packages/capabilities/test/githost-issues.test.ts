@@ -1108,3 +1108,44 @@ for (const kind of ["http", "memory"] as const) {
     });
   });
 }
+
+for (const kind of ["http", "memory"] as const) {
+  describe(`w8f-feed-tail, wave 8: a pull request says the repository ids of its head and base (W8e-left-61, ${kind})`, () => {
+    let w: World;
+    beforeAll(async () => {
+      w = kind === "http" ? await httpWorld() : await memoryWorld();
+    });
+    afterAll(async () => {
+      await w?.close();
+    });
+
+    it("a branch of the repository has the base's id; a fork's head has an id of its own", async () => {
+      const own = await w.openPullRequest(BOARD, "fr/w8e61-own");
+      const fork =
+        w.http !== null
+          ? (
+              await w.http.openForkPull(BOARD, {
+                user: "carol",
+                title: "Fork",
+                body: "",
+                files: { "fork.md": "fork\n" },
+              })
+            ).number
+          : (
+              await (w.as("ada") as MemoryGitHost).openForkPullRequest(BOARD, "carol", {
+                title: "Fork",
+                body: "",
+                head: "fr/w8e61-fork",
+              })
+            ).number;
+      const prs = await w.as("ada").listPullRequests(BOARD, { state: "all" });
+      const ownPr = prs.find((p) => p.number === own);
+      const forkPr = prs.find((p) => p.number === fork);
+      expect(typeof ownPr?.baseRepoId).toBe("number");
+      expect(ownPr?.headRepoId).toBe(ownPr?.baseRepoId);
+      expect(forkPr?.baseRepoId).toBe(ownPr?.baseRepoId);
+      expect(typeof forkPr?.headRepoId).toBe("number");
+      expect(forkPr?.headRepoId).not.toBe(forkPr?.baseRepoId);
+    });
+  });
+}

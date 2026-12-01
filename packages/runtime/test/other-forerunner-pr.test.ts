@@ -76,3 +76,60 @@ describe("w8-feed-tail, wave 8: whose pull request it is (W8d-left-2)", () => {
     expect(calls).toBe(2);
   });
 });
+
+/**
+ * w8f-feed-tail, wave 8 (W8e-left-61): the head repository's pre-filter tells a fork from the
+ * same repository under a new name. Before, every pull request whose head repository's full name
+ * differed from the stored name was dropped, so after a rename or a transfer (GitHub redirects the
+ * old name) every pull request of the other Forerunner left the Overview and the reader.
+ */
+describe("w8f-feed-tail, wave 8: a renamed repository keeps the other's pull requests (W8e-left-61)", () => {
+  const project = { id: "01a1a000-0000-7000-8000-00000000c1ab" };
+  const stored = { owner: "team", name: "shared" };
+  const body = `Add the footer in footer.html.\n\n${forerunnerMarker({ project: project.id, task: "t-1" })}`;
+  const write = async (): Promise<RepoRole> => "write";
+  const pr = (headRepo: string | null, headRepoId: number | null, baseRepoId: number | null) => ({
+    body,
+    authorLogin: "ada",
+    authorAssociation: "COLLABORATOR" as AuthorAssociation,
+    headRepo,
+    headRepoId,
+    baseRepoId,
+  });
+
+  it("renamed (team/site) or transferred (acme/shared): the head's id is the base's, so it counts", async () => {
+    expect(await isOtherForerunnerPr(project, pr("team/site", 1001, 1001), stored, write)).toBe(
+      true,
+    );
+    expect(await isOtherForerunnerPr(project, pr("acme/shared", 1001, 1001), stored, write)).toBe(
+      true,
+    );
+  });
+
+  it("a fork, even one named as the stored repository, has its own id and is dropped before the permission read; a gone head too", async () => {
+    const asked: string[] = [];
+    const roleOf = async (login: string): Promise<RepoRole> => {
+      asked.push(login);
+      return "write";
+    };
+    expect(
+      await isOtherForerunnerPr(project, pr("mallory/shared", 2002, 1001), stored, roleOf),
+    ).toBe(false);
+    expect(await isOtherForerunnerPr(project, pr("team/shared", 2002, 1001), stored, roleOf)).toBe(
+      false,
+    );
+    expect(await isOtherForerunnerPr(project, pr(null, null, 1001), stored, roleOf)).toBe(false);
+    expect(asked).toEqual([]);
+  });
+
+  it("without ids (a host that does not say them) the stored name decides, as before", async () => {
+    const noIds = (headRepo: string | null) => ({
+      body,
+      authorLogin: "ada",
+      authorAssociation: "COLLABORATOR" as AuthorAssociation,
+      headRepo,
+    });
+    expect(await isOtherForerunnerPr(project, noIds("team/shared"), stored, write)).toBe(true);
+    expect(await isOtherForerunnerPr(project, noIds("team/site"), stored, write)).toBe(false);
+  });
+});

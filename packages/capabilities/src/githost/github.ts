@@ -1579,7 +1579,16 @@ function toPr(r: Json): PullRequestInfo {
     // w8-feed-tail (W8d-left-2): a first filter only (types.ts); a fork that is gone has no repo.
     authorAssociation: associationOf(r.author_association),
     headRepo: headRepoOf(r.head as Json | undefined),
+    // w8f-feed-tail (W8e-left-61): the same repository under a new name has the base's id.
+    headRepoId: repoIdOf(r.head as Json | undefined),
+    baseRepoId: repoIdOf(r.base as Json | undefined),
   };
+}
+
+/** `head.repo.id` or `base.repo.id`, or null when GitHub does not say (W8e-left-61). */
+function repoIdOf(side: Json | undefined): number | null {
+  const id = (side?.repo as Json | null | undefined)?.id;
+  return typeof id === "number" && Number.isSafeInteger(id) ? id : null;
 }
 
 /** `head.repo.full_name`, or null when GitHub says the head's repository is gone. */

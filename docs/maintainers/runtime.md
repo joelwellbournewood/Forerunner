@@ -11638,3 +11638,7 @@ listing. Old text: "ada's Forerunner" / '... waits for ada to merge it.' / "ada'
 two-installs-feed-tail.test.ts 'w8f-feed-tail, wave 8: your own other computer is named as
 yours' (logins { bob: 'ada' }, both homes, no write), apps/ui/test/feed-tail.test.tsx (the
 heading).
+
+### A renamed repository keeps the other's pull requests (W8e-left-61)
+
+`isOtherForerunnerPr`'s head pre-filter (status-read.ts `sameRepository`) compares GitHub's repository ids when the host says them (`PullRequestInfo.headRepoId`, `baseRepoId`): the same id is the same repository whatever its name is now, so after a rename or a transfer (GitHub redirects the stored name) the other Forerunner's pull requests stay on the Overview and in the reader; a fork has its own id and is still dropped before the permission read. Without ids the head's full name against the stored name decides, as before. Tests: packages/runtime/test/other-forerunner-pr.test.ts 'a renamed repository keeps the other's pull requests' (rename, transfer, fork, a gone head, no ids), githost-issues.test.ts (both stand-ins say the ids).

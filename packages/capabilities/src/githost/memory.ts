@@ -452,6 +452,9 @@ export class MemoryGitHost implements GitHost {
       // repository that declares no roles is open to every login: no association is said then.
       ...(this.governed(r) ? { authorAssociation: this.associationOn(r, this.login) } : {}),
       headRepo: r.fullName,
+      // w8f-feed-tail (W8e-left-61): GitHub's repository ids (a fork's head has its own).
+      headRepoId: r.id,
+      baseRepoId: r.id,
     };
     r.prs.push(pr);
     this.wrote("createPullRequest", repo, { number: pr.number, detail: opts.head });
@@ -676,6 +679,8 @@ export class MemoryGitHost implements GitHost {
       base: opts.base ?? r.defaultBranch,
     });
     pr.headRepo = `${login}/${repo.name}`;
+    // A fork is a repository of its own: its id is not the base's (W8e-left-61).
+    pr.headRepoId = (r.id ?? 0) + 1_000_000;
     return pr;
   }
 

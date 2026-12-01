@@ -653,6 +653,9 @@ export class HostStore {
     const ownerUser = this.user(owner);
     return {
       ...baseJson,
+      // w8f-feed-tail (W8e-left-61): a fork is a repository of its own, with its own id, as on
+      // GitHub (before, it carried the base's id).
+      id: Number(baseJson.id ?? 0) + 1_000_000,
       name,
       full_name: fullName,
       owner: ownerUser ? this.userJson(ownerUser) : this.ghostUser(owner),

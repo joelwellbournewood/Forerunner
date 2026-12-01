@@ -72,6 +72,14 @@ export interface PullRequestInfo {
    */
   authorAssociation?: AuthorAssociation;
   headRepo?: string | null;
+  /**
+   * w8f-feed-tail (W8e-left-61): GitHub's numeric ids of the repositories the head and the base
+   * branch are in (`head.repo.id`, `base.repo.id`; null when the head's repository is gone).
+   * Equal ids are the same repository whatever its name is now (a renamed or transferred one,
+   * which GitHub redirects); a fork has its own id. Absent when the host did not say.
+   */
+  headRepoId?: number | null;
+  baseRepoId?: number | null;
 }
 
 /**
