@@ -408,6 +408,15 @@ export function needsOthersFiles(
 export { sameWorkWaitsLine, waitsForMergeLine } from "./status-board-words.ts";
 
 /**
+ * w8g-github-work (W8f-left-3's sibling): the task's reason while it waits for another
+ * Forerunner's pull request that does the same work (`sameWorkWaiting`), so the wait holds while
+ * GitHub cannot be read and the last read no longer names that pull request; a read that works
+ * decides again (and clears it once the pull request is gone).
+ */
+export const SAME_WORK_REASON =
+  "Waits for another Forerunner's pull request, which does the same work.";
+
+/**
  * W8e-left-43: the task's reason while it waits for another Forerunner's files: one sentence (the
  * drawer shows it) that the reader reads back (`needsFilesOf`), so the wait survives a restart.
  */

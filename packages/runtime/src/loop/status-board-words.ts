@@ -159,7 +159,14 @@ export function holdsPrivateText(text: string): boolean {
  * w8f-feed-nc (W8e-left-6): Next and the session log for a task whose same work another
  * Forerunner's open pull request does, waiting for its Merge (exact text).
  */
-export function sameWorkWaitsLine(title: string, line: { login: string; number?: number }): string {
+export function sameWorkWaitsLine(
+  title: string,
+  line: { login?: string | null; number?: number },
+): string {
+  // w8g-github-work (W8f-left-3's sibling): kept while GitHub cannot be read and the last read
+  // no longer names the pull request: in words without the login and the number.
+  if (!line.login || line.number === undefined)
+    return `"${oneLine(title, 60)}" waits for another Forerunner's pull request, which does the same work.`;
   return `"${oneLine(title, 60)}" waits for ${oneLine(line.login, 40)}'s pull request #${line.number}, which does the same work.`;
 }
 
@@ -167,7 +174,14 @@ export function sameWorkWaitsLine(title: string, line: { login: string; number?:
  * w8f-feed-nc (W8e-left-43): Next and the session log for a task that needs files only another
  * Forerunner's open pull request has (exact text).
  */
-export function waitsForMergeLine(title: string, line: { login: string; number?: number }): string {
+export function waitsForMergeLine(
+  title: string,
+  line: { login?: string | null; number?: number },
+): string {
+  // w8g-github-work (W8f-left-3): a kept wait while GitHub cannot be read and the last read no
+  // longer names the pull request: the same wait, in words without the login and the number.
+  if (!line.login || line.number === undefined)
+    return `"${oneLine(title, 60)}" waits for another Forerunner's pull request to be merged.`;
   return `"${oneLine(title, 60)}" waits for ${oneLine(line.login, 40)}'s pull request #${line.number} to be merged.`;
 }
 

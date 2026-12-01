@@ -2191,3 +2191,179 @@ describe("w8g-github-work, wave 8: when GitHub does not answer, the work goes on
     }
   }, 300_000);
 });
+
+/**
+ * w8g-github-work, wave 8 (W8f-left-3, never cut: money): a task kept waiting for another
+ * Forerunner's files does not run while GitHub cannot be read. A failed read keeps the last good
+ * read; once that read's line is older than the 14 days a line stays fresh, nothing said the
+ * task still waits, so it went on to its claim (and, since W8f-left-1 lets a start go on without
+ * GitHub, paid for a try that could not succeed). It waits now with its line in words, and runs
+ * only after a read that works shows the files on GitHub or the pull request gone.
+ */
+describe("w8g-github-work, wave 8: a kept wait for the other's files holds while GitHub cannot be read (W8f-left-3)", () => {
+  it("memory: Bob's task waits for ada's pull request's index.html; his board's last read is older than its 14 days and his GitHub stops answering; his next Start (another task ready) leaves the waiting task with its line in words: no specialist call for it, its spend in GET /costs unchanged, never 'ready to continue'; once GitHub answers and still shows her pull request waiting, the wait names it again", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { ada, bob } = two;
+    try {
+      const made = await teamSite(two);
+      const adaTitle = "Build the page in index.html";
+      await ada.client.createTask(made.id, {
+        title: adaTitle,
+        outcome: `${adaTitle} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndWait(ada, made.id, async () => "ada's session");
+      await ada.rt.statusBoard.settled();
+      const adaPr = (await two.pullRequests()).find(
+        (p) => p.authorLogin === "ada" && p.title === adaTitle,
+      );
+      if (!adaPr) throw new Error("no pull request of ada's");
+      const title = "Show a random quote on every load in script.js";
+      const task = await bob.client.createTask(made.id, {
+        title,
+        outcome: "index.html loads script.js, which shows a random quote on every load",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const statuses = async () =>
+        (await bob.client.tasks(made.id))
+          .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
+          .join(", ");
+      await startAndWait(bob, made.id, statuses);
+      const coderRuns = async () =>
+        (await bob.rt.store.run.list({ task_id: task.id } as never)).filter(
+          (r) => r.specialist === "coder",
+        ).length;
+      expect(await coderRuns(), await statuses()).toBe(1);
+      expect((await bob.client.projectSummary(made.id)).next).toEqual([
+        `"${title}" waits for ada's pull request #${adaPr.number} to be merged.`,
+      ]);
+      const spentOf = async () =>
+        (await bob.client.costs({ projectId: made.id })).byTask.find((b) => b.key === task.id)?.cost
+          .usdMicro ?? 0;
+      const spent = await spentOf();
+      // Bob adds a task he can run, so his Start has work beside the waiting one.
+      await bob.client.createTask(made.id, {
+        title: "Write the team list in team.md",
+        outcome: "team.md lists the team",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      // His board's last read is older than the 14 days a line stays fresh, and GitHub stops
+      // answering him: the failed read keeps that old read.
+      const boardFile = (bob.rt.statusBoard as unknown as { file(id: string): string }).file(
+        made.id,
+      );
+      const board = JSON.parse(readFileSync(boardFile, "utf8")) as {
+        lastRead?: { announced?: { seenAt: string }[] } | null;
+      };
+      const old = new Date(Date.now() - 15 * 24 * 60 * 60_000).toISOString();
+      for (const line of board.lastRead?.announced ?? []) line.seenAt = old;
+      writeFileSync(boardFile, JSON.stringify(board));
+      bob.githubOff();
+      const sessionId = await startAndWait(bob, made.id, statuses);
+      const said = `"${title}" waits for another Forerunner's pull request to be merged.`;
+      const lines = (await bob.client.sessionEvents(sessionId))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(
+        lines.filter((l) => l === said),
+        lines.join("\n"),
+      ).toHaveLength(1);
+      expect(await coderRuns(), await statuses()).toBe(1);
+      expect(await spentOf()).toBe(spent);
+      expect((await bob.client.tasks(made.id)).find((t) => t.id === task.id)?.status).toBe("ready");
+      const page = (await bob.client.session(sessionId)).summary ?? "";
+      expect(page.split(said).length - 1, page).toBe(1);
+      expect(page).not.toContain("ready to continue");
+      // GitHub answers again and still shows her pull request waiting: the wait names it.
+      bob.githubOn();
+      await bob.rt.statusBoard.readBoard(await bob.rt.store.project.mustGet(made.id));
+      expect((await bob.client.projectSummary(made.id)).next).toContain(
+        `"${title}" waits for ada's pull request #${adaPr.number} to be merged.`,
+      );
+    } finally {
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+  it("memory (the same-work wait, W8f-left-3's sibling): Bob's pull request for 'Write the about page in about.md' waits for his Merge and Ada's same task waits for it; her board's last read is older than its 14 days and her GitHub stops answering; her next Start (another task ready) leaves the same task in words: no specialist call for it, its spend unchanged, after a restart too", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { ada, bob } = two;
+    try {
+      const made = await teamSite(two);
+      const title = "Write the about page in about.md";
+      const made_ = { title, outcome: `${title} is done`, riskTier: 1, specialist: "coder" };
+      await bob.client.createTask(made.id, made_);
+      const adaTask = await ada.client.createTask(made.id, made_);
+      await startAndWait(bob, made.id, async () => "bob's session");
+      await bob.rt.statusBoard.settled();
+      const bobPr = (await two.pullRequests()).find(
+        (p) => p.authorLogin === "bob" && p.title === title,
+      );
+      if (!bobPr) throw new Error("no pull request of bob's");
+      const statuses = async () =>
+        (await ada.client.tasks(made.id))
+          .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
+          .join(", ");
+      // Her runs of that task (its brief carries his line about it as data in her other runs).
+      const adaCalls = async () =>
+        (await ada.rt.store.run.list({ task_id: adaTask.id } as never)).filter(
+          (r) => r.specialist === "coder",
+        ).length;
+      // Her first Start runs another task (her computer knows the repository from then on) and
+      // leaves the same one to his pull request.
+      await ada.client.createTask(made.id, {
+        title: "Write the news page in news.md",
+        outcome: "news.md holds the news",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndWait(ada, made.id, statuses);
+      expect(await adaCalls(), await statuses()).toBe(0);
+      await ada.client.createTask(made.id, {
+        title: "Write the team list in team.md",
+        outcome: "team.md lists the team",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      // A restart, then her last read is older than 14 days and GitHub stops answering her.
+      await ada.restart();
+      const boardFile = (ada.rt.statusBoard as unknown as { file(id: string): string }).file(
+        made.id,
+      );
+      const board = JSON.parse(readFileSync(boardFile, "utf8")) as {
+        lastRead?: { announced?: { seenAt: string }[] } | null;
+      };
+      const old = new Date(Date.now() - 15 * 24 * 60 * 60_000).toISOString();
+      for (const line of board.lastRead?.announced ?? []) line.seenAt = old;
+      writeFileSync(boardFile, JSON.stringify(board));
+      ada.githubOff();
+      const sessionId = await startAndWait(ada, made.id, statuses);
+      const said = `"${title}" waits for another Forerunner's pull request, which does the same work.`;
+      const lines = (await ada.client.sessionEvents(sessionId))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(
+        lines.filter((l) => l === said),
+        lines.join("\n"),
+      ).toHaveLength(1);
+      expect(await adaCalls(), await statuses()).toBe(0);
+      const page = (await ada.client.session(sessionId)).summary ?? "";
+      expect(page.split(said).length - 1, page).toBe(1);
+      expect(page).not.toContain("ready to continue");
+      // GitHub answers again and still shows his pull request waiting: the wait names it.
+      ada.githubOn();
+      await ada.rt.statusBoard.readBoard(await ada.rt.store.project.mustGet(made.id));
+      expect((await ada.client.projectSummary(made.id)).next).toContain(
+        `"${title}" waits for bob's pull request #${bobPr.number}, which does the same work.`,
+      );
+    } finally {
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});

@@ -307,7 +307,9 @@ export function leftToOthersLines(list: readonly LeftToOther[]): string[] {
   const byLogin = new Map<string, NamedTask[]>();
   const waits: string[] = [];
   for (const t of list) {
-    if (t.why && t.number !== undefined) {
+    // W8f-left-3: a kept wait with no number (GitHub could not be read, the line lapsed)
+    // is said in words without it, never as the other "works on it".
+    if (t.why) {
       const line = { login: t.by || "another person", number: t.number };
       waits.push(
         t.why === "same_work" ? sameWorkWaitsLine(t.title, line) : waitsForMergeLine(t.title, line),

@@ -81,6 +81,7 @@ import {
   matchAnnounced,
   needsFilesOf,
   needsFilesReason,
+  SAME_WORK_REASON,
   needsOthersFiles,
   sameWorkWaiting,
   sameWorkWaitsLine,
@@ -2992,30 +2993,37 @@ export class SessionRunner {
             // pull request has waits for its Merge: one paid try at most; once the reader no
             // longer sees that pull request waiting (merged), it is ready again.
             const announced = githubRead?.read?.announced ?? [];
-            const same = sameWorkWaiting(files, announced, clock.now(), item.title);
+            const fresh = sameWorkWaiting(files, announced, clock.now(), item.title);
+            // W8f-left-3's sibling (money): the same-work wait is kept on the task (its reason),
+            // so it holds while GitHub cannot be read and the last read no longer names that
+            // pull request; a read that works decides again and clears it.
+            const sameKept = await this.keptSameWork(item.taskId, !!fresh, !!read?.ok);
+            const same = fresh ?? (sameKept ? { login: "", number: undefined } : null);
             const needs = same
               ? null
               : await this.needsOthersFilesOf(project, item.taskId, announced, !!read?.ok);
+            // W8f-left-3: a kept wait while GitHub cannot be read has no line (no login, no
+            // number): it waits all the same, said in words without them.
             const waitFor = same ?? needs?.line ?? null;
-            if (waitFor) {
+            if (same || needs) {
               skipped.push(item.taskId);
               notAgain.add(item.taskId);
               leftToOthers.set(item.taskId, {
                 title: item.title,
-                login: waitFor.login,
+                login: waitFor?.login ?? "",
                 why: same ? "same_work" : "needs_files",
-                ...(waitFor.number !== undefined ? { number: waitFor.number } : {}),
+                ...(waitFor?.number !== undefined ? { number: waitFor.number } : {}),
               });
               await emit("task.skipped", {
                 taskId: item.taskId,
                 title: item.title,
                 reason: same ? "same_work_waiting" : "waits_for_pull_request",
-                by: waitFor.login,
-                number: waitFor.number,
+                by: waitFor?.login || null,
+                number: waitFor?.number,
                 ...(needs ? { files: needs.files } : {}),
                 line: same
-                  ? sameWorkWaitsLine(item.title, waitFor)
-                  : waitsForMergeLine(item.title, waitFor),
+                  ? sameWorkWaitsLine(item.title, same)
+                  : waitsForMergeLine(item.title, waitFor ?? {}),
               });
               continue;
             }
@@ -5619,11 +5627,17 @@ export class SessionRunner {
     taskId: string,
     announced: readonly AnnouncedWork[],
     readOk: boolean,
-  ): Promise<{ line: AnnouncedWork; files: string[] } | null> {
+  ): Promise<{ line: AnnouncedWork | null; files: string[] } | null> {
     const { store, clock } = this.deps;
     const row = await store.task.get(taskId).catch(() => undefined);
     if (!row) return null;
     const kept = needsFilesOf(row.reason);
+    // w8g-github-work (W8f-left-3, never cut: money): GitHub cannot be read now and the last good
+    // read no longer carries the line (it lapsed after its 14 days): the kept wait holds, said
+    // without the login and the number, until a read that works shows the files on GitHub or the
+    // pull request gone. Before, the task went on to its claim and paid for a try that could not
+    // succeed (W8f-left-1 lets a start go on without GitHub).
+    const lapsed = () => (kept.length && !readOk ? { line: null, files: kept } : null);
     let candidates = kept;
     if (!kept.length && row.attempt > 0 && announced.some((l) => l.kind === "waiting")) {
       const findings = await store.finding
@@ -5656,7 +5670,29 @@ export class SessionRunner {
           error: errorMessage(e),
         }),
       );
-    return needs;
+    // (A line still seen whose files GitHub now has holds nothing, as before.)
+    return needs ?? (hit ? null : lapsed());
+  }
+
+  /**
+   * w8g-github-work (W8f-left-3's sibling, money): the same-work wait kept on the task. A fresh
+   * same-work line writes `SAME_WORK_REASON`; a read that works and no longer shows it clears it;
+   * while GitHub cannot be read the kept reason holds the task (true). Never throws.
+   */
+  private async keptSameWork(taskId: string, fresh: boolean, readOk: boolean): Promise<boolean> {
+    const { store } = this.deps;
+    const row = await store.task.get(taskId).catch(() => undefined);
+    if (!row) return false;
+    const kept = row.reason === SAME_WORK_REASON;
+    const reason = fresh ? SAME_WORK_REASON : kept && readOk ? "" : null;
+    if (reason !== null && row.reason !== reason)
+      await store.task.patch(taskId, { reason }).catch((e: unknown) =>
+        this.logger.warn("the wait for another Forerunner's same work was not kept", {
+          taskId,
+          error: errorMessage(e),
+        }),
+      );
+    return !fresh && kept && !readOk;
   }
 
   /** fixup-w8f-feed-nc (blocking 2): every file the task's own runs changed (`task.files`). */
