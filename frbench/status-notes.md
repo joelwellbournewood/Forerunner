@@ -351,3 +351,8 @@
 - Merge problems_left: W8e-left-46 (never cut, in w8g-never-cut), W8e-left-95 (to w8f-feed-tail), same-work merged sibling (already never cut item 1), feed timing, below-cut items, CI watches (window step, late-evening flake), NOTHING_NEW_RULE scope (decision (e) in routing), smaller items, F additions.
 - Collected leftovers: /tmp/frbench/collect-w8f-leftovers.cjs -> leftovers-W8f-raw.json (217). Routing workflow wi79x6qzp (wf_908bcf09-bc1): route, two checks (coverage/never-cut; ownership/sizing), revise -> /tmp/frbench/w8f-leftovers-routed.json. Session-lead decisions (a)..(h) in its prompt.
 - Check-in 20 trigger prompt rewritten for the new state. Dashboard v103.
+
+## 2026-12-01 05:00 UTC, check-in 20
+- CI 346 on 065fe44: sandbox image, Docker full-review, gitleaks, dependency audit green; check (windows-latest) and check (ubuntu-latest) still running. Desktop app 100: tauri build ubuntu green; windows (with the new window-check step) running.
+- Routing workflow wi79x6qzp still in the route step.
+- Usage 57% at 04:43. Disk ~9.4 GB.
