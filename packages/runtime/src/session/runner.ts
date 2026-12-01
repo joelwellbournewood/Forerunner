@@ -81,8 +81,8 @@ import {
   matchAnnounced,
   needsFilesOf,
   needsFilesReason,
-  SAME_WORK_REASON,
   needsOthersFiles,
+  SAME_WORK_REASON,
   sameWorkWaiting,
   sameWorkWaitsLine,
   statusNotReadLine,
@@ -137,6 +137,12 @@ import {
   stopReasonOf,
   waitSentence,
 } from "./credential-wait.ts";
+import { backLogLine, switchRunLine } from "./credential-words.ts";
+import {
+  fileBlockedByFindingsRequest,
+  fileFailedTaskCard,
+  fileReviewFailedRequest,
+} from "./findings.ts";
 import {
   GITHUB_WAIT_EVENT,
   GITHUB_WAIT_REASON,
@@ -146,12 +152,6 @@ import {
   prOpenedLine,
   prWaitsLine,
 } from "./github-wait.ts";
-import { backLogLine, switchRunLine } from "./credential-words.ts";
-import {
-  fileBlockedByFindingsRequest,
-  fileFailedTaskCard,
-  fileReviewFailedRequest,
-} from "./findings.ts";
 import { describeRejectedLessons, type RejectedLesson, screenLessons } from "./lessons.ts";
 import { type HeardDelivery, type HeardLine, heardLineOf } from "./live-chat.ts";
 import type { AdmitHandle, AdmitOutcome, LiveSessions } from "./live-sessions.ts";

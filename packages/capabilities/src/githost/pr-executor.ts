@@ -19,6 +19,7 @@ import { ensureBaseBranch } from "./base-branch.ts";
 // branch-rules.ts reads DEPS_BASE_REF from this module; both are used only inside functions.
 import { holdsMergedWork, ownChangeId } from "./branch-rules.ts";
 import { GitOps, type GitTokenSource, gitAuthFor, resolveGitToken } from "./git.ts";
+import { GITHUB_DID_NOT_ANSWER } from "./github.ts";
 import {
   copyLocalOnlyBack,
   copyLocalOnlyIn,
@@ -32,7 +33,6 @@ import {
   TRY_DIR,
   underNeverPushed,
 } from "./local-only.ts";
-import { GITHUB_DID_NOT_ANSWER } from "./github.ts";
 import { pushFailedWords, pushFailure } from "./push-words.ts";
 import type { GitHost, MergeMethod, PullRequestInfo, RepoRef } from "./types.ts";
 // A worktree a step works in now: a rebuild never touches one that a run, a resolved conflict,
@@ -1708,7 +1708,7 @@ export class PrTaskExecutor implements TaskExecutor {
     // C-49 (ADR 0106): the done tasks this one waits for whose pull requests are not merged
     // yet. Their branches are merged into this task's before it runs, so it sees their work;
     // its own pull request still targets the default branch.
-    let unmerged = await this.unmergedOrKnown(task, target, git);
+    const unmerged = await this.unmergedOrKnown(task, target, git);
     if (resume) {
       if (wip) {
         // The local branch as the last run left it (never `checkout -B` from the host); what a

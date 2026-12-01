@@ -189,6 +189,7 @@ import {
   policyChangeWords,
 } from "@forerunner/runtime/daemon/credential-policy-view";
 import { eventAudience } from "@forerunner/runtime/daemon/event-audience";
+import { heldDisplay } from "@forerunner/runtime/daemon/held-display";
 import {
   type HeldTask,
   heldBlocker,
@@ -203,7 +204,6 @@ import {
   oversizedSentence,
   reviewMayWaitLine,
 } from "@forerunner/runtime/daemon/oversize-words";
-import { heldDisplay } from "@forerunner/runtime/daemon/held-display";
 import { planTaskViews } from "@forerunner/runtime/daemon/plan-tasks";
 import type { StartsWait } from "@forerunner/runtime/daemon/project-status";
 import {

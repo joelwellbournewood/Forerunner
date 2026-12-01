@@ -200,8 +200,8 @@ import { resultSwitchLine, sessionSwitchLine } from "./credential-policy-view.ts
 import { planCredentialLine, startCredential } from "./credential-start.ts";
 import { decisionViews } from "./decision-views.ts";
 import { createDocsRoutes } from "./docs-routes.ts";
-import { heldDisplay } from "./held-display.ts";
 import { type HeldByOther, heldByOthers, heldByOthersWhy } from "./held-by-others.ts";
+import { heldDisplay } from "./held-display.ts";
 import { heldDependency } from "./held-words.ts";
 import { joinPreview, sharesRepositoryWith, togetherPreview } from "./join-preview.ts";
 import { joinedIntoOf } from "./join-words.ts";
