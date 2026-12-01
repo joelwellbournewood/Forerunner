@@ -377,3 +377,7 @@
 - review:w8g-github-work: fix-needed, 7 blocking (B1 never-cut -2/-4/-5 undone; B2 -3 paid run while GitHub unread; B3 'next Start' promise with nothing else ready; B4 'ready to continue' contradicts 'could not begin'; B5 review-only pass loses PR wait, can pay twice; B6 no real-daemon case; B7 no restart case for the kept repository address). Non-blocking for routing: ADR 0122 (j) line, user-guide 'cannot begin without GitHub' true only when git is cut too (false sentence -> watch), two-sentence details, openWaitingPullRequest without rebuild and force-push risk (writing to the person's own branch: watch), start_by_itself sweep loop, 375 px Tasks Actions column, 'Done: all 2 tasks' silent about wait. Saved runW8-W8g-review-w8g-github-work.json. 5a5-2 removed.
 - fixup:w8g-github-work running in 5a5-3: 5 signed commits so far (825b173 B4, 13b5a01 B6, 3657527 B7, 49a83d0 B5, 655ac93 B2/-3). B1 and B3 to go.
 - Usage 60% at 06:45. Disk 9.8 GB. Dashboard v107.
+
+## 2026-12-01 07:40 UTC, W8g check-in 4
+- fixup:w8g-github-work still running (5a5-3): 8 signed commits at bf2e2b8; W8f-left-4 done (f5b6b2b, bf2e2b8). Still to go: -2, -5, B3, ADR 0122 (j) line.
+- Usage 61% at 07:38. Disk 9.8 GB. Dashboard v108.
