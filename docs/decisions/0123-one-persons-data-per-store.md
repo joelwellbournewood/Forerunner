@@ -157,7 +157,7 @@ the cloud runner's live session row as interrupted. See the area's report.
   had config.json's humanId recorded and could rename from its next start. The guard's line and
   its sentence are unchanged.
 
-## Amendment 2026-12-01 (w8g-own-devices): a session on the person's other computer that is gone
+## Amendment 2026-12-01 (w8g-own-devices): the person's own devices and data told apart truly
 
 - W8f-left-8: a session row another of the person's desktops runs is still never ended here
   (W8e-left-26), but once that computer was not seen within the claim's TTL (30 minutes; its
@@ -167,3 +167,8 @@ the cloud runner's live session row as interrupted. See the area's report.
   on if it wakes." (its start ends it as interrupted, the recovery above). The desktop row's
   heartbeat now runs whenever the services run, on any store, so a live computer is told from a
   gone one. The cloud runner's words are unchanged.
+- W8f-left-9 (2026-12-01): the computer that made the human keeps that answer in its install
+  record, written at a start whose own row is the human's first desktop row on the store; a
+  revoked first row whose key is this install's own still counts as made here. W8f-left-10: a
+  start that registers the human's first desktop row reads it again after registering and made
+  the human by the same first-row rule. No store column was added.

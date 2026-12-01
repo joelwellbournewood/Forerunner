@@ -1833,12 +1833,32 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // device, bound by a selector to a store another install made, renames nobody in setup.
   // fixup-w8f-own-devices: without a record and off its own default store, the human's first
   // desktop row on the store says which computer made them (identity.ts firstDesktopOf).
-  const recordedNow = readInstallHumanRecord(dirs);
+  let recordedNow = readInstallHumanRecord(dirs);
   const firstDesktop =
     identity.source !== "created" && recordedNow === undefined && !ownStore
       ? await firstDesktopOf(store, human.id, ownDeviceKey)
       : undefined;
-  const madeHere = humanMadeHere({
+  /**
+   * w8g-own-devices (W8f-left-9): a start whose row is the human's first on the store (this
+   * install made them) writes the install record, so the answer outlives the row: after the
+   * person revokes this computer's row in Settings > Devices it registers a new row and key, and
+   * the record still says made here. Nothing is written on the in-memory store.
+   */
+  const recordMadeHere = () => {
+    if (stateUrl === "sqlite::memory:") return;
+    try {
+      if (writeInstallHumanRecord(dirs, human.id)) {
+        recordedNow = human.id;
+        logger.info("install identity recorded: this computer's row is its human's first", {
+          humanId: human.id,
+        });
+      }
+    } catch (e) {
+      logger.warn("install identity not recorded", { error: errorMessage(e) });
+    }
+  };
+  if (firstDesktop === "this") recordMadeHere();
+  let madeHere = humanMadeHere({
     identity,
     recordedHumanId: recordedNow,
     ownStore,
@@ -6722,6 +6742,21 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // Read from the vault at every unwrap: the vault is the only holder of the private key.
       privateKey: async () => (await ensureInstallWrapKey(vault)).privateKey,
     });
+    // w8g-own-devices (W8f-left-10): where the human had no desktop row on the store (a store
+    // only command-line one-shots used), this start's row is now their first: this computer made
+    // them, by the first-row rule every later start reads, and the record keeps it. Before, a
+    // start bound by FORERUNNER_HUMAN or by the caller read "not made here" and Settings > Your
+    // name named an "other computer" that did not exist. A start that registers no row (a
+    // one-shot, a test home) is unchanged.
+    if (!madeHere && firstDesktop === undefined && recordedNow === undefined && !ownStore) {
+      const nowFirst = await firstDesktopOf(store, human.id, readDesktopDeviceKey(dirs)).catch(
+        () => undefined,
+      );
+      if (nowFirst === "this") {
+        recordMadeHere();
+        madeHere = true;
+      }
+    }
   }
   // w8g-own-devices (W8f-left-8): the heartbeat runs whenever the services run with this
   // install's row, on any store (before: only with remote commands on, so off on a `sqlite:`

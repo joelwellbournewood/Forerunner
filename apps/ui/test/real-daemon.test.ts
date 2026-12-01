@@ -36607,3 +36607,134 @@ describe("w8g-own-devices, wave 8: a session on your other computer that is gone
     await settleSessions(desk);
   }, 90_000);
 });
+
+// w8g-own-devices, wave 8 (W8f-left-9, W8f-left-10; never cut): Settings > Your name on the
+// person's own computer answered "This computer uses Forerunner data made on your other computer,
+// so your name is changed there." after they revoked that computer's first row from their other
+// computer (Settings > Devices), and on a desktop app start bound by FORERUNNER_HUMAN to a store
+// where they had no desktop row. Through the UI's client against the real daemon, exact text.
+describe("w8g-own-devices, wave 8: your own computer renames you (W8f-left-9, W8f-left-10)", () => {
+  const homes: string[] = [];
+  const open: RuntimeApp[] = [];
+  afterAll(async () => {
+    for (const rt of open) await rt.close().catch(() => undefined);
+    removeHomes(homes);
+  });
+  const NAME_MADE_ELSEWHERE =
+    "This computer uses Forerunner data made on your other computer, so your name is changed there.";
+  const mk = (prefix: string) => {
+    const dir = mkdtempSync(join(tmpdir(), prefix));
+    homes.push(dir);
+    return dir;
+  };
+  const compose = (home: string, stateUrl: string, extra: Partial<ComposeOptions> = {}) => {
+    const clock = new SimulatedClock("2026-12-01T08:00:00Z");
+    return composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl,
+      vault: new MemoryVault(),
+      provider: new ScriptedProvider([{ text: "ok" }], clock),
+      registryDir: REGISTRY,
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+      ...extra,
+    }).then((rt) => {
+      open.push(rt);
+      return rt;
+    });
+  };
+  const clientOf = (rt: RuntimeApp) => {
+    const { app, token } = createDaemonApp(rt);
+    return createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+  };
+  const refusal = (p: Promise<unknown>) =>
+    p.then(
+      () => null,
+      (e: unknown) => e,
+    );
+  const config = (stateUrl: string, humanId: string) => ({
+    version: 1 as const,
+    profile: "default",
+    timezone: "UTC",
+    githubApiBase: "http://gh.test",
+    anthropicApiBase: "http://an.test",
+    repos: [],
+    credentials: { github: false, anthropic: false, anthropicSubscription: false },
+    stateUrl,
+    humanId,
+  });
+
+  it("revoked from her laptop in Settings > Devices, her desk's first row: the desk still renames her, also after a restart", async () => {
+    const deskHome = mk("fr-ui-w8g-revoke-desk-");
+    const stateUrl = `sqlite:${join(mk("fr-ui-w8g-revoke-data-"), "own.sqlite")}`;
+    const deskRemote = { enabled: true, deviceName: "ada-desk" };
+    // Her desk made her on its own store (its own Postgres), from before the install record.
+    const made = await compose(deskHome, stateUrl, {
+      identity: { humanName: "Ada", agentName: "Alice" },
+      remote: deskRemote,
+    });
+    const ada = made.human.id;
+    const deskRow = made.sessionDeviceId() as string;
+    await made.close();
+    rmSync(join(appDirs({ env: { FORERUNNER_HOME: deskHome } }).config, "install-human.json"), {
+      force: true,
+    });
+    // Her laptop, bound by its settings, revokes the desk's row in Settings > Devices.
+    const laptop = await compose(mk("fr-ui-w8g-revoke-laptop-"), stateUrl, {
+      config: config(stateUrl, ada),
+      remote: { enabled: true, deviceName: "ada-laptop" },
+    });
+    const revoked = await clientOf(laptop).revokeDevice(deskRow);
+    expect(revoked.device.revoked).toBe(true);
+    expect(describeError(await refusal(clientOf(laptop).setupProfile({ name: "Ada L." })))).toBe(
+      NAME_MADE_ELSEWHERE,
+    );
+    await laptop.close();
+    // The desk starts again with a new row: Settings > Your name saves.
+    const desk = await compose(deskHome, stateUrl, {
+      config: config(stateUrl, ada),
+      remote: deskRemote,
+    });
+    expect(desk.sessionDeviceId()).not.toBe(deskRow);
+    expect((await clientOf(desk).setupProfile({ name: "Ada Lovelace" })).name).toBe("Ada Lovelace");
+    await desk.close();
+    const again = await compose(deskHome, stateUrl, {
+      config: config(stateUrl, ada),
+      remote: deskRemote,
+    });
+    expect((await clientOf(again).setupProfile({ name: "Ada" })).name).toBe("Ada");
+    expect((await clientOf(again).me()).name).toBe("Ada");
+  }, 60_000);
+
+  it("W8f-left-10: an app start named by FORERUNNER_HUMAN where she had no desktop row registers its row first, and Settings > Your name saves", async () => {
+    const stateUrl = `sqlite:${join(mk("fr-ui-w8g-env-data-"), "own.sqlite")}`;
+    // A command-line one-shot made her there: no desktop row of hers.
+    const oneShot = await compose(mk("fr-ui-w8g-env-cli-"), stateUrl, {
+      identity: { humanName: "Ada", agentName: "Alice" },
+    });
+    const ada = oneShot.human.id;
+    await oneShot.close();
+    const deskHome = mk("fr-ui-w8g-env-desk-");
+    const desk = await compose(deskHome, stateUrl, {
+      env: { FORERUNNER_HOME: deskHome, FORERUNNER_HUMAN: ada },
+      remote: { enabled: true, deviceName: "ada-desk" },
+    });
+    const client = clientOf(desk);
+    expect((await client.devices()).devices.map((d) => d.name)).toContain("ada-desk");
+    expect((await client.setupProfile({ name: "Ada Lovelace" })).name).toBe("Ada Lovelace");
+  }, 60_000);
+});

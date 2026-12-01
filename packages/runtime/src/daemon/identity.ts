@@ -108,10 +108,18 @@ export const NAME_MADE_ELSEWHERE_SENTENCE =
 
 /**
  * Whose desktop device row was the human's first on the store: "this" when it is this install's
- * own live row (the one its identity file in the settings folder names), "other" when it is
- * another install's (or this install's, revoked), undefined when the human has no desktop row
- * there. Every desktop app registers its row at each start (compose), so the human's first row
- * is the computer that made them (fixup-w8f-own-devices).
+ * own row (the one its identity file in the settings folder names, revoked or not), "other" when
+ * it is another install's, undefined when the human has no desktop row there. Every desktop app
+ * registers its row at each start (compose), so the human's first row is the computer that made
+ * them (fixup-w8f-own-devices).
+ *
+ * w8g-own-devices (W8f-left-9): a revoked first row is still the maker's when its key is this
+ * install's own. Before, the person revoking this computer's row in Settings > Devices made their
+ * own computer read "made on your other computer" (it registers a new row and key at its next
+ * start). Compose reads this before that registration, with the key the identity file still
+ * names, and keeps the answer in the install record (`writeInstallHumanRecord`), so the new key
+ * changes nothing. A computer the person revoked that did not make them stays "other": its row
+ * is not the first.
  */
 export type FirstDesktop = "this" | "other";
 
@@ -128,9 +136,7 @@ export async function firstDesktopOf(
     { limit: 1 },
   );
   if (!first) return undefined;
-  return ownDeviceKey !== null && first.public_key === ownDeviceKey && !first.revoked
-    ? "this"
-    : "other";
+  return ownDeviceKey !== null && first.public_key === ownDeviceKey ? "this" : "other";
 }
 
 /**

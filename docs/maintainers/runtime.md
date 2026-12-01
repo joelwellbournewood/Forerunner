@@ -11449,3 +11449,27 @@ slept for good, and the run bar and the Sessions row showed it working with grow
   store, the other's held session, this computer's clock 31 minutes on: bar, Sessions row, Stop,
   Stop after this task and /health; seen lately it keeps 'keeps running'), run-indicator.test.tsx
   (the UI on the fake daemon's `goneElsewhere` / `runsElsewhere`, Stop all's line).
+
+### Your own computer is never "the other computer" (W8f-left-9, W8f-left-10, never cut)
+
+- `identity.ts` `firstDesktopOf`: the human's first desktop row counts as this install's when its
+  key is this install's own, revoked or not (before: a revoked first row read "other", so after
+  the person revoked this computer's row from their other computer, its next start, with a new
+  row and key, said "made on your other computer"). A computer the person revoked that did not
+  make them stays "other" (its row is not the first).
+- compose.ts: a start whose first row is this one (no record, off the default store) writes the
+  install record (`install-human.json`, `recordMadeHere`), so the answer outlives the row and its
+  key; compose reads `firstDesktopOf` before `registerDesktopDevice` replaces a revoked row's key.
+  W8f-left-10: where the human had no desktop row on the store, the start reads it again right
+  after registering its own row: when that row is now the human's first, this computer made them
+  (the record keeps it). A start that registers no row (a one-shot, a test home) is unchanged, so
+  the W8e-left-25 cases hold; decision (k)'s config/email branch of `humanMadeHere` is untouched.
+- No store change and no migration (0012 stays free). W8f-left-9's case (b), a maker that never
+  registered a row while another computer registered the first, has no evidence anywhere and is
+  a failing case for the session lead.
+- Tests: compose-identity.test.ts "w8g-own-devices, wave 8: your own computer is never the other
+  computer" (record written, a revoked first row before and after the record, a revoked later row
+  stays other, FORERUNNER_HUMAN with no row); real-daemon.test.ts "w8g-own-devices, wave 8: your
+  own computer renames you" (the laptop's revoke through the client, the desk's rename; the
+  FORERUNNER_HUMAN start's rename). compose-identity.test.ts' fixup-w8f-own-devices case now
+  expects the record written.

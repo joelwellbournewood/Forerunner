@@ -2359,3 +2359,6 @@ task it waited for is such work.
   says that its session keeps running there. While a session of your other computer or your
   cloud runner is listed, Stop all says "Stops every session running on this computer now. No
   session starts here until you allow it again."
+- After you revoke your first computer in Settings > Devices on your other computer, your first
+  computer still changes your name when it starts again; a computer you revoked that did not make
+  your data still says it is changed on your other computer.
