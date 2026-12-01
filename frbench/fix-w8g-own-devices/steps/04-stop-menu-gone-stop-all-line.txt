@@ -1,0 +1,32 @@
+Forerunner
+Club site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club site · on your other computer, last seen at 13:09
+Stop ▾
+
+Club site · on your other computer, last seen at 13:09
+
+Stop after this task
+Finishes the current task, then ends.
+Stop now
+Stops the current task at once. It goes back to Ready; what it wrote so far stays in the folder.
+Stop all
+Stops every session running on this computer now. No session starts here until you allow it again.
+Home
+Working now
+Club site · on your other computer, last seen at 13:09
+Stop ▾
+Projects
+Describe what you want; the agent drafts a plan for you to approve.
+New project
+Club site
+On your other computer, last seen at 13:09 (0 of 1 done)
+Open running session
+0 of 1 done

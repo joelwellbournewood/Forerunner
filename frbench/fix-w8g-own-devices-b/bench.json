@@ -1,0 +1,30 @@
+{
+  "name": "fix-w8g-own-devices-b",
+  "daemonUrl": "http://127.0.0.1:49503",
+  "uiUrl": "http://127.0.0.1:3103",
+  "home": "/tmp/frbench/fix-w8g-own-devices-b/home",
+  "token": "Z-9Zp3xqWZHWDOnHvcddxkUIeR3e9G4P",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_STATE_URL": "sqlite:/tmp/frbench/fix-w8g-own-devices/home/data/state.sqlite",
+    "FORERUNNER_HUMAN": "01a231dd-6003-739a-a447-05de304814cf",
+    "FORERUNNER_BENCH_DELAY_MS": "60000"
+  },
+  "daemonPort": 49503,
+  "uiPort": 3103,
+  "pids": {
+    "daemon": 14060,
+    "ui": 14109
+  },
+  "daemonNodePid": 14067,
+  "projectsRoot": "/tmp/frbench/fix-w8g-own-devices-b/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fix-w8g-own-devices-b/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fix-w8g-own-devices-b/daemon.log",
+    "ui": "/tmp/frbench/fix-w8g-own-devices-b/ui.log"
+  },
+  "steps": "/tmp/frbench/fix-w8g-own-devices-b/steps",
+  "startedAt": "2026-12-01T13:48:51.324Z",
+  "stoppedAt": "2026-12-01T13:50:16.539Z"
+}
