@@ -1,0 +1,61 @@
+{
+ "zoned": "Forerunner\nTeam site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nTeam site\nReady: 1 task waits for bob's pull request #2\nStart session\n\nA small site for the team\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nRead aloud\n\nDid 1 task: \"Write the news page in news.md\".\n\"Write the about page in about.md\" waits for bob's pull request #2, which does the same work. Left 1 reviewed pull request for you to merge. CHF 0.01.\n\n5 min ago · Open the session\n\nNext\n\"Write the about page in about.md\" waits for bob's pull request #2, which does the same work.\nYour files\n\nOn GitHub: team/shared\n\nMerging: you press Merge · Change\n\nWaiting for you to merge\n\nMerge puts the work into main with a merge commit; one that builds on others merges them first.\n\nReviewed by the critic\n\n\"Write the news page in news.md\" · pull request #4\nOpen\nMerge\nOpen this version\n\nForerunner's docs, merge them when you like\n\n\"The project's standard docs\" · pull request #1\nOpen\nMerge\nOpen this version\n\nChanged by the last session: news.md\n\nOn GitHub\n\nbob's Forerunner\n\n#2 \"Write the about page in about.md\" waits for bob to merge it.\nOpen on GitHub\nLast session (17:21): did 1 task (\"Write the about page in about.md\").\n\nRead from GitHub 1 minute ago.\n\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.",
+ "before": {
+  "status": "ready",
+  "label": "Waits for bob's pull request #2",
+  "detail": "\"Write the about page in about.md\" waits for bob's pull request #2, which does the same work.",
+  "drawer": "\"Write the about page in about.md\" waits for bob's pull request #2, which does the same work.",
+  "readyClause": null,
+  "next": [
+   "\"Write the about page in about.md\" waits for bob's pull request #2, which does the same work."
+  ],
+  "header": "Ready: 1 task waits for bob's pull request #2",
+  "failedMark": null
+ },
+ "cut": "bench review-w8f-feed-tail: GitHub unreachable for this home only (http://127.0.0.1:35967 -> http://127.0.0.1:49514)",
+ "failedSeen": true,
+ "lapsed": {
+  "status": "ready",
+  "label": "Waits for another Forerunner's pull request",
+  "detail": "\"Write the about page in about.md\" waits for another Forerunner's pull request, which does the same work.",
+  "drawer": "\"Write the about page in about.md\" waits for another Forerunner's pull request, which does the same work.",
+  "readyClause": null,
+  "next": [
+   "\"Write the about page in about.md\" waits for another Forerunner's pull request, which does the same work."
+  ],
+  "header": "Ready: 1 task waits for another Forerunner's pull request",
+  "failedMark": "2026-12-01T16:45:18.240Z"
+ },
+ "tasksTab": "Forerunner\nTeam site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nTeam site\nReady: 1 task waits for another Forerunner's pull request\nStart session\n\nA small site for the team\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nStatus\nAll\nRunning\nBeing reviewed\nNeeds your answer\nReady\nWaiting for a task\nStuck\nWaiting for Docker\nPaused\nFailed\nDraft\nDone\nCancelled\nWaiting for another Forerunner\nWho does it\nAnyone\ncoder\nSearch\nRefresh\nNew task\nTask\tStatus\tWho does it\tCost\tCritic\tActions\nWrite the about page in about.md\nLight review · Medium priority\n\tWaits for another Forerunner's pull request\tcoder\t\neach run stops at CHF 2.40 (the coder's limit)\n\t—\t\nCancel\n\nWrite the news page in news.md\nLight review · Medium priority · PR\n\tAccepted · waiting for you to merge\tcoder\tCHF 0.01\tReviewed\t\nRedo",
+ "drawerShot": "Forerunner\nTeam site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nTeam site\nReady: 1 task waits for another Forerunner's pull request\nStart session\n\nA small site for the team\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nStatus\nAll\nRunning\nBeing reviewed\nNeeds your answer\nReady\nWaiting for a task\nStuck\nWaiting for Docker\nPaused\nFailed\nDraft\nDone\nCancelled\nWaiting for another Forerunner\nWho does it\nAnyone\ncoder\nSearch\nRefresh\nNew task\nTask\tStatus\tWho does it\tCost\tCritic\tActions\nWrite the about page in about.md\nLight review · Medium priority\n\tWaits for another Forerunner's pull request\tcoder\t\neach run stops at CHF 2.40 (the coder's limit)\n\t—\t\nCancel\n\nWrite the news page in news.md\nLight review · Medium priority · PR\n\tAccepted · waiting for you to merge\tcoder\tCHF 0.01\tReviewed\t\nRedo\nWrite the about page in about.md\n×\nWaits for another Forerunner's pull request\nLight review · Medium priority · coder\n\n\"Write the about page in about.md\" waits for another Forerunner's pull request, which does the same work.\n\nWhat done looks like\n\nWrite the about page in about.md is done\n\nWhat you can do\nEdit\nChange the wording, priority, budget, review level or specialist.\nChange what it waits for\nPick the tasks that must finish first.\nCancel\nDrops it.\nRuns\n\nNo run yet.",
+ "overviewShot": "Forerunner\nTeam site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nTeam site\nReady: 1 task waits for another Forerunner's pull request\nStart session\n\nA small site for the team\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nRead aloud\n\nDid 1 task: \"Write the news page in news.md\".\n\"Write the about page in about.md\" waits for bob's pull request #2, which does the same work. Left 1 reviewed pull request for you to merge. CHF 0.01.\n\n6 min ago · Open the session\n\nNext\n\"Write the about page in about.md\" waits for another Forerunner's pull request, which does the same work.\nYour files\n\nOn GitHub: team/shared\n\nMerging: you press Merge · Change\n\nGitHub did not answer, so the pull requests are not listed. Try again later.\n\nChanged by the last session: news.md\n\nOn GitHub\n\nbob's Forerunner · not seen since 16 Nov\n\n#2 \"Write the about page in about.md\" waits for bob to merge it.\nOpen on GitHub\nLast session (17:21): did 1 task (\"Write the about page in about.md\").\n\nRead from GitHub 1 minute ago.\n\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.",
+ "restart": "bench review-w8f-feed-tail: daemon: POST /shutdown -> 202; quit by itself; group ended; new daemon pid 3778 at http://127.0.0.1:49512 (new token in bench.json; pages opened with openApp reload with it, or call reconnect(page, \"review-w8f-feed-tail\"))",
+ "afterRestart": {
+  "status": "ready",
+  "label": "Waits for another Forerunner's pull request",
+  "detail": "\"Write the about page in about.md\" waits for another Forerunner's pull request, which does the same work.",
+  "drawer": "\"Write the about page in about.md\" waits for another Forerunner's pull request, which does the same work.",
+  "readyClause": null,
+  "next": [
+   "\"Write the about page in about.md\" waits for another Forerunner's pull request, which does the same work."
+  ],
+  "header": "Ready: 1 task waits for another Forerunner's pull request",
+  "failedMark": "2026-12-01T16:45:18.240Z"
+ },
+ "restartShot": "Forerunner\nTeam site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nTeam site\nReady: 1 task waits for another Forerunner's pull request\nStart session\n\nA small site for the team\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nStatus\nAll\nRunning\nBeing reviewed\nNeeds your answer\nReady\nWaiting for a task\nStuck\nWaiting for Docker\nPaused\nFailed\nDraft\nDone\nCancelled\nWaiting for another Forerunner\nWho does it\nAnyone\ncoder\nSearch\nRefresh\nNew task\nTask\tStatus\tWho does it\tCost\tCritic\tActions\nWrite the about page in about.md\nLight review · Medium priority\n\tWaits for another Forerunner's pull request\tcoder\t\neach run stops at CHF 2.40 (the coder's limit)\n\t—\t\nCancel\n\nWrite the news page in news.md\nLight review · Medium priority · PR\n\tAccepted · waiting for you to merge\tcoder\tCHF 0.01\tReviewed\t\nRedo",
+ "uncut": "bench review-w8f-feed-tail: GitHub reachable again (http://127.0.0.1:35967 -> http://127.0.0.1:49514)",
+ "back": {
+  "status": "ready",
+  "label": "Waits for bob's pull request #2",
+  "detail": "\"Write the about page in about.md\" waits for bob's pull request #2, which does the same work.",
+  "drawer": "\"Write the about page in about.md\" waits for bob's pull request #2, which does the same work.",
+  "readyClause": null,
+  "next": [
+   "\"Write the about page in about.md\" waits for bob's pull request #2, which does the same work."
+  ],
+  "header": "Ready: 1 task waits for bob's pull request #2",
+  "failedMark": null
+ },
+ "backAfterS": 5,
+ "backShot": "Forerunner\nTeam site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nTeam site\nReady: 1 task waits for bob's pull request #2\nStart session\n\nA small site for the team\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nRead aloud\n\nDid 1 task: \"Write the news page in news.md\".\n\"Write the about page in about.md\" waits for bob's pull request #2, which does the same work. Left 1 reviewed pull request for you to merge. CHF 0.01.\n\n6 min ago · Open the session\n\nNext\n\"Write the about page in about.md\" waits for bob's pull request #2, which does the same work.\nYour files\n\nOn GitHub: team/shared\n\nMerging: you press Merge · Change\n\nWaiting for you to merge\n\nMerge puts the work into main with a merge commit; one that builds on others merges them first.\n\nReviewed by the critic\n\n\"Write the news page in news.md\" · pull request #4\nOpen\nMerge\nOpen this version\n\nForerunner's docs, merge them when you like\n\n\"The project's standard docs\" · pull request #1\nOpen\nMerge\nOpen this version\n\nChanged by the last session: news.md\n\nOn GitHub\n\nbob's Forerunner\n\n#2 \"Write the about page in about.md\" waits for bob to merge it.\nOpen on GitHub\nLast session (17:21): did 1 task (\"Write the about page in about.md\").\n\nRead from GitHub just now.\n\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names."
+}

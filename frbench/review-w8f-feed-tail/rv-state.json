@@ -1,0 +1,25 @@
+{
+ "key": "01a23272-cebe-77e5-a600-e8f8cb4143a8",
+ "homeBefore": "Forerunner\nTeam site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nHome\nProjects\nDescribe what you want; the agent drafts a plan for you to approve.\nNew project\nTeam site\nReady: 2 tasks wait for your Start\nContinue\n0 of 2 done",
+ "pull": 2,
+ "issue": 3,
+ "comment": 1019,
+ "bobAt": "2026-12-01T16:31:58.689Z",
+ "namedAfterS": 421,
+ "statusLine": "NOT SEEN: timed out after 420000 ms waiting for Ada's project line names bob's pull request",
+ "homeAfter": "Forerunner\nTeam site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nHome\nProjects\nDescribe what you want; the agent drafts a plan for you to approve.\nNew project\nTeam site\nReady: 1 task waits for your Start\nContinue\n0 of 2 done",
+ "reads": [
+  "2026-12-01T16:31:54.659Z ada GET /repos/team/shared/pulls 200",
+  "2026-12-01T16:31:54.669Z ada GET /repos/team/shared/pulls 304 (if-none-match)",
+  "2026-12-01T16:31:55.007Z ada POST /repos/team/shared/pulls 201",
+  "2026-12-01T16:31:58.678Z bob POST /repos/team/shared/pulls 201",
+  "2026-12-01T16:31:58.681Z bob POST /repos/team/shared/issues 201",
+  "2026-12-01T16:31:58.688Z bob POST /repos/team/shared/issues/3/comments 201",
+  "2026-12-01T16:32:18.125Z ada GET /repos/team/shared/issues 200",
+  "2026-12-01T16:32:18.130Z ada GET /repos/team/shared/issues/3/comments 200",
+  "2026-12-01T16:32:18.137Z ada GET /repos/team/shared/pulls 200 (if-none-match)",
+  "2026-12-01T16:37:18.154Z ada GET /repos/team/shared/issues 304 (if-none-match)",
+  "2026-12-01T16:37:18.159Z ada GET /repos/team/shared/issues/3/comments 304 (if-none-match)",
+  "2026-12-01T16:37:18.161Z ada GET /repos/team/shared/pulls 304 (if-none-match)"
+ ]
+}

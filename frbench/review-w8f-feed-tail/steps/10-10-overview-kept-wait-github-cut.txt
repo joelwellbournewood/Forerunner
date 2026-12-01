@@ -1,0 +1,60 @@
+Forerunner
+Team site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Team site
+Ready: 1 task waits for another Forerunner's pull request
+Start session
+
+A small site for the team
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+Did 1 task: "Write the news page in news.md".
+"Write the about page in about.md" waits for bob's pull request #2, which does the same work. Left 1 reviewed pull request for you to merge. CHF 0.01.
+
+6 min ago · Open the session
+
+Next
+"Write the about page in about.md" waits for another Forerunner's pull request, which does the same work.
+Your files
+
+On GitHub: team/shared
+
+Merging: you press Merge · Change
+
+GitHub did not answer, so the pull requests are not listed. Try again later.
+
+Changed by the last session: news.md
+
+On GitHub
+
+bob's Forerunner · not seen since 16 Nov
+
+#2 "Write the about page in about.md" waits for bob to merge it.
+Open on GitHub
+Last session (17:21): did 1 task ("Write the about page in about.md").
+
+Read from GitHub 1 minute ago.
+
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

@@ -1,0 +1,68 @@
+{
+ "v": 1,
+ "issue": 3,
+ "pinned": true,
+ "commentId": 1020,
+ "sent": "<!-- forerunner:status-writer v1 key=01a23272-cebe-77e5-a600-e8f8cb4143a8 writer=95464b551465a23f -->\n**Agent (Forerunner)** · ada · updated 1 Dec 16:39 UTC\n\nWaiting for Merge\n- #4 \"Write the news page in news.md\" · files news.md\n\nLast session (1 Dec 16:39 UTC): did 1 task: \"Write the news page in news.md\".\n",
+ "sentAt": "2026-12-01T16:39:55.986Z",
+ "pending": null,
+ "login": "ada",
+ "place": "on",
+ "placeRepo": "team/shared",
+ "placeName": null,
+ "public": false,
+ "working": {},
+ "lastSession": {
+  "endedAt": "2026-12-01T16:39:55.940Z",
+  "done": [
+   "Write the news page in news.md"
+  ],
+  "next": []
+ },
+ "told": {},
+ "bodyAt": "2026-12-01T16:40:24.403Z",
+ "oldPrChecked": true,
+ "guide": "on",
+ "lastRead": {
+  "at": "2026-12-01T16:47:32.677Z",
+  "issue": 3,
+  "writers": [
+   {
+    "login": "bob",
+    "agentName": "Bob's agent",
+    "seenAt": "2026-12-01T16:31:58.688Z",
+    "flagged": false,
+    "writer": "b0b0b0b0b0b0b0b0",
+    "lastSession": "Last session (1 Dec 16:21 UTC): did 1 task: \"Write the about page in about.md\".",
+    "waitsForClaude": null,
+    "commentId": 1019
+   }
+  ],
+  "announced": [
+   {
+    "login": "bob",
+    "kind": "waiting",
+    "title": "Write the about page in about.md",
+    "files": [
+     "about.md"
+    ],
+    "seenAt": "2026-12-01T16:31:58.688Z",
+    "until": null,
+    "flagged": false,
+    "number": 2,
+    "writer": "b0b0b0b0b0b0b0b0",
+    "commentId": 1019,
+    "url": "http://127.0.0.1:49514/team/shared/pull/2"
+   }
+  ],
+  "merged": []
+ },
+ "mergedMark": null,
+ "flagTold": [],
+ "announcedAt": {},
+ "headsUp": {},
+ "claudeWait": null,
+ "lastReadFailed": null,
+ "sentUpdatedAt": "2026-12-01T16:39:55.985Z",
+ "bodyWanted": false
+}

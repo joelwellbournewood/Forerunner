@@ -455,3 +455,9 @@
 ## 2026-12-01 16:12 UTC, W8g redo check-in 8
 - fix:w8f-feed-tail running (0b7-6): 11 signed commits at d1b8e3b, every item including the below-cut ones built (W8g-ghw2-lapsed, W8e-left-95/-21, -20, -58, -57, -60, -61, -62, W8f-left-22, -23, W8e-left-63, -64); validation and report in progress. Pushed w8g-fix-w8f-feed-tail = d1b8e3b. Journal copied.
 - Usage 71% at 15:48. Wrap-up line 92% (owner).
+
+## 2026-12-01 16:55 UTC, W8g redo check-in 9
+- fix:w8f-feed-tail done at d1b8e3b (11 signed commits; all 13 items incl. W8g-ghw2-lapsed; check 6636, integration, e2e, injection green). Saved runW8-W8g-fix-w8f-feed-tail.json. Worktree 0b7-6 removed. Backed up.
+- not_done: Talk's first line vs W8-feed-4 acceptance (compact run indicator holds nothing of the feed; design decision or acceptance correction: session lead's call at routing), BEFORE screenshots, two-bench journey check ada-told-per-session (to the next journey run / F-W8-1), W8f-left-23 by doc option (allowed), Postgres (CI).
+- new_problems for routing after the review: feed reads every repository project every 5 min (watch request count in F-W8-1), sessionsSince first-sight corner (rare; may be never cut as W8e-left-95's sibling: decide after review), lint warnings in other files.
+- review:w8f-feed-tail running (0b7-7). Usage: no newer event than 71% at 15:48 in two pages.

@@ -1,0 +1,48 @@
+{
+  "name": "review-w8f-feed-tail",
+  "daemonUrl": "http://127.0.0.1:49512",
+  "uiUrl": "http://127.0.0.1:3112",
+  "home": "/tmp/frbench/review-w8f-feed-tail/home",
+  "token": "iiTNE-ueGoN5hgDOiGYsQeh8MQAQsWRX",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49512,
+  "uiPort": 3112,
+  "pids": {
+    "daemon": 3778,
+    "ui": 2064,
+    "githost": 1948,
+    "githubProxy": 1982
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49514",
+    "via": "http://127.0.0.1:35967",
+    "login": "ada",
+    "repos": [
+      "team/shared",
+      "team/empty"
+    ],
+    "users": [
+      "ada",
+      "bob"
+    ],
+    "org": "team"
+  },
+  "daemonNodePid": 3785,
+  "projectsRoot": "/tmp/frbench/review-w8f-feed-tail/home/data/projects",
+  "modelCallLog": "/tmp/frbench/review-w8f-feed-tail/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/review-w8f-feed-tail/daemon.log",
+    "ui": "/tmp/frbench/review-w8f-feed-tail/ui.log"
+  },
+  "steps": "/tmp/frbench/review-w8f-feed-tail/steps",
+  "startedAt": "2026-12-01T16:30:18.883Z",
+  "restarts": [
+    {
+      "at": "2026-12-01T16:45:32.891Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "firstTold": {
+    "bob": "2026-12-01T16:32:18.141Z"
+  },
+  "sessions": {
+    "bob:b0b0b0b0b0b0b0b0": "1 Dec 16:21 UTC|1|Write the about page in about.md|"
+  },
+  "digest": "5d8239dac08f8bd9",
+  "lastPollAt": "2026-12-01T16:47:32.678Z"
+}

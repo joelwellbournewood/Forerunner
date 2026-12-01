@@ -1,0 +1,19 @@
+{
+  "url": "http://127.0.0.1:49514",
+  "token": "ghp_UuirTiXvJy6bjo1JNwntFNrCWOS1WK0JGFZh",
+  "login": "ada",
+  "repos": [
+    "team/shared",
+    "team/empty"
+  ],
+  "users": {
+    "ada": {
+      "token": "ghp_UuirTiXvJy6bjo1JNwntFNrCWOS1WK0JGFZh"
+    },
+    "bob": {
+      "token": "ghp_eEyfyxRlZv63uMt3lxNHrY7byaOidqO9wv9z"
+    }
+  },
+  "org": "team",
+  "pid": 1948
+}

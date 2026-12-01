@@ -1,0 +1,2 @@
+{"time":"2026-12-01T16:45:32.899Z","afterStep":"10-10-overview-kept-wait-github-cut","kind":"requestfailed","method":"GET","url":"http://127.0.0.1:49512/events?speech=play&token=[REDACTED]","failure":"net::ERR_CONNECTION_REFUSED"}
+{"time":"2026-12-01T16:45:32.900Z","afterStep":"10-10-overview-kept-wait-github-cut","kind":"console","text":"Failed to load resource: net::ERR_CONNECTION_REFUSED","location":{"url":"http://127.0.0.1:49512/events?speech=play&token=[REDACTED]","line":0,"column":0,"lineNumber":0,"columnNumber":0}}
