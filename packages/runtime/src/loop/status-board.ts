@@ -168,6 +168,14 @@ export interface StatusBoardState {
   headsUp: Record<string, { title: string; login: string; files: string[] }>;
   /** W8b-left-3: the session waits for its Claude credential (the Waiting for Claude line). */
   claudeWait: ClaudeWaitLine | null;
+  /**
+   * w8f-feed-tail (W8g-ghw2-lapsed): when the last read could not reach GitHub (it did not
+   * answer, refused the read, or there is no GitHub key here for a project with a repository);
+   * null once a read works. While it is set the runner keeps a task's same-work or needs-files
+   * wait (`!read.ok`, W8f-left-3), so the screens say that wait too (`heldByOthersWhy`'s
+   * `readFailed`), never "Ready". Kept in the file, so a restart keeps it.
+   */
+  lastReadFailed?: string | null;
 }
 
 /** w8-status-read: one read of the status issue and the merged pull requests, as kept. */
@@ -187,6 +195,11 @@ export interface StoredStatusRead {
     writer?: string;
     lastSession?: string | null;
     waitsForClaude?: string | null;
+    /**
+     * w8f-feed-tail (W8e-left-95): the comment's id, so its earlier Last session lines (its edit
+     * history) can be read; absent in a read kept before it.
+     */
+    commentId?: number;
   }[];
   announced: AnnouncedWork[];
   merged: MergedWork[];
@@ -365,6 +378,17 @@ export class StatusBoard implements StatusBoardPort {
   /** Quit's close is under way: a body rebuild is made at once, not after its interval. */
   private closing = false;
   private loginCache: { login: string; at: number } | null = null;
+  /**
+   * w8f-feed-tail (W8e-left-95, W8f-left-22): a comment's revisions, read once per version of the
+   * comment (its GitHub `updated_at`): the announcement time (`stampedFirst`, twice per
+   * `announceFirst`) and the feed's session lines share one edits read.
+   */
+  private readonly revisionReads = new Map<
+    string,
+    { updatedAt: string; revisions: Promise<{ at: string; body: string }[] | null> }
+  >();
+  /** W8f-left-22: each comment's node id, from the last list read (`owner/name#id`). */
+  private readonly commentNodes = new Map<string, string>();
 
   constructor(private readonly deps: StatusBoardDeps) {}
 
@@ -625,18 +649,33 @@ export class StatusBoard implements StatusBoardPort {
     const repo = statusRepoOf(project);
     const host = repo ? await this.deps.host().catch(() => null) : null;
     const last = this.read(project.id).lastRead;
-    if (!repo || !host) return { ok: false, reason: null, read: last, none: true };
+    if (!repo || !host) {
+      // W8g-ghw2-lapsed: a repository and no GitHub key here is a read that cannot be made: the
+      // runner keeps its waits then too (`read.ok` is false).
+      if (repo) this.markReadFailed(project.id, true);
+      return { ok: false, reason: null, read: last, none: true };
+    }
     try {
       const login = await this.login(host);
       const deviceId = this.deps.writerId();
       const own = deviceId ? writerKeyOf(deviceId, project.id) : null;
-      const issue = await this.findIssue(project, repo, host, login);
+      // w8f-feed-tail (W8e-left-62): one role reader for the whole read (the issue's lookup, the
+      // writer filter and the open pull requests' lines): one permission read per login. Before,
+      // each built its own, and every writer's permission was read up to three times per read.
+      const role = this.roles(host, repo, login);
+      // fixup-w8f-feed-tail (W8e-left-60's sibling): a line of this install's own login is the
+      // person's other computer's work (D-W8-15: two installs of one login are two writers);
+      // marked here, from GitHub's author field and the token's own login (never from GitHub
+      // text), so every screen of this install says "your other computer", never "ada's".
+      const yours = (author: string) => author.toLowerCase() === login.toLowerCase();
+      const issue = await this.findIssue(project, repo, host, login, role);
       const writers: StoredStatusRead["writers"] = [];
       const announced: AnnouncedWork[] = [];
       const flags: { key: string; body: string }[] = [];
       if (issue) {
-        const role = this.roles(host, repo, login);
         const read = await host.listIssueComments(repo, issue.number);
+        for (const c of read.comments)
+          if (c.nodeId) this.commentNodes.set(`${repo.owner}/${repo.name}#${c.id}`, c.nodeId);
         const seen = new Set<string>();
         // Newest first: one comment per writer (its login and writer key), the newest.
         for (const c of [...read.comments].sort((a, b) => b.id - a.id)) {
@@ -657,6 +696,7 @@ export class StatusBoard implements StatusBoardPort {
             writer: parsed.writer,
             lastSession: parsed.lastSession ? parsed.lastSession.slice(0, 400) : null,
             waitsForClaude: parsed.claude[0] ? cleanTitle(parsed.claude[0], 120) : null,
+            commentId: c.id,
           });
           for (const kind of ["working", "waiting", "paused"] as const)
             for (const l of parsed[kind]) {
@@ -667,12 +707,13 @@ export class StatusBoard implements StatusBoardPort {
                   writer: parsed.writer,
                   flagged: line.flagged,
                   commentId: c.id,
+                  ...(yours(c.author) ? { yours: true } : {}),
                 });
             }
           if (flagged)
             flags.push({
               key: `comment:${c.id}@${c.updatedAt}`,
-              body: flaggedCommentUpdate(c.author, issue.number),
+              body: flaggedCommentUpdate(c.author, issue.number, yours(c.author)),
             });
         }
       }
@@ -685,12 +726,12 @@ export class StatusBoard implements StatusBoardPort {
       const merged = await this.readMerged(project, repo, host, {
         logins: new Set(writers.map((w) => w.login.toLowerCase())),
         lines: open,
-        roleOf: this.roles(host, repo, login),
+        roleOf: role,
       });
       for (const line of open) {
         const known = announced.find((a) => a.kind === "waiting" && a.number === line.number);
         if (known) known.url = line.url;
-        else announced.push(line);
+        else announced.push(yours(line.login) ? { ...line, yours: true } : line);
       }
       // A Waiting for Merge line whose pull request GitHub already merged is merged work, said
       // once (the other writer's comment catches up at its next write).
@@ -712,13 +753,35 @@ export class StatusBoard implements StatusBoardPort {
       };
       this.update(project.id, (s) => {
         s.lastRead = stored;
+        s.lastReadFailed = null;
+        // w8f-feed-tail (W8e-left-60): this install's login, known from its first read (before,
+        // from its first write only): the feed and the pull request rows tell the person's
+        // other computer (the same login) from another person's Forerunner.
+        if (!s.login) s.login = login;
       });
       await this.tellFlagged(project.id, flags);
       return { ok: true, reason: null, read: stored };
     } catch (e) {
       logger.info("status issue not read", { projectId: project.id, error: errorMessage(e) });
+      this.markReadFailed(project.id, true);
       return { ok: false, reason: notReadReason(issueRefusalOf(e)), read: last };
     }
+  }
+
+  /**
+   * w8f-feed-tail (W8g-ghw2-lapsed): whether the last read of the project's status could not
+   * reach GitHub (kept in the file until a read works).
+   */
+  lastReadFailed(projectId: string): boolean {
+    return !!this.read(projectId).lastReadFailed;
+  }
+
+  private markReadFailed(projectId: string, failed: boolean): void {
+    const now = this.read(projectId).lastReadFailed ?? null;
+    if (failed ? now !== null : now === null) return;
+    this.update(projectId, (s) => {
+      s.lastReadFailed = failed ? this.deps.clock.nowIso() : null;
+    });
   }
 
   /**
@@ -765,7 +828,7 @@ export class StatusBoard implements StatusBoardPort {
         line.flagged = true;
         flags.push({
           key: `wip:${line.login}:${line.title}`,
-          body: flaggedCommitUpdate(line.login),
+          body: flaggedCommitUpdate(line.login, line.yours === true),
         });
       }
     }
@@ -777,6 +840,7 @@ export class StatusBoard implements StatusBoardPort {
     repo: RepoRef,
     host: GitHost,
     login: string,
+    role: (login: string) => Promise<RepoRole> = this.roles(host, repo, login),
   ): Promise<IssueInfo | null> {
     const stored = this.read(project.id).issue;
     if (stored) {
@@ -792,7 +856,7 @@ export class StatusBoard implements StatusBoardPort {
       )
         return known;
     }
-    return this.lowestIssue(project, repo, host, this.roles(host, repo, login));
+    return this.lowestIssue(project, repo, host, role);
   }
 
   /**
@@ -1015,17 +1079,12 @@ export class StatusBoard implements StatusBoardPort {
     const repo = statusRepoOf(project);
     if (!lines.length || !repo) return lines;
     const host = await this.deps.host().catch(() => null);
-    const edits = host?.listIssueCommentEdits?.bind(host);
-    if (!edits) return lines;
-    const byComment = new Map<number, Promise<{ at: string; body: string }[] | null>>();
+    if (!host?.listIssueCommentEdits) return lines;
     return Promise.all(
       lines.map(async (line) => {
         if (line.commentId === undefined) return line;
-        let revisions = byComment.get(line.commentId);
-        if (!revisions) {
-          revisions = edits(repo, line.commentId).catch(() => null);
-          byComment.set(line.commentId, revisions);
-        }
+        // W8f-left-22: one edits read per version of the comment (kept by its updated_at).
+        const revisions = this.revisionsOf(host, repo, line.commentId, line.seenAt);
         const carries = (r: { at: string; body: string }) => {
           const parsed = parseWriterComment(r.body);
           if (!parsed || (parsed.writer ?? "") !== (line.writer ?? "")) return false;
@@ -1057,6 +1116,60 @@ export class StatusBoard implements StatusBoardPort {
         return first && first < line.seenAt ? { ...line, seenAt: first } : line;
       }),
     );
+  }
+
+  /**
+   * w8f-feed-tail (W8e-left-95, W8f-left-22): a comment's revisions (oldest first), read once per
+   * version of the comment (`updatedAt`, its GitHub `updated_at` as the list read gave it); null
+   * when the host has no edit history or the read failed (the failure is not kept).
+   */
+  private revisionsOf(
+    host: GitHost,
+    repo: RepoRef,
+    commentId: number,
+    updatedAt: string,
+  ): Promise<{ at: string; body: string }[] | null> {
+    const key = `${repo.owner}/${repo.name}#${commentId}`;
+    const kept = this.revisionReads.get(key);
+    if (kept && kept.updatedAt === updatedAt) return kept.revisions;
+    const edits = host.listIssueCommentEdits?.bind(host);
+    if (!edits) return Promise.resolve(null);
+    const nodeId = this.commentNodes.get(key);
+    const revisions = edits(repo, commentId, nodeId ? { nodeId } : {}).catch(() => {
+      if (this.revisionReads.get(key)?.revisions === revisions) this.revisionReads.delete(key);
+      return null;
+    });
+    this.revisionReads.set(key, { updatedAt, revisions });
+    return revisions;
+  }
+
+  /**
+   * w8f-feed-tail (W8e-left-95, never cut): another writer's Last session lines, oldest first,
+   * one per session, from its comment's edit history (the revisions GitHub keeps; each carries
+   * the Last session line of its time), so the feed tells one Updates line per session of the
+   * other Forerunner even when several ended between two of its reads. Each revision is parsed
+   * strictly as the comment is (`parseWriterComment`), only revisions with this writer's own
+   * marker count, and the text is data. Reads only (one edits read per version of the comment,
+   * no model call); null when the host has no edit history or GitHub did not answer.
+   */
+  async sessionLinesOf(
+    project: ProjectRow,
+    w: Pick<StoredStatusRead["writers"][number], "commentId" | "seenAt" | "writer">,
+  ): Promise<string[] | null> {
+    const repo = statusRepoOf(project);
+    if (this.closed || !repo || w.commentId === undefined) return null;
+    const host = await this.deps.host().catch(() => null);
+    if (!host?.listIssueCommentEdits) return null;
+    const revisions = await this.revisionsOf(host, repo, w.commentId, w.seenAt);
+    if (!revisions) return null;
+    const lines: string[] = [];
+    for (const r of [...revisions].sort((a, b) => a.at.localeCompare(b.at))) {
+      const parsed = parseWriterComment(withoutAgentMark(r.body));
+      if (!parsed || (parsed.writer ?? "") !== (w.writer ?? "")) continue;
+      const line = parsed.lastSession?.slice(0, 400) ?? null;
+      if (line && line !== lines[lines.length - 1]) lines.push(line);
+    }
+    return lines;
   }
 
   /**

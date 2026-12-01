@@ -189,7 +189,7 @@ import {
   policyChangeWords,
 } from "@forerunner/runtime/daemon/credential-policy-view";
 import { eventAudience } from "@forerunner/runtime/daemon/event-audience";
-import { heldDisplay } from "@forerunner/runtime/daemon/held-display";
+import { heldDisplay, keptWaitOf } from "@forerunner/runtime/daemon/held-display";
 import {
   type HeldTask,
   heldBlocker,
@@ -950,8 +950,27 @@ export interface FakeDaemonState {
    */
   heldWhy?: Record<
     string,
-    Record<string, { login: string; why: "working" | "same_work" | "needs_files"; number?: number }>
+    Record<
+      string,
+      {
+        login: string;
+        why: "working" | "same_work" | "needs_files";
+        number?: number;
+        /**
+         * fixup-w8f-feed-tail (W8e-left-60's sibling): the holder is the person's other computer
+         * (the daemon's `HeldByOther.yours`): the words say "your other computer".
+         */
+        yours?: boolean;
+      }
+    >
   >;
+  /**
+   * w8f-feed-tail (W8g-ghw2-lapsed), as the daemon's `StatusBoard.lastReadFailed`: the projects
+   * whose last status read could not reach GitHub; a ready task whose same-work or needs-files
+   * wait is kept on it (its reason) is held then too, said without a login or a number, as the
+   * daemon's `heldByOthersWhy(..., { readFailed })`. A test sets it.
+   */
+  githubReadFailed?: Record<string, true>;
   /** How many times `GET /projects/:id/pull-requests` was read, by project (the Overview's polling). */
   pullRequestReads: Record<string, number>;
   /**
@@ -1814,6 +1833,35 @@ export function accessHoldCard(opts: {
   } as HumanRequestView;
 }
 
+/**
+ * w8f-feed-tail (W8g-ghw2-lapsed): why each held task of a project is held, as the daemon's
+ * `heldWhyNow`: `state.heldWhy` (a test sets it), and while `state.githubReadFailed` names the
+ * project, each ready task whose wait is kept on it (its reason).
+ */
+function heldWhyFor(state: FakeDaemonState, projectId: string) {
+  const kept = state.githubReadFailed?.[projectId]
+    ? state.tasks
+        .filter((t) => t.projectId === projectId)
+        .flatMap((t) => {
+          const why = keptWaitOf({ status: t.status, claimed_by: null, reason: t.reason ?? null });
+          return why ? [[t.id, why] as const] : [];
+        })
+    : [];
+  return { ...Object.fromEntries(kept), ...(state.heldWhy?.[projectId] ?? {}) } as NonNullable<
+    FakeDaemonState["heldWhy"]
+  >[string];
+}
+
+/** W8g-ghw2-lapsed: the held tasks' logins, as the daemon's `heldByOthersNow` ("" when kept). */
+function heldByFor(state: FakeDaemonState, projectId: string): Record<string, string> {
+  const kept = Object.fromEntries(
+    Object.entries(heldWhyFor(state, projectId))
+      .filter(([, w]) => !w.login)
+      .map(([id]) => [id, ""]),
+  );
+  return { ...kept, ...(state.heldByOthers?.[projectId] ?? {}) };
+}
+
 export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   const token = options.token ?? randomBytes(16).toString("hex");
   const eventDelayMs = options.eventDelayMs ?? 150;
@@ -2637,8 +2685,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       docsWaiting: (state.pullRequests[p.id]?.waiting ?? []).filter(
         (r) => r.kind === "docs" && r.merge?.canMerge !== false,
       ).length,
-      heldByOthers: new Map(Object.entries(state.heldByOthers?.[p.id] ?? {})),
-      heldWhy: new Map(Object.entries(state.heldWhy?.[p.id] ?? {})),
+      // W8g-ghw2-lapsed: kept waits while GitHub cannot be read too (`heldWhyFor`).
+      heldByOthers: new Map(Object.entries(heldByFor(state, p.id))),
+      heldWhy: new Map(Object.entries(heldWhyFor(state, p.id))),
       // U-078, as the daemon: a plan that waits for a credential, and tasks that wait for one.
       planWait: state.intake[p.id]?.wait
         ? {
@@ -3192,8 +3241,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
             pr_url: t.prUrl ?? null,
           },
           display: t.display as NonNullable<TaskView["display"]>,
-          heldBy: state.heldByOthers?.[id]?.[t.id] ?? null,
-          heldWhy: state.heldWhy?.[id]?.[t.id] ?? null,
+          heldBy: heldByFor(state, id)[t.id] ?? null,
+          heldWhy: heldWhyFor(state, id)[t.id] ?? null,
         }),
       ),
     );
@@ -3350,7 +3399,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   // Forerunner's work holds (state.heldWhy, or state.heldByOthers alone: it works on it) reads
   // so in Next's words, with no readyClause.
   const heldOf = (projectId: string, taskId: string) => {
-    const why = state.heldWhy?.[projectId]?.[taskId];
+    const why = heldWhyFor(state, projectId)[taskId];
     if (why) return why;
     const login = state.heldByOthers?.[projectId]?.[taskId];
     return login ? { login, why: "working" as const } : null;
@@ -3997,17 +4046,19 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     // w8f-start-money (W8e-left-94), as the daemon's one start check: a ready task another
     // Forerunner's work holds (state.heldByOthers, with why in state.heldWhy) is not counted, run
     // or priced; when nothing else runs, the blocker names it as Next does, with no Start.
-    const heldNow = state.heldByOthers?.[id] ?? {};
+    const heldNow = heldByFor(state, id);
     if (Object.keys(heldNow).length > 0) {
       const isHeld = (t: { taskId: string }) => t.taskId in heldNow;
       const held = view.runnable.filter(isHeld).map((t) => {
-        const why = state.heldWhy?.[id]?.[t.taskId];
+        const why = heldWhyFor(state, id)[t.taskId];
         return {
           taskId: t.taskId,
           title: t.title,
           login: heldNow[t.taskId] ?? why?.login ?? "",
           why: why?.why ?? ("working" as const),
           ...(why?.number !== undefined ? { number: why.number } : {}),
+          // fixup-w8f-feed-tail: the person's other computer, as the daemon's start check.
+          ...(why?.yours ? { yours: true } : {}),
         };
       });
       const readyHeld = state.tasks.filter(

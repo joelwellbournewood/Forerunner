@@ -8,7 +8,7 @@ import { createHarness, renderApp } from "./helpers.tsx";
  * page of this app); PeersSection names tasks by title, never by id or raw state.
  */
 describe("w8-github-feed, wave 8: the 'On GitHub' block", () => {
-  it("names ada's Forerunner, says what it works on with its end 'in 30 min', lists its pull request waiting for her Merge with Open on GitHub only", async () => {
+  it("names ada's Forerunner, says what it works on and holds 'for 30 more min' (w8f-feed-tail, W8e-left-64), lists its pull request waiting for her Merge with Open on GitHub only", async () => {
     const harness = createHarness();
     harness.daemon.state.onGitHub = {
       proj_atlas: {
@@ -20,7 +20,7 @@ describe("w8-github-feed, wave 8: the 'On GitHub' block", () => {
             lines: [
               {
                 kind: "working",
-                text: 'Works on "Write the about page" (about.md); its announcement ends in 30 min.',
+                text: 'Works on "Write the about page" and holds about.md for 30 more min.',
                 url: null,
               },
               {
@@ -39,7 +39,7 @@ describe("w8-github-feed, wave 8: the 'On GitHub' block", () => {
     expect(within(block).getByTestId("on-github-name")).toHaveTextContent("ada's Forerunner");
     const lines = within(block).getAllByTestId("on-github-line");
     expect(lines.map((l) => l.textContent)).toEqual([
-      'Works on "Write the about page" (about.md); its announcement ends in 30 min.',
+      'Works on "Write the about page" and holds about.md for 30 more min.',
       '#3 "Build the skeleton" waits for ada to merge it.Open on GitHub',
     ]);
     expect(within(block).getByTestId("on-github-open")).toHaveAttribute(

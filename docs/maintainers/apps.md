@@ -3665,3 +3665,17 @@ Run evaluations, Ignore and Remind me later says why (`model-watch-off-why`): th
 connection error (the daemon's sentence), or "Forerunner is not answering." while disconnected;
 nothing while /me is still on its way. Test: me-races.test.tsx "w8g-own-devices, wave 8: the
 model watch's buttons say why they are off".
+
+## The other Forerunner on screen: fresh, cheap and plain (w8f-feed-tail, 2026-12-01)
+
+- The fake daemon (apps/ui/test/fake-daemon.ts): `state.githubReadFailed` (per project) is the
+  daemon's `StatusBoard.lastReadFailed`: a ready task whose reason keeps a same-work or
+  needs-files wait is held then too (`heldWhyFor` / `heldByFor`, `keptWaitOf` from
+  held-display.ts), said without a login or a number, in the rows, the drawer, Next, the header
+  and the start check (W8g-ghw2-lapsed). apps/ui/test/feed-tail.test.tsx is this area's UI case
+  file.
+- The Overview's other pull requests (`OtherPullRequests`, SummaryTab.tsx): a row with `yours` (the person's own GitHub login, from their other computer) is listed under "Your other computer's pull requests" (W8e-left-60, w8f-feed-tail).
+- The fake daemon's `state.heldWhy[project][task].yours` is the daemon's `HeldByOther.yours`
+  (the holder is the person's other computer): the row, drawer, Next and header say "your other
+  computer's pull request #5" with the daemon's own words functions (fixup-w8f-feed-tail, 2026-12-01;
+  apps/ui/test/feed-tail.test.tsx).

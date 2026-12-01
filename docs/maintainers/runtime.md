@@ -10665,10 +10665,12 @@ brief's GitHub sections as a separate figure (see the area's report).
 
 - `daemon/github-feed.ts` (`GitHubFeed`, `rt.githubFeed`): the 'On GitHub' block and its poller.
   One source: the status board's reader (`StatusBoard.readBoard`), whose last good read is kept
-  in status-issue.json, so `GET /projects/:id/github` (`view`) makes no GitHub call. Asking for
-  the block marks the project as shown; the poller (started by a daemon, `statusDaemon`) reads a
-  shown project every minute and any other project worked on together or with another writer
-  every five minutes (`FORERUNNER_GITHUB_POLL_MS` sets the tick). The issue, its comments and the
+  in status-issue.json, so `GET /projects/:id/github` (`view`) is answered from it (w8f-feed-tail:
+  a read older than a minute is made again in the background, only where the poller reads). Asking
+  for the block marks the project as shown; the poller (started by a daemon, `statusDaemon`) reads
+  a shown project every minute and (w8f-feed-tail) every other project with a repository whose
+  status issue is on every five minutes, from its start (`FORERUNNER_GITHUB_POLL_MS` sets the
+  tick). The issue, its comments and the
   permission reads are GitHub's ETag reads (w8-issue-host); a change of what the block shows is
   one `project` event (the `/events` stream's `project.changed`). `close()` runs before the
   status board's close, so nothing of the poller runs after Quit.
@@ -11528,3 +11530,182 @@ project no longer exists", 'no project named "Nowhere"'). Tests: real-daemon.tes
 (walks every project route of DAEMON_ROUTES, POST /sessions through the client, the commands),
 own-devices-routes.test.ts (the fake's commands). project-join.ts' own 'no project named' line is
 not this area's file (rule W8g-14) and stays.
+
+## The other Forerunner on screen: fresh, cheap and plain (w8f-feed-tail, 2026-12-01)
+
+### A kept wait is said while GitHub cannot be read (W8g-ghw2-lapsed, never cut)
+
+The status board keeps `lastReadFailed` in status-issue.json: the time of the last read that
+could not reach GitHub (it did not answer, refused the read, or there is no GitHub key for a
+project with a repository), null once a read works (`StatusBoard.lastReadFailed(projectId)`). While
+it is set the runner keeps a task's same-work or needs-files wait (`!read.ok`, W8f-left-3), so the
+screens say it too: `heldByOthersWhy(tasks, announced, now, { readFailed })` holds every ready,
+unclaimed task whose reason keeps a wait (`keptWaitOf`, held-display.ts: `SAME_WORK_REASON` or a
+`needsFilesReason` sentence) with no login and no number, and a fresh line still names its pull
+request. server.ts' `heldWhyNow` and `heldByOthersNow` (the Tasks rows, the drawer, Next and the
+header) and the one start check (compose's `heldByOthers`) pass it. Words (exact): the row
+'Waits for another Forerunner's pull request', Next and the drawer '"X" waits for another
+Forerunner's pull request, which does the same work.' or '... to be merged.', the header 'Ready: 1
+task waits for another Forerunner's pull request' ('Ready: 2 tasks wait for other Forerunners'
+pull requests'); the Start check's several-task line says 'other Forerunners' when no login is
+known. Before: 'Ready', '"X": Ready' and 'Ready: 1 task waits for your Start', and a Start that left
+the task. `SAME_WORK_REASON`, `needsFilesReason` and `needsFilesOf` moved to the browser-safe
+status-board-words.ts (status-read.ts re-exports them), so the fake daemon reads them. Tests:
+two-installs-feed-tail.test.ts 'w8f-feed-tail, wave 8: a kept wait is said, not 'Ready', while
+GitHub cannot be read' (both waits, a restart, GitHub back), packages/runtime/test/held-kept.test.ts,
+apps/ui/test/feed-tail.test.tsx (the row, the drawer and Next on the fake daemon's
+`githubReadFailed`).
+
+### One Updates line per session of the other Forerunner (W8e-left-95, W8f-left-21, never cut)
+
+`GitHubFeed.tellNew` told only the other writer's current Last session line, so when several of
+Bob's sessions ended between two reads of Ada's feed (an idle app reads every five minutes),
+Ada's Updates said only the last: the user guide's "after each of its sessions, one Updates line
+says what it did" was false. Now, when the line changed since the one told, the feed asks the
+board for the writer's earlier lines (`StatusBoard.sessionLinesOf(project, writer)`: the
+comment's edit history, `listIssueCommentEdits`, each revision parsed strictly by
+`parseWriterComment` with the writer's own marker, one line per run of revisions, oldest first)
+and tells each session after the told one, oldest first, the current line last (`sessionsSince`).
+When the history cannot be read, or the told one is not in it (beyond GitHub's window of 100
+edits), or nothing was told yet, only the current line is told, as before. `StoredStatusRead`'s
+writers carry `commentId` (optional; a read kept before it has none). The board reads a comment's
+revisions once per version of the comment (`revisionsOf`, kept by its GitHub `updated_at`), shared
+with `stampedFirst`. Reads only; no model call. Tests: github-feed.test.ts 'w8f-feed-tail, wave
+8: one Updates line per session of the other Forerunner' (two sessions between two reads give two
+lines, one edits read; a failed history read tells the last only),
+two-installs-feed-tail.test.ts 'w8f-journey, wave 8: Ada's Updates get one line for each of Bob's
+sessions' (w8f-journey's failing patch committed green: two of Bob's sessions in one idle
+interval give Ada two lines). Both composed cases move time on a clock the test controls
+(`intervalPasses`: Date faked alone and moved by the idle interval) instead of rewriting the
+feed's private file. The journey's step 15 checks it (`ada-told-per-session`, scripts/bench).
+
+### The other's pull request is named before anything is shown (W8f-left-20, never cut)
+
+`GitHubFeed.tick` read a project only when a screen had shown it in the last two minutes, it was
+worked on together, or its last read had another writer. The first person's own project, never
+opened since the second person joined, was never read, so her Overview's Next said '"X": Ready'
+and the header 'Ready: 1 task waits for your Start' while the other's pull request already held
+the work (a Start then said 'Session over: 1 not started.'). Now every active project with a
+repository whose status issue is on is read every minute while shown and every five minutes
+otherwise (`reads(p)`); one never read (no `lastPollAt`) is due at once, and `start()` makes its
+first pass at once (the feed's start), so Next and the Ready line name the other's pull request
+within the idle interval of it opening. `close()` waits for that first pass too. The idle reads
+are GitHub's conditional reads (the issue, its comments, the collaborator roles and, since
+W8e-left-58, the pulls list's first page: a 304 when nothing changed); a project whose issue was
+never found lists the open issues once per read. Test: two-installs-feed-tail.test.ts
+'w8f-feed-tail, wave 8: the other's pull request is named before anything is shown' (Ada never
+opens her project; failed at 065fe44 with '"X": Ready' and 'Ready: 1 task waits for your Start').
+
+### The feed's reads are conditional, and only where the poller reads (W8e-left-58)
+
+`GitHubFeed.view` started a full `readBoard` whenever the last read was over a minute old, also
+for a project whose status issue switch is off, and `GitHubHost.listPullRequests` was an
+unconditional GET (the status reader and the feed read it every few minutes per project), while
+view's doc comment, the paragraph above ("makes no GitHub call") and ADR 0122's amendment said
+otherwise. Now `view` reads in the background only where `tick` would (`reads(p)`: a repository
+and its status issue on), answering from the last read either way, and the pulls list's one page
+is a conditional read (`conditionalGet`: its ETag; a repeated read with nothing changed is a 304
+answered from the last list, outside the rate limit), for every caller. The http stand-in already
+answers every JSON GET with its ETag and a 304; the memory host has no ETag to keep.
+`GitHubFeed.settled()` waits for the reads under way (tests wait for it instead of for time).
+ADR 0122 has a dated amendment (2026-12-01, w8f-feed-tail) saying what is built. Tests:
+githost-issues.test.ts 'w8f-feed-tail, wave 8: the pulls list is a conditional read' (both
+stand-ins; the http log's [200, 304, 200]), two-installs-feed-tail.test.ts 'w8f-feed-tail, wave
+8: the feed's reads are conditional, and none with the switch off' (http: Ada's second pulls list
+is a 304 with the If-None-Match; after turning the status issue off, a view and a pass read
+nothing of team/shared).
+
+### The feed's repeated reads and Quit, on the stand-in's log (W8e-left-57)
+
+Tests only, no behaviour changed: two-installs-feed-tail.test.ts 'w8f-feed-tail, wave 8: the feed's repeated reads are 304s, and none after Quit' (http: after Bob's session wrote his status comment, Ada's second pass with nothing changed reads the issue list, the comments, bob's permission and the pulls list as 304s with their If-None-Match; after her Quit a pass and a view of the closed feed read nothing; her next start reads again), and apps/ui/test/feed-tail.test.tsx 'the Overview's rows follow one feed frame' (one `project.changed` frame brings ada's line to the block and carol's pull request row under "carol's pull requests" on the same mounted page). The log shows three permission reads of bob per pass (the writer filter, the open lines' roles and the issue's lookup): W8e-left-62 makes it one. Talk's first line (the run indicator's compact form) shows what runs on this computer and holds nothing the feed reads, so the frame has nothing to change there (not done: see the area's report).
+
+### Your own other computer is named as yours (W8e-left-60)
+
+One person with two installs of one GitHub login (two writer keys, two comments; W8b-left-5 (a)):
+each computer's 'On GitHub' block named the other "ada's Forerunner" ('#3 "X" waits for ada to
+merge it.') and its pull request rows said "ada's Forerunner opened #3; ada merges it." on Ada's
+own screen, against design §5 ("you" only for the person looking). Now `onGitHubOf(read, now, me)`
+names a writer whose login is this install's own `YOUR_OTHER_COMPUTER` ("Your other computer")
+and its Waiting for Merge line '#3 "X" waits for you to merge it on your other computer.';
+`otherForerunnerSentence(by, n, yours)` says 'Your other computer opened #3; merge it there.' and
+the row carries `yours: true` (api-types, appended), which the Overview lists under "Your other
+computer's pull requests". Still information only (no Merge: its task rows are the other
+computer's), and no Updates line (tellNew skips this install's own login). The board records its
+login at its first read too (`readBoard`, when none was recorded), so a computer that has only
+read knows it; `ProjectPullRequestsDeps.ownLogin` (compose: the board's record) gives it to the
+listing. Old text: "ada's Forerunner" / '... waits for ada to merge it.' / "ada's Forerunner opened
+#3; ada merges it." for the same login; another person's lines are unchanged. Tests:
+two-installs-feed-tail.test.ts 'w8f-feed-tail, wave 8: your own other computer is named as
+yours' (logins { bob: 'ada' }, both homes, no write), apps/ui/test/feed-tail.test.tsx (the
+heading).
+
+2026-12-01, fixup-w8f-feed-tail (the review's blocking finding, validation rule 8): the held
+words followed. A line of this install's own login is marked `AnnouncedWork.yours` by
+`readBoard` (from GitHub's author field and the token's own login, never from GitHub text; kept
+in the stored read, so a restart keeps it), and `heldByOthersWhy` carries it to
+`HeldByOther.yours`, the runner to its `leftToOthers` (`LeftToOther.yours`) and the start check
+to `HeldStartTask.yours`. The words (`OTHER_COMPUTER` = "your other computer" and `prOwnerWords`
+in status-board-words.ts, `forerunnerOfLine` in status-read.ts) then say, on the Tasks row
+"Waits for your other computer's pull request #3" / "Waits while your other computer works on
+it", in the drawer, Next, the Start check and the session log '"X" waits for your other
+computer's pull request #3, which does the same work.' / '... to be merged.' / '"X" waits while
+your other computer works on it.', in the header "Ready: 1 task waits for your other computer's
+pull request #3" / "Ready: 1 task waits while your other computer works on it" / "Ready: 2 tasks
+wait for your other computer", and in the session log '"X" left to your other computer:
+announced on GitHub.', 'Your other computer announced "X" first; nothing was done here.',
+'Heads-up: "X" shares about.md with your other computer's work; it goes on.', 'Read the status
+issue on GitHub: 1 task announced by your other computer, ...', and the flagged-text Updates
+"Your other computer's status comment ..." / "A work-in-progress note of your other computer
+...". Before, each said "ada's pull request #3" / "ada's Forerunner" on Ada's own screen while
+the block beside it said "Your other computer". What Forerunner writes on GitHub (the heads-up
+line in its comment) and the briefs and recall records for the model keep the login. Tests:
+two-installs-feed-tail.test.ts 'w8f-feed-tail, wave 8 (fixup): a task your other computer's work
+holds names your other computer' (both holds, logins { bob: 'ada' }, a restart, a Start, no write
+to the other computer's pull request), packages/runtime/test/other-computer-words.test.ts (every
+sentence, exact text), apps/ui/test/feed-tail.test.tsx (the row, drawer, Next and header on the
+fake daemon, `state.heldWhy[...].yours`).
+
+### A renamed repository keeps the other's pull requests (W8e-left-61)
+
+`isOtherForerunnerPr`'s head pre-filter (status-read.ts `sameRepository`) compares GitHub's repository ids when the host says them (`PullRequestInfo.headRepoId`, `baseRepoId`): the same id is the same repository whatever its name is now, so after a rename or a transfer (GitHub redirects the stored name) the other Forerunner's pull requests stay on the Overview and in the reader; a fork has its own id and is still dropped before the permission read. Without ids the head's full name against the stored name decides, as before. Tests: packages/runtime/test/other-forerunner-pr.test.ts 'a renamed repository keeps the other's pull requests' (rename, transfer, fork, a gone head, no ids), githost-issues.test.ts (both stand-ins say the ids).
+
+### One permission read per login, one edits read per comment (W8e-left-62, W8f-left-22)
+
+`StatusBoard.readBoard` builds one role reader per read (`roles(host, repo, login)`) and gives it
+to the issue's lookup (`findIssue`/`lowestIssue`), the writer filter and the open pull requests'
+lines (`readMerged`'s `roleOf`); before, each built its own and the stand-in's log showed three
+permission reads of the other writer per read. A comment's revisions are read once per version of
+the comment (`revisionsOf`, kept by its GitHub `updated_at`), shared by `announceFirst`'s two
+`stampedFirst` calls and the feed's `sessionLinesOf`, and with the comment's node id from the list
+read (`IssueCommentInfo.nodeId`; `listIssueCommentEdits(repo, id, { nodeId })`), so it is one
+GraphQL query with no REST read of the comment first. Tests:
+packages/runtime/test/feed-tail-reads.test.ts (the http stand-in's request log: one permission
+read of bob per read; one `StatusCommentEdits` query and no read of his comment per
+`announceFirst`).
+
+### The block's words are plain and in your time zone (W8e-left-64), and its tests wait for reads, not time (W8e-left-63)
+
+The 'On GitHub' block said 'Works on "X" (about.md); its announcement ends in 28 min.' (a word
+the person never sees explained) and gave the other writer's Last session, Waiting for Claude and
+"not seen since" times in UTC, as the other comment writes them. Now (exact text): 'Works on "X"
+and holds about.md for 28 more min.' (`holdsForWords`: "for under a minute more", "for 89 more
+min" up to two hours, "for 3 more hours"; 'Works on "X".' when the line names no file), 'Last session (22:00):
+...' (`stampInZone`: the comment's "24 Nov 21:00 UTC" in the person's zone, `clockTime`'s form, a
+late-December stamp read in January is last year's), 'Waiting for Claude: it waits until 23:40,
+then it goes on.' (`untilInZone`) and 'not seen since 21:05' / 'not seen since 21 Nov'
+(`notSeenSinceInZone`); `notSeenSinceWords` keeps its UTC form for the planner's brief. The feed
+takes the zone as `GitHubFeedDeps.zone` (compose: the person's) and reads it again at each poll
+and view (`timezone`, compose's `zoneNow`). Old text in notes: '...; its announcement ends in 28
+min.', 'Last session (24 Nov 21:00 UTC)', 'waits until 22:40 UTC', 'not seen since 21:05 UTC'.
+The two-person journey's on-github-names-other check reads the new hold words.
+
+`GitHubFeed.settled()` also waits for the poller's pass under way (`ticking`), so the W8-feed-4
+case awaits the view's read, the start's pass and the poller's pass on the simulated clock (it
+waited 100 ms and 20 ms of real time before).
+
+The due rule counts the board's last read too (`lastRead.at`, a Start's read or one kept across a
+restart) beside the feed's own poll: a project read a moment ago is not read again at once (the
+feed's start pass after a restart no longer replaces a read made just before it). Tests:
+github-feed.test.ts 'the block's words are plain and in your time zone' and the W8-feed-1 case's
+updated line, two-installs-feed-tail.test.ts' Waiting for Claude line in Ada's zone,
+on-github.test.tsx' fixture in the new words.

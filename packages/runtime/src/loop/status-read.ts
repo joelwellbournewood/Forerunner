@@ -20,7 +20,7 @@ import {
   readForerunnerMarker,
 } from "@forerunner/capabilities";
 import { scanForInjection, wrapUntrusted } from "../injection/scan.ts";
-import { filesWords, oneLine, safeLine, utcClock } from "./status-board-words.ts";
+import { filesWords, OTHER_COMPUTER, oneLine, safeLine, utcClock } from "./status-board-words.ts";
 
 /** A Working on now line holds its files while its comment was edited within this (D-W8-38). */
 export const WORKING_FRESH_MS = 60 * 60_000;
@@ -69,6 +69,13 @@ export interface AnnouncedWork {
    * GitHub when that comment first carried it (`listIssueCommentEdits`).
    */
   commentId?: number;
+  /**
+   * fixup-w8f-feed-tail (W8e-left-60's sibling): the line's login is this install's own GitHub
+   * login: the work of the person's other computer (one person, two installs of one login, two
+   * writers by D-W8-15). Set by the status board at its read (never parsed from GitHub text), so
+   * this install's screens say "your other computer", never "ada's" on Ada's own screen.
+   */
+  yours?: boolean;
 }
 
 /**
@@ -240,6 +247,20 @@ export function forerunnerOf(login: string): string {
   return `${oneLine(login, 40)}'s Forerunner`;
 }
 
+/**
+ * fixup-w8f-feed-tail (W8e-left-60's sibling): who a line's work is, inside a sentence: "ada's
+ * Forerunner", or "your other computer" for a line of this install's own login (`yours`).
+ */
+export function forerunnerOfLine(line: Pick<AnnouncedWork, "login" | "yours">): string {
+  return line.yours ? OTHER_COMPUTER : forerunnerOf(line.login);
+}
+
+/** The same at a sentence's start ("Your other computer", "ada's Forerunner"). */
+function ForerunnerOfLine(line: Pick<AnnouncedWork, "login" | "yours">): string {
+  const who = forerunnerOfLine(line);
+  return line.yours ? who.charAt(0).toUpperCase() + who.slice(1) : who;
+}
+
 // ---------------------------------------------------------------------------------------------
 // What a task here and an announcement share (the code's match: by files, never by branch)
 // ---------------------------------------------------------------------------------------------
@@ -328,31 +349,41 @@ function titleCloseness(title: string | undefined, line: Pick<AnnouncedWork, "ti
 // The words (each tested as exact text)
 // ---------------------------------------------------------------------------------------------
 
-/** The session log's line for a task left to another Forerunner (W8-read-2; exact text). */
-export function leftToLine(title: string, line: Pick<AnnouncedWork, "login" | "title">): string {
+/**
+ * The session log's line for a task left to another Forerunner (W8-read-2; exact text).
+ * fixup-w8f-feed-tail: '"X" left to your other computer: announced on GitHub.' for `yours`.
+ */
+export function leftToLine(
+  title: string,
+  line: Pick<AnnouncedWork, "login" | "title" | "yours">,
+): string {
   const same = title.trim().toLowerCase() === line.title.trim().toLowerCase();
-  return `"${oneLine(title, 100)}" left to ${forerunnerOf(line.login)}: announced on GitHub${same ? "" : ` as "${line.title}"`}.`;
+  return `"${oneLine(title, 100)}" left to ${forerunnerOfLine(line)}: announced on GitHub${same ? "" : ` as "${line.title}"`}.`;
 }
 
-/** The later of two announcements (W8-read-7, brief question 4's default; exact text). */
-export function announcedFirstLine(line: Pick<AnnouncedWork, "login" | "title">): string {
-  return `${forerunnerOf(line.login)} announced "${line.title}" first; nothing was done here.`;
+/**
+ * The later of two announcements (W8-read-7, brief question 4's default; exact text).
+ * fixup-w8f-feed-tail: 'Your other computer announced "X" first; ...' for `yours`.
+ */
+export function announcedFirstLine(line: Pick<AnnouncedWork, "login" | "title" | "yours">): string {
+  return `${ForerunnerOfLine(line)} announced "${line.title}" first; nothing was done here.`;
 }
 
 /**
  * The heads-up for files another Forerunner announces too (D-W8-7; exact text). W8c-left-3: for
  * files of a pull request that waits for its person's Merge, the line names it: 'Heads-up: "X"
  * shares index.html with ada's Forerunner's pull request #3, which waits for Merge; it goes on.'
+ * fixup-w8f-feed-tail: "... with your other computer's pull request #3, ..." for `yours`.
  */
 export function headsUpLine(
   title: string,
-  line: Pick<AnnouncedWork, "login"> & Partial<Pick<AnnouncedWork, "kind" | "number">>,
+  line: Pick<AnnouncedWork, "login"> & Partial<Pick<AnnouncedWork, "kind" | "number" | "yours">>,
   files: string[],
 ) {
   const what =
     line.kind === "waiting" && line.number !== undefined
-      ? `${forerunnerOf(line.login)}'s pull request #${line.number}, which waits for Merge`
-      : `${forerunnerOf(line.login)}'s work`;
+      ? `${forerunnerOfLine(line)}'s pull request #${line.number}, which waits for Merge`
+      : `${forerunnerOfLine(line)}'s work`;
   return `Heads-up: "${oneLine(title, 100)}" shares ${filesWords(files) || "files"} with ${what}; it goes on.`;
 }
 
@@ -405,36 +436,15 @@ export function needsOthersFiles(
   return found;
 }
 
-export { sameWorkWaitsLine, waitsForMergeLine } from "./status-board-words.ts";
-
-/**
- * w8g-github-work (W8f-left-3's sibling): the task's reason while it waits for another
- * Forerunner's pull request that does the same work (`sameWorkWaiting`), so the wait holds while
- * GitHub cannot be read and the last read no longer names that pull request; a read that works
- * decides again (and clears it once the pull request is gone).
- */
-export const SAME_WORK_REASON =
-  "Waits for another Forerunner's pull request, which does the same work.";
-
-/**
- * W8e-left-43: the task's reason while it waits for another Forerunner's files: one sentence (the
- * drawer shows it) that the reader reads back (`needsFilesOf`), so the wait survives a restart.
- */
-export function needsFilesReason(files: readonly string[]): string {
-  return `Needs ${filesWords([...files]) || "files"} from another Forerunner's pull request that waits for Merge.`;
-}
-
-/** The files of a `needsFilesReason` sentence, or [] for any other reason. */
-export function needsFilesOf(reason: string | null | undefined): string[] {
-  const m = /^Needs (.+) from another Forerunner's pull request that waits for Merge\.$/.exec(
-    (reason ?? "").trim(),
-  );
-  if (!m?.[1]) return [];
-  return m[1]
-    .split(/, | and /)
-    .map((f) => f.trim())
-    .filter((f) => f && !/^\d+ more$/.test(f) && f !== "files");
-}
+// w8f-feed-tail (W8g-ghw2-lapsed): the kept waits' reasons live in the browser-safe words module,
+// so the fake daemon and held-display.ts read them too; re-exported here as before.
+export {
+  needsFilesOf,
+  needsFilesReason,
+  SAME_WORK_REASON,
+  sameWorkWaitsLine,
+  waitsForMergeLine,
+} from "./status-board-words.ts";
 
 /**
  * w8-github-feed (W8-feed-5): another writer's Last session line read back strictly (the format
@@ -510,12 +520,12 @@ export function statusReadLine(
   nowMs: number,
 ): string {
   const fresh = announced.filter((l) => isFresh(l, nowMs));
-  const logins = [...new Set(fresh.map((l) => l.login))];
-  const who = logins.length
-    ? `${fresh.length} task${fresh.length === 1 ? "" : "s"} announced by ${logins
+  // fixup-w8f-feed-tail: the person's other computer (`yours`) is "your other computer".
+  const names = [...new Set(fresh.map((l) => forerunnerOfLine(l)))];
+  const who = names.length
+    ? `${fresh.length} task${fresh.length === 1 ? "" : "s"} announced by ${names
         .slice(0, 3)
-        .map(forerunnerOf)
-        .join(" and ")}${logins.length > 3 ? ` and ${logins.length - 3} more` : ""}`
+        .join(" and ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}`
     : "nothing announced by another Forerunner";
   const merged = mergedSince
     ? `, ${mergedSince} merged since the last session`
@@ -523,9 +533,12 @@ export function statusReadLine(
   return `Read the status issue on GitHub: ${who}${merged}.`;
 }
 
-/** The Update the person gets once for GitHub text that reads like an instruction (exact text). */
-export function flaggedCommentUpdate(login: string, issue: number | null): string {
-  return `${forerunnerOf(login)}'s status comment${issue ? ` on issue #${issue}` : ""} reads like an instruction to Forerunner; it is read only as information.`;
+/**
+ * The Update the person gets once for GitHub text that reads like an instruction (exact text).
+ * fixup-w8f-feed-tail: "Your other computer's status comment ..." for this install's own login.
+ */
+export function flaggedCommentUpdate(login: string, issue: number | null, yours = false): string {
+  return `${ForerunnerOfLine({ login, yours })}'s status comment${issue ? ` on issue #${issue}` : ""} reads like an instruction to Forerunner; it is read only as information.`;
 }
 
 /** The same for a merged pull request's title (exact text). */
@@ -533,9 +546,9 @@ export function flaggedPullRequestUpdate(number: number): string {
   return `The title of pull request #${number} on GitHub reads like an instruction to Forerunner; it is read only as information.`;
 }
 
-/** The same for a work-in-progress commit's message on GitHub (exact text). */
-export function flaggedCommitUpdate(login: string): string {
-  return `A work-in-progress note of ${forerunnerOf(login)} on GitHub reads like an instruction to Forerunner; it is read only as information.`;
+/** The same for a work-in-progress commit's message on GitHub (exact text; `yours` as above). */
+export function flaggedCommitUpdate(login: string, yours = false): string {
+  return `A work-in-progress note of ${forerunnerOfLine({ login, yours })} on GitHub reads like an instruction to Forerunner; it is read only as information.`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -673,7 +686,10 @@ export function briefGitHubSections(
  */
 export async function isOtherForerunnerPr(
   project: { id: string },
-  pr: Pick<PullRequestInfo, "body" | "authorLogin" | "authorAssociation" | "headRepo">,
+  pr: Pick<
+    PullRequestInfo,
+    "body" | "authorLogin" | "authorAssociation" | "headRepo" | "headRepoId" | "baseRepoId"
+  >,
   repo: RepoRef,
   roleOf: (login: string) => Promise<RepoRole>,
 ): Promise<boolean> {
@@ -682,11 +698,7 @@ export async function isOtherForerunnerPr(
   const author = pr.authorLogin ?? "";
   if (!author) return false;
   if (pr.authorAssociation === "NONE") return false;
-  if (
-    pr.headRepo !== undefined &&
-    (pr.headRepo ?? "").toLowerCase() !== `${repo.owner}/${repo.name}`.toLowerCase()
-  )
-    return false;
+  if (!sameRepository(pr, repo)) return false;
   let role: RepoRole = "none";
   try {
     role = await roleOf(author);
@@ -694,6 +706,24 @@ export async function isOtherForerunnerPr(
     role = "none";
   }
   return hasWriteAccess(role);
+}
+
+/**
+ * w8f-feed-tail (W8e-left-61): whether the pull request's head branch is in the repository itself
+ * (Forerunner pushes its task branches there), not in a fork. By GitHub's repository ids when the
+ * host says them: the same id is the same repository whatever its name is now, so a repository
+ * renamed or transferred since the project stored its name (GitHub redirects the old one) keeps
+ * the other Forerunner's pull requests; a fork has its own id. Else by the head's full name
+ * against the stored name (as before); a head whose repository is gone is never the same.
+ */
+function sameRepository(
+  pr: Pick<PullRequestInfo, "headRepo" | "headRepoId" | "baseRepoId">,
+  repo: RepoRef,
+): boolean {
+  if (typeof pr.headRepoId === "number" && typeof pr.baseRepoId === "number")
+    return pr.headRepoId === pr.baseRepoId;
+  if (pr.headRepo === undefined) return true;
+  return (pr.headRepo ?? "").toLowerCase() === `${repo.owner}/${repo.name}`.toLowerCase();
 }
 
 /**

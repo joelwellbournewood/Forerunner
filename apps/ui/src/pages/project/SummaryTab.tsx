@@ -142,7 +142,11 @@ function OtherPullRequests({
     (view?.writers ?? []).flatMap((w) => w.lines.map((l) => l.url).filter((u) => !!u)),
   );
   const shown = rows.filter((pr) => !inBlock.has(pr.url));
-  const logins = [...new Set(shown.map((pr) => pr.by ?? "another person"))];
+  // w8f-feed-tail (W8e-left-60): the person's own pull requests from their other computer (the
+  // same GitHub login) are "Your other computer's", never their own login's in the third person.
+  const whose = (pr: ProjectPullRequestView) =>
+    pr.yours ? "Your other computer" : (pr.by ?? "another person");
+  const logins = [...new Set(shown.map(whose))];
   if (logins.length === 0) return null;
   return (
     <>
@@ -151,7 +155,7 @@ function OtherPullRequests({
           <h2 className="font-semibold">{login}'s pull requests</h2>
           <ul className="mt-1 space-y-0.5 text-sm">
             {shown
-              .filter((pr) => (pr.by ?? "another person") === login)
+              .filter((pr) => whose(pr) === login)
               .map((pr) => (
                 <li
                   key={pr.number}

@@ -230,3 +230,24 @@ pull request is merged; then it goes to the status issue." (W8b-left-8).
   says it without the login and the number ('"X" waits for another Forerunner's pull request,
   which does the same work.' / '"X" waits for another Forerunner's pull request to be merged.').
   A read that works decides again. Nothing is paid for a try that cannot succeed.
+
+## Amendment, 2026-12-01 (w8f-feed-tail: W8g-ghw2-lapsed, W8e-left-95, W8f-left-20, W8e-left-58)
+
+- The kept waits above are also said on the screens while GitHub cannot be read: the status
+  board keeps a "last read failed" mark (status-issue.json, kept across a restart) and, while it
+  is set, the Tasks row, the drawer, Next and the header say the kept wait in the same words,
+  never "Ready". A read that works clears the mark.
+- **Freshness, as built.** The daemon reads every project with a repository whose status issue
+  is on: every minute while a screen shows its block, every five minutes otherwise, and at the
+  feed's start (before, only a project worked on together or whose issue had another writer was
+  read when no screen showed it, so the first person never heard of the second). Every read is a
+  conditional read with GitHub's ETag: the issue, its comments, the collaborator roles and the
+  pulls list's one page (a 304 when nothing changed, outside the rate limit, answered from the
+  last copy); only the open issues of a repository whose status issue was never found are listed
+  in full. A screen asking for the block reads nothing itself: it is answered from the last read,
+  and starts a read in the background only where the poller would read (a project whose status
+  issue is off is never read).
+- **One Updates line per session, as built.** When several sessions of the other Forerunner end
+  between two reads, each is told once, oldest first: the feed reads the earlier Last session
+  lines from the comment's edit history (one read per version of the comment). When the history
+  cannot be read, only the latest is told.

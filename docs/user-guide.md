@@ -2374,3 +2374,16 @@ task it waited for is such work.
   has no project named "Nowhere".'
 - Settings > Devices tells two devices with the same name apart: under each name it says which
   Forerunner it is ("This Forerunner" or "Another Forerunner") and when it was added.
+
+### The other Forerunner, fresh and plain (2026-12-01)
+
+- After each session of the other person's Forerunner, your Updates have one line about what it
+  did, also when several of its sessions ended while your app was idle ('bob's Forerunner on
+  "Team site": did 1 task ("Write the news page in news.md").', then the next one).
+- While GitHub cannot be read, a task that waits for the other person's pull request says so on
+  its Tasks row, in its drawer, in Next and in the header ('Waits for another Forerunner's pull
+  request'), never "Ready": a Start would leave it. Once GitHub answers, the words name their pull
+  request again.
+- Your Overview names the other person's pull request that holds your task within about five minutes of it opening, even when you have not opened the project since they joined; before, it said "Ready" until you opened it.
+- If you run Forerunner on two computers with one GitHub account, each computer's **On GitHub** block calls the other "Your other computer", and its pull requests say 'Your other computer opened #3; merge it there.': you merge them on the computer that made them. A task that waits for the other computer's work says so in the same words: its row reads "Waits for your other computer's pull request #3" (or "Waits while your other computer works on it"), and Next, the header, the Start dialog and the session log say it too.
+- The **On GitHub** block says what the other Forerunner holds and for how long ('Works on "Write the about page" and holds about.md for 28 more min.'), and its times (its last session, its wait for Claude, when it was last seen) are in your time zone.

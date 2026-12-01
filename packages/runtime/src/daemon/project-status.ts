@@ -5,7 +5,11 @@ import type {
   StateStore,
   TaskRow,
 } from "@forerunner/state";
-import { sameWorkWaitsLine, waitsForMergeLine } from "../loop/status-board-words.ts";
+import {
+  OTHER_COMPUTER,
+  sameWorkWaitsLine,
+  waitsForMergeLine,
+} from "../loop/status-board-words.ts";
 import { waitHeadWords } from "../session/credential-wait.ts";
 import {
   GITHUB_WAIT_REASON,
@@ -523,24 +527,35 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
   const heldBy = input.heldByOthers ?? new Map<string, string>();
   const ready = readyAll.filter((t) => !heldBy.has(t.id));
   if (ready.length === 0 && readyAll.length > 0) {
-    const logins = [...new Set(readyAll.map((t) => heldBy.get(t.id) ?? ""))];
+    // fixup-w8f-feed-tail (W8e-left-60's sibling): the person's other computer is named so.
+    const logins = [
+      ...new Set(readyAll.map((t) => holderOf(heldBy.get(t.id) ?? "", input.heldWhy?.get(t.id)))),
+    ];
     // w8f-feed-nc (W8e-left-6, -43): a task held for another Forerunner's pull request waits
     // for that pull request, not while that Forerunner works.
     const why = readyAll.map((t) => input.heldWhy?.get(t.id)).filter((h): h is HeldByOther => !!h);
     if (why.length === readyAll.length && why.some((h) => h.why !== "working")) {
       const prs = [...new Set(why.map((h) => h.number))];
       const waits = plural(readyAll.length, "task waits", "tasks wait");
+      // w8f-feed-tail (W8g-ghw2-lapsed): a kept wait while GitHub cannot be read has no login
+      // and no number: "another Forerunner's pull request", as Next says it.
+      const unnamed = why.some((h) => !h.login || h.number === undefined);
       return {
         kind: "ready",
         text: fitStatus(
-          logins.length === 1 && prs.length === 1 && why.every((h) => h.why !== "working")
-            ? `Ready: ${waits} for ${logins[0]}'s pull request #${prs[0]}`
-            : `Ready: ${waits} for ${logins.length === 1 ? `${logins[0]}'s Forerunner` : "other Forerunners"}`,
+          unnamed && why.every((h) => h.why !== "working")
+            ? readyAll.length === 1
+              ? `Ready: ${waits} for another Forerunner's pull request`
+              : `Ready: ${waits} for other Forerunners' pull requests`
+            : logins.length === 1 && prs.length === 1 && why.every((h) => h.why !== "working")
+              ? `Ready: ${waits} for ${logins[0]}'s pull request #${prs[0]}`
+              : `Ready: ${waits} for ${logins.length === 1 && logins[0] ? holderForerunner(logins[0]) : "other Forerunners"}`,
         ),
         action: null,
       };
     }
-    const who = logins.length === 1 ? `${logins[0]}'s Forerunner works` : "other Forerunners work";
+    const who =
+      logins.length === 1 ? `${holderForerunner(logins[0] ?? "")} works` : "other Forerunners work";
     return {
       kind: "ready",
       text: fitStatus(
@@ -757,16 +772,35 @@ export function overviewNext(
             ? sameWorkWaitsLine(task.title, heldWhy)
             : waitsForMergeLine(task.title, heldWhy)
           : heldBy && (display.key === "ready" || display.key === "held")
-            ? heldWords(task.title, heldBy)
+            ? heldWords(task.title, heldBy, heldWhy?.yours === true)
             : `"${shortTitle(task.title, 60)}": ${display.label}`,
   );
   if (open.length > NEXT_LINES) lines.push(`and ${open.length - NEXT_LINES} more`);
   return lines;
 }
 
-/** W8d-left-9: a ready task another Forerunner's fresh line holds, in the Overview's Next. */
-export function heldWords(title: string, login: string): string {
-  return `"${shortTitle(title, 60)}" waits while ${login}'s Forerunner works on it.`;
+/**
+ * W8d-left-9: a ready task another Forerunner's fresh line holds, in the Overview's Next.
+ * fixup-w8f-feed-tail (W8e-left-60's sibling): the person's other computer's work (`yours`):
+ * '"X" waits while your other computer works on it.'
+ */
+export function heldWords(title: string, login: string, yours = false): string {
+  return `"${shortTitle(title, 60)}" waits while ${yours ? OTHER_COMPUTER : `${login}'s Forerunner`} works on it.`;
+}
+
+/**
+ * fixup-w8f-feed-tail (W8e-left-60's sibling): who holds a task, as the Ready line names them:
+ * `OTHER_COMPUTER` for the person's other computer, else its login ("" for a kept wait). A GitHub
+ * login holds no space, so a login never equals `OTHER_COMPUTER`; "your other computer's pull
+ * request #3" and "ada's pull request #3" are both `${holder}'s`.
+ */
+function holderOf(login: string, why: HeldByOther | undefined): string {
+  return why?.yours && login ? OTHER_COMPUTER : login;
+}
+
+/** "your other computer" or "ada's Forerunner" (a holder from `holderOf`). */
+function holderForerunner(holder: string): string {
+  return holder === OTHER_COMPUTER ? OTHER_COMPUTER : `${holder}'s Forerunner`;
 }
 
 /** The session row the intake drafts a plan in (`session/intake.ts`: `plan.intake`). */

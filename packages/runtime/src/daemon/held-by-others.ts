@@ -21,6 +21,7 @@ import {
   sameWorkWaiting,
 } from "../loop/status-read.ts";
 import { extractPathHints } from "../session/peers.ts";
+import { keptWaitOf } from "./held-display.ts";
 
 /** Why another Forerunner's work holds a ready task here. */
 export interface HeldByOther {
@@ -28,6 +29,12 @@ export interface HeldByOther {
   /** "working": its fresh Working on now or Paused line; the others wait for pull request `number`. */
   why: "working" | "same_work" | "needs_files";
   number?: number;
+  /**
+   * fixup-w8f-feed-tail (W8e-left-60's sibling): the holding line is the person's other
+   * computer's (`AnnouncedWork.yours`, this install's own login): the words say "your other
+   * computer", never "ada's" on Ada's own screen. Absent: another person's Forerunner.
+   */
+  yours?: boolean;
 }
 
 type HeldTask = Pick<
@@ -36,13 +43,23 @@ type HeldTask = Pick<
 > &
   Partial<Pick<TaskRow, "reason">>;
 
-/** Task id to why another Forerunner's work holds it (ready tasks only), the runner's rules. */
+/**
+ * Task id to why another Forerunner's work holds it (ready tasks only), the runner's rules.
+ *
+ * w8f-feed-tail (W8g-ghw2-lapsed): `readFailed` (the status board's last read could not reach
+ * GitHub, `StatusBoard.lastReadFailed`): a task whose same-work or needs-files wait is kept on
+ * it (its reason) and that no fresh line holds is held too, as the runner holds it while GitHub
+ * cannot be read (W8f-left-3), with no login and no number (the words say "another Forerunner's
+ * pull request"). Before, the screens said "Ready" for it.
+ */
 export function heldByOthersWhy(
   tasks: readonly HeldTask[],
   announced: readonly AnnouncedWork[],
   nowMs: number,
+  opts: { readFailed?: boolean } = {},
 ): Map<string, HeldByOther> {
   const held = new Map<string, HeldByOther>();
+  if (opts.readFailed) keptWhileUnread(tasks, held);
   if (!announced.length) return held;
   for (const t of tasks) {
     if (t.status !== "ready" || t.claimed_by) continue;
@@ -53,26 +70,55 @@ export function heldByOthersWhy(
     );
     const match = matchAnnounced(files, announced, nowMs, t.title);
     if (match?.kind === "all") {
-      held.set(t.id, { login: match.line.login, why: "working" });
+      held.set(t.id, { login: match.line.login, why: "working", ...yoursOf(match.line) });
       continue;
     }
     const same = sameWorkWaiting(files, announced, nowMs, t.title);
     if (same) {
-      held.set(t.id, { login: same.login, why: "same_work", number: same.number });
+      held.set(t.id, {
+        login: same.login,
+        why: "same_work",
+        number: same.number,
+        ...yoursOf(same),
+      });
       continue;
     }
     const needs = needsOthersFiles(needsFilesOf(t.reason), announced, nowMs);
     if (needs)
-      held.set(t.id, { login: needs.line.login, why: "needs_files", number: needs.line.number });
+      held.set(t.id, {
+        login: needs.line.login,
+        why: "needs_files",
+        number: needs.line.number,
+        ...yoursOf(needs.line),
+      });
   }
   return held;
 }
 
-/** Task id to the login of the Forerunner whose work holds it (ready tasks only). */
+/** fixup-w8f-feed-tail: `yours: true` for a line of the person's other computer, else nothing. */
+function yoursOf(line: Pick<AnnouncedWork, "yours">): { yours?: true } {
+  return line.yours ? { yours: true } : {};
+}
+
+/** W8g-ghw2-lapsed: the kept waits while GitHub cannot be read (a fresh line, set after, wins). */
+function keptWhileUnread(tasks: readonly HeldTask[], held: Map<string, HeldByOther>): void {
+  for (const t of tasks) {
+    const kept = keptWaitOf(t);
+    if (kept) held.set(t.id, kept);
+  }
+}
+
+/**
+ * Task id to the login of the Forerunner whose work holds it (ready tasks only); "" for a kept
+ * wait while GitHub cannot be read (`readFailed`).
+ */
 export function heldByOthers(
   tasks: readonly HeldTask[],
   announced: readonly AnnouncedWork[],
   nowMs: number,
+  opts: { readFailed?: boolean } = {},
 ): Map<string, string> {
-  return new Map([...heldByOthersWhy(tasks, announced, nowMs)].map(([id, h]) => [id, h.login]));
+  return new Map(
+    [...heldByOthersWhy(tasks, announced, nowMs, opts)].map(([id, h]) => [id, h.login]),
+  );
 }

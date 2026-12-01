@@ -1233,3 +1233,9 @@ failures of a clone, fetch or push, a GitHub 5xx included, never a 401, 403 or 4
 - `pushHeldWork`: a `waitsForGitHub` hold taken up by a run (a send-back, a Redo) becomes the
   run's work in progress (`wipRef`); an access hold's push while GitHub does not answer waits
   (`githubWait`), the hold kept. Its access branch is unchanged.
+
+## The pulls list is a conditional read (w8f-feed-tail, 2026-12-01)
+
+- `GitHubHost.listPullRequests` reads its one page with the ETag (`conditionalGet`): a repeated read with nothing changed is GitHub's 304 (outside the rate limit), answered from the copy of the last list (W8e-left-58). Every caller gets it (the status reader, the 'On GitHub' feed, the executor's head lookups). The http stand-in answers every JSON GET with its ETag and a 304 already; the memory host has no ETag. Test: githost-issues.test.ts 'w8f-feed-tail, wave 8: the pulls list is a conditional read' (both stand-ins).
+- `PullRequestInfo.headRepoId` and `baseRepoId` (GitHub's `head.repo.id`, `base.repo.id`; W8e-left-61, w8f-feed-tail): `GitHubHost` maps them, `MemoryGitHost` gives a pull request its repository's id and a fork's head an id of its own, and the http stand-in's fork JSON now carries an id of its own (before, the base's). Test: githost-issues.test.ts 'a pull request says the repository ids of its head and base' (both stand-ins).
+- `IssueCommentInfo.nodeId` (GitHub's `node_id`; the memory host gives `IC_memory_<id>`) and `listIssueCommentEdits(repo, id, { nodeId })`: with the node id `GitHubHost` makes the one GraphQL query and no REST read of the comment first (W8f-left-22, w8f-feed-tail). The W8-host-1 contract case lists `nodeId` among the port's comment fields.

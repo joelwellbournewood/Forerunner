@@ -3252,6 +3252,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     agentId: agent.id,
     // d1109-onerepo-link: W15-01's ownership reads this computer's copy's marker too.
     copyMarker: (projectId) => docs.copyMarker(projectId),
+    // w8f-feed-tail (W8e-left-60): the person's other computer's pull requests are said so.
+    ownLogin: (projectId) => statusBoard.read(projectId).login,
     // fixup-w8-feed-tail (W8d-left-8): the header's docs count survives a restart.
     projectsRoot: dataAssets.projectsRoot,
     // L4-github-124 (a): a pull request the pressed chain builds on, read closed at the press,
@@ -4303,8 +4305,13 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         githubTokens: (id) => githubTokensNow(id),
         // w8f-start-money (W8e-left-94): the ready tasks another Forerunner's work holds, from
         // the status board's last read (no GitHub call), as Next and the runner read them.
-        heldByOthers: (id, tasks) =>
-          heldByOthersWhy(tasks, statusBoard.read(id).lastRead?.announced ?? [], clock.now()),
+        // w8f-feed-tail (W8g-ghw2-lapsed): a kept wait while GitHub cannot be read too.
+        heldByOthers: (id, tasks) => {
+          const board = statusBoard.read(id);
+          return heldByOthersWhy(tasks, board.lastRead?.announced ?? [], clock.now(), {
+            readFailed: !!board.lastReadFailed,
+          });
+        },
       },
       project.id,
       cap,
@@ -4978,6 +4985,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       events.emit("inbox", {});
     },
     pollMs: Math.max(1000, Number(env.FORERUNNER_GITHUB_POLL_MS?.trim() || "") || 60_000),
+    // w8f-feed-tail (W8e-left-64): the block's times in the person's zone.
+    zone: human.timezone,
+    timezone: zoneNow,
   });
   if (statusDaemon && statusBoardWired) githubFeed.start();
   const continuations: RuntimeApp["continuations"] = {

@@ -2,7 +2,11 @@ import { formatChf } from "@forerunner/billing";
 import type { StateStore, TaskRow, WaitingTask } from "@forerunner/state";
 import { leftOutSentence, waitsForNextSessionSentence } from "../daemon/oversize-words.ts";
 import { plainReason } from "../daemon/task-words.ts";
-import { sameWorkWaitsLine, waitsForMergeLine } from "../loop/status-board-words.ts";
+import {
+  OTHER_COMPUTER,
+  sameWorkWaitsLine,
+  waitsForMergeLine,
+} from "../loop/status-board-words.ts";
 import { forerunnerOf } from "../loop/status-read.ts";
 import { githubWaitLine } from "./github-wait.ts";
 import { aboutWords, moneyWords, moneyWordsFirst } from "./money-words.ts";
@@ -41,6 +45,11 @@ export type LeftToOther = NamedTask & {
   by: string;
   why?: "same_work" | "needs_files";
   number?: number;
+  /**
+   * fixup-w8f-feed-tail (W8e-left-60's sibling): `by` is this install's own login: the person's
+   * other computer (said "your other computer"). Absent in an outcome kept before it.
+   */
+  yours?: boolean;
 };
 
 /**
@@ -304,24 +313,27 @@ const titlesOf = (l: readonly NamedTask[]) => l.map((t) => t.title);
  * was false: that Forerunner's pull request only waits for its Merge).
  */
 export function leftToOthersLines(list: readonly LeftToOther[]): string[] {
+  // fixup-w8f-feed-tail (W8e-left-60's sibling): the person's other computer (`yours`) is one
+  // holder of its own, "your other computer" (a GitHub login holds no space, so never equals it).
   const byLogin = new Map<string, NamedTask[]>();
   const waits: string[] = [];
   for (const t of list) {
     // W8f-left-3: a kept wait with no number (GitHub could not be read, the line lapsed)
     // is said in words without it, never as the other "works on it".
     if (t.why) {
-      const line = { login: t.by || "another person", number: t.number };
+      const line = { login: t.by || "another person", number: t.number, yours: t.yours === true };
       waits.push(
         t.why === "same_work" ? sameWorkWaitsLine(t.title, line) : waitsForMergeLine(t.title, line),
       );
       continue;
     }
-    byLogin.set(t.by, [...(byLogin.get(t.by) ?? []), t]);
+    const by = t.yours && t.by ? OTHER_COMPUTER : t.by;
+    byLogin.set(by, [...(byLogin.get(by) ?? []), t]);
   }
   return [
     ...[...byLogin].map(
       ([by, tasks]) =>
-        `${namesOf(titlesOf(tasks))} ${plural(tasks.length, "waits", "wait")} while ${forerunnerOf(by || "another person")} works on ${tasks.length === 1 ? "it" : "them"}.`,
+        `${namesOf(titlesOf(tasks))} ${plural(tasks.length, "waits", "wait")} while ${by === OTHER_COMPUTER ? OTHER_COMPUTER : forerunnerOf(by || "another person")} works on ${tasks.length === 1 ? "it" : "them"}.`,
     ),
     ...waits,
   ];

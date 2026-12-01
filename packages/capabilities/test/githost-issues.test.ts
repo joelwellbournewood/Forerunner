@@ -232,7 +232,8 @@ for (const kind of ["http", "memory"] as const) {
       }
       // The body comes back as data, with the agent's mark the port adds to what it writes.
       expect(read.comments[0]?.body).toBe(`ada works here\n\n${AGENT_TEXT_MARKER}`);
-      // Exactly the port's fields, nothing GitHub's REST comment lacks (no editor).
+      // Exactly the port's fields, nothing GitHub's REST comment lacks (no editor); w8f-feed-tail
+      // (W8f-left-22): with its node id, so its edit history is one GraphQL query.
       expect(Object.keys(read.comments[0] ?? {}).sort()).toEqual(
         [
           "author",
@@ -243,6 +244,7 @@ for (const kind of ["http", "memory"] as const) {
           "htmlUrl",
           "id",
           "issueNumber",
+          "nodeId",
           "updatedAt",
         ].sort(),
       );
@@ -1072,6 +1074,80 @@ for (const kind of ["http", "memory"] as const) {
         "taken back",
         "announced again",
       ]);
+    });
+  });
+}
+
+for (const kind of ["http", "memory"] as const) {
+  describe(`w8f-feed-tail, wave 8: the pulls list is a conditional read (W8e-left-58, ${kind})`, () => {
+    let w: World;
+    beforeAll(async () => {
+      w = kind === "http" ? await httpWorld() : await memoryWorld();
+    });
+    afterAll(async () => {
+      await w?.close();
+    });
+
+    it("a repeated read of the pulls list with nothing changed is GitHub's 304 with the If-None-Match, answered with the same list and no rate-limit point; a new pull request is read in full", async () => {
+      await w.openPullRequest(BOARD, "fr/w8e58-first");
+      const first = await w.as("ada").listPullRequests(BOARD, { state: "all", sort: "updated" });
+      const rateBefore = await w.as("ada").rateLimit();
+      const again = await w.as("ada").listPullRequests(BOARD, { state: "all", sort: "updated" });
+      expect(again).toEqual(first);
+      if (w.http) {
+        const reads = readsOf(w, "/repos/team/board/pulls");
+        expect(reads.map((r) => [r.status, !!r.ifNoneMatch])).toEqual([
+          [200, false],
+          [304, true],
+        ]);
+        expect((await w.as("ada").rateLimit()).remaining).toBe(rateBefore.remaining);
+      }
+      const n = await w.openPullRequest(BOARD, "fr/w8e58-second");
+      const third = await w.as("ada").listPullRequests(BOARD, { state: "all", sort: "updated" });
+      expect(third.map((p) => p.number)).toContain(n);
+      if (w.http)
+        expect(readsOf(w, "/repos/team/board/pulls").map((r) => r.status)).toEqual([200, 304, 200]);
+    });
+  });
+}
+
+for (const kind of ["http", "memory"] as const) {
+  describe(`w8f-feed-tail, wave 8: a pull request says the repository ids of its head and base (W8e-left-61, ${kind})`, () => {
+    let w: World;
+    beforeAll(async () => {
+      w = kind === "http" ? await httpWorld() : await memoryWorld();
+    });
+    afterAll(async () => {
+      await w?.close();
+    });
+
+    it("a branch of the repository has the base's id; a fork's head has an id of its own", async () => {
+      const own = await w.openPullRequest(BOARD, "fr/w8e61-own");
+      const fork =
+        w.http !== null
+          ? (
+              await w.http.openForkPull(BOARD, {
+                user: "carol",
+                title: "Fork",
+                body: "",
+                files: { "fork.md": "fork\n" },
+              })
+            ).number
+          : (
+              await (w.as("ada") as MemoryGitHost).openForkPullRequest(BOARD, "carol", {
+                title: "Fork",
+                body: "",
+                head: "fr/w8e61-fork",
+              })
+            ).number;
+      const prs = await w.as("ada").listPullRequests(BOARD, { state: "all" });
+      const ownPr = prs.find((p) => p.number === own);
+      const forkPr = prs.find((p) => p.number === fork);
+      expect(typeof ownPr?.baseRepoId).toBe("number");
+      expect(ownPr?.headRepoId).toBe(ownPr?.baseRepoId);
+      expect(forkPr?.baseRepoId).toBe(ownPr?.baseRepoId);
+      expect(typeof forkPr?.headRepoId).toBe("number");
+      expect(forkPr?.headRepoId).not.toBe(forkPr?.baseRepoId);
     });
   });
 }

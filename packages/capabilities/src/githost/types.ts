@@ -72,6 +72,14 @@ export interface PullRequestInfo {
    */
   authorAssociation?: AuthorAssociation;
   headRepo?: string | null;
+  /**
+   * w8f-feed-tail (W8e-left-61): GitHub's numeric ids of the repositories the head and the base
+   * branch are in (`head.repo.id`, `base.repo.id`; null when the head's repository is gone).
+   * Equal ids are the same repository whatever its name is now (a renamed or transferred one,
+   * which GitHub redirects); a fork has its own id. Absent when the host did not say.
+   */
+  headRepoId?: number | null;
+  baseRepoId?: number | null;
 }
 
 /**
@@ -230,6 +238,12 @@ export interface IssueCommentInfo extends CommentInfo {
   updatedAt: string;
   authorAssociation: AuthorAssociation;
   authorType: AccountType;
+  /**
+   * w8f-feed-tail (W8f-left-22): GitHub's node id of the comment (`node_id`), so its edit
+   * history is one GraphQL query with no read of the comment first. Absent when the host did not
+   * say.
+   */
+  nodeId?: string;
 }
 
 /**
@@ -621,7 +635,11 @@ export interface GitHost {
    * reader dates another writer's announcement by the first revision that carried it, never by
    * the comment's last edit or the writer's own text. Optional: a host without it gives none.
    */
-  listIssueCommentEdits?(repo: RepoRef, id: number): Promise<{ at: string; body: string }[]>;
+  listIssueCommentEdits?(
+    repo: RepoRef,
+    id: number,
+    opts?: { nodeId?: string },
+  ): Promise<{ at: string; body: string }[]>;
   /**
    * Pin the issue (GitHub pins only through the GraphQL `pinIssue` mutation on the issue's node
    * id): `pinned` (now or already), `limit` when the repository's three pins are taken (nothing

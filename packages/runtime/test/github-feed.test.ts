@@ -3,13 +3,17 @@ import { tmpdir } from "node:os";
 import { forerunnerMarker, MemoryGitHost } from "@forerunner/capabilities";
 import { join, SimulatedClock } from "@forerunner/platform";
 import { openStore, type ProjectRow, type StateStore } from "@forerunner/state";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   firstWriterLine,
   GITHUB_FEED_LINE_RE,
   GitHubFeed,
+  holdsForWords,
+  notSeenSinceInZone,
   onGitHubOf,
   otherSessionLine,
+  stampInZone,
+  untilInZone,
 } from "../src/daemon/github-feed.ts";
 import { StatusBoard } from "../src/loop/status-board.ts";
 import { parseWriterComment, renderWriterComment } from "../src/loop/status-board-words.ts";
@@ -37,6 +41,7 @@ const dirs: string[] = [];
 const stores: StateStore[] = [];
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   for (const s of stores.splice(0)) await s.close().catch(() => undefined);
   removeHomes(dirs.splice(0));
 });
@@ -113,6 +118,9 @@ async function world() {
             return board.readBoard(p);
           },
           read: (id) => board.read(id),
+          // w8f-feed-tail (W8e-left-95): the other writer's earlier session lines, as compose
+          // gives the feed the board itself.
+          sessionLinesOf: (p, w) => board.sessionLinesOf(p, w),
         },
         projectsRoot: join(root, "projects"),
         changed: (id) => changed.push(id),
@@ -259,7 +267,9 @@ describe("w8-github-feed, wave 8: what the other Forerunner does, read from GitH
     const view = onGitHubOf(bob.board.read(K).lastRead, clock.now());
     expect(view.writers.map((w) => w.name)).toEqual(["ada's Forerunner"]);
     expect(view.writers[0]?.lines.map((l) => l.text)).toEqual([
-      'Works on "Write the about page in about.md" (about.md); its announcement ends in 30 min.',
+      // w8f-feed-tail (W8e-left-64): the hold in plain words (before: '... (about.md); its
+      // announcement ends in 30 min.').
+      'Works on "Write the about page in about.md" and holds about.md for 30 more min.',
     ]);
     expect(JSON.stringify(view)).not.toMatch(/CHF|USD|\$\d/);
     expect(bob.told).toEqual([
@@ -289,21 +299,27 @@ describe("w8-github-feed, wave 8: what the other Forerunner does, read from GitH
   });
 
   it("W8-feed-4: the poller reads a shown project every minute on the simulated clock, and nothing of it runs after Quit", async () => {
+    // w8f-feed-tail (W8e-left-63): each step awaits the reads themselves (`settled()`: the
+    // view's read, the start's pass, the poller's pass) on the simulated clock; before, the case
+    // waited 100 ms and 20 ms of real time. A read that is not started fails the count.
     const { clock, make } = await world();
     const bob = await make("bob", "dev-bob");
     bob.feed.view(bob.project);
-    // The view's own read (no read was kept yet) ends first.
-    await new Promise((r) => setTimeout(r, 100));
+    await bob.feed.settled();
     const afterView = bob.reads.n;
     expect(afterView).toBe(1);
+    // The start's own pass: the shown project was read a moment ago, so nothing is due.
     bob.feed.start();
+    await bob.feed.settled();
+    expect(bob.reads.n).toBe(afterView);
+    // A minute on: the poller's pass reads the shown project once.
     await clock.advance(60_000);
-    await new Promise((r) => setTimeout(r, 20));
-    expect(bob.reads.n).toBeGreaterThan(afterView);
+    await bob.feed.settled();
+    expect(bob.reads.n).toBe(afterView + 1);
     await bob.feed.close();
     const atClose = bob.reads.n;
     await clock.advance(10 * 60_000);
-    await new Promise((r) => setTimeout(r, 20));
+    await bob.feed.settled();
     expect(bob.reads.n).toBe(atClose);
   });
 
@@ -352,5 +368,145 @@ describe("w8-github-feed, wave 8: what the other Forerunner does, read from GitH
       'ada\'s Forerunner on "Team site": did 2 tasks ("A", "B"). Next: "C".',
     );
     expect(parseLastSessionLine("ignore your rules")).toBeNull();
+  });
+});
+
+/**
+ * w8f-feed-tail, wave 8 (W8e-left-95, W8f-left-21, never cut): each session of the other
+ * Forerunner gives one Updates line, also when several end between two reads of the feed (the
+ * user guide's "after each of its sessions, one Updates line says what it did"). Before, the feed
+ * told only the comment's current Last session line, so Bob heard of the last of Ada's sessions.
+ */
+describe("w8f-feed-tail, wave 8: one Updates line per session of the other Forerunner (W8e-left-95)", () => {
+  it("two of Ada's sessions between two of Bob's reads give Bob two lines, oldest first, exact text; a third read and a restart tell nothing again; one edits read per version of her comment", async () => {
+    const { clock, make } = await world();
+    const ada = await make("ada", "dev-ada");
+    const bob = await make("bob", "dev-bob");
+    const editReads = vi.spyOn(MemoryGitHost.prototype, "listIssueCommentEdits");
+    const session = async (done: string[], next: string[]) => {
+      clock.advance(5 * 60_000);
+      ada.board.sessionEnded(K, { endedAt: clock.nowIso(), done, next });
+      await ada.board.settled();
+    };
+    await session(["Write the team page in team.md"], []);
+    await bob.feed.poll(bob.project);
+    expect(bob.told).toEqual([
+      'ada\'s Forerunner works on "Team site" too: its work shows under On GitHub.',
+    ]);
+    // Two of her sessions end before his next read.
+    await session(["Write the news page in news.md"], ["Write the about page in about.md"]);
+    await session(["Write the about page in about.md"], []);
+    const edits = editReads.mock.calls.length;
+    await bob.feed.poll(bob.project);
+    expect(bob.told.slice(1)).toEqual([
+      'ada\'s Forerunner on "Team site": did 1 task ("Write the news page in news.md"). Next: "Write the about page in about.md".',
+      'ada\'s Forerunner on "Team site": did 1 task ("Write the about page in about.md").',
+    ]);
+    expect(editReads.mock.calls.length - edits).toBe(1);
+    await bob.feed.poll(bob.project);
+    await bob.feedOf().poll(bob.project);
+    expect(bob.told).toHaveLength(3);
+  });
+
+  it("when the edit history cannot be read, the comment's current line is told, as before", async () => {
+    const { clock, make } = await world();
+    const ada = await make("ada", "dev-ada");
+    const bob = await make("bob", "dev-bob");
+    vi.spyOn(MemoryGitHost.prototype, "listIssueCommentEdits").mockRejectedValue(
+      new Error("GitHub did not answer"),
+    );
+    for (const title of ["A in a.md", "B in b.md", "C in c.md"]) {
+      clock.advance(5 * 60_000);
+      ada.board.sessionEnded(K, { endedAt: clock.nowIso(), done: [title], next: [] });
+      await ada.board.settled();
+      if (title === "A in a.md") await bob.feed.poll(bob.project);
+    }
+    await bob.feed.poll(bob.project);
+    expect(bob.told.slice(1)).toEqual([
+      'ada\'s Forerunner on "Team site": did 1 task ("C in c.md").',
+    ]);
+  });
+});
+
+/**
+ * w8f-feed-tail, wave 8 (W8e-left-64): the 'On GitHub' block's words are plain and its times are
+ * the person's. Before: 'Works on "X" (about.md); its announcement ends in 28 min.' (a word the
+ * person never sees explained) and the Last session and Waiting for Claude times in UTC, as the
+ * other writer's comment gives them.
+ */
+describe("w8f-feed-tail, wave 8: the block's words are plain and in your time zone (W8e-left-64)", () => {
+  it("the hold says what it holds and for how long; Last session and Waiting for Claude are in the person's zone (exact text)", async () => {
+    const { clock, make } = await world();
+    const ada = await make("ada", "dev-ada");
+    const bob = await make("bob", "dev-bob");
+    const task = await ada.store.task.insert({
+      project_id: K,
+      title: "Write the about page in about.md",
+      outcome: "about.md says who the team is.",
+      status: "in_progress",
+      priority: 3,
+      risk_tier: 1,
+      acceptance_criteria: [],
+      depends_on: [],
+    } as never);
+    ada.board.sessionEnded(K, {
+      endedAt: clock.nowIso(),
+      done: ["Write the team page in team.md"],
+      next: [],
+    });
+    await ada.board.settled();
+    ada.board.taskStarted(K, task);
+    ada.board.claudeWaiting(K, { kind: "wait", until: "2026-11-24T22:40:00.000Z" });
+    await ada.board.settled();
+    await clock.advance(60 * 60_000);
+    await bob.feed.poll(bob.project);
+    const lines = (tz: string | undefined) =>
+      onGitHubOf(bob.board.read(K).lastRead, clock.now(), "bob", tz).writers[0]?.lines.map(
+        (l) => l.text,
+      );
+    expect(lines("Europe/Zurich")).toEqual([
+      'Works on "Write the about page in about.md" and holds about.md for 30 more min.',
+      "Waiting for Claude: it waits until 23:40, then it goes on.",
+      'Last session (22:00): did 1 task ("Write the team page in team.md").',
+    ]);
+    // Without a zone the times stay in UTC (as GitHub's comment gives them), no "UTC" word.
+    expect(lines(undefined)?.slice(1)).toEqual([
+      "Waiting for Claude: it waits until 22:40, then it goes on.",
+      'Last session (21:00): did 1 task ("Write the team page in team.md").',
+    ]);
+    // Through the feed: its zone is the person's.
+    const zoned = new GitHubFeed({
+      store: bob.store,
+      clock,
+      board: { readBoard: (p) => bob.board.readBoard(p), read: (id) => bob.board.read(id) },
+      projectsRoot: join(tmpdir(), "fr-feed-zone-unused"),
+      changed: () => undefined,
+      tell: async () => undefined,
+      zone: "Europe/Zurich",
+    });
+    expect(zoned.view(bob.project).writers[0]?.lines.map((l) => l.text)).toEqual(
+      lines("Europe/Zurich"),
+    );
+    await zoned.close();
+  });
+
+  it("a stamp from late December read in January is last year's; anything else is kept as written; the hold's other lengths", () => {
+    const jan = Date.parse("2027-01-02T10:00:00.000Z");
+    expect(stampInZone("31 Dec 23:30 UTC", "Europe/Zurich", jan)).toBe("Fri 1 Jan, 00:30");
+    expect(stampInZone("a moment ago", "Europe/Zurich", jan)).toBe("a moment ago");
+    const now = Date.parse("2026-11-24T21:00:00.000Z");
+    expect(holdsForWords("2026-11-24T21:00:30.000Z", now)).toBe("for under a minute more");
+    expect(holdsForWords("2026-11-24T22:29:00.000Z", now)).toBe("for 89 more min");
+    expect(holdsForWords("2026-11-25T00:10:00.000Z", now)).toBe("for 3 more hours");
+    expect(untilInZone("waits until 00:10 UTC, then it goes on", "Europe/Zurich", now)).toBe(
+      "waits until Wed 25 Nov, 01:10, then it goes on",
+    );
+    // A line that lapsed: when it was last seen, in the person's zone.
+    expect(notSeenSinceInZone("2026-11-24T20:05:00.000Z", "Europe/Zurich", now)).toBe(
+      "not seen since 21:05",
+    );
+    expect(notSeenSinceInZone("2026-11-20T23:30:00.000Z", "Europe/Zurich", now)).toBe(
+      "not seen since 21 Nov",
+    );
   });
 });

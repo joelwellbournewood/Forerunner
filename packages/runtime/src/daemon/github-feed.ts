@@ -8,8 +8,11 @@
  *   status comment carries none). Asking for it marks the project as shown, so the poller reads
  *   it within about a minute; a read older than a minute is made again in the background.
  * - the poller (`start`): every minute for a project a screen showed in the last two minutes,
- *   every five minutes otherwise, for a project worked on together or whose issue has another
- *   writer; the reads are GitHub's ETag reads (a repeated read is a 304, outside the rate limit).
+ *   every five minutes otherwise, for every project with a repository whose status issue is on
+ *   (w8f-feed-tail, W8f-left-20: before, only one worked on together or whose issue had another
+ *   writer, so the first person never heard of the second until a screen showed the project);
+ *   its first pass runs at the feed's start; the reads are GitHub's ETag reads (a repeated read
+ *   is a 304, outside the rate limit).
  *   A change of what the block shows is one `project` event, the `/events` stream's
  *   `project.changed` frame, so the Overview, its pull request rows and Talk read again without a
  *   reload. Reading GitHub costs no model money and starts nothing.
@@ -37,7 +40,7 @@ import {
   notSeenSinceWords,
   parseLastSessionLine,
 } from "../loop/status-read.ts";
-import { isTogether } from "../sources/repository-words.ts";
+import { clockTime } from "../session/credential-wait.ts";
 
 /** The feed's record beside the status board's (one file per project). */
 export const GITHUB_FEED_FILE = "github-feed.json";
@@ -91,6 +94,15 @@ export interface GitHubFeedDeps {
   board: {
     readBoard(project: ProjectRow): Promise<StatusRead>;
     read(projectId: string): { lastRead: StoredStatusRead | null; login: string | null };
+    /**
+     * w8f-feed-tail (W8e-left-95): another writer's Last session lines, oldest first, from its
+     * comment's edit history (`StatusBoard.sessionLinesOf`); null when it cannot be read.
+     * Optional: without it only the comment's current line is told.
+     */
+    sessionLinesOf?(
+      project: ProjectRow,
+      w: StoredStatusRead["writers"][number],
+    ): Promise<string[] | null>;
   };
   /** `<projectsRoot>/<project id>/` holds the feed's file. */
   projectsRoot: string;
@@ -100,6 +112,13 @@ export interface GitHubFeedDeps {
   tell: (projectId: string, body: string) => Promise<void>;
   /** The poller's tick (default `FEED_SHOWN_POLL_MS`; `FORERUNNER_GITHUB_POLL_MS`). */
   pollMs?: number;
+  /**
+   * w8f-feed-tail (W8e-left-64): the person's time zone for the block's times (the other
+   * writer's Last session and Waiting for Claude times are written in UTC on GitHub): `zone` at
+   * the start, `timezone()` read again at each poll and view. Absent: UTC.
+   */
+  zone?: string;
+  timezone?: () => Promise<string | undefined>;
 }
 
 /** The first-writer Updates line (D-W8-14; exact text). */
@@ -118,6 +137,14 @@ export function otherSessionLine(
   s: { doneCount: number; done: string[]; next: string[] },
 ): string {
   return `${forerunnerOf(login)} on ${quotedTitle(projectName)}: ${sessionWords(s)}`;
+}
+
+/** One Last session line, read back (`parseLastSessionLine`). */
+type LastSession = NonNullable<ReturnType<typeof parseLastSessionLine>>;
+
+/** What tells two sessions apart: their line, not their minute (fixup-w8-github-feed). */
+function sessionKey(s: LastSession): string {
+  return `${s.stamp}|${s.doneCount}|${s.done.join("|")}|${s.next.join("|")}`;
 }
 
 /** 'did 2 tasks ("A", "B"). Next: "C".' or 'finished no task.' (a session's words, no spend). */
@@ -146,12 +173,106 @@ function filesPart(files: readonly string[]): string {
   return files.length ? ` (${files.slice(0, 5).join(", ")})` : "";
 }
 
+/**
+ * w8f-feed-tail (W8e-left-64): how long a Working on now line still holds its files, in plain
+ * words: "for 28 more min" (up to two hours), "for 3 more hours", "for under a minute more".
+ */
+export function holdsForWords(untilIso: string, nowMs: number): string {
+  const ahead = Date.parse(untilIso) - nowMs;
+  if (!Number.isFinite(ahead) || ahead < 60_000) return "for under a minute more";
+  // A line holds at most 90 minutes (its 30-minute refresh moves it on): minutes up to two hours,
+  // so 89 minutes are never said as "1 more hour".
+  const min = Math.round(ahead / 60_000);
+  if (min < 120) return `for ${min} more min`;
+  return `for ${Math.floor(min / 60)} more hours`;
+}
+
+const MONTH_INDEX: Record<string, number> = {
+  Jan: 0,
+  Feb: 1,
+  Mar: 2,
+  Apr: 3,
+  May: 4,
+  Jun: 5,
+  Jul: 6,
+  Aug: 7,
+  Sep: 8,
+  Oct: 9,
+  Nov: 10,
+  Dec: 11,
+};
+
+/**
+ * w8f-feed-tail (W8e-left-64): a Last session stamp as the other writer's comment gives it ("24
+ * Nov 21:05 UTC", `utcStamp`), in the person's zone ("22:05" today, else "Tue 24 Nov, 22:05");
+ * the year is the one that puts it closest before now. Anything else is kept as written.
+ */
+export function stampInZone(stamp: string, timezone: string | undefined, nowMs: number): string {
+  const m = /^(\d{1,2}) ([A-Z][a-z]{2}) (\d{2}):(\d{2}) UTC$/.exec(stamp.trim());
+  const month = m ? MONTH_INDEX[m[2] as string] : undefined;
+  if (!m || month === undefined) return stamp;
+  const year = new Date(nowMs).getUTCFullYear();
+  const at = (y: number) => Date.UTC(y, month, Number(m[1]), Number(m[3]), Number(m[4]), 0, 0);
+  // A stamp more than a day ahead of now is last year's (a comment from late December).
+  const t = at(year) > nowMs + 24 * 60 * 60_000 ? at(year - 1) : at(year);
+  return clockTime(new Date(t).toISOString(), timezone, nowMs);
+}
+
+/**
+ * w8f-feed-tail (W8e-left-64): "not seen since 14:05" within the day, "not seen since 3 Nov"
+ * before, in the person's zone (`notSeenSinceWords` says it in UTC, for the planner's brief).
+ */
+export function notSeenSinceInZone(
+  seenAt: string,
+  timezone: string | undefined,
+  nowMs: number,
+): string {
+  const seen = Date.parse(seenAt);
+  if (!timezone || !Number.isFinite(seen)) return notSeenSinceWords(seenAt, nowMs);
+  if (nowMs - seen < 24 * 60 * 60_000)
+    return `not seen since ${clockTime(seenAt, timezone, nowMs)}`;
+  let day: string;
+  try {
+    day = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, day: "numeric", month: "short" })
+      .format(new Date(seen))
+      .replace(",", "");
+  } catch {
+    return notSeenSinceWords(seenAt, nowMs);
+  }
+  return `not seen since ${day}`;
+}
+
+/**
+ * w8f-feed-tail (W8e-left-64): the Waiting for Claude line's "until 22:40 UTC" in the person's
+ * zone (the next such time from about now: a wait ends ahead).
+ */
+export function untilInZone(line: string, timezone: string | undefined, nowMs: number): string {
+  return line.replace(/\buntil (\d{2}):(\d{2}) UTC\b/, (whole, hh: string, mm: string) => {
+    const d = new Date(nowMs);
+    let t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), Number(hh), Number(mm));
+    if (t < nowMs - 12 * 60 * 60_000) t += 24 * 60 * 60_000;
+    if (!Number.isFinite(t)) return whole;
+    return `until ${clockTime(new Date(t).toISOString(), timezone, nowMs)}`;
+  });
+}
+
+/**
+ * w8f-feed-tail (W8e-left-60): the name of a writer whose login is this install's own: the
+ * person's other computer (one person, two installs of one GitHub login), never "ada's
+ * Forerunner" on Ada's own screen (design §5: "you" only for the person looking).
+ */
+export const YOUR_OTHER_COMPUTER = "Your other computer";
+
 /** The block's lines of one writer, from a read (exact text, tested). */
 export function writerLines(
   read: StoredStatusRead,
   w: StoredStatusRead["writers"][number],
   nowMs: number,
   first: boolean,
+  /** W8e-left-60: the writer is the person's other computer (this install's own login). */
+  own = false,
+  /** W8e-left-64: the person's time zone for the times the comment writes in UTC. */
+  timezone?: string,
 ): OnGitHubLine[] {
   const mine = (a: AnnouncedWork) =>
     a.login.toLowerCase() === w.login.toLowerCase() &&
@@ -161,15 +282,21 @@ export function writerLines(
   for (const a of announced.filter((x) => x.kind === "working"))
     lines.push({
       kind: "working",
+      // W8e-left-64: what the line holds and for how long, in plain words (before: '...;
+      // its announcement ends in 28 min.', a word the person never sees explained).
       text: isFresh(a, nowMs)
-        ? `Works on "${a.title}"${filesPart(a.files)}; its announcement ends ${aheadWords(a.until ?? "", nowMs)}.`
-        : `Worked on "${a.title}"${filesPart(a.files)}, ${notSeenSinceWords(a.seenAt, nowMs)}.`,
+        ? a.files.length
+          ? `Works on "${a.title}" and holds ${a.files.slice(0, 5).join(", ")} ${holdsForWords(a.until ?? "", nowMs)}.`
+          : `Works on "${a.title}".`
+        : `Worked on "${a.title}"${filesPart(a.files)}, ${notSeenSinceInZone(a.seenAt, timezone, nowMs)}.`,
       url: null,
     });
   for (const a of announced.filter((x) => x.kind === "waiting"))
     lines.push({
       kind: "waiting",
-      text: `${a.number !== undefined ? `#${a.number} ` : ""}"${a.title}" waits for ${w.login} to merge it.`,
+      text: own
+        ? `${a.number !== undefined ? `#${a.number} ` : ""}"${a.title}" waits for you to merge it on your other computer.`
+        : `${a.number !== undefined ? `#${a.number} ` : ""}"${a.title}" waits for ${w.login} to merge it.`,
       url: a.url ?? null,
     });
   for (const a of announced.filter((x) => x.kind === "paused")) {
@@ -180,7 +307,7 @@ export function writerLines(
   if (w.waitsForClaude)
     lines.push({
       kind: "claude",
-      text: `Waiting for Claude: it ${w.waitsForClaude.replace(/^it /, "")}.`,
+      text: `Waiting for Claude: it ${untilInZone(w.waitsForClaude.replace(/^it /, ""), timezone, nowMs)}.`,
       url: null,
     });
   if (first)
@@ -196,14 +323,22 @@ export function writerLines(
   if (last)
     lines.push({
       kind: "last",
-      text: `Last session (${last.stamp}): ${sessionWords(last)}`,
+      text: `Last session (${stampInZone(last.stamp, timezone, nowMs)}): ${sessionWords(last)}`,
       url: null,
     });
   return lines;
 }
 
-/** The block from a read (no GitHub call). */
-export function onGitHubOf(read: StoredStatusRead | null, nowMs: number): OnGitHubView {
+/**
+ * The block from a read (no GitHub call). `me`: this install's GitHub login (the status board's
+ * record); a writer with it is the person's other computer (W8e-left-60).
+ */
+export function onGitHubOf(
+  read: StoredStatusRead | null,
+  nowMs: number,
+  me: string | null = null,
+  timezone?: string,
+): OnGitHubView {
   if (!read) return { writers: [], readLine: null };
   const seen = new Set<string>();
   const writers: OnGitHubWriter[] = [];
@@ -212,11 +347,12 @@ export function onGitHubOf(read: StoredStatusRead | null, nowMs: number): OnGitH
     const first = !seen.has(login);
     seen.add(login);
     const fresh = nowMs - Date.parse(w.seenAt) <= 14 * 24 * 60 * 60_000;
+    const own = !!me && login === me.toLowerCase();
     writers.push({
-      name: forerunnerOf(w.login),
+      name: own ? YOUR_OTHER_COMPUTER : forerunnerOf(w.login),
       login: w.login,
-      lapsed: fresh ? null : notSeenSinceWords(w.seenAt, nowMs),
-      lines: writerLines(read, w, nowMs, first),
+      lapsed: fresh ? null : notSeenSinceInZone(w.seenAt, timezone, nowMs),
+      lines: writerLines(read, w, nowMs, first, own, timezone),
     });
   }
   return { writers, readLine: `Read from GitHub ${ageWords(read.at, nowMs)}.` };
@@ -237,51 +373,110 @@ export class GitHubFeed {
   private readonly reading = new Map<string, Promise<void>>();
   private cancel: (() => void) | null = null;
   private closed = false;
+  private started = false;
+  /** The pass made at the feed's start (W8f-left-20; Quit waits for it). */
+  private first: Promise<void> | null = null;
+  /** W8e-left-63: the poller's pass under way (`settled()` waits for it). */
+  private ticking: Promise<void> | null = null;
+  /** W8e-left-64: the person's zone, read again at each poll and view. */
+  private zone: string | undefined;
 
-  constructor(private readonly deps: GitHubFeedDeps) {}
+  constructor(private readonly deps: GitHubFeedDeps) {
+    this.zone = deps.zone;
+  }
 
-  /** The block for a screen (no GitHub call now); marks the project as shown. */
+  /** W8e-left-64: reads the person's zone again (in the background; the next answer uses it). */
+  private refreshZone(): void {
+    const read = this.deps.timezone;
+    if (!read) return;
+    void read()
+      .then((z) => {
+        if (z) this.zone = z;
+      })
+      .catch(() => undefined);
+  }
+
+  /**
+   * The block for a screen, answered from the last read (the answer waits for no GitHub call);
+   * marks the project as shown, so the poller reads it every minute. w8f-feed-tail
+   * (W8e-left-58): a read older than a minute (or none) is made again in the background, only
+   * where the poller would read: a project with a repository whose status issue is on. Before,
+   * a project with the switch off was read at every view.
+   */
   view(project: ProjectRow): OnGitHubView {
     const now = this.deps.clock.now();
     this.shown.set(project.id, now);
-    const last = this.deps.board.read(project.id).lastRead;
-    if (!this.closed && (!last || now - Date.parse(last.at) > FEED_SHOWN_POLL_MS))
+    const board = this.deps.board.read(project.id);
+    const last = board.lastRead;
+    if (
+      !this.closed &&
+      this.reads(project) &&
+      (!last || now - Date.parse(last.at) > FEED_SHOWN_POLL_MS)
+    )
       void this.poll(project);
-    return onGitHubOf(last, now);
+    this.refreshZone();
+    return onGitHubOf(last, now, board.login, this.zone);
   }
 
-  /** Starts the poller (the daemon's start); a second call does nothing. */
+  /**
+   * Starts the poller (the daemon's start); a second call does nothing. w8f-feed-tail
+   * (W8f-left-20): its first pass runs now, so a project with a repository that was never read
+   * is read at the feed's start, not a minute later.
+   */
   start(): void {
-    if (this.cancel || this.closed) return;
+    if (this.started || this.closed) return;
+    this.started = true;
     const every = Math.max(1000, this.deps.pollMs ?? FEED_SHOWN_POLL_MS);
     const next = () => {
       this.cancel = this.deps.clock.setTimeout(() => {
         if (this.closed) return;
-        void this.tick().finally(() => {
+        this.ticking = this.tick().finally(() => {
           if (!this.closed) next();
         });
       }, every);
     };
-    next();
+    this.first = this.tick().finally(() => {
+      if (!this.closed) next();
+    });
   }
 
-  /** One pass of the poller over the projects that are due (tests call it directly). */
+  /**
+   * One pass of the poller over the projects that are due (tests call it directly): every
+   * project with a repository whose status issue is on, every minute while a screen shows it and
+   * every five minutes otherwise; one never read is due at once.
+   *
+   * w8f-feed-tail (W8f-left-20, never cut: a false sentence the person reads): before, a project
+   * that was never shown, had no other writer in its last read and was not worked on together
+   * was never read, so the first person's Overview said '"X": Ready' and 'Ready: 1 task waits for
+   * your Start' while the other's pull request already held the work (a Start then did nothing).
+   * The idle reads are GitHub's conditional reads (a 304 when nothing changed).
+   */
   async tick(): Promise<void> {
     if (this.closed) return;
     const projects = await this.deps.store.project.active({ limit: 500 }).catch(() => []);
     const now = this.deps.clock.now();
     for (const p of projects) {
       if (this.closed) return;
-      if (!statusRepoOf(p) || !statusIssuePolicy(p).on) continue;
+      if (!this.reads(p)) continue;
       const shownAt = this.shown.get(p.id);
       const shownNow = shownAt !== undefined && now - shownAt <= FEED_SHOWN_FOR_MS;
       const st = this.state(p.id);
-      const others = (this.deps.board.read(p.id).lastRead?.writers.length ?? 0) > 0;
-      if (!shownNow && !others && !isTogether(p)) continue;
       const due = shownNow ? FEED_SHOWN_POLL_MS : FEED_IDLE_POLL_MS;
-      if (st.lastPollAt && now - Date.parse(st.lastPollAt) < due - 1000) continue;
+      // The last read is this feed's poll or any other read of the board (a Start reads it too,
+      // and a restart keeps it), whichever is later: a project read a moment ago is not read
+      // again at once.
+      const lastAt = Math.max(
+        st.lastPollAt ? Date.parse(st.lastPollAt) : 0,
+        Date.parse(this.deps.board.read(p.id).lastRead?.at ?? "") || 0,
+      );
+      if (lastAt && now - lastAt < due - 1000) continue;
       await this.poll(p);
     }
+  }
+
+  /** Whether the feed reads this project at all: a repository and its status issue on. */
+  private reads(p: ProjectRow): boolean {
+    return !!statusRepoOf(p) && statusIssuePolicy(p).on;
   }
 
   /** Reads the project's status from GitHub now (once at a time), then says what changed. */
@@ -289,6 +484,7 @@ export class GitHubFeed {
     if (this.closed) return;
     const running = this.reading.get(project.id);
     if (running) return running;
+    this.refreshZone();
     const p = (async () => {
       const read = await this.deps.board.readBoard(project);
       this.save(project.id, (s) => {
@@ -312,12 +508,24 @@ export class GitHubFeed {
     }
   }
 
+  /**
+   * w8f-feed-tail (W8e-left-58, -63): every read under way (a view's, the start's pass), ended;
+   * tests wait for it instead of for time.
+   */
+  async settled(): Promise<void> {
+    await Promise.allSettled([
+      ...this.reading.values(),
+      ...(this.first ? [this.first] : []),
+      ...(this.ticking ? [this.ticking] : []),
+    ]);
+  }
+
   /** Quit and the daemon's close: nothing of the poller runs after it. */
   async close(): Promise<void> {
     this.closed = true;
     this.cancel?.();
     this.cancel = null;
-    await Promise.allSettled([...this.reading.values()]);
+    await Promise.allSettled([...this.reading.values(), ...(this.first ? [this.first] : [])]);
   }
 
   /** The Updates lines (W8-feed-5, -6), each told once (kept across a restart). */
@@ -338,9 +546,7 @@ export class GitHubFeed {
       // fixup-w8-github-feed: a session is its line, not its minute: two sessions ended in the
       // same minute (the stamp's precision) are two lines; an edit that keeps the line is none.
       // A record kept as the stamp alone (before this) still counts as told for that line.
-      const stamp = last
-        ? `${last.stamp}|${last.doneCount}|${last.done.join("|")}|${last.next.join("|")}`
-        : null;
+      const stamp = last ? sessionKey(last) : null;
       if (last && st.sessions[key] === last.stamp) {
         this.save(project.id, (s) => {
           s.sessions[key] = stamp;
@@ -355,13 +561,55 @@ export class GitHubFeed {
         continue;
       }
       if (!last || st.sessions[key] === stamp) continue;
+      const sessions = await this.sessionsSince(project, w, st.sessions[key] ?? null, last);
       this.save(project.id, (s) => {
         s.sessions[key] = stamp;
       });
-      await this.deps
-        .tell(project.id, otherSessionLine(w.login, project.name, last))
-        .catch(() => {});
+      for (const session of sessions)
+        await this.deps
+          .tell(project.id, otherSessionLine(w.login, project.name, session))
+          .catch(() => {});
     }
+  }
+
+  /**
+   * w8f-feed-tail (W8e-left-95, never cut; the user guide's "after each of its sessions, one
+   * Updates line says what it did"): the other writer's sessions since the one told, oldest
+   * first, ending with `last`. Several sessions that ended between two reads of this feed each
+   * left their Last session line in a revision of the comment (its edit history, read once per
+   * version of the comment); before, only the comment's current line was told, so Ada heard of
+   * the last of Bob's sessions only. When the history cannot be read, or the told one is not in
+   * it (more than GitHub's window of edits ago), only `last` is told, as before.
+   */
+  private async sessionsSince(
+    project: ProjectRow,
+    w: StoredStatusRead["writers"][number],
+    told: string | null,
+    last: LastSession,
+  ): Promise<LastSession[]> {
+    if (told === null || !this.deps.board.sessionLinesOf) return [last];
+    const lines = await this.deps.board.sessionLinesOf(project, w).catch(() => null);
+    const history = (lines ?? [])
+      .map((l) => parseLastSessionLine(l))
+      .filter((l): l is LastSession => l !== null);
+    // The told session, the newest of its kind (a record kept as the stamp alone counts too).
+    let at = -1;
+    for (let i = history.length - 1; i >= 0 && at < 0; i--) {
+      const l = history[i] as LastSession;
+      if (sessionKey(l) === told || l.stamp === told) at = i;
+    }
+    if (at < 0) return [last];
+    // Each session after it once (the history gives one line per run of revisions), the
+    // comment's current line last.
+    const since: LastSession[] = [];
+    let before = sessionKey(history[at] as LastSession);
+    for (const l of [...history.slice(at + 1), last]) {
+      const k = sessionKey(l);
+      if (k === before || since.some((s) => sessionKey(s) === k)) continue;
+      since.push(l);
+      before = k;
+    }
+    return since;
   }
 
   private file(projectId: string): string {

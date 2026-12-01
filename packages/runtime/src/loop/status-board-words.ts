@@ -156,33 +156,76 @@ export function holdsPrivateText(text: string): boolean {
 }
 
 /**
+ * fixup-w8f-feed-tail (W8e-left-60's sibling; design §5: "you" only for the person looking): the
+ * person's other computer (one person, two installs of one GitHub login), as this install's own
+ * screens name it inside a sentence, where another person's Forerunner is "ada's Forerunner". A
+ * line of its work carries `yours` (the status board marks it at its read).
+ */
+export const OTHER_COMPUTER = "your other computer";
+
+/** Whose a pull request is, inside a sentence: "ada's" or "your other computer's". */
+export function prOwnerWords(line: { login?: string | null; yours?: boolean }): string {
+  return line.yours ? `${OTHER_COMPUTER}'s` : `${oneLine(line.login ?? "", 40)}'s`;
+}
+
+/**
  * w8f-feed-nc (W8e-left-6): Next and the session log for a task whose same work another
- * Forerunner's open pull request does, waiting for its Merge (exact text).
+ * Forerunner's open pull request does, waiting for its Merge (exact text). fixup-w8f-feed-tail:
+ * the person's other computer's pull request (`yours`) is "your other computer's pull request #3".
  */
 export function sameWorkWaitsLine(
   title: string,
-  line: { login?: string | null; number?: number },
+  line: { login?: string | null; number?: number; yours?: boolean },
 ): string {
   // w8g-github-work (W8f-left-3's sibling): kept while GitHub cannot be read and the last read
   // no longer names the pull request: in words without the login and the number.
   if (!line.login || line.number === undefined)
     return `"${oneLine(title, 60)}" waits for another Forerunner's pull request, which does the same work.`;
-  return `"${oneLine(title, 60)}" waits for ${oneLine(line.login, 40)}'s pull request #${line.number}, which does the same work.`;
+  return `"${oneLine(title, 60)}" waits for ${prOwnerWords(line)} pull request #${line.number}, which does the same work.`;
 }
 
 /**
  * w8f-feed-nc (W8e-left-43): Next and the session log for a task that needs files only another
- * Forerunner's open pull request has (exact text).
+ * Forerunner's open pull request has (exact text); fixup-w8f-feed-tail: `yours` as above.
  */
 export function waitsForMergeLine(
   title: string,
-  line: { login?: string | null; number?: number },
+  line: { login?: string | null; number?: number; yours?: boolean },
 ): string {
   // w8g-github-work (W8f-left-3): a kept wait while GitHub cannot be read and the last read no
   // longer names the pull request: the same wait, in words without the login and the number.
   if (!line.login || line.number === undefined)
     return `"${oneLine(title, 60)}" waits for another Forerunner's pull request to be merged.`;
-  return `"${oneLine(title, 60)}" waits for ${oneLine(line.login, 40)}'s pull request #${line.number} to be merged.`;
+  return `"${oneLine(title, 60)}" waits for ${prOwnerWords(line)} pull request #${line.number} to be merged.`;
+}
+
+/**
+ * w8g-github-work (W8f-left-3's sibling): the task's reason while it waits for another
+ * Forerunner's pull request that does the same work (`sameWorkWaiting`), so the wait holds while
+ * GitHub cannot be read and the last read no longer names that pull request; a read that works
+ * decides again (and clears it once the pull request is gone).
+ */
+export const SAME_WORK_REASON =
+  "Waits for another Forerunner's pull request, which does the same work.";
+
+/**
+ * W8e-left-43: the task's reason while it waits for another Forerunner's files: one sentence (the
+ * drawer shows it) that the reader reads back (`needsFilesOf`), so the wait survives a restart.
+ */
+export function needsFilesReason(files: readonly string[]): string {
+  return `Needs ${filesWords([...files]) || "files"} from another Forerunner's pull request that waits for Merge.`;
+}
+
+/** The files of a `needsFilesReason` sentence, or [] for any other reason. */
+export function needsFilesOf(reason: string | null | undefined): string[] {
+  const m = /^Needs (.+) from another Forerunner's pull request that waits for Merge\.$/.exec(
+    (reason ?? "").trim(),
+  );
+  if (!m?.[1]) return [];
+  return m[1]
+    .split(/, | and /)
+    .map((f) => f.trim())
+    .filter((f) => f && !/^\d+ more$/.test(f) && f !== "files");
 }
 
 /** One line of free text, cut at a word with "…" when longer than `max`. */

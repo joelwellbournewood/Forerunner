@@ -678,9 +678,12 @@ export class GitHubHost implements GitHost {
     // this repository is qualified with its owner.
     if (opts.head)
       params.set("head", opts.head.includes(":") ? opts.head : `${repo.owner}:${opts.head}`);
-    const pulls = (await this.request<Json[]>("GET", `${this.repoPath(repo)}/pulls?${params}`)).map(
-      toPr,
-    );
+    // w8f-feed-tail (W8e-left-58): the one page is a conditional read (its ETag): a repeated read
+    // with nothing changed is GitHub's 304, outside the rate limit, answered from the last list.
+    // The 'On GitHub' feed and the status reader read it every few minutes per project.
+    const pulls = (
+      await this.conditionalGet<Json[]>(`${this.repoPath(repo)}/pulls?${params}`)
+    ).body.map(toPr);
     const branch = opts.head?.includes(":")
       ? opts.head.slice(opts.head.indexOf(":") + 1)
       : opts.head;
@@ -949,9 +952,19 @@ export class GitHubHost implements GitHost {
     );
   }
 
-  /** W8e-left-5: the comment's revisions, oldest first (its node id read first, then GraphQL). */
-  async listIssueCommentEdits(repo: RepoRef, id: number): Promise<{ at: string; body: string }[]> {
-    const raw = await this.request<Json>("GET", `${this.repoPath(repo)}/issues/comments/${id}`);
+  /**
+   * W8e-left-5: the comment's revisions, oldest first (its node id, then GraphQL). w8f-feed-tail
+   * (W8f-left-22): with `opts.nodeId` (the list read's `node_id`) the comment is not read first:
+   * one GraphQL query.
+   */
+  async listIssueCommentEdits(
+    repo: RepoRef,
+    id: number,
+    opts: { nodeId?: string } = {},
+  ): Promise<{ at: string; body: string }[]> {
+    const raw: Json = opts.nodeId
+      ? { node_id: opts.nodeId }
+      : await this.request<Json>("GET", `${this.repoPath(repo)}/issues/comments/${id}`);
     const r = await this.graphql<{
       node: {
         createdAt?: string;
@@ -1576,7 +1589,16 @@ function toPr(r: Json): PullRequestInfo {
     // w8-feed-tail (W8d-left-2): a first filter only (types.ts); a fork that is gone has no repo.
     authorAssociation: associationOf(r.author_association),
     headRepo: headRepoOf(r.head as Json | undefined),
+    // w8f-feed-tail (W8e-left-61): the same repository under a new name has the base's id.
+    headRepoId: repoIdOf(r.head as Json | undefined),
+    baseRepoId: repoIdOf(r.base as Json | undefined),
   };
+}
+
+/** `head.repo.id` or `base.repo.id`, or null when GitHub does not say (W8e-left-61). */
+function repoIdOf(side: Json | undefined): number | null {
+  const id = (side?.repo as Json | null | undefined)?.id;
+  return typeof id === "number" && Number.isSafeInteger(id) ? id : null;
 }
 
 /** `head.repo.full_name`, or null when GitHub says the head's repository is gone. */
@@ -1724,6 +1746,8 @@ function toIssueComment(r: Json, issueNumber?: number): IssueCommentInfo {
     createdAt,
     updatedAt: typeof r.updated_at === "string" ? r.updated_at : createdAt,
     htmlUrl: String(r.html_url ?? ""),
+    // W8f-left-22: its edit history is then one GraphQL query.
+    ...(typeof r.node_id === "string" && r.node_id ? { nodeId: r.node_id } : {}),
   };
 }
 
