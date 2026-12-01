@@ -1,0 +1,69 @@
+{
+  "checks": [
+    {
+      "name": "1. Start runs (the other task is ready)",
+      "ok": true,
+      "detail": "{\"started\":true,\"id\":\"01a23405-b2f2-73f2-b161-9e4ce4305fe9\"}"
+    },
+    {
+      "name": "2. the session log says it once",
+      "ok": true,
+      "detail": "You started the session with a budget of CHF 5.00. | \"Write the about page in about.md\" is done in bob's merged pull request #2: mark it done in Tasks. | The coder started \"Write the team list in team.md\" (about CHF 0.06). | Changed team.md, in pull request #4. | The coder finished \"Write the team list in team.md\" (CHF 0.01). | The critic accepted \"Write the team list in team.md\". | Pull request #4 waits for you to merge it: press Merge on the Overview. | Session over: 1 done, 1 not started. CHF 0.01."
+    },
+    {
+      "name": "2b. the session page shows it",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "3. no run of the same task",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "3b. nothing spent on it (GET /costs)",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "4. the row reads the merged label with Mark done, no Pause",
+      "ok": true,
+      "detail": "Write the about page in about.md\nLight review · Medium priority\n\tDone in bob's merged pull request #2\tcoder\t\neach run stops at CHF 2.40 (the coder's limit)\n\t—\t\nMark done\nCancel"
+    },
+    {
+      "name": "5. the drawer says Next's sentence and offers Mark done, Edit, Cancel",
+      "ok": true,
+      "detail": "Write the about page in about.md\n×\nDone in bob's merged pull request #2\nLight review · Medium priority · coder\n\n\"Write the about page in about.md\" is done in bob's merged pull request #2: mark it done in Tasks.\n\nWhat done looks like\n\nWrite the about page in about.md is done\n\nWhat you can do\nMark done\nCloses it as done: the merged pull request did this work, so nothing runs.\nEdit\nChange the wording, priority, budget, review level or specialist.\nCancel\nDrops it.\nRuns\n\nNo run yet."
+    },
+    {
+      "name": "6. Next says it",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "6b. the header says it",
+      "ok": true,
+      "detail": "1 task is done in bob's merged pull request #2: mark it done"
+    },
+    {
+      "name": "7. the dialog explains Mark done and has no note field",
+      "ok": true,
+      "detail": "Mark done \"Write the about page in about.md\"?\n×\n\nCloses it as done: the merged pull request did this work, so nothing runs.\n\nNot now\nMark done"
+    },
+    {
+      "name": "8. done, with the pull request named",
+      "ok": true,
+      "detail": "done Done in bob's merged pull request #2"
+    },
+    {
+      "name": "8b. the row shows it",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "notes": [
+    "bob's pull request #2 merged on the stand-in",
+    "specialist calls quoting the title before 0",
+    "specialist calls quoting the title after: 0 (the other task's brief names merged work)"
+  ]
+}

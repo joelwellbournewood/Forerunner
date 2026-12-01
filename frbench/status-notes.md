@@ -524,3 +524,8 @@
 - Audit fix (w40vkjksw, wf_7054fc7a-d0e) done: merged and pushed at af78b12 (63948f9..af78b12: a1cdb8e, 3a15f4c, 0f19f06, merge af78b12; all signed with the trailers; fast-forward, no force). Validation on the merge: audit exit 0 (2 low, 6 moderate left), pnpm check 6663, UI 1857, integration, e2e 27, injection 108/108, approvals-web 59. Saved runW8-W8g-audit.json. Audit worktrees removed; fix/w8g-audit deleted locally (on origin as the backup w8g-fix-w8g-audit).
 - Left: 3a15f4c's commit body keeps a false clause (corrected by 0f19f06's body; history not rewritten since it was on origin); 6 moderate + 2 low advisories (hono 4.13.16 would fix hono) -> next week's list; Playwright not re-run on the merge (46/46 on the fix tree).
 - CI 378 (46769569409) and Desktop app 126 (46769569437) running on af78b12.
+
+## 2026-12-01 23:55 UTC, check-in 19
+- CI 378 on af78b12: dependency audit GREEN; Docker full-review, sandbox image, gitleaks, check (ubuntu) green; check (windows) running. Desktop app 126: tauri ubuntu green; windows running.
+- W8h (wf_d7627aa5-b94): fix:w8h-github-work-rest has 6 signed commits at 4eebe9d (built on the audit fix): W8f-left-2 and -5, B5case, ghw-push, ghw2-redo-branch, ghw2-title (all 5 never-cut items done); ADR line, validation and report left. Pushed claude/nifty-knuth-f9udt0-backup/w8h-fix-w8h-github-work-rest (with the CI exclusion in its tree: no CI run).
+- Usage: no newer event than 78% at 21:27 in two pages.
