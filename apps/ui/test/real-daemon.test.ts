@@ -37354,3 +37354,63 @@ describe("w8g-start-money, wave 8: a start that could not follow an answer is sa
     }
   }, 90_000);
 });
+
+// w8g-start-money, wave 8 (W8f-left-32): GET /projects/:id/sessions through the UI's client, for
+// a continuation that plans now (its row as the runner writes it at its first write, with
+// `plan.startedBy` 'continuation', and its first two log lines): the working row reads 'Notes ·
+// plans the session' with 'goes on with your session of 10:00' as why it started. The composed
+// case that the runner writes it so is continuation.test.ts' W8f-left-32 case.
+describe("w8g-start-money, wave 8: a continuation's Sessions row while it plans (W8f-left-32)", () => {
+  it("the working row says it goes on with the person's earlier session, exact text", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, {});
+    try {
+      const project = await client.createProject({ name: "Notes", goal: "Notes" });
+      const earlier = await rt.store.session.insert({
+        agent_id: rt.agent.id,
+        project_id: project.id,
+        trigger: "manual",
+        plan: { startedBy: { by: "person" } },
+        reason: "who asked for the session",
+        author_agent: rt.agent.id,
+        budget_cap_usd_micro: 5_000_000,
+        step_cap: 10,
+        spent_usd_micro: 0,
+        steps: 0,
+      } as never);
+      const going = await rt.store.session.insert({
+        agent_id: rt.agent.id,
+        project_id: project.id,
+        trigger: "budget_reset",
+        plan: { startedBy: { by: "continuation", continues: earlier.id, continuesAt: "10:00" } },
+        reason: "who asked for the session",
+        author_agent: rt.agent.id,
+        budget_cap_usd_micro: 4_000_000,
+        step_cap: 10,
+        spent_usd_micro: 0,
+        steps: 0,
+        started_at: rt.clock.nowIso(),
+        status: "planned",
+      } as never);
+      await rt.store.session.start(going.id, going.version);
+      await rt.store.event.append(going.id, "session.continues", {
+        continues: earlier.id,
+        at: "10:00",
+      });
+      await rt.store.event.append(going.id, "session.started", {
+        trigger: "budget_reset",
+        by: "continuation",
+        continues: earlier.id,
+        budgetCapUsdMicro: 4_000_000,
+      });
+      const listed = await client.projectSessions(project.id);
+      const row = listed.working.find((r) => r.id === going.id);
+      expect({ gist: row?.gist, startedBy: row?.startedBy }).toEqual({
+        gist: "Notes · plans the session",
+        startedBy: "goes on with your session of 10:00",
+      });
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 60_000);
+});

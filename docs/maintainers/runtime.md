@@ -11822,3 +11822,16 @@ follow-up with a long title); start-failed-words.test.ts.
 `monthRefusalSentence(leftChf)` (daemon/month-words.ts, no imports so the UI bundles it) is the
 start gate's `monthRefusal` text and the Start dialog's inline refusal of a typed budget, so the
 dialog says what to do as the daemon does; the fake daemon's 409 uses it too.
+
+### A running continuation's Sessions row while it plans (W8f-left-32)
+
+Checked, not changed: the runner writes `plan.startedBy` ({ by: "continuation", continues,
+continuesAt }) at the session's insert (S-1, `startByOf` with the wake's `by: kept.by`), so the
+continuation's row carries it from its first write; while it plans, its Sessions row reads
+"Limits · plans the session" with "goes on with your session of 10:00" as why it started (the line
+says the fact once). The L4 finding ("startedBy null while it plans") predates that insert. Tests:
+continuation.test.ts "w8g-start-money, wave 8: a running continuation's Sessions row while it plans"
+(GET /projects/:id/sessions read at the continuation's first log line, then after a restart);
+real-daemon.test.ts "w8g-start-money, wave 8: a continuation's Sessions row while it plans" (the
+client, exact text).
+
