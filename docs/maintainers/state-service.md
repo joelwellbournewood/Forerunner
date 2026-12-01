@@ -469,3 +469,16 @@ limit left is titled "Session ended before its limit" with "A session ended befo
 cap ran out." (the project's budget, your Claude subscription's share alike); at the limit the
 old "Budget reached: session stopped" / "A session stopped at ..." stay. The state service
 serves one person's own devices (ADR 0123 amends ADR 0024): it is not where two people meet.
+
+## Rows stamped behind the poller's mark (w8g-own-devices, W8f-left-14, 2026-12-01)
+
+The polling fallback (`ChangePoller`) read only rows stamped at or past its high-water mark, so a
+row written by a device whose clock is behind (stamped before the mark, written after it) never
+reached the phone. Each pass now first reads rows in [mark - `LATE_ROW_LOOKBACK_MS` (5 minutes),
+mark), never before the poller's own start, in their own query (they never hold the mark back),
+and announces each once (the bus's seen keys by table, id and version). `ChangePollerOptions.
+lookbackMs` sets the window. The `event` table is watched by `updated_at` (the write's time):
+an interrupted session's session.ended line keeps the time it last worked as its `created_at`
+(W8f-left-12). Tests: services/state-api/test/realtime.test.ts "w8g-own-devices, wave 8: the
+poller reaches rows stamped behind its mark" (one minute behind the mark after a newer row: one
+announcement over two polls; the backdated end line announced once).

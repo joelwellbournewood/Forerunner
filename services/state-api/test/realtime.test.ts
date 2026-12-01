@@ -328,3 +328,66 @@ describe("SSE over a real server", () => {
     expect(res.status).toBe(401);
   });
 });
+
+/**
+ * w8g-own-devices, wave 8 (W8f-left-14, W8e-left-89; W8f-left-12's sibling): the polling
+ * fallback read only rows stamped at or past its high-water mark, so a row written by a device
+ * whose clock is behind (stamped before the mark although written after it) never reached the
+ * phone; and an interrupted session's end line, written at the restart with the time the session
+ * last worked as its created_at, was missed by a poller that watched events by created_at. Rows
+ * in [mark - lookback, mark) are read again, floored at the poller's start and announced once
+ * (the bus's seen keys); events are watched by updated_at (the write's time).
+ */
+describe("w8g-own-devices, wave 8: the poller reaches rows stamped behind its mark (W8f-left-14)", () => {
+  it("a row stamped one minute behind the mark after a newer row: one announcement over two polls", async () => {
+    const h = await harness();
+    try {
+      const bus = new ChangeBus(h.clock);
+      const seen: string[] = [];
+      bus.subscribe((e) => {
+        const id = (e.payload as { id?: unknown }).id;
+        if (e.type === "task.changed" && typeof id === "string") seen.push(id);
+      });
+      const poller = new ChangePoller({ store: h.store, bus, clock: h.clock, intervalMs: 2_000 });
+      await h.clock.advance(120_000);
+      const newer = await h.store.task.insert({ project_id: h.seed.project.id, title: "Newer" });
+      await poller.pollOnce();
+      expect(seen.filter((id) => id === newer.id)).toEqual([newer.id]);
+      seen.length = 0;
+      // A device whose clock is one minute behind writes a row after that poll.
+      const behind = await h.store.task.insert({ project_id: h.seed.project.id, title: "Behind" });
+      const stamp = new Date(Date.parse(newer.updated_at) - 60_000).toISOString();
+      await h.store.db.query(`UPDATE "task" SET "updated_at" = ? WHERE "id" = ?`, [
+        stamp,
+        behind.id,
+      ]);
+      await poller.pollOnce();
+      await poller.pollOnce();
+      expect(seen).toEqual([behind.id]);
+    } finally {
+      await h.close();
+    }
+  });
+
+  it("an interrupted session's end line, written with the time it last worked, is announced", async () => {
+    const h = await harness();
+    try {
+      const bus = new ChangeBus(h.clock);
+      const types: string[] = [];
+      bus.subscribe((e) => {
+        if (e.type === "session.event") types.push(String((e.payload as { type?: unknown }).type));
+      });
+      const poller = new ChangePoller({ store: h.store, bus, clock: h.clock, intervalMs: 2_000 });
+      await poller.pollOnce();
+      await h.clock.advance(600_000);
+      await h.store.event.append(h.seed.session.id, "session.ended", { status: "stopped" }, 0, {
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
+      await poller.pollOnce();
+      await poller.pollOnce();
+      expect(types).toEqual(["session.ended"]);
+    } finally {
+      await h.close();
+    }
+  });
+});
