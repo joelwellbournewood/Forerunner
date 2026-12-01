@@ -20,6 +20,7 @@ mkdir -p "$STAGE/frbench" "$STAGE/workflow-scripts"
     ! -path './workflow-scripts/*' ! -name '*.log' ! -name '*.png' ! -name '*.jpg' \
     ! -path '*/screenshots/*' ! -path './bench/*' ! -path './bench-*/*' ! -path '*/node_modules/*' ! -name 'heavy.lock' \
     -size -20M -print0 | xargs -0 -r cp -p --parents -t "$STAGE/frbench" )
+cp -p /tmp/frbench/workflow-scripts/* "$STAGE/workflow-scripts/" 2>/dev/null || true
 cp -p "$REPO"/.claude/worktrees/_wf-scripts/*.js "$STAGE/workflow-scripts/" 2>/dev/null || true
 cp -p "$SP"/*.cjs "$SP"/*.html "$SP"/*.sh "$STAGE/workflow-scripts/" 2>/dev/null || true
 export GIT_INDEX_FILE=$(mktemp)
