@@ -157,3 +157,14 @@ task needs you' (live check 4): two counts for one thing, one from the session's
 what waits now. The row keeps the record's count and says what still waits in one count: '2 needed
 you · 1 still needs you' ('Done' once nothing waits). The session page's badge is unchanged (L-21).
 
+
+## Amendment 2026-12-01 (w8f-own-devices-tail, wave 8, W8e-left-40 and W8b-left-30): point 5, two more kinds listed
+
+An automatic start that stopped at once could still be news the person meets elsewhere: one that
+ended to wait for the person's approval of the plan (the Inbox's plan card points to it) and one
+that a later session goes on with (that session's first line names it). Both were left out when
+they had run nothing and spent nothing. Point 5 now also lists every session that ended to wait
+for the plan's approval (`handoff.stop_reason` 'plan_awaiting_approval') and every session of the
+project that another session's `plan.startedBy.continues` names, with or without a run. The rest
+of the 2026-11-23 rule stands, and the heading's count and the Overview's "All N sessions" use the
+same rule (`SessionRepo.listedWhere`; no migration).

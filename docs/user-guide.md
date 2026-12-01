@@ -2325,9 +2325,10 @@ task it waited for is such work.
 
 - A new name or time zone you save in the setup assistant or in Settings shows in every
   Forerunner window you have open, without a reload; the times on each screen move to the new
-  zone.
+  zone. A window whose header says "connected (polling)" shows it after you reload it.
 - Opening a project this computer does not have (an old link, or a project of your other
   computer) says "This computer has no such project. Open one from Home." Talk takes no message
-  for it.
+  and no voice for it: it has no message box and no Talk button there, and the hotkey and the
+  palette's Talk start nothing. While Talk still reads a project it shows neither.
 - The Sessions list also shows a session that stopped to wait for your approval of the plan, and
   one a later session went on with, even when it ran nothing.
