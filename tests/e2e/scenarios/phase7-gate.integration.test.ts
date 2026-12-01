@@ -16,20 +16,27 @@
  * accepts, the PR opens; J merges it (the human approval of M.2). The release is built from
  * main as the publish job builds it (`releaseFromMain`: the UI file as merged, `app/VERSION`,
  * the doctor, a changelog line naming the request and the PR), signed with the build key and
- * published on the fake git host. Two installs on the shared state (Alice's and Bob's
- * updaters, `scenarioUpdater`) check the feed, see "Update available" with the changelog in
+ * published on the fake git host. J's two computers on J's store (Alice's install and J's
+ * laptop, `scenarioUpdater` each) check the feed, see "Update available" with the changelog in
  * the updates view, apply ("Update and restart"), pass the startup health check, and hold the
  * changed UI file in their staged build; one shared release row says `installed`; audit rows
- * and `update_applied` notifications per human; config, data and memory untouched (M.4).
+ * and `update_applied` notifications per computer; config, data and memory untouched (M.4).
  *
  * Part 2, the broken build. 1.2.0's doctor cannot start. Alice's install takes it (signed,
  * verified, newer: nothing in the trust chain can tell), restarts into it, fails the health
  * check and rolls back on its own to 1.1.0 with the pointer, release row, audit rows, inbox
- * item and notification saying so, and no human request. Bob's install never takes it: its
- * check reads the shared release row (`rolled_back`) and lists 1.2.0 as `previously_rejected`,
- * an explicit apply is refused with an audit row, M gets no rollback and no inbox item. That
- * shared row is the "peer reports it broken" rule in code (`UpdateManager.assertNotRejectedBefore`
- * over the shared `release` table; ADR 0046).
+ * item and notification saying so, and no human request. J's laptop never takes it: its check
+ * reads the shared release row (`rolled_back`) and lists 1.2.0 as `previously_rejected`, an
+ * explicit apply is refused with an audit row, and the laptop gets no rollback and no new inbox
+ * item. That shared row is the "peer reports it broken" rule in code
+ * (`UpdateManager.assertNotRejectedBefore` over the shared `release` table; ADR 0046).
+ *
+ * w8g-journey-tail (W8f-left-45, 2026-12-01; the owner's D9: every person runs their own
+ * Forerunner, so a store is one person's): the second install is J's own second computer on J's
+ * store (one person's devices share it through the state service). Before, it was M's install
+ * with M's agent Bob on J's store and a two-agent `settings.members` list the app never writes.
+ * Both computers act as J, so each computer's audit rows are told apart by when they were
+ * written (each step runs in its own simulated minute).
  *
  * Part 3, the model watch. The weekly `scheduleModelWatch` trigger on the session scheduler
  * fires the production `ModelWatch` of Alice's install (`gate7-model-watch.ts`): the provider
@@ -120,14 +127,14 @@ const CRASH = "renderer failed to start: inbox badge module has no export inboxB
 const HEALTH_TIMEOUT_MS = 30_000;
 const EVAL_TASKS = 4;
 
-/** Alice's and Bob's updaters in the order the gate installs on them. */
+/** J's two computers' updaters (Alice's install, then J's laptop), in the order the gate installs on them. */
 type Updaters = Array<{ up: ScenarioUpdater; install: Install }>;
 
 describe("phase 7 gate: a UI change ships as an update both users install; a broken build rolls back on its own; the weekly model watch proposes a switch the human adopts (fake provider)", () => {
   let w: ScenarioWorld;
   let feed: ReleaseFeedOnHost;
   let alice: ScenarioUpdater;
-  let bob: ScenarioUpdater;
+  let laptop: ScenarioUpdater;
   let commands: CommandLoop;
   let agent: ConversationAgent;
   let both: Updaters;
@@ -138,6 +145,8 @@ describe("phase 7 gate: a UI change ships as an update both users install; a bro
   beforeAll(async () => {
     w = await scenarioWorld({
       start: MORNING,
+      // W8f-left-45: J's second computer on J's store.
+      laptop: true,
       project: {
         name: "Forerunner",
         goal: "Forerunner, managed as a Forerunner project",
@@ -151,13 +160,13 @@ describe("phase 7 gate: a UI change ships as an update both users install; a bro
       runningVersion: PACKAGED,
       healthTimeoutMs: HEALTH_TIMEOUT_MS,
     });
-    bob = scenarioUpdater(w, w.bob, feed, {
+    laptop = scenarioUpdater(w, w.laptop, feed, {
       runningVersion: PACKAGED,
       healthTimeoutMs: HEALTH_TIMEOUT_MS,
     });
     both = [
       { up: alice, install: w.alice },
-      { up: bob, install: w.bob },
+      { up: laptop, install: w.laptop },
     ];
     commands = await commandLoopFor(w, w.alice);
     agent = conversationAgentFor(w, w.alice, commands);
@@ -362,6 +371,8 @@ describe("phase 7 gate: a UI change ships as an update both users install; a bro
     for (const { up, install } of both) markers.set(install.name, plantMarkers(up, install));
     for (const { up, install } of both) {
       const by = { kind: "human" as const, id: install.human.id };
+      // W8f-left-45: both computers are J's, so this computer's rows are the ones since now.
+      const iterationSince = w.clock.nowIso();
       await later();
       const check = await up.manager.check(by);
       expect(check).toMatchObject({ runningVersion: PACKAGED, rejected: [], cached: false });
@@ -425,9 +436,11 @@ describe("phase 7 gate: a UI change ships as an update both users install; a bro
           "utf8",
         ),
       ).toBe(BADGE_AFTER);
-      // Audit rows of this human: the view's check, the check, the apply with its own check,
+      // Audit rows of this computer: the view's check, the check, the apply with its own check,
       // the health check; every row allowed.
-      const rows = await updaterRows(w, install.human.id);
+      const rows = (await updaterRows(w, install.human.id)).filter(
+        (r) => r.occurred_at > iterationSince,
+      );
       expect(rows.map((r) => r.tool).sort()).toEqual([
         "update.apply",
         "update.check",
@@ -440,7 +453,7 @@ describe("phase 7 gate: a UI change ships as an update both users install; a bro
         `install ${SHIPPED} from github`,
       );
       expect(rows.find((r) => r.tool === "update.health")?.result_summary).toContain("doctor ok");
-      // The notification of the restart reached this human, and only this human.
+      // The notification of the restart reached this computer, and only this computer.
       const records = up.notifications();
       expect(records.map((r) => r.notification.kind)).toEqual(["update_applied"]);
       expect(records[0]?.notification.title).toContain(SHIPPED);
@@ -448,7 +461,7 @@ describe("phase 7 gate: a UI change ships as an update both users install; a bro
       expect(records[0]?.deliveries.map((d) => [d.channel, d.status])).toEqual([
         ["desktop", "delivered"],
       ]);
-      // No human request was needed: J's and M's own "Update and restart".
+      // No human request was needed: J's own "Update and restart" on each computer.
       expect(
         (await w.store.humanRequest.list({ author_agent: updates.UPDATE_REQUEST_AUTHOR })).filter(
           (r) => r.human_id === install.human.id,
@@ -465,10 +478,15 @@ describe("phase 7 gate: a UI change ships as an update both users install; a bro
       signature: JSON.stringify(shipped.published.signed.signature),
     });
     expect(releaseRows[0]?.health).toMatchObject({ ok: true, probe: "doctor" });
-    // Both installs' audit rows name their own human; neither wrote a row for the other.
+    // Both computers' audit rows name J, the store's one person: five per computer, none of
+    // anyone else's (W8f-left-45: before, M's install wrote M's five on J's store).
     expect((await updaterRows(w, w.j.id)).every((r) => r.human_id === w.j.id)).toBe(true);
-    expect((await updaterRows(w, w.m.id)).every((r) => r.human_id === w.m.id)).toBe(true);
-    expect(await updaterRows(w, w.m.id)).toHaveLength(5);
+    expect(await updaterRows(w, w.j.id)).toHaveLength(10);
+    expect(
+      (await w.store.auditLog.list()).filter(
+        (r) => r.tool.startsWith("update.") && r.human_id !== w.j.id,
+      ),
+    ).toEqual([]);
     // Config, memory and data untouched by the updates (M.4).
     for (const { install } of both) {
       const planted = markers.get(install.name);
@@ -482,9 +500,9 @@ describe("phase 7 gate: a UI change ships as an update both users install; a bro
       await w.store.release.list(),
       await w.store.changeLog.list(),
       alice.notifications(),
-      bob.notifications(),
+      laptop.notifications(),
       alice.pointer(),
-      bob.pointer(),
+      laptop.pointer(),
     ]);
     expect(dump).not.toContain(feed.token);
     expect(dump).not.toContain(feed.key.privateKey);
@@ -492,10 +510,10 @@ describe("phase 7 gate: a UI change ships as an update both users install; a bro
   }, 120_000);
 
   it("a deliberately broken build installs on one install, fails its health check and rolls back on its own; the other install never takes it after the shared release row says it broke", async () => {
+    // Both computers are J's (W8f-left-45): every action is J's own.
     const byJ = { kind: "human" as const, id: w.j.id };
-    const byM = { kind: "human" as const, id: w.m.id };
     expect(alice.running.version).toBe(SHIPPED);
-    expect(bob.running.version).toBe(SHIPPED);
+    expect(laptop.running.version).toBe(SHIPPED);
     // An hour on (the notifier's dedupe window is ten minutes); the broken build is a release
     // like any other: signed with the build key, newer, schema-compatible.
     await w.clock.advance(60 * 60_000);
@@ -606,30 +624,35 @@ describe("phase 7 gate: a UI change ships as an update both users install; a bro
     ).toBe(true);
 
     // --- Clause: the other install never takes it ----------------------------------------
-    // Bob's install reads the same release table: the row Alice's rollback marked
-    // `rolled_back` makes 1.2.0 `previously_rejected` for him before any download.
+    // J's laptop reads the same release table: the row Alice's rollback marked `rolled_back`
+    // makes 1.2.0 `previously_rejected` for it before any download.
+    const laptopSince = w.clock.nowIso();
+    const updateCardsBefore = await w.store.humanRequest.list({
+      human_id: w.j.id,
+      author_agent: updates.UPDATE_REQUEST_AUTHOR,
+    });
     await later();
-    const bobCheck = await bob.manager.check(byM, { fresh: true });
-    expect(bobCheck.available).toBeNull();
-    expect(bobCheck.runningVersion).toBe(SHIPPED);
-    expect(bobCheck.rejected).toEqual([
+    const laptopCheck = await laptop.manager.check(byJ, { fresh: true });
+    expect(laptopCheck.available).toBeNull();
+    expect(laptopCheck.runningVersion).toBe(SHIPPED);
+    expect(laptopCheck.rejected).toEqual([
       { version: BROKEN, reason: "previously_rejected", message: expect.stringContaining(BROKEN) },
     ]);
-    const bobView = await updates.composeUpdatesView({
-      manager: bob.manager,
+    const laptopView = await updates.composeUpdatesView({
+      manager: laptop.manager,
       clock: w.clock,
       checkFeed: true,
     });
-    expect(bobView.app).toMatchObject({
+    expect(laptopView.app).toMatchObject({
       state: "rejected",
       currentVersion: SHIPPED,
       available: null,
       rejected: [expect.objectContaining({ version: BROKEN, reason: "previously_rejected" })],
     });
-    await expect(bob.manager.apply({ by: byM, version: BROKEN })).rejects.toMatchObject({
+    await expect(laptop.manager.apply({ by: byJ, version: BROKEN })).rejects.toMatchObject({
       details: { reason: "previously_rejected" },
     });
-    const refused = (await updaterRows(w, w.m.id)).filter((r) => r.occurred_at > since);
+    const refused = (await updaterRows(w, w.j.id)).filter((r) => r.occurred_at > laptopSince);
     expect(refused.map((r) => [r.tool, r.allowed, r.denied_reason])).toEqual(
       expect.arrayContaining([["update.apply", false, "previously_rejected"]]),
     );
@@ -637,26 +660,27 @@ describe("phase 7 gate: a UI change ships as an update both users install; a bro
     expect(refused.some((r) => r.tool === "update.rollback" || r.tool === "update.health")).toBe(
       false,
     );
-    // Nothing moved on Bob's install: pointer, running version, disk, restarts, inbox.
-    expect(bob.pointer()).toMatchObject({
+    // Nothing moved on J's laptop: pointer, running version, disk, restarts, inbox.
+    expect(laptop.pointer()).toMatchObject({
       current: SHIPPED,
       previous: PACKAGED,
       state: "installed",
       lastRollback: null,
     });
-    expect(bob.running.version).toBe(SHIPPED);
-    expect(bob.manager.status().versionsOnDisk).toEqual([SHIPPED]);
-    expect(bob.restarter.requests).toEqual([
+    expect(laptop.running.version).toBe(SHIPPED);
+    expect(laptop.manager.status().versionsOnDisk).toEqual([SHIPPED]);
+    expect(laptop.restarter.requests).toEqual([
       { reason: "update", targetVersion: SHIPPED, fromVersion: PACKAGED },
     ]);
-    expect(bob.probe.checks.map((c) => c.version)).toEqual([SHIPPED]);
-    expect(bob.notifications().map((r) => r.notification.kind)).toEqual(["update_applied"]);
+    expect(laptop.probe.checks.map((c) => c.version)).toEqual([SHIPPED]);
+    expect(laptop.notifications().map((r) => r.notification.kind)).toEqual(["update_applied"]);
+    // No inbox item from the laptop: J's update cards are the rollback's one, as before it.
     expect(
       await w.store.humanRequest.list({
-        human_id: w.m.id,
+        human_id: w.j.id,
         author_agent: updates.UPDATE_REQUEST_AUTHOR,
       }),
-    ).toHaveLength(0);
+    ).toEqual(updateCardsBefore);
     // Alice's install never offers it again either; a prune drops it.
     const again = await alice.manager.check(byJ, { fresh: true });
     expect(again.available).toBeNull();
@@ -671,7 +695,7 @@ describe("phase 7 gate: a UI change ships as an update both users install; a bro
       await w.store.humanRequest.list(),
       await w.store.release.list(),
       alice.notifications(),
-      bob.notifications(),
+      laptop.notifications(),
     ]);
     expect(dump).not.toContain(feed.token);
     expect(dump).not.toContain(feed.key.privateKey);
@@ -872,7 +896,11 @@ describe("phase 7 gate: a UI change ships as an update both users install; a bro
         expect.stringContaining(CANDIDATE_MODEL),
       ]),
     );
-    expect(await w.humanRequests(w.m, { status: "open" })).toHaveLength(0);
+    // One decision for the store's one person (W8f-left-45: before, also "none for M", the other
+    // person on J's store, which D9 rules out).
+    expect(
+      (await w.humanRequests(w.j, { status: "open" })).filter((r) => r.kind === "decision"),
+    ).toHaveLength(1);
     expect(existsSync(mw.settings.modelsPath)).toBe(false);
     expect(existsSync(mw.settings.pricingPath)).toBe(false);
     expect(await mw.watch.syncPendingAnswers()).toBe(0);

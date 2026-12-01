@@ -6,7 +6,9 @@
  * the same change log entry. From the Android app, a simulated user switches project, raises
  * a budget and starts a session on his PC."), driven on the scenario world (ADR 0045):
  *
- * - J and M each have an install (Alice, Bob) and a desktop UI: the daemon app of that install
+ * - J has two computers on J's store, the PC (Alice) and a laptop (J's agent Bob; W8f-left-45,
+ *   D9: before, the laptop's place was M's install and agent on J's store), each a desktop UI:
+ *   the daemon app of that install
  *   (`gate5-daemon.ts`), called the way `apps/ui` calls it. Every task of the week is created
  *   through it, every summary read through it, every UI change made through its command routes.
  * - J has a phone paired through the real pairing routes of the state service
@@ -278,7 +280,7 @@ export interface Phase5World {
   pc: RemoteCommandWatcher;
   notifier: ScenarioNotifier;
   j: InstallSide;
-  m: InstallSide;
+  laptop: InstallSide;
   voice: VoiceBridge;
   close(): Promise<void>;
 }
@@ -312,9 +314,12 @@ function median(xs: (number | null)[]): number | null {
 // The world
 
 export async function phase5World(): Promise<Phase5World> {
-  const w = await scenarioWorld({ start: PHASE5_START, mail: false });
+  // w8g-journey-tail (W8f-left-45, D9): J's store with J's two computers, the PC (Alice) and the
+  // laptop (J's agent Bob); before, M's install and agent were on J's store.
+  const w = await scenarioWorld({ start: PHASE5_START, mail: false, laptop: true });
   const clock = w.clock;
-  // The second project with its own repository (both agents are members).
+  // The second project with its own repository, made on J's laptop (its agent the member, as
+  // the app writes it).
   await w.gitHost.createRepo({
     ...GAME_REPO,
     private: true,
@@ -331,10 +336,10 @@ export async function phase5World(): Promise<Phase5World> {
     autonomy_level: 2,
     summary_cache: {},
     data_assets: [],
-    settings: { members: [w.alice.agent.id, w.bob.agent.id] },
+    settings: { members: [w.laptop.agent.id] },
     small_project_mode: false,
     active: true,
-    author_human: w.m.id,
+    author_human: w.j.id,
   });
   const game = { id: gameRow.id, name: gameRow.name };
   const notifier = scenarioNotifier(w);
@@ -377,7 +382,7 @@ export async function phase5World(): Promise<Phase5World> {
     };
   };
   const j = await side(w.alice, w.project.id);
-  const m = await side(w.bob, game.id);
+  const laptop = await side(w.laptop, game.id);
   // J's PC: its own desktop device row and the daemon's watcher on the clock.
   const pcDevice = await registerPc(w, w.alice);
   const pc = pcFor(w, {
@@ -401,7 +406,7 @@ export async function phase5World(): Promise<Phase5World> {
   const voice = await voiceBridge(w, { agent: j.agent, install: w.alice, projectId: w.project.id });
   // The schedules (harness configuration: the daemon has no route for a daily schedule yet).
   w.schedule(w.alice, { time: "06:00", kind: "daily" });
-  w.schedule(w.bob, { time: "05:45", kind: "weekdays", projectId: game.id });
+  w.schedule(w.laptop, { time: "05:45", kind: "weekdays", projectId: game.id });
   return {
     w,
     clock,
@@ -414,15 +419,15 @@ export async function phase5World(): Promise<Phase5World> {
     pc,
     notifier,
     j,
-    m,
+    laptop,
     voice,
     close: async () => {
       await voice.stop();
       pc.stop();
       j.commands.stop();
-      m.commands.stop();
+      laptop.commands.stop();
       j.daemon.close();
-      m.daemon.close();
+      laptop.daemon.close();
       await service.close();
       await w.close();
     },
@@ -483,7 +488,7 @@ async function runMorning(x: Phase5World, day: number): Promise<DayReport> {
   if (weekday) {
     const gameTitle = `Game day ${n}: ${GAME_TOPICS[day]}`;
     const gameFile = `src/game/day${n}.ts`;
-    const t = await x.m.daemon.ui.createTask(x.game.id, {
+    const t = await x.laptop.daemon.ui.createTask(x.game.id, {
       title: gameTitle,
       outcome: `${gameFile} implements the ${GAME_TOPICS[day]}`,
       acceptanceCriteria: [`${gameFile} exists`],
@@ -501,7 +506,7 @@ async function runMorning(x: Phase5World, day: number): Promise<DayReport> {
   const sessions: DaySessionReport[] = [];
   if (weekday) {
     await w.advanceTo(atZurich(day, "05:45"));
-    const bob = await w.scheduledResult(w.bob);
+    const bob = await w.scheduledResult(w.laptop);
     const row = await w.store.session.mustGet(bob.sessionId);
     must(row.trigger === "schedule", `Bob's day ${n} session trigger ${row.trigger}`);
     must(bob.status === "completed", `Bob's day ${n} session ${bob.status}`);
@@ -1174,7 +1179,7 @@ export async function runPhase5Week(x: Phase5World): Promise<Phase5Report> {
     phoneChat,
     inboxCard,
     phoneAnswers: x.approvals.answers,
-    uiCalls: x.j.daemon.ui.calls.length + x.m.daemon.ui.calls.length,
+    uiCalls: x.j.daemon.ui.calls.length + x.laptop.daemon.ui.calls.length,
     audit: {
       rows: audit.length,
       denied: audit.filter((r) => !r.allowed).length,

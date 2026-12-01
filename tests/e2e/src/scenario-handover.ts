@@ -150,7 +150,9 @@ export async function freshInstall(
   const { store, clock, gated, providers, registry, gitHost, project } = world;
   const humanId = opts.humanId ?? world.j.id;
   const human = await store.human.mustGet(humanId);
-  const login = humanId === world.j.id ? world.j.login : world.m.login;
+  // W8f-left-45 (D9): the store is J's alone, so a fresh install is one of J's.
+  if (humanId !== world.j.id) throw new Error("a fresh install on J's store is J's");
+  const login = world.j.login;
   const agentRow = await store.agent.insert({
     name: opts.agentName,
     owner_human_id: humanId,

@@ -77,7 +77,8 @@ describe("phase 5 gate: a simulated week through the UI and the phone (fake prov
       "Saturday",
       "Sunday",
     ]);
-    // Alice every morning at 06:00, Bob on weekdays at 05:45, all started by the schedulers.
+    // Alice (J's PC) every morning at 06:00, Bob (J's laptop, W8f-left-45) on weekdays at
+    // 05:45, all started by the schedulers.
     for (const d of report.days) {
       const alice = d.sessions.find((s) => s.agent === "Alice");
       expect(alice, d.name).toMatchObject({ trigger: "schedule", status: "completed" });
@@ -110,7 +111,7 @@ describe("phase 5 gate: a simulated week through the UI and the phone (fake prov
     expect(tuesday).toMatchObject({ completed: 0, needsHuman: 1 });
     expect(report.sessions.tasksDone).toBe(13);
     expect(report.sessions.pullRequests).toBe(13);
-    const schedulerStarts = [...w.alice.scheduler.log, ...w.bob.scheduler.log].filter(
+    const schedulerStarts = [...w.alice.scheduler.log, ...w.laptop.scheduler.log].filter(
       (l) => l.result === "started",
     );
     expect(schedulerStarts).toHaveLength(13);
@@ -127,10 +128,10 @@ describe("phase 5 gate: a simulated week through the UI and the phone (fake prov
       x.j.daemon.ui.calls.filter((c) => c.path.endsWith("/tasks") && c.method === "POST"),
     ).toHaveLength(8);
     expect(
-      x.m.daemon.ui.calls.filter((c) => c.path.endsWith("/tasks") && c.method === "POST"),
+      x.laptop.daemon.ui.calls.filter((c) => c.path.endsWith("/tasks") && c.method === "POST"),
     ).toHaveLength(5);
     expect(x.j.daemon.ui.calls.every((c) => c.status < 400)).toBe(true);
-    expect(x.m.daemon.ui.calls.every((c) => c.status < 400)).toBe(true);
+    expect(x.laptop.daemon.ui.calls.every((c) => c.status < 400)).toBe(true);
     expect(report.uiCalls).toBeGreaterThan(60);
 
     // Every human request of the week is answered: the registry's own confirmations (a yes,
