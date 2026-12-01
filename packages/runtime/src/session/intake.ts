@@ -55,7 +55,7 @@ import { guideFactsOf, guideNameOf } from "../loop/guide.ts";
 import type { ProjectDocsPort } from "../loop/ports.ts";
 import {
   type AnnouncedWork,
-  forerunnerOf,
+  cleanTitle,
   type MergedWork,
   planOnlyGitHubLines,
 } from "../loop/status-read.ts";
@@ -102,7 +102,12 @@ import {
 } from "./credential-wait.ts";
 import { unappliedBlockingAnswers } from "./findings.ts";
 import { withOwnersContent } from "./intake-content.ts";
-import { DRAFT_LOST_WORDS, draftingPlanSentence, openPlanSentence } from "./intake-words.ts";
+import {
+  DRAFT_LOST_WORDS,
+  draftingPlanSentence,
+  nothingNewWords,
+  openPlanSentence,
+} from "./intake-words.ts";
 import {
   DECISION_RECORD_MARK,
   MAX_PERSON_QUESTIONS,
@@ -2259,9 +2264,10 @@ export class IntakeService {
         // plan, said with whose work holds it; never a refused plan, and never asked again (a
         // second call could only invent work the block already holds). A plan with no task for
         // another reason (no block, or an empty one) is refused as before.
+        // w8g-journey-tail (W8f-left-41): naming only the holders whose lines the reason quotes.
         const nothingNew =
           ask.planOnly && !oversized && replyHasNoTask(result.finalText)
-            ? nothingNewSentence(ask.planOnly)
+            ? nothingNewSentence(ask.planOnly, replyReason(result.finalText))
             : null;
         if (nothingNew) {
           outcome = "completed";
@@ -3294,40 +3300,68 @@ export interface PlanOnly {
  * w8f-journey (W8e-left-42): the plan-only form's rule for a brief the block already holds,
  * after "Plan only work that is not already in the project." (exact text, model-facing): the
  * planner answers with a plan with no task, and the person is told there is nothing new to plan
- * (`nothingNewSentence`) instead of reading that planning failed.
+ * (`nothingNewSentence`) instead of reading that planning failed. w8g-journey-tail (W8f-left-40,
+ * -41; decision (e): kept for solo projects too, on condition that a partly new brief still plans
+ * its new part): the empty plan quotes in its reason the block's titles that hold the brief, so
+ * the sentence names only whose work holds it, and a brief held in part plans the rest.
  */
 export const NOTHING_NEW_RULE =
-  'If the block already holds everything the brief asks for, reply with a plan with no task ("milestones": [], "tasks": []): the person is then told there is nothing new to plan.';
+  'If the block already holds everything the brief asks for, reply with a plan with no task ("milestones": [], "tasks": []) and quote in plan.reason the titles from the block that hold it: the person is then told there is nothing new to plan. If the block holds only part of the brief, plan the part it does not hold.';
 
-/** "a", "a or b", "a, b or c". */
-function orWords(items: readonly string[]): string {
-  if (items.length <= 1) return items[0] ?? "";
-  return `${items.slice(0, -1).join(", ")} or ${items[items.length - 1]}`;
+/**
+ * A title as the block quotes it and as a reason that quotes it is compared (W8f-left-41): the
+ * block's own cleaning (`alreadyInProjectBlock`; GitHub text through `cleanTitle` first), then
+ * lower case, one space for any run of spaces and straight quotes for typographic ones.
+ */
+function quotedForm(text: string): string {
+  return text
+    .replace(/\s+/g, " ")
+    .replace(/<<<TASKS/g, "< < <TASKS")
+    .replace(/TASKS>>>/g, "TASKS> > >")
+    .replace(/[“”„«»]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .trim()
+    .toLowerCase();
 }
 
-/** "a", "a and b", "a, b and c". */
-function andWords(items: readonly string[]): string {
-  if (items.length <= 1) return items[0] ?? "";
-  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+/** True when `reason` (already in `quotedForm`) quotes `title` whole, in double or single quotes. */
+function quotes(reason: string, title: string): boolean {
+  const t = quotedForm(title);
+  return !!t && (reason.includes(`"${t}"`) || reason.includes(`'${t}'`));
 }
 
 /**
- * w8f-journey (W8e-left-42): the person's sentence when the plan-only form's planner left all of
- * the brief out, naming whose work holds it, from what the block quoted: "Nothing new to plan:
- * everything this brief asks for is already announced by ada's Forerunner." (the project's own
- * tasks are "your tasks"; merged work is "merged on GitHub"). Null when the block quoted nothing:
- * an empty plan then is a plan missing its tasks, and keeps that sentence.
+ * w8f-journey (W8e-left-42), w8g-journey-tail (W8f-left-41): the person's sentence when the
+ * plan-only form's planner left all of the brief out, naming only whose work holds it: the
+ * holders of the block's lines whose titles the planner's reason quotes whole (the reply is
+ * model text: only the block's own lines can match, and the names come from the block, never
+ * from the reply). With no line quoted, every holder the block named, as an "or" list (true, if
+ * vaguer). "Nothing new to plan: everything this brief asks for is already announced by ada's
+ * Forerunner." (`nothingNewWords`). Null when the block quoted nothing: an empty plan then is a
+ * plan missing its tasks, and keeps that sentence.
  */
 export function nothingNewSentence(
   planOnly: Pick<PlanOnly, "tasks" | "announced" | "merged">,
+  reason?: string | null,
 ): string | null {
-  const holders: string[] = [];
-  if (planOnly.tasks.length) holders.push("in your tasks");
-  const logins = [...new Set((planOnly.announced ?? []).map((a) => a.login))];
-  if (logins.length) holders.push(`announced by ${andWords(logins.map(forerunnerOf))}`);
-  if ((planOnly.merged ?? []).length) holders.push("merged on GitHub");
-  if (!holders.length) return null;
-  return `Nothing new to plan: everything this brief asks for is already ${orWords(holders)}.`;
+  const said = quotedForm(reason ?? "");
+  const announced = planOnly.announced ?? [];
+  const merged = planOnly.merged ?? [];
+  const named = {
+    tasks: planOnly.tasks.some((t) => quotes(said, t.title)),
+    announced: announced.filter((a) => quotes(said, cleanTitle(a.title))),
+    merged: merged.some((m) => quotes(said, cleanTitle(m.title))),
+  };
+  const any = named.tasks || named.announced.length > 0 || named.merged;
+  return nothingNewWords(
+    any ? named : { tasks: planOnly.tasks.length > 0, announced, merged: merged.length > 0 },
+  );
+}
+
+/** The reason of a reply's plan (`plan.reason`), or null (W8f-left-41). */
+function replyReason(text: string): string | null {
+  const plan = replyObject(text)?.plan;
+  return isPlainObject(plan) && typeof plan.reason === "string" ? plan.reason : null;
 }
 
 /** At most this many of the project's tasks are listed for the plan-only form. */

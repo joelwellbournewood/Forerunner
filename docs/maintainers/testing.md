@@ -3582,6 +3582,12 @@ already in the project" would. Duplicates by meaning only stay a live-check step
 w8f-journey, 2026-12-01, W8e-left-42: the intake answers that with its nothing-new sentence, and
 scenario 10 asserts it on Bob's side, "Nothing new to plan: everything this brief asks for is
 already announced by ada's Forerunner.", where it caught the refusal before.)
+w8g-journey-tail (2026-12-01, W8f-left-40, -41): `planFor` also returns `held`, the plan's titles
+the block holds, and the reply's `plan.reason` quotes them (`reasonOf`): 'planned from the brief
+for Team site; planned what the block does not hold; left out "A", "B"' for a brief held in part
+(only the new part is planned), 'nothing new to plan for Team site: the block already holds "A",
+"B"' for one held whole, as `NOTHING_NEW_RULE` asks of the planner; the intake names only the
+holders of the quoted lines. Test: `testenv/test/bench-role-player.test.ts` "w8g-journey-tail".
 
 **w8f-journey (2026-12-01), the two-person journey presses what the person presses:** the
 person's presses in `scripts/bench/journeys/two-people.cjs` (New project, Work together, Add to

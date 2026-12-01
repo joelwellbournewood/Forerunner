@@ -268,6 +268,9 @@ If the project already holds everything a brief asks for (in your tasks, announc
 Forerunner on GitHub, or merged there), the page says so instead of a plan, naming whose work holds
 it: 'Nothing new to plan: everything this brief asks for is already announced by ada's
 Forerunner.' No card waits in your Inbox and nothing is written (2026-12-01).
+The sentence names only whose work holds the brief: your tasks, the other Forerunner, your other
+computer, or what is merged on GitHub. A brief the project holds only in part gets a plan for the
+rest, which waits in your Inbox as usual (2026-12-01).
 
 A new task you ask for in chat in your own words is added at once, with Undo; one whose title or
 description the chat wrote itself is read back first ('Add "Write the FAQ" to Help?').

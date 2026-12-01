@@ -36198,8 +36198,10 @@ describe("w8f-journey, wave 8: a brief the project already holds says there is n
       expect(asked).toContain(
         `Plan only work that is not already in the project.\n${NOTHING_NEW_RULE}\n`,
       );
+      // w8g-journey-tail (W8f-left-40, -41): the empty plan quotes what holds the brief, and a
+      // brief held in part plans the rest.
       expect(NOTHING_NEW_RULE).toBe(
-        'If the block already holds everything the brief asks for, reply with a plan with no task ("milestones": [], "tasks": []): the person is then told there is nothing new to plan.',
+        'If the block already holds everything the brief asks for, reply with a plan with no task ("milestones": [], "tasks": []) and quote in plan.reason the titles from the block that hold it: the person is then told there is nothing new to plan. If the block holds only part of the brief, plan the part it does not hold.',
       );
       expect(await openCards()).toEqual([]);
       const status = await client.intakeStatus(site.id);
@@ -37413,4 +37415,63 @@ describe("w8g-start-money, wave 8: a continuation's Sessions row while it plans 
       await rt.close();
     }
   }, 60_000);
+});
+
+// w8g-journey-tail, wave 8 (W8f-left-40, never cut; decision (e) of 2026-12-01: NOTHING_NEW_RULE
+// "Kept for solo projects too, on condition that a partly new brief still plans its new part"):
+// through the UI's client against the real daemon, a solo project whose own tasks hold part of a
+// brief plans the rest: POST /projects/:id/intake answers a filed plan, the Inbox card's tasks are
+// the new part only, the project page's status waits for the answer, and nothing says "Nothing new
+// to plan"; the planner was told the rule (exact text, model-facing).
+describe("w8g-journey-tail, wave 8: a brief the project holds in part plans its new part (W8f-left-40)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+  const BRIEF =
+    "A small static site for the team: a home page, an about page and a contact page; plain HTML and CSS; no build step";
+
+  it("POST /projects/:id/intake through the client: the plan holds the guide only, its card shows it, the status is pending with no note; the block quoted the project's tasks", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8g-partly-new-"));
+    homes.push(home);
+    const { rt, client, intakeCalls } = await composeWithRolePlayer(
+      {},
+      {
+        env: { FORERUNNER_HOME: home },
+        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      },
+    );
+    try {
+      const site = await client.createProject({ name: "Team site", goal: "A small site" });
+      const held = [
+        "Create the home page in index.html",
+        "Style the site in styles.css",
+        "Write the about page in about.html",
+        "Write the contact page in contact.html",
+        "List the pages in sitemap.xml",
+        "Write the README: what the site holds and how to open it",
+      ];
+      for (const title of held)
+        await client.createTask(site.id, { title, outcome: `${title} is done`, riskTier: 0 });
+      const view = await client.proposeIntake(site.id, { brief: `${BRIEF}; a guide for members` });
+      if (!view.pending) throw new Error(`nothing new: ${view.nothingNew}`);
+      expect(view.summary.tasks).toBe(1);
+      const asked = (intakeCalls.at(-1)?.messages ?? []).map((m) => String(m.content)).join("\n");
+      expect(asked).toContain(
+        `Plan only work that is not already in the project.\n${NOTHING_NEW_RULE}\n`,
+      );
+      expect(asked).toContain('- "Create the home page in index.html" (to do)');
+      const me = await client.me();
+      const card = (await client.inbox(me.id)).requests.find((r) => r.id === view.requestId);
+      expect(card?.planTasks?.map((t) => t.title)).toEqual(["Write the guide for members"]);
+      expect(JSON.stringify(card)).not.toContain("Nothing new to plan");
+      const status = await client.intakeStatus(site.id);
+      expect({ state: status.state, note: status.note ?? null }).toEqual({
+        state: "pending",
+        note: null,
+      });
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
 });

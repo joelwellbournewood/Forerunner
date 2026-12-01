@@ -61,3 +61,48 @@ describe("w8f-journey, wave 8: Add to it with nothing new to plan (W8e-left-42)"
     });
   });
 });
+
+/**
+ * w8g-journey-tail, wave 8 (W8f-left-41): the banner names only whose work holds the brief, in
+ * the daemon's words (`nothingNewWords`, which the fake daemon says too): before, every holder
+ * the planner's block quoted ("already in your tasks, announced by ada's Forerunner or merged on
+ * GitHub." on Bob's page when only Ada's line held it), and a line of the person's own login
+ * read "bob's Forerunner" on Bob's own screen.
+ */
+describe("w8g-journey-tail, wave 8: nothing new names only whose work holds the brief (W8f-left-41)", () => {
+  it("the person's other computer holds it: the banner says so, exact, and nothing else", async () => {
+    const harness = createHarness();
+    harness.daemon.state.intakeNothingNew.proj_atlas = {
+      tasks: false,
+      announced: [{ login: "bob", yours: true }],
+      merged: false,
+    };
+    const view = await harness.client.proposeIntake("proj_atlas", { brief: "Add a shop page." });
+    const sentence =
+      "Nothing new to plan: everything this brief asks for is already announced by your other computer.";
+    expect(view).toEqual({
+      pending: false,
+      projectId: "proj_atlas",
+      nothingNew: sentence,
+      costUsdMicro: 0,
+    });
+    renderApp("/projects/proj_atlas", harness);
+    const banner = await screen.findByTestId("intake-banner");
+    expect(banner.textContent).toBe(sentence);
+  });
+
+  it("your tasks and ada's Forerunner hold it, GitHub's merged work does not: both, and only both", async () => {
+    const harness = createHarness();
+    harness.daemon.state.intakeNothingNew.proj_atlas = {
+      tasks: true,
+      announced: [{ login: "ada" }],
+      merged: false,
+    };
+    await harness.client.proposeIntake("proj_atlas", { brief: "Add a shop page." });
+    renderApp("/projects/proj_atlas", harness);
+    const banner = await screen.findByTestId("intake-banner");
+    expect(banner.textContent).toBe(
+      "Nothing new to plan: everything this brief asks for is already in your tasks or announced by ada's Forerunner.",
+    );
+  });
+});

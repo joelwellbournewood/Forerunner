@@ -130,7 +130,12 @@ import {
   statusPlaceSentence,
   statusSwitchedOffSentence,
 } from "@forerunner/runtime/loop/status-board-words";
-import { draftingPlanSentence, openPlanSentence } from "@forerunner/runtime/session/intake-words";
+import {
+  draftingPlanSentence,
+  type NothingNewHolders,
+  nothingNewWords,
+  openPlanSentence,
+} from "@forerunner/runtime/session/intake-words";
 import { preparedExplain } from "@forerunner/runtime/session/prepared-work";
 import { activityOf } from "@forerunner/runtime/sources/repository-activity";
 import type { RepositoryRead } from "@forerunner/runtime/sources/repository-use";
@@ -833,8 +838,10 @@ export interface FakeDaemonState {
    * out (the project, another Forerunner or GitHub already holds it): `POST /projects/:id/intake`
    * answers the nothing-new view with this sentence and files no card, and the intake status is
    * `nothing_new` with it as `note` (the background draft too). A test sets it.
+   * w8g-journey-tail (W8f-left-41): or whose work holds it (`NothingNewHolders`), worded with the
+   * daemon's own `nothingNewWords`, which names only those holders.
    */
-  intakeNothingNew: Record<string, string>;
+  intakeNothingNew: Record<string, string | NothingNewHolders>;
   /**
    * OJ-06: per closed project id, where Make one project put its work (`ProjectCard.joinedInto`);
    * `project.join` writes it, its Undo removes it. A joined project leaves `GET /projects`.
@@ -3155,7 +3162,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
    * intake says `nothing_new` with the sentence (no failure, no Try again), and the project changed.
    */
   function nothingNewNow(id: string): string {
-    const sentence = state.intakeNothingNew[id] ?? "";
+    const said = state.intakeNothingNew[id] ?? "";
+    const sentence = typeof said === "string" ? said : (nothingNewWords(said) ?? "");
     state.intake[id] = {
       projectId: id,
       state: "nothing_new",
