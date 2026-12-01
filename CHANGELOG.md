@@ -105,6 +105,13 @@ Problems and their status, released or not, are tracked in
   denied it. They now read Approve and Deny, and removing an extension takes its approval out
   of the Inbox instead of leaving a second card (U-021).
 
+### Security
+
+- Dependencies moved to their patched releases: cross-spawn 7.1 (command injection when a batch
+  file is started on Windows, GHSA-ghv9-86vm-4v8m; it comes with the MCP SDK, and Forerunner
+  starts connector processes itself), react-router 7.18.5 or later (GHSA-2rq8-3rm6-2w8f,
+  GHSA-qhgm-jj2j-75wj) and ws 8.23 (GHSA-37g9-w4hg-h9qr).
+
 ## [1.0.4] - 2026-10-30
 
 Fixes for what the first sessions with 1.0.3 found. Install 1.0.4 over 1.0.3; your settings and
