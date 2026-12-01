@@ -18,6 +18,7 @@ import {
   isDefaultAgentName,
 } from "../daemon/agent-name.ts";
 import { shownHumanName } from "../daemon/human-name.ts";
+import { NAME_MADE_ELSEWHERE_SENTENCE } from "../daemon/identity.ts";
 import type { Restarter } from "../update/ports.ts";
 import {
   SetupAnthropicBody as AnthropicBody,
@@ -71,6 +72,12 @@ export interface SetupRoutesDeps {
   onClaudeCredentialSaved?: (kind: "api_key" | "subscription") => Promise<unknown>;
   /** Restart delay after `finish` answered (tests pass 0). */
   restartDelayMs?: number;
+  /**
+   * w8f-own-devices (W8e-left-25): false when this install did not make the human
+   * (`RuntimeApp.humanMadeHere`): the profile step then refuses a new name in words
+   * (NAME_MADE_ELSEWHERE_SENTENCE) and writes nothing. Absent: true.
+   */
+  humanMadeHere?: boolean;
   /**
    * w8-shared-repo (W8-repo-2, D-W8-41): the person's principal agent, whose name the profile step
    * shows and sets (`rename` checks it as Settings' rename does and throws 'validation').
@@ -243,6 +250,16 @@ export function createSetupRoutes(deps: SetupRoutesDeps): Hono {
     // w8-shared-repo (W8-repo-2, D-W8-41): the agent's name the field holds; without one, a
     // default no one chose follows the person's new name ("Ada's agent"); a chosen one is kept.
     const before = (await deps.store.human.get(deps.humanId))?.name ?? null;
+    // w8f-own-devices (W8e-left-25): the person's other device, bound to a store another
+    // install made, never renames the human there unseen: a new name is refused in words before
+    // anything (the agent's default name included) is written. The same name, a time zone or
+    // the agent's own name still save.
+    if (deps.humanMadeHere === false && name !== undefined && name.trim() !== (before ?? "")) {
+      return c.json(
+        { code: "tool_not_allowed", message: NAME_MADE_ELSEWHERE_SENTENCE, details: {} },
+        403,
+      );
+    }
     if (deps.agent) {
       const current = await deps.agent.name();
       const record = (await deps.agent.record?.().catch(() => null)) ?? null;

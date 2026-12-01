@@ -193,6 +193,27 @@ describe("Settings Basics (design §6)", () => {
     await waitFor(() => expect(harness.store.getState().me?.name).toBe("Robin"));
   });
 
+  // w8f-own-devices, wave 8 (W8e-left-25): on the person's other computer (an install that did
+  // not make the human), Save says where the name is changed and the name stays as it was.
+  it("your name on your other computer: Save says the name is changed there and renames nobody", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    harness.daemon.state.humanMadeElsewhere = true;
+    renderApp("/settings", harness);
+    const input = await screen.findByTestId("your-name-input");
+    await waitFor(() => expect(input).toHaveValue("Alice"));
+    await user.clear(input);
+    await user.type(input, "Robin");
+    await user.click(screen.getByTestId("your-name-save"));
+    await waitFor(() => expect(postedCalls(harness, "/setup/profile")).toHaveLength(1));
+    expect(postedCalls(harness, "/setup/profile")[0]?.body).toEqual({ name: "Robin" });
+    expect(await screen.findByTestId("your-name-error")).toHaveTextContent(
+      "This computer uses Forerunner data made on your other computer, so your name is changed there.",
+    );
+    expect(screen.queryByTestId("your-name-saved")).toBeNull();
+    expect(harness.store.getState().me?.name).toBe("Alice");
+  });
+
   it("without Claude, Basics says so with Connect Claude", async () => {
     const harness = createHarness({
       me: { provider: null },

@@ -62,7 +62,13 @@ import {
   MILESTONE_AUDIT_TOOL,
   ProjectPlanBody,
 } from "../session/project-plan.ts";
-import { endDeadSession, isIntakeSession, namesOf } from "../session/recovery.ts";
+import {
+  endDeadSession,
+  isIntakeSession,
+  namesOf,
+  runsElsewhereSentence,
+  sessionOfThisDevice,
+} from "../session/recovery.ts";
 import { defaultPeers } from "../session/runner.ts";
 import { inFlightWork, waitingWorkUsdMicro } from "../session/start-check.ts";
 import { startMissedNow, startMissedOf } from "../session/start-missed.ts";
@@ -147,6 +153,7 @@ import {
   type MirrorRunView,
   MirrorSyncBody,
   type MirrorSyncPendingView,
+  NOT_YOUR_AGENT_START,
   type OnGitHubView,
   PERFORMANCE_DEFAULT_DAYS,
   PERFORMANCE_MAX_DAYS,
@@ -650,7 +657,9 @@ export function createDaemonApp(
       profile: rt.config?.profile ?? "default",
       uptimeMs: rt.clock.now() - rt.startedAt,
       platform: osFacts().platform,
-      stateUrl: (rt.config?.stateUrl ?? "sqlite").replace(/\/\/[^@]*@/, "//[REDACTED]@"),
+      // w8f-own-devices (W8e-left-27): the store compose opened, redacted (it read config.json's
+      // and said "sqlite" while FORERUNNER_STATE_URL named another store).
+      stateUrl: rt.stateUrl.replace(/\/\/[^@]*@/, "//[REDACTED]@"),
       vaultBackend: rt.vault.backend,
       activeSessions: active.filter((s) => s.summary !== "conversation" && !isIntakeSession(s))
         .length,
@@ -875,6 +884,8 @@ export function createDaemonApp(
       clock: rt.clock,
       store: rt.store,
       humanId: rt.human.id,
+      // w8f-own-devices (W8e-left-25): the person's other device renames nobody in setup.
+      humanMadeHere: rt.humanMadeHere,
       appVersion: rt.appVersion,
       restarter: rt.restarter,
       ...(rt.fetchImpl ? { fetchImpl: rt.fetchImpl } : {}),
@@ -1350,6 +1361,10 @@ export function createDaemonApp(
   // again with its own rules (`retryTakeOverDocs`); answered once it ran.
   app.post("/projects/:id/take-over/retry", async (c) => {
     const project = await rt.store.project.mustGet(c.req.param("id"));
+    // w8f-own-devices (W8e-left-29, L4i-left-11): another person's project is 403 before the
+    // retry reads its repository or opens anything on GitHub, as the take-out and close routes.
+    if (!ownsProject(project, { humanId: rt.human.id, agentId: rt.agent.id }))
+      return c.json({ ...NOT_YOURS, message: "not your project" }, 403);
     const answer = await retryTakeOverDocs(
       {
         overviewOf: (p) => rt.repositoryUse.overviewOf(p),
@@ -1847,6 +1862,9 @@ export function createDaemonApp(
     // d1116-budget-all (BA-7): a task closed outside a session (the Inbox, chat, the merge
     // watcher) is learned before the Start dialog prices, as the fold after a restart learns it.
     await refreshEstimates();
+    // w8f-own-devices (W8e-left-33): lapsed claims back to ready before the dialog's count, as
+    // the one start check's refusals read them (a lapsed claim left Start with nothing to run).
+    await rt.startGate.lapseClaims();
     const r = await rt.startCheck(c.req.param("id"), budget > 0 ? budget : undefined);
     const rate = chf();
     const named = (t: { taskId: string; title: string; estimateUsdMicro: number }) => ({
@@ -2066,6 +2084,12 @@ export function createDaemonApp(
    */
   app.post("/sessions", async (c) => {
     const body = await parse(c, StartSessionBody);
+    // w8f-own-devices (W8e-left-28): the agent is this person's before anything else is read or
+    // written (a raised limit's wake, the start check's prelude, a yes for the API key): another
+    // person's or an unknown agent id is 403 in words, the same words for both.
+    const startAgent = await rt.store.agent.get(body.agentId);
+    if (!startAgent || startAgent.owner_human_id !== rt.human.id)
+      return c.json({ ...NOT_YOURS, message: NOT_YOUR_AGENT_START }, 403);
     // L4-money-204: a raised limit's paused tasks are ready before the start is checked.
     await rt.wakeLimitWaits();
     // w8-start-money (L4i-left-1): the one start check's first steps (`start-gate.ts`): Continue
@@ -2538,6 +2562,17 @@ export function createDaemonApp(
     if (await rt.running.stopCalibration(s.id))
       return c.json(await liveSessionView(await rt.store.session.mustGet(s.id)));
     const live = rt.kill.activeCount({ sessionId: s.id }) > 0;
+    // w8f-own-devices (W8e-left-26): a session another of the person's devices runs (the cloud
+    // runner, the other computer) is not a ghost here: it is never ended from this computer, and
+    // the answer says where it runs.
+    if (
+      !live &&
+      ["running", "paused", "planned"].includes(s.status) &&
+      !sessionOfThisDevice(s, rt.sessionDeviceId())
+    )
+      throw new ForerunnerError("validation", runsElsewhereSentence(s), {
+        details: { reason: "runs_elsewhere" },
+      });
     if (live)
       await rt.kill.stop({ sessionId: s.id }, STOP_NOW_REASON, { freeze: false, by: "you" });
     else if (["running", "paused", "planned"].includes(s.status) && !isIntakeSession(s)) {
@@ -2566,6 +2601,15 @@ export function createDaemonApp(
   app.post("/sessions/:id/pause", async (c) => {
     const s = await rt.store.session.mustGet(c.req.param("id"));
     const live = rt.kill.activeCount({ sessionId: s.id }) > 0;
+    // w8f-own-devices (W8e-left-26): as Stop now, another device's session is left running.
+    if (
+      !live &&
+      ["running", "paused", "planned"].includes(s.status) &&
+      !sessionOfThisDevice(s, rt.sessionDeviceId())
+    )
+      throw new ForerunnerError("validation", runsElsewhereSentence(s), {
+        details: { reason: "runs_elsewhere" },
+      });
     if (live && s.status === "running") {
       await sessionPausePorts({
         store: rt.store,
@@ -2911,6 +2955,8 @@ export function createDaemonApp(
     // w8-own-devices (W8-own-9, D-W8-43): so does every other key `settings.set` or `budget.set`
     // owns (the caps, the highest model, start by itself, the handover's run budget, the status
     // issue's switch): refused in words naming the command, before anything is written.
+    // w8f-own-devices (W8e-left-24): and the planning call's budget, the ownership records and
+    // the link history, which no command writes through this route (settings-route.ts).
     const refusedKey = settingsBodyRefusal(body.settings, SETTING_SPECS);
     if (refusedKey)
       throw new ForerunnerError("approval_required", refusedKey.message, {

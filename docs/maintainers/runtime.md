@@ -11181,3 +11181,74 @@ and composes again.
   answer's `monthPause` is `GatePassed.monthKept`, "It starts then only if this month's cap has its
   CHF 5.00 budget left (CHF 2.40 now)." (`monthKeptSentence`), not the pause sentence.
   `RemoteCommandWatcher`'s `checkStart` answer carries it as `monthKept`.
+
+## Your data and devices stay yours (w8f-own-devices, 2026-11-30, ADR 0123 amendment)
+
+- `daemon/settings-route.ts` `RECORD_KEYS` (W8e-left-24): `PUT /projects/:id/settings` also
+  refuses the planning call's hard cap `intake_budget_usd_micro` (no command owns it; the month's
+  cap bounds planning), the ownership record `members` and the link history (`took_over`,
+  `together`, `joined_from`, `joined_into`, `was_linked`, `removed_name`), each in one sentence,
+  `approval_required` with `details.command` null; `shared_with` stays `settings.set`'s. Tests:
+  settings-route.test.ts, apps/ui/test/real-daemon.test.ts and settings-route-refusals.test.ts
+  (the fake daemon), both "w8f-own-devices, wave 8".
+- `daemon/identity.ts` `humanMadeHere` and `RuntimeApp.humanMadeHere` (W8e-left-25): whether this
+  install made the human it bound; `setup/routes.ts` (`SetupRoutesDeps.humanMadeHere`, server.ts
+  passes `rt.humanMadeHere`) refuses a new name with `NAME_MADE_ELSEWHERE_SENTENCE`
+  (403 `tool_not_allowed`) before the agent's default name or the row is written; the fake
+  daemon's `state.humanMadeElsewhere` answers alike. Tests: real-daemon.test.ts (two homes of one
+  person on one store, the second bound by humanId) and settings-basics.test.tsx (the fake).
+- `session/recovery.ts` `sessionOfThisDevice` and `runsElsewhereSentence` (W8e-left-26): a row
+  names the device that runs it (compose passes `claimHolder.deviceId` to `runner.start` and the
+  handover's start; `RuntimeApp.sessionDeviceId()`); `recoverInterruptedSessions` (`deviceId`)
+  and `POST /sessions/:id/stop` and `/pause` end as dead only this device's rows; another
+  device's running row answers 409 with the sentence and stays running. The fake daemon's
+  `state.runsElsewhere` answers alike. Tests: real-daemon.test.ts (the cloud runner's and the
+  other computer's rows on one store, the desktop composed twice) and session.test.tsx.
+- `POST /sessions` (W8e-left-28): the agent is this person's (`owner_human_id`) before anything
+  else is read or written (the limit wake, the start check's prelude, a yes for the API key);
+  another person's or an unknown agent id is 403 `forbidden` with `NOT_YOUR_AGENT_START` (api-types.ts)
+  in the same words. The fake daemon answers alike, ahead of its other start answers. Tests:
+  real-daemon.test.ts and own-devices-routes.test.ts.
+- `POST /projects/:id/take-over/retry` (W8e-left-29, L4i-left-11): another person's project is
+  403 (`ownsProject`, as the take-out and close routes) before the retry reads its repository. The
+  fake daemon answers 404 for an unknown project on the retry, merge, preview and close routes, as
+  the daemon does, and reads the take-over from the project's records (`state.projectSettings`,
+  `took_over` written by repo.take_over's apply), so a take-over that succeeded and was never
+  tried again answers `TAKE_OVER_NOTHING_TO_RETRY`, not `TAKE_OVER_NOT_TAKEN`. Tests:
+  real-daemon.test.ts and own-devices-routes.test.ts.
+- `remote/presence.ts` `registerDesktopDevice` (W8e-left-30): the row is the install's own (its
+  identity file), never one matched by name; tests: device-per-install.test.ts (two homes of one
+  person on one computer: two rows, a claim one holds refused to the other, a restart) and
+  remote-presence.test.ts (a missing or stale identity file registers its own row; a revoked row,
+  the identity file's own included, is never reused: a fresh row replaces it in the file).
+- `daemon/identity.ts` `IdentitySelectors.ranHereAs` and `remote/presence.ts` `readDesktopDeviceKey`
+  (W8e-left-32): without an install record and off the default store, compose reads the owner of
+  the install's own desktop device row on the store; `lookupInstallHuman`'s `only` binds that
+  human (no record is written for it). Tests: compose-identity.test.ts "w8f-own-devices, wave 8".
+- `daemon/identity.ts` `firstDesktopOf` (fixup-w8f-own-devices, W8e-left-25 with W8e-left-32):
+  without a record and off the default store, `humanMadeHere` reads whose desktop row was the
+  human's first on the store (oldest by created_at, revoked rows included): this install's own
+  live row (its identity file's key) is the computer that made them and renames them however it
+  binds; another install's row means this one did not, also when bound by config.json's humanId.
+  Only where the human has no desktop row there does the source decide (config.json's humanId or
+  email counts, the caller and FORERUNNER_HUMAN do not). Tests: compose-identity.test.ts (the
+  device-row bind renames, also after a restart and by FORERUNNER_HUMAN; the laptop with a later
+  row renames nobody by its row or config.json) and real-daemon.test.ts (the same through the
+  UI's client, W8e-left-25's describe).
+- `GET /health` `stateUrl` (W8e-left-27): `RuntimeApp.stateUrl`, the store compose opened
+  (`opts.stateUrl`, FORERUNNER_STATE_URL, config.json's, the default file), redacted; before, config
+  .json's or "sqlite". The fake daemon's `state.stateUrl` answers alike. Tests: real-daemon.test.ts
+  (FORERUNNER_STATE_URL set, no config.json store) and own-devices-routes.test.ts.
+- `daemon/refused.ts` (W8e-left-31): the refused /health's `sandbox.reason` is "Not checked.", so
+  the sentence is said once, in `refused`.
+- `session/recovery.ts` `lapseClaims` and `StartGate.lapseClaims` (W8e-left-33): the one start
+  check's refusals and the Start dialog's `GET /projects/:id/start-check` release lapsed claims
+  before the ready count (`expireClaims`, and an in_review task whose claim lapsed goes back to
+  ready through `reviewBackToReady`, unless a card waits on the person); before, only a session's
+  start released them. No refusal, sentence or figure changed. Test: lapsed-claims-start.test.ts.
+- `session/recovery.ts` `endDeadSession` (W8e-left-34): an interrupted session (the restart's
+  recovery) is stamped `ended_at` at `last_worked_at`, and its `session.ended` event carries
+  `endedAt`, which `eventView` (daemon/views.ts) shows as the line's `at`; a person's Stop of a
+  dead session still ends at the press. Test: interrupted-end-time.test.ts (composed twice).
+  `crashContinueOf` (daemon/views.ts) now measures "a later session began" from the restart's
+  Update, since the interrupted row's `ended_at` is earlier than the restart.

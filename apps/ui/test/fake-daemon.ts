@@ -68,6 +68,7 @@ import {
   isStorableSecretName,
   KILL_ACTIVE_START_MESSAGE,
   KillBody,
+  NOT_YOUR_AGENT_START,
   ProjectSessionsView,
   RenameAgentBody,
   RunnerUnlockWrapBody,
@@ -285,7 +286,9 @@ import {
   startByItselfDescription,
   startByItselfEffect,
 } from "../../../packages/commands/src/commands/settings.ts";
+import { NAME_MADE_ELSEWHERE_SENTENCE } from "../../../packages/runtime/src/daemon/identity.ts";
 import { settingsBodyRefusal } from "../../../packages/runtime/src/daemon/settings-route.ts";
+import { runsElsewhereSentence } from "../../../packages/runtime/src/session/recovery.ts";
 import type { HumanView } from "../src/api/client.ts";
 import type {
   ChangeCardView,
@@ -608,6 +611,29 @@ export interface FakeDaemonState {
    * `/health` carries `refused` with this sentence and every other route answers 409 with it.
    */
   identityRefused?: string;
+  /**
+   * w8f-own-devices (W8e-left-25): as the daemon on the person's other device (an install that
+   * did not make the human): `POST /setup/profile` refuses a new name in
+   * NAME_MADE_ELSEWHERE_SENTENCE's words and writes nothing.
+   */
+  humanMadeElsewhere?: boolean;
+  /**
+   * w8f-own-devices (W8e-left-29): records the daemon keeps in `project.settings`, by project id
+   * (`took_over`, written by repo.take_over's apply); the take-over retry reads it as the daemon's
+   * `tookOverOf` does.
+   */
+  projectSettings?: Record<string, Record<string, unknown>>;
+  /**
+   * w8f-own-devices (W8e-left-27): the store the daemon opened (FORERUNNER_STATE_URL's, say);
+   * `/health` shows it redacted, as the daemon does. Default: HEALTH's.
+   */
+  stateUrl?: string;
+  /**
+   * w8f-own-devices (W8e-left-26): sessions another of the person's devices runs, by id, with
+   * where ("cloud": the cloud runner; "pc": the other computer). As the daemon, Stop now and Stop
+   * after this task leave them running and answer 409 with `runsElsewhereSentence`.
+   */
+  runsElsewhere?: Record<string, "cloud" | "pc">;
   /** What `POST /secrets/store` kept, by name (U-054); the routes never send a value back. */
   storedSecrets: Map<string, string>;
   /** `/agents`; `POST /agents/:id/rename` renames one of them (U-025). */
@@ -2259,6 +2285,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     c.json({
       ...HEALTH,
       version: state.version,
+      // w8f-own-devices (W8e-left-27), as the daemon: the store it opened, redacted.
+      stateUrl: (state.stateUrl ?? HEALTH.stateUrl).replace(/\/\/[^@]*@/, "//[REDACTED]@"),
       // As the daemon: the run indicator's first entry, a running session before a waiting one.
       running: (() => {
         const all = fakeRunning();
@@ -4157,12 +4185,15 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.post("/sessions", async (c) => {
     const parsed = StartSessionBody.safeParse(await c.req.json());
     if (!parsed.success) return errorBody(c, 400, "validation", parsed.error.message);
+    // w8f-own-devices (W8e-left-28), as the daemon: another person's or an unknown agent id is
+    // 403 in the same words, before every other answer of this route.
+    const agent = AGENTS.find((a) => a.id === parsed.data.agentId);
+    if (!agent || agent.ownerHumanId !== ME.id)
+      return errorBody(c, 403, "forbidden", NOT_YOUR_AGENT_START);
     if (state.killActive) {
       // As the real daemon answers it (U-077).
       return errorBody(c, 409, "killed", KILL_ACTIVE_START_MESSAGE);
     }
-    const agent = AGENTS.find((a) => a.id === parsed.data.agentId);
-    if (!agent) return errorBody(c, 404, "not_found", "no such agent");
     // S-10 and L4g-left-4, as the daemon: one wait per project: while the project's own session
     // waits to go on (or a Start is kept for the reset), a start keeps nothing new and starts
     // nothing (409 with when it goes on). "Use API key" is the wait's own answer (below).
@@ -4476,6 +4507,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.post("/sessions/:id/stop", (c) => {
     const s = state.sessions.find((x) => x.id === c.req.param("id"));
     if (!s) return errorBody(c, 404, "not_found", "no such session");
+    // w8f-own-devices (W8e-left-26), as the daemon: another device's session keeps running.
+    const elsewhere = state.runsElsewhere?.[s.id];
+    if (elsewhere && ["running", "paused", "planned"].includes(s.status))
+      return errorBody(c, 409, "conflict", runsElsewhereSentence({ runner: elsewhere }));
     if (["running", "paused", "planned"].includes(s.status)) {
       // As the real daemon: Stop now ends it, says who stopped it, and is no error; an ended
       // session has no current task.
@@ -4493,6 +4528,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.post("/sessions/:id/pause", (c) => {
     const s = state.sessions.find((x) => x.id === c.req.param("id"));
     if (!s) return errorBody(c, 404, "not_found", "no such session");
+    // w8f-own-devices (W8e-left-26), as the daemon: another device's session keeps running.
+    const elsewhere = state.runsElsewhere?.[s.id];
+    if (elsewhere && ["running", "paused", "planned"].includes(s.status))
+      return errorBody(c, 409, "conflict", runsElsewhereSentence({ runner: elsewhere }));
     // As the real daemon: the row is paused and reads "Stopping after this task"; the scripted
     // run ends it after its task with "Stopped after the task, as asked".
     if (s.status === "running") {
@@ -6914,6 +6953,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     // blocks written here as browser.blockedDomains are taken into its never list.
     // w8-own-devices (W8-own-9), as the daemon: every key settings.set or budget.set owns.
     const refusedKey = body.settings ? settingsBodyRefusal(body.settings, SETTING_SPECS) : null;
+    // w8f-own-devices (W8e-left-24), as the daemon: also the planning call's budget and the
+    // ownership and link records (settings-route.ts RECORD_KEYS), in the same words.
     if (refusedKey) return errorBody(c, 403, "approval_required", refusedKey.message);
     const settings: Record<string, unknown> = { ...(body.settings ?? {}) };
     const moved = legacyBlocks(settings);
@@ -7589,6 +7630,12 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         },
         apply: () => {
           delete state.repositoryOverview[project.id];
+          // w8f-own-devices (W8e-left-29), as the daemon: the take-over is recorded on the
+          // project (settings.took_over), where the take-over retry reads it.
+          projectSettingsOf(project.id).took_over = {
+            name: shown ?? "",
+            at: new Date().toISOString(),
+          };
           emit("project.changed", { id: project.id });
           return { before: { line }, after: { took_over: { name: shown ?? "" } } };
         },
@@ -9308,6 +9355,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     if (body.timezone === "Mars/Olympus") {
       return errorBody(c, 400, "validation", `unknown time zone: ${body.timezone}`);
     }
+    // w8f-own-devices (W8e-left-25), as the daemon: a new name on an install that did not make
+    // the human is refused before anything is written.
+    if (state.humanMadeElsewhere && body.name !== undefined && body.name.trim() !== me.name)
+      return errorBody(c, 403, "tool_not_allowed", NAME_MADE_ELSEWHERE_SENTENCE);
     const agent = principalHere();
     const sent = body.agentName?.trim();
     const wanted =
@@ -10211,7 +10262,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.post("/projects/:id/pull-requests/:number/merge", (c) => {
     const id = c.req.param("id");
     const project = state.projects.find((p) => p.id === id);
-    if (!project) return errorBody(c, 403, "forbidden", "not your project");
+    // w8f-own-devices (W8e-left-29, W8a-left-17), as the daemon: an unknown project is 404.
+    if (!project) return errorBody(c, 404, "not_found", "no such project");
     const number = Number(c.req.param("number"));
     if (!Number.isInteger(number) || number <= 0)
       return errorBody(c, 400, "validation", "not a pull request number");
@@ -10289,7 +10341,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.post("/projects/:id/pull-requests/:number/preview", (c) => {
     const id = c.req.param("id");
     const project = state.projects.find((p) => p.id === id);
-    if (!project) return errorBody(c, 403, "forbidden", "not your project");
+    // w8f-own-devices (W8e-left-29, W8a-left-17), as the daemon: an unknown project is 404.
+    if (!project) return errorBody(c, 404, "not_found", "no such project");
     const number = Number(c.req.param("number"));
     if (!Number.isInteger(number) || number <= 0)
       return errorBody(c, 400, "validation", "not a pull request number");
@@ -10315,13 +10368,26 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   // l4-github-carried (L4e-left-1, owner question OQ-L4e-1's default), as the daemon's
   // `retryTakeOverDocs`: only the take-over's no-pull-request line is tried again; opened, the
   // line goes and the docs pull request waits on the Overview; a failure set by a test keeps it.
-  const takeOverOpened = new Set<string>();
+  /** w8f-own-devices (W8e-left-29): a project's stored records, as `project.settings` holds them. */
+  function projectSettingsOf(id: string): Record<string, unknown> {
+    state.projectSettings ??= {};
+    state.projectSettings[id] ??= {};
+    return state.projectSettings[id];
+  }
   app.post("/projects/:id/take-over/retry", (c) => {
     const id = c.req.param("id");
     const project = state.projects.find((p) => p.id === id);
     if (!project) return errorBody(c, 404, "not_found", "no such project");
     const refused = (sentence: string) => c.json({ state: "refused", sentence, prUrl: null });
     const line = state.repositoryOverview[id];
+    // w8f-own-devices (W8e-left-29, W8a-left-17), as the daemon's `tookOverOf`: the take-over is
+    // read from the project's settings (`took_over`, written by repo.take_over); the
+    // no-pull-request line is shown only for a recorded take-over, so it records one if a test
+    // set the line alone.
+    const settings = projectSettingsOf(id);
+    if (line?.outcome === "took_over_no_pull_request" && !settings.took_over)
+      settings.took_over = { name: "", at: new Date().toISOString() };
+    const took = settings.took_over as { removed?: unknown } | undefined;
     // w8-repo-guide (L4i-left-5): the repository as the line above names it (owner/name), as
     // the daemon's `RepositoryUse.locatorOf` reads any spelling the person typed.
     const typed = project.repos?.[0]?.trim() ?? "";
@@ -10333,8 +10399,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     if (line?.outcome !== "took_over_no_pull_request") {
       // L4i-left-7: answered by the real state.
       if (!locator) return refused(TAKE_OVER_NO_REPOSITORY);
-      // The fake knows a take-over by its line: one tried again here once had it.
-      if (!takeOverOpened.has(id)) return refused(TAKE_OVER_NOT_TAKEN);
+      if (!took || took.removed) return refused(TAKE_OVER_NOT_TAKEN);
       return refused(TAKE_OVER_NOTHING_TO_RETRY);
     }
     const fails = state.takeOverRetryFails[id];
@@ -10343,7 +10408,6 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       return refused(takeOverRetryFailedSentence(locator ?? typed, fails));
     }
     delete state.repositoryOverview[id];
-    takeOverOpened.add(id);
     const prs = state.pullRequests[id] ?? { waiting: [], error: null };
     state.pullRequests[id] = prs;
     const number = Math.max(1, ...prs.waiting.map((r) => r.number + 1));
@@ -10369,7 +10433,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   app.post("/projects/:id/pull-requests/:number/close", (c) => {
     const id = c.req.param("id");
     const project = state.projects.find((p) => p.id === id);
-    if (!project) return errorBody(c, 403, "forbidden", "not your project");
+    // w8f-own-devices (W8e-left-29, W8a-left-17), as the daemon: an unknown project is 404.
+    if (!project) return errorBody(c, 404, "not_found", "no such project");
     const number = Number(c.req.param("number"));
     if (!Number.isInteger(number) || number <= 0)
       return errorBody(c, 400, "validation", "not a pull request number");

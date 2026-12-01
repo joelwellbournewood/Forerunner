@@ -28,6 +28,34 @@ import { INTERRUPTED_UPDATE_LEAD } from "./recovery-words.ts";
 
 export { INTERRUPTED_UPDATE_LEAD };
 
+/**
+ * w8f-own-devices (W8e-left-26): whether a session row belongs to the runtime whose device is
+ * `deviceId` (compose's desktop row, or the cloud runner's `runner` row), so that runtime may end
+ * it as dead when nothing in its process runs it. A row names the device that runs it (compose
+ * passes its device to every session it starts); a row with no device is a desktop's from
+ * before that (runner `pc`). A cloud runner's row is the runner's own, and another device's row
+ * is that device's: the desktop's crash recovery, Stop now and Stop after this task leave them
+ * running. Without a device of its own (a one-shot, a test home) a runtime keeps the old rule:
+ * every `pc` row with no other device named.
+ */
+export function sessionOfThisDevice(
+  s: Pick<SessionRow, "runner" | "device_id">,
+  deviceId: string | null | undefined,
+): boolean {
+  if (s.device_id && deviceId) return s.device_id === deviceId;
+  return s.runner === "pc";
+}
+
+/**
+ * w8f-own-devices (W8e-left-26): what Stop now and Stop after this task answer for a session
+ * another of the person's devices runs (exact text tested; the fake daemon answers alike).
+ */
+export function runsElsewhereSentence(s: Pick<SessionRow, "runner">): string {
+  return s.runner === "cloud"
+    ? "This session runs on your cloud runner, not on this computer, so it keeps running."
+    : "This session runs on your other computer, not on this one, so it keeps running.";
+}
+
 /** What a task a dead session held reads after the recovery (the task's reason). */
 export const INTERRUPTED_TASK_REASON = "Forerunner closed while it ran";
 
@@ -182,13 +210,18 @@ export async function endDeadSession(
     spentChfMicro,
   });
   const lastEvent = (await store.event.list(fresh.id, 0, 100_000).catch(() => [])).at(-1);
+  const lastWorkedAt = lastEvent?.created_at ?? fresh.started_at ?? fresh.created_at;
   const handoff = {
     ...((fresh.handoff as Record<string, unknown> | null) ?? {}),
     stop_reason: opts.stopReason,
     released: tasks.map((t) => t.id),
     outcome,
-    last_worked_at: lastEvent?.created_at ?? fresh.started_at ?? fresh.created_at,
+    last_worked_at: lastWorkedAt,
   };
+  // w8f-own-devices (W8e-left-34): a session the restart finds interrupted ended when it last
+  // worked (Friday), not at the restart (Monday): its ended_at and its session.ended line say
+  // so. A person's Stop of a dead session ends it at the press.
+  const endedAt = opts.stopReason === INTERRUPTED_STOP_REASON ? lastWorkedAt : clock.nowIso();
   // The row's spend is the ledger's too, as the runner's own end writes it: the live counter
   // misses what only the ledger books (the critic's review), and the session page's "Spent of
   // this session's budget" and the session lists read the row (the fix-up of R-recovery: the
@@ -201,11 +234,13 @@ export async function endDeadSession(
   const ended = await store.session.setStatus(settled.id, settled.version, "stopped", {
     summary,
     handoff: handoff as never,
-    now: clock.nowIso(),
+    now: endedAt,
   });
   await store.event.append(fresh.id, "session.ended", {
     status: "stopped",
     stopReason: opts.stopReason,
+    // W8e-left-34: the moment the session ended, which the log line shows (`eventView`'s `at`).
+    endedAt,
     released: tasks.map((t) => ({ taskId: t.id, title: t.title })),
     // The end line's counts and money, as a session that ended by itself says them.
     completed: done.length,
@@ -300,6 +335,35 @@ async function reviewBackToReady(
 }
 
 /**
+ * w8f-own-devices (W8e-left-33): lapsed claims back to ready, read by the one start check
+ * before its ready count (before, only a session's start released them, so a lapsed claim could
+ * leave Start with nothing to run). `expireClaims` releases claimed and in-progress tasks whose
+ * claim nobody renewed; an in_review task whose claim lapsed (the device reviewing it never came
+ * back) goes back to ready as a stopped review does (`reviewBackToReady`: it stays while a card
+ * waits on the person for it). The person's agents' claims only.
+ */
+export async function lapseClaims(deps: {
+  store: StateStore;
+  clock: Pick<Clock, "now">;
+  agentIds: readonly string[];
+}): Promise<TaskRow[]> {
+  const now = deps.clock.now();
+  const released = await deps.store.task.expireClaims(now);
+  for (const agentId of deps.agentIds) {
+    for (const t of await deps.store.task.claimedBy(agentId)) {
+      const expires = t.claim_expires ? Date.parse(t.claim_expires) : Number.NaN;
+      if (t.status !== "in_review" || !(expires < now)) continue;
+      const back = await reviewBackToReady(deps.store, t, agentId, LAPSED_REVIEW_REASON);
+      if (back) released.push(back);
+    }
+  }
+  return released;
+}
+
+/** The task's reason when its review's claim lapsed (as `expireClaims` words its own). */
+export const LAPSED_REVIEW_REASON = "claim expired";
+
+/**
  * The startup recovery: every running or paused work session of this install's agents that
  * nothing runs is ended as interrupted (see the module comment). One Update per recovery, not
  * per session. Returns what was ended.
@@ -311,8 +375,9 @@ export async function recoverInterruptedSessions(deps: RecoveryDeps): Promise<Re
   for (const agentId of deps.agentIds) {
     for (const s of await store.session.active(agentId)) {
       if (deps.isLive?.(s.id)) continue;
-      if (isIntakeSession(s) || s.runner !== "pc") continue;
-      if (s.device_id && deps.deviceId && s.device_id !== deps.deviceId) continue;
+      if (isIntakeSession(s)) continue;
+      // W8e-left-26: only this install's rows; the cloud runner's and another device's stay.
+      if (!sessionOfThisDevice(s, deps.deviceId)) continue;
       try {
         const ended = await endDeadSession(deps, s, {
           stopReason: INTERRUPTED_STOP_REASON,

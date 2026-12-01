@@ -101,3 +101,58 @@ A session belonging to the install that runs it (W8-own-6: Stop and pause end a 
 when it is this install's device's, and the crash recovery ends only this install's rows) is not
 built yet; the claim above keeps the task safe meanwhile, but a desktop's recovery can still end
 the cloud runner's live session row as interrupted. See the area's report.
+
+## Amendment 2026-11-30 (w8f-own-devices): your data and devices stay yours
+
+- W8e-left-24: `PUT /projects/:id/settings` also refuses, in words and writing nothing, the
+  planning call's hard per-call cap `intake_budget_usd_micro` ("The planning call's budget is not
+  changed here; the monthly cap in Settings bounds what planning spends."), the ownership record
+  `members` ("Who a project belongs to is set when it is made or joined, never written here.") and
+  the link history `took_over`, `together`, `joined_from`, `joined_into`, `was_linked` and
+  `removed_name` ("How a project was linked, taken over or joined is recorded when you do it, never
+  written here."). `shared_with` stays refused as `settings.set`'s key. The keys and words are
+  `RECORD_KEYS` in `packages/runtime/src/daemon/settings-route.ts`, shared with the fake daemon.
+- W8e-left-25: `POST /setup/profile` never renames a human this install did not make. Compose
+  records `RuntimeApp.humanMadeHere` (`humanMadeHere`: created at this start, named by the
+  install's record, or with no record bound on its own default store); on the person's other
+  device, bound by a selector to a store another install made, a new name is refused before
+  anything is written: "This computer uses Forerunner data made on your other computer, so your
+  name is changed there." The same name and a time zone still save.
+- W8e-left-26 (settles "Not decided here" above): a session row belongs to the device that runs
+  it. Compose passes its device (`claimHolder`: the desktop's row, the cloud runner's `runner` row)
+  to every session it starts, and the crash recovery, Stop now and Stop after this task end as
+  dead only a row of this device (`sessionOfThisDevice`; a row with no device is a desktop's from
+  before). Stop on another device's running session ends nothing and says where it runs: "This
+  session runs on your cloud runner, not on this computer, so it keeps running." or "This session
+  runs on your other computer, not on this one, so it keeps running." (`runsElsewhereSentence`).
+- W8e-left-30: one device id per install. `registerDesktopDevice` reuses only the row its own
+  identity file (`desktop-device.json` in the install's settings folder) names and otherwise
+  registers a row of its own; it never adopts a row by its name, so two homes of one person on
+  one computer get two device rows and the device-scoped claim holder tells them apart (a claim one
+  holds is refused to the other). A lost identity file leaves its old row to be removed in Settings
+  → Devices.
+- W8e-left-32: an install from before the record on a store of its own that is not its default
+  SQLite file (its own Postgres), with no humanId or humanEmail in config.json, binds its own human
+  by its own device row there (`IdentitySelectors.ranHereAs`: the owner of the row its identity
+  file names; compose reads it only without a record and off the default store), never the
+  refusal as another person's data; such a bind writes no install record. A fresh install pointed
+  at that store (no record, no device row there) is still refused in D-W8-1's words. `humanMadeHere`
+  also counts an install bound from its own config.json (humanId or email) as the one that made
+  the human; a start pointed at the store by the caller or FORERUNNER_HUMAN does not.
+
+## Amendment 2026-11-30 (fixup-w8f-own-devices): the computer that made the human
+
+- W8e-left-25 with W8e-left-32: without an install record and off the install's own default store,
+  the human's first desktop device row on the store says which computer made them
+  (`identity.ts` `firstDesktopOf`, read by compose before the row is registered again): every
+  desktop app registers its row at each start, so the first one is the computer whose first start
+  made the human. `humanMadeHere` is true when that row is this install's own live row (the one
+  its identity file names), false when it is another install's (or this install's, revoked),
+  however this start binds (its own device row, config.json's humanId or email,
+  FORERUNNER_HUMAN, the caller). Only where the human has no desktop row on the store does the
+  bind's source decide, as amended above (config.json counts, the caller and FORERUNNER_HUMAN do
+  not). Before, an install from before the record on its own Postgres, bound only by its own
+  device row, had its own rename refused with a sentence naming an "other computer" that did not
+  exist, at every start; and the person's other computer, once bound through its own later row,
+  had config.json's humanId recorded and could rename from its next start. The guard's line and
+  its sentence are unchanged.

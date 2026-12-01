@@ -1473,6 +1473,13 @@ export type ChatReplyView = z.infer<typeof ChatReplyView>;
 export const KILL_ACTIVE_START_MESSAGE =
   "Stop all is on, so no session can start. Press Resume at the top of the window, then start the session again.";
 
+/**
+ * w8f-own-devices (W8e-left-28): what `POST /sessions` answers (403, code `forbidden`) for an
+ * agent id that is not one of this person's agents (another person's, or none), before anything
+ * is read or written. The same words for both, so the answer tells nothing about other people.
+ */
+export const NOT_YOUR_AGENT_START = "That agent is not one of yours, so no session starts for it.";
+
 export const StartSessionBody = z.object({
   agentId: z.string(),
   projectId: z.string().optional(),
@@ -3949,7 +3956,7 @@ export const DAEMON_ROUTES = {
   runs: "GET /projects/:id/runs?limit=",
   sessions: "GET /sessions?agentId=&projectId=&status=",
   startSession:
-    "POST /sessions (StartSessionBody -> 202 StartSessionView: started, queued behind the agent's running session, or deferred by quiet hours; a started one waits up to 15 s for its session and carries it; a waiting one carries `ahead`, the number of the agent's waiting starts before it, which run in order and are never replaced (U-043); a run that fails before its session begins answers that error; kept, with its sentence, when the Claude credential the work needs is out and no session waits to go on: the Start is kept for the reset and starts once then, d1109-starts-engine S-10; 409 with when it goes on while one waits)",
+    "POST /sessions (StartSessionBody -> 202 StartSessionView: started, queued behind the agent's running session, or deferred by quiet hours; a started one waits up to 15 s for its session and carries it; a waiting one carries `ahead`, the number of the agent's waiting starts before it, which run in order and are never replaced (U-043); a run that fails before its session begins answers that error; kept, with its sentence, when the Claude credential the work needs is out and no session waits to go on: the Start is kept for the reset and starts once then, d1109-starts-engine S-10; 409 with when it goes on while one waits; 403 forbidden with NOT_YOUR_AGENT_START for another person's or an unknown agent id, before anything else, w8f-own-devices W8e-left-28)",
   session: "GET /sessions/:id",
   cancelContinuation:
     "POST /projects/:id/continuation/cancel (-> ContinuationCancelView: d1109-starts-engine S-10, the person's session that waits to go on after its Claude credential, or a Start kept for the reset, is dropped and nothing starts at the reset; its tasks wait for the next Start; l4-starts-sessions L4-money-209: else the person's start of the project waiting in line behind another project's session is dropped; cancelled false when none waited; 404 for an unknown project)",
@@ -3985,7 +3992,7 @@ export const DAEMON_ROUTES = {
   modelSettings:
     "GET /settings/models (ModelSettingsView, spec D.4: per agent mode and per specialist the model, effort, max tokens, speed mode and timeout in force with the effort-table or registry default and the source; temperature only when the provider's acceptsTemperature flag is true; per specialist its limitation on this install in words, e.g. Cannot read the web on this computer when it works from the web and the install has no web access, ADR 0107, else null, and runsOn: where a task of it runs here and why, U-078, for the project ?project= names and, TR-11, for the words ?title=, ?outcome= and ?criteria= (one per line) New task has typed; credentials: the What each can do here table; changed through POST /commands/execute with model.settings.set)",
   updateProjectSettings:
-    "PUT /projects/:id/settings { version, settings } (merged; mirror schedule follows)",
+    "PUT /projects/:id/settings { version, settings } (merged; mirror schedule follows; a key settings.set or budget.set owns, the planning call's budget and the ownership and link records (settings-route.ts RECORD_KEYS, details.command null) are 403 approval_required, each in words, nothing written)",
   mirrorSync:
     "POST /projects/:id/mirror/sync { full? } (one-way GitHub Projects mirror run: 200 MirrorRunView, or 202 MirrorSyncPendingView while the human decides)",
   intake:

@@ -23,6 +23,34 @@ export const BUDGET_SET_KEYS: Record<string, string> = {
   monthly_cap_chf_micro: "The monthly cap",
 };
 
+/**
+ * w8f-own-devices (W8e-left-24): keys no command writes through this route, refused in words.
+ * The planning call's hard per-call cap (session/intake.ts reads it) is money no command owns:
+ * the month's cap bounds planning. The ownership record `settings.members` (which `ownsProject`
+ * reads; `shared_with` is settings.set's, refused with its words) is written when the project
+ * is made or joined; the link history
+ * (`took_over`, `together`, the join records and `removed_name`, project-join.ts' NOT_CARRIED)
+ * when the person links, takes over, joins or removes a project. Literal here, like
+ * BUDGET_SET_KEYS, so the fake daemon shares the module.
+ */
+export const RECORD_KEYS: Record<string, "money" | "owner" | "link"> = {
+  intake_budget_usd_micro: "money",
+  members: "owner",
+  took_over: "link",
+  together: "link",
+  joined_from: "link",
+  joined_into: "link",
+  was_linked: "link",
+  removed_name: "link",
+};
+
+const RECORD_WORDS: Record<"money" | "owner" | "link", string> = {
+  money:
+    "The planning call's budget is not changed here; the monthly cap in Settings bounds what planning spends.",
+  owner: "Who a project belongs to is set when it is made or joined, never written here.",
+  link: "How a project was linked, taken over or joined is recorded when you do it, never written here.",
+};
+
 /** `settings.set`'s registry as this module reads it (SETTING_SPECS: each key's label). */
 export type SettingLabels = Record<string, { label: string }>;
 
@@ -35,7 +63,7 @@ const capitalized = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1
 export function settingsRouteRefusal(
   key: string,
   specs: SettingLabels,
-): { key: string; command: "settings.set" | "budget.set"; message: string } | null {
+): { key: string; command: "settings.set" | "budget.set" | null; message: string } | null {
   if (key === WEB_ACCESS_KEY)
     return {
       key,
@@ -43,6 +71,8 @@ export function settingsRouteRefusal(
       message:
         "Web pages research may read is changed in Settings (or with settings.set), which asks a yes before a change lets research read more.",
     };
+  const record = Object.hasOwn(RECORD_KEYS, key) ? RECORD_KEYS[key] : undefined;
+  if (record) return { key, command: null, message: RECORD_WORDS[record] };
   const cap = Object.hasOwn(BUDGET_SET_KEYS, key) ? BUDGET_SET_KEYS[key] : undefined;
   if (cap)
     return {

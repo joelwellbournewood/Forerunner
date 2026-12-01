@@ -11,8 +11,9 @@ import {
 
 /**
  * The daemon's `desktop` device row and its heartbeat (ADR 0033 item 9, ADR 0041): registered
- * once per install (the identity file under the config dir, else by name, else fresh) and
- * refreshed on the configured interval so the cloud runner's PC-wins rule sees a working PC.
+ * once per install (the identity file under the config dir, else fresh; never a row matched by
+ * name, and never a revoked one) and refreshed on the configured interval so the cloud runner's
+ * PC-wins rule sees a working PC.
  */
 let store: StateStore;
 let clock: SimulatedClock;
@@ -56,7 +57,9 @@ describe("registerDesktopDevice", () => {
     expect(await store.device.list({ kind: "desktop" })).toHaveLength(1);
   });
 
-  it("finds the row by name when the identity file is missing or stale, else registers a fresh one", async () => {
+  // w8f-own-devices (W8e-left-30): a row is never adopted by its name; another install on this
+  // computer has the same one (before, a missing or stale identity file took the named row).
+  it("never adopts a row by its name when the identity file is missing or stale: it registers its own", async () => {
     const existing = await store.device.register({
       owner_human_id: humanId,
       name: "J's PC",
@@ -76,9 +79,9 @@ describe("registerDesktopDevice", () => {
       name: "J's PC",
       platform: "linux",
     });
-    expect(byName.id).toBe(existing.id);
-    // A revoked row is never reused: a fresh one takes its place.
-    await store.device.revoke(existing.id, (await store.device.mustGet(existing.id)).version);
+    expect(byName.id).not.toBe(existing.id);
+    expect(byName.revoked).toBe(false);
+    // The identity file now names the install's own row, which the next start reuses.
     const fresh = await registerDesktopDevice({
       store,
       dirs,
@@ -86,8 +89,28 @@ describe("registerDesktopDevice", () => {
       name: "J's PC",
       platform: "linux",
     });
+    expect(fresh.id).toBe(byName.id);
     expect(fresh.id).not.toBe(existing.id);
-    expect(fresh.revoked).toBe(false);
+    // A revoked row is never reused, even the one the identity file names: a fresh one takes its
+    // place and the identity file names the new row from then on.
+    await store.device.revoke(byName.id, (await store.device.mustGet(byName.id)).version);
+    const afterRevoke = await registerDesktopDevice({
+      store,
+      dirs,
+      humanId,
+      name: "J's PC",
+      platform: "linux",
+    });
+    expect(afterRevoke.id).not.toBe(byName.id);
+    expect(afterRevoke.id).not.toBe(existing.id);
+    expect(afterRevoke.revoked).toBe(false);
+    expect(JSON.parse(readFileSync(join(dirs.config, DESKTOP_DEVICE_FILE_NAME), "utf8"))).toEqual({
+      kind: "desktop",
+      publicKey: afterRevoke.public_key,
+    });
+    expect(
+      (await registerDesktopDevice({ store, dirs, humanId, name: "J's PC", platform: "linux" })).id,
+    ).toBe(afterRevoke.id);
     // Another human's row under the same key is never adopted.
     const other = (await store.human.insert({ name: "B", email: "b@example.test" })).id;
     const theirs = await registerDesktopDevice({
@@ -97,7 +120,7 @@ describe("registerDesktopDevice", () => {
       name: "J's PC",
       platform: "linux",
     });
-    expect(theirs.id).not.toBe(fresh.id);
+    expect(theirs.id).not.toBe(afterRevoke.id);
     expect(theirs.owner_human_id).toBe(other);
   });
 });

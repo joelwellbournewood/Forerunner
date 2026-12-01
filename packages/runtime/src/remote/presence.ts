@@ -13,8 +13,10 @@ import type { DeviceRow, StateStore } from "@forerunner/state";
  *
  * The public key is an identifier generated once and kept next to the install's config
  * (the daemon talks to Postgres directly, ADR 0024, and never authenticates to the state
- * service with it); a row that exists under that key is reused, else one named like this
- * machine, else a fresh row is registered.
+ * service with it); a row that exists under that key is reused, else a fresh row is
+ * registered. w8f-own-devices (W8e-left-30): the row is this install's own and never one
+ * matched by name: two homes of one person on one computer (one host name) were given one
+ * row, and the device-scoped claim holder (task.claimed_device) could not tell them apart.
  */
 export const DESKTOP_DEVICE_FILE_NAME = "desktop-device.json";
 
@@ -45,6 +47,15 @@ function readIdentity(file: string): string | null {
   }
 }
 
+/**
+ * w8f-own-devices (W8e-left-32): the public key of this install's own desktop device row (its
+ * identity file in the settings folder), or null when it has none yet. A row under this key on a
+ * store is this install's own: compose reads whose it is when the install has no record.
+ */
+export function readDesktopDeviceKey(dirs: Pick<AppDirs, "config">): string | null {
+  return readIdentity(join(dirs.config, DESKTOP_DEVICE_FILE_NAME));
+}
+
 function writeIdentity(dirs: Pick<AppDirs, "config">, file: string, publicKey: string): void {
   mkdirSync(dirs.config, { recursive: true });
   writeFileSync(file, JSON.stringify({ kind: "desktop", publicKey }, null, 2), { mode: 0o600 });
@@ -69,15 +80,8 @@ async function findOrRegister(opts: RegisterDesktopDeviceOptions): Promise<Devic
     const existing = await store.device.byPublicKey(known);
     if (existing && !existing.revoked && existing.owner_human_id === humanId) return existing;
   }
-  const named = (
-    await store.device.list({ owner_human_id: humanId, kind: "desktop", name: opts.name })
-  )
-    .filter((d) => !d.revoked)
-    .sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
-  if (named) {
-    writeIdentity(dirs, file, named.public_key);
-    return named;
-  }
+  // W8e-left-30: no row is adopted by its name (another install on this computer has the same
+  // one); without this install's own identity, a row of its own is registered.
   const fresh = randomBytes(32).toString("base64");
   const row = await store.device.register({
     owner_human_id: humanId,

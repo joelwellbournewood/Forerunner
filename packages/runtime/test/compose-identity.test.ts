@@ -13,6 +13,7 @@ import {
   installIdentitySelectors,
   lookupInstallHuman,
 } from "../src/daemon/identity.ts";
+import { createDaemonApp } from "../src/daemon/server.ts";
 import { configPath, runSetup, type SetupConfig } from "../src/setup/wizard.ts";
 
 // The private memory index (ADR 0083) as compose opens it, with every close recorded: a
@@ -737,5 +738,155 @@ describe("w8-own-devices, wave 8: one person's data per store (W8-own-1, W8-own-
     expect(
       JSON.parse(readFileSync(join(dirs.config, "install-human.json"), "utf8")) as unknown,
     ).toEqual({ humanId: ada.id });
+  });
+});
+
+describe("w8f-own-devices, wave 8: an install from before the record on a store of its own binds its own human (W8e-left-32)", () => {
+  // The identity guard's upgrade path: an install with no install-human.json, no humanId or
+  // humanEmail in config.json and a store other than its default SQLite path (its own Postgres;
+  // a second sqlite file stands in for it, ADR 0024) was refused as another person's data.
+  const clock = new SimulatedClock("2026-11-30T08:00:00Z");
+  const open: RuntimeApp[] = [];
+  afterAll(async () => {
+    for (const rt of open) await rt.close();
+  });
+
+  /** POST /setup/profile as Settings > Your name sends it, through the daemon's own app. */
+  async function profile(rt: RuntimeApp, body: Record<string, unknown>) {
+    const { app, token } = createDaemonApp(rt);
+    const res = await app.request("/setup/profile", {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+  }
+
+  /** The install's earlier life on its own store: it made Ada and registered this computer. */
+  async function earlierLife(prefix: string) {
+    const installHome = home(prefix);
+    const storeUrl = `sqlite:${join(home(`${prefix}data-`), "own.sqlite")}`;
+    const remote = { enabled: true, deviceName: "ada-laptop" };
+    const first = await compose(installHome, storeUrl, clock, {
+      identity: { humanName: "Ada" },
+      remote,
+    });
+    const ada = first.human.id;
+    const deviceId = first.sessionDeviceId();
+    await first.close();
+    // From before the record: no install-human.json.
+    const dirs = appDirs({ env: { FORERUNNER_HOME: installHome } });
+    rmSync(join(dirs.config, "install-human.json"), { force: true });
+    return { installHome, storeUrl, remote, ada, deviceId, dirs };
+  }
+
+  it("no record and no selector: its own device row on the store binds its own human, never the refusal", async () => {
+    const was = await earlierLife("fr-own-pg-");
+    const again = await compose(was.installHome, was.storeUrl, clock, { remote: was.remote });
+    open.push(again);
+    expect(again.human.id).toBe(was.ada);
+    expect(again.identity).toEqual({ humanId: was.ada, source: "only", selector: null });
+    expect(again.sessionDeviceId()).toBe(was.deviceId);
+    expect(await again.store.human.count()).toBe(1);
+  });
+
+  it("bound from config.json's humanId, as its earlier starts recorded it: bound, and its own name is its to change", async () => {
+    const was = await earlierLife("fr-own-pg-cfg-");
+    const again = await compose(was.installHome, was.storeUrl, clock, {
+      config: minimalConfig(was.storeUrl, { humanId: was.ada }),
+    });
+    open.push(again);
+    expect(again.identity).toEqual({ humanId: was.ada, source: "config", selector: was.ada });
+    expect(again.humanMadeHere).toBe(true);
+  });
+
+  // fixup-w8f-own-devices (review finding 2): an install bound only by its own device row there
+  // read humanMadeHere false, so Settings > Your name on the person's only computer said "made on
+  // your other computer" and saved nothing, on every start. The human's first desktop row on the
+  // store is the computer that made them: that install renames its person however it binds; the
+  // person's other computer, whose row came later, renames nobody however it binds.
+  it("bound by its own device row, the first its person has there: her name is hers to change, also after a restart", async () => {
+    const was = await earlierLife("fr-own-pg-name-");
+    const again = await compose(was.installHome, was.storeUrl, clock, { remote: was.remote });
+    expect(again.identity).toEqual({ humanId: was.ada, source: "only", selector: null });
+    expect(again.humanMadeHere).toBe(true);
+    const saved = await profile(again, { name: "Ada Lovelace" });
+    expect(saved).toMatchObject({ status: 200, body: { name: "Ada Lovelace" } });
+    expect((await again.store.human.mustGet(was.ada)).name).toBe("Ada Lovelace");
+    await again.close();
+    // Nothing recorded that bind; the next start reads the same evidence and says the same.
+    expect(existsSync(join(was.dirs.config, "install-human.json"))).toBe(false);
+    const restarted = await compose(was.installHome, was.storeUrl, clock, { remote: was.remote });
+    open.push(restarted);
+    expect(restarted.human.name).toBe("Ada Lovelace");
+    expect(restarted.humanMadeHere).toBe(true);
+    // Named by FORERUNNER_HUMAN for one start, it is still the computer that made her.
+    const byEnv = await compose(was.installHome, was.storeUrl, clock, {
+      remote: was.remote,
+      env: { FORERUNNER_HOME: was.installHome, [HUMAN_ENV]: was.ada },
+    });
+    open.push(byEnv);
+    expect(byEnv.identity.source).toBe("env");
+    expect(byEnv.humanMadeHere).toBe(true);
+  });
+
+  it("her other computer, whose device row there came later, renames nobody however it binds", async () => {
+    const was = await earlierLife("fr-own-pg-two-");
+    const laptopHome = home("fr-own-pg-laptop-");
+    const laptopRemote = { enabled: true, deviceName: "ada-laptop" };
+    // Its first start names her for that start and registers its own desktop row.
+    const firstStart = await compose(laptopHome, was.storeUrl, clock, {
+      remote: laptopRemote,
+      env: { FORERUNNER_HOME: laptopHome, [HUMAN_ENV]: was.ada },
+    });
+    expect(firstStart.human.id).toBe(was.ada);
+    expect(firstStart.humanMadeHere).toBe(false);
+    const laptopDevice = firstStart.sessionDeviceId();
+    expect(laptopDevice).not.toBeNull();
+    expect(laptopDevice).not.toBe(was.deviceId);
+    await firstStart.close();
+    // Later starts with no selector bind her through its own (later) row: still not made here.
+    const byRow = await compose(laptopHome, was.storeUrl, clock, { remote: laptopRemote });
+    expect(byRow.identity).toEqual({ humanId: was.ada, source: "only", selector: null });
+    expect(byRow.humanMadeHere).toBe(false);
+    const refused = await profile(byRow, { name: "Ada Lovelace" });
+    expect(refused).toEqual({
+      status: 403,
+      body: {
+        code: "tool_not_allowed",
+        message:
+          "This computer uses Forerunner data made on your other computer, so your name is changed there.",
+        details: {},
+      },
+    });
+    expect((await byRow.store.human.mustGet(was.ada)).name).toBe("Ada");
+    await byRow.close();
+    // Bound by config.json's humanId (what an app start records after such a bind): the same.
+    const byConfig = await compose(laptopHome, was.storeUrl, clock, {
+      remote: laptopRemote,
+      config: minimalConfig(was.storeUrl, { humanId: was.ada }),
+    });
+    expect(byConfig.identity.source).toBe("config");
+    expect(byConfig.humanMadeHere).toBe(false);
+    expect((await profile(byConfig, { name: "Ada Lovelace" })).status).toBe(403);
+    await byConfig.close();
+    // The computer that made her still renames her with the laptop's row on the store.
+    const maker = await compose(was.installHome, was.storeUrl, clock, { remote: was.remote });
+    open.push(maker);
+    expect(maker.humanMadeHere).toBe(true);
+    expect((await profile(maker, { name: "Ada Lovelace" })).status).toBe(200);
+  });
+
+  it("a fresh install pointed at that store (no record, no device row there) is still refused in D-W8-1's words", async () => {
+    const was = await earlierLife("fr-own-pg-other-");
+    const stranger = home("fr-own-pg-stranger-");
+    const refused = await compose(stranger, was.storeUrl, clock).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(code(refused)).toBe("identity_foreign");
+    expect((refused as Error).message).toBe(
+      "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together.",
+    );
   });
 });

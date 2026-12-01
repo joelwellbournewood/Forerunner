@@ -2273,6 +2273,26 @@ computer stops that work when it wakes, says so in the session's log ("taken ove
 runner while this computer was away"), and moves and pushes nothing; the task stays with the
 runner.
 
+Your data and your devices stay yours (2026-11-30):
+
+- A computer pointed at another person's data shows only that sentence, with "not connected to
+  your data" at the top; there is nothing else to press there.
+- On your own second computer, pointed at the data your first computer made, your name is changed
+  on the first one: Settings there says "This computer uses Forerunner data made on your other
+  computer, so your name is changed there."
+- A session your cloud runner or your other computer runs keeps running when this computer
+  starts again, and its row is not marked Interrupted. Stop on this computer says where it runs:
+  "This session runs on your cloud runner, not on this computer, so it keeps running."
+- Each Forerunner on one computer has a device of its own, so two of them never take each
+  other's tasks.
+- A Forerunner that used its own database before this version finds your data there again, and
+  you can change your name there; on a computer that started on that database later, you change
+  it on the first one.
+- A task another of your devices claimed and left behind is back in the Start dialog's count once
+  its claim lapses, a review included.
+- A session Forerunner finds interrupted when it starts again ends at the last moment it worked,
+  not at the time Forerunner started again.
+
 When you stop the critic's monthly check from the run bar, the Sessions list says "Stopped by
 you", not that it failed, and next month's check runs as planned. On your phone, a session that
 paused before this month's cap, the project's budget or your subscription's share ran out says it

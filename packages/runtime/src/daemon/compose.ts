@@ -225,7 +225,12 @@ import {
 import { canonicalSpecialistName } from "../registry/specialist-names.ts";
 import { WEB_FETCH_TOOL, writesNoFile } from "../registry/tools.ts";
 import { CLAUDE_CODE_PREFIX } from "../registry/types.ts";
-import { DesktopPresence, RemoteCommandWatcher, registerDesktopDevice } from "../remote/index.ts";
+import {
+  DesktopPresence,
+  RemoteCommandWatcher,
+  readDesktopDeviceKey,
+  registerDesktopDevice,
+} from "../remote/index.ts";
 import type { EngineDetection } from "../sandbox/detect.ts";
 import type { RunFn, WhichFn } from "../sandbox/types.ts";
 import {
@@ -324,7 +329,7 @@ import {
   startsByItself,
 } from "../session/prepared-work.ts";
 import { pushUnfinishedOf } from "../session/push-unfinished.ts";
-import { recoverInterruptedSessions } from "../session/recovery.ts";
+import { lapseClaims, recoverInterruptedSessions } from "../session/recovery.ts";
 import {
   SessionRunner,
   type SessionRunnerDeps,
@@ -458,6 +463,8 @@ import { heldByOthersWhy } from "./held-by-others.ts";
 import { PLACEHOLDER_HUMAN_NAME } from "./human-name.ts";
 import {
   bindInstallHuman,
+  firstDesktopOf,
+  humanMadeHere,
   type InstallIdentity,
   installIdentitySelectors,
   pickPrincipal,
@@ -1036,6 +1043,29 @@ export interface RuntimeApp {
   human: { id: string; name: string; timezone: string };
   /** How `human` was chosen (ADR 0082): the selector and where it came from. */
   identity: InstallIdentity;
+  /**
+   * w8f-own-devices (W8e-left-25): this install made the human (`humanMadeHere`: created at this
+   * start, named by the install's record, or, with no record, bound on its own default store;
+   * off it, its own desktop row is the human's first on the store, or, where the human has no
+   * desktop row there, it is bound from its own config.json). False on the person's other
+   * device, whose row on that store came later, however it binds: `POST /setup/profile` then
+   * renames nobody.
+   */
+  humanMadeHere: boolean;
+  /**
+   * w8f-own-devices (W8e-left-27): the store compose opened (`opts.stateUrl`, else
+   * FORERUNNER_STATE_URL, else config.json's, else the default SQLite file), unredacted; `GET
+   * /health` shows it redacted. Before, /health read config.json's and said "sqlite" while the
+   * daemon ran on the store FORERUNNER_STATE_URL named.
+   */
+  stateUrl: string;
+  /**
+   * w8f-own-devices (W8e-left-26): the device row this runtime's sessions name (the desktop's
+   * row once registered, the cloud runner's `runner` row), null without one. Stop now, Stop
+   * after this task and the crash recovery end as dead only a row of this device
+   * (`sessionOfThisDevice`).
+   */
+  sessionDeviceId: () => string | null;
   /**
    * The install's principal agent. One record for the whole process: `/me`, the commit author
    * of the PR executor, the docs and the intake (`<name> (Forerunner)`) and the session-end
@@ -1732,13 +1762,27 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   // human only when it is that one (or, with no record, on the install's own default store);
   // anything else is another person's Forerunner data, refused in words before anything is
   // written.
+  // w8f-own-devices (W8e-left-32): an install from before the record on a store of its own that is
+  // not its default one (its own Postgres) is known by its own device row there (the row its
+  // identity file names): that row's human is its own, never refused as another person's data.
+  const recordedHuman = readInstallHumanRecord(dirs);
+  const ownStore = stateUrl === defaultStateUrl || stateUrl === "sqlite::memory:";
+  let ranHereAs: string | undefined;
+  // The install's own device key, read only where the store's rows are the evidence (no record,
+  // not its own default store); firstDesktopOf reads it again below.
+  const ownDeviceKey = recordedHuman === undefined && !ownStore ? readDesktopDeviceKey(dirs) : null;
+  if (ownDeviceKey) {
+    const row = await store.device.byPublicKey(ownDeviceKey).catch(() => undefined);
+    if (row && !row.revoked && row.kind === "desktop") ranHereAs = row.owner_human_id;
+  }
   const identitySelectors = installIdentitySelectors({
     humanId: opts.identity?.humanId,
     email: opts.identity?.email,
     env,
     config,
-    createdHumanId: readInstallHumanRecord(dirs),
-    ownStore: stateUrl === defaultStateUrl || stateUrl === "sqlite::memory:",
+    createdHumanId: recordedHuman,
+    ownStore,
+    ranHereAs,
   });
   let human: HumanRow;
   let identity: InstallIdentity;
@@ -1771,8 +1815,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   logger.info("install identity", { humanId: human.id, source: identity.source });
   // The creating install records its human at first start (W8-own-1's hardening), and an
   // install from before the record adopts the one human of its own default store once.
+  // W8e-left-32: one bound only by its device row on another store records nothing; whether it
+  // made the human is read from the store's desktop rows at every start (humanMadeHere below).
   if (
-    (identity.source === "created" || identity.source === "only") &&
+    (identity.source === "created" || (identity.source === "only" && ownStore)) &&
     stateUrl !== "sqlite::memory:"
   ) {
     try {
@@ -1782,6 +1828,21 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       logger.warn("install identity not recorded", { error: errorMessage(e) });
     }
   }
+  // w8f-own-devices (W8e-left-25): whether this install made the human; the person's other
+  // device, bound by a selector to a store another install made, renames nobody in setup.
+  // fixup-w8f-own-devices: without a record and off its own default store, the human's first
+  // desktop row on the store says which computer made them (identity.ts firstDesktopOf).
+  const recordedNow = readInstallHumanRecord(dirs);
+  const firstDesktop =
+    identity.source !== "created" && recordedNow === undefined && !ownStore
+      ? await firstDesktopOf(store, human.id, ownDeviceKey)
+      : undefined;
+  const madeHere = humanMadeHere({
+    identity,
+    recordedHumanId: recordedNow,
+    ownStore,
+    firstDesktop,
+  });
   /**
    * l4-cred-engine L4-creds-3: the person's time zone as stored now, for a sentence that names a
    * time (a zone changed in Settings applies at once; the composed row keeps the one at start).
@@ -4152,6 +4213,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         personSchedule: true,
         budgetCapUsdMicro,
         appVersion,
+        // W8e-left-26: the row names the device that runs it.
+        ...(claimHolder.deviceId ? { deviceId: claimHolder.deviceId } : {}),
         grant: sessionGrant(project, await sharedSecretNamesFor(store, agentId)),
         onEvent: (type, payload) => events.emit("session", { type, payload, agentId, projectId }),
       });
@@ -4341,6 +4404,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         // The person's note for this session reaches every task's brief (design §4.6).
         ...(req.note ? { note: req.note } : {}),
         appVersion,
+        // w8f-own-devices (W8e-left-26): the row names the device that runs it, so another of
+        // the person's runtimes on this store never ends it as dead.
+        ...(claimHolder.deviceId ? { deviceId: claimHolder.deviceId } : {}),
         grant: sessionGrant(project, await sharedSecretNamesFor(store, req.agentId)),
         onEvent: (type, payload) =>
           events.emit("session", { type, payload, agentId: req.agentId, projectId: req.projectId }),
@@ -5540,6 +5606,14 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     intakeStatus: (projectId) => intake.status(projectId),
     credentialWaitNow: (projectId) => credentialWaits.now(projectId),
     log: logger,
+    // w8f-own-devices (W8e-left-33): lapsed claims of the person's agents back to ready before
+    // the one start check counts what is ready.
+    lapseClaims: async () =>
+      lapseClaims({
+        store,
+        clock,
+        agentIds: (await store.agent.forOwner(human.id, { limit: 100 })).map((a) => a.id),
+      }),
   });
   scheduleModelWatch(scheduler, { timezone: human.timezone });
   // A model watch report the human put off ("remind me") is asked again when due (U-035).
@@ -6843,6 +6917,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         humanId: human.id,
         principalId: agent.id,
         claimDeviceId: claimHolder.deviceId,
+        // W8e-left-26: only this install's rows end as interrupted.
+        deviceId: claimHolder.deviceId,
         isLive: (sessionId) => kill.activeCount({ sessionId }) > 0,
         chfPerUsd,
       }).catch((e: unknown) => {
@@ -7061,6 +7137,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     gitHost,
     human: { id: human.id, name: human.name, timezone: human.timezone },
     identity,
+    humanMadeHere: madeHere,
+    stateUrl,
+    sessionDeviceId: () => claimHolder.deviceId,
     agent: principal,
     billingSourceId,
     billing: {
