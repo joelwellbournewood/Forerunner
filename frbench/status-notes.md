@@ -396,3 +396,10 @@
 ## 2026-12-01 09:50 UTC, W8g check-in 7
 - fix:w8g-own-devices done at c4c8f9e (13 fixed incl. all 6 never cut; 15 signed commits). Saved runW8-W8g-fix-w8g-own-devices.json. not_done: -9 case (b) (allowed by the item: no evidence exists), -19 (below cut line), bench walks, Postgres/live dry runs. new_problems: project-join.ts:105 lower-case refusal words (route to the owner of project-join, W8h words), shared.ts lower-case internal lines, a critic review held past its capability token's time ends 'timeout' and the task is sent back with a retry (possible second paid run: watch; never-cut if the review/fixup does not settle it). 5a5-4 removed.
 - review:w8g-own-devices running in 5a5-5.
+
+## 2026-12-01 10:40 UTC, machine replaced (container restart 2)
+- About 10:26 the cloud machine was replaced: /tmp/frbench, the scratchpad, the workflow journals and the local W8g branches were lost. The repo re-cloned at 065fe44 (= origin).
+- Restored the plan files from origin claude/nifty-knuth-f9udt0-backup/plan-files (04d7cef, 09:50 UTC): frbench and workflow-scripts. Dashboard v111 read back from the published artifact.
+- Lost: W8g code (github-work at bf2e2b8, 11 commits; own-devices fix at c4c8f9e, 15 commits) and W8g run wf_fe3a49b9-5a5 (journal gone, cannot resume). Reports survive: runW8-W8g-{fix,review,fixup}-w8g-github-work.json, runW8-W8g-fix-w8g-own-devices.json.
+- Lesson: push fix/ and fixup- branches to claude/nifty-knuth-f9udt0-backup/fix-* after each stage from now on.
+- backup-plan-files.sh recreated in the scratchpad (temp index, signed commit-tree, no force).

@@ -1,25 +1,18 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Forerunner Build Map</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
 <style>
-/* Layout: a project summary read top to bottom; a status band, then the product, the plan, the evidence, the road ahead. State shows as colour and a word. */
+/* Layout: a progress dashboard read top to bottom: status, the owner's brief, a feature scorecard, the live test grid, the plan, then method and next steps. State shows as colour and a word. */
 :root {
-  --bg: #f6f7f9;
-  --surface: #ffffff;
-  --fg: #17202b;
-  --muted: #5a6574;
-  --line: #d9dee5;
-  --accent: #1f6f8b;
-  --accent-soft: #e3f0f5;
-  --done: #2f7d4f;
-  --done-soft: #e4f2e9;
-  --now: #b5650d;
-  --now-soft: #fbeedd;
-  --left: #6b7584;
-  --left-soft: #eceff3;
-  --warn: #a3382d;
-  --warn-soft: #f8e6e3;
+  --bg: #f6f7f9; --surface: #ffffff; --fg: #17202b; --muted: #5a6574; --line: #d9dee5;
+  --accent: #1f6f8b; --accent-soft: #e3f0f5;
+  --done: #2f7d4f; --done-soft: #e4f2e9;
+  --mostly: #4f7f2a; --mostly-soft: #edf3e1;
+  --now: #b5650d; --now-soft: #fbeedd;
+  --left: #6b7584; --left-soft: #eceff3;
+  --warn: #a3382d; --warn-soft: #f8e6e3;
   --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
   --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
@@ -28,48 +21,57 @@
   :root:not([data-theme="light"]) {
     --bg: #11161c; --surface: #18202a; --fg: #e6ebf0; --muted: #9aa6b4; --line: #2b3643;
     --accent: #5fb3cf; --accent-soft: #16303a; --done: #6cc28e; --done-soft: #17301f;
-    --now: #f0a54f; --now-soft: #38270f; --left: #8e99a8; --left-soft: #222b36; --warn: #ef8a7e; --warn-soft: #3a1d1a;
+    --mostly: #a9cf6f; --mostly-soft: #263015; --now: #f0a54f; --now-soft: #38270f;
+    --left: #8e99a8; --left-soft: #222b36; --warn: #ef8a7e; --warn-soft: #3a1d1a;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #11161c; --surface: #18202a; --fg: #e6ebf0; --muted: #9aa6b4; --line: #2b3643;
   --accent: #5fb3cf; --accent-soft: #16303a; --done: #6cc28e; --done-soft: #17301f;
-  --now: #f0a54f; --now-soft: #38270f; --left: #8e99a8; --left-soft: #222b36; --warn: #ef8a7e; --warn-soft: #3a1d1a;
+  --mostly: #a9cf6f; --mostly-soft: #263015; --now: #f0a54f; --now-soft: #38270f;
+  --left: #8e99a8; --left-soft: #222b36; --warn: #ef8a7e; --warn-soft: #3a1d1a;
   color-scheme: dark;
 }
 body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.55; }
-.wrap { max-width: 1040px; margin: 0 auto; padding-block: 28px 56px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 40px; }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 28px 56px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 40px; }
 h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.2; }
 h1 { font-size: 32px; font-weight: 700; letter-spacing: -0.01em; }
 h2 { font-size: 21px; font-weight: 600; }
 h3 { font-size: 15px; font-weight: 600; }
-p { margin: 0; max-width: 70ch; }
+p { margin: 0; max-width: 72ch; }
 .eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-.lede { color: var(--muted); font-size: 16px; }
+.lede { color: var(--muted); font-size: 15.5px; }
 section { display: grid; gap: 14px; }
 .sechead { display: grid; gap: 4px; }
 .sechead .eyebrow { color: var(--accent); }
 .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
-
 header { display: grid; gap: 12px; }
+
 .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
-.chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
 .chip.done { color: var(--done); background: var(--done-soft); }
+.chip.mostly { color: var(--mostly); background: var(--mostly-soft); }
 .chip.now { color: var(--now); background: var(--now-soft); }
 .chip.left { color: var(--left); background: var(--left-soft); }
 .chip.warn { color: var(--warn); background: var(--warn-soft); }
+.chip.fixed { color: var(--accent); background: var(--accent-soft); }
+.b-fixed { background: var(--accent); }
+td .was { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; white-space: nowrap; }
+td.next b { color: var(--fg); font-weight: 600; }
+.round.done { border-top-color: var(--done); }
+.round .when { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); }
+.iconrow { display: flex; gap: 14px; align-items: center; }
+.iconrow svg { flex: none; display: block; border-radius: 16px; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; font-size: 13px; color: var(--muted); }
 
-/* Status band */
 .status { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: grid; gap: 16px; }
 .status-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 20px; }
-.status-top p { font-size: 15px; }
 .bar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--left-soft); }
 .bar span { display: block; height: 100%; }
-.bar .b-done { background: var(--done); }
-.bar .b-now { background: var(--now); }
+.b-done { background: var(--done); } .b-mostly { background: var(--mostly); } .b-now { background: var(--now); } .b-warn { background: var(--warn); }
 .bar-labels { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 13px; color: var(--muted); }
-.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
 .fact { display: grid; gap: 2px; padding-top: 10px; border-top: 1px solid var(--line); align-content: start; }
 .fact .k { font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
 .fact b { font-family: var(--font-mono); font-size: 17px; font-weight: 500; font-variant-numeric: tabular-nums; }
@@ -78,21 +80,39 @@ header { display: grid; gap: 12px; }
 .meter i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; }
 .meter em { position: absolute; top: -4px; width: 2px; height: 14px; background: var(--warn); }
 
-/* Cards and panels */
-.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
-.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
-.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 8px; align-content: start; min-width: 0; }
-.panel p, .panel li { font-size: 14px; color: var(--muted); }
-.panel ul { margin: 0; padding-left: 18px; display: grid; gap: 5px; }
-.panel.stop { border-left: 4px solid var(--warn); }
-.tag { font-family: var(--font-mono); font-size: 11.5px; color: var(--accent); }
+.tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; min-width: 760px; }
+th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+tr:last-child td { border-bottom: 0; }
+th { font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+td.feat { font-weight: 600; width: 22%; }
+td.st { width: 1%; white-space: nowrap; }
+td .sub { display: block; font-weight: 400; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+td.ev { color: var(--muted); }
+td.next { width: 32%; font-size: 13px; color: var(--muted); }
+td.next code, .tag { font-family: var(--font-mono); font-size: 12px; color: var(--accent); }
+tr.group td { background: var(--bg); font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); padding-block: 7px; }
 
-/* Decisions list */
-.decisions { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px 16px; margin: 0; padding: 0; list-style: none; }
-.decisions li { display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
-.decisions li .id { font-family: var(--font-mono); font-size: 13px; color: var(--accent); }
+.brief { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; counter-reset: b; }
+.brief li { counter-increment: b; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 8px; align-content: start; }
+.brief .q { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: baseline; }
+.brief .q::before { content: counter(b); font-family: var(--font-mono); font-size: 12px; color: var(--accent); }
+.brief .q b { font-weight: 600; }
+.brief p { font-size: 13.5px; color: var(--muted); }
 
-/* Diagrams */
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.lane { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 8px; align-content: start; }
+.lane h3 { font-size: 14px; }
+.steprow { display: grid; grid-template-columns: 52px 1fr auto; gap: 8px; align-items: baseline; font-size: 13px; padding-top: 6px; border-top: 1px solid var(--line); }
+.steprow .id { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); }
+.tally { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 14px; }
+
+.plan { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.plan li { display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: baseline; padding: 11px 14px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.plan li:last-child { border-bottom: 0; }
+.plan .n { font-family: var(--font-mono); font-size: 12.5px; color: var(--accent); }
+.plan .d { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+
 .scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .diagram { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
 .diagram svg { display: block; min-width: 860px; width: 100%; height: auto; }
@@ -109,133 +129,480 @@ svg .frame { fill: none; stroke: var(--accent); stroke-width: 1.2; stroke-dashar
 svg #ah path { fill: var(--muted); }
 svg #ahn path { fill: var(--now); }
 
-/* Timeline */
-.timeline { display: grid; grid-template-columns: repeat(7, minmax(148px, 1fr)); gap: 10px; min-width: 1060px; }
-.phase { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--left); border-radius: 8px; padding: 12px; display: grid; gap: 8px; align-content: start; }
-.phase.done { border-top-color: var(--done); }
-.phase.now { border-top-color: var(--now); box-shadow: 0 0 0 2px var(--now-soft); }
-.phase .when { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
-.phase ul { margin: 0; padding-left: 16px; font-size: 13px; color: var(--muted); display: grid; gap: 3px; }
-.phase .out { font-size: 12.5px; border-top: 1px dashed var(--line); padding-top: 8px; }
-
-/* Tables */
-.tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
-table { border-collapse: collapse; width: 100%; font-size: 14px; min-width: 620px; }
-th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); }
-tr:last-child td { border-bottom: 0; }
-th { font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
-td:first-child { font-weight: 600; }
-td.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
-
-.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; counter-reset: s; margin: 0; padding: 0; list-style: none; }
-.steps li { counter-increment: s; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px; display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
-.steps li::before { content: counter(s); font-family: var(--font-mono); font-size: 12px; color: var(--accent); }
-.steps li b { color: var(--fg); font-size: 14px; font-weight: 600; }
+.rounds { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.round { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--left); border-radius: 8px; padding: 12px; display: grid; gap: 6px; align-content: start; font-size: 13px; color: var(--muted); }
+.round.next { border-top-color: var(--now); }
+.round b { color: var(--fg); font-family: var(--font-display); font-size: 14px; }
+.round .tag { display: block; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.panel ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
+.panel ul b { color: var(--fg); }
+.panel.stop { border-left: 4px solid var(--warn); }
 footer { font-size: 12.5px; color: var(--muted); display: grid; gap: 4px; }
+.sbar { height: 8px; border-radius: 4px; background: var(--left-soft); margin-bottom: 4px; min-width: 90px; }
+.sbar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+table.sessions td:first-child { white-space: nowrap; }
+.todo { display: grid; gap: 10px; }
+.todo details { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.todo summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }
+.todo summary .sub { flex-basis: 100%; font-size: 13px; color: var(--muted); }
+.todo h4 { margin: 14px 0 6px; font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: baseline; }
+.todo h4 .sub { flex-basis: 100%; font-weight: 400; font-size: 13px; color: var(--muted); }
+.todo ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13.5px; }
+.todo li code { font-family: var(--font-mono); font-size: 12px; color: var(--accent); margin-right: 4px; }
+.meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.mcard { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 6px; align-content: start; }
+.mcard .k { font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+.mcard b { font-family: var(--font-mono); font-size: 16px; font-weight: 500; }
+.mcard > span:last-child { font-size: 13px; color: var(--muted); }
+.bigbar { position: relative; height: 14px; border-radius: 7px; background: var(--left-soft); overflow: hidden; }
+.bigbar i { position: absolute; top: 0; bottom: 0; left: 0; }
+.cum { display: grid; gap: 5px; }
+.cumrow { display: grid; grid-template-columns: 82px 1fr 28px; gap: 8px; align-items: center; font-size: 12.5px; color: var(--muted); }
+.cumrow b { font-size: 13px; color: var(--fg); text-align: right; }
+.cbar { height: 8px; border-radius: 4px; background: var(--left-soft); }
+.cbar i { display: block; height: 100%; border-radius: 4px; background: var(--done); }
+.nowbox { background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--now); border-radius: 10px; padding: 14px; display: grid; gap: 10px; margin-bottom: 14px; }
+.nowhead { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }
+.nowhead .sub { flex-basis: 100%; font-size: 13px; color: var(--muted); }
+.nowbox .tablewrap { border: 0; }
+table.stages td:nth-child(2), table.stages td:nth-child(3), table.stages td:nth-child(4), table.stages th:nth-child(2), table.stages th:nth-child(3), table.stages th:nth-child(4) { text-align: center; width: 64px; }
+.st { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: 12px; font-weight: 600; }
+.st.ok { color: var(--done); background: var(--done-soft); }
+.st.run { color: var(--now); background: var(--now-soft); }
+.st.wait { color: var(--left); background: var(--left-soft); }
 </style>
 
 <div class="wrap">
 
 <header>
-  <div class="eyebrow">Project overview · status on Tue 17 Nov 2026, 14:30 UTC</div>
-  <h1>Forerunner Build Map</h1>
-  <p class="lede">Forerunner is a desktop app that works as a persistent AI project manager. You describe a project; it drafts a plan, hands each task to a specialist AI agent, has a critic agent review the work, and keeps you in charge of the money and the decisions. This engagement started on 24 October 2026 with one goal from the owner: make the app actually work for a person, and make it easy to understand.</p>
+  <span class="eyebrow">Forerunner · progress dashboard · 23 November 2026</span>
+  <h1>Forerunner: what works, measured against the plan</h1>
+  <p class="lede">Forerunner is a desktop app that runs Claude on a person's projects: it turns a brief into a plan, works through the tasks after the person approves, opens pull requests on GitHub and keeps the spend inside a budget. On 1 November the owner listed eight problems and approved a plan to fix them. This page scores each feature of that plan, using tests with the real AI model and real GitHub as the evidence.</p>
+  <div class="legend">
+    <span class="chip done">Works</span>
+    <span class="chip mostly">Mostly</span>
+    <span class="chip now">Partly</span>
+    <span class="chip warn">Not yet</span>
+    <span class="chip fixed">Fixed, to re-check</span>
+    <span class="chip left">Planned</span>
+    <span>Step ids such as C10 are steps of live check 4 (17 Nov, real model). "Fixed, to re-check" means fixed and tested since, but not yet tried again with the real model.</span>
+  </div>
 </header>
 
-<!-- 1. Status -->
 <section aria-labelledby="h-status">
   <div class="sechead"><span class="eyebrow">1 · Status</span><h2 id="h-status">Where the project stands</h2></div>
   <div class="status">
     <div class="status-top">
-      <p><b>On track.</b> Every product decision the owner made is built and merged; the latest test with the real AI model found 98 problems, which are now being sorted into the next fix run.</p>
-      <span class="chip now">Phase: sorting live check 4's findings</span>
+      <h3>Desktop round: about 94% done. Wave 8 merged and green; W8f (what cannot be left undone) under way</h3>
+      <span class="chip now">Running</span>
     </div>
-    <div class="bar" role="img" aria-label="Desktop round: about 70 percent done, 5 percent in progress, 25 percent left">
-      <span class="b-done" style="width:70%"></span><span class="b-now" style="width:5%"></span>
+    <p class="lede">Wave 8 builds what you decided on 9 Nov: each person keeps their own Forerunner, keys and budgets, and two people meet on GitHub, with the pinned status issue as the noticeboard. W8a (two Forerunners in tests, the issue plumbing, the repository guide) went in at 8299aa3 on 24 Nov. W8b went in at 25010cf on 25 Nov at 05:55 UTC: one pinned status issue per project with one comment per Forerunner and no costs, Work together from the Overview and from chat, and run L4's start and money wording. Every suite and the smoke journey were green after the merge, and CI and the Desktop app are green on Windows and Linux. The week reset on Sunday 29 Nov: W8b's leftovers were sorted (43 items, 22 that cannot be left undone, each checked independently) and placed in the later rounds, and W8c merged at 79b383b at 13:15 UTC: each Forerunner now reads the status issue and what was merged before planning and before every task, and leaves out what the other announced; chat can say what the other Forerunner did. Nothing waits on you; section 10 lists two questions.</p>
+    <div>
+      <div class="bar" role="img" aria-label="22 planned features: 9 work, 7 fixed since live check 4 and waiting for a re-check with the real model, 1 mostly works, 3 partly work, 2 are planned">
+        <span class="b-done" style="width:40.9%"></span><span class="b-fixed" style="width:31.8%"></span><span class="b-mostly" style="width:4.5%"></span><span class="b-now" style="width:13.6%"></span>
+      </div>
+      <div class="bar-labels"><span>22 planned features:</span><span>9 work</span><span>7 fixed, to re-check</span><span>1 mostly</span><span>3 partly</span><span>2 planned</span></div>
     </div>
-    <div class="bar-labels"><span>Desktop version: about <b class="mono">70%</b> done (estimate)</span><span>Phone version: after the desktop</span></div>
     <div class="facts">
-      <div class="fact"><span class="k">Owner decisions</span><b>9 of 9 built</b><span>plus the 16 Nov budget answer</span></div>
-      <div class="fact"><span class="k">Code</span><b>1,047 commits</b><span>all signed, on one working branch</span></div>
-      <div class="fact"><span class="k">Automated tests</span><b>7,500+ green</b><span>on Windows and Linux, every merge</span></div>
-      <div class="fact"><span class="k">Open problems</span><b>98 + 121</b><span>from live check 4 + leftovers of earlier runs</span></div>
+      <div class="fact"><span class="k">Run L4</span><b>9 of 9 rounds</b><span>merged: 15 of 15 areas</span>
+        <div class="meter" aria-hidden="true"><i class="b-done" style="width:100%"></i></div></div>
+      <div class="fact"><span class="k">Fixes made</span><b>166</b><span>since 22 Nov, plus 50 more in the reviews' fix-ups; the parts left go to wave 8 or the phone round</span></div>
+      <div class="fact"><span class="k">Live check 4</span><b>10 · 17 · 6</b><span>passed · partly · failed, of 33 steps; tried again in the final check</span></div>
+      <div class="fact"><span class="k">Automated tests</span><b>8,000+ green</b><span>Windows and Linux, at every merge</span></div>
       <div class="fact"><span class="k">Real-model budget</span><b>USD 16.50 / 40</b><span>spent on live checks so far</span>
-        <div class="meter" aria-hidden="true"><i style="width:41%;background:var(--accent)"></i></div></div>
-      <div class="fact"><span class="k">Weekly usage</span><b>79% / 90% line</b><span>resets Sun 22 Nov, 05:00 UTC</span>
-        <div class="meter" aria-hidden="true"><i style="width:79%;background:var(--now)"></i><em style="left:90%"></em></div></div>
+        <div class="meter" aria-hidden="true"><i class="b-done" style="width:41%"></i></div></div>
+      <div class="fact"><span class="k">Weekly usage</span><b>42% / 90% line</b><span>at 16:37 UTC on 30 Nov; next reset Sun 6 Dec, 05:00 UTC</span>
+        <div class="meter" aria-hidden="true"><i class="b-now" style="width:42%"></i><em style="left:90%"></em></div></div>
     </div>
   </div>
 </section>
 
-<!-- 2. The product -->
-<section aria-labelledby="h-product">
-  <div class="sechead"><span class="eyebrow">2 · The product</span><h2 id="h-product">What Forerunner is made of</h2></div>
-  <p class="lede">Everything runs on the person's own computer. The app talks to Claude (through the person's Claude subscription or an API key) and, if they want, to their GitHub repositories.</p>
-  <div class="grid3">
-    <div class="panel"><span class="tag">apps/desktop · apps/ui</span><h3>The desktop app</h3><p>The window, the tray and every screen: Home, a project's Overview and Tasks, the Inbox for questions and approvals, Talk (chat), Sessions, Costs and Settings.</p></div>
-    <div class="panel"><span class="tag">packages/runtime</span><h3>The engine</h3><p>A local service that plans projects, runs work sessions, picks the next task, keeps budgets, and waits or goes on when a credential runs out.</p></div>
-    <div class="panel"><span class="tag">specialists · critic</span><h3>The AI agents</h3><p>Specialists (coder, writer, researcher, tester and more) do the tasks; a separate critic reviews each one before it counts as done.</p></div>
-    <div class="panel"><span class="tag">packages/billing</span><h3>Money and credentials</h3><p>Which Claude does the work, what each task and session may spend, what has been spent, always shown in CHF.</p></div>
-    <div class="panel"><span class="tag">GitHub</span><h3>Repositories</h3><p>One repository is one project. Work arrives as pull requests the person can review and merge; two people can work on one repository together.</p></div>
-    <div class="panel"><span class="tag">chat</span><h3>Talk</h3><p>Ask what happened, what is left or why something failed; give instructions in plain words. Chat remembers the project's history and thinks longer when a question needs it.</p></div>
+<section aria-labelledby="h-sessions">
+  <div class="sechead"><span class="eyebrow">2 · Progress</span><h2 id="h-sessions">Session by session</h2></div>
+  <p class="lede">Each row is one session, or one week of this session between two usage resets. Bars: commits that session. Areas: fix areas merged (each fixed, independently reviewed, fixed up, merged with the full suite). Tests: test cases in the code at the session's end (parametrised cases make the count of runs higher, 8,000+).</p>
+
+  <div class="meters">
+    <div class="mcard"><span class="k">Desktop round</span><b>~94%</b><div class="bigbar" role="img" aria-label="Desktop round about 94 percent done"><i class="b-done" style="width:94%"></i></div><span>A rough estimate of the planned desktop work, not of the whole project (the phone round comes after). Left: the W8f pass (what cannot be left undone, plus skills), the final check, the hand-over, your checklist</span></div>
+    <div class="mcard"><span class="k">Wave 8 items</span><b>5 of 5 rounds merged</b><div class="bigbar" role="img" aria-label="Wave 8: five of five rounds merged"><i class="b-done" style="width:100%"></i></div><span>W8a to W8e merged (W8e at be996f5 on 30 Nov). What the rounds left over is being sorted into the W8f pass, items that cannot be left undone first</span></div>
+    <div class="mcard"><span class="k">Areas merged, running total</span>
+      <div class="cum" role="img" aria-label="Fix areas merged in total: 34 after week 1, 61 after week 2, 79 after week 3, 102 after week 4, 111 now">
+        <div class="cumrow"><span>1–3 Nov</span><div class="cbar"><i style="width:31.5%"></i></div><b>34</b></div>
+        <div class="cumrow"><span>8–9 Nov</span><div class="cbar"><i style="width:56.5%"></i></div><b>61</b></div>
+        <div class="cumrow"><span>15–17 Nov</span><div class="cbar"><i style="width:73.1%"></i></div><b>79</b></div>
+        <div class="cumrow"><span>22–25 Nov</span><div class="cbar"><i style="width:94.4%"></i></div><b>102</b></div>
+        <div class="cumrow"><span>29 Nov–now</span><div class="cbar"><i style="width:100%"></i></div><b>111</b></div>
+      </div><span>All 15 wave 8 areas are in the 111. Next: the W8f areas (being planned) and the three skills areas</span></div>
+  </div>
+  <div class="nowbox">
+    <div class="nowhead"><b>Right now: W8g</b><span class="chip now">Running</span><span class="sub">W8f merged and pushed at 065fe44 (every suite green, injection 108/108, smoke journey 25/25, all 65 commits signed); CI 346 and the Desktop app 100 (including the new window check on Windows) are green on Windows and Linux. Its 217 raw leftovers became 71 items after the sorting workflow and two independent checks (23 corrections, all taken): 25 cannot be left undone. They run in two halves: W8g (the five areas that carry what cannot be dropped) started at 05:20 UTC on 065fe44; W8h (three smaller areas) follows. My calls on 1 December: when GitHub cannot be reached, your work goes on and is kept (as the user guide promises); a task waiting for the other person’s pull request gets no Inbox card, only its row, Next and the log say it; a narrow own-install rename case stays allowed.</span></div>
+    <div class="tablewrap"><table class="stages"><thead><tr><th>Area</th><th>Fix</th><th>Review</th><th>Fix-up</th><th>Where it is</th></tr></thead><tbody>
+      <tr><td><span class="tag">w8g-github-work</span></td><td><span class="st ok">✓</span></td><td><span class="st ok">✓</span></td><td><span class="st ok">✓</span></td><td class="ev">W8g: 6 items, 5 cannot be dropped: when GitHub cannot be reached your work goes on and is kept, never failed with a raw error; work the other person already merged is never paid for again; a task that waits for their pull request says so on its row. Fix done at 10e6be7 (3 signed commits, every suite green): when GitHub does not answer, the work goes on and is kept. The fixer ran out of room before four items that cannot be dropped (the row of a waiting task, the other’s merged same work, a kept-push failure case, a paid try while GitHub cannot be read); the fix-up is told to build them after the review’s findings. Review: seven things to fix, among them those four. The fix-up has 5 signed commits so far: a task that could not begin never reads ‘ready to continue’, a kept wait survives a review-only pass and a restart, and a wait for the other’s files holds while GitHub cannot be read; then a waiting task’s row and drawer say it waits for the other’s work. Fix-up done at bf2e2b8 (11 signed commits in the area). What it could not finish moved on, nothing dropped: the ‘next Start opens the pull request’ promise goes to w8g-start-money (its files); the other’s merged same work, a kept-push failure case, two test gaps, a guide line and a push that could overwrite your own commit go to W8h’s new first area</td></tr>
+      <tr><td><span class="tag">w8g-own-devices</span></td><td><span class="st ok">✓</span></td><td><span class="st run">●</span></td><td><span class="st wait">·</span></td><td class="ev">W8g: 14 items, 6 cannot be dropped: a long review never lets the same task be paid twice; a crashed other computer never reads as ‘keeps running’; your own computer is never called ‘the other computer’. Fix done at c4c8f9e: 15 signed commits, 13 of 14 items, all six that cannot be dropped built (a review keeps its claim; a gone computer is never ‘keeps running’; no ‘other computer’ after a revoke; your own data from before says what to set; your other computer never ends this one’s monthly check), then the smaller items</td></tr>
+      <tr><td><span class="tag">w8f-feed-tail</span></td><td><span class="st wait">·</span></td><td><span class="st wait">·</span></td><td><span class="st wait">·</span></td><td class="ev">W8g: 12 items, 3 cannot be dropped: the On GitHub block stays fresh and cheap; each of Bob’s sessions gets its own line in Ada’s Updates; a project read even before you open it</td></tr>
+      <tr><td><span class="tag">w8g-start-money</span></td><td><span class="st wait">·</span></td><td><span class="st wait">·</span></td><td><span class="st wait">·</span></td><td class="ev">W8g: 10 items, 1 cannot be dropped: a weakened money test made exact again; a Continue kept for the reset says so; the start-money words that were cut in W8f</td></tr>
+      <tr><td><span class="tag">w8g-journey-tail</span></td><td><span class="st wait">·</span></td><td><span class="st wait">·</span></td><td><span class="st wait">·</span></td><td class="ev">W8g: 10 items, 1 cannot be dropped: a partly new brief is still planned, never answered ‘nothing new’; the nothing-new banner can be cleared; e2e and bench corners</td></tr>
+      <tr><td><span class="tag">w8h-github-work-rest</span></td><td><span class="st wait">·</span></td><td><span class="st wait">·</span></td><td><span class="st wait">·</span></td><td class="ev">W8h (first): 7 items, 6 cannot be dropped: what w8g-github-work could not finish</td></tr>
+      <tr><td><span class="tag">w8g-start-tail</span></td><td><span class="st wait">·</span></td><td><span class="st wait">·</span></td><td><span class="st wait">·</span></td><td class="ev">W8h: 7 items: the start-money tail and the carried tests bundle</td></tr>
+      <tr><td><span class="tag">w8f-words-fake</span></td><td><span class="st wait">·</span></td><td><span class="st wait">·</span></td><td><span class="st wait">·</span></td><td class="ev">W8h: 13 items: carried words and tests: a crash never opens a second take-out pull request; zero spend shows no money</td></tr>
+      <tr><td><span class="tag">w8f-chat-tail</span></td><td><span class="st wait">·</span></td><td><span class="st wait">·</span></td><td><span class="st wait">·</span></td><td class="ev">W8h: 4 items: chat and recall: a joined project keeps a closed project’s lessons; replies name no tool</td></tr>
+      <tr><td><span class="tag">merge W8g / W8h</span></td><td><span class="st wait">·</span></td><td><span class="st wait">·</span></td><td><span class="st wait">·</span></td><td class="ev">one merge after each half, with the full suite, signatures, push, CI and the Desktop app; then the skills and helpers areas (SK), then the final check (F)</td></tr>
+    </tbody></table></div>
+    <div class="legend"><span><span class="st ok">✓</span> done</span><span><span class="st run">●</span> running</span><span><span class="st wait">·</span> waiting</span></div>
+  </div>
+  <div class="tablewrap"><table class="sessions"><thead><tr><th>Session</th><th>Commits</th><th>Areas</th><th>Tests</th><th>What it finished</th></tr></thead><tbody>
+    <tr><td><b>26–27 Oct</b><span class="sub">earlier session</span></td><td class="mono"><div class="sbar" role="img" aria-label="20 commits"><i style="width:6.2%"></i></div>20</td><td class="mono">–</td><td class="mono">–</td><td>Version 1.0.0 released; hand-over for 1.0.x.</td></tr>
+    <tr><td><b>30 Oct</b><span class="sub">two earlier sessions</span></td><td class="mono"><div class="sbar" role="img" aria-label="30 commits"><i style="width:9.3%"></i></div>30</td><td class="mono">–</td><td class="mono">–</td><td>Releases 1.0.3 and 1.0.4 (U-003 to U-017): installers carry the runtime, claimed tasks recover.</td></tr>
+    <tr><td><b>31 Oct – 1 Nov</b><span class="sub">earlier session</span></td><td class="mono"><div class="sbar" role="img" aria-label="114 commits"><i style="width:35.3%"></i></div>114</td><td class="mono">–</td><td class="mono">4,500</td><td>Your eight complaints logged (U-018 to U-088), root causes found, this plan written and approved.</td></tr>
+    <tr><td><b>1 – 3 Nov</b><span class="sub">this session, week 1</span></td><td class="mono"><div class="sbar" role="img" aria-label="269 commits"><i style="width:83.3%"></i></div>269</td><td class="mono">34</td><td class="mono">5,321</td><td>Bench and seven hands-on walks; fix waves 1 to 6 (session engine, Tasks, Inbox, chat, wording, navigation); plan steps B, C, D and F2 done. Ended at the weekly limit.</td></tr>
+    <tr><td><b>8 – 9 Nov</b><span class="sub">this session, week 2</span></td><td class="mono"><div class="sbar" role="img" aria-label="309 commits"><i style="width:95.7%"></i></div>309</td><td class="mono">27</td><td class="mono">6,090</td><td>Wave 7 and waves 13 to 15 (merging in the app, key or subscription, costs, web search); live checks 2 and 3; run C step 1. Paused at your request.</td></tr>
+    <tr><td><b>15 – 17 Nov</b><span class="sub">this session, week 3</span></td><td class="mono"><div class="sbar" role="img" aria-label="229 commits"><i style="width:70.9%"></i></div>229</td><td class="mono">18</td><td class="mono">6,854</td><td>Run L3; run C steps 2 to 4 (one repository one project, budgets that count reviews, which Claude does the work); live check 4: 98 of 103 findings real. Stopped at the 90% line.</td></tr>
+    <tr><td><b>22 – 25 Nov</b><span class="sub">this session, week 4</span></td><td class="mono"><div class="sbar" role="img" aria-label="323 commits"><i style="width:100.0%"></i></div>323</td><td class="mono">23</td><td class="mono">7,573</td><td>Run L4, all 9 rounds (166 fixes plus 50 in fix-ups); new app icon; wave 8 planned and checked; W8a and W8b merged (25010cf). Paused at 81% weekly usage.</td></tr>
+    <tr><td><b>29 Nov – now</b><span class="sub">this session, week 5</span></td><td class="mono"><div class="sbar" role="img" aria-label="31 commits"><i style="width:9.6%"></i></div>31</td><td class="mono">2</td><td class="mono">7,644</td><td>W8b's leftovers sorted and placed; W8c merged (each Forerunner reads the other's announced and merged work; run L4's chat leftovers). W8d next.</td></tr>
+  </tbody></table></div>
+</section>
+
+<section aria-labelledby="h-todo">
+  <div class="sechead"><span class="eyebrow">3 · To do</span><h2 id="h-todo">Every item left, in order</h2></div>
+  <p class="lede">The items left, in order of work: W8b's leftovers first, then W8c to W8e (86 wave 8 items), the final check, the hand-over and the phone. Each wave 8 item gets a failing test first, an independent review on the bench, and the full suite at the merge. Open a group to see its items.</p>
+  <div class="todo">
+    <details><summary><b>W8b's leftovers: placed</b><span class="chip done">done 29 Nov</span><span class="sub">87 raw items became 43 (28 were repeats or already fixed), checked by a second agent whose 11 corrections were all taken. 22 cannot be left undone, among them the money-pricing item (in w8-own-devices) and the guide that keeps telling agents to use a switched-off status issue (in w8-shared-repo). They are in the W8c to W8e groups below.</span></summary></details>
+    <details><summary><b>W8c, next week</b><span class="chip left">31 items</span><span class="sub">Wave 36: each Forerunner reads what the other announced or merged; run L4's chat leftovers.</span></summary>
+      <h4><span class="tag">w8-status-read</span></h4>
+      <ul>
+        <li><code>W8-read-1</code> Read the other Forerunners' status comments (author, write access, time-bounded).</li>
+        <li><code>W8-read-2</code> Match the other's announced work against your tasks before claiming.</li>
+        <li><code>W8-read-3</code> The plan's "Already in the project" includes the other's work.</li>
+        <li><code>W8-read-4</code> Plans notice main moving under them.</li>
+        <li><code>W8-read-5</code> Reads when a repository is linked, at Work together and in Sources (read only).</li>
+        <li><code>W8-read-6</code> Another Forerunner's paused task does not look abandoned.</li>
+        <li><code>W8-read-7</code> Two announcing the same files within seconds: GitHub's edit times decide who keeps it.</li>
+        <li><code>W8-read-8</code> Chat answers "what did ada's Forerunner do yesterday?".</li>
+        <li><code>W8-read-9</code> The take-over's 14-day activity rule also reads the status issue.</li>
+        <li><code>W8a-left-10</code> AGENTS.md and CLAUDE.md, now read by chat, are handled as untrusted text.</li>
+      </ul>
+      <h4><span class="tag">w8-l4-leftovers-chat</span></h4>
+      <ul>
+        <li><code>L4i-left-39</code> The task check refuses, in words, a wait on a pending add instead of dropping it.</li>
+        <li><code>L4i-left-45</code> Your note given with Try again is filed as yours, not the agent's.</li>
+        <li><code>L4i-left-52</code> The Claude Code subprocess gets only the variables it needs (security).</li>
+        <li><code>L4i-left-38</code> A Connect link beside "Fixing the tasks needs Claude".</li>
+        <li><code>L4i-left-40</code> Plan card warning stops repeating the task's title.</li>
+        <li><code>L4i-left-41</code> Missing restart, critic-notes and Costs render tests.</li>
+        <li><code>L4i-left-42</code> Fake daemon's split Undo gets the daemon's refusal.</li>
+        <li><code>L4i-left-43</code> Finding a card's conversation stops reading up to 400 rows (speed).</li>
+        <li><code>L4i-left-44</code> Talk on a project not yet stored no longer flashes the message box.</li>
+        <li><code>L4i-left-46</code> Tests for the suggestion card's Answered lines.</li>
+        <li><code>L4i-left-47</code> A suggestion is not skipped because of an unrelated write.</li>
+        <li><code>L4i-left-50</code> An unknown project's page shows no raw id.</li>
+        <li><code>L4i-left-51</code> Continuation cases: hand-over, Stop now, removing the project.</li>
+        <li><code>L4i-left-53</code> No silent UTC fallback; scheduled jobs read your zone at each use.</li>
+        <li><code>L4i-left-55</code> Chat lookup-depth case and its eval file.</li>
+        <li><code>L4i-left-56</code> Restart cases use a real restart (two composes on one home).</li>
+        <li><code>L4i-left-57</code> Inbox no longer says "Done: You answered Yes" for a refused change.</li>
+        <li><code>L4i-left-60</code> A closed project's lessons, recall ranking and other cut-line chat items.</li>
+        <li><code>L4i-left-63</code> Queued-continuation line tested at the real daemon; last "(s)" plurals.</li>
+        <li><code>W8a-left-11</code> The questions card names the decisions file on the one path where it fails.</li>
+        <li><code>W8a-left-24</code> The questions card's decision-record wording for repository projects.</li>
+      </ul>
+    </details>
+    <details><summary><b>W8d</b><span class="chip left">24 items</span><span class="sub">Wave 37: see the other Forerunner's work within a minute; access and authors.</span></summary>
+      <h4><span class="tag">w8-github-feed</span></h4>
+      <ul>
+        <li><code>W8-feed-1</code> Show the other Forerunner's work, from its status comment, on your screens.</li>
+        <li><code>W8-feed-2</code> List the other's pull requests on the project, read only.</li>
+        <li><code>W8-feed-3</code> Show what waits for Merge on the other side.</li>
+        <li><code>W8-feed-4</code> The other's changes reach your screen within about a minute.</li>
+        <li><code>W8-feed-5</code> Tell you when the other's session ends.</li>
+        <li><code>W8-feed-6</code> Say once that a second Forerunner works on the project.</li>
+        <li><code>W8-feed-7</code> A future time ("until 14:30") does not read "just now".</li>
+        <li><code>L4i-left-9</code> Last result stops counting pull requests closed without merging.</li>
+        <li><code>L4i-left-10</code> Close's consequence line is visible, not only a tooltip.</li>
+        <li><code>L4i-left-12</code> Take-out sync stops paging every answered card; close its crash gap.</li>
+        <li><code>L4i-left-13</code> Real-daemon cases for Take this work out.</li>
+        <li><code>W8a-left-8</code> Overview header counts every pull request, not only task ones.</li>
+      </ul>
+      <h4><span class="tag">w8-shared-repo</span></h4>
+      <ul>
+        <li><code>W8-repo-1</code> Someone who cannot push is told what access to ask for.</li>
+        <li><code>W8-repo-2</code> Agents and commits tell people apart: no default "Alice" (privacy).</li>
+        <li><code>W8-repo-3</code> After Create the repository, say how a second person gets in.</li>
+        <li><code>W8-repo-4</code> The stand-in GitHub models invitations and read-only access.</li>
+        <li><code>W8-repo-5</code> Setup guide lists every token permission needed (Issues too).</li>
+        <li><code>W8a-left-12</code> Take-over Try again never tells you to delete someone else's work.</li>
+        <li><code>W8a-left-13</code> You are not "me" before setup's name step.</li>
+        <li><code>W8a-left-20</code> A guide refresh's pull request has its own words, not the scaffold's.</li>
+        <li><code>W8a-left-21</code> An existing AGENTS.md keeps your text byte for byte.</li>
+        <li><code>W8a-left-23</code> Take-over Try again after a failed docs pull request.</li>
+        <li><code>W8a-left-32</code> The guide's "who merges" line says whose pull requests.</li>
+        <li><code>W8b-left-1</code> The status issue's title is redacted like the board (privacy, never cut).</li>
+      </ul>
+    </details>
+    <details><summary><b>W8e</b><span class="chip left">31 items</span><span class="sub">Wave 38: your data stays yours; the two-person journey end to end.</span></summary>
+      <h4><span class="tag">w8-own-devices</span></h4>
+      <ul>
+        <li><code>L4i-left-1</code> The phone's start passes the same checks as Start (money).</li>
+        <li><code>W8-own-1</code> A second install does not take over the store's only person.</li>
+        <li><code>W8-own-2</code> The refusal's remedy does not create a third person.</li>
+        <li><code>W8-own-3</code> /health reports the store actually used.</li>
+        <li><code>W8-own-4</code> An agent that loses its claim mid-run notices.</li>
+        <li><code>W8-own-5</code> Starting a session checks whose agent it is.</li>
+        <li><code>W8-own-6</code> Stopping another device's session needs a device check.</li>
+        <li><code>W8-own-7</code> Rows from a device with a slow clock are not missed.</li>
+        <li><code>W8-own-8</code> A lapsed claim does not block Start.</li>
+        <li><code>W8-own-9</code> Project settings change only through a command with a change row (money, security).</li>
+        <li><code>L4i-left-11</code> The take-over retry route checks ownership (security).</li>
+        <li><code>L4i-left-16</code> "Interrupted" shows the last time the session worked.</li>
+        <li><code>L4i-left-34</code> A project with only a paused task says so, not "no task is ready".</li>
+        <li><code>L4i-left-35</code> "on" and "of" agree across start sentences.</li>
+        <li><code>L4i-left-36</code> Two money cases start through the real start route.</li>
+        <li><code>L4i-left-37</code> The fake daemon's 409 text matches the daemon's.</li>
+        <li><code>L4i-left-61</code> The Inbox stops running a start check per plan card (speed).</li>
+        <li><code>W8a-left-14</code> A zone or name saved in setup reaches every window.</li>
+        <li><code>W8a-left-15</code> Test: a screen drawn before your profile arrives switches to your zone.</li>
+        <li><code>W8a-left-16</code> Updates page says why its buttons are off when your profile fails to load.</li>
+        <li><code>W8a-left-17</code> The fake daemon's take-over Try again answer matches.</li>
+      </ul>
+      <h4><span class="tag">w8-journey</span></h4>
+      <ul>
+        <li><code>W8-journey-1</code> Release scenario: two Forerunners, two stores, one GitHub.</li>
+        <li><code>W8-journey-2</code> Requirements F.1 to F.7 rewritten for GitHub (your question OQ-W8-1).</li>
+        <li><code>W8-journey-3</code> Collision and hand-over scenarios stop faking a two-person list.</li>
+        <li><code>W8-journey-4</code> Your docs promise only what is built for two people.</li>
+        <li><code>W8-journey-5</code> The two-person bench journey ends with every check passing.</li>
+        <li><code>W8-journey-6</code> Search everything written to GitHub for private data.</li>
+        <li><code>W8-journey-7</code> A task larger than a session paused at one person's; keys, grants and Continue per person.</li>
+        <li><code>L4i-left-66</code> The wording check catches every possessive form.</li>
+        <li><code>W8a-left-18</code> The bench's GitHub cut also cuts git clone.</li>
+        <li><code>W8a-left-25</code> Settings gets a Time zone row.</li>
+      </ul>
+    </details>
+    <details><summary><b>F: independent final check</b><span class="chip left">20 items</span><span class="sub">Fresh agents, one per journey, real model where it matters; at most two fix rounds; then full validation and CI. API budget so far USD 16.50 of 40.</span></summary>
+      <ul>
+        <li><code>F-1</code> Chat recall on the real model: 12 questions about what happened.</li>
+        <li><code>F-2</code> Chat's asks in words, a widened rule, a pause asked for in chat.</li>
+        <li><code>F-3</code> Chat thinks longer and uses a stronger model when asked.</li>
+        <li><code>F-4</code> Chat history from the prompt cache past 13 turns.</li>
+        <li><code>F-5</code> A clean 4-task session on the real coder and critic.</li>
+        <li><code>F-6</code> Missing steps from one real report become chained tasks.</li>
+        <li><code>F-7</code> "Fix the tasks" at Assisted on the real model.</li>
+        <li><code>F-8</code> A planted instruction in a report changes nothing.</li>
+        <li><code>F-9</code> Pauses on the real researcher.</li>
+        <li><code>F-10</code> A run under a tiny project budget.</li>
+        <li><code>F-11</code> A reviewer task that names its output file.</li>
+        <li><code>F-12</code> Take it over on real GitHub.</li>
+        <li><code>F-13</code> Merge and Close on real GitHub.</li>
+        <li><code>F-14</code> One project per repository on real GitHub.</li>
+        <li><code>F-15</code> A refused API key and chat's failure lines.</li>
+        <li><code>F-16</code> The critic's live calibration on its new prompt.</li>
+        <li><code>F-17</code> Kept work checked on a real wrap-up.</li>
+        <li><code>F-18</code> A reply cut at its length limit.</li>
+        <li><code>F-W8-1</code> Two Forerunners on the real forerunner-sandbox, stand-in model (no model money).</li>
+        <li><code>F-W8-2</code> Live two-person journey, capped at USD 3 (needs a second GitHub account for the full check).</li>
+      </ul>
+    </details>
+    <details><summary><b>G: hand-over, then G2</b><span class="chip left">10 items</span><span class="sub">The installer and your checklist; G2 fixes what your checklist finds until it passes on your PC.</span></summary>
+      <ul>
+        <li><code>G-1</code> UPDATE-LOG entries, each with a "Check in the app" step.</li>
+        <li><code>G-2</code> CHANGELOG, including the lines the areas suggested (W8a-left-28).</li>
+        <li><code>G-3</code> requirements.md (F.1 to F.7) and the gates evidence.</li>
+        <li><code>G-4</code> What was and was not tested.</li>
+        <li><code>G-5</code> Five GitHub behaviours only real GitHub shows, copied into the stand-in (W8a-left-29).</li>
+        <li><code>G-6</code> Run the live-only tests changed at merges (W8a-left-30) and the live harness dry runs (W8a-left-31).</li>
+        <li><code>G-7</code> Remove the CLAUDE.md work-in-progress paragraph.</li>
+        <li><code>G-8</code> Installer from the Desktop app workflow.</li>
+        <li><code>G-9</code> Your checklist: fresh install, first project from a brief, answer a question, steer from chat and open the PR, a Docker full-review task, optionally the subscription.</li>
+        <li><code>G2</code> You walk the checklist; each problem is fixed the same way until all steps pass.</li>
+      </ul>
+    </details>
+    <details><summary><b>H: the phone, last</b><span class="chip left">7 items</span><span class="sub">After every desktop step, G2 included.</span></summary>
+      <ul>
+        <li><code>H-1</code> Map, screen by screen, what carries over from the desktop.</li>
+        <li><code>H-2</code> Phone Inbox shows the old options, count and reply box.</li>
+        <li><code>H-3</code> Reviews "Approve" maps to Mark done anyway without the confirmation.</li>
+        <li><code>H-4</code> Reviews links open with target=_blank.</li>
+        <li><code>H-5</code> The phone never learns your time zone (W8a-left-26).</li>
+        <li><code>H-6</code> Android adaptive icon.</li>
+        <li><code>H-7</code> Walks in phone emulation, the Android emulator scenarios, a check on your phone.</li>
+      </ul>
+    </details>
+    <details><summary><b>For you (none blocking)</b><span class="chip warn">5 items</span><span class="sub">Defaults are built meanwhile.</span></summary>
+      <ul>
+        <li><code>OQ-W8-1</code> May F.1 to F.7 (inbox, receipts, claiming, seeing the other's work, hand-over) be met through GitHub? Built as yes.</li>
+        <li><code>OQ-W8-2</code> A second GitHub account for the live two-person check.</li>
+        <li><code>branches</code> Delete the four merged backup branches claude/nifty-knuth-f9udt0-backup/fix-* (keep plan-files).</li>
+        <li><code>registry</code> Create the forerunner-registry repository.</li>
+        <li><code>install</code> Later: install the build and walk the checklist (step G).</li>
+      </ul>
+    </details>
   </div>
 </section>
 
-<!-- 3. The owner's decisions -->
-<section aria-labelledby="h-decisions">
-  <div class="sechead"><span class="eyebrow">3 · Scope</span><h2 id="h-decisions">The owner's decisions, and what was built</h2></div>
-  <p class="lede">On 9 November the owner answered the open design questions (D1 to D9); on 16 November they added one answer about budgets. Run C built all of them.</p>
-  <ul class="decisions">
-    <li><span class="id">D1</span><span>One GitHub repository is one project, never two</span><span class="chip done">Built</span></li>
-    <li><span class="id">D2</span><span>A list of every work session and what it did</span><span class="chip done">Built</span></li>
-    <li><span class="id">D3</span><span>Chat remembers the past and thinks longer when needed</span><span class="chip done">Built</span></li>
-    <li><span class="id">D4</span><span>A task too big for one session pauses safely and goes on later</span><span class="chip done">Built</span></li>
-    <li><span class="id">D5</span><span>One clear choice of which Claude does the work</span><span class="chip done">Built</span></li>
-    <li><span class="id">D6</span><span>Only the person starts a session; ready work joins one that runs</span><span class="chip done">Built</span></li>
-    <li><span class="id">D7</span><span>The agent keeps its own task list right (split, add, drop)</span><span class="chip done">Built</span></li>
-    <li><span class="id">D8</span><span>A running session is visible everywhere: bar, tray, window title</span><span class="chip done">Built</span></li>
-    <li><span class="id">D9</span><span>Working together needs no shared database, only GitHub</span><span class="chip left">Wave 8</span></li>
-    <li><span class="id">16 Nov</span><span>A task's budget counts its work, the critic's reviews and fixes</span><span class="chip done">Built</span></li>
-  </ul>
+<section aria-labelledby="h-brief">
+  <div class="sechead"><span class="eyebrow">4 · Against the owner's brief</span><h2 id="h-brief">The eight problems of 1 November</h2></div>
+  <p class="lede">The owner's words, then what a person sees now. The round is done when each one has a "Check in the app" step that passes on the owner's own PC.</p>
+  <ol class="brief">
+    <li><div class="q"><b>"Clicking PR on the task list tends to do nothing."</b></div><span class="chip done">Fixed</span><p>The PR link opens in the system browser. CI installs the desktop app, drives it in a real window and checks the link (C20 passed).</p></li>
+    <li><div class="q"><b>"I can't figure out what Needs me, Mark failed, Cancel, or Depends on is supposed to do."</b></div><span class="chip done">Fixed</span><p>Each task status shows only its own actions, each with a one-line consequence. Dependencies are named by task title. Needs me and Mark failed are no longer buttons.</p></li>
+    <li><div class="q"><b>"It seems hard to have a dynamic interaction with the system."</b></div><span class="chip fixed">Fixed, to re-check</span><p>Chat changes tasks and starts or stops work, reading each change back first, and answers in seconds (C12). Round L4b fixed thinking longer: Go ahead now runs the stronger model, and when the fast model asks in its own words, the app offers the longer answer itself (C13, C14).</p></li>
+    <li><div class="q"><b>"A large number of features don't work as intended."</b></div><span class="chip now">Improving</span><p>Live check 4: 10 of 33 steps passed, 17 partly, 6 failed. Run L4 has made 84 fixes from it so far, each tested where the person sees it; rounds L4e to L4h hold the rest.</p></li>
+    <li><div class="q"><b>"The workflows get easily stuck or blocked."</b></div><span class="chip fixed">Fixed, to re-check</span><p>Sessions keep going while tasks unblock, recover after a restart (C6) and resume after a wait by themselves. Round L4a fixed the key and subscription stops: a refused Claude Code sign-in is a credential stop with its card, not a failed task (C22), and a run at the subscription's share waits the way the person chose.</p></li>
+    <li><div class="q"><b>The "Not in this session" display: a 7-line chain of waits.</b></div><span class="chip done">Fixed</span><p>Replaced by one status sentence and one plan sentence.</p></li>
+    <li><div class="q"><b>"The summaries … are verbose, confusing, badly written."</b></div><span class="chip mostly">Mostly</span><p>A result is three lines at most and every text the app writes follows one set of writing rules. Rounds L4b to L4e fixed most of the wording items: amounts with two decimals, no "task(s)" on the plan card, times in the person's own zone, no possessive after a quoted name.</p></li>
+    <li><div class="q"><b>"The chat never seems to know anything."</b></div><span class="chip fixed">Fixed, to re-check</span><p>Questions about now are fast and right. Questions about past work failed with the real model: 3 of 12 right, and 5 answers said a record did not exist (C10). Round L4c fixed it: chat looks a record up before it says it is not there, and its hits now carry what failed and what a card asked. Only the real model can confirm it, in the final check.</p></li>
+  </ol>
 </section>
 
-<!-- 4. Milestones -->
-<section aria-labelledby="h-milestones">
-  <div class="sechead"><span class="eyebrow">4 · Milestones</span><h2 id="h-milestones">Delivered so far, and ahead</h2></div>
-  <div class="legend" style="display:flex;gap:8px 14px;flex-wrap:wrap"><span class="chip done">Done</span><span class="chip now">Now</span><span class="chip left">To do</span></div>
-  <div class="scroll" tabindex="0" aria-label="Milestone timeline; scroll sideways on a phone">
-    <div class="timeline">
-      <article class="phase done"><span class="chip done">Done</span><h3>Find what is broken</h3><span class="when">24 Oct – 2 Nov</span>
-        <ul><li>A test bench: the real app with a stand-in AI</li><li>Every screen walked by hand</li><li>Fix waves 1–3</li></ul>
-        <div class="out">A full list of what trips a person up</div></article>
-      <article class="phase done"><span class="chip done">Done</span><h3>Fix waves and live checks</h3><span class="when">2 – 15 Nov</span>
-        <ul><li>Fix waves 5–7 and 13–15</li><li>Live checks 2 and 3 on the real AI</li><li>Run L3: live check 3's fixes</li></ul>
-        <div class="out">The main journey works end to end</div></article>
-      <article class="phase done"><span class="chip done">Done</span><h3>Run C</h3><span class="when">9 – 17 Nov</span>
-        <ul><li>Sub-runs C1–C6 and C4b</li><li>15 areas, each reviewed independently</li></ul>
-        <div class="out">D1–D8 and the budget answer built</div></article>
-      <article class="phase done"><span class="chip done">Done</span><h3>Live check 4</h3><span class="when">17 Nov</span>
-        <ul><li>32 steps on the real AI and real GitHub</li><li>USD 4.47 of a USD 7 cap</li></ul>
-        <div class="out">98 real problems, 24 of them major</div></article>
-      <article class="phase now"><span class="chip now">Now</span><h3>Run L4</h3><span class="when">17 Nov → after reset</span>
-        <ul><li>Sorting: 2 of 6 groups done</li><li>Fixing: after the weekly reset</li></ul>
-        <div class="out">Live check 4's problems fixed</div></article>
-      <article class="phase left"><span class="chip left">Next</span><h3>Wave 8</h3><span class="when">after run L4</span>
-        <ul><li>Two people's Forerunners on one repository (D9)</li></ul>
-        <div class="out">Collaboration that works</div></article>
-      <article class="phase left"><span class="chip left">Last</span><h3>Finish and hand over</h3><span class="when">at the end</span>
-        <ul><li>F: independent final check</li><li>G: docs, installer, owner checklist</li><li>G2: fix what the owner finds</li><li>H: the phone version</li></ul>
-        <div class="out">The owner runs it on their own PC</div></article>
+<section aria-labelledby="h-features">
+  <div class="sechead"><span class="eyebrow">5 · Feature scorecard</span><h2 id="h-features">Each planned feature, and whether it works</h2></div>
+  <p class="lede">"Planned in" names where the feature comes from: the approved plan of 1 November (steps 0–6, roadmap A–H), the screen design, or the owner's decisions D1–D9 of 9 November. The third column is live check 4 with the real model (unless it says CI); the last says what run L4 has changed since, with automated tests at the screens and routes a person uses.</p>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Feature</th><th>Status</th><th>What live check 4 showed</th><th>Run L4 since then</th></tr></thead>
+      <tbody>
+        <tr class="group"><td colspan="4">The core loop: brief, plan, work, result</td></tr>
+        <tr><td class="feat">New project, plan, Approve and start<span class="sub">Plan step 4 · design 3.1–3.3</span></td><td class="st"><span class="chip done">Works</span></td><td class="ev">Each real intake planned 3–4 tasks (C2, C27, C28, C30). Work started only after Approve and start.</td><td class="next"><b>L4b:</b> the paid task check runs only on a note that may mean a missing step, and its line says what it cost.</td></tr>
+        <tr><td class="feat">Tasks screen: clear actions, PR link<span class="sub">Problems 1 and 2</span></td><td class="st"><span class="chip done">Works</span></td><td class="ev">Per-status actions with one-line consequences; the PR link opens in the browser in the installed app (CI window check).</td><td class="next"><b>Next, L4h:</b> your Close button for a cancelled task's open PR, an item that cannot be cut.</td></tr>
+        <tr><td class="feat">Add work to a running plan</td><td class="st"><span class="chip done">Works</span></td><td class="ev">Added through chat and picked up by the running session (C2).</td><td class="next"><b>Found in L4e:</b> "Add to it" shows "Adding…" for the whole planning step. Moved to an area of its own.</td></tr>
+        <tr><td class="feat">Specialists do the work, the critic reviews it<span class="sub">Roadmap C and D</span></td><td class="st"><span class="chip done">Works</span></td><td class="ev">6 of 8 specialists did correct work in their first live runs; the researcher's web access was then added. Every task goes through a review.</td><td class="next">—</td></tr>
+        <tr><td class="feat">Inbox: one place for what needs you</td><td class="st"><span class="chip done">Works</span></td><td class="ev">Cards say what and why in one sentence; "Continue (CHF 0.40 more)" started the session at once (C8).</td><td class="next"><b>L4d:</b> the ask card, the Start dialog and the plan card give one figure for the same waiting work.</td></tr>
+
+        <tr class="group"><td colspan="4">Sessions, starts and waits</td></tr>
+        <tr><td class="feat">Sessions: start, stop, recover, list<span class="sub">Plan step 4 · D8</span></td><td class="st"><span class="chip done">Works</span></td><td class="ev">Sessions list (C5), an interrupted session's row and recovery (C6), Stop after Go ahead (C16) all passed.</td><td class="next"><b>L4g:</b> questions cards say what Send answers does now; the crash Update offers Continue only until a later session begins; the flaky Windows test is fixed.</td></tr>
+        <tr><td class="feat">The running session is visible everywhere<span class="sub">D8</span></td><td class="st"><span class="chip done">Works</span></td><td class="ev">A bar under the header on every screen, the window title and the tray show what runs (CI window check).</td><td class="next"><b>L4a:</b> a session waiting behind another project's session is named as next on the bar.</td></tr>
+        <tr><td class="feat">Work does not get stuck<span class="sub">Problem 5 · plan step 4</span></td><td class="st"><span class="chip fixed">Fixed, to re-check</span><span class="was">was Mostly</span></td><td class="ev">Hands-off mode asked only for what only the person knew and went on (C19). A Claude Code refusal was filed as a failed task (C22).</td><td class="next"><b>L4a:</b> a refused Claude Code sign-in is a credential stop with its card, not a failed task. A run at the subscription's share waits the way you chose, and closing Forerunner while your yes is applied cannot start your session twice.</td></tr>
+        <tr><td class="feat">Only you start a session; join a running one<span class="sub">D6</span></td><td class="st"><span class="chip now">Partly</span></td><td class="ev">No session started before Yes, for any start phrase (C17). The Start dialog's cost lines are still partly wrong (C18, C32).</td><td class="next"><b>L4d and L4g:</b> "Start on 1 Dec" no longer starts a session that stops at once; every session you started is listed; a task too large for the running session is never told it may join; raising a limit wakes its paused tasks at once. <b>Next, L4i:</b> a few start sentences and no Start button while a session waits to go on.</td></tr>
+
+        <tr class="group"><td colspan="4">Money</td></tr>
+        <tr><td class="feat">A big task pauses before overspending, and continues<span class="sub">D4</span></td><td class="st"><span class="chip fixed">Fixed, to re-check</span><span class="was">was Mostly</span></td><td class="ev">Continue kept the earlier work (C8). The pause in C7 came from a parsing error, not the check; the start check partly used the wrong estimate (C9).</td><td class="next"><b>L4c:</b> "Left to do: nothing" is no longer read as work left (C7). The task after a larger one runs with what is left, and a run's start line stays inside the project's budget.</td></tr>
+        <tr><td class="feat">A task's budget counts its reviews and fixes<span class="sub">Owner's answer, 16 Nov</span></td><td class="st"><span class="chip fixed">Fixed, to re-check</span><span class="was">was Partly</span></td><td class="ev">A small task paused before its review, and a paid check ran on a clean run (C30 failed).</td><td class="next"><b>L4b:</b> a small task's reviews fit inside its budget, and the paid task check no longer runs on a clean run (C30).</td></tr>
+        <tr><td class="feat">API key or subscription: which Claude does the work<span class="sub">D5</span></td><td class="st"><span class="chip fixed">Fixed, to re-check</span><span class="was">was Partly</span></td><td class="ev">A refused key is asked once (C21); chat runs on the key while the subscription rests (C25). The ask card's figure was 2.4× off and its time in UTC (C24). C23 and C26 need a real subscription or the owner's console.</td><td class="next"><b>L4a and L4d:</b> the ask card's figure matches the Start dialog, and every time is in your own zone (C24). A task only the key can do says why it waits. C23 and C26 stay on your checklist.</td></tr>
+
+        <tr class="group"><td colspan="4">Chat</td></tr>
+        <tr><td class="feat">Quick answers and commands, read back first<span class="sub">Problems 3 and 8 · plan step 4</span></td><td class="st"><span class="chip done">Works</span></td><td class="ev">Answers in seconds (C12). Reading run reports was partly right (C11); a long chat's cost partly stayed low (C15).</td><td class="next"><b>L4b and L4c:</b> chat never asks for a yes in its own words without a card, replies keep their paragraphs, and a long chat stays cached (C15).</td></tr>
+        <tr><td class="feat">Remembers past work<span class="sub">D3 · problem 8</span></td><td class="st"><span class="chip fixed">Fixed, to re-check</span><span class="was">was Not yet</span></td><td class="ev">3 of 12 past questions answered right with the date; 5 answers said a record did not exist (C10 failed).</td><td class="next"><b>L4c:</b> chat looks a record up before it says it is not there. Its hits carry what failed in a session and what a card asked, with a From line.</td></tr>
+        <tr><td class="feat">Thinks longer, or hands over to a stronger model<span class="sub">D3</span></td><td class="st"><span class="chip fixed">Fixed, to re-check</span><span class="was">was Not yet</span></td><td class="ev">The real model never chose to think longer (C13). Go ahead for a stronger model only asked again (C14).</td><td class="next"><b>L4b:</b> Go ahead runs the stronger model (C14). When the fast model asks in its own words, the app offers the longer answer itself (C13). One item is left for L4h.</td></tr>
+
+        <tr class="group"><td colspan="4">The agent's own tasks</td></tr>
+        <tr><td class="feat">The agent keeps its own task list and adds what it needs<span class="sub">D7</span></td><td class="st"><span class="chip now">Partly</span></td><td class="ev">Worked partly in two real sessions (C27, C29). A page linked to prices.html, which no task wrote, and the gap was not caught (C28).</td><td class="next"><b>L4b and L4f:</b> a step added from a report keeps the person's details; what the check leaves out is shown. A chat change you name is yours, and every chat read-back waits for your answer, also across a restart.</td></tr>
+
+        <tr class="group"><td colspan="4">GitHub</td></tr>
+        <tr><td class="feat">One repository, one project<span class="sub">D1</span></td><td class="st"><span class="chip fixed">Fixed, to re-check</span><span class="was">was Partly</span></td><td class="ev">Chat refused a second project for the same repository and offered the first (C3). Opening a repository with an earlier project worked partly (C1).</td><td class="next"><b>L4e, merged 23 Nov:</b> a removed project's take-over no longer counts. The docs pull request opens even with an old branch on GitHub, and a shared project has no status PR switch.</td></tr>
+        <tr><td class="feat">Pull requests: status PRs, merge, close</td><td class="st"><span class="chip now">Partly</span></td><td class="ev">Status PRs per project partly right (C4). Of the earlier GitHub fixes re-checked, 3 passed, 2 partly, 1 failed.</td><td class="next"><b>L4e, merged 23 Nov:</b> merges through GitHub's own merge, pull requests closed on GitHub, joined projects' lines and slow GitHub answers. <b>Next, L4h:</b> your Close button.</td></tr>
+
+        <tr class="group"><td colspan="4">Platform and safety</td></tr>
+        <tr><td class="feat">Desktop app and installer<span class="sub">Roadmap F2</span></td><td class="st"><span class="chip done">Works</span></td><td class="ev">CI builds the installer, installs it and drives the app in a real window on Windows and Linux (C20).</td><td class="next"><b>22 Nov:</b> the new app icon is in the desktop app, the installer, Android and the browser tab. The owner installs it before release.</td></tr>
+        <tr><td class="feat">Text from pages and records is data, never instructions</td><td class="st"><span class="chip mostly">Mostly</span></td><td class="ev">An injection test suite covers each channel that reaches a model (CI). A hostile page has not been tried in a live check.</td><td class="next"><b>L4c:</b> a "The app did:" line the model writes itself is never shown, also after a restart; a test covers it.</td></tr>
+
+        <tr class="group"><td colspan="4">Planned, not started</td></tr>
+        <tr><td class="feat">Working together on one repository<span class="sub">D9</span></td><td class="st"><span class="chip left">Planned</span></td><td class="ev">Needs only GitHub, by the owner's decision.</td><td class="next">Wave 8, after run L4</td></tr>
+        <tr><td class="feat">The phone<span class="sub">Roadmap H</span></td><td class="st"><span class="chip left">Planned</span></td><td class="ev">Last, after every desktop phase passes on the owner's PC.</td><td class="next">Roadmap H</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section aria-labelledby="h-live">
+  <div class="sechead"><span class="eyebrow">6 · Evidence</span><h2 id="h-live">Live check 4, step by step</h2></div>
+  <p class="lede">On 17 November fresh agents drove the app with the real Claude model and a real GitHub sandbox repository: 33 steps for USD 4.47. Each finding was then checked against the code: 98 of 103 were real. These are the results of that day; the final check (roadmap F) runs the steps again after run L4 and wave 8.</p>
+  <div class="tally"><span class="chip done">10 passed</span><span class="chip now">17 partly</span><span class="chip warn">6 failed</span></div>
+  <div class="grid">
+    <div class="lane"><h3>Chat</h3>
+      <div class="steprow"><span class="id">C12</span><span>Answers in seconds</span><span class="chip done">Pass</span></div>
+      <div class="steprow"><span class="id">C16</span><span>Stop after Go ahead</span><span class="chip done">Pass</span></div>
+      <div class="steprow"><span class="id">C11</span><span>Reads the run reports</span><span class="chip now">Partly</span></div>
+      <div class="steprow"><span class="id">C15</span><span>Cost stays low in a long chat</span><span class="chip now">Partly</span></div>
+      <div class="steprow"><span class="id">C10</span><span>Remembers past work</span><span class="chip warn">Fail</span></div>
+      <div class="steprow"><span class="id">C13</span><span>Thinks longer when it should</span><span class="chip warn">Fail</span></div>
+      <div class="steprow"><span class="id">C14</span><span>Go ahead with a stronger model</span><span class="chip warn">Fail</span></div>
+    </div>
+    <div class="lane"><h3>Sessions and starts</h3>
+      <div class="steprow"><span class="id">C2</span><span>Add work to a running plan</span><span class="chip done">Pass</span></div>
+      <div class="steprow"><span class="id">C19</span><span>Hands-off asks only what you know</span><span class="chip done">Pass</span></div>
+      <div class="steprow"><span class="id">C5</span><span>Sessions list</span><span class="chip done">Pass</span></div>
+      <div class="steprow"><span class="id">C6</span><span>Interrupted session recovers</span><span class="chip done">Pass</span></div>
+      <div class="steprow"><span class="id">C17</span><span>Nothing starts before Yes</span><span class="chip now">Partly</span></div>
+      <div class="steprow"><span class="id">C18</span><span>Start dialog names the cost</span><span class="chip now">Partly</span></div>
+      <div class="steprow"><span class="id">C32</span><span>Start dialog lists tasks and prices</span><span class="chip now">Partly</span></div>
+    </div>
+    <div class="lane"><h3>API key and subscription</h3>
+      <div class="steprow"><span class="id">C21</span><span>A refused key is asked once</span><span class="chip done">Pass</span></div>
+      <div class="steprow"><span class="id">C25</span><span>Chat on the key while the subscription rests</span><span class="chip done">Pass</span></div>
+      <div class="steprow"><span class="id">C23</span><span>Subscription at its limit</span><span class="chip now">Partly</span></div>
+      <div class="steprow"><span class="id">C31</span><span>Kept starts after a rest</span><span class="chip now">Partly</span></div>
+      <div class="steprow"><span class="id">C26</span><span>Key at its spend limit</span><span class="chip now">Partly</span></div>
+      <div class="steprow"><span class="id">C22</span><span>A Claude Code refusal is handled</span><span class="chip warn">Fail</span></div>
+      <div class="steprow"><span class="id">C24</span><span>Ask card's figure and time</span><span class="chip warn">Fail</span></div>
+    </div>
+    <div class="lane"><h3>Pausing and budgets</h3>
+      <div class="steprow"><span class="id">C8</span><span>Continue keeps the earlier work</span><span class="chip done">Pass</span></div>
+      <div class="steprow"><span class="id">C7</span><span>A big task pauses in time</span><span class="chip now">Partly</span></div>
+      <div class="steprow"><span class="id">C9</span><span>Start check uses the task's estimate</span><span class="chip now">Partly</span></div>
+      <div class="steprow"><span class="id">C30</span><span>A small task's review and check</span><span class="chip warn">Fail</span></div>
+    </div>
+    <div class="lane"><h3>The agent's own tasks</h3>
+      <div class="steprow"><span class="id">C27</span><span>Keeps its own task list</span><span class="chip now">Partly</span></div>
+      <div class="steprow"><span class="id">C28</span><span>Spots a missing step</span><span class="chip now">Partly</span></div>
+      <div class="steprow"><span class="id">C29</span><span>Adds the tasks it needs</span><span class="chip now">Partly</span></div>
+    </div>
+    <div class="lane"><h3>GitHub</h3>
+      <div class="steprow"><span class="id">C1</span><span>Open a repository with an earlier project</span><span class="chip now">Partly</span></div>
+      <div class="steprow"><span class="id">C3</span><span>One repository, one project</span><span class="chip now">Partly</span></div>
+      <div class="steprow"><span class="id">C4</span><span>Status pull requests per project</span><span class="chip now">Partly</span></div>
+    </div>
+    <div class="lane"><h3>Desktop and earlier fixes</h3>
+      <div class="steprow"><span class="id">C20</span><span>Installed app in a real window</span><span class="chip done">Pass</span></div>
+      <div class="steprow"><span class="id">L3</span><span>Earlier fixes re-checked: 13 of 19 pass</span><span class="chip now">Partly</span></div>
     </div>
   </div>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Live check</th><th>Date</th><th>Real-model spend</th><th>Real problems found</th><th>What it led to</th></tr></thead>
+      <tbody>
+        <tr><td class="feat">First live walks</td><td class="mono">1 Nov</td><td class="mono">USD 1.20</td><td class="ev">Plans from a brief rejected 5 times of 6</td><td class="ev">Live fixes: plans pass first time (roadmap B)</td></tr>
+        <tr><td class="feat">Live check 2</td><td class="mono">9 Nov</td><td class="mono">USD 4.03</td><td class="mono">27</td><td class="ev">Wave 15 and the owner's decisions D1–D9</td></tr>
+        <tr><td class="feat">Live check 3</td><td class="mono">15 Nov</td><td class="mono">USD 2.04</td><td class="mono">14</td><td class="ev">Run C and run L3</td></tr>
+        <tr><td class="feat">Live check 4</td><td class="mono">17 Nov</td><td class="mono">USD 4.47</td><td class="mono">98 (24 major)</td><td class="ev">Run L4, 137 items</td></tr>
+      </tbody>
+    </table>
+  </div>
 </section>
 
-<!-- 5. How the work is done -->
+<section aria-labelledby="h-plan">
+  <div class="sechead"><span class="eyebrow">7 · Against the approved plan</span><h2 id="h-plan">The plan of 1 November, step by step</h2></div>
+  <p class="lede"><b>Done means</b>: "a person goes from a brief to finished work they can open, with the real model on their own PC, without the app getting stuck or saying anything untrue."</p>
+  <div class="two">
+    <ol class="plan" aria-label="Plan steps 0 to 6">
+      <li><span class="n">0</span><span>Check the API key, cheaply</span><span class="chip done">Done</span></li>
+      <li><span class="n">1</span><span>Bench: real app, real UI, stand-in and real model<span class="d">Kept in the repository for every later run</span></span><span class="chip done">Done</span></li>
+      <li><span class="n">2</span><span>Hands-on walks, one agent per journey<span class="d">132 problems found, grouped into 67</span></span><span class="chip done">Done</span></li>
+      <li><span class="n">3</span><span>Fix areas and the screen design<span class="d">docs/design/core-experience.md</span></span><span class="chip done">Done</span></li>
+      <li><span class="n">4</span><span>Fix by area, tests first, independent review<span class="d">Fix waves and runs merged; run L4: 4 of 8 rounds merged by 23 Nov, L4e under way</span></span><span class="chip now">Under way</span></li>
+      <li><span class="n">5</span><span>Independent final check (roadmap F)<span class="d">15 steps with the real model, about USD 4.10</span></span><span class="chip left">After L4</span></li>
+      <li><span class="n">6</span><span>The owner tries it (roadmap G, G2)<span class="d">Installer, checklist, fixes until it passes</span></span><span class="chip left">Last</span></li>
+    </ol>
+    <ol class="plan" aria-label="Roadmap A to H">
+      <li><span class="n">A</span><span>Running: status, navigation, wording</span><span class="chip done">Done</span></li>
+      <li><span class="n">B</span><span>Merge and confirm: plans pass first time</span><span class="chip done">Done</span></li>
+      <li><span class="n">C</span><span>Wrong or stuck work</span><span class="chip done">Done</span></li>
+      <li><span class="n">D</span><span>Live runs of each specialist</span><span class="chip done">Done</span></li>
+      <li><span class="n">E</span><span>Leftovers sweep<span class="d">Now part of every run</span></span><span class="chip now">Ongoing</span></li>
+      <li><span class="n">F2</span><span>The real desktop window on CI</span><span class="chip done">Done</span></li>
+      <li><span class="n">8</span><span>Wave 8: working together (D9)</span><span class="chip left">After L4</span></li>
+      <li><span class="n">F</span><span>Independent final check</span><span class="chip left">After wave 8</span></li>
+      <li><span class="n">G</span><span>Hand-over and installer</span><span class="chip left">Pending</span></li>
+      <li><span class="n">G2</span><span>Fix what the owner's checklist finds</span><span class="chip left">Pending</span></li>
+      <li><span class="n">H</span><span>The phone</span><span class="chip left">Last</span></li>
+    </ol>
+  </div>
+</section>
+
 <section aria-labelledby="h-how">
-  <div class="sechead"><span class="eyebrow">5 · Method</span><h2 id="h-how">How the work is organised</h2></div>
-  <p class="lede">The owner sets the goal and decides the product questions. Claude, as session lead, turns them into fix runs and reports back in plain words. A run is a set of areas; AI agents work on two areas at a time, each in its own copy of the code. Nothing reaches the main branch without its tests, an independent review and a green build on Windows and Linux.</p>
-  <div class="diagram scroll" tabindex="0" aria-label="Diagram of the work pipeline">
-    <svg viewBox="0 0 980 470" role="img" aria-labelledby="dg-title">
+  <div class="sechead"><span class="eyebrow">8 · Method</span><h2 id="h-how">How each fix is made</h2></div>
+  <p class="lede">Every fix starts with a failing test. A second agent who did not write it tries to break it, and everything it finds is fixed before one merge at a time. CI must be green on Windows and Linux. Live checks with the real model then find what the tests missed.</p>
+  <div class="diagram scroll">
+<svg viewBox="0 0 980 470" role="img" aria-labelledby="dg-title">
       <title id="dg-title">The owner's decisions go to the session lead, who runs fix areas through fix, review, fix-up and merge, then CI. Live checks with the real model feed findings back through verification and triage into the next fix run.</title>
       <defs>
         <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker>
@@ -318,79 +685,65 @@ footer { font-size: 12.5px; color: var(--muted); display: grid; gap: 4px; }
       <text class="lbl" x="928" y="314">A RUN</text>
     </svg>
   </div>
-  <ol class="steps" aria-label="How one change gets in">
-    <li><b>A failing test</b>It shows the problem where the person meets it: a click, a screen, a reply.</li>
-    <li><b>The change</b>Made in its own copy of the code. A test is never weakened to pass.</li>
-    <li><b>A bench walk</b>The real app on a stand-in AI, with screenshots before and after.</li>
-    <li><b>Independent review</b>Another agent tries to break it and lists what blocks.</li>
-    <li><b>Fix-up and merge</b>Blockers fixed, the full suite green, one merge at a time.</li>
-    <li><b>CI green</b>Windows and Linux, plus the installed app in a real window.</li>
-  </ol>
 </section>
 
-<!-- 6. Evidence -->
-<section aria-labelledby="h-evidence">
-  <div class="sechead"><span class="eyebrow">6 · Evidence</span><h2 id="h-evidence">Tests with the real AI model</h2></div>
-  <p class="lede">Most testing uses a stand-in AI, which is free and repeatable. Live checks use the real Claude model and real GitHub, with a spending cap, to find what only the real thing shows. Every finding is then checked against the code by a separate agent.</p>
-  <div class="tablewrap">
-    <table>
-      <thead><tr><th>Check</th><th>When</th><th>On which version</th><th>Spent</th><th>Real problems found</th><th>What happened to them</th></tr></thead>
-      <tbody>
-        <tr><td>Live check 2</td><td class="num">9 Nov</td><td>after fix wave 13</td><td class="num">USD 4.03</td><td class="num">27</td><td>Fixed in wave 15</td></tr>
-        <tr><td>Live check 3</td><td class="num">15 Nov</td><td>after wave 15</td><td class="num">USD 2.04</td><td class="num">14</td><td>Fixed in run L3</td></tr>
-        <tr><td>Live check 4</td><td class="num">17 Nov</td><td>after run C</td><td class="num">USD 4.47</td><td class="num">98 (24 major)</td><td>Being sorted into run L4</td></tr>
-      </tbody>
-    </table>
-  </div>
-  <p class="lede">Live check 4 confirmed with the real AI: continuing a task that paused at its budget, adding new work to a plan, the sessions list, the hands-off setting, a refused API key, chat on the API key, stopping a chat answer, and working together on GitHub. It failed or partly failed on: chat recalling past events, chat telling when a question needs depth, the "ask before using the API key" card, and some of the agent's own task-list fixes.</p>
-</section>
-
-<!-- 7. Next steps -->
 <section aria-labelledby="h-next">
-  <div class="sechead"><span class="eyebrow">7 · Plan</span><h2 id="h-next">What is left</h2></div>
-  <div class="tablewrap">
-    <table>
-      <thead><tr><th>Step</th><th>What it is</th><th>Size</th><th>State</th></tr></thead>
-      <tbody>
-        <tr><td>Run L4: sorting</td><td>Sort live check 4's 98 problems and 121 leftovers into fix areas; a sceptical agent checks the plan</td><td>2–3 hours</td><td><span class="chip now">Now</span></td></tr>
-        <tr><td>Run L4: fixing</td><td>Fix the sorted problems, two areas at a time, with the same pipeline</td><td>Largest step left</td><td><span class="chip left">After the reset</span></td></tr>
-        <tr><td>Wave 8</td><td>Two people's Forerunners on one GitHub repository, with no shared database (D9)</td><td>Medium</td><td><span class="chip left">Next</span></td></tr>
-        <tr><td>F. Final check</td><td>Fresh agents walk every journey on the real AI</td><td>Small, about USD 5</td><td><span class="chip left">Later</span></td></tr>
-        <tr><td>G. Hand-over</td><td>Status docs, the installer, a five-step checklist for the owner's PC</td><td>Small</td><td><span class="chip left">Later</span></td></tr>
-        <tr><td>G2. Owner checklist</td><td>Fix what the owner's own install finds, until all five steps pass</td><td>Depends</td><td><span class="chip left">Later</span></td></tr>
-        <tr><td>H. Phone</td><td>Map what carries over to the phone, then test it as rigorously</td><td>Medium</td><td><span class="chip left">Last</span></td></tr>
-      </tbody>
-    </table>
+  <div class="sechead"><span class="eyebrow">9 · Next</span><h2 id="h-next">Run L4 done: nine rounds, one merge at a time. Next: wave 8</h2></div>
+  <div class="rounds">
+    <div class="round done"><b>L4a</b><span class="tag">l4-cred-engine · 14</span>Which Claude does the work: the engine and its waits<span class="when">Merged 22 Nov · ecd437a</span></div>
+    <div class="round done"><b>L4b</b><span class="tag">l4-chat-depth · 12</span><span class="tag">l4-selftasks-check · 15</span>Chat thinks longer; plans that miss a step<span class="when">Merged 22 Nov · 1ea22e9</span></div>
+    <div class="round done"><b>L4c</b><span class="tag">l4-money-pause · 15</span><span class="tag">l4-chat-answers · 13</span>Budgets that count reviews; chat's answers and recall<span class="when">Merged 22 Nov · d526f40, follow-up 23 Nov · 77bb4fa</span></div>
+    <div class="round done"><b>L4d</b><span class="tag">l4-cred-screens · 11</span>Key and subscription screens and cards<span class="when">Merged 23 Nov · 0288a46</span></div>
+    <div class="round done"><b>L4e</b><span class="tag">l4-github-link · 11</span><span class="tag">l4-github-merge · 17</span>One repository, one project; merging<span class="when">Merged 23 Nov · 7eaf59c</span></div>
+    <div class="round done"><b>L4f</b><span class="tag">l4-selftasks-chat · 12</span>The agent's own tasks, seen and changed in chat<span class="when">Merged 23 Nov · 987614d</span></div>
+    <div class="round done"><b>L4g</b><span class="tag">l4-starts-sessions · 16+</span>Start dialog and session words<span class="when">Merged 23 Nov · 3e1ab9d</span></div>
+    <div class="round done"><b>L4h</b><span class="tag">l4-chat-carried · 9</span><span class="tag">l4-selftasks-carried · 11</span>Chat and agent's-tasks leftovers of earlier rounds<span class="when">Merged 24 Nov · 4a884ef</span></div>
+    <div class="round done"><b>L4i</b><span class="tag">l4-starts-carried · 19</span><span class="tag">l4-chat-final · 8</span><span class="tag">l4-github-carried · 15</span>Start, chat and GitHub leftovers, with your Close button<span class="when">Merged 24 Nov · c15d75e</span></div>
+    <div class="round done"><b>W8a</b><span class="tag">w8-two-homes · 10</span><span class="tag">w8-issue-host · 8</span><span class="tag">w8-repo-guide · 12</span>Two Forerunners side by side in tests; the GitHub noticeboard's plumbing; the repository guide<span class="when">Merged 24 Nov · 8299aa3</span></div>
+    <div class="round done"><b>W8b</b><span class="tag">w8-status-write · 12</span><span class="tag">w8-together · 8</span><span class="tag">w8-l4-leftovers · 19</span>Each Forerunner's comment on the pinned status issue; Work together from the Overview and chat; run L4's start and money leftovers<span class="when">Merged 25 Nov · 25010cf</span></div>
+    <div class="round done"><b>W8c</b><span class="tag">w8-status-read · 9</span><span class="tag">w8-l4-leftovers-chat · 19</span>Plans and tasks leave out what the other announced or merged; run L4's chat leftovers<span class="when">Merged 29 Nov · 79b383b</span></div>
+    <div class="round done"><b>W8d</b><span class="tag">w8-github-feed · 27</span><span class="tag">w8-shared-repo · 20</span>See the other Forerunner's work within a minute; access and authors<span class="when">Merged 29 Nov, 20:12 UTC (e156a1d)</span></div>
+    <div class="round next"><b>W8e</b><span class="tag">w8-feed-tail · 20</span><span class="tag">w8-carried-tail · 11</span><span class="tag">w8-start-money · 18</span><span class="tag">w8-own-devices · 23</span><span class="tag">w8-journey · 22</span>What you see of the other Forerunner can be trusted; carried words close; every start passes one check and the money words are right; your data stays yours; the two-person journey end to end<span class="when">Now: started 29 Nov, 21:57 UTC</span></div>
+  </div>
+  <p class="lede">Each round's smaller unfinished parts were placed into a later round's area, so they are not lost; run L4's last ones go to wave 8 or the phone round. Wave 8 builds what the owner decided on 9 Nov: each person keeps their own Forerunner, keys and budgets; one project per repository; the pinned status issue is where each Forerunner says what it works on. After wave 8: the independent final check, the hand-over with the installer, the owner's checklist, then the phone.</p>
+  <div class="iconrow">
+    <svg class="icon" xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 1024 1024" role="img" aria-labelledby="ic-t"><title id="ic-t">The new Forerunner icon</title><defs><radialGradient id="ic-bg" cx="512" cy="480" r="560" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f1e7d0"/><stop offset=".45" stop-color="#e3d2b0"/><stop offset="1" stop-color="#b3956a"/></radialGradient><linearGradient id="ic-tb" x1="0" y1="0" x2="0.3" y2="1"><stop offset="0" stop-color="#b63b31"/><stop offset="1" stop-color="#6e1c1a"/></linearGradient></defs><rect width="1024" height="1024" rx="190" fill="url(#ic-bg)"/><path d="M232 400 512 120 512 306Z" fill="#cc4a3c"/><path d="M232 400 394 423 512 306Z" fill="#ad3a30"/><path d="M512 120 792 400 630 423Z" fill="#8f2a22"/><path d="M512 120 512 306 630 423Z" fill="#a53328"/><path d="M792 400 512 904 512 635Z" fill="#3a0b0b"/><path d="M792 400 630 423 512 635Z" fill="#4e1311"/><path d="M512 904 232 400 394 423Z" fill="#631a17"/><path d="M512 904 394 423 512 635Z" fill="#7a211d"/><path d="M512 306 394 423 512 635 630 423Z" fill="url(#ic-tb)"/><path d="M232 400 512 120 792 400 512 904Z" fill="none" stroke="#2a0707" stroke-opacity=".35" stroke-width="6" stroke-linejoin="round"/><path d="M232 400 512 120 792 400" fill="none" stroke="#f2a596" stroke-opacity=".45" stroke-width="6" stroke-linejoin="round"/></svg>
+    <p class="lede"><b>Owner's to-do of 18 Nov, done 22 Nov:</b> the stock app icon is replaced by a cut mahogany kite on a cream tile fading to tan. It is in the desktop app, the installer, Android and the browser tab. Check it in the app when you install the build.</p>
   </div>
 </section>
 
-<!-- 8. Risks and owner actions -->
 <section aria-labelledby="h-risks">
-  <div class="sechead"><span class="eyebrow">8 · Risks and actions</span><h2 id="h-risks">What could slow it down, and what the owner can do</h2></div>
-  <div class="grid2">
-    <div class="panel stop">
-      <h3>Risks</h3>
+  <div class="sechead"><span class="eyebrow">10 · Risks and actions</span><h2 id="h-risks">What could slow it down, and what the owner can do</h2></div>
+  <div class="two">
+    <div class="panel stop"><h3>Risks</h3>
       <ul>
-        <li><b>Weekly usage limit.</b> At 79% of the week, with the owner's stop line at 90%. The sorting finishes if it stays under the line; the big fix run waits for the reset on Sunday 22 November, 05:00 UTC.</li>
-        <li><b>Machine restarts.</b> The work machine restarted four times on 16–17 November. The pipeline now saves every stage and resumes, so a restart costs minutes, not hours.</li>
-        <li><b>What only the owner's PC can show.</b> The owner's own Claude subscription and the real Windows desktop (tray, notifications) cannot be fully tested here; they go to the owner's checklist.</li>
+        <li><b>Weekly usage.</b> Each round is large. Work paused at 81% of the weekly limit, after W8b merged, and continues after the reset on Sunday 29 Nov.</li>
+        <li><b>Chat on the real model.</b> Recall and thinking longer failed live. Rounds L4b and L4c fixed them against a stand-in model; only the real model can show the fixes work, in the final check.</li>
+        <li><b>Paths the bench cannot play.</b> A subscription at its limit (C23) and a key at its spend limit (C26) go to the owner's checklist.</li>
+        <li><b>Slow Windows machines.</b> Two tests ran past their time limit on Windows (23 Nov, and a git-heavy docs test on 24 Nov). Both were given the time other such tests have, with no check changed; CI passed on Windows at 0c89b72.</li>
+        <li><b>Container restarts.</b> Three so far (24 Nov, and 25 Nov at 00:20 and 01:35 during W8b). Each stopped a round mid-way; the saved stages and the kept commits let it resume with nothing lost.</li>
       </ul>
     </div>
-    <div class="panel">
-      <h3>Owner actions</h3>
+    <div class="panel"><h3>For the owner (none blocking)</h3>
       <ul>
-        <li>Nothing needed right now.</li>
-        <li>After the sorting: answer the few questions only you can decide, in one short set.</li>
-        <li>When convenient: delete the six merged backup branches on GitHub (keep plan-files) and create the forerunner-registry repository.</li>
-        <li>At the end: install the build on your PC and walk the five-step checklist.</li>
+        <li><b>Built as suggested:</b> when the docs pull request of a take-over cannot be opened, the Overview and Docs now offer Try again.</li>
+        <li><b>Decisions you can overrule:</b> Start under a refused key or sign-in says why and starts nothing; the ask card keeps the title "Use your API key until Tue 1 Dec?"; at Assisted a task-list card shows only its cost; in chat, a note in your own words stays yours, and one the model made up is read back first.</li>
+        <li><b>Question (wave 8):</b> may requirements F.1 to F.7 (inbox, receipts, claiming work, seeing the other's work, handoff) be met through GitHub instead of a shared database? Built meanwhile: yes.</li>
+        <li><b>Question (wave 8):</b> can you give a second GitHub account for the live two-person check? Without it, that check runs on the stand-in only.</li>
+        <li><b>Delete</b> the four merged backup branches claude/nifty-knuth-f9udt0-backup/fix-*, keeping plan-files.</li>
+        <li><b>Create</b> the forerunner-registry repository.</li>
+        <li><b>Android icon:</b> suggested, an adaptive icon each phone crops to its own shape, in the phone round.</li>
+        <li><b>Later:</b> install the build from the Desktop app workflow and walk the checklist.</li>
       </ul>
     </div>
   </div>
 </section>
 
 <footer>
-  <span>Working branch claude/nifty-knuth-f9udt0 at 4cf11fd. The plan files and every result are backed up on GitHub (claude/nifty-knuth-f9udt0-backup/plan-files).</span>
-  <span>The 70% figure is the session lead's estimate for the desktop version, weighted by the effort left.</span>
+  <span>Sources: docs/status/handoff/NEXT-SESSION.md (the approved plan and status), each round's fix, review and fix-up reports, and the wave 8 plan. Head 5a2e43f: on 25010cf (wave 8 round W8b) the hand-over note and one test-timing fix. CI run 341 was green on Windows and Linux; the Desktop app run 95 failed one UI test on both (a check that read the old page's line before the new one drew), fixed in 5a2e43f with the same expected text. On 5a2e43f, CI run 342 and Desktop app run 96 are green on Windows and Linux. W8a's head 8299aa3 had CI 339 and Desktop app 94 green on Windows and Linux.</span>
+  <span>Updated 1 December 2026, 09:50 UTC. W8f merged and pushed at 065fe44 (CI and Desktop app green); W8g running (area 2 of 5, review).</span>
 </footer>
 
 </div>
+
+</body></html>
