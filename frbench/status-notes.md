@@ -629,3 +629,6 @@
 - fixup:w8g-start-tail (rerun) done at 5fa3b52 (2 fixed: holdgone on the other computer; the exact-text fallback). Saved runW8-W8h-fixup-w8g-start-tail.json. Area 4 DONE. Its not_done/new_problems were all routed at 09:00 (route-w8h-st-rest.cjs); the 'vm' device name is expected on one machine. Worktree b94-12 removed. Backed up.
 - Merge of area 4 launched: task wz7qwtmxg (run wf_1f2c1fb8-b5e): fix/w8g-start-tail into claude/nifty-knuth-f9udt0 (9b375cf), full validation, smoke, push.
 - W8h area 5 fix:w8h-start-tests running (b94-13).
+
+## 2026-12-02 14:05 UTC, W8h area 4 merged and pushed
+- Merge (wz7qwtmxg, wf_1f2c1fb8-b5e) done: pushed at 3b15e9f (9b375cf..3b15e9f: 14 commits, all signed; no conflicts; merge base b4e37e7). Validation: audit (no high), pnpm check 6688, UI 1930, integration, e2e 27, injection, approvals-web 59, Playwright 46, smoke 25/25. Saved runW8-W8h-merge-4.json. Note: bench stop needs --name.

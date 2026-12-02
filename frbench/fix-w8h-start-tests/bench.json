@@ -1,0 +1,27 @@
+{
+  "name": "fix-w8h-start-tests",
+  "daemonUrl": "http://127.0.0.1:49544",
+  "uiUrl": "http://127.0.0.1:3144",
+  "home": "/tmp/frbench/fix-w8h-start-tests/home",
+  "token": "dBv-ac_JpJGMQoteTy6YS0T96J5tz-Nz",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_CHF_PER_USD": "1.25"
+  },
+  "daemonPort": 49544,
+  "uiPort": 3144,
+  "pids": {
+    "daemon": 5225,
+    "ui": 5338
+  },
+  "daemonNodePid": 5232,
+  "projectsRoot": "/tmp/frbench/fix-w8h-start-tests/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fix-w8h-start-tests/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fix-w8h-start-tests/daemon.log",
+    "ui": "/tmp/frbench/fix-w8h-start-tests/ui.log"
+  },
+  "steps": "/tmp/frbench/fix-w8h-start-tests/steps",
+  "startedAt": "2026-12-02T14:02:28.040Z"
+}

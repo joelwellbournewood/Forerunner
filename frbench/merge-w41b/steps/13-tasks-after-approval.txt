@@ -1,0 +1,56 @@
+Forerunner
+Quote page
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Quote page
+Done: all 2 tasks.
+Open your files
+Create a repository
+Start session
+
+A page that shows a random quote each time it is opened
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Who does it
+Anyone
+coder
+tester
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Build the random quote page in index.html, styles.css and script.js
+Light review · High priority
+	Done	coder	CHF 0.02	Reviewed and tried	
+Redo
+
+Check that index.html, styles.css and script.js work together
+Light review · Medium priority
+	Done	tester	CHF 0.02	Reviewed	
+Redo

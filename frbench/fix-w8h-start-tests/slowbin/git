@@ -1,0 +1,4 @@
+#!/bin/sh
+# W8h-flake-win reproduction: each process costs what one costs on a Windows runner.
+sleep "${SLOW_SPAWN_S:-0.15}"
+exec /usr/bin/git "$@"
