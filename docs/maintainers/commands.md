@@ -1333,8 +1333,13 @@ a project name nobody has with `noProjectNamedWords(name)` ('This computer has n
   reason (the claim's steps carry the agent, the close the person). Its line and its Undo's line
   are the port's words (the undo's kept in `after.undone`, so it reads the same after a restart).
   Undo is `undoMove` (back to ready with the reason it had), `undoBlocked` is `moveUndoBlocked`.
-  Before (w8h-github-work-rest), the server moved the task directly: no line, no Undo, nothing in
-  Changes (review blocking 2).
+  Its `plan` is a card in words (the task's name, ready to done, the port's line), never the
+  generic card's raw parameters. Before (w8h-github-work-rest), the server moved the task
+  directly: no line, no Undo, nothing in Changes (review blocking 2).
 - **Port `redone(task)`**: `task.reopen` of a done task (Redo) calls it after the move; the
   runtime records it on the status board, so no merged pull request for the same work holds the
   task again, whatever reason follows (review blocking 1).
+
+Tests: `test/mark-done.test.ts` (refused while the port says no, the card, the close with the
+port's words, its Undo; the Redo of a done task calls `redone`, a Reopen of a cancelled one does
+not); `test/registry.test.ts` (the one command that is not a chat tool).

@@ -1881,6 +1881,26 @@ export const taskMarkDone: CommandDef<TaskMarkDoneParams> = {
   scope: "project",
   reversible: true,
   undoStrategy: "put the task back to ready, still left to the person",
+  // The card in words (names, never the ids of the request: before, the generic card's value
+  // was the raw parameters).
+  async plan(params, ctx) {
+    const task = await findTask(params, ctx);
+    const where = task.status === "ready" ? await ctx.ports.doneElsewhere?.(task.id) : null;
+    const project = await ctx.store.project.mustGet(task.project_id);
+    return buildCard({
+      command: "task.mark_done",
+      what: `the task ${quote(task.title)}`,
+      oldValue: statusWords(task.status),
+      newValue: statusWords("done"),
+      scope: "project",
+      risk: "low",
+      sentence: where?.sentence ?? `Mark ${quote(task.title)} done.`,
+      reversible: true,
+      projectId: project.id,
+      projectName: project.name,
+      ask: `Mark ${quote(task.title)} done?`,
+    });
+  },
   async run(params, ctx) {
     const task = await findTask(params, ctx);
     const where = task.status === "ready" ? await ctx.ports.doneElsewhere?.(task.id) : null;
