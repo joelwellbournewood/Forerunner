@@ -240,6 +240,12 @@ export interface ProjectCardFacts {
    * words (its entry's `what`), for the status sentence; null when the bar has no entry for it.
    */
   workingWhat?: (sessionId: string) => Promise<string | null>;
+  /**
+   * w8h-own-devices-rest: whether the working session runs on another of the person's devices
+   * (the run indicator's `elsewhere`), so the card never offers "Open running session" for a
+   * session whose computer is gone; null for this computer's.
+   */
+  workingElsewhere?: (sessionId: string) => Promise<"running" | "gone" | null>;
 }
 
 export async function projectCard(
@@ -284,7 +290,12 @@ export async function projectCard(
   // project cleared its link): never the docs clone under Forerunner's own folders, with its id
   // in the path; its files are the kept project's ('Its files are in "Site".' on its page).
   const folder = !repository && facts?.folder && !joinedIntoOf(p) ? facts.folder(p) : null;
-  const working = await workingOn(store, p.id);
+  const workingHere = await workingOn(store, p.id);
+  const elsewhere =
+    workingHere && facts?.workingElsewhere
+      ? await facts.workingElsewhere(workingHere.sessionId).catch(() => null)
+      : null;
+  const working = workingHere && elsewhere ? { ...workingHere, elsewhere } : workingHere;
   // OJ-06 (d1109-onerepo-join): a project closed into another says where its work went, and the
   // kept one which projects' work it includes, both read from the rows now.
   const joined = await joinedIntoView(store, p, humanId);

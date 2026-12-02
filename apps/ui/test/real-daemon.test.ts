@@ -37997,6 +37997,10 @@ describe("w8h-own-devices-rest, wave 8: a session on your other computer offers 
     const seenView = await client.session(sessionId);
     expect(seenView.elsewhere).toEqual({ state: "running", text: seenWords });
     expect(seenView.statusText).toBe("Working");
+    // The project's card says where its session runs; seen lately it still offers the running one.
+    const seenCard = await client.project(project.id);
+    expect(seenCard.working?.elsewhere).toBe("running");
+    expect(seenCard.statusLine?.action?.label).toBe("Open running session");
     // W8g-od2-pulse: the Sessions row says it runs elsewhere (it still pulses while seen).
     const listed = async () =>
       (await client.projectSessions(project.id)).working.find((r) => r.id === sessionId);
@@ -38015,6 +38019,17 @@ describe("w8h-own-devices-rest, wave 8: a session on your other computer offers 
     const goneView = await client.session(sessionId);
     expect(goneView.elsewhere).toEqual({ state: "gone", text: gone });
     expect(goneView.statusText).toBe("On your other computer, last seen at 08:00");
+    // Home's and the project's line never offer "Open running session" for it.
+    const goneCard = await client.project(project.id);
+    expect(goneCard.working?.elsewhere).toBe("gone");
+    expect(goneCard.statusLine).toMatchObject({
+      text: "On your other computer, last seen at 08:00 (0 of 1 done)",
+      action: {
+        kind: "link",
+        label: "Open the session",
+        to: `/sessions/${encodeURIComponent(sessionId)}`,
+      },
+    });
     // W8g-od2-pulse: the Sessions row is marked gone (the tab drops its pulse).
     expect(await listed()).toMatchObject({
       elsewhere: "gone",

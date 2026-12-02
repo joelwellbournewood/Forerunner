@@ -2730,6 +2730,14 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const session = state.sessions.find(
       (s) => s.projectId === p.id && ["planned", "running", "paused"].includes(s.status),
     );
+    // w8h-own-devices-rest, as the daemon: another device's session says where it runs.
+    const away = session
+      ? state.goneElsewhere?.[session.id]
+        ? ("gone" as const)
+        : state.runsElsewhere?.[session.id]
+          ? ("running" as const)
+          : null
+      : null;
     const working = session
       ? {
           sessionId: session.id,
@@ -2737,6 +2745,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           taskId: session.currentTask?.id ?? null,
           taskTitle: session.currentTask?.title ?? null,
           since: session.startedAt,
+          ...(away ? { elsewhere: away } : {}),
         }
       : null;
     // As the daemon's `projectCard`: a repository project's work is on the repository and in its

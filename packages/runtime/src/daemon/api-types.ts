@@ -235,6 +235,13 @@ export const ProjectCard = z.object({
       taskId: z.string().nullable(),
       taskTitle: z.string().nullable(),
       since: z.string().nullable(),
+      /**
+       * w8h-own-devices-rest (W8g-od2-sessionpage's sibling): the session runs on another of the
+       * person's devices: 'running' while it was seen lately, 'gone' when its computer was not
+       * seen within the claim's TTL (the header and the status line then offer "Open the
+       * session", never "Open running session"). Absent: this computer's, or an older daemon.
+       */
+      elsewhere: z.enum(["running", "gone"]).optional(),
     })
     .nullable()
     .optional(),

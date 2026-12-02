@@ -1251,6 +1251,9 @@ export function createDaemonApp(
       workingWhat: async (sessionId) =>
         (await rt.running.views()).find((v) => v.sessionId === sessionId && v.state !== "waiting")
           ?.what ?? null,
+      // w8h-own-devices-rest: another device's session, from the same entry.
+      workingElsewhere: async (sessionId) =>
+        (await rt.running.views()).find((v) => v.sessionId === sessionId)?.elsewhere ?? null,
     });
   app.get("/projects", async (c) => {
     const rows = await rt.store.project.active({ limit: 100 });

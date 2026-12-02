@@ -230,7 +230,8 @@ export function ProjectPage() {
                 className={buttonClassName("primary")}
                 data-testid="open-running-session"
               >
-                Open running session
+                {/* w8h-own-devices-rest: a gone computer's session is not said to run. */}
+                {view.working.elsewhere === "gone" ? "Open the session" : "Open running session"}
               </Link>
             ) : closed || view.startsAfter || view.startWait ? null : (
               <Button

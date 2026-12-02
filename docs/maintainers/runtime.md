@@ -12244,3 +12244,15 @@ rethrown. Before, a thrown read left the renewal timer and the LiveClaims entry 
 process ended, so the claim was renewed for a review that never ran. Test:
 packages/runtime/test/review-hold.test.ts (a store whose read after the in_review transition
 throws once: no LiveClaims entry and no renewal as 30 minutes pass).
+
+### "Open running session" is never offered for a gone computer's session (W8g-od2-sessionpage's sibling)
+
+The project card's `working` carries `elsewhere: "running" | "gone"` (views.ts `projectCard`,
+from the run indicator's entry through the new `workingElsewhere` fact server.ts wires), and
+project-status.ts's working line offers "Open the session" instead of "Open running session"
+when its computer is gone (the W8g review's bench step 08 showed "Open running session" on Home
+beside "On your other computer, last seen at 13:43"); the project page's header button says the
+same (ProjectPage.tsx). Tests: real-daemon.test.ts "w8h-own-devices-rest, wave 8: a session on
+your other computer offers no stop this computer cannot do" (the card, seen and gone);
+session.test.tsx "gone: the project's header offers Open the session, never Open running
+session".

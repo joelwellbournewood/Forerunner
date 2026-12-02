@@ -586,6 +586,18 @@ describe("w8h-own-devices-rest, wave 8: the page of a session on your other comp
     );
   });
 
+  it("gone: the project's header offers Open the session, never Open running session", async () => {
+    const harness = createHarness({ eventDelayMs: 60_000 });
+    const session = await start(harness);
+    harness.daemon.state.goneElsewhere = { [session.id]: "2026-11-30T09:05:00.000Z" };
+    renderApp("/projects/proj_atlas/tasks", harness);
+    const open = await screen.findByTestId("open-running-session");
+    expect(open).toHaveTextContent(/^Open the session$/);
+    expect(document.body).not.toHaveTextContent("Open running session");
+    // The card carries where it runs (the status line's own label is real-daemon.test.ts's).
+    expect((await harness.client.project("proj_atlas")).working?.elsewhere).toBe("gone");
+  });
+
   it("seen lately: it reads Working, says it runs on your other computer, and offers no stop", async () => {
     const harness = createHarness({ eventDelayMs: 60_000 });
     const session = await start(harness);
