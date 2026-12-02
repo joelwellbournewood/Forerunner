@@ -12716,3 +12716,22 @@ again. Before, after Make one project the lessons the closed project's sessions 
 never reached the kept project's sessions or chat. Test: packages/runtime/test/join-lessons.test.ts
 (the port, a task brief and chat's request before the join, after it, after a restart and after
 the Undo; failed before at the port after the join).
+
+### Recall ranks the record above the person's own question; the hit line shows what matters (L4-chat-109)
+
+w8f-chat-tail (2026-12-02), conversation/recall.ts: `rankRecords` counts the person's own
+question line (a conversation record of "you" ending in "?") half (`OWN_QUESTION_WEIGHT`), so
+"the FAQ" finds the FAQ task before "what happened to the FAQ?" (the question still comes,
+after). `snippetOf` (exported) centres a hit's 160 characters on the word of the search the
+fewest of the search's records hold (the earliest on a tie); before, around the first word found,
+so "page croissant" showed the page's first lines. A questions card's hit detail
+(`questionsDetail`) gives the answers alone, in their order ("Answer: Old town and the station
+quarter; CHF 5.00; Until 14:00."), and cuts the questions to the room they leave in the snippet
+(never below 30 characters); what came of it follows only where it fits. Before, the questions
+took up to 120 characters and each answer repeated its question, so a card that asked three lost
+its later answers. The golden set also runs with the status kind's records beside the seeded
+home's (W8e-left-54): "what did ada's Forerunner do?" finds her two status records first and an
+opened one keeps GitHub's mark (no code change was needed). Tests: recall-rank.test.ts
+'w8f-chat-tail, wave 8: the golden set's status kind' and '... a three-question card's hit holds
+all three answers', chat-tail.test.ts '... recall ranks the record above the person's own
+question ...' (failed before: the question first, the snippet from the start, two answers cut).
