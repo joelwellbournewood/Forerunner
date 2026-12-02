@@ -503,11 +503,14 @@ pub fn handle_daemon_exit(app: AppHandle, code: Option<i32>) {
 }
 
 /// The question Quit asks while sessions run, or `None` to quit at once (U-018, ADR 0094).
+/// `active_sessions` is `/health`'s count of this computer's own sessions (w8f-words-fake,
+/// W8h-od4-quit): a session of the person's other computer on the same store goes on whatever
+/// this one does, so it is never asked about, and the question says "on this computer".
 pub fn quit_confirm_text(active_sessions: u64) -> Option<String> {
     match active_sessions {
         0 => None,
-        1 => Some("A session is running. Quitting stops it and the Forerunner background service.\n\nTo keep it working, close the window instead: Forerunner stays in the tray.".into()),
-        n => Some(format!("{n} sessions are running. Quitting stops them and the Forerunner background service.\n\nTo keep them working, close the window instead: Forerunner stays in the tray.")),
+        1 => Some("A session is running on this computer. Quitting stops it and the Forerunner background service.\n\nTo keep it working, close the window instead: Forerunner stays in the tray.".into()),
+        n => Some(format!("{n} sessions are running on this computer. Quitting stops them and the Forerunner background service.\n\nTo keep them working, close the window instead: Forerunner stays in the tray.")),
     }
 }
 
@@ -987,6 +990,34 @@ mod tests {
         assert!(one.contains("close the window instead"), "{one}");
         let three = quit_confirm_text(3).expect("asks");
         assert!(three.starts_with("3 sessions are running"), "{three}");
+    }
+
+    /// w8f-words-fake (W8h-od4-quit): the question names this computer, word for word, because
+    /// `/health` counts only this computer's sessions; a session of the person's other computer
+    /// on the same store (this computer's `/health` says 0) is never asked about.
+    #[tokio::test]
+    async fn quit_asks_only_about_this_computers_sessions() {
+        assert_eq!(
+            quit_confirm_text(1).as_deref(),
+            Some(
+                "A session is running on this computer. Quitting stops it and the Forerunner background service.\n\nTo keep it working, close the window instead: Forerunner stays in the tray."
+            )
+        );
+        assert_eq!(
+            quit_confirm_text(2).as_deref(),
+            Some(
+                "2 sessions are running on this computer. Quitting stops them and the Forerunner background service.\n\nTo keep them working, close the window instead: Forerunner stays in the tray."
+            )
+        );
+        use crate::test_http::{Route, TestServer, health_body};
+        // The other computer runs a session; this computer's daemon counts none of its own.
+        let server = TestServer::start(vec![Route::json("GET", "/health", 200, &health_body(0))]);
+        let client =
+            DaemonClient::new(&server.url, crate::secret::Secret::new("t")).expect("client");
+        // The tray's copy may still say 1 (read before the daemon counted per computer).
+        let active = sessions_running_now(Some(&client), 1).await;
+        assert_eq!(active, 0);
+        assert_eq!(quit_confirm_text(active), None);
     }
 
     /// U-077: Quit asked from the tray's copy of the session count, up to 10 s old. A session
