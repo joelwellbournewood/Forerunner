@@ -1,0 +1,45 @@
+Forerunner
+Limits
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Limits
+Ready: 2 tasks; nothing runs until 16:39 (your API key's limit)
+Create a repository
+Start session
+
+Keep a changelog
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+The handover test stopped at your API key's limit. Nothing waits; the test runs again next month.
+
+just now · Open the session
+
+Next
+"Write the changelog": Ready
+"Docs: where the handover agent got stuck (2026-12-02)": Ready
+Your files
+/tmp/frbench/fixup-w8h-start-tests/home/data/projects/01a23783-77d0-7487-bb7e-f6b63f2c1ad6/workspace
+Copy path
+See every file
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

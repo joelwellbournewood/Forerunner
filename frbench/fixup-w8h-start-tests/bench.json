@@ -1,0 +1,29 @@
+{
+  "name": "fixup-w8h-start-tests",
+  "daemonUrl": "http://127.0.0.1:49564",
+  "uiUrl": "http://127.0.0.1:3164",
+  "home": "/tmp/frbench/fixup-w8h-start-tests/home",
+  "token": "1OpbIMxO9YFL_hxwfFAxDGKyNcrl2yaY",
+  "provider": "bench-api",
+  "live": false,
+  "env": {
+    "FORERUNNER_BENCH_API_LIMIT_MIN": "30"
+  },
+  "daemonPort": 49564,
+  "uiPort": 3164,
+  "pids": {
+    "daemon": 25348,
+    "ui": 25395
+  },
+  "daemonNodePid": 25355,
+  "projectsRoot": "/tmp/frbench/fixup-w8h-start-tests/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fixup-w8h-start-tests/home/bench/model-calls.jsonl",
+  "apiRequestLog": "/tmp/frbench/fixup-w8h-start-tests/home/bench/api-requests.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fixup-w8h-start-tests/daemon.log",
+    "ui": "/tmp/frbench/fixup-w8h-start-tests/ui.log"
+  },
+  "steps": "/tmp/frbench/fixup-w8h-start-tests/steps",
+  "startedAt": "2026-12-02T16:08:28.173Z",
+  "stoppedAt": "2026-12-02T16:09:50.091Z"
+}

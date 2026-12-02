@@ -1,0 +1,31 @@
+Forerunner
+Limits
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Limits
+Ready: 2 tasks; nothing runs until 16:39 (your API key's limit)
+Create a repository
+Start session
+
+Keep a changelog
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Sessions
+Plan
+Docs
+Reviews
+Costs
+Data
+1 session
+Nothing finished.
+16:08 · under a minute · Stopped when Claude was not available · CHF 0.00 · started on its schedule

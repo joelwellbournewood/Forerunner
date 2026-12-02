@@ -1,0 +1,17 @@
+GET /sessions summary: "The handover test stopped at your API key's limit. Nothing waits; the test runs again next month."
+GET /sessions/:id statusText: Stopped when Claude was not available; waitBlock: null
+credentialWait: "The handover test stopped at your API key's limit. Nothing waits; the test runs again next month."
+log: Started on its schedule, with a budget of CHF 4.00.
+log: The coder started "Handover check 2026-12-02: note the run in the runbook" (about CHF 1.03).
+log: Your API key reached its usage limit. Nothing waits; the handover test runs again next month.
+log: Stopped when Claude was not available: nothing done.
+Overview last session: "The handover test stopped at your API key's limit. Nothing waits; the test runs again next month."
+Read aloud: Limits. Goal: Keep a changelog. Stage: planning. Last session: The handover test stopped at your API key's limit. Nothing waits; the test runs again next month. Next: Write the changelog. 0 open questions. Spent 0.00 francs.
+Sessions row: Nothing finished. | Stopped when Claude was not available | started on its schedule
+Inbox message: Handover test 2026-12-02 on Limits: "Handover check 2026-12-02: note the run in the runbook" by a fresh agent (Handover 2026-12-02, no memory).
+Inbox message: Limits: The handover test stopped at your API key's limit. Nothing waits; the test runs again next month.
+task: Handover check 2026-12-02: note the run in the runbook -> cancelled
+task: Write the changelog -> ready
+task: Docs: where the handover agent got stuck (2026-12-02) -> ready
+project status: "active"
+session page text: Limits · session at 16:08 | Stopped when Claude was not available | Handover 2026-12-02 | Open the project | All sessions | Steps | 1 | Spent of this session's budget | CHF 0.00 of CHF 4.00 (0%) | Tasks in this session | "Handover check 2026-12-02: note the run in the runbook" | Worked on | now: Cancelled |  | The handover test stopped at your API key's limit. Nothing waits; the test runs again next month. |  | Read aloud | Details | Follow | 16:08 | Started on its schedule, with a budget of CHF 4.00. | 16:08 | The coder started "Handover check 2026-12-02: note the run in the runbook" (about CHF 1.03). | 16:08 | Your API key reached its usage limit. Nothing waits; the handover test runs again next month. | 16:08 | Stopped when Claude was not available: nothing done.

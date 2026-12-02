@@ -1,0 +1,37 @@
+Forerunner
+Limits
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Limits · session at 16:08
+Stopped when Claude was not available
+Handover 2026-12-02
+Open the project
+All sessions
+Steps
+1
+Spent of this session's budget
+CHF 0.00 of CHF 4.00 (0%)
+Tasks in this session
+"Handover check 2026-12-02: note the run in the runbook"
+Worked on
+now: Cancelled
+
+The handover test stopped at your API key's limit. Nothing waits; the test runs again next month.
+
+Read aloud
+Details
+Follow
+16:08
+Started on its schedule, with a budget of CHF 4.00.
+16:08
+The coder started "Handover check 2026-12-02: note the run in the runbook" (about CHF 1.03).
+16:08
+Your API key reached its usage limit. Nothing waits; the handover test runs again next month.
+16:08
+Stopped when Claude was not available: nothing done.

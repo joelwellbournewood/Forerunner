@@ -1,0 +1,34 @@
+Forerunner
+Limits
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Inbox
+Refresh
+Needs you
+
+Nothing needs you.
+
+Updates
+Mark all read (2)
+
+Handover test 2026-12-02 on Limits: "Handover check 2026-12-02: note the run in the runbook" by a fresh agent (Handover 2026-12-02, no memory).
+Session 01a23784-263a-70d6-9c78-8fc1b29e71e7 stopped: 0 done, 1 not started; task ready; CHF 0.00.
+1 stuck place:
+- the seeded task ended ready, not done: the change was not made (README.md, docs/runbook.md)
+Docs task filed: 01a23784-2766-7499-bc9a-df99ac086011.
+Report: /tmp/frbench/fixup-w8h-start-tests/home/data/handover/01a23783-77d0-7487-bb7e-f6b63f2c1ad6/handover-2026-12-02.json
+
+Handover 2026-12-02 · just now
+Mark read
+
+Limits: The handover test stopped at your API key's limit. Nothing waits; the test runs again next month.
+
+Handover 2026-12-02 · just now
+Mark read
+Answered (1)

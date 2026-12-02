@@ -655,3 +655,7 @@
 - Saved runW8-W8h-review-w8h-start-tests.json. Fixup note added (add-w8h-st5-fixupnote.cjs, ARGS line 13, only that key's fixup prompt): ADR 0118 amendment confirmed; blocking handover words; NB2 (handover log/summary name a task it never ran); NB7 (handover case at the person's boundary).
 - Routed (route-w8h-st5-rest.cjs, rerun): W8h-st5-handoverwords removed from area 6 (the fixup does it); area 6 w8f-words-fake + W8h-st5-capshown, -mobilerate, -drawerresend, -refusedstarted (never cut; 13 items, 12 never cut); area 7 w8h-words-redo + W8h-st5-chftwo. w8h-never-cut 43.
 - Removed worktrees wf_d7627aa5-b94-13 and -14 (clean). Resumed W8h as task whwel3sd4 (same run wf_d7627aa5-b94): 14 results from cache, fixup:w8h-start-tests started in worktree -15.
+
+## 2026-12-02 16:20 UTC, check-in 39
+- Usage 5% (15:47). W8h (task whwel3sd4, run wf_d7627aa5-b94): area 5 fixup running in worktree -15; first fixup commit f89fe8d (the handover session says what the app does with it); its tasks B1, NB2, NB7 and ADR 0118 confirmation marked done; on its last task (validation, bench re-walk, report). fix/w8h-start-tests now f89fe8d; backed up (fast-forward). Journal copied.
+- Next: when the fixup result lands, save runW8-W8h-fixup-w8h-start-tests.json and start the early merge of fix/w8h-start-tests (model merge-4 script).
