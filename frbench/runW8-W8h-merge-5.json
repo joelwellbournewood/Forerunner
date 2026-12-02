@@ -1,0 +1,24 @@
+{
+  "pushed": true,
+  "head_sha": "13df624346963f24d3f7b5f9650b287c8d88ce90",
+  "merged": [
+    "fix/w8h-start-tests (f89fe8d6, W8h area 5) into claude/nifty-knuth-f9udt0 as merge commit 13df6243 (parents 3b15e9f0, f89fe8d6). The merge had no conflicts. It merged 10 commits, including the Windows flake fix 9b8b3c74, and changed 27 files. The default merge message had no trailers, so I amended it with `git commit --amend -S`. The message now ends with exactly the Co-Authored-By and Claude-Session lines."
+  ],
+  "validation": [
+    "Start state: /home/user/Forerunner was clean on claude/nifty-knuth-f9udt0 and equal to origin at 3b15e9f0",
+    "flock heavy.lock pnpm install --frozen-lockfile: passed. Lockfile up to date, nothing changed",
+    "flock heavy.lock pnpm audit --audit-level high: exit 0. 9 findings, 2 low and 7 moderate, none high or critical",
+    "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock heavy.lock pnpm check: exit 0. Lint had 22 warnings, the same as the baseline; lint:paths and typecheck passed; unit tests 603 files, 6695 passed, 7 skipped; docs-check ok (27 files); link-check ok (216 files); secret-scan clean (2393 files)",
+    "UI suite (apps/ui, npx vitest run --config vitest.config.ts): 123 files, 1936 passed",
+    "pnpm test:integration: exit 0. 5 files passed and 7 skipped (Postgres); 30 tests passed, 88 skipped. This matches the fixup report's baseline",
+    "pnpm test:e2e: 14 files; 27 passed, 1 skipped",
+    "pnpm test:injection: PASS. 108 cases (75 hostile, 33 controls), 108 passed, 0 failed",
+    "approvals-web (pnpm test): 11 files, 59 passed",
+    "Playwright for the UI with playwright.local.config.ts copied from /tmp/frbench/pw-local.config.template.ts: 46 passed. I removed the config file afterwards; the tree is clean and it was never committed",
+    "Signatures: all 11 commits in 3b15e9f0..HEAD carry an SSH signature. The only model name in their messages is in the Co-Authored-By trailer lines",
+    "Push: git push -u origin claude/nifty-knuth-f9udt0 worked on the first try (3b15e9f0..13df6243, not forced). git ls-remote shows the remote head at 13df624346963f24d3f7b5f9650b287c8d88ce90, equal to local HEAD"
+  ],
+  "smoke": "The bench merge-w41c ran with daemon port 49559, UI port 3159, --fresh and --provider bench (the stand-in model). The smoke journey passed 25 of 25 checks, with 0 findings and 0 recorded problems. Model calls were intake 1, specialist 9, critic 6 and chat 1: 17 calls at USD 0.000. Session 1 completed with both tasks done, and the page files were written (index.html, styles.css, script.js). The result is in /tmp/frbench/merge-w41c/steps/smoke-result.json. `stop.mjs --name merge-w41c --clean` shut the daemon down and reported no process left (steps/ kept). The bench start and the journey ran under `flock -o`, so the bench's own processes did not keep the heavy lock.",
+  "signatures": "All 11 commits in 3b15e9f0..13df6243 have an SSH signature (BEGIN SSH SIGNATURE), including merge commit 13df6243, which I re-signed when amending.",
+  "problems_left": []
+}

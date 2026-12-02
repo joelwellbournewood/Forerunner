@@ -665,3 +665,11 @@
 - Early merge of fix/w8h-start-tests started as workflow wx80r9u6w (run wf_e024c838-3a6, bench merge-w41c, ports 49559/3159); the merge commit 13df6243 is made, validation running.
 - Session lead decision (phase G note W8h-st5-handoverdocs-decision): a handover session that stops for a Claude credential is not a stuck place: no docs task is filed (it would be a paid run at the next Start for a problem that was not there). Routed W8h-st5-handoverdocs (never cut, money) first in area 7 w8h-words-redo, and W8h-st5-handoverreport (ids and paths in the handover Inbox report) to area 7 too. w8h-never-cut 44.
 - W8h area 6 (w8f-words-fake) fix running in worktree -16 (fix/w8f-words-fake 73c54b0): od3 and od4 items done, now on the ghwd items, then the st5 rate items. Removed worktree -15. Backups pushed; journal copied.
+
+## 2026-12-02 17:12 UTC, W8h area 5 merged and pushed
+- Merge workflow wx80r9u6w: fix/w8h-start-tests (f89fe8d) merged as 13df6243 and pushed (fast-forward from 3b15e9f; ls-remote equal). All 11 new commits signed. Validation: audit (no high), pnpm check 6695, UI 1936, integration, e2e 27, injection 108/108, approvals-web 59, Playwright 46, smoke 25/25. Report runW8-W8h-merge-5.json.
+- CI and the Desktop app on 13df624 not listed yet at 17:12; check-in 41 watches them (Windows: the flake fix 9b8b3c7 is now in).
+
+## 2026-12-02 17:30 UTC, check-in 41
+- Usage 7% (17:15). CI 384 (46931849168) and Desktop app (46931849189) on 13df624: audit, Docker review, image, gitleaks, Desktop Linux green; check on Windows and Linux and Desktop Windows running.
+- W8h area 6 (w8f-words-fake) fix in worktree -16, fix/w8f-words-fake 7818717 (9 commits incl. a merge of 13df624): od3/od4 gone-computer words, Quit asks only about this computer's sessions, ghwd filter/header/cutread, the rate family (capshown, mobilerate, drawerresend) and refusedstarted. Validation and report next. Backups pushed; journal copied.
