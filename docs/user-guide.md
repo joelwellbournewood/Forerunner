@@ -2454,7 +2454,8 @@ is ready)."
   row on the Sessions tab gives what it spent without "so far", and its page no longer shows the
   run's steps under "Its task when last seen" (they said what the run does now); the log below
   keeps each one with its time. A session page you leave open changes to these words by itself
-  once that computer has not been seen for 30 minutes.
+  once that computer has not been seen for 30 minutes, its "Tasks in this session" too; so do the
+  bar at the top, Home and the Overview's Next, within about 15 seconds.
 - **Quit Forerunner** asks only about the sessions of this computer ("A session is running on
   this computer. Quitting stops it ..."): a session your other computer runs on the same data
   goes on whatever this one does, so it is never counted.

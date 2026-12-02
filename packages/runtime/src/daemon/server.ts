@@ -2726,6 +2726,8 @@ export function createDaemonApp(
       // The row's steps, spend and status as last sent: a change is one `session.changed` frame
       // (design §4.14), so the page's steps and spend move while a task runs.
       let shown = "";
+      /** Where the session runs as last read ("" here, "seen" or "gone" elsewhere). */
+      let shownWhere: string | null = null;
       const flush = async () => {
         const rows = await rt.store.event.list(id, seq, 500);
         for (const e of rows) {
@@ -2745,9 +2747,16 @@ export function createDaemonApp(
         // other computer, last seen at 09:05") when that computer goes quiet; before, nothing on
         // the row changed then, and the page kept "Working", "Live" and "it keeps running".
         const away = row ? await elsewhereNow(row).catch(() => null) : null;
+        const where = away ? (away.seen.gone ? "gone" : "seen") : "";
         const key = row
-          ? `${row.status}:${row.steps}:${row.spent_usd_micro}:${booked}:${away?.seen.gone ? "gone" : ""}`
+          ? `${row.status}:${row.steps}:${row.spent_usd_micro}:${booked}:${where === "gone" ? "gone" : ""}`
           : "";
+        // w8f-words-fake fixup (W8h-od3-stale): where it runs changed (the other computer went
+        // quiet, or is seen again): the run indicator is read again too, so the run bar of every
+        // window says it with the page (on the bench the bar kept 'the writer works on ...' for
+        // 30 s), and its project's screens follow (`project.changed`, see `running` in compose).
+        if (row && shownWhere !== null && where !== shownWhere) rt.running.poke();
+        if (row) shownWhere = where;
         if (row && key !== shown) {
           const first = shown === "";
           shown = key;
@@ -4340,6 +4349,11 @@ export function createDaemonApp(
             event: "heartbeat",
             data: JSON.stringify({ at: rt.clock.nowIso() }),
           });
+          // w8f-words-fake fixup (W8h-od3-stale): what runs now is read again on each heartbeat
+          // (sent only when it changed): a session of the person's other computer whose computer
+          // stops being seen changes nothing on this daemon, so a run bar, Home or Overview left
+          // open kept 'the writer works on ...' after the run bar's own words had turned.
+          rt.running.poke();
           return true;
         });
       } finally {

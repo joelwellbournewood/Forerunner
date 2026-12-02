@@ -3914,3 +3914,24 @@ row back as it was, with Mark done again".
   "the Start dialog says when its session stopped to wait for a key" (exact text; a session that
   goes on keeps "Started: ..."); the daemon's line is asserted by real-daemon.test.ts "a refused API
   key: ..." (GET /sessions/:id's summary).
+- Fixup (2026-12-02; W8h-od3-stale and W8h-od3-taskrunning, never cut; the review's blocking 1):
+  SessionPage.tsx reads "Tasks in this session" again when where the session runs changes
+  (`session.elsewhere.state`, or here): the frame that turned the header to "On your other
+  computer, last seen at 17:41" left the section at '"Write the bread list" Running' until a
+  reload. SummaryTab.tsx reads Last result and Next again when a running entry's `elsewhere`
+  changes (it read them only on the entry's key and state), so Next stops saying "Running" of a
+  gone computer's task; the daemon now sends that `run.changed` by itself (runtime.md).
+- Fake daemon (fixup; validation rule 3 for W8h-od4-quit, the review's blocking 2): `/health`'s
+  `activeSessions` counts running and paused sessions that are not in `state.runsElsewhere` or
+  `state.goneElsewhere`, as the daemon counts only this computer's (it counted every running one).
+  Its streams tick as the daemon's (W8h-od3-stale): a session's stream sends `session.changed` in
+  the new words when `whereOf(id)` changes, and each `/events` heartbeat and that change run
+  `elsewhereTick`, which sends `run.changed` and the project's `project.changed` when a working
+  session changed where it runs. The summary's Next gets `goneTasks()` too, as the daemon's.
+- Tests: gone-words.test.tsx "w8f-words-fake fixup, wave 8: a page left open hears when the other
+  computer goes quiet" (the session page at 1280 and 375 px with polling, and on the live stream
+  with no polling: the tasks section and the bar turn with no reload; the Overview at both widths:
+  Next turns on the daemon's frames) and "... /health counts only this computer's sessions"
+  (Settings says 0 active for the other computer's session, seen or gone; 1 for this computer's).
+  Each failed before: the session page's at "Tasks in this session" ("Running"), the Overview's at
+  Next, Settings' at "1 active".

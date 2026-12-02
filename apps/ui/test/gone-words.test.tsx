@@ -1,9 +1,39 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import type { SessionView } from "../src/api/client.ts";
+import type { EventSourceLike, StreamOptions } from "../src/api/sse.ts";
 import { money, TASKS } from "./fixtures.ts";
 import { createHarness, type Harness, renderApp } from "./helpers.tsx";
+
+/** The daemon's streams from the fake daemon's listeners, open at once (no polling). */
+function liveEvents(harness: Harness): StreamOptions {
+  const factory = (_url: string): EventSourceLike => {
+    const listeners = new Map<string, Array<(ev: MessageEvent) => void>>();
+    const fromDaemon = (event: string, data: unknown) => {
+      for (const l of listeners.get(event) ?? []) l({ data: JSON.stringify(data) } as MessageEvent);
+    };
+    const es: EventSourceLike & { readyState: number } = {
+      readyState: 0,
+      onerror: null,
+      onopen: null,
+      addEventListener(type, listener) {
+        listeners.set(type, [...(listeners.get(type) ?? []), listener]);
+      },
+      close() {
+        es.readyState = 2;
+        harness.daemon.state.listeners.delete(fromDaemon);
+      },
+    };
+    harness.daemon.state.listeners.add(fromDaemon);
+    queueMicrotask(() => {
+      es.readyState = 1;
+      es.onopen?.(new Event("open"));
+    });
+    return es;
+  };
+  return { eventSource: factory, setTimer: () => 0, clearTimer: () => {} };
+}
 
 /**
  * w8f-words-fake, wave 8 (W8h-od3-taskrunning, W8h-od3-sofar, W8h-od3-runline; never cut: false
@@ -214,4 +244,173 @@ describe("w8f-words-fake, wave 8: a gone computer's session says nothing of what
       );
     });
   }
+});
+
+/**
+ * w8f-words-fake fixup, wave 8 (W8h-od3-stale and W8h-od3-taskrunning, never cut; the review's
+ * blocking 1). A session page left open while the other computer went quiet turned its header,
+ * badge and "Live" to the gone words (the session's stream sends the row when the claim's TTL
+ * passes), but "Tasks in this session" kept '"Write the bread list" Running' beside "On your
+ * other computer, last seen at 17:41" until a reload, and the run bar could keep 'the writer
+ * works on ...'. The fake daemon's streams tick as the daemon's do: the session's stream sends
+ * the row when where it runs changes, and the run indicator's list and the project's change go
+ * out on /events (real-daemon.test.ts 'w8f-words-fake fixup, wave 8: ... hears when the other
+ * computer goes quiet').
+ */
+describe("w8f-words-fake fixup, wave 8: a page left open hears when the other computer goes quiet (W8h-od3-stale)", () => {
+  /** The other computer stops being seen: what the daemon reads once the claim's TTL passed. */
+  const goQuiet = (harness: Harness, id: string) => {
+    harness.daemon.state.runsElsewhere = {};
+    harness.daemon.state.goneElsewhere = { [id]: LAST_SEEN };
+  };
+
+  for (const width of [1280, 375])
+    it(`at ${width} px: the session page's 'Tasks in this session' and the run bar turn to the gone words with no reload`, async () => {
+      setWidth(width);
+      const harness = createHarness({ eventDelayMs: 60_000, heartbeatMs: 100 });
+      const s = otherComputersSession(harness, "seen");
+      renderApp(`/sessions/${s.id}`, harness);
+      const title = `"${s.currentTask?.title}"`;
+      // Seen lately: it runs there.
+      const section = await screen.findByTestId("session-tasks");
+      await waitFor(() =>
+        expect(
+          within(section)
+            .getAllByTestId("session-task")
+            .map((i) => i.textContent),
+        ).toEqual([`${title}Running`]),
+      );
+      const bar = await screen.findByTestId("run-indicator-bar");
+      expect(within(bar).getByTestId("run-text")).not.toHaveTextContent("last seen");
+      expect(await screen.findByTestId("session-elsewhere")).toHaveTextContent(
+        "This session runs on your other computer",
+      );
+
+      goQuiet(harness, s.id);
+      // The header turns (the stream's frame) ...
+      await waitFor(
+        () => expect(screen.getByTestId("session-status")).toHaveTextContent(GONE_LABEL),
+        { timeout: 10_000 },
+      );
+      expect(screen.getByTestId("session-elsewhere")).toHaveTextContent(GONE_DETAIL);
+      // ... and so do its tasks and the run bar, with no reload.
+      await waitFor(
+        () =>
+          expect(
+            within(screen.getByTestId("session-tasks"))
+              .getAllByTestId("session-task")
+              .map((i) => i.textContent),
+          ).toEqual([`${title}${GONE_LABEL}`]),
+        { timeout: 10_000 },
+      );
+      expect(screen.getByTestId("session-tasks")).not.toHaveTextContent("Running");
+      await waitFor(
+        () =>
+          expect(
+            within(screen.getByTestId("run-indicator-bar")).getByTestId("run-text"),
+          ).toHaveTextContent("last seen at 09:05"),
+        { timeout: 10_000 },
+      );
+    }, 30_000);
+
+  it("on the live stream (no polling): the one frame that turns the header turns 'Tasks in this session' too, and the run bar follows run.changed", async () => {
+    const harness = createHarness({ eventDelayMs: 60_000 });
+    const s = otherComputersSession(harness, "seen");
+    renderApp(`/sessions/${s.id}`, harness, liveEvents(harness));
+    const title = `"${s.currentTask?.title}"`;
+    const section = await screen.findByTestId("session-tasks");
+    await waitFor(() =>
+      expect(
+        within(section)
+          .getAllByTestId("session-task")
+          .map((i) => i.textContent),
+      ).toEqual([`${title}Running`]),
+    );
+    expect(await screen.findByTestId("stream-mode")).toHaveTextContent("Live");
+
+    goQuiet(harness, s.id);
+    // What the daemon sends: the session's stream its row in the gone words ...
+    const view = await harness.client.session(s.id);
+    expect(view.elsewhere?.state).toBe("gone");
+    act(() => {
+      for (const l of harness.daemon.state.listeners) l("session.changed", view);
+    });
+    await waitFor(() => expect(screen.getByTestId("session-status")).toHaveTextContent(GONE_LABEL));
+    expect(screen.queryByTestId("stream-mode")).toBeNull();
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId("session-tasks"))
+          .getAllByTestId("session-task")
+          .map((i) => i.textContent),
+      ).toEqual([`${title}${GONE_LABEL}`]),
+    );
+    // ... and /events the run indicator's list (its poke on the same change).
+    const running = await harness.client.running();
+    act(() => {
+      for (const l of harness.daemon.state.listeners) l("run.changed", running);
+    });
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId("run-indicator-bar")).getByTestId("run-text"),
+      ).toHaveTextContent("last seen at 09:05"),
+    );
+  });
+
+  for (const width of [1280, 375])
+    it(`at ${width} px: the Overview left open turns Next and the run bar to the gone words on the daemon's run.changed and project.changed`, async () => {
+      setWidth(width);
+      const harness = createHarness({ eventDelayMs: 60_000 });
+      const s = otherComputersSession(harness, "seen");
+      renderApp("/projects/proj_atlas", harness, liveEvents(harness));
+      const title = `"${s.currentTask?.title}"`;
+      const next = await screen.findByTestId("next");
+      await waitFor(() => expect(next).toHaveTextContent(title));
+      expect(next).not.toHaveTextContent("last seen");
+
+      goQuiet(harness, s.id);
+      // What the daemon sends on /events once the run indicator reads it gone (its heartbeat):
+      // the list, then the project's change.
+      const running = await harness.client.running();
+      act(() => {
+        for (const l of harness.daemon.state.listeners) {
+          l("run.changed", running);
+          l("project.changed", { id: "proj_atlas" });
+        }
+      });
+      await waitFor(() =>
+        expect(screen.getByTestId("next")).toHaveTextContent(`${title}: ${GONE_LABEL}`),
+      );
+      expect(screen.getByTestId("next")).not.toHaveTextContent("Running");
+      expect(
+        within(screen.getByTestId("run-indicator-bar")).getByTestId("run-text"),
+      ).toHaveTextContent("last seen at 09:05");
+    });
+});
+
+/**
+ * w8f-words-fake fixup, wave 8 (W8h-od4-quit; the review's blocking 2, validation rule 3): the
+ * daemon's /health counts only this computer's sessions (Settings' "Sessions: N active", the
+ * Updates restart question and the desktop's Quit read it); the fake counted every running
+ * session, the other computer's too.
+ */
+describe("w8f-words-fake fixup, wave 8: /health counts only this computer's sessions (W8h-od4-quit)", () => {
+  for (const where of ["seen", "gone"] as const)
+    it(`Settings says 0 active while only the other computer's session runs (${where})`, async () => {
+      const harness = createHarness();
+      otherComputersSession(harness, where);
+      renderApp("/settings", harness);
+      const status = await screen.findByTestId("daemon-status");
+      await waitFor(() => expect(status).toHaveTextContent("v0.1.0-fake"));
+      expect(status).toHaveTextContent("0 active");
+      expect(status).not.toHaveTextContent("1 active");
+    });
+
+  it("Settings says 1 active for a session of this computer", async () => {
+    const harness = createHarness();
+    otherComputersSession(harness, "seen");
+    harness.daemon.state.runsElsewhere = {};
+    renderApp("/settings", harness);
+    const status = await screen.findByTestId("daemon-status");
+    await waitFor(() => expect(status).toHaveTextContent("1 active"));
+  });
 });

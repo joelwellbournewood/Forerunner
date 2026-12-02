@@ -35,6 +35,7 @@ import {
 } from "@forerunner/runtime/daemon/compose";
 import { createProjectRecord } from "@forerunner/runtime/daemon/create-project";
 import { createRefusedDaemonApp } from "@forerunner/runtime/daemon/refused";
+import { RUN_CHANGED_EVENT } from "@forerunner/runtime/daemon/run-words";
 import { createDaemonApp } from "@forerunner/runtime/daemon/server";
 import {
   githubSectionsTokens,
@@ -39526,4 +39527,250 @@ describe("w8f-words-fake, wave 8: an Edit without a budget leaves the budget as 
       await rt.close();
     }
   });
+});
+
+// w8f-words-fake fixup, wave 8 (W8h-od3-stale, never cut: a stale view; the review's blocking 1
+// and its run bar note). A screen left open while the person's other computer went quiet kept
+// the seen state: the session page's stream turned its header, but nothing told the run bar,
+// Home or the Overview (on the bench the bar kept 'the writer works on "Write the bread list"'
+// for 30 s): the run indicator sent `run.changed` only on this daemon's own session events,
+// project changes and starts, and a computer that stops being seen sends none. Now the run
+// indicator is read again on each /events heartbeat and when a session's stream sees where its
+// session runs change; a list that changed goes out, with `project.changed` for each project
+// whose session changed where it runs (Next, the project's line). One store, Ada's two desktops
+// composed on it.
+describe("w8f-words-fake fixup, wave 8: a screen left open hears when the other computer goes quiet (W8h-od3-stale)", () => {
+  const homes: string[] = [];
+  const open: RuntimeApp[] = [];
+  afterAll(async () => {
+    for (const rt of open) await rt.close().catch(() => undefined);
+    removeHomes(homes);
+  });
+  const T0 = "2026-11-30T08:00:00Z";
+  const LAST_SEEN = "last seen at 08:00";
+  const clientOf = (rt: RuntimeApp) => {
+    const { app, token } = createDaemonApp(rt);
+    return createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+  };
+  /** Ada's other computer runs a session on "Fix the menu" (its model call held); this one watches. */
+  const twoDesktops = async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "fr-ui-wfx-data-"));
+    const homeA = mkdtempSync(join(tmpdir(), "fr-ui-wfx-desk-"));
+    const homeB = mkdtempSync(join(tmpdir(), "fr-ui-wfx-other-"));
+    homes.push(dataDir, homeA, homeB);
+    const stateUrl = `sqlite:${join(dataDir, "state.sqlite")}`;
+    const compose = (
+      home: string,
+      clock: SimulatedClock,
+      extra: Partial<ComposeOptions>,
+      script: ConstructorParameters<typeof ScriptedProvider>[0] = [{ text: "ok" }],
+    ) =>
+      composeRuntime({
+        env: { FORERUNNER_HOME: home },
+        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+        config: null,
+        clock,
+        stateUrl,
+        vault: new MemoryVault(),
+        provider: new AcceptingCriticProvider(new ScriptedProvider(script, clock)),
+        registryDir: REGISTRY,
+        appVersion: "0.0.0-ui-contract",
+        sandboxDetection: NO_ENGINE,
+        startServices: false,
+        statusDaemon: false,
+        ...extra,
+      }).then((rt) => {
+        open.push(rt);
+        return rt;
+      });
+    const first = await compose(homeA, new SimulatedClock(T0), {
+      identity: { humanName: "Ada", agentName: "Alice", timezone: "UTC" },
+    });
+    const ada = first.human.id;
+    const agentId = first.agent.id;
+    const project = await first.store.project.insert({
+      name: "Club site",
+      goal: "Menus that work",
+      autonomy_level: 2,
+    });
+    await first.store.task.insert({
+      project_id: project.id,
+      title: "Fix the menu",
+      outcome: "The menu opens on phones",
+      acceptance_criteria: ["opens"],
+      risk_tier: 0,
+      status: "ready",
+      priority: 5,
+      est_cost_usd_micro: 100_000,
+      reason: "seed",
+    });
+    const device = (name: string) =>
+      first.store.device.register({
+        owner_human_id: ada,
+        name,
+        platform: "linux",
+        public_key: `${name}-public-key`,
+        kind: "desktop",
+      });
+    const deskA = await device("ada-laptop");
+    const deskB = await device("ada-desk");
+    await first.close();
+    const other = await compose(
+      homeB,
+      new SimulatedClock(T0),
+      { identity: { humanId: ada, agentId }, claimDeviceId: deskB.id },
+      [WAITING_CALL],
+    );
+    const started = await clientOf(other).startSession({
+      agentId,
+      projectId: project.id,
+      trigger: "manual",
+    });
+    const sessionId = started.session?.id ?? "";
+    await eventually(
+      async () =>
+        (await other.store.event.ofTypes(sessionId, ["task.started"], { limit: 1 })).length > 0,
+      "the other computer's task to start",
+      async () => JSON.stringify(started),
+      15_000,
+    );
+    await other.store.device.seen(deskB.id, T0);
+    const deskClock = new SimulatedClock(T0);
+    const desk = await compose(homeA, deskClock, { claimDeviceId: deskA.id });
+    const client = clientOf(desk);
+    // Seen lately: the bar says what runs there, with no "last seen".
+    const seen = await client.running();
+    expect(seen.map((v) => v.sessionId)).toEqual([sessionId]);
+    expect(seen[0]?.text).not.toContain("last seen");
+    const done = async () => {
+      await other.kill.stop({ sessionId }, "test over", { freeze: false, by: "you" });
+      await settleSessions(other);
+      await settleSessions(desk);
+    };
+    return { desk, client, deskClock, sessionId, projectId: project.id, done };
+  };
+
+  it("/events alone (a run bar, Home or the Overview left open): within its next heartbeat, run.changed in the gone words and the project's project.changed", async () => {
+    const w = await twoDesktops();
+    const ac = new AbortController();
+    const frames: { event: string; data: string }[] = [];
+    try {
+      const res = await w.client.raw({
+        method: "GET",
+        path: "/events",
+        accept: "text/event-stream",
+        signal: ac.signal,
+      });
+      void (async () => {
+        try {
+          for await (const f of readSseStream(res)) frames.push({ event: f.event, data: f.data });
+        } catch {
+          // closed at the end of the test
+        }
+      })();
+      // The other computer is not seen for longer than the claim's TTL; nothing else happens.
+      await w.deskClock.advance(31 * 60_000);
+      const goneFrame = () =>
+        frames.find((f) => f.event === "run.changed" && f.data.includes(LAST_SEEN));
+      // The heartbeat comes every 15 s of real time.
+      await eventually(
+        async () => goneFrame() !== undefined,
+        "a run.changed frame in the gone words (40 s)",
+        async () => JSON.stringify(frames.map((f) => `${f.event} ${f.data.slice(0, 160)}`)),
+        40_000,
+      );
+      const list = JSON.parse(goneFrame()?.data ?? "[]") as { sessionId: string; text: string }[];
+      expect(list).toEqual([
+        expect.objectContaining({
+          sessionId: w.sessionId,
+          text: `Club site · on your other computer, ${LAST_SEEN}`,
+        }),
+      ]);
+      await eventually(
+        async () =>
+          frames.some(
+            (f) =>
+              f.event === "project.changed" &&
+              (JSON.parse(f.data) as { id: string }).id === w.projectId,
+          ),
+        "the project's project.changed frame (10 s)",
+        async () => JSON.stringify(frames.map((f) => f.event)),
+        10_000,
+      );
+    } finally {
+      ac.abort();
+      await w.done();
+    }
+  }, 120_000);
+
+  it("the session's page open (no /events): its stream's frame pokes the run indicator, so run.changed and the project's change follow at once", async () => {
+    const w = await twoDesktops();
+    const ac = new AbortController();
+    const frames: { event: string; data: string }[] = [];
+    const runs: string[] = [];
+    const projects: string[] = [];
+    const onRun = (views: { text: string }[]) => runs.push(views.map((v) => v.text).join("|"));
+    const onProject = (p: { id: string }) => projects.push(p.id);
+    w.desk.events.on(RUN_CHANGED_EVENT, onRun);
+    w.desk.events.on("project", onProject);
+    const listening = w.desk.events.listenerCount("session");
+    try {
+      const res = await w.client.raw({
+        method: "GET",
+        path: `/sessions/${w.sessionId}/events`,
+        accept: "text/event-stream",
+        signal: ac.signal,
+      });
+      void (async () => {
+        try {
+          for await (const f of readSseStream(res)) frames.push({ event: f.event, data: f.data });
+        } catch {
+          // closed at the end of the test
+        }
+      })();
+      // The stream took its first look (seen lately) once it listens for this daemon's events.
+      await eventually(
+        async () => w.desk.events.listenerCount("session") > listening,
+        "the session's stream to read its session once (10 s)",
+        async () => JSON.stringify(frames.map((f) => f.event)),
+        10_000,
+      );
+      expect(frames.some((f) => f.event === "session.changed")).toBe(false);
+      expect(runs.some((r) => r.includes(LAST_SEEN))).toBe(false);
+      await w.deskClock.advance(31 * 60_000);
+      await eventually(
+        async () => frames.some((f) => f.event === "session.changed" && f.data.includes(LAST_SEEN)),
+        "the session's stream to send its row in the gone words (15 s)",
+        async () => JSON.stringify(frames.map((f) => f.event)),
+        15_000,
+      );
+      await eventually(
+        async () => runs.some((r) => r === `Club site · on your other computer, ${LAST_SEEN}`),
+        "the run indicator's run.changed in the gone words (15 s)",
+        async () => JSON.stringify(runs),
+        15_000,
+      );
+      await eventually(
+        async () => projects.includes(w.projectId),
+        "the project's change (15 s)",
+        async () => JSON.stringify(projects),
+        15_000,
+      );
+    } finally {
+      w.desk.events.off(RUN_CHANGED_EVENT, onRun);
+      w.desk.events.off("project", onProject);
+      ac.abort();
+      await w.done();
+    }
+  }, 120_000);
 });

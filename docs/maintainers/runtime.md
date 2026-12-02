@@ -12588,6 +12588,22 @@ wave 8: an open session stream says when the other computer goes quiet" (this co
 on a store with the other computer's running session; no frame while it is seen, one frame with
 the gone words after the simulated clock moves 31 minutes; fails on the old key).
 
+Fixup (2026-12-02, the review's blocking 1 and its run bar note): the run indicator heard nothing
+either. `run.changed` went out only after this daemon's own session events, project changes and
+starts, and a computer that stops being seen sends none, so the bar, Home and the Overview kept
+'the writer works on ...' (30 s on the bench, until some other event). Now:
+- `GET /events` pokes `rt.running` on each heartbeat (every 15 s; the list goes out only when it
+  changed, as before), and the session stream above pokes it when where its session runs changes
+  ("" here, "seen" or "gone" elsewhere), so the bar turns with the page.
+- The run indicator (`running` in compose.ts) remembers where each listed session ran when it last
+  sent the list; a session whose place changed (or that is first listed as gone) emits `project`
+  for its project after `run.changed`, so the project card, the Tasks tab and the Overview read
+  the daemon's words again. A new entry needs none (the screens follow the list's keys).
+Tests: real-daemon.test.ts "w8f-words-fake fixup, wave 8: a screen left open hears when the other
+computer goes quiet" (two desktops on one SQLite store; `/events` alone: a `run.changed` in the
+gone words and the project's `project.changed` within the next heartbeat; the session's stream
+alone, no `/events`: the same through the stream's poke). Both failed before (no `run.changed`).
+
 ### A task that waits for Claude has its own Status filter entry (W8h-ghwd-credfilter, never cut)
 
 W8g-ghw2-filter's sibling: `taskDisplay`'s credential-wait branch (a ready task with

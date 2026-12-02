@@ -5289,6 +5289,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     let lastAt = Number.NEGATIVE_INFINITY;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let closed = false;
+    /** Where each listed session runs as last sent ("here", "running" or "gone" elsewhere). */
+    let lastWhere = new Map<string, { where: string; projectId: string | null }>();
     const views = () => runViews(runIndicatorDeps);
     const emitNow = async () => {
       timer = null;
@@ -5302,7 +5304,25 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       const said = JSON.stringify(now);
       if (said === last) return;
       last = said;
+      // w8f-words-fake fixup (W8h-od3-stale): a session that changed where it runs (the other
+      // computer went quiet, or is seen again) moves its project's screens too (Next, the
+      // project's line, the Tasks tab read it from the daemon, which words it from the same
+      // fact): `project.changed`. Nothing else on this daemon changes then. A session first
+      // listed here as gone counts as moved (the screens may have read it while it was seen); a
+      // new session is a new entry, which the screens follow from the list itself.
+      const where = new Map<string, { where: string; projectId: string | null }>();
+      for (const v of now)
+        if (v.sessionId)
+          where.set(v.sessionId, { where: v.elsewhere ?? "here", projectId: v.projectId });
+      const moved = new Set<string>();
+      for (const [id, w] of where) {
+        const was = lastWhere.get(id);
+        if (w.projectId && (was ? was.where !== w.where : w.where === "gone"))
+          moved.add(w.projectId);
+      }
+      lastWhere = where;
       events.emit(RUN_CHANGED_EVENT, now);
+      for (const projectId of moved) events.emit("project", { id: projectId });
     };
     const poke = () => {
       if (timer || closed) return;

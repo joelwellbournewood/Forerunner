@@ -346,7 +346,10 @@ function SummaryCard({
   // session that waits to go on removes its entry while the status line may stay "Waiting for
   // you"), so Last result stops promising "...; then your session goes on." without a reload.
   const runs = useRunning(projectId);
-  const runKeys = runs.map((r) => `${r.key}:${r.state}`).join(",");
+  // w8f-words-fake fixup (W8h-od3-stale, W8h-od3-taskrunning): and when where a session runs
+  // changes (the other computer went quiet, or is seen again), so Next stops saying "Running" of
+  // a gone computer's task beside the bar's "last seen at 09:05".
+  const runKeys = runs.map((r) => `${r.key}:${r.state}:${r.elsewhere ?? ""}`).join(",");
   const version = project ? JSON.stringify([project.statusLine, project.progress, runKeys]) : "";
   const { reload } = summary;
   useEffect(() => {

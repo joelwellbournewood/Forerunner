@@ -2163,6 +2163,35 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   /** d1109-run-visible: the `run.changed` frame, as the daemon sends it when the list changed. */
   const emitRunning = () => emit("run.changed", fakeRunning());
   /**
+   * w8f-words-fake fixup (W8h-od3-stale), as the daemon: where a working session runs ("here",
+   * "running" on another device, "gone" once that computer was not seen within the claim's TTL),
+   * the key a session's stream and the run indicator compare on each tick.
+   */
+  const whereOf = (id: string): string =>
+    state.goneElsewhere?.[id] ? "gone" : state.runsElsewhere?.[id] ? "running" : "here";
+  let whereSaid: Map<string, string> | null = null;
+  /**
+   * As the daemon's run indicator, poked on each `/events` heartbeat and when a session's stream
+   * sees where its session runs change: when a working session's place changed since the last
+   * look, the list goes out (`run.changed`) and its project's `project.changed`, so a run bar,
+   * Overview or Tasks tab left open follows with no reload.
+   */
+  const elsewhereTick = () => {
+    const now = new Map<string, string>();
+    const moved = new Set<string>();
+    for (const s of state.sessions) {
+      if (!["running", "paused", "planned"].includes(s.status)) continue;
+      const where = whereOf(s.id);
+      now.set(s.id, where);
+      const was = whereSaid?.get(s.id);
+      if (was !== undefined && was !== where && s.projectId) moved.add(s.projectId);
+    }
+    whereSaid = now;
+    if (moved.size === 0) return;
+    for (const l of state.listeners) l("run.changed", fakeRunning());
+    for (const id of moved) for (const l of state.listeners) l("project.changed", { id });
+  };
+  /**
    * w8g-own-devices (W8f-left-8): what Stop answers for a working session of the other computer
    * that was not seen lately (as the daemon's `goneComputerSentence`), else null.
    */
@@ -2480,7 +2509,14 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
             }
           : null;
       })(),
-      activeSessions: state.sessions.filter((s) => s.status === "running").length,
+      // w8f-words-fake fixup (W8h-od4-quit), as the daemon: only this computer's sessions (running
+      // or paused, as `session.active`); another device's session, seen or gone, is not counted.
+      activeSessions: state.sessions.filter(
+        (s) =>
+          ["running", "paused"].includes(s.status) &&
+          !state.runsElsewhere?.[s.id] &&
+          !state.goneElsewhere?.[s.id],
+      ).length,
       killActive: state.killActive,
       extensions: {
         enabled: state.extensions.filter((e) => e.status === "enabled").length,
@@ -3369,22 +3405,29 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const id = c.req.param("id");
     const p = state.projects.find((x) => x.id === id);
     if (!p) return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
-    // As the daemon: "Next" is computed when read from the tasks as they are now.
+    // As the daemon: "Next" is computed when read from the tasks as they are now (w8f-words-fake
+    // fixup, W8h-od3-taskrunning: a gone computer's task in its last-seen words, as the daemon's
+    // `taskDisplay` with `ctx.gone`; before, the fake's Next said "Running").
     const next = overviewNext(
-      projectTaskViews(state.tasks, id, state.requests, state.sandbox.ready, state.taskMeta).map(
-        (t) => ({
-          // w8g-github-work (W8f-left-1): as the daemon, with its reason and pull request.
-          task: {
-            title: t.title,
-            status: t.status as never,
-            reason: t.reason ?? "",
-            pr_url: t.prUrl ?? null,
-          },
-          display: t.display as NonNullable<TaskView["display"]>,
-          heldBy: heldByFor(state, id)[t.id] ?? null,
-          heldWhy: heldWhyFor(state, id)[t.id] ?? null,
-        }),
-      ),
+      projectTaskViews(
+        state.tasks,
+        id,
+        state.requests,
+        state.sandbox.ready,
+        state.taskMeta,
+        goneTasks(),
+      ).map((t) => ({
+        // w8g-github-work (W8f-left-1): as the daemon, with its reason and pull request.
+        task: {
+          title: t.title,
+          status: t.status as never,
+          reason: t.reason ?? "",
+          pr_url: t.prUrl ?? null,
+        },
+        display: t.display as NonNullable<TaskView["display"]>,
+        heldBy: heldByFor(state, id)[t.id] ?? null,
+        heldWhy: heldWhyFor(state, id)[t.id] ?? null,
+      })),
     );
     // w8g-start-money (W8f-left-27), as the daemon: a kept start the month's cap refused, first.
     const missedNext = missedNow(id)?.next;
@@ -4940,9 +4983,23 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       });
       // The real daemon ends a session's stream once the session has ended (U-071).
       const ended = () => ["completed", "stopped", "failed", "killed"].includes(session.status);
+      // w8f-words-fake fixup (W8h-od3-stale), as the daemon's tick: where the session runs, so the
+      // stream sends the row once the other computer goes quiet (or is seen again), and the run
+      // indicator is poked.
+      let where = whereOf(id);
+      elsewhereTick();
       while (open && !ended()) {
         await stream.sleep(heartbeatMs);
         if (!open || ended()) break;
+        const now = whereOf(id);
+        if (now !== where) {
+          where = now;
+          await stream.writeSSE({
+            event: "session.changed",
+            data: JSON.stringify(sessionOut(session)),
+          });
+          elsewhereTick();
+        }
         await stream.writeSSE({
           event: "heartbeat",
           data: JSON.stringify({ at: new Date().toISOString() }),
@@ -11124,9 +11181,13 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         event: "inbox.changed",
         data: JSON.stringify({ blockingCount: blockingCount(), needsYouCount: needsYouCount() }),
       });
+      // w8f-words-fake fixup (W8h-od3-stale), as the daemon: each heartbeat pokes the run
+      // indicator, so a session whose computer went quiet is said with no reload.
+      elsewhereTick();
       while (open) {
         await stream.sleep(heartbeatMs);
         if (!open) break;
+        elsewhereTick();
         await stream.writeSSE({
           event: "heartbeat",
           data: JSON.stringify({ at: new Date().toISOString() }),
