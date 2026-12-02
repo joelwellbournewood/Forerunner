@@ -1,0 +1,47 @@
+Forerunner
+Club notes
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club notes
+0 of 2 done
+Open Tasks
+Start session
+
+Notes for the club
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+
+No task matches the filters.

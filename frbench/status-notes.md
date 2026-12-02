@@ -555,3 +555,9 @@
 - fixup:w8h-github-work-rest done at e4b4b55 (B1 own merged redo runs, B2 Mark done has Undo + Changes; 10 signed commits in the area). Saved runW8-W8h-fixup-w8h-github-work-rest.json. Its leftovers were already routed (route-w8h-ghw-rest.cjs). Area 1 DONE. Worktree b94-3 removed.
 - fix:w8h-github-words running (b94-4): 7 signed commits at c3b3d74 (all 6 never-cut items: stopreview, heldcost, dialogstale, 4ui/filter, guide, cutline, firstsight); lastresult, nextclause, reads in progress. Pushed.
 - Usage: no newer event than 82% at 01:13 in two pages.
+
+## 2026-12-02 03:26 UTC, check-in 24
+- fix:w8h-github-words done at d3f8bfb (9 signed commits; 10 fixed incl. all 6 never cut). Saved runW8-W8h-fix-w8h-github-words.json. Worktree b94-4 removed. Pushed.
+- not_done: -4ui (already built in W8g, recorded), feed2-reads back-off (conditional pages already free; a back-off would delay first sight: reasoned), BEFORE screenshots, two-bench walks (composed cases cover; F steps listed).
+- new_problems to route after the review: a ready task a Claude credential holds has display key 'waiting' and sits under 'Waiting for a task' (W8g-ghw2-filter's sibling: false label, never cut); a project whose tasks all wait for GitHub has a header with no word of GitHub (project-status.ts); commit 66453971 does not typecheck alone (next commit fixes; bisect note).
+- review:w8h-github-words running (b94-5). Usage: no newer event than 82% at 01:13 in two pages.

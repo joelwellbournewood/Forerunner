@@ -1,0 +1,46 @@
+Forerunner
+Club site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club site · the critic checks "Write the meeting note in meeting.md"
+just started
+Stop ▾
+Club site · session at 03:20
+Working
+Agent
+Open the project
+All sessions
+Live
+Stop after this task
+Stop now
+Current task
+The critic checks "Write the meeting note in meeting.md"
+Steps
+5
+Spent of this session's budget
+CHF 0.01 of CHF 5.00 (0%)
+Pull requests
+"Write the meeting note in meeting.md" · pull request #3
+Open
+Tasks in this session
+"Write the meeting note in meeting.md"
+Worked on
+now: Being reviewed
+CHF 0.01
+Details
+Follow
+03:20
+You started the session with a budget of CHF 5.00.
+03:20
+The coder started "Write the meeting note in meeting.md" (about CHF 0.06).
+03:20
+Changed meeting.md, in pull request #3.
+03:20
+The coder finished "Write the meeting note in meeting.md" (CHF 0.01).
+CHF 0.01

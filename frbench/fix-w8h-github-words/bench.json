@@ -1,0 +1,39 @@
+{
+  "name": "fix-w8h-github-words",
+  "daemonUrl": "http://127.0.0.1:49541",
+  "uiUrl": "http://127.0.0.1:3141",
+  "home": "/tmp/frbench/fix-w8h-github-words/home",
+  "token": "i-Sipv_6oLvINQyzjSkaJg6yhVDQnzms",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_BENCH_CRITIC_DELAY_MS": "8000"
+  },
+  "daemonPort": 49541,
+  "uiPort": 3141,
+  "pids": {
+    "daemon": 455,
+    "ui": 512,
+    "githost": 394,
+    "githubProxy": 428
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49543",
+    "via": "http://127.0.0.1:34293",
+    "login": "bench",
+    "repos": [
+      "bench/empty",
+      "bench/seeded"
+    ]
+  },
+  "daemonNodePid": 462,
+  "projectsRoot": "/tmp/frbench/fix-w8h-github-words/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fix-w8h-github-words/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fix-w8h-github-words/daemon.log",
+    "ui": "/tmp/frbench/fix-w8h-github-words/ui.log"
+  },
+  "steps": "/tmp/frbench/fix-w8h-github-words/steps",
+  "startedAt": "2026-12-02T03:07:36.840Z",
+  "stoppedAt": "2026-12-02T03:09:05.470Z"
+}

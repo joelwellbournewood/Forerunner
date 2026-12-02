@@ -1,0 +1,50 @@
+{
+  "name": "review-w8h-github-words",
+  "daemonUrl": "http://127.0.0.1:49551",
+  "uiUrl": "http://127.0.0.1:3151",
+  "home": "/tmp/frbench/review-w8h-github-words/home",
+  "token": "Cpg3eNDLLUNujzTjda7B2RmoUHKXgZWJ",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_BENCH_CRITIC_DELAY_MS": "8000"
+  },
+  "daemonPort": 49551,
+  "uiPort": 3151,
+  "pids": {
+    "daemon": 21834,
+    "ui": 20664,
+    "githost": 20545,
+    "githubProxy": 20579
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49553",
+    "via": "http://127.0.0.1:46311",
+    "login": "ada",
+    "repos": [
+      "team/shared",
+      "team/empty"
+    ],
+    "users": [
+      "ada",
+      "bob"
+    ],
+    "org": "team"
+  },
+  "daemonNodePid": 21841,
+  "projectsRoot": "/tmp/frbench/review-w8h-github-words/home/data/projects",
+  "modelCallLog": "/tmp/frbench/review-w8h-github-words/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/review-w8h-github-words/daemon.log",
+    "ui": "/tmp/frbench/review-w8h-github-words/ui.log"
+  },
+  "steps": "/tmp/frbench/review-w8h-github-words/steps",
+  "startedAt": "2026-12-02T03:18:56.868Z",
+  "restarts": [
+    {
+      "at": "2026-12-02T03:23:02.200Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    }
+  ]
+}

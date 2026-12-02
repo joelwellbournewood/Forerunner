@@ -1,0 +1,51 @@
+Forerunner
+Club site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club site
+Ready: 1 task waits for your Start
+Start session
+
+A small site for the club
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write the meeting note in meeting.md
+Light review · Medium priority · PR
+	Ready	coder	CHF 0.01
+each run stops at CHF 2.40 (the coder's limit)
+	—	
+Pause
+Cancel

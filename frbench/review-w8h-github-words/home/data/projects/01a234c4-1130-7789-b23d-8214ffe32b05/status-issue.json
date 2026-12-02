@@ -1,0 +1,64 @@
+{
+ "v": 1,
+ "issue": 2,
+ "pinned": true,
+ "commentId": 1019,
+ "sent": "<!-- forerunner:status-writer v1 key=01a234c4-1130-7789-b23d-8214ffe32b05 writer=ff0dccac5a86fbb5 -->\n**Agent (Forerunner)** · ada · updated 2 Dec 03:21 UTC\n\nWaiting for Merge\n- #3 \"Write the meeting note in meeting.md\" · files meeting.md\n\nLast session (2 Dec 03:21 UTC): did 1 task: \"Write the meeting note in meeting.md\".\n",
+ "sentAt": "2026-12-02T03:21:21.675Z",
+ "pending": null,
+ "login": "ada",
+ "place": "on",
+ "placeRepo": "team/shared",
+ "placeName": null,
+ "public": false,
+ "working": {},
+ "lastSession": {
+  "endedAt": "2026-12-02T03:21:21.613Z",
+  "done": [
+   "Write the meeting note in meeting.md"
+  ],
+  "next": []
+ },
+ "told": {},
+ "bodyAt": "2026-12-02T03:21:48.191Z",
+ "oldPrChecked": true,
+ "guide": "on",
+ "lastRead": {
+  "at": "2026-12-02T03:22:41.146Z",
+  "issue": 2,
+  "writers": [
+   {
+    "login": "bob",
+    "agentName": "Bob agent",
+    "seenAt": "2026-12-02T03:22:29.102Z",
+    "flagged": false,
+    "writer": "0123456789abcdef",
+    "lastSession": "Last session (2 Dec 03:20 UTC): did 1 task: \"Write the about page in about.md\".",
+    "waitsForClaude": null,
+    "commentId": 1021
+   }
+  ],
+  "announced": [
+   {
+    "login": "bob",
+    "kind": "working",
+    "title": "Write the office hours in hours.md",
+    "files": [],
+    "seenAt": "2026-12-02T03:22:29.102Z",
+    "until": "2026-12-02T04:22:00.000Z",
+    "flagged": false,
+    "writer": "0123456789abcdef",
+    "commentId": 1021
+   }
+  ],
+  "merged": []
+ },
+ "mergedMark": null,
+ "flagTold": [],
+ "announcedAt": {},
+ "headsUp": {},
+ "claudeWait": null,
+ "lastReadFailed": "2026-12-02T03:22:56.890Z",
+ "sentUpdatedAt": "2026-12-02T03:21:21.672Z",
+ "bodyWanted": false
+}

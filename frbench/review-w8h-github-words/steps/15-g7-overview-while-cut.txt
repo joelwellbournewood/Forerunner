@@ -1,0 +1,59 @@
+Forerunner
+Club site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club site
+Ready: 1 task waits for your Start
+Start session
+
+A small site for the club
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+Did 1 task: "Write the meeting note in meeting.md".
+Left 1 reviewed pull request for you to merge. Nothing left. CHF 0.01.
+
+2 min ago · Open the session · All 2 sessions
+
+Next
+"Write the office hours in hours.md": Ready
+Your files
+
+On GitHub: team/shared
+
+Merging: you press Merge · Change
+
+GitHub did not answer, so the pull requests are not listed. Try again later.
+
+On GitHub
+
+bob's Forerunner
+
+Works on "Write the office hours in hours.md".
+Last session (03:20): did 1 task ("Write the about page in about.md").
+
+GitHub cannot be read right now (since 03:22).
+
+Read from GitHub just now.
+
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

@@ -1,0 +1,2 @@
+{"time":"2026-12-02T03:23:02.207Z","afterStep":"15-g7-overview-while-cut","kind":"requestfailed","method":"GET","url":"http://127.0.0.1:49551/events?speech=play&token=[REDACTED]","failure":"net::ERR_CONNECTION_REFUSED"}
+{"time":"2026-12-02T03:23:02.208Z","afterStep":"15-g7-overview-while-cut","kind":"console","text":"Failed to load resource: net::ERR_CONNECTION_REFUSED","location":{"url":"http://127.0.0.1:49551/events?speech=play&token=[REDACTED]","line":0,"column":0,"lineNumber":0,"columnNumber":0}}
