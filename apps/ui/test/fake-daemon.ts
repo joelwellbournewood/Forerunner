@@ -3889,7 +3889,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       task.budget = moneyAtRate(b.budgetUsdMicro);
       words.push(
         b.budgetUsdMicro > 0
-          ? `budget to CHF ${(moneyAtRate(b.budgetUsdMicro).chfMicro / 1_000_000).toFixed(2).replace(/\.00$/, "")}`
+          ? // w8h-words-redo (W8h-st5-chftwo), as the daemon: two decimals ("CHF 2.00").
+            `budget to CHF ${(moneyAtRate(b.budgetUsdMicro).chfMicro / 1_000_000).toFixed(2)}`
           : "no budget of its own",
       );
     }

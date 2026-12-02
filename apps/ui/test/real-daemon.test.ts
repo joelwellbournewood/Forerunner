@@ -39010,7 +39010,7 @@ describe("w8h-start-tests, wave 8: a typed task budget is sent at the daemon's r
         ),
       });
       expect(edited.budget).toEqual({ usdMicro: 1_600_000, chfMicro: 2_000_000 });
-      expect(edited.change?.sentence).toBe('Changed "Write the price page": budget to CHF 2.');
+      expect(edited.change?.sentence).toBe('Changed "Write the price page": budget to CHF 2.00.');
     } finally {
       await rt.close();
     }

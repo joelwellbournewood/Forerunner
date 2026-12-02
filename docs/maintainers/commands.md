@@ -1353,3 +1353,13 @@ in own-devices-routes.test.ts.
 Tests: `test/mark-done.test.ts` (refused while the port says no, the card, the close with the
 port's words, its Undo; the Redo of a done task calls `redone`, a Reopen of a cancelled one does
 not); `test/registry.test.ts` (the one command that is not a chat tool).
+
+## Money in a change's sentence has two decimals (w8h-words-redo, W8h-st5-chftwo, 2026-12-02)
+
+`task.update`'s change sentence says a budget with `chfExact`: 'Changed "X": budget to CHF 2.00.'
+(before, `formatChfShort` cut it to "CHF 2."; design section 5 rule 7). The card's read-back
+(`renderChangeCard`) says its spend impact with `formatChfExact` ("Spend impact: +CHF 15.00.").
+`formatChfShort` stays for the card's own old and new values that callers pass as words. The fake
+daemon's task edit says the same. Tests: real-daemon.test.ts "w8h-start-tests ... New task's CHF 1
+is stored as USD 0.80" (Edit's sentence), apps/ui/test/start-tests-w8h.test.tsx (the drawer),
+test/change-card.test.ts (the read-back).

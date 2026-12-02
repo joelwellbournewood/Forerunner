@@ -38,10 +38,10 @@ import {
   type TaskStatus,
 } from "@forerunner/state";
 import { z } from "zod";
-import { buildCard, type CardSubject, formatChfShort } from "../change-card.ts";
+import { buildCard, type CardSubject } from "../change-card.ts";
 import { taskSubject } from "../readback-check.ts";
 import type { CommandContext, CommandDef, CommandOutcome } from "../types.ts";
-import { asObject, authorOf, notesPersons, quote, resolveProject } from "./shared.ts";
+import { asObject, authorOf, chfExact, notesPersons, quote, resolveProject } from "./shared.ts";
 
 /*
  * The person's task commands (design §3.5, core-experience.md; ADR 0102): create, the moves of
@@ -2168,7 +2168,8 @@ async function editWords(ctx: CommandContext, patch: EditPatch): Promise<string>
     if (patch.budget_usd_micro <= 0) parts.push("no budget of its own");
     else {
       const rate = await ctx.ports.chfPerUsd(ctx.clock.nowIso());
-      parts.push(`budget to ${formatChfShort(Math.round(patch.budget_usd_micro * rate))}`);
+      // w8h-words-redo (W8h-st5-chftwo): two decimals, as money in a sentence always is.
+      parts.push(`budget to ${chfExact(Math.round(patch.budget_usd_micro * rate))}`);
     }
   }
   if (patch.specialist !== undefined) parts.push(`who does it to ${whoWords(patch.specialist)}`);
