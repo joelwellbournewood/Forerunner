@@ -64,7 +64,7 @@ import { noteStartMissed } from "@forerunner/runtime/session/start-missed";
 import { fileTaskProposal } from "@forerunner/runtime/session/task-proposal";
 import { SECRET_NAMES } from "@forerunner/runtime/setup/wizard";
 import { MemoryVault } from "@forerunner/vault";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GitOps } from "../../../packages/capabilities/src/githost/git.ts";
 import { GitHubHost } from "../../../packages/capabilities/src/githost/github.ts";
 import { MemoryGitHost } from "../../../packages/capabilities/src/githost/memory.ts";
@@ -2001,8 +2001,9 @@ const WAITING_CALL = { ttftMs: 3_600_000, text: "never sent" };
 
 /**
  * The UI client against a real daemon whose first specialist run waits until it is stopped.
- * By default model calls 1, 3 and 4 wait (each test's running task) and call 2 answers (U-039's
- * next task); `script` replaces that.
+ * By default model call 1 waits (each case's running task: W8h-flake-win, each case of "a task a
+ * session is running" composes its own), call 2 answers (U-039's next task) and the later calls
+ * wait; `script` replaces that.
  */
 async function composeWithWaitingRun(
   script: ConstructorParameters<typeof ScriptedProvider>[0] = [
@@ -2011,11 +2012,7 @@ async function composeWithWaitingRun(
     WAITING_CALL,
     WAITING_CALL,
   ],
-): Promise<{
-  rt: RuntimeApp;
-  client: DaemonClient;
-  provider: ScriptedProvider;
-}> {
+): Promise<WaitingRun> {
   const home = mkdtempSync(join(tmpdir(), "fr-ui-real-run-"));
   const clock = new SimulatedClock("2026-03-05T08:00:00Z");
   const provider = new ScriptedProvider(script, clock);
@@ -2048,7 +2045,41 @@ async function composeWithWaitingRun(
     },
     (input, init) => Promise.resolve(app.request(input, init)),
   );
-  return { rt, client, provider };
+  return { rt, client, provider, home };
+}
+
+/** A daemon of `composeWithWaitingRun`: its runtime, the UI's client, the script and its home. */
+interface WaitingRun {
+  rt: RuntimeApp;
+  client: DaemonClient;
+  provider: ScriptedProvider;
+  home: string;
+}
+
+/**
+ * W8h-flake-win: ends what a case left on its daemon, so nothing it started reaches the next
+ * case: every start that waits is dropped, every session still open gets Stop now, Stop all is
+ * lifted, and the case waits until the agent is free (`settleSessions`, the scheduler's own
+ * state). Before, a case whose wait ran out on a slow Windows runner left its session running,
+ * so the next case's Start was queued behind it ('queued' instead of 'started').
+ */
+async function endWhatRuns(rt: RuntimeApp, client: DaemonClient): Promise<void> {
+  const agentId = rt.agent.id;
+  for (const e of rt.scheduler.pendingStarts(agentId))
+    rt.scheduler.cancelPending(agentId, "test cleanup", e.id);
+  for (const s of await client.sessions({ agentId }))
+    if (["planned", "running", "paused"].includes(s.status))
+      await client.stopSession(s.id).catch(() => undefined);
+  if ((await client.health()).killActive) await client.resume();
+  await settleSessions(rt, async () => `${rt.scheduler.pendingStarts(agentId).length} waiting`);
+}
+
+/** W8h-flake-win: a case's own daemon ends: what runs stops, then it closes and its home goes. */
+async function closeWaitingRun(run: WaitingRun | undefined): Promise<void> {
+  if (!run) return;
+  await endWhatRuns(run.rt, run.client);
+  await run.rt.close();
+  removeHomes([run.home]);
 }
 
 /** Real-time poll for what the daemon does at once; `seen` says what it saw last. */
@@ -2100,16 +2131,25 @@ class ShiftedClock extends SystemClock {
 }
 
 describe("the UI client against the real daemon: a task a session is running", () => {
+  // W8h-flake-win: each case owns its daemon, its session and its model calls. Before, the three
+  // cases shared one daemon and one script (calls 1, 3 and 4 waited): on a slow Windows runner the
+  // first case's 3 s wait for a whole second task ran out, its session went on running, and the
+  // next two cases' Start was queued behind it. Each wait is for the real state (the run in its
+  // model call, the agent free again), bounded at 10 s or more with what it saw, and afterEach
+  // ends whatever a case left before its daemon closes.
+  let run: WaitingRun | undefined;
   let rt: RuntimeApp;
   let client: DaemonClient;
   let provider: ScriptedProvider;
 
-  beforeAll(async () => {
-    ({ rt, client, provider } = await composeWithWaitingRun());
+  beforeEach(async () => {
+    run = await composeWithWaitingRun();
+    ({ rt, client, provider } = run);
   }, 120_000);
-  afterAll(async () => {
-    await rt?.close();
-  });
+  afterEach(async () => {
+    await closeWaitingRun(run);
+    run = undefined;
+  }, 60_000);
 
   it("Cancel on the running task: that task's run stops and the session goes on with the next (U-039)", async () => {
     const agentId = (await client.agents())[0]?.id ?? "";
@@ -2145,8 +2185,9 @@ describe("the UI client against the real daemon: a task a session is running", (
     // The first task's specialist is in its model call.
     await eventually(
       async () => (await statusOf(first.id)) === "in_progress" && provider.calls.length === 1,
-      "the first task's run",
+      "the first task's run (at least 10 s of real time)",
       seen,
+      10_000,
     );
 
     // The Tasks tab's Cancel: the version the row shows, the target, the reason.
@@ -2158,11 +2199,10 @@ describe("the UI client against the real daemon: a task a session is running", (
     });
     expect(moved.status).toBe("cancelled");
 
-    await eventually(
-      async () => (await client.session(sessionId)).status === "completed",
-      "the session to complete",
-      seen,
-    );
+    // The session goes on with the second task, a whole run (its folder, its commit, the critic):
+    // the wait is for the agent to be free again, not for a few seconds of a fast machine.
+    await settleSessions(rt, seen);
+    expect((await client.session(sessionId)).status).toBe("completed");
     expect(await statusOf(first.id)).toBe("cancelled");
     expect(await statusOf(second.id)).toBe("done");
     // The result names the work done; the person's own Cancel is not echoed (design §5.11).
@@ -2189,9 +2229,10 @@ describe("the UI client against the real daemon: a task a session is running", (
     expect(running.result).toBe("started");
     expect(running.ahead).toBeUndefined();
     await eventually(
-      async () => provider.calls.length === 3,
-      "the running task's model call",
+      async () => provider.calls.length === 1,
+      "the running task's model call (at least 10 s of real time)",
       async () => `${provider.calls.length} model call(s)`,
+      10_000,
     );
     // The Start dialog's call twice while the session runs.
     const first = await client.startSession({ agentId, projectId: project.id });
@@ -2237,7 +2278,7 @@ describe("the UI client against the real daemon: a task a session is running", (
     const sessionId = started.session?.id ?? "";
     const rowOf = async () => (await client.tasks(project.id)).find((t) => t.id === task.id);
     await eventually(
-      async () => (await rowOf())?.display?.key === "running" && provider.calls.length === 4,
+      async () => (await rowOf())?.display?.key === "running" && provider.calls.length === 1,
       "the task's run",
       async () => `${(await rowOf())?.status}, ${provider.calls.length} model call(s)`,
       10_000,
@@ -2255,10 +2296,8 @@ describe("the UI client against the real daemon: a task a session is running", (
     expect(stopped.change?.sentence).toBe(
       'Stopped "Long task to stop": its run ended and it is paused until you press Resume.',
     );
-    await eventually(
-      async () => (await client.session(sessionId)).status !== "running",
-      "the session to end",
-    );
+    await settleSessions(rt, async () => `session ${(await client.session(sessionId)).status}`);
+    expect((await client.session(sessionId)).status).not.toBe("running");
     expect((await rowOf())?.display?.label).toBe("Paused by you");
   });
 });
@@ -2351,11 +2390,14 @@ describe("the UI client against the real daemon: the Tasks tab's Stop while a se
     const started = await client.startSession({ agentId, projectId: project.id });
     const sessionId = started.session?.id ?? "";
     const rowOf = async (id: string) => (await client.tasks(project.id)).find((t) => t.id === id);
+    // W8h-flake-win: the waits are for the real state, 10 s or more of real time, with what
+    // they saw (before, 3 s for a run's folder and for the whole second task after the Stop).
     await eventually(
       async () =>
         (await rowOf(first.id))?.display?.key === "running" && provider.calls.length === 1,
-      "the first task's run",
+      "the first task's run (at least 10 s of real time)",
       async () => `${(await rowOf(first.id))?.status}, ${provider.calls.length} model call(s)`,
+      10_000,
     );
     const running = await rowOf(first.id);
     const stopped = await client.taskAction(first.id, {
@@ -2363,10 +2405,13 @@ describe("the UI client against the real daemon: the Tasks tab's Stop while a se
       action: "stop",
     });
     expect(stopped.display?.label).toBe("Paused by you");
-    await eventually(
-      async () => (await client.session(sessionId)).status !== "running",
-      "the session to end",
+    // The session goes on with the second task, a whole run, then ends: the agent free again.
+    await settleSessions(
+      rt,
+      async () =>
+        `session ${(await client.session(sessionId)).status}, ${provider.calls.length} model call(s)`,
     );
+    expect((await client.session(sessionId)).status).not.toBe("running");
     expect((await rowOf(first.id))?.display?.label).toBe("Paused by you");
     expect((await rowOf(second.id))?.status).toBe("done");
     // The session went on with the second task; the person's own Stop is not news, and the
@@ -2725,14 +2770,22 @@ describe("the UI client against the real daemon: the task drawer after a session
 });
 
 describe("the UI client against the real daemon: Stop all and the chat's stop while a task runs", () => {
+  // W8h-flake-win (a sibling): each case owns its daemon, so a case that failed half-way (Stop all
+  // still in force, a session still running) never holds the next case's Start.
+  let run: WaitingRun | undefined;
   let rt: RuntimeApp;
   let client: DaemonClient;
   let provider: ScriptedProvider;
 
-  beforeAll(async () => {
+  beforeEach(async () => {
     // Every specialist run waits until it is stopped.
-    ({ rt, client, provider } = await composeWithWaitingRun([WAITING_CALL, WAITING_CALL]));
+    run = await composeWithWaitingRun([WAITING_CALL, WAITING_CALL]);
+    ({ rt, client, provider } = run);
   }, 120_000);
+  afterEach(async () => {
+    await closeWaitingRun(run);
+    run = undefined;
+  }, 60_000);
   /** A project with two ready tasks and a session whose first task is in its model call. */
   async function runningSession(name: string) {
     const calls = provider.calls.length + 1;
@@ -2760,20 +2813,17 @@ describe("the UI client against the real daemon: Stop all and the chat's stop wh
     await eventually(
       async () =>
         (await taskOf(one.id))?.status === "in_progress" && provider.calls.length === calls,
-      "the first task's run",
+      "the first task's run (at least 10 s of real time)",
       seen,
+      10_000,
     );
-    const ended = () =>
-      eventually(
-        async () => !["running", "paused"].includes((await client.session(sessionId)).status),
-        "the session to end",
-        seen,
-      );
+    // The agent free again (the scheduler's own state), then the row says it ended.
+    const ended = async () => {
+      await settleSessions(rt, seen);
+      expect(["running", "paused"]).not.toContain((await client.session(sessionId)).status);
+    };
     return { agentId, project, one, two, sessionId, taskOf, ended };
   }
-  afterAll(async () => {
-    await rt?.close();
-  });
 
   it("the header's Stop all is the person's Stop all, not an error: the session, its task, its log and its result say so (design §4.9)", async () => {
     const { one, two, sessionId, taskOf, ended } = await runningSession("Stop all page");
@@ -11238,6 +11288,11 @@ describe("the UI client against the real daemon: leftovers of wave 7, merge side
           credentials: { github: true, anthropic: false, anthropicSubscription: false },
           stateUrl: "sqlite::memory:",
         },
+        // W8h-flake-win: the watcher's poll is driven by the case (pollOnce), never by the clock,
+        // as in the other describes that poll. Before, its 60 s tick (this clock is real) fell in
+        // the conflict case on four Windows runs: the case's pollOnce joined a poll that had read
+        // the pull request before the case merged its twin, so the row read left_to_you.
+        githostWatch: { enabled: true, pollMs: 86_400_000 },
       },
     ));
   }, 120_000);

@@ -12439,3 +12439,13 @@ Already true on this branch: w8h-github-words' fixup (0a9a6d11, W8g-ghw2-lastres
 packages/runtime/test/github-wait.test.ts "the pull requests a Start opened, or found GitHub still
 not answering for: one sentence each, at most three names".
 
+
+## w8h-start-tests (wave 8, W8h, 2026-12-02)
+
+### The test helper `settleSessions` says what it saw (W8h-flake-win)
+
+packages/runtime/test/helpers.ts `settleSessions(rt, seen?)` takes an optional `seen` and adds what
+it says to its 20 s failure ("still waiting after 20 s for the session to end (...)"), so a case
+that waits for a session's end on the scheduler's state, not only before a close, says where it
+stood. Why the UI suite's real-daemon cases now wait this way: testing.md, "Real-time waits on
+real work, and the watcher's tick in a case that polls".

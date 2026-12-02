@@ -3732,3 +3732,37 @@ log. The case still asserts one coder run in all.
 
 - The http stand-in's fork JSON (`store.ts` `forkJson`) carries an id of its own (the base's plus 1,000,000), as a fork has on GitHub; before, it carried the base's id (W8e-left-61). The memory host does the same for `openForkPullRequest`.
 - (2026-12-01, W8f-left-23) `MemoryGitHost.getFile` reads only what `putFile` wrote, never what a run pushed with git to the repository's bare clone, so on the memory host `StatusBoard.filesOnGitHub` (the needs-files check) finds only `putFile` content and the memory cases lean on the "files its own runs changed" rule; the http stand-in (and GitHub) read the real branches. A case about files a run pushed belongs on the http stand-in.
+
+## Real-time waits on real work, and the watcher's tick in a case that polls (w8h-start-tests, 2026-12-02)
+
+W8h-flake-win: the Desktop app workflow's UI suite on windows-latest failed now and then in
+apps/ui/test/real-daemon.test.ts since W8g (Desktop app 127 on 0402fb6, and six W8g backup runs).
+Two causes, both in the tests, none in the product:
+
+- "a task a session is running": the three cases shared one daemon and one script (model calls 1,
+  3 and 4 waited). The first case waited 3 s of real time (`eventually`'s default) for its session
+  to complete, which is a whole second task: about 30 git processes (its folder, its snapshot, its
+  commit) and the critic. A git process costs about 5 ms here and 100 ms or more on a Windows
+  runner, so the wait ran out with "Second task=in_progress", the session went on running, and the
+  next two cases' Start was answered `queued` instead of `started`. Reproduced here by making each
+  git process cost 0.15 s (a `git` on PATH that sleeps, then runs /usr/bin/git): the old cases fail
+  exactly as on Windows; CPU throttling alone (a cgroup at 5 to 15% of a CPU) does not reproduce it.
+  Now each case composes its own daemon (`beforeEach` with `composeWithWaitingRun`, which also
+  returns its home), each wait for a run is at least 10 s with what it saw, a wait for a session's
+  end is `settleSessions(rt, seen)` (the scheduler's own state, 20 s, saying what it saw), and
+  `afterEach` runs `closeWaitingRun`: `endWhatRuns` drops the starts that wait, gives Stop now to
+  every open session, lifts Stop all, settles, then the daemon closes and its home is removed. The
+  siblings "the Tasks tab's Stop while a session goes on" and "Stop all and the chat's stop while a
+  task runs" (per-case daemons too) wait the same way.
+- "leftovers of wave 7, merge side, part 2": its cases drive the GitHost watcher with `pollOnce`,
+  but its daemon ran the watcher's 60 s tick on a real clock. `pollOnce` answers the poll that runs
+  (by design: one poll at a time), so on a slow runner, where the describe reached its conflict case
+  about 60 s after compose (four Windows logs show it to the second), the case's poll joined a tick
+  that had read the pull request before the case merged its twin, and the row read `left_to_you`.
+  The describe now composes with `githostWatch: { enabled: true, pollMs: 86_400_000 }`, as every
+  other describe that polls already did.
+
+`settleSessions(rt, seen?)` (packages/runtime/test/helpers.ts) takes an optional `seen` and adds
+what it says to its 20 s failure. A new real-time wait in these files: wait for the scheduler's
+state or an event, or give at least 10 s with what it saw, and leave nothing running or waiting for
+the next case (`closeWaitingRun`).
