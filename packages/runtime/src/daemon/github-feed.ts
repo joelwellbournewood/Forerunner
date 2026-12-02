@@ -31,7 +31,12 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { type Clock, join } from "@forerunner/platform";
 import type { ProjectRow, StateStore } from "@forerunner/state";
 import { type StatusRead, type StoredStatusRead, statusRepoOf } from "../loop/status-board.ts";
-import { quotedTitle, statusIssuePolicy, unreadLineOf } from "../loop/status-board-words.ts";
+import {
+  quotedTitle,
+  readFromGitHubLine,
+  statusIssuePolicy,
+  unreadLineOf,
+} from "../loop/status-board-words.ts";
 import {
   type AnnouncedWork,
   ageWords,
@@ -385,7 +390,8 @@ export function onGitHubOf(
       lines: writerLines(read, w, nowMs, first, own, timezone),
     });
   }
-  return { writers, readLine: `Read from GitHub ${ageWords(read.at, nowMs)}.`, ...unread };
+  // w8f-words-fake (W8h-ghwd-cutread): "Last read ..." while the line above says it cannot be read.
+  return { writers, readLine: readFromGitHubLine(ageWords(read.at, nowMs), !!failed), ...unread };
 }
 
 /** What the block shows, without its times of day (a change is one project event). */

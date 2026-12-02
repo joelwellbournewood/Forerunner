@@ -4742,7 +4742,8 @@ describe("w8h-github-words, wave 8: the On GitHub block says when GitHub cannot 
       const line = `GitHub cannot be read right now (since ${clockTime(failedAt, zone, Date.now())}).`;
       const cut = await ada.client.onGitHub(made.id);
       expect(cut.unreadLine).toBe(line);
-      expect(cut.readLine).toMatch(/^Read from GitHub /);
+      // w8f-words-fake (W8h-ghwd-cutread): under that line, the last read's age says "Last read".
+      expect(cut.readLine).toMatch(/^Last read from GitHub /);
       expect(cut.writers.map((w) => w.login)).toEqual(["bob"]);
       // A restart keeps the mark: the block still says it.
       await ada.restart();
@@ -4752,7 +4753,9 @@ describe("w8h-github-words, wave 8: the On GitHub block says when GitHub cannot 
       expect(
         (await ada.rt.statusBoard.readBoard(await ada.rt.store.project.mustGet(made.id))).ok,
       ).toBe(true);
-      expect((await ada.client.onGitHub(made.id)).unreadLine ?? null).toBeNull();
+      const back = await ada.client.onGitHub(made.id);
+      expect(back.unreadLine ?? null).toBeNull();
+      expect(back.readLine).toMatch(/^Read from GitHub /);
     } finally {
       await settleSessions(ada.rt);
       await settleSessions(bob.rt);

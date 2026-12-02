@@ -126,6 +126,7 @@ import {
   doneElsewhereReason,
   markedDoneLine,
   markedDoneUndoLine,
+  readFromGitHubLine,
   STATUS_ISSUE_EFFECT,
   STATUS_NOT_YET_SENTENCE,
   type StatusPlace,
@@ -4404,7 +4405,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       ? (state.githubReadFailedAt?.[id] ?? new Date().toISOString())
       : null;
     const unreadLine = view.unreadLine ?? unreadLineOf(failedAt, "UTC", Date.now());
-    return c.json({ ...view, ...(unreadLine ? { unreadLine } : {}) });
+    // w8f-words-fake (W8h-ghwd-cutread), as the daemon: the last read's line says "Last read"
+    // while the line above says GitHub cannot be read.
+    const age = /^Read from GitHub (.+)\.$/.exec(view.readLine ?? "")?.[1];
+    const readLine = unreadLine && age ? readFromGitHubLine(age, true) : view.readLine;
+    return c.json({ ...view, readLine, ...(unreadLine ? { unreadLine } : {}) });
   });
 
   app.get("/projects/:id/peers", (c) => {

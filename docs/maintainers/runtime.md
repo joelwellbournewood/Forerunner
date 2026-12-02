@@ -12540,3 +12540,16 @@ opens on your other computer". Clauses are joined "A, B, and C". Tests: real-dae
 task's pull request opened, the next accepted while GitHub is cut, then the Start that opens it:
 GET /projects/:id and GET /projects; fails on the old line), project-status.test.ts's
 word-for-word mixes.
+
+### "Last read from GitHub" while GitHub cannot be read (W8h-ghwd-cutread, never cut)
+
+`onGitHubOf` (daemon/github-feed.ts) builds the On GitHub block's last line with
+`readFromGitHubLine(age, unreadNow)` (loop/status-board-words.ts): "Read from GitHub 2 minutes
+ago." while GitHub can be read, "Last read from GitHub just now." while `unreadLine` ("GitHub
+cannot be read right now (since 03:22).") shows right above it. Before, the two lines read as a
+contradiction right after a cut. The fake daemon's GET /projects/:id/github turns its "Read from
+GitHub ..." line the same way while its unread mark is set. Tests: on-github.test.tsx
+"w8f-words-fake, wave 8: the last read's line says 'Last read' while GitHub cannot be read" (1280
+and 375 px, and "Read" again once GitHub answers); real-daemon.test.ts's W8g-feed2-cutline case
+and two-installs-feed-tail.test.ts's now expect "Last read ..." under the unread line and "Read
+..." after a read that works (both changed for this item).

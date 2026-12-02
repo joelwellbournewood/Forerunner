@@ -2268,7 +2268,8 @@ When someone else works on the same project with their own Forerunner, your Over
 now, its pull requests that wait for its person to merge them (with Open on GitHub), its paused
 work and its last session. It is read from GitHub about once a minute while you look at it; while
 GitHub cannot be read, the block says so with since when ("GitHub cannot be read right now (since
-14:05).") above the time of its last read, whose lines it still shows (2026-12-02). You
+14:05).") above the time of its last read ("Last read from GitHub 9 minutes ago."), whose lines
+it still shows (2026-12-02). You
 never see their spending, and nothing there has a Merge or Stop: each person merges their own
 pull requests. A pull request of theirs that the block does not show (their Forerunner writes no
 status comment) is listed under "ada's pull requests", never under Your files. The first

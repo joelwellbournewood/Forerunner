@@ -37866,11 +37866,15 @@ describe("w8h-github-words, wave 8: GET /projects/:id/github says when GitHub ca
       expect(view.unreadLine).toBe(
         `GitHub cannot be read right now (since ${clockTime(failedAt, zone, now)}).`,
       );
-      expect(view.readLine).toBe("Read from GitHub just now.");
-      // A read that works clears the mark: the line is left out.
+      // w8f-words-fake (W8h-ghwd-cutread): under that line, "Last read ..." (before: "Read from
+      // GitHub just now.", which read as a contradiction right under "cannot be read").
+      expect(view.readLine).toBe("Last read from GitHub just now.");
+      // A read that works clears the mark: the line is left out, and the read line says "Read".
       const read = await rt.statusBoard.readBoard(await rt.store.project.mustGet(project.id));
       expect(read.ok).toBe(true);
-      expect((await client.onGitHub(project.id)).unreadLine).toBeUndefined();
+      const after = await client.onGitHub(project.id);
+      expect(after.unreadLine).toBeUndefined();
+      expect(after.readLine).toBe("Read from GitHub just now.");
     } finally {
       await settleSessions(rt);
       await rt.close();
