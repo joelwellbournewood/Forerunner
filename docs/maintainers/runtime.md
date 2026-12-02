@@ -12461,3 +12461,21 @@ of its own (Money 0/0, the default) carries no rate, so the UI's 0.80 was used: 
 1.25 a typed CHF 1.00 was stored as USD 1.25 and read back as CHF 1.56. A card the state service
 serves has no `rate`; the UI then falls back to the first Money pair that carries one. Tests:
 real-daemon.test.ts "w8h-start-tests, wave 8: a typed task budget is sent at the daemon's rate".
+
+### Kept work is here only where its session ran (W8h-st2-nodevice)
+
+`lastRunHere(store, taskId, device)` (session/review-pending.ts) is true only when the task's
+latest work run is in a session that names this install's device (`device`). A missing device on
+either side (this process composed without its device row, a one-shot with `startServices: false`;
+or a session that names none) says nothing about where the work is, so the work is not here: no
+reader here calls it gone (`forgetGoneKeptWork`, the runner's `openOrKeepWaiting`), the start
+check promises no pull request for it (`opensHere`), and its row says it opens on the other
+computer (`keptThereOf`). With no run, nothing is kept and it counts as here. Before, a run whose
+session named no device counted as here for every process (the w8g-start-tail fix-up had closed
+only the case of a session that names a device), so on a shared store the person's desk, or a
+process without its device row, could mark work another computer kept as gone. Every desktop
+daemon and the cloud runner register a device and name it on their sessions, so their own kept
+work still reads as here; a one-shot starts no session (the daemon does). Tests:
+real-daemon.test.ts "w8h-start-tests, wave 8: kept work is gone only where its session ran" (one
+store, the laptop's daemon and a process composed without its device row, each keeping work for
+GitHub); kept-there.test.ts (the unit rule; its no-device assertions changed for this design).

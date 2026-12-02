@@ -55,6 +55,7 @@ import { fileCannotRunCard } from "@forerunner/runtime/session/cannot-run-card";
 import { clockTime } from "@forerunner/runtime/session/credential-wait";
 import { conflictNoticeSentence } from "@forerunner/runtime/session/dependent-branches";
 import { fileFailedTaskCard, fileReviewFailedRequest } from "@forerunner/runtime/session/findings";
+import { PR_WAITS_REASON } from "@forerunner/runtime/session/github-wait";
 import { NOTHING_NEW_RULE } from "@forerunner/runtime/session/intake";
 import { reportLateStartFailure } from "@forerunner/runtime/session/late-approval";
 import { answersBlockFor } from "@forerunner/runtime/session/person-questions";
@@ -38903,4 +38904,155 @@ describe("w8h-start-tests, wave 8: a typed task budget is sent at the daemon's r
       await rt.close();
     }
   }, 60_000);
+});
+
+/**
+ * w8h-start-tests, wave 8 (W8h-st2-nodevice, never cut: writing to the person's own work on
+ * another computer). Work kept for GitHub is called gone (its pull request never opens, Redo does
+ * it again) only by the computer whose session ran it: `lastRunHere` is true only when the run's
+ * session names this install's device. One store, two homes, through the UI's client: the laptop
+ * (its daemon registers device L and keeps work while GitHub is away) and a one-shot composed
+ * without its device row (`startServices: false` and no GitHub host: device null), as an `fr`
+ * command on the same store is. Before (w8g-start-tail at 3599e20), a process with no device
+ * counted every run as here, so the one-shot's reads (the Tasks list's and the summary's sweep)
+ * found no hold in its own folders and marked the laptop's kept work gone.
+ */
+describe("w8h-start-tests, wave 8: kept work is gone only where its session ran (W8h-st2-nodevice)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+  const GONE = "Accepted · its kept work is gone";
+  const THERE = "Accepted · pull request opens on your other computer";
+  const WAITS = "Accepted · pull request opens once GitHub answers";
+  const OFFLINE = "Write the offline note in offline.md";
+
+  it("one store: a one-shot without its device row reads the laptop's work kept for GitHub (the Tasks list, the summary, the Start dialog's check): it is never called gone, nothing is promised there, and the laptop's next Start opens its pull request", async () => {
+    const root = mkdtempSync(join(tmpdir(), "fr-ui-real-w8h-nodevice-"));
+    homes.push(root);
+    const bare = join(root, "site.git");
+    await run(["git", "init", "--bare", "-b", "main", bare]);
+    const seed = new GitOps({
+      cwd: join(root, "seed"),
+      identity: { name: "Seed", email: "seed@example.test" },
+    });
+    await seed.clone(bare);
+    writeFileSync(join(root, "seed", "README.md"), "# site\n");
+    await seed.commitAll("seed");
+    await seed.push("main");
+    const memory = new MemoryGitHost("alice");
+    await memory.createRepo({ owner: "o", name: "site", private: true, cloneUrl: bare });
+    const github = { off: false };
+    const gitHost = new Proxy(memory, {
+      get(target, prop) {
+        const value = Reflect.get(target, prop);
+        if (typeof value !== "function") return value;
+        return (...args: unknown[]) =>
+          github.off
+            ? Promise.reject(
+                new ForerunnerError(
+                  "provider_error",
+                  "GitHub API unreachable at http://127.0.0.1:9: connection refused",
+                  { retryable: true },
+                ),
+              )
+            : (value as (...a: unknown[]) => unknown).apply(target, args);
+      },
+    }) as MemoryGitHost;
+    const stateUrl = `sqlite:${join(root, "state.sqlite")}`;
+    const laptopHome = join(root, "laptop");
+    const oneShotHome = join(root, "one-shot");
+    const laptopOver = {
+      env: { FORERUNNER_HOME: laptopHome },
+      dirs: appDirs({ env: { FORERUNNER_HOME: laptopHome } }),
+      stateUrl,
+      gitHost,
+    };
+    type World = Awaited<ReturnType<typeof composeWithRolePlayer>>;
+    let laptop: World = await composeWithRolePlayer({}, laptopOver);
+    let oneShot: World | null = null;
+    const humanId = laptop.rt.human.id;
+    const deviceL = laptop.rt.sessionDeviceId();
+    expect(deviceL).toEqual(expect.any(String));
+    const startAndSettle = async (w: World, projectId: string) => {
+      const started = await w.client.startSession({ agentId: w.rt.agent.id, projectId });
+      expect(started.result).toBe("started");
+      await settleSessions(w.rt);
+      return started.session?.id ?? "";
+    };
+    const addTask = (w: World, projectId: string, title: string) =>
+      w.client.createTask(projectId, {
+        title,
+        outcome: `${title} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+    const reasonOf = async (w: World, id: string) => (await w.rt.store.task.get(id))?.reason;
+    const labelOf = async (w: World, projectId: string, id: string) =>
+      (await w.client.tasks(projectId)).find((t) => t.id === id)?.display?.label;
+    try {
+      const site = await laptop.client.createProject({
+        name: "Kept site",
+        goal: "A site",
+        repos: ["o/site"],
+      });
+      // The laptop has the project's copy, then keeps one task's work while GitHub is away.
+      await addTask(laptop, site.id, "Write the notes page in notes.md");
+      await startAndSettle(laptop, site.id);
+      const kept = await addTask(laptop, site.id, OFFLINE);
+      github.off = true;
+      const keptSession = await startAndSettle(laptop, site.id);
+      expect((await laptop.rt.store.session.get(keptSession))?.device_id).toBe(deviceL);
+      expect(await labelOf(laptop, site.id, kept.id)).toBe(WAITS);
+      const hold = join(laptop.rt.dirs.worktrees, kept.id, ".git", PUSH_HELD_FILE);
+      expect(existsSync(hold)).toBe(true);
+      await laptop.rt.close();
+
+      // A one-shot on the same store, in its own home, composed without its device row.
+      oneShot = await composeWithRolePlayer(
+        {},
+        {
+          env: { FORERUNNER_HOME: oneShotHome, FORERUNNER_HUMAN: humanId },
+          dirs: appDirs({ env: { FORERUNNER_HOME: oneShotHome } }),
+          stateUrl,
+          startServices: false,
+        },
+      );
+      const w1 = oneShot;
+      expect(w1.rt.sessionDeviceId()).toBeNull();
+      // Its reads leave the laptop's kept work waiting, and its check promises nothing it
+      // cannot open. Before: the Tasks list's sweep marked it gone (the row read GONE).
+      expect(await labelOf(w1, site.id, kept.id)).toBe(THERE);
+      await w1.client.projectSummary(site.id);
+      const check = await w1.client.startCheck(site.id);
+      expect(check.pullRequestsWaiting).toEqual([]);
+      expect(await reasonOf(w1, kept.id)).toBe(PR_WAITS_REASON);
+      expect((await w1.client.tasks(site.id)).map((t) => t.display?.label)).not.toContain(GONE);
+      await w1.rt.close();
+      oneShot = null;
+
+      // The laptop again, GitHub answering: still waiting here, and its Start opens it.
+      github.off = false;
+      laptop = await composeWithRolePlayer({}, laptopOver);
+      expect(laptop.rt.sessionDeviceId()).toBe(deviceL);
+      expect(await labelOf(laptop, site.id, kept.id)).toBe(WAITS);
+      expect((await laptop.client.startCheck(site.id)).pullRequestsWaiting).toEqual([
+        { taskId: kept.id, title: OFFLINE },
+      ]);
+      expect(existsSync(hold)).toBe(true);
+      const opened = await startAndSettle(laptop, site.id);
+      const lines = (await laptop.client.sessionEvents(opened))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(
+        lines.filter((l) => l.startsWith(`GitHub answered: "${OFFLINE}" has its pull request #`)),
+        lines.join("\n"),
+      ).toHaveLength(1);
+    } finally {
+      if (oneShot) {
+        await settleSessions(oneShot.rt);
+        await oneShot.rt.close();
+      }
+      await settleSessions(laptop.rt);
+      await laptop.rt.close();
+    }
+  }, 180_000);
 });

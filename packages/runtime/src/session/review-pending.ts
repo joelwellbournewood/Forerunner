@@ -137,12 +137,15 @@ export async function latestWorkRun(store: StateStore, taskId: string): Promise<
  * w8g-start-tail (W8g-sm2-holdgone's two-computer edge): whether the task's latest work run ran
  * on this computer (`device`, this install's device id), so what it kept is in this computer's
  * folders. Work the person's other computer kept is not gone because it is not here. With no
- * run, or no device on its session, it counts as here.
+ * run, nothing is kept, and it counts as here.
  *
- * fixup-w8g-start-tail (review): with no device known here (a process composed without its device
- * row), a run whose session names a device ran in another process, so it counts as not here
- * (before: as here, so such a process on a shared store could call the other computer's kept work
- * gone). This install's own sessions then name no device either.
+ * w8h-start-tests (W8h-st2-nodevice, never cut): a run is here only when its session names this
+ * install's device. A missing device on either side says nothing about where the work is, so it
+ * is not here, and nothing here ever calls it gone. Before, with no device known here (a process
+ * composed without its device row, a one-shot) a run in a session that named no device counted
+ * as here, and so did such a run for the person's desk: on a shared store either could mark work
+ * another computer kept as gone. Every desktop daemon and the cloud runner register a device and
+ * name it on their sessions, so their own kept work still reads as here.
  */
 export async function lastRunHere(
   store: StateStore,
@@ -151,8 +154,9 @@ export async function lastRunHere(
 ): Promise<boolean> {
   const run = await latestWorkRun(store, taskId).catch(() => null);
   if (!run) return true;
+  if (!device) return false;
   const session = await store.session.get(run.session_id).catch(() => undefined);
-  return !session?.device_id || session.device_id === device;
+  return !!session?.device_id && session.device_id === device;
 }
 
 /**
