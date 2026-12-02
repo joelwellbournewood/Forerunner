@@ -3905,3 +3905,12 @@ row back as it was, with Mark done again".
 - Fake daemon (W8h-st5-capshown): the start check's `monthLeft` is at `state.chfPerUsd` (before,
   at 0.80 whatever the test set). Test: words-fake-money.test.tsx "the Start dialog's month left
   at the daemon's rate".
+- StartSessionDialog.tsx (W8h-st5-refusedstarted, never cut): while the dialog stays open after a
+  Start that began a session, it reads that session (GET /sessions/:id, each second) and, once it
+  is no longer planned, running or paused, the notice becomes the first line of the session's
+  result in the daemon's words (a refused key: "Waits for a new API key: save one in Settings;
+  then your session goes on."), with Open the session beside it. Before, "Started: the session
+  works until ..." stayed although the session had stopped to wait. Tests: words-fake-money.test.tsx
+  "the Start dialog says when its session stopped to wait for a key" (exact text; a session that
+  goes on keeps "Started: ..."); the daemon's line is asserted by real-daemon.test.ts "a refused API
+  key: ..." (GET /sessions/:id's summary).

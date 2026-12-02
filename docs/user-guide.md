@@ -1345,7 +1345,9 @@ new API key in Settings." and offers no Start; every Start says the same and sta
 Continue, the phone, chat's "start a session" and a Start sent to Forerunner's service, whether
 or not a session of yours waits to go on (a waiting session says it goes on once you save a new
 one). A Start from the phone that meets this lifts no Stop all; while Stop all is on, the other
-Starts say that first, as the dialog does.
+Starts say that first, as the dialog does. (2026-12-02) If the refusal comes only after you pressed Start (the
+session's first call met it), the dialog, still open, changes "Started: ..." to the session's
+own line: "Waits for a new API key: save one in Settings; then your session goes on."
 
 Under "Subscription first, then ask me", while your subscription is out and your API key could
 run, the project's line says "Ready: 2 tasks; your subscription is at its limit until 02:51;

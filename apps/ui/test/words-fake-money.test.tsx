@@ -107,3 +107,52 @@ describe("w8f-words-fake, wave 8: the Start dialog's month left at the daemon's 
     expect(dialog).not.toHaveTextContent("CHF 96.00");
   });
 });
+
+/**
+ * W8h-st5-refusedstarted (never cut: a false sentence the person reads). After a Start whose
+ * session then met a refused API key, the dialog still said "Started: the session works until
+ * ..." although the session had stopped to wait. While the dialog is open it follows the session
+ * and says, in the daemon's words (its result's first line, real-daemon.test.ts "a refused API
+ * key: ..."), what happened and what to do.
+ */
+describe("w8f-words-fake, wave 8: the Start dialog says when its session stopped to wait for a key (W8h-st5-refusedstarted)", () => {
+  const WAITS = "Waits for a new API key: save one in Settings; then your session goes on.";
+  it("Start, then the session stops at a refused key: the notice reads the session's line, exactly, never 'Started: ...'", async () => {
+    const harness = createHarness({ eventDelayMs: 60_000 });
+    const user = userEvent.setup();
+    renderApp("/projects/proj_atlas", harness);
+    await screen.findByTestId("summary");
+    await user.click(screen.getByTestId("start-session"));
+    const dialog = await screen.findByTestId("start-session-dialog");
+    const confirm = await within(dialog).findByTestId("confirm-start-session");
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await user.click(confirm);
+    const notice = await within(dialog).findByTestId("start-session-notice");
+    expect(notice).toHaveTextContent(/^Started: the session works until/);
+    // The session meets the refused key and stops to wait (as the daemon ends it).
+    const started = harness.daemon.state.sessions.at(-1);
+    if (!started) throw new Error("no session started");
+    started.status = "stopped";
+    started.summary = `${WAITS}\nCHF 0.00.`;
+    await waitFor(() => expect(notice.textContent).toBe(`${WAITS} Open the session`), {
+      timeout: 10_000,
+    });
+    expect(dialog).not.toHaveTextContent("Started:");
+    expect(within(dialog).getByTestId("start-session-open")).toBeInTheDocument();
+  });
+
+  it("a session that goes on keeps 'Started: ...'", async () => {
+    const harness = createHarness({ eventDelayMs: 60_000 });
+    const user = userEvent.setup();
+    renderApp("/projects/proj_atlas", harness);
+    await screen.findByTestId("summary");
+    await user.click(screen.getByTestId("start-session"));
+    const dialog = await screen.findByTestId("start-session-dialog");
+    const confirm = await within(dialog).findByTestId("confirm-start-session");
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await user.click(confirm);
+    const notice = await within(dialog).findByTestId("start-session-notice");
+    await new Promise((r) => setTimeout(r, 1_500));
+    expect(notice).toHaveTextContent(/^Started: the session works until/);
+  });
+});
