@@ -1,6 +1,7 @@
 import { identityForeignOwnDataSentence } from "@forerunner/runtime/daemon/identity";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { StrictMode } from "react";
 import { describe, expect, it } from "vitest";
 import { App } from "../src/App.tsx";
 import { createClient, describeError } from "../src/api/client.ts";
@@ -134,6 +135,38 @@ describe("w8h-own-devices-rest, wave 8: a refused start at another route reads n
       expect(new Set(harness.daemon.state.gets)).toEqual(new Set(["/health"]));
       expect(harness.daemon.state.calls).toEqual([]);
     });
+
+  // The app's own entry (main.tsx) renders in StrictMode, which runs the start's effect twice:
+  // the first /health is aborted by its own cleanup. That abort read as "not connected", so the
+  // page mounted before the second /health answered (the bench walk at /settings showed it).
+  it("in StrictMode, as main.tsx renders it, a load at /settings asks only /health", async () => {
+    const daemon = createFakeDaemon({ token: "tok" });
+    daemon.state.identityRefused = SENTENCE;
+    // As a browser's fetch: an aborted request rejects at once (the fake answers in-process).
+    const inner = fetchFromApp(daemon.app);
+    const fetchAsBrowser: typeof inner = (input, init) =>
+      new Promise((resolve, reject) => {
+        const signal = init?.signal;
+        const abort = () => reject(new DOMException("The operation was aborted.", "AbortError"));
+        if (signal?.aborted) return abort();
+        signal?.addEventListener("abort", abort, { once: true });
+        setTimeout(() => void inner(input, init).then(resolve, reject), 20);
+      });
+    const client = createClient(testConfig("tok"), fetchAsBrowser);
+    window.history.pushState({}, "", "/settings");
+    try {
+      render(
+        <StrictMode>
+          <App client={client} store={createStore(testConfig("tok"), memoryStorage())} />
+        </StrictMode>,
+      );
+      expect(await screen.findByTestId("identity-refused")).toHaveTextContent(SENTENCE);
+      await new Promise((r) => setTimeout(r, 300));
+      expect(new Set(daemon.state.gets)).toEqual(new Set(["/health"]));
+    } finally {
+      window.history.pushState({}, "", "/");
+    }
+  });
 
   it("a daemon that answers lets the page read as before", async () => {
     const harness = createHarness();

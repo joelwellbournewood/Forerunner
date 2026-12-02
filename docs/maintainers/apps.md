@@ -3802,3 +3802,10 @@ row back as it was, with Mark done again".
   failure keeps Retry. `ErrorBanner` takes an optional `action` shown in Retry's place. Test:
   unknown-project.test.tsx "w8h-own-devices-rest, wave 8: a project this computer does not have
   offers the way home, not Retry (W8g-od2-retry)".
+- store/context.tsx `bootstrapStore` (W8g-od2-routes, found on the bench walk): a /health read
+  the start's own effect cleanup aborted (StrictMode runs the start twice, as main.tsx renders
+  it; a Retry starts it again) no longer marks the connection "not connected". Before, that
+  false state let the shell mount the page before the next /health answered, so the bench's
+  load at /settings on a refused daemon still sent eleven reads. Test: identity-refused.test.tsx
+  "in StrictMode, as main.tsx renders it, a load at /settings asks only /health" (a fetch that
+  rejects on abort, as a browser's does).
