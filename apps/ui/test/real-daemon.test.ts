@@ -33912,9 +33912,10 @@ describe("w8-start-money, wave 8: the one start check (L4i-left-1)", () => {
 describe("w8-own-devices, wave 8: the refused start", () => {
   it("the client reads the refusal from /health and meets the same sentence on the setup routes", async () => {
     // w8g-own-devices (W8f-left-68): Bob's install has no record, so the refusal also says what
-    // the person sets to open their own data from an earlier Forerunner.
-    const sentence =
-      "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together. If this is your own data from an earlier Forerunner, set FORERUNNER_HUMAN to the email or id it has for you, then start Forerunner again.";
+    // the person sets to open their own data from an earlier Forerunner (w8h-own-devices-rest,
+    // W8g-od2-humanhint: the exact value, the id the data has for its one person).
+    const sentenceFor = (humanId: string) =>
+      `This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together. If this is your own data from an earlier Forerunner, set FORERUNNER_HUMAN to ${humanId}, your id there, then start Forerunner again.`;
     const adaHome = mkdtempSync(join(tmpdir(), "fr-ui-refused-ada-"));
     const adaStore = `sqlite:${join(adaHome, "state.sqlite")}`;
     const clock = new SimulatedClock("2026-11-30T09:00:00Z");
@@ -33935,6 +33936,7 @@ describe("w8-own-devices, wave 8: the refused start", () => {
       });
     const ada = await composeAt(adaHome);
     const adaId = ada.human.id;
+    const sentence = sentenceFor(adaId);
     await ada.close();
     const bobHome = mkdtempSync(join(tmpdir(), "fr-ui-refused-bob-"));
     const refusal = await composeAt(bobHome).then(
@@ -36768,8 +36770,9 @@ describe("w8g-own-devices, wave 8: your own data from before says what to set (W
   afterAll(() => removeHomes(homes));
 
   it("/health carries the refusal with what to set; with FORERUNNER_HUMAN set her project opens", async () => {
-    const sentence =
-      "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together. If this is your own data from an earlier Forerunner, set FORERUNNER_HUMAN to the email or id it has for you, then start Forerunner again.";
+    // w8h-own-devices-rest (W8g-od2-humanhint; changed for the design): the exact value to set.
+    const sentenceFor = (humanId: string) =>
+      `This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together. If this is your own data from an earlier Forerunner, set FORERUNNER_HUMAN to ${humanId}, your id there, then start Forerunner again.`;
     const installHome = mkdtempSync(join(tmpdir(), "fr-ui-w8g-own-data-"));
     const dataHome = mkdtempSync(join(tmpdir(), "fr-ui-w8g-own-data-store-"));
     homes.push(installHome, dataHome);
@@ -36793,6 +36796,8 @@ describe("w8g-own-devices, wave 8: your own data from before says what to set (W
     // Her earlier Forerunner made her there (no services ran: no device row).
     const first = await compose({}, { identity: { humanName: "Ada", email: "ada@example.test" } });
     const project = await first.store.project.insert({ name: "Club site", goal: "Menus" });
+    const sentence = sentenceFor(first.human.id);
+    const adaId = first.human.id;
     await first.close();
     // From before the install record.
     rmSync(join(appDirs({ env: { FORERUNNER_HOME: installHome } }).config, "install-human.json"), {
@@ -36824,8 +36829,8 @@ describe("w8g-own-devices, wave 8: your own data from before says what to set (W
     );
     expect((await refused.health()).refused).toEqual({ code: "identity_foreign", sentence });
     expect(describeError(await refused.setupStatus().catch((e: unknown) => e))).toBe(sentence);
-    // She sets FORERUNNER_HUMAN to the email her data has for her.
-    const named = await compose({ FORERUNNER_HUMAN: "ada@example.test" });
+    // She sets FORERUNNER_HUMAN to the id the refusal named.
+    const named = await compose({ FORERUNNER_HUMAN: adaId });
     try {
       const { app: own, token: ownToken } = createDaemonApp(named);
       const client = createClient(

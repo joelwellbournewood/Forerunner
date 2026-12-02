@@ -1,3 +1,4 @@
+import { identityForeignOwnDataSentence } from "@forerunner/runtime/daemon/identity";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -78,7 +79,10 @@ describe("w8f-own-devices, wave 8: the refused screen offers nothing that leads 
  */
 describe("w8g-own-devices, wave 8: your own data from before says what to set (W8f-left-68)", () => {
   it("the refused screen shows the refusal with what to set, once", async () => {
-    const withHint = `${SENTENCE} If this is your own data from an earlier Forerunner, set FORERUNNER_HUMAN to the email or id it has for you, then start Forerunner again.`;
+    // w8h-own-devices-rest (W8g-od2-humanhint; changed for the design): the exact value to set,
+    // the id the data has for its one person (the daemon's `identityForeignOwnDataSentence`).
+    const withHint = `${SENTENCE} If this is your own data from an earlier Forerunner, set FORERUNNER_HUMAN to 01a2b3c4-0000-7000-8000-000000000001, your id there, then start Forerunner again.`;
+    expect(withHint).toBe(identityForeignOwnDataSentence("01a2b3c4-0000-7000-8000-000000000001"));
     const daemon = createFakeDaemon({ token: "tok" });
     daemon.state.identityRefused = withHint;
     const client = createClient(testConfig("tok"), fetchFromApp(daemon.app));

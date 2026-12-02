@@ -12219,3 +12219,18 @@ packages/runtime/test/elsewhere-chat.test.ts (recall and the facts, exact text);
 real-daemon.test.ts "w8h-own-devices-rest, wave 8: a session on your other computer offers no
 stop this computer cannot do" (the Sessions row's mark, and a chat turn's facts through POST
 /chat as the model receives them).
+
+### The refusal's hint names the value to set (W8g-od2-humanhint)
+
+identity.ts: the `foreign` lookup with `unproven` (the store's one person, no install record, no
+selector, no device row of this install there) now carries `humanId`, and `foreignSentence` adds
+`identityOwnDataHint(humanId)`: "If this is your own data from an earlier Forerunner, set
+FORERUNNER_HUMAN to <id>, your id there, then start Forerunner again." (`IDENTITY_FOREIGN_OWN_DATA_HINT`
+and `IDENTITY_FOREIGN_OWN_DATA_SENTENCE` are replaced by `identityOwnDataHint` and
+`identityForeignOwnDataSentence`). Before, the hint asked for "the email or id it has for you",
+which the person could not see. The id is the one exception to "names, not ids" (session lead's
+decision): it is shown only on this computer (the refused daemon's /health and routes, `fr
+doctor`, the daemon's start line). Tests changed for the design: refused-daemon.test.ts,
+compose-identity.test.ts (four places; the W8f-left-68 case now sets FORERUNNER_HUMAN to the id
+the refusal named), real-daemon.test.ts (the refused start and W8f-left-68 cases, the latter
+setting the id), identity-refused.test.tsx (the exact words, built with the daemon's function).

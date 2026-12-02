@@ -15,8 +15,11 @@ const D_W8_1 =
 /**
  * w8g-own-devices (W8f-left-68): Bob's install has no record, so nothing tells it from Ada's own
  * install from before the record: the refusal adds what to set to open one's own data.
+ * w8h-own-devices-rest (W8g-od2-humanhint; changed for the design): it names the exact value, the
+ * id the data has for its one person.
  */
-const SENTENCE = `${D_W8_1} If this is your own data from an earlier Forerunner, set FORERUNNER_HUMAN to the email or id it has for you, then start Forerunner again.`;
+const sentenceFor = (humanId: string) =>
+  `${D_W8_1} If this is your own data from an earlier Forerunner, set FORERUNNER_HUMAN to ${humanId}, your id there, then start Forerunner again.`;
 
 /**
  * w8-own-devices, wave 8 (W8-own-1, D-W8-1): an install pointed at another person's store does
@@ -53,7 +56,7 @@ describe("w8-own-devices, wave 8: the refused start's daemon", () => {
       (e: unknown) => e,
     );
     expect(isForerunnerError(refusal) ? refusal.code : null).toBe("identity_foreign");
-    expect((refusal as Error).message).toBe(SENTENCE);
+    expect((refusal as Error).message).toBe(sentenceFor(adaId));
     expect(IDENTITY_FOREIGN_SENTENCE).toBe(D_W8_1);
 
     const { app, token } = createRefusedDaemonApp({
@@ -66,7 +69,7 @@ describe("w8-own-devices, wave 8: the refused start's daemon", () => {
     });
     const auth = { authorization: `Bearer ${token}` };
     const health = (await (await app.request("/health")).json()) as Record<string, unknown>;
-    expect(health.refused).toEqual({ code: "identity_foreign", sentence: SENTENCE });
+    expect(health.refused).toEqual({ code: "identity_foreign", sentence: sentenceFor(adaId) });
     expect(health.stateUrl).toBe("postgres://[REDACTED]@db.example.test/forerunner");
     expect(health.ok).toBe(true);
 
@@ -74,7 +77,7 @@ describe("w8-own-devices, wave 8: the refused start's daemon", () => {
     expect(setup.status).toBe(409);
     expect(await setup.json()).toEqual({
       code: "identity_foreign",
-      message: SENTENCE,
+      message: sentenceFor(adaId),
       details: {},
     });
     const save = await app.request("/setup/profile", {
@@ -83,7 +86,7 @@ describe("w8-own-devices, wave 8: the refused start's daemon", () => {
       body: JSON.stringify({ name: "Bob" }),
     });
     expect(save.status).toBe(409);
-    expect(((await save.json()) as { message: string }).message).toBe(SENTENCE);
+    expect(((await save.json()) as { message: string }).message).toBe(sentenceFor(adaId));
     // Without the token nothing but /health answers.
     expect((await app.request("/setup")).status).toBe(401);
 
