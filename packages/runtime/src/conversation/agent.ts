@@ -58,6 +58,7 @@ import {
 import type { CredentialWait } from "../session/credential-wait.ts";
 import { chatHoldReply, chatOneOffExplain, chatSwitchNote } from "../session/credential-words.ts";
 import { moneyWords } from "../session/money-words.ts";
+import { elsewhereOf } from "../session/recovery.ts";
 import type { TaskCheckDeps } from "../session/task-check.ts";
 import type { StartRequest } from "../session/triggers.ts";
 import { NO_MODEL_CHAT_REPLY } from "../setup/no-model.ts";
@@ -3260,6 +3261,19 @@ export class ConversationAgent {
     // d1109-chat-guard (D3-6): the person's own day and time beside the UTC now ("yesterday",
     // "last week" and "on Monday" are their days); volatile, so the cached prefix holds.
     const zone = (await store.human.get(humanId))?.timezone ?? "UTC";
+    // w8f-words-fake (W8h-od3-taskrunning, never cut): a session of the other computer that was
+    // not seen lately is not counted as running ('running_sessions: 1' stood beside the '# Working
+    // now' line that said when that computer was last seen); that line says what is known of it.
+    let runningSessions = 0;
+    for (const s of sessions.filter((x) => x.summary !== "conversation")) {
+      const seen = this.deps.sessionDevice
+        ? await elsewhereOf(store, s, {
+            deviceId: this.deps.sessionDevice(),
+            nowMs: clock.now(),
+          }).catch(() => null)
+        : null;
+      if (!seen?.gone) runningSessions++;
+    }
     const volatile = volatilePreamble({
       now: clock.nowIso(),
       today: todayLine(zone, clock.now()),
@@ -3267,7 +3281,7 @@ export class ConversationAgent {
       unread_messages: unread.length,
       // In full once per conversation, when asked, or while blocking; else a count.
       open_requests: openRequests.fact,
-      running_sessions: sessions.filter((s) => s.summary !== "conversation").length,
+      running_sessions: runningSessions,
       // W15-29: the project's site rule in force, in the Overview's words ("Research reads: only
       // developer.mozilla.org"). Live, the chat could not see it and called its own lesson "the
       // restriction ... still in place".

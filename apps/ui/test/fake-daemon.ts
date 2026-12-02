@@ -309,6 +309,7 @@ import { NAME_MADE_ELSEWHERE_SENTENCE } from "../../../packages/runtime/src/daem
 import { settingsBodyRefusal } from "../../../packages/runtime/src/daemon/settings-route.ts";
 import {
   goneComputerSentence,
+  goneComputerStatus,
   goneComputerWhat,
   runsElsewhereSentence,
 } from "../../../packages/runtime/src/session/recovery.ts";
@@ -3535,9 +3536,33 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const login = state.heldByOthers?.[projectId]?.[taskId];
     return login ? { login, why: "working" as const } : null;
   };
+  // w8f-words-fake (W8h-od3-taskrunning), as the daemon's `goneTasksOf`: the task a working
+  // session of the other computer holds while that computer is gone (state.goneElsewhere) reads
+  // when it was last seen (the daemon's own `taskDisplay` with `ctx.gone`), never "Running".
+  const goneTasks = () => {
+    const out = new Map<string, { label: string; detail: string }>();
+    for (const x of state.sessions) {
+      const goneAt = state.goneElsewhere?.[x.id];
+      if (!goneAt || !x.currentTask || !["running", "paused", "planned"].includes(x.status))
+        continue;
+      const clock = { timezone: "UTC", nowMs: Date.parse(goneAt) };
+      out.set(x.currentTask.id, {
+        label: goneComputerStatus({ lastSeen: goneAt }, clock),
+        detail: goneComputerSentence({ lastSeen: goneAt }, clock),
+      });
+    }
+    return out;
+  };
   const taskViewsOf = (projectId: string) =>
     withChecks(
-      projectTaskViews(state.tasks, projectId, state.requests, sandboxReady(), state.taskMeta),
+      projectTaskViews(
+        state.tasks,
+        projectId,
+        state.requests,
+        sandboxReady(),
+        state.taskMeta,
+        goneTasks(),
+      ),
     ).map((t) => {
       const why = heldOf(projectId, t.id);
       return why && t.display?.key === "ready"
@@ -4444,6 +4469,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
               ? {
                   ...row,
                   durationMs: Math.max(0, Date.parse(goneAt) - Date.parse(s.startedAt ?? goneAt)),
+                  // w8f-words-fake (W8h-od3-sofar), as the daemon: no "so far" for a session
+                  // nothing here knows goes on.
+                  spentWords: row.spentWords.replace(" so far", ""),
                   elsewhere: "gone" as const,
                 }
               : state.runsElsewhere?.[s.id]
@@ -4485,7 +4513,24 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const id = c.req.param("id");
     const s = state.sessions.find((x) => x.id === id);
     if (!s) return errorBody(c, 404, "not_found", "no such session");
-    return c.json({ sessionId: id, projectId: s.projectId, tasks: state.sessionTasks[id] ?? [] });
+    // w8f-words-fake (W8h-od3-taskrunning), as the daemon's `sessionTasksView`: the running task
+    // of a gone computer's session reads when that computer was last seen.
+    const goneAt = ["running", "paused", "planned"].includes(s.status)
+      ? state.goneElsewhere?.[id]
+      : undefined;
+    const tasks = (state.sessionTasks[id] ?? []).map((t) =>
+      goneAt && t.here === "Running"
+        ? {
+            ...t,
+            here: goneComputerStatus(
+              { lastSeen: goneAt },
+              { timezone: "UTC", nowMs: Date.parse(goneAt) },
+            ),
+            now: null,
+          }
+        : t,
+    );
+    return c.json({ sessionId: id, projectId: s.projectId, tasks });
   });
   // d1109-starts-engine (S-10), as the daemon: Cancel on a session that waits to go on after its
   // Claude credential (a wait marked `kept`): the wait stays, its kept start goes, and the tasks

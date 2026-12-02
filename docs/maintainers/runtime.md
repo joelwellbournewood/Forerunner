@@ -12439,3 +12439,61 @@ Already true on this branch: w8h-github-words' fixup (0a9a6d11, W8g-ghw2-lastres
 packages/runtime/test/github-wait.test.ts "the pull requests a Start opened, or found GitHub still
 not answering for: one sentence each, at most three names".
 
+
+## The carried words and the fake daemon (w8f-words-fake, 2026-12-02)
+
+### A task a gone computer's session holds is never called running (W8h-od3-taskrunning, never cut)
+
+W8f-left-8's rule (a session of the person's other computer that was not seen within the claim's
+TTL says when it was last seen, never that it works) reached the run bar, the session page and
+the Sessions row, but not the task that session holds: it read "Running" on its Tasks row and
+drawer, in the Overview's Next, in the session page's "Tasks in this session" and in chat's task
+list, and chat's facts said `running_sessions: 1`. The task stays `in_progress` in the store until
+a start check lapses its claim, so the words must come from the session, not the status.
+
+- `task-display.ts` `goneTasksOf(store, projectTasks, here)`: the project's claimed, in-progress
+  and in-review tasks whose latest run belongs to a working session that `elsewhereOf` marks gone,
+  with `goneComputerStatus` ("On your other computer, last seen at 05:06") and
+  `goneComputerSentence` as their words. `loadTaskDisplayContext`'s `here` is now
+  `TaskDisplayHere` (`deviceId`, optional `nowMs` and `timezone`; absent: the store's clock and
+  the zone of the person whose agent runs the session); with `here` it fills `ctx.gone`.
+- `task-words.ts` `taskDisplay`: a task in `ctx.gone` has the new display key `gone` (appended to
+  `TASK_DISPLAY_KEYS`; Status filter entry "Not seen lately", the heading Home and the Overview
+  already give such a session), tone `warn`, the sentence as `detail`, no agent, no `since` and no
+  Cancel line about a run that stops. An in-review task with a card keeps its card's words.
+  `NEXT_RANK.gone` is 0 (where "running" was).
+- `session-list.ts` `sessionTasksView(store, sessionId, here?)`: the running task of a gone
+  session reads the gone words (`here` key `gone`), and the route passes `runHereNow()` (server.ts:
+  `hereNow()` plus now and the person's zone).
+- Chat: `tasksBlock` already passed `here`; recall's `taskLabels`, `taskDetailLines` and the
+  task view of `task_get` now pass `RecallDeps.deviceId` (`recallHere`). The volatile preamble's
+  `running_sessions` no longer counts a session whose computer is gone (`elsewhereOf` with
+  `ConversationDeps.sessionDevice`); its '# Working now' line says when that computer was last seen.
+- Sibling searched: every `loadTaskDisplayContext` caller. The project card's status sentence
+  (views.ts `projectCardView`) reads no running key (the run indicator says it); the start check
+  (`task-check.ts`) counts ready tasks only, so neither needs `here`.
+
+### A gone computer's Sessions row says no "so far" (W8h-od3-sofar, never cut)
+
+`sessionRowView` passes `working: working && !gone.gone` to `spentWords`, so the row of a session
+whose computer was not seen lately reads "05:46 · under a minute · CHF 0.00", never "CHF 0.00 so
+far" (the words promised work that goes on). This computer's working rows and the other
+computer's seen rows keep "so far".
+
+### /health counts only this computer's sessions (W8h-od4-quit, never cut)
+
+`GET /health`'s `activeSessions` counts the person's running and paused work sessions that
+`sessionOfThisDevice` gives to this computer (`rt.sessionDeviceId()`; a runtime without a device
+keeps the old rule: every `pc` row with no other device named). Before, `session.active(agentId)`
+counted the other computer's (and the cloud runner's) sessions on the same store, and the
+desktop's Quit asked "A session is running. Quitting stops it ..." on a computer that ran none.
+The desktop's question now says "on this computer" (apps.md). The Settings page's "N active" and
+the Updates page's restart warning read the same count, and quitting or restarting here stops only
+this computer's sessions, so they are right too.
+
+Tests: real-daemon.test.ts "w8f-words-fake, wave 8: a task your gone computer's session holds is
+never called running" (two desktops composed on one SQLite store; the other computer's session
+holds a task; after 31 minutes on this computer's clock: the Tasks row and drawer, Next, "Tasks in
+this session", the Sessions row, the chat facts the model receives, and /health on both
+computers). Before the fix it failed at /health (1, expected 0) and, with that line taken out, at
+the Tasks row ("Running", agent "Alice").

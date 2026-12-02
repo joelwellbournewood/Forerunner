@@ -2437,6 +2437,17 @@ is ready)."
 - Chat says the same: asked what runs or what a session did, it says the session works on your
   other computer (and that this computer cannot stop it), or when that computer was last seen,
   never that it works now.
+- (2026-12-02, later) The task such a session holds says the same once that computer has not been
+  seen for 30 minutes: its Tasks row, its drawer, the Overview's Next, the session page's "Tasks
+  in this session" and chat's task list read "On your other computer, last seen at 09:05", never
+  "Running". The Tasks tab's Status filter lists it under **Not seen lately**, and the row offers
+  **Cancel** only (Stop said "Its run stops now", which this computer cannot do). The session's
+  row on the Sessions tab gives what it spent without "so far", and its page no longer shows the
+  run's steps under "Its task when last seen" (they said what the run does now); the log below
+  keeps each one with its time.
+- **Quit Forerunner** asks only about the sessions of this computer ("A session is running on
+  this computer. Quitting stops it ..."): a session your other computer runs on the same data
+  goes on whatever this one does, so it is never counted.
 
 ### The other Forerunner, fresh and plain (2026-12-01)
 

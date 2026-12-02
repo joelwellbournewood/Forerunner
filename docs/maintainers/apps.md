@@ -3839,3 +3839,31 @@ row back as it was, with Mark done again".
   was used: with the daemon at 1.25 a typed CHF 5.00 reached it as USD 6.25 (CHF 7.81 there).
   The fake's start check gives its budgets at `state.chfPerUsd` (option `chfPerUsd`). Test:
   start-tail-w8h.test.tsx "the Start dialog sends the typed budget at the daemon's rate".
+
+## The carried words and the fake daemon (w8f-words-fake, 2026-12-02)
+
+- task-actions.ts `actionsFor` (W8h-od3-taskrunning, never cut): the new display key `gone` (a
+  task a session of the person's other computer holds while that computer was not seen lately)
+  offers Cancel only; Stop's line "Its run stops now" is nothing this computer can do, and
+  `cancelWorkLine` says no run stops for it ("Drops it."). The Status filter's "Not seen lately"
+  comes from `TASK_DISPLAY_FILTERS`. The Tasks row shows no "Agent, just now" for it (only the
+  `running` key shows the agent and the time).
+- SessionPage.tsx (W8h-od3-runline, never cut): a gone computer's session shows no live steps
+  under "Its task when last seen": the run's steps said what it does now ("This run may spend CHF
+  2.40: before a step ... it is told to wrap up"). The log below keeps each line with its time.
+- Fake daemon (W8h-od3-taskrunning, W8h-od3-sofar): `taskViewsOf` gives `projectTaskViews` the
+  tasks of `state.goneElsewhere`'s working sessions (their `currentTask`) as `gone`, so the
+  daemon's own `taskDisplay` words them; `GET /sessions/:id/tasks` turns a gone session's
+  "Running" entry into the gone words; a gone Sessions row's `spentWords` drops " so far".
+- Desktop shell (W8h-od4-quit, never cut): `quit_confirm_text` says "A session is running on this
+  computer. Quitting stops it ..." ("2 sessions are running on this computer. ..."), because
+  `/health`'s `activeSessions` now counts only this computer's sessions; a session of the person's
+  other computer on the same store goes on whatever this one does. Cargo test:
+  actions.rs `quit_asks_only_about_this_computers_sessions` (the exact texts, and no question when
+  `/health` says 0 while the tray's copy still says 1).
+- Tests: gone-words.test.tsx "w8f-words-fake, wave 8: a task your gone computer's session holds
+  is never called running" (the row and drawer at 1280 and 375 px, the filter, Cancel and no Stop,
+  "Tasks in this session") and "... a gone computer's session says nothing of what goes on" (no
+  live steps on its page, its Sessions row without "so far" at both widths; the seen and own
+  controls keep "Running", Stop, the steps and "so far"). Six of its ten cases fail on the code
+  before this area; the four controls pass on both.

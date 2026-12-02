@@ -121,6 +121,11 @@ export function actionsFor(
       return ["edit", "dependencies", "cancel"];
     case "running":
       return ["stop", "cancel"];
+    // w8f-words-fake (W8h-od3-taskrunning): a session of your other computer that was not seen
+    // lately holds it. Stop's line ("Its run stops now") is nothing this computer can do; Cancel
+    // drops it here, and that computer's run stops on its own once it sees the move.
+    case "gone":
+      return ["cancel"];
     case "review":
       return ["cancel"];
     case "answer":

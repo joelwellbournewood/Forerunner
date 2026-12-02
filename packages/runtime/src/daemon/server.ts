@@ -701,8 +701,19 @@ export function createDaemonApp(
       // and said "sqlite" while FORERUNNER_STATE_URL named another store).
       stateUrl: rt.stateUrl.replace(/\/\/[^@]*@/, "//[REDACTED]@"),
       vaultBackend: rt.vault.backend,
-      activeSessions: active.filter((s) => s.summary !== "conversation" && !isIntakeSession(s))
-        .length,
+      // w8f-words-fake (W8h-od4-quit, never cut): only this computer's sessions. The desktop's
+      // Quit asks from this count ("A session is running on this computer. Quitting stops it");
+      // before, a session of the person's other computer (or the cloud runner) on the same store
+      // was counted, and Quit asked to stop work that quitting here leaves running.
+      activeSessions: active.filter(
+        (s) =>
+          s.summary !== "conversation" &&
+          !isIntakeSession(s) &&
+          sessionOfThisDevice(
+            s,
+            typeof rt.sessionDeviceId === "function" ? rt.sessionDeviceId() : null,
+          ),
+      ).length,
       killActive: rt.kill.isFrozen({ agentId: rt.agent.id }),
       sandbox: sandboxHealth(
         rt.sandbox.readiness.current() ?? (await rt.sandbox.readiness.ensureChecked()),
@@ -1090,6 +1101,16 @@ export function createDaemonApp(
    */
   const hereNow = (): { deviceId: string | null } | undefined =>
     typeof rt.sessionDeviceId === "function" ? { deviceId: rt.sessionDeviceId() } : undefined;
+  /**
+   * w8f-words-fake (W8h-od3-taskrunning): `hereNow` with now and the person's zone, for the words
+   * of a task a gone computer's session holds ("On your other computer, last seen at 05:06").
+   */
+  const runHereNow = async () => {
+    const here = hereNow();
+    if (!here) return undefined;
+    const timezone = (await rt.store.human.get(rt.human.id).catch(() => undefined))?.timezone;
+    return { ...here, nowMs: rt.clock.now(), timezone };
+  };
   /**
    * fixup-w8-feed-tail (W8d-left-9): the ready tasks another Forerunner's fresh line holds, from
    * the status board's last good read (no GitHub call), for Next and the Ready line.
@@ -2221,7 +2242,8 @@ export function createDaemonApp(
   });
   // The session page's "Tasks in this session" (d1109-sessions, U-086): what each task did here.
   app.get("/sessions/:id/tasks", async (c) =>
-    c.json(await sessionTasksView(rt.store, c.req.param("id"))),
+    // w8f-words-fake (W8h-od3-taskrunning): a gone computer's task reads when it was last seen.
+    c.json(await sessionTasksView(rt.store, c.req.param("id"), await runHereNow())),
   );
 
   // The start dialog opens the session it started (U-003): a started run is waited for until its

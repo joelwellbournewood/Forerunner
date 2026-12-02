@@ -762,6 +762,8 @@ const NEXT_RANK: Record<TaskDisplay["key"], number> = {
   held: 2,
   // w8h-github-words (W8g-ghw2-filter): where it was as "waiting", before the key existed.
   github: 4,
+  // w8f-words-fake (W8h-od3-taskrunning): where it was as "running", before the key existed.
+  gone: 0,
 };
 
 /**

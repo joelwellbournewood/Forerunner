@@ -38797,3 +38797,187 @@ describe("w8g-start-tail, wave 8: the line after a dependency change, exact (W8g
     }
   });
 });
+
+// w8f-words-fake, wave 8 (W8h-od3-taskrunning, W8h-od3-sofar, W8h-od4-quit; never cut: false
+// sentences). Once the person's other computer was not seen within the claim's TTL, the run bar,
+// the session page and the Sessions row said when it was last seen, but the task its session
+// held still read "Running" on its Tasks row, in the Overview's Next, in the session page's
+// "Tasks in this session" and in chat's task list; chat's facts said "running_sessions: 1"; the
+// Sessions row said "CHF 0.00 so far"; and /health counted the other computer's session as this
+// computer's (the desktop's Quit asked whether to stop a session that runs elsewhere). One store,
+// the person's two desktops composed on it.
+describe("w8f-words-fake, wave 8: a task your gone computer's session holds is never called running (W8h-od3-taskrunning, W8h-od3-sofar, W8h-od4-quit)", () => {
+  const homes: string[] = [];
+  const open: RuntimeApp[] = [];
+  afterAll(async () => {
+    for (const rt of open) await rt.close().catch(() => undefined);
+    removeHomes(homes);
+  });
+  const T0 = "2026-11-30T08:00:00Z";
+  const clientOf = (rt: RuntimeApp) => {
+    const { app, token } = createDaemonApp(rt);
+    return createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+  };
+
+  it("GET /projects/:id/tasks, /projects/:id/summary, /sessions/:id/tasks, /projects/:id/sessions, chat's facts and /health say what is known of it", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "fr-ui-wf-data-"));
+    const homeA = mkdtempSync(join(tmpdir(), "fr-ui-wf-desk-"));
+    const homeB = mkdtempSync(join(tmpdir(), "fr-ui-wf-other-"));
+    homes.push(dataDir, homeA, homeB);
+    const stateUrl = `sqlite:${join(dataDir, "state.sqlite")}`;
+    const compose = (
+      home: string,
+      clock: SimulatedClock,
+      extra: Partial<ComposeOptions>,
+      script: ConstructorParameters<typeof ScriptedProvider>[0] = [{ text: "ok" }],
+    ) =>
+      composeRuntime({
+        env: { FORERUNNER_HOME: home },
+        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+        config: null,
+        clock,
+        stateUrl,
+        vault: new MemoryVault(),
+        provider: new AcceptingCriticProvider(new ScriptedProvider(script, clock)),
+        registryDir: REGISTRY,
+        appVersion: "0.0.0-ui-contract",
+        sandboxDetection: NO_ENGINE,
+        startServices: false,
+        statusDaemon: false,
+        ...extra,
+      }).then((rt) => {
+        open.push(rt);
+        return rt;
+      });
+    const first = await compose(homeA, new SimulatedClock(T0), {
+      identity: { humanName: "Ada", agentName: "Alice", timezone: "UTC" },
+    });
+    const ada = first.human.id;
+    const agentId = first.agent.id;
+    const project = await first.store.project.insert({
+      name: "Club site",
+      goal: "Menus that work",
+      autonomy_level: 2,
+    });
+    const task = await first.store.task.insert({
+      project_id: project.id,
+      title: "Fix the menu",
+      outcome: "The menu opens on phones",
+      acceptance_criteria: ["opens"],
+      risk_tier: 0,
+      status: "ready",
+      priority: 5,
+      est_cost_usd_micro: 100_000,
+      reason: "seed",
+    });
+    const device = (name: string) =>
+      first.store.device.register({
+        owner_human_id: ada,
+        name,
+        platform: "linux",
+        public_key: `${name}-public-key`,
+        kind: "desktop",
+      });
+    const deskA = await device("ada-laptop");
+    const deskB = await device("ada-desk");
+    await first.close();
+
+    // Her other computer starts a session; its model call is held.
+    const other = await compose(
+      homeB,
+      new SimulatedClock(T0),
+      { identity: { humanId: ada, agentId }, claimDeviceId: deskB.id },
+      [WAITING_CALL],
+    );
+    const started = await clientOf(other).startSession({
+      agentId,
+      projectId: project.id,
+      trigger: "manual",
+    });
+    const sessionId = started.session?.id ?? "";
+    await eventually(
+      async () =>
+        (await other.store.event.ofTypes(sessionId, ["task.started"], { limit: 1 })).length > 0,
+      "the other computer's task to start",
+      async () => JSON.stringify(started),
+      15_000,
+    );
+    await other.store.device.seen(deskB.id, T0);
+    // W8h-od4-quit: the other computer's own /health counts its session (its Quit asks).
+    expect((await clientOf(other).health()).activeSessions).toBe(1);
+
+    const deskClock = new SimulatedClock(T0);
+    const deskModel = new ScriptedProvider([{ text: "It ran on your other computer." }], deskClock);
+    const desk = await compose(homeA, deskClock, {
+      claimDeviceId: deskA.id,
+      provider: new AcceptingCriticProvider(deskModel),
+    });
+    const client = clientOf(desk);
+    // W8h-od4-quit: this computer runs nothing, so its Quit asks nothing (before: 1).
+    expect((await client.health()).activeSessions).toBe(0);
+    const row = async () => (await client.tasks(project.id)).find((t) => t.id === task.id);
+    // Seen lately, the task runs there: "Running" is true.
+    expect((await row())?.display).toMatchObject({ key: "running", label: "Running" });
+
+    // The other computer is not seen for longer than the claim's TTL (30 minutes).
+    await deskClock.advance(31 * 60_000);
+    const lastSeen = "On your other computer, last seen at 08:00";
+    const gone =
+      "Your other computer was last seen at 08:00: its session ends when Forerunner starts there again, or goes on if it wakes.";
+    // The Tasks row and the drawer (the same display), and the Status filter's group.
+    expect((await row())?.display).toMatchObject({
+      key: "gone",
+      label: lastSeen,
+      tone: "warn",
+      detail: gone,
+      agentName: null,
+      since: null,
+    });
+    expect((await client.task(task.id)).task.display).toMatchObject({
+      key: "gone",
+      label: lastSeen,
+    });
+    // The Overview's Next.
+    expect((await client.projectSummary(project.id)).next).toEqual([`"Fix the menu": ${lastSeen}`]);
+    // The session page's "Tasks in this session".
+    expect((await client.sessionTasks(sessionId)).tasks).toEqual([
+      expect.objectContaining({ title: "Fix the menu", here: lastSeen, now: null }),
+    ]);
+    // W8h-od3-sofar: the Sessions row says no "so far" of a session nothing knows goes on.
+    const listed = (await client.projectSessions(project.id)).working.find(
+      (r) => r.id === sessionId,
+    );
+    expect(listed).toMatchObject({ elsewhere: "gone", spentWords: "CHF 0.00" });
+    // W8h-od4-quit: still nothing of this computer's to stop.
+    expect((await client.health()).activeSessions).toBe(0);
+    // Chat's facts (the text the model receives): the task list says when it was last seen, and
+    // no session is counted as running.
+    await client.chat({
+      humanId: ada,
+      agentId,
+      projectId: project.id,
+      text: "what runs now?",
+      source: "text",
+    });
+    const facts = deskModel.calls
+      .map((c) => JSON.stringify(c.messages))
+      .find((m) => m.includes("# Working now"));
+    expect(facts).toContain("running_sessions: 0");
+    expect(facts).toContain(`\\"Fix the menu\\": ${lastSeen}`);
+    expect(facts).not.toContain("Running");
+
+    await other.kill.stop({ sessionId }, "test over", { freeze: false, by: "you" });
+    await settleSessions(other);
+    await settleSessions(desk);
+  }, 90_000);
+});
