@@ -1084,6 +1084,13 @@ export function createDaemonApp(
     }
   };
   /**
+   * fixup-w8g-start-tail (review blocking 1): this install's device, for the readers that say
+   * where work the person's other computer kept opens its pull request. A world without the port
+   * (the phase 5 harness) reads every such task as kept here, as before.
+   */
+  const hereNow = (): { deviceId: string | null } | undefined =>
+    typeof rt.sessionDeviceId === "function" ? { deviceId: rt.sessionDeviceId() } : undefined;
+  /**
    * fixup-w8-feed-tail (W8d-left-9): the ready tasks another Forerunner's fresh line holds, from
    * the status board's last good read (no GitHub call), for Next and the Ready line.
    */
@@ -1497,7 +1504,7 @@ export function createDaemonApp(
         heldWhy: heldWhyNow,
         startMissedNext: missed?.next ?? null,
         // fixup-w8g-start-tail: work the person's other computer kept opens at a Start there.
-        here: { deviceId: rt.sessionDeviceId() },
+        here: hereNow(),
       }),
     );
   });
@@ -1531,9 +1538,7 @@ export function createDaemonApp(
     const ctx = {
       // fixup-w8g-start-tail (review blocking 1): work the person's other computer kept for
       // GitHub says so on the row and in the drawer, never "kept on this computer".
-      ...(await loadTaskDisplayContext(rt.store, rows, sandboxReady(), {
-        deviceId: rt.sessionDeviceId(),
-      })),
+      ...(await loadTaskDisplayContext(rt.store, rows, sandboxReady(), hereNow())),
       live: (taskId: string) => rt.kill.hasTask(taskId),
     };
     // W15-20: what each task cost, its reviews included, as Costs > By task reads the ledger.
@@ -2595,7 +2600,7 @@ export function createDaemonApp(
       s.ended_at ?? s.created_at,
       view.summary,
       // fixup-w8g-start-tail: a pull request the person's other computer kept opens there.
-      { deviceId: rt.sessionDeviceId() },
+      hereNow(),
     ).catch(() => view.summary);
     const switchLine = await switchLineOf(s, view.spent.chfMicro).catch(() => null);
     // w8h-own-devices-rest (W8g-od2-sessionpage, never cut): another device's working session
@@ -3104,9 +3109,13 @@ export function createDaemonApp(
           (await rt.store.agent.get(m.from_agent_id))?.name ?? m.from_agent_id,
         );
       // C3-left-8: a session's Update line that promised it goes on says what is true now.
-      const body = await resultAfterWait(rt.store, m.project_id, m.created_at, m.body, {
-        deviceId: rt.sessionDeviceId(),
-      }).catch(() => m.body);
+      const body = await resultAfterWait(
+        rt.store,
+        m.project_id,
+        m.created_at,
+        m.body,
+        hereNow(),
+      ).catch(() => m.body);
       // L4-money-207: a restart's Update about an interrupted session offers Continue.
       const action = await crashContinueOf(rt.store, m, {
         chfPerUsd: chf(),
@@ -4138,7 +4147,7 @@ export function createDaemonApp(
     // fixup-w8g-start-tail: the Last result read aloud as the Overview shows it on this computer.
     const summary = await projectSummary(rt.store, p.id, chf(), {
       sandboxReady: sandboxNow(),
-      here: { deviceId: rt.sessionDeviceId() },
+      here: hereNow(),
     });
     const u = await rt.speech.say({
       text: summary.spoken,

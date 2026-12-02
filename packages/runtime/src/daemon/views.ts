@@ -537,7 +537,7 @@ export async function projectSummary(
      * fixup-w8g-start-tail (review blocking 1): this install's device, so Next and the Last
      * result say a pull request the person's other computer kept opens at a Start there.
      */
-    here?: { deviceId: string | null };
+    here?: { deviceId: string | null } | undefined;
   },
 ): Promise<ProjectSummary> {
   const p = await store.project.mustGet(projectId);
