@@ -133,6 +133,24 @@ export async function latestWorkRun(store: StateStore, taskId: string): Promise<
 }
 
 /**
+ * w8g-start-tail (W8g-sm2-holdgone's two-computer edge): whether the task's latest work run ran
+ * on this computer (`device`, this install's device id), so what it kept is in this computer's
+ * folders. Work the person's other computer kept is not gone because it is not here. With no
+ * device known here, no run, or no device on its session, it counts as here.
+ */
+export async function lastRunHere(
+  store: StateStore,
+  taskId: string,
+  device: string | null,
+): Promise<boolean> {
+  if (!device) return true;
+  const run = await latestWorkRun(store, taskId).catch(() => null);
+  if (!run) return true;
+  const session = await store.session.get(run.session_id).catch(() => undefined);
+  return !session?.device_id || session.device_id === device;
+}
+
+/**
  * w8-start-money (W8b-left-2, L4-money-105): whether the task's kept result waits for its review
  * (its latest work run keeps a review-pending entry of the task's current attempt), so its next
  * pass runs the critic only. The runner's plan, its `priceNow` and the Start dialog's check then

@@ -12316,9 +12316,15 @@ stayed, so every Start promised it and each session ended "Nothing could run". N
   task as `prKeptGoneLine`, on the Overview's Last result, the session page and the Inbox
   Update. A sentence that names several tasks is left as it was written.
 
+Only work this computer kept is ever called gone: `lastRunHere` (session/review-pending.ts) asks
+whether the task's latest work run's session ran on this install's device (`claimHolder`), and
+the sweep and the runner both check it. Work the person's other computer kept (one store, its own
+folders) is there, not gone, and keeps its wait: that computer's next Start opens it.
+
 Tests: real-daemon.test.ts "w8g-start-tail, wave 8: kept work for GitHub that is gone ..." (the
 start check, POST /sessions, the row, the drawer, Next and the Last result, also after a
-restart; a session started by nobody that finds it first logs the line once).
+restart; a session started by nobody that finds it first logs the line once; two computers on
+one store: the desk leaves the laptop's kept work waiting and the laptop's Start opens it).
 
 ### A Start that only opened a waiting pull request posts one Update (W8g-sm2-prupdate)
 

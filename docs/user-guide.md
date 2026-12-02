@@ -165,7 +165,7 @@ shared database or server. You meet on GitHub:
    GitHub answers opens its pull request without paying again, and the Inbox gets one Update
    that says so. (2026-12-02) If that kept work is no longer on your computer (its folder was
    removed), the task reads 'Accepted · its kept work is gone', nothing promises its pull request
-   any more, and Redo does the work again. (2026-12-02) A task your computer
+   any more, and Redo does the work again. Work your other computer kept stays waiting there. (2026-12-02) A task your computer
    has no copy of yet begins anyway when only GitHub's website and API are down: its copy comes
    over git from the repository's address your computer remembers from an earlier session, it
    runs, and its pull request waits as above. Only when git cannot reach GitHub either, or your computer

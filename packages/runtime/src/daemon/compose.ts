@@ -338,6 +338,7 @@ import {
 } from "../session/prepared-work.ts";
 import { pushUnfinishedOf } from "../session/push-unfinished.ts";
 import { lapseClaims, recoverInterruptedSessions } from "../session/recovery.ts";
+import { lastRunHere } from "../session/review-pending.ts";
 import {
   SessionRunner,
   type SessionRunnerDeps,
@@ -4316,8 +4317,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         { limit: 1 },
       );
       if (running.length) return;
+      // Only work this computer kept: the other computer's is there, not gone.
       for (const t of waiting)
-        if (!executor.keepsWorkFor(t.id))
+        if (!executor.keepsWorkFor(t.id) && (await lastRunHere(store, t.id, claimHolder.deviceId)))
           await store.task.patch(t.id, { reason: PR_KEPT_GONE_REASON });
     } catch (e) {
       logger.info("kept work not checked", { projectId, error: errorMessage(e) });
