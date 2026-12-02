@@ -28754,9 +28754,17 @@ describe("l4-starts-sessions, run L4", () => {
       const continuationId = goesOn.session?.id ?? "";
       expect(goesOn.session?.budgetCap.usdMicro).toBe(left);
       const row = async () => (await second.client.tasks(projectId)).find((t) => t.id === taskId);
+      // w8h-own-devices-rest (W8h-ghwd-recovery; changed for the design): the finished work was
+      // kept for its review through the crash, so the continuation reviews it with no coder call
+      // (before, the coder ran again and paid twice: that was the spend this case read). The
+      // critic's call under way is what the continuation spends: Stop now waits for it to start.
       await eventually(
-        async () => (await row())?.display?.key === "review",
-        "the continuation's critic to review the task (20 s)",
+        async () =>
+          (await row())?.display?.key === "review" &&
+          (await second.client.sessionEvents(continuationId)).some(
+            (e) => e.type === "critic.review_started",
+          ),
+        "the continuation's critic to review the task with its call under way (20 s)",
         async () => `${(await row())?.display?.label}`,
         20_000,
       );
