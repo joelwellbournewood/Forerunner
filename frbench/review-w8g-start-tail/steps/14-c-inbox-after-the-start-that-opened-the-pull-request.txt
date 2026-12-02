@@ -1,0 +1,70 @@
+Forerunner
+Quote rate
+▾
+Home
+Inbox2
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Inbox
+Refresh
+Needs you (2)
+Budget page
+2 min ago
+
+Create a repository for "Budget page"?
+
+Code work is planned for it, and it has none: its tasks run in the project's folder on this computer.
+
+Details
+Create the repository
+Makes it on GitHub, private, with the project's folder as its first commit.
+Not now
+Tasks keep running in the project's folder; the agent does not ask again.
+Quote rate
+2 min ago
+
+Create a repository for "Quote rate"?
+
+Code work is planned for it, and it has none: its tasks run in the project's folder on this computer.
+
+Details
+Create the repository
+Makes it on GitHub, private, with the project's folder as its first commit.
+Not now
+Tasks keep running in the project's folder; the agent does not ask again.
+Updates
+Mark all read (6)
+
+Kept site: GitHub answered: "Write the help page in help.md" has its pull request #4 now.
+
+Agent · just now
+Mark read
+
+Kept site: did 1 task: "Write the help page in help.md". "Write the help page in help.md": its pull request opens at your next Start once GitHub answers.
+
+Agent · just now
+Mark read
+
+Kept site: did 1 task: "Write the offline note in offline.md". "Write the offline note in offline.md": the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.
+
+Agent · 1 min ago
+Mark read
+
+Kept site: did 1 task: "Write the notes page in notes.md".
+
+Agent · 1 min ago
+Mark read
+
+Budget page: did 1 task: "Write the notes in notes.md".
+
+Agent · 2 min ago
+Mark read
+
+Quote rate: did 2 tasks: "Build the random quote page in index.html, styles.css and script.js" and "Check that index.html, styles.css and script.js work together".
+
+Agent · 2 min ago
+Mark read
+Answered (1)

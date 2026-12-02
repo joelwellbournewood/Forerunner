@@ -1,0 +1,2 @@
+{"at":"2026-12-02T08:58:10.048Z","method":"GET","path":"/user","query":"","status":200,"login":"ada","ifNoneMatch":null}
+{"at":"2026-12-02T08:58:10.067Z","method":"GET","path":"/user/repos","query":"per_page=100&sort=full_name","status":200,"login":"ada","ifNoneMatch":null}

@@ -1,0 +1,39 @@
+{
+  "name": "fixup-w8g-start-tail",
+  "daemonUrl": "http://127.0.0.1:49563",
+  "uiUrl": "http://127.0.0.1:3163",
+  "home": "/tmp/frbench/fixup-w8g-start-tail/home",
+  "token": "B_t_-xW64NDeHitdg6mYt4TSYuelgwqw",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49563,
+  "uiPort": 3163,
+  "pids": {
+    "daemon": 11944,
+    "ui": 12002,
+    "githost": 11883,
+    "githubProxy": 11917
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49583",
+    "via": "http://127.0.0.1:46461",
+    "login": "ada",
+    "repos": [
+      "ada/shared",
+      "ada/empty"
+    ],
+    "users": [
+      "ada"
+    ]
+  },
+  "daemonNodePid": 11951,
+  "projectsRoot": "/tmp/frbench/fixup-w8g-start-tail/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fixup-w8g-start-tail/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fixup-w8g-start-tail/daemon.log",
+    "ui": "/tmp/frbench/fixup-w8g-start-tail/ui.log"
+  },
+  "steps": "/tmp/frbench/fixup-w8g-start-tail/steps",
+  "startedAt": "2026-12-02T08:58:12.738Z"
+}

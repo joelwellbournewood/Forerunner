@@ -1,0 +1,92 @@
+{
+  "verdict": "fix-needed",
+  "acceptance_walk": "Bench \"review-w8g-start-tail\" (daemon 49553, UI 3153, --provider bench, a GitHub stand-in on port 49573 with user ada, FORERUNNER_CHF_PER_USD=1.25), started from the worktree at fix/w8g-start-tail 3599e20b. I drove it with Playwright 1.63 through the recorder (scripts in /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/walk-{a,b,c}.cjs). Screenshots are in /tmp/frbench/review-w8g-start-tail/steps/. I stopped the bench with stop.mjs --clean; its home is removed and steps/ is kept.\n\nWalk A, W8g-sm2-rate:\n- New project \"Quote rate\", brief \"A page that shows a random quote\". The Inbox plan card (02-a-inbox-plan-card-at-1-25.png) reads \"\u2026 \u00b7 coder \u00b7 about CHF 0.20\" and \"\u2026 \u00b7 tester \u00b7 about CHF 0.21\", with the total \"About CHF 0.41 for the 2 tasks.\" planTasks[].estimate carried {usd 162000, chf 202500} and {168000, 210000}.\n- Approve and start. The session's start line event is \"It promised 2 tasks, about CHF 0.41.\", and the session page's per-task lines say \"(about CHF 0.20)\" and \"(about CHF 0.21)\". The card and the start line give one figure.\n- Project \"Budget page\" has no budget of its own (Money 0/0). Its Start dialog shows 7.81 by default (05). I typed 5 (06) and pressed Start. The session's budget is {usd 4000000, chf 5000000}, and its page says \"You started the session with a budget of CHF 5.00.\" and \"CHF 0.02 of CHF 5.00\".\n\nWalk B, W8g-sm2-holdgone:\n- Project \"Kept site\" on ada/shared. A first task ran with GitHub on. Then \"Write the offline note in offline.md\" ran with cut.mjs github off; its row read \"Accepted \u00b7 pull request opens once GitHub answers\" (08).\n- GitHub back on: the Start dialog offered \"This session opens the waiting pull request of \u2026 if GitHub answers; it costs nothing.\" (09).\n- I removed <home>/worktrees/<task id>. Tasks (10.png) then showed \"Accepted \u00b7 its kept work is gone\" in the warn tone, with Redo. The drawer (11) says \"The work kept here for GitHub is not on this computer any more, so no pull request opens. Redo does it again.\", and Redo is offered.\n- The Start dialog (12) now says \"Nothing can run: no task is ready.\" with Start disabled; it makes no pull request promise.\n- The Overview's Last result (13) was rewritten to the gone line, and Next no longer names the task.\n\nWalk C, W8g-sm2-prupdate and the session path:\n- A task kept while GitHub was cut, then GitHub on and Start: the session ended completed, and exactly one new Inbox Update arrived: 'Kept site: GitHub answered: \"Write the help page in help.md\" has its pull request #4 now.'\n- A second kept task whose hold file I removed, plus another ready task, then POST /sessions: the start gate's sweep marked it gone before the run. Its row reads \"Accepted \u00b7 its kept work is gone\" and the session ran only the ready task. No log line appears there; that is expected, because the row says it.\n- W8g-sm2-monthkept needs a real subscription limit, so I did not walk it on the bench. Its UI case (start-money-w8g.test.tsx) and its real-daemon GET /kill case pass.\n\nTwo-computer probe for W8g-sm2-holdgone: I added a temporary local probe to the real-daemon case \"holdgone, two computers\", ran it, and reverted it with git checkout. On the desk (same store, its own folders), GET /projects/:id/start-check returned blocked null and pullRequestsWaiting [{\"title\":\"Write the offline note in offline.md\"}]. The desk's Start then logged only \"You started the session with a budget of CHF 5.00.\" and \"Ended: nothing could run: nothing done.\" (outcome failed).\n\nSuites on 3599e20b (each under flock):\n- pnpm check: exit 0 (lint 22 warnings, as the baseline; typecheck; 602 files, 6684 passed, 7 skipped; docs-check, link-check and secret-scan clean).\n- The full apps/ui vitest suite: 122 files, 1929 passed.\n- Playwright with the local config: 46 passed.\n- pnpm test:e2e: 27 passed, 1 skipped.\n\nFailing first: I put the base (claude/nifty-knuth-f9udt0) versions of the 14 changed source files under the branch's tests, then restored them.\n- These fail on base: the rate case (rowWords is not a function; the UI twin shows CHF 0.32 and sends 6250000 instead of 4000000), monthkept (old words), holdgone \"the hold file removed\" (blocked null, pullRequestsWaiting lists the task), holdgone \"a session that finds\u2026\" (no log line), W8h-od3-estimate (30000 instead of 70000), and C-68 (no estimate field).\n- These pass on base, as the report says: the exacttext cases (missing tests), prupdate (missing test), and the two-computer case (an edge).",
+  "blocking": [
+    {
+      "issue": "W8g-sm2-holdgone (never cut) still happens on the person's other computer. Work the laptop kept for GitHub makes the desk's Start dialog promise 'This session opens the waiting pull request of \"X\" if GitHub answers; it costs nothing.' Start is not refused, and every Start on the desk ends 'Ended: nothing could run: nothing done.' That is the item's own symptom, with the root cause the item names: pullRequestsWaiting is read from task.reason === PR_WAITS_REASON only. The desk's row and drawer also say 'Its work is kept on this computer, and your next Start once GitHub answers opens its pull request.', which is false on the desk (design section 5 rule 9). The fixer chose correctly not to mark the laptop's work gone, but left the desk's promise, and listed it only as a pre-existing new problem. The area's two-computer case (real-daemon.test.ts:38352) calls the desk's start check and asserts only the row label, never what the desk promises.",
+      "where": "packages/runtime/src/session/start-check.ts:483-488 (pullRequestsWaiting); packages/runtime/src/daemon/task-words.ts:679 (the PR_WAITS row on a computer that did not keep the work); apps/ui/test/real-daemon.test.ts:38352",
+      "evidence": "A temporary probe inside 'holdgone, two computers' (reverted afterwards). On the desk, GET /projects/:id/start-check -> {\"blocked\":null,\"waiting\":[{\"title\":\"Write the offline note in offline.md\"}]}. POST /sessions on the desk then logged [\"You started the session with a budget of CHF 5.00.\",\"Ended: nothing could run: nothing done.\"], and the session-ended notice had outcome failed. On the bench, the same pullRequestsWaiting renders as 'This session opens the waiting pull request of \"\u2026\" if GitHub answers; it costs nothing.' (steps/09). The fixer's report confirms it: 'the desk's start check lists it in pullRequestsWaiting \u2026 The desk's Start cannot open it \u2026 its promise is still made. Fix: read the same lastRunHere in start-check.ts pullRequestsWaiting and in the row words.'",
+      "expected": "On a computer that cannot open the waiting pull request, the Start dialog promises nothing: pullRequestsWaiting lists only tasks whose kept work is here (for example lastRunHere(store, id, device) && executor.keepsWorkFor(id), passed to startCheck as a dep), so with nothing else ready the dialog refuses with its sentence. The desk's row and detail say the work is kept on the other computer, not 'on this computer'. The laptop keeps its waiting state and still opens the pull request at its next Start. The existing two-computer case gains exact assertions of the desk's start check (no pullRequestsWaiting entry, the refusal sentence) and of the desk's row detail, and still covers the laptop's next Start. The fake daemon follows in the same commit if the route's answer changes."
+    }
+  ],
+  "claims_checked": [
+    {
+      "claim": "W8g-sm2-rate: the plan card's CHF is the daemon's rate; the real-daemon and UI cases fail before",
+      "holds": true,
+      "note": "On base the real-daemon case fails with a TypeError because it uses the new rowWords helper, so it fails on the helper, not on the shown figure. The UI twin fails on the figure (CHF 0.32 instead of 0.50). The bench at 1.25 shows card rows 0.20 and 0.21, a total of 0.41, and the start line 'It promised 2 tasks, about CHF 0.41.'"
+    },
+    {
+      "claim": "The Start dialog sends the typed budget at the daemon's rate (the sibling)",
+      "holds": true,
+      "note": "The UI case fails on base (6250000 sent). On the bench a typed 5 gave a session budget of usd 4000000 / chf 5000000, and the page said 'with a budget of CHF 5.00'."
+    },
+    {
+      "claim": "W8g-sm2-monthkept: new words at most 100 characters; exact-text cases in runtime, real-daemon and UI",
+      "holds": true,
+      "note": "The runtime start-tail-words test passes. The real-daemon and UI W8f-left-25 cases fail on base with the old words. ADR 0118 has a dated amendment."
+    },
+    {
+      "claim": "W8g-sm2-holdgone: the hold file gone means no promise, the row and drawer say it once, Next and the Last result are rewritten, it holds after a restart, and a session that finds it logs one line",
+      "holds": true,
+      "note": "Verified on one computer by test and on the bench. Not true on the person's other computer (see blocking)."
+    },
+    {
+      "claim": "holdgone, two computers: work the laptop kept is never called gone on the desk",
+      "holds": true,
+      "note": "True, but the desk still promises it in the start check and the row (see blocking)."
+    },
+    {
+      "claim": "W8g-sm2-adaside: the B3 two-home case asserts that Bob never writes to Ada's pull request",
+      "holds": true,
+      "note": "two-installs-feed-tail.test.ts B3 passes. It checks writesBy('bob') against Ada's PR numbers and her PR's state, title and head. I did not re-run the fixer's mutation."
+    },
+    {
+      "claim": "W8h-od3-estimate: a kept review is priced at its review part only where its work is here and unchanged",
+      "holds": true,
+      "note": "The real-daemon case fails on base (30000 instead of 70000). Every pricing site (start check, the runner's plan, priceNow) passes the new `here`; reviewWaits affects pricing only."
+    },
+    {
+      "claim": "capabilities.md and the code comment: reviewWorktreeHere 'makes no git or GitHub call'",
+      "holds": false,
+      "note": "For a repository project it calls targetOf -> deps.repoFor -> gitHost.getRepo, a GitHub REST read, and rememberTarget writes a file. It costs no model money, but the documentation is wrong."
+    },
+    {
+      "claim": "W8g-sm2-exacttext: exact real-daemon cases for the goes-on clause and the fallback",
+      "holds": true,
+      "note": "Both pass. The fallback case asserts the 'It runs \u2026' clause exactly and only startsWith for the head."
+    },
+    {
+      "claim": "W8g-sm2-morecap: already done by 0a9a6d11",
+      "holds": true,
+      "note": "github-wait.test.ts 'the pull requests a Start opened, or found GitHub still not answering for: one sentence each, at most three names' caps the list with 'and 1 more'."
+    },
+    {
+      "claim": "W8g-sm2-prupdate: a Start that only opens the waiting pull request ends completed with one Update",
+      "holds": true,
+      "note": "The real-daemon case passes. On the bench, one Update: 'Kept site: GitHub answered: \"Write the help page in help.md\" has its pull request #4 now.'"
+    },
+    {
+      "claim": "Validation: pnpm check, the UI vitest suite, Playwright and e2e green",
+      "holds": true,
+      "note": "Re-run here: check exit 0 (6684 passed), UI 1929 passed, Playwright 46 passed, e2e 27 passed and 1 skipped. I did not re-run integration, injection or the live harness."
+    },
+    {
+      "claim": "No test weakened",
+      "holds": true,
+      "note": "No assertion was removed. W8b-left-2 now writes real work with its real hash (its intent is kept). C-68 adds estimate: null. W8f-left-25 updates the words and adds a length check."
+    }
+  ],
+  "non_blocking": [
+    "Same bug class as W8g-sm2-rate, logged by the fixer: NewTaskDialog.tsx:235 and TaskDrawer.tsx:648/683 turn a typed task budget into USD at project.budget's rate. A project with no budget of its own carries Money 0/0, so the UI's 0.80 is used. With FORERUNNER_CHF_PER_USD set, a typed CHF 1.00 is stored as USD 1.25, which shows as CHF 1.56. In production the rate is a fixed 0.8 unless the variable is set, so the impact is low. TaskDrawer is w8g-github-work's file; route this to a later area.",
+    "Misplaced doc comments: keepsWorkFor sits between openWaitingPullRequest's JSDoc and the method (pr-executor.ts ~1469-1481); reviewWorktreeHere sits between prepareReview's JSDoc and prepareReview (~4039-4061); forgetGoneKeptWork sits between startCheckNow's JSDoc and startCheckNow (compose.ts ~4303-4307). Each original doc now attaches to the wrong member.",
+    "reviewWorktreeHere's comment and capabilities.md say it makes no git or GitHub call, but for a repository project it calls gitHost.getRepo through targetOf/repoFor (and writes the known-repositories file) on every start check and plan with a pending review. It could decide whether the project is a repository task from project.repos without a GitHub read.",
+    "forgetGoneKeptWork reads the waiting tasks and then checks for running sessions. A session that opens the pull request and ends between those two awaits gets its reason overwritten with PR_KEPT_GONE_REASON while pr_url is set. The window is narrow; re-read the reason before patching, or patch conditionally.",
+    "lastRunHere counts the work as here when this install's device id is null (a one-shot composed without device registration). On a shared store, such a process could mark the other computer's kept work as gone.",
+    "The Last result after the rewrite repeats the title in one long line: 'Did 1 task: \"X\". \"X\": the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.' Also, after the gone mark the Start dialog's refusal suggests adding a task rather than Redo, and the Overview still says 'Changed by the last session: offline.md'. These are polish.",
+    "monthKeptAtSentence drops the project's name when fewer than 12 characters of it fit ('Continue starts at Tue 1 Dec, 09:30 if \u2026'). With several stopped projects the bar then does not say which one. 'Continue' names the button 'Continue where it stopped' by its first word only.",
+    "resultAfterWait rewrites only the one-task stored sentence; a grouped sentence ('\"A\" and \"B\": their pull requests open \u2026') keeps its promise after one of them is gone (the fixer listed this). Status texts read elsewhere, such as the chat's project status, see the gone mark only after a screen or start check runs the lazy sweep.",
+    "The W8g-sm2-exacttext fallback case asserts the head of the sentence with startsWith only, not the whole sentence exactly.",
+    "Bob's Forerunner updates the status issue's body (updateIssue #2) in the B3 case. That belongs to earlier areas' rules; this area did not check that the write touches only Bob's part.",
+    "Live checks for the session lead (final_check_additions): (1) with the real model and FORERUNNER_CHF_PER_USD=1.25, the plan card's total equals the session's 'It promised N tasks, about CHF X.'; (2) the stopped bar's Continue sentence with a real subscription limit and the cap below the budget; (3) a gone hold file on real GitHub; (4) own devices on one Postgres store: a review interrupted on the laptop is priced whole on the desk, and work the laptop kept for GitHub is neither called gone nor promised on the desk (after the blocking fix)."
+  ]
+}

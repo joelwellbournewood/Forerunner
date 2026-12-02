@@ -8296,6 +8296,7 @@
         "[words, never cut] W8h-ghwd-cutread: Two lines that read as a contradiction (never cut; review non-blocking 4): right after GitHub is cut, the On GitHub block reads 'GitHub cannot be read right now (since 03:22).' directly above 'Read from GitHub just now.' (bench steps 15 and 16). While the cannot-be-read line shows, say 'Last read from GitHub ...'; a UI case. (w8h-github-words rest) Sources: runW8-W8h-fix-w8h-github-words.json (d3f8bfb), runW8-W8h-review-w8h-github-words.json (fix-needed: the Last result's cap, for the fixup).",
         "[words, never cut] W8g-jt2-guide-only: A guide sentence that may promise more than the app does (never cut until the live check shows it true; review non-blocking 4): docs/user-guide.md says 'The sentence names only whose work holds the brief', but when the model's plan.reason quotes no title the code falls back to every holder as an 'or' list. Either make the fallback name only the holders whose titles match the brief (a stand-in case where plan.reason quotes nothing), or soften the guide's 'only' to what the code does; keep the guide and the code in step. (w8g-journey-tail redo rest) Sources: runW8-W8g-fix-w8g-journey-tail.json (5c025e6), runW8-W8g-review-w8g-journey-tail.json (pass).",
         "[words, never cut] W8h-od4-quit: A false question when you quit (never cut; the fixup new problem, not walked on the bench): the desktop Quit question can count another computer session as this computer own: /health activeSessions (packages/runtime/src/daemon/server.ts about :704) counts every running or paused session of the person agent (session.active(agentId) does not filter by device), and quit_confirm_text (apps/desktop/src-tauri/src/actions.rs about :509) then asks whether to stop a session that runs elsewhere. Count only this device sessions for the question; a real-daemon /health case and a cargo test for the text. (w8h-own-devices-rest fixup rest) Sources: runW8-W8h-fixup-w8h-own-devices-rest.json (b4e37e7).",
+        "[words, never cut] W8h-st2-grouped: A promise kept after it is false (never cut; review non-blocking 8, the fixer's new problem): resultAfterWait (run-indicator.ts keptWorkGoneNow) rewrites only the one-task stored sentence; a grouped sentence ('\"A\" and \"B\": their pull requests open at your next Start once GitHub answers.') keeps its promise after one of them is gone, and status texts read elsewhere (chat's project status) see the gone mark only after a screen or start check runs the lazy sweep. Rewrite grouped sentences too and run the sweep before chat reads the status; unit and chat cases. (w8g-start-tail rest) Sources: runW8-W8h-fix-w8g-start-tail.json (3599e20), runW8-W8h-review-w8g-start-tail.json (fix-needed: holdgone on the other computer, for the fixup).",
         "[minor] W8e-left-65: W8d-left-18 (first in this area; the w8-carried-tail reviewer noted the cut order was inverted): a crash after the take-out pull request opened but before its record was written opens a second take-out pull request on GitHub, which the other Forerunner also sees: loop/take-out.ts opens the pull request and only then calls this.keep(...) (:279), and the next try checks only record.take_out_pr_number, not an open pull request with the head '<task branch>-take-out'; finishTakeOuts (session/pr-answers.ts:423) pages every answered decision card of the person on each sync. Done: the opened pull request is found by its head branch (or recorded first) before opening another, the scan reads only rows marked taken out, a composed case with a crash point between openPullRequest and keep opens exactly one take-out pull request; writesBy shows no write to another's pull request. (W8e leftovers) Sources: /tmp/frbench/w8e-leftovers-routed.json (routing wf_dd955891-49a, checked and revised) and runW8-W8e-*.json.",
         "[tests] W8e-left-66: W8d-left-25: (a) the budget-pause, oversized-task, stop-by and capabilities-wiring tests close without settleSessions and remove homes by hand; (b) a Left-to-do item is cut at 200 characters inside a word (MAX_ITEM_CHARS, packages/runtime/src/session/budget-pause.ts:59, :384-386) and emptyChangeSummary (capabilities/githost/pr-executor.ts) misses a full stop before a closing quote and cuts inside a parenthesis; (c) the budget card does not name a cut-off reply. Done as wave 8's W8d-left-25 spec says. (W8e leftovers) Sources: /tmp/frbench/w8e-leftovers-routed.json (routing wf_dd955891-49a, checked and revised) and runW8-W8e-*.json.",
         "[words] W8e-left-67: W8d-left-26 (one place per fact): a refused card's 'Done: You answered \"Yes\".' then an Update that the change 'was not applied' (packages/runtime/src/daemon/request-words.ts:1362-1383); the Overview says the wait four times; 'Goes on with ...' twice (daemon/started-by-words.ts); the queued start's Cancel consequence only in a tooltip; 'No session yet.' while a start waits (apps/ui/src/pages/project/SummaryTab.tsx:396). Done as wave 8's W8d-left-26 spec says, StartSessionDialog.tsx untouched (W8e-left-15's). (W8e leftovers) Sources: /tmp/frbench/w8e-leftovers-routed.json (routing wf_dd955891-49a, checked and revised) and runW8-W8e-*.json.",
@@ -8336,7 +8337,8 @@
         "Session lead, 2026-12-01 21:50 UTC (w8g-journey-tail redo rest): added W8g-jt2-guide-only first (never cut) and W8g-jt2-closeerror, W8g-jt2-fakeclosed, W8g-jt2-stale at the end, from the W8g redo of w8g-journey-tail (review passed at 5c025e6).",
         "Session lead, 2026-12-01 22:30 UTC (W8h split): w8f-words-fake grew to 24 items and is split; w8h-words-redo takes W8g-od2-lowercase, W8g-feed2-tests, W8g-feed2-zone, W8g-feed2-inbox, W8g-sm2-runbar, W8g-sm2-badge, W8g-sm2-tmpdir, W8g-jt2-closeerror, W8g-jt2-fakeclosed, W8g-jt2-stale and runs right after w8f-words-fake, from its branch. Both own the same files as before; w8h-words-redo touches them only for its items.",
         "Session lead, 2026-12-02 04:08 UTC (w8h-github-words rest): added W8h-ghwd-credfilter, W8h-ghwd-header, W8h-ghwd-cutread first (never cut) from w8h-github-words' fix and review. Items in this order: W8h-ghwd-credfilter, W8h-ghwd-header, W8h-ghwd-cutread, W8g-jt2-guide-only, W8e-left-65, W8e-left-66, W8e-left-67, W8e-left-68, W8e-left-69, W8e-left-70, W8e-left-71, W8e-left-72, W8e-left-73, W8e-left-74, W8e-left-75, W8e-left-78, W8e-left-79.",
-        "Session lead, 2026-12-02 06:15 UTC (w8h-own-devices-rest rest): added W8h-od3-taskrunning, W8h-od3-sofar, W8h-od3-runline, W8h-od3-stale from w8h-own-devices-rest's fix and review. Items in this order: W8h-od3-taskrunning, W8h-od3-sofar, W8h-od3-runline, W8h-od3-stale, W8h-ghwd-credfilter, W8h-ghwd-header, W8h-ghwd-cutread, W8g-jt2-guide-only, W8e-left-65, W8e-left-66, W8e-left-67, W8e-left-68, W8e-left-69, W8e-left-70, W8e-left-71, W8e-left-72, W8e-left-73, W8e-left-74, W8e-left-75, W8e-left-78, W8e-left-79."
+        "Session lead, 2026-12-02 06:15 UTC (w8h-own-devices-rest rest): added W8h-od3-taskrunning, W8h-od3-sofar, W8h-od3-runline, W8h-od3-stale from w8h-own-devices-rest's fix and review. Items in this order: W8h-od3-taskrunning, W8h-od3-sofar, W8h-od3-runline, W8h-od3-stale, W8h-ghwd-credfilter, W8h-ghwd-header, W8h-ghwd-cutread, W8g-jt2-guide-only, W8e-left-65, W8e-left-66, W8e-left-67, W8e-left-68, W8e-left-69, W8e-left-70, W8e-left-71, W8e-left-72, W8e-left-73, W8e-left-74, W8e-left-75, W8e-left-78, W8e-left-79.",
+        "Session lead, 2026-12-02 09:00 UTC (w8g-start-tail rest): added W8h-st2-grouped from w8g-start-tail's fix and review. Items in this order: W8h-od3-taskrunning, W8h-od3-sofar, W8h-od3-runline, W8h-od3-stale, W8h-ghwd-credfilter, W8h-ghwd-header, W8h-ghwd-cutread, W8g-jt2-guide-only, W8h-od4-quit, W8h-st2-grouped, W8e-left-65, W8e-left-66, W8e-left-67, W8e-left-68, W8e-left-69, W8e-left-70, W8e-left-71, W8e-left-72, W8e-left-73, W8e-left-74, W8e-left-75, W8e-left-78, W8e-left-79."
       ],
       "u_entries": [],
       "root_causes": [],
@@ -8382,6 +8384,7 @@
         "W8h-ghwd-cutread",
         "W8g-jt2-guide-only",
         "W8h-od4-quit",
+        "W8h-st2-grouped",
         "W8e-left-65",
         "W8e-left-66",
         "W8e-left-67",
@@ -8397,8 +8400,8 @@
         "W8e-left-79"
       ],
       "counts": {
-        "items": 22,
-        "never_cut": 9
+        "items": 23,
+        "never_cut": 10
       }
     },
     {
@@ -8427,7 +8430,12 @@
         "[words] W8h-od3-adr: ADR 0123's amendment says the id hint is 'never written anywhere' but also names the daemon's start line, which goes into the daemon log (review non-blocking 5). Tighten the wording to what is true. (w8h-own-devices-rest rest) Sources: runW8-W8h-fix-w8h-own-devices-rest.json (e410c16), runW8-W8h-review-w8h-own-devices-rest.json (fix-needed: the Overview's Running now, for the fixup).",
         "[minor] W8h-od3-redowindow: A process death in the tiny window between a verdict and dropKeptForReview leaves a review-pending entry; a later Redo of a done task (attempt unchanged) could be reviewed instead of rerun when the work hash is unchanged (fixer and review non-blocking 7). Clear the entry in the Redo command (commands/task.ts); a unit case. (w8h-own-devices-rest rest) Sources: runW8-W8h-fix-w8h-own-devices-rest.json (e410c16), runW8-W8h-review-w8h-own-devices-rest.json (fix-needed: the Overview's Running now, for the fixup).",
         "[tests] W8h-od3-recalltest: The compose wiring ConversationDeps.sessionDevice -> RecallDeps.deviceId is covered at the daemon boundary only for '# Working now', not for a recall hit (review non-blocking 8). Add a real-daemon chat case where recall answers about a gone session. (w8h-own-devices-rest rest) Sources: runW8-W8h-fix-w8h-own-devices-rest.json (e410c16), runW8-W8h-review-w8h-own-devices-rest.json (fix-needed: the Overview's Running now, for the fixup).",
-        "[minor] W8h-od3-blank: While the first /health is pending the main area is blank instead of each page's Loading (review non-blocking 9). Show one Loading line. (w8h-own-devices-rest rest) Sources: runW8-W8h-fix-w8h-own-devices-rest.json (e410c16), runW8-W8h-review-w8h-own-devices-rest.json (fix-needed: the Overview's Running now, for the fixup)."
+        "[minor] W8h-od3-blank: While the first /health is pending the main area is blank instead of each page's Loading (review non-blocking 9). Show one Loading line. (w8h-own-devices-rest rest) Sources: runW8-W8h-fix-w8h-own-devices-rest.json (e410c16), runW8-W8h-review-w8h-own-devices-rest.json (fix-needed: the Overview's Running now, for the fixup).",
+        "[polish] W8h-st2-doccomments: Misplaced doc comments (review non-blocking 2): keepsWorkFor sits between openWaitingPullRequest's JSDoc and the method (pr-executor.ts ~1469-1481); reviewWorktreeHere between prepareReview's JSDoc and prepareReview (~4039-4061); forgetGoneKeptWork between startCheckNow's JSDoc and startCheckNow (compose.ts ~4303-4307). Move each JSDoc back to its member. (w8g-start-tail rest) Sources: runW8-W8h-fix-w8g-start-tail.json (3599e20), runW8-W8h-review-w8g-start-tail.json (fix-needed: holdgone on the other computer, for the fixup).",
+        "[minor] W8h-st2-reviewhere: reviewWorktreeHere's comment and capabilities.md say it makes no git or GitHub call, but for a repository project it calls gitHost.getRepo through targetOf/repoFor (and writes the known-repositories file) on every start check and plan with a pending review (review non-blocking 3). Decide repository-ness from project.repos without a GitHub read, or make the doc true. (w8g-start-tail rest) Sources: runW8-W8h-fix-w8g-start-tail.json (3599e20), runW8-W8h-review-w8g-start-tail.json (fix-needed: holdgone on the other computer, for the fixup).",
+        "[minor] W8h-st2-race: forgetGoneKeptWork reads the waiting tasks and then checks for running sessions; a session that opens the pull request and ends between those awaits gets its reason overwritten with PR_KEPT_GONE_REASON while pr_url is set (review non-blocking 4). Re-read the reason before patching, or patch conditionally; a unit case. (w8g-start-tail rest) Sources: runW8-W8h-fix-w8g-start-tail.json (3599e20), runW8-W8h-review-w8g-start-tail.json (fix-needed: holdgone on the other computer, for the fixup).",
+        "[words] W8h-st2-polish: After the gone mark (review non-blocking 6): the Last result repeats the title in one long line ('Did 1 task: \"X\". \"X\": the work kept here for GitHub is not on this computer any more, ...'); the Start dialog's refusal suggests adding a task rather than Redo; the Overview still says 'Changed by the last session: offline.md'. And monthKeptAtSentence drops the project's name when fewer than 12 characters fit, so with several stopped projects the bar does not say which one (review non-blocking 7). Fix the words; UI cases. (w8g-start-tail rest) Sources: runW8-W8h-fix-w8g-start-tail.json (3599e20), runW8-W8h-review-w8g-start-tail.json (fix-needed: holdgone on the other computer, for the fixup).",
+        "[tests] W8h-st2-exact: The W8g-sm2-exacttext fallback case asserts the head of the sentence with startsWith only (review non-blocking 9); assert the whole sentence. (w8g-start-tail rest) Sources: runW8-W8h-fix-w8g-start-tail.json (3599e20), runW8-W8h-review-w8g-start-tail.json (fix-needed: holdgone on the other computer, for the fixup)."
       ],
       "decisions": [
         "Session lead, 2026-11-30: this area was made from W8e's leftovers by the routing workflow wf_dd955891-49a (route, independent check, revise; /tmp/frbench/w8e-leftovers-routed.json). Its never-cut items come first and are never left in not_done; an item a recorded decision rules out is left as a failing case with the quoted decision for the session lead. The owner's feature status table (30 Nov) is information only and adds nothing here.",
@@ -8456,7 +8464,8 @@
         "Session lead, 2026-12-01 22:30 UTC (W8h split): w8f-words-fake grew to 24 items and is split; w8h-words-redo takes W8g-od2-lowercase, W8g-feed2-tests, W8g-feed2-zone, W8g-feed2-inbox, W8g-sm2-runbar, W8g-sm2-badge, W8g-sm2-tmpdir, W8g-jt2-closeerror, W8g-jt2-fakeclosed, W8g-jt2-stale and runs right after w8f-words-fake, from its branch. Both own the same files as before; w8h-words-redo touches them only for its items.",
         "Session lead, 2026-12-02 02:00 UTC (w8h-github-work-rest rest): added W8h-ghw3-redomark, W8h-ghw3-label, W8h-ghw3-fakecode, W8h-ghw3-jargon, W8h-ghw3-repeat from w8h-github-work-rest's fix and review.",
         "Session lead, 2026-12-02 04:08 UTC (w8h-github-words rest): added W8h-ghwd-oneplace, W8h-ghwd-allwait, W8h-ghwd-clock at the end from w8h-github-words' fix and review. Items in this order: W8g-od2-lowercase, W8g-feed2-tests, W8g-feed2-zone, W8g-feed2-inbox, W8g-sm2-runbar, W8g-sm2-badge, W8g-sm2-tmpdir, W8g-jt2-closeerror, W8g-jt2-fakeclosed, W8g-jt2-stale, W8h-ghw3-redomark, W8h-ghw3-label, W8h-ghw3-fakecode, W8h-ghw3-jargon, W8h-ghw3-repeat, W8h-ghwd-oneplace, W8h-ghwd-allwait, W8h-ghwd-clock.",
-        "Session lead, 2026-12-02 06:15 UTC (w8h-own-devices-rest rest): added W8h-od3-adr, W8h-od3-redowindow, W8h-od3-recalltest, W8h-od3-blank from w8h-own-devices-rest's fix and review. Items in this order: W8g-od2-lowercase, W8g-feed2-tests, W8g-feed2-zone, W8g-feed2-inbox, W8g-sm2-runbar, W8g-sm2-badge, W8g-sm2-tmpdir, W8g-jt2-closeerror, W8g-jt2-fakeclosed, W8g-jt2-stale, W8h-ghw3-redomark, W8h-ghw3-label, W8h-ghw3-fakecode, W8h-ghw3-jargon, W8h-ghw3-repeat, W8h-ghwd-oneplace, W8h-ghwd-allwait, W8h-ghwd-clock, W8h-ghwd-lefttoothers, W8h-od3-adr, W8h-od3-redowindow, W8h-od3-recalltest, W8h-od3-blank."
+        "Session lead, 2026-12-02 06:15 UTC (w8h-own-devices-rest rest): added W8h-od3-adr, W8h-od3-redowindow, W8h-od3-recalltest, W8h-od3-blank from w8h-own-devices-rest's fix and review. Items in this order: W8g-od2-lowercase, W8g-feed2-tests, W8g-feed2-zone, W8g-feed2-inbox, W8g-sm2-runbar, W8g-sm2-badge, W8g-sm2-tmpdir, W8g-jt2-closeerror, W8g-jt2-fakeclosed, W8g-jt2-stale, W8h-ghw3-redomark, W8h-ghw3-label, W8h-ghw3-fakecode, W8h-ghw3-jargon, W8h-ghw3-repeat, W8h-ghwd-oneplace, W8h-ghwd-allwait, W8h-ghwd-clock, W8h-ghwd-lefttoothers, W8h-od3-adr, W8h-od3-redowindow, W8h-od3-recalltest, W8h-od3-blank.",
+        "Session lead, 2026-12-02 09:00 UTC (w8g-start-tail rest): added W8h-st2-doccomments, W8h-st2-reviewhere, W8h-st2-race, W8h-st2-polish, W8h-st2-exact from w8g-start-tail's fix and review. Items in this order: W8g-od2-lowercase, W8g-feed2-tests, W8g-feed2-zone, W8g-feed2-inbox, W8g-sm2-runbar, W8g-sm2-badge, W8g-sm2-tmpdir, W8g-jt2-closeerror, W8g-jt2-fakeclosed, W8g-jt2-stale, W8h-ghw3-redomark, W8h-ghw3-label, W8h-ghw3-fakecode, W8h-ghw3-jargon, W8h-ghw3-repeat, W8h-ghwd-oneplace, W8h-ghwd-allwait, W8h-ghwd-clock, W8h-ghwd-lefttoothers, W8h-od3-adr, W8h-od3-redowindow, W8h-od3-recalltest, W8h-od3-blank, W8h-st2-doccomments, W8h-st2-reviewhere, W8h-st2-race, W8h-st2-polish, W8h-st2-exact."
       ],
       "u_entries": [],
       "root_causes": [],
@@ -8515,10 +8524,15 @@
         "W8h-od3-adr",
         "W8h-od3-redowindow",
         "W8h-od3-recalltest",
-        "W8h-od3-blank"
+        "W8h-od3-blank",
+        "W8h-st2-doccomments",
+        "W8h-st2-reviewhere",
+        "W8h-st2-race",
+        "W8h-st2-polish",
+        "W8h-st2-exact"
       ],
       "counts": {
-        "items": 23,
+        "items": 28,
         "never_cut": 0
       }
     },
@@ -8993,6 +9007,9 @@
       "title": "The start-money tail carried from W8f: the start words bundle, the tests bundle, and the fake daemon's start drift.",
       "problems": [
         "[tests, never cut] W8h-flake-win: CI green on Windows (binding; first in this area): the Desktop app workflow UI suite on windows-latest fails intermittently in apps/ui/test/real-daemon.test.ts since W8g: the group the UI client against the real daemon: a task a session is running (Cancel on the running task timed out waiting for the session to complete with Second task in_progress; then Start while a session runs and Stop on the running task got queued instead of started, a chain from the first) on Desktop app 127 (run 46831250025, 0402fb6) and on the backup run of w8g-fix-w8g-github-work (0a6ff748); and leftovers of wave 7, merge side, part 2 (leftovers7-merge2) a c... on three W8g backup runs. Desktop 125 (63948f9) and 126 (af78b12) passed, and CI check (windows-latest) passed on the same commits. Find the root cause (reproduce by running the groups repeatedly with the CPU throttled, e.g. vitest --repeat or a loop under taskset/cpulimit; compare with 065fe44), fix it so each case owns its session and waits on the real event (settleSessions), never by weakening an assertion or only raising a timeout; a case that waits for a session must not leave it running for the next case. Done: the groups pass 30 times in a row locally under throttling, and the Desktop app workflow passes on windows-latest. (W8h windows flake) Sources: /tmp/frbench/desktop127-win.log; gh api actions runs of 1-2 Dec.",
+        "[major, never cut] W8h-st2-typedbudget: Money (never cut; the fixer's new problem and review non-blocking 1, W8g-sm2-rate's sibling): apps/ui NewTaskDialog.tsx:235 and TaskDrawer.tsx:648/:683 turn a typed CHF task budget into USD at project.budget's rate; a project with no budget of its own carries Money 0/0, so the UI's default 0.80 is used. With FORERUNNER_CHF_PER_USD set, a typed CHF 1.00 is stored as USD 1.25 and shows as CHF 1.56. Convert at the daemon's rate (as W8g-sm2-rate did for the plan card and the Start dialog); UI cases with the variable set, the fake daemon in step. (w8g-start-tail rest) Sources: runW8-W8h-fix-w8g-start-tail.json (3599e20), runW8-W8h-review-w8g-start-tail.json (fix-needed: holdgone on the other computer, for the fixup).",
+        "[major, never cut] W8h-st2-nodevice: Writing to the person's own work on another computer (never cut; review non-blocking 5): lastRunHere counts the work as here when this install's device id is null (a one-shot composed without device registration); on a shared store such a process could mark the other computer's kept work as gone. Treat a null device id as not here; a composed case on one store with two devices. (w8g-start-tail rest) Sources: runW8-W8h-fix-w8g-start-tail.json (3599e20), runW8-W8h-review-w8g-start-tail.json (fix-needed: holdgone on the other computer, for the fixup).",
+        "[major, never cut] W8h-st2-statusbody: Security check (never cut until shown safe; the fixer's new problem and review non-blocking 10): in the B3 two-home case Bob's Forerunner updates the status issue's body (updateIssue #2). Check that the write touches only Bob's own part (his marker section, per ADR 0122 and the status-issue rules), never Ada's comment, marker or the guide part; add the assertion to the composed case, and fix the write if it can touch another Forerunner's part. (w8g-start-tail rest) Sources: runW8-W8h-fix-w8g-start-tail.json (3599e20), runW8-W8h-review-w8g-start-tail.json (fix-needed: holdgone on the other computer, for the fixup).",
         "[words] W8f-left-34: W8e-left-18 (W8c-left-21, words bundle): the plan card's warning repeats the task's title under its own row (reviewMayWaitOf, packages/runtime/src/daemon/plan-tasks.ts, through oversize-words.ts reviewMayWaitLine); '(s)' literals remain on the writing-rules paths (loop/memory.ts 2, session/lessons.ts 1, session/session-review-answers.ts 1, session/githost-watcher.ts 2 at 065fe44); the plan card's foot line runs over 100 characters; the queued continuation's status line has no real-daemon case. Done as wave 8's W8c-left-21 spec says, the '(s)' change touching only string literals (rule W8g-8, beside w8f-chat-tail's later MemoryLoop.recall region in loop/memory.ts) and the card's lines beside SK skills-agents' later 'Skills:' line and helpers-core's helpers sentence (W8g-8). (W8f leftovers) Sources: /tmp/frbench/w8f-leftovers-routed.json (routing wf_908bcf09-bc1, two independent checks, revised) and runW8-W8f-*.json.",
         "[fake drift] W8f-left-36: W8e-left-20 (W8c-left-17): the fake daemon's readyClauseOf (apps/ui/test/fake-daemon.ts:3296-3303) passes preparedExplain only a running session, while the daemon's also words start by itself, quiet hours, a waiting continuation, another running project and Stop all. Done: the fake reads its own state into preparedExplain as preparedContextOf does, a UI case per clause and one real-daemon case (start by itself). (W8f leftovers) Sources: /tmp/frbench/w8f-leftovers-routed.json (routing wf_908bcf09-bc1, two independent checks, revised) and runW8-W8f-*.json.",
         "[fake drift] W8f-left-37: W8e-left-21 (L4i-left-37): the fake daemon's one-wait 409 text ('<head>; then your session goes on.', apps/ui/test/fake-daemon.ts:3176, :4248) differs from the daemon's one start check ('Your session of 09:00 goes on by itself at 11:40.'). Done: the fake answers the daemon's sentence, a UI case reading the 409's text. (W8f leftovers) Sources: /tmp/frbench/w8f-leftovers-routed.json (routing wf_908bcf09-bc1, two independent checks, revised) and runW8-W8f-*.json.",
@@ -9018,7 +9035,8 @@
         "Session lead, 2026-12-01, session lead: (l) Sub-runs: The eight routed areas run as two sub-runs, as W8e's leftovers did: W8g (wave 40) = the five areas that carry never-cut items, in the routed order (w8g-github-work, w8g-own-devices, w8f-feed-tail, w8g-start-money, w8g-journey-tail); W8h (wave 41) = w8g-start-tail, w8f-words-fake, w8f-chat-tail, from W8g's merge. SK and the helpers come after W8h.",
         "Session lead, 2026-12-01 20:25 UTC (w8g-start-money redo rest): w8g-start-money (W8g redo) passed its review at 9f049a5; what it left goes here because w8g-journey-tail had already started. Never-cut items first: W8g-sm2-rate, W8g-sm2-monthkept, W8g-sm2-holdgone, W8g-sm2-adaside. Items in this order: W8g-sm2-rate, W8g-sm2-monthkept, W8g-sm2-holdgone, W8g-sm2-adaside, W8f-left-34, W8f-left-36, W8f-left-37, W8f-left-39, W8f-left-35, W8f-left-44, W8f-left-38, W8g-sm2-exacttext, W8g-sm2-morecap, W8g-sm2-prupdate. This area may touch InboxPage.tsx's plan-card total and planTasks for W8g-sm2-rate only.",
         "Session lead, 2026-12-01 22:30 UTC (W8h split): w8g-start-tail grew to 14 items and is split; w8h-start-tests takes W8f-left-34, W8f-left-36, W8f-left-37, W8f-left-39, W8f-left-35, W8f-left-44, W8f-left-38 and runs right after w8g-start-tail, from its branch. Both own the same files as before; w8h-start-tests touches them only for its items.",
-        "Session lead, 2026-12-02 08:22 UTC (W8h windows flake): W8h-flake-win goes first: CI must be green on Windows and Linux; this area may touch apps/ui/test/real-daemon.test.ts and the runtime only for the flake root cause."
+        "Session lead, 2026-12-02 08:22 UTC (W8h windows flake): W8h-flake-win goes first: CI must be green on Windows and Linux; this area may touch apps/ui/test/real-daemon.test.ts and the runtime only for the flake root cause.",
+        "Session lead, 2026-12-02 09:00 UTC (w8g-start-tail rest): added W8h-st2-typedbudget, W8h-st2-nodevice, W8h-st2-statusbody from w8g-start-tail's fix and review. Items in this order: W8h-flake-win, W8h-st2-typedbudget, W8h-st2-nodevice, W8h-st2-statusbody, W8f-left-34, W8f-left-36, W8f-left-37, W8f-left-39, W8f-left-35, W8f-left-44, W8f-left-38."
       ],
       "u_entries": [],
       "root_causes": [],
@@ -9048,6 +9066,9 @@
       "wave": 41,
       "items": [
         "W8h-flake-win",
+        "W8h-st2-typedbudget",
+        "W8h-st2-nodevice",
+        "W8h-st2-statusbody",
         "W8f-left-34",
         "W8f-left-36",
         "W8f-left-37",
@@ -9057,8 +9078,8 @@
         "W8f-left-38"
       ],
       "counts": {
-        "items": 8,
-        "never_cut": 1
+        "items": 11,
+        "never_cut": 4
       }
     },
     {
@@ -19328,6 +19349,78 @@
       "area": "w8h-start-tests",
       "evidence": "/tmp/frbench/desktop127-win.log",
       "note": "(W8h windows flake) never cut"
+    },
+    {
+      "n": "W8h-st2-typedbudget",
+      "item": "W8h-st2-typedbudget: Money (never cut; the fixer's new problem and review non-blocking 1, W8g-sm2-rate's sibling): apps/ui NewTaskDialog.tsx:235 and TaskDrawer.tsx:648/:683 turn a typed CHF task budget into USD at project.budget's rate; a project with no budget of its own carries Money 0/0, so the UI's default 0.80 is used. With FORERUNNER_CHF_PER_USD set, a typed CHF 1.00 is stored as USD 1.25 and shows as CHF 1.56. Convert at the daemon's rate (as W8g-sm2-rate did for the plan card and the Start dialog); UI cases with the variable set, the fake daemon in step.",
+      "decision": "fix",
+      "area": "w8h-start-tests",
+      "evidence": "Sources: runW8-W8h-fix-w8g-start-tail.json (3599e20), runW8-W8h-review-w8g-start-tail.json (fix-needed: holdgone on the other computer, for the fixup).",
+      "note": "(w8g-start-tail rest) never cut"
+    },
+    {
+      "n": "W8h-st2-nodevice",
+      "item": "W8h-st2-nodevice: Writing to the person's own work on another computer (never cut; review non-blocking 5): lastRunHere counts the work as here when this install's device id is null (a one-shot composed without device registration); on a shared store such a process could mark the other computer's kept work as gone. Treat a null device id as not here; a composed case on one store with two devices.",
+      "decision": "fix",
+      "area": "w8h-start-tests",
+      "evidence": "Sources: runW8-W8h-fix-w8g-start-tail.json (3599e20), runW8-W8h-review-w8g-start-tail.json (fix-needed: holdgone on the other computer, for the fixup).",
+      "note": "(w8g-start-tail rest) never cut"
+    },
+    {
+      "n": "W8h-st2-statusbody",
+      "item": "W8h-st2-statusbody: Security check (never cut until shown safe; the fixer's new problem and review non-blocking 10): in the B3 two-home case Bob's Forerunner updates the status issue's body (updateIssue #2). Check that the write touches only Bob's own part (his marker section, per ADR 0122 and the status-issue rules), never Ada's comment, marker or the guide part; add the assertion to the composed case, and fix the write if it can touch another Forerunner's part.",
+      "decision": "fix",
+      "area": "w8h-start-tests",
+      "evidence": "Sources: runW8-W8h-fix-w8g-start-tail.json (3599e20), runW8-W8h-review-w8g-start-tail.json (fix-needed: holdgone on the other computer, for the fixup).",
+      "note": "(w8g-start-tail rest) never cut"
+    },
+    {
+      "n": "W8h-st2-grouped",
+      "item": "W8h-st2-grouped: A promise kept after it is false (never cut; review non-blocking 8, the fixer's new problem): resultAfterWait (run-indicator.ts keptWorkGoneNow) rewrites only the one-task stored sentence; a grouped sentence ('\"A\" and \"B\": their pull requests open at your next Start once GitHub answers.') keeps its promise after one of them is gone, and status texts read elsewhere (chat's project status) see the gone mark only after a screen or start check runs the lazy sweep. Rewrite grouped sentences too and run the sweep before chat reads the status; unit and chat cases.",
+      "decision": "fix",
+      "area": "w8f-words-fake",
+      "evidence": "Sources: runW8-W8h-fix-w8g-start-tail.json (3599e20), runW8-W8h-review-w8g-start-tail.json (fix-needed: holdgone on the other computer, for the fixup).",
+      "note": "(w8g-start-tail rest) never cut"
+    },
+    {
+      "n": "W8h-st2-doccomments",
+      "item": "W8h-st2-doccomments: Misplaced doc comments (review non-blocking 2): keepsWorkFor sits between openWaitingPullRequest's JSDoc and the method (pr-executor.ts ~1469-1481); reviewWorktreeHere between prepareReview's JSDoc and prepareReview (~4039-4061); forgetGoneKeptWork between startCheckNow's JSDoc and startCheckNow (compose.ts ~4303-4307). Move each JSDoc back to its member.",
+      "decision": "fix",
+      "area": "w8h-words-redo",
+      "evidence": "Sources: runW8-W8h-fix-w8g-start-tail.json (3599e20), runW8-W8h-review-w8g-start-tail.json (fix-needed: holdgone on the other computer, for the fixup).",
+      "note": "(w8g-start-tail rest)"
+    },
+    {
+      "n": "W8h-st2-reviewhere",
+      "item": "W8h-st2-reviewhere: reviewWorktreeHere's comment and capabilities.md say it makes no git or GitHub call, but for a repository project it calls gitHost.getRepo through targetOf/repoFor (and writes the known-repositories file) on every start check and plan with a pending review (review non-blocking 3). Decide repository-ness from project.repos without a GitHub read, or make the doc true.",
+      "decision": "fix",
+      "area": "w8h-words-redo",
+      "evidence": "Sources: runW8-W8h-fix-w8g-start-tail.json (3599e20), runW8-W8h-review-w8g-start-tail.json (fix-needed: holdgone on the other computer, for the fixup).",
+      "note": "(w8g-start-tail rest)"
+    },
+    {
+      "n": "W8h-st2-race",
+      "item": "W8h-st2-race: forgetGoneKeptWork reads the waiting tasks and then checks for running sessions; a session that opens the pull request and ends between those awaits gets its reason overwritten with PR_KEPT_GONE_REASON while pr_url is set (review non-blocking 4). Re-read the reason before patching, or patch conditionally; a unit case.",
+      "decision": "fix",
+      "area": "w8h-words-redo",
+      "evidence": "Sources: runW8-W8h-fix-w8g-start-tail.json (3599e20), runW8-W8h-review-w8g-start-tail.json (fix-needed: holdgone on the other computer, for the fixup).",
+      "note": "(w8g-start-tail rest)"
+    },
+    {
+      "n": "W8h-st2-polish",
+      "item": "W8h-st2-polish: After the gone mark (review non-blocking 6): the Last result repeats the title in one long line ('Did 1 task: \"X\". \"X\": the work kept here for GitHub is not on this computer any more, ...'); the Start dialog's refusal suggests adding a task rather than Redo; the Overview still says 'Changed by the last session: offline.md'. And monthKeptAtSentence drops the project's name when fewer than 12 characters fit, so with several stopped projects the bar does not say which one (review non-blocking 7). Fix the words; UI cases.",
+      "decision": "fix",
+      "area": "w8h-words-redo",
+      "evidence": "Sources: runW8-W8h-fix-w8g-start-tail.json (3599e20), runW8-W8h-review-w8g-start-tail.json (fix-needed: holdgone on the other computer, for the fixup).",
+      "note": "(w8g-start-tail rest)"
+    },
+    {
+      "n": "W8h-st2-exact",
+      "item": "W8h-st2-exact: The W8g-sm2-exacttext fallback case asserts the head of the sentence with startsWith only (review non-blocking 9); assert the whole sentence.",
+      "decision": "fix",
+      "area": "w8h-words-redo",
+      "evidence": "Sources: runW8-W8h-fix-w8g-start-tail.json (3599e20), runW8-W8h-review-w8g-start-tail.json (fix-needed: holdgone on the other computer, for the fixup).",
+      "note": "(w8g-start-tail rest)"
     }
   ],
   "wave7_live_check_after_merge": "After the whole wave is merged, the full suite is green, CI is green on Windows and Linux and the Desktop app workflow ran, the session lead walks six journeys with the real model (details and pass criteria: /tmp/frbench/phaseE7-live.md). Cap USD 4.00 in total, stopping at a clean point; GitHub only on joelwellbournewood/forerunner-sandbox; nothing printed or committed of any key. (1) Merging, about USD 1.10, bench-live: a 3-task chain left at 'You press Merge' (Overview, the dependents' words, Open this version, Merge in order as merge commits, Files within a minute without a session, Take this work out naming the dependent), then a 2-task chain whose first PR is squash-merged on GitHub's website (the dependent rebuilt, only its own commits, merges cleanly), then 'Merge automatically after review' with one task. (2) Credentials, about USD 0.20, on the routed provider (no --provider flag; bench-live ignores the vault): an invalid key in the bench's vault gives one 'Anthropic refused your API key' card and a waiting task; saving the real key starts it by itself; a research plan card says where it runs and why. (3) Budgets, about USD 0.90, bench-live: a coder task whose budget is about three times the reserve its run's log names hears the wrap-up, pauses with a local commit, and Continue finishes it with one review; a tiny budget (CHF 0.02) pauses with the save only and no wrap-up text; Cancel on a paused task names the stuck dependent. (4) Research with web search, about USD 1.00, bench-live: the server tool with max_uses at most 10, blocks sent back unchanged, no 400 (a '*.' block-list entry included), sources only from opened pages, the cost well under 2026-11-02's USD 1.32; then 'Only these websites: developer.mozilla.org' refuses another site and the report names the rule. (5) Costs, about USD 0.40: smoke.cjs --live on a fresh bench, each kind within about x2 of the plan card's estimate, cache reads after the first call. (6) The window: the Desktop app workflow's window check on Windows with Ctrl+click on Inbox (no model cost). Reserve about USD 0.40 for one retry. The subscription-only items (Claude Code stopped at a budget stop and counted once; the page reader, the WebSearch lists and the wrapper on the subscription; the SDK refusal card) go to the owner's checklist step 6, with what to look for; the three owner questions go to the owner with the U-entries. Findings go to a fix round with the same pipeline; spend is added to NEXT-SESSION.md.",

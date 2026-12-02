@@ -606,3 +606,8 @@
 - Continuation scheduled: trig_01DthqYncHXhNsynjkGF7LwU at 2026-12-06T05:10:00Z (self-contained instructions).
 - W8h keeps running until the 92% line: area 4's review is running; a final check-in will stop W8h (TaskStop) at about 91.5-92% or after area 4's fixup if that comes first, then save the journal, push branches, back up and update the dashboard. Area 4 is not merged this week (a merge needs about an hour).
 - Desktop app 127's Windows job re-run in progress.
+
+## 2026-12-02 09:02 UTC, check-in 32 (wrap-up)
+- review:w8g-start-tail: fix-needed, 1 blocking (W8g-sm2-holdgone still happens on the other computer: the desk promises the laptop's waiting pull request; pullRequestsWaiting reads only task.reason). Saved runW8-W8h-review-w8g-start-tail.json. fixup:w8g-start-tail running (b94-12, at 01d632d: the blocking fix built, validating). Review worktree removed.
+- Routed with /tmp/frbench/route-w8h-st-rest.cjs (tag '(w8g-start-tail rest)'; backups *.bak-st2): never cut W8h-st2-typedbudget (money), -nodevice (null device marks the other's kept work gone), -statusbody (Bob's status-issue body write: security check) into w8h-start-tests after W8h-flake-win (11 items, 4 nc); never cut -grouped into w8f-words-fake (23, 10 nc); -doccomments, -reviewhere, -race, -polish, -exact into w8h-words-redo (28); F-W8-1 W8h-st2-live. w8h-never-cut.json 38. NOTE: w8h-start-tests (11), w8f-words-fake (23), w8h-words-redo (28) all need splitting next week before they start.
+- CI 379 green; CI 380 on c72ed08 running; Desktop app 127 Windows re-run still running. Usage: no newer event than 89% at 07:44.

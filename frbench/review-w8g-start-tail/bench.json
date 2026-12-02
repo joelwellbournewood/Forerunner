@@ -37,5 +37,6 @@
     "ui": "/tmp/frbench/review-w8g-start-tail/ui.log"
   },
   "steps": "/tmp/frbench/review-w8g-start-tail/steps",
-  "startedAt": "2026-12-02T08:16:31.967Z"
+  "startedAt": "2026-12-02T08:16:31.967Z",
+  "stoppedAt": "2026-12-02T08:20:01.877Z"
 }

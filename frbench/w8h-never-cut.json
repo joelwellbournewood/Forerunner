@@ -258,6 +258,38 @@
       "never_cut": true,
       "area": "w8f-words-fake",
       "note": "(w8h-own-devices-rest fixup rest)"
+    },
+    {
+      "id": "W8h-st2-typedbudget",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money (never cut; the fixer's new problem and review non-blocking 1, W8g-sm2-rate's sibling): apps/ui NewTaskDialog.tsx:235 and TaskDrawer.tsx:648/:683 turn a typed CHF task budget into USD at project.budget's rate; a project with no budget of its own carries Money 0/0, so the UI's default 0.80 is used. With FORERUNNER_CHF_PER_USD set, a typed CHF 1.00 is stored as USD 1.25 and shows as CHF 1.56. Convert at the daemon's rate (as W8g-sm2-rate did for the plan card and the Start dialog); UI cases with the variable set, the fake daemon in step.",
+      "area": "w8h-start-tests",
+      "note": "(w8g-start-tail rest)"
+    },
+    {
+      "id": "W8h-st2-nodevice",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Writing to the person's own work on another computer (never cut; review non-blocking 5): lastRunHere counts the work as here when this install's device id is null (a one-shot composed without device registration); on a shared store such a process could mark the other computer's kept work as gone. Treat a null device id as not here; a composed case on one store with two devices.",
+      "area": "w8h-start-tests",
+      "note": "(w8g-start-tail rest)"
+    },
+    {
+      "id": "W8h-st2-statusbody",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Security check (never cut until shown safe; the fixer's new problem and review non-blocking 10): in the B3 two-home case Bob's Forerunner updates the status issue's body (updateIssue #2). Check that the write touches only Bob's own part (his marker section, per ADR 0122 and the status-issue rules), never Ada's comment, marker or the guide part; add the assertion to the composed case, and fix the write if it can touch another Forerunner's part.",
+      "area": "w8h-start-tests",
+      "note": "(w8g-start-tail rest)"
+    },
+    {
+      "id": "W8h-st2-grouped",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A promise kept after it is false (never cut; review non-blocking 8, the fixer's new problem): resultAfterWait (run-indicator.ts keptWorkGoneNow) rewrites only the one-task stored sentence; a grouped sentence ('\"A\" and \"B\": their pull requests open at your next Start once GitHub answers.') keeps its promise after one of them is gone, and status texts read elsewhere (chat's project status) see the gone mark only after a screen or start check runs the lazy sweep. Rewrite grouped sentences too and run the sweep before chat reads the status; unit and chat cases.",
+      "area": "w8f-words-fake",
+      "note": "(w8g-start-tail rest)"
     }
   ]
 }

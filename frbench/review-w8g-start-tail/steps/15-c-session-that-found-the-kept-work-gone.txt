@@ -1,0 +1,48 @@
+Forerunner
+Quote rate
+▾
+Home
+Inbox2
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Kept site · session at 08:19
+Done
+Agent
+Open the project
+All sessions
+Steps
+10
+Spent of this session's budget
+CHF 0.02 of CHF 7.81 (0%)
+Pull requests
+"Write the contact page in contact.md" · pull request #5
+Open
+Tasks in this session
+"Write the contact page in contact.md"
+Done
+CHF 0.02
+
+Did 1 task: "Write the contact page in contact.md". Left 1 reviewed pull request for you to merge. Nothing left. CHF 0.02.
+
+Read aloud
+Details
+Follow
+08:19
+You started the session with a budget of CHF 7.81.
+08:19
+The coder started "Write the contact page in contact.md" (about CHF 0.03).
+08:19
+Changed contact.md, in pull request #5.
+08:19
+The coder finished "Write the contact page in contact.md" (CHF 0.01).
+CHF 0.01
+08:19
+The critic accepted "Write the contact page in contact.md".
+CHF 0.01
+08:19
+Pull request #5 waits for you to merge it: press Merge on the Overview.
+08:19
+Session over: 1 done. CHF 0.02.
