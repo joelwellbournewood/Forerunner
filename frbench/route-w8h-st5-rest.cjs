@@ -3,7 +3,7 @@
 // Tag "(w8h-start-tests rest)". Idempotent.
 const fs = require("fs");
 const TAG = "(w8h-start-tests rest)";
-const SRC = "Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed).";
+const SRC = "Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed), runW8-W8h-fixup-w8h-start-tests.json (f89fe8d).";
 const WF = [
   { id: "W8h-st5-capshown", severity: "major", never_cut: true, text: "Money figure (never cut; area 5 review NB3, pre-existing, daemon side): with FORERUNNER_CHF_PER_USD=1.25 Settings shows the monthly cap as CHF 150.00 (stored usd 187.5M) while /me's cap and the Start dialog say 'Left this month: CHF 234.36': the default cap is stored in USD at 0.80 and shown at 1.25. Store and show the default cap at the daemon's rate so every screen gives the same figure; cases with the variable set (daemon, UI, fake daemon in step)." },
   { id: "W8h-st5-mobilerate", severity: "major", never_cut: true, text: "Money figure (never cut; area 5 review NB4, the sibling of W8h-st2-typedbudget): apps/ui/src/mobile/change-card.ts chfPerUsdFrom derives the rate from the projects' budget and spend pairs and falls back to 0.8 when none has one. Use the daemon's rate (ProjectCard.rate or the summary's rate); a phone case at 375 px with FORERUNNER_CHF_PER_USD set." },
@@ -11,6 +11,8 @@ const WF = [
   { id: "W8h-st5-refusedstarted", severity: "words", never_cut: true, text: "A false sentence the person reads (never cut; area 5 review NB6): after a refused key, the Start dialog still says 'Started: the session works until ...' when the session has already stopped to wait. Say what happened (it stopped to wait for the key, and what to do); exact-text UI case and the real-daemon case." },
 ];
 const WR = [
+  { id: "W8h-st5-handoverdocs", severity: "major", never_cut: true, text: "Money (never cut; area 5 fixup's new problem; SESSION LEAD DECISION 2026-12-02 16:45 UTC): when the handover test's session stops for a Claude credential (the subscription's limit or a refused key), the job still records a stuck place ('the seeded task ended ready, not done: the change was not made') and files a ready docs task 'Docs: where the handover agent got stuck (<date>)', which the person's next Start runs and pays for although the agent was not stuck. Decision: a stop for a credential is not a stuck place: the job files no docs task for it and records the test as stopped at the limit (it runs again next month). Change stuckPlaces/the report in packages/runtime/src/jobs/handover.ts; a case with a limited first call (no docs task, no paid run at the next Start, the report's words) and one with a real stuck place (docs task still filed); add one sentence to the ADR 0118 amendment." },
+  { id: "W8h-st5-handoverreport", severity: "words", never_cut: false, text: "Design section 5 rules 3 and 6 (area 5 fixup's new problem, pre-existing): the handover job's Inbox report (formatHandoverReport in packages/runtime/src/jobs/handover.ts) shows the session id, the docs task id, a raw state and a file path ('Session 01a23784-... stopped: 0 done, 1 not started; task ready; CHF 0.00.', 'Docs task filed: 01a23784-...', 'Report: /tmp/.../handover-2026-12-02.json'). Use names and plain words (the session's time, the docs task's title, what happened), no ids or paths; exact-text case." },
   { id: "W8h-st5-chftwo", severity: "words", never_cut: false, text: "Design section 5 rule 7 (area 5 review NB6): 'Changed \"X\": budget to CHF 2.' (formatChfShort) is not two decimals; money in sentences is always CHF with two decimals. Fix the change sentence and its cases." },
 ];
 const TC = [
@@ -34,7 +36,7 @@ for (const P of ["/tmp/frbench/wave8-plan.json", "/tmp/frbench/phaseE.json"]) {
   const A = (k) => { const a = d.areas.find((x) => x.key === k); if (!a) throw new Error(`${k} not in ${P}`); return a; };
   if (!A("w8i-tests-carried").items) A("w8i-tests-carried").items = [];
   add(A("w8f-words-fake"), WF, "afterNC");
-  add(A("w8h-words-redo"), WR, "end");
+  add(A("w8h-words-redo"), WR, "afterNC");
   add(A("w8i-tests-carried"), TC, "afterNC");
   if (Array.isArray(d.triage)) {
     d.triage = d.triage.filter((t) => !String(t.note || "").includes(TAG));
@@ -47,7 +49,7 @@ const NCF = "/tmp/frbench/w8h-never-cut.json";
 const n = JSON.parse(fs.readFileSync(NCF, "utf8"));
 const arr = Array.isArray(n) ? n : n.items;
 const keep = arr.filter((x) => !String(JSON.stringify(x)).includes(TAG));
-keep.push(...WF.map((i) => ({ ...i, area: "w8f-words-fake", note: TAG })), ...TC.filter((i) => i.never_cut).map((i) => ({ ...i, area: "w8i-tests-carried", note: TAG })));
+keep.push(...WF.map((i) => ({ ...i, area: "w8f-words-fake", note: TAG })), ...WR.filter((i) => i.never_cut).map((i) => ({ ...i, area: "w8h-words-redo", note: TAG })), ...TC.filter((i) => i.never_cut).map((i) => ({ ...i, area: "w8i-tests-carried", note: TAG })));
 fs.writeFileSync(NCF, JSON.stringify(Array.isArray(n) ? keep : { ...n, items: keep }, null, 2));
 console.log("w8h-never-cut", keep.length);
 // Phase G note: the ADR 0118 point 6 decision.

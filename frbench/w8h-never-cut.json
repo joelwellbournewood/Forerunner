@@ -324,6 +324,14 @@
       "note": "(w8h-start-tests rest)"
     },
     {
+      "id": "W8h-st5-handoverdocs",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money (never cut; area 5 fixup's new problem; SESSION LEAD DECISION 2026-12-02 16:45 UTC): when the handover test's session stops for a Claude credential (the subscription's limit or a refused key), the job still records a stuck place ('the seeded task ended ready, not done: the change was not made') and files a ready docs task 'Docs: where the handover agent got stuck (<date>)', which the person's next Start runs and pays for although the agent was not stuck. Decision: a stop for a credential is not a stuck place: the job files no docs task for it and records the test as stopped at the limit (it runs again next month). Change stuckPlaces/the report in packages/runtime/src/jobs/handover.ts; a case with a limited first call (no docs task, no paid run at the next Start, the report's words) and one with a real stuck place (docs task still filed); add one sentence to the ADR 0118 amendment.",
+      "area": "w8h-words-redo",
+      "note": "(w8h-start-tests rest)"
+    },
+    {
       "id": "W8h-st5-ba7",
       "severity": "tests",
       "never_cut": true,

@@ -8295,10 +8295,10 @@
         "[words, never cut] W8h-ghwd-header: A false sentence (never cut; review non-blocking 2, lastresult's sibling): the Overview header says 'Done: all 2 tasks. 2 pull requests wait for you to merge.' while one of them has not opened yet ('its pull request opens at your next Start once GitHub answers') (daemon/project-status.ts). Count only opened pull requests as waiting to merge and say the other's wait in the same line; a real-daemon case. (w8h-github-words rest) Sources: runW8-W8h-fix-w8h-github-words.json (d3f8bfb), runW8-W8h-review-w8h-github-words.json (fix-needed: the Last result's cap, for the fixup).",
         "[words, never cut] W8h-ghwd-cutread: Two lines that read as a contradiction (never cut; review non-blocking 4): right after GitHub is cut, the On GitHub block reads 'GitHub cannot be read right now (since 03:22).' directly above 'Read from GitHub just now.' (bench steps 15 and 16). While the cannot-be-read line shows, say 'Last read from GitHub ...'; a UI case. (w8h-github-words rest) Sources: runW8-W8h-fix-w8h-github-words.json (d3f8bfb), runW8-W8h-review-w8h-github-words.json (fix-needed: the Last result's cap, for the fixup).",
         "[words, never cut] W8h-od4-quit: A false question when you quit (never cut; the fixup new problem, not walked on the bench): the desktop Quit question can count another computer session as this computer own: /health activeSessions (packages/runtime/src/daemon/server.ts about :704) counts every running or paused session of the person agent (session.active(agentId) does not filter by device), and quit_confirm_text (apps/desktop/src-tauri/src/actions.rs about :509) then asks whether to stop a session that runs elsewhere. Count only this device sessions for the question; a real-daemon /health case and a cargo test for the text. (w8h-own-devices-rest fixup rest) Sources: runW8-W8h-fixup-w8h-own-devices-rest.json (b4e37e7).",
-        "[major, never cut] W8h-st5-capshown: Money figure (never cut; area 5 review NB3, pre-existing, daemon side): with FORERUNNER_CHF_PER_USD=1.25 Settings shows the monthly cap as CHF 150.00 (stored usd 187.5M) while /me's cap and the Start dialog say 'Left this month: CHF 234.36': the default cap is stored in USD at 0.80 and shown at 1.25. Store and show the default cap at the daemon's rate so every screen gives the same figure; cases with the variable set (daemon, UI, fake daemon in step). (w8h-start-tests rest) Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed).",
-        "[major, never cut] W8h-st5-mobilerate: Money figure (never cut; area 5 review NB4, the sibling of W8h-st2-typedbudget): apps/ui/src/mobile/change-card.ts chfPerUsdFrom derives the rate from the projects' budget and spend pairs and falls back to 0.8 when none has one. Use the daemon's rate (ProjectCard.rate or the summary's rate); a phone case at 375 px with FORERUNNER_CHF_PER_USD set. (w8h-start-tests rest) Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed).",
-        "[major, never cut] W8h-st5-drawerresend: Writing to the person's own data (never cut; area 5 review NB5): the task drawer's Save always resends the budget converted back from a field rounded to cents, so a budget that is not a whole number of cents at the rate (a planner's USD 1.5M at 1.25 shows 1.88 and is saved back as USD 1.504M) changes and the daemon reports 'budget to CHF 1.88' when the person changed only the title. Send the budget only when the person changed the field; UI case and a daemon case. (w8h-start-tests rest) Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed).",
-        "[words, never cut] W8h-st5-refusedstarted: A false sentence the person reads (never cut; area 5 review NB6): after a refused key, the Start dialog still says 'Started: the session works until ...' when the session has already stopped to wait. Say what happened (it stopped to wait for the key, and what to do); exact-text UI case and the real-daemon case. (w8h-start-tests rest) Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed)."
+        "[major, never cut] W8h-st5-capshown: Money figure (never cut; area 5 review NB3, pre-existing, daemon side): with FORERUNNER_CHF_PER_USD=1.25 Settings shows the monthly cap as CHF 150.00 (stored usd 187.5M) while /me's cap and the Start dialog say 'Left this month: CHF 234.36': the default cap is stored in USD at 0.80 and shown at 1.25. Store and show the default cap at the daemon's rate so every screen gives the same figure; cases with the variable set (daemon, UI, fake daemon in step). (w8h-start-tests rest) Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed), runW8-W8h-fixup-w8h-start-tests.json (f89fe8d).",
+        "[major, never cut] W8h-st5-mobilerate: Money figure (never cut; area 5 review NB4, the sibling of W8h-st2-typedbudget): apps/ui/src/mobile/change-card.ts chfPerUsdFrom derives the rate from the projects' budget and spend pairs and falls back to 0.8 when none has one. Use the daemon's rate (ProjectCard.rate or the summary's rate); a phone case at 375 px with FORERUNNER_CHF_PER_USD set. (w8h-start-tests rest) Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed), runW8-W8h-fixup-w8h-start-tests.json (f89fe8d).",
+        "[major, never cut] W8h-st5-drawerresend: Writing to the person's own data (never cut; area 5 review NB5): the task drawer's Save always resends the budget converted back from a field rounded to cents, so a budget that is not a whole number of cents at the rate (a planner's USD 1.5M at 1.25 shows 1.88 and is saved back as USD 1.504M) changes and the daemon reports 'budget to CHF 1.88' when the person changed only the title. Send the budget only when the person changed the field; UI case and a daemon case. (w8h-start-tests rest) Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed), runW8-W8h-fixup-w8h-start-tests.json (f89fe8d).",
+        "[words, never cut] W8h-st5-refusedstarted: A false sentence the person reads (never cut; area 5 review NB6): after a refused key, the Start dialog still says 'Started: the session works until ...' when the session has already stopped to wait. Say what happened (it stopped to wait for the key, and what to do); exact-text UI case and the real-daemon case. (w8h-start-tests rest) Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed), runW8-W8h-fixup-w8h-start-tests.json (f89fe8d)."
       ],
       "decisions": [
         "Session lead, 2026-11-30: this area was made from W8e's leftovers by the routing workflow wf_dd955891-49a (route, independent check, revise; /tmp/frbench/w8e-leftovers-routed.json). Its never-cut items come first and are never left in not_done; an item a recorded decision rules out is left as a failing case with the quoted decision for the session lead. The owner's feature status table (30 Nov) is information only and adds nothing here.",
@@ -8388,6 +8388,7 @@
       "key": "w8h-words-redo",
       "title": "Words and tests the W8g redo left: lower-case refusals, the lapsed-line cases at the person's boundary, a zone change used at once, the Inbox Update that names a left task, the run bar's continuation line, one redundant badge, test hygiene, the intake banner's close error and fake drift.",
       "problems": [
+        "[major, never cut] W8h-st5-handoverdocs: Money (never cut; area 5 fixup's new problem; SESSION LEAD DECISION 2026-12-02 16:45 UTC): when the handover test's session stops for a Claude credential (the subscription's limit or a refused key), the job still records a stuck place ('the seeded task ended ready, not done: the change was not made') and files a ready docs task 'Docs: where the handover agent got stuck (<date>)', which the person's next Start runs and pays for although the agent was not stuck. Decision: a stop for a credential is not a stuck place: the job files no docs task for it and records the test as stopped at the limit (it runs again next month). Change stuckPlaces/the report in packages/runtime/src/jobs/handover.ts; a case with a limited first call (no docs task, no paid run at the next Start, the report's words) and one with a real stuck place (docs task still filed); add one sentence to the ADR 0118 amendment. (w8h-start-tests rest) Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed), runW8-W8h-fixup-w8h-start-tests.json (f89fe8d).",
         "[words] W8g-od2-lowercase: Lower-case internal refusals the person can read (the fix's new problems 3 and 4): packages/commands/src/commands/project-join.ts:105 'no project named \"X\"' / 'several projects match \"X\"' (W8f-left-13's sibling; the fake's project.join keeps 'no such project') and packages/commands/src/commands/shared.ts 'several projects match \"X\"' and 'no active project; say which project'. Write them as sentences the person reads (design section 5), with the fake daemon in step and cases asserting the exact words. (w8g-own-devices redo rest) Sources: runW8-W8g-fix-w8g-own-devices.json (a9209e0), runW8-W8g-review-w8g-own-devices.json (pass).",
         "[words] W8g-feed2-inbox: A session that did a task has an Inbox Update naming only what it did, not the task it left for another Forerunner's pull request (the fixup's new problem; there before W8g, for every login). Add the left task to the Update; a composed case. (w8f-feed-tail redo rest) Sources: runW8-W8g-fix-w8f-feed-tail.json (d1b8e3b), runW8-W8g-review-w8f-feed-tail.json, runW8-W8g-fixup-w8f-feed-tail.json (fixup head cbff8ce).",
         "[words] W8g-sm2-runbar: The run indicator bar says '<project> · plans the session' while a continuation plans; the Sessions row already says whose session it goes on with (the fixer's new problem; run-indicator.ts). Say the same on the bar. (w8g-start-money redo rest) Sources: runW8-W8g-fix-w8g-start-money.json (9f049a5), runW8-W8g-review-w8g-start-money.json (pass).",
@@ -8396,7 +8397,8 @@
         "[words] W8h-ghw3-jargon: The conflict card's new pushedMeanwhile steps name 'origin/<branch>' (git words); say it in the person's words, as the other card steps should (review non-blocking 5). (w8h-github-work-rest rest) Sources: runW8-W8h-fix-w8h-github-work-rest.json (4eebe9d), runW8-W8h-review-w8h-github-work-rest.json (fix-needed: B1 own merged redo, B2 Mark done's Undo, both for the fixup).",
         "[words] W8h-ghwd-oneplace: Session lead's decision on review non-blocking 3 (design section 5 rule 10, one place per fact): the Overview's Last result and Next repeat the identical sentence for a waiting pull request. Keep the full sentence in Next; the Last result names the waiting pull requests in a short clause ('2 pull requests open once GitHub answers'), within its cap. (w8h-github-words rest) Sources: runW8-W8h-fix-w8h-github-words.json (d3f8bfb), runW8-W8h-review-w8h-github-words.json (fix-needed: the Last result's cap, for the fixup).",
         "[words] W8h-ghwd-allwait: A project whose tasks all wait for GitHub shows the header '<project> · 0 of 2 done · Open Tasks' with no word of GitHub (project-status.ts has no branch for the GitHub wait; fixer's new problem, review non-blocking 7). Say they wait for GitHub; a real-daemon case. (w8h-github-words rest) Sources: runW8-W8h-fix-w8h-github-words.json (d3f8bfb), runW8-W8h-review-w8h-github-words.json (fix-needed: the Last result's cap, for the fixup).",
-        "[words] W8h-st5-chftwo: Design section 5 rule 7 (area 5 review NB6): 'Changed \"X\": budget to CHF 2.' (formatChfShort) is not two decimals; money in sentences is always CHF with two decimals. Fix the change sentence and its cases. (w8h-start-tests rest) Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed)."
+        "[words] W8h-st5-handoverreport: Design section 5 rules 3 and 6 (area 5 fixup's new problem, pre-existing): the handover job's Inbox report (formatHandoverReport in packages/runtime/src/jobs/handover.ts) shows the session id, the docs task id, a raw state and a file path ('Session 01a23784-... stopped: 0 done, 1 not started; task ready; CHF 0.00.', 'Docs task filed: 01a23784-...', 'Report: /tmp/.../handover-2026-12-02.json'). Use names and plain words (the session's time, the docs task's title, what happened), no ids or paths; exact-text case. (w8h-start-tests rest) Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed), runW8-W8h-fixup-w8h-start-tests.json (f89fe8d).",
+        "[words] W8h-st5-chftwo: Design section 5 rule 7 (area 5 review NB6): 'Changed \"X\": budget to CHF 2.' (formatChfShort) is not two decimals; money in sentences is always CHF with two decimals. Fix the change sentence and its cases. (w8h-start-tests rest) Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed), runW8-W8h-fixup-w8h-start-tests.json (f89fe8d)."
       ],
       "decisions": [
         "Session lead, 2026-11-30: this area was made from W8e's leftovers by the routing workflow wf_dd955891-49a (route, independent check, revise; /tmp/frbench/w8e-leftovers-routed.json). Its never-cut items come first and are never left in not_done; an item a recorded decision rules out is left as a failing case with the quoted decision for the session lead. The owner's feature status table (30 Nov) is information only and adds nothing here.",
@@ -8428,7 +8430,7 @@
         "Session lead, 2026-12-02 06:15 UTC (w8h-own-devices-rest rest): added W8h-od3-adr, W8h-od3-redowindow, W8h-od3-recalltest, W8h-od3-blank from w8h-own-devices-rest's fix and review. Items in this order: W8g-od2-lowercase, W8g-feed2-tests, W8g-feed2-zone, W8g-feed2-inbox, W8g-sm2-runbar, W8g-sm2-badge, W8g-sm2-tmpdir, W8g-jt2-closeerror, W8g-jt2-fakeclosed, W8g-jt2-stale, W8h-ghw3-redomark, W8h-ghw3-label, W8h-ghw3-fakecode, W8h-ghw3-jargon, W8h-ghw3-repeat, W8h-ghwd-oneplace, W8h-ghwd-allwait, W8h-ghwd-clock, W8h-ghwd-lefttoothers, W8h-od3-adr, W8h-od3-redowindow, W8h-od3-recalltest, W8h-od3-blank.",
         "Session lead, 2026-12-02 09:00 UTC (w8g-start-tail rest): added W8h-st2-doccomments, W8h-st2-reviewhere, W8h-st2-race, W8h-st2-polish, W8h-st2-exact from w8g-start-tail's fix and review. Items in this order: W8g-od2-lowercase, W8g-feed2-tests, W8g-feed2-zone, W8g-feed2-inbox, W8g-sm2-runbar, W8g-sm2-badge, W8g-sm2-tmpdir, W8g-jt2-closeerror, W8g-jt2-fakeclosed, W8g-jt2-stale, W8h-ghw3-redomark, W8h-ghw3-label, W8h-ghw3-fakecode, W8h-ghw3-jargon, W8h-ghw3-repeat, W8h-ghwd-oneplace, W8h-ghwd-allwait, W8h-ghwd-clock, W8h-ghwd-lefttoothers, W8h-od3-adr, W8h-od3-redowindow, W8h-od3-recalltest, W8h-od3-blank, W8h-st2-doccomments, W8h-st2-reviewhere, W8h-st2-race, W8h-st2-polish, W8h-st2-exact.",
         "Session lead, 2026-12-02 12:50 UTC (W8i split): this area is trimmed to W8g-od2-lowercase, W8g-feed2-inbox, W8g-sm2-runbar, W8g-sm2-badge, W8h-ghw3-label, W8h-ghw3-jargon, W8h-ghwd-oneplace, W8h-ghwd-allwait; the items it held before that are not listed here moved to W8i areas (w8i-redo-words, w8i-redo-minor-a, w8i-redo-minor-b, w8i-redo-tests). Build only this list; the size line in your notes from the sub-run's start is out of date.",
-        "Session lead, 2026-12-02 16:00 UTC (w8h-start-tests rest): added W8h-st5-chftwo from w8h-start-tests's fix and review. Items in this order: W8g-od2-lowercase, W8g-feed2-inbox, W8g-sm2-runbar, W8g-sm2-badge, W8h-ghw3-label, W8h-ghw3-jargon, W8h-ghwd-oneplace, W8h-ghwd-allwait, W8h-st5-chftwo."
+        "Session lead, 2026-12-02 16:00 UTC (w8h-start-tests rest): added W8h-st5-handoverdocs, W8h-st5-handoverreport, W8h-st5-chftwo from w8h-start-tests's fix and review. Items in this order: W8h-st5-handoverdocs, W8g-od2-lowercase, W8g-feed2-inbox, W8g-sm2-runbar, W8g-sm2-badge, W8h-ghw3-label, W8h-ghw3-jargon, W8h-ghwd-oneplace, W8h-ghwd-allwait, W8h-st5-handoverreport, W8h-st5-chftwo."
       ],
       "u_entries": [],
       "root_causes": [],
@@ -8459,6 +8461,7 @@
       "sub_run": "W8h",
       "wave": 41,
       "items": [
+        "W8h-st5-handoverdocs",
         "W8g-od2-lowercase",
         "W8g-feed2-inbox",
         "W8g-sm2-runbar",
@@ -8467,11 +8470,12 @@
         "W8h-ghw3-jargon",
         "W8h-ghwd-oneplace",
         "W8h-ghwd-allwait",
+        "W8h-st5-handoverreport",
         "W8h-st5-chftwo"
       ],
       "counts": {
-        "items": 9,
-        "never_cut": 0
+        "items": 11,
+        "never_cut": 1
       }
     },
     {
@@ -9333,14 +9337,14 @@
       "key": "w8i-tests-carried",
       "title": "Carried tests: sessions settled before close, exact texts at the real daemon, 'Nothing ran.' and the money words of a session's end.",
       "problems": [
-        "[tests, never cut] W8h-st5-ba7: A missing test of a money line (never cut; W8f-left-44 BA-7, not built in area 5): composed restart cases where the estimates read live equal the estimates after composing twice: (a) done, Redo, done; (b) failed, Try again, done; (c) merged by the watcher; (d) cancelled in the Inbox; the Start dialog's and the plan card's figures equal before and after. Unit cases exist (packages/runtime/test/estimates.test.ts:1234, :224, :594; wiring.test.ts:149). (w8h-start-tests rest) Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed).",
+        "[tests, never cut] W8h-st5-ba7: A missing test of a money line (never cut; W8f-left-44 BA-7, not built in area 5): composed restart cases where the estimates read live equal the estimates after composing twice: (a) done, Redo, done; (b) failed, Try again, done; (c) merged by the watcher; (d) cancelled in the Inbox; the Start dialog's and the plan card's figures equal before and after. Unit cases exist (packages/runtime/test/estimates.test.ts:1234, :224, :594; wiring.test.ts:149). (w8h-start-tests rest) Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed), runW8-W8h-fixup-w8h-start-tests.json (f89fe8d).",
         "[tests] W8e-left-66: W8d-left-25: (a) the budget-pause, oversized-task, stop-by and capabilities-wiring tests close without settleSessions and remove homes by hand; (b) a Left-to-do item is cut at 200 characters inside a word (MAX_ITEM_CHARS, packages/runtime/src/session/budget-pause.ts:59, :384-386) and emptyChangeSummary (capabilities/githost/pr-executor.ts) misses a full stop before a closing quote and cuts inside a parenthesis; (c) the budget card does not name a cut-off reply. Done as wave 8's W8d-left-25 spec says. (W8e leftovers) Sources: /tmp/frbench/w8e-leftovers-routed.json (routing wf_dd955891-49a, checked and revised) and runW8-W8e-*.json.",
         "[tests] W8e-left-70: W8d-left-23: exact-text cases for mergedSinceLine's closed line (daemon/views.ts, real-daemon), SummaryTab's pr-cancelled-close-explain (UI), and L4i-left-13's four real-daemon cases (Take this work out through the Inbox for a merged-through task, L4-github-122's case, the Redo-after-join count, a watcher case for a cancelled task's pull request merged on GitHub composed twice). Done: each case, failing first where the code is new. (W8e leftovers) Sources: /tmp/frbench/w8e-leftovers-routed.json (routing wf_dd955891-49a, checked and revised) and runW8-W8e-*.json.",
         "[tests] W8e-left-71: W8d-left-27's real-daemon half: no case through the UI's client (apps/ui/test/real-daemon.test.ts) for the organization refusal sentence; the composed case drives /commands/execute and /confirm only; the fake daemon has no repo.create refusal path. Done: a real-daemon case through the client on the stand-in (organization 404) with exact text, and the fake's refusal path with a UI case. (W8e leftovers) Sources: /tmp/frbench/w8e-leftovers-routed.json (routing wf_dd955891-49a, checked and revised) and runW8-W8e-*.json.",
         "[tests] W8e-left-74: 'Nothing ran.' (session/result.ts NOTHING_RAN) has no real-daemon or UI case, and the user guide promises it; the fixer could not show a path that reaches it. Done: a real-daemon case reaching it with exact text, or, if no path reaches it, NOTHING_RAN and the guide's promise removed. (W8e leftovers) Sources: /tmp/frbench/w8e-leftovers-routed.json (routing wf_dd955891-49a, checked and revised) and runW8-W8e-*.json.",
         "[tests] W8e-left-75: W8d-left-20's other siblings: session/recovery.ts endedOutcome (:225) and the session-end log lines keep their own money words; no case covers zero spend there. Done: a crash-recovery case (compose twice, nothing spent) whose Interrupted line and log end line name no CHF 0.00, exact text. (W8e leftovers) Sources: /tmp/frbench/w8e-leftovers-routed.json (routing wf_dd955891-49a, checked and revised) and runW8-W8e-*.json.",
-        "[tests] W8h-st5-heldjob: W8f-left-44 L4-creds-12 (not built in area 5): verify whether a calibration or model-watch call the credential router holds under the 'wait' rule (CE-3, billing-pick.ts:645) fails the job (month not done, 'calibration failed' logged once) or waits; add a case with a held critic call in jobs/calibration.ts and models/watch.ts runOnce, and make a held call leave the period not done with one log line. (w8h-start-tests rest) Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed).",
-        "[tests] W8h-st5-benchlimit: W8f-left-44 L4-creds-13 bench half (not built in area 5): a Claude Code stand-in on the bench that does work and reports the subscription limit (testenv/src/bench mode plus one bench step). (w8h-start-tests rest) Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed)."
+        "[tests] W8h-st5-heldjob: W8f-left-44 L4-creds-12 (not built in area 5): verify whether a calibration or model-watch call the credential router holds under the 'wait' rule (CE-3, billing-pick.ts:645) fails the job (month not done, 'calibration failed' logged once) or waits; add a case with a held critic call in jobs/calibration.ts and models/watch.ts runOnce, and make a held call leave the period not done with one log line. (w8h-start-tests rest) Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed), runW8-W8h-fixup-w8h-start-tests.json (f89fe8d).",
+        "[tests] W8h-st5-benchlimit: W8f-left-44 L4-creds-13 bench half (not built in area 5): a Claude Code stand-in on the bench that does work and reports the subscription limit (testenv/src/bench mode plus one bench step). (w8h-start-tests rest) Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed), runW8-W8h-fixup-w8h-start-tests.json (f89fe8d)."
       ],
       "decisions": [
         "Session lead, 2026-11-30: this area was made from W8e's leftovers by the routing workflow wf_dd955891-49a (route, independent check, revise; /tmp/frbench/w8e-leftovers-routed.json). Its never-cut items come first and are never left in not_done; an item a recorded decision rules out is left as a failing case with the quoted decision for the session lead. The owner's feature status table (30 Nov) is information only and adds nothing here.",
@@ -19998,7 +20002,7 @@
       "item": "W8h-st5-capshown: Money figure (never cut; area 5 review NB3, pre-existing, daemon side): with FORERUNNER_CHF_PER_USD=1.25 Settings shows the monthly cap as CHF 150.00 (stored usd 187.5M) while /me's cap and the Start dialog say 'Left this month: CHF 234.36': the default cap is stored in USD at 0.80 and shown at 1.25. Store and show the default cap at the daemon's rate so every screen gives the same figure; cases with the variable set (daemon, UI, fake daemon in step).",
       "decision": "fix",
       "area": "w8f-words-fake",
-      "evidence": "Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed).",
+      "evidence": "Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed), runW8-W8h-fixup-w8h-start-tests.json (f89fe8d).",
       "note": "(w8h-start-tests rest) never cut"
     },
     {
@@ -20006,7 +20010,7 @@
       "item": "W8h-st5-mobilerate: Money figure (never cut; area 5 review NB4, the sibling of W8h-st2-typedbudget): apps/ui/src/mobile/change-card.ts chfPerUsdFrom derives the rate from the projects' budget and spend pairs and falls back to 0.8 when none has one. Use the daemon's rate (ProjectCard.rate or the summary's rate); a phone case at 375 px with FORERUNNER_CHF_PER_USD set.",
       "decision": "fix",
       "area": "w8f-words-fake",
-      "evidence": "Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed).",
+      "evidence": "Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed), runW8-W8h-fixup-w8h-start-tests.json (f89fe8d).",
       "note": "(w8h-start-tests rest) never cut"
     },
     {
@@ -20014,7 +20018,7 @@
       "item": "W8h-st5-drawerresend: Writing to the person's own data (never cut; area 5 review NB5): the task drawer's Save always resends the budget converted back from a field rounded to cents, so a budget that is not a whole number of cents at the rate (a planner's USD 1.5M at 1.25 shows 1.88 and is saved back as USD 1.504M) changes and the daemon reports 'budget to CHF 1.88' when the person changed only the title. Send the budget only when the person changed the field; UI case and a daemon case.",
       "decision": "fix",
       "area": "w8f-words-fake",
-      "evidence": "Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed).",
+      "evidence": "Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed), runW8-W8h-fixup-w8h-start-tests.json (f89fe8d).",
       "note": "(w8h-start-tests rest) never cut"
     },
     {
@@ -20022,15 +20026,31 @@
       "item": "W8h-st5-refusedstarted: A false sentence the person reads (never cut; area 5 review NB6): after a refused key, the Start dialog still says 'Started: the session works until ...' when the session has already stopped to wait. Say what happened (it stopped to wait for the key, and what to do); exact-text UI case and the real-daemon case.",
       "decision": "fix",
       "area": "w8f-words-fake",
-      "evidence": "Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed).",
+      "evidence": "Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed), runW8-W8h-fixup-w8h-start-tests.json (f89fe8d).",
       "note": "(w8h-start-tests rest) never cut"
+    },
+    {
+      "n": "W8h-st5-handoverdocs",
+      "item": "W8h-st5-handoverdocs: Money (never cut; area 5 fixup's new problem; SESSION LEAD DECISION 2026-12-02 16:45 UTC): when the handover test's session stops for a Claude credential (the subscription's limit or a refused key), the job still records a stuck place ('the seeded task ended ready, not done: the change was not made') and files a ready docs task 'Docs: where the handover agent got stuck (<date>)', which the person's next Start runs and pays for although the agent was not stuck. Decision: a stop for a credential is not a stuck place: the job files no docs task for it and records the test as stopped at the limit (it runs again next month). Change stuckPlaces/the report in packages/runtime/src/jobs/handover.ts; a case with a limited first call (no docs task, no paid run at the next Start, the report's words) and one with a real stuck place (docs task still filed); add one sentence to the ADR 0118 amendment.",
+      "decision": "fix",
+      "area": "w8h-words-redo",
+      "evidence": "Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed), runW8-W8h-fixup-w8h-start-tests.json (f89fe8d).",
+      "note": "(w8h-start-tests rest) never cut"
+    },
+    {
+      "n": "W8h-st5-handoverreport",
+      "item": "W8h-st5-handoverreport: Design section 5 rules 3 and 6 (area 5 fixup's new problem, pre-existing): the handover job's Inbox report (formatHandoverReport in packages/runtime/src/jobs/handover.ts) shows the session id, the docs task id, a raw state and a file path ('Session 01a23784-... stopped: 0 done, 1 not started; task ready; CHF 0.00.', 'Docs task filed: 01a23784-...', 'Report: /tmp/.../handover-2026-12-02.json'). Use names and plain words (the session's time, the docs task's title, what happened), no ids or paths; exact-text case.",
+      "decision": "fix",
+      "area": "w8h-words-redo",
+      "evidence": "Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed), runW8-W8h-fixup-w8h-start-tests.json (f89fe8d).",
+      "note": "(w8h-start-tests rest)"
     },
     {
       "n": "W8h-st5-chftwo",
       "item": "W8h-st5-chftwo: Design section 5 rule 7 (area 5 review NB6): 'Changed \"X\": budget to CHF 2.' (formatChfShort) is not two decimals; money in sentences is always CHF with two decimals. Fix the change sentence and its cases.",
       "decision": "fix",
       "area": "w8h-words-redo",
-      "evidence": "Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed).",
+      "evidence": "Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed), runW8-W8h-fixup-w8h-start-tests.json (f89fe8d).",
       "note": "(w8h-start-tests rest)"
     },
     {
@@ -20038,7 +20058,7 @@
       "item": "W8h-st5-ba7: A missing test of a money line (never cut; W8f-left-44 BA-7, not built in area 5): composed restart cases where the estimates read live equal the estimates after composing twice: (a) done, Redo, done; (b) failed, Try again, done; (c) merged by the watcher; (d) cancelled in the Inbox; the Start dialog's and the plan card's figures equal before and after. Unit cases exist (packages/runtime/test/estimates.test.ts:1234, :224, :594; wiring.test.ts:149).",
       "decision": "fix",
       "area": "w8i-tests-carried",
-      "evidence": "Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed).",
+      "evidence": "Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed), runW8-W8h-fixup-w8h-start-tests.json (f89fe8d).",
       "note": "(w8h-start-tests rest) never cut"
     },
     {
@@ -20046,7 +20066,7 @@
       "item": "W8h-st5-heldjob: W8f-left-44 L4-creds-12 (not built in area 5): verify whether a calibration or model-watch call the credential router holds under the 'wait' rule (CE-3, billing-pick.ts:645) fails the job (month not done, 'calibration failed' logged once) or waits; add a case with a held critic call in jobs/calibration.ts and models/watch.ts runOnce, and make a held call leave the period not done with one log line.",
       "decision": "fix",
       "area": "w8i-tests-carried",
-      "evidence": "Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed).",
+      "evidence": "Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed), runW8-W8h-fixup-w8h-start-tests.json (f89fe8d).",
       "note": "(w8h-start-tests rest)"
     },
     {
@@ -20054,7 +20074,7 @@
       "item": "W8h-st5-benchlimit: W8f-left-44 L4-creds-13 bench half (not built in area 5): a Claude Code stand-in on the bench that does work and reports the subscription limit (testenv/src/bench mode plus one bench step).",
       "decision": "fix",
       "area": "w8i-tests-carried",
-      "evidence": "Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed).",
+      "evidence": "Sources: runW8-W8h-fix-w8h-start-tests.json (ca42241), runW8-W8h-review-w8h-start-tests.json (fix-needed), runW8-W8h-fixup-w8h-start-tests.json (f89fe8d).",
       "note": "(w8h-start-tests rest)"
     }
   ],

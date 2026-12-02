@@ -1,0 +1,122 @@
+{
+  "area": "w8h-start-tests",
+  "branch": "fix/w8h-start-tests",
+  "head_sha": "f89fe8d60a99eef86f205845a0fa0ffd8255472a",
+  "commits": [
+    {
+      "sha": "f89fe8d6",
+      "subject": "start-tests: the handover test's session says what the app does with it (W8f-left-44)"
+    }
+  ],
+  "fixed": [
+    {
+      "problem": "Review blocking finding (never cut, a false sentence) plus session lead note 2. Commit ca42241c removed the handover test's continuation, but every place that reads the handover session still said 'Waits until 15:00 (your subscription's limit); then it runs at your next Start.' The job cancels the seed and retires the agent as the session returns, so that promise was false. The places: the session row summary, the Overview's Last session and Read aloud, GET /sessions and GET /sessions/:id (summary and handoff.outcome.credentialWait), the Inbox Update, and the seed's log line. Siblings with the same false promise: the Sessions row and the session.ended line said 'Stopped to wait for a Claude credential'; the session page offered a wait block with Continue; the status issue got a 'waits until ... UTC, then it goes on' line; Read aloud's Next, docs/status.md's Next and the status issue's Next named the cancelled seed.",
+      "u_ids": [
+        "W8f-left-44"
+      ],
+      "failing_test_before": "packages/runtime/test/continuation.test.ts 'w8h-start-tests, wave 8: the handover test's session keeps no continuation' > 'the test turned on in Settings meets the limit at its scheduled run: ...'. On ca42241c it failed with: Expected \"The handover test stopped at your subscription's limit. Nothing waits; the test runs again next month.\", Received \"Waits until 15:00 (your subscription's limit); then it runs at your next Start.\" Log: /tmp/frbench/fixup-w8h-start-tests/failfirst-handover.log.",
+      "how": "compose now starts the handover's session with SessionStartOptions.handoverTest { seedTaskId }. This is kept on the row as plan.startedBy.handover. In the runner, a Claude credential stop in that session now: (1) ends the session with the new stop reason HANDOVER_CLAUDE_STOP, whose words are 'Stopped when Claude was not available'; (2) keeps no wait block, because waitBlockOf reads only CREDENTIAL_WAIT_STOP; (3) keeps no continuation; (4) writes no Waiting for Claude line on GitHub. Its outcome.credentialWait is handoverStopSentence (credential-wait.ts), via waitSentence(..., { handover: true }): 'The handover test stopped at your subscription's limit. Nothing waits; the test runs again next month.' The refused, share, API key monthly cap and policy forms work the same way. The executor reads plan.startedBy.handover in waitWords, so the seed's log line, built with stoppedRunSentence(..., { handover: true }), reads 'Your Claude subscription reached its usage limit. Nothing waits; the handover test runs again next month.' event-lines counts the handover stop like a credential wait. next_steps and the Next lists for docs/status.md and the status issue leave out the seed. ADR 0118: the first amendment now reads 'confirmed by the session lead, 2026-12-02' (session lead note 1; personSchedule is not restored), and a second dated amendment records the words. runtime.md and the user guide are updated to match.",
+      "check_in_the_app": "Bench walk, already done here: bench-api with a limited key (FORERUNNER_BENCH_API_LIMIT_MIN=30). The handover test was turned on through settings.set and fired by the scheduler, with scheduler-fired.json seeded so the schedule counts as seen before its day. Overview Last result, Read aloud, GET /sessions, the session page, the session's credentialWait and the Inbox Update all read 'The handover test stopped at your API key's limit. Nothing waits; the test runs again next month.' The log reads 'Your API key reached its usage limit. Nothing waits; the handover test runs again next month.' and then 'Stopped when Claude was not available: nothing done.' The Sessions row and the page badge read 'Stopped when Claude was not available'. The session page has no wait block or Continue. The seed is Cancelled; 'Write the changelog' is still Ready. Record: /tmp/frbench/fixup-w8h-start-tests/walk-after.txt and steps/01..05. Live check (session lead): on a real desktop with a Claude subscription near its limit, set a project to Standard autonomy, turn on Settings > the monthly handover test, then run `fr jobs handover <project> --force` so its session meets the limit. Overview Last result, the session page, the Sessions row and the Inbox Update must read 'The handover test stopped at your subscription's limit. Nothing waits; the test runs again next month.', with no Continue on the session page. At the limit's reset no session starts and no CHF is spent. The person's ready tasks stay Ready. The status issue shows no 'waits until ... then it goes on' line from it."
+    },
+    {
+      "problem": "Review NB2 (pre-existing, never cut per session lead note 3). The handover session's log said 'Took \"Write the changelog\", made ready while it ran (about CHF 0.10).' and its result said '\"Write the changelog\" is ready to continue.' Both are false: the person's task was ready before the test began, and the handover session never runs it.",
+      "u_ids": [
+        "W8f-left-44"
+      ],
+      "failing_test_before": "packages/runtime/test/continuation.test.ts '`fr jobs handover --force` on a working subscription: its log and its result name only the seed it did, never the person's ready task (review NB2)'. On ca42241c the summary was 'Did 1 task: \"Handover check 2026-10-31: ...\".\\n\"Write the changelog\" is ready to continue. Less than CHF 0.01.' and the log had 'Took \"Write the changelog\", made ready while it ran (about CHF 0.10).' Same log as above.",
+      "how": "Root cause: the runner did not know the session belonged to the handover test. The re-plan offered every ready task of the project and logged the join before SeedOnlyPlanner dropped those tasks, and the result read the project's ready and waiting tasks as the session's own. With handoverTest set, the runner now: (1) restricts onlyThese to the seed; (2) registers no live admit handle, so nothing joins, including work the person makes ready while it runs; (3) leaves leftOver, waiting, waitsForGitHub, leftToOthers, leftOutForBudget and leftForNextStart empty (the seed is cancelled by its job, and the other tasks are not the session's). The project's own Next, computed when read, is unchanged.",
+      "check_in_the_app": "Live (session lead): on a project with a ready task of your own, turn on the handover test and run `fr jobs handover <project> --force` on a working credential. The session's log has no 'Took \"<your task>\"' line. Its Last result reads 'Did 1 task: \"Handover check ...\".' plus the money, and does not say your task is ready to continue. Your task stays Ready."
+    },
+    {
+      "problem": "Review NB7 (session lead note 4). The handover case turned the test on through store.project.update and called rt.jobs.handover.run, which is not the person's boundary.",
+      "u_ids": [
+        "W8f-left-44"
+      ],
+      "failing_test_before": "Test change only. The rewritten cases are the two failing-first cases above.",
+      "how": "The cases now act where the person acts. The first turns the test on with settings.set 'handover' through POST /commands/execute (confirmed with yes when asked), then fires it with the scheduler's tick: the first tick is the day before (first sight), the second is on its day at 10:00 Zurich. The second case runs `fr jobs handover Limits --force` through registerJobsCli. Both read what the screens read: /projects/:id/summary, /sessions, /projects/:id/sessions, /sessions/:id, /sessions/:id/events and /inbox. The first case reads them again after a restart and checks that no reset starts anything. A third describe checks every credential stop form in words. The readmit pair in session-join.test.ts keeps its internal handle, and a comment says why: the app reaches readmit only from compose's credential wake while the session is inside another task's run, a moment no outside request can hold.",
+      "check_in_the_app": "Test-only. See the live checks above."
+    }
+  ],
+  "not_done": [
+    {
+      "problem": "The review's NB3 to NB6 (the rate family: the default cap stored at 0.80 and shown at 1.25, chfPerUsdFrom in apps/ui/src/mobile/change-card.ts, the drawer's Save rounding the budget to cents; and two word items: 'budget to CHF 2.' without two decimals, and the Start dialog's 'Started: ...' after a refused key)",
+      "why": "The session lead's note routes these to later areas: 'leave them'."
+    },
+    {
+      "problem": "Everything in the fixer's not_done stays not done: BA-7's composed restart cases, L4-creds-12, the L4-creds-13 bench half, and the Windows Desktop app check.",
+      "why": "Unchanged by this fix-up; the reasons are in the fixer's report."
+    }
+  ],
+  "validation": [
+    {
+      "command": "flock /tmp/frbench/heavy.lock npx vitest run --project unit packages/runtime/test/continuation.test.ts (before the fix, on ca42241c)",
+      "result": "Both new handover cases failed as expected (log /tmp/frbench/fixup-w8h-start-tests/failfirst-handover.log)"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock npx vitest run --project unit packages/runtime/test/continuation.test.ts packages/runtime/test/session-join.test.ts packages/runtime/test/handover-job.test.ts packages/runtime/test/monthly-jobs-wiring.test.ts packages/runtime/test/status-board.test.ts",
+      "result": "5 files, 95 passed"
+    },
+    {
+      "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check",
+      "result": "exit 0: 603 files, 6695 passed, 7 skipped; docs-check ok (28 files); link-check ok; secret-scan clean (log /tmp/frbench/fixup-w8h-start-tests/pnpm-check.log)"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+      "result": "5 files passed, 7 skipped (Postgres); 30 passed, 88 skipped"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+      "result": "14 files; 27 passed, 1 skipped"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+      "result": "123 files, 1936 passed (no UI code changed; run because real-daemon.test.ts runs the changed runtime)"
+    },
+    {
+      "command": "Bench walk: bench fixup-w8h-start-tests, --provider bench-api --api-key limited, handover fired by the scheduler",
+      "result": "Every screen reads the handover words; seed Cancelled; person's task Ready; no Continue (/tmp/frbench/fixup-w8h-start-tests/walk-after.txt, steps/). Bench stopped and its home deleted."
+    },
+    {
+      "command": "Playwright and the cargo checks",
+      "result": "Not run: no UI code and no desktop shell code changed"
+    },
+    {
+      "command": "git grep -n '^<<<<<<< '",
+      "result": "nothing"
+    }
+  ],
+  "screenshots": {
+    "before": [],
+    "after": [
+      "/tmp/frbench/fixup-w8h-start-tests/steps/01-overview-last-session.png",
+      "/tmp/frbench/fixup-w8h-start-tests/steps/02-sessions-tab.png",
+      "/tmp/frbench/fixup-w8h-start-tests/steps/03-session-page.png",
+      "/tmp/frbench/fixup-w8h-start-tests/steps/04-inbox.png",
+      "/tmp/frbench/fixup-w8h-start-tests/steps/05-tasks-tab.png"
+    ]
+  },
+  "new_problems": [
+    "Pre-existing, design section 5 rules 3 and 6 (seen in the bench walk). The handover job's Inbox report message (formatHandoverReport in packages/runtime/src/jobs/handover.ts) shows the session id, the docs task id, a raw state and a file path. Example: 'Session 01a23784-... stopped: 0 done, 1 not started; task ready; CHF 0.00.', 'Docs task filed: 01a23784-...', 'Report: /tmp/.../handover-2026-12-02.json'.",
+    "For the session lead (money): when the handover session stops for a Claude credential, the job still records a stuck place ('the seeded task ended ready, not done: the change was not made') and files a ready docs task 'Docs: where the handover agent got stuck (<date>)'. The person's next Start then runs and pays for that task, although the agent was not stuck: Claude was not available. ADR 0118's confirmed amendment says the test ends 'as unfinished, as any other stuck place'. Whether a credential stop should file the docs task is a decision for the session lead (stuckPlaces in jobs/handover.ts could skip task_unfinished when the session ended HANDOVER_CLAUDE_STOP)."
+  ],
+  "notes_for_other_areas": [
+    "New API: SessionStartOptions.handoverTest { seedTaskId } (runner.ts). It is kept on the row as plan.startedBy.handover and read by the executor's waitWords (handoverSession). Only compose's handover wiring sets it.",
+    "New stop reason: HANDOVER_CLAUDE_STOP = 'handover_claude_stop' (credential-wait.ts). Its words are 'Stopped when Claude was not available' (stop-words.ts). It is not CREDENTIAL_WAIT_STOP, so no wait block, Continue or goes-on wording applies. Code that branches on CREDENTIAL_WAIT_STOP should decide whether this reason belongs with it (event-lines.ts already treats both alike for counts).",
+    "New words: handoverStopSentence(wait), plus waitSentence(..., { handover: true }) and stoppedRunSentence(..., { handover: true }) in credential-wait.ts. A later area that rewords a credential wait sentence must keep the handover form apart.",
+    "Tests: continuation.test.ts has turnOnHandover(w, projectId) (settings.set 'handover' through POST /commands/execute), handoverOver(w, projectId) (waits on the scheduler and the retired agent) and handoverWords(w, projectId) (every route the screens read, plus own = the session's own words).",
+    "Bench recipe for the handover's credential stop, which the bench has no direct route for: start bench-api with --api-key limited and --env FORERUNNER_BENCH_API_LIMIT_MIN=30. Turn on the handover test for today at 00:01 with settings.set. Stop the bench, write {\"handover:<projectId>\": \"\"} to <home>/data/scheduler-fired.json (seen before its day), and start the bench again without --fresh: the first tick runs the test. Script: /tmp/frbench/fixup-w8h-start-tests/walk-handover.cjs.",
+    "Suggested CHANGELOG line: 'When the monthly handover test meets a Claude limit or a refused key, every screen now says it stopped and runs again next month (\"The handover test stopped at your subscription's limit. Nothing waits; the test runs again next month.\"). It no longer promises to run at your next Start, offers Continue or names your own ready tasks as its work.'",
+    "Suggested UPDATE-LOG addition for w8h-start-tests: 'fix-up (2026-12-02): the handover session's words (review blocking B1, NB2, NB7; ADR 0118 amendment confirmed by the session lead, second amendment for the words).'",
+    "final_check_additions for F: run a real handover test that meets a real subscription's limit (`fr jobs handover --force`). The Overview, the session page and the Inbox Update say the handover words, there is no Continue, and nothing starts at the reset."
+  ],
+  "tests_changed_for_design": [
+    {
+      "test": "packages/runtime/test/continuation.test.ts 'w8h-start-tests, wave 8: the handover test's session keeps no continuation'",
+      "why": "Session lead note 4: the fixer's single case, which used store.project.update and rt.jobs.handover.run, is replaced by two cases that act where the person acts (settings.set plus the scheduler, and `fr jobs handover --force`). All of its assertions are kept (nothing waits, resets start nothing, the person's task stays ready, the same after a restart), and the words the person reads are now asserted too."
+    },
+    {
+      "test": "packages/runtime/test/session-join.test.ts 'S-7: a task that waited inside the session runs again in it only when readmitted'",
+      "why": "Comment only: it says why this case keeps the internal live-session handle. No assertion changed."
+    }
+  ]
+}

@@ -659,3 +659,9 @@
 ## 2026-12-02 16:20 UTC, check-in 39
 - Usage 5% (15:47). W8h (task whwel3sd4, run wf_d7627aa5-b94): area 5 fixup running in worktree -15; first fixup commit f89fe8d (the handover session says what the app does with it); its tasks B1, NB2, NB7 and ADR 0118 confirmation marked done; on its last task (validation, bench re-walk, report). fix/w8h-start-tests now f89fe8d; backed up (fast-forward). Journal copied.
 - Next: when the fixup result lands, save runW8-W8h-fixup-w8h-start-tests.json and start the early merge of fix/w8h-start-tests (model merge-4 script).
+
+## 2026-12-02 16:50 UTC, check-in 40
+- Usage 6% (16:32). Area 5 fixup done: head f89fe8d (report runW8-W8h-fixup-w8h-start-tests.json): the handover session's credential-wait words say what the app does, its log and summary name only the seed, the handover case drives settings.set and the scheduler, ADR 0118 amendment marked confirmed. Full validation green (check 6695, UI 1936, integration, e2e, bench walk).
+- Early merge of fix/w8h-start-tests started as workflow wx80r9u6w (run wf_e024c838-3a6, bench merge-w41c, ports 49559/3159); the merge commit 13df6243 is made, validation running.
+- Session lead decision (phase G note W8h-st5-handoverdocs-decision): a handover session that stops for a Claude credential is not a stuck place: no docs task is filed (it would be a paid run at the next Start for a problem that was not there). Routed W8h-st5-handoverdocs (never cut, money) first in area 7 w8h-words-redo, and W8h-st5-handoverreport (ids and paths in the handover Inbox report) to area 7 too. w8h-never-cut 44.
+- W8h area 6 (w8f-words-fake) fix running in worktree -16 (fix/w8f-words-fake 73c54b0): od3 and od4 items done, now on the ghwd items, then the st5 rate items. Removed worktree -15. Backups pushed; journal copied.
