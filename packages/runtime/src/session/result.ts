@@ -9,7 +9,7 @@ import {
   waitsForMergeLine,
 } from "../loop/status-board-words.ts";
 import { forerunnerOf } from "../loop/status-read.ts";
-import { githubWaitLine, prOpenedLine, prStillWaitsLine } from "./github-wait.ts";
+import { githubWaitLine, prOpenedLine, prStillWaitsLine, prWaitsNext } from "./github-wait.ts";
 import { aboutWords, moneyWords, moneyWordsFirst } from "./money-words.ts";
 import { namesOf } from "./recovery.ts";
 import {
@@ -86,6 +86,12 @@ export interface LastSessionOutcome {
    * W8g-ghw-B3: such work the start found GitHub still not answering for (`prStillWaitsLine`).
    */
   pullRequestsWaiting?: NamedTask[];
+  /**
+   * w8h-github-words (W8g-ghw2-lastresult): done tasks of this session whose work is kept on this
+   * computer until GitHub takes its pull request (`PR_WAITS_REASON`), said in Next's words
+   * (`prWaitsNext`); absent when none.
+   */
+  prWaits?: NamedTask[];
   /**
    * Tasks that wait on another one that is not done, with what they wait on; `waitsOnIds` the
    * ids of those tasks (fixup-l4-selftasks-chat: the result names which wait on a decision; an
@@ -559,6 +565,9 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
     build: (_f, o) => [
       ...(o.pullRequestsOpened ?? []).map((t) => prOpenedLine(t.title, t.number)),
       ...(o.pullRequestsWaiting ?? []).map((t) => prStillWaitsLine(t.title)),
+      // w8h-github-words (W8g-ghw2-lastresult): a task this session did whose pull request waits
+      // for GitHub, in Next's words (before: 'Did 1 task: "X". Nothing left.' with no wait).
+      ...(o.prWaits ?? []).map((t) => prWaitsNext(t.title)),
     ],
   },
   {
@@ -739,7 +748,9 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
   {
     name: "nothing left",
     line: 3,
-    build: (f, o) => (f.openTasks === 0 && o.done.length ? ["Nothing left."] : []),
+    // W8g-ghw2-lastresult: not while a done task's pull request still waits to open.
+    build: (f, o) =>
+      f.openTasks === 0 && o.done.length && !o.prWaits?.length ? ["Nothing left."] : [],
   },
   {
     name: "cost",

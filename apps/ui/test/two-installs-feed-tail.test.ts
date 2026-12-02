@@ -4810,3 +4810,62 @@ describe("w8h-github-words, wave 8: each of Bob's sessions is told after a first
     }
   }, 300_000);
 });
+
+/**
+ * w8h-github-words, wave 8 (W8g-ghw2-lastresult): the Last result of a session whose task's pull
+ * request waits for GitHub read 'Did 1 task: "X". Nothing left.' without the wait, while Next and
+ * the row said it. It now says the wait in Next's words, and no "Nothing left." (the pull request
+ * is still to open); the Session page's summary is the same text, after a restart too.
+ */
+describe("w8h-github-words, wave 8: the Last result says a done task's pull request waits for GitHub (W8g-ghw2-lastresult)", () => {
+  it("memory: GitHub stops answering Bob while his coder works; his Last result and Session page say '\"X\": its pull request opens at your next Start once GitHub answers.' and never 'Nothing left.', after a restart too", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { bob } = two;
+    try {
+      const made = await teamSite(two);
+      const TITLE = "Write the opening hours in open.md";
+      await bob.client.createTask(made.id, {
+        title: TITLE,
+        outcome: "open.md lists the opening hours",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const statuses = async () =>
+        (await bob.client.tasks(made.id))
+          .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
+          .join(", ");
+      const held = bob.holdModelCalls(
+        (r) => detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(TITLE),
+      );
+      const agent = await principalOf(bob.client);
+      const started = await bob.client.startSession({ agentId: agent.id, projectId: made.id });
+      const sessionId = started.session?.id ?? "";
+      await held.waiting;
+      bob.githubOff();
+      held.release();
+      await until(
+        "Bob's session to end",
+        async () => (await bob.client.session(sessionId)).status !== "running",
+        statuses,
+      );
+      await settleSessions(bob.rt);
+      const said = prWaitsNext(TITLE);
+      const expectSaid = async () => {
+        const last = (await bob.client.projectSummary(made.id)).lastSession?.summary ?? "";
+        const page = (await bob.client.session(sessionId)).summary ?? "";
+        for (const text of [last, page]) {
+          expect(text, await statuses()).toContain(`Did 1 task: "${TITLE}".`);
+          expect(text.split(said).length - 1, text).toBe(1);
+          expect(text).not.toContain("Nothing left.");
+        }
+      };
+      await expectSaid();
+      await bob.restart();
+      await expectSaid();
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});

@@ -4707,6 +4707,14 @@ export class SessionRunner {
       ...(keptPullRequests.opened.length ? { pullRequestsOpened: keptPullRequests.opened } : {}),
       ...(keptPullRequests.waits.length ? { pullRequestsWaiting: keptPullRequests.waits } : {}),
       done: doneNow.map(named),
+      // w8h-github-words (W8g-ghw2-lastresult): the done ones whose pull request waits for GitHub.
+      ...(doneNow.some((id) => endState.rows.get(id)?.reason === PR_WAITS_REASON)
+        ? {
+            prWaits: doneNow
+              .filter((id) => endState.rows.get(id)?.reason === PR_WAITS_REASON)
+              .map(named),
+          }
+        : {}),
       failed: failedNow.map((id) => ({
         ...named(id),
         reason: endState.rows.get(id)?.reason ?? "",

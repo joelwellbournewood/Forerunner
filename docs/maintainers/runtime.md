@@ -12118,3 +12118,25 @@ tells the current line, as before. Test: two-installs-feed-tail.test.ts "w8h-git
 8: each of Bob's sessions is told after a first sight with no Last session line
 (W8g-feed2-firstsight)" (Ada first sees Bob while his first session runs; three sessions end
 before her next read: three lines, and none more at the read after).
+
+### The Last result says a done task's pull request waits for GitHub (W8g-ghw2-lastresult)
+
+`LastSessionOutcome.prWaits` (optional): the done tasks of the session whose reason is
+`PR_WAITS_REASON` (their work kept on this computer until GitHub takes the pull request), filled
+by the runner from the end state. The result's "kept pull requests" builder (line 2) says each in
+Next's words (`prWaitsNext`: '"X": its pull request opens at your next Start once GitHub
+answers.'), and "Nothing left." is not said while one waits. Before, the Last result read 'Did 1
+task: "X". Nothing left.' while the row and Next said the wait. Test: two-installs-feed-tail.
+test.ts "w8h-github-words, wave 8: the Last result says a done task's pull request waits for
+GitHub (W8g-ghw2-lastresult)" (the Overview's Last result and the Session page, after a restart
+too).
+
+### Next says a waiting review in a sentence of its own (W8g-ghw2-nextclause)
+
+While a done task's review waits for room (its budget card's `review_waits`), its row's label is
+"Review waits for room in its budget" (`REVIEW_WAITS_LABEL_START`, task-words.ts). `overviewNext`
+now says it as the session's result does, with `reviewWaitsNext`: '"Write the footer" is done;
+its review waits for room in its budget.' Before, Next used the label as a clause ('"Write the
+footer": Review waits for room in its budget'). The fake daemon's Next is the runtime's
+`overviewNext`, so it is in step. Test: task-budget-all.test.ts "BA-3: a review its task's budget
+cannot pay a first call for is not started ..." (GET /projects/:id/summary's next).
