@@ -482,3 +482,14 @@ an interrupted session's session.ended line keeps the time it last worked as its
 (W8f-left-12). Tests: services/state-api/test/realtime.test.ts "w8g-own-devices, wave 8: the
 poller reaches rows stamped behind its mark" (one minute behind the mark after a newer row: one
 announcement over two polls; the backdated end line announced once).
+
+Limits of the late-row pass (w8h-own-devices-rest, W8g-od2-realtime-doc, 2026-12-02): each pass
+reads at most `POLL_LIMIT` (500) rows of the window per watched table, oldest first, and every
+pass adds one query per watched table. When more than 500 rows of a table fall in the five
+minutes behind the mark (a busy `event` table: one `task.step` line per tool call), the rows
+nearest the mark are the ones left out, so the announcement of a late row stamped just behind
+the mark (a live update, a push) can be missed. The row itself is not lost: the session log
+stream and the inbox read the database on every wake or poll, and the service's own writes and
+other instances' (NOTIFY) do not go through this pass. Reading the window newest first, or paging
+it, would close that at the cost of more reads per pass; neither is done, since a writer whose
+clock is behind and a window that busy have not been seen together.
