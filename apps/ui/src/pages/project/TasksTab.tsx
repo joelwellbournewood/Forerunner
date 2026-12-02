@@ -86,7 +86,8 @@ export const TASK_BUDGET_TITLE =
  * estimate is the plan's forecast and never stops a run.
  */
 export function taskCapWords(
-  task: Pick<TaskView, "capSource" | "budget" | "cap" | "actual" | "spent">,
+  task: Pick<TaskView, "capSource" | "budget" | "cap" | "actual" | "spent"> &
+    Partial<Pick<TaskView, "display">>,
   specialist: string | null,
 ): TaskCapWords | null {
   if (task.capSource === "task_budget") {
@@ -105,6 +106,10 @@ export function taskCapWords(
     };
   }
   if (task.capSource === "specialist_limit") {
+    // w8h-github-words (W8h-ghw3-heldcost, never cut): another Forerunner's work holds the task,
+    // so no Start runs it: no per-run limit is promised (before: 'each run stops at CHF 2.40
+    // (the coder's limit)' on a held row). Its own budget, a fact the person set, still shows.
+    if (task.display?.key === "held") return null;
     // later #74: the specialist as the log names it ("the writer's limit"); Agent's choice names
     // none (before: "(coder limit)" beside "Agent's choice").
     const name = specialistName(specialist);

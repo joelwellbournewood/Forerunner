@@ -1521,7 +1521,8 @@ the work and its review still gets the work done: the run uses what is left, and
 waits for you (below). A task
 without a budget stops each run at its specialist's limit, and the Tasks tab says so ("each
 run stops at CHF 2.40 (the coder's limit)"; a task you left to the agent's choice names no
-specialist there); a done or cancelled task shows no limit. The estimate a
+specialist there); a done or cancelled task shows no limit, and neither does a task another
+Forerunner's work holds, since no Start runs it. The estimate a
 plan shows is only a
 forecast. It starts from what that kind of work cost on the real model (a page or a coder
 task a few centimes, a test task a little more, a research task that reads web pages about

@@ -3745,3 +3745,16 @@ the task back with its reason, the line kept in `after.undone`) and refuses with
 `heldByOthers` login that goes with it), as the daemon's record of a Redo does. Test:
 merged-elsewhere.test.tsx "Mark done says its line with one Undo and In Changes; Undo puts the
 row back as it was, with Mark done again".
+
+## GitHub words the W8g redo left (w8h-github-words, 2026-12-02)
+
+- W8h-ghw3-heldcost (never cut): `taskCapWords` (TasksTab.tsx) returns no per-run limit for a
+  row whose display key is `held` (any wait another Forerunner's work makes, the merged same work
+  too): no Start runs it, so 'each run stops at CHF 2.40 (the coder's limit)' promised a run. A
+  task budget's line (a fact the person set) still shows. Test: held-row.test.tsx
+  "w8h-github-words, wave 8: a held task's row shows no per-run limit (W8h-ghw3-heldcost)" at
+  1280 and 375 px for each held wait, with the same task unheld saying its limit.
+- W8g-ghw-4ui (never cut): the UI cases for a held task's row and drawer at both widths are
+  held-row.test.tsx "w8g-github-work, wave 8: a task another Forerunner's work holds says so on its
+  row and in its drawer (W8f-left-4)" (`heldWhy` set; the row label, the drawer's sentence in
+  Next's words, no Pause), written by w8g-github-work beside the project.test.tsx heldWhy case.

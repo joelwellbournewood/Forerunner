@@ -88,3 +88,45 @@ describe("w8g-github-work, wave 8: a task another Forerunner's work holds says s
         expect(drawer.textContent ?? "").not.toMatch(/next Start|Ready to run/);
       });
 });
+
+/**
+ * w8h-github-words, wave 8 (W8h-ghw3-heldcost, never cut: a money sentence that promises a run).
+ * A held row (any held wait, the merged same work too) runs at no Start, so its Cost column says
+ * no per-run limit. Before: 'each run stops at CHF 2.40 (the coder's limit)' under it, at both
+ * widths. The same task once nothing holds it says its limit again.
+ */
+describe("w8h-github-words, wave 8: a held task's row shows no per-run limit (W8h-ghw3-heldcost)", () => {
+  type HeldWhy = Why | "same_work_merged";
+  const setUpHeld = (why: HeldWhy) => {
+    if (why !== "same_work_merged") return setUp(why);
+    const made = setUp("same_work");
+    made.harness.daemon.state.heldWhy = {
+      proj_atlas: { task_3: { login: "ada", why: "same_work_merged", number: 7 } },
+    };
+    return made;
+  };
+  for (const width of [1280, 375]) {
+    for (const why of ["same_work", "needs_files", "working", "same_work_merged"] as const)
+      it(`${why} at ${width} px: the Cost column of the held row says no 'each run stops at'`, async () => {
+        setWidth(width);
+        const { harness } = setUpHeld(why);
+        const task = harness.daemon.state.tasks.find((t) => t.id === "task_3");
+        expect(task?.capSource).toBe("specialist_limit");
+        renderApp("/projects/proj_atlas/tasks", harness);
+        const row = await rowOf("task_3");
+        expect(row.getAttribute("data-status")).toBe("held");
+        expect(within(row).queryByTestId("task-cap")).toBeNull();
+        expect(row.textContent ?? "").not.toContain("each run stops at");
+      });
+    it(`at ${width} px: the same task with nothing holding it says its limit per run`, async () => {
+      setWidth(width);
+      const { harness } = setUp("same_work");
+      harness.daemon.state.heldWhy = {};
+      harness.daemon.state.heldByOthers = {};
+      renderApp("/projects/proj_atlas/tasks", harness);
+      const row = await rowOf("task_3");
+      expect(row.getAttribute("data-status")).toBe("ready");
+      expect(within(row).getByTestId("task-cap")).toHaveTextContent(/^each run stops at CHF /);
+    });
+  }
+});
