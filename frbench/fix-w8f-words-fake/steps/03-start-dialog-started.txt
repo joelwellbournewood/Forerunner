@@ -1,0 +1,56 @@
+Forerunner
+Club notes
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club notes · plans the session
+just started
+Stop ▾
+Club notes
+Picks the next task (0 of 2 done)
+Create a repository
+Open running session
+
+Two notes
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Working now
+Club notes · plans the session
+just started
+Stop ▾
+Last result
+
+Running now: Open the session
+
+Next
+"Write the opening hours in hours.md": Running
+"Write the menu in menu.md": Ready
+Your files
+/tmp/frbench/fix-w8f-words-fake/home/data/projects/01a237d0-9d26-75de-b970-742da0753f8e/workspace
+Copy path
+See every file
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Start a session
+×
+
+Started: the session works until nothing more can run, the budget is used, or you stop it. Open the session
+
+Close

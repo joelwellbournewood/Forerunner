@@ -1,0 +1,88 @@
+Forerunner
+Club notes
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club notes · waiting for a new API key, then it goes on
+Cancel: nothing starts when Claude is back; its tasks wait for your Start.
+Cancel
+Club notes
+Waiting for a new API key, then it goes on
+Save a new key
+Create a repository
+
+Two notes
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Changed "Write the opening hours in hours.md": the title to "Write the opening hours in open.md".
+Undo
+In Changes
+Task	Status	Who does it	Cost	Critic	Actions
+Write the opening hours in open.md
+Light review · Medium priority
+	Ready	coder	
+CHF 1.88 budget
+	—	
+Pause
+Cancel
+
+Write the menu in menu.md
+Light review · Medium priority
+	Waits for a new API key	coder	
+each run stops at CHF 3.75 (the coder's limit)
+	—	
+Pause
+Cancel
+Write the opening hours in open.md
+×
+Ready
+Light review · Medium priority · coder · budget CHF 1.88
+What done looks like
+
+hours.md lists the opening hours
+
+What you can do
+Pause
+No session runs it until you press Resume.
+Edit
+Change the wording, priority, budget, review level or specialist.
+Change what it waits for
+Pick the tasks that must finish first.
+Cancel
+Drops it.
+Runs
+coder · 2 Dec 2026, 17:32 · Stopped: Anthropic refused your API key · CHF 0.00 · Open the session
+Anthropic refused your API key; "Write the opening hours in hours.md" waits for a new API key: save one in Settings; then your session goes on.

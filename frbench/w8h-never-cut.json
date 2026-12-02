@@ -338,6 +338,22 @@
       "text": "A missing test of a money line (never cut; W8f-left-44 BA-7, not built in area 5): composed restart cases where the estimates read live equal the estimates after composing twice: (a) done, Redo, done; (b) failed, Try again, done; (c) merged by the watcher; (d) cancelled in the Inbox; the Start dialog's and the plan card's figures equal before and after. Unit cases exist (packages/runtime/test/estimates.test.ts:1234, :224, :594; wiring.test.ts:149).",
       "area": "w8i-tests-carried",
       "note": "(w8h-start-tests rest)"
+    },
+    {
+      "id": "W8h-wf6-capmigrate",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money figure (never cut; area 6's not_done for W8h-st5-capshown): a store made before 7818717 with FORERUNNER_CHF_PER_USD set keeps its default monthly cap's USD figure stored at 0.80, so Settings and the Start dialog still disagree until the person sets the cap. At start, re-store a default cap the person never set at the daemon's rate (packages/runtime/src/daemon/compose.ts human insert ~:1822; the cap the person set stays as set); a case that opens an old store with the variable set.",
+      "area": "w8i-words-nc",
+      "note": "(w8f-words-fake rest)"
+    },
+    {
+      "id": "W8h-wf6-mobile375",
+      "severity": "tests",
+      "never_cut": true,
+      "text": "A missing test of a money line (never cut; area 6's not_done for W8h-st5-mobilerate): the phone change card's CHF at the daemon's rate is asserted on the phone controller only (apps/ui/test/mobile-store.test.ts); render the phone screen at 375 px with FORERUNNER_CHF_PER_USD set and assert the card's figure.",
+      "area": "w8i-tests-carried",
+      "note": "(w8f-words-fake rest)"
     }
   ]
 }

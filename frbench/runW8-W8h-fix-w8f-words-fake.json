@@ -1,0 +1,262 @@
+{
+  "area": "w8f-words-fake",
+  "branch": "fix/w8f-words-fake",
+  "head_sha": "781871754384b2e044b9fd437d9c26fe4122f837",
+  "commits": [
+    {
+      "sha": "3b481d4016b37b39d1df28a44123f4e1fc212570",
+      "subject": "words-fake: a gone computer's task and session never read as running (W8h-od3-taskrunning, W8h-od3-sofar, W8h-od3-runline, W8h-od4-quit)"
+    },
+    {
+      "sha": "ed48b2cbb481e8908031b2194a1febb444343412",
+      "subject": "desktop: Quit asks only about this computer's sessions, and says so (W8h-od4-quit)"
+    },
+    {
+      "sha": "73c54b04fe969e55cbf67b4bb6a0f3d2a109bf14",
+      "subject": "words-fake: an open session page hears when the other computer goes quiet (W8h-od3-stale)"
+    },
+    {
+      "sha": "bfe3fe889e71e7b9c7c2bb8e20a861ab85dbd000",
+      "subject": "words-fake: 'Waiting for Claude' filter entry; the Done line counts only opened pull requests (W8h-ghwd-credfilter, W8h-ghwd-header)"
+    },
+    {
+      "sha": "b18015b78b6f39bcf1098a673f47b3e31f5fbbe9",
+      "subject": "words-fake: 'Last read from GitHub' while GitHub cannot be read (W8h-ghwd-cutread)"
+    },
+    {
+      "sha": "b8ced82a209f3ecaf0cddf11d5055d6100dbe08b",
+      "subject": "Merge branch 'claude/nifty-knuth-f9udt0' into worktree-wf_d7627aa5-b94-16 (brings in w8h-start-tests, merged at 13df6243; conflicts in real-daemon.test.ts, apps.md, runtime.md resolved keeping both areas' describe blocks and sections)"
+    },
+    {
+      "sha": "dfa2c62d61975cf4768b0c8d6b3cb5d5634c74df",
+      "subject": "words-fake: the stream test reads with a type every lib has (W8h-od3-stale)"
+    },
+    {
+      "sha": "4afd86cf0e75880f544f82e602c0da3d20f37ea4",
+      "subject": "words-fake: one rate for the cap, the phone and the drawer's budget (W8h-st5-capshown, W8h-st5-mobilerate, W8h-st5-drawerresend)"
+    },
+    {
+      "sha": "781871754384b2e044b9fd437d9c26fe4122f837",
+      "subject": "words-fake: the Start dialog says when its session stopped to wait for a key (W8h-st5-refusedstarted)"
+    }
+  ],
+  "fixed": [
+    {
+      "problem": "W8h-od3-taskrunning (never cut): a task held by a gone computer's session read 'Running' on its Tasks row, drawer and Status filter group, in the Overview's Next, in the session page's 'Tasks in this session' and in chat's task list; chat's facts said 'running_sessions: 1' beside the gone '# Working now' line.",
+      "u_ids": [
+        "W8h-od3-taskrunning"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8f-words-fake, wave 8: a task your gone computer's session holds is never called running ...' (with the /health line out it failed at the Tasks row: key running, label Running, agent Alice); apps/ui/test/gone-words.test.tsx 'at 1280 px / at 375 px: its Tasks row and drawer say when that computer was last seen ...' and 'the session page's Tasks in this session says when that computer was last seen, never Running'",
+      "how": "Root cause: the display read only the stored status (in_progress until a start check lapses the claim), never the session holding it. task-display.ts goneTasksOf (a claimed/in_progress/in_review task whose latest run belongs to a working session elsewhereOf marks gone) fills TaskDisplayContext.gone; taskDisplay returns the new appended key 'gone' (filter 'Not seen lately', NEXT_RANK 0, tone warn) with label goneComputerStatus ('On your other computer, last seen at 08:00') and detail goneComputerSentence, no agent/since/Cancel-run line; the UI offers Cancel only (Stop's 'Its run stops now' is nothing this computer can do). sessionTasksView(store,id,here) and recall/task_get pass this device; chat's running_sessions skips gone sessions. The fake daemon gives projectTaskViews the gone tasks of state.goneElsewhere so the daemon's own taskDisplay words them, and turns a gone session's 'Running' entry in GET /sessions/:id/tasks into the gone words.",
+      "check_in_the_app": "Two real desktops (A and B) on one Postgres store: on B start a session on a project; power B off for 31 minutes. On A: Tasks tab row reads 'On your other computer, last seen at HH:MM' (no 'Running', no Stop, Cancel only); Status filter 'Not seen lately' lists it, 'Running' does not; its drawer says 'Your other computer was last seen at HH:MM: its session ends when Forerunner starts there again, or goes on if it wakes.'; Overview Next reads '\"<title>\": On your other computer, last seen at HH:MM'; the session page's 'Tasks in this session' reads the same; Chat 'what runs now?' answer must not say it is running (live check: the facts carry running_sessions: 0)."
+    },
+    {
+      "problem": "W8h-od3-sofar (never cut): the Sessions row of a gone session read '05:46 \u00b7 under a minute \u00b7 CHF 0.00 so far'.",
+      "u_ids": [
+        "W8h-od3-sofar"
+      ],
+      "failing_test_before": "apps/ui/test/gone-words.test.tsx 'W8h-od3-sofar at 1280 px / at 375 px: its Sessions row says no so far'; real-daemon.test.ts 'w8f-words-fake ... never called running' (spentWords 'CHF 0.00')",
+      "how": "session-list.ts sessionRowView passes working && !gone.gone to spentWords; the fake daemon's gone working row drops ' so far'.",
+      "check_in_the_app": "Same two-desktop setup, B gone for 31 minutes: A's project, More > Sessions: the row reads 'HH:MM \u00b7 <length> \u00b7 CHF 0.00' with no 'so far'; a session of A itself still reads '... so far'."
+    },
+    {
+      "problem": "W8h-od3-runline (never cut): the session page of a gone session kept the run's present-tense 'This run may spend CHF 2.40: before a step ... it is told to wrap up ...' under 'Its task when last seen'.",
+      "u_ids": [
+        "W8h-od3-runline"
+      ],
+      "failing_test_before": "apps/ui/test/gone-words.test.tsx 'W8h-od3-runline: its page shows no live step under Its task when last seen ...'",
+      "how": "SessionPage.tsx shows no live steps (current-steps) for a gone session; the event log below keeps every line with its time. Seen sessions keep their steps.",
+      "check_in_the_app": "Same setup: open B's session from A's run bar after 31 minutes: under 'Its task when last seen' only the task name and specialist; no 'This run may spend' line; Details/log still lists it with its time."
+    },
+    {
+      "problem": "W8h-od3-stale (never cut): a session page left open while the other computer went quiet kept 'This session runs on your other computer ...', 'Working', 'Live' (session.changed was sent only on steps, spend or status changes).",
+      "u_ids": [
+        "W8h-od3-stale"
+      ],
+      "failing_test_before": "packages/runtime/test/session-live-stream.test.ts 'w8f-words-fake, wave 8: an open session stream says when the other computer goes quiet' (the old key sent no frame after the simulated clock moved 31 minutes)",
+      "how": "server.ts GET /sessions/:id/events: the change key also carries whether elsewhereNow(row) marks the session gone, read each tick, so a session.changed frame with statusText 'On your other computer, last seen at 08:00' and elsewhere.state 'gone' goes out once the claim's TTL passes.",
+      "check_in_the_app": "Two real desktops: open B's running session page on A and leave it open; power B off; after 30 minutes the open page (no reload) turns to 'On your other computer, last seen at HH:MM', the 'Live' badge goes, and the line reads 'Your other computer was last seen at HH:MM: ...'."
+    },
+    {
+      "problem": "W8h-ghwd-credfilter (never cut): a ready task held by a Claude credential had display key 'waiting', so the Status filter listed it under 'Waiting for a task'.",
+      "u_ids": [
+        "W8h-ghwd-credfilter"
+      ],
+      "failing_test_before": "apps/ui/test/tasks.test.tsx 'w8f-words-fake, wave 8: Waiting for Claude has its own Status filter entry' (data-status 'waiting')",
+      "how": "New appended key 'claude' (filter 'Waiting for Claude', NEXT_RANK 4, actions as 'waiting'); projectStatusLine's two credential branches match it. real-daemon 'under the default Wait' case now asserts the key.",
+      "check_in_the_app": "Bench walked (AFTER): /tmp/frbench/fix-w8f-words-fake/steps/05-tasks-filter-waiting-for-claude.png: a refused key, Start, then Tasks > Status 'Waiting for Claude' lists both 'Waits for a new API key' rows; 'Waiting for a task' lists none. Live: a real refused key or a subscription at its limit, same filter."
+    },
+    {
+      "problem": "W8h-ghwd-header (never cut): the header said 'Done: all 2 tasks. 1 pull request waits for you to merge.' with no word of the accepted task whose pull request had not opened yet.",
+      "u_ids": [
+        "W8h-ghwd-header"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8f-words-fake, wave 8: the Done line counts only opened pull requests as waiting to merge' (received 'Done: all 2 tasks. 1 pull request waits for you to merge.')",
+      "how": "project-status.ts Done branch counts PR_WAITS_LABEL and PR_WAITS_THERE_LABEL rows apart and says them in the same line: 'Done: all 2 tasks. 1 pull request waits for you to merge, and 1 opens once GitHub answers.'; alone 'Done: all 2 tasks. 2 pull requests open once GitHub answers.'; 'opens on your other computer'; clauses 'A, B, and C'. project-status.test.ts has each mix word for word.",
+      "check_in_the_app": "Real GitHub (F): a repository project; run one task with GitHub answering (its PR opens), cut GitHub (block api.github.com), run a second task; Overview header reads 'Done: all 2 tasks. 1 pull request waits for you to merge, and 1 opens once GitHub answers.'; restore GitHub, press Start: 'Done: all 2 tasks. 2 pull requests wait for you to merge.'"
+    },
+    {
+      "problem": "W8h-ghwd-cutread (never cut): right after a cut the On GitHub block read 'GitHub cannot be read right now (since 03:22).' directly above 'Read from GitHub just now.'",
+      "u_ids": [
+        "W8h-ghwd-cutread"
+      ],
+      "failing_test_before": "apps/ui/test/on-github.test.tsx 'w8f-words-fake, wave 8: the last read's line says Last read while GitHub cannot be read' (1280 and 375 px); real-daemon W8g-feed2-cutline case (expected 'Last read from GitHub just now.')",
+      "how": "status-board-words.ts readFromGitHubLine(age, unreadNow); github-feed.ts onGitHubOf says 'Last read from GitHub ...' while the unread line shows; the fake daemon does the same.",
+      "check_in_the_app": "Two-person project with real GitHub: cut GitHub (block api.github.com) on one computer, open the Overview: 'GitHub cannot be read right now (since HH:MM).' then 'Last read from GitHub just now.'; restore: 'Read from GitHub just now.' alone."
+    },
+    {
+      "problem": "W8h-od4-quit (never cut): /health activeSessions counted the other computer's sessions, so the desktop Quit asked to stop a session that runs elsewhere.",
+      "u_ids": [
+        "W8h-od4-quit"
+      ],
+      "failing_test_before": "real-daemon.test.ts 'w8f-words-fake ... never called running' (/health on this computer: 1, expected 0); actions.rs quit_asks_only_about_this_computers_sessions (old text)",
+      "how": "server.ts /health counts only sessionOfThisDevice sessions (Settings' 'N active' and the Updates restart warning read the same count); actions.rs quit_confirm_text now says 'A session is running on this computer. Quitting stops it ...' / 'N sessions are running on this computer. ...'.",
+      "check_in_the_app": "Two real desktops on one store: start a session on B; on A, tray > Quit Forerunner quits at once without the question; on B, Quit asks 'A session is running on this computer. Quitting stops it and the Forerunner background service.'"
+    },
+    {
+      "problem": "W8h-st5-capshown (never cut): with FORERUNNER_CHF_PER_USD=1.25 Settings showed the monthly cap CHF 150.00 while /me and the Start dialog said 234.38/234.36 (default stored in USD at 0.80).",
+      "u_ids": [
+        "W8h-st5-capshown"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8f-words-fake, wave 8: the default monthly cap at the daemon's rate' (/me and monthLeft 234375000); apps/ui/test/words-fake-money.test.tsx 'the Start dialog's month left at the daemon's rate' (fake said CHF 96.00)",
+      "how": "compose.ts configuredChfPerUsd(opts, env) (opts, else FORERUNNER_CHF_PER_USD, else 0.80) for the default cap a first start stores, the fixed rate source and the first lastRate; the fake daemon's start-check monthLeft is at state.chfPerUsd.",
+      "check_in_the_app": "Bench walked (AFTER, FORERUNNER_CHF_PER_USD=1.25): steps/01-settings-monthly-cap.png 'Monthly spending cap CHF 150.00', GET /me {usd 120000000, chf 150000000}, steps/02-start-dialog-month-left.png 'Left this month: CHF 150.00.'"
+    },
+    {
+      "problem": "W8h-st5-mobilerate (never cut): the phone derived CHF per USD from budget/spend pairs and fell back to 0.80 when none had one.",
+      "u_ids": [
+        "W8h-st5-mobilerate"
+      ],
+      "failing_test_before": "apps/ui/test/mobile-store.test.ts 'w8f-words-fake, wave 8: the phone converts at the service's rate' (CHF 40 instead of CHF 62.50)",
+      "how": "mobile/store.tsx cardContext uses the cards' rate first (chfPerUsdFrom skips missing pairs); services/state-api views.ts projectCard carries rate (one US dollar in CHF at its rate); the fake state service's cards carry rate.",
+      "check_in_the_app": "Phone paired to a state service started with FORERUNNER_CHF_PER_USD=1.25 and projects without budgets: say 'set the project budget to 50 USD': the card reads 'CHF 62.50'."
+    },
+    {
+      "problem": "W8h-st5-drawerresend (never cut): the drawer's Save always resent the budget from a cents-rounded field, so a title-only change turned USD 1.50 into 1.504 and said 'budget to CHF 1.88'.",
+      "u_ids": [
+        "W8h-st5-drawerresend"
+      ],
+      "failing_test_before": "apps/ui/test/words-fake-money.test.tsx 'only the title changed: PUT /tasks/:id carries no budget ...' (budgetUsdMicro sent)",
+      "how": "TaskDrawer.tsx remembers the budget field as it opened and sends budgetUsdMicro only when it changed; real-daemon 'an Edit without a budget leaves the budget as it is' pins the route.",
+      "check_in_the_app": "Bench walked (AFTER, 1.25): steps/06-drawer-edit-title-only.png and 07-drawer-saved-title-only.png: field 1.88, title changed, line 'Changed \"Write the opening hours in hours.md\": the title to \"Write the opening hours in open.md\".', budget still USD 1.50 / CHF 1.875."
+    },
+    {
+      "problem": "W8h-st5-refusedstarted (never cut): after a refused key the Start dialog still said 'Started: the session works until ...' when the session had stopped to wait.",
+      "u_ids": [
+        "W8h-st5-refusedstarted"
+      ],
+      "failing_test_before": "apps/ui/test/words-fake-money.test.tsx 'Start, then the session stops at a refused key: the notice reads the session's line, exactly ...'",
+      "how": "StartSessionDialog.tsx follows the started session (GET /sessions/:id each second while open); once it is no longer planned/running/paused the notice is the first line of its result: 'Waits for a new API key: save one in Settings; then your session goes on.' (the daemon's line, asserted by real-daemon 'a refused API key: ...').",
+      "check_in_the_app": "Bench walked (AFTER, --provider bench-api --api-key refused): steps/03-start-dialog-started.png then 04-start-dialog-after-refusal.png: the open dialog changes to 'Waits for a new API key: save one in Settings; then your session goes on. Open the session'. Live: a real refused key, first Start of the day."
+    }
+  ],
+  "not_done": [
+    {
+      "problem": "Bench AFTER walk of the gone-computer items (W8h-od3-taskrunning, -sofar, -runline, -stale, W8h-od4-quit) and of W8h-ghwd-header / -cutread",
+      "why": "They need a second daemon bound to the same store with its device seen then gone (the reviewer's rv-start-b.mjs is not kept) or a GitHub stand-in with a cut; each is covered by composed cases through the UI's client (two desktops on one SQLite store with a simulated clock; GitHub cut/restore), and the BEFORE state is on the earlier review benches: /tmp/frbench/review-w8h-own-devices-rest/steps/16-19, /tmp/frbench/review-w8h-github-words/steps/15,16,25. The check_in_the_app steps say what to walk with real devices / real GitHub (F)."
+    },
+    {
+      "problem": "W8h-st5-capshown on a store made before this fix with FORERUNNER_CHF_PER_USD set",
+      "why": "Its default cap keeps the USD figure stored at 0.80 until the person sets the cap (budget.set stores both again); rewriting stored caps at start was not done (no migration). Real installs use 0.80 unless the variable is set. packages/runtime/src/daemon/compose.ts human insert ~:1822."
+    },
+    {
+      "problem": "W8h-st5-mobilerate rendered at 375 px on the phone UI",
+      "why": "The case asserts the phone controller's card value at innerWidth 375 (apps/ui/test/mobile-store.test.ts); the phone screen render of the card was not asserted."
+    }
+  ],
+  "validation": [
+    {
+      "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 FORCE_COLOR=1 flock /tmp/frbench/heavy.lock pnpm check",
+      "result": "exit 0: lint, paths, typecheck, 603 files / 6697 tests passed (7 skipped), docs check, links, secret scan"
+    },
+    {
+      "command": "flock ... pnpm test:integration",
+      "result": "exit 0: 5 files passed, 7 skipped (Postgres), 30 tests passed"
+    },
+    {
+      "command": "flock ... pnpm test:e2e",
+      "result": "exit 0: 14 files, 27 passed, 1 skipped"
+    },
+    {
+      "command": "flock ... pnpm test:injection",
+      "result": "exit 0"
+    },
+    {
+      "command": "cd apps/ui && pnpm vitest run --config vitest.config.ts",
+      "result": "exit 0: 125 files, 1959 tests passed"
+    },
+    {
+      "command": "cd apps/ui && npx playwright test --config playwright.local.config.ts",
+      "result": "exit 0: 46 passed"
+    },
+    {
+      "command": "cd apps/desktop/src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test (CARGO_TARGET_DIR=/tmp/frbench/cargo-target)",
+      "result": "exit 0: 158 passed (Linux desktop packages from desktop.yml were missing on this machine and were installed with apt to run it)"
+    },
+    {
+      "command": "npx vitest run services/state-api/test",
+      "result": "14 files passed, 1 skipped; 183 tests passed"
+    },
+    {
+      "command": "git grep -n \"^<<<<<<< \"",
+      "result": "nothing"
+    },
+    {
+      "command": "node /tmp/frbench/fix-w8f-words-fake/walk.cjs (bench fix-w8f-words-fake, --fresh --provider bench-api --api-key refused --env FORERUNNER_CHF_PER_USD=1.25)",
+      "result": "all expected: Settings CHF 150.00, /me 120M/150M, dialog 'Left this month: CHF 150.00', notice changes to the refused-key line, filter 'Waiting for Claude' lists 2 rows and 'Waiting for a task' 0, title-only edit keeps USD 1.50; bench stopped with --clean"
+    }
+  ],
+  "screenshots": {
+    "before": [
+      "/tmp/frbench/review-w8h-own-devices-rest/steps/16-gone-session-page-from-bar.png",
+      "/tmp/frbench/review-w8h-own-devices-rest/steps/17-gone-sessions-tab.png",
+      "/tmp/frbench/review-w8h-own-devices-rest/steps/18-gone-project-overview.png",
+      "/tmp/frbench/review-w8h-own-devices-rest/steps/19-gone-project-tasks.png",
+      "/tmp/frbench/review-w8h-github-words/steps/25-k1-overview-after-cut-session.png"
+    ],
+    "after": [
+      "/tmp/frbench/fix-w8f-words-fake/steps/01-settings-monthly-cap.png",
+      "/tmp/frbench/fix-w8f-words-fake/steps/02-start-dialog-month-left.png",
+      "/tmp/frbench/fix-w8f-words-fake/steps/03-start-dialog-started.png",
+      "/tmp/frbench/fix-w8f-words-fake/steps/04-start-dialog-after-refusal.png",
+      "/tmp/frbench/fix-w8f-words-fake/steps/05-tasks-filter-waiting-for-claude.png",
+      "/tmp/frbench/fix-w8f-words-fake/steps/06-drawer-edit-title-only.png",
+      "/tmp/frbench/fix-w8f-words-fake/steps/07-drawer-saved-title-only.png",
+      "/tmp/frbench/fix-w8f-words-fake/steps/08-tasks-375.png"
+    ]
+  },
+  "tests_changed_for_design": [
+    {
+      "test": "packages/runtime/test/credential-policy-view.test.ts 'the project status: the ask first ...' (hand-made displays)",
+      "why": "They stand for the daemon's display of a credential wait, whose key is now 'claude' (W8h-ghwd-credfilter)."
+    },
+    {
+      "test": "apps/ui/test/on-github.test.tsx W8g-feed2-cutline case",
+      "why": "Under the unread line the read line now says 'Last read from GitHub 9 minutes ago.' (W8h-ghwd-cutread); intent kept."
+    },
+    {
+      "test": "apps/ui/test/real-daemon.test.ts W8g-feed2-cutline case",
+      "why": "Now 'Last read from GitHub just now.' while unread, and 'Read from GitHub just now.' after a read that works."
+    },
+    {
+      "test": "apps/ui/test/two-installs-feed-tail.test.ts W8g-feed2-cutline case",
+      "why": "Same rewording; also asserts 'Read from GitHub' after GitHub answers again."
+    }
+  ],
+  "new_problems": [
+    "Fake daemon drift (capshown's sibling, not fixed): the fake's month-cap refusal and pause sentences still convert monthLeftUsd at 0.8 whatever state.chfPerUsd says (apps/ui/test/fake-daemon.ts fakeMonthPause ~:1471, POST /sessions refusal ~:4739/:4773, start-check ~:5059).",
+    "StartSessionDialog now follows any session it started while it stays open: a session that completes while the dialog is open shows its result's first line instead of 'Started: ...' (true, but a design note for the session lead).",
+    "This machine lacked the Linux desktop packages listed in .github/workflows/desktop.yml (gdk-3.0 etc.); I installed them with apt to run the cargo checks (the environment note said they were installed).",
+    "tsc over packages/runtime type-checks test files that vitest does not: a DOM-only type in a new test passed vitest and failed tsc (fixed in dfa2c62d)."
+  ],
+  "notes_for_other_areas": [
+    "New appended display keys: 'gone' (filter 'Not seen lately', NEXT_RANK 0, UI actions ['cancel']) and 'claude' (filter 'Waiting for Claude', NEXT_RANK 4, UI actions as 'waiting'). Any switch or Record over TaskDisplayKey needs both.",
+    "task-display.ts: loadTaskDisplayContext(store, tasks, sandboxReady, here?: TaskDisplayHere {deviceId, nowMs?, timezone?}) fills TaskDisplayContext.gone via goneTasksOf; session-list.ts sessionTasksView(store, id, here?: RunHere); server.ts runHereNow() (hereNow plus now and the person's zone). Recall passes RecallDeps.deviceId (recallHere).",
+    "loop/status-board-words.ts readFromGitHubLine(age, unreadNow); compose.ts exports configuredChfPerUsd(opts, env); state-api ProjectCard now carries `rate`; StartSessionDialog follows its started session (GET /sessions/:id each second).",
+    "Changed sentences (old -> new): Tasks row/drawer/Next/'Tasks in this session' of a gone computer's task 'Running' -> 'On your other computer, last seen at HH:MM' (detail: goneComputerSentence); gone Sessions row 'CHF 0.00 so far' -> 'CHF 0.00'; Quit 'A session is running. Quitting stops it ...' -> 'A session is running on this computer. Quitting stops it ...' (and 'N sessions are running on this computer. ...'); Done header gains ', and 1 opens once GitHub answers' / '1 pull request opens on your other computer'; On GitHub 'Read from GitHub X.' -> 'Last read from GitHub X.' while the unread line shows; Start dialog notice after its session stopped -> the session result's first line.",
+    "Suggested CHANGELOG lines: 'A task your other computer's session holds says when that computer was last seen once it is not seen for 30 minutes, never Running; the Tasks filter lists it under Not seen lately.' 'Quit asks only about this computer's sessions.' 'A session page left open turns to the last-seen words by itself.' 'Tasks waiting for Claude have their own filter entry.' 'The project header says when an accepted pull request opens once GitHub answers.' 'On GitHub says Last read while GitHub cannot be read.' 'The default monthly cap is kept at the app's CHF rate.' 'The phone converts at the service's rate.' 'Editing a task's title no longer changes its budget.' 'The Start dialog says when its session stopped to wait for a new key.'",
+    "Suggested UPDATE-LOG line: 'w8f-words-fake (2026-12-02, W8h): W8h-od3-taskrunning, -sofar, -runline, -stale, W8h-ghwd-credfilter, -header, -cutread, W8h-od4-quit, W8h-st5-capshown, -mobilerate, -drawerresend, -refusedstarted (all never cut, all fixed).'",
+    "final_check_additions: (1) two real desktops on one Postgres store, B powered off 31 minutes: A's Tasks row/filter/drawer, Next, session page (live and left open), Sessions row, Chat 'what runs now?', and tray Quit on A (no question) vs B (asks 'on this computer'); (2) real GitHub cut during a session: header line and 'Last read from GitHub'; (3) a real refused key on the first Start: the open dialog's notice; (4) phone with the state service at FORERUNNER_CHF_PER_USD=1.25.",
+    "Merge note: this branch merges claude/nifty-knuth-f9udt0 at 13df6243 (w8h-start-tests merged); real-daemon.test.ts keeps w8h-start-tests' describes before this area's ('w8f-words-fake, wave 8')."
+  ]
+}

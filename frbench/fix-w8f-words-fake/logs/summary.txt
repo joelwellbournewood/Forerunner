@@ -1,0 +1,7 @@
+integration exit 0
+e2e exit 0
+injection exit 0
+ui exit 0
+playwright exit 0
+cargo exit 0
+all done

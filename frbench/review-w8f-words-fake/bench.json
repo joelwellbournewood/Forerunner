@@ -1,0 +1,27 @@
+{
+  "name": "review-w8f-words-fake",
+  "daemonUrl": "http://127.0.0.1:49555",
+  "uiUrl": "http://127.0.0.1:3155",
+  "home": "/tmp/frbench/review-w8f-words-fake/home",
+  "token": "T1Ti9olzCo9YcUtejlYDaevj3CqbENGb",
+  "provider": "bench-api",
+  "live": false,
+  "env": {},
+  "daemonPort": 49555,
+  "uiPort": 3155,
+  "pids": {
+    "daemon": 26067,
+    "ui": 26115
+  },
+  "daemonNodePid": 26074,
+  "projectsRoot": "/tmp/frbench/review-w8f-words-fake/home/data/projects",
+  "modelCallLog": "/tmp/frbench/review-w8f-words-fake/home/bench/model-calls.jsonl",
+  "apiRequestLog": "/tmp/frbench/review-w8f-words-fake/home/bench/api-requests.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/review-w8f-words-fake/daemon.log",
+    "ui": "/tmp/frbench/review-w8f-words-fake/ui.log"
+  },
+  "steps": "/tmp/frbench/review-w8f-words-fake/steps",
+  "startedAt": "2026-12-02T18:00:19.568Z",
+  "stoppedAt": "2026-12-02T18:01:36.629Z"
+}

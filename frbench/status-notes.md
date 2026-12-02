@@ -673,3 +673,9 @@
 ## 2026-12-02 17:30 UTC, check-in 41
 - Usage 7% (17:15). CI 384 (46931849168) and Desktop app (46931849189) on 13df624: audit, Docker review, image, gitleaks, Desktop Linux green; check on Windows and Linux and Desktop Windows running.
 - W8h area 6 (w8f-words-fake) fix in worktree -16, fix/w8f-words-fake 7818717 (9 commits incl. a merge of 13df624): od3/od4 gone-computer words, Quit asks only about this computer's sessions, ghwd filter/header/cutread, the rate family (capshown, mobilerate, drawerresend) and refusedstarted. Validation and report next. Backups pushed; journal copied.
+
+## 2026-12-02 18:15 UTC, check-in 42
+- Usage 8% (17:58). CI 384 (46931849168) and Desktop app (46931849189) on 13df624: ALL green, Windows and Linux, incl. desktop window check. First CI with the Windows flake fix 9b8b3c7: passed without a re-run.
+- W8h area 6 (w8f-words-fake) fix done at 7818717: all 12 never-cut items fixed (report saved). Review running in worktree -17 (on its last step at 18:15). Removed worktree -16.
+- Routed (route-w8h-wf6-rest.cjs): W8h-wf6-capmigrate (never cut, old stores' default cap) to w8i-words-nc; W8h-wf6-mobile375 (never cut, phone render test) to w8i-tests-carried; W8h-wf6-fakerate (fake daemon at 0.8) to w8i-fake-drift; W8h-wf6-live to the final check (wave8-plan final_check_additions.w8f_leftovers); stale id W8h-st5-handoverwords dropped from area 6's items. w8h-never-cut 46.
+- Notes: the fixer had to apt-install the Linux desktop packages to run the cargo checks (put in NEXT-SESSION: the environment lacks them after a container restart). StartSessionDialog now follows its started session (shows the result's first line if it ends while open): accepted.

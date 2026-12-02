@@ -1,0 +1,59 @@
+Forerunner
+Club notes
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club notes · waiting for a new API key, then it goes on
+Cancel: nothing starts when Claude is back; its tasks wait for your Start.
+Cancel
+Club notes
+Waiting for a new API key, then it goes on
+Save a new key
+Create a repository
+
+Two notes
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Working now
+Club notes · waiting for a new API key, then it goes on
+Cancel: nothing starts when Claude is back; its tasks wait for your Start.
+Cancel
+Last result
+Read aloud
+
+Waits for a new API key: save one in Settings; then your session goes on.
+
+just now · Open the session
+
+Next
+"Write the opening hours in hours.md": Waits for a new API key
+"Write the menu in menu.md": Waits for a new API key
+Your files
+/tmp/frbench/fix-w8f-words-fake/home/data/projects/01a237d0-9d26-75de-b970-742da0753f8e/workspace
+Copy path
+See every file
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Start a session
+×
+
+Waits for a new API key: save one in Settings; then your session goes on. Open the session
+
+Close

@@ -1,0 +1,29 @@
+{
+  "name": "fix-w8f-words-fake",
+  "daemonUrl": "http://127.0.0.1:49545",
+  "uiUrl": "http://127.0.0.1:3145",
+  "home": "/tmp/frbench/fix-w8f-words-fake/home",
+  "token": "WC-asHSRFGfFchiQXI5KlUUtDcxKEABz",
+  "provider": "bench-api",
+  "live": false,
+  "env": {
+    "FORERUNNER_CHF_PER_USD": "1.25"
+  },
+  "daemonPort": 49545,
+  "uiPort": 3145,
+  "pids": {
+    "daemon": 25963,
+    "ui": 26021
+  },
+  "daemonNodePid": 25970,
+  "projectsRoot": "/tmp/frbench/fix-w8f-words-fake/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fix-w8f-words-fake/home/bench/model-calls.jsonl",
+  "apiRequestLog": "/tmp/frbench/fix-w8f-words-fake/home/bench/api-requests.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fix-w8f-words-fake/daemon.log",
+    "ui": "/tmp/frbench/fix-w8f-words-fake/ui.log"
+  },
+  "steps": "/tmp/frbench/fix-w8f-words-fake/steps",
+  "startedAt": "2026-12-02T17:32:21.226Z",
+  "stoppedAt": "2026-12-02T17:32:47.800Z"
+}

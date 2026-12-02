@@ -1,78 +1,76 @@
-// Review walk C: Talk on a joined project (C4-left-9): the header's Talk, then the palette's Talk
-// (which starts a push-to-talk turn, as the desktop hotkey does). Usage: node walkC.cjs <repo> <bench> <label>
+"use strict";
+const R = "/home/user/Forerunner/.claude/worktrees/wf_d7627aa5-b94-17/scripts/bench/recorder.cjs";
+const { openApp, api, until, skipSetup, bench } = require(R);
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const path = require("node:path");
-const [repo, n, label] = process.argv.slice(2);
-const R = require(path.join(repo, "scripts/bench/recorder.cjs"));
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const out = { label, texts: {}, checks: {} };
+const NAME = "review-w8f-words-fake";
+const REPO = "/home/user/Forerunner/.claude/worktrees/wf_d7627aa5-b94-17";
+const HELPER = "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/other-computer.ts";
+const S = "/tmp/frbench/review-w8f-words-fake/steps";
 (async () => {
-  const atlas = await R.api(n, "POST", "/projects", { name: "Atlas", goal: "A site" });
-  const beacon = await R.api(n, "POST", "/projects", { name: "Beacon", goal: "A site too" });
-  const db = `${R.bench(n).home}/data/state.sqlite`;
-  execFileSync(
-    "python3",
-    [
-      "-I",
-      "-c",
-      `
-import json, sqlite3, sys, datetime
-c = sqlite3.connect(sys.argv[1])
-now = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.000Z')
-s = json.loads(c.execute("select settings from project where id=?", (sys.argv[2],)).fetchone()[0] or '{}')
-s['joined_into'] = {"project": sys.argv[3], "name": "Atlas", "at": now}
-c.execute("update project set status='archived', settings=?, version=version+1 where id=?", (json.dumps(s), sys.argv[2]))
-c.commit()
-`,
-      db,
-      beacon.id,
-      atlas.id,
-    ],
-    { encoding: "utf8" },
-  );
-  const { browser, page } = await R.openApp(n, { freshProfile: true });
+  const b = bench(NAME);
+  const { browser, page } = await openApp(NAME);
   try {
-    await R.skipSetup(page).catch(() => {});
-    await page.goto(`${R.bench(n).uiUrl}/projects/${beacon.id}`);
-    await sleep(3000);
-    out.texts.page = await R.step(page, `${label}-joined-page`);
-    await page.getByTestId("talk-open").click();
-    await sleep(2500);
-    out.texts.talk = await R.step(page, `${label}-talk-header`);
-    const panel = page.getByTestId("conversation");
-    out.checks.closedLine = await page.getByTestId("conversation-closed").textContent().catch(() => null);
-    out.checks.textareas = await panel.locator("textarea").count();
-    out.checks.voiceTalk = await page.getByTestId("voice-talk").count();
-    out.checks.voicePhase = await page.getByTestId("voice-phase").count();
-    // Close the panel, then the palette's Talk: a push-to-talk turn, as the hotkey's press.
-    await page.keyboard.press("Escape");
-    await sleep(800);
-    await page.keyboard.press("Control+k");
-    await sleep(800);
-    await page.keyboard.type("Talk");
-    await sleep(800);
-    out.texts.palette = await R.step(page, `${label}-palette`);
-    await page.keyboard.press("Enter");
-    await sleep(3000);
-    out.texts.paletteTalk = await R.step(page, `${label}-palette-talk`);
-    out.checks.afterPalette = {
-      closedLine: await page.getByTestId("conversation-closed").count(),
-      voicePhase: await page.getByTestId("voice-phase").count(),
-      reason: await page.locator("output").allTextContents(),
-    };
-    out.voiceRequests = R.problems(n).slice(-5);
-    // Open it leads to Atlas's Chat.
-    await page.getByRole("link", { name: "Open it" }).first().click().catch(() => {});
-    await sleep(2500);
-    out.texts.openIt = await R.step(page, `${label}-open-it`);
-    out.checks.urlAfterOpenIt = page.url().replace(/token=[^&]+/, "token=…");
+    await skipSetup(page);
+    const me = await api(NAME, "GET", "/me");
+    const project = await api(NAME, "POST", "/projects", { name: "Bakery site", goal: "A page" });
+    const pid = project.id;
+    const made = await api(NAME, "POST", `/projects/${pid}/tasks`, {
+      title: "Write the bread list",
+      outcome: "bread.md lists the breads",
+      acceptanceCriteria: ["it lists"],
+      riskTier: 1,
+      specialist: "writer",
+      status: "ready",
+      priority: "high",
+    });
+    const tid = made.task?.id ?? made.id;
+    const setup = JSON.parse(
+      execFileSync(process.execPath, ["--import", "tsx", HELPER, "setup", b.home, pid, tid, me.agent.id], {
+        cwd: REPO,
+        encoding: "utf8",
+      })
+        .trim()
+        .split("\n")
+        .pop(),
+    );
+    const sid = setup.sessionId;
+    await page.goto(`${b.uiUrl}/sessions/${sid}`, { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(4000);
+    const seen = await page.evaluate(() => document.body.innerText);
+    fs.writeFileSync(`${S}/30-seen-left-open.txt`, seen);
+    await page.screenshot({ path: `${S}/30-seen-left-open.png`, fullPage: true });
+    console.log("seen tasks section:", JSON.stringify(await page.getByTestId("session-tasks").innerText().catch(() => "(none)")));
+    execFileSync(process.execPath, ["--import", "tsx", HELPER, "gone", b.home], { cwd: REPO, encoding: "utf8" });
+    const t0 = Date.now();
+    await until(
+      async () => /last seen at/.test(await page.evaluate(() => document.body.innerText)),
+      20_000,
+      500,
+      "header gone",
+    );
+    console.log("header changed after ms", Date.now() - t0);
+    await page.waitForTimeout(30_000);
+    const after = await page.evaluate(() => document.body.innerText);
+    fs.writeFileSync(`${S}/31-gone-left-open-30s-later.txt`, after);
+    await page.screenshot({ path: `${S}/31-gone-left-open-30s-later.png`, fullPage: true });
+    const sec = await page.getByTestId("session-tasks").innerText().catch(() => "(none)");
+    console.log("tasks section after 30s:", JSON.stringify(sec));
+    console.log("run bar:", JSON.stringify(after.split("\n").slice(10, 13)));
+    console.log(
+      "api session tasks:",
+      JSON.stringify((await api(NAME, "GET", `/sessions/${sid}/tasks`)).tasks.map((t) => t.here)),
+    );
+    await page.reload();
+    await page.waitForTimeout(3000);
+    console.log(
+      "tasks section after reload:",
+      JSON.stringify(await page.getByTestId("session-tasks").innerText().catch(() => "(none)")),
+    );
   } finally {
     await browser.close();
   }
-  fs.writeFileSync(`/tmp/frbench/${n}/steps/${label}-walk.json`, JSON.stringify(out, null, 2));
-  console.log(JSON.stringify(out.checks, null, 1));
 })().catch((e) => {
-  console.error(e);
+  console.error("WALK FAILED", e);
   process.exit(1);
 });

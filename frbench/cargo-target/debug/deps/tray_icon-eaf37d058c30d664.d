@@ -1,0 +1,12 @@
+/tmp/frbench/cargo-target/debug/deps/tray_icon-eaf37d058c30d664.d: /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tray-icon-0.25.1/src/lib.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tray-icon-0.25.1/src/counter.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tray-icon-0.25.1/src/error.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tray-icon-0.25.1/src/icon.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tray-icon-0.25.1/src/platform_impl/mod.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tray-icon-0.25.1/src/platform_impl/gtk/mod.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tray-icon-0.25.1/src/platform_impl/gtk/icon.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tray-icon-0.25.1/src/tray_icon_id.rs
+
+/tmp/frbench/cargo-target/debug/deps/libtray_icon-eaf37d058c30d664.rmeta: /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tray-icon-0.25.1/src/lib.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tray-icon-0.25.1/src/counter.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tray-icon-0.25.1/src/error.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tray-icon-0.25.1/src/icon.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tray-icon-0.25.1/src/platform_impl/mod.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tray-icon-0.25.1/src/platform_impl/gtk/mod.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tray-icon-0.25.1/src/platform_impl/gtk/icon.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tray-icon-0.25.1/src/tray_icon_id.rs
+
+/root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tray-icon-0.25.1/src/lib.rs:
+/root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tray-icon-0.25.1/src/counter.rs:
+/root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tray-icon-0.25.1/src/error.rs:
+/root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tray-icon-0.25.1/src/icon.rs:
+/root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tray-icon-0.25.1/src/platform_impl/mod.rs:
+/root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tray-icon-0.25.1/src/platform_impl/gtk/mod.rs:
+/root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tray-icon-0.25.1/src/platform_impl/gtk/icon.rs:
+/root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tray-icon-0.25.1/src/tray_icon_id.rs:

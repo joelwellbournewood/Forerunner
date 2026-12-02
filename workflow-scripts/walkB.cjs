@@ -1,120 +1,152 @@
-// Review walk B: Assisted projects; the suggestion card, answered while running / after a restart / kept.
-const R = require("/home/user/Forerunner/.claude/worktrees/wf_ab42b5f3-91e-5/scripts/bench/recorder.cjs");
+"use strict";
+const R = "/home/user/Forerunner/.claude/worktrees/wf_d7627aa5-b94-17/scripts/bench/recorder.cjs";
+const { openApp, step, api, until, skipSetup, problems, bench } = require(R);
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const N = "review-d1109-selftasks-run";
-const REPO = "/home/user/Forerunner/.claude/worktrees/wf_ab42b5f3-91e-5";
-const mode = process.argv[2]; // running | restart | keep
-const pname = process.argv[3];
-const out = { checks: [] };
-const check = (name, ok, detail) => {
-  out.checks.push({ name, ok: !!ok, detail });
-  console.log(ok ? "OK  " : "FAIL", name, detail === undefined ? "" : JSON.stringify(detail).slice(0, 600));
+const NAME = "review-w8f-words-fake";
+const REPO = "/home/user/Forerunner/.claude/worktrees/wf_d7627aa5-b94-17";
+const HELPER = "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/other-computer.ts";
+const out = {};
+const log = (k, v) => {
+  out[k] = v;
+  console.log(k, JSON.stringify(v));
 };
-const BRIEF =
-  "A one-page web site for a bakery.\n- index.html with the menu of breads and cakes and their prices\n- a stylesheet with warm colours and a clear layout for phones\n- a script that shows today's special at the top of the page\n- a README that says how to open the page";
-
-async function sessionsOf(projectId) {
-  const list = await R.api(N, "GET", `/projects/${projectId}/sessions`);
-  return (list.rows ?? []).filter((r) => !r.planning);
-}
-async function proposalCard(projectId) {
-  const inbox = await R.api(N, "GET", "/inbox");
-  return (inbox.requests ?? []).find((r) => r.projectId === projectId && /agent suggests/.test(r.title ?? ""));
-}
 
 (async () => {
-  let { browser, page } = await R.openApp(N);
-  await R.skipSetup(page);
-  const created = await R.api(N, "POST", "/projects", {
-    name: pname,
-    goal: "A small web site for the bakery",
-    brief: BRIEF,
-    intake: true,
-    autonomyLevel: 1,
-  });
-  const projectId = created.id;
-  await R.until(async () => {
-    const s = await R.api(N, "GET", `/projects/${projectId}/intake`);
-    if (s.state === "failed") throw new Error(s.error);
-    return s.state === "pending" ? s : null;
-  }, 90_000, 1000, "plan");
-  await page.goto(`${R.bench(N).uiUrl}/inbox`);
-  await page.waitForTimeout(1500);
-  const plan = page.locator("article, section, li, div").filter({ hasText: `Plan for "${pname}"` }).filter({ has: page.getByRole("button", { name: "Approve and start" }) }).last();
-  await plan.getByRole("button", { name: "Approve and start" }).first().click();
-  // Assisted: the session plan asks first ("Assisted mode" card); approve it in the UI.
-  const assisted = await R.until(async () => {
-    const ib = await R.api(N, "GET", "/inbox");
-    return (ib.requests ?? []).find((r) => r.projectId === projectId && r.status === "open" && r.title === "Assisted mode") ?? null;
-  }, 30_000, 500, "the Assisted mode card");
-  await page.goto(`${R.bench(N).uiUrl}/inbox`);
-  await page.waitForTimeout(1500);
-  await R.step(page, `${mode}-${pname}-assisted-mode-card`);
-  await R.api(N, "POST", `/requests/${assisted.id}/answer`, { version: assisted.version, answer: "approve" });
-  const sess = await R.until(async () => (await sessionsOf(projectId))[0] ?? null, 30_000, 500, "a session");
-  const card = await R.until(async () => (await proposalCard(projectId)) ?? null, 300_000, 500, "the suggestion card");
-  const running = (await sessionsOf(projectId)).some((r) => r.working);
-  check("card filed while the session runs on", true, { running, title: card.title, body: card.body, details: card.details, choices: card.choices?.map((c) => [c.label, c.explain]) });
-  if (mode !== "running") await R.waitForSession(N, sess.id, 600_000);
-  const tasksBefore = await R.api(N, "GET", `/projects/${projectId}/tasks`);
-  if (mode === "restart") {
-    execFileSync("node", [`${REPO}/scripts/bench/restart-daemon.mjs`, "--name", N], { stdio: "inherit" });
+  const b = bench(NAME);
+  const { browser, context, page } = await openApp(NAME);
+  try {
+    await skipSetup(page);
+    const me = await api(NAME, "GET", "/me");
+    const project = await api(NAME, "POST", "/projects", { name: "Menu site", goal: "Menus that work" });
+    const pid = project.id;
+    const made = await api(NAME, "POST", `/projects/${pid}/tasks`, {
+      title: "Fix the menu",
+      outcome: "The menu opens on phones",
+      acceptanceCriteria: ["it opens"],
+      riskTier: 1,
+      specialist: "writer",
+      status: "ready",
+      priority: "high",
+    });
+    const tid = made.task?.id ?? made.id;
+    const setup = JSON.parse(
+      execFileSync(process.execPath, ["--import", "tsx", HELPER, "setup", b.home, pid, tid, me.agent.id], {
+        cwd: REPO,
+        encoding: "utf8",
+      }).trim().split("\n").pop(),
+    );
+    const sid = setup.sessionId;
+    log("setup", setup);
+
+    // Seen lately
+    await page.goto(`${b.uiUrl}/projects/${pid}/tasks`);
+    await page.waitForTimeout(2000);
+    await step(page, "seen tasks tab");
+    log("seen_row", (await api(NAME, "GET", `/projects/${pid}/tasks`)).find((t) => t.id === tid)?.display);
+    log("seen_health", (await api(NAME, "GET", "/health")).activeSessions);
+    // A second page left open on the session page
+    const open = await context.newPage();
+    await open.goto(`${b.uiUrl}/sessions/${sid}`, { waitUntil: "domcontentloaded" });
+    await open.waitForTimeout(3000);
+    const seenPage = await open.evaluate(() => document.body.innerText);
+    fs.writeFileSync("/tmp/frbench/review-w8f-words-fake/steps/seen-session-page-open.txt", seenPage);
+    await open.screenshot({ path: "/tmp/frbench/review-w8f-words-fake/steps/seen-session-page-open.png", fullPage: true });
+
+    // The other computer goes quiet: its last signs move back 40 minutes
+    log("gone", JSON.parse(
+      execFileSync(process.execPath, ["--import", "tsx", HELPER, "gone", b.home], { cwd: REPO, encoding: "utf8" })
+        .trim()
+        .split("\n")
+        .pop(),
+    ));
+    // The page left open changes by itself (no reload)
+    const changed = await until(
+      async () => {
+        const t = await open.evaluate(() => document.body.innerText);
+        return /last seen at/.test(t) ? t : null;
+      },
+      20_000,
+      500,
+      "the open session page to show the gone words",
+    ).catch((e) => `NOT CHANGED: ${e.message}`);
+    fs.writeFileSync("/tmp/frbench/review-w8f-words-fake/steps/gone-session-page-left-open.txt", changed);
+    await open.screenshot({ path: "/tmp/frbench/review-w8f-words-fake/steps/gone-session-page-left-open.png", fullPage: true });
+    log("open_page_changed", /last seen at/.test(changed) && !/\bLive\b/.test(changed));
+    await open.close();
+
+    // Gone: every screen
+    await page.goto(`${b.uiUrl}/projects/${pid}/tasks`);
+    await page.waitForTimeout(2000);
+    const tasksText = await step(page, "gone tasks tab");
+    log("gone_row", (await api(NAME, "GET", `/projects/${pid}/tasks`)).find((t) => t.id === tid)?.display);
+    const row = page.locator(`[data-testid="task-row"][data-task-id="${tid}"]`);
+    log("gone_row_actions", await row.locator("[data-testid^='action-']").evaluateAll((els) => els.map((e) => e.getAttribute("data-testid"))));
+    const filter = page.getByTestId("filter-status");
+    log("filter_options", await filter.locator("option").allInnerTexts());
+    await filter.selectOption({ label: "Not seen lately" });
+    await page.waitForTimeout(800);
+    log("filter_not_seen_rows", await page.getByTestId("task-row").evaluateAll((els) => els.map((e) => e.getAttribute("data-task-id"))));
+    await step(page, "gone tasks filter not seen lately");
+    await filter.selectOption({ label: "Running" });
+    await page.waitForTimeout(800);
+    log("filter_running_rows", await page.getByTestId("task-row").evaluateAll((els) => els.map((e) => e.getAttribute("data-task-id"))));
+    await filter.selectOption({ label: "Not seen lately" });
+    await page.waitForTimeout(500);
+    await row.getByTestId("task-title").click();
+    const drawer = page.getByTestId("task-drawer");
+    await drawer.waitFor();
+    await page.waitForTimeout(800);
+    log("drawer_text", await drawer.innerText());
+    await step(page, "gone task drawer");
+    await page.keyboard.press("Escape");
+
+    await page.goto(`${b.uiUrl}/projects/${pid}`);
+    await page.waitForTimeout(2000);
+    const ov = await step(page, "gone overview");
+    log("summary_next", (await api(NAME, "GET", `/projects/${pid}/summary`)).next);
+    log("status_line", (await api(NAME, "GET", `/projects/${pid}`)).statusLine);
+
+    await page.goto(`${b.uiUrl}/projects/${pid}/sessions`);
+    await page.waitForTimeout(2000);
+    const st = await step(page, "gone sessions tab");
+    const ps = await api(NAME, "GET", `/projects/${pid}/sessions`);
+    log("sessions_row", (ps.working ?? []).map((r) => ({ spentWords: r.spentWords, elsewhere: r.elsewhere })));
+
+    await page.goto(`${b.uiUrl}/sessions/${sid}`);
+    await page.waitForTimeout(3000);
+    const sp = await step(page, "gone session page fresh");
+    log("session_tasks", (await api(NAME, "GET", `/sessions/${sid}/tasks`)).tasks.map((t) => ({ title: t.title, here: t.here })));
+    log("session_page_has_run_line", /This run may spend/.test(sp));
+    log("session_page_current_steps", await page.getByTestId("current-steps").count());
+
+    await page.goto(`${b.uiUrl}/`);
+    await page.waitForTimeout(2000);
+    await step(page, "gone home");
+    log("gone_health", (await api(NAME, "GET", "/health")).activeSessions);
+
+    // 375 px
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(`${b.uiUrl}/projects/${pid}/tasks`);
+    await page.waitForTimeout(2000);
+    await step(page, "gone tasks tab 375");
+    await page.goto(`${b.uiUrl}/projects/${pid}/sessions`);
+    await page.waitForTimeout(2000);
+    await step(page, "gone sessions tab 375");
+    await page.setViewportSize({ width: 1400, height: 900 });
+
+    // Chat: what runs now?
+    await page.goto(`${b.uiUrl}/projects/${pid}/chat`);
+    await page.waitForTimeout(2000);
+    out.pid = pid;
+    out.tid = tid;
+    out.sid = sid;
+    log("problems", problems(NAME).length);
+  } finally {
+    fs.writeFileSync("/tmp/frbench/review-w8f-words-fake/walkB-result.json", JSON.stringify(out, null, 2));
     await browser.close();
-    ({ browser, page } = await R.openApp(N));
   }
-  await page.goto(`${R.bench(N).uiUrl}/inbox`);
-  await page.waitForTimeout(2000);
-  const before = await R.step(page, `${mode}-${pname}-card`);
-  const sessionsBefore = (await sessionsOf(projectId)).length;
-  const title = `${pname}: the agent suggests`;
-  const cardEl = page.locator("article, section, li, div").filter({ hasText: title }).filter({ has: page.getByRole("button", { name: "Keep the tasks" }) }).last();
-  // open Details to read the list of changes
-  const det = cardEl.getByText("Details", { exact: true });
-  if (await det.count()) await det.first().click().catch(() => undefined);
-  await page.waitForTimeout(500);
-  await R.step(page, `${mode}-${pname}-card-details`);
-  const option = mode === "keep" ? "Keep the tasks" : "Make these changes";
-  await cardEl.getByRole("button", { name: option }).first().click();
-  await page.waitForTimeout(4000);
-  const after = await R.step(page, `${mode}-${pname}-done-line`);
-  check("Done line", /Done:/.test(after), after.split("\n").filter((l) => /^Done:|Kept|Changed \d|Nothing changed/.test(l)));
-  // no session starts within 15 s of the answer (unless it ran already)
-  await page.waitForTimeout(15_000);
-  const sessAfter = await sessionsOf(projectId);
-  check("no session started by the answer", mode === "running" ? sessAfter.length === sessionsBefore : sessAfter.length === sessionsBefore && !sessAfter.some((r) => r.working), { sessionsBefore, after: sessAfter.map((r) => [r.working, r.gist]) });
-  const tasksAfter = await R.api(N, "GET", `/projects/${projectId}/tasks`);
-  check("tasks before/after", true, { before: tasksBefore.map((t) => [t.title, t.status]), after: tasksAfter.map((t) => [t.title, t.status]) });
-  if (mode === "running") {
-    for (const r of sessAfter.filter((x) => x.working)) await R.waitForSession(N, r.id, 600_000);
-    const fin = await R.api(N, "GET", `/projects/${projectId}/tasks`);
-    check("after the running session ended", true, fin.map((t) => [t.title, t.status]));
-    const s2 = await sessionsOf(projectId);
-    check("session gist", true, s2.map((r) => r.gist));
-  }
-  await page.goto(`${R.bench(N).uiUrl}/changes`);
-  await page.waitForTimeout(2000);
-  const ch = await R.step(page, `${mode}-${pname}-changes`);
-  const idx = ch.indexOf(pname);
-  check("changes page", true, ch.slice(idx, idx + 700));
-  if (mode === "restart") {
-    const row = page.locator("article, section, li, div").filter({ hasText: "Split \"Style the page in styles.css\"" }).filter({ has: page.getByRole("button", { name: "Undo" }) }).last();
-    if (await row.count()) {
-      await row.getByRole("button", { name: "Undo" }).first().click();
-      await page.waitForTimeout(1500);
-      // a confirm dialog may appear
-      const confirm = page.getByRole("dialog").getByRole("button", { name: /Undo/ });
-      if (await confirm.count()) await confirm.first().click();
-      await page.waitForTimeout(2500);
-      const u = await R.step(page, `${mode}-${pname}-after-undo`);
-      check("undo line", true, u.split("\n").filter((l) => /Undone|undone|Undo/.test(l)).slice(0, 6));
-      const t3 = await R.api(N, "GET", `/projects/${projectId}/tasks`);
-      check("tasks after undo", true, t3.map((t) => [t.title, t.status]));
-    } else check("an Undo on the composed row", false);
-  }
-  fs.writeFileSync(`/tmp/frbench/${N}/steps/${mode}-${pname}-walk.json`, JSON.stringify({ projectId, ...out }, null, 1));
-  await browser.close();
 })().catch((e) => {
-  console.error(e);
+  console.error("WALK FAILED", e);
   process.exit(1);
 });
