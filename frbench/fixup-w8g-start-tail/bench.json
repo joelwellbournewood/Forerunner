@@ -35,5 +35,6 @@
     "ui": "/tmp/frbench/fixup-w8g-start-tail/ui.log"
   },
   "steps": "/tmp/frbench/fixup-w8g-start-tail/steps",
-  "startedAt": "2026-12-02T09:00:25.287Z"
+  "startedAt": "2026-12-02T09:00:25.287Z",
+  "stoppedAt": "2026-12-02T09:02:20.069Z"
 }
