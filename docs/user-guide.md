@@ -165,7 +165,7 @@ shared database or server. You meet on GitHub:
    GitHub answers opens its pull request without paying again, and the Inbox gets one Update
    that says so. The project's header counts only opened pull requests as waiting for your
    Merge and says the others in the same line ('Done: all 2 tasks. 1 pull request waits for you
-   to merge, and 1 opens once GitHub answers.'). (2026-12-02) If that kept work is no longer on your computer (its folder was
+   to merge, and 1 opens at your next Start once GitHub answers.'). (2026-12-02) If that kept work is no longer on your computer (its folder was
    removed), the task reads 'Accepted · its kept work is gone', nothing promises its pull request
    any more, and Redo does the work again. Work your other computer kept stays waiting there:
    this computer reads 'Accepted · pull request opens on your other computer', promises nothing in

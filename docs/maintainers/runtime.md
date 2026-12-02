@@ -12645,6 +12645,12 @@ task's pull request opened, the next accepted while GitHub is cut, then the Star
 GET /projects/:id and GET /projects; fails on the old line), project-status.test.ts's
 word-for-word mixes.
 
+w8h-words-redo (2026-12-02, W8h-wf6-headeropens, never cut): the kept-here clause says "opens at
+your next Start once GitHub answers", the words of Next and the drawer. "1 opens once GitHub
+answers" copied the row label and promised the pull request would open by itself once GitHub
+answered; it opens only at the person's next Start. The real-daemon case reads the header again
+between GitHub's return and that Start.
+
 ### "Last read from GitHub" while GitHub cannot be read (W8h-ghwd-cutread, never cut)
 
 `onGitHubOf` (daemon/github-feed.ts) builds the On GitHub block's last line with

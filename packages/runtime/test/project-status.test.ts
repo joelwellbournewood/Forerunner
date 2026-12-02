@@ -783,16 +783,18 @@ describe("w8f-words-fake, wave 8: the Done line and pull requests that have not 
 
   it("each mix, word for word", () => {
     expect(line([MERGE, HERE])).toBe(
-      "Done: all 2 tasks. 1 pull request waits for you to merge, and 1 opens once GitHub answers.",
+      "Done: all 2 tasks. 1 pull request waits for you to merge, and 1 opens at your next Start once GitHub answers.",
     );
-    expect(line([HERE, HERE])).toBe("Done: all 2 tasks. 2 pull requests open once GitHub answers.");
+    expect(line([HERE, HERE])).toBe(
+      "Done: all 2 tasks. 2 pull requests open at your next Start once GitHub answers.",
+    );
     expect(line([MERGE, MERGE, HERE, THERE])).toBe(
-      "Done: all 4 tasks. 2 pull requests wait for you to merge, 1 opens once GitHub answers, and 1 opens on your other computer.",
+      "Done: all 4 tasks. 2 pull requests wait for you to merge, 1 opens at your next Start once GitHub answers, and 1 opens on your other computer.",
     );
     expect(line([THERE])).toBe("Done: all 1 task. 1 pull request opens on your other computer.");
     // A task that needs the person on the Overview, then the one that has not opened: named.
     expect(line(["Accepted · conflicts with main", HERE])).toBe(
-      "Done: all 2 tasks. 1 task needs you on the Overview, and 1 pull request opens once GitHub answers.",
+      "Done: all 2 tasks. 1 task needs you on the Overview, and 1 pull request opens at your next Start once GitHub answers.",
     );
     // Nothing waits: no clause.
     expect(line(["Done", "Done"])).toBe("Done: all 2 tasks.");

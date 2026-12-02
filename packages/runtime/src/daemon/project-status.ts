@@ -706,8 +706,11 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
         ? `${needYou} ${needYou === 1 ? "needs" : "need"} you on the Overview`
         : `${plural(needYou, "task needs", "tasks need")} you on the Overview`
       : "";
+    // w8h-words-redo (W8h-wf6-headeropens, never cut): the same words as Next and the drawer.
+    // Once GitHub answers, the kept pull request opens only at the person's next Start; before,
+    // "1 opens once GitHub answers" copied the row label and promised it would open by itself.
     const unopened = [
-      opens(opensHere, "once GitHub answers"),
+      opens(opensHere, "at your next Start once GitHub answers"),
       opens(opensThere, "on your other computer"),
     ].filter(Boolean);
     const parts = [waits, others, ...unopened].filter(Boolean);

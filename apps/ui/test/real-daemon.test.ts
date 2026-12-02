@@ -39401,7 +39401,7 @@ describe("w8f-words-fake, wave 8: the Done line counts only opened pull requests
       );
       const overview = { kind: "link", label: "Open Overview", to: `/projects/${site.id}` };
       const both =
-        "Done: all 2 tasks. 1 pull request waits for you to merge, and 1 opens once GitHub answers.";
+        "Done: all 2 tasks. 1 pull request waits for you to merge, and 1 opens at your next Start once GitHub answers.";
       expect((await client.project(site.id)).statusLine, await rows()).toMatchObject({
         kind: "done",
         text: both,
@@ -39409,8 +39409,11 @@ describe("w8f-words-fake, wave 8: the Done line counts only opened pull requests
       });
       // Home says the same.
       expect((await client.projects()).find((p) => p.id === site.id)?.statusLine?.text).toBe(both);
-      // GitHub answers again; the person's Start opens the kept pull request.
+      // GitHub answers again; the person's Start opens the kept pull request. Until that Start
+      // the header keeps saying so (w8h-words-redo, W8h-wf6-headeropens: before, "1 opens once
+      // GitHub answers" promised it would open by itself once GitHub answered).
       github.off = false;
+      expect((await client.project(site.id)).statusLine?.text).toBe(both);
       await startAndSettle(site.id);
       expect(await rows()).toBe(
         "Write the notes page in notes.md=Accepted · waiting for you to merge, Write the opening hours in open.md=Accepted · waiting for you to merge",
