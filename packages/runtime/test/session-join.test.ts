@@ -1,8 +1,9 @@
-import { SimulatedClock } from "@forerunner/platform";
+import { ForerunnerError, SimulatedClock } from "@forerunner/platform";
 import { openStore, type StateStore, type TaskRow } from "@forerunner/state";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { KillSwitch } from "../src/enforcement/killswitch.ts";
 import { TokenIssuer } from "../src/enforcement/token.ts";
+import { SANDBOX_NOT_READY } from "../src/sandbox/readiness.ts";
 import { LiveSessions, type PrepareBy } from "../src/session/live-sessions.ts";
 import {
   type PrepareRequest,
@@ -38,6 +39,8 @@ interface Script {
   cost: number;
   during?: () => Promise<void>;
   outcome?: "done" | "failed";
+  /** w8h-start-tests: thrown by the task's first run (before it costs anything), once. */
+  firstThrows?: () => Error;
 }
 
 describe("d1109-starts-engine, run C: a running session keeps its promise and takes what fits (S-6, S-7)", () => {
@@ -51,6 +54,11 @@ describe("d1109-starts-engine, run C: a running session keeps its promise and ta
     async execute({ task, budget, session }) {
       ran.push(task.title);
       const script = scripts.get(task.title) ?? { cost: 0.1 };
+      if (script.firstThrows) {
+        const error = script.firstThrows();
+        script.firstThrows = undefined;
+        throw error;
+      }
       const cost = usd(script.cost);
       const run = await store.run.insert({
         task_id: task.id,
@@ -388,5 +396,54 @@ describe("d1109-starts-engine, run C: a running session keeps its promise and ta
     });
     await start();
     expect(ran).toEqual(["Task A", "Task B"]);
+  });
+
+  // w8h-start-tests (W8f-left-44, C3-left-5): the case above passes without its readmit, because
+  // B is already promised and runs anyway. Here B waits inside the session first (its run meets
+  // the Docker sandbox not ready, so it is not taken again in this session), and only the readmit
+  // (as compose readmits the tasks that waited for a credential once it serves again,
+  // handle.readmit(waitedForCredential(...))) runs it again in the same session.
+  // Why the internal handle here (fix-up of the review, NB7: the person's boundary where one
+  // reaches): no route readmits by itself; the app reaches `readmit` only from compose's
+  // credential wake (a saved key or a reset) at the moment the session is inside another task's
+  // run, a moment no request from outside can hold. The case drives the handle at that moment; the
+  // wake's own route cases are in continuation.test.ts and real-daemon.test.ts.
+  it("S-7: a task that waited inside the session runs again in it only when readmitted", async () => {
+    const b = await add("Task B", 0.5, { priority: 9 });
+    await add("Task A", 0.5, { priority: 8 });
+    scripts.set("Task B", {
+      cost: 0.2,
+      firstThrows: () =>
+        new ForerunnerError("validation", "The Docker sandbox is not ready.", {
+          details: { reason: SANDBOX_NOT_READY, state: "not_running" },
+        }),
+    });
+    scripts.set("Task A", {
+      cost: 0.2,
+      during: async () => {
+        const handle = live.forProject(w.project);
+        expect(handle).toBeDefined();
+        handle?.readmit([b.id]);
+      },
+    });
+    await start();
+    expect(ran).toEqual(["Task B", "Task A", "Task B"]);
+    expect((await store.task.mustGet(b.id)).status).toBe("done");
+  });
+
+  it("S-7 (its control): without the readmit, the task that waited inside the session is not run again in it", async () => {
+    const b = await add("Task B", 0.5, { priority: 9 });
+    await add("Task A", 0.5, { priority: 8 });
+    scripts.set("Task B", {
+      cost: 0.2,
+      firstThrows: () =>
+        new ForerunnerError("validation", "The Docker sandbox is not ready.", {
+          details: { reason: SANDBOX_NOT_READY, state: "not_running" },
+        }),
+    });
+    scripts.set("Task A", { cost: 0.2 });
+    await start();
+    expect(ran).toEqual(["Task B", "Task A"]);
+    expect((await store.task.mustGet(b.id)).status).toBe("ready");
   });
 });

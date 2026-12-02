@@ -2,6 +2,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { appDirs, join, SimulatedClock } from "@forerunner/platform";
 import { MemoryVault } from "@forerunner/vault";
+import { Command } from "commander";
 import { afterEach, describe, expect, it } from "vitest";
 import { claudeCodeToolNames } from "../src/agent/cc-tools.ts";
 import type { QueryLike } from "../src/agent/sdk.ts";
@@ -9,7 +10,17 @@ import type { ContinuationCancelView } from "../src/daemon/api-types.ts";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { createDaemonApp } from "../src/daemon/server.ts";
 import { describeEvent } from "../src/daemon/views.ts";
+import { registerJobsCli } from "../src/jobs/cli.ts";
+import { handoverAgentId } from "../src/jobs/handover.ts";
+import {
+  type CredentialWait,
+  HANDOVER_CLAUDE_STOP,
+  handoverStopSentence,
+  stoppedRunSentence,
+  waitSentence,
+} from "../src/session/credential-wait.ts";
 import { CONTINUES_EVENT } from "../src/session/runner.ts";
+import { sessionStatusText } from "../src/session/stop-words.ts";
 import { SECRET_NAMES } from "../src/setup/wizard.ts";
 import {
   AcceptingCriticProvider,
@@ -687,4 +698,333 @@ describe("w8g-start-money, wave 8: a running continuation's Sessions row while i
       "goes on with your session of 10:00",
     );
   }, 90_000);
+});
+
+/**
+ * w8h-start-tests, wave 8 (W8f-left-44: W8e-left-39's tests bundle, C3-left-5's "Stop now during a
+ * continuation"; restart first, validation rule 4). The person's session that goes on by itself at
+ * the reset is theirs to stop: Stop now (POST /sessions/:id/stop, the live view's and the Sessions
+ * tab's) ends it as stopped by them, its task is ready for the next Start, nothing waits to go on
+ * any more, and nothing starts again at a later reset, after a restart either. ("Stop after this
+ * task" before the wait, and Cancel and Stop all while it waits, are the S-10 cases above.)
+ */
+describe("w8h-start-tests, wave 8: Stop now during a continuation (W8f-left-44)", () => {
+  it("Stop now while the continuation runs: it ends stopped by you, its task is ready, nothing waits to go on, and no later reset starts it again, after a restart too", async () => {
+    const clock = new SimulatedClock(START);
+    const calls: string[] = [];
+    let stoppedId: string | null = null;
+    // The continuation's call (the second Claude Code call) presses Stop now while it runs.
+    const w1 = await compose({
+      clock,
+      calls,
+      onCall: async (w) => {
+        if (calls.length !== 2 || stoppedId) return;
+        const running = (await w.rt.store.session.list({} as never, { limit: 10 })).find(
+          (s) => s.status === "running",
+        );
+        if (!running) throw new Error("no running continuation to stop");
+        stoppedId = running.id;
+        expect((await w.post(`/sessions/${running.id}/stop`, {})).status).toBe(200);
+      },
+    });
+    const { project, task } = await changelog(w1.rt);
+    const first = await personStartsAndWaits(w1, project.id);
+    expect(await w1.rt.continuations.waiting(project.id)).toBe(
+      "Your session of 10:00 goes on by itself at 15:00.",
+    );
+    await atTheReset(w1);
+    await until("the continuation to be stopped", async () => {
+      const all = await sessionsOf(w1.rt, project.id);
+      return all.length === 2 && !["running", "planned", "paused"].includes(String(all[1]?.status));
+    });
+    await nothingMore(w1.rt);
+    const [, second] = await sessionsOf(w1.rt, project.id);
+    expect(second?.id).toBe(stoppedId);
+    expect((second?.plan as { startedBy?: unknown } | null)?.startedBy).toMatchObject({
+      by: "continuation",
+      continues: first.id,
+    });
+    // As the live view and the Sessions tab read it: the person's Stop now.
+    const view = await w1.get<{ status: string; stopReason: string | null; statusText: string }>(
+      `/sessions/${second?.id}`,
+    );
+    expect(view.json).toMatchObject({ stopReason: "you", statusText: "Stopped by you" });
+    expect((await w1.rt.store.task.mustGet(task.id)).status).toBe("ready");
+    expect(await w1.rt.continuations.waiting(project.id)).toBeNull();
+    await atTheReset(w1, "2026-10-31T15:00:00Z");
+    await nothingMore(w1.rt);
+    expect(await sessionsOf(w1.rt, project.id)).toHaveLength(2);
+    await w1.close();
+
+    // After a restart: nothing waits to go on, and the next reset starts nothing.
+    const w2 = await compose({ home: w1.home, clock, calls });
+    expect(await w2.rt.continuations.waiting(project.id)).toBeNull();
+    await atTheReset(w2, "2026-10-31T19:00:00Z");
+    await nothingMore(w2.rt);
+    expect(await sessionsOf(w2.rt, project.id)).toHaveLength(2);
+    expect((await w2.rt.store.task.mustGet(task.id)).status).toBe("ready");
+    expect(calls).toHaveLength(2);
+  }, 90_000);
+});
+
+/**
+ * w8h-start-tests, wave 8 (W8f-left-44: W8e-left-39's tests bundle, C3-left-5's "the handover
+ * test's continuation"; restart first). The monthly handover test runs a session of its own (a
+ * fresh agent, the seeded change) and ends the test when that session returns: the seed is
+ * cancelled, the fresh agent retired, the report filed. A credential wait in that session keeps no
+ * continuation (ADR 0118, amended 2026-12-02, confirmed by the session lead). Before, it kept one
+ * ("a schedule the person set goes on"), so at the reset the retired handover agent went on with
+ * the project's other ready tasks: the person's own "Write the changelog" and the docs task the
+ * test filed, paid, with nobody's Start (only the person's own session goes on by itself, the
+ * owner's rule for money and control).
+ *
+ * Fix-up of the review: every place that session is read says what the app does (design §5 rule
+ * 9): the test stopped, nothing waits, it runs again next month; never "then it runs at your next
+ * Start" (the job cancels its seed) and never the person's ready task it did not take. Driven where
+ * the person drives it: Settings turns the test on (settings.set "handover"), its schedule fires at
+ * the scheduler's tick, and `fr jobs handover --force` runs it by hand; read through the routes the
+ * screens read, before and after a restart.
+ */
+const HANDOVER_STOPPED =
+  "The handover test stopped at your subscription's limit. Nothing waits; the test runs again next month.";
+const HANDOVER_SEED_STOPPED =
+  "Your Claude subscription reached its usage limit. Nothing waits; the handover test runs again next month.";
+const HANDOVER_ENDED = "Stopped when Claude was not available";
+
+/** Settings > the project's monthly handover test, as the Settings page sends it (a yes if asked). */
+async function turnOnHandover(w: World, projectId: string) {
+  const asked = await w.post<{ status: string; pendingId?: string }>("/commands/execute", {
+    commands: [
+      {
+        name: "settings.set",
+        params: {
+          key: "handover",
+          value: { enabled: true, day: 31, time: "10:00", budget_usd: 5 },
+          project: projectId,
+        },
+      },
+    ],
+    source: "ui",
+  });
+  if (asked.json.status === "pending") {
+    const yes = await w.post<{ status: string }>(`/commands/${asked.json.pendingId}/confirm`, {
+      answer: "yes",
+    });
+    expect(yes.json.status, JSON.stringify(yes.json)).toBe("done");
+  } else expect(asked.json.status, JSON.stringify(asked.json)).toBe("done");
+}
+
+/** The handover test is over: its job returned (its agent retired) and no start of it runs. */
+async function handoverOver(w: World, projectId: string) {
+  await until("the handover test to end (its agent retired, its start over)", async () => {
+    if (w.rt.scheduler.isActive(handoverAgentId(projectId))) return false;
+    const [s] = await sessionsOf(w.rt, projectId);
+    if (!s || s.agent_id === w.rt.agent.id) return false;
+    return (await w.rt.store.agent.get(s.agent_id))?.status === "retired";
+  });
+}
+
+type SessionRead = {
+  id: string;
+  summary: string | null;
+  handoff?: { outcome?: { credentialWait?: string } } | null;
+  waitBlock?: unknown;
+  statusText?: string;
+};
+
+/** Every place the person reads the handover session's end, through the routes the screens read. */
+async function handoverWords(w: World, projectId: string) {
+  const [s] = await sessionsOf(w.rt, projectId);
+  if (!s) throw new Error("no handover session");
+  const overview = await w.get<{
+    lastSession: { id: string; summary: string } | null;
+    nextSteps: string[];
+    spoken: string;
+  }>(`/projects/${projectId}/summary`);
+  const listed = await w.get<SessionRead[]>(`/sessions?projectId=${projectId}`);
+  const tab = await w.get<{ rows: { id: string; gist: string; endedWords: string | null }[] }>(
+    `/projects/${projectId}/sessions`,
+  );
+  const page = await w.get<SessionRead>(`/sessions/${s.id}`);
+  const log = await w.get<{ type: string; text: string }[]>(`/sessions/${s.id}/events`);
+  const inbox = await w.get<{ messages: { projectId?: string | null; body: string }[] }>("/inbox");
+  const r = {
+    id: s.id,
+    overview: overview.json,
+    listed: (Array.isArray(listed.json) ? listed.json : []).find((r) => r.id === s.id),
+    row: tab.json.rows.find((r) => r.id === s.id),
+    page: page.json,
+    log: log.json.map((l) => l.text).filter(Boolean),
+    updates: inbox.json.messages.filter((m) => m.projectId === projectId).map((m) => m.body),
+  };
+  // What the session itself says (the project's own Next, computed when read, is the project's).
+  const own = JSON.stringify([r.overview.lastSession, r.listed, r.row, r.page, r.log, r.updates]);
+  return { ...r, own };
+}
+
+describe("w8h-start-tests, wave 8: the handover test's session keeps no continuation (W8f-left-44)", () => {
+  it("the test turned on in Settings meets the limit at its scheduled run: every screen says it stopped and runs again next month, nothing waits, the reset starts nothing (the person's task stays ready), and a restart neither", async () => {
+    // The day before its day the person turns the test on; the scheduler first sees it then.
+    const clock = new SimulatedClock("2026-10-30T09:00:00Z");
+    const calls: string[] = [];
+    const w1 = await compose({ clock, calls });
+    const { project, task } = await changelog(w1.rt);
+    await turnOnHandover(w1, project.id);
+    await w1.rt.scheduler.tick();
+    expect(await sessionsOf(w1.rt, project.id)).toHaveLength(0);
+    // 31 October, 10:00 in Zurich: its schedule fires at the tick; its session meets the limit.
+    clock.set(Date.parse(START));
+    await w1.rt.scheduler.tick();
+    await handoverOver(w1, project.id);
+    const [only] = await sessionsOf(w1.rt, project.id);
+    expect(only?.agent_id).not.toBe(w1.rt.agent.id);
+    expect(calls).toHaveLength(1);
+    // The job ended the test: the seed is cancelled; the person's own task was never taken.
+    const tasks = await w1.rt.store.task.forProject(project.id, {}, { limit: 50 });
+    const seed = tasks.find((t) => t.title.startsWith("Handover check"));
+    expect(seed?.status).toBe("cancelled");
+    expect((await w1.rt.store.task.mustGet(task.id)).status).toBe("ready");
+    expect(await w1.rt.continuations.waiting(project.id)).toBeNull();
+
+    const said = async (w: World) => {
+      const r = await handoverWords(w, project.id);
+      // Its result: the Overview's Last session and Read aloud, the session lists and its page.
+      expect(r.overview.lastSession?.id).toBe(r.id);
+      expect(r.overview.lastSession?.summary.split("\n")[0]).toBe(HANDOVER_STOPPED);
+      expect(r.overview.spoken).toContain(`Last session: ${HANDOVER_STOPPED}`);
+      expect(r.listed?.summary?.split("\n")[0]).toBe(HANDOVER_STOPPED);
+      expect(r.page.summary?.split("\n")[0]).toBe(HANDOVER_STOPPED);
+      expect(r.page.handoff?.outcome?.credentialWait).toBe(HANDOVER_STOPPED);
+      expect(r.row?.endedWords).toBe(HANDOVER_ENDED);
+      expect(r.page.statusText).toBe(HANDOVER_ENDED);
+      // Nothing of it goes on: no block offering to continue it.
+      expect(r.page.waitBlock ?? null).toBeNull();
+      // Its log: the seed's stop in the test's words, and its end; nothing it did not take.
+      expect(r.log).toContain(HANDOVER_SEED_STOPPED);
+      expect(
+        r.log.some((l) => l.startsWith(`${HANDOVER_ENDED}:`)),
+        r.log.join(" | "),
+      ).toBe(true);
+      // The Inbox's Update of the session says the same.
+      expect(r.updates).toContain(`Limits: ${HANDOVER_STOPPED}`);
+      // Never a promise the job does not keep, never the person's task it did not take.
+      expect(r.own).not.toMatch(/next Start|goes on|Write the changelog/);
+      // Read aloud's Next is the project's: never the seed its job cancelled.
+      expect(r.overview.spoken).not.toMatch(/next Start|goes on/);
+      expect(JSON.stringify(r.overview.nextSteps)).not.toContain("Handover check");
+    };
+    await said(w1);
+    await atTheReset(w1);
+    await atTheReset(w1, "2026-10-31T15:00:00Z");
+    await nothingMore(w1.rt);
+    expect(await sessionsOf(w1.rt, project.id)).toHaveLength(1);
+    expect(calls).toHaveLength(1);
+    expect((await w1.rt.store.task.mustGet(task.id)).status).toBe("ready");
+    await w1.close();
+
+    const w2 = await compose({ home: w1.home, clock, calls });
+    expect(await w2.rt.continuations.waiting(project.id)).toBeNull();
+    await said(w2);
+    await atTheReset(w2, "2026-10-31T16:00:00Z");
+    await nothingMore(w2.rt);
+    expect(await sessionsOf(w2.rt, project.id)).toHaveLength(1);
+    expect(calls).toHaveLength(1);
+    expect((await w2.rt.store.task.mustGet(task.id)).status).toBe("ready");
+  }, 90_000);
+
+  it("`fr jobs handover --force` on a working subscription: its log and its result name only the seed it did, never the person's ready task (review NB2)", async () => {
+    const calls: string[] = [];
+    const w = await compose({ calls, limited: 0 });
+    const { project, task } = await changelog(w.rt);
+    await turnOnHandover(w, project.id);
+    const lines: string[] = [];
+    const program = new Command();
+    program.exitOverride();
+    registerJobsCli(program, { open: async () => w.rt, out: (l) => lines.push(l) });
+    await program.parseAsync(["node", "fr", "jobs", "handover", "Limits", "--force"]);
+    expect(lines.join("\n")).toMatch(/^Handover test 2026-10-31 on Limits: "Handover check/);
+    await handoverOver(w, project.id);
+    expect(calls).toHaveLength(1);
+    const r = await handoverWords(w, project.id);
+    const seed = (await w.rt.store.task.forProject(project.id, {}, { limit: 50 })).find((t) =>
+      t.title.startsWith("Handover check"),
+    );
+    expect(["done", "in_review"]).toContain(seed?.status);
+    // Its log and its result name the seed; the person's task, ready all along, is not its own.
+    expect(r.log.join(" | ")).toContain(`"${seed?.title}"`);
+    expect(r.own).not.toContain("Write the changelog");
+    expect(r.overview.lastSession?.summary).toBe(
+      `Did 1 task: "${seed?.title}".\nLess than CHF 0.01.`,
+    );
+    expect((await w.rt.store.task.mustGet(task.id)).status).toBe("ready");
+  }, 90_000);
+});
+
+/**
+ * w8h-start-tests, wave 8 (fix-up of the review): the handover test's stop for each way a Claude
+ * credential stops it, as its result and its seed's log line say it (the siblings of the limit
+ * case above): nothing waits and the test runs again next month, never "then it runs at your next
+ * Start" or "save one in Settings; then ...".
+ */
+describe("w8h-start-tests, wave 8: the handover test's stop in words, for every credential stop", () => {
+  const at = { nowMs: Date.parse(START), timezone: "Europe/Zurich", handover: true };
+  const limit: CredentialWait = {
+    reason: "limit",
+    sourceId: "s",
+    kind: "subscription",
+    until: RESET,
+  };
+  it("its result: at a limit, at the share, at the key's monthly cap, refused, and left out by the policy", () => {
+    expect(waitSentence(limit, at)).toBe(HANDOVER_STOPPED);
+    expect(waitSentence({ ...limit, ask: true, stopKey: "k" }, at)).toBe(HANDOVER_STOPPED);
+    expect(waitSentence({ ...limit, reason: "share" }, at)).toBe(
+      "The handover test stopped at your subscription's share. Nothing waits; the test runs again next month.",
+    );
+    expect(waitSentence({ ...limit, reason: "key_month", kind: "api_key" }, at)).toBe(
+      "The handover test stopped at your API key's monthly cap. Nothing waits; the test runs again next month.",
+    );
+    expect(waitSentence({ ...limit, reason: "refused", kind: "api_key", until: null }, at)).toBe(
+      "The handover test stopped: Anthropic refused your API key. Nothing waits; the test runs again next month.",
+    );
+    expect(waitSentence({ ...limit, reason: "refused", until: null }, at)).toBe(
+      "The handover test stopped: Anthropic refused your Claude sign-in. Nothing waits; the test runs again next month.",
+    );
+    expect(waitSentence({ ...limit, reason: "needs", stop: "limit" }, at)).toBe(HANDOVER_STOPPED);
+    expect(waitSentence({ ...limit, reason: "needs", until: null }, at)).toBe(
+      "The handover test stopped: only your Claude subscription can do it here. Nothing waits; the test runs again next month.",
+    );
+    expect(handoverStopSentence(limit)).toBe(HANDOVER_STOPPED);
+  });
+  it("its seed's log line and its end", () => {
+    expect(
+      stoppedRunSentence(
+        { reason: "limit", kind: "subscription" },
+        "Handover check",
+        { wait: limit },
+        at,
+      ),
+    ).toBe(HANDOVER_SEED_STOPPED);
+    expect(
+      stoppedRunSentence(
+        { reason: "refused", kind: "api_key" },
+        "Handover check",
+        { wait: { ...limit, reason: "refused", kind: "api_key", until: null } },
+        at,
+      ),
+    ).toBe(
+      "Anthropic refused your API key. Nothing waits; the handover test runs again next month.",
+    );
+    // Another credential that takes over now is no stop of the test: the switch's words stay.
+    expect(
+      stoppedRunSentence(
+        { reason: "limit", kind: "subscription" },
+        "Handover check",
+        { continuesOn: "api_key" },
+        at,
+      ),
+    ).toBe(
+      'Your Claude subscription reached its usage limit; "Handover check" continues on your API key now.',
+    );
+    expect(sessionStatusText("completed", HANDOVER_CLAUDE_STOP)).toBe(HANDOVER_ENDED);
+  });
 });

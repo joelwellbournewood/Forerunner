@@ -108,6 +108,41 @@ export function needsWaitWords(
 export const CREDENTIAL_WAIT_STOP = "credential_wait";
 
 /**
+ * w8h-start-tests (fix-up of the review, W8f-left-44; ADR 0118 amended 2026-12-02, confirmed by
+ * the session lead): the monthly handover test's session stopped because no Claude credential
+ * could serve it. Its job ends the test when the session returns (the seed cancelled, the fresh
+ * agent retired) and the session keeps no continuation, so nothing waits: it is no
+ * `CREDENTIAL_WAIT_STOP` (whose words, the session page's wait block and its Continue say the work
+ * waits and goes on).
+ */
+export const HANDOVER_CLAUDE_STOP = "handover_claude_stop";
+
+/** What comes after the handover test's stop: nothing of it waits, its next run is next month. */
+const HANDOVER_NEXT = "Nothing waits; the test runs again next month.";
+
+/**
+ * The handover test's session stopped for a Claude credential (`HANDOVER_CLAUDE_STOP`), as its
+ * result, the Overview's Last session and its Update say it: "The handover test stopped at your
+ * subscription's limit. Nothing waits; the test runs again next month." Before, "Waits until 15:00
+ * (your subscription's limit); then it runs at your next Start.", while its job cancelled the seed.
+ */
+export function handoverStopSentence(given: CredentialWait): string {
+  const wait = asStopWait(given);
+  const why =
+    wait.reason === "refused"
+      ? `: Anthropic refused ${refusedWords(wait.kind)}`
+      : wait.reason === "needs"
+        ? `: only ${yourCredential(wait.kind)} can do it here`
+        : ` at ${stopWordsOf(wait)}`;
+  return `The handover test stopped${why}. ${HANDOVER_NEXT}`;
+}
+
+/** "your API key", "your Claude sign-in": what Anthropic refused, as the refused card names it. */
+function refusedWords(kind: BillingSourceKind | string): string {
+  return yourCredential(kind).replace("your Claude subscription", "your Claude sign-in");
+}
+
+/**
  * The reason a task that waits for a Claude credential is given back with (U-078; the leftovers
  * of wave 7): its row alone reads "Waits until …" (`taskDisplay`), not every ready task of the
  * project, since under "Wait" only the tasks whose first choice cannot serve wait (ADR 0100
@@ -341,8 +376,17 @@ export function goesOnAtWords(
  */
 export function waitSentence(
   given: CredentialWait,
-  opts: { timezone?: string; nowMs: number; title?: string; goesOn?: boolean; goesOnAt?: string },
+  opts: {
+    timezone?: string;
+    nowMs: number;
+    title?: string;
+    goesOn?: boolean;
+    goesOnAt?: string;
+    /** The monthly handover test's session: nothing waits (`handoverStopSentence`). */
+    handover?: boolean;
+  },
 ): string {
+  if (opts.handover) return handoverStopSentence(given);
   const wait = asStopWait(given);
   if (wait.reason === "needs") return leftOutSentence(wait, opts.title);
   const who = opts.title ? `"${opts.title}" waits` : "Waits";
@@ -738,14 +782,19 @@ export function stoppedRunSentence(
   stop: { reason: "limit" | "refused" | "share"; kind: BillingSourceKind | string },
   title: string,
   next: { continuesOn: BillingSourceKind | string } | { wait: CredentialWait },
-  opts: { timezone?: string; nowMs: number; goesOn?: boolean },
+  opts: { timezone?: string; nowMs: number; goesOn?: boolean; handover?: boolean },
 ): string {
   const head =
     stop.reason === "refused"
-      ? `Anthropic refused ${yourCredential(stop.kind).replace("your Claude subscription", "your Claude sign-in")}`
+      ? `Anthropic refused ${refusedWords(stop.kind)}`
       : stop.reason === "share"
         ? `${capital(yourCredential(stop.kind))} reached the share Forerunner may use`
         : `${capital(yourCredential(stop.kind))} reached its usage limit`;
+  // w8h-start-tests (fix-up): in the handover test's session nothing waits (its job cancels the
+  // seed); before, '...; "Handover check ..." waits until 15:00 (...); then it runs at your next
+  // Start.'
+  if ("wait" in next && opts.handover)
+    return `${head}. Nothing waits; the handover test runs again next month.`;
   const then =
     "wait" in next
       ? waitSentence(next.wait, { ...opts, title })

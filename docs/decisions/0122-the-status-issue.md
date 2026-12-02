@@ -289,3 +289,15 @@ pull request is merged; then it goes to the status issue." (W8b-left-8).
   person's click (design §3.5: every action has one Undo right after it; §5 rule 11). Its Undo
   puts the task back as it was, still left to the person ('Undone: "X" is open again; bob's merged
   pull request #7 did its work, so no Start runs it.'), also after a restart.
+
+## Amendment, 2026-12-02 (w8h-start-tests: W8h-st2-statusbody, a check)
+
+- **Another writer's body write was checked, and stays as point 6 says.** A Forerunner rebuilds the
+  issue's body (`rebuildBody`: `updateIssue` with the body only) from the comments that pass the
+  writer filter, so the body has no part that belongs to one writer: every writer writes the same
+  view, and the markers in it (the issue's first line, the quote markers) are the project's. It
+  never edits or deletes another writer's comment, and never changes the issue's title, state or
+  labels when it rebuilds. The two-home case (apps/ui/test/two-installs-feed-tail.test.ts, W8g-ghw-B3)
+  asserts it: Bob's writes on the status issue are his own comment and `issue.update` of the body,
+  none names Ada's comment, the body's first line is the project's marker, and the body is exactly
+  the view of both comments (so Ada's own next rebuild writes nothing new), with no money or email.

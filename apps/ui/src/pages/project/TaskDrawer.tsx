@@ -32,6 +32,7 @@ import {
   formatAmount,
   formatMoney,
   type MoneyLike,
+  rateOf,
   usdMicroToChfMicro,
 } from "../../lib/money.ts";
 import { taskStepsFromLog, useSessionLog } from "../../lib/session-steps.ts";
@@ -643,9 +644,18 @@ function EditTaskForm({
   const [priority, setPriority] = useState<string>(task.priority ?? DEFAULT_TASK_PRIORITY);
   // The level the person chose; null while they leave it as it is.
   const [tier, setTier] = useState<string | null>(null);
+  // W8h-st2-typedbudget: the field reads the daemon's own CHF figure of the task's budget, and
+  // Save sends the typed CHF at the daemon's rate (the page's `rate`, else the task's own pair).
+  // Before, both went at the rate of the project's budget, which a project with no budget of its
+  // own (Money 0/0) does not carry, so the UI's 0.80 turned CHF 1.00 at 1.25 into 0.64 and back.
+  const rate = rateOf(reference, task.budget);
   const [budget, setBudget] = useState(
     task.budget.usdMicro > 0
-      ? formatAmount(usdMicroToChfMicro(task.budget.usdMicro, reference ?? task.budget))
+      ? formatAmount(
+          task.budget.chfMicro > 0
+            ? task.budget.chfMicro
+            : usdMicroToChfMicro(task.budget.usdMicro, rate),
+        )
       : "",
   );
   const [specialist, setSpecialist] = useState(task.specialist ?? WHO_AGENT);
@@ -680,7 +690,7 @@ function EditTaskForm({
         .filter(Boolean),
       priority: priority as UpdateTaskInput["priority"],
       riskTier: sentTier,
-      budgetUsdMicro: chf > 0 ? chfMicroToUsdMicro(chf, reference ?? task.budget) : 0,
+      budgetUsdMicro: chf > 0 ? chfMicroToUsdMicro(chf, rate) : 0,
       specialist: specialist === WHO_AGENT ? null : specialist,
       ...(note.trim() ? { note: note.trim() } : {}),
     };

@@ -12439,3 +12439,80 @@ Already true on this branch: w8h-github-words' fixup (0a9a6d11, W8g-ghw2-lastres
 packages/runtime/test/github-wait.test.ts "the pull requests a Start opened, or found GitHub still
 not answering for: one sentence each, at most three names".
 
+
+## w8h-start-tests (wave 8, W8h, 2026-12-02)
+
+### The test helper `settleSessions` says what it saw (W8h-flake-win)
+
+packages/runtime/test/helpers.ts `settleSessions(rt, seen?)` takes an optional `seen` and adds what
+it says to its 20 s failure ("still waiting after 20 s for the session to end (...)"), so a case
+that waits for a session's end on the scheduler's state, not only before a close, says where it
+stood. Why the UI suite's real-daemon cases now wait this way: testing.md, "Real-time waits on
+real work, and the watcher's tick in a case that polls".
+
+### The daemon's rate on the project card (W8h-st2-typedbudget)
+
+`ProjectCard.rate` (api-types.ts, appended and optional; views.ts `projectCard`): one US dollar in
+CHF at the daemon's rate, `money(1_000_000, chfPerUsd)` (FORERUNNER_CHF_PER_USD or the day's).
+GET /projects and GET /projects/:id carry it. It is the pair the project page hands New task, the
+drawer's Edit and the Start dialog, so a CHF budget the person types reaches the daemon in USD at
+the daemon's rate. Before, they used the project's budget as the pair, and a project with no budget
+of its own (Money 0/0, the default) carries no rate, so the UI's 0.80 was used: with the daemon at
+1.25 a typed CHF 1.00 was stored as USD 1.25 and read back as CHF 1.56. A card the state service
+serves has no `rate`; the UI then falls back to the first Money pair that carries one. Tests:
+real-daemon.test.ts "w8h-start-tests, wave 8: a typed task budget is sent at the daemon's rate".
+
+### Kept work is here only where its session ran (W8h-st2-nodevice)
+
+`lastRunHere(store, taskId, device)` (session/review-pending.ts) is true only when the task's
+latest work run is in a session that names this install's device (`device`). A missing device on
+either side (this process composed without its device row, a one-shot with `startServices: false`;
+or a session that names none) says nothing about where the work is, so the work is not here: no
+reader here calls it gone (`forgetGoneKeptWork`, the runner's `openOrKeepWaiting`), the start
+check promises no pull request for it (`opensHere`), and its row says it opens on the other
+computer (`keptThereOf`). With no run, nothing is kept and it counts as here. Before, a run whose
+session named no device counted as here for every process (the w8g-start-tail fix-up had closed
+only the case of a session that names a device), so on a shared store the person's desk, or a
+process without its device row, could mark work another computer kept as gone. Every desktop
+daemon and the cloud runner register a device and name it on their sessions, so their own kept
+work still reads as here. A one-shot starts no session of the person's; `fr jobs handover`
+runs the handover test's session, whose job cancels its seed as it returns, so it leaves no kept
+work behind (the review's correction of this sentence, which said a one-shot starts none). Tests:
+real-daemon.test.ts "w8h-start-tests, wave 8: kept work is gone only where its session ran" (one
+store, the laptop's daemon and a process composed without its device row, each keeping work for
+GitHub); kept-there.test.ts (the unit rule; its no-device assertions changed for this design).
+
+### The handover test's session keeps no continuation (W8f-left-44)
+
+compose's handover wiring (`handoverJob.runSession`) no longer passes `personSchedule: true` to the
+runner, so a credential wait in the monthly handover test's session keeps no continuation. Its job
+ends the test when the session returns (the seed cancelled, the fresh agent retired, the report
+filed); before, the continuation went on at the reset as the retired handover agent with the
+project's other ready tasks, paid, with nobody's Start. `SessionStartOptions.personSchedule` stays
+(no start sets it now). ADR 0118's amendment of 2026-12-02 says why. Test: continuation.test.ts
+"w8h-start-tests, wave 8: the handover test's session keeps no continuation" (it failed before:
+"Your session of 10:00 goes on by itself at 15:00.", and the reset ran the person's task).
+The tests bundle's other new cases in this area: continuation.test.ts "Stop now during a
+continuation" (also after a restart) and session-join.test.ts's readmit pair (a task that waited
+inside the session runs again in it only when readmitted).
+
+Fix-up of the review (design section 5 rule 9; ADR 0118's second amendment of 2026-12-02, the first
+confirmed by the session lead): compose starts the handover's session with
+`handoverTest: { seedTaskId }` (`SessionStartOptions`; kept on the row as `plan.startedBy.handover`).
+The runner then takes the seed alone (`onlyThese` is the seed, no live admit handle, so nothing
+joins: before, the re-plan logged 'Took "Write the changelog", made ready while it ran' for the
+person's task, which `SeedOnlyPlanner` never ran), the outcome's ready and waiting lists are empty
+(its seed is cancelled by the job; the project's other tasks are not its own; `next_steps` keeps the
+project's Next without the seed), a credential stop ends it `HANDOVER_CLAUDE_STOP` (stop words
+"Stopped when Claude was not available"; `waitBlockOf` gives no block, since that reads only
+`CREDENTIAL_WAIT_STOP`), its `credentialWait` is `handoverStopSentence` ("The handover test stopped
+at your subscription's limit. Nothing waits; the test runs again next month."; refused, share, key
+month and policy forms beside it), and it says no Waiting for Claude line to the status board. The
+executor reads `plan.startedBy.handover` (`waitWords`), so the seed's stop line is
+`stoppedRunSentence(..., { handover: true })`: "Your Claude subscription reached its usage limit.
+Nothing waits; the handover test runs again next month." The handover case is driven at the
+person's boundary: settings.set "handover" through `POST /commands/execute`, the scheduler's tick on
+its day, and `fr jobs handover --force` (`registerJobsCli`), read through `/projects/:id/summary`,
+`/sessions`, `/projects/:id/sessions`, `/sessions/:id`, `/sessions/:id/events` and `/inbox`, before
+and after a restart. The readmit pair in session-join.test.ts keeps an internal live-session
+handle: no route lets a person put a task back into a running session's promise at that moment.

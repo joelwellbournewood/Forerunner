@@ -284,16 +284,23 @@ const SUBMIT_REVIEW = "submit_review";
  * home would run a second git in the same .git. It watches the agent's own id only: the
  * schedules under other ids (memory consolidation, the monthly jobs) are the test's to wait on.
  * The same wait as monthly-jobs-wiring.test.ts's: on the scheduler, never a fixed sleep; after
- * 20 s it fails with what it waited for.
+ * 20 s it fails with what it waited for, and with what `seen` says it saw last (W8h-flake-win:
+ * a case that waits here for a session's end, not only before a close, says where it stood).
  */
-export async function settleSessions(rt: {
-  scheduler: { isActive(agentId: string): boolean; isHeld(agentId: string): boolean };
-  agent: { id: string };
-}): Promise<void> {
+export async function settleSessions(
+  rt: {
+    scheduler: { isActive(agentId: string): boolean; isHeld(agentId: string): boolean };
+    agent: { id: string };
+  },
+  seen?: () => Promise<string>,
+): Promise<void> {
   const end = Date.now() + 20_000;
   const busy = () => rt.scheduler.isActive(rt.agent.id) || rt.scheduler.isHeld(rt.agent.id);
   while (busy()) {
-    if (Date.now() > end) throw new Error("still waiting after 20 s for the session to end");
+    if (Date.now() > end)
+      throw new Error(
+        `still waiting after 20 s for the session to end${seen ? ` (${await seen()})` : ""}`,
+      );
     await new Promise((r) => setTimeout(r, 25));
   }
 }
