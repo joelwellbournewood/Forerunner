@@ -1,99 +1,58 @@
-// w8h-words-redo bench walk: the header's pull request counts and words, the Start that only
-// waited for GitHub, the all-wait line, the Inbox, a command refusal. Usage: node walk.cjs <bench> <label>
-const path = require("node:path");
-const { execFileSync } = require("node:child_process");
-const REPO = process.env.REPO_ROOT;
-const R = require(path.join(REPO, "scripts/bench/recorder.cjs"));
-const name = process.argv[2];
-const label = process.argv[3] ?? "after";
-const out = {};
+// w8f-chat-tail bench walk (after): chat's read-back with "Start a session by itself" on, the
+// switch reply's "Open" link, and a reply that names no tool.
+const R = require("/home/user/Forerunner/.claude/worktrees/wf_d7627aa5-b94-22/scripts/bench/recorder.cjs");
+const NAME = "fix-w8f-chat-tail";
 
-const cut = (state) =>
-  execFileSync("node", [path.join(REPO, "scripts/bench/cut.mjs"), name, "github", state], {
-    stdio: "inherit",
+async function chatSay(page, text) {
+  const input = page.getByTestId("chat-input");
+  await input.waitFor({ state: "visible" });
+  await page.waitForFunction(() => {
+    const el = document.querySelector('[data-testid="chat-input"]');
+    return el && !el.disabled;
   });
-
-async function startAndWait(projectId) {
-  const started = await R.startSession(name, projectId);
-  const id = started.session?.id;
-  if (!id) return { started };
-  await R.waitForSession(name, id);
-  return { started, id };
+  await input.fill(text);
+  await page.getByTestId("chat-send").click();
 }
 
 (async () => {
-  const { browser, page } = await R.openApp(name);
+  const { browser, page } = await R.openApp(NAME, { freshProfile: true });
   try {
     await R.skipSetup(page).catch(() => undefined);
-    const site = await R.api(name, "POST", "/projects", {
-      name: "Club site",
-      goal: "Notes and hours for the club",
-      repos: ["bench/seeded"],
-    });
-    const fresh = await R.api(name, "POST", "/projects", {
-      name: "Fresh site",
-      goal: "A page for the members",
-      repos: ["bench/empty"],
-    });
-    const task = (projectId, title, outcome) =>
-      R.api(name, "POST", `/projects/${projectId}/tasks`, {
-        title,
-        outcome,
-        riskTier: 1,
-        specialist: "coder",
-      });
-    await task(site.id, "Write the notes page in notes.md", "notes.md holds the notes");
-    out.first = await startAndWait(site.id);
-    await page.goto(`${R.bench(name).uiUrl}/projects/${site.id}/summary`);
-    await page.waitForTimeout(2500);
-    out.prcount = await R.step(page, `${label}-prcount-overview`);
-    // GitHub stops answering this computer.
-    cut("off");
-    await task(site.id, "Write the opening hours in open.md", "open.md holds the hours");
-    out.kept = await startAndWait(site.id);
-    await page.goto(`${R.bench(name).uiUrl}/projects/${site.id}/summary`);
-    await page.waitForTimeout(2500);
-    out.headeropens = await R.step(page, `${label}-headeropens-overview`);
-    // A Start whose only work is opening that pull request, GitHub still away.
-    out.away = await startAndWait(site.id);
-    if (out.away.id) {
-      await page.goto(`${R.bench(name).uiUrl}/sessions/${out.away.id}`);
-      await page.waitForTimeout(2500);
-      out.badge = await R.step(page, `${label}-badge-session-page`);
-      out.awaySession = await R.api(name, "GET", `/sessions/${out.away.id}`);
-    }
-    // A project that never ran: its task cannot begin.
-    await task(fresh.id, "Write the members page in members.md", "members.md lists the members");
-    out.freshStart = await startAndWait(fresh.id);
-    await page.goto(`${R.bench(name).uiUrl}/projects/${fresh.id}/summary`);
-    await page.waitForTimeout(2500);
-    out.allwait = await R.step(page, `${label}-allwait-overview`);
-    out.allwaitLine = (await R.api(name, "GET", `/projects/${fresh.id}`)).statusLine;
-    // GitHub answers again; until the next Start, the header keeps its words.
-    cut("on");
-    await page.goto(`${R.bench(name).uiUrl}/projects/${site.id}/summary`);
-    await page.waitForTimeout(2500);
-    out.restored = await R.step(page, `${label}-headeropens-after-restore`);
-    out.restoredLine = (await R.api(name, "GET", `/projects/${site.id}`)).statusLine;
-    await page.goto(`${R.bench(name).uiUrl}/inbox`);
-    await page.waitForTimeout(2500);
-    out.inbox = await R.step(page, `${label}-inbox`);
-    out.refusal = await R.api(name, "POST", "/commands/execute", {
-      commands: [{ name: "project.join", params: { keep: "Nowhere", close: ["Club site"] } }],
-      wordsUsed: "make one project",
+    const me = await R.api(NAME, "GET", "/me");
+    const agents = await R.api(NAME, "GET", "/agents");
+    const quote = await R.api(NAME, "POST", "/projects", { name: "Quote page", goal: "A quote page" });
+    const site = await R.api(NAME, "POST", "/projects", { name: "Site", goal: "A site" });
+    const asked = await R.api(NAME, "POST", "/commands/execute", {
+      commands: [{ name: "settings.set", params: { key: "start_by_itself", value: true, project: quote.id } }],
       source: "ui",
     });
-    out.noProject = await R.api(name, "POST", "/commands/execute", {
-      commands: [{ name: "task.create", params: { project: "Site", title: "Write the menu" } }],
-      wordsUsed: "add a task to Site",
-      source: "ui",
+    await R.api(NAME, "POST", `/commands/${asked.pendingId}/confirm`, { answer: "yes" });
+    await R.api(NAME, "POST", `/projects/${quote.id}/tasks`, {
+      title: "Write the intro",
+      outcome: "The intro is written",
+      acceptanceCriteria: ["it is written"],
+      riskTier: 1,
+      specialist: "coder",
+      status: "draft",
     });
-    out.problems = R.problems(name);
+    void me;
+    void agents;
+    await page.goto(`${R.bench(NAME).uiUrl ?? "http://127.0.0.1:3147"}/projects/${quote.id}/chat`);
+    await page.getByTestId("chat-input").waitFor();
+    await R.step(page, "chat-before");
+    await chatSay(page, 'tool: task_transition {"task": "Write the intro", "to": "ready"}');
+    await page.getByText("A session starts for it").first().waitFor({ timeout: 30_000 });
+    await R.step(page, "readback-handsoff-starts");
+    await chatSay(page, "switch to Site");
+    await page.getByTestId("chat-reply-link").first().waitFor({ timeout: 30_000 });
+    await R.step(page, "switch-open-site-link");
+    await chatSay(page, "tool: session_last {} then say: The session_last lookup also reported no session.");
+    await page.getByText("The last session also reported no session.").first().waitFor({ timeout: 30_000 });
+    await R.step(page, "reply-names-no-tool");
+    await page.getByTestId("chat-reply-link").first().click();
+    await page.waitForURL(/\/projects\//);
+    await R.step(page, "open-site-clicked");
   } finally {
-    require("node:fs").writeFileSync(
-      path.join(R.bench(name).home, "..", `walk-${label}.json`),
-      JSON.stringify(out, null, 2),
-    );
     await browser.close();
   }
 })().catch((e) => {

@@ -720,3 +720,8 @@
 - CI 386 (46978163322) and Desktop app (46978163348) on f820f90 running (audit, Docker review, image, gitleaks green).
 - W8h area 8 (w8f-chat-tail) fix in worktree -22 at 7aa57c4: recall-login and preview (never cut) done, recall bundle in progress (L4-chat-105, -109, -113 done). Backups pushed; journal copied.
 - W8i ports: wave 42 = 49580-49607 / UI 3180-3207, no overlap with W8h (49540-49567).
+
+## 2026-12-02 22:50 UTC, check-in 49
+- Usage 13% (22:25).
+- CI 386 (46978163322) and Desktop app (46978163348) on f820f90: ALL green, Windows and Linux, no re-run (the project-overview Windows test passed this time).
+- W8h area 8 (w8f-chat-tail) fix in worktree -22 at 3207f8f (9 commits + merge of f820f90): recall-login, preview (never cut), recall bundle items -105/-109/-113/-104, W8e-left-76, -77, part of the tests bundle; tests bundle and validation left. Backed up; journal copied.
