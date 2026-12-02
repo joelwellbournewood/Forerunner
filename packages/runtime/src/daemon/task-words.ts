@@ -915,8 +915,10 @@ export function taskDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay
       // Only a task that waited says so (the leftovers of wave 7): under "Wait" a task whose
       // first choice can serve runs, so the project's wait is not every ready task's.
       // w8g-github-work (W8f-left-1): it could not begin because GitHub did not answer.
+      // w8h-github-words (W8g-ghw2-filter): its own key, so the Status filter lists it as
+      // "Waiting for GitHub", never under "Waiting for a task".
       if (task.reason === GITHUB_WAIT_REASON)
-        return display("waiting", GITHUB_WAIT_LABEL, "warn", { detail: GITHUB_WAIT_DETAIL });
+        return display("github", GITHUB_WAIT_LABEL, "warn", { detail: GITHUB_WAIT_DETAIL });
       if (ctx.credentialWait && task.reason === CREDENTIAL_WAIT_REASON)
         return display("waiting", ctx.credentialWait.label, "warn", {
           detail: ctx.credentialWait.detail,

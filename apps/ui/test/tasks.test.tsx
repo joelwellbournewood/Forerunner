@@ -1,5 +1,6 @@
 import { reviewPartUsdMicro } from "@forerunner/runtime/estimates/model";
 import { CREDENTIAL_WAIT_REASON, waitRowWords } from "@forerunner/runtime/session/credential-wait";
+import { GITHUB_WAIT_LABEL, GITHUB_WAIT_REASON } from "@forerunner/runtime/session/github-wait";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
@@ -2568,5 +2569,48 @@ describe("w8-l4-leftovers-chat, wave 8: every action that makes a task ready say
         readyClause: "it runs at your next Start once you allow sessions again",
       } as never),
     ).toBe("Back to ready without your answers: the specialist decides and says what it assumed.");
+  });
+});
+
+/**
+ * w8h-github-words, wave 8 (W8g-ghw2-filter, never cut: a false label the person reads): a ready
+ * task that could not begin because GitHub did not answer has its own Status filter entry,
+ * "Waiting for GitHub". Before, its display key was "waiting", so the filter listed it under
+ * "Waiting for a task", which it is not.
+ */
+describe("w8h-github-words, wave 8: 'Waiting for GitHub' has its own Status filter entry (W8g-ghw2-filter)", () => {
+  it("the GitHub wait is found under 'Waiting for GitHub', not under 'Waiting for a task'; a task that waits for another stays there", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    addTask(harness, "task_gh", "Write the office hours in hours.md", {
+      status: "ready",
+      reason: GITHUB_WAIT_REASON,
+      dependsOn: [],
+    });
+    addTask(harness, "task_dep", "Create notes/todo.md", {
+      status: "ready",
+      dependsOn: ["task_3"],
+    });
+    renderApp("/projects/proj_atlas/tasks", harness);
+    const gh = await rowOf("task_gh");
+    expect(within(gh).getByTestId("task-status")).toHaveTextContent(GITHUB_WAIT_LABEL);
+    expect(gh.getAttribute("data-status")).toBe("github");
+    expect(within(gh).getByTestId("action-pause")).toBeInTheDocument();
+    const filter = screen.getByTestId("filter-status") as HTMLSelectElement;
+    const options = [...filter.options].map((o) => o.textContent);
+    expect(options).toContain("Waiting for a task");
+    expect(options).toContain("Waiting for GitHub");
+    await user.selectOptions(filter, "Waiting for a task");
+    await waitFor(() =>
+      expect(screen.getAllByTestId("task-row").map((r) => r.getAttribute("data-task-id"))).toEqual(
+        ["task_dep"],
+      ),
+    );
+    await user.selectOptions(filter, "Waiting for GitHub");
+    await waitFor(() =>
+      expect(screen.getAllByTestId("task-row").map((r) => r.getAttribute("data-task-id"))).toEqual(
+        ["task_gh"],
+      ),
+    );
   });
 });

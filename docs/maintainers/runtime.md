@@ -12060,3 +12060,16 @@ Start dialog reads GitHub again before it promises a run (W8h-ghw3-dialogstale)"
 appears between two of Ada's checks; the second names Bob's pull request in Next's words and
 POST /sessions refuses in the same sentence); real-daemon.test.ts "w8h-github-words, wave 8: the
 start check reads GitHub again when its last read is old (W8h-ghw3-dialogstale)".
+
+### "Waiting for GitHub" has a display key of its own (W8g-ghw2-filter, never cut)
+
+`TASK_DISPLAY_KEYS` gains `github` (appended) and `TASK_DISPLAY_FILTERS` the entry
+`{ key: "github", label: "Waiting for GitHub" }` (appended); task-words.ts gives a ready task whose
+reason is `GITHUB_WAIT_REASON` that key with its label and line unchanged. Before, its key was
+`waiting`, so the Tasks tab's Status filter listed it under "Waiting for a task", which it is
+not. The UI's `actionsFor` offers it what a ready or waiting task gets (Pause, Edit, Waits for,
+Cancel): the next Start tries it again. A task a Claude credential holds still has the key
+`waiting` (reported as a sibling). Tests: tasks.test.tsx "w8h-github-words, wave 8: 'Waiting for
+GitHub' has its own Status filter entry (W8g-ghw2-filter)" (the fake daemon builds the row with
+the runtime's `taskDisplay`, so it is in step); real-daemon.test.ts's 'Waiting for GitHub' case
+asserts the key.

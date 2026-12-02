@@ -36313,10 +36313,14 @@ describe("w8g-github-work, wave 8: a task that waits for GitHub says so on its r
       const rowOf = async (id: string) => (await client.tasks(site.id)).find((t) => t.id === id);
       expect({
         status: (await rowOf(notes.id))?.status,
+        // w8h-github-words (W8g-ghw2-filter): its own key, the Status filter's "Waiting for
+        // GitHub" (before, "waiting": "Waiting for a task").
+        key: (await rowOf(notes.id))?.display?.key,
         label: (await rowOf(notes.id))?.display?.label,
         detail: (await rowOf(notes.id))?.display?.detail,
       }).toEqual({
         status: "ready",
+        key: "github",
         label: "Waiting for GitHub",
         detail: "It runs at your next Start once GitHub answers.",
       });

@@ -3758,3 +3758,4 @@ row back as it was, with Mark done again".
   held-row.test.tsx "w8g-github-work, wave 8: a task another Forerunner's work holds says so on its
   row and in its drawer (W8f-left-4)" (`heldWhy` set; the row label, the drawer's sentence in
   Next's words, no Pause), written by w8g-github-work beside the project.test.tsx heldWhy case.
+- W8g-ghw2-filter (never cut): the Status filter offers "Waiting for GitHub" (display key `github`, appended after `held`); `actionsFor` treats it as a waiting task (Pause, Edit, Waits for, Cancel). See runtime.md. Test: tasks.test.tsx "w8h-github-words, wave 8: 'Waiting for GitHub' has its own Status filter entry (W8g-ghw2-filter)".

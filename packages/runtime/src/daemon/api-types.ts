@@ -390,6 +390,10 @@ export const TASK_DISPLAY_KEYS = [
   // w8g-github-work (W8f-left-4, appended): a ready task another Forerunner's work holds (it
   // waits for that Forerunner's pull request, or while it works on it); no Start runs it now.
   "held",
+  // w8h-github-words (W8g-ghw2-filter, appended): a ready task that could not begin because
+  // GitHub did not answer ("Waiting for GitHub"); before, it was "waiting", which the Status
+  // filter calls "Waiting for a task".
+  "github",
 ] as const;
 export type TaskDisplayKey = (typeof TASK_DISPLAY_KEYS)[number];
 
@@ -409,6 +413,8 @@ export const TASK_DISPLAY_FILTERS: ReadonlyArray<{ key: TaskDisplayKey; label: s
   { key: "cancelled", label: "Cancelled" },
   // w8g-github-work (W8f-left-4, appended).
   { key: "held", label: "Waiting for another Forerunner" },
+  // w8h-github-words (W8g-ghw2-filter, appended).
+  { key: "github", label: "Waiting for GitHub" },
 ];
 
 export const TaskDisplay = z.object({
