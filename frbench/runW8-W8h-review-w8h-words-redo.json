@@ -1,0 +1,103 @@
+{
+  "verdict": "fix-needed",
+  "acceptance_walk": "I ran the bench \"review-w8h-words-redo\" (daemon 49556, UI 3156, GitHub stand-in 49557, --provider bench) from my worktree, detached at 66a63d15. The walk script is /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/walk/walk.cjs. Screenshots and texts are in /tmp/frbench/review-w8h-words-redo/steps/ (01-24), and the results are in steps/walk-review.json. Every Start was pressed in the UI: the header's Start session, then confirm-start-session in the dialog. GitHub was cut and restored with cut.mjs. No console or HTTP problems were recorded.\n\n(1) Club site (bench/seeded), one task, Start (01-02). Overview (03, 04):\n- Header: \"Done: all 1 task. 1 pull request waits for you to merge, and the docs pull request too.\"\n- Last result: \"Left 1 reviewed pull request for you to merge.\"\n- The Overview lists #3 and the docs pull request #1.\n- So W8h-wf6-prcount's two counts now agree, but the header is 87 characters (see blocking).\n\n(2) Tasks tab, drawer, Edit, budget 2, Save (05): 'Changed \"Write the opening hours in open.md\": budget to CHF 2.00.' (W8h-st5-chftwo holds).\n\n(3) GitHub cut, then Start (06-07). Overview (08), header: \"Done: all 2 tasks. 1 pull request waits for you to merge, the docs pull request too, and 1 opens at your next Start once GitHub answers.\" (136 characters). Last result and Next repeat the same sentence; that is W8h-ghwd-oneplace, in not_done.\n\n(4) Start while GitHub is still away. The dialog (09) says 'This session opens the waiting pull request ... if GitHub answers; it costs nothing.'\n- Session page (11): badge \"Ended\", the result line once ('GitHub still did not answer: the pull request of \"Write the opening hours in open.md\" opens at your next Start once it does.'), last log line \"Session over.\".\n- Sessions tab (12): the row reads \"Ended\" (W8g-sm2-badge holds).\n\n(5) Fresh site (bench/empty) while GitHub is cut, then Start (13-14).\n- Header (15): \"Waiting for GitHub: 1 task\" with Open Tasks.\n- Home card (16): the same (W8h-ghwd-allwait holds).\n\n(6) GitHub restored, before any Start. The Club site header (17) still says \"... 1 opens at your next Start once GitHub answers.\" (W8h-wf6-headeropens holds). The Fresh site line still reads \"Waiting for GitHub: 1 task\" (non-blocking 1).\n\n(7) Start (18-19). It opened #4 with no cost. Header (20): \"Done: all 2 tasks. 2 pull requests wait for you to merge, and the docs pull request too.\" Fresh site's Start ran its task (21-23).\n\n(8) Inbox (24): one Update per session, in words.\n\n(9) The commands' refusals, sent to POST /commands/execute as the dialog sends them:\n- 'This computer has no project named \"Nowhere\".'\n- 'Several projects match \"site\": \"Club site\" and \"Fresh site\". Say which one.'\n\n(10) Not walkable on the bench:\n- The continuation's run bar and the handover test's Claude stop. The stand-in has no Claude credential stop for the handover job unless real API calls are made, which are forbidden. I checked them through the composed and real-daemon cases instead (below).\n- The conflict card's steps (unit exact text).\n- The two-home Inbox Update (two-installs cases).\n\nI stopped the bench with stop.mjs --clean and removed the local Playwright config.\n\nFailing-first. I reverted the fix's source files locally, ran the tests, then restored them with git checkout HEAD; the worktree is clean.\n- handover.ts/producers.ts reverted: all 4 \"w8h-words-redo\" handover cases fail. The continuation case fails at the docs-task check on GET /projects/:id/tasks. With that check skipped, base's next Start returns a session with spent > 0 that did the docs task, so the money claim is confirmed.\n- project-status.ts reverted: real-daemon W8d-left-8 fails (Received \"Done: all 1 task. 2 pull requests wait for you to merge.\"). The W8f-left-1 allwait and W8h-ghwd-header cases fail too, and so do 3 project-status cases.\n- The runner, result, stop-words, run words, shared and project-join files reverted: these fail.\n  - Real-daemon B3 (Received \"Ended: nothing could run: nothing done.\").\n  - The continuation GET /running case.\n  - The od2 refusal case (Received \"no active project; say which project\").\n  - Both two-installs Inbox cases (W8e-left-60 sibling, W8f-left-2).\n\nSuites on the branch (one at a time, under flock), all green:\n- pnpm check: exit 0, 603 files / 6708 tests, docs-check ok.\n- UI vitest: 125 files / 1971 tests.\n- pnpm test:e2e: 27 passed, 1 skipped.\n- pnpm test:integration: 30 passed, 88 skipped (no Postgres).\n- Playwright local: 46 passed.\n- scripts/handover-live.test.ts: 12 passed.",
+  "blocking": [
+    {
+      "issue": "The prcount fix makes the most common Done header longer than design section 5 rule 1 allows (status sentence at most 80 characters), and the new exact-text tests pin the over-long words. Every repository project has its docs pull request #1 waiting after setup. On base its header was 'Done: all 1 task. 2 pull requests wait for you to merge.' (56 characters). Now it is 'Done: all 1 task. 1 pull request waits for you to merge, and the docs pull request too.' (87), and with N tasks it is 88 to 90. The same project-status.ts keeps every other branch within STATUS_MAX = 80 (fitStatus), and project-status.test.ts asserts at most 80 for those branches. The Done branch has no such cap, and the new words push its plainest everyday case past the limit.",
+      "where": "packages/runtime/src/daemon/project-status.ts:720",
+      "evidence": "Bench step /tmp/frbench/review-w8h-words-redo/steps/03-b-prcount-overview-first-read.png (project header) and 20-o-after-open-overview.txt: 'Done: all 2 tasks. 2 pull requests wait for you to merge, and the docs pull request too.' (87 chars). Home card 16-l-home-cards.png. Step 23 (Fresh site): 'Done: all 1 task. 1 pull request waits for you to merge, and the docs pull request too.' (87). The same text is asserted in packages/runtime/test/project-status.test.ts:851 and apps/ui/test/real-daemon.test.ts:33450. len() of the sentences: 87 / 88 / 90 (12 tasks). Base was 56 for the same state.",
+      "expected": "The docs clause keeps the plain Done line within 80 characters while still counting what the Last result counts. One example: 'Done: all 1 task. 1 pull request and the docs one wait for you to merge.' (71 characters); with 12 tasks it is 76. Add a case that asserts at most 80 characters for the task-plus-docs mixes (1 and 12 tasks, one and two docs pull requests). The longer mixes that carry the session lead's requested 'at your next Start once GitHub answers' clause can be named to the session lead (non-blocking 7)."
+    }
+  ],
+  "claims_checked": [
+    {
+      "claim": "W8h-st5-handoverdocs (never cut): a Claude stop in the handover test files no docs task, and the next Start pays nothing; a real stuck place still files its docs task; registry.tool_unmapped is no refusal",
+      "holds": true,
+      "note": "The 4 cases fail on base. With base's handover.ts, the composed case fails at the docs task on GET /projects/:id/tasks. With that check skipped, base's next Start ran and paid for the docs task (spent > 0). Pass on the branch. The ADR 0118 amendment is appended and dated. Not walkable on the bench without real API calls."
+    },
+    {
+      "claim": "W8h-wf6-headeropens (never cut): the header says 'opens at your next Start once GitHub answers', also between GitHub's return and the Start",
+      "holds": true,
+      "note": "Real-daemon and project-status cases fail on base. Bench steps 08 and 17."
+    },
+    {
+      "claim": "W8h-wf6-runbar (never cut): already done by fixup-w8f-words-fake",
+      "holds": true,
+      "note": "gone-words.test.tsx and the real-daemon 'a screen left open hears' cases pass on the branch (fixup 6ee1ce5a is in base)."
+    },
+    {
+      "claim": "W8h-wf6-prcount (never cut): the header counts what the Last result counts, with the docs pull request said apart, before and after a restart",
+      "holds": true,
+      "note": "Functionally true: real-daemon W8d-left-8 fails on base and passes now, and bench steps 03/04 agree with the Last result. The new sentence passes 80 characters (blocking)."
+    },
+    {
+      "claim": "W8g-od2-lowercase: the commands' project refusals are sentences, and the fake's project.join refuses in the same sentences",
+      "holds": true,
+      "note": "The real-daemon case fails on base. The bench wire answers match. The fake's other project-resolving branches still differ (non-blocking 3)."
+    },
+    {
+      "claim": "W8g-feed2-inbox: the session's Update names the task it left",
+      "holds": true,
+      "note": "Both two-installs cases fail on base and pass now. session-update unit case."
+    },
+    {
+      "claim": "W8g-sm2-runbar: GET /running says 'Notes \u00b7 goes on with your session of 10:00' while a continuation plans",
+      "holds": true,
+      "note": "The real-daemon case fails on base. RunWords.continues is internal; the wire shape is unchanged."
+    },
+    {
+      "claim": "W8g-sm2-badge: a Start that only waited for GitHub reads 'Ended', and its log ends 'Session over.'; the stored stop reason is unchanged",
+      "holds": true,
+      "note": "Real-daemon B3 fails on base ('Ended: nothing could run: nothing done.'). Bench steps 11 and 12."
+    },
+    {
+      "claim": "W8h-ghw3-label: already true (prOwnerWords cuts at 40)",
+      "holds": true,
+      "note": "merged-elsewhere case passes."
+    },
+    {
+      "claim": "W8h-ghw3-jargon: the conflict card's steps name no origin/",
+      "holds": true,
+      "note": "pr-executor exact-text case passes. The executor calls conflictCardSteps."
+    },
+    {
+      "claim": "W8h-ghwd-allwait: 'Waiting for GitHub: N tasks' with Open Tasks",
+      "holds": true,
+      "note": "Real-daemon case fails on base. Bench steps 15 and 16."
+    },
+    {
+      "claim": "W8h-st5-handoverreport: no id, path or raw state in the Inbox report; the notification says 'no stuck place'",
+      "holds": true,
+      "note": "Exact-text cases pass. Stuck lines still name tools and hook codes, as the fixer noted (non-blocking 5)."
+    },
+    {
+      "claim": "W8h-st5-chftwo: 'budget to CHF 2.00.', and the card read-back says '+CHF 15.00.'",
+      "holds": true,
+      "note": "Bench step 05."
+    },
+    {
+      "claim": "W8h-ghwd-oneplace is in not_done with a reason",
+      "holds": true,
+      "note": "The reason is plausible: keptWorkGoneNow/prWaitsThereNext rewrite the per-title sentence. Not never cut. The repetition shows on bench step 08."
+    },
+    {
+      "claim": "Validation commands green (check, UI vitest, integration, e2e, Playwright)",
+      "holds": true,
+      "note": "Re-run here, all green."
+    }
+  ],
+  "non_blocking": [
+    "1. Sentence stays after GitHub returns. Once GitHub answers again, Fresh site's line still reads 'Waiting for GitHub: 1 task' until the next Start (walk-review.json freshAfterRestoreLine). This copies the row label, the same pattern W8h-wf6-headeropens fixed for pull requests. Words that say it runs at the next Start would stay true.",
+    "2. Unclear '1' in the docs-only mix. With only the docs pull request before it, 'The docs pull request waits for you to merge, and 1 opens at your next Start once GitHub answers.' leaves '1' without its noun. `pr(n)` still keys on toMerge, which includes the docs count.",
+    "3. Siblings of W8g-od2-lowercase still drift in the fake daemon. repo.take_over, repo.create, budget.set and project.switch resolve by exact name (projectByRef). They answer NO_SUCH_PROJECT_WORDS where the daemon says NO_PROJECT_OPEN_WORDS (no project open) or severalProjectsWords (partial match).",
+    "4. Lower-case refusals remain in the daemon: project.ts:160 'there is no previous project to go back to', request.ts:58/62 and device.ts:21-36.",
+    "5. Handover siblings still show raw words. packages/runtime/src/jobs/cli.ts:111 (`fr jobs reports`) still prints '<n> stuck place(s), session <raw status>, docs task <id> (<path>)'. The handover stuck lines still carry tool ids and hook codes ('refused: path_not_allowed', 'ERROR: ENOENT'), as the fixer noted.",
+    "6. Code comment out of place. result.ts:345 leftBehindSentences was inserted between leftToOthersLines' doc comment and its function, so that comment (\"...\" waits for ada's pull request #5 ...) now sits above the wrong function.",
+    "7. Mixes with the session lead's requested clause pass 80 characters. 'Done: all 2 tasks. 1 pull request waits for you to merge, and 1 opens at your next Start once GitHub answers.' is 109 characters, and with the docs clause 136. The header was already over 80 before this area; the session lead may want a short form.",
+    "8. Header and Last result count different scopes after a Start that only opened a kept pull request (bench step 20). The Last result says 'Left 1 reviewed pull request for you to merge.' and the header '2 pull requests wait ...'. One is per session, the other per project, which is acceptable but may read as disagreeing.",
+    "9. Sessions row gist. The Sessions tab row of that GitHub-away Start reads 'Nothing finished.' as its gist (step 12), while its result says GitHub still did not answer.",
+    "10. Date and time zones differ. The handover report's sessionTime is in the person's zone, while `date` (the notification title and the docs task title) is UTC `now.slice(0,10)`, so they can disagree around midnight. This was there before.",
+    "11. Less specific assertion. scripts/handover-live.test.ts now asserts 'It made the change in pull request #N' instead of 'task done (http'. That sentence is also printed for in_review; resultOf 'passed' still pins the outcome.",
+    "12. Live checks owed for the session lead (F runs): the handover test at a real subscription limit (the Inbox report words, no docs task, no paid Start); the continuation bar at a real reset; the conflict card steps on real GitHub; the two-home Update line."
+  ]
+}

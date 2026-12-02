@@ -1,0 +1,62 @@
+Forerunner
+Club site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club site · plans the session
+just started
+Stop ▾
+Club site
+Done: all 2 tasks. 1 pull request and the docs one wait for you to merge, and 1 opens at your next Start once GitHub answers.
+Open Overview
+Start session
+
+Notes and hours for the club
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Working now
+Club site · plans the session
+just started
+Stop ▾
+Last result
+Read aloud
+
+GitHub still did not answer: the pull request of "Write the opening hours in open.md" opens at your next Start once it does.
+
+just now · Open the session · All 3 sessions
+
+Next
+"Write the opening hours in open.md": its pull request opens at your next Start once GitHub answers.
+Your files
+
+On GitHub: bench/seeded
+
+Merging: you press Merge · Change
+
+GitHub did not answer, so the pull requests are not listed. Try again later.
+
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Start a session
+×
+
+Started: the session works until nothing more can run, the budget is used, or you stop it. Open the session
+
+Close

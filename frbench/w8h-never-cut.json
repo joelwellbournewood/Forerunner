@@ -386,6 +386,14 @@
       "text": "Two counts that disagree (never cut; area 6 review NB7, pre-existing): the header counts the docs pull request ('Done: all 1 task. 2 pull requests wait for you to merge.') while Last result says 'Left 1 reviewed pull request for you to merge'. Make both count the same pull requests (say which: the docs one included or not) and assert both in one case.",
       "area": "w8h-words-redo",
       "note": "(w8f-words-fake rest)"
+    },
+    {
+      "id": "W8h-wr7-ghwaitline",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A sentence that stops being true (never cut; area 7 review NB1): once GitHub answers again, the project line still reads 'Waiting for GitHub: 1 task' until the next Start (the same pattern W8h-wf6-headeropens fixed for pull requests). Say what is true after GitHub returns (the task runs at the next Start); a case with GitHub cut and restored, before the Start.",
+      "area": "w8i-words-nc",
+      "note": "(w8h-words-redo rest)"
     }
   ]
 }

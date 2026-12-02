@@ -1,0 +1,112 @@
+{
+  "area": "w8h-words-redo",
+  "branch": "fix/w8h-words-redo",
+  "head_sha": "8c46510e9670ab01b154f796c24ab928c832c8d2",
+  "commits": [
+    {
+      "sha": "8c46510e",
+      "subject": "words-redo: the Done line says the docs pull request within 80 characters (W8h-wf6-prcount)"
+    }
+  ],
+  "fixed": [
+    {
+      "problem": "Review blocking finding (W8h-wf6-prcount): the prcount words made the most common Done header longer than design section 5 rule 1 allows (a status sentence is at most 80 characters). Every repository project has its docs pull request waiting after setup, so the header read 'Done: all 1 task. 1 pull request waits for you to merge, and the docs pull request too.' (87 characters; base said it in 56), and 88 to 90 characters with more tasks. Sibling found: the taken-out mix ('Done: all 12 tasks; 3 taken out. 9 pull requests ... and the docs ...') went from 72 characters on base to 88+. Also fixed (review non-blocking 2): after the docs pull request alone, '..., and 1 opens at your next Start ...' left the '1' without its noun.",
+      "u_ids": [
+        "W8h-wf6-prcount"
+      ],
+      "failing_test_before": "packages/runtime/test/project-status.test.ts 'fixup-w8h-words-redo, wave 8: the Done line with the docs pull request within 80 characters (W8h-wf6-prcount)': all 3 cases failed. The exact-text case and the 'at most 80 for every plain mix up to 99 tasks' case received the 87-character line. The taken-out case received 'Done: all 12 tasks; 3 taken out. 9 pull requests wait for you to merge, and the docs pull request too.'. The area's 'w8h-words-redo, wave 8: the Done line says the docs pull request apart' > 'each mix, word for word' also failed, with its words updated. apps/ui/test/real-daemon.test.ts 'w8-feed-tail, wave 8: the header's docs count holds across a restart (W8d-left-8)' failed on the fixer's project-status.ts, receiving 'Done: all 1 task. 1 pull request waits for you to merge, and the docs pull request too.'. It now also checks that the header is at most 80 characters, before and after a restart.",
+      "how": "Root cause: the Done branch in packages/runtime/src/daemon/project-status.ts said the tasks' pull requests and the docs ones as two clauses. It is the only branch there with no 80-character rule (the others use fitStatus). The tasks' and the docs pull requests are now one clause:\n- 'Done: all 1 task. 1 pull request and the docs one wait for you to merge.' (72 characters).\n- With two docs pull requests: 'the 2 docs ones'.\n- The docs pull request alone is unchanged: 'The docs pull request waits for you to merge.'\nThe header still counts what the Last result counts ('Left 1 reviewed pull request for you to merge.'). Every plain mix up to 99 tasks is now at most 80 characters.\nSibling: the '; N taken out' count is said only while the line has room. Taking work out is the person's own click, and each such row already says 'Taken out in #N'. What waits for the person always stays: 'Done: all 12 tasks. 9 pull requests and the docs one wait for you to merge.' (75 characters).\nA pull request that has not opened is now named after the docs clause, because pr(n) keys on the tasks' pull requests, not on the docs count.\nThe mixes with a task that needs the person or a pull request that has not opened were over 80 characters before this area. They stay over and are named below. The longest is now 125 characters (it was 136).\nAlso: the doc comment of leftToOthersLines in session/result.ts is back above its own function (review non-blocking 6).\nUpdated: the header comment in project-status.ts, docs/maintainers/runtime.md (dated paragraph) and the user guide sentence.",
+      "check_in_the_app": "Bench walk done (bench 'fixup-w8h-words-redo', the reviewer's walk script with the same steps; screenshots and texts in /tmp/frbench/fixup-w8h-words-redo/steps/, results in steps/walk-fixup.json; no console or HTTP problems).\n- Club site on bench/seeded, one task, Start. Steps 03 and 04, the header next to Open Overview and Start session on one row: 'Done: all 1 task. 1 pull request and the docs one wait for you to merge.' The Last result reads 'Left 1 reviewed pull request for you to merge.' and the Overview lists #3 and the docs #1.\n- Step 08, GitHub cut: 'Done: all 2 tasks. 1 pull request and the docs one wait for you to merge, and 1 opens at your next Start once GitHub answers.'\n- Step 17, GitHub restored, before any Start: the same words.\n- Step 20, after the Start that opened #4: 'Done: all 2 tasks. 2 pull requests and the docs one wait for you to merge.'\n- Step 23, Fresh site after its run: 'Done: all 1 task. 1 pull request and the docs one wait for you to merge.'\n- Budget sentence: 'Changed ... budget to CHF 2.00.'\n- Refusals: 'This computer has no project named \"Nowhere\".' and 'Several projects match \"site\": ...'\nLive (real GitHub): make a project on a repository and let its docs pull request open, then run one task to its pull request. The project header and the Home card read 'Done: all 1 task. 1 pull request and the docs one wait for you to merge.' on one line beside Open Overview. Merge the docs pull request on GitHub and open the Overview again: the header reads 'Done: all 1 task. 1 pull request waits for you to merge.'"
+    }
+  ],
+  "not_done": [
+    {
+      "problem": "Review non-blocking 7: the Done mixes that carry a task that needs the person, or a pull request that has not opened ('... and 1 opens at your next Start once GitHub answers'), are still over 80 characters. The longest seen on the bench is 'Done: all 2 tasks. 1 pull request and the docs one wait for you to merge, and 1 opens at your next Start once GitHub answers.' (125 characters; it was 136).",
+      "why": "Both were over 80 before this area: W8h-ghwd-header, and W15B-12's 'needs you on the Overview'. The 'at your next Start once GitHub answers' clause is the session lead's never-cut W8h-wf6-headeropens wording. A short form of that clause is the session lead's decision, and these mixes are named to them."
+    },
+    {
+      "problem": "Review non-blocking 1, 3, 4, 5, 8, 9, 10 and 11:\n- 'Waiting for GitHub: N tasks' stays after GitHub answers.\n- The fake's other project-resolving branches.\n- The remaining lower-case refusals in project.ts, request.ts and device.ts.\n- 'fr jobs reports' raw words and the tool ids in the stuck lines.\n- Header scope against Last result scope.\n- The Sessions row gist.\n- The UTC date in the handover title.\n- The handover-live assertion.",
+      "why": "They are not blocking, and they are outside the one blocking finding this fixup was asked to close. They stay as the reviewer listed them, for a later words area."
+    }
+  ],
+  "validation": [
+    {
+      "command": "npx vitest run --project unit packages/runtime/test/project-status.test.ts packages/runtime/test/w15-words.test.ts (before the fix)",
+      "result": "4 failed / 28 passed. The new length cases received the 87-character line and the 88-character taken-out line."
+    },
+    {
+      "command": "same, after the fix",
+      "result": "63 passed"
+    },
+    {
+      "command": "apps/ui: vitest real-daemon.test.ts -t \"header's docs count holds across a restart\" with the fixer's project-status.ts, then with the fix",
+      "result": "failed (received the 87-character line), then 1 passed"
+    },
+    {
+      "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check",
+      "result": "exit 0: 603 files, 6711 passed, 7 skipped; docs-check ok (39 files); secret scan clean"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+      "result": "125 files, 1971 tests passed"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+      "result": "5 files passed, 7 skipped (no FORERUNNER_TEST_PG, expected); 30 passed, 88 skipped"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+      "result": "14 files, 27 passed, 1 skipped"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+      "result": "46 passed (the local config was removed afterwards, never committed)"
+    },
+    {
+      "command": "bench walk: node walk.cjs fixup-w8h-words-redo (--provider bench --githost 49567, daemon 49566, UI 3166)",
+      "result": "24 steps, no console or HTTP problems. Header lengths: 72, 125 (GitHub cut and restored, a mix that was over 80 before), 74. Bench stopped with stop.mjs --clean; steps/ kept."
+    },
+    {
+      "command": "cargo fmt/clippy/test",
+      "result": "not run: apps/desktop untouched"
+    },
+    {
+      "command": "git merge-base --is-ancestor claude/nifty-knuth-f9udt0 HEAD",
+      "result": "true (claude/nifty-knuth-f9udt0 still at bf9f5959, so the merge is a fast-forward)"
+    }
+  ],
+  "tests_changed_for_design": [
+    {
+      "test": "packages/runtime/test/project-status.test.ts 'w8h-words-redo, wave 8: the Done line says the docs pull request apart (W8h-wf6-prcount)' > 'each mix, word for word'",
+      "why": "The docs pull request is now one clause with the tasks' pull requests, so the line fits in 80 characters ('1 pull request and the docs one wait for you to merge'; 'the 2 docs ones'). The docs-only mix with a pull request that has not opened now names it ('1 pull request opens ...'). The intent is kept: the docs pull request is said apart and counted."
+    },
+    {
+      "test": "apps/ui/test/real-daemon.test.ts 'w8-feed-tail, wave 8: the header's docs count holds across a restart (W8d-left-8)'",
+      "why": "The new header words, plus a check that the header is at most 80 characters. The Last result assertion and the restart are kept."
+    }
+  ],
+  "screenshots": {
+    "before": [
+      "/tmp/frbench/review-w8h-words-redo/steps/03-b-prcount-overview-first-read.png",
+      "/tmp/frbench/review-w8h-words-redo/steps/20-o-after-open-overview.png"
+    ],
+    "after": [
+      "/tmp/frbench/fixup-w8h-words-redo/steps/04-c-prcount-overview-second-read.png",
+      "/tmp/frbench/fixup-w8h-words-redo/steps/08-f-headeropens-overview.png",
+      "/tmp/frbench/fixup-w8h-words-redo/steps/17-m-headeropens-after-restore.png",
+      "/tmp/frbench/fixup-w8h-words-redo/steps/20-o-after-open-overview.png",
+      "/tmp/frbench/fixup-w8h-words-redo/steps/16-l-home-cards.png",
+      "/tmp/frbench/fixup-w8h-words-redo/steps/23-q-fresh-after-run.png"
+    ]
+  },
+  "new_problems": [
+    "Already there before this area: a take-out pull request that waits ('Taken out in #9 (waiting for you to merge)') is not counted among the pull requests that wait for the person's Merge in the Done line. It counts only in '; N taken out'.",
+    "Already there before this area: after '1 pull request and the docs one wait for you to merge', the needs-you clause says '1 needs you on the Overview' with no noun. The '1' means tasks, while the clause before it counts pull requests."
+  ],
+  "notes_for_other_areas": [
+    "The Done line's sentences changed (exact-text cases in project-status.test.ts 'fixup-w8h-words-redo, wave 8' and real-daemon W8d-left-8). A later rewording must keep these in step:\n- 'Done: all 1 task. 1 pull request and the docs one wait for you to merge.'\n- '... and the 2 docs ones wait ...'\n- 'The docs pull request waits for you to merge.' (unchanged)\n- '; N taken out' is said only while the whole line is at most 80 characters.",
+    "Suggested CHANGELOG line, in place of the fixer's header line: 'The project header says the docs pull request with your tasks' in one short line ('1 pull request and the docs one wait for you to merge.'), says a kept pull request opens at your next Start, and says when every task waits for GitHub.'",
+    "For the session lead (design section 5 rule 1): the Done mixes with 'at your next Start once GitHub answers' or 'needs you on the Overview' are still over 80 characters (125 at most on the bench). A short form of the never-cut W8h-wf6-headeropens clause is your call. It goes in project-status.ts's Done branch, where the 'unopened' parts are built.",
+    "No new API, no migration, no ADR. Branch head 8c46510e; claude/nifty-knuth-f9udt0 (bf9f5959) is its ancestor, so the merge is a fast-forward."
+  ]
+}

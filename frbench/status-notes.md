@@ -703,3 +703,10 @@
 - CI 385 (46954823784) on bf9f595: all green (Windows and Linux). Desktop app (46954823794): Linux build green; tauri build (windows-latest) FAILED in its UI unit tests step: project-overview.test.tsx 'a pull request that no longer waits' (findByTestId pr-preview-error, default 1 s, suite took 1957 s). Not touched by area 6; CI's Windows check passed on the same commit. Re-ran the failed jobs once (noted). Routed the root-cause fix as W8h-win-flake2 to w8i-tests-carried, right after its never-cut items (route-w8h-ci129.cjs). Log: desktop129-win.log.
 - W8h area 7 (w8h-words-redo) fix done at 66a63d1: 13 of 14 fixed (all 4 never-cut). Report saved. Review running in worktree -20. Removed worktree -19.
 - Routed (route-w8h-wr7-rest.cjs): W8h-wr7-leftboth (Last result leaves out a second left task) to w8i-words-nc; -oneplace, -doneline, -handoverids, -mobilechf to w8i-redo-words; -fakeplanning to w8i-fake-drift.
+
+## 2026-12-02 21:30 UTC, check-in 47
+- Usage 11% (latest event 20:39).
+- Desktop app re-run (46954823794) on bf9f595: Linux green; tauri build (windows-latest) re-run still running at 21:25.
+- W8h area 7 (w8h-words-redo): review fix-needed (1 blocking: the Done line passed 80 characters); fixup 8c46510 keeps it within 80 (check 6711, UI 1971, Playwright 46, integration, e2e, bench walk 24 steps). Reports saved. Early merge started as workflow wxj61nrc6 (run wf_dc9cf553-dc1, bench merge-w41e 49557/3157, no cargo since apps/desktop is unchanged); merge commit f820f90 made, validation running. Removed worktrees -20, -21.
+- Routed (route-w8h-wr7-rest.cjs, extended): W8h-wr7-ghwaitline (never cut: 'Waiting for GitHub' stays after GitHub answers) to w8i-words-nc; -lowercase, -gistscope and extended -handoverids/-doneline to w8i-redo-words; -fakeresolve to w8i-fake-drift; -minor (comment, date zone, assertion) to w8i-carried-minor; W8h-wr7-live to the final check. w8h-never-cut 51.
+- W8h area 8 (w8f-chat-tail) fix running in worktree -22 (fix/w8f-chat-tail efa389f): recall-login done, on W8g-sm2-preview.

@@ -1,0 +1,37 @@
+{
+  "name": "fixup-w8h-words-redo",
+  "daemonUrl": "http://127.0.0.1:49566",
+  "uiUrl": "http://127.0.0.1:3166",
+  "home": "/tmp/frbench/fixup-w8h-words-redo/home",
+  "token": "XGQQ3xcXMxfBaKJSNG7i1L29Yfi3cUql",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49566,
+  "uiPort": 3166,
+  "pids": {
+    "daemon": 18777,
+    "ui": 18835,
+    "githost": 18717,
+    "githubProxy": 18750
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49567",
+    "via": "http://127.0.0.1:41047",
+    "login": "bench",
+    "repos": [
+      "bench/empty",
+      "bench/seeded"
+    ]
+  },
+  "daemonNodePid": 18784,
+  "projectsRoot": "/tmp/frbench/fixup-w8h-words-redo/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fixup-w8h-words-redo/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fixup-w8h-words-redo/daemon.log",
+    "ui": "/tmp/frbench/fixup-w8h-words-redo/ui.log"
+  },
+  "steps": "/tmp/frbench/fixup-w8h-words-redo/steps",
+  "startedAt": "2026-12-02T20:52:00.108Z",
+  "stoppedAt": "2026-12-02T20:53:14.621Z"
+}

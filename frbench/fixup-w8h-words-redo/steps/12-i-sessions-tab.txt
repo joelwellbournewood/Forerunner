@@ -1,0 +1,35 @@
+Forerunner
+Club site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club site
+Done: all 2 tasks. 1 pull request and the docs one wait for you to merge, and 1 opens at your next Start once GitHub answers.
+Open Overview
+Start session
+
+Notes and hours for the club
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Sessions
+Plan
+Docs
+Reviews
+Costs
+Data
+3 sessions
+Nothing finished.
+20:52 · under a minute · Ended · CHF 0.00
+Did 1 task: "Write the opening hours in open.md".
+20:52 · under a minute · 1 done · Done · CHF 0.01
+Did 1 task: "Write the notes page in notes.md".
+20:52 · under a minute · 1 done · Done · CHF 0.01
