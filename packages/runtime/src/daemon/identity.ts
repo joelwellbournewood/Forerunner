@@ -39,12 +39,21 @@ export const IDENTITY_FOREIGN_SENTENCE =
  * sentence where nothing tells their own install from before the record from another person's
  * install (no record in the settings folder, no config.json selector, no device row of this
  * install on the store): the refusal stands and nothing is bound until they set it.
+ * w8h-own-devices-rest (W8g-od2-humanhint, the session lead's decision on the W8g review): the
+ * hint names the exact value, the id the data has for its one person, as the one exception to
+ * "names, not ids" (it is a value the person must type, and it is shown only on this computer's
+ * refused screen, `fr doctor` and the daemon's start line). Before, it asked for "the email or id
+ * it has for you", but the setup assistant records no email (U-050) and the refused app never
+ * showed the id. The value only binds when the person sets it, as before (D-W8-1 stands).
  */
-export const IDENTITY_FOREIGN_OWN_DATA_HINT =
-  "If this is your own data from an earlier Forerunner, set FORERUNNER_HUMAN to the email or id it has for you, then start Forerunner again.";
+export function identityOwnDataHint(humanId: string): string {
+  return `If this is your own data from an earlier Forerunner, set FORERUNNER_HUMAN to ${humanId}, your id there, then start Forerunner again.`;
+}
 
 /** D-W8-1's sentence with the hint (exact text tested; the fake daemon's copy says the same). */
-export const IDENTITY_FOREIGN_OWN_DATA_SENTENCE = `${IDENTITY_FOREIGN_SENTENCE} ${IDENTITY_FOREIGN_OWN_DATA_HINT}`;
+export function identityForeignOwnDataSentence(humanId: string): string {
+  return `${IDENTITY_FOREIGN_SENTENCE} ${identityOwnDataHint(humanId)}`;
+}
 
 /** The file in the install's settings folder that names the human this install created. */
 export const INSTALL_HUMAN_FILE = "install-human.json";
@@ -252,14 +261,23 @@ export type InstallHumanLookup =
    * names nobody on a store that holds someone). Refused in IDENTITY_FOREIGN_SENTENCE's words.
    * w8g-own-devices (W8f-left-68): `unproven` when nothing tells the person's own install from
    * before the record from another person's (`only` with no record): the refusal then adds what
-   * to set (`IDENTITY_FOREIGN_OWN_DATA_SENTENCE`). A record naming someone else, a config.json id
-   * or an email naming nobody keep D-W8-1's sentence alone.
+   * to set (`identityForeignOwnDataSentence`, with `humanId`, the store's one person's id:
+   * W8g-od2-humanhint). A record naming someone else, a config.json id or an email naming nobody
+   * keep D-W8-1's sentence alone.
    */
-  | { kind: "foreign"; humans: number; why: "only" | "email" | "config"; unproven?: true };
+  | {
+      kind: "foreign";
+      humans: number;
+      why: "only" | "email" | "config";
+      unproven?: true;
+      humanId?: string;
+    };
 
-/** The refusal's sentence for a `foreign` lookup (W8f-left-68). */
-export function foreignSentence(lookup: { unproven?: true }): string {
-  return lookup.unproven ? IDENTITY_FOREIGN_OWN_DATA_SENTENCE : IDENTITY_FOREIGN_SENTENCE;
+/** The refusal's sentence for a `foreign` lookup (W8f-left-68, W8g-od2-humanhint). */
+export function foreignSentence(lookup: { unproven?: true; humanId?: string }): string {
+  return lookup.unproven && lookup.humanId
+    ? identityForeignOwnDataSentence(lookup.humanId)
+    : IDENTITY_FOREIGN_SENTENCE;
 }
 
 /** The selectors of one start from the composition inputs: the caller's, the environment's, `config.json`'s. */
@@ -374,7 +392,7 @@ export async function lookupInstallHuman(
         kind: "foreign",
         humans: 1,
         why: "only",
-        ...(sel.createdHumanId === undefined ? { unproven: true as const } : {}),
+        ...(sel.createdHumanId === undefined ? { unproven: true as const, humanId: only.id } : {}),
       };
   }
   const rows = await store.human.list(undefined, { limit: AMBIGUITY_LIST_LIMIT });

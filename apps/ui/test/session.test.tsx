@@ -219,9 +219,10 @@ describe("Live session view", () => {
   });
 
   // w8f-own-devices, wave 8 (W8e-left-26): a session the person's cloud runner runs is never
-  // ended from this computer: Stop now says where it runs and the page still reads Working.
-  it("Stop now on a session your cloud runner runs says where it runs and leaves it working", async () => {
-    const user = userEvent.setup();
+  // ended from this computer, and the page still reads Working. w8h-own-devices-rest
+  // (W8g-od2-sessionpage; changed for the design): the page offers no Stop now for it and says
+  // where it runs before any press (before: Stop now asked, then the press was refused).
+  it("a session your cloud runner runs says where it runs, reads Working and offers no stop", async () => {
     const harness = createHarness({ eventDelayMs: 60_000 });
     const { session } = await harness.client.startSession({
       agentId: "agent_alice",
@@ -231,15 +232,13 @@ describe("Live session view", () => {
     harness.daemon.state.runsElsewhere = { [session.id]: "cloud" };
     renderApp(`/sessions/${session.id}`, harness);
     const header = await screen.findByTestId("session-header");
-    await user.click(screen.getByTestId("stop-now"));
-    await user.click(screen.getByTestId("stop-session"));
-    await waitFor(() =>
-      expect(postedCalls(harness, `/sessions/${session.id}/stop`)).toHaveLength(1),
-    );
-    expect(await screen.findByTestId("error-banner")).toHaveTextContent(
+    expect(await within(header).findByTestId("session-elsewhere")).toHaveTextContent(
       "This session runs on your cloud runner, not on this computer, so it keeps running.",
     );
+    expect(within(header).queryByTestId("stop-now")).toBeNull();
+    expect(within(header).queryByTestId("stop-after-task")).toBeNull();
     expect(within(header).getByTestId("session-status")).toHaveTextContent("Working");
+    expect(postedCalls(harness, `/sessions/${session.id}/stop`)).toHaveLength(0);
   });
 
   it("Stop after this task: the task in flight finishes, then the session ends (design §3.7)", async () => {
@@ -543,5 +542,84 @@ describe("l4-selftasks-check, run L4: the task check's line is a person line (L4
       .getAllByTestId("event-row")
       .find((r) => r.textContent?.includes("Checked the task list"));
     expect(row?.textContent).toContain("CHF 0.03");
+  });
+});
+
+/**
+ * w8h-own-devices-rest, wave 8 (W8g-od2-sessionpage, never cut: a false sentence). The session
+ * page of a session the person's other computer runs (reached through 'Open the running
+ * session') read "Working" and "Live" and offered Stop after this task and Stop now for a gone
+ * computer's session, which this computer cannot stop. Now it says the daemon's sentence of
+ * where it runs; a gone computer's session reads when it was last seen, with no "Live". The fake
+ * daemon answers as the daemon does (real-daemon.test.ts 'w8h-own-devices-rest, wave 8: a session
+ * on your other computer offers no stop this computer cannot do').
+ */
+describe("w8h-own-devices-rest, wave 8: the page of a session on your other computer (W8g-od2-sessionpage)", () => {
+  const start = async (harness: ReturnType<typeof createHarness>) => {
+    const { session } = await harness.client.startSession({
+      agentId: "agent_alice",
+      projectId: "proj_atlas",
+    });
+    if (!session) throw new Error("the fake daemon started no session");
+    return session;
+  };
+
+  it("gone: it reads when its computer was last seen, never Working or Live, and offers no stop", async () => {
+    const harness = createHarness({ eventDelayMs: 60_000 });
+    const session = await start(harness);
+    harness.daemon.state.goneElsewhere = { [session.id]: "2026-11-30T09:05:00.000Z" };
+    renderApp(`/sessions/${session.id}`, harness);
+    const header = await screen.findByTestId("session-header");
+    expect(await within(header).findByTestId("session-elsewhere")).toHaveTextContent(
+      "Your other computer was last seen at 09:05: its session ends when Forerunner starts there again, or goes on if it wakes.",
+    );
+    expect(within(header).getByTestId("session-status")).toHaveTextContent(
+      "On your other computer, last seen at 09:05",
+    );
+    expect(header).not.toHaveTextContent("Working");
+    // No "Live" badge: nothing here streams its work.
+    expect(within(header).queryByTestId("stream-mode")).toBeNull();
+    expect(within(header).queryByTestId("stop-now")).toBeNull();
+    expect(within(header).queryByTestId("stop-after-task")).toBeNull();
+    expect(within(header).getByTestId("current-task-label")).toHaveTextContent(
+      "Its task when last seen",
+    );
+  });
+
+  it("gone: the project's header offers Open the session, never Open running session", async () => {
+    const harness = createHarness({ eventDelayMs: 60_000 });
+    const session = await start(harness);
+    harness.daemon.state.goneElsewhere = { [session.id]: "2026-11-30T09:05:00.000Z" };
+    renderApp("/projects/proj_atlas/tasks", harness);
+    const open = await screen.findByTestId("open-running-session");
+    expect(open).toHaveTextContent(/^Open the session$/);
+    expect(document.body).not.toHaveTextContent("Open running session");
+    // The card carries where it runs (the status line's own label is real-daemon.test.ts's).
+    expect((await harness.client.project("proj_atlas")).working?.elsewhere).toBe("gone");
+  });
+
+  it("seen lately: it reads Working, says it runs on your other computer, and offers no stop", async () => {
+    const harness = createHarness({ eventDelayMs: 60_000 });
+    const session = await start(harness);
+    harness.daemon.state.runsElsewhere = { [session.id]: "pc" };
+    renderApp(`/sessions/${session.id}`, harness);
+    const header = await screen.findByTestId("session-header");
+    expect(await within(header).findByTestId("session-elsewhere")).toHaveTextContent(
+      "This session runs on your other computer, not on this one, so it keeps running.",
+    );
+    expect(within(header).getByTestId("session-status")).toHaveTextContent("Working");
+    expect(within(header).queryByTestId("stop-now")).toBeNull();
+    expect(within(header).queryByTestId("stop-after-task")).toBeNull();
+    expect(within(header).getByTestId("current-task-label")).toHaveTextContent("Current task");
+  });
+
+  it("this computer's own session keeps its two stops and no such line", async () => {
+    const harness = createHarness({ eventDelayMs: 60_000 });
+    const session = await start(harness);
+    renderApp(`/sessions/${session.id}`, harness);
+    const header = await screen.findByTestId("session-header");
+    expect(await within(header).findByTestId("stop-now")).toBeInTheDocument();
+    expect(within(header).getByTestId("stop-after-task")).toBeInTheDocument();
+    expect(within(header).queryByTestId("session-elsewhere")).toBeNull();
   });
 });

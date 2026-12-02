@@ -65,6 +65,7 @@ import {
 import {
   elsewhereOf,
   endDeadSession,
+  goneComputerStatus,
   isIntakeSession,
   namesOf,
   runsElsewhereSentence,
@@ -1250,6 +1251,9 @@ export function createDaemonApp(
       workingWhat: async (sessionId) =>
         (await rt.running.views()).find((v) => v.sessionId === sessionId && v.state !== "waiting")
           ?.what ?? null,
+      // w8h-own-devices-rest: another device's session, from the same entry.
+      workingElsewhere: async (sessionId) =>
+        (await rt.running.views()).find((v) => v.sessionId === sessionId)?.elsewhere ?? null,
     });
   app.get("/projects", async (c) => {
     const rows = await rt.store.project.active({ limit: 100 });
@@ -2581,7 +2585,39 @@ export function createDaemonApp(
       view.summary,
     ).catch(() => view.summary);
     const switchLine = await switchLineOf(s, view.spent.chfMicro).catch(() => null);
-    return { ...view, summary, waitBlock, switchLine };
+    // w8h-own-devices-rest (W8g-od2-sessionpage, never cut): another device's working session
+    // says where it runs (the sentence Stop on it answers, the run bar's open menu too), and one
+    // whose computer was not seen within the claim's TTL reads the run bar's words, never
+    // "Working". Before, the page read "Working" and "Live" and offered Stop after this task and
+    // Stop now for a gone computer's session.
+    const away = await elsewhereNow(s).catch(() => null);
+    return {
+      ...view,
+      summary,
+      waitBlock,
+      switchLine,
+      ...(away
+        ? {
+            elsewhere: {
+              state: away.seen.gone ? ("gone" as const) : ("running" as const),
+              text: runsElsewhereSentence(s, away.seen, away.clock),
+            },
+            ...(away.seen.gone ? { statusText: goneComputerStatus(away.seen, away.clock) } : {}),
+          }
+        : {}),
+    };
+  };
+  /**
+   * w8g-own-devices (W8f-left-8): where another device's working session runs and whether its
+   * computer was seen within the claim's TTL, with the person's zone and now; null for this
+   * device's own sessions and ended ones.
+   */
+  const elsewhereNow = async (s: SessionRow) => {
+    const nowMs = rt.clock.now();
+    const seen = await elsewhereOf(rt.store, s, { deviceId: rt.sessionDeviceId(), nowMs });
+    if (!seen) return null;
+    const timezone = (await rt.store.human.get(rt.human.id).catch(() => undefined))?.timezone;
+    return { seen, clock: { timezone, nowMs } };
   };
 
   /**
@@ -2714,10 +2750,8 @@ export function createDaemonApp(
   // device's session: where it runs while that computer was seen within the claim's TTL, else
   // when it was last seen and what ends its session (never "keeps running").
   const elsewhereStopWords = async (s: SessionRow) => {
-    const nowMs = rt.clock.now();
-    const seen = await elsewhereOf(rt.store, s, { deviceId: rt.sessionDeviceId(), nowMs });
-    const timezone = (await rt.store.human.get(rt.human.id).catch(() => undefined))?.timezone;
-    return runsElsewhereSentence(s, seen, { timezone, nowMs });
+    const away = await elsewhereNow(s);
+    return runsElsewhereSentence(s, away?.seen ?? null, away?.clock);
   };
   app.post("/sessions/:id/stop", async (c) => {
     const s = await rt.store.session.mustGet(c.req.param("id"));

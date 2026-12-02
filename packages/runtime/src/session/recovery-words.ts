@@ -5,3 +5,11 @@
  * module with no imports, so the UI's fake daemon reads the same words.
  */
 export const INTERRUPTED_UPDATE_LEAD = "Your last session was interrupted when Forerunner closed.";
+
+/**
+ * w8h-own-devices-rest: the run bar's words for another device's session whose computer was not
+ * seen within the claim's TTL and has no last-seen time (`goneComputerWhat`'s fallback). The
+ * Overview's Last result says it, capitalised, when the project card marks its working session
+ * gone before the bar's list has an entry for it.
+ */
+export const OTHER_COMPUTER_NOT_SEEN_WHAT = "on your other computer, not seen lately";

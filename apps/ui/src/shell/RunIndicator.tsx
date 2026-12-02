@@ -19,7 +19,9 @@ import { elapsedWords, useNow } from "./ShellBars.tsx";
  *
  * Each entry: a pulsing dot while work runs, the words (they open the session), how long it has
  * run, and Stop ▾ with Stop after this task, Stop now and Stop all (each Stop now and Stop all
- * asks once); a person's session that waits to go on after its credential wait shows its words
+ * asks once); a session of the person's other computer or cloud runner offers Stop all alone, its
+ * open menu saying where it runs (w8h-own-devices-rest, W8g-od2-stopmenu: this computer cannot stop
+ * it); a person's session that waits to go on after its credential wait shows its words
  * with Cancel instead, no dot. The daemon's `links` sit beside them (d1109-cred-screens CS-7:
  * Answer while the ask card is open, Change the allowance for the share). Nothing renders when
  * nothing runs or waits.
@@ -76,6 +78,17 @@ export function runTitle(running: readonly RunningView[]): string {
   return first.state === "calibrating"
     ? "● The critic's monthly check · Forerunner"
     : `● ${first.projectName} · Forerunner`;
+}
+
+/**
+ * w8h-own-devices-rest (W8g-od2-pulse's sibling): the heading of Home's and the Overview's block
+ * (design §3.2, §3.4): "Working now", unless every entry is a session whose computer was not seen
+ * lately (`elsewhere: "gone"`), which nothing here knows to work: then "Not seen lately".
+ */
+export function workingNowHeading(running: readonly RunningView[]): string {
+  return running.length > 0 && running.every((r) => r.elsewhere === "gone")
+    ? "Not seen lately"
+    : "Working now";
 }
 
 export function RunIndicator({
@@ -163,7 +176,14 @@ function RunEntry({
           to={`/sessions/${encodeURIComponent(run.sessionId)}`}
           className="flex min-w-0 items-center gap-2 font-medium hover:underline"
           data-testid="run-open"
-          title={waiting ? "Open the session that waits" : "Open the running session"}
+          title={
+            waiting
+              ? "Open the session that waits"
+              : gone
+                ? // w8h-own-devices-rest: nothing here knows that it still runs.
+                  "Open the session"
+                : "Open the running session"
+          }
         >
           {words}
         </Link>
@@ -337,7 +357,12 @@ function StopMenu({
         aria-expanded={open}
         onClick={() => (open ? close() : setOpen(true))}
         data-testid="run-stop"
-        title="Stop this session or every session"
+        // w8h-own-devices-rest (W8g-od2-stopmenu): another device's session offers Stop all alone.
+        title={
+          run.elsewhere
+            ? "Stop every session on this computer"
+            : "Stop this session or every session"
+        }
       >
         Stop ▾
       </Button>

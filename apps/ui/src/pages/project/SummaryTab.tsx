@@ -1,5 +1,6 @@
 import { MAKE_ONE_EXPLAIN } from "@forerunner/runtime/daemon/join-words";
 import { CLOSE_PULL_REQUEST_EXPLAIN } from "@forerunner/runtime/daemon/pull-request-close-words";
+import { OTHER_COMPUTER_NOT_SEEN_WHAT } from "@forerunner/runtime/session/recovery-words";
 import { researchReadsLine, webAccessOf } from "@forerunner/runtime/wiring/web-access";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
@@ -9,6 +10,7 @@ import type {
   ProjectCard,
   ProjectPullRequestsView,
   ProjectPullRequestView,
+  RunningView,
   SettingView,
 } from "../../api/client.ts";
 import { describeError } from "../../api/client.ts";
@@ -18,7 +20,7 @@ import { ReadAloud } from "../../components/ReadAloud.tsx";
 import { Button, buttonClassName, ErrorBanner, Loading } from "../../components/ui.tsx";
 import { relativeTime } from "../../lib/time.ts";
 import { useAsync } from "../../lib/use-async.ts";
-import { RunIndicator, useRunning } from "../../shell/RunIndicator.tsx";
+import { RunIndicator, useRunning, workingNowHeading } from "../../shell/RunIndicator.tsx";
 import { refreshProjects, useClient, useUiState, useUiStore } from "../../store/context.tsx";
 import { commandForSetting, SettingChangeDialog } from "../SettingsPage.tsx";
 import { DecisionsSection } from "./DecisionsSection.tsx";
@@ -295,13 +297,32 @@ function WorkingNow({ projectId }: { projectId: string }) {
   return (
     <section data-testid="overview-working" aria-labelledby="overview-working-title">
       <h2 id="overview-working-title" className="font-semibold">
-        Working now
+        {workingNowHeading(running)}
       </h2>
       <div className="mt-1">
         <RunIndicator form="block" projectId={projectId} />
       </div>
     </section>
   );
+}
+
+/**
+ * w8h-own-devices-rest (the review's blocking finding, W8g-od2-sessionpage's sibling): the Last
+ * result's lead while the project's first session has no result yet. "Running now", unless that
+ * session runs on the person's other computer and it was not seen lately (its run bar entry's
+ * `elsewhere`, else the project card's `working.elsewhere` before the bar's list has the entry):
+ * then the bar's words for it, "On your other computer, last seen at 09:05", since nothing here
+ * knows that it still runs. Before, it read "Running now" right under "Not seen lately".
+ */
+export function firstSessionLead(
+  working: Pick<NonNullable<ProjectCard["working"]>, "sessionId" | "elsewhere">,
+  runs: readonly Pick<RunningView, "sessionId" | "elsewhere" | "what">[],
+): string {
+  const entry = runs.find((r) => r.sessionId === working.sessionId);
+  const gone = entry ? entry.elsewhere === "gone" : working.elsewhere === "gone";
+  if (!gone) return "Running now";
+  const what = (entry?.what ?? "") || OTHER_COMPUTER_NOT_SEEN_WHAT;
+  return `${what.charAt(0).toUpperCase()}${what.slice(1)}`;
 }
 
 /** Last result, Next and Your files, read when shown (design §3.4). */
@@ -324,9 +345,8 @@ function SummaryCard({
   // l4-chat-answers (L4-chat-103): and when this project's running entries change (Cancel on a
   // session that waits to go on removes its entry while the status line may stay "Waiting for
   // you"), so Last result stops promising "...; then your session goes on." without a reload.
-  const runKeys = useRunning(projectId)
-    .map((r) => `${r.key}:${r.state}`)
-    .join(",");
+  const runs = useRunning(projectId);
+  const runKeys = runs.map((r) => `${r.key}:${r.state}`).join(",");
   const version = project ? JSON.stringify([project.statusLine, project.progress, runKeys]) : "";
   const { reload } = summary;
   useEffect(() => {
@@ -393,9 +413,10 @@ function SummaryCard({
           </div>
         ) : project?.working ? (
           // l4-starts-sessions (L4-money-208): the first session runs now; "No session yet."
-          // read beside the bar that said it works (live check 4).
+          // read beside the bar that said it works (live check 4). w8h-own-devices-rest: one
+          // whose computer was not seen lately says when it was last seen, never "Running now".
           <p className="text-sm" data-testid="last-result-running">
-            Running now:{" "}
+            {firstSessionLead(project.working, runs)}:{" "}
             <Link
               to={`/sessions/${encodeURIComponent(project.working.sessionId)}`}
               className="text-blue-700 hover:underline dark:text-blue-300"

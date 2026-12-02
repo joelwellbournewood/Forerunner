@@ -1079,7 +1079,10 @@ session of the project runs and none began since (once one did, it went on with 
 line keeps only Mark read); pressing it marks the line read. The next Start works at once too. Its page still says what it finished and what it
 spent before Forerunner closed ("Interrupted: Forerunner closed: 1 done. CHF 0.01."), with the same
 amount in "Spent of this session's budget", and the Overview shows it as the last session. Stop on a session that nothing runs any more
-ends it the same way.
+ends it the same way. A task the critic was reviewing when Forerunner closed keeps its finished
+work as Stop now does: the next session reviews it without running the specialist again, so the
+work is paid for once (unless its files changed meanwhile; then it runs again), and the Start
+dialog prices only its review.
 
 ## Inbox
 
@@ -2372,7 +2375,8 @@ is ready)."
   zone. A window whose header says "connected (polling)" shows it within a few seconds too
   (2026-12-01).
 - Opening a project this computer does not have (an old link, or a project of your other
-  computer) says "This computer has no such project. Open one from Home." Talk takes no message
+  computer) says "This computer has no such project. Open one from Home.", with **Open Home**
+  beside it (2026-12-02; before, a Retry that could not help). Talk takes no message
   and no voice for it: it has no message box and no Talk button there, and the hotkey and the
   palette's Talk start nothing. While Talk still reads a project it shows neither.
 - The Sessions list also shows a session that stopped to wait for your approval of the plan, and
@@ -2394,9 +2398,10 @@ is ready)."
   computer still changes your name when it starts again; a computer you revoked that did not make
   your data still says it is changed on your other computer.
 - If you point Forerunner at your own data from an earlier Forerunner and nothing on this
-  computer names you there, it says what to set: "If this is your own data from an earlier
-  Forerunner, set FORERUNNER_HUMAN to the email or id it has for you, then start Forerunner
-  again." Set it and start Forerunner again: your projects open.
+  computer names you there, it says what to set, with the exact value: "If this is your own data
+  from an earlier Forerunner, set FORERUNNER_HUMAN to 01a2b3c4-..., your id there, then start
+  Forerunner again." (2026-12-02: it names the id your data has for you; before, it asked for "the
+  email or id", which you could not see.) Set it and start Forerunner again: your projects open.
 - The critic's monthly check that runs on this computer keeps running, and stays in the run bar,
   when your other computer starts on the same data.
 - Every screen and every command about a project this computer does not have says so in words:
@@ -2404,6 +2409,29 @@ is ready)."
   has no project named "Nowhere".'
 - Settings > Devices tells two devices with the same name apart: under each name it says which
   Forerunner it is ("This Forerunner" or "Another Forerunner") and when it was added.
+
+### A session on your other computer, said truly everywhere (2026-12-02)
+
+- This computer cannot stop a session your other computer (or your cloud runner) runs, so it no
+  longer offers to: the run bar's **Stop ▾** for it offers only **Stop all** (it stops the
+  sessions of this computer), and the menu says why: "This session runs on your other computer,
+  not on this one, so it keeps running.", or, once that computer has not been seen for 30
+  minutes, "Your other computer was last seen at 09:05: its session ends when Forerunner starts
+  there again, or goes on if it wakes."
+- Its session page says the same sentence and offers no **Stop after this task** and no **Stop
+  now**. When its computer has not been seen for 30 minutes, the page reads "On your other
+  computer, last seen at 09:05" instead of "Working", shows no "Live", and its task card reads
+  "Its task when last seen".
+- Home's line and the project's header offer **Open the session** for it once its computer has
+  not been seen for 30 minutes, never "Open running session". When it is the project's first
+  session, the Overview's Last result then reads "On your other computer, last seen at 09:05:
+  Open the session" instead of "Running now: Open the session".
+- On the Sessions tab such a session no longer pulses once its computer has not been seen for 30
+  minutes, and Home's and the Overview's block reads "Not seen lately" instead of "Working now"
+  when that is all it lists.
+- Chat says the same: asked what runs or what a session did, it says the session works on your
+  other computer (and that this computer cannot stop it), or when that computer was last seen,
+  never that it works now.
 
 ### The other Forerunner, fresh and plain (2026-12-01)
 

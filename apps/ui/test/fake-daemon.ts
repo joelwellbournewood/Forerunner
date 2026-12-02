@@ -2118,10 +2118,19 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         what: text.slice(project.name.length + 3),
         text,
         since: s.startedAt,
-        stop: stopChoices(runState),
+        // w8h-own-devices-rest (W8g-od2-stopmenu), as the daemon: another device's session offers
+        // only Stop all, and its open menu says what Stop on it answers.
+        stop: goneAt || state.runsElsewhere?.[s.id] ? ["all"] : stopChoices(runState),
         cancel: false,
         nextProject: null,
-        explain: null,
+        explain: goneAt
+          ? goneComputerSentence(
+              { lastSeen: goneAt },
+              { timezone: "UTC", nowMs: Date.parse(goneAt) },
+            )
+          : state.runsElsewhere?.[s.id]
+            ? runsElsewhereSentence({ runner: state.runsElsewhere[s.id] as "cloud" | "pc" })
+            : null,
         ...(credential?.asking ? { links: [{ label: "Answer", to: credential.asking.to }] } : {}),
         ...(goneAt
           ? { elsewhere: "gone" as const }
@@ -2721,6 +2730,14 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const session = state.sessions.find(
       (s) => s.projectId === p.id && ["planned", "running", "paused"].includes(s.status),
     );
+    // w8h-own-devices-rest, as the daemon: another device's session says where it runs.
+    const away = session
+      ? state.goneElsewhere?.[session.id]
+        ? ("gone" as const)
+        : state.runsElsewhere?.[session.id]
+          ? ("running" as const)
+          : null
+      : null;
     const working = session
       ? {
           sessionId: session.id,
@@ -2728,6 +2745,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           taskId: session.currentTask?.id ?? null,
           taskTitle: session.currentTask?.title ?? null,
           since: session.startedAt,
+          ...(away ? { elsewhere: away } : {}),
         }
       : null;
     // As the daemon's `projectCard`: a repository project's work is on the repository and in its
@@ -4402,7 +4420,19 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
             const gist =
               fakeRunning().find((v) => v.sessionId === s.id)?.text ??
               `${state.projects.find((p) => p.id === id)?.name ?? ""} · picks the next task`;
-            return fakeWorkingRow(s, gist);
+            // w8h-own-devices-rest (W8g-od2-pulse), as the daemon's `sessionRowView`: another
+            // device's session says so; a gone one's length stops at its computer's last sign.
+            const goneAt = state.goneElsewhere?.[s.id];
+            const row = fakeWorkingRow(s, gist);
+            return goneAt
+              ? {
+                  ...row,
+                  durationMs: Math.max(0, Date.parse(goneAt) - Date.parse(s.startedAt ?? goneAt)),
+                  elsewhere: "gone" as const,
+                }
+              : state.runsElsewhere?.[s.id]
+                ? { ...row, elsewhere: "running" as const }
+                : row;
           });
     const rows = ended.slice(from, from + limit);
     const last = rows[rows.length - 1];
@@ -4750,9 +4780,31 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     }
     return c.json(StartSessionView.parse({ result: "started", startId, session, ...pause }), 202);
   });
+  /**
+   * w8h-own-devices-rest (W8g-od2-sessionpage), as the daemon's `liveSessionView`: a working
+   * session of the other computer (or the cloud runner) says where it runs, and one whose
+   * computer is gone reads when it was last seen instead of "Working".
+   */
+  const sessionOut = (s: SessionView): SessionView => {
+    if (!["running", "paused", "planned"].includes(s.status)) return s;
+    const goneAt = state.goneElsewhere?.[s.id];
+    if (goneAt) {
+      const clock = { timezone: "UTC", nowMs: Date.parse(goneAt) };
+      const what = goneComputerWhat({ lastSeen: goneAt }, clock);
+      return {
+        ...s,
+        statusText: `${what.charAt(0).toUpperCase()}${what.slice(1)}`,
+        elsewhere: { state: "gone", text: goneComputerSentence({ lastSeen: goneAt }, clock) },
+      };
+    }
+    const runner = state.runsElsewhere?.[s.id];
+    return runner
+      ? { ...s, elsewhere: { state: "running", text: runsElsewhereSentence({ runner }) } }
+      : s;
+  };
   app.get("/sessions/:id", (c) => {
     const s = state.sessions.find((x) => x.id === c.req.param("id"));
-    return s ? c.json(s) : errorBody(c, 404, "not_found", "no such session");
+    return s ? c.json(sessionOut(s)) : errorBody(c, 404, "not_found", "no such session");
   });
   /**
    * d1109-selftasks-chat (SC-6), as the daemon: a change line names its change log row and
@@ -4797,7 +4849,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         if (!open) return;
         if (event === "session.event" && (data as EventView).sessionId !== id) return;
         if (event === "session.changed" && (data as SessionView).id !== id) return;
-        void stream.writeSSE({ event, data: JSON.stringify(data) });
+        const out = event === "session.changed" ? sessionOut(data as SessionView) : data;
+        void stream.writeSSE({ event, data: JSON.stringify(out) });
       };
       for (const e of backlog) {
         await stream.writeSSE({ event: "session.event", data: JSON.stringify(e) });

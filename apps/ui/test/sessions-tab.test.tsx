@@ -584,3 +584,47 @@ describe("w8-carried-tail, wave 8: a task the session spent nothing on shows no 
     expect(section).not.toHaveTextContent("CHF 0.00");
   });
 });
+
+/**
+ * w8h-own-devices-rest, wave 8 (W8g-od2-pulse, never cut: a false status). On the Sessions tab a
+ * working session of the person's other computer, gone (not seen within the claim's TTL), still
+ * showed the pulsing blue dot while its gist said 'on your other computer, last seen at 09:05'
+ * and the run bar dropped the pulse. Now the row pulses only for work known to go on: this
+ * computer's, or the other computer's while it is seen. The fake daemon marks the row as the
+ * daemon's `sessionRowView` does (real-daemon.test.ts 'w8h-own-devices-rest, wave 8: ...').
+ */
+describe("w8h-own-devices-rest, wave 8: a gone computer's session does not pulse on the Sessions tab (W8g-od2-pulse)", () => {
+  it("gone: the row says when it was last seen and has no pulse; its length stops there", async () => {
+    const harness = createHarness();
+    const s = working(harness);
+    const lastSeen = new Date(Date.parse(s.startedAt ?? "") + 2 * 60_000).toISOString();
+    harness.daemon.state.goneElsewhere = { [s.id]: lastSeen };
+    renderApp("/projects/proj_atlas/sessions", harness);
+    const tab = await screen.findByTestId("sessions-tab");
+    const live = await within(tab).findByTestId("session-row-working");
+    expect(within(live).getByTestId("session-row-gist")).toHaveTextContent(
+      /^Atlas · on your other computer, last seen at \d\d:\d\d$/,
+    );
+    // The pulse is the dot that animates (before: it pulsed for this row).
+    expect(live.querySelector(".animate-pulse")).toBeNull();
+    expect(within(live).getByTestId("session-row-line")).toHaveTextContent(/ · 2 min · /);
+  });
+
+  it("seen lately, and this computer's own: the row pulses", async () => {
+    const harness = createHarness();
+    const s = working(harness);
+    harness.daemon.state.runsElsewhere = { [s.id]: "pc" };
+    renderApp("/projects/proj_atlas/sessions", harness);
+    const tab = await screen.findByTestId("sessions-tab");
+    const live = await within(tab).findByTestId("session-row-working");
+    expect(live.querySelector(".animate-pulse")).not.toBeNull();
+
+    const own = createHarness();
+    working(own);
+    renderApp("/projects/proj_atlas/sessions", own);
+    const tabs = await screen.findAllByTestId("sessions-tab");
+    const second = tabs.at(-1) as HTMLElement;
+    const mine = await within(second).findByTestId("session-row-working");
+    expect(mine.querySelector(".animate-pulse")).not.toBeNull();
+  });
+});

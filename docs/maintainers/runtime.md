@@ -11462,7 +11462,9 @@ slept for good, and the run bar and the Sessions row showed it working with grow
   the device row's `last_seen`, else its `created_at`, or the session row's `updated_at`,
   whichever is later; `gone` past the TTL; the cloud runner keeps its words), `lastSeenWords`,
   `goneComputerSentence` ('Your other computer was last seen at 09:05: its session ends when
-  Forerunner starts there again, or goes on if it wakes.'), `goneComputerWhat`.
+  Forerunner starts there again, or goes on if it wakes.'), `goneComputerWhat` (without a
+  last-seen time it says `OTHER_COMPUTER_NOT_SEEN_WHAT` from the import-free
+  `session/recovery-words.ts`, which the UI's Overview also reads; w8h-own-devices-rest's fixup).
   `runsElsewhereSentence(row, seen?, clock?)` answers the gone sentence for a gone computer.
 - server.ts' stop and pause routes read `elsewhereOf` (rule W8g-13: the words only).
 - run-indicator.ts: `RunIndicatorDeps.here()` (compose: the claim device, the person's zone,
@@ -12160,3 +12162,99 @@ its review waits for room in its budget.' Before, Next used the label as a claus
 footer": Review waits for room in its budget'). The fake daemon's Next is the runtime's
 `overviewNext`, so it is in step. Test: task-budget-all.test.ts "BA-3: a review its task's budget
 cannot pay a first call for is not started ..." (GET /projects/:id/summary's next).
+
+## Own-device corners the W8g redo left (w8h-own-devices-rest, 2026-12-02)
+
+### A hard end during the review keeps the work for the review-only pass (W8h-ghwd-recovery, never cut)
+
+W8h-ghw3-stopreview kept a finished run's result only when a stop the process saw ended its
+review. An end nothing in the process can catch while the critic reviews (the process killed, a
+power cut, a Windows update restart) left the task in review; the next start's recovery
+(`recovery.ts` `endDeadSession` → `reviewBackToReady`), or a start check that found the review's
+claim lapsed (`lapseClaims` → `reviewBackToReady`, a start with no recovery: `fr start` beside no
+daemon), put it back to Ready with nothing kept, and the next session ran the specialist again
+(bench walk 5 of the github-words review: coder calls 3 → 7). runner.ts now writes the result's
+review-pending entry on its run row (`keepForReview`) right before the critic's review, once the
+task is in review, and drops it (`dropKeptForReview`) once `reviewTask` returns; the branches
+that keep a result for later (a refused review, a credential wait, a stopped review) write it
+again. Both recovery paths therefore find the entry: `reviewWaitsFor` prices the task at its
+review part in the plan and the Start dialog, and `reviewOnlyResult` reviews it with no
+specialist call when the attempt and the work (`workHash`) are unchanged; else it runs again, as
+before. A verdict never leaves an entry behind for a Redo. Tests: packages/runtime/test/
+review-hard-end.test.ts (the second daemon composed on the same home while the first is inside
+the critic's call: the restart's recovery case and the lapsed-claim case; GET /costs shows one
+coder run, the second session's log 'The critic reviews "X": its work was done in an earlier
+session.').
+
+### Another device's session offers no stop this computer cannot do (W8g-od2-stopmenu, W8g-od2-sessionpage, never cut)
+
+`runViews` (daemon/run-indicator.ts) gives an entry with `elsewhere` (another device's working
+session, seen or gone) `stop: ["all"]` and, as its `explain`, the sentence POST
+/sessions/:id/stop and /pause answer for it (`runsElsewhereSentence`: 'This session runs on your
+other computer, not on this one, so it keeps running.', the cloud runner's, or
+`goneComputerSentence` once the computer was not seen within `OTHER_COMPUTER_GONE_MS`). Before, it
+offered Stop after this task and Stop now with their usual lines ("It goes back to Ready; ..."),
+and only the press refused. GET /sessions/:id (server.ts `liveSessionView`, also the session
+stream's `session.changed` frames) adds `SessionView.elsewhere` `{ state: "running" | "gone",
+text }` from the same `elsewhereNow` read the stop routes use, and a gone one's `statusText` is
+`goneComputerStatus` ('On your other computer, last seen at 09:05'); before, the page read
+"Working" for a gone computer's session. The routes still refuse as before. Tests:
+apps/ui/test/real-daemon.test.ts "w8h-own-devices-rest, wave 8: a session on your other computer
+offers no stop this computer cannot do (W8g-od2-stopmenu, W8g-od2-sessionpage)" (GET /running and
+GET /sessions/:id, seen and gone, the other computer's own view unchanged).
+
+### The Sessions row, Home and chat never call a gone computer's session working (W8g-od2-pulse, W8g-od2-sessionpage's chat half, never cut)
+
+`sessionRowView` (daemon/session-list.ts, rule W8g-7's branch) marks another device's working
+session `elsewhere: "running" | "gone"` (`ProjectSessionRowView.elsewhere`, optional), so the
+Sessions tab pulses only for work known to go on. Chat: `ConversationDeps.sessionDevice` (compose
+passes the claim device) reaches recall (`RecallDeps.deviceId`, passed on as `sessionRowView`'s
+`here`) and the facts' `workingNowBlock(..., here)`. Recall's record then says 'Club site · on
+your other computer, last seen at 09:05' and no "It is working now." for a gone one, "It is
+working on your other computer now." (or "your cloud runner") for one seen lately. `# Working
+now` reads, exactly: '- A session on Club site is running on your other computer: "Fix the menu"
+(the coder); started 5 min ago, 3 steps, CHF 0.00 spent. This computer cannot stop it.' and, once
+its computer is gone, '- A session on Club site is on your other computer, last seen at 09:05:
+"Fix the menu" (the coder); nothing here knows that it still works, and this computer cannot stop
+it.' Before, chat was told "is running" and "It is working now." for it. Tests:
+packages/runtime/test/elsewhere-chat.test.ts (recall and the facts, exact text);
+real-daemon.test.ts "w8h-own-devices-rest, wave 8: a session on your other computer offers no
+stop this computer cannot do" (the Sessions row's mark, and a chat turn's facts through POST
+/chat as the model receives them).
+
+### The refusal's hint names the value to set (W8g-od2-humanhint)
+
+identity.ts: the `foreign` lookup with `unproven` (the store's one person, no install record, no
+selector, no device row of this install there) now carries `humanId`, and `foreignSentence` adds
+`identityOwnDataHint(humanId)`: "If this is your own data from an earlier Forerunner, set
+FORERUNNER_HUMAN to <id>, your id there, then start Forerunner again." (`IDENTITY_FOREIGN_OWN_DATA_HINT`
+and `IDENTITY_FOREIGN_OWN_DATA_SENTENCE` are replaced by `identityOwnDataHint` and
+`identityForeignOwnDataSentence`). Before, the hint asked for "the email or id it has for you",
+which the person could not see. The id is the one exception to "names, not ids" (session lead's
+decision): it is shown only on this computer (the refused daemon's /health and routes, `fr
+doctor`, the daemon's start line). Tests changed for the design: refused-daemon.test.ts,
+compose-identity.test.ts (four places; the W8f-left-68 case now sets FORERUNNER_HUMAN to the id
+the refusal named), real-daemon.test.ts (the refused start and W8f-left-68 cases, the latter
+setting the id), identity-refused.test.tsx (the exact words, built with the daemon's function).
+
+### A throw at the review's start ends its claim hold (W8g-od2-keepclaim)
+
+runner.ts starts the review's claim renewal (`keepClaim`, registered in LiveClaims) and the
+kill registration before it moves the task to review and reads it back. Any throw in that span
+(a store read failing) now ends the hold (`endReviewHold`, made idempotent) before it is
+rethrown. Before, a thrown read left the renewal timer and the LiveClaims entry running until the
+process ended, so the claim was renewed for a review that never ran. Test:
+packages/runtime/test/review-hold.test.ts (a store whose read after the in_review transition
+throws once: no LiveClaims entry and no renewal as 30 minutes pass).
+
+### "Open running session" is never offered for a gone computer's session (W8g-od2-sessionpage's sibling)
+
+The project card's `working` carries `elsewhere: "running" | "gone"` (views.ts `projectCard`,
+from the run indicator's entry through the new `workingElsewhere` fact server.ts wires), and
+project-status.ts's working line offers "Open the session" instead of "Open running session"
+when its computer is gone (the W8g review's bench step 08 showed "Open running session" on Home
+beside "On your other computer, last seen at 13:43"); the project page's header button says the
+same (ProjectPage.tsx). Tests: real-daemon.test.ts "w8h-own-devices-rest, wave 8: a session on
+your other computer offers no stop this computer cannot do" (the card, seen and gone);
+session.test.tsx "gone: the project's header offers Open the session, never Open running
+session".

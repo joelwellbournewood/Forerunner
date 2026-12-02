@@ -3760,3 +3760,62 @@ row back as it was, with Mark done again".
   Next's words, no Pause), written by w8g-github-work beside the project.test.tsx heldWhy case.
 - W8g-ghw2-filter (never cut): the Status filter offers "Waiting for GitHub" (display key `github`, appended after `held`); `actionsFor` treats it as a waiting task (Pause, Edit, Waits for, Cancel). See runtime.md. Test: tasks.test.tsx "w8h-github-words, wave 8: 'Waiting for GitHub' has its own Status filter entry (W8g-ghw2-filter)".
 - W8g-feed2-cutline (never cut): SummaryTab's On GitHub block shows `view.unreadLine` ("GitHub cannot be read right now (since 14:05).", `data-testid="on-github-unread"`) above its read line while GitHub cannot be read; see runtime.md. Tests: on-github.test.tsx "w8h-github-words, wave 8: the On GitHub block says GitHub cannot be read now (W8g-feed2-cutline)".
+
+## Own-device corners the W8g redo left (w8h-own-devices-rest, 2026-12-02)
+
+- RunIndicator.tsx: an entry of another device's session (`RunningView.elsewhere`) comes with
+  `stop: ["all"]` and its `explain` from the daemon, so its Stop menu shows Stop all alone under
+  the daemon's sentence of where it runs (W8g-od2-stopmenu); its Stop button's title reads "Stop
+  every session on this computer". The fake daemon's `runsElsewhere` / `goneElsewhere` entries
+  answer the same. Tests: run-indicator.test.tsx "w8h-own-devices-rest, wave 8: the Stop menu of a
+  session on your other computer asks nothing it cannot do (W8g-od2-stopmenu)"; the two
+  W8f-left-8 cases that pressed Stop now and Stop after this task on a gone entry now assert the
+  menu's sentence and no such item (changed for the design).
+- SessionPage.tsx reads `SessionView.elsewhere` (W8g-od2-sessionpage): no Stop after this task and
+  no Stop now, the daemon's sentence under the header (`session-elsewhere`); for a gone one the
+  daemon's status ('On your other computer, last seen at 09:05'), no stream badge, and the task
+  card's label "Its task when last seen" (`current-task-label`). The fake daemon's `sessionOut`
+  decorates GET /sessions/:id and the stream's `session.changed` frames as `liveSessionView`
+  does. Tests: session.test.tsx "w8h-own-devices-rest, wave 8: the page of a session on your
+  other computer (W8g-od2-sessionpage)"; the W8e-left-26 cloud-runner case now expects no Stop
+  now and the line before any press (changed for the design).
+- SessionsTab.tsx `SessionRow` drops the pulsing dot for a working row with `elsewhere: "gone"`
+  (W8g-od2-pulse); RunIndicator.tsx exports `workingNowHeading`, which Home's and the Overview's
+  block use: "Not seen lately" when every entry is a gone computer's session, else "Working now".
+  The fake daemon's working row carries `elsewhere` and a gone one's `durationMs` (to its last
+  sign), as the daemon's. Tests: sessions-tab.test.tsx "w8h-own-devices-rest, wave 8: a gone
+  computer's session does not pulse on the Sessions tab (W8g-od2-pulse)"; run-indicator.test.tsx
+  "w8h-own-devices-rest, wave 8: Home's and the Overview's block never call a gone computer's
+  session working".
+- SummaryTab.tsx `firstSessionLead` (the review's blocking finding, W8g-od2-sessionpage's
+  sibling): the Overview's Last result while the project's first session has no result yet
+  (`last-result-running`) leads with "Running now", unless that session's run bar entry is
+  `elsewhere: "gone"` (or, before the bar's list has the entry, the card's `working.elsewhere`
+  is): then with the entry's `what`, capitalised ("On your other computer, last seen at 09:05:
+  Open the session"; without an entry, runtime's `OTHER_COMPUTER_NOT_SEEN_WHAT`, the daemon's own
+  fallback words). Before, it read "Running now" right under "Not seen lately". Sibling:
+  RunIndicator.tsx's entry link is titled "Open the session" for a gone entry, never "Open the
+  running session". Tests: run-indicator.test.tsx "w8h-own-devices-rest, wave 8: the Overview's
+  Last result never calls a gone computer's session running".
+- Shell.tsx (W8g-od2-routes): no page mounts (`<Outlet/>`) while the connection is `connecting`
+  with no /health answer yet, and the header's read of a project not in the list waits for a
+  /health that answered and was not refused. A full load at /settings, /inbox or a project page
+  (the desktop shell reloads at the current route after a daemon restart) then sends nothing but
+  /health to a refused daemon; before, the page mounted at once and each of its reads drew a 409.
+  A daemon that does not answer still shows the page with its own error. Tests:
+  identity-refused.test.tsx "w8h-own-devices-rest, wave 8: a refused start at another route reads
+  nothing but /health (W8g-od2-routes)"; project-overview.test.tsx's PR-group case now waits for
+  the group (it read it synchronously right after another element appeared).
+- ProjectPage.tsx (W8g-od2-retry): a project this computer does not have (GET /projects/:id
+  answers 404, `errorStatus`) shows the daemon's sentence with **Open Home** (a link to the
+  project list, `unknown-project-home`) instead of Retry, which cannot help there; any other
+  failure keeps Retry. `ErrorBanner` takes an optional `action` shown in Retry's place. Test:
+  unknown-project.test.tsx "w8h-own-devices-rest, wave 8: a project this computer does not have
+  offers the way home, not Retry (W8g-od2-retry)".
+- store/context.tsx `bootstrapStore` (W8g-od2-routes, found on the bench walk): a /health read
+  the start's own effect cleanup aborted (StrictMode runs the start twice, as main.tsx renders
+  it; a Retry starts it again) no longer marks the connection "not connected". Before, that
+  false state let the shell mount the page before the next /health answered, so the bench's
+  load at /settings on a refused daemon still sent eleven reads. Test: identity-refused.test.tsx
+  "in StrictMode, as main.tsx renders it, a load at /settings asks only /health" (a fetch that
+  rejects on abort, as a browser's does).

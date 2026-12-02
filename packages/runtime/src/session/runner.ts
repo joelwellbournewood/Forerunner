@@ -3852,41 +3852,64 @@ export class SessionRunner {
             // through the run, so a review longer than the claim's TTL never lets a start check
             // put the task back to ready and pay for it again.
             const stopReviewClaim = this.keepClaim(task.id, agent.id, claimTtlMs);
+            let reviewHeld = true;
             const endReviewHold = () => {
+              if (!reviewHeld) return;
+              reviewHeld = false;
               stopReviewClaim();
               unregisterReview();
               controller.signal.removeEventListener("abort", onReviewAbort);
             };
+            let toReview: TaskRow;
             try {
-              await store.task.transition(
-                task.id,
-                task.version,
-                "in_review",
-                result.summary.slice(0, 200),
-                { agentId: agent.id },
-                { expectedHolder: { agentId: agent.id, deviceId: this.claimDevice() } },
-              );
-            } catch (e) {
-              // Moved by a person after its run returned and before it went to review (a
-              // cancel in that moment): their state stands, as for a move during the run.
-              const now = await store.task.mustGet(task.id);
-              if (now.status === "in_progress") {
+              try {
+                await store.task.transition(
+                  task.id,
+                  task.version,
+                  "in_review",
+                  result.summary.slice(0, 200),
+                  { agentId: agent.id },
+                  { expectedHolder: { agentId: agent.id, deviceId: this.claimDevice() } },
+                );
+              } catch (e) {
+                // Moved by a person after its run returned and before it went to review (a
+                // cancel in that moment): their state stands, as for a move during the run.
+                const now = await store.task.mustGet(task.id);
+                if (now.status === "in_progress") {
+                  endReviewHold();
+                  throw e;
+                }
                 endReviewHold();
-                throw e;
+                await recordMove(now, result.outcome, "run", stoppedByMove(reviewController));
+                continue;
               }
+              // A task cancelled between its run and its review is never reviewed (phase C, live
+              // walk 2 C1: the critic "accepted" a cancelled task). Its files go only when the
+              // cancel stopped the review's hold (then its line said so).
+              toReview = await store.task.mustGet(task.id);
+            } catch (e) {
+              // w8h-own-devices-rest (W8g-od2-keepclaim): a store read that threw between the
+              // hold's start and the review (a database error) ends the hold too. Before, its
+              // renewal timer and LiveClaims entry ran on until the process ended: the claim was
+              // renewed for a review that never ran, and every start check renewed it again.
               endReviewHold();
-              await recordMove(now, result.outcome, "run", stoppedByMove(reviewController));
-              continue;
+              throw e;
             }
-            // A task cancelled between its run and its review is never reviewed (phase C, live
-            // walk 2 C1: the critic "accepted" a cancelled task). Its files go only when the
-            // cancel stopped the review's hold (then its line said so).
-            const toReview = await store.task.mustGet(task.id);
             if (toReview.status !== "in_review") {
               endReviewHold();
               await recordMove(toReview, result.outcome, "review", stoppedByMove(reviewController));
               continue;
             }
+            // w8h-own-devices-rest (W8h-ghwd-recovery, never cut: money): the specialist's result
+            // is kept on its run row for the review-only pass before the critic starts, so an end
+            // nothing here can catch (the process killed, a power cut, a Windows update restart)
+            // leaves it behind: the startup recovery, or a start check that finds the review's
+            // claim lapsed, puts the task back to Ready (`reviewBackToReady`) and the next session
+            // reviews this result with no specialist call (`reviewOnlyResult` checks the attempt
+            // and that the work is unchanged). Before, only a stop this process saw kept it, so
+            // the next session ran the specialist again (paid twice). Cleared once the review
+            // returns; the paths that keep it for later write it again.
+            if (this.deps.critic) await this.keepForReview(toReview, result, runItem.specialist);
             // The critic (spec H, ADR 0104): every task is reviewed before it can count as
             // done (tier 0 as the light review); the verdict is applied through the state
             // workflow.
@@ -3912,6 +3935,10 @@ export class SessionRunner {
             } finally {
               endReviewHold();
             }
+            // W8h-ghwd-recovery: the review returned (a verdict, a refusal, a failure or a stop):
+            // what was kept for a hard end is dropped; a refused or stopped review keeps it again
+            // below (`keepForReview`), so a verdict never leaves a kept result behind for a Redo.
+            if (reviewed) await this.dropKeptForReview(task.id, result);
             if (!reviewed) {
               inReview.push(task.id);
             } else if ("refused" in reviewed) {
@@ -5733,6 +5760,24 @@ export class SessionRunner {
     } catch (e) {
       this.logger.warn("the run's result was not kept for its review", {
         taskId: task.id,
+        error: errorMessage(e),
+      });
+    }
+  }
+
+  /**
+   * w8h-own-devices-rest (W8h-ghwd-recovery): drops the result kept on the run's row while its
+   * review ran. A failure only leaves it there: the next pass still checks the attempt and the
+   * work before it takes it (`reviewOnlyResult`).
+   */
+  private async dropKeptForReview(taskId: string, result: TaskExecutionResult): Promise<void> {
+    if (!result.runId) return;
+    try {
+      const run = await this.deps.store.run.get(result.runId);
+      if (run) await clearPending(this.deps.store, run);
+    } catch (e) {
+      this.logger.warn("the result kept during its review was not dropped", {
+        taskId,
         error: errorMessage(e),
       });
     }

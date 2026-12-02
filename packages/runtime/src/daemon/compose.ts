@@ -6464,6 +6464,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       const project = await store.project.get(projectId);
       return project ? docs.docsDirsFor(project) : [];
     },
+    // w8h-own-devices-rest (W8g-od2-sessionpage): chat says where another device's session runs.
+    sessionDevice: () => claimHolder.deviceId,
     // L-17: which done tasks' pull requests are still open on the host, asked only when the
     // chat's files_list is called (d1109-chat-guard: no turn waits on GitHub; the facts read the
     // app's merge records).

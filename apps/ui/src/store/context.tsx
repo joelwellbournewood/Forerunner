@@ -310,6 +310,11 @@ export async function bootstrapStore(
     // status, each a 409 the bench logged as a problem).
     if (health.refused) return true;
   } catch (error) {
+    // w8h-own-devices-rest (W8g-od2-routes): a read this start aborted itself (its effect's
+    // cleanup: StrictMode runs the start twice, a Retry starts it again) says nothing about the
+    // daemon. Before, it read as "not connected", so the page mounted (and sent its reads to a
+    // refused daemon) before the next /health answered.
+    if (signal?.aborted) return false;
     store.dispatch({
       type: "connection",
       patch: { status: "disconnected", health: null, error: describeError(error) },

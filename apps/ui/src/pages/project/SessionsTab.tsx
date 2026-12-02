@@ -331,10 +331,13 @@ function SessionRow({
         data-testid={working ? "session-row-working" : "session-row"}
       >
         <span className="flex items-center gap-2">
-          {working ? (
+          {/* w8h-own-devices-rest (W8g-od2-pulse, never cut): no pulse for a session whose
+              computer was not seen lately (the run bar drops it too): nothing here knows it works. */}
+          {working && row.elsewhere !== "gone" ? (
             <span
               aria-hidden
               className="inline-block h-2 w-2 shrink-0 animate-pulse rounded-full bg-blue-600"
+              data-testid="session-row-pulse"
             />
           ) : null}
           <span

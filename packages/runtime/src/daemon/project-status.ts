@@ -439,7 +439,8 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
           : `Working${progress}`,
       action: {
         kind: "link",
-        label: "Open running session",
+        // w8h-own-devices-rest: a session whose computer was not seen lately is not said to run.
+        label: input.working.elsewhere === "gone" ? "Open the session" : "Open running session",
         to: `/sessions/${encodeURIComponent(input.working.sessionId)}`,
       },
     };

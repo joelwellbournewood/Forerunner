@@ -263,6 +263,14 @@ export interface ConversationDeps {
    */
   docsDirs?: (projectId: string) => Promise<readonly string[]>;
   /**
+   * w8h-own-devices-rest (W8g-od2-sessionpage): the device row this computer runs sessions as
+   * (compose's claim device). Recall's session hits and the facts' `# Working now` then say where
+   * another device's working session runs, and when its computer was last seen once it was not
+   * seen within the claim's TTL, as the run bar and the Sessions list do. Absent: every session
+   * reads as this computer's.
+   */
+  sessionDevice?: () => string | null;
+  /**
    * w8-status-read (W8-read-8): recall's `status` kind: the project's status issue and merged
    * pull requests on GitHub, read with the configured host (GitHub text: data); null when not
    * readable. Absent: the kind finds nothing.
@@ -1666,6 +1674,7 @@ export class ConversationAgent {
           ...(this.deps.memory ? { memory: this.deps.memory } : {}),
           ...(this.deps.docsDirs ? { docsDirs: this.deps.docsDirs } : {}),
           ...(this.deps.githubStatus ? { githubStatus: this.deps.githubStatus } : {}),
+          ...(this.deps.sessionDevice ? { deviceId: this.deps.sessionDevice() } : {}),
           ...(sizes ? { sizes } : {}),
           onStep: (l: string) => step(l),
         },
@@ -3310,9 +3319,14 @@ export class ConversationAgent {
         this.logger.warn("chat tasks not read", { projectId, error: errorMessage(e) });
       }
     }
-    const working = await workingNowBlock(store, agentId, projectId, clock.now(), chf).catch(
-      () => "",
-    );
+    const working = await workingNowBlock(
+      store,
+      agentId,
+      projectId,
+      clock.now(),
+      chf,
+      this.deps.sessionDevice ? { deviceId: this.deps.sessionDevice(), timezone: zone } : undefined,
+    ).catch(() => "");
     if (working) blocks.push(working);
     if (project) {
       // d1109-chat-guard (D3-5): the merges that wait come from the app's own merge records, so

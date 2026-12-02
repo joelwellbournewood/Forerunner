@@ -1,10 +1,10 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
-import type { RunningView, SessionView } from "../src/api/client.ts";
+import { createClient, type RunningView, type SessionView } from "../src/api/client.ts";
 import type { EventSourceLike, StreamOptions } from "../src/api/sse.ts";
 import { sessionRowLine } from "../src/pages/project/SessionsTab.tsx";
-import { createHarness, postedCalls, renderApp } from "./helpers.tsx";
+import { createHarness, fetchFromApp, postedCalls, renderApp, testConfig } from "./helpers.tsx";
 
 /**
  * d1109-run-visible V-2 (D8, the owner, 2026-11-09: "it should at least be very clear to a user
@@ -1032,7 +1032,7 @@ describe("w8g-own-devices, wave 8: a session on your other computer that is gone
   const STOP_ALL_HERE =
     "Stops every session running on this computer now. No session starts here until you allow it again.";
 
-  it("the bar says when it was last seen, with no minutes; Stop now answers when it was last seen", async () => {
+  it("the bar says when it was last seen, with no minutes; its menu says when it was last seen", async () => {
     const user = userEvent.setup();
     const harness = createHarness();
     running(harness);
@@ -1045,18 +1045,19 @@ describe("w8g-own-devices, wave 8: a session on your other computer that is gone
     expect(within(bar).queryByTestId("run-elapsed")).toBeNull();
     // Nothing here says it runs: the window's title stays.
     expect(document.title).toBe("Forerunner");
+    // w8h-own-devices-rest (W8g-od2-stopmenu): the menu says what Stop on it answered after the
+    // press before; it offers no Stop now (changed for the design: this computer cannot stop it).
     await user.click(within(bar).getByTestId("run-stop"));
-    await user.click(screen.getByTestId("run-stop-now"));
-    await user.click(screen.getByTestId("run-stop-now-confirm"));
-    expect(await screen.findByTestId("kill-error")).toHaveTextContent(GONE);
-    expect(postedCalls(harness, "/sessions/sess_live/stop")).toHaveLength(1);
+    expect(screen.getByTestId("run-explain")).toHaveTextContent(GONE);
+    expect(screen.queryByTestId("run-stop-now")).toBeNull();
+    expect(postedCalls(harness, "/sessions/sess_live/stop")).toHaveLength(0);
     // The session still reads as listed: nothing here ended it.
     expect(within(bar).getByTestId("run-text")).toHaveTextContent(
       "Atlas · on your other computer, last seen at 09:05",
     );
   });
 
-  it("Stop after this task answers the same", async () => {
+  it("Stop after this task is not offered either", async () => {
     const user = userEvent.setup();
     const harness = createHarness();
     running(harness);
@@ -1064,8 +1065,8 @@ describe("w8g-own-devices, wave 8: a session on your other computer that is gone
     renderApp("/settings", harness);
     const bar = await screen.findByTestId("run-indicator-bar");
     await user.click(within(bar).getByTestId("run-stop"));
-    await user.click(screen.getByTestId("run-stop-after"));
-    expect(await screen.findByTestId("kill-error")).toHaveTextContent(GONE);
+    expect(screen.queryByTestId("run-stop-after")).toBeNull();
+    expect(screen.getByTestId("run-explain")).toHaveTextContent(GONE);
   });
 
   it("Stop all says it stops this computer's sessions while another device's session is listed", async () => {
@@ -1106,5 +1107,201 @@ describe("w8g-own-devices, wave 8: a session on your other computer that is gone
     expect(sessionRowLine(row, now)).toBe(sessionRowLine(row, now + 10 * 60_000));
     const live = { ...row, durationMs: null };
     expect(sessionRowLine(live, now)).not.toBe(sessionRowLine(live, now + 10 * 60_000));
+  });
+});
+
+/**
+ * w8h-own-devices-rest, wave 8 (W8g-od2-stopmenu, never cut: a false sentence). For a session on
+ * the person's other computer, seen lately or gone, the run bar's Stop menu still offered Stop
+ * after this task and Stop now, and Stop now's question read "Stops the current task at once. It
+ * goes back to Ready; what it wrote so far stays in the folder.", which this computer cannot do;
+ * only the press then refused with the true sentence. Now such an entry offers Stop all alone (it
+ * stops this computer's sessions, and says so), and its menu says what Stop on it answers. The fake
+ * daemon answers as the daemon does (real-daemon.test.ts 'w8h-own-devices-rest, wave 8: a session
+ * on your other computer offers no stop this computer cannot do').
+ */
+describe("w8h-own-devices-rest, wave 8: the Stop menu of a session on your other computer asks nothing it cannot do (W8g-od2-stopmenu)", () => {
+  const STOP_NOW_LINE =
+    "Stops the current task at once. It goes back to Ready; what it wrote so far stays in the folder.";
+  const STOP_ALL_HERE =
+    "Stops every session running on this computer now. No session starts here until you allow it again.";
+  const cases = [
+    {
+      name: "seen lately",
+      set: (h: Harness) => {
+        h.daemon.state.runsElsewhere = { sess_live: "pc" };
+      },
+      text: 'Atlas · the coder works on "Add the search box"',
+      why: "This session runs on your other computer, not on this one, so it keeps running.",
+    },
+    {
+      name: "gone",
+      set: (h: Harness) => {
+        h.daemon.state.goneElsewhere = { sess_live: "2026-11-30T09:05:00.000Z" };
+      },
+      text: "Atlas · on your other computer, last seen at 09:05",
+      why: "Your other computer was last seen at 09:05: its session ends when Forerunner starts there again, or goes on if it wakes.",
+    },
+  ];
+  for (const c of cases)
+    it(`${c.name}: the menu offers Stop all alone, with the true sentence and no question about Ready`, async () => {
+      const user = userEvent.setup();
+      const harness = createHarness();
+      running(harness);
+      c.set(harness);
+      renderApp("/inbox", harness);
+      const bar = await screen.findByTestId("run-indicator-bar");
+      expect(within(bar).getByTestId("run-text")).toHaveTextContent(c.text);
+      await user.click(within(bar).getByTestId("run-stop"));
+      const menu = screen.getByTestId("run-stop-menu");
+      expect(within(menu).getByTestId("run-explain")).toHaveTextContent(c.why);
+      expect(within(menu).queryByTestId("run-stop-after")).toBeNull();
+      expect(within(menu).queryByTestId("run-stop-now")).toBeNull();
+      expect(menu).not.toHaveTextContent(STOP_NOW_LINE);
+      expect(within(menu).getByTestId("kill-switch")).toHaveTextContent(`Stop all${STOP_ALL_HERE}`);
+      // Nothing was sent for the other computer's session.
+      expect(postedCalls(harness, "/sessions/sess_live/stop")).toHaveLength(0);
+      expect(postedCalls(harness, "/sessions/sess_live/pause")).toHaveLength(0);
+    });
+
+  it("a session of this computer keeps all three stops beside one of the other computer", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    running(harness);
+    running(harness, { id: "sess_here", projectId: "proj_beacon" });
+    harness.daemon.state.runsElsewhere = { sess_live: "pc" };
+    renderApp("/inbox", harness);
+    const bar = await screen.findByTestId("run-indicator-bar");
+    const entries = await within(bar).findAllByTestId("run-entry");
+    const here = entries.find((e) =>
+      within(e).getByTestId("run-text").textContent?.startsWith("Beacon"),
+    );
+    expect(here).toBeDefined();
+    await user.click(within(here as HTMLElement).getByTestId("run-stop"));
+    const menu = screen.getByTestId("run-stop-menu");
+    expect(within(menu).getByTestId("run-stop-after")).toBeInTheDocument();
+    expect(within(menu).getByTestId("run-stop-now")).toHaveTextContent(`Stop now${STOP_NOW_LINE}`);
+    expect(within(menu).queryByTestId("run-explain")).toBeNull();
+  });
+});
+
+/**
+ * w8h-own-devices-rest, wave 8 (W8g-od2-pulse's sibling, a false status): Home's and the
+ * Overview's block sat under the heading "Working now" when its only entry was a session whose
+ * computer was not seen lately, which nothing here knows to work. Now that block reads "Not seen
+ * lately"; any other entry keeps "Working now".
+ */
+describe("w8h-own-devices-rest, wave 8: Home's and the Overview's block never call a gone computer's session working", () => {
+  it("only a gone entry: 'Not seen lately' on Home and the Overview; one seen lately: 'Working now'", async () => {
+    const harness = createHarness();
+    running(harness);
+    harness.daemon.state.goneElsewhere = { sess_live: "2026-11-30T09:05:00.000Z" };
+    renderApp("/", harness);
+    const home = await screen.findByTestId("working-now");
+    expect(within(home).getByTestId("working-now-heading")).toHaveTextContent(/^Not seen lately$/);
+    expect(home).not.toHaveTextContent("Working now");
+
+    const seen = createHarness();
+    running(seen);
+    seen.daemon.state.runsElsewhere = { sess_live: "pc" };
+    renderApp("/projects/proj_atlas", seen);
+    const overview = (await screen.findAllByTestId("overview-working")).at(-1) as HTMLElement;
+    expect(within(overview).getByRole("heading")).toHaveTextContent(/^Working now$/);
+  });
+
+  it("the Overview of the gone entry's project reads 'Not seen lately'", async () => {
+    const harness = createHarness();
+    running(harness);
+    harness.daemon.state.goneElsewhere = { sess_live: "2026-11-30T09:05:00.000Z" };
+    renderApp("/projects/proj_atlas", harness);
+    const overview = await screen.findByTestId("overview-working");
+    expect(within(overview).getByRole("heading")).toHaveTextContent(/^Not seen lately$/);
+  });
+});
+
+/**
+ * w8h-own-devices-rest, wave 8 (fixup of the review's blocking finding; W8g-od2-sessionpage's
+ * sibling, a false status): while a project's first session has no result yet, the Overview's
+ * Last result read "Running now: Open the session" also for a session whose computer was not seen
+ * lately, right under the block this area made read "Not seen lately" (bench step
+ * review-w8h-own-devices-rest/steps/18-gone-project-overview.png). Now it reads the run bar's words
+ * for it, "On your other computer, last seen at 09:05: Open the session"; a session seen lately
+ * (and this computer's) keeps "Running now". Sibling: the bar's link title "Open the running
+ * session" on a gone entry reads "Open the session".
+ */
+describe("w8h-own-devices-rest, wave 8: the Overview's Last result never calls a gone computer's session running", () => {
+  it("gone, the project's first session: the line says when its computer was last seen, never Running now", async () => {
+    const harness = createHarness();
+    running(harness, { projectId: "proj_beacon" });
+    harness.daemon.state.goneElsewhere = { sess_live: "2026-11-30T09:05:00.000Z" };
+    renderApp("/projects/proj_beacon", harness);
+    const last = await screen.findByTestId("last-result-running");
+    expect(last).toHaveTextContent(
+      /^On your other computer, last seen at 09:05: Open the session$/,
+    );
+    expect(within(last).getByRole("link", { name: "Open the session" })).toHaveAttribute(
+      "href",
+      "/sessions/sess_live",
+    );
+    // The block above it and the header say the same; nothing on the page says it runs now.
+    expect(within(screen.getByTestId("overview-working")).getByRole("heading")).toHaveTextContent(
+      /^Not seen lately$/,
+    );
+    expect(document.body).not.toHaveTextContent("Running now");
+    expect(document.body).not.toHaveTextContent("Open running session");
+    expect(screen.queryByText("No session yet.")).toBeNull();
+  });
+
+  it("gone, before the run bar's list arrives: the card's mark alone says not seen lately", async () => {
+    const harness = createHarness();
+    running(harness, { projectId: "proj_beacon" });
+    harness.daemon.state.goneElsewhere = { sess_live: "2026-11-30T09:05:00.000Z" };
+    // GET /running answers no entry (the bar's list is read apart from the project card).
+    const inner = fetchFromApp(harness.daemon.app);
+    const client = createClient(testConfig(), (input, init) =>
+      new URL(input).pathname === "/running"
+        ? Promise.resolve(Response.json([]))
+        : inner(input, init),
+    );
+    renderApp("/projects/proj_beacon", { ...harness, client });
+    const last = await screen.findByTestId("last-result-running");
+    expect(last).toHaveTextContent(/^On your other computer, not seen lately: Open the session$/);
+    expect(document.body).not.toHaveTextContent("Running now");
+  });
+
+  it("seen lately: Running now stays, as for this computer's own session", async () => {
+    const harness = createHarness();
+    running(harness, { projectId: "proj_beacon" });
+    harness.daemon.state.runsElsewhere = { sess_live: "pc" };
+    renderApp("/projects/proj_beacon", harness);
+    const last = await screen.findByTestId("last-result-running");
+    expect(last).toHaveTextContent(/^Running now: Open the session$/);
+  });
+
+  it("the bar's link to a gone entry's session is titled Open the session", async () => {
+    const harness = createHarness();
+    running(harness);
+    harness.daemon.state.goneElsewhere = { sess_live: "2026-11-30T09:05:00.000Z" };
+    renderApp("/inbox", harness);
+    const bar = await screen.findByTestId("run-indicator-bar");
+    expect(within(bar).getByTestId("run-text")).toHaveTextContent(
+      "Atlas · on your other computer, last seen at 09:05",
+    );
+    expect(within(bar).getByTestId("run-open")).toHaveAttribute("title", "Open the session");
+  });
+
+  it("the bar's link to an entry seen lately keeps Open the running session", async () => {
+    const harness = createHarness();
+    running(harness);
+    harness.daemon.state.runsElsewhere = { sess_live: "pc" };
+    renderApp("/inbox", harness);
+    const bar = await screen.findByTestId("run-indicator-bar");
+    expect(within(bar).getByTestId("run-text")).toHaveTextContent(
+      'Atlas · the coder works on "Add the search box"',
+    );
+    expect(within(bar).getByTestId("run-open")).toHaveAttribute(
+      "title",
+      "Open the running session",
+    );
   });
 });

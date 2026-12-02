@@ -179,3 +179,23 @@ the cloud runner's live session row as interrupted. See the area's report.
   an earlier Forerunner, set FORERUNNER_HUMAN to the email or id it has for you, then start
   Forerunner again." D-W8-1's decision is unchanged; a record naming someone else and an email
   naming nobody keep its sentence alone.
+
+## Amendment 2026-12-02 (w8h-own-devices-rest): the hint names the value, and another device's session offers no stop
+
+- W8g-od2-humanhint (the session lead's decision on the W8g review): the W8f-left-68 hint asked
+  for "the email or id it has for you", but the setup assistant records no email (U-050) and the
+  refused app never showed the id. The rule stands (refused, nothing bound until the person sets
+  it); the hint now names the exact value, the id the store has for its one person: "If this is
+  your own data from an earlier Forerunner, set FORERUNNER_HUMAN to <id>, your id there, then
+  start Forerunner again." This is the one exception to "names, not ids" (design section 5 rule
+  3), because it is a value the person must type; it is shown only on this computer (the refused
+  screen, `fr doctor`, the daemon's start line) and never written anywhere. The id is one the
+  store's credentials already let this computer read, and it binds only when the person sets it,
+  so D-W8-1's decision is unchanged.
+- W8g-od2-stopmenu, W8g-od2-sessionpage, W8g-od2-pulse: a session another of the person's
+  devices runs is never offered a stop this computer cannot do (the run bar offers Stop all
+  alone, with the sentence the stop routes answer; its session page offers no Stop after this
+  task and no Stop now) and, once its computer was not seen within the claim's TTL, is called
+  working nowhere: the session page reads "On your other computer, last seen at 09:05", the
+  Sessions tab drops the pulse, Home's and the Overview's block read "Not seen lately" when that
+  is all they list, and chat's recall and facts say when it was last seen.

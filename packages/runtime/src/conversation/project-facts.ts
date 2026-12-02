@@ -27,6 +27,7 @@ import {
   throughNumberOf,
 } from "../loop/merge-mode.ts";
 import type { IntakeState } from "../session/intake.ts";
+import { elsewhereOf, goneComputerWhat } from "../session/recovery.ts";
 import { type LastSessionOutcome, stopWords } from "../session/result.ts";
 
 /**
@@ -290,6 +291,11 @@ export function lastSessionBlock(project: ProjectRow, chfPerUsd = 1): string {
 /**
  * `# Working now`: the agent's running session on this project (or any, when no project is
  * given): its task in flight with the specialist, since when, and how far the plan is.
+ * w8h-own-devices-rest (W8g-od2-sessionpage): with `here` (this computer's device and the
+ * person's zone), a session another of the person's devices runs says where it runs and that this
+ * computer cannot stop it; one whose computer was not seen within the claim's TTL says when it
+ * was last seen and is never said to run (exact text tested). Before, chat was told "is running"
+ * for a gone computer's session.
  */
 export async function workingNowBlock(
   store: StateStore,
@@ -297,6 +303,7 @@ export async function workingNowBlock(
   projectId: string | null,
   now: number,
   chfPerUsd = 1,
+  here?: { deviceId: string | null; timezone?: string | undefined },
 ): Promise<string> {
   const running = (await store.session.active(agentId)).filter(
     (s: SessionRow) =>
@@ -327,8 +334,20 @@ export async function workingNowBlock(
         ? `: ${quote(p.title)}${typeof p.specialist === "string" ? ` (the ${p.specialist})` : ""}`
         : ": between tasks";
     const spent = formatChf(usdToChfMicro(s.spent_usd_micro, chfPerUsd));
+    const seen = here
+      ? await elsewhereOf(store, s, { deviceId: here.deviceId, nowMs: now }).catch(() => null)
+      : null;
+    if (seen?.gone) {
+      lines.push(
+        `- A session${where} is ${goneComputerWhat(seen, { timezone: here?.timezone, nowMs: now })}${task}; nothing here knows that it still works, and this computer cannot stop it.`,
+      );
+      continue;
+    }
+    const place = seen
+      ? ` on ${seen.where === "cloud" ? "your cloud runner" : "your other computer"}`
+      : "";
     lines.push(
-      `- A session${where} is ${s.status === "paused" ? "finishing its task, then it stops" : "running"}${task}; started ${minutes === null ? "recently" : `${minutes} min ago`}, ${s.steps} steps, ${spent} spent.`,
+      `- A session${where} is ${s.status === "paused" ? "finishing its task, then it stops" : "running"}${place}${task}; started ${minutes === null ? "recently" : `${minutes} min ago`}, ${s.steps} steps, ${spent} spent.${seen ? " This computer cannot stop it." : ""}`,
     );
   }
   return lines.join("\n");

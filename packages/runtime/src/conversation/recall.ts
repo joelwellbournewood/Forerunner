@@ -214,6 +214,13 @@ export interface RecallDeps {
    * read with the configured host and token (no model money); null when not readable.
    */
   githubStatus?: (projectId: string) => Promise<StoredStatusRead | null>;
+  /**
+   * w8h-own-devices-rest (W8g-od2-sessionpage): this computer's device row, so a working session
+   * another of the person's devices runs reads where it runs, and when its computer was last seen
+   * once it was not seen within the claim's TTL, as the Sessions list says it (`sessionRowView`'s
+   * `here`). Absent: every session reads as this computer's.
+   */
+  deviceId?: string | null;
   /** The pass's sizes (d1109-chat-depth passes larger ones for its thorough pass). */
   sizes?: { searchTokens?: number; openTokens?: number };
   onStep?: (line: string) => void;
@@ -441,6 +448,16 @@ async function sessionHits(
         // L4-chat-106: what still waits now, as the Sessions list and the session page say it
         // (a card answered since is no longer "1 task needs you").
         blockedNow: (handoff) => stillBlocked(store, handoff),
+        // w8h-own-devices-rest (W8g-od2-sessionpage): another device's session, as the list says.
+        ...(c.deps.deviceId !== undefined
+          ? {
+              here: {
+                deviceId: c.deps.deviceId,
+                timezone: c.deps.timeZone,
+                nowMs: c.deps.nowMs,
+              },
+            }
+          : {}),
       });
       const ended = howItEnded(view);
       const summary = `${sessionDid(row, view)}${ended ? ` How it ended: ${ended}.` : ""} It cost ${view.spentWords}.`;
@@ -506,13 +523,26 @@ function howItEnded(view: SessionRowViewOf): string | null {
   return words;
 }
 
+/**
+ * w8h-own-devices-rest (W8g-od2-sessionpage): what a working session's record says of now: this
+ * computer's "It is working now."; another device's says where (this computer cannot stop it);
+ * one whose computer was not seen lately says nothing more (its gist says when it was last seen),
+ * never that it works.
+ */
+function workingNowWords(row: SessionRow, view: SessionRowViewOf): string {
+  if (view.elsewhere === "gone") return "";
+  if (view.elsewhere === "running")
+    return `It is working on ${row.runner === "cloud" ? "your cloud runner" : "your other computer"} now.`;
+  return "It is working now.";
+}
+
 function sessionText(row: SessionRow, view: SessionRowViewOf, c: KindContext): string {
   const ended = howItEnded(view);
   const lines = [
     `The session of ${timeWords(view.startedAt ?? row.created_at, c.deps.timeZone, c.today)} on ${c.projects.find((p) => p.id === row.project_id)?.name ?? "a project"}.`,
     `What it did: ${sessionDid(row, view)}`,
     view.countsWords ? `Tasks: ${view.countsWords}.` : "",
-    ended ? `How it ended: ${ended}.` : view.working ? "It is working now." : "",
+    ended ? `How it ended: ${ended}.` : view.working ? workingNowWords(row, view) : "",
     `It cost ${view.spentWords}.`,
     view.startedBy ? `It ${view.startedBy}.` : "",
     row.summary?.trim() && !view.gist.includes(row.summary.trim())

@@ -4,7 +4,7 @@ import type { HumanRequestView, ProjectCard as ProjectCardView } from "../api/cl
 import { ProjectStatus } from "../components/ProjectState.tsx";
 import { Button, buttonClassName, EmptyState, Loading } from "../components/ui.tsx";
 import { useAsync } from "../lib/use-async.ts";
-import { RunIndicator, useRunning } from "../shell/RunIndicator.tsx";
+import { RunIndicator, useRunning, workingNowHeading } from "../shell/RunIndicator.tsx";
 import { useShell } from "../shell/ShellContext.ts";
 import { useClient, useUiState } from "../store/context.tsx";
 import { StartSessionDialog } from "./project/StartSessionDialog.tsx";
@@ -194,7 +194,9 @@ function WorkingNow() {
   if (running.length === 0) return null;
   return (
     <div data-testid="working-now">
-      <h2 className="mb-2 text-lg font-semibold">Working now</h2>
+      <h2 className="mb-2 text-lg font-semibold" data-testid="working-now-heading">
+        {workingNowHeading(running)}
+      </h2>
       <RunIndicator form="block" />
     </div>
   );

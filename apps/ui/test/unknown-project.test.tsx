@@ -127,3 +127,22 @@ describe("w8f-own-devices-tail, wave 8: a project this computer does not have (W
     );
   });
 });
+
+/**
+ * w8h-own-devices-rest, wave 8 (W8g-od2-retry): the page of a project this computer does not have
+ * offered Retry, which cannot help for the daemon's 404 ("This computer has no such project. Open
+ * one from Home."). It offers the way back to Home instead; a project page whose read failed for
+ * another reason keeps Retry.
+ */
+describe("w8h-own-devices-rest, wave 8: a project this computer does not have offers the way home, not Retry (W8g-od2-retry)", () => {
+  it("the banner offers Open Home, which opens the project list, and no Retry", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    renderApp("/projects/01a2c3d4-gone/summary", harness);
+    const banner = await screen.findByTestId("error-banner");
+    expect(banner).toHaveTextContent(NO_SUCH_PROJECT);
+    expect(within(banner).queryByRole("button", { name: "Retry" })).toBeNull();
+    await user.click(within(banner).getByTestId("unknown-project-home"));
+    expect(await screen.findByTestId("project-cards")).toBeInTheDocument();
+  });
+});
