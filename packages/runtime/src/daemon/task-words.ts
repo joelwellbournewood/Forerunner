@@ -980,8 +980,10 @@ export function taskDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay
       // "Waiting for GitHub", never under "Waiting for a task".
       if (task.reason === GITHUB_WAIT_REASON)
         return display("github", GITHUB_WAIT_LABEL, "warn", { detail: GITHUB_WAIT_DETAIL });
+      // w8f-words-fake (W8h-ghwd-credfilter): its own key, so the Status filter lists it as
+      // "Waiting for Claude", never under "Waiting for a task".
       if (ctx.credentialWait && task.reason === CREDENTIAL_WAIT_REASON)
-        return display("waiting", ctx.credentialWait.label, "warn", {
+        return display("claude", ctx.credentialWait.label, "warn", {
           detail: ctx.credentialWait.detail,
         });
       // P7-20: work in progress from a paused run is set aside by a Cancel (before: "Drops it.").

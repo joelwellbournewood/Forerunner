@@ -3867,3 +3867,6 @@ row back as it was, with Mark done again".
   live steps on its page, its Sessions row without "so far" at both widths; the seen and own
   controls keep "Running", Stop, the steps and "so far"). Six of its ten cases fail on the code
   before this area; the four controls pass on both.
+- task-actions.ts (W8h-ghwd-credfilter): the display key `claude` (a ready task that waits for a
+  Claude credential; Status filter "Waiting for Claude") offers what `waiting` offered: Pause, Edit,
+  Change what it waits for and Cancel.

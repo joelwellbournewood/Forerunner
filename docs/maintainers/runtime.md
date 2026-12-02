@@ -12510,3 +12510,33 @@ once the claim's TTL (30 minutes) has passed. Test: session-live-stream.test.ts 
 wave 8: an open session stream says when the other computer goes quiet" (this computer composed
 on a store with the other computer's running session; no frame while it is seen, one frame with
 the gone words after the simulated clock moves 31 minutes; fails on the old key).
+
+### A task that waits for Claude has its own Status filter entry (W8h-ghwd-credfilter, never cut)
+
+W8g-ghw2-filter's sibling: `taskDisplay`'s credential-wait branch (a ready task with
+`CREDENTIAL_WAIT_REASON` while the project's work waits for a Claude credential) gave the display
+key `waiting`, so the Tasks tab's Status filter listed it under "Waiting for a task". It now has
+the key `claude` (appended to `TASK_DISPLAY_KEYS`; filter entry "Waiting for Claude"; `NEXT_RANK`
+4, where it was), with the same label and detail as before ("Waits until 15:40 (your
+subscription's limit)", "Waits for a new API key"). `projectStatusLine`'s two credential branches
+(the ask card's and the wait's head) match the `claude` key. Tests: tasks.test.tsx "w8f-words-fake,
+wave 8: 'Waiting for Claude' has its own Status filter entry" (fails on the old key: `data-status`
+"waiting"); real-daemon.test.ts "under the default 'Wait': ..." now also asserts the key.
+credential-policy-view.test.ts's hand-made displays use the new key (they stand for the daemon's).
+
+### The Done line counts only opened pull requests as waiting to merge (W8h-ghwd-header, never cut)
+
+`projectStatusLine`'s Done branch counted the task pull requests whose row reads "Accepted ·
+waiting for you to merge" and the docs pull requests the last listing offered, and said nothing
+of accepted work whose pull request had not opened yet ("Accepted · pull request opens once
+GitHub answers", or "... opens on your other computer"): the header read "Done: all 2 tasks. 1
+pull request waits for you to merge." beside a Next that said the other's pull request opens at
+the next Start. Now those are counted apart and said in the same line: "Done: all 2 tasks. 1 pull
+request waits for you to merge, and 1 opens once GitHub answers."; alone, "Done: all 2 tasks. 2
+pull requests open once GitHub answers."; after the tasks that need the person, "... 1 task needs
+you on the Overview, and 1 pull request opens once GitHub answers."; on the other computer, "1
+opens on your other computer". Clauses are joined "A, B, and C". Tests: real-daemon.test.ts
+"w8f-words-fake, wave 8: the Done line counts only opened pull requests as waiting to merge" (a
+task's pull request opened, the next accepted while GitHub is cut, then the Start that opens it:
+GET /projects/:id and GET /projects; fails on the old line), project-status.test.ts's
+word-for-word mixes.

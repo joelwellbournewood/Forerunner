@@ -8444,6 +8444,9 @@ describe("the UI client against the real daemon: a Claude credential at its limi
         ["ready", "Waits until 11:40 (your subscription's limit)"],
         ["ready", "Waits until 11:40 (your subscription's limit)"],
       ]);
+      // w8f-words-fake (W8h-ghwd-credfilter): the Status filter lists them under "Waiting for
+      // Claude" (before: key "waiting", listed under "Waiting for a task").
+      expect(tasks.map((t) => t.display?.key)).toEqual(["claude", "claude"]);
       // 'Wait': nothing moved onto the API key.
       expect(workCalls(onKey)).toHaveLength(0);
       expect(sdkCalls).toHaveLength(1);
@@ -38980,4 +38983,115 @@ describe("w8f-words-fake, wave 8: a task your gone computer's session holds is n
     await settleSessions(other);
     await settleSessions(desk);
   }, 90_000);
+});
+
+// w8f-words-fake, wave 8 (W8h-ghwd-header, never cut: a false sentence; the sibling of
+// W8g-ghw2-lastresult). The Overview header and Home said "Done: all 2 tasks. 1 pull request
+// waits for you to merge." with no word of the accepted task whose pull request had not opened
+// yet because GitHub did not answer (its row: "Accepted · pull request opens once GitHub
+// answers"); the review read "2 pull requests wait" where one had not opened. Only opened pull
+// requests wait for the person's Merge, and the others' wait is said in the same line.
+describe("w8f-words-fake, wave 8: the Done line counts only opened pull requests as waiting to merge (W8h-ghwd-header)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("GET /projects/:id and GET /projects: one opened, one that opens once GitHub answers; after the Start that opens it, two wait for your merge", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-wf-header-"));
+    homes.push(home);
+    const bare = join(home, "site.git");
+    await run(["git", "init", "--bare", "-b", "main", bare]);
+    const seed = new GitOps({
+      cwd: join(home, "seed"),
+      identity: { name: "Seed", email: "seed@example.test" },
+    });
+    await seed.clone(bare);
+    writeFileSync(join(home, "seed", "README.md"), "# site\n");
+    await seed.commitAll("seed");
+    await seed.push("main");
+    const memory = new MemoryGitHost("alice");
+    await memory.createRepo({ owner: "o", name: "site", private: true, cloneUrl: bare });
+    const github = { off: false };
+    const gitHost = new Proxy(memory, {
+      get(target, prop) {
+        const value = Reflect.get(target, prop);
+        if (typeof value !== "function") return value;
+        return (...args: unknown[]) =>
+          github.off
+            ? Promise.reject(
+                new ForerunnerError(
+                  "provider_error",
+                  "GitHub API unreachable at http://127.0.0.1:9: connection refused",
+                  { retryable: true },
+                ),
+              )
+            : (value as (...a: unknown[]) => unknown).apply(target, args);
+      },
+    }) as MemoryGitHost;
+    const { rt, client } = await composeWithRolePlayer(
+      {},
+      {
+        env: { FORERUNNER_HOME: home },
+        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+        gitHost,
+      },
+    );
+    try {
+      const startAndSettle = async (projectId: string) => {
+        const started = await client.startSession({ agentId: rt.agent.id, projectId });
+        expect(started.result).toBe("started");
+        await settleSessions(rt);
+      };
+      const site = await client.createProject({
+        name: "Club notes",
+        goal: "The notes and the opening hours",
+        repos: ["o/site"],
+      });
+      // A first task runs with GitHub answering: its pull request opens and waits for Merge.
+      await client.createTask(site.id, {
+        title: "Write the notes page in notes.md",
+        outcome: "notes.md holds the notes",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndSettle(site.id);
+      // The second is accepted while GitHub does not answer: its work is kept here.
+      await client.createTask(site.id, {
+        title: "Write the opening hours in open.md",
+        outcome: "open.md holds the hours",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      github.off = true;
+      await startAndSettle(site.id);
+      const rows = async () =>
+        (await client.tasks(site.id)).map((t) => `${t.title}=${t.display?.label}`).join(", ");
+      expect(await rows()).toBe(
+        "Write the notes page in notes.md=Accepted · waiting for you to merge, Write the opening hours in open.md=Accepted · pull request opens once GitHub answers",
+      );
+      const overview = { kind: "link", label: "Open Overview", to: `/projects/${site.id}` };
+      const both =
+        "Done: all 2 tasks. 1 pull request waits for you to merge, and 1 opens once GitHub answers.";
+      expect((await client.project(site.id)).statusLine, await rows()).toMatchObject({
+        kind: "done",
+        text: both,
+        action: overview,
+      });
+      // Home says the same.
+      expect((await client.projects()).find((p) => p.id === site.id)?.statusLine?.text).toBe(both);
+      // GitHub answers again; the person's Start opens the kept pull request.
+      github.off = false;
+      await startAndSettle(site.id);
+      expect(await rows()).toBe(
+        "Write the notes page in notes.md=Accepted · waiting for you to merge, Write the opening hours in open.md=Accepted · waiting for you to merge",
+      );
+      expect((await client.project(site.id)).statusLine).toMatchObject({
+        text: "Done: all 2 tasks. 2 pull requests wait for you to merge.",
+        action: overview,
+      });
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
 });

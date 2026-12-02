@@ -15,6 +15,7 @@ import { waitHeadWords } from "../session/credential-wait.ts";
 import {
   GITHUB_WAIT_REASON,
   githubWaitNext,
+  PR_WAITS_LABEL,
   PR_WAITS_REASON,
   PR_WAITS_THERE_LABEL,
   prWaitsNext,
@@ -415,7 +416,7 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
   const asked = input.credentialWait?.ask
     ? input.tasks.filter(
         (t) =>
-          keyOf(t) === "waiting" && input.displays.get(t.id)?.label === input.credentialWait?.label,
+          keyOf(t) === "claude" && input.displays.get(t.id)?.label === input.credentialWait?.label,
       )
     : [];
   if (asked.length > 0 && input.credentialWait?.line)
@@ -509,7 +510,7 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
   const credential = head
     ? input.tasks.filter(
         (t) =>
-          keyOf(t) === "waiting" && input.displays.get(t.id)?.label === input.credentialWait?.label,
+          keyOf(t) === "claude" && input.displays.get(t.id)?.label === input.credentialWait?.label,
       )
     : [];
   if (head && credential.length > 0) {
@@ -687,6 +688,16 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
     // needing the person on the Overview, never as waiting to be merged. Before: "Done: all 2
     // tasks." while #3 waited for a commit in its folder.
     const needYou = labels.filter(needsYouAfterAccept).length;
+    // w8f-words-fake (W8h-ghwd-header, never cut): accepted work whose pull request has not
+    // opened yet (kept here until GitHub answers, or on the person's other computer) is never
+    // counted as waiting to be merged; the same line says when it opens. Before, the header said
+    // "Done: all 2 tasks. 1 pull request waits for you to merge." and nothing of the other.
+    const opensHere = labels.filter((l) => l === PR_WAITS_LABEL).length;
+    const opensThere = labels.filter((l) => l === PR_WAITS_THERE_LABEL).length;
+    // "1 pull request waits for you to merge, and 1 opens ..."; after anything else, named.
+    const pr = (n: number) => (toMerge ? `${n}` : plural(n, "pull request", "pull requests"));
+    const opens = (n: number, where: string) =>
+      n ? `${pr(n)} ${n === 1 ? "opens" : "open"} ${where}` : "";
     const waits = toMerge
       ? `${plural(toMerge, "pull request waits", "pull requests wait")} for you to merge`
       : "";
@@ -695,7 +706,14 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
         ? `${needYou} ${needYou === 1 ? "needs" : "need"} you on the Overview`
         : `${plural(needYou, "task needs", "tasks need")} you on the Overview`
       : "";
-    const merges = waits || others ? ` ${[waits, others].filter(Boolean).join(", and ")}.` : "";
+    const unopened = [
+      opens(opensHere, "once GitHub answers"),
+      opens(opensThere, "on your other computer"),
+    ].filter(Boolean);
+    const parts = [waits, others, ...unopened].filter(Boolean);
+    const merges = parts.length
+      ? ` ${parts.length > 1 ? `${parts.slice(0, -1).join(", ")}, and ${parts.at(-1)}` : parts[0]}.`
+      : "";
     return {
       kind: "done",
       text: `Done: all ${plural(total, "task")}${takenOut ? `; ${takenOut} taken out` : ""}.${merges}`,
@@ -764,6 +782,8 @@ const NEXT_RANK: Record<TaskDisplay["key"], number> = {
   github: 4,
   // w8f-words-fake (W8h-od3-taskrunning): where it was as "running", before the key existed.
   gone: 0,
+  // w8f-words-fake (W8h-ghwd-credfilter): where it was as "waiting", before the key existed.
+  claude: 4,
 };
 
 /**

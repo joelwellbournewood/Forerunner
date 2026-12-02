@@ -345,8 +345,8 @@ describe("d1109-cred-screens, run C (CS-5): every stop and the question in rows 
       { ...opts, askCardId: "req_1" },
     );
     const displays = new Map([
-      ["t1", { key: "waiting", label: ask.label }],
-      ["t2", { key: "waiting", label: ask.label }],
+      ["t1", { key: "claude", label: ask.label }],
+      ["t2", { key: "claude", label: ask.label }],
     ]);
     const asking = projectStatusLine({
       tasks,
@@ -364,8 +364,8 @@ describe("d1109-cred-screens, run C (CS-5): every stop and the question in rows 
       { ...opts, goesOn: false },
     );
     const shareDisplays = new Map([
-      ["t1", { key: "waiting", label: share.label }],
-      ["t2", { key: "waiting", label: share.label }],
+      ["t1", { key: "claude", label: share.label }],
+      ["t2", { key: "claude", label: share.label }],
     ]);
     const waiting = projectStatusLine({
       tasks,

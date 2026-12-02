@@ -163,7 +163,9 @@ shared database or server. You meet on GitHub:
    (2026-12-01) A task whose work is done while GitHub does not answer keeps its work on your
    computer and reads 'Accepted · pull request opens once GitHub answers'; your next Start once
    GitHub answers opens its pull request without paying again, and the Inbox gets one Update
-   that says so. (2026-12-02) If that kept work is no longer on your computer (its folder was
+   that says so. The project's header counts only opened pull requests as waiting for your
+   Merge and says the others in the same line ('Done: all 2 tasks. 1 pull request waits for you
+   to merge, and 1 opens once GitHub answers.'). (2026-12-02) If that kept work is no longer on your computer (its folder was
    removed), the task reads 'Accepted · its kept work is gone', nothing promises its pull request
    any more, and Redo does the work again. Work your other computer kept stays waiting there:
    this computer reads 'Accepted · pull request opens on your other computer', promises nothing in
@@ -1371,7 +1373,8 @@ A waiting task's row says why and until when: "Waits until 15:40 (your subscript
 answer: use your API key?" with **Answer**. The project's status line says it once ("Waiting for
 you: use your API key?"). A task only one of your credentials can do here says so: "Waits for your
 API key: only it can read web pages here.", with what holds the key and when it is back under it;
-the status line and the bar at the top say the same.
+the status line and the bar at the top say the same. (2026-12-02) The Tasks tab's Status filter
+lists these tasks under **Waiting for Claude**, no longer under "Waiting for a task".
 
 Reaching the share of your subscription that Forerunner may use in the middle of a task is
 running out too, and your choice decides what happens, as for a usage limit: the work goes on

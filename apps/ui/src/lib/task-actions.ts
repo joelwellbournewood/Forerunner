@@ -109,6 +109,8 @@ export function actionsFor(
     case "docker":
     // w8h-github-words (W8g-ghw2-filter): it waits for GitHub to answer; the next Start tries it.
     case "github":
+    // w8f-words-fake (W8h-ghwd-credfilter): it waits for a Claude credential, as before the key.
+    case "claude":
       return ["pause", "edit", "dependencies", "cancel"];
     case "stuck":
       return ["dependencies", "edit", "cancel"];
