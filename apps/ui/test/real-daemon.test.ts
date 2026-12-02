@@ -37589,6 +37589,13 @@ describe("w8g-start-money, wave 8: a continuation's Sessions row while it plans 
         gist: "Notes · plans the session",
         startedBy: "goes on with your session of 10:00",
       });
+      // w8h-words-redo (W8g-sm2-runbar): the run bar (GET /running) says whose session it goes on
+      // with while it plans, as the row does (before: 'Notes · plans the session').
+      const bar = (await client.running()).find((v) => v.sessionId === going.id);
+      expect({ text: bar?.text, what: bar?.what }).toEqual({
+        text: "Notes · goes on with your session of 10:00",
+        what: "goes on with your session of 10:00",
+      });
     } finally {
       await settleSessions(rt);
       await rt.close();

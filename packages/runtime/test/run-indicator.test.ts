@@ -835,3 +835,35 @@ describe("d1109-cred-screens, run C: the indicator's credential words (CS-7)", (
 });
 
 type RunningWaitArg = Parameters<typeof runText>[0]["wait"] & object;
+
+// w8h-words-redo, wave 8 (W8g-sm2-runbar): a continuation that plans says on the bar whose session
+// it goes on with, the Sessions row's words (before: 'Quote page · plans the session'); once it
+// works on a task, the bar says the task as for any session. The route case is real-daemon.test.ts
+// "w8g-start-money, wave 8: a continuation's Sessions row while it plans" (GET /running).
+describe("w8h-words-redo, wave 8: the bar while a continuation plans (W8g-sm2-runbar)", () => {
+  const P = "Quote page";
+  it("names the session it goes on with, within 80 characters, and only while it plans", () => {
+    expect(runText({ projectName: P, state: "planning", continues: { at: "10:00" } })).toBe(
+      "Quote page · goes on with your session of 10:00",
+    );
+    expect(runText({ projectName: P, state: "planning", continues: { at: null } })).toBe(
+      "Quote page · goes on with your earlier session",
+    );
+    expect(
+      runText({
+        projectName: "A project with a long name that goes on and on and on",
+        state: "planning",
+        continues: { at: "10:00" },
+      }).length,
+    ).toBeLessThanOrEqual(80);
+    expect(
+      runText({
+        projectName: P,
+        state: "working",
+        taskTitle: "Style the page",
+        specialist: "coder",
+        continues: { at: "10:00" },
+      }),
+    ).toBe('Quote page · the coder works on "Style the page"');
+  });
+});

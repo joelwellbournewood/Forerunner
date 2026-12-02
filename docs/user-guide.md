@@ -1043,7 +1043,8 @@ paid ("CHF 0.80 on your API key", "CHF 0.80 of your Claude subscription's allowa
 you did not start says how it started ("started on its schedule"). Every session you started is
 listed, also one that stopped at once to wait for Claude before anything ran ("Nothing finished."
 · "Stopped to wait for a Claude credential"), and the session that goes on with it later says so
-("goes on with your session of 09:00"). A session that started by itself and found nothing to do
+("goes on with your session of 09:00"); while it plans, the bar at the top says the same ("Quote
+page · goes on with your session of 09:00", 2026-12-02). A session that started by itself and found nothing to do
 is not listed. Drafting the plan from your
 brief is a row too ("Drafted a plan of 5 tasks; you approved it.", or "Planning failed: …" with
 the words the project page showed). A session Forerunner closed during counts only the time it

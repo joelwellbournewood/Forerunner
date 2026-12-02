@@ -11893,6 +11893,14 @@ continuation.test.ts "w8g-start-money, wave 8: a running continuation's Sessions
 real-daemon.test.ts "w8g-start-money, wave 8: a continuation's Sessions row while it plans" (the
 client, exact text).
 
+w8h-words-redo (2026-12-02, W8g-sm2-runbar): the run bar says the same while it plans. `runViews`
+passes `continues: { at: continuesAt }` (from `plan.startedBy`) into `RunWords`, and `runDoes`'
+planning branch says `startedByReason("continuation", ...)`: "Limits · goes on with your session of
+10:00" (or "... goes on with your earlier session"). Before, the bar, Home and the Overview read
+"Limits · plans the session" for it. Only the bar: the Sessions row keeps "plans the session" as
+its gist, with the continuation said once as why it started. Tests: run-indicator.test.ts
+"w8h-words-redo, wave 8"; the real-daemon case above reads GET /running too.
+
 ### Scheduled jobs and the person's zone now (W8f-left-33, below the cut line)
 
 Checked: the zone is read at each use where it decides anything. The monthly calibration and
