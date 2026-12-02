@@ -166,8 +166,8 @@ shared database or server. You meet on GitHub:
    that says so. The project's header counts only opened pull requests as waiting for your
    Merge and says the others in the same line ('Done: all 2 tasks. 1 pull request waits for you
    to merge, and 1 opens at your next Start once GitHub answers.'). It names Forerunner's docs
-   pull request apart from your tasks' ('1 pull request waits for you to merge, and the docs pull
-   request too.'), so its count is the one the Last result gives for the session (2026-12-02).
+   pull request apart from your tasks' ('1 pull request and the docs one wait for you to
+   merge.'), so its count is the one the Last result gives for the session (2026-12-02).
    Your session's one Update in the Inbox names a task it left for another pull request or for
    GitHub after what it did ('Team site: did 1 task: "Write the news page". "Write the about
    page" waits for ada's pull request #3, which does the same work.') (2026-12-02).

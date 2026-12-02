@@ -33378,7 +33378,7 @@ describe("w8-feed-tail, wave 8: the header's docs count holds across a restart (
   const homes: string[] = [];
   afterAll(() => removeHomes(homes));
 
-  it("GET /projects/:id: 'Done: all 1 task. 1 pull request waits for you to merge, and the docs pull request too.' says the plan's docs pull request with the task's, as the Last result counts them (W8h-wf6-prcount), before and after the daemon starts again on the same home, before any listing of the pull requests (before: no docs after a restart)", async () => {
+  it("GET /projects/:id: 'Done: all 1 task. 1 pull request and the docs one wait for you to merge.' says the plan's docs pull request with the task's, as the Last result counts them (W8h-wf6-prcount), within 80 characters (fixup-w8h-words-redo), before and after the daemon starts again on the same home, before any listing of the pull requests (before: no docs after a restart)", async () => {
     const work = mkdtempSync(join(tmpdir(), "fr-ui-real-w8e-docs-"));
     homes.push(work);
     const bare = join(work, "w8edocs.git");
@@ -33446,8 +33446,11 @@ describe("w8-feed-tail, wave 8: the header's docs count holds across a restart (
       // same pull requests: the task's, the one the session left; the header says the docs pull
       // request apart. Before: "Done: all 1 task. 2 pull requests wait for you to merge." beside
       // "Left 1 reviewed pull request for you to merge."
-      const header =
-        "Done: all 1 task. 1 pull request waits for you to merge, and the docs pull request too.";
+      // fixup-w8h-words-redo: in one clause, within design §5 rule 1's 80 characters (the area's
+      // first words, "Done: all 1 task. 1 pull request waits for you to merge, and the docs pull
+      // request too.", were 87 on every repository project whose docs pull request waits).
+      const header = "Done: all 1 task. 1 pull request and the docs one wait for you to merge.";
+      expect(header.length).toBeLessThanOrEqual(80);
       // The Overview lists them once (its rows: the task's and the docs pull request).
       const rows = (await client.projectPullRequests(project.id)).waiting;
       expect(rows.map((r) => r.kind).sort()).toEqual(["docs", "task"]);

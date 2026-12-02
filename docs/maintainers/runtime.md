@@ -10764,6 +10764,18 @@ brief's GitHub sections as a separate figure (see the area's report).
   pull requests wait for you to merge" stood beside it. Tests: project-status.test.ts
   "w8h-words-redo, wave 8", real-daemon.test.ts "w8-feed-tail, wave 8: the header's docs count
   holds across a restart" (the header and the Last result in one case).
+  fixup-w8h-words-redo (2026-12-02, review blocking): that sentence was 87 characters, past design
+  §5 rule 1's 80, on every repository project whose docs pull request waits. The tasks' and the
+  docs pull requests are one clause now: "Done: all 1 task. 1 pull request and the docs one wait
+  for you to merge." (72; "the 2 docs ones" for two), and every plain mix up to 99 tasks is at
+  most 80. The "; 2 taken out" count (the person's own Take this work out, said on each such
+  row) is said only while the line has room: "Done: all 12 tasks. 9 pull requests and the docs
+  one wait for you to merge." where it would pass 80. After the docs pull request alone, a pull
+  request that has not opened is named ("..., and 1 pull request opens at your next Start once
+  GitHub answers."). The mixes with a task that needs the person or a pull request that has not
+  opened stay over 80, as before this area. Tests: project-status.test.ts "fixup-w8h-words-redo,
+  wave 8" (exact text for 1 and 12 tasks with one and two docs pull requests, and at most 80 for
+  every plain mix, taken out or not).
   fixup-w8-feed-tail (W8d-left-8, 2026-11-29): the count is kept beside the project's files
   (`<projectsRoot>/<id>/docs-waiting.json`, `DOCS_WAITING_FILE`, written only when it changes,
   never a GitHub read of its own), so after a restart the header says "Done: all 5 tasks. 6 pull

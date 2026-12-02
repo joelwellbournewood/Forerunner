@@ -51,9 +51,10 @@ import {
  * 5. "Drafting the plan…" / "Planning failed: <short reason>" [Try again] / "You rejected the
  *    plan. Nothing was written." [Draft a new plan]; without Claude the button is Connect Claude
  * 6. "Done: all 7 tasks." [Open your files]; a repository project: "Done: all 6 tasks. 6 pull
- *    requests wait for you to merge." [Open Overview]; "; 2 taken out" when some were taken out
- *    (later #53/#54, C-58: the folder's path, with the project's id in it, was in the sentence;
- *    the Overview and Files show it)
+ *    requests wait for you to merge." [Open Overview]; with the docs pull request, "6 pull
+ *    requests and the docs one wait for you to merge."; "; 2 taken out" when some were taken out
+ *    and the line has room (later #53/#54, C-58: the folder's path, with the project's id in it,
+ *    was in the sentence; the Overview and Files show it)
  *
  * The pure part (`projectStatusLine`) takes what was read; `projectFacts` reads it.
  */
@@ -697,7 +698,6 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
     // merge." beside it, the docs pull request in the 2 and nowhere named.
     const taskPrs = labels.filter((l) => l === WAITING_FOR_YOUR_MERGE).length;
     const docsPrs = input.docsWaiting ?? 0;
-    const toMerge = taskPrs + docsPrs;
     // W15B-12: accepted work that waits on the person in another way (its folder, a conflict, a
     // closed pull request, one that could not be rebuilt, a failed check) counts too, said as
     // needing the person on the Overview, never as waiting to be merged. Before: "Done: all 2
@@ -709,20 +709,25 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
     // "Done: all 2 tasks. 1 pull request waits for you to merge." and nothing of the other.
     const opensHere = labels.filter((l) => l === PR_WAITS_LABEL).length;
     const opensThere = labels.filter((l) => l === PR_WAITS_THERE_LABEL).length;
-    // "1 pull request waits for you to merge, and 1 opens ..."; after anything else, named.
-    const pr = (n: number) => (toMerge ? `${n}` : plural(n, "pull request", "pull requests"));
+    // "1 pull request waits for you to merge, and 1 opens ..."; after anything else (the docs
+    // pull request alone included: fixup-w8h-words-redo), named.
+    const pr = (n: number) => (taskPrs ? `${n}` : plural(n, "pull request", "pull requests"));
     const opens = (n: number, where: string) =>
       n ? `${pr(n)} ${n === 1 ? "opens" : "open"} ${where}` : "";
+    // fixup-w8h-words-redo (W8h-wf6-prcount, review blocking): the tasks' and the docs pull
+    // requests in one clause, so the plain line stays within 80 characters (design §5 rule 1):
+    // "1 pull request and the docs one wait for you to merge"; alone, "The docs pull request
+    // waits for you to merge." Before: "1 pull request waits for you to merge, and the docs pull
+    // request too." (87 characters with its head).
+    const docsWith = docsPrs === 1 ? "the docs one" : `the ${docsPrs} docs ones`;
+    const docsAlone = docsPrs === 1 ? "the docs pull request" : `${docsPrs} docs pull requests`;
     const waits = taskPrs
-      ? `${plural(taskPrs, "pull request waits", "pull requests wait")} for you to merge`
-      : "";
-    // "..., and the docs pull request too."; alone, "The docs pull request waits for you to merge."
-    const docsNamed = docsPrs === 1 ? "the docs pull request" : `${docsPrs} docs pull requests`;
-    const docs = !docsPrs
-      ? ""
-      : taskPrs
-        ? `${docsNamed} too`
-        : `${docsNamed} ${docsPrs === 1 ? "waits" : "wait"} for you to merge`;
+      ? docsPrs
+        ? `${plural(taskPrs, "pull request")} and ${docsWith} wait for you to merge`
+        : `${plural(taskPrs, "pull request waits", "pull requests wait")} for you to merge`
+      : docsPrs
+        ? `${docsAlone} ${docsPrs === 1 ? "waits" : "wait"} for you to merge`
+        : "";
     const others = needYou
       ? taskPrs
         ? `${needYou} ${needYou === 1 ? "needs" : "need"} you on the Overview`
@@ -735,16 +740,20 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
       opens(opensHere, "at your next Start once GitHub answers"),
       opens(opensThere, "on your other computer"),
     ].filter(Boolean);
-    const parts = [waits, docs, others, ...unopened].filter(Boolean);
+    const parts = [waits, others, ...unopened].filter(Boolean);
     const joined = parts.length
       ? parts.length > 1
         ? `${parts.slice(0, -1).join(", ")}, and ${parts.at(-1)}`
         : (parts[0] ?? "")
       : "";
     const merges = joined ? ` ${joined.charAt(0).toUpperCase()}${joined.slice(1)}.` : "";
+    const head = `Done: all ${plural(total, "task")}`;
+    const withTakenOut = `${head}${takenOut ? `; ${takenOut} taken out` : ""}.${merges}`;
     return {
       kind: "done",
-      text: `Done: all ${plural(total, "task")}${takenOut ? `; ${takenOut} taken out` : ""}.${merges}`,
+      // fixup-w8h-words-redo: the taken-out count (the person's own Take this work out, said on
+      // each such task's row) is said while the line has room; what waits for the person stays.
+      text: withTakenOut.length <= STATUS_MAX ? withTakenOut : `${head}.${merges}`,
       action: merges
         ? {
             kind: "link",

@@ -330,14 +330,6 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 const titlesOf = (l: readonly NamedTask[]) => l.map((t) => t.title);
 
 /**
- * w8-github-feed (W8c-left-7; exact text): '"X" waits while ada's Forerunner works on it.' /
- * '"X" and "Y" wait while ada's Forerunner works on them.', one line per other Forerunner.
- * fixup-w8f-feed-nc (blocking 1): a task that waits for another Forerunner's pull request gets
- * Next's own sentence, one line each: '"X" waits for bob's pull request #7, which does the same
- * work.' / '"X" waits for ada's pull request #5 to be merged.' (before, "works on it", which
- * was false: that Forerunner's pull request only waits for its Merge).
- */
-/**
  * The result's sentences for the tasks the session left for someone else: another Forerunner's
  * (or the person's other computer's) work, and GitHub when a task could not begin. The Inbox
  * Update carries them after what the session did (`sessionUpdateLine`'s `alsoSay`).
@@ -355,6 +347,14 @@ export function leftBehindSentences(
   ];
 }
 
+/**
+ * w8-github-feed (W8c-left-7; exact text): '"X" waits while ada's Forerunner works on it.' /
+ * '"X" and "Y" wait while ada's Forerunner works on them.', one line per other Forerunner.
+ * fixup-w8f-feed-nc (blocking 1): a task that waits for another Forerunner's pull request gets
+ * Next's own sentence, one line each: '"X" waits for bob's pull request #7, which does the same
+ * work.' / '"X" waits for ada's pull request #5 to be merged.' (before, "works on it", which
+ * was false: that Forerunner's pull request only waits for its Merge).
+ */
 export function leftToOthersLines(list: readonly LeftToOther[]): string[] {
   // fixup-w8f-feed-tail (W8e-left-60's sibling): the person's other computer (`yours`) is one
   // holder of its own, "your other computer" (a GitHub login holds no space, so never equals it).
