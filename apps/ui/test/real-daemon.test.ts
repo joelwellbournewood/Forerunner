@@ -2120,6 +2120,47 @@ async function eventually(
 }
 
 /**
+ * w8h-start-tests (W8f-left-35): holds the first Messages API call until `release()`, so a case
+ * can press Start through POST /sessions while that call (a planning call) is at the API and its
+ * answer (a refused key) is not known yet. `reached` resolves when the call arrives.
+ */
+interface FirstCallGate {
+  reached: Promise<void>;
+  release(): void;
+  /** For `gatedFetch`: the first call waits here. */
+  hold(): Promise<void>;
+}
+function firstCallGate(): FirstCallGate {
+  let arrived!: () => void;
+  let letGo!: () => void;
+  const reached = new Promise<void>((r) => {
+    arrived = r;
+  });
+  const released = new Promise<void>((r) => {
+    letGo = r;
+  });
+  let used = false;
+  return {
+    reached,
+    release: () => letGo(),
+    hold: () => {
+      if (used) return Promise.resolve();
+      used = true;
+      arrived();
+      return released;
+    },
+  };
+}
+/** `fetchImpl` whose first `/v1/messages` call waits for `gate` (none: as it is). */
+function gatedFetch(inner: typeof fetch, gate: FirstCallGate | null): typeof fetch {
+  if (!gate) return inner;
+  return (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+    if (new Request(input, init).url.endsWith("/v1/messages")) await gate.hold();
+    return inner(input, init);
+  }) as typeof fetch;
+}
+
+/**
  * The system clock moved to another day: time passes as in the app (each run and each line of
  * a session's log has its own moment), from `start`.
  */
@@ -8749,6 +8790,9 @@ describe("the UI client against the real daemon: a Claude credential at its limi
       clock,
       answerFor: keyRule({ refuse: ["refused"] }),
     });
+    // w8h-start-tests (W8f-left-35): the planning call that meets the refusal is held at the API
+    // until the person's Start on Notes is pressed, so that Start goes through POST /sessions.
+    const gate = firstCallGate();
     const rt = await composeRuntime({
       env: { FORERUNNER_HOME: home },
       dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
@@ -8756,9 +8800,12 @@ describe("the UI client against the real daemon: a Claude credential at its limi
       clock,
       stateUrl: "sqlite::memory:",
       vault: new MemoryVault({ anthropic_api_key: refused }),
-      fetchImpl: standInFetch(standIn, {
-        fallback: async () => new Response("not here", { status: 404 }),
-      }),
+      fetchImpl: gatedFetch(
+        standInFetch(standIn, {
+          fallback: async () => new Response("not here", { status: 404 }),
+        }),
+        gate,
+      ),
       registryDir: REGISTRY,
       identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
       appVersion: "0.0.0-ui-contract",
@@ -8787,12 +8834,27 @@ describe("the UI client against the real daemon: a Claude credential at its limi
         brief: "A page that shows a random quote.",
         intake: true,
       });
+      // A project with two tasks, and the person's Start on it through POST /sessions, pressed
+      // while the planning call is at the API (the refusal not known yet): it waits behind the
+      // planning call, which holds the agent; its session then meets the key's mark, not the API.
+      // Before (W8f-left-35): the start came from rt.scheduler.requestStart, an internal path.
+      await gate.reached;
+      const notes = await client.createProject({ name: "Notes", goal: "Two notes" });
+      await addTask(client, notes.id, "Write note A");
+      await addTask(client, notes.id, "Write note B");
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const pressed = await client.startSession({ agentId, projectId: notes.id });
+      expect(pressed).toMatchObject({ result: "queued", session: null });
+      gate.release();
       await eventually(
         async () => (await client.intakeStatus(planned.id)).state === "waiting",
         "the planning to wait for a new key",
         async () => JSON.stringify(await client.intakeStatus(planned.id)),
         20_000,
       );
+      // The hold ended; the start that waited begins at the scheduler's next tick (this world
+      // composes without the daemon's services, so the case runs the tick the daemon runs).
+      await rt.scheduler.tick();
       const plan = await client.intakeStatus(planned.id);
       expect(plan.error).toBeNull();
       expect(plan.wait).toMatchObject({
@@ -8812,29 +8874,8 @@ describe("the UI client against the real daemon: a Claude credential at its limi
         action: { kind: "link", label: "Save a new key", to: "/setup" },
       });
 
-      // A project with two tasks: its session meets the mark, not the API, and ends on one
-      // sentence; the rows wait, none failed.
-      const notes = await client.createProject({ name: "Notes", goal: "Two notes" });
-      await addTask(client, notes.id, "Write note A");
-      await addTask(client, notes.id, "Write note B");
-      // l4-starts-carried (L4d-left-2): with the refusal known, a person's Start through the API
-      // is refused in words (the Start dialog's sentence); the session that meets the mark is
-      // one that reached the runner (a start made before the refusal was known).
-      const agentId = (await client.agents())[0]?.id ?? "";
-      const refusedStart = await client.startSession({ agentId, projectId: notes.id }).then(
-        () => null,
-        (e: unknown) => e,
-      );
-      expect((refusedStart as ApiError).message).toBe(
-        "Nothing can run until you save a new API key in Settings.",
-      );
-      await rt.scheduler.requestStart({
-        agentId,
-        projectId: notes.id,
-        trigger: "manual",
-        by: "person",
-        reason: "a start that reached the runner",
-      });
+      // Notes' session meets the mark, not the API, and ends on one sentence; the rows wait,
+      // none failed.
       await eventually(
         async () =>
           (await client.sessions({ projectId: notes.id })).some(
@@ -8862,6 +8903,15 @@ describe("the UI client against the real daemon: a Claude credential at its limi
       });
       // One request reached Anthropic, and was refused.
       expect(calls().map((c) => c.status)).toEqual([401]);
+      // l4-starts-carried (L4d-left-2): with the refusal known, a person's Start through the API
+      // is refused in words (the Start dialog's sentence).
+      const refusedStart = await client.startSession({ agentId, projectId: notes.id }).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect((refusedStart as ApiError).message).toBe(
+        "Nothing can run until you save a new API key in Settings.",
+      );
 
       // The Inbox: exactly one card, with nothing to answer and the link to the setup assistant.
       const open = (await client.inbox(me.id)).requests.filter((r) => r.status === "open");
@@ -28082,7 +28132,12 @@ describe("l4-starts-sessions, run L4", () => {
    * Messages API stand-in answers a key holding "refused" with 401, and the bench's role-player
    * is the model behind it once a key serves. The home is on disk, so it can be composed again.
    */
-  async function keyWorld(home: string, clock: SimulatedClock, key = refusedKey) {
+  async function keyWorld(
+    home: string,
+    clock: SimulatedClock,
+    key = refusedKey,
+    gate: FirstCallGate | null = null,
+  ) {
     if (!homes.includes(home)) homes.push(home);
     const model = createRolePlayer(
       benchOptionsFromEnv(
@@ -28102,9 +28157,12 @@ describe("l4-starts-sessions, run L4", () => {
       clock,
       stateUrl: `sqlite:${join(home, "state.sqlite")}`,
       vault: new MemoryVault({ anthropic_api_key: key }),
-      fetchImpl: standInFetch(standIn, {
-        fallback: async () => new Response("not here", { status: 404 }),
-      }),
+      fetchImpl: gatedFetch(
+        standInFetch(standIn, {
+          fallback: async () => new Response("not here", { status: 404 }),
+        }),
+        gate,
+      ),
       registryDir: REGISTRY,
       identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
       appVersion: "0.0.0-ui-contract",
@@ -28183,22 +28241,30 @@ describe("l4-starts-sessions, run L4", () => {
     const clock = new SimulatedClock("2026-03-05T08:00:00Z");
     let projectId = "";
     let waitingId = "";
-    const a = await keyWorld(home, clock);
+    const gate = firstCallGate();
+    const a = await keyWorld(home, clock, refusedKey, gate);
     try {
-      await keyRefusedFirst(a.client);
+      // w8h-start-tests (W8f-left-35): the person's Start goes through POST /sessions, as the
+      // Start dialog sends it (before: rt.scheduler.requestStart, an internal path). It is pressed
+      // before the key's refusal is known, as in live check 4's LC-C21: the planning call that
+      // meets the refusal is held at the API, and holds the agent, so the Start waits its turn
+      // behind it; the refusal then comes back, and the session stops at once at the key's mark.
+      const planning = keyRefusedFirst(a.client);
+      await gate.reached;
       const project = await a.client.createProject({ name: "Field notes", goal: "A note" });
       projectId = project.id;
       await readyTask(a.client, project.id, "Write notes/today.md");
-      // l4-starts-carried (L4d-left-2): with the refusal known, a person's Start through the API
-      // is refused in words; the session that stops at once to wait is one that reached the
-      // runner (a start made before the refusal was known, live check 4's LC-C21).
-      await a.rt.scheduler.requestStart({
+      const pressed = await a.client.startSession({
         agentId: a.agentId,
         projectId: project.id,
         trigger: "manual",
-        by: "person",
-        reason: "a start that reached the runner",
       });
+      expect(pressed).toMatchObject({ result: "queued", session: null });
+      gate.release();
+      await planning;
+      // The hold ended; the start that waited begins at the scheduler's next tick (this world
+      // composes without the daemon's services, so the case runs the tick the daemon runs).
+      await a.rt.scheduler.tick();
       await eventually(
         async () => (await a.client.sessions({ projectId: project.id })).length > 0,
         "the person's session to begin (20 s)",

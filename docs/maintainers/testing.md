@@ -3775,3 +3775,17 @@ and `issue.update` with `detail` "body"; none names Ada's comment's id; the body
 `statusIssueMarker(projectId)`; and the body equals `renderIssueBody` over the comments as
 `rebuildBody` reads them (`writerFilter`, the newest comment of each writer, sorted by login), with
 `withoutAgentMark` on both sides. ADR 0122's amendment of 2026-12-02 records why this is safe.
+
+## A person's Start pressed before a refusal is known, through POST /sessions (w8h-start-tests, 2026-12-02)
+
+W8f-left-35: real-daemon.test.ts's refused-key case ("a refused API key: one card ...") and
+"L4-money-201" start their sessions through POST /sessions with the UI's client, as the Start dialog
+does (before: `rt.scheduler.requestStart`, an internal path). With the refusal known, the start
+check refuses a Start in words, so the session that meets the key's mark is one pressed before the
+refusal came back (live check 4's LC-C21). `firstCallGate()` and `gatedFetch(fetchImpl, gate)` hold
+the first Messages API call (the planning call that meets the refusal; it holds the agent,
+R-planningstart) until the case has pressed Start, which waits behind it (`queued`); the case then
+releases the call and runs the scheduler's tick (these worlds compose without the daemon's
+services), and the start that waited runs into the mark: no run, no money, the same assertions as
+before. `keyWorld(home, clock, key, gate?)` takes the gate. The hands-off and handover starts that
+still use `requestStart` are starts nobody pressed, as in the app.
