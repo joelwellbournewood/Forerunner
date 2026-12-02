@@ -4076,8 +4076,13 @@ export class SessionRunner {
                   // pass (as a review a limit refused), so the next session reviews it with no
                   // specialist call. Before, the next session ran the specialist again from the
                   // kept work (paid twice).
-                  if (result.prWaitsForGitHub)
-                    await this.keepForReview(now, result, runItem.specialist);
+                  // w8h-github-words (W8h-ghw3-stopreview, never cut: money): the same for every
+                  // stopped review, not only work whose pull request waits for GitHub: the
+                  // specialist finished and was paid; the next session reviews its kept result
+                  // (`reviewOnlyResult` checks the attempt and that the work is unchanged).
+                  // Before, any other stopped review put the task back to Ready and the next
+                  // session ran the specialist again (paid twice).
+                  await this.keepForReview(now, result, runItem.specialist);
                   const stop = personStopOf(controller.signal.reason);
                   await store.task.restoreStatus(
                     now.id,

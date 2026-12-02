@@ -4441,3 +4441,85 @@ describe("w8h-github-work-rest, wave 8 (fixup): a task you redo is done here, ne
     }
   }, 300_000);
 });
+
+/**
+ * w8h-github-words, wave 8 (W8h-ghw3-stopreview, never cut: money; W8g-ghw-B5case's sibling).
+ * The case above keeps the result of a stopped review only for work whose pull request waits for
+ * GitHub. Any finished work is paid for once: when the person presses Stop now while the critic
+ * reviews it, the next Start reviews the kept result with no specialist call (the review-only
+ * pass), after a restart too, and GET /costs shows one coder run.
+ */
+describe("w8h-github-words, wave 8: work whose review you stopped is reviewed next time, never paid again (W8h-ghw3-stopreview)", () => {
+  const NOTE = "Write the meeting note in meeting.md";
+  const person = (events: { audience?: string; text: string }[]) =>
+    events.filter((e) => e.audience === "person").map((e) => e.text);
+
+  it("memory: Bob's Stop now during the critic's review puts the task back to Ready; after a restart his next Start reviews the kept work with no coder call, the review runs once, its pull request opens, and GET /costs shows one coder run", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { bob } = two;
+    try {
+      const made = await teamSite(two);
+      const task = await bob.client.createTask(made.id, {
+        title: NOTE,
+        outcome: "meeting.md holds one line",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const statuses = async () =>
+        (await bob.client.tasks(made.id))
+          .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
+          .join(", ");
+      const isWork = (r: ModelRequest) =>
+        detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(NOTE);
+      const isReview = (r: ModelRequest) =>
+        detectRole(r).role === "critic" && JSON.stringify(r.messages).includes(NOTE);
+      const workCalls = () => bob.modelCalls.filter(isWork).length;
+      const runsOf = async (key: string) =>
+        (await bob.client.costs({ projectId: made.id })).bySpecialist.find((b) => b.key === key)
+          ?.runs ?? 0;
+      const coderRuns = () => runsOf("coder");
+      const critic = bob.holdModelCalls(isReview);
+      const agent = await principalOf(bob.client);
+      const started = await bob.client.startSession({ agentId: agent.id, projectId: made.id });
+      const first = started.session?.id ?? "";
+      await critic.waiting;
+      // The coder finished; the person stops the session while the critic reviews its work.
+      await bob.client.stopSession(first);
+      critic.release();
+      await until(
+        "Bob's stopped session to end",
+        async () => (await bob.client.session(first)).status !== "running",
+        statuses,
+      );
+      await settleSessions(bob.rt);
+      const calls = workCalls();
+      expect(calls, await statuses()).toBeGreaterThan(0);
+      const rowOf = async () => (await bob.client.tasks(made.id)).find((t) => t.id === task.id);
+      expect((await rowOf())?.status, await statuses()).toBe("ready");
+      expect(await coderRuns(), await statuses()).toBe(1);
+
+      // The kept result survives a restart; the next Start reviews it, with no coder call.
+      await bob.restart();
+      const reviewsBefore = await runsOf("critic");
+      const second = await startAndWait(bob, made.id, statuses);
+      const lines = person(await bob.client.sessionEvents(second));
+      expect(lines, lines.join("\n")).toContain(
+        `The critic reviews "${NOTE}": its work was done in an earlier session.`,
+      );
+      expect(workCalls(), lines.join("\n")).toBe(calls);
+      expect((await runsOf("critic")) - reviewsBefore, lines.join("\n")).toBe(1);
+      expect(lines.filter((l) => l === `The critic accepted "${NOTE}".`)).toHaveLength(1);
+      expect((await rowOf())?.status, await statuses()).toBe("done");
+      expect(await coderRuns(), await statuses()).toBe(1);
+      expect(
+        (await two.pullRequests())
+          .filter((p) => p.authorLogin === "bob" && p.title === NOTE)
+          .map((p) => p.state),
+      ).toEqual(["open"]);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});

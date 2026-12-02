@@ -11949,8 +11949,8 @@ from the kept work, paying twice. Now runner.ts's stopped-review branch keeps su
 the review-only pass (`keepForReview`, as the credential wait's branch and a review a limit
 refused do): the next session reviews it with no specialist call, an accept with GitHub still
 down keeps `PR_WAITS_REASON`, and the Start after GitHub answers opens its pull request with no
-model call. Only results with `prWaitsForGitHub` are kept so; any other review stopped by the
-person still runs the task again at the next session (reported for routing). Test:
+model call. Only results with `prWaitsForGitHub` were kept so; W8h-ghw3-stopreview (below,
+2026-12-02) keeps every stopped review's result. Test:
 two-installs-feed-tail.test.ts "w8h-github-work-rest, wave 8: kept work whose review was stopped
 is not paid again and opens once GitHub answers (W8g-ghw-B5case)" (with a restart).
 
@@ -12023,3 +12023,21 @@ restart); real-daemon.test.ts "w8h-github-work-rest, wave 8: a task whose same w
 elsewhere offers Mark done on POST /tasks/:id/action (W8f-left-2)" (GET /changes, Undo after a
 restart, Redo then Pause and Resume after a restart stays Ready); packages/runtime/test/
 merged-elsewhere.test.ts (`sameWorkMerged`'s `redone`).
+
+## GitHub words and reads the W8g redo left (w8h-github-words, 2026-12-02)
+
+### Every stopped review keeps its work for the review-only pass (W8h-ghw3-stopreview, never cut)
+
+runner.ts's stopped-review branch (Stop now, Stop all, Quit or the session's own end while the
+critic reviews; the task goes back to Ready, design section 4.9) now keeps every run's result for
+the review-only pass with `keepForReview`, not only a result with `prWaitsForGitHub`. The next
+session's `reviewOnlyResult` takes it when the attempt is the same and the work is unchanged
+(`workHash`), so the critic reviews it with no specialist call ('The critic reviews "X": its work
+was done in an earlier session.'), and the plan and the Start dialog price it at the review part
+(`reviewWaitsFor`). Before, any other stopped review put the task back to Ready with nothing kept
+and the next session ran the specialist again: the finished work was paid for twice. Tests:
+two-installs-feed-tail.test.ts "w8h-github-words, wave 8: work whose review you stopped is
+reviewed next time, never paid again (W8h-ghw3-stopreview)" (with a restart; GET /costs shows one
+coder run and one more critic run); continuity-cancel.test.ts "Stop now while the critic reviews
+a task" now expects the review-only pass (no second coder call, the file as the first run left
+it).

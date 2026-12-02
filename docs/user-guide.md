@@ -1057,7 +1057,9 @@ task, as asked"). **Stop now** asks once, then stops the task at once: it goes b
 "Stopped by you", and what it wrote so far stays in the project's folder. A step Stop now cuts
 off is still billed for what Claude had read by then; that amount is counted once and the same
 everywhere: on the task, the session, Costs and what is left this month. A task the critic was
-reviewing goes back to Ready too, and the next session runs and reviews it again. The session reads
+reviewing goes back to Ready too, and its finished work is kept: the next session reviews it
+without running the specialist again, so the work is paid for once (unless its files changed
+meanwhile; then it runs again). The session reads
 "Stopped by you", not an error, and the Inbox gets no line about your own click unless the
 session finished something first. **Stop all** in the header (or the tray, `fr kill`, a kill from
 your phone, or "stop everything" typed in Chat) stops every session the same way: they read
