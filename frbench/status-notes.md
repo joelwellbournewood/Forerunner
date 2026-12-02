@@ -648,3 +648,10 @@
 ## 2026-12-02 15:40 UTC, check-in 38
 - Usage 4% (latest event 14:46). CI 383 (46898369758) and Desktop app 128 (46898369756) on 3b15e9f: all green, Windows and Linux (Windows check, tauri build, desktop window check). No re-run needed.
 - W8h area 5 (w8h-start-tests): review in its last step (suites and verdict); no 14th result yet. Branches backed up (fix/w8h-start-tests ca42241); journal copied.
+
+## 2026-12-02 16:00 UTC, W8h stopped and resumed
+- At 15:36 W8h (wq7ayovvz) ended: area 5's review finished (fix-needed, 1 blocking: the handover session's credential-wait words promise a run nobody makes), then fixup:w8h-start-tests and fix of areas 6-8 each failed at once with "Cannot create agent worktree: not in a git repository". Cause: my own Bash calls that cd'd to /tmp/frbench moved the session's working directory to /home/user (not a repository), and worktree isolation uses it. The end merge ran and merged nothing new (correct; report runW8-W8h-merge-end-1.json).
+- RULE from now: never cd outside /home/user/Forerunner in the main shell; use ( cd ... ) subshells or absolute paths. Put this in NEXT-SESSION.md at the wrap-up.
+- Saved runW8-W8h-review-w8h-start-tests.json. Fixup note added (add-w8h-st5-fixupnote.cjs, ARGS line 13, only that key's fixup prompt): ADR 0118 amendment confirmed; blocking handover words; NB2 (handover log/summary name a task it never ran); NB7 (handover case at the person's boundary).
+- Routed (route-w8h-st5-rest.cjs, rerun): W8h-st5-handoverwords removed from area 6 (the fixup does it); area 6 w8f-words-fake + W8h-st5-capshown, -mobilerate, -drawerresend, -refusedstarted (never cut; 13 items, 12 never cut); area 7 w8h-words-redo + W8h-st5-chftwo. w8h-never-cut 43.
+- Removed worktrees wf_d7627aa5-b94-13 and -14 (clean). Resumed W8h as task whwel3sd4 (same run wf_d7627aa5-b94): 14 results from cache, fixup:w8h-start-tests started in worktree -15.

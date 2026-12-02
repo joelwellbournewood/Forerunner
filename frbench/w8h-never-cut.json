@@ -292,10 +292,34 @@
       "note": "(w8g-start-tail rest)"
     },
     {
-      "id": "W8h-st5-handoverwords",
+      "id": "W8h-st5-capshown",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money figure (never cut; area 5 review NB3, pre-existing, daemon side): with FORERUNNER_CHF_PER_USD=1.25 Settings shows the monthly cap as CHF 150.00 (stored usd 187.5M) while /me's cap and the Start dialog say 'Left this month: CHF 234.36': the default cap is stored in USD at 0.80 and shown at 1.25. Store and show the default cap at the daemon's rate so every screen gives the same figure; cases with the variable set (daemon, UI, fake daemon in step).",
+      "area": "w8f-words-fake",
+      "note": "(w8h-start-tests rest)"
+    },
+    {
+      "id": "W8h-st5-mobilerate",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money figure (never cut; area 5 review NB4, the sibling of W8h-st2-typedbudget): apps/ui/src/mobile/change-card.ts chfPerUsdFrom derives the rate from the projects' budget and spend pairs and falls back to 0.8 when none has one. Use the daemon's rate (ProjectCard.rate or the summary's rate); a phone case at 375 px with FORERUNNER_CHF_PER_USD set.",
+      "area": "w8f-words-fake",
+      "note": "(w8h-start-tests rest)"
+    },
+    {
+      "id": "W8h-st5-drawerresend",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Writing to the person's own data (never cut; area 5 review NB5): the task drawer's Save always resends the budget converted back from a field rounded to cents, so a budget that is not a whole number of cents at the rate (a planner's USD 1.5M at 1.25 shows 1.88 and is saved back as USD 1.504M) changes and the daemon reports 'budget to CHF 1.88' when the person changed only the title. Send the budget only when the person changed the field; UI case and a daemon case.",
+      "area": "w8f-words-fake",
+      "note": "(w8h-start-tests rest)"
+    },
+    {
+      "id": "W8h-st5-refusedstarted",
       "severity": "words",
       "never_cut": true,
-      "text": "A false sentence the person reads (never cut; area 5's new problem): the handover test's session no longer keeps a continuation (w8h-start-tests ca42241, ADR 0118 amendment, confirmed by the session lead), but a handover session that ends at a credential wait still says 'Waits until 15:00 (your subscription's limit); then it runs at your next Start.' while its job cancels the seed: the words promise a run nobody will make. Say what is true (the test ended unfinished at the limit; next month's test tries again), in jobs/handover.ts or the runner's schedule wording; a unit case with the exact sentence and the UI case where it shows. Also in docs/decisions/0118-who-starts-a-session.md change the amendment's 'for the session lead to confirm' to 'confirmed by the session lead, 2026-12-02'.",
+      "text": "A false sentence the person reads (never cut; area 5 review NB6): after a refused key, the Start dialog still says 'Started: the session works until ...' when the session has already stopped to wait. Say what happened (it stopped to wait for the key, and what to do); exact-text UI case and the real-daemon case.",
       "area": "w8f-words-fake",
       "note": "(w8h-start-tests rest)"
     },

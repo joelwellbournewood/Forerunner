@@ -1,0 +1,84 @@
+{
+  "verdict": "fix-needed",
+  "acceptance_walk": "I ran the bench \"review-w8h-start-tests\" (daemon 49554, UI 3154) from my worktree, detached at ca42241c. Screenshots and texts are in /tmp/frbench/review-w8h-start-tests/steps/. The walk scripts are in /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/walk/.\n\n(1) Typed budget, W8h-st2-typedbudget. Bench started with --provider bench and FORERUNNER_CHF_PER_USD=1.25. I created a project with no budget of its own. GET /projects/:id returned budget 0/0 and rate {usd 1000000, chf 1250000}.\n- Tasks tab, New task, budget typed \"1\", Add task (02-new-task-typed-chf-1.png): the row reads \"CHF 1.00 budget\" (03). The task is stored at usd 800000 / chf 1000000.\n- Drawer, Edit: the Budget field reads \"1.00\" (05-drawer-edit-budget-field.png). I typed 2 and pressed Save: 'Changed \"Write the price page\": budget to CHF 2.' (06). The task is stored at usd 1600000 and the row reads \"CHF 2.00 budget\" (07).\n- Chat tab: I sent a line and used \"Make this a task\" with budget 1 (08). The task is stored at usd 800000 / chf 1000000.\n- Start dialog, then Start: the session completed both tasks within their budgets.\n- Every screen matches design \u00a75 (CHF only, names, one sentence).\n\n(2) Refused key, the person boundary of W8f-left-35. Bench restarted with --provider bench-api --api-key refused. I added two tasks and pressed Start session, then Start in the dialog (01-, 02-refused-after-start.png).\n- The session stopped at once: \"Waits for a new API key: save one in Settings; then your session goes on.\"\n- Both rows read \"Waits for a new API key\". The header shows \"Save a new key\".\n- The Inbox has exactly one card, \"Anthropic refused your API key\". No CHF was spent.\n\n(3) Continuations and the handover test (W8f-left-44) cannot run on the bench: it has no Claude Code stand-in. I walked them with composed probes on the person's routes (continuation.test.ts's world: GET /projects/:id/summary, /sessions, /sessions/:id, /inbox).\n- On base compose.ts, the handover session's wait kept a continuation. At the reset, a second session of the retired \"Handover 2026-10-31\" agent started. This is the money bug the fix closes, and it is confirmed.\n- On the branch, nothing waits and nothing starts at the reset. But the handover session's words now promise \"then it runs at your next Start\" on five screens while its seed is cancelled (blocking 1).\n\n(4) Two-person (rule 11): the B3 two-home case with the new status-body assertions passes.\n\nBench stopped. Its home and browser profile are deleted. The temporary probe files and the Playwright local config are removed, and the worktree is clean at ca42241c.",
+  "blocking": [
+    {
+      "issue": "W8f-left-44's fix leaves the handover test's session making a promise the code does not keep. Commit ca42241c removed personSchedule from the handover wiring, so the runner now uses its 'other work' wording when the handover session meets the subscription's limit: \"Waits until 15:00 (your subscription's limit); then it runs at your next Start.\" The person reads this on the Overview's Last session (and in the spoken summary), on the Sessions tab row, on the session page and in an Inbox Update. But the job cancels the seed in the same step (task reason \"handover test 2026-10-31: over, the seed is not regular work\") and retires the agent, so nothing of it runs at the next Start. Before the change the same places said \"...; then your session goes on.\" The new handover case asserts none of the words the person reads (validation rule 9). The fixer saw this sentence and listed it only as polish under new_problems.",
+      "where": "packages/runtime/src/daemon/compose.ts:4256 (personSchedule dropped; the runner picks the wording at runner.ts:3991 and :4558); packages/runtime/test/continuation.test.ts 'w8h-start-tests, wave 8: the handover test's session keeps no continuation'",
+      "evidence": "Composed probe on the branch (the continuation.test.ts world, handover enabled, first Claude Code call limited, rt.jobs.handover.run). Each of these reads exactly \"Waits until 15:00 (your subscription's limit); then it runs at your next Start.\": the session row summary; GET /projects/:id/summary lastSession.summary; the spoken summary (\"Last session: Waits until 15:00 ...; then it runs at your next Start.\"); GET /sessions[0].summary; GET /sessions/:id summary and handoff.outcome.credentialWait; the Inbox Update \"Limits: Waits until 15:00 (your subscription's limit); then it runs at your next Start.\". In the same probe, GET /projects/:id/tasks shows the seed \"Handover check 2026-10-31: note the run in the runbook\" as Cancelled. The same probe with base compose.ts reads \"...; then your session goes on.\" and starts a second session of the retired agent at the reset.",
+      "expected": "The handover session's credential-wait words say what the app now does: the handover test stopped at the subscription's limit, nothing waits, and the test runs again next month. This applies to its summary, the Last session, the Update and its log line about the seed (that log line already says 'then it runs at your next Start' for the cancelled seed). The w8h handover case should assert those words, before and after the restart (design \u00a71 'no promise the code does not keep', \u00a75 rule 9; validation rule 9)."
+    }
+  ],
+  "claims_checked": [
+    {
+      "claim": "W8h-flake-win root cause 1: the 'a task a session is running' cases shared one daemon, case 1's 3 s wait ran out on slow git, and the next two Starts were 'queued'",
+      "holds": true,
+      "note": "I put base real-daemon.test.ts in place and ran the group with each git process 0.15 s slower (the fixer's wrapper, copied to /tmp/frbench/review-w8h-start-tests/slowbin). All three cases failed exactly as on Windows: 'timed out waiting for the session to complete (... Second task=in_review)', then Received \"queued\" twice."
+    },
+    {
+      "claim": "The fixed groups pass repeatedly under slow spawns",
+      "holds": true,
+      "note": "I ran 'a task a session is running', 'the Tasks tab's Stop ...', 'Stop all and the chat's stop ...' and leftovers7-merge2 three times under +0.15 s per git process: 11/11 each time. I did not rerun the fixer's full 30 runs."
+    },
+    {
+      "claim": "leftovers7-merge2: the watcher's 60 s real-clock tick raced pollOnce; it now composes with githostWatch pollMs of one day",
+      "holds": true,
+      "note": "Not reproduced here (the fixer's evidence is the four Windows job logs). I checked that composeWithRolePlayer spreads its overrides and that compose.ts:7016 reads opts.githostWatch.pollMs, so the tick is really moved out."
+    },
+    {
+      "claim": "W8h-st2-typedbudget: New task, the drawer's Edit, the Chat tab's New task and Updates convert at the daemon's rate; the UI tests fail on base",
+      "holds": true,
+      "note": "With base ProjectPage/TaskDrawer/UpdatesPage, all 4 cases in start-tests-w8h.test.tsx fail; with the branch they pass. The bench walk at 1.25 confirms it on screen. ProjectCard.rate has a real-daemon case (GET /projects and GET /projects/:id), and the fake daemon changed in the same commit (ffd7270d)."
+    },
+    {
+      "claim": "W8h-st2-nodevice: lastRunHere is true only when the run's session names this device; kept-there.test.ts fails on base",
+      "holds": true,
+      "note": "With base review-pending.ts, kept-there.test.ts fails ('expected true to be false'). The new real-daemon composed case would pass on base as well: it guards 3599e20's rule, which the w8g-start-tail fixup already closed. Base and the branch differ only for a session that names no device."
+    },
+    {
+      "claim": "Every desktop daemon and the cloud runner name a device; a one-shot starts no session (runtime.md)",
+      "holds": false,
+      "note": "`fr jobs handover --force` is a one-shot (startServices: false) that runs the handover's session. It registers a device only when the status board is wired. I found no harm: the job cancels the seed, so no kept work stays behind. The doc sentence is still inaccurate."
+    },
+    {
+      "claim": "W8h-st2-statusbody: Bob's body write is the shared view of ADR 0122 point 6, never Ada's comment",
+      "holds": true,
+      "note": "ADR 0122 point 6 makes the body a view any writer rebuilds. The B3 two-home case passes with the new assertions, and the fixer's mutation log shows them failing when rebuildBody drops Ada's part."
+    },
+    {
+      "claim": "W8f-left-35: the refused-key and L4-money-201 cases start through POST /sessions with every assertion kept",
+      "holds": true,
+      "note": "Both now press Start with client.startSession while the gated planning call is held ('queued'). The refused-Start-in-words assertion moved after the refusal; none was removed. Both pass."
+    },
+    {
+      "claim": "W8f-left-44: the handover case fails on base and the handover's session no longer keeps a continuation",
+      "holds": true,
+      "note": "With base compose.ts the case fails: 'expected Your session of 10:00 goes on by itself at 15:00. to be null'. My base probe shows the retired agent's second session running at the reset. The wording that remains after the fix is the blocking item."
+    },
+    {
+      "claim": "Stop now during a continuation (with restart) and the readmit pair pass; the readmit control shows the old case was vacuous",
+      "holds": true,
+      "note": "continuation.test.ts, session-join.test.ts and kept-there.test.ts: 28/28. The readmit pair is a unit case on an internal handle, not a credential saved during a session."
+    },
+    {
+      "claim": "'A project removal dropping its continuation' is already covered by real-daemon.test.ts (c)",
+      "holds": true,
+      "note": "Partly. Case (c) at :14735 covers a kept person Start ('result: kept') of a removed project, not the continuation a session kept at its credential wait. Both live in the same billing-source wait list."
+    },
+    {
+      "claim": "Validation green",
+      "holds": true,
+      "note": "My runs on ca42241c: pnpm check exit 0 (603 files, 6692 passed, 7 skipped; docs-check ok; secret-scan clean). UI vitest 123 files, 1936 passed. Playwright (local config) 46 passed. pnpm test:e2e 14 files, 27 passed, 1 skipped. pnpm test:integration 5 passed, 7 skipped (30 passed, 88 skipped). No test was removed, skipped or weakened; the changed waits are stricter (an exact status after settleSessions). Commits are signed, carry both trailers, and have no conflict markers."
+    }
+  ],
+  "non_blocking": [
+    "Decision for the session lead: the fix changes ADR 0118 point 6 ('a schedule the person set keeps one continuation') through an amendment marked 'for the session lead to confirm'. The area's decisions say an item a recorded decision rules out stays a failing case with the quoted decision. The change does serve the owner's money rule ('no session starts unless the person said so ... or the decided continuation of the person's own session'). The amendment names the other option: the job keeps the seed and the agent, and the continuation runs the handover's own runner.",
+    "Pre-existing, the same handover session: its log says 'Took \"Write the changelog\", made ready while it ran (about CHF 0.10).' and its summary says '\"Write the changelog\" is ready to continue.' The person's task was ready before the test began, and the handover session never runs it (probe with a working subscription: 1 Claude Code call, changelog still Ready). The seed's own log line 'waits until 15:00 ...; then it runs at your next Start.' is false on base too.",
+    "Pre-existing money figure at FORERUNNER_CHF_PER_USD=1.25 (daemon side, not this area's change): Settings shows the monthly cap as CHF 150.00 (usd 187.5M), while /me's cap and the Start dialog say 'Left this month: CHF 234.36'. The default cap is stored in USD at 0.80 and shown at 1.25.",
+    "Sibling not taken or named (rule 8): apps/ui/src/mobile/change-card.ts chfPerUsdFrom derives the rate from the projects' budget and spend pairs and falls back to 0.8 when none has one. ProjectCard.rate could feed it.",
+    "The drawer's Save always resends the budget converted back from a field rounded to cents. A budget that is not a whole number of cents at the rate (for example a planner's USD 1.5M at 1.25 becomes 1.88, then USD 1.504M) makes the daemon report 'budget to CHF 1.88' when the person changed only the title. This class was pre-existing; it now also reaches projects without a budget when a rate other than 0.80 is set.",
+    "Pre-existing words: 'budget to CHF 2.' (formatChfShort) is not two decimals (design \u00a75 rule 7). After a refused key, the Start dialog still says 'Started: the session works until ...' when the session has already stopped to wait.",
+    "The handover case turns the test on through store.project.update and runs rt.jobs.handover.run. The person's boundary is the settings.set 'handover' command and the scheduler, or `fr jobs handover --force`. The readmit pair uses an internal live-session handle.",
+    "W8f-left-44 is partly built (by its cut line). L4-creds-12, the L4-creds-13 bench half and BA-7's composed restart cases are in not_done with reasons. W8h-flake-win's 'Desktop app workflow passes on windows-latest' can only be checked after the merge."
+  ]
+}
