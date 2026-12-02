@@ -169,3 +169,98 @@ describe("w8h-github-work-rest, wave 8: a long title is shortened in the waits' 
     }
   });
 });
+
+/**
+ * w8h-github-words, wave 8 (fixup, review blocking 1; design section 5 rule 5 and the session
+ * result's "at a glance"): the result said every task whose pull request waits for GitHub in a
+ * sentence of its own, so five such tasks made a first line of about 430 characters; its siblings
+ * in the same builder (the pull requests a Start opened, or found GitHub still not answering for)
+ * and the tasks that could not begin did the same. Each is one sentence now that names up to
+ * three tasks, then "and N more"; one task keeps its sentence as it was.
+ */
+describe("w8h-github-words, wave 8 (fixup): the result names up to three tasks that wait for GitHub, then 'and N more' (W8g-ghw2-lastresult)", () => {
+  const titles = ["Write a.md", "Write b.md", "Write c.md", "Write d.md", "Write e.md"];
+  const named = (n: number) => titles.slice(0, n).map((title, i) => ({ id: `t${i}`, title }));
+  const resultOf = (outcome: Partial<Parameters<typeof sessionResultLines>[0]["outcome"]>) =>
+    sessionResultLines({
+      outcome: {
+        done: [],
+        failed: [],
+        needsYou: [],
+        leftOver: [],
+        waiting: [],
+        waitingForDocker: [],
+        stopReason: "completed",
+        spentChfMicro: 0,
+        ...outcome,
+      },
+      inReview: [],
+      leftOutForBudget: [],
+      sessionCapChfMicro: 5_000_000,
+      openTasks: 0,
+    });
+
+  it("five done tasks whose pull requests wait: one sentence, three names and '2 more'", () => {
+    const lines = resultOf({ done: named(5), prWaits: named(5), spentChfMicro: 50_000 });
+    expect(lines[0]).toBe(
+      'Did 5 tasks: "Write a.md", "Write b.md", "Write c.md" and 2 more. "Write a.md", "Write b.md", "Write c.md" and 2 more: their pull requests open at your next Start once GitHub answers.',
+    );
+    expect(lines.join("\n")).not.toContain("Nothing left.");
+  });
+
+  it("two of each: one sentence that names both; one keeps its sentence as it was", () => {
+    expect(resultOf({ done: named(2), prWaits: named(2) })[0]).toBe(
+      'Did 2 tasks: "Write a.md" and "Write b.md". "Write a.md" and "Write b.md": their pull requests open at your next Start once GitHub answers.',
+    );
+    expect(resultOf({ done: named(1), prWaits: named(1) })[0]).toBe(
+      `Did 1 task: "Write a.md". ${prWaitsNext("Write a.md")}`,
+    );
+  });
+
+  it("the pull requests a Start opened, or found GitHub still not answering for: one sentence each, at most three names", () => {
+    const opened = named(4).map((t, i) => ({ ...t, number: 10 + i }));
+    expect(resultOf({ pullRequestsOpened: opened })[0]).toBe(
+      'GitHub answered: "Write a.md", "Write b.md", "Write c.md" and 1 more have their pull requests now.',
+    );
+    expect(resultOf({ pullRequestsOpened: opened.slice(0, 1) })[0]).toBe(
+      prOpenedLine("Write a.md", 10),
+    );
+    expect(resultOf({ pullRequestsWaiting: named(4) })[0]).toBe(
+      'GitHub still did not answer: the pull requests of "Write a.md", "Write b.md", "Write c.md" and 1 more open at your next Start once it does.',
+    );
+    expect(resultOf({ pullRequestsWaiting: named(2) })[0]).toBe(
+      'GitHub still did not answer: the pull requests of "Write a.md" and "Write b.md" open at your next Start once it does.',
+    );
+    expect(resultOf({ pullRequestsWaiting: named(1) })[0]).toBe(prStillWaitsLine("Write a.md"));
+  });
+
+  it("tasks that could not begin: one sentence, at most three names, never 'ready to continue'", () => {
+    const four = resultOf({ waitsForGitHub: named(4) }).join("\n");
+    expect(four).toBe(
+      '"Write a.md", "Write b.md", "Write c.md" and 1 more could not begin because GitHub did not answer; they run at your next Start once GitHub answers.',
+    );
+    expect(resultOf({ waitsForGitHub: named(2) }).join("\n")).toBe(
+      '"Write a.md" and "Write b.md" could not begin because GitHub did not answer; they run at your next Start once GitHub answers.',
+    );
+    expect(resultOf({ waitsForGitHub: named(1) }).join("\n")).toBe(githubWaitLine("Write a.md"));
+  });
+
+  it("a long title is shortened in the grouped sentences as in the one-task ones", () => {
+    const long =
+      "Write the long offline note in offline.md that explains every step of the team's day in full";
+    const short = oneLine(long, 60);
+    const two = [
+      { id: "a", title: long },
+      { id: "b", title: "Write b.md" },
+    ];
+    for (const line of [
+      resultOf({ done: two, prWaits: two })[0] ?? "",
+      resultOf({ pullRequestsOpened: two.map((t) => ({ ...t, number: 1 })) })[0] ?? "",
+      resultOf({ pullRequestsWaiting: two })[0] ?? "",
+      resultOf({ waitsForGitHub: two })[0] ?? "",
+    ]) {
+      expect(line.replace(/^Did 2 tasks: "[^"]*" and "[^"]*"\. /, "")).toContain(`"${short}"`);
+      expect(line.replace(/^Did 2 tasks: "[^"]*" and "[^"]*"\. /, "")).not.toContain(long);
+    }
+  });
+});

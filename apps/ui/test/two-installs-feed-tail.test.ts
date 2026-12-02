@@ -4441,3 +4441,592 @@ describe("w8h-github-work-rest, wave 8 (fixup): a task you redo is done here, ne
     }
   }, 300_000);
 });
+
+/**
+ * w8h-github-words, wave 8 (W8h-ghw3-stopreview, never cut: money; W8g-ghw-B5case's sibling).
+ * The case above keeps the result of a stopped review only for work whose pull request waits for
+ * GitHub. Any finished work is paid for once: when the person presses Stop now while the critic
+ * reviews it, the next Start reviews the kept result with no specialist call (the review-only
+ * pass), after a restart too, and GET /costs shows one coder run.
+ */
+describe("w8h-github-words, wave 8: work whose review you stopped is reviewed next time, never paid again (W8h-ghw3-stopreview)", () => {
+  const NOTE = "Write the meeting note in meeting.md";
+  const person = (events: { audience?: string; text: string }[]) =>
+    events.filter((e) => e.audience === "person").map((e) => e.text);
+
+  it("memory: Bob's Stop now during the critic's review puts the task back to Ready; after a restart his next Start reviews the kept work with no coder call, the review runs once, its pull request opens, and GET /costs shows one coder run", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { bob } = two;
+    try {
+      const made = await teamSite(two);
+      const task = await bob.client.createTask(made.id, {
+        title: NOTE,
+        outcome: "meeting.md holds one line",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const statuses = async () =>
+        (await bob.client.tasks(made.id))
+          .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
+          .join(", ");
+      const isWork = (r: ModelRequest) =>
+        detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(NOTE);
+      const isReview = (r: ModelRequest) =>
+        detectRole(r).role === "critic" && JSON.stringify(r.messages).includes(NOTE);
+      const workCalls = () => bob.modelCalls.filter(isWork).length;
+      const runsOf = async (key: string) =>
+        (await bob.client.costs({ projectId: made.id })).bySpecialist.find((b) => b.key === key)
+          ?.runs ?? 0;
+      const coderRuns = () => runsOf("coder");
+      const critic = bob.holdModelCalls(isReview);
+      const agent = await principalOf(bob.client);
+      const started = await bob.client.startSession({ agentId: agent.id, projectId: made.id });
+      const first = started.session?.id ?? "";
+      await critic.waiting;
+      // The coder finished; the person stops the session while the critic reviews its work.
+      await bob.client.stopSession(first);
+      critic.release();
+      await until(
+        "Bob's stopped session to end",
+        async () => (await bob.client.session(first)).status !== "running",
+        statuses,
+      );
+      await settleSessions(bob.rt);
+      const calls = workCalls();
+      expect(calls, await statuses()).toBeGreaterThan(0);
+      const rowOf = async () => (await bob.client.tasks(made.id)).find((t) => t.id === task.id);
+      expect((await rowOf())?.status, await statuses()).toBe("ready");
+      expect(await coderRuns(), await statuses()).toBe(1);
+
+      // The kept result survives a restart; the next Start reviews it, with no coder call.
+      await bob.restart();
+      const reviewsBefore = await runsOf("critic");
+      const second = await startAndWait(bob, made.id, statuses);
+      const lines = person(await bob.client.sessionEvents(second));
+      expect(lines, lines.join("\n")).toContain(
+        `The critic reviews "${NOTE}": its work was done in an earlier session.`,
+      );
+      expect(workCalls(), lines.join("\n")).toBe(calls);
+      expect((await runsOf("critic")) - reviewsBefore, lines.join("\n")).toBe(1);
+      expect(lines.filter((l) => l === `The critic accepted "${NOTE}".`)).toHaveLength(1);
+      expect((await rowOf())?.status, await statuses()).toBe("done");
+      expect(await coderRuns(), await statuses()).toBe(1);
+      expect(
+        (await two.pullRequests())
+          .filter((p) => p.authorLogin === "bob" && p.title === NOTE)
+          .map((p) => p.state),
+      ).toEqual(["open"]);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * w8h-github-words, wave 8 (W8h-ghw3-dialogstale, never cut: a false promise in the Start
+ * dialog). The dialog's check priced and named the work from the board's earlier read, so it
+ * said 'This session runs "X" (about CHF 0.02)' for a task the session then held (another
+ * Forerunner's pull request for the same work, read since), and the session ran nothing. The
+ * check now reads GitHub again when its last read is older than a few seconds (a read costs no
+ * model money), so the hold that appears between two reads is said before Start.
+ */
+describe("w8h-github-words, wave 8: the Start dialog reads GitHub again before it promises a run (W8h-ghw3-dialogstale)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  it("memory: Ada's dialog names her task; Bob opens his pull request for the same work; a minute later her dialog's check names his pull request in Next's words and promises no run, and her Start runs nothing", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { ada, bob } = two;
+    try {
+      const made = await teamSite(two);
+      const title = "Write the office hours in hours.md";
+      const spec = { title, outcome: `${title} is done`, riskTier: 1, specialist: "coder" };
+      const task = await ada.client.createTask(made.id, spec);
+      const statuses = async () =>
+        (await ada.client.tasks(made.id))
+          .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
+          .join(", ");
+      // The first read: nothing holds it, and the dialog names it.
+      const first = await ada.client.startCheck(made.id);
+      expect(
+        first.runnable.map((t) => t.title),
+        await statuses(),
+      ).toEqual([title]);
+      expect(first.blocked ?? null).toBeNull();
+      // Bob's Forerunner opens its pull request for the same work.
+      await bob.client.createTask(made.id, spec);
+      await startAndWait(bob, made.id, async () => "bob's session");
+      await bob.rt.statusBoard.settled();
+      const bobPr = (await two.pullRequests()).find(
+        (p) => p.authorLogin === "bob" && p.title === title,
+      );
+      if (!bobPr) throw new Error("no pull request of bob's");
+      // A minute later Ada opens the dialog again: its check reads GitHub again.
+      const passes = intervalPasses();
+      await passes();
+      const said = `"${title}" waits for bob's pull request #${bobPr.number}, which does the same work.`;
+      const second = await ada.client.startCheck(made.id);
+      expect(
+        second.runnable.map((t) => t.title),
+        await statuses(),
+      ).toEqual([]);
+      expect(second.blocked?.sentence, await statuses()).toBe(said);
+      // What the dialog said is what a Start does: nothing runs, nothing is paid.
+      const refused = await ada.client
+        .startSession({ agentId: (await principalOf(ada.client)).id, projectId: made.id })
+        .then(
+          () => null,
+          (e: unknown) => e,
+        );
+      expect(refused, await statuses()).toBeInstanceOf(ApiError);
+      expect((refused as ApiError).message).toBe(said);
+      expect(await ada.rt.store.run.list({ task_id: task.id } as never)).toEqual([]);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * w8h-github-words, wave 8 (W8g-ghw-guide, never cut: a false sentence the person reads). The
+ * user guide said a task not begun on this computer cannot begin without GitHub and reads
+ * "Waiting for GitHub". That holds only when git cannot reach GitHub either (the case above cuts
+ * both). With only GitHub's API down, a new task's copy is fetched over git from the address
+ * remembered here, and the task runs; its pull request waits, as for any work done while GitHub
+ * does not answer. The guide now says both, and this case checks the first.
+ */
+describe("w8h-github-words, wave 8: with only GitHub's API down, a new task's copy comes over git and the task runs (W8g-ghw-guide)", () => {
+  const person = (events: { audience?: string; text: string }[]) =>
+    events.filter((e) => e.audience === "person").map((e) => e.text);
+
+  it("http: after a restart Bob's API is cut but git answers; a new task with no copy on his computer is fetched over git from the address remembered here, runs, and is accepted with its pull request waiting (never 'Waiting for GitHub'); once GitHub answers his next Start opens it with no model call", async () => {
+    const two = await composeTwo({ host: "http", gitCut: { bob: true } });
+    const { bob } = two;
+    try {
+      const made = await teamSite(two);
+      const FIRST = "Write the welcome note in welcome.md";
+      const NEW = "Write the team list in team.md";
+      const statuses = async () =>
+        (await bob.client.tasks(made.id))
+          .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
+          .join(", ");
+      const callsFor = (title: string) =>
+        bob.modelCalls.filter(
+          (r) => detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(title),
+        ).length;
+      // A first session while GitHub answers: the repository's address is known here from now on.
+      await bob.client.createTask(made.id, {
+        title: FIRST,
+        outcome: "welcome.md says welcome",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndWait(bob, made.id, statuses);
+      const fresh = await bob.client.createTask(made.id, {
+        title: NEW,
+        outcome: "team.md lists the team",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await bob.restart();
+      const copy = join(bob.rt.dirs.worktrees, safeSegment(fresh.id));
+      expect(existsSync(copy), "no copy of the new task on Bob's computer yet").toBe(false);
+      const writesBefore = two.writesBy("bob").length;
+      // Only GitHub's API is down: git still answers.
+      bob.githubOff();
+      const cut = await startAndWait(bob, made.id, statuses);
+      const row = (await bob.client.tasks(made.id)).find((t) => t.id === fresh.id);
+      expect({ status: row?.status, label: row?.display?.label }, await statuses()).toEqual({
+        status: "done",
+        label: PR_WAITS_LABEL,
+      });
+      expect(callsFor(NEW)).toBeGreaterThan(0);
+      const lines = person(await bob.client.sessionEvents(cut));
+      expect(lines.filter((l) => l === prWaitsLine(NEW))).toHaveLength(1);
+      expect(lines).not.toContain(githubWaitLine(NEW));
+      expect(two.writesBy("bob").length).toBe(writesBefore);
+      expect((await two.pullRequests()).filter((p) => p.title === NEW)).toEqual([]);
+      // GitHub answers: the next Start opens its pull request, with no model call.
+      bob.githubOn();
+      const calls = bob.modelCalls.length;
+      await startAndWait(bob, made.id, statuses);
+      expect(
+        (await two.pullRequests())
+          .filter((p) => p.authorLogin === "bob" && p.title === NEW)
+          .map((p) => p.state),
+        await statuses(),
+      ).toEqual(["open"]);
+      expect(bob.modelCalls.length).toBe(calls);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * w8h-github-words, wave 8 (W8g-feed2-cutline, never cut: a false impression the person reads).
+ * While GitHub cannot be read, the Overview's On GitHub block kept 'Read from GitHub 1 minute
+ * ago.' and the old lines with no word that GitHub cannot be read now. Its block now says so in
+ * one line with since when (the board's kept last-read-failed mark, so a restart keeps it), and
+ * the line goes once a read works.
+ */
+describe("w8h-github-words, wave 8: the On GitHub block says when GitHub cannot be read now (W8g-feed2-cutline)", () => {
+  it("memory: Ada sees bob's Forerunner under On GitHub; GitHub stops answering her: the block says 'GitHub cannot be read right now (since HH:MM).' above its last read's line, after a restart too; once GitHub answers the line is gone", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { ada, bob } = two;
+    try {
+      const made = await teamSite(two);
+      await bob.client.createTask(made.id, {
+        title: "Write the team page in team.md",
+        outcome: "team.md lists the team",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndWait(bob, made.id, async () => "bob's session");
+      await bob.rt.statusBoard.settled();
+      const project = await ada.rt.store.project.mustGet(made.id);
+      expect((await ada.rt.statusBoard.readBoard(project)).ok).toBe(true);
+      const before = await ada.client.onGitHub(made.id);
+      expect(before.writers.map((w) => w.login)).toEqual(["bob"]);
+      expect(before.unreadLine ?? null).toBeNull();
+      // GitHub stops answering Ada: a read fails (as the feed's poll or a Start reads).
+      ada.githubOff();
+      expect((await ada.rt.statusBoard.readBoard(project)).ok).toBe(false);
+      const failedAt = ada.rt.statusBoard.read(made.id).lastReadFailed ?? "";
+      const zone = (await ada.rt.store.human.get(ada.rt.human.id))?.timezone ?? undefined;
+      const line = `GitHub cannot be read right now (since ${clockTime(failedAt, zone, Date.now())}).`;
+      const cut = await ada.client.onGitHub(made.id);
+      expect(cut.unreadLine).toBe(line);
+      expect(cut.readLine).toMatch(/^Read from GitHub /);
+      expect(cut.writers.map((w) => w.login)).toEqual(["bob"]);
+      // A restart keeps the mark: the block still says it.
+      await ada.restart();
+      expect((await ada.client.onGitHub(made.id)).unreadLine).toBe(line);
+      // GitHub answers again: a read works and the line is gone.
+      ada.githubOn();
+      expect(
+        (await ada.rt.statusBoard.readBoard(await ada.rt.store.project.mustGet(made.id))).ok,
+      ).toBe(true);
+      expect((await ada.client.onGitHub(made.id)).unreadLine ?? null).toBeNull();
+    } finally {
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * w8h-github-words, wave 8 (W8g-feed2-firstsight, never cut: W8e-left-95's sibling, a sentence the
+ * user guide promises: "after each of its sessions, one Updates line says what it did"). When Ada
+ * first saw Bob's Forerunner its comment had no Last session line yet (his first session was
+ * running), so nothing was told for him; then three of his sessions ended before her next read,
+ * and the feed told only the comment's current line (the last session). Each session not yet
+ * told is told, also after such a first sight.
+ */
+describe("w8h-github-words, wave 8: each of Bob's sessions is told after a first sight with no Last session line (W8g-feed2-firstsight)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  it("memory: Ada first sees bob's Forerunner while his first session runs; his three sessions end before her next read; her Updates get one line for each, naming its task, and nothing more at the read after", async () => {
+    const two = await composeTwo({ host: "memory" });
+    try {
+      const { ada, bob } = two;
+      const made = await teamSite(two);
+      const intervalPassed = intervalPasses();
+      const linesOf = async (home: Home) => {
+        const me = await home.client.me();
+        return (await home.client.inbox(me.id)).messages.map((m) => m.body);
+      };
+      const sessionLines = async () =>
+        (await linesOf(ada)).filter((l) => l.startsWith(`bob's Forerunner on "Team site": `));
+      const saw = async () =>
+        `Bob's tasks: ${(await bob.client.tasks(made.id)).map((t) => `${t.title}=${t.status}`).join(", ")}; Ada's Updates: ${JSON.stringify(await linesOf(ada))}`;
+      const add = (title: string) =>
+        bob.client.createTask(made.id, {
+          title,
+          outcome: `${title} is done`,
+          riskTier: 1,
+          specialist: "coder",
+        });
+      const TITLES = [
+        "Write the team page in team.md",
+        "Write the news page in news.md",
+        "Write the about page in about.md",
+      ] as const;
+      // Bob's first session runs: his comment says what he works on, with no Last session line.
+      await add(TITLES[0]);
+      const coder = bob.holdModelCalls(
+        (r) =>
+          detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(TITLES[0]),
+      );
+      const agent = await principalOf(bob.client);
+      const started = await bob.client.startSession({ agentId: agent.id, projectId: made.id });
+      const first = started.session?.id ?? "";
+      await coder.waiting;
+      await bob.rt.statusBoard.settled();
+      // Ada's feed sees him for the first time: the first-writer line only.
+      await intervalPassed();
+      await ada.rt.githubFeed.tick();
+      expect(await linesOf(ada), await saw()).toContain(
+        `bob's Forerunner works on "Team site" too: its work shows under On GitHub.`,
+      );
+      expect(await sessionLines()).toEqual([]);
+      // His three sessions end before her next read.
+      coder.release();
+      await until(
+        "Bob's first session to end",
+        async () => (await bob.client.session(first)).status !== "running",
+        saw,
+      );
+      await settleSessions(bob.rt);
+      await bob.rt.statusBoard.settled();
+      for (const title of TITLES.slice(1)) {
+        await add(title);
+        await startAndWait(bob, made.id, saw);
+        await bob.rt.statusBoard.settled();
+      }
+      await intervalPassed();
+      await ada.rt.githubFeed.tick();
+      const told = await sessionLines();
+      expect(new Set(told), await saw()).toEqual(
+        new Set(TITLES.map((t) => `bob's Forerunner on "Team site": did 1 task ("${t}").`)),
+      );
+      expect(told).toHaveLength(3);
+      // The next read tells nothing again.
+      await intervalPassed();
+      await ada.rt.githubFeed.tick();
+      expect(await sessionLines()).toHaveLength(3);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * w8h-github-words, wave 8 (W8g-ghw2-lastresult): the Last result of a session whose task's pull
+ * request waits for GitHub read 'Did 1 task: "X". Nothing left.' without the wait, while Next and
+ * the row said it. It now says the wait in Next's words, and no "Nothing left." (the pull request
+ * is still to open); the Session page's summary is the same text, after a restart too.
+ */
+describe("w8h-github-words, wave 8: the Last result says a done task's pull request waits for GitHub (W8g-ghw2-lastresult)", () => {
+  it("memory: GitHub stops answering Bob while his coder works; his Last result and Session page say '\"X\": its pull request opens at your next Start once GitHub answers.' and never 'Nothing left.', after a restart too", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { bob } = two;
+    try {
+      const made = await teamSite(two);
+      const TITLE = "Write the opening hours in open.md";
+      await bob.client.createTask(made.id, {
+        title: TITLE,
+        outcome: "open.md lists the opening hours",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const statuses = async () =>
+        (await bob.client.tasks(made.id))
+          .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
+          .join(", ");
+      const held = bob.holdModelCalls(
+        (r) => detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(TITLE),
+      );
+      const agent = await principalOf(bob.client);
+      const started = await bob.client.startSession({ agentId: agent.id, projectId: made.id });
+      const sessionId = started.session?.id ?? "";
+      await held.waiting;
+      bob.githubOff();
+      held.release();
+      await until(
+        "Bob's session to end",
+        async () => (await bob.client.session(sessionId)).status !== "running",
+        statuses,
+      );
+      await settleSessions(bob.rt);
+      const said = prWaitsNext(TITLE);
+      const expectSaid = async () => {
+        const last = (await bob.client.projectSummary(made.id)).lastSession?.summary ?? "";
+        const page = (await bob.client.session(sessionId)).summary ?? "";
+        for (const text of [last, page]) {
+          expect(text, await statuses()).toContain(`Did 1 task: "${TITLE}".`);
+          expect(text.split(said).length - 1, text).toBe(1);
+          expect(text).not.toContain("Nothing left.");
+        }
+      };
+      await expectSaid();
+      await bob.restart();
+      await expectSaid();
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * w8h-github-words, wave 8 (W8g-feed2-reads): the Overview's pull request listing read the
+ * repository, its branch's rules and the branch unconditionally at every read (every minute while
+ * shown). They are conditional reads now: the second listing's reads of them are 304s with
+ * If-None-Match (free of GitHub's rate limit), and the listing says the same.
+ */
+describe("w8h-github-words, wave 8: the pull request listing's repository and rules reads are conditional (W8g-feed2-reads)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  it("http: Ada's pull request waits for her Merge; her Overview lists it twice; the second listing reads the repository, rules/branches/main and branches/main as 304s with If-None-Match", async () => {
+    const two = await composeTwo({ host: "http" });
+    const { ada } = two;
+    try {
+      const http = two.http;
+      if (!http) throw new Error("http host");
+      const made = await teamSite(two);
+      await ada.client.createTask(made.id, {
+        title: "Write the welcome note in welcome.md",
+        outcome: "welcome.md says welcome",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndWait(ada, made.id, async () => "ada's session");
+      const intervalPassed = intervalPasses();
+      const watched = new Set([
+        "/repos/team/shared",
+        "/repos/team/shared/rules/branches/main",
+        "/repos/team/shared/branches/main",
+      ]);
+      const reads = () =>
+        http
+          .requests()
+          .filter((r) => r.auth?.login === "ada" && r.method === "GET" && watched.has(r.path));
+      const first = await ada.client.projectPullRequests(made.id);
+      expect(first.waiting.length, JSON.stringify(first)).toBeGreaterThan(0);
+      const afterFirst = reads().length;
+      expect(new Set(reads().map((r) => r.path)), JSON.stringify(reads())).toEqual(watched);
+      await intervalPassed();
+      const again = await ada.client.projectPullRequests(made.id);
+      expect(again.waiting.map((w) => w.number)).toEqual(first.waiting.map((w) => w.number));
+      const second = reads().slice(afterFirst);
+      expect(new Set(second.map((r) => r.path)), JSON.stringify(second)).toEqual(watched);
+      for (const r of second)
+        expect([r.path, r.status, !!r.ifNoneMatch], JSON.stringify(second)).toEqual([
+          r.path,
+          304,
+          true,
+        ]);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * w8h-github-words, wave 8 (fixup, review blocking 1; design section 5 rule 5): the session's
+ * result said every task that waits for GitHub in a sentence of its own: four tasks whose pull
+ * requests waited made four sentences after "Did 4 tasks", and so did the pull requests a later
+ * Start opened, or found GitHub still not answering for, and the tasks that could not begin. Each
+ * is one sentence now that names up to three tasks, then "and 1 more", where the person reads the
+ * result (the Overview's Last result and the Session page), after a restart too.
+ */
+describe("w8h-github-words, wave 8 (fixup): the result names up to three tasks that wait for GitHub, then 'and N more' (W8g-ghw2-lastresult)", () => {
+  it("http: Bob's API is cut but git answers; four new tasks run and their pull requests wait; his next Starts (still cut, then GitHub back) and a project never run here say each wait in one sentence with three names and '1 more', never one sentence per task", async () => {
+    const two = await composeTwo({ host: "http" });
+    const { bob } = two;
+    try {
+      const made = await teamSite(two);
+      const statuses = async () =>
+        (await bob.client.tasks(made.id))
+          .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
+          .join(", ");
+      const resultOf = async (projectId: string, sessionId: string) => {
+        const last = (await bob.client.projectSummary(projectId)).lastSession?.summary ?? "";
+        const page = (await bob.client.session(sessionId)).summary ?? "";
+        expect(last).toBe(page);
+        return page;
+      };
+      // A first session while GitHub answers: the repository's address is known here from now on.
+      await bob.client.createTask(made.id, {
+        title: "Write the welcome note in welcome.md",
+        outcome: "welcome.md says welcome",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndWait(bob, made.id, statuses);
+      const FOUR = ["Write a.md", "Write b.md", "Write c.md", "Write d.md"];
+      for (const title of FOUR)
+        await bob.client.createTask(made.id, {
+          title,
+          outcome: `${title.slice(6)} holds one line`,
+          riskTier: 1,
+          specialist: "coder",
+        });
+      const named = '"Write a.md", "Write b.md", "Write c.md" and 1 more';
+      bob.githubOff();
+      const cut = await startAndWait(bob, made.id, statuses);
+      const waits = `${named}: their pull requests open at your next Start once GitHub answers.`;
+      const expectWaits = async () => {
+        const text = await resultOf(made.id, cut);
+        expect(text, await statuses()).toContain(`Did 4 tasks: ${named}. ${waits}`);
+        for (const title of FOUR) expect(text).not.toContain(prWaitsNext(title));
+        expect(text).not.toContain("Nothing left.");
+      };
+      await expectWaits();
+      await bob.restart();
+      await expectWaits();
+
+      // Still cut: the next Start finds GitHub not answering for the four kept pull requests.
+      const still = await startAndWait(bob, made.id, statuses);
+      const stillText = await resultOf(made.id, still);
+      expect(stillText, await statuses()).toContain(
+        `GitHub still did not answer: the pull requests of ${named} open at your next Start once it does.`,
+      );
+      for (const title of FOUR) expect(stillText).not.toContain(prStillWaitsLine(title));
+
+      // A project never run on this computer: its four tasks cannot begin.
+      const notes = await bob.client.createProject({
+        name: "Bob's notes",
+        goal: "Notes for the team",
+        repos: ["team/empty"],
+      });
+      for (const title of FOUR)
+        await bob.client.createTask(notes.id, {
+          title,
+          outcome: `${title.slice(6)} holds one line`,
+          riskTier: 1,
+          specialist: "coder",
+        });
+      const notesSession = await startAndWait(bob, notes.id, statuses);
+      const notesText = await resultOf(notes.id, notesSession);
+      expect(notesText, await statuses()).toContain(
+        `${named} could not begin because GitHub did not answer; they run at your next Start once GitHub answers.`,
+      );
+      for (const title of FOUR) expect(notesText).not.toContain(githubWaitLine(title));
+      expect(notesText).not.toContain("ready to continue");
+
+      // GitHub answers: the next Start opens the four pull requests, said in one sentence.
+      bob.githubOn();
+      const back = await startAndWait(bob, made.id, statuses);
+      const opened = (await two.pullRequests()).filter(
+        (p) => p.authorLogin === "bob" && FOUR.includes(p.title),
+      );
+      expect(
+        opened.map((p) => p.state),
+        await statuses(),
+      ).toEqual(["open", "open", "open", "open"]);
+      const backText = await resultOf(made.id, back);
+      expect(backText).toContain(`GitHub answered: ${named} have their pull requests now.`);
+      for (const p of opened) expect(backText).not.toContain(prOpenedLine(p.title, p.number));
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});

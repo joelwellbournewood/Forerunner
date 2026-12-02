@@ -107,6 +107,8 @@ export function actionsFor(
     case "ready":
     case "waiting":
     case "docker":
+    // w8h-github-words (W8g-ghw2-filter): it waits for GitHub to answer; the next Start tries it.
+    case "github":
       return ["pause", "edit", "dependencies", "cancel"];
     case "stuck":
       return ["dependencies", "edit", "cancel"];

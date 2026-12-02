@@ -594,6 +594,16 @@ describe("d1116-budget-all", () => {
       expect((row?.display as { label?: string } | undefined)?.label).toBe(
         "Review waits for room in its budget",
       );
+      // w8h-github-words (W8g-ghw2-nextclause): the Overview's Next says it in a sentence of its
+      // own, as the result does (before: '"Write the footer": Review waits for room in its
+      // budget', the row's label used as a clause).
+      const summary = (await o.json(`/projects/${projectId}/summary`)) as unknown as {
+        next?: string[];
+      };
+      expect(summary.next).toContain(
+        '"Write the footer" is done; its review waits for room in its budget.',
+      );
+      expect((summary.next ?? []).join("\n")).not.toContain(": Review waits");
       // The session's result and the card's notification say it too.
       expect(String(s.summary)).toContain(
         `"Write the footer" is done; its review waits for room in its budget of ${chfOf(budget)}: continue or cancel it in the Inbox.`,

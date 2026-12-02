@@ -26,6 +26,7 @@ import {
   cardKindOf,
   holdsTask,
   needsYouAfterAccept,
+  reviewWaitsNext,
   shortTitle,
   WAITING_FOR_YOUR_MERGE,
 } from "./task-words.ts";
@@ -756,6 +757,8 @@ const NEXT_RANK: Record<TaskDisplay["key"], number> = {
   cancelled: 11,
   // w8g-github-work (W8f-left-4): with the ready ones, as Next said it before the key existed.
   held: 2,
+  // w8h-github-words (W8g-ghw2-filter): where it was as "waiting", before the key existed.
+  github: 4,
 };
 
 /**
@@ -802,7 +805,11 @@ export function overviewNext(
               : waitsForMergeLine(task.title, heldWhy)
           : heldBy && (display.key === "ready" || display.key === "held")
             ? heldWords(task.title, heldBy, heldWhy?.yours === true)
-            : `"${shortTitle(task.title, 60)}": ${display.label}`,
+            : // w8h-github-words (W8g-ghw2-nextclause): a done task's review that waits for
+              // room has a sentence of its own (before: '"X": Review waits for room in its
+              // budget', the row's label as a clause).
+              (reviewWaitsNext(task.title, display.label) ??
+              `"${shortTitle(task.title, 60)}": ${display.label}`),
   );
   if (open.length > NEXT_LINES) lines.push(`and ${open.length - NEXT_LINES} more`);
   return lines;

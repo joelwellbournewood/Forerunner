@@ -162,10 +162,12 @@ shared database or server. You meet on GitHub:
    updated 14:05; it updates when GitHub answers.'; your comment is updated once it answers.
    (2026-12-01) A task whose work is done while GitHub does not answer keeps its work on your
    computer and reads 'Accepted · pull request opens once GitHub answers'; your next Start once
-   GitHub answers opens its pull request without paying again. A task that cannot begin without
-   GitHub (your computer has no copy of its repository yet, or does not know the repository's
-   address, and cannot reach GitHub) reads 'Waiting for GitHub' with nothing spent and runs at your
-   next Start once GitHub answers. (2026-12-01) If someone pushes a commit to the task's branch on
+   GitHub answers opens its pull request without paying again. (2026-12-02) A task your computer
+   has no copy of yet begins anyway when only GitHub's website and API are down: its copy comes
+   over git from the repository's address your computer remembers from an earlier session, it
+   runs, and its pull request waits as above. Only when git cannot reach GitHub either, or your computer
+   never ran the project and does not know the address yet, does such a task read 'Waiting for
+   GitHub' with nothing spent; it runs at your next Start once GitHub answers. (2026-12-01) If someone pushes a commit to the task's branch on
    GitHub meanwhile, Forerunner brings that commit in before it pushes and never writes over it;
    when the two change the same lines, the work opens a pull request of its own and that branch
    stays as it was. If you stop a session while the critic reviews such work, the next Start only
@@ -1057,7 +1059,9 @@ task, as asked"). **Stop now** asks once, then stops the task at once: it goes b
 "Stopped by you", and what it wrote so far stays in the project's folder. A step Stop now cuts
 off is still billed for what Claude had read by then; that amount is counted once and the same
 everywhere: on the task, the session, Costs and what is left this month. A task the critic was
-reviewing goes back to Ready too, and the next session runs and reviews it again. The session reads
+reviewing goes back to Ready too, and its finished work is kept: the next session reviews it
+without running the specialist again, so the work is paid for once (unless its files changed
+meanwhile; then it runs again). The session reads
 "Stopped by you", not an error, and the Inbox gets no line about your own click unless the
 session finished something first. **Stop all** in the header (or the tray, `fr kill`, a kill from
 your phone, or "stop everything" typed in Chat) stops every session the same way: they read
@@ -1519,7 +1523,8 @@ the work and its review still gets the work done: the run uses what is left, and
 waits for you (below). A task
 without a budget stops each run at its specialist's limit, and the Tasks tab says so ("each
 run stops at CHF 2.40 (the coder's limit)"; a task you left to the agent's choice names no
-specialist there); a done or cancelled task shows no limit. The estimate a
+specialist there); a done or cancelled task shows no limit, and neither does a task another
+Forerunner's work holds, since no Start runs it. The estimate a
 plan shows is only a
 forecast. It starts from what that kind of work cost on the real model (a page or a coder
 task a few centimes, a test task a little more, a research task that reads web pages about
@@ -2250,7 +2255,9 @@ request, and nothing is paid for it.
 When someone else works on the same project with their own Forerunner, your Overview shows an
 **On GitHub** block: their Forerunner by its GitHub name ("ada's Forerunner"), what it works on
 now, its pull requests that wait for its person to merge them (with Open on GitHub), its paused
-work and its last session. It is read from GitHub about once a minute while you look at it; you
+work and its last session. It is read from GitHub about once a minute while you look at it; while
+GitHub cannot be read, the block says so with since when ("GitHub cannot be read right now (since
+14:05).") above the time of its last read, whose lines it still shows (2026-12-02). You
 never see their spending, and nothing there has a Merge or Stop: each person merges their own
 pull requests. A pull request of theirs that the block does not show (their Forerunner writes no
 status comment) is listed under "ada's pull requests", never under Your files. The first
@@ -2347,7 +2354,9 @@ little left then." until the next session starts.
 The Start dialog counts and prices only the work your Forerunner can run: a task the other
 person's Forerunner works on now (its line on GitHub) is left out, and when it is the only one,
 the dialog says '"Write the about page in about.md" waits while ada's Forerunner works on it.'
-with no Start.
+with no Start. Before it says what a Start runs, the dialog reads GitHub again when its last read
+is more than a few seconds old (reading GitHub costs no model money), so a pull request the other
+person opened a moment ago is already counted (2026-12-02).
 
 With "Start a session by itself" on, changing what a ready task waits for starts no session for it
 (2026-11-30): its line says "It runs at your next Start or when you make other work ready."
@@ -2416,7 +2425,9 @@ is ready)."
   'This session opens the waiting pull request of "Write the offline note" if GitHub answers; it
   costs nothing.' If GitHub answers, the pull request opens with no model call; if it still does
   not, the session log says 'GitHub still did not answer: the pull request of "Write the offline
-  note" opens at your next Start once it does.'
+  note" opens at your next Start once it does.' With several such tasks, the session's result
+  says them in one sentence that names three and counts the rest ('... and 2 more'), while the
+  session log keeps a line for each (2026-12-02).
 - With "Start a session by itself" on, a task that waits for GitHub ("Waiting for GitHub") starts
   no session by itself: it runs at your next Start once GitHub answers. Other work you make ready
   still starts one.

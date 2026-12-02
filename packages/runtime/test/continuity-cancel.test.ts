@@ -344,9 +344,8 @@ describe("Stop now while the critic reviews a task (design §4.9, phase C review
       { text: "Wrote contact.html." },
       // The critic's call waits until Stop now stops it.
       { ttftMs: HOUR, text: "never sent" },
-      // The next session: the run again, then the critic's verdict.
-      write("contact.html", "<p>Write to the club at club@example.org.</p>\n"),
-      { text: "Wrote contact.html." },
+      // The next session: the critic's verdict on the kept work, with no second run
+      // (w8h-github-words, W8h-ghw3-stopreview: the coder's finished work is paid for once).
       accept,
       { text: "Accepted." },
     ],
@@ -362,7 +361,7 @@ describe("Stop now while the critic reviews a task (design §4.9, phase C review
     await rt?.close();
   });
 
-  it("the task is Ready again with no review, its file stays, and the next session runs and reviews it", async () => {
+  it("the task is Ready again with no review, its file stays, and the next session reviews its kept work with no second run", async () => {
     const project = await rt.store.project.insert({
       name: "Contact club",
       goal: "A contact page",
@@ -429,7 +428,8 @@ describe("Stop now while the critic reviews a task (design §4.9, phase C review
       "<p>Write to the club.</p>\n",
     );
 
-    // The next Start runs it again, and the critic reviews it this time.
+    // The next Start reviews the kept work (the review-only pass): the coder does not run
+    // again, so the work is paid for once (W8h-ghw3-stopreview). Before, the coder ran again.
     const again = await req("/sessions", {
       method: "POST",
       body: JSON.stringify({ agentId: rt.agent.id, projectId: project.id, trigger: "manual" }),
@@ -447,6 +447,18 @@ describe("Stop now while the critic reviews a task (design §4.9, phase C review
     expect(second.status).toBe("completed");
     expect((await rt.store.task.mustGet(task.id)).status).toBe("done");
     expect(await rt.store.review.forTask(task.id)).toHaveLength(1);
+    const secondLines = ((await (await req(`/sessions/${secondId}/events`)).json()) as Json[])
+      .filter((e) => e.audience === "person")
+      .map((e) => String(e.text));
+    expect(secondLines).toContain(
+      'The critic reviews "Contact page": its work was done in an earlier session.',
+    );
+    expect(secondLines.join("\n")).not.toContain('The coder started "Contact page"');
+    // The stopped call, then the verdict and its text: no call of the coder's.
+    expect(provider.calls).toHaveLength(5);
+    expect(readFileSync(join(workspace, "contact.html"), "utf8")).toBe(
+      "<p>Write to the club.</p>\n",
+    );
   }, 60_000);
 });
 

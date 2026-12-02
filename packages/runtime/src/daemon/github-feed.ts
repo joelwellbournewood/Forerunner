@@ -31,7 +31,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { type Clock, join } from "@forerunner/platform";
 import type { ProjectRow, StateStore } from "@forerunner/state";
 import { type StatusRead, type StoredStatusRead, statusRepoOf } from "../loop/status-board.ts";
-import { quotedTitle, statusIssuePolicy } from "../loop/status-board-words.ts";
+import { quotedTitle, statusIssuePolicy, unreadLineOf } from "../loop/status-board-words.ts";
 import {
   type AnnouncedWork,
   ageWords,
@@ -50,6 +50,13 @@ export const FEED_SHOWN_POLL_MS = 60_000;
 export const FEED_IDLE_POLL_MS = 5 * 60_000;
 /** A project counts as shown for this long after a screen asked for its block. */
 export const FEED_SHOWN_FOR_MS = 2 * 60_000;
+/**
+ * w8h-github-words (W8h-ghw3-dialogstale): the Start dialog's check reads GitHub again when the
+ * last read is older than this, as the session's start would, before it promises a run.
+ */
+export const FEED_START_FRESH_MS = 10_000;
+/** How long the Start dialog's check waits for that read; then it answers from the last one. */
+export const FEED_START_WAIT_MS = 5_000;
 
 /** One line of the block. */
 export interface OnGitHubLine {
@@ -74,6 +81,11 @@ export interface OnGitHubView {
   writers: OnGitHubWriter[];
   /** "Read from GitHub 2 minutes ago." (null before the first read). */
   readLine: string | null;
+  /**
+   * w8h-github-words (W8g-feed2-cutline): "GitHub cannot be read right now (since 14:05)."
+   * while the board's last read could not reach GitHub; left out once a read works.
+   */
+  unreadLine?: string;
 }
 
 interface FeedState {
@@ -93,7 +105,12 @@ export interface GitHubFeedDeps {
   /** The status board: its reader and its record (the last good read, this writer's login). */
   board: {
     readBoard(project: ProjectRow): Promise<StatusRead>;
-    read(projectId: string): { lastRead: StoredStatusRead | null; login: string | null };
+    read(projectId: string): {
+      lastRead: StoredStatusRead | null;
+      login: string | null;
+      /** W8g-feed2-cutline: when the reads began to fail (the board's kept mark), else null. */
+      lastReadFailed?: string | null;
+    };
     /**
      * w8f-feed-tail (W8e-left-95): another writer's Last session lines, oldest first, from its
      * comment's edit history (`StatusBoard.sessionLinesOf`); null when it cannot be read.
@@ -208,14 +225,23 @@ const MONTH_INDEX: Record<string, number> = {
  * the year is the one that puts it closest before now. Anything else is kept as written.
  */
 export function stampInZone(stamp: string, timezone: string | undefined, nowMs: number): string {
+  const t = stampMs(stamp, nowMs);
+  if (t === null) return stamp;
+  return clockTime(new Date(t).toISOString(), timezone, nowMs);
+}
+
+/**
+ * A Last session stamp ("24 Nov 21:05 UTC") as an instant, the year the one that puts it closest
+ * before now; null for anything else.
+ */
+export function stampMs(stamp: string, nowMs: number): number | null {
   const m = /^(\d{1,2}) ([A-Z][a-z]{2}) (\d{2}):(\d{2}) UTC$/.exec(stamp.trim());
   const month = m ? MONTH_INDEX[m[2] as string] : undefined;
-  if (!m || month === undefined) return stamp;
+  if (!m || month === undefined) return null;
   const year = new Date(nowMs).getUTCFullYear();
   const at = (y: number) => Date.UTC(y, month, Number(m[1]), Number(m[3]), Number(m[4]), 0, 0);
   // A stamp more than a day ahead of now is last year's (a comment from late December).
-  const t = at(year) > nowMs + 24 * 60 * 60_000 ? at(year - 1) : at(year);
-  return clockTime(new Date(t).toISOString(), timezone, nowMs);
+  return at(year) > nowMs + 24 * 60 * 60_000 ? at(year - 1) : at(year);
 }
 
 /**
@@ -338,8 +364,12 @@ export function onGitHubOf(
   nowMs: number,
   me: string | null = null,
   timezone?: string,
+  failedAt: string | null = null,
 ): OnGitHubView {
-  if (!read) return { writers: [], readLine: null };
+  const failed = unreadLineOf(failedAt, timezone, nowMs);
+  // Left out while GitHub can be read (the field is optional for an older service's answer).
+  const unread = failed ? { unreadLine: failed } : {};
+  if (!read) return { writers: [], readLine: null, ...unread };
   const seen = new Set<string>();
   const writers: OnGitHubWriter[] = [];
   for (const w of read.writers) {
@@ -355,7 +385,7 @@ export function onGitHubOf(
       lines: writerLines(read, w, nowMs, first, own, timezone),
     });
   }
-  return { writers, readLine: `Read from GitHub ${ageWords(read.at, nowMs)}.` };
+  return { writers, readLine: `Read from GitHub ${ageWords(read.at, nowMs)}.`, ...unread };
 }
 
 /** What the block shows, without its times of day (a change is one project event). */
@@ -415,7 +445,7 @@ export class GitHubFeed {
     )
       void this.poll(project);
     this.refreshZone();
-    return onGitHubOf(last, now, board.login, this.zone);
+    return onGitHubOf(last, now, board.login, this.zone, board.lastReadFailed ?? null);
   }
 
   /**
@@ -472,6 +502,33 @@ export class GitHubFeed {
       if (lastAt && now - lastAt < due - 1000) continue;
       await this.poll(p);
     }
+  }
+
+  /**
+   * w8h-github-words (W8h-ghw3-dialogstale, never cut: a false promise in the Start dialog): the
+   * project read from GitHub now, before the Start dialog's check names and prices what a Start
+   * runs, when the feed reads it at all and its last read (this feed's poll or any other read of
+   * the board) is older than `FEED_START_FRESH_MS`. A read costs no model money. Waited for at
+   * most `FEED_START_WAIT_MS`; a GitHub that does not answer leaves the last read (marked failed,
+   * so kept waits hold). Before, the check answered from the board's earlier read, so the dialog
+   * could say 'This session runs "X"' for a task the session's own fresh read then held.
+   */
+  async fresh(project: ProjectRow): Promise<void> {
+    if (this.closed || !this.reads(project)) return;
+    const st = this.state(project.id);
+    const lastAt = Math.max(
+      st.lastPollAt ? Date.parse(st.lastPollAt) : 0,
+      Date.parse(this.deps.board.read(project.id).lastRead?.at ?? "") || 0,
+    );
+    if (lastAt && this.deps.clock.now() - lastAt < FEED_START_FRESH_MS) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      this.poll(project),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, FEED_START_WAIT_MS);
+        timer.unref?.();
+      }),
+    ]).finally(() => clearTimeout(timer));
   }
 
   /** Whether the feed reads this project at all: a repository and its status issue on. */
@@ -561,7 +618,9 @@ export class GitHubFeed {
         continue;
       }
       if (!last || st.sessions[key] === stamp) continue;
-      const sessions = await this.sessionsSince(project, w, st.sessions[key] ?? null, last);
+      const sessions = await this.sessionsSince(project, w, st.sessions[key] ?? null, last, {
+        firstSeen: st.firstTold[login] ?? null,
+      });
       this.save(project.id, (s) => {
         s.sessions[key] = stamp;
       });
@@ -580,18 +639,38 @@ export class GitHubFeed {
    * version of the comment); before, only the comment's current line was told, so Ada heard of
    * the last of Bob's sessions only. When the history cannot be read, or the told one is not in
    * it (more than GitHub's window of edits ago), only `last` is told, as before.
+   *
+   * w8h-github-words (W8g-feed2-firstsight, never cut): `told` null is a writer first seen with
+   * no Last session line (its first session was running): every session in the history is new
+   * then, from the first sight on (a stamp a minute before it or later: the stamp has the minute
+   * only), each told once, oldest first, the current line last. Before, only `last` was told, so
+   * Ada heard of the last of Bob's sessions only.
    */
   private async sessionsSince(
     project: ProjectRow,
     w: StoredStatusRead["writers"][number],
     told: string | null,
     last: LastSession,
+    opts: { firstSeen?: string | null } = {},
   ): Promise<LastSession[]> {
-    if (told === null || !this.deps.board.sessionLinesOf) return [last];
+    if (!this.deps.board.sessionLinesOf) return [last];
     const lines = await this.deps.board.sessionLinesOf(project, w).catch(() => null);
     const history = (lines ?? [])
       .map((l) => parseLastSessionLine(l))
       .filter((l): l is LastSession => l !== null);
+    if (told === null) {
+      const now = this.deps.clock.now();
+      const seen = Date.parse(opts.firstSeen ?? "");
+      const since: LastSession[] = [];
+      for (const l of [...history, last]) {
+        const at = stampMs(l.stamp, now);
+        if (Number.isFinite(seen) && at !== null && at < seen - 60_000) continue;
+        const k = sessionKey(l);
+        if (since.some((s) => sessionKey(s) === k)) continue;
+        since.push(l);
+      }
+      return since.length ? since : [last];
+    }
     // The told session, the newest of its kind (a record kept as the stamp alone counts too).
     let at = -1;
     for (let i = history.length - 1; i >= 0 && at < 0; i--) {

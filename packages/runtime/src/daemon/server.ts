@@ -2005,6 +2005,12 @@ export function createDaemonApp(
     // w8f-own-devices (W8e-left-33): lapsed claims back to ready before the dialog's count, as
     // the one start check's refusals read them (a lapsed claim left Start with nothing to run).
     await rt.startGate.lapseClaims();
+    // w8h-github-words (W8h-ghw3-dialogstale, never cut): what another Forerunner's work holds
+    // is read from GitHub again when the board's last read is older than a few seconds, as the
+    // session's start reads it (no model money), so the dialog never promises a run the session
+    // then holds.
+    const checked = await rt.store.project.get(c.req.param("id")).catch(() => undefined);
+    if (checked) await rt.githubFeed.fresh(checked).catch(() => undefined);
     const r = await rt.startCheck(c.req.param("id"), budget > 0 ? budget : undefined);
     const rate = chf();
     const named = (t: { taskId: string; title: string; estimateUsdMicro: number }) => ({

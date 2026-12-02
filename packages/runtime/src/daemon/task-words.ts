@@ -433,6 +433,23 @@ export function budgetPauseDetail(source: unknown): string {
  * before its budget ran out" (before: "Paused at its budget" beside them). OP-4: after a pause that
  * got no further the row asks, and never says it goes on by itself.
  */
+/**
+ * w8h-github-words (W8g-ghw2-nextclause): the start of a done task's label while only its review
+ * waits for room ("Review waits for room in its budget"); Next says that in a sentence of its own
+ * (`reviewWaitsNext`), never the label as a clause.
+ */
+export const REVIEW_WAITS_LABEL_START = "Review waits for ";
+
+/**
+ * Next's line for a task whose work is done and whose review waits for room, from its label:
+ * '"Write the footer" is done; its review waits for room in its budget.', as the session's result
+ * says it; null for any other label.
+ */
+export function reviewWaitsNext(title: string, label: string): string | null {
+  if (!label.startsWith(REVIEW_WAITS_LABEL_START)) return null;
+  return `"${shortTitle(title, 60)}" is done; its review waits for ${label.slice(REVIEW_WAITS_LABEL_START.length)}.`;
+}
+
 export function budgetPauseLabelOf(card: unknown): string {
   const c = (card ?? {}) as Record<string, unknown>;
   // C2-left-1 (run C3): a pause that got no further reads as its card does, wherever it stopped.
@@ -440,7 +457,7 @@ export function budgetPauseLabelOf(card: unknown): string {
   // L4-money-111: the work is done and only its review waits (before: "Paused at its budget").
   if (c.review_waits === true) {
     const where = reviewRoomWords(c.source).replace(/^room/, "");
-    return `Review waits for room${where.replace(/ this session's/, " the session's")}`;
+    return `${REVIEW_WAITS_LABEL_START}room${where.replace(/ this session's/, " the session's")}`;
   }
   // fixup-w8-l4-leftovers (L4i-left-28): under an outer limit a hard stop with some of it left
   // paused before it ran out too, as its card says (before: "Paused at the project's budget").
@@ -915,8 +932,10 @@ export function taskDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay
       // Only a task that waited says so (the leftovers of wave 7): under "Wait" a task whose
       // first choice can serve runs, so the project's wait is not every ready task's.
       // w8g-github-work (W8f-left-1): it could not begin because GitHub did not answer.
+      // w8h-github-words (W8g-ghw2-filter): its own key, so the Status filter lists it as
+      // "Waiting for GitHub", never under "Waiting for a task".
       if (task.reason === GITHUB_WAIT_REASON)
-        return display("waiting", GITHUB_WAIT_LABEL, "warn", { detail: GITHUB_WAIT_DETAIL });
+        return display("github", GITHUB_WAIT_LABEL, "warn", { detail: GITHUB_WAIT_DETAIL });
       if (ctx.credentialWait && task.reason === CREDENTIAL_WAIT_REASON)
         return display("waiting", ctx.credentialWait.label, "warn", {
           detail: ctx.credentialWait.detail,

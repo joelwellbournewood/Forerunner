@@ -170,3 +170,60 @@ describe("w8-feed-tail, wave 8: one place per pull request (W8d-left-32a)", () =
     expect(screen.getAllByText(/#3/)).toHaveLength(1);
   });
 });
+
+/**
+ * w8h-github-words, wave 8 (W8g-feed2-cutline, never cut): while GitHub cannot be read, the block
+ * says so in one line with since when, above its last read's line; the fake daemon says it as the
+ * daemon does (`githubReadFailed`, `githubReadFailedAt`). Before, only "Read from GitHub 1 minute
+ * ago." and the old lines, as if they were current.
+ */
+describe("w8h-github-words, wave 8: the On GitHub block says GitHub cannot be read now (W8g-feed2-cutline)", () => {
+  const withBob = () => {
+    const harness = createHarness();
+    harness.daemon.state.onGitHub = {
+      proj_atlas: {
+        writers: [
+          {
+            name: "bob's Forerunner",
+            login: "bob",
+            lapsed: null,
+            lines: [
+              {
+                kind: "last",
+                text: 'Last session: did 1 task ("Write the team page").',
+                url: null,
+              },
+            ],
+          },
+        ],
+        readLine: "Read from GitHub 9 minutes ago.",
+      },
+    };
+    return harness;
+  };
+
+  it("GitHub cannot be read since 14:05: the line is shown above 'Read from GitHub 9 minutes ago.'", async () => {
+    const harness = withBob();
+    const failedAt = new Date();
+    failedAt.setUTCHours(14, 5, 0, 0);
+    if (failedAt.getTime() > Date.now()) failedAt.setTime(Date.now() - 60_000);
+    harness.daemon.state.githubReadFailed = { proj_atlas: true };
+    harness.daemon.state.githubReadFailedAt = { proj_atlas: failedAt.toISOString() };
+    const hhmm = `${String(failedAt.getUTCHours()).padStart(2, "0")}:${String(failedAt.getUTCMinutes()).padStart(2, "0")}`;
+    renderApp("/projects/proj_atlas/summary", harness);
+    const block = await screen.findByTestId("on-github");
+    const unread = await within(block).findByTestId("on-github-unread");
+    expect(unread).toHaveTextContent(`GitHub cannot be read right now (since ${hhmm}).`);
+    const texts = [...block.querySelectorAll("p")].map((p) => p.textContent);
+    expect(texts.slice(-2)).toEqual([
+      `GitHub cannot be read right now (since ${hhmm}).`,
+      "Read from GitHub 9 minutes ago.",
+    ]);
+  });
+
+  it("GitHub can be read: no such line", async () => {
+    renderApp("/projects/proj_atlas/summary", withBob());
+    const block = await screen.findByTestId("on-github");
+    expect(within(block).queryByTestId("on-github-unread")).toBeNull();
+  });
+});

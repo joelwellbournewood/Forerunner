@@ -11949,8 +11949,8 @@ from the kept work, paying twice. Now runner.ts's stopped-review branch keeps su
 the review-only pass (`keepForReview`, as the credential wait's branch and a review a limit
 refused do): the next session reviews it with no specialist call, an accept with GitHub still
 down keeps `PR_WAITS_REASON`, and the Start after GitHub answers opens its pull request with no
-model call. Only results with `prWaitsForGitHub` are kept so; any other review stopped by the
-person still runs the task again at the next session (reported for routing). Test:
+model call. Only results with `prWaitsForGitHub` were kept so; W8h-ghw3-stopreview (below,
+2026-12-02) keeps every stopped review's result. Test:
 two-installs-feed-tail.test.ts "w8h-github-work-rest, wave 8: kept work whose review was stopped
 is not paid again and opens once GitHub answers (W8g-ghw-B5case)" (with a restart).
 
@@ -12023,3 +12023,140 @@ restart); real-daemon.test.ts "w8h-github-work-rest, wave 8: a task whose same w
 elsewhere offers Mark done on POST /tasks/:id/action (W8f-left-2)" (GET /changes, Undo after a
 restart, Redo then Pause and Resume after a restart stays Ready); packages/runtime/test/
 merged-elsewhere.test.ts (`sameWorkMerged`'s `redone`).
+
+## GitHub words and reads the W8g redo left (w8h-github-words, 2026-12-02)
+
+### Every stopped review keeps its work for the review-only pass (W8h-ghw3-stopreview, never cut)
+
+runner.ts's stopped-review branch (Stop now, Stop all, Quit or the session's own end while the
+critic reviews; the task goes back to Ready, design section 4.9) now keeps every run's result for
+the review-only pass with `keepForReview`, not only a result with `prWaitsForGitHub`. The next
+session's `reviewOnlyResult` takes it when the attempt is the same and the work is unchanged
+(`workHash`), so the critic reviews it with no specialist call ('The critic reviews "X": its work
+was done in an earlier session.'), and the plan and the Start dialog price it at the review part
+(`reviewWaitsFor`). Before, any other stopped review put the task back to Ready with nothing kept
+and the next session ran the specialist again: the finished work was paid for twice. Tests:
+two-installs-feed-tail.test.ts "w8h-github-words, wave 8: work whose review you stopped is
+reviewed next time, never paid again (W8h-ghw3-stopreview)" (with a restart; GET /costs shows one
+coder run and one more critic run); continuity-cancel.test.ts "Stop now while the critic reviews
+a task" now expects the review-only pass (no second coder call, the file as the first run left
+it).
+
+### The Start dialog reads GitHub again before it promises a run (W8h-ghw3-dialogstale, never cut)
+
+`GET /projects/:id/start-check` calls `GitHubFeed.fresh(project)` before `rt.startCheck`: a
+project the feed reads (a repository with its status issue on) whose last read (the feed's
+`lastPollAt` or the board's `lastRead.at`, whichever is later) is older than
+`FEED_START_FRESH_MS` (10 s) is read now through the feed's `poll` (the board's reader, the
+configured host and token, conditional reads; no model money), waited for at most
+`FEED_START_WAIT_MS` (5 s; a GitHub that does not answer leaves the last read, marked failed, so
+kept waits hold). Before, the check answered from the board's earlier read, so the dialog could
+say 'This session runs "X" (about CHF 0.02)' for a task the session's own fresh read then held
+(the other's pull request for the same work, its merge, or a wait read since), and the session
+ran nothing. The dialog's budget field asks the check again as it is typed; within 10 s those
+checks answer from the read just made. The fake daemon answers from its state, which has no
+earlier read to go stale. Tests: two-installs-feed-tail.test.ts "w8h-github-words, wave 8: the
+Start dialog reads GitHub again before it promises a run (W8h-ghw3-dialogstale)" (the hold
+appears between two of Ada's checks; the second names Bob's pull request in Next's words and
+POST /sessions refuses in the same sentence); real-daemon.test.ts "w8h-github-words, wave 8: the
+start check reads GitHub again when its last read is old (W8h-ghw3-dialogstale)".
+
+### "Waiting for GitHub" has a display key of its own (W8g-ghw2-filter, never cut)
+
+`TASK_DISPLAY_KEYS` gains `github` (appended) and `TASK_DISPLAY_FILTERS` the entry
+`{ key: "github", label: "Waiting for GitHub" }` (appended); task-words.ts gives a ready task whose
+reason is `GITHUB_WAIT_REASON` that key with its label and line unchanged. Before, its key was
+`waiting`, so the Tasks tab's Status filter listed it under "Waiting for a task", which it is
+not. The UI's `actionsFor` offers it what a ready or waiting task gets (Pause, Edit, Waits for,
+Cancel): the next Start tries it again. A task a Claude credential holds still has the key
+`waiting` (reported as a sibling). Tests: tasks.test.tsx "w8h-github-words, wave 8: 'Waiting for
+GitHub' has its own Status filter entry (W8g-ghw2-filter)" (the fake daemon builds the row with
+the runtime's `taskDisplay`, so it is in step); real-daemon.test.ts's 'Waiting for GitHub' case
+asserts the key.
+
+### The guide's GitHub-down sentence is true for both outages (W8g-ghw-guide, never cut)
+
+docs/user-guide.md (Working together, step 6) said a task not begun on this computer cannot
+begin without GitHub and reads "Waiting for GitHub". On the bench, with only GitHub's API down, a
+new task with no copy was fetched over git from the address remembered here, ran and was kept.
+The sentence now says both: with only the API down such a task begins (its copy over git, its
+pull request waiting as for any work done while GitHub does not answer); only when git cannot
+reach GitHub either, or the address is not known here yet, does it read "Waiting for GitHub". No
+code changed: the row's words were already in step with each case. Tests: two-installs-feed-
+tail.test.ts "w8h-github-words, wave 8: with only GitHub's API down, a new task's copy comes over
+git and the task runs (W8g-ghw-guide)" (API down, git up) and the W8f-left-1 http case "Bob's git
+is cut as well as the API ..." (both down: the new task and the project never run here wait).
+
+### The On GitHub block says when GitHub cannot be read now (W8g-feed2-cutline, never cut)
+
+`OnGitHubView` gains `unreadLine` (appended, optional): while the status board's kept
+last-read-failed mark is set (`lastReadFailed`, the time the reads began to fail, kept in the
+board's file across restarts), `GitHubFeed.view` passes it to `onGitHubOf`, which adds
+`unreadLineOf(failedAt, zone, now)` from loop/status-board-words.ts: "GitHub cannot be read right
+now (since 14:05)." in the person's zone (`clockTime`: "since Tue 1 Dec, 14:05" on an earlier
+day). The field is left out once a read works. The Overview shows it above "Read from GitHub ...",
+which stays the time of the last good read. Before, the block showed only that line and the old
+lines, as if they were current. The fake daemon says it as the daemon does while
+`githubReadFailed` names the project (since `githubReadFailedAt`, appended, or now). Tests:
+two-installs-feed-tail.test.ts "w8h-github-words, wave 8: the On GitHub block says when GitHub
+cannot be read now (W8g-feed2-cutline)" (GitHub cut at Ada's client, a restart, back);
+real-daemon.test.ts "w8h-github-words, wave 8: GET /projects/:id/github says when GitHub cannot
+be read now (W8g-feed2-cutline)"; on-github.test.tsx (the line above the read line, and none
+while GitHub can be read).
+
+### Each session is told after a first sight with no Last session line (W8g-feed2-firstsight, never cut)
+
+`GitHubFeed.tellNew` keeps, per writer, the session it told last (`sessions[key]`); a writer first
+seen while its first session ran has no Last session line, so its record is null. `sessionsSince`
+answered such a record with the comment's current line only, so when several of the other
+Forerunner's sessions ended before the next read, Ada's Updates named only the last of Bob's
+sessions (the user guide promises one line after each). Now a null record reads the comment's
+edit history (`StatusBoard.sessionLinesOf`, as for a told session) and tells every session in it
+from the first sight on (`firstTold[login]`; a stamp more than a minute before it is left out,
+`stampMs` parses the stamp), each once, oldest first, the current line last; with no history it
+tells the current line, as before. Test: two-installs-feed-tail.test.ts "w8h-github-words, wave
+8: each of Bob's sessions is told after a first sight with no Last session line
+(W8g-feed2-firstsight)" (Ada first sees Bob while his first session runs; three sessions end
+before her next read: three lines, and none more at the read after).
+
+### The Last result says a done task's pull request waits for GitHub (W8g-ghw2-lastresult)
+
+`LastSessionOutcome.prWaits` (optional): the done tasks of the session whose reason is
+`PR_WAITS_REASON` (their work kept on this computer until GitHub takes the pull request), filled
+by the runner from the end state. The result's "kept pull requests" builder (line 2) says each in
+Next's words (`prWaitsNext`: '"X": its pull request opens at your next Start once GitHub
+answers.'), and "Nothing left." is not said while one waits. Before, the Last result read 'Did 1
+task: "X". Nothing left.' while the row and Next said the wait. Test: two-installs-feed-tail.
+test.ts "w8h-github-words, wave 8: the Last result says a done task's pull request waits for
+GitHub (W8g-ghw2-lastresult)" (the Overview's Last result and the Session page, after a restart
+too).
+
+(2026-12-02, fixup, review blocking 1; design section 5 rule 5) The result said each such task in a
+sentence of its own, so five made a first line of about 430 characters; so did its siblings, the
+pull requests a Start opened or found GitHub still not answering for (`pullRequestsOpened`,
+`pullRequestsWaiting`) and the tasks that could not begin (`waitsForGitHub`, "left for next
+time"). Each kind is one sentence now, built in session/github-wait.ts beside the one-task lines:
+`prWaitsResultLine`, `prOpenedResultLine`, `prStillWaitsResultLine` and `githubWaitResultLine`.
+One task keeps the log's (or Next's) line unchanged; two or more name up to three tasks
+(`quotedList`, each title shortened as `quoted` does), then "and N more": '"A", "B", "C" and 2
+more: their pull requests open at your next Start once GitHub answers.', 'GitHub answered: "A" and
+"B" have their pull requests now.', 'GitHub still did not answer: the pull requests of "A" and "B"
+open at your next Start once it does.', '"A" and "B" could not begin because GitHub did not
+answer; they run at your next Start once GitHub answers.' The session log keeps one line per task
+(each is an event of its own). `opensWaitingSentence` (the Start dialog) uses the same
+`quotedList`. Tests: packages/runtime/test/github-wait.test.ts "w8h-github-words, wave 8 (fixup):
+the result names up to three tasks that wait for GitHub, then 'and N more'" (exact text for one,
+two, four and five tasks, and a long title) and two-installs-feed-tail.test.ts with the same
+describe (http, Bob's API cut with git up: four tasks run and wait, the next Start still cut, a
+project never run here, then GitHub back; the Overview's Last result and the Session page, after a
+restart too).
+
+### Next says a waiting review in a sentence of its own (W8g-ghw2-nextclause)
+
+While a done task's review waits for room (its budget card's `review_waits`), its row's label is
+"Review waits for room in its budget" (`REVIEW_WAITS_LABEL_START`, task-words.ts). `overviewNext`
+now says it as the session's result does, with `reviewWaitsNext`: '"Write the footer" is done;
+its review waits for room in its budget.' Before, Next used the label as a clause ('"Write the
+footer": Review waits for room in its budget'). The fake daemon's Next is the runtime's
+`overviewNext`, so it is in step. Test: task-budget-all.test.ts "BA-3: a review its task's budget
+cannot pay a first call for is not started ..." (GET /projects/:id/summary's next).

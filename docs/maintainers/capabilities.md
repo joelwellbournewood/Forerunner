@@ -1290,3 +1290,17 @@ fresh name (`-r2`, ...), pushed without force, and the task names it. Test:
 apps/ui/test/two-installs-feed-tail.test.ts "w8h-github-work-rest, wave 8: a redo kept while
 GitHub was away opens its pull request on a fresh branch (W8g-ghw2-redo-branch)" (failed on the
 base: the redo's pull request's head was the merged one's branch).
+
+## The pull request listing's repository and rules reads are conditional (w8h-github-words, 2026-12-02)
+
+W8g-feed2-reads: `GitHubHost.getRepo` and `getBranchRules`' reads of `rules/branches/<branch>` and
+`branches/<branch>` go through `conditionalGet` (the token-keyed ETag copy, `If-None-Match`, a 304
+answered from the copy; a 404 with `allow404` is still none). The Overview's pull request listing
+(`daemon/pull-requests.ts` `rulesOf`) reads them at every listing, every minute while the Overview
+is shown; before, each read was a full one counted against GitHub's rate limit. The merge step's
+reads of the same are conditional too, and as fresh: a 304 means GitHub has nothing newer. The
+classic protection read (admin only) stays a plain read. The feed's search for a status issue that
+was never found already lists open issues with `pagedConditional` (a 304 per unchanged page), so
+it was left as it is. Test: apps/ui/test/two-installs-feed-tail.test.ts "w8h-github-words, wave 8:
+the pull request listing's repository and rules reads are conditional (W8g-feed2-reads)" (the http
+stand-in: the second listing's three reads are 304s with If-None-Match).

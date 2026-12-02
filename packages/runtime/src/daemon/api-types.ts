@@ -390,6 +390,10 @@ export const TASK_DISPLAY_KEYS = [
   // w8g-github-work (W8f-left-4, appended): a ready task another Forerunner's work holds (it
   // waits for that Forerunner's pull request, or while it works on it); no Start runs it now.
   "held",
+  // w8h-github-words (W8g-ghw2-filter, appended): a ready task that could not begin because
+  // GitHub did not answer ("Waiting for GitHub"); before, it was "waiting", which the Status
+  // filter calls "Waiting for a task".
+  "github",
 ] as const;
 export type TaskDisplayKey = (typeof TASK_DISPLAY_KEYS)[number];
 
@@ -409,6 +413,8 @@ export const TASK_DISPLAY_FILTERS: ReadonlyArray<{ key: TaskDisplayKey; label: s
   { key: "cancelled", label: "Cancelled" },
   // w8g-github-work (W8f-left-4, appended).
   { key: "held", label: "Waiting for another Forerunner" },
+  // w8h-github-words (W8g-ghw2-filter, appended).
+  { key: "github", label: "Waiting for GitHub" },
 ];
 
 export const TaskDisplay = z.object({
@@ -1739,6 +1745,13 @@ export const OnGitHubView = z.object({
     }),
   ),
   readLine: z.string().nullable(),
+  /**
+   * w8h-github-words (W8g-feed2-cutline, appended): while GitHub cannot be read (the board's
+   * kept last-read-failed mark), one line that says so and since when, in the person's zone:
+   * "GitHub cannot be read right now (since 14:05)."; left out once a read works, and by an
+   * older service.
+   */
+  unreadLine: z.string().nullable().optional(),
 });
 export type OnGitHubView = z.infer<typeof OnGitHubView>;
 

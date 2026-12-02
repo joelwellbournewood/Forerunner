@@ -225,6 +225,13 @@ function OnGitHub({ view }: { view: OnGitHubView | null }) {
             </ul>
           </div>
         ))}
+        {/* w8h-github-words (W8g-feed2-cutline): the lines above are the last read's while
+            GitHub cannot be read now; the block says so and since when. */}
+        {view?.unreadLine ? (
+          <p className="text-xs text-amber-800 dark:text-amber-200" data-testid="on-github-unread">
+            {view.unreadLine}
+          </p>
+        ) : null}
         {view?.readLine ? (
           <p className="text-xs text-neutral-500" data-testid="on-github-read">
             {view.readLine}
