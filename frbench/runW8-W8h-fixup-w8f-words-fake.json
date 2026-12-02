@@ -1,0 +1,107 @@
+{
+  "area": "w8f-words-fake",
+  "branch": "fix/w8f-words-fake",
+  "head_sha": "6ee1ce5a9376213e3795c2b3d8ff8fe2f5279faf",
+  "commits": [
+    {
+      "sha": "6ee1ce5a9376213e3795c2b3d8ff8fe2f5279faf",
+      "subject": "words-fake: a screen left open hears when the other computer goes quiet; the fake's /health counts only this computer's sessions (W8h-od3-stale, W8h-od3-taskrunning, W8h-od4-quit)"
+    }
+  ],
+  "fixed": [
+    {
+      "problem": "Review blocking 1 (W8h-od3-stale and W8h-od3-taskrunning, both never cut). A session page left open while the other computer went quiet changed its header, badge and Live mark to the gone words. But 'Tasks in this session' kept '\"Write the bread list\" Running' until a reload. The run bar could keep 'the writer works on ...' for 30 s. The same bug was on other open screens: the Overview's Next kept 'Running', and the bar and Home on any page stayed stale.",
+      "u_ids": [
+        "W8h-od3-stale",
+        "W8h-od3-taskrunning"
+      ],
+      "failing_test_before": "Five cases failed before the fix. (1) apps/ui/test/gone-words.test.tsx 'w8f-words-fake fixup, wave 8: a page left open hears when the other computer goes quiet': 'at 1280 px / at 375 px: the session page's Tasks in this session and the run bar turn to the gone words with no reload' and 'on the live stream (no polling): ...' each received '\"Decide the versioning scheme\"Running' with SessionPage.tsx's fix set aside. (2) The same describe's 'at 1280 px / at 375 px: the Overview left open turns Next ...' received '\"Decide the versioning scheme\": Running...' before the SummaryTab fix. (3) apps/ui/test/real-daemon.test.ts 'w8f-words-fake fixup, wave 8: a screen left open hears when the other computer goes quiet': '/events alone ...' timed out with no run.changed frame (only inbox.changed and heartbeats); 'the session's page open (no /events) ...' timed out with no run.changed (runs [])",
+      "how": "There were three root causes, each with its own fix.\n\n(a) apps/ui/src/pages/SessionPage.tsx read its tasks only on a status change, a task move or a spend change. It now also reads them again when `session.elsewhere.state` changes (`whereItRuns`).\n\n(b) apps/ui/src/pages/project/SummaryTab.tsx read Last result and Next again only on a running entry's key and state. Its runKeys now also carry `elsewhere`.\n\n(c) The daemon's run indicator sent run.changed only after this daemon's own session events, project changes and starts. A computer that stops being seen sends none of these. Now:\n- packages/runtime/src/daemon/server.ts: GET /events calls rt.running.poke() on each heartbeat (every 15 s; a frame goes out only when the list changed). GET /sessions/:id/events pokes it when where its session runs changes (\"\" here, \"seen\" or \"gone\").\n- packages/runtime/src/daemon/compose.ts: the run indicator's emitNow remembers where each listed session ran. For a session whose place changed, or that is first listed as gone, it emits 'project' for that project after run.changed. The project card, Tasks tab and Overview then read the daemon's words again.\n\nThe fake daemon mirrors all of this (see the second item). The user guide sentence now says the bar, Home and Next also change, within about 15 seconds.",
+      "check_in_the_app": "Bench fixup-w8f-words-fake (--fresh --provider bench). The reviewer's store helper plays the other desktop, and its last sign moves back 40 minutes. Evidence is in /tmp/frbench/fixup-w8f-words-fake-evidence/.\n\nWalk 1 (walk.json; screenshots 40-44): a session page and a 375 px Overview left open.\n- Seen: the tasks section reads 'Running'. Next reads '\"Write the bread list\": Running'.\n- After the helper's 'gone', with no reload: within 0.51 s the header, 'Tasks in this session' ('\"Write the bread list\" On your other computer, last seen at 18:22'), both run bars ('Bakery site \u00b7 on your other computer, last seen at 18:22') and the Overview's Next ('\"Write the bread list\": On your other computer, last seen at 18:22') all changed.\n- /health read 0 throughout.\n\nWalk 2 (walk2.json; 50-52): no session page open; a 1280 px Overview and Home left open. The bar on both pages and Next turned to the gone words 10.9 s after the helper's 'gone' (the next /events heartbeat).\n\nLive check for the session lead: use two real desktops (A and B) on one Postgres store.\n1. On B, start a session.\n2. On A, open that session's page, the project's Overview and Home in separate windows, and leave them open.\n3. Power B off. After 30 minutes, without reloading anything on A, check:\n   - The session page's header and 'Tasks in this session' read 'On your other computer, last seen at HH:MM'.\n   - The bar in every window reads '<project> \u00b7 on your other computer, last seen at HH:MM' within about 15 s.\n   - The Overview's Next reads '\"<title>\": On your other computer, last seen at HH:MM'.\n   - No 'Running' and no 'works on' remain."
+    },
+    {
+      "problem": "Review blocking 2 (validation rule 3 for W8h-od4-quit). The daemon's /health activeSessions counts only this computer's sessions. The fake daemon still counted every running session, the other computer's too. So Settings' 'Sessions: N active' and the Updates restart question in fake-daemon tests said what the real daemon no longer says. The fake also drifted in two more places: its summary's Next said 'Running' for a gone computer's task, and its session streams never sent the gone frame.",
+      "u_ids": [
+        "W8h-od4-quit",
+        "W8h-od3-taskrunning",
+        "W8h-od3-stale"
+      ],
+      "failing_test_before": "apps/ui/test/gone-words.test.tsx 'w8f-words-fake fixup, wave 8: /health counts only this computer's sessions (W8h-od4-quit)', both 'Settings says 0 active while only the other computer's session runs (seen)' and '(gone)': they failed on the old fake (Settings showed '1 active').",
+      "how": "Changes in apps/ui/test/fake-daemon.ts:\n- GET /health activeSessions counts running and paused sessions that are not in state.runsElsewhere or state.goneElsewhere, as the daemon's session.active plus sessionOfThisDevice does.\n- New whereOf(id) and elsewhereTick(). A session's SSE stream sends session.changed (sessionOut) when whereOf changes. Each /events heartbeat and that change run elsewhereTick, which sends run.changed and the project's project.changed when a working session changed where it runs, as the daemon now does.\n- GET /projects/:id/summary passes goneTasks() to projectTaskViews, so Next carries the daemon's gone words.",
+      "check_in_the_app": "This is a fake-daemon (test) change: there is nothing to walk in the app. The daemon side is the fixer's real-daemon case ('/health on this computer: 0'), and the bench showed /health 0 while only the other computer's session ran (walk.json health_seen and health_gone)."
+    }
+  ],
+  "not_done": [
+    {
+      "problem": "The run bar, Home and Overview without a session page open turn to the gone words only at the next /events heartbeat, up to about 15 s after the claim's TTL passes (10.9 s on the bench).",
+      "why": "This was a design choice, not an omission. The heartbeat is the daemon's only periodic tick per connected window, and the claim's TTL is 30 minutes, so 15 s more is within a glance. An open session page turns within about 1 s, because its stream pokes the run indicator."
+    },
+    {
+      "problem": "The reviewer's non-blocking items were not addressed:\n- the fake's money drift at 0.8 (fakeMonthPause, budget.set);\n- the state service's new `rate` field has no state-api test, and the comment on ProjectCard.rate is out of date;\n- the header's '1 opens once GitHub answers' slightly over-promises between the restore and the next Start;\n- the header also counts the docs pull request (pre-existing).",
+      "why": "They are outside the two blocking findings this fixup was asked to fix. They stay as new problems or leftovers for a later words area."
+    }
+  ],
+  "validation": [
+    {
+      "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check",
+      "result": "exit 0: lint, paths, typecheck, 603 files and 6697 tests passed (7 skipped), docs check (38 files), links, secret scan"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx vitest run --config vitest.config.ts",
+      "result": "exit 0: 125 files, 1969 tests passed (1959 before, plus 10 new)"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+      "result": "exit 0: 46 passed"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+      "result": "exit 0: 5 files passed, 7 skipped (Postgres); 30 tests passed"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+      "result": "exit 0: 14 files, 27 passed, 1 skipped"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+      "result": "exit 0"
+    },
+    {
+      "command": "node scratchpad/fixup-walk.cjs and fixup-walk2.cjs on bench fixup-w8f-words-fake (--fresh --provider bench; daemon 49565, UI 3165)",
+      "result": "Every expected result was seen. Session page left open: header, tasks section and both bars turned within 0.51 s. With only the Overview and Home open: bar, Home and Next turned within 10.9 s. /health read 0. The bench was stopped with --clean and its home removed."
+    },
+    {
+      "command": "cargo checks",
+      "result": "Not run: the desktop shell was not changed by this fixup."
+    }
+  ],
+  "screenshots": {
+    "before": [
+      "/tmp/frbench/review-w8f-words-fake-evidence/31-gone-left-open-30s-later.png"
+    ],
+    "after": [
+      "/tmp/frbench/fixup-w8f-words-fake-evidence/40-seen-session-page.png",
+      "/tmp/frbench/fixup-w8f-words-fake-evidence/41-seen-overview-375.png",
+      "/tmp/frbench/fixup-w8f-words-fake-evidence/43-gone-session-page-left-open.png",
+      "/tmp/frbench/fixup-w8f-words-fake-evidence/44-gone-overview-375-left-open.png",
+      "/tmp/frbench/fixup-w8f-words-fake-evidence/50-seen-overview-1280.png",
+      "/tmp/frbench/fixup-w8f-words-fake-evidence/51-gone-overview-1280-left-open.png",
+      "/tmp/frbench/fixup-w8f-words-fake-evidence/52-gone-home-left-open.png"
+    ]
+  },
+  "tests_changed_for_design": [],
+  "new_problems": [
+    "Seen in the bench walk, not from this area: the reviewer's store helper (other-computer.ts) writes 'session.started' with no budget payload, so the gone session's log reads 'The session started with a budget of CHF 0.00.' This comes from the helper only, not from a real second desktop.",
+    "Broader and pre-existing: a session of the other computer that is still seen moves (its next task, its steps). This daemon learns of that only through reads; the run bar now follows within one /events heartbeat (15 s), because of the periodic poke added here."
+  ],
+  "notes_for_other_areas": [
+    "The daemon now reads the run indicator again on each GET /events heartbeat (rt.running.poke() every 15 s; a frame is sent only when the list changed). GET /sessions/:id/events pokes it when its session's place changes.",
+    "The run indicator (compose.ts `running`) emits 'project' { id } after run.changed for each session whose `elsewhere` changed since the last list it sent. A session first listed as gone also counts. A test that counts project.changed frames while a gone session is listed may see one more.",
+    "SummaryTab's runKeys now include `elsewhere`, and SessionPage reads its tasks again when `session.elsewhere.state` changes.",
+    "Fake daemon: /health activeSessions skips runsElsewhere and goneElsewhere and counts running and paused sessions. whereOf() and elsewhereTick() mirror the daemon's poke: session streams send session.changed on a change of place, and /events heartbeats send run.changed and project.changed. The summary's Next gets goneTasks().",
+    "Changed sentence: docs/user-guide.md now adds to 'A session page you leave open changes to these words by itself ...': ', its \"Tasks in this session\" too; so do the bar at the top, Home and the Overview's Next, within about 15 seconds.'",
+    "Suggested CHANGELOG line: 'A run bar, Home, the Overview and a session page left open turn to \"On your other computer, last seen at ...\" by themselves when that computer goes quiet; the session page's task list too.'",
+    "Suggested UPDATE-LOG line: 'w8f-words-fake fixup (2026-12-02): the review's two blocking findings fixed (open screens hear the other computer go quiet; the fake's /health counts only this computer's sessions).'",
+    "final_check_additions: two real desktops on one Postgres store, B powered off for 31 minutes. Leave A's session page, Overview and Home open, then confirm without a reload: the tasks section and header turn at once, and the bars and Next turn within about 15 s."
+  ]
+}

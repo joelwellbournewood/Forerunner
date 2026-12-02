@@ -684,3 +684,9 @@
 - Usage 8% (latest event 17:58).
 - W8h area 6 review: fix-needed, 2 blocking (an open session page kept "Running" in Tasks in this session after the other computer went quiet; the fake daemon's /health still counted other computers' sessions). Saved runW8-W8h-review-w8f-words-fake.json. Fixup running in worktree -18: 6ee1ce5 fixes both (and re-reads the run bar), now on validation and report. Removed worktree -17.
 - Routed (route-w8h-wf6-rest.cjs, rerun): area 7 w8h-words-redo + W8h-wf6-headeropens, -runbar (check fixup first), -prcount (never cut; area 7 now 14 items, 4 never cut, handoverdocs first); w8i-tests-carried + W8h-wf6-ssetest (never cut) and mobile375 extended (state-api rate test, stale comment); w8i-fake-drift W8h-wf6-fakerate extended (fake budget.set). NB5 (the Start dialog follows its session) accepted. w8h-never-cut 50.
+
+## 2026-12-02 19:20 UTC, check-in 44
+- Usage 9% (19:06).
+- W8h area 6 fixup done at 6ee1ce5 (report runW8-W8h-fixup-w8f-words-fake.json): an open session page re-reads its tasks and the run bar when the other computer goes quiet; the fake /health counts only this computer's sessions. Validation green (check 6697, UI 1969, Playwright 46, integration, e2e, injection, bench walk). Its not_done are the review NBs already routed; its new problems are a bench-helper artefact and a pre-existing 15 s heartbeat delay (accepted).
+- Early merge of fix/w8f-words-fake (6ee1ce5, 10 commits over 13df624) started as workflow w3n4c9k0y (run wf_5f71fa2e-7e4, bench merge-w41d 49558/3158; includes the cargo checks since the desktop shell changed). Removed worktree -18.
+- W8h area 7 (w8h-words-redo) fix running in worktree -19 (fix/w8h-words-redo 7fd542c): W8h-st5-handoverdocs done; on the wf6 header/runbar/prcount items.

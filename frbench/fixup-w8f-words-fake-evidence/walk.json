@@ -1,0 +1,18 @@
+{
+ "health_seen": 0,
+ "seen_tasks_section": "Tasks in this session\n\"Write the bread list\"\nRunning",
+ "seen_bar": "Bakery site · the writer works on \"Write the bread list\"",
+ "seen_overview_next": "\"Write the bread list\": Running",
+ "seen_overview_bar": "Bakery site · the writer works on \"Write the bread list\"",
+ "settings_sessions_line": [],
+ "header_changed_after_ms": 507,
+ "tasks_section_changed_after_ms": 509,
+ "session_page_bar_changed_after_ms": 510,
+ "overview_next_changed_after_ms": 512,
+ "overview_bar_changed_after_ms": 514,
+ "gone_tasks_section": "Tasks in this session\n\"Write the bread list\"\nOn your other computer, last seen at 18:22",
+ "gone_bar": "Bakery site · on your other computer, last seen at 18:22",
+ "gone_overview_next": "\"Write the bread list\": On your other computer, last seen at 18:22",
+ "gone_overview_bar": "Bakery site · on your other computer, last seen at 18:22",
+ "health_gone": 0
+}

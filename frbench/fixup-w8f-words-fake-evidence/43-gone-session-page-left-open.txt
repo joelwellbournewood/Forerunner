@@ -1,0 +1,35 @@
+Forerunner
+Bakery site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Bakery site · on your other computer, last seen at 18:22
+Stop ▾
+Bakery site · session at 19:02
+On your other computer, last seen at 18:22
+Agent
+Open the project
+All sessions
+
+Your other computer was last seen at 18:22: its session ends when Forerunner starts there again, or goes on if it wakes.
+
+Its task when last seen
+"Write the bread list" · writer
+Steps
+0
+Spent of this session's budget
+CHF 0.00 of CHF 3.20 (0%)
+Tasks in this session
+"Write the bread list"
+On your other computer, last seen at 18:22
+Details
+Follow
+19:02
+The session started with a budget of CHF 0.00.
+19:02
+The writer started "Write the bread list".

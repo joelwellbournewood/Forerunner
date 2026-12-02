@@ -1,0 +1,33 @@
+{
+ "setup": {
+  "deviceId": "01a23823-5d7e-70c6-8b9e-50ed0270c9f2",
+  "sessionId": "01a23823-5d7f-73be-81a6-ada877841f9e"
+ },
+ "seen_next": "\"Write the plant list\": Running",
+ "seen_bar": [
+  "Bakery site · on your other computer, last seen at 18:22",
+  "Garden site · the writer works on \"Write the plant list\"",
+  "Garden site · the writer works on \"Write the plant list\""
+ ],
+ "seen_home_bar": [
+  "Bakery site · on your other computer, last seen at 18:22",
+  "Garden site · the writer works on \"Write the plant list\"",
+  "Bakery site · on your other computer, last seen at 18:22",
+  "Garden site · the writer works on \"Write the plant list\""
+ ],
+ "overview_bar_changed_after_ms": 10906,
+ "overview_next_changed_after_ms": 10908,
+ "home_bar_changed_after_ms": 10910,
+ "gone_next": "\"Write the plant list\": On your other computer, last seen at 18:22",
+ "gone_bar": [
+  "Bakery site · on your other computer, last seen at 18:22",
+  "Garden site · on your other computer, last seen at 18:22",
+  "Garden site · on your other computer, last seen at 18:22"
+ ],
+ "gone_home_bar": [
+  "Bakery site · on your other computer, last seen at 18:22",
+  "Garden site · on your other computer, last seen at 18:22",
+  "Bakery site · on your other computer, last seen at 18:22",
+  "Garden site · on your other computer, last seen at 18:22"
+ ]
+}

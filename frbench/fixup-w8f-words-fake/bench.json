@@ -1,0 +1,26 @@
+{
+  "name": "fixup-w8f-words-fake",
+  "daemonUrl": "http://127.0.0.1:49565",
+  "uiUrl": "http://127.0.0.1:3165",
+  "home": "/tmp/frbench/fixup-w8f-words-fake/home",
+  "token": "SpYTczCIR0ZUz5n1W5BSYAEAvXvKwTOO",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49565,
+  "uiPort": 3165,
+  "pids": {
+    "daemon": 3325,
+    "ui": 3381
+  },
+  "daemonNodePid": 3332,
+  "projectsRoot": "/tmp/frbench/fixup-w8f-words-fake/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fixup-w8f-words-fake/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fixup-w8f-words-fake/daemon.log",
+    "ui": "/tmp/frbench/fixup-w8f-words-fake/ui.log"
+  },
+  "steps": "/tmp/frbench/fixup-w8f-words-fake/steps",
+  "startedAt": "2026-12-02T19:02:19.055Z",
+  "stoppedAt": "2026-12-02T19:03:16.561Z"
+}
