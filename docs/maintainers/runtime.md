@@ -12704,3 +12704,15 @@ apps/ui/test/chat-tail-real.test.ts 'w8f-chat-tail, wave 8: chat's read-back of 
 the Yes does' (the person's words: one session; the agent's own change after a recall: none; Stop
 all; quiet hours; the GitHub line; the first three failed before with 'Make "Write the intro"
 ready? It runs at your next Start.').
+
+### A closed project's lessons reach the project it joined (L4-chat-105)
+
+w8f-chat-tail (2026-12-02): `MemoryLoop.recall` (loop/memory.ts) reads the kept project's
+`joined_from` (`joinedFromOf`, daemon/join-words.ts) at each recall and asks the memory package
+for those projects' lessons too (`alsoProjectIds`). The runner's state brief, the session
+executor's task brief and chat's lessons block all recall through it, unchanged. Undo of the join
+takes the id out of `joined_from`, so the next recall leaves the closed project's lessons out
+again. Before, after Make one project the lessons the closed project's sessions had recorded
+never reached the kept project's sessions or chat. Test: packages/runtime/test/join-lessons.test.ts
+(the port, a task brief and chat's request before the join, after it, after a restart and after
+the Undo; failed before at the port after the join).

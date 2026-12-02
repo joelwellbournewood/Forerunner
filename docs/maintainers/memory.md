@@ -564,3 +564,13 @@ compares byte for byte, so a second run reports such a file unchanged. `renderGu
 line says whose pull requests it means: "- The person who made this project presses Merge in
 Forerunner for the pull requests its Forerunner opens." and "- The Forerunner that made this
 project merges the pull requests it opens itself once its critic accepted them." (W8a-left-32).
+
+## A project joined into another (w8f-chat-tail, L4-chat-105)
+
+`RecallRequest.alsoProjectIds` (and `RecallForSessionInput.alsoProjectIds`): projects closed
+into `projectId` by Make one project. Their lessons count as the project's own; a lesson of any
+other project stays out, and the list is ignored without `projectId`. The runtime passes the
+kept project's `joined_from` (below); this package never reads project settings. Before, the
+filter kept a lesson only for the request's one project (`r.project_id !== projectId`), so a
+closed project's lessons never reached the project it joined. Test: test/retrieval.test.ts
+'w8f-chat-tail, wave 8: the lessons of a project joined into the kept one'.

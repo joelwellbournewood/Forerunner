@@ -65,6 +65,8 @@ export function grantFor(kind: AgentKind, agentId: string): ScopeGrant {
 export interface RecallForSessionInput {
   grant: ScopeGrant;
   projectId?: string | null;
+  /** w8f-chat-tail (L4-chat-105): the projects joined into `projectId` (`RecallRequest`). */
+  alsoProjectIds?: readonly string[];
   /** The state brief or task text the session starts from. */
   brief: string;
   tags?: string[];
@@ -149,6 +151,7 @@ export class MemoryService {
             agentId: input.grant.agentId,
             ...(input.grant.ownerAgentId ? { ownerAgentId: input.grant.ownerAgentId } : {}),
             projectId: input.projectId ?? null,
+            ...(input.alsoProjectIds?.length ? { alsoProjectIds: input.alsoProjectIds } : {}),
             query: input.brief,
             tags: input.tags ?? [],
             maxTokens: budget,

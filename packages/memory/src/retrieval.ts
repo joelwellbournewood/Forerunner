@@ -53,6 +53,13 @@ export interface RecallRequest {
   /** Whose private memory is asked for. Required for agent_private; must equal agentId. */
   ownerAgentId?: string;
   projectId?: string | null;
+  /**
+   * w8f-chat-tail (L4-chat-105): projects closed into `projectId` by Make one project (the kept
+   * project's `joined_from`, read by the runtime): their lessons count as the project's own, and
+   * stop counting once the join is undone (the runtime reads the list again at each recall).
+   * Ignored without `projectId`.
+   */
+  alsoProjectIds?: readonly string[];
   query: string;
   tags?: string[];
   maxTokens?: number;
@@ -178,6 +185,10 @@ export async function recall(ctx: MemoryContext, req: RecallRequest): Promise<Re
     Boolean,
   );
   const projectId = req.projectId ?? null;
+  // L4-chat-105: the project and the ones joined into it; a lesson of any other project is left.
+  const projects = new Set<string>(
+    projectId ? [projectId, ...(req.alsoProjectIds ?? []).filter(Boolean)] : [],
+  );
   const result: RecallResult = {
     lessons: [],
     tokensUsed: 0,
@@ -211,7 +222,7 @@ export async function recall(ctx: MemoryContext, req: RecallRequest): Promise<Re
     } else rows = await ctx.repo.list({ scope, status: "active" });
     for (const r of rows) {
       if (r.superseded_by !== null) continue;
-      if (r.project_id !== null && r.project_id !== projectId) continue;
+      if (r.project_id !== null && !projects.has(r.project_id)) continue;
       if (hasSecretShape(r.text)) {
         result.excluded.push({ id: r.id, reason: "text contains a secret shape" });
         continue;

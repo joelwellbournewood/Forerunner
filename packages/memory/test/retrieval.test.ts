@@ -392,3 +392,61 @@ describe("recall (fault tolerance)", () => {
     expect((await w.store.lesson.mustGet(leaked.id)).hit_count).toBe(0);
   });
 });
+
+/**
+ * w8f-chat-tail, wave 8 (L4-chat-105): a project kept by Make one project reads the lessons of
+ * the projects closed into it (`alsoProjectIds`, its `joined_from`), and only those: a lesson of
+ * a project not joined stays out, and without `projectId` the list is ignored.
+ */
+describe("w8f-chat-tail, wave 8: the lessons of a project joined into the kept one (L4-chat-105)", () => {
+  let w: World;
+  beforeEach(async () => {
+    w = await world();
+  });
+  afterEach(async () => {
+    await w.close();
+  });
+
+  it("alsoProjectIds adds the joined project's lessons to the kept project's; another project's stay out; no projectId ignores it", async () => {
+    const kept = await remember(w.ctx, {
+      scope: "shared",
+      text: PRACTICE[1] as string,
+      tags: ["x"],
+      projectId: w.project,
+    });
+    const joined = await remember(w.ctx, {
+      scope: "shared",
+      text: TEXTS.budget,
+      tags: ["x"],
+      projectId: w.project2,
+    });
+    const third = await w.store.project.insert({ name: "not joined" });
+    const other = await remember(w.ctx, {
+      scope: "shared",
+      text: TEXTS.vault,
+      tags: ["x"],
+      projectId: third.id,
+    });
+    const ids = async (req: { projectId?: string | null; alsoProjectIds?: string[] }) =>
+      (
+        await recall(w.ctx, {
+          scopes: ["shared"],
+          agentId: w.alice,
+          query: "anything at all",
+          tags: ["x"],
+          touch: false,
+          ...req,
+        })
+      ).lessons
+        .map((l) => l.lesson.id)
+        .sort();
+    expect(await ids({ projectId: w.project })).toEqual([kept.lesson.id]);
+    expect(await ids({ projectId: w.project, alsoProjectIds: [w.project2] })).toEqual(
+      [kept.lesson.id, joined.lesson.id].sort(),
+    );
+    expect(await ids({ projectId: w.project, alsoProjectIds: [w.project2] })).not.toContain(
+      other.lesson.id,
+    );
+    expect(await ids({ projectId: null, alsoProjectIds: [w.project2] })).toEqual([]);
+  });
+});
