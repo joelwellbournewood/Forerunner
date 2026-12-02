@@ -1,10 +1,10 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
-import type { RunningView, SessionView } from "../src/api/client.ts";
+import { createClient, type RunningView, type SessionView } from "../src/api/client.ts";
 import type { EventSourceLike, StreamOptions } from "../src/api/sse.ts";
 import { sessionRowLine } from "../src/pages/project/SessionsTab.tsx";
-import { createHarness, postedCalls, renderApp } from "./helpers.tsx";
+import { createHarness, fetchFromApp, postedCalls, renderApp, testConfig } from "./helpers.tsx";
 
 /**
  * d1109-run-visible V-2 (D8, the owner, 2026-11-09: "it should at least be very clear to a user
@@ -1216,5 +1216,92 @@ describe("w8h-own-devices-rest, wave 8: Home's and the Overview's block never ca
     renderApp("/projects/proj_atlas", harness);
     const overview = await screen.findByTestId("overview-working");
     expect(within(overview).getByRole("heading")).toHaveTextContent(/^Not seen lately$/);
+  });
+});
+
+/**
+ * w8h-own-devices-rest, wave 8 (fixup of the review's blocking finding; W8g-od2-sessionpage's
+ * sibling, a false status): while a project's first session has no result yet, the Overview's
+ * Last result read "Running now: Open the session" also for a session whose computer was not seen
+ * lately, right under the block this area made read "Not seen lately" (bench step
+ * review-w8h-own-devices-rest/steps/18-gone-project-overview.png). Now it reads the run bar's words
+ * for it, "On your other computer, last seen at 09:05: Open the session"; a session seen lately
+ * (and this computer's) keeps "Running now". Sibling: the bar's link title "Open the running
+ * session" on a gone entry reads "Open the session".
+ */
+describe("w8h-own-devices-rest, wave 8: the Overview's Last result never calls a gone computer's session running", () => {
+  it("gone, the project's first session: the line says when its computer was last seen, never Running now", async () => {
+    const harness = createHarness();
+    running(harness, { projectId: "proj_beacon" });
+    harness.daemon.state.goneElsewhere = { sess_live: "2026-11-30T09:05:00.000Z" };
+    renderApp("/projects/proj_beacon", harness);
+    const last = await screen.findByTestId("last-result-running");
+    expect(last).toHaveTextContent(
+      /^On your other computer, last seen at 09:05: Open the session$/,
+    );
+    expect(within(last).getByRole("link", { name: "Open the session" })).toHaveAttribute(
+      "href",
+      "/sessions/sess_live",
+    );
+    // The block above it and the header say the same; nothing on the page says it runs now.
+    expect(within(screen.getByTestId("overview-working")).getByRole("heading")).toHaveTextContent(
+      /^Not seen lately$/,
+    );
+    expect(document.body).not.toHaveTextContent("Running now");
+    expect(document.body).not.toHaveTextContent("Open running session");
+    expect(screen.queryByText("No session yet.")).toBeNull();
+  });
+
+  it("gone, before the run bar's list arrives: the card's mark alone says not seen lately", async () => {
+    const harness = createHarness();
+    running(harness, { projectId: "proj_beacon" });
+    harness.daemon.state.goneElsewhere = { sess_live: "2026-11-30T09:05:00.000Z" };
+    // GET /running answers no entry (the bar's list is read apart from the project card).
+    const inner = fetchFromApp(harness.daemon.app);
+    const client = createClient(testConfig(), (input, init) =>
+      new URL(input).pathname === "/running"
+        ? Promise.resolve(Response.json([]))
+        : inner(input, init),
+    );
+    renderApp("/projects/proj_beacon", { ...harness, client });
+    const last = await screen.findByTestId("last-result-running");
+    expect(last).toHaveTextContent(/^On your other computer, not seen lately: Open the session$/);
+    expect(document.body).not.toHaveTextContent("Running now");
+  });
+
+  it("seen lately: Running now stays, as for this computer's own session", async () => {
+    const harness = createHarness();
+    running(harness, { projectId: "proj_beacon" });
+    harness.daemon.state.runsElsewhere = { sess_live: "pc" };
+    renderApp("/projects/proj_beacon", harness);
+    const last = await screen.findByTestId("last-result-running");
+    expect(last).toHaveTextContent(/^Running now: Open the session$/);
+  });
+
+  it("the bar's link to a gone entry's session is titled Open the session", async () => {
+    const harness = createHarness();
+    running(harness);
+    harness.daemon.state.goneElsewhere = { sess_live: "2026-11-30T09:05:00.000Z" };
+    renderApp("/inbox", harness);
+    const bar = await screen.findByTestId("run-indicator-bar");
+    expect(within(bar).getByTestId("run-text")).toHaveTextContent(
+      "Atlas · on your other computer, last seen at 09:05",
+    );
+    expect(within(bar).getByTestId("run-open")).toHaveAttribute("title", "Open the session");
+  });
+
+  it("the bar's link to an entry seen lately keeps Open the running session", async () => {
+    const harness = createHarness();
+    running(harness);
+    harness.daemon.state.runsElsewhere = { sess_live: "pc" };
+    renderApp("/inbox", harness);
+    const bar = await screen.findByTestId("run-indicator-bar");
+    expect(within(bar).getByTestId("run-text")).toHaveTextContent(
+      'Atlas · the coder works on "Add the search box"',
+    );
+    expect(within(bar).getByTestId("run-open")).toHaveAttribute(
+      "title",
+      "Open the running session",
+    );
   });
 });

@@ -3787,6 +3787,16 @@ row back as it was, with Mark done again".
   computer's session does not pulse on the Sessions tab (W8g-od2-pulse)"; run-indicator.test.tsx
   "w8h-own-devices-rest, wave 8: Home's and the Overview's block never call a gone computer's
   session working".
+- SummaryTab.tsx `firstSessionLead` (the review's blocking finding, W8g-od2-sessionpage's
+  sibling): the Overview's Last result while the project's first session has no result yet
+  (`last-result-running`) leads with "Running now", unless that session's run bar entry is
+  `elsewhere: "gone"` (or, before the bar's list has the entry, the card's `working.elsewhere`
+  is): then with the entry's `what`, capitalised ("On your other computer, last seen at 09:05:
+  Open the session"; without an entry, runtime's `OTHER_COMPUTER_NOT_SEEN_WHAT`, the daemon's own
+  fallback words). Before, it read "Running now" right under "Not seen lately". Sibling:
+  RunIndicator.tsx's entry link is titled "Open the session" for a gone entry, never "Open the
+  running session". Tests: run-indicator.test.tsx "w8h-own-devices-rest, wave 8: the Overview's
+  Last result never calls a gone computer's session running".
 - Shell.tsx (W8g-od2-routes): no page mounts (`<Outlet/>`) while the connection is `connecting`
   with no /health answer yet, and the header's read of a project not in the list waits for a
   /health that answered and was not refused. A full load at /settings, /inbox or a project page

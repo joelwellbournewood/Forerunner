@@ -25,7 +25,7 @@ import type { LastSessionOutcome } from "./result.ts";
 /** The stop reason an interrupted session carries (handoff `stop_reason`, `session.ended`). */
 export const INTERRUPTED_STOP_REASON = "interrupted";
 
-import { INTERRUPTED_UPDATE_LEAD } from "./recovery-words.ts";
+import { INTERRUPTED_UPDATE_LEAD, OTHER_COMPUTER_NOT_SEEN_WHAT } from "./recovery-words.ts";
 
 export { INTERRUPTED_UPDATE_LEAD };
 
@@ -137,7 +137,7 @@ export function goneComputerWhat(
 ): string {
   return seen.lastSeen
     ? `on your other computer, last seen ${lastSeenWords(seen.lastSeen, clock)}`
-    : "on your other computer, not seen lately";
+    : OTHER_COMPUTER_NOT_SEEN_WHAT;
 }
 
 /**

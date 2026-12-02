@@ -2423,7 +2423,9 @@ is ready)."
   computer, last seen at 09:05" instead of "Working", shows no "Live", and its task card reads
   "Its task when last seen".
 - Home's line and the project's header offer **Open the session** for it once its computer has
-  not been seen for 30 minutes, never "Open running session".
+  not been seen for 30 minutes, never "Open running session". When it is the project's first
+  session, the Overview's Last result then reads "On your other computer, last seen at 09:05:
+  Open the session" instead of "Running now: Open the session".
 - On the Sessions tab such a session no longer pulses once its computer has not been seen for 30
   minutes, and Home's and the Overview's block reads "Not seen lately" instead of "Working now"
   when that is all it lists.

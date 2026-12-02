@@ -11462,7 +11462,9 @@ slept for good, and the run bar and the Sessions row showed it working with grow
   the device row's `last_seen`, else its `created_at`, or the session row's `updated_at`,
   whichever is later; `gone` past the TTL; the cloud runner keeps its words), `lastSeenWords`,
   `goneComputerSentence` ('Your other computer was last seen at 09:05: its session ends when
-  Forerunner starts there again, or goes on if it wakes.'), `goneComputerWhat`.
+  Forerunner starts there again, or goes on if it wakes.'), `goneComputerWhat` (without a
+  last-seen time it says `OTHER_COMPUTER_NOT_SEEN_WHAT` from the import-free
+  `session/recovery-words.ts`, which the UI's Overview also reads; w8h-own-devices-rest's fixup).
   `runsElsewhereSentence(row, seen?, clock?)` answers the gone sentence for a gone computer.
 - server.ts' stop and pause routes read `elsewhereOf` (rule W8g-13: the words only).
 - run-indicator.ts: `RunIndicatorDeps.here()` (compose: the claim device, the person's zone,

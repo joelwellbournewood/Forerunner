@@ -176,7 +176,14 @@ function RunEntry({
           to={`/sessions/${encodeURIComponent(run.sessionId)}`}
           className="flex min-w-0 items-center gap-2 font-medium hover:underline"
           data-testid="run-open"
-          title={waiting ? "Open the session that waits" : "Open the running session"}
+          title={
+            waiting
+              ? "Open the session that waits"
+              : gone
+                ? // w8h-own-devices-rest: nothing here knows that it still runs.
+                  "Open the session"
+                : "Open the running session"
+          }
         >
           {words}
         </Link>
