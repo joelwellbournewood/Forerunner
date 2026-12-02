@@ -330,7 +330,9 @@ describe("a project linked to a repository: its pull requests on the Overview (A
     const group = async (id: string) =>
       (await within(files).findByTestId(id)).querySelectorAll("[data-testid=pr-waiting]");
     const titles = (rows: NodeListOf<Element>) => [...rows].map((r) => r.textContent);
-    expect(await within(files).findByTestId("prs-critic")).toHaveTextContent("Reviewed by the critic");
+    expect(await within(files).findByTestId("prs-critic")).toHaveTextContent(
+      "Reviewed by the critic",
+    );
     expect(titles(await group("prs-critic"))).toEqual([
       '"Create the page skeleton in index.html" · pull request #2OpenMergeOpen this version',
       '"Style the page in styles.css" · pull request #3OpenMergeOpen this version',
