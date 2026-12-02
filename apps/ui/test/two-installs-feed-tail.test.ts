@@ -4590,3 +4590,81 @@ describe("w8h-github-words, wave 8: the Start dialog reads GitHub again before i
     }
   }, 300_000);
 });
+
+/**
+ * w8h-github-words, wave 8 (W8g-ghw-guide, never cut: a false sentence the person reads). The
+ * user guide said a task not begun on this computer cannot begin without GitHub and reads
+ * "Waiting for GitHub". That holds only when git cannot reach GitHub either (the case above cuts
+ * both). With only GitHub's API down, a new task's copy is fetched over git from the address
+ * remembered here, and the task runs; its pull request waits, as for any work done while GitHub
+ * does not answer. The guide now says both, and this case checks the first.
+ */
+describe("w8h-github-words, wave 8: with only GitHub's API down, a new task's copy comes over git and the task runs (W8g-ghw-guide)", () => {
+  const person = (events: { audience?: string; text: string }[]) =>
+    events.filter((e) => e.audience === "person").map((e) => e.text);
+
+  it("http: after a restart Bob's API is cut but git answers; a new task with no copy on his computer is fetched over git from the address remembered here, runs, and is accepted with its pull request waiting (never 'Waiting for GitHub'); once GitHub answers his next Start opens it with no model call", async () => {
+    const two = await composeTwo({ host: "http", gitCut: { bob: true } });
+    const { bob } = two;
+    try {
+      const made = await teamSite(two);
+      const FIRST = "Write the welcome note in welcome.md";
+      const NEW = "Write the team list in team.md";
+      const statuses = async () =>
+        (await bob.client.tasks(made.id))
+          .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
+          .join(", ");
+      const callsFor = (title: string) =>
+        bob.modelCalls.filter(
+          (r) => detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(title),
+        ).length;
+      // A first session while GitHub answers: the repository's address is known here from now on.
+      await bob.client.createTask(made.id, {
+        title: FIRST,
+        outcome: "welcome.md says welcome",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndWait(bob, made.id, statuses);
+      const fresh = await bob.client.createTask(made.id, {
+        title: NEW,
+        outcome: "team.md lists the team",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await bob.restart();
+      const copy = join(bob.rt.dirs.worktrees, safeSegment(fresh.id));
+      expect(existsSync(copy), "no copy of the new task on Bob's computer yet").toBe(false);
+      const writesBefore = two.writesBy("bob").length;
+      // Only GitHub's API is down: git still answers.
+      bob.githubOff();
+      const cut = await startAndWait(bob, made.id, statuses);
+      const row = (await bob.client.tasks(made.id)).find((t) => t.id === fresh.id);
+      expect({ status: row?.status, label: row?.display?.label }, await statuses()).toEqual({
+        status: "done",
+        label: PR_WAITS_LABEL,
+      });
+      expect(callsFor(NEW)).toBeGreaterThan(0);
+      const lines = person(await bob.client.sessionEvents(cut));
+      expect(lines.filter((l) => l === prWaitsLine(NEW))).toHaveLength(1);
+      expect(lines).not.toContain(githubWaitLine(NEW));
+      expect(two.writesBy("bob").length).toBe(writesBefore);
+      expect((await two.pullRequests()).filter((p) => p.title === NEW)).toEqual([]);
+      // GitHub answers: the next Start opens its pull request, with no model call.
+      bob.githubOn();
+      const calls = bob.modelCalls.length;
+      await startAndWait(bob, made.id, statuses);
+      expect(
+        (await two.pullRequests())
+          .filter((p) => p.authorLogin === "bob" && p.title === NEW)
+          .map((p) => p.state),
+        await statuses(),
+      ).toEqual(["open"]);
+      expect(bob.modelCalls.length).toBe(calls);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});

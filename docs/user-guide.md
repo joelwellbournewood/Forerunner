@@ -162,10 +162,12 @@ shared database or server. You meet on GitHub:
    updated 14:05; it updates when GitHub answers.'; your comment is updated once it answers.
    (2026-12-01) A task whose work is done while GitHub does not answer keeps its work on your
    computer and reads 'Accepted · pull request opens once GitHub answers'; your next Start once
-   GitHub answers opens its pull request without paying again. A task that cannot begin without
-   GitHub (your computer has no copy of its repository yet, or does not know the repository's
-   address, and cannot reach GitHub) reads 'Waiting for GitHub' with nothing spent and runs at your
-   next Start once GitHub answers. (2026-12-01) If someone pushes a commit to the task's branch on
+   GitHub answers opens its pull request without paying again. (2026-12-02) A task your computer
+   has no copy of yet begins anyway when only GitHub's website and API are down: its copy comes
+   over git from the repository's address your computer remembers from an earlier session, it
+   runs, and its pull request waits as above. Only when git cannot reach GitHub either, or your computer
+   never ran the project and does not know the address yet, does such a task read 'Waiting for
+   GitHub' with nothing spent; it runs at your next Start once GitHub answers. (2026-12-01) If someone pushes a commit to the task's branch on
    GitHub meanwhile, Forerunner brings that commit in before it pushes and never writes over it;
    when the two change the same lines, the work opens a pull request of its own and that branch
    stays as it was. If you stop a session while the critic reviews such work, the next Start only

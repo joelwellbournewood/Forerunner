@@ -12073,3 +12073,16 @@ Cancel): the next Start tries it again. A task a Claude credential holds still h
 GitHub' has its own Status filter entry (W8g-ghw2-filter)" (the fake daemon builds the row with
 the runtime's `taskDisplay`, so it is in step); real-daemon.test.ts's 'Waiting for GitHub' case
 asserts the key.
+
+### The guide's GitHub-down sentence is true for both outages (W8g-ghw-guide, never cut)
+
+docs/user-guide.md (Working together, step 6) said a task not begun on this computer cannot
+begin without GitHub and reads "Waiting for GitHub". On the bench, with only GitHub's API down, a
+new task with no copy was fetched over git from the address remembered here, ran and was kept.
+The sentence now says both: with only the API down such a task begins (its copy over git, its
+pull request waiting as for any work done while GitHub does not answer); only when git cannot
+reach GitHub either, or the address is not known here yet, does it read "Waiting for GitHub". No
+code changed: the row's words were already in step with each case. Tests: two-installs-feed-
+tail.test.ts "w8h-github-words, wave 8: with only GitHub's API down, a new task's copy comes over
+git and the task runs (W8g-ghw-guide)" (API down, git up) and the W8f-left-1 http case "Bob's git
+is cut as well as the API ..." (both down: the new task and the project never run here wait).
