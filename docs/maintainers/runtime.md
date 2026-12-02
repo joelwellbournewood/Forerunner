@@ -11942,7 +11942,9 @@ Ready and the next Start paid its specialist for work already in main.
 - `daemon/held-by-others.ts` `heldByOthersWhy(..., { merged })` (server.ts `heldWhyNow` and
   `heldByOthersNow`, compose's start check): `why: "same_work_merged"` with the pull request's
   number, checked before the other holds. `held-display.ts`: label `sameWorkMergedLabel` ('Done in
-  bob's merged pull request #7'), detail the same line, `TaskDisplay.mergedPr` (appended). Next,
+  bob's merged pull request #7'; the login cut at 40 characters by `prOwnerWords`' `oneLine`, as
+  the other held labels' `shortTitle(login, 40)`: checked by w8h-words-redo, W8h-ghw3-label,
+  merged-elsewhere.test.ts), detail the same line, `TaskDisplay.mergedPr` (appended). Next,
   the header ('1 task is done in bob's merged pull request #7: mark it done'), the Start dialog's
   blocker (`heldByOthersSentence`) and `leftToOthersLines` say it.
 - Mark done: `TaskAction` `mark_done` (appended), `ACTION_FROM` ready only. `POST

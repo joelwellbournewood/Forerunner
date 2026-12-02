@@ -252,3 +252,34 @@ describe("w8h-github-work-rest, wave 8 (fixup): a task you redo stays yours; Mar
     );
   });
 });
+
+/**
+ * w8h-words-redo, wave 8 (W8h-ghw3-label; the review of w8h-github-work-rest, non-blocking 3): the
+ * held merged label cuts a long login as every other held label does (40 characters, at a word,
+ * "…"). Checked, not changed: `sameWorkMergedLabel` reaches the login through `prOwnerWords`, which
+ * cuts it with `oneLine(login, 40)` since W8e-left-60's sibling (f16272f), the same cut as the other
+ * labels' `shortTitle(login, 40)`; the review read an older path. A GitHub login holds at most 39
+ * characters, so the cut only guards a stand-in's or a damaged read.
+ */
+describe("w8h-words-redo, wave 8: the held merged label cuts the login as the other held labels do (W8h-ghw3-label)", () => {
+  it("one 60-character login, each held label", () => {
+    const login = "a-very-long-name for-a-github-login that-no-person-would-pick";
+    const base: TaskDisplay = {
+      key: "ready",
+      label: "Ready",
+      tone: "neutral",
+      detail: null,
+      agentName: null,
+      since: null,
+      blocker: null,
+    };
+    const label = (why: Record<string, unknown>) =>
+      heldDisplay("Write the menu", { login, ...why } as never, base).label;
+    const cut = "a-very-long-name for-a-github-login…";
+    expect(label({ why: "same_work_merged", number: 7 })).toBe(
+      `Done in ${cut}'s merged pull request #7`,
+    );
+    expect(label({ why: "same_work", number: 7 })).toBe(`Waits for ${cut}'s pull request #7`);
+    expect(label({ why: "working" })).toBe(`Waits while ${cut}'s Forerunner works on it`);
+  });
+});
