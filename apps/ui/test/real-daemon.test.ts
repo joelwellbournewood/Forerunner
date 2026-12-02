@@ -7794,6 +7794,8 @@ describe("the UI client against the real daemon: the credential chooser says whe
           // The plan's first session names no figure for it (leftovers7-session: each plan task
           // carries the figure the Start dialog will show; none here).
           estimateUsdMicro: null,
+          // w8g-start-tail (W8g-sm2-rate): the same figure as Money at the daemon's rate; none.
+          estimate: null,
           runsOn: null,
           // W15B-07: no limit of the project's to say.
           note: null,
@@ -7805,6 +7807,7 @@ describe("the UI client against the real daemon: the credential chooser says whe
           specialist: "coder",
           unknown: null,
           estimateUsdMicro: null,
+          estimate: null,
           runsOn: { kind: "api_key", line: null },
           note: null,
         },
