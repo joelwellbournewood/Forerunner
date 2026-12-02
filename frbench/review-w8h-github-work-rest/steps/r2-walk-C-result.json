@@ -1,0 +1,29 @@
+{
+  "checks": [
+    {
+      "name": "C1 own pull request open",
+      "ok": true,
+      "detail": "done done \"Accepted · waiting for you to merge\" branch=fr/3427f84c-write-the-office-hours-in-hours-md pr=http://127.0.0.1:49552/team/shared/pull/6 reason=PR left open for you: the project's merge mode is \"You press Merge\""
+    },
+    {
+      "name": "C2 the person's own stopped redo is not 'done in your other computer's merged pull request'",
+      "ok": true,
+      "detail": "row: Write the office hours in hours.md Light review · Medium priority · PR Ready coder CHF 0.03 each run stops at CHF 2.40 (the coder's limit) — Pause Cancel || Next: \"Write the office hours in hours.md\": Ready\n\"Write the contact page in contact.md\": Failed: The run changed no file. It reported: Summary coder wrote contact.md for \"Write the contact page…\nYour files\n\nOn GitHub: team/shared\n\nMerging: you press Merge · Change\n\nWaiting for you to merge\n\nMerge puts th"
+    },
+    {
+      "name": "C3 the next Start runs the redo again",
+      "ok": false,
+      "detail": "{\"started\":true,\"lines3\":[\"You started the session with a budget of CHF 5.00.\",\"\\\"Write the office hours in hours.md\\\" is done in your other computer's merged pull request #6: mark it done in Tasks.\",\"Session over: 1 not started.\"]}"
+    }
+  ],
+  "notes": [
+    "C first session: You started the session with a budget of CHF 5.00. | The coder started \"Write the office hours in hours.md\" (about CHF 0.02). | Changed hours.md, in pull request #6. | The coder finished \"Write the office hours in hours.md\" (CHF 0.01). | The critic accepted \"Write the office hours in hours.md\". | Pull request #6 waits for you to merge it: press Merge on the Overview. | Session over: 1 done. CHF 0.01.",
+    "C ada merged her own pull request #6 on GitHub",
+    "C redo: moved=\"Reopened \"Write the office hours in hours.md\" to redo it. Your note goes into its next brief. It runs at your next Start.\nUndo\nIn Changes\"; ready ready \"Ready\" branch=fr/3427f84c-write-the-office-hours-in-hours-md pr=http://127.0.0.1:49552/team/shared/pull/6 reason=Redo asked by you: List the hours for each weekday",
+    "C after edit: ready ready \"Ready\" branch=fr/3427f84c-write-the-office-hours-in-hours-md pr=http://127.0.0.1:49552/team/shared/pull/6 reason=Changed by you: what done looks like",
+    "C running session so far: You started the session with a budget of CHF 5.00. | The coder started \"Write the office hours in hours.md\" (about CHF 0.02). | Changed hours.md, in pull request #7. | The coder finished \"Write the office hours in hours.md\" (CHF 0.01).",
+    "C stopped session: You started the session with a budget of CHF 5.00. | The coder started \"Write the office hours in hours.md\" (about CHF 0.02). | Changed hours.md, in pull request #7. | The coder finished \"Write the office hours in hours.md\" (CHF 0.01). | Stopped by you during \"Write the office hours in hours.md\". It is ready again. | Session over. CHF 0.01.",
+    "C after stop: ready ready \"Ready\" branch=fr/3427f84c-write-the-office-hours-in-hours-md-r2 pr=http://127.0.0.1:49552/team/shared/pull/7 reason=Stopped by you | row: Write the office hours in hours.md Light review · Medium priority · PR Ready coder CHF 0.03 each run stops at CHF 2.40 (the coder's limit) — Pause Cancel | drawer: Write the office hours in hours.md × Ready Light review · Medium priority · coder · spent CHF 0.03 What done looks like hours.md lists the office hours for each weekday What you can do Pause No session runs it until you press Resume. Edit Change the wording, priority, budget, review level or specialist. Change what it waits for Pick the tasks that must finish first. Cancel Drops it. Runs Review by the critic · 2 Dec 2026, 01:01 · Review stopped · less than CHF 0.01 · Open the session The review stopped before the critic decided: you stopped the session. coder · 2 Dec 2026, 01:01 · Finished · C",
+    "C next start: started=true dialog: \n×\n\nThis session runs \"Write the office hours in hours.md\" (about CHF 0.02).\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 149.94.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart | lines: You started the session with a budget of CHF 5.00. | \"Write the office hours in hours.md\" is done in your other computer's merged pull request #6: mark it done in Tasks. | Session over: 1 not started."
+  ]
+}

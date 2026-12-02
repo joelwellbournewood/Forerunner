@@ -1,0 +1,90 @@
+{
+  "checks": [
+    {
+      "name": "A1 session ran",
+      "ok": true,
+      "detail": "{\"started\":true,\"id\":\"01a2343f-95f5-7589-8da8-8e1810039839\",\"text\":\"Forerunner\\nTeam site\\n▾\\nHome\\nInbox\\nMore ▾\\nconnected\\nTalk\\nCtrl+K\\n⚙\\nTeam site\\nReady: 1 task waits for your Start\\nStart session\\n\\nA small site for the team\\n\\nOverview\\nTasks\\nChat\\nFiles\\nMore ▾\\nLast result\\n\\nNo session yet.\\n\\nNext\\n\\\"Write the about page in about.md\\\" is done in bob's merged pull request #2: mark it "
+    },
+    {
+      "name": "A2 log says it once",
+      "ok": true,
+      "detail": "You started the session with a budget of CHF 5.00. | \"Write the about page in about.md\" is done in bob's merged pull request #2: mark it done in Tasks. | The coder started \"Write the team list in team.md\" (about CHF 0.06). | Changed team.md, in pull request #4. | The coder finished \"Write the team list in team.md\" (CHF 0.01). | The critic accepted \"Write the team list in team.md\". | Pull request #4 waits for you to merge it: press Merge on the Overview. | Session over: 1 done, 1 not started. CHF 0.01."
+    },
+    {
+      "name": "A2b session page shows it",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "A3 no run of the same task",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "A3b CHF 0 for it",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "A4 row: label, Mark done, no Pause",
+      "ok": true,
+      "detail": "Write the about page in about.md\nLight review · Medium priority\n\tDone in bob's merged pull request #2\tcoder\t\neach run stops at CHF 2.40 (the coder's limit)\n\t—\t\nMark done\nCancel"
+    },
+    {
+      "name": "A5 drawer: sentence, Mark done",
+      "ok": true,
+      "detail": "Write the about page in about.md\n×\nDone in bob's merged pull request #2\nLight review · Medium priority · coder\n\n\"Write the about page in about.md\" is done in bob's merged pull request #2: mark it done in Tasks.\n\nWhat done looks like\n\nWrite the about page in about.md is done\n\nWhat you can do\nMark done\nCloses it as done: the merged pull request did this work, so nothing runs.\nEdit\nChange the wording, priority, budget, review level or specialist.\nCancel\nDrops it.\nRuns\n\nNo run yet."
+    },
+    {
+      "name": "A6 Next says it",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "A6b header",
+      "ok": true,
+      "detail": "1 task is done in bob's merged pull request #2: mark it done"
+    },
+    {
+      "name": "A7 375 px no horizontal page scroll",
+      "ok": true,
+      "detail": "hscroll=false"
+    },
+    {
+      "name": "A8 Mark done dialog has no note field",
+      "ok": true,
+      "detail": "Mark done \"Write the about page in about.md\"?\n×\n\nCloses it as done: the merged pull request did this work, so nothing runs.\n\nNot now\nMark done"
+    },
+    {
+      "name": "A9 done with the pull request named",
+      "ok": true,
+      "detail": "done done \"Done in bob's merged pull request #2\" branch= pr= reason=Done in bob's merged pull request #2; you marked it done."
+    },
+    {
+      "name": "A10 Mark done has one Undo right after it, as Cancel does (design 3.5)",
+      "ok": false,
+      "detail": "markDone undo=false moved=false; cancel undo=true moved=true"
+    },
+    {
+      "name": "B1 own pull request open",
+      "ok": true,
+      "detail": "done done \"Accepted · waiting for you to merge\" branch=fr/4fda11f4-write-the-contact-page-in-contact-md pr=http://127.0.0.1:49552/team/shared/pull/5 reason=PR left open for you: the project's merge mode is \"You press Merge\""
+    },
+    {
+      "name": "walk",
+      "ok": false,
+      "detail": "Error: timed out after 180000 ms waiting for the redo's coder to finish\n    at Object.until (/home/user/Forerunner/.claude/worktrees/wf_d7627aa5-b94-2/scripts/bench/recorder.cjs:468:9)\n    at async /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/r2-walk.cjs:257:7"
+    }
+  ],
+  "notes": [
+    "bob's pull request #2 merged",
+    "A start dialog: \n×\n\nThis session runs \"Write the team list in team.md\" (about CHF 0.06).\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 150.00.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart",
+    "A after Mark done: moved=false \"\" undo=false",
+    "A Changes mention the task after Mark done: true",
+    "A after Cancel (compare): moved=true \"Cancelled \"Write the history page in history.md\".\nUndo\nIn Changes\" undo=true",
+    "B first session: You started the session with a budget of CHF 5.00. | The coder started \"Write the contact page in contact.md\" (about CHF 0.03). | Changed contact.md, in pull request #5. | The coder finished \"Write the contact page in contact.md\" (CHF 0.01). | The critic accepted \"Write the contact page in contact.md\". | Pull request #5 waits for you to merge it: press Merge on the Overview. | Session over: 1 done. CHF 0.01.",
+    "B after first: done done \"Accepted · waiting for you to merge\" branch=fr/4fda11f4-write-the-contact-page-in-contact-md pr=http://127.0.0.1:49552/team/shared/pull/5 reason=PR left open for you: the project's merge mode is \"You press Merge\"",
+    "B ada merged her own pull request #5 on GitHub",
+    "B redo: moved=\"Reopened \"Write the contact page in contact.md\" to redo it. Your note goes into its next brief. It runs at your next Start.\nUndo\nIn Changes\" undo=true; ready ready \"Ready\" branch=fr/4fda11f4-write-the-contact-page-in-contact-md pr=http://127.0.0.1:49552/team/shared/pull/5 reason=Redo asked by you: Add the office hours too"
+  ]
+}

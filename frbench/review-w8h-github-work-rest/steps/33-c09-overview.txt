@@ -1,0 +1,71 @@
+Forerunner
+Team site
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Team site
+Waiting for you: "Write the contact page in contact.md"
+Answer
+Start session
+
+A small site for the team
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Needs you
+"Write the contact page in contact.md" failed
+Answer
+Last result
+Read aloud
+
+"Write the office hours in hours.md" is done in your other computer's merged pull request #6: mark it done in Tasks.
+
+just now · Open the session · All 6 sessions
+
+Next
+"Write the office hours in hours.md" is done in your other computer's merged pull request #6: mark it done in Tasks.
+"Write the contact page in contact.md": Failed: The run changed no file. It reported: Summary coder wrote contact.md for "Write the contact page…
+Your files
+
+On GitHub: team/shared
+
+Merging: you press Merge · Change
+
+Waiting for you to merge
+
+Merge puts the work into main with a merge commit; one that builds on others merges them first.
+
+Reviewed by the critic
+
+"Write the team list in team.md" · pull request #4
+Open
+Merge
+Open this version
+
+Forerunner's docs, merge them when you like
+
+"The project's standard docs" · pull request #1
+Open
+Merge
+Open this version
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+About "Write the office hours in hours.md": List the hours for each weekday
+just now
+Dismiss

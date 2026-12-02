@@ -1,0 +1,74 @@
+Forerunner
+Team site
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Team site
+Waiting for you: "Write the contact page in contact.md"
+Answer
+Start session
+
+A small site for the team
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write the about page in about.md
+Light review · Medium priority
+	Done in bob's merged pull request #2	coder		Not reviewed	
+Redo
+
+Write the team list in team.md
+Light review · Medium priority · PR
+	Accepted · waiting for you to merge	coder	CHF 0.01	Reviewed	
+Redo
+
+Write the history page in history.md
+Light review · Medium priority
+	Cancelled	coder		—	
+Reopen
+
+Write the contact page in contact.md
+Light review · Medium priority · PR
+	Failed: The run changed no file. It reported: Summary coder wrote contact.md for "Write the contact page…	coder	CHF 0.02
+each run stops at CHF 2.40 (the coder's limit)
+	—	
+Try again
+Cancel
+
+Write the office hours in hours.md
+Light review · Medium priority · PR
+	Ready	coder	CHF 0.03
+each run stops at CHF 2.40 (the coder's limit)
+	—	
+Pause
+Cancel

@@ -1,0 +1,13 @@
+{
+  "checks": [
+    {
+      "name": "D1 own pull request open",
+      "ok": true,
+      "detail": "done done \"Accepted · waiting for you to merge\" branch=fr/9866f108-write-the-faq-in-faq-md pr=http://127.0.0.1:49552/team/shared/pull/8 reason=PR left open for you: the project's merge mode is \"You press Merge\""
+    }
+  ],
+  "notes": [
+    "D1 first session: You started the session with a budget of CHF 5.00. | \"Write the office hours in hours.md\" is done in your other computer's merged pull request #6: mark it done in Tasks. | The coder started \"Write the faq in faq.md\" (about CHF 0.02). | Changed faq.md, in pull request #8. | The coder finished \"Write the faq in faq.md\" (CHF 0.01). | The critic sent \"Write the faq in faq.md\" back: The change does not meet the first acceptance criterion as written. Trying again. | Changed faq.md, in pull request #8. | The critic accepted \"Write the faq in faq.md\". | Pull request #8 waits for you to merge it: press Merge on the Overview. | Session over: 1 done, 1 not started. CHF 0.03.",
+    "D1 ada merged her own pull request #8 on GitHub"
+  ]
+}

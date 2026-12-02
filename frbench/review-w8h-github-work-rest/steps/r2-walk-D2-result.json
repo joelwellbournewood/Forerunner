@@ -1,0 +1,14 @@
+{
+  "checks": [
+    {
+      "name": "D2 a Redo the critic sends back is reworked in the session, never held by its own merged pull request",
+      "ok": false,
+      "detail": "You started the session with a budget of CHF 5.00. | \"Write the office hours in hours.md\" is done in your other computer's merged pull request #6: mark it done in Tasks. | The coder started \"Write the faq in faq.md\" (about CHF 0.03). | Changed faq.md, in pull request #9. | The coder finished \"Write the faq in faq.md\" (CHF 0.01). | The critic sent \"Write the faq in faq.md\" back: The change does not meet the first acceptance criterion as written. Trying again. | \"Write the faq in faq.md\" is done in your other computer's merged pull request #8: mark it done in Tasks. | Session over: 1 sent back, 1 not started. CHF 0.02."
+    }
+  ],
+  "notes": [
+    "D2 redo: moved=\"Reopened \"Write the faq in faq.md\" to redo it. Your note goes into its next brief. It runs at your next Start.\nUndo\nIn Changes\"; ready ready \"Ready\" branch=fr/9866f108-write-the-faq-in-faq-md pr=http://127.0.0.1:49552/team/shared/pull/8 reason=Redo asked by you: Add a question about opening hours",
+    "D2 redo session: You started the session with a budget of CHF 5.00. | \"Write the office hours in hours.md\" is done in your other computer's merged pull request #6: mark it done in Tasks. | The coder started \"Write the faq in faq.md\" (about CHF 0.03). | Changed faq.md, in pull request #9. | The coder finished \"Write the faq in faq.md\" (CHF 0.01). | The critic sent \"Write the faq in faq.md\" back: The change does not meet the first acceptance criterion as written. Trying again. | \"Write the faq in faq.md\" is done in your other computer's merged pull request #8: mark it done in Tasks. | Session over: 1 sent back, 1 not started. CHF 0.02.",
+    "D2 after: ready held \"Done in your other computer's merged pull request #8\" branch=fr/9866f108-write-the-faq-in-faq-md-r2 pr=http://127.0.0.1:49552/team/shared/pull/9 reason=retry after critic revise: 2 finding(s)"
+  ]
+}

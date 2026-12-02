@@ -540,3 +540,8 @@
 - The container restarted ~00:44; W8h task wanclyvgw stopped during review:w8h-github-work-rest (no result). /tmp/frbench, the repo, all branches and the journal survived (machine not replaced).
 - Removed the stale review worktree wf_d7627aa5-b94-2 (detached, no changes; unlocked first) and its worktree-* branch.
 - Resumed W8h as task w71aeqrh0 (same run wf_d7627aa5-b94): the fix result replays from the journal; the review runs again. Check-in 21 trigger updated to the new task id.
+
+## 2026-12-02 01:20 UTC, check-in 21
+- review:w8h-github-work-rest (re-run after the restart): fix-needed, 2 blocking: B1 regression: a Redo of the person's own merged task is held as 'done in your other computer's merged pull request' (status-board.ts:889 readMerged excludes only the task's current branch/pr_url; a redo moves both), so the redo never runs and Mark done could close rejected work; B2 Mark done has no Undo, no confirmation line, no Changes entry (server.ts:1720-1744 transitions directly, change: null). Saved runW8-W8h-review-w8h-github-work-rest.json. Review worktree removed.
+- Non-blocking to route after the fixup: Start dialog promises a task the session then holds (stale read); merged-held row cost line (fixer's new problem 3); held merged label not shortened; fake mark_done refusal code 'conflict' vs real 'validation'; pushedMeanwhile card steps say 'origin/<branch>' (jargon); held lines repeated each Start; Stop now during any other review pays again (fixer's sibling, money); merged-held rows under 'Waiting for another Forerunner' (W8g-ghw2-filter in w8h-github-words); design 3.5 Mark done line (session lead).
+- fixup:w8h-github-work-rest running (b94-3). Usage 82% at 01:13 (~1.06%/h since 21:27; 92% around 10:40 UTC).

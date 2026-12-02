@@ -1,0 +1,51 @@
+Forerunner
+Team site
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Team site · session at 01:03
+Done
+Agent
+Open the project
+All sessions
+Steps
+12
+Spent of this session's budget
+CHF 0.02 of CHF 5.00 (0%)
+Pull requests
+"Write the faq in faq.md" · pull request #9
+Open
+Tasks in this session
+"Write the faq in faq.md"
+Worked on
+now: Ready
+CHF 0.02
+
+"Write the office hours in hours.md" is done in your other computer's merged pull request #6: mark it done in Tasks. "Write the faq in faq.md" is done in your other computer's merged pull request #8: mark it done in Tasks. CHF 0.02.
+
+Read aloud
+Details
+Follow
+01:03
+You started the session with a budget of CHF 5.00.
+01:03
+"Write the office hours in hours.md" is done in your other computer's merged pull request #6: mark it done in Tasks.
+01:03
+The coder started "Write the faq in faq.md" (about CHF 0.03).
+01:03
+Changed faq.md, in pull request #9.
+01:03
+The coder finished "Write the faq in faq.md" (CHF 0.01).
+CHF 0.01
+01:03
+The critic sent "Write the faq in faq.md" back: The change does not meet the first acceptance criterion as written. Trying again.
+CHF 0.01
+01:03
+"Write the faq in faq.md" is done in your other computer's merged pull request #8: mark it done in Tasks.
+01:03
+Session over: 1 sent back, 1 not started. CHF 0.02.

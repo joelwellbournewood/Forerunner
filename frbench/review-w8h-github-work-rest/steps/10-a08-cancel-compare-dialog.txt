@@ -1,0 +1,90 @@
+Forerunner
+Team site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Team site
+Ready: 1 task waits for your Start
+Start session
+
+A small site for the team
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write the about page in about.md
+Light review · Medium priority
+	Done in bob's merged pull request #2	coder		Not reviewed	
+Redo
+
+Write the team list in team.md
+Light review · Medium priority · PR
+	Accepted · waiting for you to merge	coder	CHF 0.01	Reviewed	
+Redo
+
+Write the history page in history.md
+Light review · Medium priority
+	Ready	coder	
+each run stops at CHF 2.40 (the coder's limit)
+	—	
+Pause
+Cancel
+Write the history page in history.md
+×
+Ready
+Light review · Medium priority · coder
+What done looks like
+
+history.md tells the history
+
+What you can do
+Pause
+No session runs it until you press Resume.
+Edit
+Change the wording, priority, budget, review level or specialist.
+Change what it waits for
+Pick the tasks that must finish first.
+Cancel
+Drops it.
+Runs
+
+No run yet.
+
+Cancel "Write the history page in history.md"?
+×
+
+Drops it.
+
+Note for the agent (optional)
+Goes into the task's next brief.
+Keep task
+Cancel task

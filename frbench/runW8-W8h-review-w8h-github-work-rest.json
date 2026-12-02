@@ -1,0 +1,82 @@
+{
+  "verdict": "fix-needed",
+  "acceptance_walk": "Bench \"review-w8h-github-work-rest\" (daemon 49550, UI 3150, stand-in GitHub 49552 with ada and bob in team, --provider bench, FORERUNNER_BENCH_CRITIC_DELAY_MS=6000, FORERUNNER_BENCH_CRITIC_REJECT=faq once). It was started from my worktree at 4eebe9de and is now stopped with stop.mjs --clean (home removed, steps kept). Walk script: /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/r2-walk.cjs. Results: /tmp/frbench/review-w8h-github-work-rest/steps/r2-walk-{AB,C,D1,D2}-result.json.\n\nPart A, W8f-left-2 acceptance (steps 01-11). It passes:\n- Bob's PR #2 for 'Write the about page in about.md' is merged on the stand-in. Ada adds the same task plus 'Write the team list in team.md' and presses Start session, then Start in the UI.\n- The log says once: '\"Write the about page in about.md\" is done in bob's merged pull request #2: mark it done in Tasks.' The task has no run and costs CHF 0.\n- Row (04-a03): 'Done in bob's merged pull request #2', with Mark done and Cancel and no Pause.\n- Drawer (05-a04): the same sentence, plus Mark done, Edit and Cancel, each with its line.\n- Next shows the sentence. The header reads '1 task is done in bob's merged pull request #2: mark it done'.\n- At 375 px there is no horizontal page scroll (07-a06).\n- The Mark done dialog has no note field. After Mark done the row reads done 'Done in bob's merged pull request #2'.\n- But after Mark done there is no confirmation line, no Undo and no entry in Changes (09-a07). Cancel on another task right after shows 'Cancelled \"\u2026\". Undo \u00b7 In Changes' (11-a08). GET /changes lists every other action but not the Mark done.\n\nPart C, regression, the person's OWN task (steps 18-33):\n- Ada adds 'Write the office hours in hours.md' and starts. It is done; PR #6 is opened from this computer.\n- Ada merges #6 on GitHub, presses Redo in the drawer and edits what done looks like, so the stand-in writes something new.\n- Start: the coder pushes to the -r2 branch (PR #7). Stop now is pressed during the critic's review, and the row reads Ready.\n- The Start dialog then says 'This session runs \"Write the office hours in hours.md\" (about CHF 0.02)'. But the session logs '\"Write the office hours in hours.md\" is done in your other computer's merged pull request #6: mark it done in Tasks.' and runs nothing.\n- Row (31-c09): 'Done in your other computer's merged pull request #6', with Mark done and Cancel. Session page (30-c09) and Overview Next/Last result say the same. PR #6 was made by this computer.\n\nPart D, regression with no person action between Redo and the hold (steps 34-40):\n- 'Write the faq in faq.md' is sent back once, then accepted. Ada merges PR #8 and the daemon restarts (restart-daemon.mjs), which resets the stand-in's send-back count.\n- Redo, then Start. The critic sends the redo back and the log says 'Trying again.' The next line is '\"Write the faq in faq.md\" is done in your other computer's merged pull request #8: mark it done in Tasks.' and then 'Session over: 1 sent back, 1 not started. CHF 0.02.' (40-d04).\n- The task is left held with Mark done offered, which would close work the critic just rejected.\n\nThe other acceptance items (W8f-left-5, W8g-ghw-B5case, W8g-ghw-push, W8g-ghw2-redo-branch) need exact GitHub timing. I checked them through their composed cases (below) and did not walk them on the bench.",
+  "blocking": [
+    {
+      "issue": "Regression: a Redo of the person's own merged task gets held as 'done in your other computer's merged pull request', and the redo never runs. Two ways in, each confirmed on the bench and in composed cases: the critic sends the redo back (the rework is dropped mid-session after 'Trying again.'), or Stop now during the redo's review (the next Start runs nothing). The sentence is false: the pull request is this computer's own. Mark done would close rejected or unfinished work as done.",
+      "where": "packages/runtime/src/loop/status-board.ts:889 (readMerged excludes merged PRs only by the task's current branch and pr_url, and a redo moves both to '-r2' and the new PR); packages/runtime/src/loop/status-read.ts:440 and :453 (the only exemption is the reason prefix 'Redo asked by you'); packages/runtime/src/session/runner.ts:3104 (the before-claim hold); the same rule in held-by-others.ts heldByOthersWhy",
+      "evidence": "Scratch composed cases, kept out of the tree: /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/zz-review2-own-redo.test.ts. Two homes on memory GitHub, Ada alone. Her task's PR #3 is merged and she presses Redo.\n1. Critic sends the redo back: FAILS on the branch with 'The critic sent \"Write the about page in about.md\" back: \u2026 Trying again. | \"Write the about page in about.md\" is done in your other computer's merged pull request #3: mark it done in Tasks. | Session over: 1 sent back. CHF 0.02.' The row is then held, reason 'retry after critic revise: 2 finding(s)', branch \u2026-r2.\n2. Stop now during the redo's review, then Start: FAILS on the branch. startSession is refused with '\"Write the about page in about.md\" is done in your other computer's merged pull request #3: mark it done in Tasks.'\nBoth PASS on claude/nifty-knuth-f9udt0's sources, where the rework or redo runs. Logs: scratchpad r2-sendback-branch.log, r2-own-redo-branch.log, r2-sendback-base.log, r2-own-redo-base.log.\nBench screenshots: /tmp/frbench/review-w8h-github-work-rest/steps/40-d04-redo-session.png, 30-c09-session-page.png, 31-c09-tasks-row.png.\nThe same flaw makes docs/user-guide.md:2002 ('If you Redo it later, it is done here again.') and ADR 0122:264 ('A task the person asked to redo (Redo) is never held by it') promises the code does not keep (design \u00a75 rule 9). Edit, Try again and Stop also replace the reason, so a Redo after Mark done is held again on the next critic send-back, Stop or Edit.",
+      "expected": "A task's own earlier pull request is never 'same work merged elsewhere'. For example, readMerged skips a merged PR whose Forerunner marker names one of this project's own task ids, not only its current branch or pr_url. The person's Redo intent also survives the reasons that follow it (critic send-back, Stop now, Try again, Edit). A composed case covers both: the redo sent back by the critic is reworked in the same session, and a redo stopped during its review runs at the next Start. Each case needs a restart where something is kept. The user guide and ADR lines then hold."
+    },
+    {
+      "issue": "Mark done, the area's new person action, has no Undo right after it, no confirmation line, and no entry in Changes. Design \u00a73.5 says every action has one Undo right after it, and \u00a75 rule 11 says the person's own clicks are in Changes. Redo does not restore the held state: it makes the task Ready to run and pay.",
+      "where": "packages/runtime/src/daemon/server.ts:1720-1744 (markDoneElsewhere transitions directly with no registry command and answers change: null); apps/ui/test/fake-daemon.ts mark_done branch (change: null)",
+      "evidence": "Bench part A: after Mark done, data-testid task-moved is not shown and task-moved-undo is absent (09-a07-mark-done-after.png). Cancel on another task right after shows 'Cancelled \"Write the history page in history.md\". Undo \u00b7 In Changes' (11-a08). GET /changes lists Added, Cancelled, Reopened and Changed entries but no Mark done (scratchpad r2-changes.cjs output).",
+      "expected": "Mark done goes through a logged command like the other task actions. It is in Changes with one Undo that puts the task back in its held Ready state, and the Tasks tab shows its line and Undo. Alternatively the session lead records an explicit exception to design \u00a73.5 for this action. Either way the real-daemon, fake and UI cases assert what the person sees."
+    }
+  ],
+  "claims_checked": [
+    {
+      "claim": "W8f-left-2: Bob merges, and Ada's Start pays nothing for the same task; row, drawer, Next, header and start check say so, also after a restart; Mark done closes it with no run (composed, real-daemon, UI and unit cases fail on base)",
+      "holds": true,
+      "note": "The composed W8f-left-2 case fails on base sources ('expected 2 to be +0': the task ran and was paid) and passes on the branch. The real-daemon W8f-left-2 case passes on the branch. merged-elsewhere.test.tsx and the runtime unit case pass. The bench walk of the journey passes, except Mark done's missing Undo (blocking 2). The new hold also catches the person's own redone tasks (blocking 1)."
+    },
+    {
+      "claim": "W8f-left-5: case for a kept push refused for a non-access reason (GH007), with the exact pushFailedWords sentence, hold file kept, no specialist call, GET /costs unchanged",
+      "holds": true,
+      "note": "It passes on the branch and on base, as expected for a test-only item. It asserts the status and reason, the row label, the card, the hold file, the work calls, the costs and that no PR was opened. I did not re-run the mutation."
+    },
+    {
+      "claim": "W8g-ghw-B5case: Stop now during the review of work kept for GitHub no longer pays twice; the next Start reviews it with no specialist call; the PR opens once GitHub answers",
+      "holds": true,
+      "note": "The composed case fails on base: the second session's log starts with 'You started the session\u2026' with the coder line and no review-only line. It passes on the branch. The fix covers only prWaitsForGitHub results; the fixer reports the general Stop-during-review sibling as pre-existing."
+    },
+    {
+      "claim": "W8g-ghw-push: a commit pushed to the task's branch meanwhile is brought in, never forced over; a conflicting commit sends the work to its own PR; the run's own push brings in a commit pushed during the run",
+      "holds": true,
+      "note": "All three composed cases fail on base (the branch held only Forerunner's commit, or the SHA differed) and pass on the branch. The e2e scenarios (14 files, 27 passed) and the capabilities unit tests (47 files, run from the repo root) pass."
+    },
+    {
+      "claim": "W8g-ghw2-redo-branch: a redo kept while GitHub was away opens on a fresh branch",
+      "holds": true,
+      "note": "The composed case fails on base (same branch name) and passes on the branch."
+    },
+    {
+      "claim": "W8g-ghw2-title: wait lines cut the title at 60 characters",
+      "holds": true,
+      "note": "The github-wait unit test passes on the branch."
+    },
+    {
+      "claim": "W8g-ghw-adr: decision (j) is already recorded, plus a new amendment for the merged rule",
+      "holds": true,
+      "note": "ADR 0122 has 'Amendment, 2026-12-01 (w8g-github-work \u2026; decision (j))' at :219 and the new amendment at :255. The new amendment's line that a redone task is never held is not kept by the code (blocking 1)."
+    },
+    {
+      "claim": "Rule 3: changed route POST /tasks/:id/action (mark_done) has a real-daemon case and the fake changed in the same commit",
+      "holds": true,
+      "note": "Commit e4593e3c changes real-daemon.test.ts and fake-daemon.ts together. Small drift: the fake answers code 'conflict' and the daemon answers 'validation', both with status 409."
+    },
+    {
+      "claim": "The changed W8f-left-4 assertion (Ready again after the merge, now 'Done in bob's merged pull request #N') is a design change, not a weakening",
+      "holds": true,
+      "note": "The new assertion is stronger and matches the item. It is named in the test's comment and in the report."
+    },
+    {
+      "claim": "Suites green: UI vitest 121 files / 1869 tests, e2e, area tests",
+      "holds": true,
+      "note": "Re-run by me on 4eebe9de with flock: UI vitest 121/121 files and 1869 tests pass; pnpm test:e2e 14 files, 27 passed and 1 skipped. I did not re-run pnpm check, integration, Playwright or injection; the fixer's logs report them green."
+    }
+  ],
+  "non_blocking": [
+    "The Start dialog promises to run a task that the session then holds, because the dialog uses the board's earlier read. Bench C3: the dialog said 'This session runs \"Write the office hours in hours.md\" (about CHF 0.02)' and the session ran nothing. This is a sibling of the stale-read pattern, and is mostly visible because of blocking 1.",
+    "A merged-held row's Cost column shows 'each run stops at CHF 2.40 (the coder's limit)' though nothing runs it (fixer's new_problems 3; 07-a06-tasks-375.png).",
+    "The held merged label uses the GitHub login unshortened (sameWorkMergedLabel through prOwnerWords). The other held labels cut it with shortTitle(login, 40).",
+    "The fake daemon's mark_done refusal answers code 'conflict', while the real daemon answers ForerunnerError 'validation' (both 409). Make them the same.",
+    "The conflict card's new pushedMeanwhile steps name 'origin/<branch>' (git words). This is in line with the existing card steps that say 'rebase onto origin/main', but it is still jargon for a person.",
+    "Every Start in a project logs each held merged task's line again (bench D1 and D2 repeat the hours task's line). This is consistent with the other holds, but noisy.",
+    "The fixer's sibling (pre-existing, not introduced here): Stop now during any other review returns the task to Ready, and the next session pays the specialist again. Only prWaitsForGitHub results are kept for review.",
+    "Merged-held rows fall under the Status filter 'Waiting for another Forerunner' although nothing waits. This is for w8h-github-words (W8g-ghw2-filter), as the fixer notes.",
+    "Design \u00a73.5's table still lists Mark done as removed. The session lead should add the line the fixer suggests (or the exception) to core-experience.md.",
+    "Earlier lost review run: scratch files from an interrupted earlier review of this area were in the shared scratchpad (zz-review-redo-own-merge.test.ts). I wrote and ran my own cases independently, on the branch and on base, before relying on any of it."
+  ]
+}
