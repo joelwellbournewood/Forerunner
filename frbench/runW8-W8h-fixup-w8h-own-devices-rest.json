@@ -1,0 +1,85 @@
+{
+  "area": "w8h-own-devices-rest",
+  "branch": "fix/w8h-own-devices-rest",
+  "head_sha": "b4e37e724b380e17612ac011e3f04f659ceb18b0",
+  "commits": [
+    {
+      "sha": "b4e37e724b380e17612ac011e3f04f659ceb18b0",
+      "subject": "own-devices: the Overview's Last result never calls a gone computer's session running (W8g-od2-sessionpage)"
+    }
+  ],
+  "fixed": [
+    {
+      "problem": "Review blocking finding (W8g-od2-sessionpage/pulse sibling, never cut): the Overview could still call a session running after its computer was gone. When that session was the project's first, Last result read \"Running now: Open the session\", right under the \"Not seen lately\" block this area added on the same screen. Bench step: review-w8h-own-devices-rest/steps/18-gone-project-overview.png. Sibling found on the same path: the run bar entry's link was titled \"Open the running session\" for a gone entry too.",
+      "u_ids": [
+        "W8g-od2-sessionpage"
+      ],
+      "failing_test_before": "apps/ui/test/run-indicator.test.tsx, describe \"w8h-own-devices-rest, wave 8: the Overview's Last result never calls a gone computer's session running\". Three cases read the old words before the fix: \"gone, the project's first session: the line says when its computer was last seen, never Running now\" and \"gone, before the run bar's list arrives: the card's mark alone says not seen lately\" (both read \"Running now: Open the session\"), and \"the bar's link to a gone entry's session is titled Open the session\" (read \"Open the running session\"). The two seen-lately cases passed before and pass now; they guard that \"Running now\" stays where it is true.",
+      "how": "Root cause: SummaryTab.tsx's Last result took \"Running now\" from project.working alone. It never read where that session runs, though both the card (working.elsewhere) and the run bar entry (elsewhere, what) carry it. The new SummaryTab.tsx firstSessionLead(working, runs) leads the line with the bar entry's own words for a gone session, capitalised: \"On your other computer, last seen at 09:05: Open the session\". If the bar's list has no entry yet, the card's mark alone gives the daemon's fallback words, \"On your other computer, not seen lately\". Those words are now one constant, OTHER_COMPUTER_NOT_SEEN_WHAT, in the import-free packages/runtime/src/session/recovery-words.ts; recovery.ts goneComputerWhat uses it too. A session seen lately, and this computer's own, keep \"Running now\". RunIndicator.tsx titles a gone entry's link \"Open the session\". No route changed, so no fake daemon or real-daemon change was needed. Docs updated: apps.md (the area's section), runtime.md (the constant) and the user guide's 'A session on your other computer, said truly everywhere'.",
+      "check_in_the_app": "Live check (two real desktops of one person on one Postgres store):\n1. Make a new project with one task.\n2. On computer B, press Start session and Start.\n3. On computer A, open the project's Overview. Last result reads \"Running now: Open the session\"; it runs and was seen.\n4. Power B off for 31 minutes and reload A's Overview. Last result reads \"On your other computer, last seen at HH:MM: Open the session\", where HH:MM is B's last sign in your time zone. The block above it reads \"Not seen lately\", the header reads \"On your other computer, last seen at HH:MM (0 of 1 done)\" with \"Open the session\", and nothing on the page says \"Running now\".\n5. Hover over the words in the run bar: the tooltip reads \"Open the session\". Open the session link: it opens B's session page.\nBench evidence (daemon 49562, UI 3162, with a second daemon on A's store; B was killed by its PIDs and its device and session signs were set back 40 minutes):\n- seen: /tmp/frbench/fixup-w8h-own-devices-rest-shots/05-seen-project-overview.png ('Running now: Open the session', link title 'Open the running session')\n- gone: /tmp/frbench/fixup-w8h-own-devices-rest-shots/11-gone-project-overview.png ('On your other computer, last seen at 05:40: Open the session', heading 'Not seen lately', 0 'Running now', link title 'Open the session', header 'Open the session', pulse 0, Stop menu Stop all alone, POST stop 409 with the gone sentence)\n- data: /tmp/frbench/fixup-w8h-own-devices-rest-shots/fx-elsewhere-result.json"
+    }
+  ],
+  "not_done": [
+    {
+      "problem": "A task held by a gone computer's session still reads 'Running' in places this fixup does not own. The fixer and the review already routed this. It shows in the Overview's Next line ('\"Write the menu page in menu.md\": Running', on the fixup bench step 11-gone-project-overview.png too), in the session page's 'Tasks in this session', and in the Tasks row and drawer.",
+      "why": "Owned by w8f-words-fake (session-list.ts hereOf, task-words.ts in_progress display), as the fixer's new_problems and the review's non-blocking notes say. It is not part of the blocking finding."
+    }
+  ],
+  "validation": [
+    {
+      "command": "apps/ui: npx vitest run test/run-indicator.test.tsx -t \"w8h-own-devices-rest, wave 8: the Overview\" (before the fix)",
+      "result": "3 failed (the gone line read 'Running now: Open the session'; the link title read 'Open the running session'), 1 passed (seen)"
+    },
+    {
+      "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check",
+      "result": "exit 0: lint (1985 files), paths, typecheck, 601 files / 6682 tests passed (7 skipped), docs-check ok (73 files), links, secret scan clean (2389 files)"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+      "result": "exit 0: 5 files passed, 7 skipped (Postgres not configured, expected); 30 passed"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+      "result": "exit 0: 14 files, 27 passed, 1 skipped"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx vitest run --config vitest.config.ts",
+      "result": "exit 0: 121 files, 1918 tests passed"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+      "result": "exit 0: 46 passed"
+    },
+    {
+      "command": "git grep -n '^<<<<<<< '",
+      "result": "nothing"
+    },
+    {
+      "command": "bench walk: start.mjs --name fixup-w8h-own-devices-rest --daemon-port 49562 --ui-port 3162 --fresh --provider bench, plus a second daemon on A's store (FORERUNNER_STATE_URL and FORERUNNER_HUMAN, replies held 60 s); seen phase, then B killed by its PIDs and its signs set back 40 min, then gone phase",
+      "result": "seen: Last result 'Running now: Open the session', heading 'Working now', Stop menu Stop all alone, no stop buttons on the session page. gone: Last result 'On your other computer, last seen at 05:40: Open the session' (href to the session), heading 'Not seen lately', no 'Running now' on the page, run-open title 'Open the session', header 'Open the session', pulse 0, session statusText 'On your other computer, last seen at 05:40', POST stop 409 with the gone sentence. Both benches stopped with stop.mjs --clean and their homes removed."
+    }
+  ],
+  "screenshots": {
+    "before": [
+      "/tmp/frbench/review-w8h-own-devices-rest/steps/18-gone-project-overview.png"
+    ],
+    "after": [
+      "/tmp/frbench/fixup-w8h-own-devices-rest-shots/05-seen-project-overview.png",
+      "/tmp/frbench/fixup-w8h-own-devices-rest-shots/11-gone-project-overview.png",
+      "/tmp/frbench/fixup-w8h-own-devices-rest-shots/fx-elsewhere-result.json"
+    ]
+  },
+  "tests_changed_for_design": [],
+  "new_problems": [
+    "Sibling found in the code and not walked on the bench: the desktop's Quit question can count another computer's session as this computer's. /health activeSessions (server.ts:704) counts every running or paused session of the person's agent, because session.active(agentId) does not filter by device. The desktop's quit_confirm_text (apps/desktop/src-tauri/src/actions.rs:509) then asks 'A session is running. Quitting stops it and the Forerunner background service.' on computer A when only computer B runs a session, seen or gone. Quitting A stops nothing on B. Owner: the area that owns /health and the desktop shell's Quit (w8g-own-devices' successor). Fix: count only this device's sessions (sessionOfThisDevice), with a real-daemon /health case and a cargo test.",
+    "The review's other non-blocking notes still stand, and none were changed here: 'CHF 0.00 so far' on a gone Sessions row; the present-tense per-run line on a gone session page; a session page left open is not told when the other computer goes quiet; the id-hint wording in ADR 0123; the cross-device lapsed review on a local project; the Redo window for a review-pending entry; recall's compose wiring tested only at the recall level; the blank main area while the first /health is pending."
+  ],
+  "notes_for_other_areas": [
+    "Base for the next W8h area (w8g-start-tail): fix/w8h-own-devices-rest at b4e37e72 (fixer's e410c16e plus this one commit).",
+    "SummaryTab.tsx exports firstSessionLead(working, runs): the Last result's lead while a project's first session has no result. It reads \"Running now\", or the gone run entry's capitalised `what`. An area that rewords the run bar's gone words (goneComputerWhat) changes this line too; update run-indicator.test.tsx 'w8h-own-devices-rest, wave 8: the Overview's Last result never calls a gone computer's session running' with it.",
+    "packages/runtime/src/session/recovery-words.ts now also exports OTHER_COMPUTER_NOT_SEEN_WHAT ('on your other computer, not seen lately'), the one source for goneComputerWhat's fallback and the UI's. The module stays import-free so the UI can read it.",
+    "RunIndicator.tsx: an entry with elsewhere 'gone' titles its link 'Open the session'. A waiting entry keeps 'Open the session that waits' and every other entry 'Open the running session'.",
+    "Suggested CHANGELOG line: 'The Overview of a project whose first session runs on your other computer says when that computer was last seen, never \"Running now\", once it has not been seen for 30 minutes.'",
+    "final_check_addition: two real desktops on one Postgres store; B starts a project's first session and is powered off for 31 minutes. A's Overview Last result reads 'On your other computer, last seen at HH:MM: Open the session', and the bar's tooltip reads 'Open the session'."
+  ]
+}

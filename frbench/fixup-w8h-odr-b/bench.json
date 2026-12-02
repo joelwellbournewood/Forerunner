@@ -1,0 +1,26 @@
+{
+  "name": "fixup-w8h-odr-b",
+  "daemonUrl": "http://127.0.0.1:49563",
+  "uiUrl": null,
+  "home": "/tmp/frbench/fixup-w8h-odr-b/home",
+  "token": "j-wohyKA3qSe191VsXGsqbFkoSdeAm9c",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_STATE_URL": "sqlite:/tmp/frbench/fixup-w8h-own-devices-rest/home/data/state.sqlite",
+    "FORERUNNER_HUMAN": "01a23565-e10a-72b0-b305-4229d5890d65",
+    "FORERUNNER_BENCH_DELAY_MS": "60000"
+  },
+  "daemonPort": 49563,
+  "pids": {
+    "daemon": 20055
+  },
+  "daemonNodePid": 20062,
+  "modelCallLog": "/tmp/frbench/fixup-w8h-odr-b/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fixup-w8h-odr-b/daemon.log"
+  },
+  "steps": "/tmp/frbench/fixup-w8h-odr-b/steps",
+  "startedAt": "2026-12-02T06:17:09.750Z",
+  "stoppedAt": "2026-12-02T06:21:04.554Z"
+}

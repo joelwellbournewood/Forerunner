@@ -1,0 +1,39 @@
+Forerunner
+Menu site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Menu site · on your other computer, last seen at 05:40
+Stop ▾
+Menu site · session at 06:17
+On your other computer, last seen at 05:40
+Agent
+Open the project
+All sessions
+
+Your other computer was last seen at 05:40: its session ends when Forerunner starts there again, or goes on if it wakes.
+
+Its task when last seen
+"Write the menu page in menu.md" · coder
+This run may spend CHF 2.40: before a step that could take it past CHF 1.92 it is told to wrap up, keeping a reserve of CHF 0.48 to finish.
+looked at the folder
+wrote menu.md
+Steps
+4
+Spent of this session's budget
+less than CHF 0.01 of CHF 5.00 (0%)
+Tasks in this session
+"Write the menu page in menu.md"
+Running
+less than CHF 0.01
+Details
+Follow
+06:17
+You started the session with a budget of CHF 5.00.
+06:17
+The coder started "Write the menu page in menu.md" (about CHF 0.06).

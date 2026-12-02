@@ -250,6 +250,14 @@
       "text": "A money estimate that is too low (never cut; review non-blocking 6): a cross-device lapsed review on a local (no-repository) project: the other computer's Start dialog prices only the review (reviewWaitsFor), but reviewOnlyResult cannot prepare the workspace there and the specialist reruns, so the shown estimate is low for that run (the session budget still holds). Price the specialist too when the review cannot run here, or say so; a composed two-home case.",
       "area": "w8g-start-tail",
       "note": "(w8h-own-devices-rest rest)"
+    },
+    {
+      "id": "W8h-od4-quit",
+      "text": "A false question when you quit (never cut; the fixup new problem, not walked on the bench): the desktop Quit question can count another computer session as this computer own: /health activeSessions (packages/runtime/src/daemon/server.ts about :704) counts every running or paused session of the person agent (session.active(agentId) does not filter by device), and quit_confirm_text (apps/desktop/src-tauri/src/actions.rs about :509) then asks whether to stop a session that runs elsewhere. Count only this device sessions for the question; a real-daemon /health case and a cargo test for the text.",
+      "severity": "words",
+      "never_cut": true,
+      "area": "w8f-words-fake",
+      "note": "(w8h-own-devices-rest fixup rest)"
     }
   ]
 }

@@ -1,0 +1,26 @@
+{
+  "name": "fixup-w8h-own-devices-rest",
+  "daemonUrl": "http://127.0.0.1:49562",
+  "uiUrl": "http://127.0.0.1:3162",
+  "home": "/tmp/frbench/fixup-w8h-own-devices-rest/home",
+  "token": "NcnE9GPhRDMbqa98HjkuHwrXFJ-jfV9e",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49562,
+  "uiPort": 3162,
+  "pids": {
+    "daemon": 19887,
+    "ui": 19943
+  },
+  "daemonNodePid": 19894,
+  "projectsRoot": "/tmp/frbench/fixup-w8h-own-devices-rest/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fixup-w8h-own-devices-rest/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fixup-w8h-own-devices-rest/daemon.log",
+    "ui": "/tmp/frbench/fixup-w8h-own-devices-rest/ui.log"
+  },
+  "steps": "/tmp/frbench/fixup-w8h-own-devices-rest/steps",
+  "startedAt": "2026-12-02T06:16:39.782Z",
+  "stoppedAt": "2026-12-02T06:21:08.278Z"
+}
