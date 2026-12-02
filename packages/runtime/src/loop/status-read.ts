@@ -428,16 +428,22 @@ export function sameWorkWaiting(
  * same work a second time. A task that names no file is never matched by code. `reason` is the
  * task's own: a task the person asked to redo ('Redo asked by you', the Tasks row's Redo) is
  * done here again, so it is never matched. The newest merge first.
+ *
+ * fixup-w8h-github-work-rest: `redone` (the status board's record of the person's Redo of this
+ * task, `StatusBoard.redoneTasks`) keeps that after the reason changes: the critic sends the redo
+ * back, Stop now, Try again or an Edit replace 'Redo asked by you', and before, the task was held
+ * again as done in the merged pull request.
  */
 export function sameWorkMerged(
   files: readonly string[],
   merged: readonly MergedWork[],
   title: string,
   reason?: string | null,
+  redone = false,
 ): MergedWork | null {
   const mine = files.filter((f) => norm(f));
   const named = title.trim().toLowerCase();
-  if (!mine.length || !named || askedToRedo(reason)) return null;
+  if (!mine.length || !named || redone || askedToRedo(reason)) return null;
   const same = merged.filter(
     (m) =>
       m.title.trim().toLowerCase() === named &&

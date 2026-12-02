@@ -703,6 +703,12 @@ export interface GitHubStatusPort {
   mergedSince(projectId: string, read: StatusRead["read"]): MergedWork[];
   /** The session ended having told its briefs what was merged up to `upTo`. */
   markMergedSeen(projectId: string, upTo: string | null): void;
+  /**
+   * fixup-w8h-github-work-rest (W8f-left-2): the tasks the person redid here (the board's record
+   * of each Redo, across restarts): no merged pull request for the same work holds them. Absent:
+   * only the reason 'Redo asked by you' says it.
+   */
+  redoneTasks?(projectId: string): ReadonlySet<string>;
   /** W8-read-7: announce a claimed task now; the other writer's earlier line, or null. */
   announceFirst(
     project: ProjectRow,
@@ -3101,11 +3107,15 @@ export class SessionRunner {
             // with one line, as Next says it. Before, the merge cleared the waiting line and the
             // next Start paid for the same work a second time. From the last good read too (what
             // was merged stays merged), so it holds while GitHub cannot be read.
+            // fixup-w8h-github-work-rest: never a task the person redid here (the board's record
+            // of the Redo): the critic's send-back, Stop now or Try again that replaced 'Redo
+            // asked by you' held it again before, and dropped the rework mid-session.
             const doneThere = sameWorkMerged(
               files,
               githubRead?.read?.merged ?? [],
               item.title,
               planned?.reason,
+              !!project && !!this.deps.githubStatus?.redoneTasks?.(project.id).has(item.taskId),
             );
             if (doneThere) {
               const line = { ...doneThere, login: doneThere.login ?? "" };

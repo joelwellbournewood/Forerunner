@@ -55,6 +55,14 @@ type HeldTask = Pick<
 > &
   Partial<Pick<TaskRow, "reason">>;
 
+/** What the status board's last read and record give the holds (`heldByOthersWhy`). */
+export interface HeldOpts {
+  readFailed?: boolean;
+  merged?: readonly MergedWork[];
+  /** fixup-w8h-github-work-rest: the tasks the person redid here (`StatusBoard.redoneTasks`). */
+  redone?: ReadonlySet<string>;
+}
+
 /**
  * Task id to why another Forerunner's work holds it (ready tasks only), the runner's rules.
  *
@@ -63,12 +71,16 @@ type HeldTask = Pick<
  * it (its reason) and that no fresh line holds is held too, as the runner holds it while GitHub
  * cannot be read (W8f-left-3), with no login and no number (the words say "another Forerunner's
  * pull request"). Before, the screens said "Ready" for it.
+ *
+ * fixup-w8h-github-work-rest (W8f-left-2): `redone` (the status board's record of the tasks the
+ * person redid here, `StatusBoard.redoneTasks`): never held by a merged pull request, as the
+ * runner does not hold them.
  */
 export function heldByOthersWhy(
   tasks: readonly HeldTask[],
   announced: readonly AnnouncedWork[],
   nowMs: number,
-  opts: { readFailed?: boolean; merged?: readonly MergedWork[] } = {},
+  opts: HeldOpts = {},
 ): Map<string, HeldByOther> {
   const held = new Map<string, HeldByOther>();
   if (opts.readFailed) keptWhileUnread(tasks, held);
@@ -82,7 +94,7 @@ export function heldByOthersWhy(
       5,
     );
     // W8f-left-2: the same work already merged on GitHub, by the runner's rule (first: it wins).
-    const done = sameWorkMerged(files, merged, t.title, t.reason);
+    const done = sameWorkMerged(files, merged, t.title, t.reason, opts.redone?.has(t.id));
     if (done) {
       held.set(t.id, {
         login: done.login ?? "",
@@ -140,7 +152,7 @@ export function heldByOthers(
   tasks: readonly HeldTask[],
   announced: readonly AnnouncedWork[],
   nowMs: number,
-  opts: { readFailed?: boolean; merged?: readonly MergedWork[] } = {},
+  opts: HeldOpts = {},
 ): Map<string, string> {
   return new Map(
     [...heldByOthersWhy(tasks, announced, nowMs, opts)].map(([id, h]) => [id, h.login]),

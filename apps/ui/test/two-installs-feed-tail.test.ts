@@ -3609,9 +3609,18 @@ describe("w8h-github-work-rest, wave 8: work the other person already merged is 
         version: row?.version ?? 0,
         action: "mark_done",
       });
-      expect({ status: marked.status, label: marked.display?.label }).toEqual({
+      // fixup-w8h-github-work-rest (review blocking 2): with its line and one Undo, and in Changes.
+      const markedLine = `Marked "${title}" done: bob's merged pull request #${bobPr.number} did its work.`;
+      expect({
+        status: marked.status,
+        label: marked.display?.label,
+        sentence: marked.change?.sentence ?? null,
+        undo: !!marked.change?.undoToken,
+      }).toEqual({
         status: "done",
         label: `Done in bob's merged pull request #${bobPr.number}`,
+        sentence: markedLine,
+        undo: true,
       });
       expect((await ada.client.projectSummary(made.id)).next ?? []).not.toContain(said);
       expect(await adaRuns()).toBe(0);
@@ -3620,6 +3629,22 @@ describe("w8h-github-work-rest, wave 8: work the other person already merged is 
       expect((await ada.client.tasks(made.id)).find((t) => t.id === task.id)?.display?.label).toBe(
         `Done in bob's merged pull request #${bobPr.number}`,
       );
+      expect(
+        (await ada.client.changes({ projectId: made.id }))
+          .filter((ch) => ch.id === marked.change?.changeLogId)
+          .map((ch) => [ch.sentence, ch.wordsUsed, ch.undoable]),
+      ).toEqual([[markedLine, "Mark done", true]]);
+      // Its Undo after the restart: held again as before (row, drawer, Next, header, start check),
+      // nothing run or paid; then Mark done again.
+      const undone = await ada.client.undoChange(marked.change?.undoToken ?? "");
+      expect({ status: undone.status, sentence: undone.sentence }).toEqual({
+        status: "done",
+        sentence: `Undone: "${title}" is open again; bob's merged pull request #${bobPr.number} did its work, so no Start runs it.`,
+      });
+      await expectHeld();
+      expect(await adaRuns()).toBe(0);
+      const again = (await ada.client.tasks(made.id)).find((t) => t.id === task.id);
+      await ada.client.taskAction(task.id, { version: again?.version ?? 0, action: "mark_done" });
       // Mark done is offered only while that hold is shown: on the other (done) task it is 409.
       const otherRow = (await ada.client.tasks(made.id)).find((t) => t.title === other);
       const notOffered = await ada.client
@@ -4260,6 +4285,155 @@ describe("w8h-github-work-rest, wave 8: a redo kept while GitHub was away opens 
       ).toEqual({ head: row.branch, url: redo?.htmlUrl, branch: expect.not.stringMatching(/^$/) });
       expect(redo?.head.ref).not.toBe(oldBranch);
       expect(await runsOf()).toBe(runs);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * fixup-w8h-github-work-rest, wave 8 (W8f-left-2's siblings, review blocking 1). A task the person
+ * redoes is done here: never held as 'done in a merged pull request', whatever follows the Redo
+ * (the critic sends it back, Stop now during its review, a restart). Before:
+ * - the task's own earlier pull request, once its redo moved to a fresh branch, read as
+ *   "your other computer's merged pull request" (the board left out only the task's current
+ *   branch and pull request), so the rework was dropped after 'Trying again.' and the next Start
+ *   ran nothing;
+ * - a Redo after Mark done held only while its reason still said 'Redo asked by you': the first
+ *   send-back, Stop or Try again replaced it, and the task was held again.
+ */
+describe("w8h-github-work-rest, wave 8 (fixup): a task you redo is done here, never held by a merged pull request (W8f-left-2)", () => {
+  const title = "Write the about page in about.md";
+  const spec = { title, outcome: `${title} is done`, riskTier: 1, specialist: "coder" };
+  const person = (events: { audience?: string; text: string }[]) =>
+    events.filter((e) => e.audience === "person").map((e) => e.text);
+  const MERGED = /merged pull request/;
+
+  /**
+   * The redo runs and the person presses Stop now during its review; after a restart the task is
+   * Ready (row, start check, Next: nothing says a merged pull request did it), and the next Start
+   * runs it: the critic sends it back once and the rework runs in the same session to its accept.
+   */
+  async function stoppedThenRedone(home: Home, projectId: string, taskId: string) {
+    const statuses = async () =>
+      (await home.client.tasks(projectId))
+        .map((t) => `${t.title}=${t.status} (${t.display?.key}: ${t.display?.label}) ${t.reason}`)
+        .join(", ");
+    const isReview = (r: ModelRequest) =>
+      detectRole(r).role === "critic" && JSON.stringify(r.messages).includes(title);
+    const critic = home.holdModelCalls(isReview);
+    const agent = await principalOf(home.client);
+    const started = await home.client.startSession({ agentId: agent.id, projectId });
+    const stopped = started.session?.id ?? "";
+    expect(stopped, await statuses()).not.toBe("");
+    await critic.waiting;
+    await home.client.stopSession(stopped);
+    critic.release();
+    await until(
+      `${home.humanName}'s stopped session to end`,
+      async () => (await home.client.session(stopped)).status !== "running",
+      statuses,
+    );
+    await settleSessions(home.rt);
+    expect(person(await home.client.sessionEvents(stopped)).filter((l) => MERGED.test(l))).toEqual(
+      [],
+    );
+    await home.restart();
+    const row = (await home.client.tasks(projectId)).find((t) => t.id === taskId);
+    expect(
+      { status: row?.status, key: row?.display?.key, mergedPr: row?.display?.mergedPr ?? null },
+      await statuses(),
+    ).toEqual({ status: "ready", key: "ready", mergedPr: null });
+    expect((await home.client.startCheck(projectId)).blocked ?? null, await statuses()).toBeNull();
+    expect(
+      ((await home.client.projectSummary(projectId)).next ?? []).filter((l) => MERGED.test(l)),
+    ).toEqual([]);
+    // The next Start runs it; the critic sends it back once and the rework goes on.
+    home.bench.reject = [title];
+    home.bench.rejectTimes = 1;
+    const again = await startAndWait(home, projectId, statuses);
+    const lines = person(await home.client.sessionEvents(again));
+    expect(
+      lines.filter((l) => MERGED.test(l)),
+      lines.join("\n"),
+    ).toEqual([]);
+    expect(
+      lines.some((l) => l.startsWith(`The coder started "${title}"`)),
+      lines.join("\n"),
+    ).toBe(true);
+    expect(
+      lines.some((l) => l.startsWith(`The critic sent "${title}" back`)),
+      lines.join("\n"),
+    ).toBe(true);
+    expect(lines, lines.join("\n")).toContain(`The critic accepted "${title}".`);
+    expect((await home.rt.store.task.mustGet(taskId)).status, await statuses()).toBe("done");
+  }
+
+  it("memory: Ada's own pull request for the task is merged on GitHub and she presses Redo; Stop now during the redo's review, a restart, and her next Start (sent back once by the critic) all keep it hers: it runs and is reworked, and nothing says your other computer's merged pull request did it", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { ada } = two;
+    try {
+      const host = two.memory;
+      if (!host) throw new Error("memory host");
+      const made = await teamSite(two);
+      const task = await ada.client.createTask(made.id, spec);
+      await startAndWait(ada, made.id, async () => "ada's first session");
+      const first = (await two.pullRequests()).find(
+        (p) => p.authorLogin === "ada" && p.title === title,
+      );
+      if (!first) throw new Error("no pull request of ada's");
+      await host.asLogin("ada").mergePullRequest(two.repo, first.number);
+      const done = (await ada.client.tasks(made.id)).find((t) => t.id === task.id);
+      await ada.client.taskAction(task.id, {
+        version: done?.version ?? 0,
+        action: "redo",
+        note: "Add a second paragraph",
+      });
+      await stoppedThenRedone(ada, made.id, task.id);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+
+  it("memory: Bob merges his pull request for the same work; Ada marks her task done and then presses Redo; Stop now during the redo's review, a restart, and her next Start (sent back once by the critic) all keep it hers: it runs and is reworked, never held by bob's merged pull request again", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { ada, bob } = two;
+    try {
+      const host = two.memory;
+      if (!host) throw new Error("memory host");
+      const made = await teamSite(two);
+      await bob.client.createTask(made.id, spec);
+      await startAndWait(bob, made.id, async () => "bob's session");
+      await bob.rt.statusBoard.settled();
+      const bobPr = (await two.pullRequests()).find(
+        (p) => p.authorLogin === "bob" && p.title === title,
+      );
+      if (!bobPr) throw new Error("no pull request of bob's");
+      await host.asLogin("bob").mergePullRequest(two.repo, bobPr.number);
+      const task = await ada.client.createTask(made.id, spec);
+      await ada.client.createTask(made.id, {
+        title: "Write the team list in team.md",
+        outcome: "team.md lists the team",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      // Her Start leaves it (done in bob's merged pull request); she marks it done, then redoes it.
+      await startAndWait(ada, made.id, async () => "ada's first session");
+      const held = (await ada.client.tasks(made.id)).find((t) => t.id === task.id);
+      expect(held?.display?.mergedPr).toBe(bobPr.number);
+      await ada.client.taskAction(task.id, { version: held?.version ?? 0, action: "mark_done" });
+      const done = (await ada.client.tasks(made.id)).find((t) => t.id === task.id);
+      expect(done?.status).toBe("done");
+      await ada.client.taskAction(task.id, {
+        version: done?.version ?? 0,
+        action: "redo",
+        note: "Write it our own way",
+      });
+      await stoppedThenRedone(ada, made.id, task.id);
     } finally {
       await settleSessions(two.ada.rt);
       await settleSessions(two.bob.rt);

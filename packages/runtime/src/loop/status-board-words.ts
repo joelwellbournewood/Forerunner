@@ -209,6 +209,18 @@ function mergedOwnerWords(line: { login?: string | null; yours?: boolean }): str
 }
 
 /**
+ * fixup-w8h-github-work-rest (W8f-left-2): that pull request inside a sentence (exact text):
+ * "bob's merged pull request #7", as Mark done's line and its Undo's say it.
+ */
+export function mergedPrWords(line: {
+  login?: string | null;
+  number: number;
+  yours?: boolean;
+}): string {
+  return `${mergedOwnerWords(line)} merged pull request #${line.number}`;
+}
+
+/**
  * W8f-left-2: the Tasks row's label of a ready task whose same work another Forerunner's pull
  * request did and is merged (exact text): "Done in bob's merged pull request #7".
  */
@@ -217,7 +229,7 @@ export function sameWorkMergedLabel(line: {
   number: number;
   yours?: boolean;
 }): string {
-  return `Done in ${mergedOwnerWords(line)} merged pull request #${line.number}`;
+  return `Done in ${mergedPrWords(line)}`;
 }
 
 /**
@@ -251,6 +263,29 @@ export function doneElsewhereLabel(reason: string | null | undefined): string | 
     (reason ?? "").trim(),
   );
   return m?.[1] ?? null;
+}
+
+/**
+ * fixup-w8h-github-work-rest (W8f-left-2, review blocking 2): the line after Mark done, on the
+ * Tasks tab with its Undo and in Changes (exact text): 'Marked "X" done: bob's merged pull request
+ * #7 did its work.'
+ */
+export function markedDoneLine(
+  title: string,
+  line: { login?: string | null; number: number; yours?: boolean },
+): string {
+  return `Marked "${oneLine(title, 60)}" done: ${mergedPrWords(line)} did its work.`;
+}
+
+/**
+ * The line after its Undo (exact text): 'Undone: "X" is open again; bob's merged pull request #7
+ * did its work, so no Start runs it.' The task is ready again and still left to the person.
+ */
+export function markedDoneUndoLine(
+  title: string,
+  line: { login?: string | null; number: number; yours?: boolean },
+): string {
+  return `Undone: "${oneLine(title, 60)}" is open again; ${mergedPrWords(line)} did its work, so no Start runs it.`;
 }
 
 /**

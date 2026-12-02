@@ -103,6 +103,39 @@ describe("w8h-github-work-rest, wave 8: a task whose same work the other's merge
       expect(postedCalls(harness, "/sessions")).toHaveLength(0);
     });
 
+  // fixup-w8h-github-work-rest (review blocking 2; design §3.5: every action has one Undo right
+  // after it): before, Mark done showed no line, no Undo and nothing in Changes.
+  it("Mark done says its line with one Undo and In Changes; Undo puts the row back as it was, with Mark done again", async () => {
+    const user = userEvent.setup();
+    const { harness, title } = setUp();
+    renderApp("/projects/proj_atlas/tasks", harness);
+    const label = "Done in ada's merged pull request #7";
+    await user.click(within(await rowOf("task_3")).getByTestId("action-mark_done"));
+    await user.click(
+      within(await screen.findByTestId("action-dialog")).getByTestId("confirm-action"),
+    );
+    const moved = await screen.findByTestId("task-moved");
+    expect(within(moved).getByTestId("task-moved-sentence")).toHaveTextContent(
+      `Marked "${title}" done: ada's merged pull request #7 did its work.`,
+    );
+    expect(within(moved).getByRole("link", { name: "In Changes" })).toBeInTheDocument();
+    expect((await rowOf("task_3")).getAttribute("data-status")).toBe("done");
+    await user.click(within(moved).getByTestId("task-moved-undo"));
+    await waitFor(() =>
+      expect(screen.getByTestId("task-moved-sentence")).toHaveTextContent(
+        `Undone: "${title}" is open again; ada's merged pull request #7 did its work, so no Start runs it.`,
+      ),
+    );
+    expect(screen.queryByTestId("task-moved-undo")).toBeNull();
+    await waitFor(async () =>
+      expect((await rowOf("task_3")).getAttribute("data-status")).toBe("held"),
+    );
+    const row = await rowOf("task_3");
+    expect(within(row).getByTestId("task-status")).toHaveTextContent(label);
+    expect(within(row).getByTestId("action-mark_done")).toBeInTheDocument();
+    expect(postedCalls(harness, "/sessions")).toHaveLength(0);
+  });
+
   it("your other computer's merged pull request: the row and drawer name your other computer, never 'alice's'", async () => {
     const user = userEvent.setup();
     const { harness, title } = setUp({ yours: true });

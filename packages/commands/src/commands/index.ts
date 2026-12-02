@@ -18,6 +18,7 @@ import { summarySpeak } from "./summary.ts";
 import {
   taskCreate,
   taskDependencies,
+  taskMarkDone,
   taskPause,
   taskReopen,
   taskResume,
@@ -76,5 +77,6 @@ export function defaultRegistry(): CommandRegistry {
     .register(repoCreate)
     .register(repoTakeOver)
     .register(projectJoin)
-    .register(taskSplit);
+    .register(taskSplit)
+    .register(taskMarkDone);
 }

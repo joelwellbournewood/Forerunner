@@ -37646,26 +37646,83 @@ describe("w8h-github-work-rest, wave 8: a task whose same work is merged elsewhe
       await rt.close();
       ({ rt, client } = await composeWithRolePlayer({}, over));
       await expectHeld();
-      const row = (await client.tasks(site.id)).find((t) => t.id === task.id);
-      const marked = await client.taskAction(task.id, {
-        version: row?.version ?? 0,
-        action: "mark_done",
-      });
+      // fixup-w8h-github-work-rest (review blocking 2; design §3.5, §5 rule 11): Mark done says
+      // its line with one Undo and is in Changes as the person's click. Before: `change: null`,
+      // no line, no Undo, nothing in GET /changes.
+      const markDone = async () => {
+        const row = (await client.tasks(site.id)).find((t) => t.id === task.id);
+        return client.taskAction(task.id, { version: row?.version ?? 0, action: "mark_done" });
+      };
+      const line = `Marked "${title}" done: ada's merged pull request #7 did its work.`;
+      const marked = await markDone();
       expect({
         status: marked.status,
         label: marked.display?.label,
-        change: marked.change,
-      }).toEqual({ status: "done", label, change: null });
+        sentence: marked.change?.sentence ?? null,
+        undo: !!marked.change?.undoToken,
+      }).toEqual({ status: "done", label, sentence: line, undo: true });
       expect((await rt.store.task.mustGet(task.id)).reason).toBe(
         "Done in ada's merged pull request #7; you marked it done.",
       );
       expect(await rt.store.run.forTask(task.id)).toEqual([]);
+      const inChanges = async () =>
+        (await client.changes({ projectId: site.id })).find(
+          (ch) => ch.id === marked.change?.changeLogId,
+        );
+      expect(
+        await inChanges().then((ch) => ({
+          sentence: ch?.sentence,
+          words: ch?.wordsUsed,
+          undoable: ch?.undoable,
+          byYou: ch?.humanId === rt.human.id,
+        })),
+      ).toEqual({ sentence: line, words: "Mark done", undoable: true, byYou: true });
       await settleSessions(rt);
       await rt.close();
       ({ rt, client } = await composeWithRolePlayer({}, over));
       expect((await client.tasks(site.id)).find((t) => t.id === task.id)?.display?.label).toBe(
         label,
       );
+      // Its Undo, after the restart: ready again and still left to the person (row, Next, the
+      // header and the start check say the merged pull request did it), nothing run.
+      const undone = await client.undoChange(marked.change?.undoToken ?? "");
+      expect({ status: undone.status, sentence: undone.sentence }).toEqual({
+        status: "done",
+        sentence: `Undone: "${title}" is open again; ada's merged pull request #7 did its work, so no Start runs it.`,
+      });
+      await expectHeld();
+      expect((await client.project(site.id)).statusLine?.text).toBe(
+        "1 task is done in ada's merged pull request #7: mark it done",
+      );
+      expect((await client.startCheck(site.id)).blocked?.sentence).toBe(said);
+      expect((await inChanges())?.undoState).toBe("undone");
+      expect(await rt.store.run.forTask(task.id)).toEqual([]);
+      // Mark done again closes it again.
+      expect((await markDone()).change?.sentence).toBe(line);
+      expect((await client.tasks(site.id)).find((t) => t.id === task.id)?.status).toBe("done");
+      // fixup-w8h-github-work-rest (review blocking 1): her Redo makes it hers to do here, also
+      // once another reason replaces 'Redo asked by you' (Pause, then Resume) and after a
+      // restart: Ready for her next Start, never held by the merged pull request again. Before,
+      // the row read 'Done in ada's merged pull request #7' again and no Start ran it.
+      const act = async (action: "redo" | "pause" | "resume") => {
+        const now = (await client.tasks(site.id)).find((t) => t.id === task.id);
+        return client.taskAction(task.id, { version: now?.version ?? 0, action });
+      };
+      await act("redo");
+      await act("pause");
+      await act("resume");
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await composeWithRolePlayer({}, over));
+      const mine = (await client.tasks(site.id)).find((t) => t.id === task.id);
+      expect({
+        status: mine?.status,
+        key: mine?.display?.key,
+        mergedPr: mine?.display?.mergedPr ?? null,
+        reason: (await rt.store.task.mustGet(task.id)).reason,
+      }).toEqual({ status: "ready", key: "ready", mergedPr: null, reason: "Resumed by you" });
+      expect((await client.startCheck(site.id)).blocked ?? null).toBeNull();
+      expect((await client.projectSummary(site.id)).next ?? []).not.toContain(said);
     } finally {
       await settleSessions(rt);
       await rt.close();

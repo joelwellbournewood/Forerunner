@@ -38,7 +38,6 @@ import { createExtensionsRoutes, type DeviceConfirmation } from "../extensions/r
 import type { ExtensionView } from "../extensions/types.ts";
 import { sessionOfStart } from "../loop/commands.ts";
 import type { CommandResultView, CommandTurn } from "../loop/ports.ts";
-import { doneElsewhereReason } from "../loop/status-board-words.ts";
 import { evidenceFileOf } from "../loop/try-it.ts";
 import { parseAgentModelConfig } from "../models/run-settings.ts";
 import { createModelWatchRoutes } from "../models/watch-routes.ts";
@@ -1091,28 +1090,27 @@ export function createDaemonApp(
   // same-work or needs-files wait holds too, as the runner holds it (never "Ready").
   // w8h-github-work-rest (W8f-left-2): and what the last good read saw merged, so a task whose
   // same work another Forerunner's merged pull request did says so (never "Ready" for a Start).
+  // fixup-w8h-github-work-rest: and the tasks the person redid here, which no merged pull
+  // request holds (the board's record, kept across restarts), as the runner reads them.
   const boardNow = (projectId: string) => {
     const s = rt.statusBoard.read(projectId);
     return {
       announced: s.lastRead?.announced ?? [],
-      readFailed: !!s.lastReadFailed,
-      merged: s.lastRead?.merged ?? [],
+      opts: {
+        readFailed: !!s.lastReadFailed,
+        merged: s.lastRead?.merged ?? [],
+        redone: new Set(s.redone ?? []),
+      },
     };
   };
   const heldByOthersNow = (projectId: string, tasks: readonly TaskRow[]) => {
     const b = boardNow(projectId);
-    return heldByOthers(tasks, b.announced, rt.clock.now(), {
-      readFailed: b.readFailed,
-      merged: b.merged,
-    });
+    return heldByOthers(tasks, b.announced, rt.clock.now(), b.opts);
   };
   // w8f-feed-nc (W8e-left-6, -43): why, for the words of Next and the Ready line.
   const heldWhyNow = (projectId: string, tasks: readonly TaskRow[]) => {
     const b = boardNow(projectId);
-    return heldByOthersWhy(tasks, b.announced, rt.clock.now(), {
-      readFailed: b.readFailed,
-      merged: b.merged,
-    });
+    return heldByOthersWhy(tasks, b.announced, rt.clock.now(), b.opts);
   };
   /**
    * d1109-run-visible (V-3): what waits to start for a project, for its status sentence: the
@@ -1716,6 +1714,12 @@ export function createDaemonApp(
    * that names that pull request, so its row reads "Done in bob's merged pull request #7". No
    * session, no run, no cost; Redo brings it back to be done here. Refused (409, in words) for a
    * task that is not held so now.
+   *
+   * fixup-w8h-github-work-rest (review blocking 2; design §3.5, §5 rule 11): the close is the
+   * registry command `task.mark_done` (the same check again, `ports.doneElsewhere`), so it is in
+   * Changes as the person's click with one Undo right after it, which puts the task back as it
+   * was (still left to the person). Before, it moved the task directly: no line, no Undo, nothing
+   * in Changes.
    */
   const markDoneElsewhere = async (task: TaskRow): Promise<TaskTransitionView> => {
     const rows = await rt.store.task.forProject(task.project_id, {}, { limit: 10_000 });
@@ -1733,15 +1737,14 @@ export function createDaemonApp(
         { details: { taskId: task.id, action: "mark_done", task: now, reason: "not_offered" } },
       );
     }
-    const reason = doneElsewhereReason({ ...why, number: why.number });
-    const actor = { agentId: rt.agent.id, humanId: rt.human.id };
-    await rt.store.transaction(async (tx) => {
-      let current = await tx.task.mustGet(task.id);
-      for (const to of ["claimed", "in_progress", "in_review", "done"] as const)
-        current = await tx.task.transition(current.id, current.version, to, reason, actor);
-    });
+    const r = await taskCommand(
+      task.project_id,
+      "task.mark_done",
+      { task: task.id, project: task.project_id },
+      ACTION_WORDS.mark_done,
+    );
     rt.events.emit("inbox", {});
-    return changeView(task.id, {});
+    return changeView(task.id, r);
   };
 
   app.post("/tasks/:id/action", async (c) => {
