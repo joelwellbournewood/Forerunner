@@ -4523,3 +4523,70 @@ describe("w8h-github-words, wave 8: work whose review you stopped is reviewed ne
     }
   }, 300_000);
 });
+
+/**
+ * w8h-github-words, wave 8 (W8h-ghw3-dialogstale, never cut: a false promise in the Start
+ * dialog). The dialog's check priced and named the work from the board's earlier read, so it
+ * said 'This session runs "X" (about CHF 0.02)' for a task the session then held (another
+ * Forerunner's pull request for the same work, read since), and the session ran nothing. The
+ * check now reads GitHub again when its last read is older than a few seconds (a read costs no
+ * model money), so the hold that appears between two reads is said before Start.
+ */
+describe("w8h-github-words, wave 8: the Start dialog reads GitHub again before it promises a run (W8h-ghw3-dialogstale)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  it("memory: Ada's dialog names her task; Bob opens his pull request for the same work; a minute later her dialog's check names his pull request in Next's words and promises no run, and her Start runs nothing", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { ada, bob } = two;
+    try {
+      const made = await teamSite(two);
+      const title = "Write the office hours in hours.md";
+      const spec = { title, outcome: `${title} is done`, riskTier: 1, specialist: "coder" };
+      const task = await ada.client.createTask(made.id, spec);
+      const statuses = async () =>
+        (await ada.client.tasks(made.id))
+          .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
+          .join(", ");
+      // The first read: nothing holds it, and the dialog names it.
+      const first = await ada.client.startCheck(made.id);
+      expect(
+        first.runnable.map((t) => t.title),
+        await statuses(),
+      ).toEqual([title]);
+      expect(first.blocked ?? null).toBeNull();
+      // Bob's Forerunner opens its pull request for the same work.
+      await bob.client.createTask(made.id, spec);
+      await startAndWait(bob, made.id, async () => "bob's session");
+      await bob.rt.statusBoard.settled();
+      const bobPr = (await two.pullRequests()).find(
+        (p) => p.authorLogin === "bob" && p.title === title,
+      );
+      if (!bobPr) throw new Error("no pull request of bob's");
+      // A minute later Ada opens the dialog again: its check reads GitHub again.
+      const passes = intervalPasses();
+      await passes();
+      const said = `"${title}" waits for bob's pull request #${bobPr.number}, which does the same work.`;
+      const second = await ada.client.startCheck(made.id);
+      expect(
+        second.runnable.map((t) => t.title),
+        await statuses(),
+      ).toEqual([]);
+      expect(second.blocked?.sentence, await statuses()).toBe(said);
+      // What the dialog said is what a Start does: nothing runs, nothing is paid.
+      const refused = await ada.client
+        .startSession({ agentId: (await principalOf(ada.client)).id, projectId: made.id })
+        .then(
+          () => null,
+          (e: unknown) => e,
+        );
+      expect(refused, await statuses()).toBeInstanceOf(ApiError);
+      expect((refused as ApiError).message).toBe(said);
+      expect(await ada.rt.store.run.list({ task_id: task.id } as never)).toEqual([]);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});

@@ -37729,3 +37729,60 @@ describe("w8h-github-work-rest, wave 8: a task whose same work is merged elsewhe
     }
   }, 120_000);
 });
+
+/**
+ * w8h-github-words, wave 8 (W8h-ghw3-dialogstale, never cut): GET /projects/:id/start-check reads
+ * GitHub again when the board's last read is older than a few seconds (as the session's start
+ * reads it; no model money), so the Start dialog never promises a run the session then holds; a
+ * second check within those seconds answers from that read. The two-homes case
+ * (two-installs-feed-tail.test.ts) shows the hold that appears between two reads.
+ */
+describe("w8h-github-words, wave 8: the start check reads GitHub again when its last read is old (W8h-ghw3-dialogstale)", () => {
+  it("GET /projects/:id/start-check: a repository project last read a minute ago is read again; a second check at once is not", async () => {
+    const host = new MemoryGitHost("alice");
+    await host.createRepo({ owner: "o", name: "fresh", private: true });
+    const { rt, client } = await composeWithRolePlayer({}, { gitHost: host, startServices: false });
+    try {
+      const project = await client.createProject({
+        name: "Fresh",
+        goal: "A page",
+        repos: ["o/fresh"],
+      });
+      await client.createTask(project.id, {
+        title: "Write the office hours in hours.md",
+        outcome: "hours.md lists the office hours",
+        acceptanceCriteria: [],
+        riskTier: 0,
+        priority: "medium",
+        status: "ready",
+        budgetUsdMicro: 0,
+      });
+      await rt.githubFeed.settled();
+      // The board's last read, as GitHub gave it a minute ago.
+      const minuteAgo = new Date(rt.clock.now() - 60_000).toISOString();
+      const record = join(rt.dirs.data, "projects", project.id, "status-issue.json");
+      mkdirSync(join(record, ".."), { recursive: true });
+      writeFileSync(
+        record,
+        JSON.stringify({
+          lastRead: { at: minuteAgo, issue: null, writers: [], announced: [], merged: [] },
+        }),
+      );
+      const feedFile = join(rt.dirs.data, "projects", project.id, "github-feed.json");
+      if (existsSync(feedFile)) rmSync(feedFile);
+      const lastReadAt = () => rt.statusBoard.read(project.id).lastRead?.at ?? null;
+      expect(lastReadAt()).toBe(minuteAgo);
+      const check = await client.startCheck(project.id);
+      expect(check.runnable.map((t) => t.title)).toEqual(["Write the office hours in hours.md"]);
+      const read = lastReadAt();
+      expect(read, "the check read GitHub again").not.toBe(minuteAgo);
+      expect(Date.parse(read ?? "")).toBeGreaterThan(Date.parse(minuteAgo));
+      // A second check at once answers from that read.
+      await client.startCheck(project.id);
+      expect(lastReadAt()).toBe(read);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  });
+});

@@ -50,6 +50,13 @@ export const FEED_SHOWN_POLL_MS = 60_000;
 export const FEED_IDLE_POLL_MS = 5 * 60_000;
 /** A project counts as shown for this long after a screen asked for its block. */
 export const FEED_SHOWN_FOR_MS = 2 * 60_000;
+/**
+ * w8h-github-words (W8h-ghw3-dialogstale): the Start dialog's check reads GitHub again when the
+ * last read is older than this, as the session's start would, before it promises a run.
+ */
+export const FEED_START_FRESH_MS = 10_000;
+/** How long the Start dialog's check waits for that read; then it answers from the last one. */
+export const FEED_START_WAIT_MS = 5_000;
 
 /** One line of the block. */
 export interface OnGitHubLine {
@@ -472,6 +479,33 @@ export class GitHubFeed {
       if (lastAt && now - lastAt < due - 1000) continue;
       await this.poll(p);
     }
+  }
+
+  /**
+   * w8h-github-words (W8h-ghw3-dialogstale, never cut: a false promise in the Start dialog): the
+   * project read from GitHub now, before the Start dialog's check names and prices what a Start
+   * runs, when the feed reads it at all and its last read (this feed's poll or any other read of
+   * the board) is older than `FEED_START_FRESH_MS`. A read costs no model money. Waited for at
+   * most `FEED_START_WAIT_MS`; a GitHub that does not answer leaves the last read (marked failed,
+   * so kept waits hold). Before, the check answered from the board's earlier read, so the dialog
+   * could say 'This session runs "X"' for a task the session's own fresh read then held.
+   */
+  async fresh(project: ProjectRow): Promise<void> {
+    if (this.closed || !this.reads(project)) return;
+    const st = this.state(project.id);
+    const lastAt = Math.max(
+      st.lastPollAt ? Date.parse(st.lastPollAt) : 0,
+      Date.parse(this.deps.board.read(project.id).lastRead?.at ?? "") || 0,
+    );
+    if (lastAt && this.deps.clock.now() - lastAt < FEED_START_FRESH_MS) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      this.poll(project),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, FEED_START_WAIT_MS);
+        timer.unref?.();
+      }),
+    ]).finally(() => clearTimeout(timer));
   }
 
   /** Whether the feed reads this project at all: a repository and its status issue on. */

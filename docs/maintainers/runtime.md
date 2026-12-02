@@ -12041,3 +12041,22 @@ reviewed next time, never paid again (W8h-ghw3-stopreview)" (with a restart; GET
 coder run and one more critic run); continuity-cancel.test.ts "Stop now while the critic reviews
 a task" now expects the review-only pass (no second coder call, the file as the first run left
 it).
+
+### The Start dialog reads GitHub again before it promises a run (W8h-ghw3-dialogstale, never cut)
+
+`GET /projects/:id/start-check` calls `GitHubFeed.fresh(project)` before `rt.startCheck`: a
+project the feed reads (a repository with its status issue on) whose last read (the feed's
+`lastPollAt` or the board's `lastRead.at`, whichever is later) is older than
+`FEED_START_FRESH_MS` (10 s) is read now through the feed's `poll` (the board's reader, the
+configured host and token, conditional reads; no model money), waited for at most
+`FEED_START_WAIT_MS` (5 s; a GitHub that does not answer leaves the last read, marked failed, so
+kept waits hold). Before, the check answered from the board's earlier read, so the dialog could
+say 'This session runs "X" (about CHF 0.02)' for a task the session's own fresh read then held
+(the other's pull request for the same work, its merge, or a wait read since), and the session
+ran nothing. The dialog's budget field asks the check again as it is typed; within 10 s those
+checks answer from the read just made. The fake daemon answers from its state, which has no
+earlier read to go stale. Tests: two-installs-feed-tail.test.ts "w8h-github-words, wave 8: the
+Start dialog reads GitHub again before it promises a run (W8h-ghw3-dialogstale)" (the hold
+appears between two of Ada's checks; the second names Bob's pull request in Next's words and
+POST /sessions refuses in the same sentence); real-daemon.test.ts "w8h-github-words, wave 8: the
+start check reads GitHub again when its last read is old (W8h-ghw3-dialogstale)".

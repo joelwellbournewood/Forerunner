@@ -2350,7 +2350,9 @@ little left then." until the next session starts.
 The Start dialog counts and prices only the work your Forerunner can run: a task the other
 person's Forerunner works on now (its line on GitHub) is left out, and when it is the only one,
 the dialog says '"Write the about page in about.md" waits while ada's Forerunner works on it.'
-with no Start.
+with no Start. Before it says what a Start runs, the dialog reads GitHub again when its last read
+is more than a few seconds old (reading GitHub costs no model money), so a pull request the other
+person opened a moment ago is already counted (2026-12-02).
 
 With "Start a session by itself" on, changing what a ready task waits for starts no session for it
 (2026-11-30): its line says "It runs at your next Start or when you make other work ready."
