@@ -8411,7 +8411,8 @@
         "[polish] W8h-ghw3-repeat: Every Start in a project logs each held merged task's line again (review non-blocking 6); say it once per hold, as other holds should. (w8h-github-work-rest rest) Sources: runW8-W8h-fix-w8h-github-work-rest.json (4eebe9d), runW8-W8h-review-w8h-github-work-rest.json (fix-needed: B1 own merged redo, B2 Mark done's Undo, both for the fixup).",
         "[words] W8h-ghwd-oneplace: Session lead's decision on review non-blocking 3 (design section 5 rule 10, one place per fact): the Overview's Last result and Next repeat the identical sentence for a waiting pull request. Keep the full sentence in Next; the Last result names the waiting pull requests in a short clause ('2 pull requests open once GitHub answers'), within its cap. (w8h-github-words rest) Sources: runW8-W8h-fix-w8h-github-words.json (d3f8bfb), runW8-W8h-review-w8h-github-words.json (fix-needed: the Last result's cap, for the fixup).",
         "[words] W8h-ghwd-allwait: A project whose tasks all wait for GitHub shows the header '<project> · 0 of 2 done · Open Tasks' with no word of GitHub (project-status.ts has no branch for the GitHub wait; fixer's new problem, review non-blocking 7). Say they wait for GitHub; a real-daemon case. (w8h-github-words rest) Sources: runW8-W8h-fix-w8h-github-words.json (d3f8bfb), runW8-W8h-review-w8h-github-words.json (fix-needed: the Last result's cap, for the fixup).",
-        "[minor] W8h-ghwd-clock: GitHubFeed.fresh (daemon/github-feed.ts) waits with a raw setTimeout, not the Clock; while GitHub hangs (not refuses), every start-check, including the budget field's re-checks as it is typed, waits up to 5 s on the same in-flight read (review non-blocking 5). Use the Clock and do not re-check per keystroke while a read is in flight; a unit case with a fake clock. (w8h-github-words rest) Sources: runW8-W8h-fix-w8h-github-words.json (d3f8bfb), runW8-W8h-review-w8h-github-words.json (fix-needed: the Last result's cap, for the fixup)."
+        "[minor] W8h-ghwd-clock: GitHubFeed.fresh (daemon/github-feed.ts) waits with a raw setTimeout, not the Clock; while GitHub hangs (not refuses), every start-check, including the budget field's re-checks as it is typed, waits up to 5 s on the same in-flight read (review non-blocking 5). Use the Clock and do not re-check per keystroke while a read is in flight; a unit case with a fake clock. (w8h-github-words rest) Sources: runW8-W8h-fix-w8h-github-words.json (d3f8bfb), runW8-W8h-review-w8h-github-words.json (fix-needed: the Last result's cap, for the fixup).",
+        "[words] W8h-ghwd-lefttoothers: Design section 5 rule 5 (name up to three, then \"and N more\") on the session result: session/result.ts leftToOthersLines gives each held task its own sentence (words from W8f-left-3, W8e-left-6, -43, W8f-left-2); with five tasks held by another Forerunner the line is 364 characters, five sentences (fixup-w8h-github-words new problem). Cap it like W8g-ghw2-lastresult (three names, then and N more); a unit case with five held tasks. (w8h-github-words fixup rest) Sources: runW8-W8h-fixup-w8h-github-words.json (0a9a6d1)."
       ],
       "decisions": [
         "Session lead, 2026-11-30: this area was made from W8e's leftovers by the routing workflow wf_dd955891-49a (route, independent check, revise; /tmp/frbench/w8e-leftovers-routed.json). Its never-cut items come first and are never left in not_done; an item a recorded decision rules out is left as a failing case with the quoted decision for the session lead. The owner's feature status table (30 Nov) is information only and adds nothing here.",
@@ -8493,10 +8494,11 @@
         "W8h-ghw3-repeat",
         "W8h-ghwd-oneplace",
         "W8h-ghwd-allwait",
-        "W8h-ghwd-clock"
+        "W8h-ghwd-clock",
+        "W8h-ghwd-lefttoothers"
       ],
       "counts": {
-        "items": 18,
+        "items": 19,
         "never_cut": 0
       }
     },
@@ -19204,6 +19206,14 @@
       "area": "w8h-words-redo",
       "evidence": "Sources: runW8-W8h-fix-w8h-github-words.json (d3f8bfb), runW8-W8h-review-w8h-github-words.json (fix-needed: the Last result's cap, for the fixup).",
       "note": "(w8h-github-words rest)"
+    },
+    {
+      "n": "W8h-ghwd-lefttoothers",
+      "item": "W8h-ghwd-lefttoothers: Design section 5 rule 5 (name up to three, then \"and N more\") on the session result: session/result.ts leftToOthersLines gives each held task its own sentence (words from W8f-left-3, W8e-left-6, -43, W8f-left-2); with five tasks held by another Forerunner the line is 364 characters, five sentences (fixup-w8h-github-words new problem). Cap it like W8g-ghw2-lastresult (three names, then and N more); a unit case with five held tasks.",
+      "decision": "fix",
+      "area": "w8h-words-redo",
+      "evidence": "runW8-W8h-fixup-w8h-github-words.json",
+      "note": "(w8h-github-words fixup rest)"
     }
   ],
   "wave7_live_check_after_merge": "After the whole wave is merged, the full suite is green, CI is green on Windows and Linux and the Desktop app workflow ran, the session lead walks six journeys with the real model (details and pass criteria: /tmp/frbench/phaseE7-live.md). Cap USD 4.00 in total, stopping at a clean point; GitHub only on joelwellbournewood/forerunner-sandbox; nothing printed or committed of any key. (1) Merging, about USD 1.10, bench-live: a 3-task chain left at 'You press Merge' (Overview, the dependents' words, Open this version, Merge in order as merge commits, Files within a minute without a session, Take this work out naming the dependent), then a 2-task chain whose first PR is squash-merged on GitHub's website (the dependent rebuilt, only its own commits, merges cleanly), then 'Merge automatically after review' with one task. (2) Credentials, about USD 0.20, on the routed provider (no --provider flag; bench-live ignores the vault): an invalid key in the bench's vault gives one 'Anthropic refused your API key' card and a waiting task; saving the real key starts it by itself; a research plan card says where it runs and why. (3) Budgets, about USD 0.90, bench-live: a coder task whose budget is about three times the reserve its run's log names hears the wrap-up, pauses with a local commit, and Continue finishes it with one review; a tiny budget (CHF 0.02) pauses with the save only and no wrap-up text; Cancel on a paused task names the stuck dependent. (4) Research with web search, about USD 1.00, bench-live: the server tool with max_uses at most 10, blocks sent back unchanged, no 400 (a '*.' block-list entry included), sources only from opened pages, the cost well under 2026-11-02's USD 1.32; then 'Only these websites: developer.mozilla.org' refuses another site and the report names the rule. (5) Costs, about USD 0.40: smoke.cjs --live on a fresh bench, each kind within about x2 of the plan card's estimate, cache reads after the first call. (6) The window: the Desktop app workflow's window check on Windows with Ctrl+click on Inbox (no model cost). Reserve about USD 0.40 for one retry. The subscription-only items (Claude Code stopped at a budget stop and counted once; the page reader, the WebSearch lists and the wrapper on the subscription; the SDK refusal card) go to the owner's checklist step 6, with what to look for; the three owner questions go to the owner with the U-entries. Findings go to a fix round with the same pipeline; spend is added to NEXT-SESSION.md.",

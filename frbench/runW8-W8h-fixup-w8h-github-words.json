@@ -1,0 +1,100 @@
+{
+  "area": "w8h-github-words",
+  "branch": "fix/w8h-github-words",
+  "head_sha": "0a9a6d118492e522f156391cd6ddcbdce03c6b83",
+  "commits": [
+    {
+      "sha": "0a9a6d118492e522f156391cd6ddcbdce03c6b83",
+      "subject": "github-words: the result names up to three tasks that wait for GitHub, then 'and N more' (W8g-ghw2-lastresult)"
+    }
+  ],
+  "fixed": [
+    {
+      "problem": "Review blocking 1 (W8g-ghw2-lastresult, design section 5 rule 5 and the session result's 'at a glance' rule): the Last result gave every done task whose pull request waits for GitHub a full sentence of its own. Five such tasks made a first line of about 430 characters. Three sibling lists did the same: the 'kept pull requests' builder's pull requests a Start opened (prOpenedLine) and pull requests it found GitHub still not answering for (prStillWaitsLine), and the 'could not begin' tasks in 'left for next time' (githubWaitLine). All are fixed here (validation rule 8).",
+      "u_ids": [
+        "W8g-ghw2-lastresult"
+      ],
+      "failing_test_before": "packages/runtime/test/github-wait.test.ts \"w8h-github-words, wave 8 (fixup): the result names up to three tasks that wait for GitHub, then 'and N more' (W8g-ghw2-lastresult)\": 4 of its 5 cases failed before the fix. Before, it read 'Did 5 tasks: ... and 2 more. \"Write a.md\": its pull request opens ... \"Write e.md\": its pull request opens at your next Start once GitHub answers.', four 'GitHub answered: ...' sentences, four 'could not begin' sentences. apps/ui/test/two-installs-feed-tail.test.ts has a describe of the same name (http; Bob's API is cut but git answers). It failed before at the Last result: four sentences after 'Did 4 tasks'.",
+      "how": "Root cause: session/result.ts mapped each task to its own sentence: the 'kept pull requests' builder for prWaits, pullRequestsOpened and pullRequestsWaiting, and 'left for next time' for waitsForGitHub. session/github-wait.ts now has one result sentence per kind, next to the one-task lines: prWaitsResultLine, prOpenedResultLine, prStillWaitsResultLine and githubWaitResultLine. They share a private quotedList: up to three titles, each shortened as quoted does, then 'and N more'. opensWaitingSentence (the Start dialog) uses quotedList too. One task keeps its line exactly as before. Two or more give one sentence, e.g. '\"A\", \"B\", \"C\" and 1 more: their pull requests open at your next Start once GitHub answers.', 'GitHub answered: \"A\", \"B\", \"C\" and 1 more have their pull requests now.', 'GitHub still did not answer: the pull requests of \"A\" and \"B\" open at your next Start once it does.' and '\"A\" and \"B\" could not begin because GitHub did not answer; they run at your next Start once GitHub answers.' The session log still has one line per task, since each task is its own event. Docs: a dated paragraph in docs/maintainers/runtime.md under W8g-ghw2-lastresult, and one dated sentence in docs/user-guide.md ('Every start tells the money truth once').",
+      "check_in_the_app": "Bench walk (/tmp/frbench/fixup-w8h-github-words/steps/01 to 13, script walk-fixup.cjs, result walk-fixup-result.json, 11 of 11 checks ok). Steps for the session lead, on a bench with --githost or on real GitHub (F):\n1. Make a project on a repository and run one task with GitHub up, so the computer knows the repository's address.\n2. Add four coder tasks. Block GitHub's API only (bench: cut.mjs <bench> github off; real GitHub: block api.github.com, keep git reachable). Press Start session, then Start.\n3. The Overview's Last result and the Session page say 'Did 4 tasks: \"A\", \"B\", \"C\" and 1 more. \"A\", \"B\", \"C\" and 1 more: their pull requests open at your next Start once GitHub answers.' There is one sentence for the wait, never one per task. Check at 375 px too (step 05), and after a restart (step 06, the same text).\n4. Press Start again while GitHub is still blocked. The dialog says 'This session opens the waiting pull requests of \"A\", \"B\", \"C\" and 1 more if GitHub answers; it costs nothing.' The result then says 'GitHub still did not answer: the pull requests of \"A\", \"B\", \"C\" and 1 more open at your next Start once it does.' There is no coder call.\n5. While GitHub is still blocked, make a project on another repository that was never run on this computer, add four tasks, and press Start. Its Last result says '\"A\", \"B\", \"C\" and 1 more could not begin because GitHub did not answer; they run at your next Start once GitHub answers.' It never says 'ready to continue'.\n6. Unblock GitHub and press Start in the first project. The result says 'GitHub answered: \"A\", \"B\", \"C\" and 1 more have their pull requests now.' Four pull requests are open, and there is no coder call."
+    }
+  ],
+  "not_done": [
+    {
+      "problem": "Reviewer non-blocking 1 (money sibling of W8h-ghw3-stopreview): a hard end or a lapsed claim during the critic's review puts the task back to Ready through recovery.ts reviewBackToReady with nothing kept, so the next Start runs the specialist again.",
+      "why": "It is not blocking, and the fix is outside this fixup. keepForReview runs only where the runner itself sees the stop (runner.ts, the stopped-review branch at about :4062). A crash never reaches that branch. The run's result would have to be kept before the critic starts and cleared after its verdict, which changes the runner's review path. Route it as a never-cut money item with a composed crash case. The reviewer's evidence is /tmp/frbench/review-w8h-github-words/steps/walk5-result.json."
+    },
+    {
+      "problem": "The reviewer's other non-blocking points: the unread line sits above 'Read from GitHub just now.'; GitHubFeed.fresh uses a raw setTimeout; the Last result and Next repeat the same sentence (rule 10); commit 66453971 does not typecheck on its own.",
+      "why": "None of them is blocking, and none was changed in this fixup. They stay as the reviewer logged them for the session lead. For rule 10, the session lead may want the several-task wait folded into the 'Did N tasks' sentence when every done task waits (bench step 05 shows the names twice). The reviewer asked that the one-task sentence stay unchanged, so this fixup keeps it."
+    }
+  ],
+  "validation": [
+    {
+      "command": "npx vitest run --project unit packages/runtime/test/github-wait.test.ts (before the fix, then after)",
+      "result": "Before: 4 of the 5 new cases failed, with the per-task sentences in the output. After: 10 of 10 passed."
+    },
+    {
+      "command": "cd apps/ui && npx vitest run --config vitest.config.ts test/two-installs-feed-tail.test.ts -t \"fixup.: the result names up to three\" (before the fix, then after)",
+      "result": "Before: it failed at the Last result ('Did 4 tasks: ... \"Write a.md\": its pull request opens ...' four times). After: it passed (about 5 s)."
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm typecheck",
+      "result": "exit 0"
+    },
+    {
+      "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check",
+      "result": "exit 0: lint, path lint, typecheck, 598 test files with 6677 passed and 7 skipped, docs-check ok (43 files), links ok, secret scan clean (2386 files)"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+      "result": "exit 0: 5 files passed, 7 skipped (Postgres)"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+      "result": "exit 0: 14 files, 27 passed, 1 skipped"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+      "result": "exit 0: 121 files, 1895 passed"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+      "result": "exit 0: 46 passed. The UI source did not change; it was run anyway."
+    },
+    {
+      "command": "git grep -n '^<<<<<<< '",
+      "result": "nothing found"
+    },
+    {
+      "command": "node scripts/bench/start.mjs --name fixup-w8h-github-words --daemon-port 49561 --ui-port 3161 --fresh --provider bench --githost 49563; node walk-fixup.cjs; node scripts/bench/stop.mjs --name fixup-w8h-github-words --clean",
+      "result": "The walk passed 11 of 11 checks (walk-fixup-result.json). Start session and Start were pressed in the app each time. Four waiting pull requests: one sentence on the Overview, on the Session page, at 375 px and after a restart. Still cut: one 'still did not answer' sentence and no coder call. A project never run here: one 'could not begin' sentence. GitHub back: one 'GitHub answered' sentence, four pull requests open, no coder call (12 coder calls before, 12 after). The bench was stopped and its home removed; steps/ is kept."
+    }
+  ],
+  "screenshots": {
+    "before": [],
+    "after": [
+      "/tmp/frbench/fixup-w8h-github-words/steps/03-a3-four-tasks-while-cut-overview-last-result.png",
+      "/tmp/frbench/fixup-w8h-github-words/steps/04-a4-four-tasks-while-cut-session-page.png",
+      "/tmp/frbench/fixup-w8h-github-words/steps/05-a5-four-tasks-while-cut-375-overview-last-result.png",
+      "/tmp/frbench/fixup-w8h-github-words/steps/06-a6-after-restart-overview-last-result.png",
+      "/tmp/frbench/fixup-w8h-github-words/steps/07-a7-start-still-cut-start-dialog.png",
+      "/tmp/frbench/fixup-w8h-github-words/steps/08-a8-still-cut-overview-last-result.png",
+      "/tmp/frbench/fixup-w8h-github-words/steps/10-a10-club-notes-while-cut-overview-last-result.png",
+      "/tmp/frbench/fixup-w8h-github-words/steps/11-a11-club-notes-while-cut-session-page.png",
+      "/tmp/frbench/fixup-w8h-github-words/steps/13-a13-github-back-overview-last-result.png"
+    ]
+  },
+  "tests_changed_for_design": [],
+  "new_problems": [
+    "Same class (design section 5 rule 5), outside this area's new text and not fixed: session/result.ts leftToOthersLines gives each held task its own sentence. The words come from W8f-left-3, W8e-left-6, -43 and W8f-left-2 (fixup-w8f-feed-nc, w8g-github-work, w8h-github-work-rest). With five tasks held by another Forerunner's pull requests, the result's line is 364 characters, five sentences of '\"Write a.md\" waits for bob's pull request #10, which does the same work.' Probe: /tmp/frbench/fixup-w8h-github-words-probe-heldwaits.json. Each names a different pull request, so the fix needs a decision on the words (for example, three such sentences, then one counted sentence). Route to the owner of the held words.",
+    "Confirmed again on the fixup bench (reviewer non-blocking 2, project-status.ts, there before this area): the header said 'Done: all 5 tasks. 2 pull requests wait for you to merge.' At that point one pull request was open and four waited for GitHub, not yet opened. Screenshot: /tmp/frbench/fixup-w8h-github-words/steps/05-a5-four-tasks-while-cut-375-overview-last-result.png.",
+    "Money (reviewer non-blocking 1, not fixed here): recovery.ts reviewBackToReady, used after a hard end and when a review's claim lapses, puts an in-review task back to Ready without keeping its run's result, so the next Start pays for the specialist again. Evidence: /tmp/frbench/review-w8h-github-words/steps/walk5-result.json (coder calls went from 3 to 7). Suggested route: a never-cut money item. Keep the pending result before the critic starts, clear it after the verdict, and add a composed crash case."
+  ],
+  "notes_for_other_areas": [
+    "New in packages/runtime/src/session/github-wait.ts (browser-safe): githubWaitResultLine(titles), prWaitsResultLine(titles), prOpenedResultLine(tasks: {title, number}[]) and prStillWaitsResultLine(titles). With one task each returns the existing one-task line (githubWaitLine, prWaitsNext, prOpenedLine, prStillWaitsLine). With two or more it returns one sentence naming up to three tasks, then 'and N more'. session/result.ts uses them for LastSessionOutcome.prWaits, pullRequestsOpened, pullRequestsWaiting and waitsForGitHub. The session log keeps the one-task lines, one per event. If a later area rewords a one-task line, it should reword the matching grouped sentence too; they are separate strings in the same file.",
+    "quotedList (private to github-wait.ts) gives up to three titles, each shortened as quoted does, then 'and N more'. opensWaitingSentence now uses it, with unchanged text.",
+    "Suggested line for the session lead's UPDATE-LOG and CHANGELOG: 'When several tasks wait for GitHub, the session's result names three and counts the rest in one sentence instead of one sentence per task.'",
+    "For the session lead (rule 10, optional): when every done task's pull request waits, the result names the tasks twice ('Did 4 tasks: A, B, C and 1 more. A, B, C and 1 more: their pull requests open ...', bench step 05). Folding the wait into the 'Did' sentence would remove the repeat, but it also changes the one-task sentence, which the reviewer asked to keep. The current form is the reviewer's expected one."
+  ]
+}

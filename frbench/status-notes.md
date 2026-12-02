@@ -567,3 +567,8 @@
 - Routed now with /tmp/frbench/route-w8h-ghwords.cjs (tag '(w8h-github-words rest)'; backups *.bak-ghwd): never cut W8h-ghwd-recovery (money: recovery.ts reviewBackToReady after a hard end or a lapsed review claim pays the specialist again) first in w8h-own-devices-rest (9 items, 4 nc); never cut -credfilter, -header ('2 pull requests wait for you to merge' while one has not opened), -cutread ('cannot be read now' above 'Read just now') first in w8f-words-fake (17, 4 nc); -oneplace (session lead: full sentence in Next, short clause in Last result), -allwait, -clock to w8h-words-redo (18); F-W8-1 W8h-ghwd-live. w8h-never-cut.json 28.
 - NOTE for next week: w8f-words-fake (17) and w8h-words-redo (18) need a re-split before they start.
 - Usage: no newer event than 82% at 01:13 in two pages.
+
+## 2026-12-02 04:51 UTC, check-in 26
+- fixup:w8h-github-words done at 0a9a6d1 (the Last result's cap). Saved runW8-W8h-fixup-w8h-github-words.json. Area 2 DONE (10 signed commits in the area). Worktree b94-6 removed. Its new problem W8h-ghwd-lefttoothers (leftToOthersLines no 'and N more' cap; words) added to w8h-words-redo (19 items; tag '(w8h-github-words fixup rest)'; backups *.bak-ghwd2); its other leftovers were routed at 04:08.
+- fix:w8h-own-devices-rest running (b94-7): 3 signed commits at 497a61d (W8h-ghwd-recovery money first, then stopmenu, sessionpage, pulse: all 4 never-cut items built). Pushed.
+- Usage: no newer event than 82% at 01:13 in two pages.
