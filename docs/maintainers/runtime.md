@@ -12275,3 +12275,19 @@ said CHF 0.26 and the start line CHF 0.41 for one plan. Tests: real-daemon.test.
 "w8g-start-tail, wave 8: the plan card's CHF is the daemon's rate (W8g-sm2-rate)" (composed with
 FORERUNNER_CHF_PER_USD=1.25: the rows and total as the card shows them, then the start line);
 start-tail-w8h.test.tsx (the card at the fake's `state.chfPerUsd`).
+
+### The stopped bar's kept sentence says what Continue does (W8g-sm2-monthkept, never cut)
+
+`monthKeptAtSentence` (daemon/start-words.ts, `GET /kill`'s `monthPause` for a stopped project
+whose Continue would be kept for a credential's reset) now reads "Continue starts Atlas at 09:30
+if this month's cap has CHF 5.00 left (CHF 2.40 now)." Its subject is the button, so it is true
+before the press (Allow sessions again starts nothing), and it is at most 100 characters (design
+section 5 rule 1): a name that does not fit is cut at a word (`shortTitle`), and with room for
+fewer than twelve characters the line names none ("Continue starts at Tue 1 Dec, 09:30 if ...").
+Old: "A session of Atlas starts at 09:30 only if this month's cap has its CHF 5.00 budget left (CHF
+2.40 now)." (104 characters, over 120 with a long name or a day). The kept answer's own
+`monthKeptSentence` ("It starts then only if ...") is unchanged: it is said after the press.
+Tests: packages/runtime/test/start-tail-words.test.ts (exact text, long names and days, every
+case at most 100); real-daemon.test.ts's W8f-left-25 case and start-money-w8g.test.tsx's (exact
+text updated; the real-daemon case now removes its home).
+

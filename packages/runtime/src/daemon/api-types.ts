@@ -1945,8 +1945,8 @@ export const KillBody = z.object({
  * has CHF 1.60 left: the work pauses there until you raise the cap or the month ends."); null
  * otherwise. w8g-start-money (W8f-left-25): for a stopped project whose start Continue would keep
  * for a Claude credential's reset, measured then at its budget, the same field says when and on
- * what condition it starts ("A session of Quote page starts at 09:30 only if this month's cap has
- * its CHF 5.00 budget left (CHF 2.40 now).", `monthKeptAtSentence`); the first stopped project
+ * what condition it starts ("Continue starts Quote page at 09:30 if this month's cap has CHF 5.00
+ * left (CHF 2.40 now).", `monthKeptAtSentence`, w8g-start-tail); the first stopped project
  * with a sentence speaks.
  */
 export const KillStateView = z.object({

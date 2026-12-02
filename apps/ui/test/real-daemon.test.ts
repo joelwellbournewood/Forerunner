@@ -37098,7 +37098,7 @@ describe("w8g-start-money, wave 8: the start check offers the Start that opens a
 // kept and its answer says the condition again. Before, GET /kill said nothing for it (its kept
 // start is measured at its time, not paused) and the person learned it only after the reset.
 describe("w8g-start-money, wave 8: the stopped bar says a kept Continue's money condition before the press (W8f-left-25)", () => {
-  it("GET /kill: 'A session of Kept page starts at 09:30 only if this month's cap has its CHF 5.00 budget left (CHF 2.40 now).'; Continue's start is kept with 'It starts then only if ...'; with the cap raised nothing is said", async () => {
+  it("GET /kill: 'Continue starts Kept page at 09:30 if this month's cap has CHF 5.00 left (CHF 2.40 now).' (w8g-start-tail, W8g-sm2-monthkept: what Continue does, at most 100 characters); Continue's start is kept with 'It starts then only if ...'; with the cap raised nothing is said", async () => {
     const key = ["sk-ant-api03-", "keptcontinue", "8".repeat(40)].join(""); // not-a-secret
     const clock = new SimulatedClock("2026-11-09T08:00:00Z");
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8g-kept-continue-"));
@@ -37185,12 +37185,17 @@ describe("w8g-start-money, wave 8: the stopped bar says a kept Continue's money 
       });
       // CHF 2.40 left of the month (USD 3.00); the project's session budget is CHF 5.00.
       await rt.store.human.patch(rt.human.id, { monthly_cap_usd_micro: 3_000_000 } as never);
-      expect(await client.killState()).toEqual({
+      // w8g-start-tail (W8g-sm2-monthkept, never cut): the bar's sentence says what Continue does
+      // (Allow sessions again starts nothing), within design section 5's 100 characters. Before:
+      // 'A session of Kept page starts at 09:30 only if ...' (108), a start stated as a fact.
+      const bar = await client.killState();
+      expect(bar).toEqual({
         killActive: true,
         stoppedProjects: [project.id],
         monthPause:
-          "A session of Kept page starts at 09:30 only if this month's cap has its CHF 5.00 budget left (CHF 2.40 now).",
+          "Continue starts Kept page at 09:30 if this month's cap has CHF 5.00 left (CHF 2.40 now).",
       });
+      expect(bar.monthPause?.length).toBeLessThanOrEqual(100);
       // Continue where it stopped, as the bar sends it: the resume, then a start with no budget.
       expect((await client.resume()).stoppedProjects).toEqual([project.id]);
       expect((await client.startCheck(project.id)).blocked?.startLabel).toBe("Start at 09:30");
@@ -37214,6 +37219,8 @@ describe("w8g-start-money, wave 8: the stopped bar says a kept Continue's money 
     } finally {
       await rt.kill.stop("all", "test over", { by: "you", freeze: false }).catch(() => undefined);
       await rt.close();
+      // w8g-start-tail: the case's home is removed (the review of w8g-start-money saw it left).
+      removeHomes([home]);
     }
   }, 120_000);
 });

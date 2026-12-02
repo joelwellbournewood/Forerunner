@@ -2461,8 +2461,9 @@ is ready)."
   still starts one.
 - When sessions are stopped and "Continue where it stopped" would keep a project's start for your
   subscription's reset, the stopped bar says before you press it when and on what condition it
-  starts, for example "A session of Atlas starts at 09:30 only if this month's cap has its CHF 5.00
-  budget left (CHF 2.40 now)." Before, the bar said nothing for such a project.
+  starts, for example "Continue starts Atlas at 09:30 if this month's cap has CHF 5.00 left (CHF
+  2.40 now)." Allow sessions again starts nothing. Before, the bar said nothing for such a project
+  (2026-12-02: the sentence now names the button it is about and fits on one line).
 - In the Start dialog, a budget above what is left of your monthly cap now says what to do too:
   "That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise
   the cap in Settings." When one task waits on another that holds it, the dialog says the blocker
