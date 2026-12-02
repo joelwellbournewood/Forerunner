@@ -644,3 +644,7 @@
 - Decision (session lead): confirmed the ADR 0118 amendment (the handover test's session keeps no continuation, per the owner's money rule). Phase G note W8h-st5-adr0118.
 - Routed (route-w8h-st5-rest.cjs): W8h-st5-handoverwords (never cut, false sentence) to w8f-words-fake (area 6, now 9 items); W8h-st5-ba7 (never cut, money test), W8h-st5-heldjob, W8h-st5-benchlimit to w8i-tests-carried. w8h-never-cut 40.
 - Backups: fix/w8h-start-tests ca42241 pushed; journal copied.
+
+## 2026-12-02 15:40 UTC, check-in 38
+- Usage 4% (latest event 14:46). CI 383 (46898369758) and Desktop app 128 (46898369756) on 3b15e9f: all green, Windows and Linux (Windows check, tauri build, desktop window check). No re-run needed.
+- W8h area 5 (w8h-start-tests): review in its last step (suites and verdict); no 14th result yet. Branches backed up (fix/w8h-start-tests ca42241); journal copied.

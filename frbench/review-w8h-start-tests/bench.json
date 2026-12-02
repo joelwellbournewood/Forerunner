@@ -1,0 +1,27 @@
+{
+  "name": "review-w8h-start-tests",
+  "daemonUrl": "http://127.0.0.1:49554",
+  "uiUrl": "http://127.0.0.1:3154",
+  "home": "/tmp/frbench/review-w8h-start-tests/home",
+  "token": "MRyudVNJTEnmjnWLCoQjgLYXEjCsZ8as",
+  "provider": "bench-api",
+  "live": false,
+  "env": {},
+  "daemonPort": 49554,
+  "uiPort": 3154,
+  "pids": {
+    "daemon": 23543,
+    "ui": 23590
+  },
+  "daemonNodePid": 23550,
+  "projectsRoot": "/tmp/frbench/review-w8h-start-tests/home/data/projects",
+  "modelCallLog": "/tmp/frbench/review-w8h-start-tests/home/bench/model-calls.jsonl",
+  "apiRequestLog": "/tmp/frbench/review-w8h-start-tests/home/bench/api-requests.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/review-w8h-start-tests/daemon.log",
+    "ui": "/tmp/frbench/review-w8h-start-tests/ui.log"
+  },
+  "steps": "/tmp/frbench/review-w8h-start-tests/steps",
+  "startedAt": "2026-12-02T15:10:05.603Z",
+  "stoppedAt": "2026-12-02T15:11:00.719Z"
+}

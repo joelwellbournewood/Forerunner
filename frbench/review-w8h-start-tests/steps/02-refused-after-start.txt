@@ -1,0 +1,69 @@
+Forerunner
+Notes
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Notes · waiting for a new API key, then it goes on
+Cancel: nothing starts when Claude is back; its tasks wait for your Start.
+Cancel
+Notes
+Waiting for a new API key, then it goes on
+Save a new key
+Create a repository
+
+Two notes
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write note A
+Light review · Medium priority
+	Waits for a new API key	coder	
+each run stops at CHF 2.40 (the coder's limit)
+	—	
+Pause
+Cancel
+
+Write note B
+Light review · Medium priority
+	Waits for a new API key	Agent's choice	
+each run stops at CHF 2.40
+	—	
+Pause
+Cancel
+Start a session
+×
+
+Started: the session works until nothing more can run, the budget is used, or you stop it. Open the session
+
+Close

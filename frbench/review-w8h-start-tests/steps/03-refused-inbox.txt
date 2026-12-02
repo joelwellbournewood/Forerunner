@@ -1,0 +1,27 @@
+Forerunner
+Notes
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Notes · waiting for a new API key, then it goes on
+Cancel: nothing starts when Claude is back; its tasks wait for your Start.
+Cancel
+Inbox
+Refresh
+Needs you (1)
+just now
+
+Anthropic refused your API key
+
+The key is not valid or was deleted. Save a new one in Settings; until then the work waits.
+
+Save a new key
+The setup assistant checks it with Anthropic and saves it.
+Updates
+
+No updates.
