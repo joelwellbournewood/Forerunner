@@ -45,7 +45,7 @@ Sunday 2026-12-06 at 05:00 UTC (a continuation is scheduled for 05:10 UTC).
   `w8g-start-tail` fixed at 3599e20 (branch `fix/w8g-start-tail`, backed up), its review was
   running when work stopped; 5 `w8h-start-tests` (8 items; first: the Windows test flake,
   W8h-flake-win); 6 `w8f-words-fake` (22 items, 9 never cut) and 7 `w8h-words-redo` (23 items)
-  must each be split again before they start (an area of more than about 8 items runs out of room);
+  must each be split again before they start (an area of more than about 8 items runs out of room; at 09:00 they hold 23 and 28 items, and w8h-start-tests 11);
   8 `w8f-chat-tail` (6 items, 2 never cut). Every leftover of W8g and W8h was routed by a tagged,
   idempotent script in `frbench/` (route-w8g-*-redo.cjs, route-w8h-*.cjs) into a later area; the
   open never-cut items are listed in `frbench/w8h-never-cut.json` (34).
