@@ -272,3 +272,30 @@ describe("w8f-chat-tail, wave 8: chat's read-back of a move says what the Yes do
     }
   }, 60_000);
 });
+
+/**
+ * w8f-chat-tail (W8e-left-54, L4-chat-113; live check 4: "The session_last lookup also reported no
+ * session"): a tool's name in a reply reaches the person in their words, in the reply and in the
+ * conversation kept for the Chat tab.
+ */
+describe("w8f-chat-tail, wave 8: a chat reply names no tool (L4-chat-113)", () => {
+  it("the model's 'The session_last lookup ...' reaches the person as 'The last session ...', in the reply and the stored conversation", async () => {
+    const a = await open("fr-ui-chat-tail-toolname-");
+    try {
+      const project = await a.client.createProject({ name: "Quote page", goal: "A quote page" });
+      const r = await a.chat(
+        project.id,
+        "tool: session_last {} then say: The session_last lookup also reported no session.",
+      );
+      expect(r.reply).toBe("[stand-in model] The last session also reported no session.");
+      const kept = await a.client.conversation(project.id);
+      // The person's own line keeps what they typed; the reply kept is the person's words.
+      expect(kept.turns.at(-1)?.reply?.text).toBe(
+        "[stand-in model] The last session also reported no session.",
+      );
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  }, 60_000);
+});

@@ -465,6 +465,65 @@ export function withoutAppMarkers(text: string): string {
 }
 
 /**
+ * w8f-chat-tail (L4-chat-113): what the person reads for a tool's name a reply let slip (live check
+ * 4: "The session_last lookup also reported no session"): the thing read, in their words. A
+ * command's tool ("task_create") is "the change"; any other is "the records".
+ */
+const TOOL_WORDS: Readonly<Record<string, string>> = {
+  session_last: "the last session",
+  tasks_list: "the task list",
+  task_get: "the task's record",
+  recall: "the records",
+  recall_open: "the record",
+  files_list: "the files",
+  answer_thoroughly: "a closer look",
+  fix_tasks: "the task check",
+};
+
+function toolWords(name: string): string {
+  return (
+    TOOL_WORDS[name] ??
+    (/^(?:task|project|settings|budget|session|model|kill|undo|memory)_/.test(name)
+      ? "the change"
+      : "the records")
+  );
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * w8f-chat-tail (L4-chat-113; the prompt's rule "Never name a tool or a lookup", which a model
+ * still broke in live check 4): a reply with the turn's tool names (`names`, the tools its passes
+ * had) said in the person's words: "The session_last lookup also reported no session" reads "The
+ * last session also reported no session". A name with an underscore is replaced wherever it
+ * stands, with "the" before it and "lookup", "tool", "call", "function" or "search" after it; a
+ * plain word ("recall") only in quotes or backticks, where it is a name, never as a word of the
+ * person's language.
+ */
+export function withoutToolNames(text: string, names: Iterable<string>): string {
+  let out = text;
+  for (const name of new Set(names)) {
+    if (!name || !out.toLowerCase().includes(name.toLowerCase())) continue;
+    const n = escapeRe(name);
+    const named = name.includes("_") ? `[\`'"]?${n}[\`'"]?` : `[\`'"]${n}[\`'"]`;
+    const re = new RegExp(
+      `(^|[^A-Za-z0-9_])(the\\s+)?${named}(?:\\s+(?:lookup|tool|call|function|search))?(?![A-Za-z0-9_])`,
+      "gi",
+    );
+    out = out.replace(
+      re,
+      (_m, lead: string, the: string | undefined, offset: number, all: string) => {
+        const words = toolWords(name);
+        const before = all.slice(0, offset + lead.length);
+        const capital = the ? /^T/.test(the) : /(?:^|[.!?]\s+)$/.test(before);
+        return `${lead}${capital ? words.charAt(0).toUpperCase() + words.slice(1) : words}`;
+      },
+    );
+  }
+  return out;
+}
+
+/**
  * A reply in the history: its text, then what it changed (`actionLines`). A reply that is only
  * the changes' own sentences (a command's reply, no model: "Paused "X". Undo.") is said once, as
  * the app's lines. l4-chat-answers: a read-back is the app's line too (`HISTORY_ASK_LEAD`), and

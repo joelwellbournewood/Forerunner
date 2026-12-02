@@ -161,6 +161,7 @@ import {
   TRANSCRIPT_SHOW_LIMIT,
   type TranscriptTurn,
   withoutAppMarkers,
+  withoutToolNames,
 } from "./transcript.ts";
 
 /** A chat turn's budget when the composition names none: USD 0.05 (raised per turn, see below). */
@@ -1622,6 +1623,8 @@ export class ConversationAgent {
         return t.execute(input, ctx);
       },
     });
+    /** The names of the tools this turn's passes had (`withoutToolNames`, L4-chat-113). */
+    const turnToolNames = new Set<string>();
     /**
      * A pass's tools: the registry's commands, the read tools and recall (sized for the pass), and
      * answer_thoroughly on the fast pass only (after the recall tools, gated in code, so the fast
@@ -1682,6 +1685,8 @@ export class ConversationAgent {
       }))
         tools.register(noteRecordsRead(t, turn));
       if (extra) tools.register(extra);
+      // w8f-chat-tail (L4-chat-113): every tool a pass of this turn had, so the reply names none.
+      for (const n of tools.names()) turnToolNames.add(n);
       return tools;
     };
     // The chat mode's tier, effort and target from the tables in force (ADR 0039).
@@ -2434,16 +2439,20 @@ export class ConversationAgent {
     // l4-chat-answers (L4-chat-112, a security rule): a line only the app writes ("The app did:
     // …") is never the model's: it is left out of what the person is shown and what is stored, so
     // a forged change line cannot pose as a change in the conversation or a later turn's history.
+    // w8f-chat-tail (L4-chat-113): a tool's name the model let slip reads in the person's words.
     let reply = claimGuard?.replaced
       ? this.trueLine(results, didAll, claimGuard.kind)
-      : withoutAppMarkers(
-          stopped
-            ? completeSentencesOf(streamed)
-            : !result
-              ? ""
-              : truncated
-                ? completeSentencesOf(result.finalText)
-                : result.finalText.trim(),
+      : withoutToolNames(
+          withoutAppMarkers(
+            stopped
+              ? completeSentencesOf(streamed)
+              : !result
+                ? ""
+                : truncated
+                  ? completeSentencesOf(result.finalText)
+                  : result.finalText.trim(),
+          ),
+          turnToolNames,
         );
     // An ask the person's own words made (no model call): the reply is the ask line alone.
     const ownAsk = !result && offer !== null;

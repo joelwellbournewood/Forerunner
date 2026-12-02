@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type RecallRecord, rankRecords, snippetOf } from "../src/conversation/recall.ts";
+import { withoutToolNames } from "../src/conversation/transcript.ts";
 import {
   type AnnouncedWork,
   briefGitHubSections,
@@ -141,5 +142,35 @@ describe("w8f-chat-tail, wave 8: recall ranks the record above the person's own 
     expect(line.startsWith("…")).toBe(true);
     // Without the other records, the first word found still decides, as before.
     expect(snippetOf(long, "page croissant")).toMatch(/^The page lists/);
+  });
+});
+
+/**
+ * w8f-chat-tail, wave 8 (W8e-left-54, L4-chat-113; live check 4: "The session_last lookup also
+ * reported no session"): a tool's name a reply lets slip reads in the person's words.
+ */
+describe("w8f-chat-tail, wave 8: a reply names no tool (L4-chat-113)", () => {
+  const NAMES = ["session_last", "tasks_list", "recall", "recall_open", "task_create"];
+  it("a tool's name becomes what it read, in the person's words (exact text)", () => {
+    expect(withoutToolNames("The session_last lookup also reported no session.", NAMES)).toBe(
+      "The last session also reported no session.",
+    );
+    expect(withoutToolNames("I checked `tasks_list` and recall_open.", NAMES)).toBe(
+      "I checked the task list and the record.",
+    );
+    expect(withoutToolNames("session_last says the run ended at 10:40.", NAMES)).toBe(
+      "The last session says the run ended at 10:40.",
+    );
+    expect(withoutToolNames("I made it with the task_create tool.", NAMES)).toBe(
+      "I made it with the change.",
+    );
+  });
+  it("a plain word is a word: 'recall' in a sentence stays, a name the turn had not is left", () => {
+    expect(withoutToolNames("I recall that you chose MIT.", NAMES)).toBe(
+      "I recall that you chose MIT.",
+    );
+    expect(withoutToolNames("The file my_notes.md lists it.", NAMES)).toBe(
+      "The file my_notes.md lists it.",
+    );
   });
 });

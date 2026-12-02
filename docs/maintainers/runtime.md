@@ -12735,3 +12735,19 @@ opened one keeps GitHub's mark (no code change was needed). Tests: recall-rank.t
 'w8f-chat-tail, wave 8: the golden set's status kind' and '... a three-question card's hit holds
 all three answers', chat-tail.test.ts '... recall ranks the record above the person's own
 question ...' (failed before: the question first, the snippet from the start, two answers cut).
+
+### A chat reply names no tool (L4-chat-113)
+
+w8f-chat-tail (2026-12-02): the prompt's rule ("Never name a tool or a lookup ...") stays, and the
+reply text step (conversation/agent.ts) now also passes the model's words through
+`withoutToolNames(text, names)` (conversation/transcript.ts, beside `withoutAppMarkers`) with the
+names of every tool the turn's passes had (`turnToolNames`). A name with an underscore is replaced
+wherever it stands, with "the" before it and "lookup", "tool", "call", "function" or "search" after
+it, by what it read in the person's words (`TOOL_WORDS`: session_last "the last session",
+tasks_list "the task list", task_get "the task's record", recall "the records", recall_open "the
+record", files_list "the files", answer_thoroughly "a closer look", fix_tasks "the task check"; a
+command's tool "the change"); a plain word such as "recall" only in quotes or backticks. So live
+check 4's "The session_last lookup also reported no session" reads "The last session also reported
+no session", in the reply and the conversation kept. Tests: chat-tail.test.ts 'a reply names no
+tool' (exact text; "I recall ..." and my_notes.md stay), apps/ui/test/chat-tail-real.test.ts 'a chat
+reply names no tool' (POST /chat and GET /projects/:id/conversation).
