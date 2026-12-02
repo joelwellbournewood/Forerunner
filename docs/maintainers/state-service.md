@@ -493,3 +493,9 @@ stream and the inbox read the database on every wake or poll, and the service's 
 other instances' (NOTIFY) do not go through this pass. Reading the window newest first, or paging
 it, would close that at the cost of more reads per pass; neither is done, since a writer whose
 clock is behind and a window that busy have not been seen together.
+
+## Project cards carry the rate (w8f-words-fake, W8h-st5-mobilerate, 2026-12-02)
+
+`views.ts` `projectCard` adds `rate`: one US dollar in CHF at the rate the service applies (`money(1_000_000, rate)`), as the daemon's card does since W8h-st2-typedbudget. The phone converts a USD amount on a change card at it, also when no project has a budget yet (before: the pairs only, else 0.80). Older phones ignore the field (optional in `ProjectCard`).
+
+

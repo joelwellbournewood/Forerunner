@@ -350,3 +350,31 @@ describe("controller", () => {
     h.controller.close();
   });
 });
+
+/**
+ * w8f-words-fake, wave 8 (W8h-st5-mobilerate, never cut: a money figure; the sibling of
+ * W8h-st2-typedbudget). The phone turned a USD amount into CHF at the rate its project cards'
+ * budget and spend pairs implied, and with none (no budgets yet) at the UI's 0.80, whatever the
+ * service's rate (FORERUNNER_CHF_PER_USD=1.25). The service's cards carry `rate` (one US dollar
+ * in CHF), as the daemon's do, and the phone uses it first.
+ */
+describe("w8f-words-fake, wave 8: the phone converts at the service's rate (W8h-st5-mobilerate)", () => {
+  it("rate 1.25 and no project with a budget: a USD 50 budget reads CHF 62.50 on the card, at 375 px too", async () => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 375 });
+    const h = await createMobileHarness();
+    const atRate = (usdMicro: number) => ({ usdMicro, chfMicro: Math.round(usdMicro * 1.25) });
+    for (const p of h.service.state.projects) {
+      p.budget = { usdMicro: 0, chfMicro: 0 };
+      p.spend = { usdMicro: 0, chfMicro: 0 };
+      p.rate = atRate(1_000_000);
+    }
+    await h.controller.bootstrap();
+    await until(() => h.controller.state.projectsLoaded, 3000, "projects");
+    expect(h.controller.cardContext().chfPerUsd).toBeCloseTo(1.25, 5);
+    const usd = h.controller.planCard([
+      { name: "budget.set", params: { scope: "project", amountUsdMicro: 50_000_000 } },
+    ]);
+    expect(usd.newValue).toBe("CHF 62.50");
+    h.controller.close();
+  });
+});

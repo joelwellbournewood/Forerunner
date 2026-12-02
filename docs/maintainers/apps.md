@@ -3889,3 +3889,19 @@ row back as it was, with Mark done again".
 - task-actions.ts (W8h-ghwd-credfilter): the display key `claude` (a ready task that waits for a
   Claude credential; Status filter "Waiting for Claude") offers what `waiting` offered: Pause, Edit,
   Change what it waits for and Cancel.
+- TaskDrawer.tsx Edit (W8h-st5-drawerresend, never cut): the budget field remembers what it
+  opened with, and Save sends `budgetUsdMicro` only when the person changed it. Before, every Save
+  sent the field's CHF (rounded to cents) back in USD, so a planner's USD 1.50 at 1.25 (shown 1.88)
+  came back as USD 1.504 when only the title changed, and the line said "budget to CHF 1.88".
+  Tests: words-fake-money.test.tsx "the drawer's Save sends the budget only when you changed it";
+  real-daemon.test.ts "an Edit without a budget leaves the budget as it is".
+- mobile/store.tsx `cardContext` (W8h-st5-mobilerate, never cut): the phone's CHF per USD is the
+  `rate` its project cards carry (one US dollar in CHF; the state service now sends it, as the
+  daemon's card does), then a budget or spend pair, then 0.80. Before, only the pairs, so with no
+  budgets a USD amount on a change card was shown at 0.80 whatever the service's rate.
+  `chfPerUsdFrom` skips missing pairs. The fake state service's cards carry `rate` at its 0.80.
+  Test: mobile-store.test.ts "the phone converts at the service's rate" (rate 1.25, no budgets: a
+  USD 50 budget reads CHF 62.50; failed before with CHF 40).
+- Fake daemon (W8h-st5-capshown): the start check's `monthLeft` is at `state.chfPerUsd` (before,
+  at 0.80 whatever the test set). Test: words-fake-money.test.tsx "the Start dialog's month left
+  at the daemon's rate".

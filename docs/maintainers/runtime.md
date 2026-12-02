@@ -12630,3 +12630,17 @@ GitHub ..." line the same way while its unread mark is set. Tests: on-github.tes
 and 375 px, and "Read" again once GitHub answers); real-daemon.test.ts's W8g-feed2-cutline case
 and two-installs-feed-tail.test.ts's now expect "Last read ..." under the unread line and "Read
 ..." after a read that works (both changed for this item).
+
+### The default monthly cap is stored at the daemon's rate (W8h-st5-capshown, never cut)
+
+compose.ts `configuredChfPerUsd(opts, env)`: the composer's `chfPerUsd`, else
+FORERUNNER_CHF_PER_USD, else 0.80. The first start's default monthly cap (CHF 150, beside its CHF
+figure) is stored in USD at it, the fixed rate source uses it and so does the first rate before the
+source answers. Before, the cap was stored at 0.80 whatever the variable said, so with 1.25
+Settings read CHF 150.00 (the stored CHF figure) while GET /me's `monthlyCap` and the Start
+dialog's "Left this month" read CHF 234.38 (USD 187.50 at 1.25), and the cap in force was the
+larger. A store made before this fix with the variable set keeps its USD figure until the person
+sets the cap (budget.set stores both again). Test: real-daemon.test.ts "w8f-words-fake, wave 8:
+the default monthly cap at the daemon's rate" (Settings, /me and the start check say CHF 150.00,
+the row holds USD 120, also after a restart; failed before with 234375000 for /me and the month
+left).

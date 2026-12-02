@@ -55,9 +55,9 @@ export const DEFAULT_CHF_PER_USD = 0.8;
 
 /** The rate the service applied, from any money pair with both sides; null when none has. */
 export function chfPerUsdFrom(
-  money: readonly { usdMicro: number; chfMicro: number }[],
+  money: readonly ({ usdMicro: number; chfMicro: number } | null | undefined)[],
 ): number | null {
-  const pair = money.find((m) => m.usdMicro > 0 && m.chfMicro > 0);
+  const pair = money.find((m) => !!m && m.usdMicro > 0 && m.chfMicro > 0);
   return pair ? pair.chfMicro / pair.usdMicro : null;
 }
 

@@ -39424,3 +39424,106 @@ describe("w8f-words-fake, wave 8: the Done line counts only opened pull requests
     }
   }, 120_000);
 });
+
+// w8f-words-fake, wave 8 (W8h-st5-capshown, never cut: a money figure). With
+// FORERUNNER_CHF_PER_USD=1.25 the first start stored the default monthly cap (CHF 150) in USD at
+// 0.80 (USD 187.50) beside its CHF figure, so Settings said "CHF 150.00" while GET /me's cap and
+// the Start dialog's "Left this month" said CHF 234.38 and 234.36. The default is stored at the
+// daemon's own rate now, so every screen gives one figure, also after a restart.
+describe("w8f-words-fake, wave 8: the default monthly cap at the daemon's rate (W8h-st5-capshown)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("FORERUNNER_CHF_PER_USD=1.25: Settings, GET /me and GET /projects/:id/start-check say CHF 150.00, also after a restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-wf-cap-"));
+    homes.push(home);
+    const over = {
+      env: { FORERUNNER_HOME: home, FORERUNNER_CHF_PER_USD: "1.25" },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+    };
+    const figures = async (client: DaemonClient, projectId: string) => {
+      const row = (await client.settings()).find((s) => s.key === "human.monthly_cap");
+      const me = await client.me();
+      const check = await client.startCheck(projectId);
+      return {
+        settings: (row?.value as { chfMicro?: number } | undefined)?.chfMicro,
+        me: me.monthlyCap.chfMicro,
+        monthLeft: check.monthLeft?.chfMicro,
+      };
+    };
+    const first = await composeWithRolePlayer({}, over);
+    let projectId = "";
+    try {
+      projectId = (await first.client.createProject({ name: "Cap", goal: "A page" })).id;
+      // The cap is CHF 150 everywhere; nothing was spent this month.
+      expect(await figures(first.client, projectId)).toEqual({
+        settings: 150_000_000,
+        me: 150_000_000,
+        monthLeft: 150_000_000,
+      });
+      // Enforced at the same figure: USD 120 at 1.25.
+      expect((await first.rt.store.human.mustGet(first.rt.human.id)).monthly_cap_usd_micro).toBe(
+        120_000_000,
+      );
+    } finally {
+      await settleSessions(first.rt);
+      await first.rt.close();
+    }
+    const again = await composeWithRolePlayer({}, over);
+    try {
+      expect(await figures(again.client, projectId)).toEqual({
+        settings: 150_000_000,
+        me: 150_000_000,
+        monthLeft: 150_000_000,
+      });
+    } finally {
+      await settleSessions(again.rt);
+      await again.rt.close();
+    }
+  });
+});
+
+// w8f-words-fake, wave 8 (W8h-st5-drawerresend, never cut: writing to the person's own data).
+// The drawer's Save sent the budget back on every save, converted from a field rounded to cents;
+// it now sends the body below when only the title changed. The daemon keeps the budget as it was
+// and the change's line names the title alone (the UI twin is words-fake-money.test.tsx).
+describe("w8f-words-fake, wave 8: an Edit without a budget leaves the budget as it is (W8h-st5-drawerresend)", () => {
+  it("PUT /tasks/:id with the drawer's body and no budgetUsdMicro, the daemon at 1.25: the planner's USD 1.50 stays, and the line says the title only", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, {}, { FORERUNNER_CHF_PER_USD: "1.25" });
+    try {
+      const project = await client.createProject({ name: "Shop", goal: "A page" });
+      const task = await rt.store.task.insert({
+        project_id: project.id,
+        title: "Write the shipping page",
+        outcome: "ship.html says how parcels go",
+        acceptance_criteria: ["it lists the carriers"],
+        status: "ready",
+        priority: 5,
+        risk_tier: 1,
+        budget_usd_micro: 1_500_000,
+        reason: "planned",
+      } as never);
+      const shown = (await client.tasks(project.id)).find((t) => t.id === task.id);
+      expect(shown?.budget).toEqual({ usdMicro: 1_500_000, chfMicro: 1_875_000 });
+      const changed = await client.updateTask(task.id, {
+        version: task.version,
+        title: "Write the shipping page in ship.md",
+        outcome: "ship.html says how parcels go",
+        acceptanceCriteria: ["it lists the carriers"],
+        priority: shown?.priority ?? "medium",
+        riskTier: 1,
+        specialist: null,
+      });
+      expect(changed.change?.sentence ?? "").not.toContain("budget");
+      expect((await rt.store.task.mustGet(task.id)).budget_usd_micro).toBe(1_500_000);
+      expect((await client.tasks(project.id)).find((t) => t.id === task.id)?.budget).toEqual({
+        usdMicro: 1_500_000,
+        chfMicro: 1_875_000,
+      });
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  });
+});

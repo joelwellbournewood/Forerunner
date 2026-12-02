@@ -1744,6 +1744,21 @@ function seededRegistryDir(env: NodeJS.ProcessEnv): string {
   return resolved.dir;
 }
 
+/**
+ * w8f-words-fake (W8h-st5-capshown): the CHF per USD this daemon starts with: the composer's
+ * own (`opts.chfPerUsd`), else FORERUNNER_CHF_PER_USD, else 0.80. The fixed rate source, the first
+ * rate before it answers and the default monthly cap a first start stores all use it, so every
+ * screen gives one figure for the cap.
+ */
+export function configuredChfPerUsd(
+  opts: Pick<ComposeOptions, "chfPerUsd">,
+  env: Record<string, string | undefined>,
+): number {
+  if (typeof opts.chfPerUsd === "number" && opts.chfPerUsd > 0) return opts.chfPerUsd;
+  const fromEnv = Number(env.FORERUNNER_CHF_PER_USD);
+  return Number.isFinite(fromEnv) && fromEnv > 0 ? fromEnv : 0.8;
+}
+
 export async function composeRuntime(opts: ComposeOptions = {}): Promise<RuntimeApp> {
   const logger = log("compose");
   const env = opts.env ?? process.env;
@@ -1817,9 +1832,12 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         // The default monthly cap, CHF 150, with its CHF figure beside the USD amount as
         // budget.set stores a cap (later #28: read back at the day's rate it said CHF 150.40
         // where setup said "CHF 150 a month").
+        // w8f-words-fake (W8h-st5-capshown, never cut): in USD at the daemon's own rate
+        // (`configuredChfPerUsd`: FORERUNNER_CHF_PER_USD too). Before, at 0.80 whatever that rate
+        // was: with 1.25 Settings said CHF 150.00 while /me and the Start dialog said 234.38.
         notify_prefs: { monthly_cap_chf_micro: 150_000_000 },
         default_autonomy: 2,
-        monthly_cap_usd_micro: Math.round((150 / (opts.chfPerUsd ?? 0.8)) * 1_000_000),
+        monthly_cap_usd_micro: Math.round((150 / configuredChfPerUsd(opts, env)) * 1_000_000),
         locale: "en",
       }),
     ));
@@ -2238,9 +2256,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   const criticProviders = new ProviderRegistry();
   if (criticProvider) criticProviders.register(criticProvider);
   const sdkHostCommands = sdkHostCommandsEnabled(env, opts.billing?.hostCommands);
-  const rates =
-    opts.rates ?? new FixedRateSource(opts.chfPerUsd ?? Number(env.FORERUNNER_CHF_PER_USD ?? 0.8));
-  let lastRate = opts.chfPerUsd ?? 0.8;
+  const rates = opts.rates ?? new FixedRateSource(configuredChfPerUsd(opts, env));
+  // w8f-words-fake (W8h-st5-capshown): the configured rate until the rate source answers (before,
+  // 0.80 whatever FORERUNNER_CHF_PER_USD said, for a first read right after the start).
+  let lastRate = configuredChfPerUsd(opts, env);
   const chfPerUsd = () => lastRate;
   void rates.chfPerUsd(clock.nowIso()).then(
     (q) => {

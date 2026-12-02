@@ -4315,7 +4315,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     }
     // w8f-start-money (W8e-left-8), as the daemon: asked without a budget, a start runs with the
     // project's and the month's cap pauses its work when that is above what is left.
-    view.monthLeft = money(monthLeftUsd);
+    // w8f-words-fake (W8h-st5-capshown), as the daemon: what is left at its rate.
+    view.monthLeft = moneyAtRate(monthLeftUsd);
     view.monthPause = fakeMonthPause(
       Number.isInteger(raw) && raw > 0 ? raw : undefined,
       view.sessionBudget.usdMicro,
