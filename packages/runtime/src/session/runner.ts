@@ -3852,36 +3852,49 @@ export class SessionRunner {
             // through the run, so a review longer than the claim's TTL never lets a start check
             // put the task back to ready and pay for it again.
             const stopReviewClaim = this.keepClaim(task.id, agent.id, claimTtlMs);
+            let reviewHeld = true;
             const endReviewHold = () => {
+              if (!reviewHeld) return;
+              reviewHeld = false;
               stopReviewClaim();
               unregisterReview();
               controller.signal.removeEventListener("abort", onReviewAbort);
             };
+            let toReview: TaskRow;
             try {
-              await store.task.transition(
-                task.id,
-                task.version,
-                "in_review",
-                result.summary.slice(0, 200),
-                { agentId: agent.id },
-                { expectedHolder: { agentId: agent.id, deviceId: this.claimDevice() } },
-              );
-            } catch (e) {
-              // Moved by a person after its run returned and before it went to review (a
-              // cancel in that moment): their state stands, as for a move during the run.
-              const now = await store.task.mustGet(task.id);
-              if (now.status === "in_progress") {
+              try {
+                await store.task.transition(
+                  task.id,
+                  task.version,
+                  "in_review",
+                  result.summary.slice(0, 200),
+                  { agentId: agent.id },
+                  { expectedHolder: { agentId: agent.id, deviceId: this.claimDevice() } },
+                );
+              } catch (e) {
+                // Moved by a person after its run returned and before it went to review (a
+                // cancel in that moment): their state stands, as for a move during the run.
+                const now = await store.task.mustGet(task.id);
+                if (now.status === "in_progress") {
+                  endReviewHold();
+                  throw e;
+                }
                 endReviewHold();
-                throw e;
+                await recordMove(now, result.outcome, "run", stoppedByMove(reviewController));
+                continue;
               }
+              // A task cancelled between its run and its review is never reviewed (phase C, live
+              // walk 2 C1: the critic "accepted" a cancelled task). Its files go only when the
+              // cancel stopped the review's hold (then its line said so).
+              toReview = await store.task.mustGet(task.id);
+            } catch (e) {
+              // w8h-own-devices-rest (W8g-od2-keepclaim): a store read that threw between the
+              // hold's start and the review (a database error) ends the hold too. Before, its
+              // renewal timer and LiveClaims entry ran on until the process ended: the claim was
+              // renewed for a review that never ran, and every start check renewed it again.
               endReviewHold();
-              await recordMove(now, result.outcome, "run", stoppedByMove(reviewController));
-              continue;
+              throw e;
             }
-            // A task cancelled between its run and its review is never reviewed (phase C, live
-            // walk 2 C1: the critic "accepted" a cancelled task). Its files go only when the
-            // cancel stopped the review's hold (then its line said so).
-            const toReview = await store.task.mustGet(task.id);
             if (toReview.status !== "in_review") {
               endReviewHold();
               await recordMove(toReview, result.outcome, "review", stoppedByMove(reviewController));

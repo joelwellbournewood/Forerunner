@@ -12234,3 +12234,13 @@ doctor`, the daemon's start line). Tests changed for the design: refused-daemon.
 compose-identity.test.ts (four places; the W8f-left-68 case now sets FORERUNNER_HUMAN to the id
 the refusal named), real-daemon.test.ts (the refused start and W8f-left-68 cases, the latter
 setting the id), identity-refused.test.tsx (the exact words, built with the daemon's function).
+
+### A throw at the review's start ends its claim hold (W8g-od2-keepclaim)
+
+runner.ts starts the review's claim renewal (`keepClaim`, registered in LiveClaims) and the
+kill registration before it moves the task to review and reads it back. Any throw in that span
+(a store read failing) now ends the hold (`endReviewHold`, made idempotent) before it is
+rethrown. Before, a thrown read left the renewal timer and the LiveClaims entry running until the
+process ended, so the claim was renewed for a review that never ran. Test:
+packages/runtime/test/review-hold.test.ts (a store whose read after the in_review transition
+throws once: no LiveClaims entry and no renewal as 30 minutes pass).
