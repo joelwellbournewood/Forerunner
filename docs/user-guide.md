@@ -2408,6 +2408,19 @@ is ready)."
 - Settings > Devices tells two devices with the same name apart: under each name it says which
   Forerunner it is ("This Forerunner" or "Another Forerunner") and when it was added.
 
+### A session on your other computer, said truly everywhere (2026-12-02)
+
+- This computer cannot stop a session your other computer (or your cloud runner) runs, so it no
+  longer offers to: the run bar's **Stop ▾** for it offers only **Stop all** (it stops the
+  sessions of this computer), and the menu says why: "This session runs on your other computer,
+  not on this one, so it keeps running.", or, once that computer has not been seen for 30
+  minutes, "Your other computer was last seen at 09:05: its session ends when Forerunner starts
+  there again, or goes on if it wakes."
+- Its session page says the same sentence and offers no **Stop after this task** and no **Stop
+  now**. When its computer has not been seen for 30 minutes, the page reads "On your other
+  computer, last seen at 09:05" instead of "Working", shows no "Live", and its task card reads
+  "Its task when last seen".
+
 ### The other Forerunner, fresh and plain (2026-12-01)
 
 - After each session of the other person's Forerunner, your Updates have one line about what it

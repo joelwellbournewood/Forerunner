@@ -37842,3 +37842,169 @@ describe("w8h-github-words, wave 8: GET /projects/:id/github says when GitHub ca
     }
   });
 });
+
+// w8h-own-devices-rest, wave 8 (W8g-od2-stopmenu, W8g-od2-sessionpage; never cut: false
+// sentences). For a session the person's other computer runs, seen lately or gone, GET /running
+// still offered Stop after this task and Stop now (their lines promise "It goes back to Ready"),
+// and GET /sessions/:id read "Working" with no word of where it runs, although POST
+// /sessions/:id/stop and /pause refuse it. Now the run bar's entry offers Stop all alone with the
+// refusal's own sentence as its line, and the session view says where it runs; a gone computer's
+// session reads when it was last seen. One store, the person's two desktops composed on it.
+describe("w8h-own-devices-rest, wave 8: a session on your other computer offers no stop this computer cannot do (W8g-od2-stopmenu, W8g-od2-sessionpage)", () => {
+  const homes: string[] = [];
+  const open: RuntimeApp[] = [];
+  afterAll(async () => {
+    for (const rt of open) await rt.close().catch(() => undefined);
+    removeHomes(homes);
+  });
+  const T0 = "2026-11-30T08:00:00Z";
+  const clientOf = (rt: RuntimeApp) => {
+    const { app, token } = createDaemonApp(rt);
+    return createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+  };
+
+  it("GET /running offers Stop all alone with where it runs; GET /sessions/:id says where it runs, and once its computer is gone when it was last seen", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "fr-ui-away-data-"));
+    const homeA = mkdtempSync(join(tmpdir(), "fr-ui-away-desk-"));
+    const homeB = mkdtempSync(join(tmpdir(), "fr-ui-away-other-"));
+    homes.push(dataDir, homeA, homeB);
+    const stateUrl = `sqlite:${join(dataDir, "state.sqlite")}`;
+    const compose = (
+      home: string,
+      clock: SimulatedClock,
+      extra: Partial<ComposeOptions>,
+      script: ConstructorParameters<typeof ScriptedProvider>[0] = [{ text: "ok" }],
+    ) =>
+      composeRuntime({
+        env: { FORERUNNER_HOME: home },
+        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+        config: null,
+        clock,
+        stateUrl,
+        vault: new MemoryVault(),
+        provider: new AcceptingCriticProvider(new ScriptedProvider(script, clock)),
+        registryDir: REGISTRY,
+        appVersion: "0.0.0-ui-contract",
+        sandboxDetection: NO_ENGINE,
+        startServices: false,
+        statusDaemon: false,
+        ...extra,
+      }).then((rt) => {
+        open.push(rt);
+        return rt;
+      });
+    const first = await compose(homeA, new SimulatedClock(T0), {
+      identity: { humanName: "Ada", agentName: "Alice", timezone: "UTC" },
+    });
+    const ada = first.human.id;
+    const agentId = first.agent.id;
+    const project = await first.store.project.insert({
+      name: "Club site",
+      goal: "Menus that work",
+      autonomy_level: 2,
+    });
+    await first.store.task.insert({
+      project_id: project.id,
+      title: "Fix the menu",
+      outcome: "The menu opens on phones",
+      acceptance_criteria: ["opens"],
+      risk_tier: 0,
+      status: "ready",
+      priority: 5,
+      est_cost_usd_micro: 100_000,
+      reason: "seed",
+    });
+    const device = (name: string) =>
+      first.store.device.register({
+        owner_human_id: ada,
+        name,
+        platform: "linux",
+        public_key: `${name}-public-key`,
+        kind: "desktop",
+      });
+    const deskA = await device("ada-laptop");
+    const deskB = await device("ada-desk");
+    await first.close();
+
+    // Her other computer starts a session; its model call is held.
+    const other = await compose(
+      homeB,
+      new SimulatedClock(T0),
+      { identity: { humanId: ada, agentId }, claimDeviceId: deskB.id },
+      [WAITING_CALL],
+    );
+    const started = await clientOf(other).startSession({
+      agentId,
+      projectId: project.id,
+      trigger: "manual",
+    });
+    const sessionId = started.session?.id ?? "";
+    await eventually(
+      async () =>
+        (await other.store.event.ofTypes(sessionId, ["task.started"], { limit: 1 })).length > 0,
+      "the other computer's task to start",
+      async () => JSON.stringify(started),
+      15_000,
+    );
+    await other.store.device.seen(deskB.id, T0);
+    // On the other computer itself the session is its own: every stop, no line.
+    const there = (await clientOf(other).running()).find((r) => r.sessionId === sessionId);
+    expect(there).toMatchObject({ stop: ["after", "now", "all"], explain: null });
+    expect(there?.elsewhere).toBeUndefined();
+    expect((await clientOf(other).session(sessionId)).elsewhere).toBeUndefined();
+
+    // This computer, while the other was seen lately.
+    const deskClock = new SimulatedClock(T0);
+    const desk = await compose(homeA, deskClock, { claimDeviceId: deskA.id });
+    const client = clientOf(desk);
+    const entry = async () => (await client.running()).find((r) => r.sessionId === sessionId);
+    const seenWords =
+      "This session runs on your other computer, not on this one, so it keeps running.";
+    expect(await entry()).toMatchObject({
+      text: 'Club site · the coder works on "Fix the menu"',
+      elsewhere: "running",
+      stop: ["all"],
+      explain: seenWords,
+    });
+    const seenView = await client.session(sessionId);
+    expect(seenView.elsewhere).toEqual({ state: "running", text: seenWords });
+    expect(seenView.statusText).toBe("Working");
+
+    // The other computer is not seen for longer than the claim's TTL (30 minutes).
+    await deskClock.advance(31 * 60_000);
+    const gone =
+      "Your other computer was last seen at 08:00: its session ends when Forerunner starts there again, or goes on if it wakes.";
+    expect(await entry()).toMatchObject({
+      text: "Club site · on your other computer, last seen at 08:00",
+      elsewhere: "gone",
+      stop: ["all"],
+      explain: gone,
+    });
+    const goneView = await client.session(sessionId);
+    expect(goneView.elsewhere).toEqual({ state: "gone", text: gone });
+    expect(goneView.statusText).toBe("On your other computer, last seen at 08:00");
+    // The routes still refuse it with the same sentence; nothing here ended it.
+    const refused = await client.stopSession(sessionId).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(describeError(refused)).toBe(gone);
+    expect((await desk.store.session.mustGet(sessionId)).status).toBe("running");
+
+    await other.kill.stop({ sessionId }, "test over", { freeze: false, by: "you" });
+    await settleSessions(other);
+    await settleSessions(desk);
+    // Once it ended, its page is an ended session's: no line about where it runs.
+    expect((await client.session(sessionId)).elsewhere).toBeUndefined();
+  }, 90_000);
+});

@@ -12183,3 +12183,20 @@ review-hard-end.test.ts (the second daemon composed on the same home while the f
 the critic's call: the restart's recovery case and the lapsed-claim case; GET /costs shows one
 coder run, the second session's log 'The critic reviews "X": its work was done in an earlier
 session.').
+
+### Another device's session offers no stop this computer cannot do (W8g-od2-stopmenu, W8g-od2-sessionpage, never cut)
+
+`runViews` (daemon/run-indicator.ts) gives an entry with `elsewhere` (another device's working
+session, seen or gone) `stop: ["all"]` and, as its `explain`, the sentence POST
+/sessions/:id/stop and /pause answer for it (`runsElsewhereSentence`: 'This session runs on your
+other computer, not on this one, so it keeps running.', the cloud runner's, or
+`goneComputerSentence` once the computer was not seen within `OTHER_COMPUTER_GONE_MS`). Before, it
+offered Stop after this task and Stop now with their usual lines ("It goes back to Ready; ..."),
+and only the press refused. GET /sessions/:id (server.ts `liveSessionView`, also the session
+stream's `session.changed` frames) adds `SessionView.elsewhere` `{ state: "running" | "gone",
+text }` from the same `elsewhereNow` read the stop routes use, and a gone one's `statusText` is
+`goneComputerStatus` ('On your other computer, last seen at 09:05'); before, the page read
+"Working" for a gone computer's session. The routes still refuse as before. Tests:
+apps/ui/test/real-daemon.test.ts "w8h-own-devices-rest, wave 8: a session on your other computer
+offers no stop this computer cannot do (W8g-od2-stopmenu, W8g-od2-sessionpage)" (GET /running and
+GET /sessions/:id, seen and gone, the other computer's own view unchanged).

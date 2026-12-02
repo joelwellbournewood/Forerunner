@@ -851,6 +851,17 @@ export const SessionView = z.object({
    * never moved. Absent from an older daemon.
    */
   switchLine: z.string().nullable().optional(),
+  /**
+   * w8h-own-devices-rest (W8g-od2-sessionpage): a working session another of the person's
+   * devices runs (the other computer, the cloud runner), which this computer cannot stop:
+   * 'running' while that device was seen within the claim's TTL, 'gone' when it was not; `text`
+   * is the sentence Stop on it answers ('This session runs on your other computer, not on this
+   * one, so it keeps running.', or when its computer was last seen and what ends its session).
+   * A gone one's `statusText` reads 'On your other computer, last seen at 09:05'. The page then
+   * offers no Stop after this task and no Stop now. Absent: this computer's session, an ended
+   * one, or an older daemon.
+   */
+  elsewhere: z.object({ state: z.enum(["running", "gone"]), text: z.string() }).optional(),
   waitBlock: z
     .object({
       state: z.enum(["goes_on", "starts_again", "stopped"]),
@@ -3939,9 +3950,12 @@ export type JoinPreviewView = z.infer<typeof JoinPreviewView>;
  * works on "Style the page"', 'Forerunner · the critic's monthly check on known examples', 'Quote
  * page · waiting until 15:40, then it goes on'). `stop` is what Stop offers ('after': Stop after
  * this task, 'now': Stop now, 'all': Stop all); a person's session waiting to go on after its
- * credential wait offers none and `cancel` (POST /projects/:id/continuation/cancel). `nextProject` names
- * a person start of another project waiting behind it; `explain` is the open form's sentence of
- * what the critic's monthly check does. `key` is stable while the entry lasts.
+ * credential wait offers none and `cancel` (POST /projects/:id/continuation/cancel), and another
+ * device's session (`elsewhere`) offers only 'all' (w8h-own-devices-rest, W8g-od2-stopmenu: this
+ * computer cannot stop it). `nextProject` names a person start of another project waiting behind
+ * it; `explain` is the open form's sentence of what the critic's monthly check does, or, for
+ * another device's session, the sentence Stop on it answers (where it runs, or when its computer
+ * was last seen). `key` is stable while the entry lasts.
  */
 export const RUN_STATES = [
   "planning",

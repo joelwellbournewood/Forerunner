@@ -6,7 +6,12 @@ import {
   otherCredentialOf,
   waitSentence,
 } from "../session/credential-wait.ts";
-import { type ElsewhereSeen, elsewhereOf, goneComputerWhat } from "../session/recovery.ts";
+import {
+  type ElsewhereSeen,
+  elsewhereOf,
+  goneComputerWhat,
+  runsElsewhereSentence,
+} from "../session/recovery.ts";
 import { keptContinuationOf, keptStartOf } from "../wiring/billing-pick.ts";
 import type { RunningHealth, RunningView } from "./api-types.ts";
 import { isIntakeSession } from "./project-status.ts";
@@ -375,10 +380,16 @@ export async function runViews(deps: RunIndicatorDeps): Promise<RunningView[]> {
       what: f.what,
       text: f.text,
       since: row.started_at ?? row.created_at,
-      stop: stopChoices(state),
+      // w8h-own-devices-rest (W8g-od2-stopmenu, never cut): this computer cannot stop another
+      // device's session (POST /sessions/:id/stop and /pause refuse it), so its entry offers
+      // only Stop all, which stops this computer's sessions, and the open menu says the true
+      // sentence those routes answer (`runsElsewhereSentence`: where it runs, or when its computer
+      // was last seen). Before, Stop after this task and Stop now were offered with their usual
+      // lines ("It goes back to Ready; ..."), and only the press refused.
+      stop: seen ? ["all"] : stopChoices(state),
       cancel: false,
       nextProject: seen?.gone ? null : then,
-      explain: null,
+      explain: seen && here ? runsElsewhereSentence(row, seen, here) : null,
       ...(asking && asking.count > 0 ? { links: [{ label: "Answer", to: asking.to }] } : {}),
       ...(seen ? { elsewhere: seen.gone ? ("gone" as const) : ("running" as const) } : {}),
     });

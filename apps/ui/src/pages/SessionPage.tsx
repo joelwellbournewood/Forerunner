@@ -392,7 +392,13 @@ export function SessionPage() {
   if (!session) return null;
 
   const ended = ENDED.has(session.status);
-  const stream = streamWords(mode, ended);
+  // w8h-own-devices-rest (W8g-od2-sessionpage, never cut): a session another of the person's
+  // devices runs is not stopped from here (the daemon refuses it): no Stop after this task and no
+  // Stop now, the daemon's sentence of where it runs instead; one whose computer was not seen
+  // lately reads when it was last seen, with no "Live" (nothing here streams its work).
+  const away = ended ? null : (session.elsewhere ?? null);
+  const gone = away?.state === "gone";
+  const stream = gone ? null : streamWords(mode, ended);
   const at = startedAtWords(session.startedAt);
   // Design §3.7: "Quote page · session at 14:05", never the session's id; a planning call's
   // page "Quote page · planning at 14:05" (d1109-sessions).
@@ -416,7 +422,7 @@ export function SessionPage() {
           <h1 id="session-title" className="text-lg font-semibold" title={`session ${session.id}`}>
             {title}
           </h1>
-          <Badge tone={statusTone(session.status)} testId="session-status">
+          <Badge tone={gone ? "neutral" : statusTone(session.status)} testId="session-status">
             {session.statusText ?? session.status}
           </Badge>
           <span className="text-sm text-neutral-600 dark:text-neutral-400">
@@ -449,7 +455,7 @@ export function SessionPage() {
                 {stream}
               </Badge>
             ) : null}
-            {session.status === "running" ? (
+            {session.status === "running" && !away ? (
               <Button
                 onClick={() => void stop("after_task")}
                 disabled={stopBusy}
@@ -459,7 +465,7 @@ export function SessionPage() {
                 Stop after this task
               </Button>
             ) : null}
-            {ended ? null : confirmStopNow ? (
+            {ended || away ? null : confirmStopNow ? (
               <span className="flex items-center gap-1" data-testid="stop-now-confirm">
                 <span className="text-xs text-neutral-600 dark:text-neutral-400">
                   Stops the current task at once. It goes back to Ready; what it wrote so far stays
@@ -488,6 +494,14 @@ export function SessionPage() {
             )}
           </div>
         </div>
+        {away ? (
+          <p
+            className="text-sm text-neutral-700 dark:text-neutral-300"
+            data-testid="session-elsewhere"
+          >
+            {away.text}
+          </p>
+        ) : null}
         {notice ? (
           <output className="block text-xs text-neutral-500" data-testid="stream-notice">
             {notice}
@@ -497,7 +511,9 @@ export function SessionPage() {
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           {ended ? null : (
             <div className="rounded border border-neutral-200 p-2 text-sm md:col-span-2 dark:border-neutral-800">
-              <div className="text-xs text-neutral-500">Current task</div>
+              <div className="text-xs text-neutral-500" data-testid="current-task-label">
+                {gone ? "Its task when last seen" : "Current task"}
+              </div>
               <div data-testid="current-task">
                 {current && !between.review ? (
                   <>

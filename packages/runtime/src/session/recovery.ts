@@ -140,6 +140,19 @@ export function goneComputerWhat(
     : "on your other computer, not seen lately";
 }
 
+/**
+ * w8h-own-devices-rest (W8g-od2-sessionpage): the session page's status for a session whose
+ * computer is gone, in the run bar's words: "On your other computer, last seen at 09:05" (never
+ * "Working": nothing here knows it works).
+ */
+export function goneComputerStatus(
+  seen: Pick<ElsewhereSeen, "lastSeen">,
+  clock: { timezone?: string | undefined; nowMs: number },
+): string {
+  const what = goneComputerWhat(seen, clock);
+  return `${what.charAt(0).toUpperCase()}${what.slice(1)}`;
+}
+
 /** What a task a dead session held reads after the recovery (the task's reason). */
 export const INTERRUPTED_TASK_REASON = "Forerunner closed while it ran";
 

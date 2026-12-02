@@ -3760,3 +3760,22 @@ row back as it was, with Mark done again".
   Next's words, no Pause), written by w8g-github-work beside the project.test.tsx heldWhy case.
 - W8g-ghw2-filter (never cut): the Status filter offers "Waiting for GitHub" (display key `github`, appended after `held`); `actionsFor` treats it as a waiting task (Pause, Edit, Waits for, Cancel). See runtime.md. Test: tasks.test.tsx "w8h-github-words, wave 8: 'Waiting for GitHub' has its own Status filter entry (W8g-ghw2-filter)".
 - W8g-feed2-cutline (never cut): SummaryTab's On GitHub block shows `view.unreadLine` ("GitHub cannot be read right now (since 14:05).", `data-testid="on-github-unread"`) above its read line while GitHub cannot be read; see runtime.md. Tests: on-github.test.tsx "w8h-github-words, wave 8: the On GitHub block says GitHub cannot be read now (W8g-feed2-cutline)".
+
+## Own-device corners the W8g redo left (w8h-own-devices-rest, 2026-12-02)
+
+- RunIndicator.tsx: an entry of another device's session (`RunningView.elsewhere`) comes with
+  `stop: ["all"]` and its `explain` from the daemon, so its Stop menu shows Stop all alone under
+  the daemon's sentence of where it runs (W8g-od2-stopmenu); its Stop button's title reads "Stop
+  every session on this computer". The fake daemon's `runsElsewhere` / `goneElsewhere` entries
+  answer the same. Tests: run-indicator.test.tsx "w8h-own-devices-rest, wave 8: the Stop menu of a
+  session on your other computer asks nothing it cannot do (W8g-od2-stopmenu)"; the two
+  W8f-left-8 cases that pressed Stop now and Stop after this task on a gone entry now assert the
+  menu's sentence and no such item (changed for the design).
+- SessionPage.tsx reads `SessionView.elsewhere` (W8g-od2-sessionpage): no Stop after this task and
+  no Stop now, the daemon's sentence under the header (`session-elsewhere`); for a gone one the
+  daemon's status ('On your other computer, last seen at 09:05'), no stream badge, and the task
+  card's label "Its task when last seen" (`current-task-label`). The fake daemon's `sessionOut`
+  decorates GET /sessions/:id and the stream's `session.changed` frames as `liveSessionView`
+  does. Tests: session.test.tsx "w8h-own-devices-rest, wave 8: the page of a session on your
+  other computer (W8g-od2-sessionpage)"; the W8e-left-26 cloud-runner case now expects no Stop
+  now and the line before any press (changed for the design).
