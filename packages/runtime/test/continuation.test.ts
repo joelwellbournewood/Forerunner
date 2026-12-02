@@ -688,3 +688,70 @@ describe("w8g-start-money, wave 8: a running continuation's Sessions row while i
     );
   }, 90_000);
 });
+
+/**
+ * w8h-start-tests, wave 8 (W8f-left-44: W8e-left-39's tests bundle, C3-left-5's "Stop now during a
+ * continuation"; restart first, validation rule 4). The person's session that goes on by itself at
+ * the reset is theirs to stop: Stop now (POST /sessions/:id/stop, the live view's and the Sessions
+ * tab's) ends it as stopped by them, its task is ready for the next Start, nothing waits to go on
+ * any more, and nothing starts again at a later reset, after a restart either. ("Stop after this
+ * task" before the wait, and Cancel and Stop all while it waits, are the S-10 cases above.)
+ */
+describe("w8h-start-tests, wave 8: Stop now during a continuation (W8f-left-44)", () => {
+  it("Stop now while the continuation runs: it ends stopped by you, its task is ready, nothing waits to go on, and no later reset starts it again, after a restart too", async () => {
+    const clock = new SimulatedClock(START);
+    const calls: string[] = [];
+    let stoppedId: string | null = null;
+    // The continuation's call (the second Claude Code call) presses Stop now while it runs.
+    const w1 = await compose({
+      clock,
+      calls,
+      onCall: async (w) => {
+        if (calls.length !== 2 || stoppedId) return;
+        const running = (await w.rt.store.session.list({} as never, { limit: 10 })).find(
+          (s) => s.status === "running",
+        );
+        if (!running) throw new Error("no running continuation to stop");
+        stoppedId = running.id;
+        expect((await w.post(`/sessions/${running.id}/stop`, {})).status).toBe(200);
+      },
+    });
+    const { project, task } = await changelog(w1.rt);
+    const first = await personStartsAndWaits(w1, project.id);
+    expect(await w1.rt.continuations.waiting(project.id)).toBe(
+      "Your session of 10:00 goes on by itself at 15:00.",
+    );
+    await atTheReset(w1);
+    await until("the continuation to be stopped", async () => {
+      const all = await sessionsOf(w1.rt, project.id);
+      return all.length === 2 && !["running", "planned", "paused"].includes(String(all[1]?.status));
+    });
+    await nothingMore(w1.rt);
+    const [, second] = await sessionsOf(w1.rt, project.id);
+    expect(second?.id).toBe(stoppedId);
+    expect((second?.plan as { startedBy?: unknown } | null)?.startedBy).toMatchObject({
+      by: "continuation",
+      continues: first.id,
+    });
+    // As the live view and the Sessions tab read it: the person's Stop now.
+    const view = await w1.get<{ status: string; stopReason: string | null; statusText: string }>(
+      `/sessions/${second?.id}`,
+    );
+    expect(view.json).toMatchObject({ stopReason: "you", statusText: "Stopped by you" });
+    expect((await w1.rt.store.task.mustGet(task.id)).status).toBe("ready");
+    expect(await w1.rt.continuations.waiting(project.id)).toBeNull();
+    await atTheReset(w1, "2026-10-31T15:00:00Z");
+    await nothingMore(w1.rt);
+    expect(await sessionsOf(w1.rt, project.id)).toHaveLength(2);
+    await w1.close();
+
+    // After a restart: nothing waits to go on, and the next reset starts nothing.
+    const w2 = await compose({ home: w1.home, clock, calls });
+    expect(await w2.rt.continuations.waiting(project.id)).toBeNull();
+    await atTheReset(w2, "2026-10-31T19:00:00Z");
+    await nothingMore(w2.rt);
+    expect(await sessionsOf(w2.rt, project.id)).toHaveLength(2);
+    expect((await w2.rt.store.task.mustGet(task.id)).status).toBe("ready");
+    expect(calls).toHaveLength(2);
+  }, 90_000);
+});
