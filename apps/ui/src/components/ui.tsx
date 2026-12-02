@@ -237,10 +237,16 @@ export function Loading({ what }: { what: string }) {
 export function ErrorBanner({
   message,
   onRetry,
+  action,
   testId = "error-banner",
 }: {
   message: string;
   onRetry?: () => void;
+  /**
+   * w8h-own-devices-rest (W8g-od2-retry): what helps instead of Retry, where a retry cannot
+   * (a project this computer does not have: the way back to Home). Shown in place of Retry.
+   */
+  action?: ReactNode;
   testId?: string;
 }) {
   return (
@@ -250,11 +256,12 @@ export function ErrorBanner({
       className="flex items-center justify-between gap-3 rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-200"
     >
       <span>{message}</span>
-      {onRetry ? (
-        <Button variant="secondary" onClick={onRetry}>
-          Retry
-        </Button>
-      ) : null}
+      {action ??
+        (onRetry ? (
+          <Button variant="secondary" onClick={onRetry}>
+            Retry
+          </Button>
+        ) : null)}
     </div>
   );
 }

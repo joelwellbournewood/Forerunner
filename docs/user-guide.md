@@ -2375,7 +2375,8 @@ is ready)."
   zone. A window whose header says "connected (polling)" shows it within a few seconds too
   (2026-12-01).
 - Opening a project this computer does not have (an old link, or a project of your other
-  computer) says "This computer has no such project. Open one from Home." Talk takes no message
+  computer) says "This computer has no such project. Open one from Home.", with **Open Home**
+  beside it (2026-12-02; before, a Retry that could not help). Talk takes no message
   and no voice for it: it has no message box and no Talk button there, and the hotkey and the
   palette's Talk start nothing. While Talk still reads a project it shows neither.
 - The Sessions list also shows a session that stopped to wait for your approval of the plan, and

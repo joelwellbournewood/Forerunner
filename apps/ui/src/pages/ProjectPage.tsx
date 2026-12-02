@@ -100,8 +100,29 @@ export function ProjectPage() {
   // The live copy first: the page's own read is only for a project the list does not have yet.
   const view = cached ?? project.data;
   if (!view && project.loading) return <Loading what="project" />;
+  // w8h-own-devices-rest (W8g-od2-retry): a project this computer does not have (the daemon's
+  // 404) offers the way back to Home, which its sentence names; Retry could not help there.
+  // Another failure (the daemon did not answer) keeps Retry.
   if (!view)
-    return <ErrorBanner message={project.error ?? NO_SUCH_PROJECT} onRetry={project.reload} />;
+    return (
+      <ErrorBanner
+        message={project.error ?? NO_SUCH_PROJECT}
+        onRetry={project.reload}
+        {...(project.errorStatus === 404
+          ? {
+              action: (
+                <Link
+                  to="/"
+                  className={buttonClassName("secondary")}
+                  data-testid="unknown-project-home"
+                >
+                  Open Home
+                </Link>
+              ),
+            }
+          : {})}
+      />
+    );
 
   const base = `/projects/${encodeURIComponent(id)}`;
   // W15B-02: a project whose creation was undone (GET /projects/:id says `archived`) starts

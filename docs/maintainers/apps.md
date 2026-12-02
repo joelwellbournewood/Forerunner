@@ -3796,3 +3796,9 @@ row back as it was, with Mark done again".
   identity-refused.test.tsx "w8h-own-devices-rest, wave 8: a refused start at another route reads
   nothing but /health (W8g-od2-routes)"; project-overview.test.tsx's PR-group case now waits for
   the group (it read it synchronously right after another element appeared).
+- ProjectPage.tsx (W8g-od2-retry): a project this computer does not have (GET /projects/:id
+  answers 404, `errorStatus`) shows the daemon's sentence with **Open Home** (a link to the
+  project list, `unknown-project-home`) instead of Retry, which cannot help there; any other
+  failure keeps Retry. `ErrorBanner` takes an optional `action` shown in Retry's place. Test:
+  unknown-project.test.tsx "w8h-own-devices-rest, wave 8: a project this computer does not have
+  offers the way home, not Retry (W8g-od2-retry)".
