@@ -644,6 +644,16 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
       action: { kind: "start", label: "Continue", to: null },
     };
   }
+  // w8h-words-redo (W8h-ghwd-allwait): nothing can run because tasks could not begin while GitHub
+  // did not answer: the line says what they wait for, as their rows do ("Waiting for GitHub"),
+  // with Open Tasks. Before: "0 of 2 done" with no word of GitHub.
+  const github = input.tasks.filter((t) => keyOf(t) === "github");
+  if (github.length > 0)
+    return {
+      kind: "waiting",
+      text: `Waiting for GitHub: ${plural(github.length, "task")}`,
+      action: { kind: "link", label: "Open Tasks", to: tasksTab },
+    };
 
   // 5. The plan from the brief.
   if (input.plan === "drafting" && total === 0)

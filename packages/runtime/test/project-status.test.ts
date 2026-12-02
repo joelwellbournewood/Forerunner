@@ -809,6 +809,30 @@ describe("w8f-words-fake, wave 8: the Done line and pull requests that have not 
  * and the Last result in one case, before and after a restart) is real-daemon.test.ts
  * "w8-feed-tail, wave 8: the header's docs count holds across a restart".
  */
+/**
+ * w8h-words-redo, wave 8 (W8h-ghwd-allwait): a project whose tasks all wait for GitHub (they could
+ * not begin) said "0 of 2 done" with no word of GitHub. The journey case is real-daemon.test.ts
+ * "w8g-github-work, wave 8: a task that waits for GitHub says so on its row and in Next".
+ */
+describe("w8h-words-redo, wave 8: the line when every task waits for GitHub (W8h-ghwd-allwait)", () => {
+  const line = (keys: readonly string[]) =>
+    projectStatusLine({
+      projectId: "p1",
+      tasks: keys.map((_, i) => ({ id: `t${i}`, title: `T${i}`, status: "ready" })),
+      displays: new Map(keys.map((key, i) => [`t${i}`, { key, label: key }])),
+      cards: [],
+      plan: "none",
+    } as never);
+  it("says what they wait for, with Open Tasks; a task that can run still wins", () => {
+    expect(line(["github", "github"])).toEqual({
+      kind: "waiting",
+      text: "Waiting for GitHub: 2 tasks",
+      action: { kind: "link", label: "Open Tasks", to: "/projects/p1/tasks" },
+    });
+    expect(line(["github", "ready"]).text).toBe("Ready: 1 task waits for your Start");
+  });
+});
+
 describe("w8h-words-redo, wave 8: the Done line says the docs pull request apart (W8h-wf6-prcount)", () => {
   const line = (labels: readonly string[], docsWaiting: number) =>
     projectStatusLine({

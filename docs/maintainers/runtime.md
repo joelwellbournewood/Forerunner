@@ -12681,6 +12681,13 @@ answers" copied the row label and promised the pull request would open by itself
 answered; it opens only at the person's next Start. The real-daemon case reads the header again
 between GitHub's return and that Start.
 
+w8h-words-redo (2026-12-02, W8h-ghwd-allwait): when nothing can run because tasks could not begin
+while GitHub did not answer (display key `github`), the line is "Waiting for GitHub: 2 tasks" with
+Open Tasks (kind `waiting`), after the Ready branches (a task that can run still wins) and before
+the counts; before, "0 of 2 done". Tests: project-status.test.ts "w8h-words-redo, wave 8: the line
+when every task waits for GitHub"; real-daemon.test.ts "w8g-github-work, wave 8: a task that waits
+for GitHub says so on its row and in Next" (GET /projects/:id and GET /projects).
+
 ### "Last read from GitHub" while GitHub cannot be read (W8h-ghwd-cutread, never cut)
 
 `onGitHubOf` (daemon/github-feed.ts) builds the On GitHub block's last line with

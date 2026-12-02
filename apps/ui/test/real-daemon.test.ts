@@ -36492,6 +36492,15 @@ describe("w8g-github-work, wave 8: a task that waits for GitHub says so on its r
       expect((await client.projectSummary(site.id)).next).toEqual([
         `"${NOTES}" runs at your next Start once GitHub answers.`,
       ]);
+      // w8h-words-redo (W8h-ghwd-allwait): the header (and Home's card) say what all its tasks
+      // wait for. Before: "0 of 1 done" with Open Tasks and no word of GitHub.
+      const allWait = {
+        kind: "waiting",
+        text: "Waiting for GitHub: 1 task",
+        action: { kind: "link", label: "Open Tasks", to: `/projects/${site.id}/tasks` },
+      };
+      expect((await client.project(site.id)).statusLine).toEqual(allWait);
+      expect((await client.projects()).find((p) => p.id === site.id)?.statusLine).toEqual(allWait);
       // GitHub answers: it runs (its address is known on this computer from now on).
       off = false;
       await startAndSettle(site.id);
