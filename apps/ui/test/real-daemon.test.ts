@@ -38454,6 +38454,96 @@ describe("w8g-start-tail, wave 8: kept work for GitHub that is gone, and the pul
     }
   }, 120_000);
 
+  it("holdgone, two computers: a session her desk runs for other work leaves the work her laptop kept for GitHub waiting: no gone mark and no line about it in the desk's log, its row still says it opens on her other computer, and the laptop's next Start opens it", async () => {
+    // fixup-w8g-start-tail (review blocking 1's sibling): the runner's own check at a session's
+    // start (`openOrKeepWaiting`), which no case reached: the desk's executor answers `none` for
+    // the laptop's kept work (no hold in the desk's folders), and only work this computer kept
+    // may be called gone there.
+    const k = await keptSite("fr-ui-real-w8h-holdgone-deskrun-");
+    let { rt, client } = k;
+    const deskHome = mkdtempSync(join(tmpdir(), "fr-ui-real-w8h-holdgone-deskrun-b-"));
+    homes.push(deskHome);
+    const CONTACT = "Write the contact page in contact.md";
+    const THERE_LABEL = "Accepted · pull request opens on your other computer";
+    const THERE_DETAIL =
+      "Its work is kept on your other computer; a Start there opens its pull request once GitHub answers.";
+    try {
+      k.github.off = false;
+      const humanId = rt.human.id;
+      await settleSessions(rt);
+      await rt.close();
+      const desk = await composeWithRolePlayer(
+        {},
+        {
+          ...k.over,
+          env: { FORERUNNER_HOME: deskHome, FORERUNNER_HUMAN: humanId },
+          dirs: appDirs({ env: { FORERUNNER_HOME: deskHome } }),
+        },
+      );
+      try {
+        expect(desk.rt.human.id).toBe(humanId);
+        const contact = await desk.client.createTask(k.site.id, {
+          title: CONTACT,
+          outcome: "contact.md lists the contact",
+          riskTier: 1,
+          specialist: "coder",
+        });
+        // The desk's Start dialog offers the contact page only.
+        const check = await desk.client.startCheck(k.site.id);
+        expect({
+          blocked: check.blocked?.sentence ?? null,
+          pullRequestsWaiting: check.pullRequestsWaiting,
+        }).toEqual({ blocked: null, pullRequestsWaiting: [] });
+        const started = await desk.client.startSession({
+          agentId: desk.rt.agent.id,
+          projectId: k.site.id,
+        });
+        expect(started.result).toBe("started");
+        await settleSessions(desk.rt);
+        expect((await desk.client.task(contact.id)).task.status).toBe("done");
+        const lines = (await desk.client.sessionEvents(started.session?.id ?? ""))
+          .filter((e) => e.audience === "person")
+          .map((e) => e.text);
+        // Before the runner's check (the first version of W8g-sm2-holdgone): '"Write the
+        // offline note in offline.md": the work kept here for GitHub is not on this computer
+        // any more, ...', and the laptop's row said its kept work is gone.
+        expect(
+          lines.filter((l) => l.includes(OFFLINE)),
+          lines.join("\n"),
+        ).toEqual([]);
+        expect(await k.rowOf(desk.client)).toMatchObject({
+          label: THERE_LABEL,
+          detail: THERE_DETAIL,
+        });
+      } finally {
+        await settleSessions(desk.rt);
+        await desk.rt.close();
+      }
+      // The laptop (the same store, read again): still waiting here, and its Start opens it.
+      ({ rt, client } = await composeWithRolePlayer({}, k.over));
+      expect((await k.rowOf(client))?.label).toBe(
+        "Accepted · pull request opens once GitHub answers",
+      );
+      expect((await client.startCheck(k.site.id)).pullRequestsWaiting).toEqual([
+        { taskId: k.offline.id, title: OFFLINE },
+      ]);
+      const opened = await client.startSession({ agentId: rt.agent.id, projectId: k.site.id });
+      await settleSessions(rt);
+      const laptopLines = (await client.sessionEvents(opened.session?.id ?? ""))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(
+        laptopLines.filter((l) =>
+          l.startsWith(`GitHub answered: "${OFFLINE}" has its pull request #`),
+        ),
+        laptopLines.join("\n"),
+      ).toHaveLength(1);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+
   it("prupdate: GitHub answers and the person's Start opens the waiting pull request and nothing else: the session ends completed and posts one Inbox Update, 'Kept site: GitHub answered: \"...\" has its pull request #N now.'", async () => {
     const k = await keptSite("fr-ui-real-w8h-prupdate-");
     const { rt, client } = k;

@@ -12370,7 +12370,12 @@ POST /sessions, its row, drawer, Next and Last result exact, no desk session or 
 the laptop's row, start check and Next unchanged, and its Start opens the pull request); unit:
 packages/runtime/test/kept-there.test.ts (`lastRunHere` and `keptThereOf` with two device rows
 and none, the start check's `opensHere`, the row, Next and the stored result with and without a
-device).
+device). The runner's own check (`openOrKeepWaiting` calls kept work gone only when
+`lastRunHere`) has its case too, "holdgone, two computers: a session her desk runs for other
+work ...": the desk runs a contact page in a session of its own, its log says nothing about the
+laptop's task and its row still reads "opens on your other computer"; the laptop's next Start
+opens the pull request (checked against a mutation that drops the check: the desk's log then
+says the kept work is gone).
 
 ### A Start that only opened a waiting pull request posts one Update (W8g-sm2-prupdate)
 
@@ -12422,7 +12427,9 @@ continuation kept on the source's wait): '"Write the FAQ" now waits for "Write t
 runs after it is done, when your session goes on if it fits, else your next Start.' The second is
 the fallback when the undone names do not fit in 100 characters: '... It runs after those tasks are
 done, at your next Start.'. Each was checked against a mutation of its words in
-commands/task.ts `afterDependenciesLine`.
+commands/task.ts `afterDependenciesLine`. fixup-w8g-start-tail (review): the fallback case
+asserts the whole sentence, its names cut at 60 characters as the change quotes them (before:
+its head by `startsWith` only).
 
 ### The kept pull requests' result names at most three (W8g-sm2-morecap)
 
