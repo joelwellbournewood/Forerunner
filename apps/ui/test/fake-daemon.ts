@@ -8096,28 +8096,35 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       // closed projects' tasks move into the kept one and they leave Home; Undo puts them back.
       // w8h-words-redo (W8g-od2-lowercase), as the daemon's `projectNamed`: each name by id or by
       // the words, refused in its sentences (before: "no such project" for every miss).
-      const named = (ref: string) => {
+      type Named =
+        | { row: (typeof state.projects)[number]; refusal?: undefined }
+        | { row?: undefined; refusal: PlanOutcome };
+      const named = (ref: string): Named => {
         const direct = state.projects.find((p) => p.id === ref.trim());
-        if (direct) return direct;
+        if (direct) return { row: direct };
         const hits = matchProjects(state.projects, ref);
-        if (hits.length === 1) return hits[0] as (typeof state.projects)[number];
-        return refuse(
-          hits.length
-            ? severalProjectsWords(
-                ref,
-                hits.map((h) => h.name),
-              )
-            : noProjectNamedWords(ref.trim()),
-          hits.length ? "validation" : "not_found",
-        );
+        if (hits.length === 1) return { row: hits[0] as (typeof state.projects)[number] };
+        return {
+          refusal: refuse(
+            hits.length
+              ? severalProjectsWords(
+                  ref,
+                  hits.map((h) => h.name),
+                )
+              : noProjectNamedWords(ref.trim()),
+            hits.length ? "validation" : "not_found",
+          ),
+        };
       };
-      const keep = named(typeof params.keep === "string" ? params.keep : "");
-      if ("refused" in keep) return keep;
+      const kept = named(typeof params.keep === "string" ? params.keep : "");
+      if (!kept.row) return kept.refusal;
+      const keep = kept.row;
       const closeRefs = Array.isArray(params.close) ? params.close.map(String) : [];
       const close: (typeof state.projects)[number][] = [];
       for (const ref of closeRefs) {
-        const row = named(ref);
-        if ("refused" in row) return row;
+        const one = named(ref);
+        if (!one.row) return one.refusal;
+        const row = one.row;
         if (!close.some((c) => c.id === row.id)) close.push(row);
       }
       if (!close.length || close.some((c) => c.id === keep.id)) return refuse(JOIN_REFUSED_CHOOSE);
