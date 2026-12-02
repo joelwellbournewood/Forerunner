@@ -590,3 +590,8 @@
 
 ## 2026-12-02 07:20 UTC, W8h areas 1-3 merged and pushed
 - Merge (wm4ofw2pn, wf_966a8f8d-140) done: pushed at 0402fb6 (af78b12..0402fb6: 36 commits, all signed; 3 merges amended with the trailers; no conflicts). Validation: audit (no high/critical; 2 low, 7 moderate), pnpm check 6682, UI 1918, integration, e2e 27, injection 108/108, Playwright 46, smoke 25/25. No problems left. Saved runW8-W8h-merge-1to3.json.
+
+## 2026-12-02 07:36 UTC, check-in 30
+- CI 379 on 0402fb6: audit, Docker full-review, sandbox image, gitleaks green; check (ubuntu, windows) running. Desktop app 127: tauri builds running.
+- W8h area 4 fix:w8g-start-tail: 7 signed commits at 256d4ae (all 5 never-cut items: sm2-rate, monthkept, holdgone, adaside, od3-estimate; plus exacttext, morecap, prupdate); validation and report next. Pushed.
+- Usage: no newer event than 87% at 06:10 in two pages.

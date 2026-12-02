@@ -1,0 +1,37 @@
+Forerunner
+Quote rate
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Inbox
+Refresh
+Needs you (1)
+Quote rate
+just now
+
+Plan for "Quote rate": 2 tasks
+
+Nothing is written until you approve it.
+
+Build the random quote page in index.html, styles.css and script.js · coder · about CHF 0.13
+Check that index.html, styles.css and script.js work together · tester · about CHF 0.13 · after "Build the random quote page in index.html, styles.css and script.js"
+
+About CHF 0.26 for the 2 tasks.
+
+Decision: a plain page in three files (index.html, styles.css, script.js), opened straight from the folder; no framework, no build step.
+
+The full decision record
+Approve and start
+Writes these 2 tasks and starts working on them now.
+Change the plan
+Tell the agent what to change; it drafts a new plan for you to approve.
+Reject
+Nothing is written. You can draft a new plan later from the project page.
+Updates
+
+No updates.

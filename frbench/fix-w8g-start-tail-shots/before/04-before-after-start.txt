@@ -1,0 +1,54 @@
+Forerunner
+Budget page
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Budget page
+Done: all 1 task.
+Open your files
+Create a repository
+Start session
+
+A page
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+Did 1 task: "Write the budget page".
+Nothing left. CHF 0.02.
+
+just now · Open the session
+
+Your files
+/tmp/frbench/fix-w8g-start-tail/home/data/projects/01a235a8-e6f7-74d0-b17a-ce58edc95dba/workspace
+Copy path
+
+Changed by the last session: budget.md
+
+See every file
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Start a session
+×
+
+Started: the session works until nothing more can run, the budget is used, or you stop it. Open the session
+
+Close

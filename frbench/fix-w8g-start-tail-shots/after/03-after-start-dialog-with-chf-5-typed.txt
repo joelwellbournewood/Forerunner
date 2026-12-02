@@ -1,0 +1,58 @@
+Forerunner
+Budget page
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Budget page
+Ready: 1 task waits for your Start
+Create a repository
+Start session
+
+A page
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+
+No session yet.
+
+Next
+"Write the budget page": Ready
+Your files
+/tmp/frbench/fix-w8g-start-tail/home/data/projects/01a235aa-374b-75ac-846e-02f0878ed029/workspace
+Copy path
+See every file
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Start a session
+×
+
+This session runs "Write the budget page" (about CHF 0.09).
+
+Session budget (CHF)
+The project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 234.30.
+Note for this session (optional)
+Goes into the brief of every task this session runs.
+
+Start: works until nothing more can run, the budget is used, or you stop it.
+
+Work you make ready while it runs joins it if its budget has room.
+
+Cancel
+Start
