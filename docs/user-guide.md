@@ -168,6 +168,9 @@ shared database or server. You meet on GitHub:
    to merge, and 1 opens at your next Start once GitHub answers.'). It names Forerunner's docs
    pull request apart from your tasks' ('1 pull request waits for you to merge, and the docs pull
    request too.'), so its count is the one the Last result gives for the session (2026-12-02).
+   Your session's one Update in the Inbox names a task it left for another pull request or for
+   GitHub after what it did ('Team site: did 1 task: "Write the news page". "Write the about
+   page" waits for ada's pull request #3, which does the same work.') (2026-12-02).
    (2026-12-02) If that kept work is no longer on your computer (its folder was
    removed), the task reads 'Accepted · its kept work is gone', nothing promises its pull request
    any more, and Redo does the work again. Work your other computer kept stays waiting there:

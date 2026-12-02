@@ -337,6 +337,24 @@ const titlesOf = (l: readonly NamedTask[]) => l.map((t) => t.title);
  * work.' / '"X" waits for ada's pull request #5 to be merged.' (before, "works on it", which
  * was false: that Forerunner's pull request only waits for its Merge).
  */
+/**
+ * The result's sentences for the tasks the session left for someone else: another Forerunner's
+ * (or the person's other computer's) work, and GitHub when a task could not begin. The Inbox
+ * Update carries them after what the session did (`sessionUpdateLine`'s `alsoSay`).
+ */
+export function leftBehindSentences(
+  o: Pick<LastSessionOutcome, "leftToOthers" | "waitsForGitHub">,
+): string[] {
+  return [
+    // W8c-left-7: the tasks left to another Forerunner wait while it works on them (before:
+    // '... are ready to continue.', which the next Start did not do while its line was fresh).
+    ...leftToOthersLines(o.leftToOthers ?? []),
+    // W8f-left-1 (review B4): a task that could not begin waits for GitHub, in the log's words;
+    // w8h-github-words (fixup): several in one sentence, at most three named.
+    ...(o.waitsForGitHub?.length ? [githubWaitResultLine(titlesOf(o.waitsForGitHub))] : []),
+  ];
+}
+
 export function leftToOthersLines(list: readonly LeftToOther[]): string[] {
   // fixup-w8f-feed-tail (W8e-left-60's sibling): the person's other computer (`yours`) is one
   // holder of its own, "your other computer" (a GitHub login holds no space, so never equals it).
@@ -690,14 +708,7 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
           ...why,
         ];
       }
-      // W8c-left-7: the tasks left to another Forerunner wait while it works on them (before:
-      // '... are ready to continue.', which the next Start did not do while its line was fresh).
-      const others = [
-        ...leftToOthersLines(o.leftToOthers ?? []),
-        // W8f-left-1 (review B4): a task that could not begin waits for GitHub, in the log's words;
-        // w8h-github-words (fixup): several in one sentence, at most three named.
-        ...(o.waitsForGitHub?.length ? [githubWaitResultLine(titlesOf(o.waitsForGitHub))] : []),
-      ];
+      const others = leftBehindSentences(o);
       if (why.length) return [...why, ...others];
       // Ready tasks that wait for a credential are said by the wait's sentence, not as ready
       // to continue (U-078: they start by themselves).
@@ -1017,6 +1028,13 @@ export function sessionUpdateLine(
    * its own tasks, counted in the one Update ('Quote page: did 3 tasks; changed 2 tasks.').
    */
   changed: readonly TaskChangeFact[] = [],
+  /**
+   * w8h-words-redo (W8g-feed2-inbox): sentences the one line carries after the gist when the
+   * result says them on another line (`leftBehindSentences`: the task left for another
+   * Forerunner's pull request, or waiting for GitHub). Before, a session that did a task had
+   * the Update 'Team site: did 1 task: "A".' and no word of the task it left.
+   */
+  alsoSay: readonly string[] = [],
 ): string | null {
   const card = needsYou.length ? needsYouSentence(needsYou) : null;
   const changedLine = tasksChangedLine(changed);
@@ -1044,6 +1062,15 @@ export function sessionUpdateLine(
     gist = did
       ? `Did ${did[1]} ${did[2]}; ${count}.`
       : `${cutGist(head, UPDATE_GIST_MAX - 30)} ${count.charAt(0).toUpperCase()}${count.slice(1)}.`;
+  }
+  // What the session left for others, when the gist does not say it already: kept whole where it
+  // fits (the gist is cut first), so the one line never drops the task that waits.
+  const left = alsoSay
+    .map((s) => s.trim())
+    .filter((s) => s && !gist.includes(s) && lines.some((l) => l.includes(s)));
+  if (left.length) {
+    const tail = cutGist(left.join(" "), UPDATE_GIST_MAX - 40);
+    gist = `${cutGist(gist, Math.max(40, UPDATE_GIST_MAX - tail.length - 1))} ${tail}`;
   }
   return projectName ? `${projectName}: ${lowerFirstIfDid(gist)}` : gist;
 }

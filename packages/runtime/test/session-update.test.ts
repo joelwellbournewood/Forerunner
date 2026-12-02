@@ -448,3 +448,35 @@ describe("fixup-l4-selftasks-chat, run L4: what waits on a decision is said besi
     );
   });
 });
+
+/**
+ * w8h-words-redo, wave 8 (W8g-feed2-inbox): a session that did a task and left another for
+ * someone else's pull request (or for GitHub) has one Update that names both. Before, the Update
+ * took the result's first news line only ('Team site: did 1 task: "A".'), so the left task was
+ * said on the Overview and the session page but never in the Inbox. The composed cases are
+ * apps/ui/test/two-installs-feed-tail.test.ts (W8e-left-60's sibling and W8f-left-2).
+ */
+describe("w8h-words-redo, wave 8: the Update names the task the session left (W8g-feed2-inbox)", () => {
+  const LEFT = `"Write the about page in about.md" waits for ada's pull request #3, which does the same work.`;
+
+  it("after what the session did, once, whole; the gist is cut first", () => {
+    const lines = ['Did 1 task: "Write the news page in news.md".', LEFT, "CHF 0.40."];
+    expect(sessionUpdateLine("Team site", lines, [], [], [LEFT])).toBe(
+      `Team site: did 1 task: "Write the news page in news.md". ${LEFT}`,
+    );
+    // Said once when it is the gist already (a session that did nothing else).
+    expect(sessionUpdateLine("Team site", [LEFT, "Nothing ran."], [], [], [LEFT])).toBe(
+      `Team site: ${LEFT}`,
+    );
+    // Not on a result line: nothing added (the Update never says what the result does not).
+    expect(sessionUpdateLine("Team site", [lines[0] as string], [], [], [LEFT])).toBe(
+      'Team site: did 1 task: "Write the news page in news.md".',
+    );
+    // A long gist is cut so the left task is kept whole.
+    const long = `Did 3 tasks: "${"Write the very long page title number one".repeat(2)}", "B" and "C".`;
+    const cut = sessionUpdateLine("Team site", [long, LEFT], [], [], [LEFT]) ?? "";
+    expect(cut.endsWith(` ${LEFT}`)).toBe(true);
+    expect(cut).toMatch(/^Team site: did 3 tasks: "Write the very long page title/);
+    expect(cut.length).toBeLessThanOrEqual("Team site: ".length + 161);
+  });
+});

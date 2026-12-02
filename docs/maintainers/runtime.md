@@ -10735,7 +10735,14 @@ brief's GitHub sections as a separate figure (see the area's report).
   credential withdraws its Working on now line (`GitHubStatusPort.withdraw`). W8c-left-2: the
   session's start reads with `{ wip: true }`. W8c-left-7: tasks left to another Forerunner are
   `LastSessionOutcome.leftToOthers` ('"X" waits while ada's Forerunner works on it.'), never
-  ready to continue nor this writer's Next on GitHub.
+  ready to continue nor this writer's Next on GitHub. w8h-words-redo (2026-12-02,
+  W8g-feed2-inbox): `leftBehindSentences(outcome)` (result.ts: the left-to-others lines and the
+  GitHub wait line) is passed to `sessionUpdateLine` as `alsoSay`, so a session that did a task
+  has one Update that names the task it left after what it did ('Team site: did 1 task: "A".
+  "B" waits for ada's pull request #3, which does the same work.'); the gist is cut first so
+  the left sentence stays whole, and a sentence the gist already says is not added. Before, the
+  Update took the result's first news line only. Tests: session-update.test.ts and
+  apps/ui/test/two-installs-feed-tail.test.ts (W8e-left-60's sibling and W8f-left-2 cases).
 - `daemon/pull-requests.ts`: another Forerunner's pull request of the project is a `kind:
   "other"` row with `by` (its login) and 'ada's Forerunner opened #3; ada merges it.', no Merge,
   no Open this version, no Close (W8-feed-2, D-W8-12). `docsWaiting(projectId)` is the last

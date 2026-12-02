@@ -193,6 +193,7 @@ import {
   closeFinishedWork,
   collectEndState,
   type LastSessionOutcome,
+  leftBehindSentences,
   MERGE_WAITS,
   type NamedTask,
   sessionResultLines,
@@ -5359,6 +5360,9 @@ export class SessionRunner {
       outcome.needsYou.map((t) => t.title),
       // d1109-selftasks-run: the one Update counts the agent's changes to its tasks.
       tasksChanged,
+      // w8h-words-redo (W8g-feed2-inbox): and names what it left for another's pull request or
+      // for GitHub, after what it did.
+      leftBehindSentences(outcome),
     );
     if (
       update &&
