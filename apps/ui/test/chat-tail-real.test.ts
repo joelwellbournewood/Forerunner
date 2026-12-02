@@ -272,6 +272,109 @@ describe("w8f-chat-tail, wave 8: chat's read-back of a move says what the Yes do
       await a.rt.close();
     }
   }, 60_000);
+
+  /**
+   * fixup-w8f-chat-tail (the review's blocking finding): the read-back reads the named task as it
+   * will be once the move makes it ready, as the Yes's `prepareWork` does (`runnableNow`): a task
+   * that waits for an unfinished task, or one planned for the person, is no work a session runs,
+   * so neither the read-back nor the Yes says a session starts. Before the fix-up, both read back
+   * 'A session starts for it (this project starts by itself when work is ready).' and the Yes said
+   * only '"X" is ready.' with no session.
+   */
+  it("a task that waits for an unfinished task: the read-back promises no start, the Yes says the same, and no session starts", async () => {
+    const a = await open("fr-ui-chat-tail-preview-waits-");
+    try {
+      const project = await a.client.createProject({ name: "Quote page", goal: "A quote page" });
+      await startByItself(a, project.id);
+      const outline = await a.client.createTask(project.id, draftBody("Write the outline"));
+      const task = await a.client.createTask(project.id, {
+        ...draftBody("Write the intro"),
+        dependsOn: [outline.id],
+      });
+      const asked = await a.chat(
+        project.id,
+        'tool: task_transition {"task": "Write the intro", "to": "ready"}',
+      );
+      expect(asked.pendingConfirmation?.readback).toBe('Make "Write the intro" ready?');
+      const yes = await a.chat(project.id, "yes");
+      expect(yes.reply).toBe('"Write the intro" is ready.');
+      expect((await a.rt.store.task.mustGet(task.id)).status).toBe("ready");
+      expect(await a.client.sessions({ projectId: project.id })).toEqual([]);
+      expect(a.rt.scheduler.pendingFor(a.rt.agent.id)).toBeUndefined();
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  }, 60_000);
+
+  it("a task planned for the person: the read-back promises no start, the Yes says the same, and no session starts", async () => {
+    const a = await open("fr-ui-chat-tail-preview-person-");
+    try {
+      const project = await a.client.createProject({ name: "Quote page", goal: "A quote page" });
+      await startByItself(a, project.id);
+      const task = await a.client.createTask(project.id, {
+        ...draftBody("Call the printer"),
+        specialist: "person",
+      });
+      const asked = await a.chat(
+        project.id,
+        'tool: task_transition {"task": "Call the printer", "to": "ready"}',
+      );
+      expect(asked.pendingConfirmation?.readback).toBe('Make "Call the printer" ready?');
+      const yes = await a.chat(project.id, "yes");
+      expect(yes.reply).toBe('"Call the printer" is ready.');
+      expect((await a.rt.store.task.mustGet(task.id)).status).toBe("ready");
+      expect(await a.client.sessions({ projectId: project.id })).toEqual([]);
+      expect(a.rt.scheduler.pendingFor(a.rt.agent.id)).toBeUndefined();
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  }, 60_000);
+
+  it("the siblings that share the read-back, Reopen and Resume of a task that waits for an unfinished task, promise no start either; without the setting the read-back no longer says 'It runs at your next Start.'", async () => {
+    const a = await open("fr-ui-chat-tail-preview-siblings-");
+    try {
+      const project = await a.client.createProject({ name: "Quote page", goal: "A quote page" });
+      const outline = await a.client.createTask(project.id, draftBody("Write the outline"));
+      const intro = await a.client.createTask(project.id, {
+        ...draftBody("Write the intro"),
+        dependsOn: [outline.id],
+      });
+      const ending = await a.client.createTask(project.id, {
+        ...draftBody("Write the ending"),
+        dependsOn: [outline.id],
+      });
+      // The setting off: the Yes says no line, so the read-back says none.
+      await a.rt.store.task.patch(intro.id, { status: "cancelled", reason: "Cancelled by you" });
+      const off = await a.chat(project.id, 'tool: task_reopen {"task": "Write the intro"}');
+      expect(off.pendingConfirmation?.readback).toBe(
+        'Reopen "Write the intro"? It is ready again.',
+      );
+      await a.chat(project.id, "no");
+      await startByItself(a, project.id);
+      const reopen = await a.chat(project.id, 'tool: task_reopen {"task": "Write the intro"}');
+      expect(reopen.pendingConfirmation?.readback).toBe(
+        'Reopen "Write the intro"? It is ready again.',
+      );
+      const reopened = await a.chat(project.id, "yes");
+      expect(reopened.reply).toBe('Reopened "Write the intro": it is ready again.');
+      expect((await a.rt.store.task.mustGet(intro.id)).status).toBe("ready");
+      await a.rt.store.task.patch(ending.id, { status: "needs_human", reason: "Paused by you" });
+      const resume = await a.chat(project.id, 'tool: task_resume {"task": "Write the ending"}');
+      expect(resume.pendingConfirmation?.readback).toBe(
+        'Resume "Write the ending"? It is ready again.',
+      );
+      const resumed = await a.chat(project.id, "yes");
+      expect(resumed.reply).toBe('"Write the ending" is ready again.');
+      expect((await a.rt.store.task.mustGet(ending.id)).status).toBe("ready");
+      expect(await a.client.sessions({ projectId: project.id })).toEqual([]);
+      expect(a.rt.scheduler.pendingFor(a.rt.agent.id)).toBeUndefined();
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  }, 60_000);
 });
 
 /**

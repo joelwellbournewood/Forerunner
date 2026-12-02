@@ -5985,12 +5985,13 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
             by,
           })
         )?.line ?? null,
-      previewWork: ({ projectId, by, taskIds }) =>
+      previewWork: ({ projectId, by, taskIds, afterWaits }) =>
         previewWork(preparedReadDeps, {
           agentId: agent.id,
           projectId,
           by,
           ...(taskIds ? { taskIds } : {}),
+          ...(afterWaits ? { afterWaits } : {}),
         }),
       startWaits: (projectId) => continuations.waiting(projectId),
       // l4-starts-carried (L4a-left-5): chat's start during a rest is kept for the reset, as the

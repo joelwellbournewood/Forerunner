@@ -1375,6 +1375,13 @@ runs at your next Start.' and the Yes started a session by itself. `dependencies
 the actor at run time, which is the person's already. Tests: apps/ui/test/chat-tail-real.test.ts
 'w8f-chat-tail, wave 8: chat's read-back of a move says what the Yes does'.
 
+fixup-w8f-chat-tail (2026-12-02): `ports.previewWork` answers null for a task no session could run
+once it is ready (a task it waits for is not done, or it is planned for the person), as the Yes's
+`prepareWork` says no line for it; `withPreview` then reads back the move's own question alone
+('Make "Write the intro" ready?', 'Reopen "Write the intro"? It is ready again.'). A dependency
+change's line for a task that still waits asks with `afterWaits: true`, the "when" once what it
+waits for is done, so "It runs after it is done, <when>." keeps its words.
+
 ### The conversation a card is read back in (W8e-left-77)
 
 w8f-chat-tail (2026-12-02): `CommandContext.conversation` (optional, beside `sessionId`): the

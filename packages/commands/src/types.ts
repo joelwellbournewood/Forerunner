@@ -448,12 +448,21 @@ export interface CommandPorts {
     taskIds: string[];
     by: "person" | "agent";
   }): Promise<string | null>;
-  /** The same line, read-only, for chat's read-back of such a move (nothing joins or starts). */
+  /**
+   * The same line, read-only, for chat's read-back of such a move (nothing joins or starts).
+   * fixup-w8f-chat-tail: null when no task named could run once it is ready (a task it waits for
+   * is not done, or it is planned for the person), as the Yes then says no line.
+   */
   previewWork?(req: {
     projectId: string;
     by: "person" | "agent";
     /** The tasks the move makes ready (l4-starts-carried L4g-left-2: read with their estimate). */
     taskIds?: string[];
+    /**
+     * Read the tasks named as if what they wait for were done: the "when" of a dependency
+     * change's "It runs after it is done, <when>." (`dependenciesNextLine`).
+     */
+    afterWaits?: boolean;
   }): Promise<string | null>;
   /**
    * S-10: one wait per project: the sentence that says when the person's session waiting for its

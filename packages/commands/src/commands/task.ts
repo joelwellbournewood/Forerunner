@@ -2410,12 +2410,15 @@ async function dependenciesNextLine(
       : afterMove(preview);
     return { ...outcome, sentence: `${outcome.sentence} ${line}` };
   }
+  // fixup-w8f-chat-tail: the "when" once what it waits for is done (`afterWaits`); read as it is
+  // now, a task that waits previews no line (the Yes of a move prepares nothing for it).
   const preview = ctx.ports.previewWork
     ? await ctx.ports
         .previewWork({
           projectId: task.project_id,
           by: ctx.actor.kind === "agent" ? "agent" : "person",
           taskIds: [task.id],
+          afterWaits: true,
         })
         .catch(() => null)
     : null;

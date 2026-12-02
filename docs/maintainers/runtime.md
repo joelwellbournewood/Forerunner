@@ -12781,6 +12781,22 @@ the Yes does' (the person's words: one session; the agent's own change after a r
 all; quiet hours; the GitHub line; the first three failed before with 'Make "Write the intro"
 ready? It runs at your next Start.').
 
+fixup-w8f-chat-tail (2026-12-02, the review's blocking finding): `previewWork` takes
+`prepareWork`'s first step too, read before the move (`runnableOnceReady`): the named tasks as they
+will be once ready, by `runnableNow`'s rule over their own rows (of the project, not planned for
+the person, every task they wait for done). When none could run, it answers null, as the Yes
+prepares nothing and says no line (`nothing_to_run`). Before, with "Start a session by itself" on,
+'Make "Write the intro" ready?' read back 'A session starts for it (this project starts by itself
+when work is ready).' for a task that waits for an unfinished task or is planned for the person,
+and the Yes said only '"Write the intro" is ready.' and started nothing; without the setting it
+read back 'It runs at your next Start.'. Now the read-back is 'Make "Write the intro" ready?' (and
+'Reopen "X"? It is ready again.', 'Resume "X"? It is ready again.'). The running session's
+`preview` and the GitHub rule read only the tasks that could run. `afterWaits: true` reads them as
+if what they wait for were done: commands' `dependenciesNextLine` asks so for the "when" of "It
+runs after it is done, <when>." (unchanged). Tests: apps/ui/test/chat-tail-real.test.ts (same
+describe) 'a task that waits for an unfinished task ...', 'a task planned for the person ...' and
+'the siblings that share the read-back, Reopen and Resume ...', each failing before.
+
 ### A closed project's lessons reach the project it joined (L4-chat-105)
 
 w8f-chat-tail (2026-12-02): `MemoryLoop.recall` (loop/memory.ts) reads the kept project's

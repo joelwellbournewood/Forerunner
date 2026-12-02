@@ -85,17 +85,45 @@ export function startsByItself(project: Pick<ProjectRow, "settings"> | null | un
   return (project?.settings as JsonObject | undefined)?.start_by_itself === true;
 }
 
+/** A task planned for the person is no work for a session (live L-11). */
+function sessionWork(task: Pick<TaskRow, "specialist">): boolean {
+  return !task.specialist || canonicalSpecialistName(task.specialist) !== "person";
+}
+
 /** The tasks of the project a session could run now (ready, nothing they wait on unfinished). */
 async function runnableNow(
   store: StateStore,
   projectId: string,
   taskIds: readonly string[] | undefined,
 ): Promise<TaskRow[]> {
-  // A task planned for the person is no work for a session (live L-11).
-  const ready = (await store.task.readyTasks(projectId, { limit: 100 })).filter(
-    (t) => !t.specialist || canonicalSpecialistName(t.specialist) !== "person",
-  );
+  const ready = (await store.task.readyTasks(projectId, { limit: 100 })).filter(sessionWork);
   return taskIds ? ready.filter((t) => taskIds.includes(t.id)) : ready;
+}
+
+/**
+ * fixup-w8f-chat-tail (the review of W8g-sm2-preview): the named tasks a session could run once a
+ * move makes them ready, read before the move, by `runnableNow`'s rule over their own rows
+ * whatever their status now: of the project, not planned for the person, and every task they
+ * wait for done. `afterWaits` reads them as if what they wait for were done (the "when" of a
+ * dependency change's line, commands' `dependenciesNextLine`: "It runs after it is done, ...").
+ */
+async function runnableOnceReady(
+  store: StateStore,
+  projectId: string,
+  taskIds: readonly string[],
+  afterWaits: boolean,
+): Promise<string[]> {
+  const out: string[] = [];
+  for (const id of taskIds) {
+    const row = await store.task.get(id);
+    if (!row || row.project_id !== projectId || !sessionWork(row)) continue;
+    if (!afterWaits) {
+      const waits = await Promise.all(row.depends_on.map((d) => store.task.get(d)));
+      if (!waits.every((d) => d?.status === "done")) continue;
+    }
+    out.push(row.id);
+  }
+  return out;
 }
 
 /**
@@ -230,22 +258,36 @@ async function onlyGitHubWaits(
  * ..." (`HANDS_OFF_STARTS_PREVIEW`, before anything started). Before, the hands-off line ("A
  * session started for it ...", in the past) whatever held the start, so a read-back could promise
  * a start that the Yes did not make. The caller passes the `by` the Yes runs with (chat's move on
- * the person's own words runs as the person: task.ts `previewBy`).
+ * the person's own words runs as the person: task.ts `previewBy`). fixup-w8f-chat-tail: the first
+ * step too, read before the move: named tasks no session could run once ready (a task they wait
+ * for is not done, or they are planned for the person) answer null, as the Yes says no line.
  */
 export async function previewWork(
   deps: Pick<
     PreparedContextDeps,
     "store" | "live" | "startedFor" | "continuationWaits" | "frozen" | "runningOther" | "quietNow"
   >,
-  req: Pick<PrepareRequest, "agentId" | "projectId" | "by" | "taskIds">,
+  req: Pick<PrepareRequest, "agentId" | "projectId" | "by" | "taskIds"> & {
+    /** Read the named tasks as if what they wait for were done (`runnableOnceReady`). */
+    afterWaits?: boolean;
+  },
 ): Promise<string | null> {
   if (!req.projectId) return null;
+  // fixup-w8f-chat-tail: `prepareWork`'s first step, read before the move. When no named task
+  // could run once it is ready (it waits for an unfinished task, or it is planned for the
+  // person), the Yes prepares nothing and says no line ("nothing_to_run"), so the read-back says
+  // none either. Before, it said "A session starts for it ..." with the hands-off setting on, or
+  // "It runs at your next Start.", for a task no session runs.
+  const named = req.taskIds?.length
+    ? await runnableOnceReady(deps.store, req.projectId, req.taskIds, req.afterWaits === true)
+    : undefined;
+  if (named && named.length === 0) return null;
   // l4-starts-carried (L4g-left-2): the running session answers for the tasks moved with the
   // admit's own rule, read-only: a task larger than its whole work budget runs at the next Start
   // (L4-money-203's line), one it stopped taking too; before, always the room rule's words.
   const handle = deps.live?.forProject(req.projectId);
-  if (handle?.preview && req.taskIds?.length) {
-    const answers = await handle.preview(req.taskIds);
+  if (handle?.preview && named?.length) {
+    const answers = await handle.preview(named);
     if (answers.size > 0) return preparedLine(summarize(answers));
   }
   if (handle || deps.startedFor?.(req.agentId, req.projectId)) return preparedLine("no_room");
@@ -253,7 +295,7 @@ export async function previewWork(
   const project = await deps.store.project.get(req.projectId);
   if (!startsByItself(project) || req.by === "agent") return preparedLine("waits_start");
   if (deps.frozen?.(req.agentId)) return preparedLine("stopped_all");
-  if (await onlyGitHubWaits(deps.store, req.projectId, req.taskIds)) return GITHUB_WAIT_PREPARED;
+  if (await onlyGitHubWaits(deps.store, req.projectId, named)) return GITHUB_WAIT_PREPARED;
   if (await deps.quietNow?.().catch(() => false)) return preparedLine("deferred", "hands_off");
   if (deps.runningOther?.(req.agentId, req.projectId)) return preparedLine("queued", "hands_off");
   return HANDS_OFF_STARTS_PREVIEW;
