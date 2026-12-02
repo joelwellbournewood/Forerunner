@@ -12328,3 +12328,13 @@ Tested, not changed. A Start whose only work was opening a waiting pull request 
 prupdate case asserts the Update. Checked against a mutation: with the stop reason set back to
 `nothing_runnable` for that Start, the case fails because no Update is posted.
 
+### Bob's waiting pull request never touches Ada's (W8g-sm2-adaside, never cut)
+
+Tested, not changed. two-installs-feed-tail.test.ts's W8g-ghw-B3 case now has Ada open her own
+pull request ("Write the team list in team.md") before Bob's work starts. After Bob's Start opens
+his waiting pull request once GitHub answers, the case asserts that Bob's Forerunner wrote its
+own pull request and that none of its writes (`two.writesBy("bob")`) names any of Ada's pull
+requests. Ada's pull requests also stay as she left them: open, unmerged, with the same title and
+the same head commit, so nothing was rebuilt over them. Checked against a mutation: a comment
+written as bob on Ada's pull request makes the case fail.
+
