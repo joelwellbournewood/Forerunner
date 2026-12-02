@@ -96,9 +96,11 @@ describe("CommandRegistry", () => {
       },
     });
     // d1109-selftasks-chat: every command is a chat tool again, task.split included (the
-    // person's own split, read back first).
-    expect(specs.length).toBe(COMMAND_NAMES.length);
+    // person's own split, read back first). fixup-w8h-github-work-rest: except task.mark_done,
+    // which only the Tasks row that shows the merged same-work hold offers (`chatTool: false`).
+    expect(specs.length).toBe(COMMAND_NAMES.length - 1);
     expect(specs.map((s) => s.name)).toContain("task_split");
+    expect(specs.map((s) => s.name)).not.toContain("task_mark_done");
     expect(specs.map((s) => s.name)).toContain("budget_set");
     expect(toolNameFor("email.mode.set")).toBe("email_mode_set");
     const budget = specs.find((s) => s.name === "budget_set");

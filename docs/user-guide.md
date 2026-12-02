@@ -2000,7 +2000,10 @@ their line is fresh.
   reads "Done in bob's merged pull request #7" and Next says "Write the about page in about.md" is
   done in bob's merged pull request #7: mark it done in Tasks. Press Mark done on its row to close
   it with nothing run or paid, or Edit it into other work. If you Redo it later, it is done here
-  again.
+  again. (2026-12-02) Mark done says what it did with an Undo right after it, and it is in Changes;
+  its Undo opens the task again, still left to you. A task you Redo stays yours to do here even if
+  the critic sends it back or you stop the session, and your own merged pull request is never
+  counted as someone else's.
 - When a task of yours fails once because it needs files that are only in the other person's
   open pull request, it waits for that pull request instead of trying again: Next, the Last
   result and the Inbox Update say, for example, "Show a random quote on every load in

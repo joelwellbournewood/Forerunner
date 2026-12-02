@@ -11989,3 +11989,37 @@ Checked: ADR 0122's amendment of 2026-12-01 (w8g-github-work) already records de
 Inbox card for a task that waits for another Forerunner's pull request; its row, drawer, Next,
 the Ready line and the session log say it. This area appended the amendment for the merged
 same-work rule and Mark done (W8f-left-2) after it.
+
+### fixup-w8h-github-work-rest (2026-12-02): a task you redo stays yours; Mark done has its Undo
+
+- `loop/status-board.ts` `readMerged` also leaves out a merged pull request whose mark names a
+  task of this install and whose author is this install's own login (`ownLogin`, the token's,
+  passed by `readBoard`). Before, only each task's current branch and pull request were left out;
+  a Redo moves both to a fresh branch, so the task's own merged pull request read as "your other
+  computer's" and `sameWorkMerged` held the redo (the critic's send-back dropped the rework after
+  'Trying again.'; after Stop now the next Start ran nothing). A mark alone never hides a merge:
+  the author is GitHub's field.
+- `StatusBoard.markRedone(projectId, taskId)` / `redoneTasks(projectId)`: the person's Redo of a
+  done task (`task.reopen` from done calls the command port `redone`, wired in `compose.ts`),
+  kept in the board's file (`redone`, the newest 500) across restarts. `sameWorkMerged` takes
+  `redone` (fifth argument), `heldByOthersWhy`/`heldByOthers` take `opts.redone`
+  (`HeldOpts`), the runner reads `GitHubStatusPort.redoneTasks`, and the server's `boardNow` and
+  compose's start check pass the record, so a task the person redid is never held by a merged
+  pull request, whatever reason follows the Redo (before: only 'Redo asked by you' said it).
+- Mark done (`POST /tasks/:id/action` `mark_done`) runs the registry command `task.mark_done`
+  after the server's check (`markDoneElsewhere`), so it is in Changes with its line and one Undo
+  (design §3.5). The command checks again through the port `doneElsewhere` (compose: the runner's
+  rule over the board's last good read, no GitHub call), which also gives its words:
+  `markedDoneLine` ('Marked "X" done: bob's merged pull request #7 did its work.') and
+  `markedDoneUndoLine` ('Undone: "X" is open again; bob's merged pull request #7 did its work, so
+  no Start runs it.'), in `loop/status-board-words.ts` beside `mergedPrWords` ("bob's merged pull
+  request #7"). The undo is `undoMove`: the task back to ready with its reason, still held.
+
+Tests: apps/ui/test/two-installs-feed-tail.test.ts "w8h-github-work-rest, wave 8 (fixup): a task
+you redo is done here, never held by a merged pull request (W8f-left-2)" (your own merged task's
+Redo, and a Redo after Mark done; each with Stop now during its review, a restart and a send-back
+by the critic); the W8f-left-2 composed case (Mark done's line, Changes and its Undo after a
+restart); real-daemon.test.ts "w8h-github-work-rest, wave 8: a task whose same work is merged
+elsewhere offers Mark done on POST /tasks/:id/action (W8f-left-2)" (GET /changes, Undo after a
+restart, Redo then Pause and Resume after a restart stays Ready); packages/runtime/test/
+merged-elsewhere.test.ts (`sameWorkMerged`'s `redone`).

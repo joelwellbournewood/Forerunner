@@ -3732,3 +3732,16 @@ the person's other computer) and answers `mark_done` as the daemon's `markDoneEl
 (409 in the daemon's words when the row does not show that hold). Test: merged-elsewhere.test.tsx
 (the row and drawer at 1280 and 375 px, the dialog, the request, your other computer, and no Mark
 done on a held task that only waits).
+
+### fixup-w8h-github-work-rest (2026-12-02): Mark done's line and Undo; a Redo is never held again
+
+Mark done now answers with `change` (its line and undo token) like every other task action, so
+`TasksTab`'s moved line shows 'Marked "X" done: bob's merged pull request #7 did its work.' with
+Undo and In Changes; Undo shows the daemon's 'Undone: "X" is open again; ... so no Start runs it.'
+and the row is held again with Mark done. No UI code changed for it (the moved line is the one
+every action uses). The fake daemon's `mark_done` records a `task.mark_done` change (its undo puts
+the task back with its reason, the line kept in `after.undone`) and refuses with the daemon's code
+`validation`; its Redo drops a `same_work_merged` hold of that task (and the fixture's
+`heldByOthers` login that goes with it), as the daemon's record of a Redo does. Test:
+merged-elsewhere.test.tsx "Mark done says its line with one Undo and In Changes; Undo puts the
+row back as it was, with Mark done again".

@@ -1322,3 +1322,19 @@ a project name nobody has with `noProjectNamedWords(name)` ('This computer has n
   characters"; apps/ui/test/start-money-w8g.test.tsx; the W8e-left-13 cases in l4-chat-depth,
   real-daemon.test.ts (POST /chat and POST /tasks/:id/dependencies) and tasks.test.tsx read the new
   words.
+
+## task.mark_done and the Redo record (fixup-w8h-github-work-rest, 2026-12-02)
+
+- **`task.mark_done`** (`COMMAND_NAMES`, `chatTool: false`: only the Tasks row that shows the
+  merged same-work hold offers it): closes a ready task whose same work another Forerunner's pull
+  request did and is merged. It asks the port `doneElsewhere(taskId)` (the runtime's rule over the
+  status board's last good read) and is refused in words when that answers null; otherwise it
+  moves the task ready, claimed, in progress, in review, done in one transaction with the port's
+  reason (the claim's steps carry the agent, the close the person). Its line and its Undo's line
+  are the port's words (the undo's kept in `after.undone`, so it reads the same after a restart).
+  Undo is `undoMove` (back to ready with the reason it had), `undoBlocked` is `moveUndoBlocked`.
+  Before (w8h-github-work-rest), the server moved the task directly: no line, no Undo, nothing in
+  Changes (review blocking 2).
+- **Port `redone(task)`**: `task.reopen` of a done task (Redo) calls it after the move; the
+  runtime records it on the status board, so no merged pull request for the same work holds the
+  task again, whatever reason follows (review blocking 1).

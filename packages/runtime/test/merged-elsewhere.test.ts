@@ -8,6 +8,9 @@ import { taskDisplay } from "../src/daemon/task-words.ts";
 import {
   doneElsewhereLabel,
   doneElsewhereReason,
+  markedDoneLine,
+  markedDoneUndoLine,
+  mergedPrWords,
   sameWorkMergedLabel,
   sameWorkMergedLine,
 } from "../src/loop/status-board-words.ts";
@@ -184,5 +187,68 @@ describe("w8h-github-work-rest, wave 8: the same work merged elsewhere (W8f-left
       key: "done",
       label: "Done in bob's merged pull request #7",
     });
+  });
+});
+
+/**
+ * fixup-w8h-github-work-rest, wave 8 (W8f-left-2, review blocking 1 and 2): a task the person
+ * redid is never held by a merged pull request, whatever reason follows the Redo (the board's
+ * record, `redone`); Mark done's line and its Undo's are exact text.
+ */
+describe("w8h-github-work-rest, wave 8 (fixup): a task you redo stays yours; Mark done's words (W8f-left-2)", () => {
+  const TITLE = "Write the about page in about.md";
+  const NOW = Date.parse("2026-12-02T12:00:00Z");
+  const merged: MergedWork = {
+    number: 7,
+    title: TITLE,
+    files: ["about.md"],
+    mergedAt: "2026-12-02T11:00:00Z",
+    login: "bob",
+    flagged: false,
+  };
+  const task = (reason: string) => ({
+    id: "t1",
+    title: TITLE,
+    outcome: `${TITLE} is done`,
+    acceptance_criteria: [],
+    status: "ready" as const,
+    claimed_by: null,
+    reason,
+  });
+
+  it("a redone task is not matched after the critic's send-back, Stop now or Try again replaced its reason; any other task still is", () => {
+    for (const reason of [
+      "retry after critic revise: 2 finding(s)",
+      "Stopped by you",
+      "Try again: asked by you",
+    ]) {
+      expect(sameWorkMerged(["about.md"], [merged], TITLE, reason)?.number).toBe(7);
+      expect(sameWorkMerged(["about.md"], [merged], TITLE, reason, true)).toBe(null);
+      expect(
+        heldByOthersWhy([task(reason)] as never, [], NOW, {
+          merged: [merged],
+          redone: new Set(["t1"]),
+        }).has("t1"),
+      ).toBe(false);
+      expect(
+        heldByOthersWhy([task(reason)] as never, [], NOW, {
+          merged: [merged],
+          redone: new Set(["other"]),
+        }).get("t1")?.why,
+      ).toBe("same_work_merged");
+    }
+  });
+
+  it("Mark done's line and its Undo's name the merged pull request (bob's, your other computer's, another Forerunner's)", () => {
+    expect(mergedPrWords({ login: "bob", number: 7 })).toBe("bob's merged pull request #7");
+    expect(markedDoneLine(TITLE, { login: "bob", number: 7 })).toBe(
+      `Marked "${TITLE}" done: bob's merged pull request #7 did its work.`,
+    );
+    expect(markedDoneUndoLine(TITLE, { login: "ada", number: 7, yours: true })).toBe(
+      `Undone: "${TITLE}" is open again; your other computer's merged pull request #7 did its work, so no Start runs it.`,
+    );
+    expect(markedDoneLine(TITLE, { login: null, number: 7 })).toBe(
+      `Marked "${TITLE}" done: another Forerunner's merged pull request #7 did its work.`,
+    );
   });
 });
