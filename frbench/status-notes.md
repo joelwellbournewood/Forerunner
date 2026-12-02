@@ -690,3 +690,10 @@
 - W8h area 6 fixup done at 6ee1ce5 (report runW8-W8h-fixup-w8f-words-fake.json): an open session page re-reads its tasks and the run bar when the other computer goes quiet; the fake /health counts only this computer's sessions. Validation green (check 6697, UI 1969, Playwright 46, integration, e2e, injection, bench walk). Its not_done are the review NBs already routed; its new problems are a bench-helper artefact and a pre-existing 15 s heartbeat delay (accepted).
 - Early merge of fix/w8f-words-fake (6ee1ce5, 10 commits over 13df624) started as workflow w3n4c9k0y (run wf_5f71fa2e-7e4, bench merge-w41d 49558/3158; includes the cargo checks since the desktop shell changed). Removed worktree -18.
 - W8h area 7 (w8h-words-redo) fix running in worktree -19 (fix/w8h-words-redo 7fd542c): W8h-st5-handoverdocs done; on the wf6 header/runbar/prcount items.
+
+## 2026-12-02 19:41 UTC, W8h area 6 merged and pushed
+- Merge workflow w3n4c9k0y: fix/w8f-words-fake (6ee1ce5) merged as bf9f5959 and pushed (13df624..bf9f595, not forced). All 11 commits signed. Validation: audit, check 6697, UI 1969, integration, e2e, injection, approvals-web 59, Playwright 46, cargo fmt/clippy/test 158, smoke 25/25. Report runW8-W8h-merge-6.json.
+
+## 2026-12-02 20:00 UTC, check-in 45
+- Usage 10% (19:42). CI 385 (46954823784) and Desktop app (46954823794) on bf9f595 running (audit, Docker review, image, gitleaks green).
+- W8h area 7 (w8h-words-redo) fix in worktree -19, fix/w8h-words-redo 61a90d2; the never-cut items and the first word group done, on the last word group; no result yet. Backups pushed; journal copied.

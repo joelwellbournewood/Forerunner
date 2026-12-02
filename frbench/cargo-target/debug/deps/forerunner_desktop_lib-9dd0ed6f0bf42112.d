@@ -35,7 +35,7 @@ src/../../../../packages/capabilities/src/desktop/routes.ts:
 src/../../../../packages/capabilities/src/desktop/controller.ts:
 /tmp/frbench/cargo-target/debug/build/forerunner-desktop-eaddf103fa718d2a/out/3116e909ad0b12a0af92827f93c56a1a5adbebe5b46318c780c554e5ebf6762b:
 
-# env-dep:CARGO_MANIFEST_DIR=/home/user/Forerunner/.claude/worktrees/wf_d7627aa5-b94-17/apps/desktop/src-tauri
+# env-dep:CARGO_MANIFEST_DIR=/home/user/Forerunner/apps/desktop/src-tauri
 # env-dep:CARGO_PKG_AUTHORS=Forerunner contributors
 # env-dep:CARGO_PKG_DESCRIPTION=Forerunner desktop shell (Windows, Linux)
 # env-dep:CARGO_PKG_NAME=forerunner-desktop

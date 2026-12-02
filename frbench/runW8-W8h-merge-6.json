@@ -1,0 +1,25 @@
+{
+  "pushed": true,
+  "head_sha": "bf9f5959b6cca5ace6d918551467659a512d6e29",
+  "merged": [
+    "fix/w8f-words-fake (6ee1ce5a, W8h area 6) merged into claude/nifty-knuth-f9udt0 with --no-ff, with no conflicts. Merge commit bf9f5959, parents 13df6243 and 6ee1ce5a. The default merge message had no trailers, so I amended it with `git commit --amend -S` to add the two required trailers. The commit is SSH-signed. The merged tree is identical to the tree of fix/w8f-words-fake: `git diff fix/w8f-words-fake HEAD` is empty."
+  ],
+  "validation": [
+    "Starting state: the checkout was clean, and HEAD and origin/claude/nifty-knuth-f9udt0 were both 13df6243. The area branch already contains 13df6243.",
+    "`pnpm install --frozen-lockfile`: exit 0",
+    "`pnpm audit --audit-level high`: exit 0. It found 9 issues (2 low, 7 moderate) and none at high or critical.",
+    "`DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 pnpm check`: exit 0. Lint, paths and typecheck were green. Unit tests: 603 files and 6697 tests passed, 7 skipped. docs-check ok (38 files), link-check ok (216 files), secret-scan clean (2395 files).",
+    "UI suite (`apps/ui`, `npx vitest run --config vitest.config.ts`): 125 files and 1969 tests passed.",
+    "`pnpm test:integration`: 5 files and 30 tests passed. 7 files and 88 tests were skipped by the suite's own conditions.",
+    "`pnpm test:e2e`: 14 files and 27 tests passed, 1 skipped.",
+    "`pnpm test:injection`: exit 0. The Failures section says None. The report is at /tmp/forerunner-injection-report/injection-report.md.",
+    "approvals-web (`pnpm test`): 11 files and 59 tests passed.",
+    "Playwright UI tests with /tmp/frbench/pw-local.config.template.ts copied in as apps/ui/playwright.local.config.ts: 46 of 46 passed. I removed the config file afterwards, and `git status` is clean.",
+    "Desktop shell (apps/desktop/src-tauri, with CARGO_TARGET_DIR=/tmp/frbench/cargo-target, the same one the area's fixer used): `cargo fmt --check` exit 0, `cargo clippy --all-targets -- -D warnings` exit 0, `cargo test` passed 158 of 158. All 7 Linux packages from .github/workflows/desktop.yml were already installed, so nothing was installed.",
+    "Every heavy command ran under `flock /tmp/frbench/heavy.lock`, one at a time. The bench start and the smoke journey ran under `flock -o`, so the bench's background processes did not keep holding the lock.",
+    "Logs are in /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/ (install, audit, check, ui, integration, e2e, injection, approvals, pw, fmt, clippy, cargotest, bench-start, smoke and push logs)."
+  ],
+  "smoke": "The bench merge-w41d ran with daemon port 49558, UI port 3158, --fresh and --provider bench (the stand-in model). The smoke journey passed 25 of 25 checks, with 0 findings and 0 recorded problems. Model calls were intake 1, specialist 9, critic 6 and chat 1: 17 calls at USD 0.000. Session 1 completed with both planned tasks done, and the page files were written (index.html, styles.css, script.js). The result is in /tmp/frbench/merge-w41d/steps/smoke-result.json. `node scripts/bench/stop.mjs --name merge-w41d --clean` shut the daemon down and reported no process left (steps/ kept). Both ports are free again.",
+  "signatures": "All 11 commits in 13df6243..HEAD have an SSH signature (checked with `git cat-file -p <sha> | grep -q 'BEGIN SSH SIGNATURE'`), including the merge commit bf9f5959. Its message ends with exactly the two required trailers. A search of the commit messages in the range found no other model identifier. I pushed with `git push -u origin claude/nifty-knuth-f9udt0`, without force, and it worked on the first attempt (13df6243..bf9f5959). `git ls-remote` confirms refs/heads/claude/nifty-knuth-f9udt0 is bf9f5959b6cca5ace6d918551467659a512d6e29. The local branch tracks origin and is in sync, and the tree is clean.",
+  "problems_left": []
+}
