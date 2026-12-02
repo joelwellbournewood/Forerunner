@@ -1,0 +1,60 @@
+Forerunner
+Team site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Team site
+1 task is done in your other computer's merged pull request #5: mark it done
+Start session
+
+A small site for the team
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write the about page in about.md
+Light review · Medium priority
+	Done in bob's merged pull request #2	coder		Not reviewed	
+Redo
+
+Write the team list in team.md
+Light review · Medium priority · PR
+	Accepted · waiting for you to merge	coder	CHF 0.01	Reviewed	
+Redo
+
+Write the contact page in contact.md
+Light review · Medium priority · attempt 2 · PR
+	Done in your other computer's merged pull request #5	coder	CHF 0.04
+each run stops at CHF 2.40 (the coder's limit)
+	—	
+Mark done
+Cancel

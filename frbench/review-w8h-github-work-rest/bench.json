@@ -1,0 +1,44 @@
+{
+  "name": "review-w8h-github-work-rest",
+  "daemonUrl": "http://127.0.0.1:49550",
+  "uiUrl": "http://127.0.0.1:3150",
+  "home": "/tmp/frbench/review-w8h-github-work-rest/home",
+  "token": "un8DkTXp0aMmWq9vQpONHQT_Wnu26F8t",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_BENCH_CRITIC_DELAY_MS": "6000"
+  },
+  "daemonPort": 49550,
+  "uiPort": 3150,
+  "pids": {
+    "daemon": 8921,
+    "ui": 8976,
+    "githost": 8860,
+    "githubProxy": 8894
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49552",
+    "via": "http://127.0.0.1:38805",
+    "login": "ada",
+    "repos": [
+      "team/shared",
+      "team/empty"
+    ],
+    "users": [
+      "ada",
+      "bob"
+    ],
+    "org": "team"
+  },
+  "daemonNodePid": 8928,
+  "projectsRoot": "/tmp/frbench/review-w8h-github-work-rest/home/data/projects",
+  "modelCallLog": "/tmp/frbench/review-w8h-github-work-rest/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/review-w8h-github-work-rest/daemon.log",
+    "ui": "/tmp/frbench/review-w8h-github-work-rest/ui.log"
+  },
+  "steps": "/tmp/frbench/review-w8h-github-work-rest/steps",
+  "startedAt": "2026-12-02T00:19:37.840Z",
+  "stoppedAt": "2026-12-02T00:27:09.400Z"
+}

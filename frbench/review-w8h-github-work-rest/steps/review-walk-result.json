@@ -1,0 +1,100 @@
+{
+  "checks": [
+    {
+      "name": "A1 Start dialog opened and Start pressed",
+      "ok": true,
+      "detail": "{\"started\":true,\"id\":\"01a23420-2192-76a4-8198-1909e91a68a1\",\"dialogText\":\"Forerunner\\nTeam site\\n▾\\nHome\\nInbox\\nMore ▾\\nconnected\\nTalk\\nCtrl+K\\n⚙\\nTeam site\\nReady: 1 task waits for your Start\\nStart session\\n\\nA small site for the team\\n\\nOverview\\nTasks\\nChat\\nFiles\\nMore ▾\\nLast result\\n\\nNo session yet.\\n\\nNext\\n\\\"Write the about page in about.md\\\" is done in bob's merged pull request #2: mark it done in Tasks.\\n\\\"Write the team list in team.md\\\": Ready\\nYour files\\n\\nOn GitHub: team/shared\\n\\nMerging: you press Merge · Change\\n\\nWaiting for you to merge\\n\\nMerge puts the work into main with a merge commit; one that builds on others merges them first.\\n\\nForerunner's docs, merge them when you like\\n\\n\\\"The project's standard docs\\\" · pull request #1\\nOpen\\nMerge\\nOpen this version\\nR"
+    },
+    {
+      "name": "A2 session log says it once",
+      "ok": true,
+      "detail": "You started the session with a budget of CHF 5.00. | \"Write the about page in about.md\" is done in bob's merged pull request #2: mark it done in Tasks. | The coder started \"Write the team list in team.md\" (about CHF 0.06). | Changed team.md, in pull request #4. | The coder finished \"Write the team list in team.md\" (CHF 0.01). | The critic accepted \"Write the team list in team.md\". | Pull request #4 waits for you to merge it: press Merge on the Overview. | Session over: 1 done, 1 not started. CHF 0.01."
+    },
+    {
+      "name": "A2b session page shows it",
+      "ok": true,
+      "detail": "Forerunner\nTeam site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nTeam site · session at 00:20\nDone\nAgent\nOpen the project\nAll sessions\nSteps\n10\nSpent of this session's budget\nCHF 0.01 of CHF 5.00 (0%)\nPull requests\n\"Write the team list in team.md\" · pull request #4\nOpen\nTasks in this session\n\"Write the team list in team.md\"\nDone\nCHF 0.01\n\nDid 1 task: \"Write the team list in team.md\". \"Write the about page in about.md\" is done in bob's merged pull request #2: mark it done in Tasks. Left 1 reviewed pull request for you to merge. CHF 0.01.\n\nRead aloud\nDetails\nFollow\n00:20\nYou started the session with a budget of CHF 5.00.\n00:20\n\"Write the about page in about.md\" is done in bob's merged pull request #2: mark it done in Tasks.\n00:20\nThe coder started \"Write the team list in team.md\" (about CHF 0.06).\n00:20\nChanged team.md, in pull request #4.\n00:20\nThe coder finished \"Write the team list in team.md\" (CHF 0.01).\nCHF 0.01\n00:21\nThe critic accepted \"Write the team list in team.md\".\nCHF 0.01\n00:21\nPull request #4 waits for you to merge it: press Merge on the Overview.\n00:21\nSession over: 1 done, 1 not started. CHF 0.01."
+    },
+    {
+      "name": "A3 no run of the same task",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "A3b nothing spent on it",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "A4 row: merged label, Mark done, no Pause",
+      "ok": true,
+      "detail": "Write the about page in about.md\nLight review · Medium priority\n\tDone in bob's merged pull request #2\tcoder\t\neach run stops at CHF 2.40 (the coder's limit)\n\t—\t\nMark done\nCancel"
+    },
+    {
+      "name": "A5 drawer: sentence, Mark done with its explanation",
+      "ok": true,
+      "detail": "Write the about page in about.md\n×\nDone in bob's merged pull request #2\nLight review · Medium priority · coder\n\n\"Write the about page in about.md\" is done in bob's merged pull request #2: mark it done in Tasks.\n\nWhat done looks like\n\nWrite the about page in about.md is done\n\nWhat you can do\nMark done\nCloses it as done: the merged pull request did this work, so nothing runs.\nEdit\nChange the wording, priority, budget, review level or specialist.\nCancel\nDrops it.\nRuns\n\nNo run yet."
+    },
+    {
+      "name": "A6 Next says it",
+      "ok": true,
+      "detail": "Forerunner\nTeam site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nTeam site\n1 task is done in bob's merged pull request #2: mark it done\nStart session\n\nA small site for the team\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nRead aloud\n\nDid 1 task: \"Write the team list in team.md\".\n\"Write the about page in about.md\" is done in bob's merged pull request #2: mark it done in Tasks. Left 1 reviewed pull request for you to merge. CHF 0.01.\n\njust now · Open the session\n\nNext\n\"Write the about page in about.md\" is done in bob's merged pull request #2: mark it done in Tasks.\nYour files\n\nOn GitHub: team/shared\n\nMerging: you press Merge · Change\n\nWaiting for you to merge\n\nMerge puts the work into main with a merge commit; one that builds on others merges them first.\n\nReviewed by the critic\n\n\"Write the team list in team.md\" · pull request #4\nOpen\nMerge\nOpen this version\n\nForerunner's docs, merge them when you like\n\n\"The project's standard docs\" · pull request #1\nOpen\nMerge\nOpen this version\n\nChanged by the last session: team.md\n\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names."
+    },
+    {
+      "name": "A6b header",
+      "ok": true,
+      "detail": "1 task is done in bob's merged pull request #2: mark it done"
+    },
+    {
+      "name": "A7 375 px: label shown, no horizontal scroll",
+      "ok": true,
+      "detail": "hscroll=false"
+    },
+    {
+      "name": "A8 dialog explains Mark done, no note field",
+      "ok": true,
+      "detail": "Mark done \"Write the about page in about.md\"?\n×\n\nCloses it as done: the merged pull request did this work, so nothing runs.\n\nNot now\nMark done"
+    },
+    {
+      "name": "A9 done with the pull request named",
+      "ok": true,
+      "detail": "done Done in bob's merged pull request #2"
+    },
+    {
+      "name": "A9b an Undo right after Mark done (design 3.5: every action has one Undo)",
+      "ok": false,
+      "detail": "task-moved shown=false, undo shown=false; page: Forerunner\nTeam site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nTeam site\nDone: all 2 tasks. 2 pull requests wait for you to merge.\nOpen Overview\nStart session\n\nA small site for the team\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nStatus\nAll\nRunning\nBeing reviewed\nNeeds your answer\nReady\nWaiting for a task\nStuck\nWaiting for Docker\nPaused\nFailed\nDraft\nDone\nCancelled\nWaiting for another Forerunner\nWho does it\nAnyone\ncoder\nSearch\nRefresh\nNew task\nTask\tStatus\tWho does it\tCost\tCritic\tActions\nWrite the about page in about.md\nLight review · Medium priority\n\tDone in bob's merged pull request #2\tcoder\t\tNot revi"
+    },
+    {
+      "name": "A9c still nothing spent on it",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "B1 own task's first session ran",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "B2 own pull request opened",
+      "ok": true,
+      "detail": "#5 Write the contact page in contact.md open; #4 Write the team list in team.md open; #2 Write the about page in about.md closed; #1 docs: add the standard project docs open"
+    },
+    {
+      "name": "B3 redo makes it ready",
+      "ok": true,
+      "detail": "ready Ready Redo asked by you: Add the office hours too"
+    },
+    {
+      "name": "walk",
+      "ok": false,
+      "detail": "Error: timed out after 120000 ms waiting for the redo to be in review\n    at Object.until (/home/user/Forerunner/.claude/worktrees/wf_d7627aa5-b94-2/scripts/bench/recorder.cjs:468:9)\n    at async /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/review-walk.cjs:225:5"
+    }
+  ],
+  "notes": [
+    "bob's pull request #2 merged",
+    "start dialog: Forerunner\nTeam site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nTeam site\nReady: 1 task waits for your Start\nStart session\n\nA small site for the team\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\n\nNo session yet.\n\nNext\n\"Write the about page in about.md\" is done in bob's merged pull request #2: mark it done in Tasks.\n\"Write the team list in team.md\": Ready\nYour files\n\nOn GitHub: team/shared\n\nMerging: you press Merge · Change\n\nWaiting for you to merge\n\nMerge puts the work into main with a merge commit; one that builds on others merges them first.\n\nForerunner's docs, merge them when you like\n\n\"The project's standard docs\" · pull request #1\nOpen\nMerge\nOpen this version\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.\n\nStart a session\n×\n\nThis session runs \"Write the team list in team.md\" (about CHF 0.06).\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 150.00.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart",
+    "specialist calls mentioning about.md in a task brief: 0",
+    "own after first session: done Accepted · waiting for you to merge branch=fr/929393ea-write-the-contact-page-in-contact-md pr=http://127.0.0.1:49552/team/shared/pull/5"
+  ]
+}

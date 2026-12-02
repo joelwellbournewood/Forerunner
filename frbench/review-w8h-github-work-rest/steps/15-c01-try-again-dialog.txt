@@ -1,0 +1,115 @@
+Forerunner
+Team site
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Team site
+Waiting for you: "Write the contact page in contact.md"
+Answer
+Start session
+
+A small site for the team
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write the about page in about.md
+Light review · Medium priority
+	Done in bob's merged pull request #2	coder		Not reviewed	
+Redo
+
+Write the team list in team.md
+Light review · Medium priority · PR
+	Accepted · waiting for you to merge	coder	CHF 0.01	Reviewed	
+Redo
+
+Write the contact page in contact.md
+Light review · Medium priority · PR
+	Failed: The run changed no file. It reported: Summary coder wrote contact.md for "Write the contact page…	coder	CHF 0.02
+each run stops at CHF 2.40 (the coder's limit)
+	—	
+Try again
+Cancel
+Write the contact page in contact.md
+×
+Failed: The run changed no file. It reported: Summary coder wrote contact.md for "Write the contact page…
+Light review · Medium priority · coder · spent CHF 0.02
+
+Its card is in the Inbox.
+
+What done looks like
+
+contact.md lists how to reach the team
+
+What you can do
+Try again
+Back to ready; your note goes into the next attempt; it runs at your next Start.
+Edit
+Change the wording, priority, budget, review level or specialist.
+Cancel
+Drops it.
+In your Inbox
+"Write the contact page in contact.md" failed: The run changed no file. It reported: Summary coder wrote contact.md for "Write the contact page in contact.md". Open
+Runs
+coder · 2 Dec 2026, 00:22 · Finished · CHF 0.01 · Open the session
+The run changed no file. It reported: Summary coder wrote contact.md for "Write the contact page in contact.md".
+Review by the critic · 2 Dec 2026, 00:21 · Finished · CHF 0.01 · Open the session
+coder · 2 Dec 2026, 00:21 · Finished · CHF 0.01 · Open the session
+Summary coder wrote contact.md for "Write the contact page in contact.md".
+Files changed
+contact.md: 219 characters
+Criteria
+The work itself shows this outcome (a file, a page or an output, not only the report): contact.md lists how to reach the team: met (see the files and commands listed)
+Commands run
+…
+The whole report
+
+Changed: contact.md, in its pull request
+
+Review
+
+The critic accepted it.
+
+Accepted: the changed file matches the brief.
+The whole review
+
+Its pull request
+
+Try again "Write the contact page in contact.md"?
+×
+
+Back to ready; your note goes into the next attempt; it runs at your next Start.
+
+Note for the agent (optional)
+Goes into the task's next brief.
+Not now
+Try again

@@ -1,233 +1,268 @@
-// Review walk of w8g-start-money on the stand-in bench (one home, the GitHub stand-in).
+// Reviewer walk for w8h-github-work-rest (W8f-left-2 acceptance, then a Redo regression probe).
 "use strict";
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
-const WT = "/home/user/Forerunner/.claude/worktrees/wf_a3771eea-0b7-10";
+const WT = "/home/user/Forerunner/.claude/worktrees/wf_d7627aa5-b94-2";
 const R = require(path.join(WT, "scripts/bench/recorder.cjs"));
-const NAME = "review-w8g-start-money";
+const NAME = "review-w8h-github-work-rest";
+const BENCH = path.join("/tmp/frbench", NAME);
 const enc = encodeURIComponent;
-const resultFile = path.join("/tmp/frbench", NAME, "review-walk.json");
-const result = { checks: [], texts: {} };
-const out = (s) => console.log(`[review] ${s}`);
+const resultFile = path.join(BENCH, "steps", "review-walk-result.json");
+fs.mkdirSync(path.join(BENCH, "steps"), { recursive: true });
+const result = { checks: [], notes: [] };
+const out = (s) => console.log(`[review-walk] ${s}`);
 const check = (name, ok, detail = "") => {
   result.checks.push({ name, ok: !!ok, detail: String(detail).slice(0, 3000) });
-  out(`${ok ? "ok  " : "FAIL"} ${name}${detail ? `: ${String(detail).slice(0, 600)}` : ""}`);
+  out(`${ok ? "ok  " : "FAIL"} ${name}${detail ? `: ${String(detail).slice(0, 700)}` : ""}`);
 };
 const save = () => fs.writeFileSync(resultFile, JSON.stringify(result, null, 2));
-const cut = (state) =>
-  execFileSync("node", [path.join(WT, "scripts/bench/cut.mjs"), NAME, "github", state], {
-    cwd: WT,
-    encoding: "utf8",
+const TITLE = "Write the about page in about.md";
+const OTHER = "Write the team list in team.md";
+const OWN = "Write the contact page in contact.md";
+const hostCfg = JSON.parse(fs.readFileSync(path.join(BENCH, "githost.json"), "utf8"));
+async function asLogin(login, method, p, body) {
+  const res = await fetch(`${hostCfg.url}${p}`, {
+    method,
+    headers: {
+      authorization: `token ${hostCfg.users[login].token}`,
+      accept: "application/vnd.github+json",
+      "content-type": "application/json",
+    },
+    body: body ? JSON.stringify(body) : undefined,
   });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`${method} ${p}: ${res.status} ${text.slice(0, 300)}`);
+  return text ? JSON.parse(text) : null;
+}
+function bobBranch(branch) {
+  const bare = path.join(BENCH, "githost", "team", "shared.git");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "review-walk-"));
+  const g = (...args) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
+  g("clone", "-q", bare, "c");
+  const c = path.join(dir, "c");
+  const gc = (...args) => execFileSync("git", ["-C", c, ...args], { encoding: "utf8" }).trim();
+  gc("checkout", "-q", "-b", branch);
+  fs.writeFileSync(path.join(c, "about.md"), "# About\n\nThe team behind the site.\n");
+  gc("add", "about.md");
+  gc("-c", "user.name=Bob", "-c", "user.email=bob@users.noreply.example", "commit", "-q", "-m", TITLE);
+  gc("push", "-q", "origin", branch);
+  fs.rmSync(dir, { recursive: true, force: true });
+}
 const tasks = (projectId) => R.api(NAME, "GET", `/projects/${enc(projectId)}/tasks`);
-const rowOf = async (projectId, title) => (await tasks(projectId)).find((t) => t.title === title);
 const sessionsOf = (projectId) => R.api(NAME, "GET", `/sessions?projectId=${enc(projectId)}`);
-const personLines = async (sessionId) =>
-  (await R.api(NAME, "GET", `/sessions/${enc(sessionId)}/events`))
+async function personLines(sessionId) {
+  return (await R.api(NAME, "GET", `/sessions/${enc(sessionId)}/events`))
     .filter((e) => e.audience === "person")
     .map((e) => e.text);
-
-async function openDialog(page, b, projectId) {
+}
+async function pressStart(page, b, projectId, label, waitEnd = true) {
+  const before = new Set((await sessionsOf(projectId)).map((s) => s.id));
   await page.goto(`${b.uiUrl}/projects/${enc(projectId)}`, { waitUntil: "domcontentloaded" });
-  await page.getByTestId("start-session").first().click({ timeout: 20_000 });
+  await page.waitForTimeout(2500);
+  await R.step(page, `${label}-before-start`);
+  const startButton = page.getByTestId("start-session").first();
+  await startButton.scrollIntoViewIfNeeded();
+  await startButton.click({ timeout: 20_000 });
   const dialog = page.getByTestId("start-session-dialog");
   await dialog.waitFor({ state: "visible", timeout: 20_000 });
-  await page.waitForTimeout(1500);
-  return dialog;
-}
-
-async function pressStartAndWait(page, b, projectId, label) {
-  const before = new Set((await sessionsOf(projectId)).map((s) => s.id));
-  const dialog = await openDialog(page, b, projectId);
-  result.texts[`${label}-dialog`] = await dialog.innerText();
-  await R.step(page, `${label}-dialog`);
+  const dialogText = await R.step(page, `${label}-start-dialog`);
   const confirm = dialog.getByTestId("confirm-start-session");
-  if (await confirm.isDisabled()) return { started: false };
+  if (await confirm.isDisabled()) return { started: false, dialog: await dialog.innerText() };
   await confirm.click();
   let id = null;
   await R.until(
     async () => {
       const s = (await sessionsOf(projectId)).find((x) => !before.has(x.id));
       if (s) id = s.id;
-      return !!s && s.status !== "running" && s.status !== "planned";
+      return !!s && (!waitEnd || (s.status !== "running" && s.status !== "planned"));
     },
     240_000,
     1000,
-    `${label}: the session to end`,
+    `${label}: the session`,
   );
   await page.waitForTimeout(1500);
-  return { started: true, sessionId: id };
+  return { started: true, id, dialogText };
 }
 
-async function main() {
+(async () => {
   const b = R.bench(NAME);
-  const { browser, page } = await R.openApp(NAME, { freshProfile: true });
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.waitForTimeout(1500);
-  await R.skipSetup(page);
+  const { browser, page } = await R.openApp(NAME);
   try {
-    // ---- B3 ----
-    const made = await R.api(NAME, "POST", "/projects", {
-      name: "Kept site",
-      goal: "A small site",
-      repos: ["bench/seeded"],
-    });
-    const P = made.id ?? made.project?.id;
-    result.projectId = P;
-    const WELCOME = "Write the welcome note in welcome.md";
-    const OFFLINE = "Write the offline note in offline.md";
-    await R.api(NAME, "POST", `/projects/${enc(P)}/tasks`, {
-      title: WELCOME,
-      outcome: "welcome.md says welcome",
-      riskTier: 1,
-      specialist: "coder",
-    });
-    const s1 = await pressStartAndWait(page, b, P, "b3-01-first");
-    const w = await rowOf(P, WELCOME);
-    check("B3.1 first task accepted with its pull request", w?.status === "done" && !!w?.prUrl, `${w?.status} ${w?.display?.label} ${s1.sessionId}`);
-    cut("off");
-    await R.api(NAME, "POST", `/projects/${enc(P)}/tasks`, {
-      title: OFFLINE,
-      outcome: "offline.md holds one line",
-      riskTier: 1,
-      specialist: "coder",
-    });
-    const s2 = await pressStartAndWait(page, b, P, "b3-02-offline");
-    const o = await rowOf(P, OFFLINE);
-    check("B3.2 GitHub away: work kept and accepted", o?.status === "done" && o?.display?.label === "Accepted · pull request opens once GitHub answers", `${o?.status} ${o?.display?.label} ${s2.sessionId}`);
-    await page.goto(`${b.uiUrl}/projects/${enc(P)}`, { waitUntil: "domcontentloaded" });
-    await page.waitForTimeout(2500);
-    result.texts.overviewKept = await R.step(page, "b3-03-overview-kept", { settleMs: 3000 });
-    await page.goto(`${b.uiUrl}/projects/${enc(P)}/tasks`, { waitUntil: "domcontentloaded" });
-    await page.waitForTimeout(2500);
-    result.texts.tasksKept = await R.step(page, "b3-04-tasks-kept", { settleMs: 3000 });
-    const costsBefore = (await R.api(NAME, "GET", `/costs?projectId=${enc(P)}`)).totals?.usdMicro;
-    const callsBefore = R.modelCalls(NAME).length;
-    // Start while GitHub still away
-    const s3 = await pressStartAndWait(page, b, P, "b3-05-start-away");
-    check("B3.3 dialog while GitHub away offers the Start, at no cost", s3.started && result.texts["b3-05-start-away-dialog"].includes(`This session opens the waiting pull request of "${OFFLINE}" if GitHub answers; it costs nothing.`), result.texts["b3-05-start-away-dialog"].replace(/\s+/g, " "));
-    if (s3.sessionId) {
-      await page.goto(`${b.uiUrl}/sessions/${enc(s3.sessionId)}`, { waitUntil: "domcontentloaded" });
-      await page.waitForTimeout(2500);
-      result.texts.sessionAway = await R.step(page, "b3-06-session-away", { settleMs: 3000 });
-      const lines = await personLines(s3.sessionId);
-      result.texts.sessionAwayLines = lines;
-      const sess = await R.api(NAME, "GET", `/sessions/${enc(s3.sessionId)}`);
-      result.texts.sessionAwayView = { status: sess.status, summary: sess.summary, stopReason: sess.stopReason ?? sess.stop_reason };
-      check("B3.4 Start while away: log says it still waits", lines.includes(`GitHub still did not answer: the pull request of "${OFFLINE}" opens at your next Start once it does.`), lines.join(" | "));
-    }
-    cut("on");
-    const s4 = await pressStartAndWait(page, b, P, "b3-07-start-back");
-    check("B3.5 dialog once GitHub back offers the Start", s4.started && result.texts["b3-07-start-back-dialog"].includes(`This session opens the waiting pull request of "${OFFLINE}" if GitHub answers; it costs nothing.`), result.texts["b3-07-start-back-dialog"].replace(/\s+/g, " "));
-    if (s4.sessionId) {
-      await page.goto(`${b.uiUrl}/sessions/${enc(s4.sessionId)}`, { waitUntil: "domcontentloaded" });
-      await page.waitForTimeout(2500);
-      result.texts.sessionBack = await R.step(page, "b3-08-session-opened", { settleMs: 3000 });
-      const lines = await personLines(s4.sessionId);
-      result.texts.sessionBackLines = lines;
-      const o2 = await rowOf(P, OFFLINE);
-      check("B3.6 pull request opened, no model call, costs unchanged", !!o2?.prUrl && R.modelCalls(NAME).length === callsBefore && (await R.api(NAME, "GET", `/costs?projectId=${enc(P)}`)).totals?.usdMicro === costsBefore, `${o2?.prUrl} calls ${callsBefore}->${R.modelCalls(NAME).length}`);
-      check("B3.7 end line", lines[lines.length - 1] === "Session over: 1 pull request opened.", lines.join(" | "));
-    }
-    await page.goto(`${b.uiUrl}/inbox`, { waitUntil: "domcontentloaded" });
-    await page.waitForTimeout(2500);
-    result.texts.inbox = await R.step(page, "b3-09-inbox", { settleMs: 3000 });
-    await page.goto(`${b.uiUrl}/projects/${enc(P)}`, { waitUntil: "domcontentloaded" });
-    await page.waitForTimeout(2500);
-    result.texts.overviewAfter = await R.step(page, "b3-10-overview-after", { settleMs: 3000 });
-    const d5 = await openDialog(page, b, P);
-    result.texts.dialogAfter = await d5.innerText();
-    await R.step(page, "b3-11-dialog-after");
-    check("B3.8 nothing waits any more: Start refused", result.texts.dialogAfter.includes("Nothing can run: no task is ready.") && (await d5.getByTestId("confirm-start-session").isDisabled()), result.texts.dialogAfter.replace(/\s+/g, " "));
-    await page.keyboard.press("Escape");
-    save();
-
-    // ---- W8f-left-30 and -31 ----
-    const club = await R.api(NAME, "POST", "/projects", { name: "Club", goal: "Club pages" });
-    const Q = club.id ?? club.project?.id;
-    const song = await R.api(NAME, "POST", `/projects/${enc(Q)}/tasks`, {
-      title: "Write the club song",
-      outcome: "song.md holds the song",
-      riskTier: 1,
-      specialist: "coder",
-    });
-    const SONG = song.id ?? song.task?.id;
-    await R.api(NAME, "POST", `/projects/${enc(Q)}/tasks`, {
-      title: "Sing the club song",
-      outcome: "sing.md says how",
-      riskTier: 1,
-      specialist: "coder",
-      dependsOn: [SONG],
-    });
-    for (const width of [1280, 375]) {
-      await page.setViewportSize({ width, height: 900 });
-      const d = await openDialog(page, b, Q);
-      await d.getByRole("textbox", { name: /Session budget/ }).fill("1000000");
-      await page.waitForTimeout(800);
-      const err = d.getByTestId("start-session-budget-error");
-      const said = (await err.innerText()).trim();
-      const box = await err.boundingBox();
-      result.texts[`budget${width}`] = said;
-      await R.step(page, `c-budget-refused-${width}`);
-      check(`30. cap refusal at ${width} px says what to do, inside the window`, /^That is more than what is left of your monthly cap \(CHF [0-9.,']+\)\. Give the session less, or raise the cap in Settings\.$/.test(said) && box && box.x >= 0 && box.x + box.width <= width, `${said} ${JSON.stringify(box)}`);
-      await page.keyboard.press("Escape");
-    }
     await page.setViewportSize({ width: 1280, height: 900 });
-    // Pause the song through the Tasks row.
-    await page.goto(`${b.uiUrl}/projects/${enc(Q)}/tasks`, { waitUntil: "domcontentloaded" });
-    const songRow = page.locator(`[data-testid="task-row"][data-task-id="${SONG}"]`);
-    await songRow.waitFor({ timeout: 20_000 });
-    await songRow.getByTestId("action-pause").click();
-    const confirm = page.getByTestId("confirm-action");
-    if (await confirm.isVisible().catch(() => false)) await confirm.click();
-    await page.waitForTimeout(2000);
-    await R.step(page, "c-song-paused");
-    const d2 = await openDialog(page, b, Q);
-    result.texts.waiter = await d2.innerText();
-    await R.step(page, "c-start-one-waiter");
-    const box = d2.getByTestId("start-session-cannot-run");
-    const blocked = await box.getByTestId("start-session-blocked").innerText();
-    const lines = await box.getByTestId("start-session-waiting").allInnerTexts();
-    check("31. one waiter's blocker once", blocked === 'Nothing can run: "Sing the club song" waits on "Write the club song", which you paused.' && lines.length === 1 && lines[0] === 'Resume "Write the club song", or change what it waits for on the Tasks tab.', `${blocked} || ${lines.join(" | ")}`);
-    await page.keyboard.press("Escape");
-    save();
-
-    // ---- W8f-left-28: hands-off on, the drawer's Change what it waits for ----
-    const hand = await R.api(NAME, "POST", "/projects", { name: "Hands off", goal: "Pages" });
-    const H = hand.id ?? hand.project?.id;
-    const a = await R.api(NAME, "POST", `/projects/${enc(H)}/tasks`, { title: "Write the intro page", outcome: "intro.md", riskTier: 1, specialist: "coder" });
-    const bTask = await R.api(NAME, "POST", `/projects/${enc(H)}/tasks`, { title: "Write the outro page", outcome: "outro.md", riskTier: 1, specialist: "coder" });
-    const asked = await R.api(NAME, "POST", "/commands/execute", {
-      commands: [{ name: "settings.set", params: { key: "start_by_itself", value: true, project: H } }],
-      source: "ui",
+    await R.skipSetup(page).catch((e) => out(`skipSetup: ${String(e).slice(0, 200)}`));
+    const made = await R.api(NAME, "POST", "/projects", {
+      name: "Team site",
+      goal: "A small site for the team",
+      repos: ["team/shared"],
     });
-    if (asked.status === "pending") await R.api(NAME, "POST", `/commands/${enc(asked.pendingId)}/confirm`, { answer: "yes" });
-    // Stop all so nothing starts by itself while we look (the setting would start a session).
-    await page.goto(`${b.uiUrl}/projects/${enc(H)}/tasks`, { waitUntil: "domcontentloaded" });
-    const BID = bTask.id ?? bTask.task?.id;
-    const bRow = page.locator(`[data-testid="task-row"][data-task-id="${BID}"]`);
-    await bRow.waitFor({ timeout: 20_000 });
-    await bRow.getByTestId("task-title").click();
+    const projectId = made.id;
+    const branch = "fr/b0b0b0b0-write-the-about-page-in-about-md";
+    bobBranch(branch);
+    const pr = await asLogin("bob", "POST", "/repos/team/shared/pulls", {
+      title: TITLE,
+      head: branch,
+      base: "main",
+      body: `${TITLE}.\n\n<!-- forerunner:pr project=${enc(projectId)} task=b0b0b0b0task -->`,
+    });
+    await asLogin("bob", "PUT", `/repos/team/shared/pulls/${pr.number}/merge`, { merge_method: "merge" });
+    result.notes.push(`bob's pull request #${pr.number} merged`);
+    const task = await R.api(NAME, "POST", `/projects/${enc(projectId)}/tasks`, {
+      title: TITLE,
+      outcome: `${TITLE} is done`,
+      riskTier: 1,
+      specialist: "coder",
+    });
+    await R.api(NAME, "POST", `/projects/${enc(projectId)}/tasks`, {
+      title: OTHER,
+      outcome: "team.md lists the team",
+      riskTier: 1,
+      specialist: "coder",
+    });
+    const said = `"${TITLE}" is done in bob's merged pull request #${pr.number}: mark it done in Tasks.`;
+    const label = `Done in bob's merged pull request #${pr.number}`;
+    const started = await pressStart(page, b, projectId, "a01");
+    check("A1 Start dialog opened and Start pressed", started.started, JSON.stringify(started).slice(0, 800));
+    result.notes.push(`start dialog: ${started.dialogText}`);
+    await page.goto(`${b.uiUrl}/sessions/${enc(started.id)}`, { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(2000);
+    const sessionText = await R.step(page, "a02-session-log");
+    const lines = await personLines(started.id);
+    check("A2 session log says it once", lines.filter((l) => l === said).length === 1, lines.join(" | "));
+    check("A2b session page shows it", sessionText.includes(said), sessionText.slice(0, 1500));
+    const detail = await R.api(NAME, "GET", `/tasks/${enc(task.id)}`);
+    check("A3 no run of the same task", (detail.runs ?? []).length === 0, JSON.stringify(detail.runs ?? []).slice(0, 300));
+    const costs = await R.api(NAME, "GET", `/costs?projectId=${enc(projectId)}`);
+    const cost = costs.byTask.find((x) => x.key === task.id)?.cost.usdMicro ?? 0;
+    check("A3b nothing spent on it", cost === 0, String(cost));
+    const specialistCalls = R.modelCalls(NAME, "specialist").filter((r) =>
+      JSON.stringify(r.messages ?? "").includes(`about.md`) && JSON.stringify(r.messages ?? "").includes("## Task"),
+    ).length;
+    result.notes.push(`specialist calls mentioning about.md in a task brief: ${specialistCalls}`);
+    await page.goto(`${b.uiUrl}/projects/${enc(projectId)}/tasks`, { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(2000);
+    const row = page.locator(`[data-testid="task-row"][data-task-id="${task.id}"]`);
+    await row.waitFor({ timeout: 20_000 });
+    const rowText = await row.innerText();
+    await R.step(page, "a04-tasks-row");
+    check("A4 row: merged label, Mark done, no Pause", rowText.includes(label) && rowText.includes("Mark done") && !rowText.includes("Pause"), rowText);
+    await row.getByTestId("task-title").click();
     const drawer = page.getByTestId("task-drawer");
-    await drawer.getByTestId("drawer-action-dependencies").click();
-    const dd = page.getByTestId("dependencies-dialog");
-    await dd.getByLabel(/Write the intro page/).check();
-    await dd.getByTestId("save-dependencies").click();
-    await page.getByTestId("task-moved-sentence").waitFor({ timeout: 20_000 });
-    const moved = (await page.getByTestId("task-moved-sentence").innerText()).trim();
-    result.texts.moved = moved;
-    await R.step(page, "d-dependency-moved");
-    check("28. the line with hands-off on", moved === '"Write the outro page" now waits for "Write the intro page". It runs after it is done, at your next Start or when you make other work ready.' || moved.length > 0, moved);
-    save();
+    await drawer.waitFor({ timeout: 20_000 });
+    await page.waitForTimeout(800);
+    const drawerText = await drawer.innerText();
+    await R.step(page, "a05-drawer");
+    check("A5 drawer: sentence, Mark done with its explanation", drawerText.includes(said) && drawerText.includes("Mark done"), drawerText.slice(0, 1500));
+    await page.goto(`${b.uiUrl}/projects/${enc(projectId)}`, { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(2500);
+    const overview = await R.step(page, "a06-overview");
+    check("A6 Next says it", overview.includes(said), overview.slice(0, 1500));
+    const card = await R.api(NAME, "GET", `/projects/${enc(projectId)}`);
+    check("A6b header", (card.statusLine?.text ?? "") === `1 task is done in bob's merged pull request #${pr.number}: mark it done`, card.statusLine?.text);
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(`${b.uiUrl}/projects/${enc(projectId)}/tasks`, { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(2000);
+    const phone = await R.step(page, "a07-tasks-375");
+    const hscroll = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    check("A7 375 px: label shown, no horizontal scroll", phone.includes(label) && !hscroll, `hscroll=${hscroll}`);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`${b.uiUrl}/projects/${enc(projectId)}/tasks`, { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(2000);
+    const row2 = page.locator(`[data-testid="task-row"][data-task-id="${task.id}"]`);
+    await row2.getByTestId("task-title").click();
+    const drawer2 = page.getByTestId("task-drawer");
+    await drawer2.getByTestId("drawer-action-mark_done").click();
+    const dialog = page.getByTestId("action-dialog");
+    await dialog.waitFor({ timeout: 20_000 });
+    const dialogText = await dialog.innerText();
+    await R.step(page, "a08-mark-done-dialog");
+    check("A8 dialog explains Mark done, no note field", dialogText.includes("Closes it as done: the merged pull request did this work, so nothing runs.") && !dialogText.includes("Note for the agent"), dialogText);
+    await dialog.getByTestId("confirm-action").click();
+    await page.waitForTimeout(2500);
+    const after = await R.step(page, "a09-after-mark-done");
+    const now = (await tasks(projectId)).find((t) => t.id === task.id);
+    check("A9 done with the pull request named", now?.status === "done" && now?.display?.label === label, `${now?.status} ${now?.display?.label}`);
+    const undoShown = (await page.getByTestId("task-moved-undo").count()) > 0;
+    const movedShown = (await page.getByTestId("task-moved").count()) > 0;
+    check("A9b an Undo right after Mark done (design 3.5: every action has one Undo)", undoShown, `task-moved shown=${movedShown}, undo shown=${undoShown}; page: ${after.slice(0, 600)}`);
+    const costs2 = await R.api(NAME, "GET", `/costs?projectId=${enc(projectId)}`);
+    check("A9c still nothing spent on it", (costs2.byTask.find((x) => x.key === task.id)?.cost.usdMicro ?? 0) === 0, "");
+
+    // Part B: a Redo of your own merged task, stopped during its review.
+    const own = await R.api(NAME, "POST", `/projects/${enc(projectId)}/tasks`, {
+      title: OWN,
+      outcome: "contact.md lists how to reach the team",
+      riskTier: 1,
+      specialist: "coder",
+    });
+    const s1 = await pressStart(page, b, projectId, "b01");
+    check("B1 own task's first session ran", s1.started, "");
+    let ownRow = (await tasks(projectId)).find((t) => t.id === own.id);
+    result.notes.push(`own after first session: ${ownRow?.status} ${ownRow?.display?.label} branch=${ownRow?.branch} pr=${ownRow?.prUrl ?? ownRow?.pr_url}`);
+    const prs = await asLogin("ada", "GET", "/repos/team/shared/pulls?state=all");
+    const ownPr = prs.find((p) => p.title === OWN);
+    check("B2 own pull request opened", !!ownPr, prs.map((p) => `#${p.number} ${p.title} ${p.state}`).join("; "));
+    await asLogin("ada", "PUT", `/repos/team/shared/pulls/${ownPr.number}/merge`, { merge_method: "merge" });
+    await page.waitForTimeout(3000);
+    ownRow = (await tasks(projectId)).find((t) => t.id === own.id);
+    // Redo with a note, pressed in the drawer.
+    await page.goto(`${b.uiUrl}/projects/${enc(projectId)}/tasks`, { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(2000);
+    const ownLoc = page.locator(`[data-testid="task-row"][data-task-id="${own.id}"]`);
+    await ownLoc.getByTestId("task-title").click();
+    const d3 = page.getByTestId("task-drawer");
+    await d3.getByTestId("drawer-action-redo").click();
+    const rd = page.getByTestId("action-dialog");
+    await rd.waitFor({ timeout: 20_000 });
+    await rd.locator("textarea").fill("Add the office hours too");
+    await R.step(page, "b03-redo-dialog");
+    await rd.getByTestId("confirm-action").click();
+    await page.waitForTimeout(2000);
+    ownRow = (await tasks(projectId)).find((t) => t.id === own.id);
+    check("B3 redo makes it ready", ownRow?.status === "ready", `${ownRow?.status} ${ownRow?.display?.label} ${ownRow?.reason ?? ""}`);
+    const s2 = await pressStart(page, b, projectId, "b04", false);
+    await R.until(
+      async () => {
+        const r = (await tasks(projectId)).find((t) => t.id === own.id);
+        return r?.status === "in_review";
+      },
+      120_000,
+      500,
+      "the redo to be in review",
+    );
+    await page.goto(`${b.uiUrl}/sessions/${enc(s2.id)}`, { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(1500);
+    await page.getByTestId("stop-now").click();
+    await page.getByTestId("stop-session").click();
+    await R.until(
+      async () => (await R.api(NAME, "GET", `/sessions/${enc(s2.id)}`)).status !== "running",
+      120_000,
+      1000,
+      "the stopped session to end",
+    );
+    await page.waitForTimeout(3000);
+    await R.step(page, "b05-stopped");
+    ownRow = (await tasks(projectId)).find((t) => t.id === own.id);
+    result.notes.push(`own after stop: ${ownRow?.status} ${ownRow?.display?.label} branch=${ownRow?.branch}`);
+    const s3 = await pressStart(page, b, projectId, "b06");
+    const l3 = s3.id ? await personLines(s3.id) : [];
+    result.notes.push(`third session (started=${s3.started}): ${l3.join(" | ")}; dialog: ${s3.dialogText ?? s3.dialog}`);
+    if (s3.id) {
+      await page.goto(`${b.uiUrl}/sessions/${enc(s3.id)}`, { waitUntil: "domcontentloaded" });
+      await page.waitForTimeout(1500);
+      await R.step(page, "b07-third-session");
+    }
+    await page.goto(`${b.uiUrl}/projects/${enc(projectId)}/tasks`, { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(2000);
+    const ownText = await page.locator(`[data-testid="task-row"][data-task-id="${own.id}"]`).innerText();
+    await R.step(page, "b08-own-row");
+    check("B4 the redone task is not held by its own merged pull request", !/merged pull request/.test(ownText) && !l3.some((l) => /merged pull request/.test(l)), `row: ${ownText} | lines: ${l3.join(" | ")} | dialog: ${s3.dialogText ?? s3.dialog ?? ""}`);
+  } catch (e) {
+    check("walk", false, e.stack || String(e));
   } finally {
     save();
     await browser.close();
+    out(`${result.checks.filter((c) => c.ok).length}/${result.checks.length} checks pass`);
   }
-}
-
-main().catch((e) => {
-  console.error(e);
-  save();
-  process.exit(1);
-});
+})();

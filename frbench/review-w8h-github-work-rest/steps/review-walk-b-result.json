@@ -1,0 +1,21 @@
+{
+  "checks": [
+    {
+      "name": "C1 after Try again the row is Ready, not held by its own merged pull request",
+      "ok": true,
+      "detail": "Write the contact page in contact.md\nLight review · Medium priority · PR\n\tReady\tcoder\tCHF 0.02\neach run stops at CHF 2.40 (the coder's limit)\n\t—\t\nPause\nCancel"
+    },
+    {
+      "name": "C2 the session runs the task again (not held)",
+      "ok": true,
+      "detail": "You started the session with a budget of CHF 5.00. | The coder started \"Write the contact page in contact.md\" (about CHF 0.02). | \"Write the contact page in contact.md\" failed: The run changed no file. | Session over: 1 failed. CHF 0.01."
+    }
+  ],
+  "notes": [
+    "own before: failed Failed: The run changed no file. It reported: Summary coder wrote contact.md for \"Write the contact page… branch=fr/929393ea-write-the-contact-page-in-contact-md-r2 pr=http://127.0.0.1:49552/team/shared/pull/5",
+    "after Try again: ready ready Ready reason=Try again: asked by you",
+    "overview: Forerunner\nTeam site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nTeam site\nReady: 1 task waits for your Start\nStart session\n\nA small site for the team\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nRead aloud\n\n\"Write the contact page in contact.md\" failed: the run changed no file. It reported: Summary coder wrote contact.md for \"Write the contact page in contact.md\".\nCHF 0.01.\n\nSince then: \"Write the contact page in contact.md\" is ready.\n\n3 min ago · Open the session · All 3 sessions\n\nNext\n\"Write the contact page in contact.md\": Ready\nYour files\n\nOn GitHub: team/shared\n\nMerging: you press Merge · Change\n\nWaiting for you to merge\n\nMerge puts the work into main with a merge commit; one that builds on others merges them first.\n\nReviewed by the critic\n\n\"Write the team list in team.md\" · pull request #4\nOpen\nMerge\nOpen this version\n\nForerunner's docs, merge them when you like\n\n\"The project's standard docs\" · pull request #1\nOpen\nMerge\nOpen this version\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.\n\nAbout \"Write the contact page in contact.md\":",
+    "start dialog: Start a session\n×\n\nThis session runs \"Write the contact page in contact.md\" (about CHF 0.02).\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 149.96.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart",
+    "end: failed Failed: The run changed no file. It reported: Summary coder wrote contact.md for \"Write the contact page…"
+  ]
+}

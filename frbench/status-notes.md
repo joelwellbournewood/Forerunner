@@ -529,3 +529,9 @@
 - CI 378 on af78b12: dependency audit GREEN; Docker full-review, sandbox image, gitleaks, check (ubuntu) green; check (windows) running. Desktop app 126: tauri ubuntu green; windows running.
 - W8h (wf_d7627aa5-b94): fix:w8h-github-work-rest has 6 signed commits at 4eebe9d (built on the audit fix): W8f-left-2 and -5, B5case, ghw-push, ghw2-redo-branch, ghw2-title (all 5 never-cut items done); ADR line, validation and report left. Pushed claude/nifty-knuth-f9udt0-backup/w8h-fix-w8h-github-work-rest (with the CI exclusion in its tree: no CI run).
 - Usage: no newer event than 78% at 21:27 in two pages.
+
+## 2026-12-02 00:36 UTC, check-in 20
+- CI 378 and Desktop app 126 on af78b12 fully GREEN (check windows + ubuntu, audit, Docker full-review, sandbox image, gitleaks; tauri windows + ubuntu, desktop window check). W8g plus the audit fix is green on Windows and Linux.
+- W8h: fix:w8h-github-work-rest done at 4eebe9d (7 signed commits on af78b12; all 7 items incl. 5 never cut). Saved runW8-W8h-fix-w8h-github-work-rest.json. Worktree b94-1 removed. Pushed.
+- new_problems to route after the review: (1) money, never cut: Stop now during the critic's review of any other work sends the task to Ready and the next session runs the specialist again (runner.ts 'session stopped during the review' ~:4062 keeps the result only for prWaitsForGitHub); (2) W8f-left-2 corner: a redo after Mark done that fails and retries reads the merged hold again (needs a durable mark); (3) a held row's Cost column says 'each run stops at CHF 2.40' though no Start runs it (pre-existing; money words); (4) design 3.5 still lists Mark done as removed: session lead's core-experience.md line (to phaseG-notes).
+- review:w8h-github-work-rest running (b94-2). Usage: no newer event than 78% at 21:27 in two pages.

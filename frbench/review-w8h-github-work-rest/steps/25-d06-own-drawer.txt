@@ -1,0 +1,118 @@
+Forerunner
+Team site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Team site
+1 task is done in your other computer's merged pull request #5: mark it done
+Start session
+
+A small site for the team
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write the about page in about.md
+Light review · Medium priority
+	Done in bob's merged pull request #2	coder		Not reviewed	
+Redo
+
+Write the team list in team.md
+Light review · Medium priority · PR
+	Accepted · waiting for you to merge	coder	CHF 0.01	Reviewed	
+Redo
+
+Write the contact page in contact.md
+Light review · Medium priority · attempt 2 · PR
+	Done in your other computer's merged pull request #5	coder	CHF 0.04
+each run stops at CHF 2.40 (the coder's limit)
+	—	
+Mark done
+Cancel
+Write the contact page in contact.md
+×
+Done in your other computer's merged pull request #5
+Light review · Medium priority · coder · spent CHF 0.04
+
+"Write the contact page in contact.md" is done in your other computer's merged pull request #5: mark it done in Tasks.
+
+What done looks like
+
+contact.md lists how to reach the team
+
+What you can do
+Mark done
+Closes it as done: the merged pull request did this work, so nothing runs.
+Edit
+Change the wording, priority, budget, review level or specialist.
+Cancel
+Drops it.
+Runs
+Review by the critic · 2 Dec 2026, 00:25 · Review stopped · less than CHF 0.01 · Open the session
+The review stopped before the critic decided: you stopped the session.
+coder · 2 Dec 2026, 00:25 · Finished · CHF 0.01 · Open the session
+Summary coder wrote contact.md for "Write the contact page in contact.md".
+Files changed
+contact.md: 219 characters
+Criteria
+The work itself shows this outcome (a file, a page or an output, not only the report): contact.md lists how to reach the team: met (see the files and commands listed)
+Commands run
+…
+The whole report
+
+Changed: contact.md, in its pull request
+
+coder · 2 Dec 2026, 00:24 · Finished · CHF 0.01 · Open the session
+The run changed no file. It reported: Summary coder wrote contact.md for "Write the contact page in contact.md".
+coder · 2 Dec 2026, 00:22 · Finished · CHF 0.01 · Open the session
+The run changed no file. It reported: Summary coder wrote contact.md for "Write the contact page in contact.md".
+Review by the critic · 2 Dec 2026, 00:21 · Finished · CHF 0.01 · Open the session
+coder · 2 Dec 2026, 00:21 · Finished · CHF 0.01 · Open the session
+Summary coder wrote contact.md for "Write the contact page in contact.md".
+Files changed
+contact.md: 219 characters
+Criteria
+The work itself shows this outcome (a file, a page or an output, not only the report): contact.md lists how to reach the team: met (see the files and commands listed)
+Commands run
+…
+The whole report
+
+Changed: contact.md, in its pull request
+
+Review
+
+The critic accepted it.
+
+Accepted: the changed file matches the brief.
+The whole review
+
+Its pull request

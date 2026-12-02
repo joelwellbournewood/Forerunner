@@ -1,0 +1,46 @@
+Forerunner
+Team site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Team site · session at 00:25
+Stopped by you
+Agent
+Open the project
+All sessions
+Steps
+8
+Spent of this session's budget
+CHF 0.01 of CHF 5.00 (0%)
+Pull requests
+"Write the contact page in contact.md" · pull request #6
+Open
+Tasks in this session
+"Write the contact page in contact.md"
+Worked on
+now: Ready
+CHF 0.01
+
+Stopped by you. "Write the contact page in contact.md" is ready to continue. CHF 0.01.
+
+Read aloud
+Details
+Follow
+00:25
+You started the session with a budget of CHF 5.00.
+00:25
+The coder started "Write the contact page in contact.md" (about CHF 0.02).
+00:25
+Changed contact.md, in pull request #6.
+00:25
+The coder finished "Write the contact page in contact.md" (CHF 0.01).
+CHF 0.01
+00:25
+Stopped by you during "Write the contact page in contact.md". It is ready again.
+00:25
+Session over. CHF 0.01.
