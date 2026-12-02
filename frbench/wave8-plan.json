@@ -3080,6 +3080,7 @@
       "key": "w8h-start-tests",
       "title": "The start-money tail carried from W8f: the start words bundle, the tests bundle, and the fake daemon's start drift.",
       "problems": [
+        "[tests, never cut] W8h-flake-win: CI green on Windows (binding; first in this area): the Desktop app workflow UI suite on windows-latest fails intermittently in apps/ui/test/real-daemon.test.ts since W8g: the group the UI client against the real daemon: a task a session is running (Cancel on the running task timed out waiting for the session to complete with Second task in_progress; then Start while a session runs and Stop on the running task got queued instead of started, a chain from the first) on Desktop app 127 (run 46831250025, 0402fb6) and on the backup run of w8g-fix-w8g-github-work (0a6ff748); and leftovers of wave 7, merge side, part 2 (leftovers7-merge2) a c... on three W8g backup runs. Desktop 125 (63948f9) and 126 (af78b12) passed, and CI check (windows-latest) passed on the same commits. Find the root cause (reproduce by running the groups repeatedly with the CPU throttled, e.g. vitest --repeat or a loop under taskset/cpulimit; compare with 065fe44), fix it so each case owns its session and waits on the real event (settleSessions), never by weakening an assertion or only raising a timeout; a case that waits for a session must not leave it running for the next case. Done: the groups pass 30 times in a row locally under throttling, and the Desktop app workflow passes on windows-latest. (W8h windows flake) Sources: /tmp/frbench/desktop127-win.log; gh api actions runs of 1-2 Dec.",
         "[words] W8f-left-34: W8e-left-18 (W8c-left-21, words bundle): the plan card's warning repeats the task's title under its own row (reviewMayWaitOf, packages/runtime/src/daemon/plan-tasks.ts, through oversize-words.ts reviewMayWaitLine); '(s)' literals remain on the writing-rules paths (loop/memory.ts 2, session/lessons.ts 1, session/session-review-answers.ts 1, session/githost-watcher.ts 2 at 065fe44); the plan card's foot line runs over 100 characters; the queued continuation's status line has no real-daemon case. Done as wave 8's W8c-left-21 spec says, the '(s)' change touching only string literals (rule W8g-8, beside w8f-chat-tail's later MemoryLoop.recall region in loop/memory.ts) and the card's lines beside SK skills-agents' later 'Skills:' line and helpers-core's helpers sentence (W8g-8). (W8f leftovers) Sources: /tmp/frbench/w8f-leftovers-routed.json (routing wf_908bcf09-bc1, two independent checks, revised) and runW8-W8f-*.json.",
         "[fake drift] W8f-left-36: W8e-left-20 (W8c-left-17): the fake daemon's readyClauseOf (apps/ui/test/fake-daemon.ts:3296-3303) passes preparedExplain only a running session, while the daemon's also words start by itself, quiet hours, a waiting continuation, another running project and Stop all. Done: the fake reads its own state into preparedExplain as preparedContextOf does, a UI case per clause and one real-daemon case (start by itself). (W8f leftovers) Sources: /tmp/frbench/w8f-leftovers-routed.json (routing wf_908bcf09-bc1, two independent checks, revised) and runW8-W8f-*.json.",
         "[fake drift] W8f-left-37: W8e-left-21 (L4i-left-37): the fake daemon's one-wait 409 text ('<head>; then your session goes on.', apps/ui/test/fake-daemon.ts:3176, :4248) differs from the daemon's one start check ('Your session of 09:00 goes on by itself at 11:40.'). Done: the fake answers the daemon's sentence, a UI case reading the 409's text. (W8f leftovers) Sources: /tmp/frbench/w8f-leftovers-routed.json (routing wf_908bcf09-bc1, two independent checks, revised) and runW8-W8f-*.json.",
@@ -3104,7 +3105,8 @@
         "Session lead, 2026-12-01, session lead: (k) W8f-left-62: the config.json bind with no desktop row stays able to rename: Not refused. It is reachable only where no desktop app ever ran on that store as that person (every desktop app registers its row at start), so in the app it is a CLI one-shot or a test; refusing it risks a false refusal of the person's own name on their own install (W8e-left-32's never-cut side), and the owner's words are 'if multiple people will be running it they will be using their own api and subscription and running it on their pc'. W8f-left-10 leaves humanMadeHere's config/email branch as it is; the session lead records this in ADR 0123's history at hand-over.",
         "Session lead, 2026-12-01, session lead: (l) Sub-runs: The eight routed areas run as two sub-runs, as W8e's leftovers did: W8g (wave 40) = the five areas that carry never-cut items, in the routed order (w8g-github-work, w8g-own-devices, w8f-feed-tail, w8g-start-money, w8g-journey-tail); W8h (wave 41) = w8g-start-tail, w8f-words-fake, w8f-chat-tail, from W8g's merge. SK and the helpers come after W8h.",
         "Session lead, 2026-12-01 20:25 UTC (w8g-start-money redo rest): w8g-start-money (W8g redo) passed its review at 9f049a5; what it left goes here because w8g-journey-tail had already started. Never-cut items first: W8g-sm2-rate, W8g-sm2-monthkept, W8g-sm2-holdgone, W8g-sm2-adaside. Items in this order: W8g-sm2-rate, W8g-sm2-monthkept, W8g-sm2-holdgone, W8g-sm2-adaside, W8f-left-34, W8f-left-36, W8f-left-37, W8f-left-39, W8f-left-35, W8f-left-44, W8f-left-38, W8g-sm2-exacttext, W8g-sm2-morecap, W8g-sm2-prupdate. This area may touch InboxPage.tsx's plan-card total and planTasks for W8g-sm2-rate only.",
-        "Session lead, 2026-12-01 22:30 UTC (W8h split): w8g-start-tail grew to 14 items and is split; w8h-start-tests takes W8f-left-34, W8f-left-36, W8f-left-37, W8f-left-39, W8f-left-35, W8f-left-44, W8f-left-38 and runs right after w8g-start-tail, from its branch. Both own the same files as before; w8h-start-tests touches them only for its items."
+        "Session lead, 2026-12-01 22:30 UTC (W8h split): w8g-start-tail grew to 14 items and is split; w8h-start-tests takes W8f-left-34, W8f-left-36, W8f-left-37, W8f-left-39, W8f-left-35, W8f-left-44, W8f-left-38 and runs right after w8g-start-tail, from its branch. Both own the same files as before; w8h-start-tests touches them only for its items.",
+        "Session lead, 2026-12-02 08:22 UTC (W8h windows flake): W8h-flake-win goes first: CI must be green on Windows and Linux; this area may touch apps/ui/test/real-daemon.test.ts and the runtime only for the flake root cause."
       ],
       "u_entries": [],
       "root_causes": [],
@@ -3133,6 +3135,7 @@
       "sub_run": "W8h",
       "wave": 41,
       "items": [
+        "W8h-flake-win",
         "W8f-left-34",
         "W8f-left-36",
         "W8f-left-37",
@@ -3142,8 +3145,8 @@
         "W8f-left-38"
       ],
       "counts": {
-        "items": 7,
-        "never_cut": 0
+        "items": 8,
+        "never_cut": 1
       }
     },
     {

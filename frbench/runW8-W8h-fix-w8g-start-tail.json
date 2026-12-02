@@ -1,0 +1,207 @@
+{
+  "area": "w8g-start-tail",
+  "branch": "fix/w8g-start-tail",
+  "head_sha": "3599e20b3d8a947698b184a594883c1f9398f47d",
+  "commits": [
+    {
+      "sha": "30d7ecaf",
+      "subject": "start-tail: the plan card's CHF is the daemon's rate (W8g-sm2-rate)"
+    },
+    {
+      "sha": "7f9f2a4c",
+      "subject": "start-tail: the Start dialog sends the typed budget at the daemon's rate (W8g-sm2-rate)"
+    },
+    {
+      "sha": "63f57dce",
+      "subject": "start-tail: the stopped bar's kept sentence says what Continue does, in 100 characters (W8g-sm2-monthkept)"
+    },
+    {
+      "sha": "e1c03758",
+      "subject": "start-tail: kept work that is gone from this computer promises no pull request (W8g-sm2-holdgone, W8g-sm2-prupdate)"
+    },
+    {
+      "sha": "9ba9553d",
+      "subject": "start-tail: the two-home waiting pull request case checks Ada's side (W8g-sm2-adaside)"
+    },
+    {
+      "sha": "f2c453af",
+      "subject": "start-tail: a kept review is priced at its review part only where its work is (W8h-od3-estimate)"
+    },
+    {
+      "sha": "256d4ae9",
+      "subject": "start-tail: exact-text daemon cases for the dependency line's goes-on clause and fallback (W8g-sm2-exacttext, W8g-sm2-morecap)"
+    },
+    {
+      "sha": "18016003",
+      "subject": "start-tail: work the other computer kept for GitHub is never called gone (W8g-sm2-holdgone)"
+    },
+    {
+      "sha": "3599e20b",
+      "subject": "start-tail: the C-68 plan card case reads the plan task's new Money (W8g-sm2-rate)"
+    }
+  ],
+  "fixed": [
+    {
+      "problem": "W8g-sm2-rate (never cut, money): the Inbox plan card turned its USD figures into CHF at the UI's default rate of 0.80, but Approve and start's start line used the daemon's rate (FORERUNNER_CHF_PER_USD or the day's rate). At 1.25 the card said CHF 0.26 and the start line said CHF 0.41 for the same plan.",
+      "u_ids": [
+        "W8g-sm2-rate"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts \"w8g-start-tail, wave 8: the plan card's CHF is the daemon's rate (W8g-sm2-rate)\" (failed before: a row read CHF 0.13 instead of CHF 0.20; the card said CHF 0.26 and the start line CHF 0.41); apps/ui/test/start-tail-w8h.test.tsx \"a daemon at 1.25 CHF per USD: each row and the total read the daemon's CHF\" (failed before: CHF 0.32 and CHF 0.20)",
+      "how": "planTaskViews (daemon/plan-tasks.ts) takes the daemon's rate (PlanTasksDeps.chfPerUsd; server.ts passes rt.chfPerUsd()). It now sends each task's figure as Money too, in planTasks[].estimate {usdMicro, chfMicro} (api-types.ts, an optional appended field, null where estimateUsdMicro is null). InboxPage.tsx intakeCardTotal shows that CHF, with new chfOf() and rowWords() helpers. A USD-only figure from an older service is converted at the rate those Money pairs carry. The fake daemon gives the same field at state.chfPerUsd (default 0.8). Sibling of the same bug class: the Start dialog (StartSessionDialog.tsx) turned the typed CHF budget into USD at its `reference` prop's rate. A project with no budget of its own (Money 0/0) carries no rate, so it fell back to 0.80: a typed CHF 5 reached the daemon as USD 6.25, which the daemon reads as CHF 7.81. The dialog now takes the rate from the start check's sessionBudget Money first. Failing test: start-tail-w8h.test.tsx \"the Start dialog sends the typed budget at the daemon's rate\" (it sent 6250000, not 4000000). The fake's start check gives its budgets at state.chfPerUsd.",
+      "check_in_the_app": "Bench walk, before and after: start a bench with --provider bench --env FORERUNNER_CHF_PER_USD=1.25. Create a New project with the brief 'A page that shows a random quote'. In the Inbox the plan card's rows read 'about CHF 0.20' and 'about CHF 0.21' and the total 'About CHF 0.41 for the 2 tasks.' (before: 0.13 / 0.13 / 0.26). Press Approve and start; the session log says 'The coder started ... (about CHF 0.20)' and the start line event is 'It promised 2 tasks, about CHF 0.41.'. Then, on a project with no budget, open Start session; the budget field shows 7.81. Type 5 and press Start; the session page reads 'You started the session with a budget of CHF 5.00.' (before: CHF 7.81). Live check for the session lead: the same with the real model and FORERUNNER_CHF_PER_USD=1.25. The card's total and the session's 'It promised N tasks, about CHF X.' are one figure."
+    },
+    {
+      "problem": "W8g-sm2-monthkept (never cut, words): the stopped bar said 'A session of Atlas starts at 09:30 only if this month's cap has its CHF 5.00 budget left (CHF 2.40 now).' before any press. That start is true only if the person presses Continue where it stopped, and the line was 104 characters, over 120 with a long name or a day.",
+      "u_ids": [
+        "W8g-sm2-monthkept"
+      ],
+      "failing_test_before": "packages/runtime/test/start-tail-words.test.ts (both cases; exact text, long names and days, every case at most 100); apps/ui/test/real-daemon.test.ts and apps/ui/test/start-money-w8g.test.tsx W8f-left-25 cases (exact text updated to the new words; both failed on the old words)",
+      "how": "start-words.ts monthKeptAtSentence now names the button: 'Continue starts Atlas at 09:30 if this month's cap has CHF 5.00 left (CHF 2.40 now).'. It stays within 100 characters: a name that does not fit is cut at a word (shortTitle), and when fewer than 12 characters of the name would fit, the line names none ('Continue starts at Tue 1 Dec, 09:30 if ...'). The fake daemon calls the same function. ADR 0118 got a dated amendment; the user guide paragraph was updated. The real-daemon case now also removes its home (a hygiene point from the review).",
+      "check_in_the_app": "Needs a real subscription limit (live check for the session lead): with the subscription resting until 09:30 and this month's cap below the project's session budget, press Stop all. The stopped bar then reads 'Continue starts <project> at 09:30 if this month's cap has CHF 5.00 left (CHF 2.40 now).' beside Allow sessions again and Continue where it stopped, on one line of at most 100 characters. Allow sessions again starts nothing."
+    },
+    {
+      "problem": "W8g-sm2-holdgone (never cut): when the hold file of work kept for GitHub was gone, the task kept PR_WAITS_REASON. The Start dialog then promised 'opens the waiting pull request' on every Start, each session ended 'Nothing could run', and the row, Next and the Last result made the same promise.",
+      "u_ids": [
+        "W8g-sm2-holdgone"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts \"w8g-start-tail, wave 8: kept work for GitHub that is gone, and the pull request a Start opened\": \"holdgone: the hold file removed ...\" (failed before: the start check still listed the task with blocked null) and \"holdgone: a session that finds the kept work gone first ...\" (failed before: no log line). Also \"holdgone, two computers ...\", which failed on the first version of this fix: the desk turned the laptop's row to 'gone'.",
+      "how": "New PrTaskExecutor.keepsWorkFor(taskId) checks whether the hold file exists, with no git or GitHub call. RuntimeApp.forgetGoneKeptWork(projectId) in compose.ts gives such a task PR_KEPT_GONE_REASON, but only when lastRunHere (review-pending.ts) says the task's latest work run ran on this install's device. Work the other computer kept is there, not gone. The sweep runs before the start check, GET /projects/:id/tasks (and the drawer) and GET /projects/:id/summary, and is skipped while a session of the project runs. The runner's openOrKeepWaiting does the same when a session finds it first, and logs one line. The row reads 'Accepted \u00b7 its kept work is gone' (warn) with 'The work kept here for GitHub is not on this computer any more, so no pull request opens. Redo does it again.'. resultAfterWait rewrites a stored single-task promise as the gone line. The fake needs no change: its pullRequestsWaiting reads PR_WAITS_REASON only.",
+      "check_in_the_app": "Bench (memory host or stand-in GitHub): cut GitHub with cut.mjs github off while a coder task runs, so it is accepted with 'Accepted \u00b7 pull request opens once GitHub answers'. Delete the task's folder under <home>/worktrees/<task id> and turn GitHub on. Open Tasks: the row reads 'Accepted \u00b7 its kept work is gone' and its detail says Redo does it again. Open the Start dialog: with nothing else ready it says 'Nothing can run: no task is ready.' and does not offer to open a waiting pull request. The Overview's Last result names the task with the gone line. On a second computer on the same store, the laptop's kept work still reads as waiting."
+    },
+    {
+      "problem": "W8g-sm2-adaside (never cut, missing test): B3's two-home composed case asserted nothing about Ada's side. It never checked that the pull request Bob's Start opens never writes to, comments on, closes or rebuilds Ada's pull requests.",
+      "u_ids": [
+        "W8g-sm2-adaside"
+      ],
+      "failing_test_before": "none: a missing test, which passes on the current code. apps/ui/test/two-installs-feed-tail.test.ts \"w8g-start-money, wave 8: a pull request that waits for GitHub is a Start of its own ... (W8g-ghw-B3)\" was checked against a mutation: a comment written as bob on Ada's pull request makes it fail.",
+      "how": "Ada now opens her own pull request ('Write the team list in team.md') through her client before Bob's work starts. At the end the case asserts that Bob created his own pull request, that none of two.writesBy('bob') names any of Ada's pull request numbers, and that Ada's pull requests are still open and unmerged with the same title and head commit.",
+      "check_in_the_app": "Two-person bench (two-people recipe). Ada runs a task so her pull request is open. Bob's task is kept while GitHub is cut for Bob. Bob turns GitHub on and presses Start; his pull request opens. On the stand-in, githost-requests.jsonl shows no request by bob that names Ada's pull request number, and her pull request's head commit is unchanged."
+    },
+    {
+      "problem": "W8h-od3-estimate (never cut, money): a review that did not finish keeps its result for the review-only pass. The person's other computer (one store, its own folders) priced that task at its review part, but it cannot prepare the pass there and the specialist runs again. The Start dialog figure and the start line were too low for that run.",
+      "u_ids": [
+        "W8h-od3-estimate"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts \"w8g-start-tail, wave 8: a review kept on your other computer is priced with its rerun (W8h-od3-estimate)\" (failed before: the desk priced 30000, the review part, for a whole run of 70000)",
+      "how": "New TaskExecutor.reviewWorktreeHere (PrTaskExecutor) reads prepareReview's conditions without a checkout. reviewWaitsFor(store, task, here?) now counts the review part only where that folder is on this computer and its changed files hash as they were kept (workHash), the same check the pass makes. The start check (StartCheckDeps.reviewWorktreeHere, wired in compose), the runner's plan (reviewWaits) and priceNow all read it this way. A worktree on another branch hashes differently and is priced whole, which is the safe side.",
+      "check_in_the_app": "Live check for the session lead, own devices on one Postgres store. On the laptop, start a session on a local project; when 'The critic started ...' appears, kill the daemon process. Open the Start dialog on the desk: the task is priced at its whole estimate, and the session's start line says that figure while the coder runs again. On the laptop the same task is priced at its review part only, and no coder call is made."
+    },
+    {
+      "problem": "W8g-sm2-exacttext: the goes-on clause and the fallback 'It runs after those tasks are done, <when>.' had no exact-text real-daemon case.",
+      "u_ids": [
+        "W8g-sm2-exacttext"
+      ],
+      "failing_test_before": "none: missing tests, which pass on the current code. apps/ui/test/real-daemon.test.ts \"w8g-start-tail, wave 8: the line after a dependency change, exact (W8g-sm2-exacttext)\", two cases. Each was checked against a mutation of its words in commands/task.ts afterDependenciesLine.",
+      "how": "Both forms are read through POST /tasks/:id/dependencies, the route the Tasks drawer uses. The goes-on clause is tested with a continuation kept on the source's wait: '\"Write the FAQ\" now waits for \"Write the README\". It runs after it is done, when your session goes on if it fits, else your next Start.'. The fallback is tested with two long undone titles beside a done one: '... It runs after those tasks are done, at your next Start.'",
+      "check_in_the_app": "While a session waits for a credential reset, open a task's drawer and use 'Change what it waits for' to add an unfinished task. The line reads '... It runs after it is done, when your session goes on if it fits, else your next Start.'"
+    },
+    {
+      "problem": "W8g-sm2-prupdate: no test asserted the one Inbox Update that a Start posts when its only work was opening a waiting pull request.",
+      "u_ids": [
+        "W8g-sm2-prupdate"
+      ],
+      "failing_test_before": "none: a missing test, which passes on the current code. apps/ui/test/real-daemon.test.ts \"prupdate: GitHub answers and the person's Start opens the waiting pull request and nothing else ...\" was checked against a mutation: with the old nothing_runnable stop reason no Update is posted and the case fails.",
+      "how": "A composed case (Kept site, memory GitHub behind a switch) asserts that the session ends completed and that the Inbox has exactly one new Update: 'Kept site: GitHub answered: \"Write the offline note in offline.md\" has its pull request #N now.'",
+      "check_in_the_app": "With accepted work kept while GitHub was cut and nothing else ready, turn GitHub on and press Start. The Inbox shows one Update, 'Kept site: GitHub answered: \"...\" has its pull request #N now.', and the session ends completed."
+    },
+    {
+      "problem": "W8g-sm2-morecap: the 'kept pull requests' result builder had no 'and N more' cap.",
+      "u_ids": [
+        "W8g-sm2-morecap"
+      ],
+      "failing_test_before": "none: already fixed on this branch by w8h-github-words' fixup (0a9a6d11). Its case with four kept pull requests is packages/runtime/test/github-wait.test.ts \"the pull requests a Start opened, or found GitHub still not answering for: one sentence each, at most three names\".",
+      "how": "Checked, not changed. The builder says one sentence per kind, naming up to three tasks and then 'and N more'. runtime.md names the test.",
+      "check_in_the_app": "None needed beyond w8h-github-words' own check."
+    }
+  ],
+  "not_done": [],
+  "validation": [
+    {
+      "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check (at 18016003; the later commit 3599e20b changes one test, which passes biome)",
+      "result": "exit 0. Lint: 22 warnings, 0 errors (the baseline's 22). check-paths ok. Typecheck ok. Unit tests: 602 files, 6684 passed, 7 skipped. docs-check ok, link-check ok (216 files), secret-scan clean."
+    },
+    {
+      "command": "flock pnpm test:integration",
+      "result": "exit 0: 5 files passed, 7 skipped; 30 tests passed, 88 skipped. The Postgres cases skip without FORERUNNER_TEST_PG, as expected."
+    },
+    {
+      "command": "flock pnpm test:e2e",
+      "result": "exit 0: 14 files; 27 passed, 1 skipped."
+    },
+    {
+      "command": "flock pnpm test:injection",
+      "result": "exit 0: PASS, 108 cases (75 hostile, 33 controls), 0 failed."
+    },
+    {
+      "command": "env -u FORERUNNER_ANTHROPIC_API_KEY -u ANTHROPIC_API_KEY -u FORERUNNER_TEST_GITHUB_TOKEN -u FORERUNNER_LIVE flock pnpm --filter @forerunner/live test",
+      "result": "exit 0: 11 files passed, 4 skipped; 63 passed, 17 skipped."
+    },
+    {
+      "command": "cd apps/ui && flock pnpm vitest run --config vitest.config.ts",
+      "result": "First run: 1 failure, the C-68 real-daemon case, which compares planTasks whole and did not yet expect the new `estimate` field. Fixed in 3599e20b. Rerun: exit 0, 122 files, 1929 tests passed."
+    },
+    {
+      "command": "cd apps/ui && flock npx playwright test --config playwright.local.config.ts",
+      "result": "exit 0: 46 passed."
+    },
+    {
+      "command": "flock npx tsc -p tsconfig.node.json --noEmit; apps/ui tsc -p tsconfig.json --noEmit",
+      "result": "both exit 0."
+    },
+    {
+      "command": "git grep -n '^<<<<<<< '",
+      "result": "nothing found."
+    },
+    {
+      "command": "cargo checks",
+      "result": "Not run: no desktop shell file changed."
+    }
+  ],
+  "screenshots": {
+    "before": [
+      "/tmp/frbench/fix-w8g-start-tail-shots/before/01-before-plan-card-at-1-25-chf-per-usd.png",
+      "/tmp/frbench/fix-w8g-start-tail-shots/before/05-before-work-session-page-start-line.png",
+      "/tmp/frbench/fix-w8g-start-tail-shots/before/03-before-start-dialog-with-chf-5-typed.png",
+      "/tmp/frbench/fix-w8g-start-tail-shots/before/04-before-after-start.png"
+    ],
+    "after": [
+      "/tmp/frbench/fix-w8g-start-tail-shots/after/01-after-plan-card-at-1-25-chf-per-usd.png",
+      "/tmp/frbench/fix-w8g-start-tail-shots/after/05-after-work-session-page-start-line.png",
+      "/tmp/frbench/fix-w8g-start-tail-shots/after/03-after-start-dialog-with-chf-5-typed.png",
+      "/tmp/frbench/fix-w8g-start-tail-shots/after/06-after-budget-page-work-session-page-start-line.png"
+    ]
+  },
+  "new_problems": [
+    "Same bug class as W8g-sm2-rate, not fixed (other areas' files): TaskDrawer.tsx:648 and :683 (`reference ?? task.budget`) and NewTaskDialog.tsx:235 (`chfMicroToUsdMicro(chf, reference)`) turn a typed CHF budget into USD at the rate of a Money reference that may be 0/0, for example a project or task with no budget of its own. They then fall back to the UI's 0.80 even when the daemon's rate is different (FORERUNNER_CHF_PER_USD), so a typed task budget is stored at the wrong USD amount. The Start dialog's copy of this bug is fixed here; the same fix applies (use a daemon Money that carries the rate).",
+    "Pre-existing, two computers on one store: work the laptop kept for GitHub (PR_WAITS_REASON) shows 'Accepted \u00b7 pull request opens once GitHub answers' on the desk, and the desk's start check lists it in pullRequestsWaiting ('This session opens the waiting pull request ... it costs nothing.'). The desk's Start cannot open it, because openWaitingPullRequest answers 'none' there. After this area the desk no longer marks the work gone, but its promise is still made. Fix: read the same lastRunHere in start-check.ts pullRequestsWaiting and in the row words.",
+    "resultAfterWait's gone rewrite (run-indicator.ts keptWorkGoneNow) rewrites only the one-task sentence (prWaitsNext). A grouped stored sentence ('\"A\" and \"B\": their pull requests open at your next Start once GitHub answers.') stays as written after one of them is gone.",
+    "Seen in the adaside mutation output, not checked further: two.writesBy('bob') in the B3 case includes {op:'updateIssue', number:2, detail:'body'}, meaning Bob's Forerunner updates the status issue's body. Earlier areas own the status issue rules (its marker and guide parts). A reviewer may want to confirm that this body write touches only Bob's own part."
+  ],
+  "notes_for_other_areas": [
+    "Base: this branch fast-forwards fix/w8h-own-devices-rest (b4e37e72; W8h is sequential) plus 9 commits. w8h-start-tests starts from fix/w8g-start-tail at 3599e20b.",
+    "Changed sentence (W8g-sm2-monthkept). Old: 'A session of <project> starts <when> only if this month's cap has its <budget> budget left (<left> now).' New: 'Continue starts <project> <when> if this month's cap has <budget> left (<left> now).', at most 100 characters. A name that does not fit is cut at a word; with no room for 12 characters of it: 'Continue starts <when> if ...'. monthKeptSentence ('It starts then only if ...') is unchanged.",
+    "New sentences (W8g-sm2-holdgone), in session/github-wait.ts: PR_KEPT_GONE_REASON 'its kept work is not on this computer any more'; PR_KEPT_GONE_LABEL 'Accepted \u00b7 its kept work is gone'; PR_KEPT_GONE_DETAIL 'The work kept here for GitHub is not on this computer any more, so no pull request opens. Redo does it again.'; prKeptGoneLine(title) '\"X\": the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.' (GITHUB_WAIT_EVENT kind 'pull_request_gone').",
+    "New API (W8g-sm2-rate): HumanRequestView.planTasks[].estimate (Money at the daemon's rate, optional and appended; null where estimateUsdMicro is null); PlanTasksDeps.chfPerUsd; InboxPage.tsx intakeCardTotal now also returns chfOf(t) and rowWords(t). The fake daemon has state.chfPerUsd (default 0.8), used by GET /inbox's plan tasks and by fakeStartCheck's budgets (option chfPerUsd). A test that compares planTasks whole must include `estimate`.",
+    "New API (W8g-sm2-holdgone): PrTaskExecutor.keepsWorkFor(taskId); RuntimeApp.forgetGoneKeptWork?(projectId) (optional; called by the start check, projectTaskViews and GET /projects/:id/summary); review-pending.ts lastRunHere(store, taskId, device) tells whether the task's latest work run ran on this install's device. Any later code that calls kept work 'gone' must check lastRunHere.",
+    "New API (W8h-od3-estimate): TaskExecutor.reviewWorktreeHere?(task) (PrTaskExecutor implements it, read only); reviewWaitsFor(store, task, here?) takes it, and when given, the review-only price applies only where the work is here and unchanged; StartCheckDeps.reviewWorktreeHere. The runner's plan and priceNow pass it through its private reviewHere.",
+    "Files of other areas touched, minimally: runner.ts (the openOrKeepWaiting gone branch, the reviewHere wiring, imports); compose.ts (forgetGoneKeptWork, the start check deps, the app field, imports); server.ts (planTaskViews chfPerUsd, and the sweep in projectTaskViews and the summary route); run-indicator.ts (resultAfterWait's keptWorkGoneNow); task-words.ts (the gone row); StartSessionDialog.tsx (the rate reference); pr-executor.ts (two read-only methods); review-pending.ts.",
+    "Tests changed for the design: real-daemon.test.ts W8b-left-2 'prices a task whose kept result waits for its review at its review part' now keeps its work in the project's folder with the real workHash (before: a made-up hash and no folder, which is now priced whole because the pass would rerun it). The C-68 planTasks toEqual includes `estimate: null`. The W8f-left-25 exact texts in real-daemon.test.ts and start-money-w8g.test.tsx use the new monthKeptAt words.",
+    "Suggested CHANGELOG lines: 'The plan card's figures are in CHF at the same rate as the session's start line, also when a rate is set for this computer.' 'The Start dialog sends the budget you type at the daemon's rate.' 'Before Continue where it stopped, the stopped bar says what Continue does, in one short line.' 'Work kept for GitHub that is no longer on this computer is said once, and nothing promises its pull request any more; work your other computer kept stays waiting.' 'A review kept on your other computer is priced with the work it reruns there.'",
+    "Suggested UPDATE-LOG line: 'w8g-start-tail (2026-12-02, W8h): W8g-sm2-rate (never cut; plus the Start dialog sibling), W8g-sm2-monthkept (never cut), W8g-sm2-holdgone (never cut; plus its two-computer edge), W8g-sm2-adaside (never cut, test), W8h-od3-estimate (never cut), W8g-sm2-exacttext and W8g-sm2-prupdate (tests), W8g-sm2-morecap (already done by 0a9a6d11).'",
+    "final_check_additions for F: (1) the plan card against the start line with the real model and FORERUNNER_CHF_PER_USD=1.25; (2) the stopped bar's Continue sentence with a real subscription limit and the cap below the budget; (3) hold-file-gone on real GitHub (cut, accept, delete the task folder, reconnect, Start dialog); (4) a review interrupted on one real desktop of an own-devices pair, priced on the other; (5) two real desktops: the laptop's kept-for-GitHub work is not called gone on the desk."
+  ],
+  "tests_changed_for_design": [
+    {
+      "test": "apps/ui/test/real-daemon.test.ts \"GET /projects/:id/start-check prices a task whose kept result waits for its review at its review part\" (W8b-left-2)",
+      "why": "W8h-od3-estimate: the review part is now the price only where the kept work is on this computer and unchanged, as the review-only pass needs it. The case used a made-up workHash 'h1' with no folder, so the task is now priced whole. The case now writes the work into the project's folder and keeps its real hash, which keeps its intent (a kept review here is priced at its review part)."
+    },
+    {
+      "test": "apps/ui/test/real-daemon.test.ts and apps/ui/test/start-money-w8g.test.tsx W8f-left-25 'the stopped bar says a kept Continue's money condition'",
+      "why": "W8g-sm2-monthkept changed the sentence. The exact text is now 'Continue starts <project> at 09:30 if this month's cap has CHF 5.00 left (CHF 2.40 now).', and the real-daemon case also asserts at most 100 characters."
+    },
+    {
+      "test": "apps/ui/test/real-daemon.test.ts \"a plan naming a specialist this install does not have: the card says the task will wait (C-68)\"",
+      "why": "W8g-sm2-rate added planTasks[].estimate. The whole-object comparison now expects `estimate: null` for tasks with no figure."
+    }
+  ]
+}
