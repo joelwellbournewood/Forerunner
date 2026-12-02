@@ -1268,8 +1268,12 @@ run ran) was overwritten.
   the head read before it (a dropped branch is replaced, as before); a conflict files the same
   card with no force.
 - `conflict()` takes `pushedMeanwhile` for that card's first sentence and first step ('The work is
-  only on this computer, in <folder>: merge origin/<branch> into it there, resolving <files>, and
-  commit').
+  only on this computer, in <folder>: merge what was pushed to <branch> on GitHub into it there,
+  resolving <files>, and commit'). w8h-words-redo (2026-12-02, W8h-ghw3-jargon): the steps are
+  `conflictCardSteps` (exported, exact-text case in pr-executor.test.ts "w8h-words-redo, wave
+  8"); neither form for work only on this computer names git's `origin/...` any more (before:
+  "merge origin/<branch> into it", and the unpushed form's "rebase onto origin/<base>", now "bring
+  in the latest <base> from GitHub there (rebase onto it or merge it)").
 
 Tests: apps/ui/test/two-installs-feed-tail.test.ts "w8h-github-work-rest, wave 8: kept work is
 pushed without overwriting a commit pushed to its branch meanwhile (W8g-ghw-push)": the commit
