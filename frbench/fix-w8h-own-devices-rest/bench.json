@@ -1,0 +1,41 @@
+{
+  "name": "fix-w8h-own-devices-rest",
+  "daemonUrl": "http://127.0.0.1:49542",
+  "uiUrl": "http://127.0.0.1:3142",
+  "home": "/tmp/frbench/fix-w8h-own-devices-rest/home",
+  "token": "34GiJ0HNopQSHZm2oWxF68Vt6leF1Ayq",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_BENCH_CRITIC_DELAY_MS": "8000",
+    "FORERUNNER_BENCH_DELAY_MS": "250"
+  },
+  "daemonPort": 49542,
+  "uiPort": 3142,
+  "pids": {
+    "daemon": 32650,
+    "ui": 32506
+  },
+  "daemonNodePid": 32657,
+  "projectsRoot": "/tmp/frbench/fix-w8h-own-devices-rest/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fix-w8h-own-devices-rest/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fix-w8h-own-devices-rest/daemon.log",
+    "ui": "/tmp/frbench/fix-w8h-own-devices-rest/ui.log"
+  },
+  "steps": "/tmp/frbench/fix-w8h-own-devices-rest/steps",
+  "startedAt": "2026-12-02T05:12:46.562Z",
+  "restarts": [
+    {
+      "at": "2026-12-02T05:13:08.867Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    },
+    {
+      "at": "2026-12-02T05:13:13.888Z",
+      "hard": true,
+      "stopped": "daemon: group ended without asking (gone)"
+    }
+  ],
+  "stoppedAt": "2026-12-02T05:15:12.752Z"
+}

@@ -1,0 +1,52 @@
+{
+ "coderCallsFirst": 3,
+ "costsBefore": [
+  [
+   "coder",
+   1
+  ]
+ ],
+ "afterCrash": {
+  "status": "ready",
+  "label": "Ready"
+ },
+ "firstSession": "Interrupted: Forerunner closed while this session ran. \"Write the welcome note in welcome.md\" is ready again.",
+ "dialog": [
+  [
+   "Write the welcome note in welcome.md",
+   24000
+  ]
+ ],
+ "tasksShot": [
+  "Ready: 1 task waits for your Start",
+  "A welcome page",
+  "Ready",
+  "Write the welcome note in welcome.md",
+  "\tReady\tcoder\tCHF 0.01",
+  "each run stops at CHF 2.40 (the coder's limit)"
+ ],
+ "coderCallsAfterSecond": 3,
+ "secondEvents": [
+  "You started the session with a budget of CHF 5.00.",
+  "The critic reviews \"Write the welcome note in welcome.md\": its work was done in an earlier session.",
+  "The critic accepted \"Write the welcome note in welcome.md\".",
+  "Session over: 1 done. CHF 0.01."
+ ],
+ "costsAfter": [
+  [
+   "critic",
+   1
+  ],
+  [
+   "coder",
+   1
+  ]
+ ],
+ "sessionShot": [
+  "\"Write the welcome note in welcome.md\"",
+  "Did 1 task: \"Write the welcome note in welcome.md\". Nothing left. CHF 0.01.",
+  "The critic reviews \"Write the welcome note in welcome.md\": its work was done in an earlier session.",
+  "The critic accepted \"Write the welcome note in welcome.md\".",
+  "Session over: 1 done. CHF 0.01."
+ ]
+}

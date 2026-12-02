@@ -1,0 +1,87 @@
+{
+ "projectId": "01a2352c-db85-75da-b8f1-4bcab1755610",
+ "sessionId": "01a2352c-dbd5-7654-8e7f-2010bef98371",
+ "seenMenu": [
+  "Menu site",
+  "Menu site · the coder works on \"Write the menu page in menu.md\"",
+  "Stop ▾",
+  "Menu site · the coder works on \"Write the menu page in menu.md\"",
+  "This session runs on your other computer, not on this one, so it keeps running.",
+  "Stop all",
+  "Stops every session running on this computer now. No session starts here until you allow it again.",
+  "Menu site · the coder works on \"Write the menu page in menu.md\"",
+  "Stop ▾",
+  "Club site",
+  "Menu site"
+ ],
+ "seenSession": [
+  "Stop ▾",
+  "Working",
+  "Live",
+  "This session runs on your other computer, not on this one, so it keeps running."
+ ],
+ "goneHome": [
+  "Menu site",
+  "Menu site · on your other computer, last seen at 04:34",
+  "Not seen lately",
+  "Menu site · on your other computer, last seen at 04:34",
+  "Club site",
+  "Menu site",
+  "Open the session"
+ ],
+ "goneMenu": [
+  "Menu site",
+  "Menu site · on your other computer, last seen at 04:34",
+  "Stop ▾",
+  "Menu site · on your other computer, last seen at 04:34",
+  "Your other computer was last seen at 04:34: its session ends when Forerunner starts there again, or goes on if it wakes.",
+  "Stop all",
+  "Stops every session running on this computer now. No session starts here until you allow it again.",
+  "Menu site · on your other computer, last seen at 04:34",
+  "Stop ▾",
+  "Club site",
+  "Menu site",
+  "On your other computer, last seen at 04:34 (0 of 1 done)"
+ ],
+ "goneSession": [
+  "Menu site · on your other computer, last seen at 04:34",
+  "Stop ▾",
+  "On your other computer, last seen at 04:34",
+  "Your other computer was last seen at 04:34: its session ends when Forerunner starts there again, or goes on if it wakes.",
+  "Its task when last seen"
+ ],
+ "pulse": 0,
+ "goneSessions": [
+  "Menu site · on your other computer, last seen at 04:34",
+  "On your other computer, last seen at 04:34 (0 of 1 done)",
+  "Menu site · on your other computer, last seen at 04:34"
+ ],
+ "goneProject": [
+  "Menu site · on your other computer, last seen at 04:34",
+  "On your other computer, last seen at 04:34 (0 of 1 done)",
+  "Open the session"
+ ],
+ "api": {
+  "running": [
+   {
+    "text": "Menu site · on your other computer, last seen at 04:34",
+    "stop": [
+     "all"
+    ],
+    "explain": "Your other computer was last seen at 04:34: its session ends when Forerunner starts there again, or goes on if it wakes.",
+    "elsewhere": "gone"
+   }
+  ],
+  "session": {
+   "statusText": "On your other computer, last seen at 04:34",
+   "elsewhere": {
+    "state": "gone",
+    "text": "Your other computer was last seen at 04:34: its session ends when Forerunner starts there again, or goes on if it wakes."
+   }
+  }
+ },
+ "unknown": [
+  "This computer has no such project. Open one from Home.",
+  "Open Home"
+ ]
+}

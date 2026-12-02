@@ -1,0 +1,28 @@
+{
+  "name": "fix-w8h-own-devices-rest-c",
+  "daemonUrl": "http://127.0.0.1:49544",
+  "uiUrl": "http://127.0.0.1:3144",
+  "home": "/tmp/frbench/fix-w8h-own-devices-rest-c/home",
+  "token": "fd9bdc58505c0bfb2c866a87f9e6a727949051c444df936d81f2bfee1ec04e51",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_STATE_URL": "sqlite:/tmp/frbench/fix-w8h-own-devices-rest/home/data/state.sqlite"
+  },
+  "daemonPort": 49544,
+  "uiPort": 3144,
+  "pids": {
+    "daemon": 31683,
+    "ui": 31709
+  },
+  "daemonNodePid": 31690,
+  "projectsRoot": "/tmp/frbench/fix-w8h-own-devices-rest-c/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fix-w8h-own-devices-rest-c/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fix-w8h-own-devices-rest-c/daemon.log",
+    "ui": "/tmp/frbench/fix-w8h-own-devices-rest-c/ui.log"
+  },
+  "steps": "/tmp/frbench/fix-w8h-own-devices-rest-c/steps",
+  "startedAt": "2026-12-02T05:09:48.122Z",
+  "stoppedAt": "2026-12-02T05:12:32.859Z"
+}

@@ -1,0 +1,38 @@
+Forerunner
+Club site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club site · session at 05:13
+Done
+Agent
+Open the project
+All sessions
+Steps
+5
+Spent of this session's budget
+CHF 0.01 of CHF 5.00 (0%)
+Tasks in this session
+"Write the welcome note in welcome.md"
+Done
+CHF 0.01
+
+Did 1 task: "Write the welcome note in welcome.md". Nothing left. CHF 0.01.
+
+Read aloud
+Details
+Follow
+05:13
+You started the session with a budget of CHF 5.00.
+05:13
+The critic reviews "Write the welcome note in welcome.md": its work was done in an earlier session.
+05:13
+The critic accepted "Write the welcome note in welcome.md".
+CHF 0.01
+05:13
+Session over: 1 done. CHF 0.01.

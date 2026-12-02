@@ -1,0 +1,30 @@
+{
+  "name": "fix-w8h-own-devices-rest-b",
+  "daemonUrl": "http://127.0.0.1:49543",
+  "uiUrl": "http://127.0.0.1:3143",
+  "home": "/tmp/frbench/fix-w8h-own-devices-rest-b/home",
+  "token": "M5NSZcznGNKm6Ks_0YNvTa63hwiIlbsT",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_STATE_URL": "sqlite:/tmp/frbench/fix-w8h-own-devices-rest/home/data/state.sqlite",
+    "FORERUNNER_HUMAN": "01a2352b-6238-7564-ab85-f695990fdc8f",
+    "FORERUNNER_BENCH_DELAY_MS": "60000"
+  },
+  "daemonPort": 49543,
+  "uiPort": 3143,
+  "pids": {
+    "daemon": 537,
+    "ui": 584
+  },
+  "daemonNodePid": 544,
+  "projectsRoot": "/tmp/frbench/fix-w8h-own-devices-rest-b/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fix-w8h-own-devices-rest-b/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fix-w8h-own-devices-rest-b/daemon.log",
+    "ui": "/tmp/frbench/fix-w8h-own-devices-rest-b/ui.log"
+  },
+  "steps": "/tmp/frbench/fix-w8h-own-devices-rest-b/steps",
+  "startedAt": "2026-12-02T05:14:08.464Z",
+  "stoppedAt": "2026-12-02T05:15:02.269Z"
+}

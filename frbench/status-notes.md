@@ -572,3 +572,8 @@
 - fixup:w8h-github-words done at 0a9a6d1 (the Last result's cap). Saved runW8-W8h-fixup-w8h-github-words.json. Area 2 DONE (10 signed commits in the area). Worktree b94-6 removed. Its new problem W8h-ghwd-lefttoothers (leftToOthersLines no 'and N more' cap; words) added to w8h-words-redo (19 items; tag '(w8h-github-words fixup rest)'; backups *.bak-ghwd2); its other leftovers were routed at 04:08.
 - fix:w8h-own-devices-rest running (b94-7): 3 signed commits at 497a61d (W8h-ghwd-recovery money first, then stopmenu, sessionpage, pulse: all 4 never-cut items built). Pushed.
 - Usage: no newer event than 82% at 01:13 in two pages.
+
+## 2026-12-02 05:32 UTC, check-in 27
+- fix:w8h-own-devices-rest running (b94-7): 9 signed commits at e410c16 (all 4 never-cut items and the minor ones); validation and report next. Pushed.
+- Usage 86% at 05:08 (~1.02%/h since 01:13; 92% around 11:00 UTC).
+- Plan for the wrap-up: when the areas that are done have passed review (likely 1-3, maybe 4), merge those finished W8h fix branches into claude/nifty-knuth-f9udt0 with a small merge workflow (full validation, smoke, signatures, push) at about 89-90%, so their never-cut money fixes are on the pushed branch and get CI before the week ends; then the wrap-up at 92%. The W8h workflow's own end merge will find them already merged.

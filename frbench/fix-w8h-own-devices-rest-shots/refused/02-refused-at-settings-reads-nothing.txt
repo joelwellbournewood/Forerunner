@@ -1,0 +1,3 @@
+Forerunner
+not connected to your data
+This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together. If this is your own data from an earlier Forerunner, set FORERUNNER_HUMAN to 01a23527-4b77-70a2-afb8-05f01eae4321, your id there, then start Forerunner again.
