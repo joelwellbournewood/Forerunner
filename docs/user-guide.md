@@ -2444,7 +2444,8 @@ is ready)."
   **Cancel** only (Stop said "Its run stops now", which this computer cannot do). The session's
   row on the Sessions tab gives what it spent without "so far", and its page no longer shows the
   run's steps under "Its task when last seen" (they said what the run does now); the log below
-  keeps each one with its time.
+  keeps each one with its time. A session page you leave open changes to these words by itself
+  once that computer has not been seen for 30 minutes.
 - **Quit Forerunner** asks only about the sessions of this computer ("A session is running on
   this computer. Quitting stops it ..."): a session your other computer runs on the same data
   goes on whatever this one does, so it is never counted.

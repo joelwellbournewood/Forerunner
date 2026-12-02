@@ -2740,7 +2740,14 @@ export function createDaemonApp(
         // The ledger's entries too (d1109-sessions): a booking only the ledger gets (the
         // critic's review) moves the page's spend, which reads the ledger's sum.
         const booked = row ? (await rt.store.costLedger.sum({ sessionId: id })).entries : 0;
-        const key = row ? `${row.status}:${row.steps}:${row.spent_usd_micro}:${booked}` : "";
+        // w8f-words-fake (W8h-od3-stale, never cut): and whether the other computer that runs it
+        // was seen within the claim's TTL, so a page left open turns to the gone words ("On your
+        // other computer, last seen at 09:05") when that computer goes quiet; before, nothing on
+        // the row changed then, and the page kept "Working", "Live" and "it keeps running".
+        const away = row ? await elsewhereNow(row).catch(() => null) : null;
+        const key = row
+          ? `${row.status}:${row.steps}:${row.spent_usd_micro}:${booked}:${away?.seen.gone ? "gone" : ""}`
+          : "";
         if (row && key !== shown) {
           const first = shown === "";
           shown = key;

@@ -12497,3 +12497,16 @@ holds a task; after 31 minutes on this computer's clock: the Tasks row and drawe
 this session", the Sessions row, the chat facts the model receives, and /health on both
 computers). Before the fix it failed at /health (1, expected 0) and, with that line taken out, at
 the Tasks row ("Running", agent "Alice").
+
+### An open session page turns to the gone words when the other computer goes quiet (W8h-od3-stale, never cut)
+
+`GET /sessions/:id/events` (SSE) sends the row as `session.changed` when its key changes; the key
+was the row's status, steps, spend and ledger entries, and nothing of those changes when the
+person's other computer stops being seen, so a page left open kept "Working", "Live" and "This
+session runs on your other computer ..., so it keeps running.". The key now also carries whether
+`elsewhereNow(row)` marks the session gone (read at each one-second tick), so the frame with
+`statusText` "On your other computer, last seen at 08:00" and `elsewhere.state` "gone" goes out
+once the claim's TTL (30 minutes) has passed. Test: session-live-stream.test.ts "w8f-words-fake,
+wave 8: an open session stream says when the other computer goes quiet" (this computer composed
+on a store with the other computer's running session; no frame while it is seen, one frame with
+the gone words after the simulated clock moves 31 minutes; fails on the old key).
