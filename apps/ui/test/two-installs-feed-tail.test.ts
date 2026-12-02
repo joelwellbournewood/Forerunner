@@ -4668,3 +4668,56 @@ describe("w8h-github-words, wave 8: with only GitHub's API down, a new task's co
     }
   }, 300_000);
 });
+
+/**
+ * w8h-github-words, wave 8 (W8g-feed2-cutline, never cut: a false impression the person reads).
+ * While GitHub cannot be read, the Overview's On GitHub block kept 'Read from GitHub 1 minute
+ * ago.' and the old lines with no word that GitHub cannot be read now. Its block now says so in
+ * one line with since when (the board's kept last-read-failed mark, so a restart keeps it), and
+ * the line goes once a read works.
+ */
+describe("w8h-github-words, wave 8: the On GitHub block says when GitHub cannot be read now (W8g-feed2-cutline)", () => {
+  it("memory: Ada sees bob's Forerunner under On GitHub; GitHub stops answering her: the block says 'GitHub cannot be read right now (since HH:MM).' above its last read's line, after a restart too; once GitHub answers the line is gone", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { ada, bob } = two;
+    try {
+      const made = await teamSite(two);
+      await bob.client.createTask(made.id, {
+        title: "Write the team page in team.md",
+        outcome: "team.md lists the team",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndWait(bob, made.id, async () => "bob's session");
+      await bob.rt.statusBoard.settled();
+      const project = await ada.rt.store.project.mustGet(made.id);
+      expect((await ada.rt.statusBoard.readBoard(project)).ok).toBe(true);
+      const before = await ada.client.onGitHub(made.id);
+      expect(before.writers.map((w) => w.login)).toEqual(["bob"]);
+      expect(before.unreadLine ?? null).toBeNull();
+      // GitHub stops answering Ada: a read fails (as the feed's poll or a Start reads).
+      ada.githubOff();
+      expect((await ada.rt.statusBoard.readBoard(project)).ok).toBe(false);
+      const failedAt = ada.rt.statusBoard.read(made.id).lastReadFailed ?? "";
+      const zone = (await ada.rt.store.human.get(ada.rt.human.id))?.timezone ?? undefined;
+      const line = `GitHub cannot be read right now (since ${clockTime(failedAt, zone, Date.now())}).`;
+      const cut = await ada.client.onGitHub(made.id);
+      expect(cut.unreadLine).toBe(line);
+      expect(cut.readLine).toMatch(/^Read from GitHub /);
+      expect(cut.writers.map((w) => w.login)).toEqual(["bob"]);
+      // A restart keeps the mark: the block still says it.
+      await ada.restart();
+      expect((await ada.client.onGitHub(made.id)).unreadLine).toBe(line);
+      // GitHub answers again: a read works and the line is gone.
+      ada.githubOn();
+      expect(
+        (await ada.rt.statusBoard.readBoard(await ada.rt.store.project.mustGet(made.id))).ok,
+      ).toBe(true);
+      expect((await ada.client.onGitHub(made.id)).unreadLine ?? null).toBeNull();
+    } finally {
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});

@@ -31,7 +31,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { type Clock, join } from "@forerunner/platform";
 import type { ProjectRow, StateStore } from "@forerunner/state";
 import { type StatusRead, type StoredStatusRead, statusRepoOf } from "../loop/status-board.ts";
-import { quotedTitle, statusIssuePolicy } from "../loop/status-board-words.ts";
+import { quotedTitle, statusIssuePolicy, unreadLineOf } from "../loop/status-board-words.ts";
 import {
   type AnnouncedWork,
   ageWords,
@@ -81,6 +81,11 @@ export interface OnGitHubView {
   writers: OnGitHubWriter[];
   /** "Read from GitHub 2 minutes ago." (null before the first read). */
   readLine: string | null;
+  /**
+   * w8h-github-words (W8g-feed2-cutline): "GitHub cannot be read right now (since 14:05)."
+   * while the board's last read could not reach GitHub; left out once a read works.
+   */
+  unreadLine?: string;
 }
 
 interface FeedState {
@@ -100,7 +105,12 @@ export interface GitHubFeedDeps {
   /** The status board: its reader and its record (the last good read, this writer's login). */
   board: {
     readBoard(project: ProjectRow): Promise<StatusRead>;
-    read(projectId: string): { lastRead: StoredStatusRead | null; login: string | null };
+    read(projectId: string): {
+      lastRead: StoredStatusRead | null;
+      login: string | null;
+      /** W8g-feed2-cutline: when the reads began to fail (the board's kept mark), else null. */
+      lastReadFailed?: string | null;
+    };
     /**
      * w8f-feed-tail (W8e-left-95): another writer's Last session lines, oldest first, from its
      * comment's edit history (`StatusBoard.sessionLinesOf`); null when it cannot be read.
@@ -345,8 +355,12 @@ export function onGitHubOf(
   nowMs: number,
   me: string | null = null,
   timezone?: string,
+  failedAt: string | null = null,
 ): OnGitHubView {
-  if (!read) return { writers: [], readLine: null };
+  const failed = unreadLineOf(failedAt, timezone, nowMs);
+  // Left out while GitHub can be read (the field is optional for an older service's answer).
+  const unread = failed ? { unreadLine: failed } : {};
+  if (!read) return { writers: [], readLine: null, ...unread };
   const seen = new Set<string>();
   const writers: OnGitHubWriter[] = [];
   for (const w of read.writers) {
@@ -362,7 +376,7 @@ export function onGitHubOf(
       lines: writerLines(read, w, nowMs, first, own, timezone),
     });
   }
-  return { writers, readLine: `Read from GitHub ${ageWords(read.at, nowMs)}.` };
+  return { writers, readLine: `Read from GitHub ${ageWords(read.at, nowMs)}.`, ...unread };
 }
 
 /** What the block shows, without its times of day (a change is one project event). */
@@ -422,7 +436,7 @@ export class GitHubFeed {
     )
       void this.poll(project);
     this.refreshZone();
-    return onGitHubOf(last, now, board.login, this.zone);
+    return onGitHubOf(last, now, board.login, this.zone, board.lastReadFailed ?? null);
   }
 
   /**

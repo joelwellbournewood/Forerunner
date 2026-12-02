@@ -37790,3 +37790,55 @@ describe("w8h-github-words, wave 8: the start check reads GitHub again when its 
     }
   });
 });
+
+/**
+ * w8h-github-words, wave 8 (W8g-feed2-cutline, never cut): GET /projects/:id/github says, while
+ * the board's kept last-read-failed mark is set, "GitHub cannot be read right now (since HH:MM)."
+ * in the person's zone (`unreadLine`, appended), beside the last read's lines; left out once a
+ * read works.
+ */
+describe("w8h-github-words, wave 8: GET /projects/:id/github says when GitHub cannot be read now (W8g-feed2-cutline)", () => {
+  it("GET /projects/:id/github: unreadLine with since when while the last read failed, after a restart's file too; none once a read works", async () => {
+    const host = new MemoryGitHost("alice");
+    await host.createRepo({ owner: "o", name: "unread", private: true });
+    const { rt, client } = await composeWithRolePlayer({}, { gitHost: host, startServices: false });
+    try {
+      const project = await client.createProject({
+        name: "Unread",
+        goal: "A page",
+        repos: ["o/unread"],
+      });
+      await rt.githubFeed.settled();
+      const now = rt.clock.now();
+      const failedAt = new Date(now - 7 * 60_000).toISOString();
+      const record = join(rt.dirs.data, "projects", project.id, "status-issue.json");
+      mkdirSync(join(record, ".."), { recursive: true });
+      writeFileSync(
+        record,
+        JSON.stringify({
+          lastRead: {
+            at: new Date(now - 10_000).toISOString(),
+            issue: null,
+            writers: [],
+            announced: [],
+            merged: [],
+          },
+          lastReadFailed: failedAt,
+        }),
+      );
+      const zone = (await rt.store.human.get(rt.human.id))?.timezone ?? undefined;
+      const view = await client.onGitHub(project.id);
+      expect(view.unreadLine).toBe(
+        `GitHub cannot be read right now (since ${clockTime(failedAt, zone, now)}).`,
+      );
+      expect(view.readLine).toBe("Read from GitHub just now.");
+      // A read that works clears the mark: the line is left out.
+      const read = await rt.statusBoard.readBoard(await rt.store.project.mustGet(project.id));
+      expect(read.ok).toBe(true);
+      expect((await client.onGitHub(project.id)).unreadLine).toBeUndefined();
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  });
+});

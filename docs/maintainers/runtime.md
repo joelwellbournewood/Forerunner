@@ -12086,3 +12086,20 @@ code changed: the row's words were already in step with each case. Tests: two-in
 tail.test.ts "w8h-github-words, wave 8: with only GitHub's API down, a new task's copy comes over
 git and the task runs (W8g-ghw-guide)" (API down, git up) and the W8f-left-1 http case "Bob's git
 is cut as well as the API ..." (both down: the new task and the project never run here wait).
+
+### The On GitHub block says when GitHub cannot be read now (W8g-feed2-cutline, never cut)
+
+`OnGitHubView` gains `unreadLine` (appended, optional): while the status board's kept
+last-read-failed mark is set (`lastReadFailed`, the time the reads began to fail, kept in the
+board's file across restarts), `GitHubFeed.view` passes it to `onGitHubOf`, which adds
+`unreadLineOf(failedAt, zone, now)` from loop/status-board-words.ts: "GitHub cannot be read right
+now (since 14:05)." in the person's zone (`clockTime`: "since Tue 1 Dec, 14:05" on an earlier
+day). The field is left out once a read works. The Overview shows it above "Read from GitHub ...",
+which stays the time of the last good read. Before, the block showed only that line and the old
+lines, as if they were current. The fake daemon says it as the daemon does while
+`githubReadFailed` names the project (since `githubReadFailedAt`, appended, or now). Tests:
+two-installs-feed-tail.test.ts "w8h-github-words, wave 8: the On GitHub block says when GitHub
+cannot be read now (W8g-feed2-cutline)" (GitHub cut at Ada's client, a restart, back);
+real-daemon.test.ts "w8h-github-words, wave 8: GET /projects/:id/github says when GitHub cannot
+be read now (W8g-feed2-cutline)"; on-github.test.tsx (the line above the read line, and none
+while GitHub can be read).

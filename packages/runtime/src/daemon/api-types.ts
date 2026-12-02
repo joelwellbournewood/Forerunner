@@ -1745,6 +1745,13 @@ export const OnGitHubView = z.object({
     }),
   ),
   readLine: z.string().nullable(),
+  /**
+   * w8h-github-words (W8g-feed2-cutline, appended): while GitHub cannot be read (the board's
+   * kept last-read-failed mark), one line that says so and since when, in the person's zone:
+   * "GitHub cannot be read right now (since 14:05)."; left out once a read works, and by an
+   * older service.
+   */
+  unreadLine: z.string().nullable().optional(),
 });
 export type OnGitHubView = z.infer<typeof OnGitHubView>;
 

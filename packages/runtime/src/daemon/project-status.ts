@@ -756,6 +756,8 @@ const NEXT_RANK: Record<TaskDisplay["key"], number> = {
   cancelled: 11,
   // w8g-github-work (W8f-left-4): with the ready ones, as Next said it before the key existed.
   held: 2,
+  // w8h-github-words (W8g-ghw2-filter): where it was as "waiting", before the key existed.
+  github: 4,
 };
 
 /**

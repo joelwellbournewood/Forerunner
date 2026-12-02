@@ -1,4 +1,5 @@
 import { redact } from "@forerunner/platform";
+import { clockTime } from "../session/credential-wait.ts";
 
 /**
  * The status issue's words (w8-status-write, ADR 0122; the owner's status design of 2026-11-02:
@@ -811,4 +812,21 @@ export function statusIssueRowWords(
   if (now?.sentence) parts.push(/[.!?]$/.test(now.sentence) ? now.sentence : `${now.sentence}.`);
   if (now?.public === true && statusIssuePolicy(p).on) parts.push(PUBLIC_REPOSITORY_SENTENCE);
   return parts.join(" ");
+}
+
+/**
+ * w8h-github-words (W8g-feed2-cutline, never cut: a false impression the person reads): the On
+ * GitHub block's line while GitHub cannot be read, from the status board's kept last-read-failed
+ * mark (when the reads began to fail), in the person's zone: "GitHub cannot be read right now
+ * (since 14:05)." within the day, "(since Tue 1 Dec, 14:05)" before; null once a read works.
+ * Before, the block said only "Read from GitHub 1 minute ago." and the old lines, as if they were
+ * current.
+ */
+export function unreadLineOf(
+  failedAt: string | null | undefined,
+  timezone: string | undefined,
+  nowMs: number,
+): string | null {
+  if (!failedAt) return null;
+  return `GitHub cannot be read right now (since ${clockTime(failedAt, timezone, nowMs)}).`;
 }

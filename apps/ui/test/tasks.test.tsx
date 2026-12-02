@@ -2602,15 +2602,15 @@ describe("w8h-github-words, wave 8: 'Waiting for GitHub' has its own Status filt
     expect(options).toContain("Waiting for GitHub");
     await user.selectOptions(filter, "Waiting for a task");
     await waitFor(() =>
-      expect(screen.getAllByTestId("task-row").map((r) => r.getAttribute("data-task-id"))).toEqual(
-        ["task_dep"],
-      ),
+      expect(screen.getAllByTestId("task-row").map((r) => r.getAttribute("data-task-id"))).toEqual([
+        "task_dep",
+      ]),
     );
     await user.selectOptions(filter, "Waiting for GitHub");
     await waitFor(() =>
-      expect(screen.getAllByTestId("task-row").map((r) => r.getAttribute("data-task-id"))).toEqual(
-        ["task_gh"],
-      ),
+      expect(screen.getAllByTestId("task-row").map((r) => r.getAttribute("data-task-id"))).toEqual([
+        "task_gh",
+      ]),
     );
   });
 });

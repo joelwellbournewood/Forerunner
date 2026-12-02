@@ -132,6 +132,7 @@ import {
   statusIssueRowWords,
   statusPlaceSentence,
   statusSwitchedOffSentence,
+  unreadLineOf,
 } from "@forerunner/runtime/loop/status-board-words";
 import {
   draftingPlanSentence,
@@ -1002,6 +1003,11 @@ export interface FakeDaemonState {
    * daemon's `heldByOthersWhy(..., { readFailed })`. A test sets it.
    */
   githubReadFailed?: Record<string, true>;
+  /**
+   * w8h-github-words (W8g-feed2-cutline, appended): when the reads of `githubReadFailed`'s
+   * project began to fail (the daemon's kept mark); now when unset. A test sets it.
+   */
+  githubReadFailedAt?: Record<string, string>;
   /** How many times `GET /projects/:id/pull-requests` was read, by project (the Overview's polling). */
   pullRequestReads: Record<string, number>;
   /**
@@ -4332,7 +4338,14 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const id = c.req.param("id");
     if (!state.projects.some((p) => p.id === id))
       return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
-    return c.json(state.onGitHub?.[id] ?? { writers: [], readLine: null });
+    const view = state.onGitHub?.[id] ?? { writers: [], readLine: null };
+    // w8h-github-words (W8g-feed2-cutline): as the daemon, while the last read could not reach
+    // GitHub (`githubReadFailed`, since `githubReadFailedAt` or now) the block says so.
+    const failedAt = state.githubReadFailed?.[id]
+      ? (state.githubReadFailedAt?.[id] ?? new Date().toISOString())
+      : null;
+    const unreadLine = view.unreadLine ?? unreadLineOf(failedAt, "UTC", Date.now());
+    return c.json({ ...view, ...(unreadLine ? { unreadLine } : {}) });
   });
 
   app.get("/projects/:id/peers", (c) => {
