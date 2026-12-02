@@ -4926,3 +4926,107 @@ describe("w8h-github-words, wave 8: the pull request listing's repository and ru
     }
   }, 300_000);
 });
+
+/**
+ * w8h-github-words, wave 8 (fixup, review blocking 1; design section 5 rule 5): the session's
+ * result said every task that waits for GitHub in a sentence of its own: four tasks whose pull
+ * requests waited made four sentences after "Did 4 tasks", and so did the pull requests a later
+ * Start opened, or found GitHub still not answering for, and the tasks that could not begin. Each
+ * is one sentence now that names up to three tasks, then "and 1 more", where the person reads the
+ * result (the Overview's Last result and the Session page), after a restart too.
+ */
+describe("w8h-github-words, wave 8 (fixup): the result names up to three tasks that wait for GitHub, then 'and N more' (W8g-ghw2-lastresult)", () => {
+  it("http: Bob's API is cut but git answers; four new tasks run and their pull requests wait; his next Starts (still cut, then GitHub back) and a project never run here say each wait in one sentence with three names and '1 more', never one sentence per task", async () => {
+    const two = await composeTwo({ host: "http" });
+    const { bob } = two;
+    try {
+      const made = await teamSite(two);
+      const statuses = async () =>
+        (await bob.client.tasks(made.id))
+          .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
+          .join(", ");
+      const resultOf = async (projectId: string, sessionId: string) => {
+        const last = (await bob.client.projectSummary(projectId)).lastSession?.summary ?? "";
+        const page = (await bob.client.session(sessionId)).summary ?? "";
+        expect(last).toBe(page);
+        return page;
+      };
+      // A first session while GitHub answers: the repository's address is known here from now on.
+      await bob.client.createTask(made.id, {
+        title: "Write the welcome note in welcome.md",
+        outcome: "welcome.md says welcome",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndWait(bob, made.id, statuses);
+      const FOUR = ["Write a.md", "Write b.md", "Write c.md", "Write d.md"];
+      for (const title of FOUR)
+        await bob.client.createTask(made.id, {
+          title,
+          outcome: `${title.slice(6)} holds one line`,
+          riskTier: 1,
+          specialist: "coder",
+        });
+      const named = '"Write a.md", "Write b.md", "Write c.md" and 1 more';
+      bob.githubOff();
+      const cut = await startAndWait(bob, made.id, statuses);
+      const waits = `${named}: their pull requests open at your next Start once GitHub answers.`;
+      const expectWaits = async () => {
+        const text = await resultOf(made.id, cut);
+        expect(text, await statuses()).toContain(`Did 4 tasks: ${named}. ${waits}`);
+        for (const title of FOUR) expect(text).not.toContain(prWaitsNext(title));
+        expect(text).not.toContain("Nothing left.");
+      };
+      await expectWaits();
+      await bob.restart();
+      await expectWaits();
+
+      // Still cut: the next Start finds GitHub not answering for the four kept pull requests.
+      const still = await startAndWait(bob, made.id, statuses);
+      const stillText = await resultOf(made.id, still);
+      expect(stillText, await statuses()).toContain(
+        `GitHub still did not answer: the pull requests of ${named} open at your next Start once it does.`,
+      );
+      for (const title of FOUR) expect(stillText).not.toContain(prStillWaitsLine(title));
+
+      // A project never run on this computer: its four tasks cannot begin.
+      const notes = await bob.client.createProject({
+        name: "Bob's notes",
+        goal: "Notes for the team",
+        repos: ["team/empty"],
+      });
+      for (const title of FOUR)
+        await bob.client.createTask(notes.id, {
+          title,
+          outcome: `${title.slice(6)} holds one line`,
+          riskTier: 1,
+          specialist: "coder",
+        });
+      const notesSession = await startAndWait(bob, notes.id, statuses);
+      const notesText = await resultOf(notes.id, notesSession);
+      expect(notesText, await statuses()).toContain(
+        `${named} could not begin because GitHub did not answer; they run at your next Start once GitHub answers.`,
+      );
+      for (const title of FOUR) expect(notesText).not.toContain(githubWaitLine(title));
+      expect(notesText).not.toContain("ready to continue");
+
+      // GitHub answers: the next Start opens the four pull requests, said in one sentence.
+      bob.githubOn();
+      const back = await startAndWait(bob, made.id, statuses);
+      const opened = (await two.pullRequests()).filter(
+        (p) => p.authorLogin === "bob" && FOUR.includes(p.title),
+      );
+      expect(
+        opened.map((p) => p.state),
+        await statuses(),
+      ).toEqual(["open", "open", "open", "open"]);
+      const backText = await resultOf(made.id, back);
+      expect(backText).toContain(`GitHub answered: ${named} have their pull requests now.`);
+      for (const p of opened) expect(backText).not.toContain(prOpenedLine(p.title, p.number));
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});

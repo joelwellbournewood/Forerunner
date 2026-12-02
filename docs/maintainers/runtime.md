@@ -12131,6 +12131,26 @@ test.ts "w8h-github-words, wave 8: the Last result says a done task's pull reque
 GitHub (W8g-ghw2-lastresult)" (the Overview's Last result and the Session page, after a restart
 too).
 
+(2026-12-02, fixup, review blocking 1; design section 5 rule 5) The result said each such task in a
+sentence of its own, so five made a first line of about 430 characters; so did its siblings, the
+pull requests a Start opened or found GitHub still not answering for (`pullRequestsOpened`,
+`pullRequestsWaiting`) and the tasks that could not begin (`waitsForGitHub`, "left for next
+time"). Each kind is one sentence now, built in session/github-wait.ts beside the one-task lines:
+`prWaitsResultLine`, `prOpenedResultLine`, `prStillWaitsResultLine` and `githubWaitResultLine`.
+One task keeps the log's (or Next's) line unchanged; two or more name up to three tasks
+(`quotedList`, each title shortened as `quoted` does), then "and N more": '"A", "B", "C" and 2
+more: their pull requests open at your next Start once GitHub answers.', 'GitHub answered: "A" and
+"B" have their pull requests now.', 'GitHub still did not answer: the pull requests of "A" and "B"
+open at your next Start once it does.', '"A" and "B" could not begin because GitHub did not
+answer; they run at your next Start once GitHub answers.' The session log keeps one line per task
+(each is an event of its own). `opensWaitingSentence` (the Start dialog) uses the same
+`quotedList`. Tests: packages/runtime/test/github-wait.test.ts "w8h-github-words, wave 8 (fixup):
+the result names up to three tasks that wait for GitHub, then 'and N more'" (exact text for one,
+two, four and five tasks, and a long title) and two-installs-feed-tail.test.ts with the same
+describe (http, Bob's API cut with git up: four tasks run and wait, the next Start still cut, a
+project never run here, then GitHub back; the Overview's Last result and the Session page, after a
+restart too).
+
 ### Next says a waiting review in a sentence of its own (W8g-ghw2-nextclause)
 
 While a done task's review waits for room (its budget card's `review_waits`), its row's label is

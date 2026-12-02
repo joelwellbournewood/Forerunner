@@ -82,19 +82,62 @@ export function prStillWaitsLine(title: string): string {
 }
 
 /**
+ * Up to three quoted titles, then "and N more" (design section 5 rule 5): '"A"', '"A" and "B"',
+ * '"A", "B" and "C"', '"A", "B", "C" and 2 more'. Each title shortened as `quoted` does.
+ */
+function quotedList(titles: readonly string[]): string {
+  const names = titles.map(quoted);
+  if (names.length > 3) return `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`;
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/*
+ * w8h-github-words (fixup, review blocking 1; design section 5 rule 5 and the session result's
+ * "at a glance"): the session result's sentences for these waits. One task keeps its line as the
+ * log and Next say it; two or more are one sentence that names up to three of them, then "and N
+ * more" (before: one sentence per task, so five tasks made a first line of about 430 characters).
+ * The session log keeps one line per task: each is an event of its own.
+ */
+
+/** The result's sentence for tasks that could not begin because GitHub did not answer. */
+export function githubWaitResultLine(titles: readonly string[]): string {
+  return titles.length === 1 && titles[0] !== undefined
+    ? githubWaitLine(titles[0])
+    : `${quotedList(titles)} could not begin because GitHub did not answer; they run at your next Start once GitHub answers.`;
+}
+
+/** The result's sentence for this session's accepted tasks whose pull requests wait for GitHub. */
+export function prWaitsResultLine(titles: readonly string[]): string {
+  return titles.length === 1 && titles[0] !== undefined
+    ? prWaitsNext(titles[0])
+    : `${quotedList(titles)}: their pull requests open at your next Start once GitHub answers.`;
+}
+
+/** The result's sentence for kept work whose pull requests the Start opened once GitHub answered. */
+export function prOpenedResultLine(
+  tasks: readonly { title: string; number: number | null }[],
+): string {
+  return tasks.length === 1 && tasks[0] !== undefined
+    ? prOpenedLine(tasks[0].title, tasks[0].number)
+    : `GitHub answered: ${quotedList(tasks.map((t) => t.title))} have their pull requests now.`;
+}
+
+/** The result's sentence for kept work the Start found GitHub still not answering for. */
+export function prStillWaitsResultLine(titles: readonly string[]): string {
+  return titles.length === 1 && titles[0] !== undefined
+    ? prStillWaitsLine(titles[0])
+    : `GitHub still did not answer: the pull requests of ${quotedList(titles)} open at your next Start once it does.`;
+}
+
+/**
  * w8g-start-money (W8g-ghw-B3): the Start dialog's sentence when the only thing a Start does is
  * open the pull requests of accepted work kept on this computer because GitHub did not answer
  * (`StartCheck.pullRequestsWaiting`): it opens them if GitHub answers, with no model call. At
  * most three named, then "and N more" (design section 5 rule 5).
  */
 export function opensWaitingSentence(titles: readonly string[]): string {
-  const names = titles.map(quoted);
-  const list =
-    names.length > 3
-      ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`
-      : names.length <= 1
-        ? (names[0] ?? "")
-        : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  const list = quotedList(titles);
   return titles.length === 1
     ? `This session opens the waiting pull request of ${list} if GitHub answers; it costs nothing.`
     : `This session opens the waiting pull requests of ${list} if GitHub answers; it costs nothing.`;

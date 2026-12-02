@@ -9,7 +9,12 @@ import {
   waitsForMergeLine,
 } from "../loop/status-board-words.ts";
 import { forerunnerOf } from "../loop/status-read.ts";
-import { githubWaitLine, prOpenedLine, prStillWaitsLine, prWaitsNext } from "./github-wait.ts";
+import {
+  githubWaitResultLine,
+  prOpenedResultLine,
+  prStillWaitsResultLine,
+  prWaitsResultLine,
+} from "./github-wait.ts";
 import { aboutWords, moneyWords, moneyWordsFirst } from "./money-words.ts";
 import { namesOf } from "./recovery.ts";
 import {
@@ -73,23 +78,25 @@ export interface LastSessionOutcome {
   /**
    * w8g-github-work (W8f-left-1; review B4): ready tasks that could not begin because GitHub did
    * not answer: said with the session log's own line (`githubWaitLine`), never "ready to
-   * continue". Never in `leftOver`.
+   * continue"; several in one sentence (`githubWaitResultLine`). Never in `leftOver`.
    */
   waitsForGitHub?: NamedTask[];
   /**
    * w8g-start-money (W8g-ghw-B3): accepted work kept on this computer whose pull request the
    * session's start opened once GitHub answered (`number`, null when unknown), said with the
-   * log's own line (`prOpenedLine`); absent when none.
+   * log's own line (`prOpenedLine`; several in one sentence, `prOpenedResultLine`); absent when
+   * none.
    */
   pullRequestsOpened?: (NamedTask & { number: number | null })[];
   /**
-   * W8g-ghw-B3: such work the start found GitHub still not answering for (`prStillWaitsLine`).
+   * W8g-ghw-B3: such work the start found GitHub still not answering for (`prStillWaitsLine`;
+   * several in one sentence, `prStillWaitsResultLine`).
    */
   pullRequestsWaiting?: NamedTask[];
   /**
    * w8h-github-words (W8g-ghw2-lastresult): done tasks of this session whose work is kept on this
    * computer until GitHub takes its pull request (`PR_WAITS_REASON`), said in Next's words
-   * (`prWaitsNext`); absent when none.
+   * (`prWaitsNext`; several in one sentence, `prWaitsResultLine`); absent when none.
    */
   prWaits?: NamedTask[];
   /**
@@ -562,13 +569,20 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
     // words: its pull request opened, or GitHub still did not answer.
     name: "kept pull requests",
     line: 2,
-    build: (_f, o) => [
-      ...(o.pullRequestsOpened ?? []).map((t) => prOpenedLine(t.title, t.number)),
-      ...(o.pullRequestsWaiting ?? []).map((t) => prStillWaitsLine(t.title)),
-      // w8h-github-words (W8g-ghw2-lastresult): a task this session did whose pull request waits
-      // for GitHub, in Next's words (before: 'Did 1 task: "X". Nothing left.' with no wait).
-      ...(o.prWaits ?? []).map((t) => prWaitsNext(t.title)),
-    ],
+    // w8h-github-words (fixup, review blocking 1): each kind is one sentence that names up to
+    // three tasks, then "and N more" (design section 5 rule 5); one task keeps the log's line.
+    build: (_f, o) => {
+      const opened = o.pullRequestsOpened ?? [];
+      const still = o.pullRequestsWaiting ?? [];
+      const waits = o.prWaits ?? [];
+      return [
+        ...(opened.length ? [prOpenedResultLine(opened)] : []),
+        ...(still.length ? [prStillWaitsResultLine(titlesOf(still))] : []),
+        // w8h-github-words (W8g-ghw2-lastresult): the tasks this session did whose pull requests
+        // wait for GitHub, in Next's words (before: 'Did 1 task: "X". Nothing left.' with no wait).
+        ...(waits.length ? [prWaitsResultLine(titlesOf(waits))] : []),
+      ];
+    },
   },
   {
     // A wait for Docker is the reason nothing ran, whether or not its card already said so.
@@ -680,8 +694,9 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
       // '... are ready to continue.', which the next Start did not do while its line was fresh).
       const others = [
         ...leftToOthersLines(o.leftToOthers ?? []),
-        // W8f-left-1 (review B4): a task that could not begin waits for GitHub, in the log's words.
-        ...(o.waitsForGitHub ?? []).map((t) => githubWaitLine(t.title)),
+        // W8f-left-1 (review B4): a task that could not begin waits for GitHub, in the log's words;
+        // w8h-github-words (fixup): several in one sentence, at most three named.
+        ...(o.waitsForGitHub?.length ? [githubWaitResultLine(titlesOf(o.waitsForGitHub))] : []),
       ];
       if (why.length) return [...why, ...others];
       // Ready tasks that wait for a credential are said by the wait's sentence, not as ready
