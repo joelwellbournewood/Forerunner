@@ -4869,3 +4869,60 @@ describe("w8h-github-words, wave 8: the Last result says a done task's pull requ
     }
   }, 300_000);
 });
+
+/**
+ * w8h-github-words, wave 8 (W8g-feed2-reads): the Overview's pull request listing read the
+ * repository, its branch's rules and the branch unconditionally at every read (every minute while
+ * shown). They are conditional reads now: the second listing's reads of them are 304s with
+ * If-None-Match (free of GitHub's rate limit), and the listing says the same.
+ */
+describe("w8h-github-words, wave 8: the pull request listing's repository and rules reads are conditional (W8g-feed2-reads)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  it("http: Ada's pull request waits for her Merge; her Overview lists it twice; the second listing reads the repository, rules/branches/main and branches/main as 304s with If-None-Match", async () => {
+    const two = await composeTwo({ host: "http" });
+    const { ada } = two;
+    try {
+      const http = two.http;
+      if (!http) throw new Error("http host");
+      const made = await teamSite(two);
+      await ada.client.createTask(made.id, {
+        title: "Write the welcome note in welcome.md",
+        outcome: "welcome.md says welcome",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndWait(ada, made.id, async () => "ada's session");
+      const intervalPassed = intervalPasses();
+      const watched = new Set([
+        "/repos/team/shared",
+        "/repos/team/shared/rules/branches/main",
+        "/repos/team/shared/branches/main",
+      ]);
+      const reads = () =>
+        http
+          .requests()
+          .filter((r) => r.auth?.login === "ada" && r.method === "GET" && watched.has(r.path));
+      const first = await ada.client.projectPullRequests(made.id);
+      expect(first.waiting.length, JSON.stringify(first)).toBeGreaterThan(0);
+      const afterFirst = reads().length;
+      expect(new Set(reads().map((r) => r.path)), JSON.stringify(reads())).toEqual(watched);
+      await intervalPassed();
+      const again = await ada.client.projectPullRequests(made.id);
+      expect(again.waiting.map((w) => w.number)).toEqual(first.waiting.map((w) => w.number));
+      const second = reads().slice(afterFirst);
+      expect(new Set(second.map((r) => r.path)), JSON.stringify(second)).toEqual(watched);
+      for (const r of second)
+        expect([r.path, r.status, !!r.ifNoneMatch], JSON.stringify(second)).toEqual([
+          r.path,
+          304,
+          true,
+        ]);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});

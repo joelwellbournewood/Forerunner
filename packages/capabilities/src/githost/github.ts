@@ -432,8 +432,13 @@ export class GitHubHost implements GitHost {
     return { login: String(u.login), ...(id !== null ? { id } : {}) };
   }
 
+  /**
+   * w8h-github-words (W8g-feed2-reads): a conditional read (`conditionalGet`): the Overview's
+   * pull request listing reads it every minute while shown, and GitHub's 304 for an unchanged
+   * repository is free of its rate limit. Before, every read was a full one.
+   */
   async getRepo(repo: RepoRef): Promise<RepoInfo> {
-    return toRepo(await this.request<Json>("GET", this.repoPath(repo)));
+    return toRepo((await this.conditionalGet<Json>(this.repoPath(repo))).body);
   }
 
   /**
@@ -734,20 +739,21 @@ export class GitHubHost implements GitHost {
       unreadable: false,
     };
     const branchPath = branch.split("/").map(encodeURIComponent).join("/");
+    // w8h-github-words (W8g-feed2-reads): the rules and the branch are conditional reads (the
+    // Overview's listing reads them every minute while shown; an unchanged answer is a 304).
     const rules =
-      (await this.request<Json[] | null>(
-        "GET",
-        `${this.repoPath(repo)}/rules/branches/${branchPath}?per_page=100`,
-        undefined,
-        { allow404: true },
-      )) ?? [];
+      (
+        await this.conditionalGet<Json[] | null>(
+          `${this.repoPath(repo)}/rules/branches/${branchPath}?per_page=100`,
+          { allow404: true },
+        )
+      ).body ?? [];
     for (const rule of Array.isArray(rules) ? rules : []) readRule(out, rule, branch);
-    const info = await this.request<Json | null>(
-      "GET",
-      `${this.repoPath(repo)}/branches/${branchPath}`,
-      undefined,
-      { allow404: true },
-    );
+    const info = (
+      await this.conditionalGet<Json | null>(`${this.repoPath(repo)}/branches/${branchPath}`, {
+        allow404: true,
+      })
+    ).body;
     if (info?.protected === true) {
       const visible = (info.protection as Json | undefined)?.required_status_checks as
         | Json
