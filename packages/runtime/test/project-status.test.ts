@@ -783,18 +783,171 @@ describe("w8f-words-fake, wave 8: the Done line and pull requests that have not 
 
   it("each mix, word for word", () => {
     expect(line([MERGE, HERE])).toBe(
-      "Done: all 2 tasks. 1 pull request waits for you to merge, and 1 opens once GitHub answers.",
+      "Done: all 2 tasks. 1 pull request waits for you to merge, and 1 opens at your next Start once GitHub answers.",
     );
-    expect(line([HERE, HERE])).toBe("Done: all 2 tasks. 2 pull requests open once GitHub answers.");
+    expect(line([HERE, HERE])).toBe(
+      "Done: all 2 tasks. 2 pull requests open at your next Start once GitHub answers.",
+    );
     expect(line([MERGE, MERGE, HERE, THERE])).toBe(
-      "Done: all 4 tasks. 2 pull requests wait for you to merge, 1 opens once GitHub answers, and 1 opens on your other computer.",
+      "Done: all 4 tasks. 2 pull requests wait for you to merge, 1 opens at your next Start once GitHub answers, and 1 opens on your other computer.",
     );
     expect(line([THERE])).toBe("Done: all 1 task. 1 pull request opens on your other computer.");
     // A task that needs the person on the Overview, then the one that has not opened: named.
     expect(line(["Accepted · conflicts with main", HERE])).toBe(
-      "Done: all 2 tasks. 1 task needs you on the Overview, and 1 pull request opens once GitHub answers.",
+      "Done: all 2 tasks. 1 task needs you on the Overview, and 1 pull request opens at your next Start once GitHub answers.",
     );
     // Nothing waits: no clause.
     expect(line(["Done", "Done"])).toBe("Done: all 2 tasks.");
+  });
+});
+
+/**
+ * w8h-words-redo, wave 8 (W8h-wf6-prcount, never cut): the header counted the docs pull request
+ * with the tasks' ("Done: all 1 task. 2 pull requests wait for you to merge.") while the session's
+ * Last result said "Left 1 reviewed pull request for you to merge.": two counts that disagreed.
+ * The tasks' pull requests are counted and the docs ones said apart. The journey case (the header
+ * and the Last result in one case, before and after a restart) is real-daemon.test.ts
+ * "w8-feed-tail, wave 8: the header's docs count holds across a restart".
+ */
+/**
+ * w8h-words-redo, wave 8 (W8h-ghwd-allwait): a project whose tasks all wait for GitHub (they could
+ * not begin) said "0 of 2 done" with no word of GitHub. The journey case is real-daemon.test.ts
+ * "w8g-github-work, wave 8: a task that waits for GitHub says so on its row and in Next".
+ */
+describe("w8h-words-redo, wave 8: the line when every task waits for GitHub (W8h-ghwd-allwait)", () => {
+  const line = (keys: readonly string[]) =>
+    projectStatusLine({
+      projectId: "p1",
+      tasks: keys.map((_, i) => ({ id: `t${i}`, title: `T${i}`, status: "ready" })),
+      displays: new Map(keys.map((key, i) => [`t${i}`, { key, label: key }])),
+      cards: [],
+      plan: "none",
+    } as never);
+  it("says what they wait for, with Open Tasks; a task that can run still wins", () => {
+    expect(line(["github", "github"])).toEqual({
+      kind: "waiting",
+      text: "Waiting for GitHub: 2 tasks",
+      action: { kind: "link", label: "Open Tasks", to: "/projects/p1/tasks" },
+    });
+    expect(line(["github", "ready"]).text).toBe("Ready: 1 task waits for your Start");
+  });
+});
+
+describe("w8h-words-redo, wave 8: the Done line says the docs pull request apart (W8h-wf6-prcount)", () => {
+  const line = (labels: readonly string[], docsWaiting: number) =>
+    projectStatusLine({
+      projectId: "p1",
+      tasks: labels.map((_, i) => ({ id: `t${i}`, title: `T${i}`, status: "done" })),
+      displays: new Map(labels.map((label, i) => [`t${i}`, { key: "done", label }])),
+      cards: [],
+      plan: "none",
+      docsWaiting,
+    } as never).text;
+  const MERGE = "Accepted · waiting for you to merge";
+  const HERE = "Accepted · pull request opens once GitHub answers";
+
+  it("each mix, word for word", () => {
+    // fixup-w8h-words-redo: one clause for the tasks' and the docs pull requests, so the plain
+    // line stays within 80 characters (design §5 rule 1); before: "Done: all 1 task. 1 pull
+    // request waits for you to merge, and the docs pull request too." (87).
+    expect(line([MERGE], 1)).toBe(
+      "Done: all 1 task. 1 pull request and the docs one wait for you to merge.",
+    );
+    expect(line([MERGE, MERGE], 2)).toBe(
+      "Done: all 2 tasks. 2 pull requests and the 2 docs ones wait for you to merge.",
+    );
+    expect(line(["Done", "Done", "Done"], 1)).toBe(
+      "Done: all 3 tasks. The docs pull request waits for you to merge.",
+    );
+    expect(line(["Done"], 2)).toBe("Done: all 1 task. 2 docs pull requests wait for you to merge.");
+    expect(line([MERGE, HERE], 1)).toBe(
+      "Done: all 2 tasks. 1 pull request and the docs one wait for you to merge, and 1 opens at your next Start once GitHub answers.",
+    );
+    // fixup-w8h-words-redo: after the docs pull request alone, the one that has not opened is
+    // named (before: "..., and 1 opens ..." with no noun).
+    expect(line([HERE], 1)).toBe(
+      "Done: all 1 task. The docs pull request waits for you to merge, and 1 pull request opens at your next Start once GitHub answers.",
+    );
+    expect(line(["Accepted · conflicts with main"], 1)).toBe(
+      "Done: all 1 task. The docs pull request waits for you to merge, and 1 task needs you on the Overview.",
+    );
+  });
+});
+
+/**
+ * fixup-w8h-words-redo, wave 8 (W8h-wf6-prcount, review blocking): the docs clause made the most
+ * common Done line longer than design §5 rule 1 allows ("Status sentence ≤ 80 characters"): every
+ * repository project has its docs pull request waiting after setup, and "Done: all 1 task. 1 pull
+ * request waits for you to merge, and the docs pull request too." is 87 characters (base: 56).
+ * The plain mixes (the tasks' pull requests and the docs ones, with or without tasks taken out)
+ * stay within 80 and still count what the Last result counts. The longer mixes (a task that needs
+ * the person, a pull request that has not opened) were over 80 before this area; they are named
+ * to the session lead.
+ */
+describe("fixup-w8h-words-redo, wave 8: the Done line with the docs pull request within 80 characters (W8h-wf6-prcount)", () => {
+  const MERGE = "Accepted · waiting for you to merge";
+  const TAKEN = "Taken out in #4";
+  const line = (labels: readonly string[], docsWaiting: number) =>
+    projectStatusLine({
+      projectId: "p1",
+      tasks: labels.map((_, i) => ({ id: `t${i}`, title: `T${i}`, status: "done" })),
+      displays: new Map(labels.map((label, i) => [`t${i}`, { key: "done", label }])),
+      cards: [],
+      plan: "none",
+      docsWaiting,
+    } as never).text;
+  const times = (n: number, label: string) => Array.from({ length: n }, () => label);
+
+  it("1 and 12 tasks with one and two docs pull requests, word for word", () => {
+    expect(line([MERGE], 1)).toBe(
+      "Done: all 1 task. 1 pull request and the docs one wait for you to merge.",
+    );
+    expect(line(times(12, MERGE), 1)).toBe(
+      "Done: all 12 tasks. 12 pull requests and the docs one wait for you to merge.",
+    );
+    expect(line([MERGE], 2)).toBe(
+      "Done: all 1 task. 1 pull request and the 2 docs ones wait for you to merge.",
+    );
+    expect(line(times(12, MERGE), 2)).toBe(
+      "Done: all 12 tasks. 12 pull requests and the 2 docs ones wait for you to merge.",
+    );
+    // No docs pull request: as before this area.
+    expect(line(times(12, MERGE), 0)).toBe(
+      "Done: all 12 tasks. 12 pull requests wait for you to merge.",
+    );
+  });
+
+  it("every plain mix up to 99 tasks is at most 80 characters, and counts each pull request", () => {
+    for (const total of [1, 2, 9, 12, 99])
+      for (const docs of [0, 1, 2])
+        for (const merging of [0, 1, Math.ceil(total / 2), total]) {
+          const text = line([...times(merging, MERGE), ...times(total - merging, "Done")], docs);
+          expect(text.length, text).toBeLessThanOrEqual(80);
+          if (merging) expect(text, text).toContain(`${merging} pull request`);
+          if (docs) expect(text, text).toContain(docs === 1 ? "docs" : `${docs} docs`);
+        }
+  });
+
+  it("with tasks taken out (your own Take this work out): the count stays while it fits, and goes before the line passes 80", () => {
+    // Fits: said as before this area.
+    expect(line([TAKEN, MERGE, MERGE], 0)).toBe(
+      "Done: all 3 tasks; 1 taken out. 2 pull requests wait for you to merge.",
+    );
+    expect(line([TAKEN, "Done"], 1)).toBe(
+      "Done: all 2 tasks; 1 taken out. The docs pull request waits for you to merge.",
+    );
+    // With the docs clause it would pass 80 ("Done: all 12 tasks; 3 taken out. 9 pull requests
+    // and the docs one wait for you to merge." is 88): what waits for the person stays, the
+    // taken-out count (their own click, on each task's row) goes.
+    expect(line([...times(3, TAKEN), ...times(9, MERGE)], 1)).toBe(
+      "Done: all 12 tasks. 9 pull requests and the docs one wait for you to merge.",
+    );
+    for (const total of [3, 12, 99])
+      for (const docs of [0, 1, 2]) {
+        const taken = Math.floor(total / 3);
+        const text = line([...times(taken, TAKEN), ...times(total - taken, MERGE)], docs);
+        expect(text.length, text).toBeLessThanOrEqual(80);
+        expect(text, text).toContain(`${total - taken} pull requests`);
+      }
   });
 });

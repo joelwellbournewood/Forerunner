@@ -2926,7 +2926,28 @@ calibrate [--force]`, `fr jobs handover <project> [--force]`, `fr jobs reports` 
   PR), the seeded task ending `needs_human` or `failed`, the seeded task ending
   anywhere short of `done` or `in_review` (`task_unfinished`: sent back by the critic and left
   `ready`, never planned, stopped `in_progress`; the change was not made), the session ending
-  `failed` or `killed`. Any stuck place files ONE docs task on the project (`docsTaskFor`:
+  `failed` or `killed`. Two things are no stuck place (w8h-words-redo, 2026-12-02, the session
+  lead's decision; W8h-st5-handoverdocs): a session that stopped for a Claude credential
+  (`HANDOVER_CLAUDE_STOP`, read by `claudeStopOf(result)` and passed as `claudeStopped`) drops
+  the seed's end short of done or `needs_human` (a `failed` seed still counts), since Claude was
+  not available and no doc could have helped; the report keeps the stop's sentence as
+  `claudeStop` and says "No stuck place before it stopped, so no docs task." (or "N stuck
+  places before it stopped:" for real ones, which still file the docs task). Before, the stop
+  filed "the seeded task ended ready, not done" as a ready docs task the person's next Start
+  ran and paid for. And a `registry.tool_unmapped` row (a tool the registry withheld at the
+  run's start, e.g. `cc:Bash` with no sandbox) is the app's set-up, no refused call. Tests:
+  `handover-job.test.ts` and `continuation.test.ts` "w8h-words-redo, wave 8". The report the
+  Inbox gets (`formatHandoverReport`, also `fr jobs handover`'s print; W8h-st5-handoverreport)
+  names things as the person does: 'Handover test on <project>: a fresh agent with no memory
+  tried "<seed>" in the session of 10:00.' (`sessionTime`, the person's zone at the run), then
+  "It made the change in pull request #3. It cost CHF 0.40." / "It did not make the change." /
+  the Claude stop's sentence, the stuck lines, and 'Filed the docs task "Docs: where the handover
+  agent got stuck (<date>)"; it runs at your next Start.' (`docsTaskTitle`). No session or docs
+  task id, no raw state, no report path (the ids and the file stay in the report's JSON). The
+  stuck lines say the seed's end in words ("the seeded task was not finished: the change was not
+  made", "... ended waiting for an answer from a person"), and the notification's title drops
+  "(session completed)" and says "no stuck place" for none. Any stuck place
+  files ONE docs task on the project (`docsTaskFor`:
   every place as a line, one acceptance criterion per file name). Tool output, the hooks'
   reasons and paths are data: one that `scanForInjection` flags is withheld from the task
   (`[withheld: instruction-shaped ...]`; the audit row keeps the original), since the docs task
@@ -10724,11 +10745,37 @@ brief's GitHub sections as a separate figure (see the area's report).
   credential withdraws its Working on now line (`GitHubStatusPort.withdraw`). W8c-left-2: the
   session's start reads with `{ wip: true }`. W8c-left-7: tasks left to another Forerunner are
   `LastSessionOutcome.leftToOthers` ('"X" waits while ada's Forerunner works on it.'), never
-  ready to continue nor this writer's Next on GitHub.
+  ready to continue nor this writer's Next on GitHub. w8h-words-redo (2026-12-02,
+  W8g-feed2-inbox): `leftBehindSentences(outcome)` (result.ts: the left-to-others lines and the
+  GitHub wait line) is passed to `sessionUpdateLine` as `alsoSay`, so a session that did a task
+  has one Update that names the task it left after what it did ('Team site: did 1 task: "A".
+  "B" waits for ada's pull request #3, which does the same work.'); the gist is cut first so
+  the left sentence stays whole, and a sentence the gist already says is not added. Before, the
+  Update took the result's first news line only. Tests: session-update.test.ts and
+  apps/ui/test/two-installs-feed-tail.test.ts (W8e-left-60's sibling and W8f-left-2 cases).
 - `daemon/pull-requests.ts`: another Forerunner's pull request of the project is a `kind:
   "other"` row with `by` (its login) and 'ada's Forerunner opened #3; ada merges it.', no Merge,
   no Open this version, no Close (W8-feed-2, D-W8-12). `docsWaiting(projectId)` is the last
   listing's docs rows offered with Merge; the Done header counts them with the tasks' (W8a-left-8).
+  w8h-words-redo (2026-12-02, W8h-wf6-prcount, never cut): it counts the tasks' pull requests and
+  says the docs ones apart ("Done: all 1 task. 1 pull request waits for you to merge, and the docs
+  pull request too."; alone, "The docs pull request waits for you to merge."), so it counts what
+  the session's Last result counts ("Left 1 reviewed pull request for you to merge."); before, "2
+  pull requests wait for you to merge" stood beside it. Tests: project-status.test.ts
+  "w8h-words-redo, wave 8", real-daemon.test.ts "w8-feed-tail, wave 8: the header's docs count
+  holds across a restart" (the header and the Last result in one case).
+  fixup-w8h-words-redo (2026-12-02, review blocking): that sentence was 87 characters, past design
+  §5 rule 1's 80, on every repository project whose docs pull request waits. The tasks' and the
+  docs pull requests are one clause now: "Done: all 1 task. 1 pull request and the docs one wait
+  for you to merge." (72; "the 2 docs ones" for two), and every plain mix up to 99 tasks is at
+  most 80. The "; 2 taken out" count (the person's own Take this work out, said on each such
+  row) is said only while the line has room: "Done: all 12 tasks. 9 pull requests and the docs
+  one wait for you to merge." where it would pass 80. After the docs pull request alone, a pull
+  request that has not opened is named ("..., and 1 pull request opens at your next Start once
+  GitHub answers."). The mixes with a task that needs the person or a pull request that has not
+  opened stay over 80, as before this area. Tests: project-status.test.ts "fixup-w8h-words-redo,
+  wave 8" (exact text for 1 and 12 tasks with one and two docs pull requests, and at most 80 for
+  every plain mix, taken out or not).
   fixup-w8-feed-tail (W8d-left-8, 2026-11-29): the count is kept beside the project's files
   (`<projectsRoot>/<id>/docs-waiting.json`, `DOCS_WAITING_FILE`, written only when it changes,
   never a GitHub read of its own), so after a restart the header says "Done: all 5 tasks. 6 pull
@@ -11766,7 +11813,13 @@ carries `pullRequestsOpened` / `pullRequestsWaiting` (result.ts' "kept pull requ
 for such a Start). The end line counts them: 'Session over: 1 pull request opened.'
 (`session.ended` payload `pullRequestsOpened`). A Start whose only work was opening them ends with
 the stop reason `completed` (its status badge "Done"; bench walk: it read "Ended: nothing could
-run"), one that found GitHub still away with `nothing_runnable`. The fake daemon's start check mirrors the field and
+run"), one that found GitHub still away with `nothing_runnable`. w8h-words-redo (2026-12-02,
+W8g-sm2-badge): that last one's words leave the reason to its result line: `endWordsReason` /
+`endWordsReasonOfHandoff` (stop-words.ts) read it as `KEPT_PR_STILL_WAITS_END` (words only; the
+stored stop reason stays `nothing_runnable` for every rule), so its badge and Sessions row read
+"Ended" and its log's end line "Session over." (the `session.ended` payload carries
+`pullRequestsWaiting`); before, "Ended: nothing could run" and "Ended: nothing could run: nothing
+done." stood beside "GitHub still did not answer: ...". The fake daemon's start check mirrors the field and
 the blocker. Tests: two-installs-feed-tail.test.ts "w8g-start-money, wave 8: a pull request that
 waits for GitHub is a Start of its own" (two homes: GitHub off during the run, a Start while it
 is still away, then back: opened with no model call, GET /costs unchanged, a restart);
@@ -11868,6 +11921,14 @@ continuation.test.ts "w8g-start-money, wave 8: a running continuation's Sessions
 real-daemon.test.ts "w8g-start-money, wave 8: a continuation's Sessions row while it plans" (the
 client, exact text).
 
+w8h-words-redo (2026-12-02, W8g-sm2-runbar): the run bar says the same while it plans. `runViews`
+passes `continues: { at: continuesAt }` (from `plan.startedBy`) into `RunWords`, and `runDoes`'
+planning branch says `startedByReason("continuation", ...)`: "Limits · goes on with your session of
+10:00" (or "... goes on with your earlier session"). Before, the bar, Home and the Overview read
+"Limits · plans the session" for it. Only the bar: the Sessions row keeps "plans the session" as
+its gist, with the continuation said once as why it started. Tests: run-indicator.test.ts
+"w8h-words-redo, wave 8"; the real-daemon case above reads GET /running too.
+
 ### Scheduled jobs and the person's zone now (W8f-left-33, below the cut line)
 
 Checked: the zone is read at each use where it decides anything. The monthly calibration and
@@ -11903,7 +11964,9 @@ Ready and the next Start paid its specialist for work already in main.
 - `daemon/held-by-others.ts` `heldByOthersWhy(..., { merged })` (server.ts `heldWhyNow` and
   `heldByOthersNow`, compose's start check): `why: "same_work_merged"` with the pull request's
   number, checked before the other holds. `held-display.ts`: label `sameWorkMergedLabel` ('Done in
-  bob's merged pull request #7'), detail the same line, `TaskDisplay.mergedPr` (appended). Next,
+  bob's merged pull request #7'; the login cut at 40 characters by `prOwnerWords`' `oneLine`, as
+  the other held labels' `shortTitle(login, 40)`: checked by w8h-words-redo, W8h-ghw3-label,
+  merged-elsewhere.test.ts), detail the same line, `TaskDisplay.mergedPr` (appended). Next,
   the header ('1 task is done in bob's merged pull request #7: mark it done'), the Start dialog's
   blocker (`heldByOthersSentence`) and `leftToOthersLines` say it.
 - Mark done: `TaskAction` `mark_done` (appended), `ACTION_FROM` ready only. `POST
@@ -12633,6 +12696,19 @@ opens on your other computer". Clauses are joined "A, B, and C". Tests: real-dae
 task's pull request opened, the next accepted while GitHub is cut, then the Start that opens it:
 GET /projects/:id and GET /projects; fails on the old line), project-status.test.ts's
 word-for-word mixes.
+
+w8h-words-redo (2026-12-02, W8h-wf6-headeropens, never cut): the kept-here clause says "opens at
+your next Start once GitHub answers", the words of Next and the drawer. "1 opens once GitHub
+answers" copied the row label and promised the pull request would open by itself once GitHub
+answered; it opens only at the person's next Start. The real-daemon case reads the header again
+between GitHub's return and that Start.
+
+w8h-words-redo (2026-12-02, W8h-ghwd-allwait): when nothing can run because tasks could not begin
+while GitHub did not answer (display key `github`), the line is "Waiting for GitHub: 2 tasks" with
+Open Tasks (kind `waiting`), after the Ready branches (a task that can run still wins) and before
+the counts; before, "0 of 2 done". Tests: project-status.test.ts "w8h-words-redo, wave 8: the line
+when every task waits for GitHub"; real-daemon.test.ts "w8g-github-work, wave 8: a task that waits
+for GitHub says so on its row and in Next" (GET /projects/:id and GET /projects).
 
 ### "Last read from GitHub" while GitHub cannot be read (W8h-ghwd-cutread, never cut)
 

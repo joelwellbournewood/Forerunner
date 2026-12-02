@@ -51,6 +51,12 @@ function startedByContinuation(row: Pick<SessionRow, "plan">): boolean {
   return by === "continuation";
 }
 
+/** The start time ("10:00") of the session a continuation goes on with, as written at its start. */
+function continuesAtOf(row: Pick<SessionRow, "plan">): string | null {
+  const at = (row.plan as { startedBy?: { continuesAt?: unknown } } | null)?.startedBy?.continuesAt;
+  return typeof at === "string" && at.trim() ? at : null;
+}
+
 /**
  * C3-left-8 (and the review of d1109-run-visible, blocking 3): whether "...; then your session
  * goes on." in a result written at `since` for a project is still true. It is while the
@@ -405,6 +411,9 @@ export async function runViews(deps: RunIndicatorDeps): Promise<RunningView[]> {
       // CS-7: the running task went on with the credential the person's choice puts second.
       ...(state === "working" && fold.on ? { on: fold.on } : {}),
       ...(asking && asking.count > 0 ? { asking: asking.count } : {}),
+      // w8h-words-redo (W8g-sm2-runbar): a continuation that plans says whose session it goes
+      // on with, as its Sessions row does (before: '<project> · plans the session').
+      ...(startedByContinuation(row) ? { continues: { at: continuesAtOf(row) } } : {}),
     };
     // w8g-own-devices (W8f-left-8): another device's session says where it runs, and when that
     // computer was not seen within the claim's TTL, when it was last seen (never that it works).

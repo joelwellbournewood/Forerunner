@@ -165,7 +165,13 @@ shared database or server. You meet on GitHub:
    GitHub answers opens its pull request without paying again, and the Inbox gets one Update
    that says so. The project's header counts only opened pull requests as waiting for your
    Merge and says the others in the same line ('Done: all 2 tasks. 1 pull request waits for you
-   to merge, and 1 opens once GitHub answers.'). (2026-12-02) If that kept work is no longer on your computer (its folder was
+   to merge, and 1 opens at your next Start once GitHub answers.'). It names Forerunner's docs
+   pull request apart from your tasks' ('1 pull request and the docs one wait for you to
+   merge.'), so its count is the one the Last result gives for the session (2026-12-02).
+   Your session's one Update in the Inbox names a task it left for another pull request or for
+   GitHub after what it did ('Team site: did 1 task: "Write the news page". "Write the about
+   page" waits for ada's pull request #3, which does the same work.') (2026-12-02).
+   (2026-12-02) If that kept work is no longer on your computer (its folder was
    removed), the task reads 'Accepted · its kept work is gone', nothing promises its pull request
    any more, and Redo does the work again. Work your other computer kept stays waiting there:
    this computer reads 'Accepted · pull request opens on your other computer', promises nothing in
@@ -1037,7 +1043,8 @@ paid ("CHF 0.80 on your API key", "CHF 0.80 of your Claude subscription's allowa
 you did not start says how it started ("started on its schedule"). Every session you started is
 listed, also one that stopped at once to wait for Claude before anything ran ("Nothing finished."
 · "Stopped to wait for a Claude credential"), and the session that goes on with it later says so
-("goes on with your session of 09:00"). A session that started by itself and found nothing to do
+("goes on with your session of 09:00"); while it plans, the bar at the top says the same ("Quote
+page · goes on with your session of 09:00", 2026-12-02). A session that started by itself and found nothing to do
 is not listed. Drafting the plan from your
 brief is a row too ("Drafted a plan of 5 tasks; you approved it.", or "Planning failed: …" with
 the words the project page showed). A session Forerunner closed during counts only the time it
@@ -1287,7 +1294,9 @@ then ask me** a refused sign-in also gets one card asking whether your API key d
 you save a new one. Changing the rule to one that can spend more asks your yes first. The monthly
 handover test is not a session of yours: when Claude cannot serve it, it stops there and nothing of
 it waits ("The handover test stopped at your subscription's limit. Nothing waits; the test runs
-again next month."); it takes none of your tasks, and it runs again next month.
+again next month."); it takes none of your tasks, and it runs again next month. Its report in the
+Inbox says so too, and such a stop files no docs task: only a place where the fresh agent really
+got stuck does (2026-12-02).
 
 ### Which Claude does the work (Settings)
 
@@ -2480,12 +2489,14 @@ is ready)."
   'This session opens the waiting pull request of "Write the offline note" if GitHub answers; it
   costs nothing.' If GitHub answers, the pull request opens with no model call; if it still does
   not, the session log says 'GitHub still did not answer: the pull request of "Write the offline
-  note" opens at your next Start once it does.' With several such tasks, the session's result
+  note" opens at your next Start once it does.', and that session reads "Ended" (the line says
+  why; 2026-12-02). With several such tasks, the session's result
   says them in one sentence that names three and counts the rest ('... and 2 more'), while the
   session log keeps a line for each (2026-12-02).
 - With "Start a session by itself" on, a task that waits for GitHub ("Waiting for GitHub") starts
   no session by itself: it runs at your next Start once GitHub answers. Other work you make ready
-  still starts one.
+  still starts one. When every task left waits so, the project's line says "Waiting for GitHub: 2
+  tasks" (2026-12-02).
 - (2026-12-02) A task whose review did not finish keeps its work so that only the review is
   paid for next time. On your other computer that work is not there, so the task runs again and
   the Start dialog there prices the whole task, not only its review.

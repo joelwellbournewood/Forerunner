@@ -394,3 +394,10 @@ continuation.test.ts "w8h-start-tests, wave 8: the handover test's session keeps
 (turned on with settings.set, fired by the scheduler, also run with `fr jobs handover --force`;
 read through the routes before and after a restart) and "the handover test's stop in words, for
 every credential stop".
+
+Amended 2026-12-02 (w8h-words-redo, W8h-st5-handoverdocs; the session lead's decision of 2026-12-02
+16:45 UTC, replacing "ends the test as unfinished, as any other stuck place" above): a stop for a
+Claude credential is no stuck place, so the handover job files no docs task for it (the person's
+next Start ran and paid for that task before) and records the test as stopped at the limit, to run
+again next month; a real stuck place before the stop still files its docs task. Tests:
+handover-job.test.ts and continuation.test.ts "w8h-words-redo, wave 8".

@@ -1,4 +1,5 @@
 import type { RunningView } from "./api-types.ts";
+import { startedByReason } from "./started-by-words.ts";
 import { shortTitle } from "./task-words.ts";
 
 /**
@@ -55,6 +56,13 @@ export interface RunWords {
   on?: string | null;
   /** d1109-cred-screens (CS-7): tasks of the session that wait for the person's answer on the ask card. */
   asking?: number;
+  /**
+   * w8h-words-redo (W8g-sm2-runbar): the session is the continuation of the person's session that
+   * waited for its credential (S-10): while it plans, the bar says whose session it goes on with,
+   * as its Sessions row does ("goes on with your session of 10:00"); `at` is that session's start
+   * in the person's zone, null when unknown.
+   */
+  continues?: { at: string | null };
 }
 
 /** "your API key", "your subscription": a credential kind as the indicator names it. */
@@ -90,7 +98,10 @@ function runDoes(w: RunWords, titleMax: number): string {
   const on = w.on ? ` on ${credentialName(w.on)}` : "";
   switch (w.state) {
     case "planning":
-      return "plans the session";
+      // w8h-words-redo (W8g-sm2-runbar): a continuation says whose session it goes on with.
+      return w.continues
+        ? (startedByReason("continuation", { continuesAt: w.continues.at }) ?? "plans the session")
+        : "plans the session";
     case "working":
       return title
         ? `${specialistWords(w.specialist)} works on ${title}${on}`

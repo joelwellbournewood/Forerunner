@@ -84,7 +84,7 @@ describe("w8h-start-tests, wave 8: a typed task budget is sent at the daemon's r
       body: expect.objectContaining({ budgetUsdMicro: 1_600_000 }),
     });
     expect(await screen.findByTestId("task-moved-sentence")).toHaveTextContent(
-      'Changed "Write the shipping page": budget to CHF 2.',
+      'Changed "Write the shipping page": budget to CHF 2.00.',
     );
   });
 

@@ -8,6 +8,8 @@ import {
   blockedOfHandoff,
   budgetStopReasonOf,
   endedStatusText,
+  endWordsReason,
+  endWordsReasonOfHandoff,
   isBudgetStopReason,
   sessionStatusText,
 } from "../src/session/stop-words.ts";
@@ -263,5 +265,27 @@ describe("w8-l4-leftovers, wave 8: one wording for a pause under an outer limit 
     expect(stopWords("budget_project", 60_000, 67_000)).toBe(
       "Stopped at the project's budget of CHF 0.06.",
     );
+  });
+});
+
+// w8h-words-redo, wave 8 (W8g-sm2-badge): a Start whose only work was opening kept work's pull
+// requests while GitHub still did not answer reads "Ended": its result line ("GitHub still did not
+// answer: ...") says why once. Any other session that ran nothing keeps "Ended: nothing could
+// run". The route case is real-daemon.test.ts "w8g-start-money, wave 8: the start check offers
+// the Start that opens a waiting pull request" (the badge, the Sessions row and the end line).
+describe("w8h-words-redo, wave 8: the badge of a Start that only waited for GitHub (W8g-sm2-badge)", () => {
+  it("'Ended' for that end only", () => {
+    const kept = {
+      stop_reason: "nothing_runnable",
+      outcome: { pullRequestsWaiting: [{ id: "t1", title: "Write the hours" }] },
+    };
+    expect(endedStatusText("completed", endWordsReasonOfHandoff(kept), 0)).toBe("Ended");
+    expect(
+      endedStatusText("completed", endWordsReasonOfHandoff({ stop_reason: "nothing_runnable" }), 0),
+    ).toBe("Ended: nothing could run");
+    expect(sessionStatusText("completed", endWordsReason("nothing_runnable", 0))).toBe(
+      "Ended: nothing could run",
+    );
+    expect(endWordsReason("completed", 2)).toBe("completed");
   });
 });

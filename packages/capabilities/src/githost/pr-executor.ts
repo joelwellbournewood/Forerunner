@@ -72,6 +72,43 @@ export type RebaseConflictAnswer = "resolved" | "drop" | "cancel";
 export type RebaseConflictOutcome = "resolved" | "dropped" | "cancelled";
 
 /**
+ * The conflict card's steps (exact text): with the branch on GitHub, fetch it, bring the base in,
+ * push and answer; with the work only on this computer (its push refused, or a commit pushed to
+ * the branch on GitHub meanwhile conflicts with it), where the folder is and what to bring in.
+ */
+export function conflictCardSteps(c: {
+  pushed: boolean;
+  pushedMeanwhile: boolean;
+  branch: string;
+  repo: string;
+  base: string;
+  files: string;
+  dir: string;
+  after: string;
+}): string[] {
+  const answer = `Answer "I resolved it": ${c.after}`;
+  if (c.pushed)
+    return [
+      `Fetch ${c.branch} from ${c.repo} and bring ${c.base} into it (rebase onto ${c.base} or merge ${c.base}), resolving ${c.files}`,
+      `Push ${c.branch} to ${c.repo}`,
+      answer,
+    ];
+  // w8h-words-redo (W8h-ghw3-jargon): what to bring in, in the person's words; before, git's
+  // remote-tracking names ("merge origin/fr/… into it", "rebase onto origin/main").
+  if (c.pushedMeanwhile)
+    return [
+      `The work is only on this computer, in ${c.dir}: merge what was pushed to ${c.branch} on GitHub into it there, resolving ${c.files}, and commit`,
+      `Push ${c.branch} to ${c.repo}`,
+      answer,
+    ];
+  return [
+    `The branch ${c.branch} is only on this computer, in ${c.dir}: bring in the latest ${c.base} from GitHub there (rebase onto it or merge it), resolving ${c.files}, and commit`,
+    `Push ${c.branch} to ${c.repo} if you can`,
+    answer,
+  ];
+}
+
+/**
  * A change-card field the runtime sets on a task's answered card when the answer redoes the task
  * from the base (a rebuild card's Redo, `syncPrAnswers`; the fix-up of R-rebuildcard): the
  * task's next run starts its branch again from the base, as "Drop the branch and retry from
@@ -3904,23 +3941,16 @@ export class PrTaskExecutor implements TaskExecutor {
       session_id: ctx.session.id,
       kind: "decision",
       why: `${what} in ${files}; the agent could not resolve it. Resolve it yourself, let the agent redo the task from ${target.base}, or cancel the task.`,
-      steps: pushed
-        ? [
-            `Fetch ${branch} from ${repoName} and bring ${target.base} into it (rebase onto ${target.base} or merge ${target.base}), resolving ${files}`,
-            `Push ${branch} to ${repoName}`,
-            `Answer "I resolved it": ${after}`,
-          ]
-        : c.pushedMeanwhile
-          ? [
-              `The work is only on this computer, in ${c.dir}: merge origin/${branch} into it there, resolving ${files}, and commit`,
-              `Push ${branch} to ${repoName}`,
-              `Answer "I resolved it": ${after}`,
-            ]
-          : [
-              `The branch ${branch} is only on this computer, in ${c.dir}: resolve ${files} there (rebase onto origin/${target.base} or merge it) and commit`,
-              `Push ${branch} to ${repoName} if you can`,
-              `Answer "I resolved it": ${after}`,
-            ],
+      steps: conflictCardSteps({
+        pushed,
+        pushedMeanwhile: !!c.pushedMeanwhile,
+        branch,
+        repo: repoName,
+        base: target.base,
+        files,
+        dir: c.dir,
+        after,
+      }),
       options: [...REBASE_CONFLICT_OPTIONS],
       blocking: true,
       risk: "medium",

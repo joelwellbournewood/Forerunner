@@ -3282,8 +3282,7 @@ describe("w8f-feed-tail, wave 8 (fixup): a task your other computer's work holds
         .filter((e) => e.audience === "person")
         .map((e) => e.text);
       expect(lines.filter((l) => l === said)).toHaveLength(1);
-      // Her Last result and the Session page's summary say it once (the session did a task, so
-      // its Inbox Update names what was done only).
+      // Her Last result and the Session page's summary say it once.
       const summary = await ada.client.projectSummary(made.id);
       for (const text of [
         summary.lastSession?.summary ?? "",
@@ -3294,6 +3293,15 @@ describe("w8f-feed-tail, wave 8 (fixup): a task your other computer's work holds
           text,
         ).toHaveLength(1);
       const me = await ada.client.me();
+      // w8h-words-redo (W8g-feed2-inbox): the session's one Inbox Update names the task it left
+      // too, after what it did. Before, a session that did a task named only that.
+      const updates = (await ada.client.inbox(me.id)).messages
+        .filter((m) => m.projectId === made.id)
+        .map((m) => m.body);
+      expect(
+        updates.filter((b) => b.includes(said)),
+        updates.join(" | "),
+      ).toEqual([`Team site: did 1 task: "${NEWS}". ${said}`]);
       const everything = [
         ...lines,
         ...(summary.next ?? []),
@@ -3653,8 +3661,7 @@ describe("w8h-github-work-rest, wave 8: work the other person already merged is 
         lines.filter((l) => l === said),
         lines.join("\n"),
       ).toHaveLength(1);
-      // Her Last result and the Session page's summary say it once (the Inbox Update is the one
-      // line of what the session did: the team list).
+      // Her Last result and the Session page's summary say it once.
       for (const text of [
         (await ada.client.projectSummary(made.id)).lastSession?.summary ?? "",
         (await ada.client.session(sessionId)).summary ?? "",
@@ -3663,6 +3670,15 @@ describe("w8h-github-work-rest, wave 8: work the other person already merged is 
           text.split("\n").filter((l) => l.startsWith(said)),
           text,
         ).toHaveLength(1);
+      // w8h-words-redo (W8g-feed2-inbox): the session's one Inbox Update says it too, after the
+      // team list it did (before, it named the team list only).
+      const updates = (await ada.client.inbox((await ada.client.me()).id)).messages
+        .filter((m) => m.projectId === made.id)
+        .map((m) => m.body);
+      expect(
+        updates.filter((b) => b.includes(said)),
+        updates.join(" | "),
+      ).toEqual([`Team site: did 1 task: "${other}". ${said}`]);
       const costOf = async () =>
         (await ada.client.costs({ projectId: made.id })).byTask.find((b) => b.key === task.id)?.cost
           .usdMicro ?? 0;

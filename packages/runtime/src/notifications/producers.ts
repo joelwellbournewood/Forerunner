@@ -798,10 +798,15 @@ export interface HandoverFacts {
  * agent got stuck at and whether a docs task was filed; the body is the report the inbox got.
  */
 export function handoverReport(humanId: string, f: HandoverFacts): Notification {
+  // w8h-words-redo (W8h-st5-handoverreport, design section 5 rules 5 and 6): no raw session state
+  // ("(session completed)") and no zero count ("0 stuck places").
+  const stuck = f.stuck
+    ? `${f.stuck} stuck place${f.stuck === 1 ? "" : "s"}${f.docsTaskId ? ", docs task filed" : ""}`
+    : "no stuck place";
   return {
     kind: "handover_report",
     humanId,
-    title: `Handover test ${f.date} on ${f.projectName}: ${f.stuck} stuck place${f.stuck === 1 ? "" : "s"}${f.docsTaskId ? ", docs task filed" : ""} (session ${f.status})`,
+    title: `Handover test ${f.date} on ${f.projectName}: ${stuck}`,
     body: cut(f.summary, 1000),
     link: `/sessions/${f.sessionId}`,
     projectId: f.projectId,
