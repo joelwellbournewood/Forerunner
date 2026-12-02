@@ -681,8 +681,13 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
     // W8a-left-8: one rule for the header and the Overview's group: the task pull requests and
     // the docs pull requests that wait for the person's Merge (before: tasks only, so the header
     // said 5 while the group listed 6 with the plan's docs pull request).
-    const toMerge =
-      labels.filter((l) => l === WAITING_FOR_YOUR_MERGE).length + (input.docsWaiting ?? 0);
+    // w8h-words-redo (W8h-wf6-prcount, never cut): the task pull requests are counted and the
+    // docs ones said apart, so the header counts what the Last result counts ("Left 1 reviewed
+    // pull request for you to merge"). Before: "Done: all 1 task. 2 pull requests wait for you to
+    // merge." beside it, the docs pull request in the 2 and nowhere named.
+    const taskPrs = labels.filter((l) => l === WAITING_FOR_YOUR_MERGE).length;
+    const docsPrs = input.docsWaiting ?? 0;
+    const toMerge = taskPrs + docsPrs;
     // W15B-12: accepted work that waits on the person in another way (its folder, a conflict, a
     // closed pull request, one that could not be rebuilt, a failed check) counts too, said as
     // needing the person on the Overview, never as waiting to be merged. Before: "Done: all 2
@@ -698,11 +703,18 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
     const pr = (n: number) => (toMerge ? `${n}` : plural(n, "pull request", "pull requests"));
     const opens = (n: number, where: string) =>
       n ? `${pr(n)} ${n === 1 ? "opens" : "open"} ${where}` : "";
-    const waits = toMerge
-      ? `${plural(toMerge, "pull request waits", "pull requests wait")} for you to merge`
+    const waits = taskPrs
+      ? `${plural(taskPrs, "pull request waits", "pull requests wait")} for you to merge`
       : "";
+    // "..., and the docs pull request too."; alone, "The docs pull request waits for you to merge."
+    const docsNamed = docsPrs === 1 ? "the docs pull request" : `${docsPrs} docs pull requests`;
+    const docs = !docsPrs
+      ? ""
+      : taskPrs
+        ? `${docsNamed} too`
+        : `${docsNamed} ${docsPrs === 1 ? "waits" : "wait"} for you to merge`;
     const others = needYou
-      ? toMerge
+      ? taskPrs
         ? `${needYou} ${needYou === 1 ? "needs" : "need"} you on the Overview`
         : `${plural(needYou, "task needs", "tasks need")} you on the Overview`
       : "";
@@ -713,10 +725,13 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
       opens(opensHere, "at your next Start once GitHub answers"),
       opens(opensThere, "on your other computer"),
     ].filter(Boolean);
-    const parts = [waits, others, ...unopened].filter(Boolean);
-    const merges = parts.length
-      ? ` ${parts.length > 1 ? `${parts.slice(0, -1).join(", ")}, and ${parts.at(-1)}` : parts[0]}.`
+    const parts = [waits, docs, others, ...unopened].filter(Boolean);
+    const joined = parts.length
+      ? parts.length > 1
+        ? `${parts.slice(0, -1).join(", ")}, and ${parts.at(-1)}`
+        : (parts[0] ?? "")
       : "";
+    const merges = joined ? ` ${joined.charAt(0).toUpperCase()}${joined.slice(1)}.` : "";
     return {
       kind: "done",
       text: `Done: all ${plural(total, "task")}${takenOut ? `; ${takenOut} taken out` : ""}.${merges}`,

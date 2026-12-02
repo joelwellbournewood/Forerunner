@@ -1114,7 +1114,7 @@ describe("l4-starts-carried, run L4", () => {
  * a task paused at the project's budget says the limit with Open Settings (exact text).
  */
 describe("w8-feed-tail, wave 8: the project header's counts and holds (W8d-left-8)", () => {
-  it("'Done: all 3 tasks. 1 pull request waits for you to merge.' counts the plan's docs pull request that waits for the person's Merge", async () => {
+  it("'Done: all 3 tasks. The docs pull request waits for you to merge.' names the plan's docs pull request that waits for the person's Merge (W8h-wf6-prcount: said apart from the tasks' pull requests)", async () => {
     const harness = createHarness();
     // Only this case's cards hold the project (the fixtures' open questions are dropped).
     harness.daemon.state.requests = harness.daemon.state.requests.filter(
@@ -1141,7 +1141,7 @@ describe("w8-feed-tail, wave 8: the project header's counts and holds (W8d-left-
     renderApp("/projects/proj_atlas/summary", harness);
     const done = harness.daemon.state.tasks.filter((x) => x.projectId === "proj_atlas").length;
     expect(await screen.findByTestId("project-status")).toHaveTextContent(
-      `Done: all ${done} tasks. 1 pull request waits for you to merge.`,
+      `Done: all ${done} tasks. The docs pull request waits for you to merge.`,
     );
   });
 

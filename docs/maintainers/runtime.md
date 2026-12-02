@@ -10740,6 +10740,13 @@ brief's GitHub sections as a separate figure (see the area's report).
   "other"` row with `by` (its login) and 'ada's Forerunner opened #3; ada merges it.', no Merge,
   no Open this version, no Close (W8-feed-2, D-W8-12). `docsWaiting(projectId)` is the last
   listing's docs rows offered with Merge; the Done header counts them with the tasks' (W8a-left-8).
+  w8h-words-redo (2026-12-02, W8h-wf6-prcount, never cut): it counts the tasks' pull requests and
+  says the docs ones apart ("Done: all 1 task. 1 pull request waits for you to merge, and the docs
+  pull request too."; alone, "The docs pull request waits for you to merge."), so it counts what
+  the session's Last result counts ("Left 1 reviewed pull request for you to merge."); before, "2
+  pull requests wait for you to merge" stood beside it. Tests: project-status.test.ts
+  "w8h-words-redo, wave 8", real-daemon.test.ts "w8-feed-tail, wave 8: the header's docs count
+  holds across a restart" (the header and the Last result in one case).
   fixup-w8-feed-tail (W8d-left-8, 2026-11-29): the count is kept beside the project's files
   (`<projectsRoot>/<id>/docs-waiting.json`, `DOCS_WAITING_FILE`, written only when it changes,
   never a GitHub read of its own), so after a restart the header says "Done: all 5 tasks. 6 pull

@@ -800,3 +800,47 @@ describe("w8f-words-fake, wave 8: the Done line and pull requests that have not 
     expect(line(["Done", "Done"])).toBe("Done: all 2 tasks.");
   });
 });
+
+/**
+ * w8h-words-redo, wave 8 (W8h-wf6-prcount, never cut): the header counted the docs pull request
+ * with the tasks' ("Done: all 1 task. 2 pull requests wait for you to merge.") while the session's
+ * Last result said "Left 1 reviewed pull request for you to merge.": two counts that disagreed.
+ * The tasks' pull requests are counted and the docs ones said apart. The journey case (the header
+ * and the Last result in one case, before and after a restart) is real-daemon.test.ts
+ * "w8-feed-tail, wave 8: the header's docs count holds across a restart".
+ */
+describe("w8h-words-redo, wave 8: the Done line says the docs pull request apart (W8h-wf6-prcount)", () => {
+  const line = (labels: readonly string[], docsWaiting: number) =>
+    projectStatusLine({
+      projectId: "p1",
+      tasks: labels.map((_, i) => ({ id: `t${i}`, title: `T${i}`, status: "done" })),
+      displays: new Map(labels.map((label, i) => [`t${i}`, { key: "done", label }])),
+      cards: [],
+      plan: "none",
+      docsWaiting,
+    } as never).text;
+  const MERGE = "Accepted · waiting for you to merge";
+  const HERE = "Accepted · pull request opens once GitHub answers";
+
+  it("each mix, word for word", () => {
+    expect(line([MERGE], 1)).toBe(
+      "Done: all 1 task. 1 pull request waits for you to merge, and the docs pull request too.",
+    );
+    expect(line([MERGE, MERGE], 2)).toBe(
+      "Done: all 2 tasks. 2 pull requests wait for you to merge, and 2 docs pull requests too.",
+    );
+    expect(line(["Done", "Done", "Done"], 1)).toBe(
+      "Done: all 3 tasks. The docs pull request waits for you to merge.",
+    );
+    expect(line(["Done"], 2)).toBe("Done: all 1 task. 2 docs pull requests wait for you to merge.");
+    expect(line([MERGE, HERE], 1)).toBe(
+      "Done: all 2 tasks. 1 pull request waits for you to merge, the docs pull request too, and 1 opens at your next Start once GitHub answers.",
+    );
+    expect(line([HERE], 1)).toBe(
+      "Done: all 1 task. The docs pull request waits for you to merge, and 1 opens at your next Start once GitHub answers.",
+    );
+    expect(line(["Accepted · conflicts with main"], 1)).toBe(
+      "Done: all 1 task. The docs pull request waits for you to merge, and 1 task needs you on the Overview.",
+    );
+  });
+});

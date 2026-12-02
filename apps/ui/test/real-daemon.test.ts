@@ -33378,7 +33378,7 @@ describe("w8-feed-tail, wave 8: the header's docs count holds across a restart (
   const homes: string[] = [];
   afterAll(() => removeHomes(homes));
 
-  it("GET /projects/:id: 'Done: all 1 task. 2 pull requests wait for you to merge.' counts the plan's docs pull request with the task's, before and after the daemon starts again on the same home, before any listing of the pull requests (before: 1 after a restart)", async () => {
+  it("GET /projects/:id: 'Done: all 1 task. 1 pull request waits for you to merge, and the docs pull request too.' says the plan's docs pull request with the task's, as the Last result counts them (W8h-wf6-prcount), before and after the daemon starts again on the same home, before any listing of the pull requests (before: no docs after a restart)", async () => {
     const work = mkdtempSync(join(tmpdir(), "fr-ui-real-w8e-docs-"));
     homes.push(work);
     const bare = join(work, "w8edocs.git");
@@ -33442,11 +33442,19 @@ describe("w8-feed-tail, wave 8: the header's docs count holds across a restart (
       expect(refs.filter((r) => r !== "fr/docs-scaffold")).toEqual([
         expect.stringMatching(/^fr\/[0-9a-f]+-/),
       ]);
-      const header = "Done: all 1 task. 2 pull requests wait for you to merge.";
+      // w8h-words-redo (W8h-wf6-prcount, never cut): the header and the Last result count the
+      // same pull requests: the task's, the one the session left; the header says the docs pull
+      // request apart. Before: "Done: all 1 task. 2 pull requests wait for you to merge." beside
+      // "Left 1 reviewed pull request for you to merge."
+      const header =
+        "Done: all 1 task. 1 pull request waits for you to merge, and the docs pull request too.";
       // The Overview lists them once (its rows: the task's and the docs pull request).
       const rows = (await client.projectPullRequests(project.id)).waiting;
       expect(rows.map((r) => r.kind).sort()).toEqual(["docs", "task"]);
       expect((await client.project(project.id)).statusLine?.text).toBe(header);
+      expect((await client.projectSummary(project.id)).lastSession?.summary).toContain(
+        "Left 1 reviewed pull request for you to merge.",
+      );
 
       // The daemon starts again on the same home; nothing lists the pull requests first.
       await settleSessions(rt);
@@ -33455,6 +33463,9 @@ describe("w8-feed-tail, wave 8: the header's docs count holds across a restart (
       expect((await client.project(project.id)).statusLine?.text).toBe(header);
       expect((await client.projects()).find((p) => p.id === project.id)?.statusLine?.text).toBe(
         header,
+      );
+      expect((await client.projectSummary(project.id)).lastSession?.summary).toContain(
+        "Left 1 reviewed pull request for you to merge.",
       );
     } finally {
       await settleSessions(rt);
