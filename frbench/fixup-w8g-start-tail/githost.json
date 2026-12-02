@@ -1,6 +1,6 @@
 {
   "url": "http://127.0.0.1:49583",
-  "token": "ghp_eAsq73ivFFcb4CbjTZH8amSAmh0q8lLMzhZo",
+  "token": "ghp_Hc7oilvuTMvwo7rrP8ha9L2lwrsogEmTdKgd",
   "login": "ada",
   "repos": [
     "ada/shared",
@@ -8,8 +8,8 @@
   ],
   "users": {
     "ada": {
-      "token": "ghp_eAsq73ivFFcb4CbjTZH8amSAmh0q8lLMzhZo"
+      "token": "ghp_Hc7oilvuTMvwo7rrP8ha9L2lwrsogEmTdKgd"
     }
   },
-  "pid": 11883
+  "pid": 12914
 }
