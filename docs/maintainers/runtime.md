@@ -12361,3 +12361,22 @@ design: the W8b-left-2 case "prices a task whose kept result waits for its revie
 part" now keeps its work in the project's folder with the real hash, because a made-up hash with
 no folder is now priced whole, as the pass would rerun it.
 
+### The dependency line's goes-on clause and fallback, exact at the daemon (W8g-sm2-exacttext)
+
+Tested, not changed. real-daemon.test.ts "w8g-start-tail, wave 8: the line after a dependency
+change, exact" reads both forms through the Tasks drawer's route (POST /tasks/:id/dependencies,
+`change.sentence`). The first is the goes-on clause while the person's session waits to go on (a
+continuation kept on the source's wait): '"Write the FAQ" now waits for "Write the README". It
+runs after it is done, when your session goes on if it fits, else your next Start.' The second is
+the fallback when the undone names do not fit in 100 characters: '... It runs after those tasks are
+done, at your next Start.'. Each was checked against a mutation of its words in
+commands/task.ts `afterDependenciesLine`.
+
+### The kept pull requests' result names at most three (W8g-sm2-morecap)
+
+Already true on this branch: w8h-github-words' fixup (0a9a6d11, W8g-ghw2-lastresult) made the
+"kept pull requests" builder say one sentence for each kind that names up to three tasks and then
+"and N more". Its case with four opened pull requests and four still waiting is
+packages/runtime/test/github-wait.test.ts "the pull requests a Start opened, or found GitHub still
+not answering for: one sentence each, at most three names".
+

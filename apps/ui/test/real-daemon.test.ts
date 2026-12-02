@@ -38508,3 +38508,94 @@ describe("w8g-start-tail, wave 8: a review kept on your other computer is priced
     }
   }, 120_000);
 });
+
+/**
+ * w8g-start-tail, wave 8 (W8g-sm2-exacttext): two forms of the line after a dependency change
+ * that w8g-start-money reworded were asserted with exact text only in the commands package (or
+ * by length and a pattern). Here each is read as the Tasks drawer's "Change what it waits for"
+ * gets it (POST /tasks/:id/dependencies, the change's sentence), exact:
+ * - the goes-on clause, while the person's session waits to go on (a continuation kept for a
+ *   Claude credential's reset): "... It runs after it is done, when your session goes on if it
+ *   fits, else your next Start.";
+ * - the fallback when the undone tasks' names do not fit in 100 characters: "... It runs after
+ *   those tasks are done, at your next Start.".
+ */
+describe("w8g-start-tail, wave 8: the line after a dependency change, exact (W8g-sm2-exacttext)", () => {
+  const LONG_A = "Write the long introduction to the club's garden with every season";
+  const LONG_B = "Write the long list of the club's tools with where each one is kept";
+
+  it("POST /tasks/:id/dependencies while the person's session waits to go on: 'It runs after it is done, when your session goes on if it fits, else your next Start.'", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, { startServices: false });
+    try {
+      const project = await client.createProject({ name: "Garden club", goal: "A page" });
+      const readme = await client.createTask(project.id, {
+        title: "Write the README",
+        outcome: "README.md says what the page is",
+      });
+      const faq = await client.createTask(project.id, {
+        title: "Write the FAQ",
+        outcome: "faq.md answers three questions",
+      });
+      // The person's session stopped at a Claude credential's limit and waits to go on at its
+      // reset: its continuation is kept on the source's wait (S-10).
+      const source = (await rt.store.billingSource.list({} as never, { limit: 20 }))[0];
+      if (!source) throw new Error("no billing source");
+      await rt.store.billingSource.patch(source.id, {
+        limits: {
+          ...source.limits,
+          restingUntil: new Date(rt.clock.now() + 60 * 60_000).toISOString(),
+          waiting: [
+            {
+              projectId: project.id,
+              agentId: rt.agent.id,
+              since: rt.clock.nowIso(),
+              kept: { by: "continuation", at: rt.clock.nowIso() },
+            },
+          ],
+        },
+      } as never);
+      const now = (await client.tasks(project.id)).find((t) => t.id === faq.id);
+      const changed = await client.setTaskDependencies(faq.id, {
+        version: now?.version ?? 0,
+        dependsOn: [readme.id],
+      });
+      expect(changed.change?.sentence).toBe(
+        '"Write the FAQ" now waits for "Write the README". It runs after it is done, when your session goes on if it fits, else your next Start.',
+      );
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  });
+
+  it("POST /tasks/:id/dependencies with two long undone titles beside a done one: '... It runs after those tasks are done, at your next Start.'", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, { startServices: false });
+    try {
+      const project = await client.createProject({ name: "Garden club", goal: "A page" });
+      const done = await client.createTask(project.id, {
+        title: "Write the README",
+        outcome: "README.md says what the page is",
+      });
+      await rt.store.task.patch(done.id, { status: "done" });
+      const a = await client.createTask(project.id, { title: LONG_A, outcome: "it is written" });
+      const b = await client.createTask(project.id, { title: LONG_B, outcome: "it is written" });
+      const faq = await client.createTask(project.id, {
+        title: "Write the FAQ",
+        outcome: "faq.md answers three questions",
+      });
+      const now = (await client.tasks(project.id)).find((t) => t.id === faq.id);
+      const changed = await client.setTaskDependencies(faq.id, {
+        version: now?.version ?? 0,
+        dependsOn: [done.id, a.id, b.id],
+      });
+      const sentence = changed.change?.sentence ?? "";
+      expect(sentence.startsWith('"Write the FAQ" now waits for ')).toBe(true);
+      expect(sentence.slice(sentence.indexOf("It runs"))).toBe(
+        "It runs after those tasks are done, at your next Start.",
+      );
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  });
+});
