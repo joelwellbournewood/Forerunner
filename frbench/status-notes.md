@@ -632,3 +632,8 @@
 
 ## 2026-12-02 14:05 UTC, W8h area 4 merged and pushed
 - Merge (wz7qwtmxg, wf_1f2c1fb8-b5e) done: pushed at 3b15e9f (9b375cf..3b15e9f: 14 commits, all signed; no conflicts; merge base b4e37e7). Validation: audit (no high), pnpm check 6688, UI 1930, integration, e2e 27, injection, approvals-web 59, Playwright 46, smoke 25/25. Saved runW8-W8h-merge-4.json. Note: bench stop needs --name.
+
+## 2026-12-02 14:10 UTC, check-in 36
+- CI 383 / Desktop app 128 on 3b15e9f: audit, Docker review, image, gitleaks green; checks and tauri builds running.
+- W8h area 5 fix:w8h-start-tests: 5 signed commits at 254043a (W8h-flake-win root cause: real-daemon cases own their sessions and wait on the real state; typedbudget, nodevice, statusbody never cut; W8f-left-35); -44 tests bundle and validation next. Pushed.
+- Usage: first page of events shows nothing newer than the reset (0% at 12:42).
