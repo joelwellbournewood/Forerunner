@@ -1,0 +1,65 @@
+Forerunner
+Club site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club site
+Done: all 1 task. 1 pull request waits for you to merge, and the docs pull request too.
+Open Overview
+Start session
+
+Notes and hours for the club
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+Did 1 task: "Write the notes page in notes.md".
+Left 1 reviewed pull request for you to merge. Nothing left. CHF 0.01.
+
+just now · Open the session
+
+Your files
+
+On GitHub: bench/seeded
+
+Merging: you press Merge · Change
+
+Waiting for you to merge
+
+Merge puts the work into main with a merge commit; one that builds on others merges them first.
+
+Reviewed by the critic
+
+"Write the notes page in notes.md" · pull request #3
+Open
+Merge
+Open this version
+
+Forerunner's docs, merge them when you like
+
+"The project's standard docs" · pull request #1
+Open
+Merge
+Open this version
+
+Changed by the last session: notes.md
+
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

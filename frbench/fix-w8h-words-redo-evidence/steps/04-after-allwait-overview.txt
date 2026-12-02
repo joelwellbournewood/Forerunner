@@ -1,0 +1,48 @@
+Forerunner
+Fresh site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Fresh site
+Waiting for GitHub: 1 task
+Open Tasks
+Start session
+
+A page for the members
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+"Write the members page in members.md" could not begin because GitHub did not answer; it runs at your next Start once GitHub answers.
+
+just now · Open the session
+
+Next
+"Write the members page in members.md" runs at your next Start once GitHub answers.
+Your files
+
+On GitHub: bench/empty
+
+Merging: you press Merge · Change
+
+GitHub did not answer, so the pull requests are not listed. Try again later.
+
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

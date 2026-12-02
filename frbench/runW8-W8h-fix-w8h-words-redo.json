@@ -1,0 +1,298 @@
+{
+  "area": "w8h-words-redo",
+  "branch": "fix/w8h-words-redo",
+  "head_sha": "66a63d152b2a5e30391ac010c87e1b4adac23398",
+  "commits": [
+    {
+      "sha": "05741af2",
+      "subject": "words-redo: a Claude stop in the handover test files no docs task (W8h-st5-handoverdocs)"
+    },
+    {
+      "sha": "7fd542c6",
+      "subject": "words-redo: the header says a kept pull request opens at your next Start (W8h-wf6-headeropens)"
+    },
+    {
+      "sha": "93b31444",
+      "subject": "words-redo: the header counts the pull requests the Last result counts (W8h-wf6-prcount)"
+    },
+    {
+      "sha": "23f4b9e7",
+      "subject": "words-redo: the commands' project refusals are sentences (W8g-od2-lowercase)"
+    },
+    {
+      "sha": "3fe36b13",
+      "subject": "words-redo: the session's Update names the task it left (W8g-feed2-inbox)"
+    },
+    {
+      "sha": "da4153aa",
+      "subject": "words-redo: the run bar says whose session a continuation goes on with (W8g-sm2-runbar)"
+    },
+    {
+      "sha": "65614833",
+      "subject": "words-redo: a Start that only waited for GitHub says why once (W8g-sm2-badge)"
+    },
+    {
+      "sha": "609da033",
+      "subject": "words-redo: the fake's Make one project names each project with a typed result (W8g-od2-lowercase)"
+    },
+    {
+      "sha": "9ed2dabb",
+      "subject": "words-redo: the held merged label's login cut is checked (W8h-ghw3-label)"
+    },
+    {
+      "sha": "460b7aa5",
+      "subject": "words-redo: the conflict card's steps say what to bring in without git's names (W8h-ghw3-jargon)"
+    },
+    {
+      "sha": "e9e46a93",
+      "subject": "words-redo: the project's line says when every task waits for GitHub (W8h-ghwd-allwait)"
+    },
+    {
+      "sha": "03bd1e0f",
+      "subject": "words-redo: the handover report names things as the person does (W8h-st5-handoverreport)"
+    },
+    {
+      "sha": "61a90d20",
+      "subject": "words-redo: a task's changed budget is said with two decimals (W8h-st5-chftwo)"
+    },
+    {
+      "sha": "66a63d15",
+      "subject": "Merge branch 'claude/nifty-knuth-f9udt0' (bf9f5959, w8f-words-fake merged; no content change)"
+    }
+  ],
+  "fixed": [
+    {
+      "problem": "W8h-st5-handoverdocs (never cut; session lead decision 2026-12-02 16:45 UTC): when the handover test's session stopped for a Claude credential, the job recorded 'the seeded task ended ready, not done' as a stuck place and filed a ready docs task the person's next Start ran and paid for. Sibling found: a registry.tool_unmapped audit row (cc:Bash withheld at run start with no sandbox) also counted as a refused call, so every Claude Code handover run filed a stuck place.",
+      "u_ids": [
+        "W8h-st5-handoverdocs"
+      ],
+      "failing_test_before": "packages/runtime/test/continuation.test.ts 'w8h-words-redo, wave 8: a Claude stop in the handover test is no stuck place (W8h-st5-handoverdocs)' > 'the test meets the limit at its scheduled run: no docs task is filed ...' (failed at the docs task on GET /projects/:id/tasks; with that check skipped, the person's next Start paid for the docs task); packages/runtime/test/handover-job.test.ts 'w8h-words-redo, wave 8: a Claude stop is no stuck place; a real stuck place still files its docs task' (all 3 cases failed on the base).",
+      "how": "Root cause: stuckPlaces (jobs/handover.ts) read the seed's end without knowing the session stopped for Claude. New claudeStopOf(result) reads HANDOVER_CLAUDE_STOP and its sentence; stuckPlaces takes claudeStopped and drops the seed's end short of done or needs_human (a failed seed still counts); rows with tool registry.tool_unmapped are skipped. The report keeps claudeStop and says 'No stuck place before it stopped, so no docs task.' or 'N stuck places before it stopped:' (real ones still file the docs task). ADR 0118 got a dated amendment replacing 'ends the test as unfinished, as any other stuck place'. runtime.md and user guide updated.",
+      "check_in_the_app": "Live check (session lead): on a real desktop with a Claude subscription near its limit (or a refused key), project at Standard autonomy, turn on Settings > the monthly handover test, run `fr jobs handover <project> --force` so its session meets the limit. The Inbox report reads 'Handover test on <project>: a fresh agent with no memory tried \"Handover check <date>: note the run in the runbook\" in the session of HH:MM.' / 'The handover test stopped at your subscription's limit. Nothing waits; the test runs again next month.' / 'No stuck place before it stopped, so no docs task.'. The Tasks tab has no 'Docs: where the handover agent got stuck (<date>)' task; press Start: nothing of the test runs and no CHF is spent for it."
+    },
+    {
+      "problem": "W8h-wf6-headeropens (never cut): the project header said '... and 1 opens once GitHub answers.' but once GitHub answers the kept pull request opens only at the person's next Start (Next and the drawer say so).",
+      "u_ids": [
+        "W8h-wf6-headeropens"
+      ],
+      "failing_test_before": "packages/runtime/test/project-status.test.ts 'w8f-words-fake, wave 8: the Done line and pull requests that have not opened' (expected the new words, received '... and 1 opens once GitHub answers.'); apps/ui/test/real-daemon.test.ts 'w8f-words-fake, wave 8: the Done line counts only opened pull requests ...' (now also reads the header between GitHub's return and the Start).",
+      "how": "projectStatusLine's Done branch (daemon/project-status.ts) uses Next's words: 'opens at your next Start once GitHub answers'. Home and the fake read the same function.",
+      "check_in_the_app": "Bench walk done (steps 02 and 05 in /tmp/frbench/fix-w8h-words-redo-evidence/steps): with a task's work kept while GitHub was cut, and after GitHub answered again but before Start, the header reads 'Done: all 2 tasks. 1 pull request waits for you to merge, the docs pull request too, and 1 opens at your next Start once GitHub answers.' Live (real GitHub, F-W8-2): cut the network to GitHub while a task finishes, restore it, look at the project header before pressing Start: same words; press Start: '2 pull requests wait for you to merge' (with the docs pull request named apart)."
+    },
+    {
+      "problem": "W8h-wf6-runbar (never cut): on a page left open the run bar kept 'the writer works on ... just started' after the other computer went gone.",
+      "u_ids": [
+        "W8h-wf6-runbar"
+      ],
+      "failing_test_before": "Fixed by fixup-w8f-words-fake 6ee1ce5a (merged into this branch and into claude/nifty-knuth-f9udt0 at bf9f5959): apps/ui/test/gone-words.test.tsx 'w8f-words-fake fixup, wave 8: a page left open hears when the other computer goes quiet' (run bar case and the live-stream run.changed case) and real-daemon.test.ts 'w8f-words-fake fixup, wave 8: a screen left open hears when the other computer goes quiet' (/events heartbeat with a SimulatedClock, and the session stream alone) failed before that fix; re-run here: 7 passed.",
+      "how": "Checked, not changed here: the fixup makes GET /events poke the run indicator each heartbeat and the session stream poke it when where its session runs changes, so run.changed reaches the bar (the bar re-reads its list), which is what the item asked (a re-read of /running on the gone frame).",
+      "check_in_the_app": "Live (two computers, one login): start a session on computer B, open its session page on computer A, put B to sleep; within the claim's TTL plus one heartbeat A's run bar changes to '<project> \u00b7 on your other computer, last seen at HH:MM' with no reload."
+    },
+    {
+      "problem": "W8h-wf6-prcount (never cut): the header said 'Done: all 1 task. 2 pull requests wait for you to merge.' (the docs pull request counted in) beside the Last result 'Left 1 reviewed pull request for you to merge.'",
+      "u_ids": [
+        "W8h-wf6-prcount"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8-feed-tail, wave 8: the header's docs count holds across a restart (W8d-left-8)' now asserts the header and the Last result in one case, before and after a restart (received 'Done: all 1 task. 2 pull requests wait for you to merge.'); apps/ui/test/project.test.tsx W8d-left-8 docs-only case; project-status.test.ts 'w8h-words-redo, wave 8: the Done line says the docs pull request apart'.",
+      "how": "projectStatusLine counts the tasks' pull requests and says the docs ones apart: 'Done: all 1 task. 1 pull request waits for you to merge, and the docs pull request too.'; docs alone: 'The docs pull request waits for you to merge.'; a task needing the person after a docs-only clause is named ('1 task needs you on the Overview').",
+      "check_in_the_app": "Bench walk step 02 (header with the docs pull request said apart). Live (real GitHub): a project on a repository whose docs pull request is open, run one task to its pull request; the header reads 'Done: all 1 task. 1 pull request waits for you to merge, and the docs pull request too.' and the Overview's Last result 'Left 1 reviewed pull request for you to merge.'"
+    },
+    {
+      "problem": "W8g-od2-lowercase: lower-case internal refusals the person reads: 'several projects match \"X\"' (resolveProject and project-join.ts), 'no project named \"X\"' (Make one project), 'no active project; say which project'; the fake's project.join said 'no such project'.",
+      "u_ids": [
+        "W8g-od2-lowercase"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8h-words-redo, wave 8: the commands' project refusals are sentences (W8g-od2-lowercase)' (received 'no active project; say which project'); apps/ui/test/own-devices-routes.test.ts 'w8h-words-redo, wave 8: the fake's Make one project says a name it cannot tell in words' (received 'no such project').",
+      "how": "commands/shared.ts: severalProjectsWords(named, names) ('Several projects match \"Kite\": \"Kite club\" and \"Kite shop\". Say which one.'; three names then 'and N more'; same-named projects: '2 projects are named \"Kite\"; open the one you mean from Home.') and NO_PROJECT_OPEN_WORDS ('No project is open; say which project it is for.'); project-join.ts projectNamed uses them and noProjectNamedWords. The fake's project.join names projects as the daemon does and refuses in the same sentences (JOIN_REFUSED_CHOOSE for no other project).",
+      "check_in_the_app": "Bench walk (walk-after.json): POST /commands/execute project.join keep 'Nowhere' answered 'This computer has no project named \"Nowhere\".'; task.create in 'Site' with two projects answered 'Several projects match \"Site\": \"Club site\" and \"Fresh site\". Say which one.'. Live: in chat on Home ask 'add a task \"Write the menu\" to Site' with two projects named '... site': the reply quotes that sentence, never a lower-case line."
+    },
+    {
+      "problem": "W8g-feed2-inbox: a session that did a task had an Inbox Update naming only what it did, not the task it left for another Forerunner's pull request.",
+      "u_ids": [
+        "W8g-feed2-inbox"
+      ],
+      "failing_test_before": "apps/ui/test/two-installs-feed-tail.test.ts 'memory, ada on both homes: her second computer's pull request for the same task waits for her Merge ...' (its Inbox Update had no line with the left task); the W8f-left-2 case there and session-update.test.ts 'w8h-words-redo, wave 8: the Update names the task the session left' assert the same.",
+      "how": "sessionUpdateLine took the first news line only. New leftBehindSentences(outcome) (result.ts; the left-to-others lines and, sibling, the 'could not begin because GitHub did not answer' line) is passed as alsoSay; the one-line Update carries them after the gist, whole (gist cut first), never twice.",
+      "check_in_the_app": "Live two-home check (F-W8-1): Bob opens a pull request for the same work as Ada's task; Ada starts a session with another task ready. Her Inbox Update reads 'Team site: did 1 task: \"<other>\". \"<task>\" waits for bob's pull request #N, which does the same work.'"
+    },
+    {
+      "problem": "W8g-sm2-runbar: the run bar said '<project> \u00b7 plans the session' while a continuation (the person's session going on after a credential wait) planned; its Sessions row already said whose session it goes on with.",
+      "u_ids": [
+        "W8g-sm2-runbar"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8g-start-money, wave 8: a continuation's Sessions row while it plans (W8f-left-32)' now reads GET /running (received 'Notes \u00b7 plans the session'); run-indicator.test.ts 'w8h-words-redo, wave 8: the bar while a continuation plans'.",
+      "how": "runViews passes RunWords.continues { at: plan.startedBy.continuesAt }; runDoes' planning branch says startedByReason('continuation', ...): 'Notes \u00b7 goes on with your session of 10:00'. The Sessions row keeps 'plans the session' as its gist (the fact said once there).",
+      "check_in_the_app": "Live (real subscription limit, F-W8-2): start a session that meets the subscription's limit; at the reset, while the continuation plans, the bar on every screen reads '<project> \u00b7 goes on with your session of HH:MM'."
+    },
+    {
+      "problem": "W8g-sm2-badge: a Start made while GitHub was still away showed the badge 'Ended: nothing could run' and the log end 'Ended: nothing could run: nothing done.' beside 'GitHub still did not answer: ...'.",
+      "u_ids": [
+        "W8g-sm2-badge"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8g-start-money, wave 8: the start check offers the Start that opens a waiting pull request (W8g-ghw-B3)' (received 'Ended: nothing could run: nothing done.'); session-status-words.test.ts 'w8h-words-redo, wave 8'.",
+      "how": "stop-words.ts endWordsReason/endWordsReasonOfHandoff read nothing_runnable with outcome.pullRequestsWaiting as KEPT_PR_STILL_WAITS_END for words only: badge and Sessions row 'Ended', log end 'Session over.' (session.ended payload carries pullRequestsWaiting). The stored stop reason stays nothing_runnable for every rule.",
+      "check_in_the_app": "Bench walk step 03: badge 'Ended', result 'GitHub still did not answer: the pull request of \"Write the opening hours in open.md\" opens at your next Start once it does.', last log line 'Session over.'. Live: same with real GitHub unreachable."
+    },
+    {
+      "problem": "W8h-ghw3-label: the held merged label was said to use the login uncut.",
+      "u_ids": [
+        "W8h-ghw3-label"
+      ],
+      "failing_test_before": "None failed: merged-elsewhere.test.ts 'w8h-words-redo, wave 8: the held merged label cuts the login as the other held labels do' passes on the base too (the item was already true).",
+      "how": "Checked, not changed: sameWorkMergedLabel reaches the login through prOwnerWords, which cuts it with oneLine(login, 40) since f16272f, the same cut as shortTitle(login, 40). The case pins it for every held label.",
+      "check_in_the_app": "No visible change; a real GitHub login is at most 39 characters."
+    },
+    {
+      "problem": "W8h-ghw3-jargon: the conflict card's steps for work only on this computer said 'merge origin/<branch> into it' and 'rebase onto origin/main' (git's names).",
+      "u_ids": [
+        "W8h-ghw3-jargon"
+      ],
+      "failing_test_before": "packages/capabilities/test/pr-executor.test.ts 'w8h-words-redo, wave 8: the conflict card's steps in the person's words' (received 'merge origin/fr/... into it there').",
+      "how": "Steps moved into exported conflictCardSteps: 'merge what was pushed to <branch> on GitHub into it there' and 'bring in the latest <base> from GitHub there (rebase onto it or merge it)'; the branch and folder stay named.",
+      "check_in_the_app": "Live (real GitHub): while a kept rework waits for GitHub, push a conflicting commit to the task's branch, restore GitHub, Start: the Inbox card's steps name the branch and the folder and no 'origin/'."
+    },
+    {
+      "problem": "W8h-ghwd-allwait: a project whose tasks all wait for GitHub showed '0 of 2 done \u00b7 Open Tasks' with no word of GitHub.",
+      "u_ids": [
+        "W8h-ghwd-allwait"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8g-github-work, wave 8: a task that waits for GitHub says so on its row and in Next (W8f-left-1)' now reads GET /projects/:id and GET /projects (received '0 of 1 done'); project-status.test.ts 'w8h-words-redo, wave 8: the line when every task waits for GitHub'.",
+      "how": "projectStatusLine: after the Ready branches, tasks with display key 'github' give 'Waiting for GitHub: N tasks' with Open Tasks (kind waiting).",
+      "check_in_the_app": "Bench walk step 04: 'Fresh site \u00b7 Waiting for GitHub: 1 task \u00b7 Open Tasks'. Live: a new project on a repository, GitHub unreachable, Start: the header and Home card say 'Waiting for GitHub: 1 task'."
+    },
+    {
+      "problem": "W8h-st5-handoverreport: the handover report showed the session id, a raw state, the docs task id and the report file path; stuck lines said 'ended needs_human' / 'ended ready'; the notification title ended '(session completed)' or said '0 stuck places'.",
+      "u_ids": [
+        "W8h-st5-handoverreport"
+      ],
+      "failing_test_before": "handover-job.test.ts 'a fresh agent with no memory runs the seeded change alone ...' (report lines, no id/path/raw state), continuation.test.ts 'w8h-words-redo, wave 8' (stopped report exact text) and '`fr jobs handover --force` on a working subscription' (its print) all failed on the old formatter.",
+      "how": "formatHandoverReport: 'Handover test on <project>: a fresh agent with no memory tried \"<seed>\" in the session of HH:MM.' (sessionTime in the person's zone), 'It made the change in pull request #N. It cost CHF x.xx.' / 'It did not make the change.' / the Claude stop sentence, stuck lines in plain words, 'Filed the docs task \"<title>\"; it runs at your next Start.' (docsTaskTitle). Ids and file stay in the JSON. Notification title: 'no stuck place', no raw state.",
+      "check_in_the_app": "Live: `fr jobs handover <project> --force` on a working subscription; the Inbox report's lines carry no id, path or raw state; with a re-read file, the last line names the docs task by its title."
+    },
+    {
+      "problem": "W8h-st5-chftwo: 'Changed \"X\": budget to CHF 2.' (not two decimals); the fake copied it; sibling: the card read-back 'Spend impact: +CHF 15.'",
+      "u_ids": [
+        "W8h-st5-chftwo"
+      ],
+      "failing_test_before": "apps/ui/test/start-tests-w8h.test.tsx 'the drawer's Edit on a task with a CHF 1.00 budget at 1.25 ...' and real-daemon.test.ts 'FORERUNNER_CHF_PER_USD=1.25, a project with no budget ...' (expected 'CHF 2.00.'); change-card.test.ts read-back.",
+      "how": "task.ts uses chfExact; change-card read-back uses new formatChfExact; fake says 'CHF 2.00'.",
+      "check_in_the_app": "Edit a task's budget to 2 in the drawer: the line reads 'Changed \"<task>\": budget to CHF 2.00.'"
+    }
+  ],
+  "not_done": [
+    {
+      "problem": "W8h-ghwd-oneplace: the Overview's Last result and Next repeat the identical sentence for a waiting pull request (seen on the bench, step 02: Last result '\"Write the opening hours in open.md\": its pull request opens at your next Start once GitHub answers.' and Next the same).",
+      "why": "Not reachable safely in this run. The per-title sentence in the stored Last result is the anchor the shown-time rewrites use to keep it true: run-indicator.ts resultAfterWait/keptWorkGoneNow (:86-131) replace prWaitsNext(title) with prKeptGoneLine (W8g-sm2-holdgone) or prWaitsThereNext (fixup-w8g-start-tail B1). A short count clause ('1 pull request opens ...') has no title to rewrite, so it would keep promising a pull request whose kept work is gone or on the other computer. The fix needs those rewrites redone from the stored outcome's prWaits ids (views.ts resultTextNow has the outcome) plus result.ts prWaitsResultLine (:~150 in session/github-wait.ts). The clause's words should also carry 'at your next Start' (W8h-wf6-headeropens), not the decision's example 'open once GitHub answers'. Route to a later words area that owns run-indicator.ts."
+    }
+  ],
+  "validation": [
+    {
+      "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check",
+      "result": "exit 0: lint, paths (1721 files), typecheck, unit 603 files / 6708 passed, 7 skipped; docs-check ok (39 files); links ok; secret scan clean"
+    },
+    {
+      "command": "cd apps/ui && flock ... pnpm vitest run --config vitest.config.ts",
+      "result": "125 files, 1971 tests passed"
+    },
+    {
+      "command": "flock ... pnpm test:integration",
+      "result": "5 files passed, 7 skipped (no FORERUNNER_TEST_PG, expected); 30 passed, 88 skipped"
+    },
+    {
+      "command": "flock ... pnpm test:e2e",
+      "result": "14 files, 27 passed, 1 skipped"
+    },
+    {
+      "command": "cd apps/ui && flock ... npx playwright test --config playwright.local.config.ts",
+      "result": "46 passed"
+    },
+    {
+      "command": "pnpm typecheck (after the fake typing fix)",
+      "result": "clean"
+    },
+    {
+      "command": "git grep -n '^<<<<<<< '",
+      "result": "nothing found"
+    },
+    {
+      "command": "cargo fmt/clippy/test",
+      "result": "not run: apps/desktop untouched"
+    },
+    {
+      "command": "bench walk (node walk.cjs fix-w8h-words-redo after, --provider bench --githost 49547)",
+      "result": "6 steps, no console/HTTP problems; results in /tmp/frbench/fix-w8h-words-redo-evidence/walk-after.json; bench stopped, home deleted"
+    }
+  ],
+  "tests_changed_for_design": [
+    {
+      "test": "packages/runtime/test/project-status.test.ts 'w8f-words-fake, wave 8: the Done line and pull requests that have not opened'",
+      "why": "W8h-wf6-headeropens: 'opens once GitHub answers' became 'opens at your next Start once GitHub answers'."
+    },
+    {
+      "test": "apps/ui/test/real-daemon.test.ts 'w8f-words-fake, wave 8: the Done line counts only opened pull requests ...'",
+      "why": "Same new words; also reads the header between GitHub's return and the Start (added, intent kept)."
+    },
+    {
+      "test": "apps/ui/test/real-daemon.test.ts 'w8-feed-tail, wave 8: the header's docs count holds across a restart (W8d-left-8)'",
+      "why": "W8h-wf6-prcount: the header names the docs pull request apart ('1 pull request waits for you to merge, and the docs pull request too.'); the Last result assertion added; still counts the docs PR after a restart."
+    },
+    {
+      "test": "apps/ui/test/project.test.tsx 'w8-feed-tail, wave 8 ... (W8d-left-8)' docs-only case",
+      "why": "'1 pull request waits for you to merge.' became 'The docs pull request waits for you to merge.'"
+    },
+    {
+      "test": "apps/ui/test/two-installs-feed-tail.test.ts (W8e-left-60 sibling case and W8f-left-2 case)",
+      "why": "Their comments said the Update names only what was done; they now assert the Update names the left task (W8g-feed2-inbox)."
+    },
+    {
+      "test": "packages/runtime/test/handover-job.test.ts (main case, clean run, seed-cancel case, stuckPlaces unit)",
+      "why": "W8h-st5-handoverreport: report names the docs task by title not id; notification 'no stuck place' not '0 stuck places'; docs task lines in plain words instead of 'ended ready, not done' / 'needs_human'."
+    },
+    {
+      "test": "packages/runtime/test/continuation.test.ts '`fr jobs handover --force` on a working subscription'",
+      "why": "The CLI print's first lines are the new report words."
+    },
+    {
+      "test": "scripts/handover-live.test.ts (full run and stuck run)",
+      "why": "'Session ... completed: ... task done (http' and 'Docs task filed: ' became the new report lines."
+    },
+    {
+      "test": "apps/ui/test/start-tests-w8h.test.tsx and real-daemon.test.ts (typed CHF budget cases)",
+      "why": "W8h-st5-chftwo: 'budget to CHF 2.' became 'CHF 2.00.'"
+    },
+    {
+      "test": "packages/commands/test/change-card.test.ts read-back",
+      "why": "'Spend impact: +CHF 15.' became '+CHF 15.00.'"
+    }
+  ],
+  "screenshots": {
+    "before": [],
+    "after": [
+      "/tmp/frbench/fix-w8h-words-redo-evidence/steps/01-after-prcount-overview.png",
+      "/tmp/frbench/fix-w8h-words-redo-evidence/steps/02-after-headeropens-overview.png",
+      "/tmp/frbench/fix-w8h-words-redo-evidence/steps/03-after-badge-session-page.png",
+      "/tmp/frbench/fix-w8h-words-redo-evidence/steps/04-after-allwait-overview.png",
+      "/tmp/frbench/fix-w8h-words-redo-evidence/steps/05-after-headeropens-after-restore.png",
+      "/tmp/frbench/fix-w8h-words-redo-evidence/steps/06-after-inbox.png"
+    ]
+  },
+  "new_problems": [
+    "No 'before' bench screenshots: the walk was run once after the fixes; each item's failing-first test (named above, with the received old words) is the before evidence.",
+    "Header docs count lags (pre-existing, W8d-left-8 design): bench step 01 header read 'Done: all 1 task. 1 pull request waits for you to merge.' while the Overview listed the docs pull request #1 too; docsWaiting comes from the last listing and the header was not read again after it. Step 02 (next read) named it.",
+    "The Done line can pass design section 5 rule 1's 80 characters: 'Done: all 2 tasks. 1 pull request waits for you to merge, the docs pull request too, and 1 opens at your next Start once GitHub answers.' (~140). Pre-existing since W8h-ghwd-header; the words asked here add length.",
+    "result.ts 'Left for next time' branch (~:668-689) returns before leftBehindSentences, so a session that left one task for its budget and another for someone's pull request (or GitHub) says nothing of the second in the Last result or the Update.",
+    "Handover stuck lines still name tool ids and hook codes ('read_file docs/missing.md failed: ERROR: ENOENT ...', 'refused: path_not_allowed ...') in the person's report (design section 5 rule 6); they also feed the docs task's brief, so a words area should split person words from agent detail.",
+    "Mobile/state service sibling of W8h-st5-chftwo: apps/ui/test/fake-state-service.ts and the mobile remote say 'the current budget to CHF 15' / 'from CHF 150 to CHF 250' without two decimals (services/state-api side, not this area).",
+    "The fake daemon never models a running session in its planning phase, so the continuation's bar words (W8g-sm2-runbar) are covered by real-daemon and unit cases only."
+  ],
+  "notes_for_other_areas": [
+    "Branch base: contains fixup-w8f-words-fake (6ee1ce5a) and claude/nifty-knuth-f9udt0 at bf9f5959 (the last commit is a no-content merge of it), so the merge into claude/nifty-knuth-f9udt0 is a fast-forward.",
+    "Area spec drift: the task text said 10 items / 0 never cut; phaseE.json's latest decision (18:15 UTC) lists 14 items with 4 never cut. All 14 handled: 13 fixed or checked, W8h-ghwd-oneplace in not_done.",
+    "New APIs: jobs/handover.ts claudeStopOf(result), stuckPlaces facts.claudeStopped, HandoverReport.claudeStop / sessionTime / docsTaskTitle; commands/shared.ts severalProjectsWords(named, names), NO_PROJECT_OPEN_WORDS; session/result.ts leftBehindSentences(outcome) and sessionUpdateLine's 5th param alsoSay; daemon/run-words.ts RunWords.continues { at }; session/stop-words.ts KEPT_PR_STILL_WAITS_END, endWordsReason, endWordsReasonOfHandoff (words only; stored stop reason unchanged) and the session.ended payload field pullRequestsWaiting; capabilities pr-executor conflictCardSteps (exported); commands change-card formatChfExact; status line kind 'waiting' with 'Waiting for GitHub: N tasks'.",
+    "Changed sentences a later rewording must keep in step (exact-text cases): the Done line ('... and 1 opens at your next Start once GitHub answers.', '... and the docs pull request too.', 'The docs pull request waits for you to merge.'), the handover report lines, 'Ended' / 'Session over.' for a Start that only waited for GitHub, the bar's 'goes on with your session of HH:MM'.",
+    "ADR 0118: one dated amendment appended (credential stop is no stuck place). No new ADR, no migration, no owner question opened.",
+    "Suggested CHANGELOG lines: 'The monthly handover test no longer files a paid docs task when Claude was not available; its Inbox report names the session's time, the change and the docs task in words.' / 'The project header says a kept pull request opens at your next Start, names the docs pull request apart, and says when every task waits for GitHub.' / 'A session's Inbox Update names a task it left for another pull request or for GitHub.' / 'Project refusals in chat and Make one project are sentences that say what to do.'",
+    "final_check_additions: the live checks in each item's check_in_the_app (handover at a real limit, F-W8-2 GitHub cut/restore header words, two-home Update line, continuation bar words at a real reset, conflict card steps on real GitHub).",
+    "For whoever takes W8h-ghwd-oneplace: build the count clause from the stored outcome.prWaits ids in resultAfterWait/keptWorkGoneNow (run-indicator.ts) so gone/there tasks keep their own sentences."
+  ]
+}

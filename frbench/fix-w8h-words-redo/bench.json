@@ -1,0 +1,37 @@
+{
+  "name": "fix-w8h-words-redo",
+  "daemonUrl": "http://127.0.0.1:49546",
+  "uiUrl": "http://127.0.0.1:3146",
+  "home": "/tmp/frbench/fix-w8h-words-redo/home",
+  "token": "BVzrWdKXCPxhs6TdG0XK4oegC0Yj1l3E",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49546,
+  "uiPort": 3146,
+  "pids": {
+    "daemon": 8511,
+    "ui": 8566,
+    "githost": 8450,
+    "githubProxy": 8484
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49547",
+    "via": "http://127.0.0.1:42275",
+    "login": "bench",
+    "repos": [
+      "bench/empty",
+      "bench/seeded"
+    ]
+  },
+  "daemonNodePid": 8518,
+  "projectsRoot": "/tmp/frbench/fix-w8h-words-redo/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fix-w8h-words-redo/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fix-w8h-words-redo/daemon.log",
+    "ui": "/tmp/frbench/fix-w8h-words-redo/ui.log"
+  },
+  "steps": "/tmp/frbench/fix-w8h-words-redo/steps",
+  "startedAt": "2026-12-02T19:58:59.082Z",
+  "stoppedAt": "2026-12-02T19:59:55.760Z"
+}

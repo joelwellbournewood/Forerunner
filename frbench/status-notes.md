@@ -697,3 +697,9 @@
 ## 2026-12-02 20:00 UTC, check-in 45
 - Usage 10% (19:42). CI 385 (46954823784) and Desktop app (46954823794) on bf9f595 running (audit, Docker review, image, gitleaks green).
 - W8h area 7 (w8h-words-redo) fix in worktree -19, fix/w8h-words-redo 61a90d2; the never-cut items and the first word group done, on the last word group; no result yet. Backups pushed; journal copied.
+
+## 2026-12-02 20:50 UTC, check-in 46
+- Usage 11% (20:39).
+- CI 385 (46954823784) on bf9f595: all green (Windows and Linux). Desktop app (46954823794): Linux build green; tauri build (windows-latest) FAILED in its UI unit tests step: project-overview.test.tsx 'a pull request that no longer waits' (findByTestId pr-preview-error, default 1 s, suite took 1957 s). Not touched by area 6; CI's Windows check passed on the same commit. Re-ran the failed jobs once (noted). Routed the root-cause fix as W8h-win-flake2 to w8i-tests-carried, right after its never-cut items (route-w8h-ci129.cjs). Log: desktop129-win.log.
+- W8h area 7 (w8h-words-redo) fix done at 66a63d1: 13 of 14 fixed (all 4 never-cut). Report saved. Review running in worktree -20. Removed worktree -19.
+- Routed (route-w8h-wr7-rest.cjs): W8h-wr7-leftboth (Last result leaves out a second left task) to w8i-words-nc; -oneplace, -doneline, -handoverids, -mobilechf to w8i-redo-words; -fakeplanning to w8i-fake-drift.

@@ -1,0 +1,248 @@
+{
+  "first": {
+    "started": {
+      "result": "started",
+      "startId": "11d86125-7c8b-4c5d-bdeb-41ba821abaf0",
+      "session": {
+        "id": "01a23856-d541-760a-bc2c-33ad35597a40",
+        "agentId": "01a23856-bbbb-7373-a898-a0dbdb978400",
+        "agentName": "Agent",
+        "projectId": "01a23856-d18f-73c0-b147-51338b3c9ab4",
+        "trigger": "manual",
+        "status": "running",
+        "startedAt": "2026-12-02T19:59:04.513Z",
+        "endedAt": null,
+        "budgetCap": {
+          "usdMicro": 6250000,
+          "chfMicro": 5000000
+        },
+        "spent": {
+          "usdMicro": 0,
+          "chfMicro": 0
+        },
+        "stepCap": 200,
+        "steps": 0,
+        "currentTask": null,
+        "summary": "",
+        "handoff": {},
+        "runner": "pc",
+        "stopReason": null,
+        "statusText": "Working"
+      }
+    },
+    "id": "01a23856-d541-760a-bc2c-33ad35597a40"
+  },
+  "prcount": "Forerunner\nClub site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nClub site\nDone: all 1 task. 1 pull request waits for you to merge.\nOpen Overview\nStart session\n\nNotes and hours for the club\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nRead aloud\n\nDid 1 task: \"Write the notes page in notes.md\".\nLeft 1 reviewed pull request for you to merge. Nothing left. CHF 0.01.\n\njust now · Open the session\n\nYour files\n\nOn GitHub: bench/seeded\n\nMerging: you press Merge · Change\n\nWaiting for you to merge\n\nMerge puts the work into main with a merge commit; one that builds on others merges them first.\n\nReviewed by the critic\n\n\"Write the notes page in notes.md\" · pull request #3\nOpen\nMerge\nOpen this version\n\nForerunner's docs, merge them when you like\n\n\"The project's standard docs\" · pull request #1\nOpen\nMerge\nOpen this version\n\nChanged by the last session: notes.md\n\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.",
+  "kept": {
+    "started": {
+      "result": "started",
+      "startId": "e0048dae-8716-4a5c-b7a9-17af7efb8b08",
+      "session": {
+        "id": "01a23856-e8f4-715d-a06b-8ee21be1157d",
+        "agentId": "01a23856-bbbb-7373-a898-a0dbdb978400",
+        "agentName": "Agent",
+        "projectId": "01a23856-d18f-73c0-b147-51338b3c9ab4",
+        "trigger": "manual",
+        "status": "running",
+        "startedAt": "2026-12-02T19:59:09.556Z",
+        "endedAt": null,
+        "budgetCap": {
+          "usdMicro": 6250000,
+          "chfMicro": 5000000
+        },
+        "spent": {
+          "usdMicro": 0,
+          "chfMicro": 0
+        },
+        "stepCap": 200,
+        "steps": 0,
+        "currentTask": null,
+        "summary": "",
+        "handoff": {},
+        "runner": "pc",
+        "stopReason": null,
+        "statusText": "Working"
+      }
+    },
+    "id": "01a23856-e8f4-715d-a06b-8ee21be1157d"
+  },
+  "headeropens": "Forerunner\nClub site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nClub site\nDone: all 2 tasks. 1 pull request waits for you to merge, the docs pull request too, and 1 opens at your next Start once GitHub answers.\nOpen Overview\nStart session\n\nNotes and hours for the club\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nRead aloud\n\nDid 1 task: \"Write the opening hours in open.md\". \"Write the opening hours in open.md\": its pull request opens at your next Start once GitHub answers.\nCHF 0.01.\n\njust now · Open the session · All 2 sessions\n\nNext\n\"Write the opening hours in open.md\": its pull request opens at your next Start once GitHub answers.\nYour files\n\nOn GitHub: bench/seeded\n\nMerging: you press Merge · Change\n\nGitHub did not answer, so the pull requests are not listed. Try again later.\n\nChanged by the last session: open.md\n\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.",
+  "away": {
+    "started": {
+      "result": "started",
+      "startId": "003b729e-d79a-44aa-aa78-ffed8738886b",
+      "session": {
+        "id": "01a23856-fb76-73cf-89e8-4e0597ab4ba1",
+        "agentId": "01a23856-bbbb-7373-a898-a0dbdb978400",
+        "agentName": "Agent",
+        "projectId": "01a23856-d18f-73c0-b147-51338b3c9ab4",
+        "trigger": "manual",
+        "status": "running",
+        "startedAt": "2026-12-02T19:59:14.294Z",
+        "endedAt": null,
+        "budgetCap": {
+          "usdMicro": 6250000,
+          "chfMicro": 5000000
+        },
+        "spent": {
+          "usdMicro": 0,
+          "chfMicro": 0
+        },
+        "stepCap": 200,
+        "steps": 0,
+        "currentTask": null,
+        "summary": "",
+        "handoff": {},
+        "runner": "pc",
+        "stopReason": null,
+        "statusText": "Working"
+      }
+    },
+    "id": "01a23856-fb76-73cf-89e8-4e0597ab4ba1"
+  },
+  "badge": "Forerunner\nFresh site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nClub site · session at 19:59\nEnded\nAgent\nOpen the project\nAll sessions\nSteps\n0\nSpent of this session's budget\nCHF 0.00 of CHF 5.00 (0%)\n\nGitHub still did not answer: the pull request of \"Write the opening hours in open.md\" opens at your next Start once it does.\n\nRead aloud\nDetails\nFollow\n19:59\nYou started the session with a budget of CHF 5.00.\n19:59\nGitHub status not read: GitHub did not answer; the last good read is from just now.\n19:59\nGitHub still did not answer: the pull request of \"Write the opening hours in open.md\" opens at your next Start once it does.\n19:59\nSession over.",
+  "awaySession": {
+    "id": "01a23856-fb76-73cf-89e8-4e0597ab4ba1",
+    "agentId": "01a23856-bbbb-7373-a898-a0dbdb978400",
+    "agentName": "Agent",
+    "projectId": "01a23856-d18f-73c0-b147-51338b3c9ab4",
+    "trigger": "manual",
+    "status": "completed",
+    "startedAt": "2026-12-02T19:59:14.294Z",
+    "endedAt": "2026-12-02T19:59:14.389Z",
+    "budgetCap": {
+      "usdMicro": 6250000,
+      "chfMicro": 5000000
+    },
+    "spent": {
+      "usdMicro": 0,
+      "chfMicro": 0
+    },
+    "stepCap": 200,
+    "steps": 0,
+    "currentTask": null,
+    "summary": "GitHub still did not answer: the pull request of \"Write the opening hours in open.md\" opens at your next Start once it does.",
+    "handoff": {
+      "heard": [],
+      "done": [],
+      "in_flight": [],
+      "in_flight_files": {},
+      "blocked": [],
+      "cancelled": [],
+      "moved_while_running": [],
+      "blocked_by_findings": [],
+      "review_failed": [],
+      "sent_back": [],
+      "paused": [],
+      "review_waits": [],
+      "reviews": [],
+      "merges": [],
+      "next": [],
+      "stop_reason": "nothing_runnable",
+      "outcome": {
+        "pullRequestsWaiting": [
+          {
+            "id": "01a23856-e8e2-74aa-93a8-a4ee88e68671",
+            "title": "Write the opening hours in open.md"
+          }
+        ],
+        "done": [],
+        "failed": [],
+        "needsYou": [],
+        "leftOver": [],
+        "waiting": [],
+        "waitingForDocker": [],
+        "stopReason": "nothing_runnable",
+        "spentChfMicro": 0
+      },
+      "spent_usd_micro": 0
+    },
+    "runner": "pc",
+    "stopReason": "nothing_runnable",
+    "statusText": "Ended",
+    "waitBlock": null,
+    "switchLine": null
+  },
+  "freshStart": {
+    "started": {
+      "result": "started",
+      "startId": "28c13571-1bec-4052-b13b-7166b13aeb15",
+      "session": {
+        "id": "01a23857-0a05-732b-a963-52cf9c2d5b97",
+        "agentId": "01a23856-bbbb-7373-a898-a0dbdb978400",
+        "agentName": "Agent",
+        "projectId": "01a23856-d395-70e0-90b4-4338588b6091",
+        "trigger": "manual",
+        "status": "running",
+        "startedAt": "2026-12-02T19:59:18.021Z",
+        "endedAt": null,
+        "budgetCap": {
+          "usdMicro": 6250000,
+          "chfMicro": 5000000
+        },
+        "spent": {
+          "usdMicro": 0,
+          "chfMicro": 0
+        },
+        "stepCap": 200,
+        "steps": 0,
+        "currentTask": null,
+        "summary": "",
+        "handoff": {},
+        "runner": "pc",
+        "stopReason": null,
+        "statusText": "Working"
+      }
+    },
+    "id": "01a23857-0a05-732b-a963-52cf9c2d5b97"
+  },
+  "allwait": "Forerunner\nFresh site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nFresh site\nWaiting for GitHub: 1 task\nOpen Tasks\nStart session\n\nA page for the members\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nRead aloud\n\n\"Write the members page in members.md\" could not begin because GitHub did not answer; it runs at your next Start once GitHub answers.\n\njust now · Open the session\n\nNext\n\"Write the members page in members.md\" runs at your next Start once GitHub answers.\nYour files\n\nOn GitHub: bench/empty\n\nMerging: you press Merge · Change\n\nGitHub did not answer, so the pull requests are not listed. Try again later.\n\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.",
+  "allwaitLine": {
+    "kind": "waiting",
+    "text": "Waiting for GitHub: 1 task",
+    "action": {
+      "kind": "link",
+      "label": "Open Tasks",
+      "to": "/projects/01a23856-d395-70e0-90b4-4338588b6091/tasks"
+    }
+  },
+  "restored": "Forerunner\nClub site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nClub site\nDone: all 2 tasks. 1 pull request waits for you to merge, the docs pull request too, and 1 opens at your next Start once GitHub answers.\nOpen Overview\nStart session\n\nNotes and hours for the club\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nRead aloud\n\nGitHub still did not answer: the pull request of \"Write the opening hours in open.md\" opens at your next Start once it does.\n\njust now · Open the session · All 3 sessions\n\nNext\n\"Write the opening hours in open.md\": its pull request opens at your next Start once GitHub answers.\nYour files\n\nOn GitHub: bench/seeded\n\nMerging: you press Merge · Change\n\nWaiting for you to merge\n\nMerge puts the work into main with a merge commit; one that builds on others merges them first.\n\nReviewed by the critic\n\n\"Write the notes page in notes.md\" · pull request #3\nOpen\nMerge\nOpen this version\n\nForerunner's docs, merge them when you like\n\n\"The project's standard docs\" · pull request #1\nOpen\nMerge\nOpen this version\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.",
+  "restoredLine": {
+    "kind": "done",
+    "text": "Done: all 2 tasks. 1 pull request waits for you to merge, the docs pull request too, and 1 opens at your next Start once GitHub answers.",
+    "action": {
+      "kind": "link",
+      "label": "Open Overview",
+      "to": "/projects/01a23856-d18f-73c0-b147-51338b3c9ab4"
+    }
+  },
+  "inbox": "Forerunner\nFresh site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nInbox\nRefresh\nNeeds you\n\nNothing needs you.\n\nUpdates\nMark all read (3)\n\nFresh site: \"Write the members page in members.md\" could not begin because GitHub did not answer; it runs at your next Start once GitHub answers.\n\nAgent · just now\nMark read\n\nClub site: did 1 task: \"Write the opening hours in open.md\". \"Write the opening hours in open.md\": its pull request opens at your next Start once GitHub answers.\n\nAgent · just now\nMark read\n\nClub site: did 1 task: \"Write the notes page in notes.md\".\n\nAgent · just now\nMark read",
+  "refusal": {
+    "status": "refused",
+    "commands": [
+      "project.join"
+    ],
+    "card": null,
+    "reason": "This computer has no project named \"Nowhere\".",
+    "code": "not_found",
+    "details": {
+      "named": "Nowhere"
+    }
+  },
+  "noProject": {
+    "status": "refused",
+    "commands": [
+      "task.create"
+    ],
+    "card": null,
+    "reason": "Several projects match \"Site\": \"Club site\" and \"Fresh site\". Say which one.",
+    "code": "validation",
+    "details": {
+      "candidates": [
+        "Club site",
+        "Fresh site"
+      ]
+    }
+  },
+  "problems": []
+}
