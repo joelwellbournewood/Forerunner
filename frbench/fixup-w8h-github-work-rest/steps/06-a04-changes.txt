@@ -1,0 +1,43 @@
+Forerunner
+Team site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Changes
+Only what can be undone
+all projects
+Team site
+Refresh
+
+Every change made here, in chat, by voice or by email: who asked, the words used, what changed, and Undo while it is still reversible.
+
+In the app
+Team site
+Can be undone
+me · 2 Dec 2026, 01:47
+
+Marked "Write the about page in about.md" done: bob's merged pull request #2 did its work.
+
+Undo
+In the app
+Team site
+Cannot be undone
+me · 2 Dec 2026, 01:46
+
+Added "Write the team list in team.md" to Team site, for the coder. It runs at your next Start.
+
+Cannot be undone now: the task "Write the team list in team.md" is done; a done task cannot be cancelled, so its creation cannot be undone.
+
+In the app
+Team site
+Cannot be undone
+me · 2 Dec 2026, 01:46
+
+Added "Write the about page in about.md" to Team site, for the coder. It runs at your next Start.
+
+Cannot be undone now: the task "Write the about page in about.md" is done; a done task cannot be cancelled, so its creation cannot be undone.

@@ -1,0 +1,46 @@
+{
+  "checks": [
+    {
+      "name": "E1 the redone task is not held by bob's merged pull request after Stop now",
+      "ok": true,
+      "detail": "ready ready \"Ready\" reason=Stopped by you | Write the about page in about.md Light review · Medium priority · PR Ready coder CHF 0.01 each run stops at CHF 2.40 (the coder's limit) — Pause Cancel"
+    },
+    {
+      "name": "E2 the next Start runs it",
+      "ok": true,
+      "detail": "{\"started\":true,\"lines\":[\"You started the session with a budget of CHF 5.00.\",\"The coder started \\\"Write the about page in about.md\\\" (about CHF 0.03).\",\"Changed about.md, in pull request #5.\",\"The coder finished \\\"Write the about page in about.md\\\" (CHF 0.01).\",\"The critic accepted \\\"Write the about page in about.md\\\".\",\"Pull request #5 waits for you to merge it: press Merge on the Overview.\",\"Session over: 1 done. CHF 0.02.\"]}"
+    },
+    {
+      "name": "C1 own pull request open",
+      "ok": true,
+      "detail": "done done \"Accepted · waiting for you to merge\" reason=PR left open for you: the project's merge mode is \"You press Merge\""
+    },
+    {
+      "name": "C2 her own stopped redo is not 'done in your other computer's merged pull request'",
+      "ok": true,
+      "detail": "ready ready \"Ready\" reason=Stopped by you | Write the office hours in hours.md Light review · Medium priority · PR Ready coder CHF 0.03 each run stops at CHF 2.40 (the coder's limit) — Pause Cancel"
+    },
+    {
+      "name": "C3 the next Start runs the redo again",
+      "ok": true,
+      "detail": "{\"started\":true,\"lines3\":[\"You started the session with a budget of CHF 5.00.\",\"The coder started \\\"Write the office hours in hours.md\\\" (about CHF 0.02).\",\"Changed hours.md, in pull request #7.\",\"The coder finished \\\"Write the office hours in hours.md\\\" (CHF 0.01).\",\"The critic accepted \\\"Write the office hours in hours.md\\\".\",\"Pull request #7 waits for you to merge it: press Merge on the Overview.\",\"Session over: 1 done. CHF 0.02.\"]}"
+    },
+    {
+      "name": "D1 own pull request open",
+      "ok": true,
+      "detail": "done done \"Accepted · waiting for you to merge\" reason=PR left open for you: the project's merge mode is \"You press Merge\""
+    }
+  ],
+  "notes": [
+    "E redo: \"Reopened \"Write the about page in about.md\" to redo it. Your note goes into its next brief. It runs at your next Start.\"; ready ready \"Ready\" reason=Redo asked by you: Write it our own way",
+    "E stopped session: You started the session with a budget of CHF 5.00. | The coder started \"Write the about page in about.md\" (about CHF 0.03). | Changed about.md, in pull request #5. | The coder finished \"Write the about page in about.md\" (CHF 0.01). | Stopped by you during \"Write the about page in about.md\". It is ready again. | Session over. CHF 0.01.",
+    "E after stop: ready ready \"Ready\" reason=Stopped by you",
+    "E next start: You started the session with a budget of CHF 5.00. | The coder started \"Write the about page in about.md\" (about CHF 0.03). | Changed about.md, in pull request #5. | The coder finished \"Write the about page in about.md\" (CHF 0.01). | The critic accepted \"Write the about page in about.md\". | Pull request #5 waits for you to merge it: press Merge on the Overview. | Session over: 1 done. CHF 0.02.",
+    "C first session: You started the session with a budget of CHF 5.00. | The coder started \"Write the office hours in hours.md\" (about CHF 0.03). | Changed hours.md, in pull request #6. | The coder finished \"Write the office hours in hours.md\" (CHF 0.01). | The critic accepted \"Write the office hours in hours.md\". | Pull request #6 waits for you to merge it: press Merge on the Overview. | Session over: 1 done. CHF 0.01.",
+    "C ada merged her own pull request #6 on GitHub",
+    "C stopped session: You started the session with a budget of CHF 5.00. | The coder started \"Write the office hours in hours.md\" (about CHF 0.02). | Changed hours.md, in pull request #7. | The coder finished \"Write the office hours in hours.md\" (CHF 0.01). | Stopped by you during \"Write the office hours in hours.md\". It is ready again. | Session over. CHF 0.01.",
+    "C next start: \n×\n\nThis session runs \"Write the office hours in hours.md\" (about CHF 0.02).\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 149.93.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart | lines: You started the session with a budget of CHF 5.00. | The coder started \"Write the office hours in hours.md\" (about CHF 0.02). | Changed hours.md, in pull request #7. | The coder finished \"Write the office hours in hours.md\" (CHF 0.01). | The critic accepted \"Write the office hours in hours.md\". | Pull request #7 waits for you to merge it: press Merge on the Overview. | Session over: 1 done. CHF 0.02.",
+    "D1 first session: You started the session with a budget of CHF 5.00. | The coder started \"Write the faq in faq.md\" (about CHF 0.03). | Changed faq.md, in pull request #8. | The coder finished \"Write the faq in faq.md\" (CHF 0.01). | The critic sent \"Write the faq in faq.md\" back: The change does not meet the first acceptance criterion as written. Trying again. | Changed faq.md, in pull request #8. | The critic accepted \"Write the faq in faq.md\". | Pull request #8 waits for you to merge it: press Merge on the Overview. | Session over: 1 done. CHF 0.03.",
+    "D1 ada merged her own pull request #8 on GitHub"
+  ]
+}

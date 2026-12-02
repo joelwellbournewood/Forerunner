@@ -1,0 +1,52 @@
+{
+  "name": "fixup-w8h-github-work-rest",
+  "daemonUrl": "http://127.0.0.1:49560",
+  "uiUrl": "http://127.0.0.1:3160",
+  "home": "/tmp/frbench/fixup-w8h-github-work-rest/home",
+  "token": "AsAlMxoAULpSCa4JExniydGiTQHXvJNm",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_BENCH_CRITIC_DELAY_MS": "6000",
+    "FORERUNNER_BENCH_CRITIC_REJECT": "faq"
+  },
+  "daemonPort": 49560,
+  "uiPort": 3160,
+  "pids": {
+    "daemon": 6171,
+    "ui": 3709,
+    "githost": 3609,
+    "githubProxy": 3634
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49562",
+    "via": "http://127.0.0.1:45721",
+    "login": "ada",
+    "repos": [
+      "team/shared",
+      "team/empty"
+    ],
+    "users": [
+      "ada",
+      "bob"
+    ],
+    "org": "team"
+  },
+  "daemonNodePid": 6178,
+  "projectsRoot": "/tmp/frbench/fixup-w8h-github-work-rest/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fixup-w8h-github-work-rest/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fixup-w8h-github-work-rest/daemon.log",
+    "ui": "/tmp/frbench/fixup-w8h-github-work-rest/ui.log"
+  },
+  "steps": "/tmp/frbench/fixup-w8h-github-work-rest/steps",
+  "startedAt": "2026-12-02T01:46:47.677Z",
+  "restarts": [
+    {
+      "at": "2026-12-02T01:50:47.073Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    }
+  ],
+  "stoppedAt": "2026-12-02T01:51:57.979Z"
+}

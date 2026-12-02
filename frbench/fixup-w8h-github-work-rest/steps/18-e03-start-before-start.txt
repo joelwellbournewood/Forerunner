@@ -1,0 +1,70 @@
+Forerunner
+Team site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Team site
+Ready: 1 task waits for your Start
+Start session
+
+A small site for the team
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+Did 1 task: "Write the team list in team.md".
+"Write the about page in about.md" is done in bob's merged pull request #2: mark it done in Tasks. Left 1 reviewed pull request for you to merge. CHF 0.01.
+
+just now · Open the session
+
+Next
+"Write the about page in about.md": Ready
+Your files
+
+On GitHub: team/shared
+
+Merging: you press Merge · Change
+
+Waiting for you to merge
+
+Merge puts the work into main with a merge commit; one that builds on others merges them first.
+
+Reviewed by the critic
+
+"Write the team list in team.md" · pull request #4
+Open
+Merge
+Open this version
+
+Forerunner's docs, merge them when you like
+
+"The project's standard docs" · pull request #1
+Open
+Merge
+Open this version
+
+Changed by the last session: team.md
+
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+About "Write the about page in about.md": Write it our own way
+just now
+Dismiss

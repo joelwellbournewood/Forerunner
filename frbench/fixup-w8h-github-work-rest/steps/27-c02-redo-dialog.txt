@@ -1,0 +1,106 @@
+Forerunner
+Team site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Team site
+Done: all 3 tasks. 4 pull requests wait for you to merge.
+Open Overview
+Start session
+
+A small site for the team
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write the about page in about.md
+Light review · Medium priority · PR
+	Accepted · waiting for you to merge	coder	CHF 0.03	Reviewed	
+Redo
+
+Write the team list in team.md
+Light review · Medium priority · PR
+	Accepted · waiting for you to merge	coder	CHF 0.01	Reviewed	
+Redo
+
+Write the history page in history.md
+Light review · Medium priority
+	Cancelled	coder		—	
+Reopen
+
+Write the office hours in hours.md
+Light review · Medium priority · PR
+	Accepted · waiting for you to merge	coder	CHF 0.01	Reviewed	
+Redo
+Write the office hours in hours.md
+×
+Accepted · waiting for you to merge
+Light review · Medium priority · coder · spent CHF 0.01
+What done looks like
+
+hours.md lists the office hours
+
+What you can do
+Redo
+Reopens it; the next attempt fixes what you say is wrong; it runs at your next Start.
+Runs
+Review by the critic · 2 Dec 2026, 01:49 · Finished · CHF 0.01 · Open the session
+coder · 2 Dec 2026, 01:48 · Finished · CHF 0.01 · Open the session
+Summary coder wrote hours.md for "Write the office hours in hours.md".
+Files changed
+hours.md: 203 characters
+Criteria
+The work itself shows this outcome (a file, a page or an output, not only the report): hours.md lists the office hours: met (see the files and commands listed)
+Commands run
+…
+The whole report
+
+Changed: hours.md, in its pull request
+
+Review
+
+Reviewed The critic read the work against each point above.
+
+Accepted: the changed file matches the brief.
+The whole review
+
+Its pull request
+
+Redo "Write the office hours in hours.md"?
+×
+
+Reopens it; the next attempt fixes what you say is wrong; it runs at your next Start.
+
+Note for the agent (optional)
+Goes into the task's next brief.
+Not now
+Redo

@@ -1,0 +1,70 @@
+Forerunner
+Team site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Team site
+Done: all 2 tasks. 2 pull requests wait for you to merge.
+Open Overview
+Start session
+
+A small site for the team
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Marked "Write the about page in about.md" done: bob's merged pull request #2 did its work.
+Undo
+In Changes
+Task	Status	Who does it	Cost	Critic	Actions
+Write the about page in about.md
+Light review · Medium priority
+	Done in bob's merged pull request #2	coder		Not reviewed	
+Redo
+
+Write the team list in team.md
+Light review · Medium priority · PR
+	Accepted · waiting for you to merge	coder	CHF 0.01	Reviewed	
+Redo
+Write the about page in about.md
+×
+Done in bob's merged pull request #2
+Light review · Medium priority · coder
+What done looks like
+
+Write the about page in about.md is done
+
+What you can do
+Redo
+Reopens it; the next attempt fixes what you say is wrong; it runs at your next Start.
+Runs
+
+No run yet.

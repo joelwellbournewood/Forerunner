@@ -1,0 +1,12 @@
+{
+  "checks": [
+    {
+      "name": "D2 a Redo the critic sends back is reworked in the session, never held by its own merged pull request",
+      "ok": true,
+      "detail": "You started the session with a budget of CHF 5.00. | The coder started \"Write the faq in faq.md\" (about CHF 0.03). | Changed faq.md, in pull request #9. | The coder finished \"Write the faq in faq.md\" (CHF 0.01). | The critic sent \"Write the faq in faq.md\" back: The change does not meet the first acceptance criterion as written. Trying again. | Changed faq.md, in pull request #9. | The critic accepted \"Write the faq in faq.md\". | Pull request #9 waits for you to merge it: press Merge on the Overview. | Session over: 1 done. CHF 0.04."
+    }
+  ],
+  "notes": [
+    "D2 redo session: You started the session with a budget of CHF 5.00. | The coder started \"Write the faq in faq.md\" (about CHF 0.03). | Changed faq.md, in pull request #9. | The coder finished \"Write the faq in faq.md\" (CHF 0.01). | The critic sent \"Write the faq in faq.md\" back: The change does not meet the first acceptance criterion as written. Trying again. | Changed faq.md, in pull request #9. | The critic accepted \"Write the faq in faq.md\". | Pull request #9 waits for you to merge it: press Merge on the Overview. | Session over: 1 done. CHF 0.04."
+  ]
+}

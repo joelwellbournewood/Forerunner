@@ -154,6 +154,30 @@
       "text": "A guide sentence that may promise more than the app does (never cut until the live check shows it true; review non-blocking 4): docs/user-guide.md says 'The sentence names only whose work holds the brief', but when the model's plan.reason quotes no title the code falls back to every holder as an 'or' list. Either make the fallback name only the holders whose titles match the brief (a stand-in case where plan.reason quotes nothing), or soften the guide's 'only' to what the code does; keep the guide and the code in step.",
       "area": "w8f-words-fake",
       "note": "(w8g-journey-tail redo rest)"
+    },
+    {
+      "id": "W8h-ghw3-stopreview",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money (never cut; the fixer's new problem and review non-blocking 7, W8g-ghw-B5case's sibling): when the person presses Stop now during the critic's review of any work (not only work whose pull request waits for GitHub), the task goes back to Ready and the next session runs the specialist again, paying twice. packages/runtime/src/session/runner.ts 'session stopped during the review' (about :4062) keeps the result for a review-only pass only for prWaitsForGitHub. Keep the specialist's result for every stopped review (the review-only pass reviews it next session, no specialist call); a composed case: Stop now during the critic's call, then Start: GET /costs shows no second specialist run, the review runs once.",
+      "area": "w8h-github-words",
+      "note": "(w8h-github-work-rest rest)"
+    },
+    {
+      "id": "W8h-ghw3-heldcost",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A money sentence that promises a run (never cut; the fixer's new problem 3 and review non-blocking 2): a held task's Tasks row (any 'held' key, including the merged one) shows 'each run stops at CHF 2.40 (the coder's limit)' in the Cost column though no Start runs it (apps/ui TasksTab TaskCap for unfinished tasks; there before W8h; screenshot /tmp/frbench/fix-w8h-github-work-rest/steps/07-06-tasks-375.png). Show no per-run cap on a held row (or say it runs only once released), with UI cases at 375 px and desktop width.",
+      "area": "w8h-github-words",
+      "note": "(w8h-github-work-rest rest)"
+    },
+    {
+      "id": "W8h-ghw3-dialogstale",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A false promise in the Start dialog (never cut; review non-blocking 1): the dialog uses the board's earlier read, so it can say 'This session runs \"Write the office hours in hours.md\" (about CHF 0.02)' for a task the session then holds (the other's merged same work, or a wait read since), and the session runs nothing. Read the board (or the holds) fresh for the dialog's plan sentence, or word it as 'if nothing holds it'; a composed case where the hold appears between two reads.",
+      "area": "w8h-github-words",
+      "note": "(w8h-github-work-rest rest)"
     }
   ]
 }

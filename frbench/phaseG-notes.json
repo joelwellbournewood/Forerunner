@@ -462,6 +462,13 @@
     "runW8-W8f-fix-w8f-start-money.json not_done[9] (raw 56)"
    ],
    "still_open_evidence": "git grep monthPause -- apps/approvals-web finds nothing at 065fe44; no session lead decision records the kind-(1) reading."
+  },
+  {
+   "id": "W8h-ghw3-design35",
+   "target": "session-lead",
+   "severity": "words",
+   "never_cut": false,
+   "text": "Design section 3.5's table still lists Mark done among the removed buttons; W8h's w8h-github-work-rest offers it only on a held row whose same work another Forerunner merged (ADR 0122's amendment), with Undo and a Changes line after the fixup. Add the row the fixer suggested to docs/design/core-experience.md 3.5: 'Ready, done in another Forerunner's merged pull request | Mark done | Closes it as done: the merged pull request did this work' (with its Undo). (w8h-github-work-rest rest)"
   }
  ]
 }

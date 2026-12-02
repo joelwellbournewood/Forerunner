@@ -1,0 +1,107 @@
+Forerunner
+Team site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Team site
+Ready: 1 task waits for your Start
+Start session
+
+A small site for the team
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Reopened "Write the office hours in hours.md" to redo it. Your note goes into its next brief. It runs at your next Start.
+Undo
+In Changes
+Task	Status	Who does it	Cost	Critic	Actions
+Write the about page in about.md
+Light review · Medium priority · PR
+	Accepted · waiting for you to merge	coder	CHF 0.03	Reviewed	
+Redo
+
+Write the team list in team.md
+Light review · Medium priority · PR
+	Accepted · waiting for you to merge	coder	CHF 0.01	Reviewed	
+Redo
+
+Write the history page in history.md
+Light review · Medium priority
+	Cancelled	coder		—	
+Reopen
+
+Write the office hours in hours.md
+Light review · Medium priority · PR
+	Ready	coder	CHF 0.01
+each run stops at CHF 2.40 (the coder's limit)
+	—	
+Pause
+Cancel
+Write the office hours in hours.md
+×
+Ready
+Light review · Medium priority · coder · spent CHF 0.01
+What done looks like
+
+hours.md lists the office hours
+
+What you can do
+Pause
+No session runs it until you press Resume.
+Edit
+Change the wording, priority, budget, review level or specialist.
+Change what it waits for
+Pick the tasks that must finish first.
+Cancel
+Drops it.
+Runs
+Review by the critic · 2 Dec 2026, 01:49 · Finished · CHF 0.01 · Open the session
+coder · 2 Dec 2026, 01:48 · Finished · CHF 0.01 · Open the session
+Summary coder wrote hours.md for "Write the office hours in hours.md".
+Files changed
+hours.md: 203 characters
+Criteria
+The work itself shows this outcome (a file, a page or an output, not only the report): hours.md lists the office hours: met (see the files and commands listed)
+Commands run
+…
+The whole report
+
+Changed: hours.md, in its pull request
+
+Review
+
+The critic accepted it.
+
+Accepted: the changed file matches the brief.
+The whole review
+
+Its pull request

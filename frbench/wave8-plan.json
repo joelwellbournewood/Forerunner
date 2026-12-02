@@ -2484,7 +2484,12 @@
         "[tests] W8g-sm2-tmpdir: Test hygiene (review non-blocking 7): the W8f-left-25 real-daemon case creates mkdtempSync('fr-ui-real-w8g-kept-continue-') and never removes it; remove it in afterEach (removeHomes or rmSync). (w8g-start-money redo rest) Sources: runW8-W8g-fix-w8g-start-money.json (9f049a5), runW8-W8g-review-w8g-start-money.json (pass).",
         "[tests] W8g-jt2-closeerror: IntakeBanner's close failure path (intake-close-error, describeError) has no UI case; validation rule 9 asks for the error text a person reads to be tested (review non-blocking 3). Add a UI case with the close refused. (w8g-journey-tail redo rest) Sources: runW8-W8g-fix-w8g-journey-tail.json (5c025e6), runW8-W8g-review-w8g-journey-tail.json (pass).",
         "[minor] W8g-jt2-fakeclosed: The fake daemon's default intakeOf has no `closed` field while the real daemon always sends closed: false (fix new problem, review non-blocking 2). Send closed: false from the fake. (w8g-journey-tail redo rest) Sources: runW8-W8g-fix-w8g-journey-tail.json (5c025e6), runW8-W8g-review-w8g-journey-tail.json (pass).",
-        "[polish] W8g-jt2-stale: tests/e2e/scenarios/08-handover.scenario.test.ts:13 still says the peer is 'the world's `onePerson`', which no longer exists; and apps/ui/test/settings-all.test.tsx 'Yes, then × before its answer returns: ... and the setting is changed' asserts only the single tap (review non-blocking 5, 6). Fix the comment; assert the changed setting or rename the case. (w8g-journey-tail redo rest) Sources: runW8-W8g-fix-w8g-journey-tail.json (5c025e6), runW8-W8g-review-w8g-journey-tail.json (pass)."
+        "[polish] W8g-jt2-stale: tests/e2e/scenarios/08-handover.scenario.test.ts:13 still says the peer is 'the world's `onePerson`', which no longer exists; and apps/ui/test/settings-all.test.tsx 'Yes, then × before its answer returns: ... and the setting is changed' asserts only the single tap (review non-blocking 5, 6). Fix the comment; assert the changed setting or rename the case. (w8g-journey-tail redo rest) Sources: runW8-W8g-fix-w8g-journey-tail.json (5c025e6), runW8-W8g-review-w8g-journey-tail.json (pass).",
+        "[minor] W8h-ghw3-redomark: W8f-left-2's corner (the fixer's new problem 2): a task the person redid here after Mark done, which then fails and is tried again, may read the merged hold again because its reason is no longer 'Redo asked by you'. Check against the fixup's Redo rule (9ab9a204, 'a task you redo is done here'); if it still happens, keep the redo intent through a retry, with a composed case. (w8h-github-work-rest rest) Sources: runW8-W8h-fix-w8h-github-work-rest.json (4eebe9d), runW8-W8h-review-w8h-github-work-rest.json (fix-needed: B1 own merged redo, B2 Mark done's Undo, both for the fixup).",
+        "[words] W8h-ghw3-label: The held merged label uses the GitHub login unshortened (sameWorkMergedLabel through prOwnerWords); the other held labels cut it with shortTitle(login, 40). Shorten it the same way (review non-blocking 3). (w8h-github-work-rest rest) Sources: runW8-W8h-fix-w8h-github-work-rest.json (4eebe9d), runW8-W8h-review-w8h-github-work-rest.json (fix-needed: B1 own merged redo, B2 Mark done's Undo, both for the fixup).",
+        "[minor] W8h-ghw3-fakecode: The fake daemon's mark_done refusal answers code 'conflict' while the real daemon answers 'validation' (both 409); make them the same (review non-blocking 4). (w8h-github-work-rest rest) Sources: runW8-W8h-fix-w8h-github-work-rest.json (4eebe9d), runW8-W8h-review-w8h-github-work-rest.json (fix-needed: B1 own merged redo, B2 Mark done's Undo, both for the fixup).",
+        "[words] W8h-ghw3-jargon: The conflict card's new pushedMeanwhile steps name 'origin/<branch>' (git words); say it in the person's words, as the other card steps should (review non-blocking 5). (w8h-github-work-rest rest) Sources: runW8-W8h-fix-w8h-github-work-rest.json (4eebe9d), runW8-W8h-review-w8h-github-work-rest.json (fix-needed: B1 own merged redo, B2 Mark done's Undo, both for the fixup).",
+        "[polish] W8h-ghw3-repeat: Every Start in a project logs each held merged task's line again (review non-blocking 6); say it once per hold, as other holds should. (w8h-github-work-rest rest) Sources: runW8-W8h-fix-w8h-github-work-rest.json (4eebe9d), runW8-W8h-review-w8h-github-work-rest.json (fix-needed: B1 own merged redo, B2 Mark done's Undo, both for the fixup)."
       ],
       "decisions": [
         "Session lead, 2026-11-30: this area was made from W8e's leftovers by the routing workflow wf_dd955891-49a (route, independent check, revise; /tmp/frbench/w8e-leftovers-routed.json). Its never-cut items come first and are never left in not_done; an item a recorded decision rules out is left as a failing case with the quoted decision for the session lead. The owner's feature status table (30 Nov) is information only and adds nothing here.",
@@ -2510,7 +2515,8 @@
         "Session lead, 2026-12-01 18:20 UTC (w8f-feed-tail redo rest): added W8g-feed2-tests, W8g-feed2-zone, W8g-feed2-inbox from the W8g redo of w8f-feed-tail, below the cut line's never-cut items.",
         "Session lead, 2026-12-01 20:25 UTC (w8g-start-money redo rest): added W8g-sm2-runbar, W8g-sm2-badge, W8g-sm2-tmpdir from the W8g redo of w8g-start-money, below the cut line's never-cut items.",
         "Session lead, 2026-12-01 21:50 UTC (w8g-journey-tail redo rest): added W8g-jt2-guide-only first (never cut) and W8g-jt2-closeerror, W8g-jt2-fakeclosed, W8g-jt2-stale at the end, from the W8g redo of w8g-journey-tail (review passed at 5c025e6).",
-        "Session lead, 2026-12-01 22:30 UTC (W8h split): w8f-words-fake grew to 24 items and is split; w8h-words-redo takes W8g-od2-lowercase, W8g-feed2-tests, W8g-feed2-zone, W8g-feed2-inbox, W8g-sm2-runbar, W8g-sm2-badge, W8g-sm2-tmpdir, W8g-jt2-closeerror, W8g-jt2-fakeclosed, W8g-jt2-stale and runs right after w8f-words-fake, from its branch. Both own the same files as before; w8h-words-redo touches them only for its items."
+        "Session lead, 2026-12-01 22:30 UTC (W8h split): w8f-words-fake grew to 24 items and is split; w8h-words-redo takes W8g-od2-lowercase, W8g-feed2-tests, W8g-feed2-zone, W8g-feed2-inbox, W8g-sm2-runbar, W8g-sm2-badge, W8g-sm2-tmpdir, W8g-jt2-closeerror, W8g-jt2-fakeclosed, W8g-jt2-stale and runs right after w8f-words-fake, from its branch. Both own the same files as before; w8h-words-redo touches them only for its items.",
+        "Session lead, 2026-12-02 02:00 UTC (w8h-github-work-rest rest): added W8h-ghw3-redomark, W8h-ghw3-label, W8h-ghw3-fakecode, W8h-ghw3-jargon, W8h-ghw3-repeat from w8h-github-work-rest's fix and review."
       ],
       "u_entries": [],
       "root_causes": [],
@@ -2556,10 +2562,15 @@
         "W8g-sm2-tmpdir",
         "W8g-jt2-closeerror",
         "W8g-jt2-fakeclosed",
-        "W8g-jt2-stale"
+        "W8g-jt2-stale",
+        "W8h-ghw3-redomark",
+        "W8h-ghw3-label",
+        "W8h-ghw3-fakecode",
+        "W8h-ghw3-jargon",
+        "W8h-ghw3-repeat"
       ],
       "counts": {
-        "items": 10,
+        "items": 15,
         "never_cut": 0
       }
     },
@@ -3176,6 +3187,9 @@
       "key": "w8h-github-words",
       "title": "What the W8g redo left on GitHub words and reads: a held task's row at both widths, the guide's GitHub lines, the Status filter's own group, the On GitHub block saying GitHub cannot be read now, each session told on first sight, and the plainer last-result and Next lines.",
       "problems": [
+        "[major, never cut] W8h-ghw3-stopreview: Money (never cut; the fixer's new problem and review non-blocking 7, W8g-ghw-B5case's sibling): when the person presses Stop now during the critic's review of any work (not only work whose pull request waits for GitHub), the task goes back to Ready and the next session runs the specialist again, paying twice. packages/runtime/src/session/runner.ts 'session stopped during the review' (about :4062) keeps the result for a review-only pass only for prWaitsForGitHub. Keep the specialist's result for every stopped review (the review-only pass reviews it next session, no specialist call); a composed case: Stop now during the critic's call, then Start: GET /costs shows no second specialist run, the review runs once. (w8h-github-work-rest rest) Sources: runW8-W8h-fix-w8h-github-work-rest.json (4eebe9d), runW8-W8h-review-w8h-github-work-rest.json (fix-needed: B1 own merged redo, B2 Mark done's Undo, both for the fixup).",
+        "[words, never cut] W8h-ghw3-heldcost: A money sentence that promises a run (never cut; the fixer's new problem 3 and review non-blocking 2): a held task's Tasks row (any 'held' key, including the merged one) shows 'each run stops at CHF 2.40 (the coder's limit)' in the Cost column though no Start runs it (apps/ui TasksTab TaskCap for unfinished tasks; there before W8h; screenshot /tmp/frbench/fix-w8h-github-work-rest/steps/07-06-tasks-375.png). Show no per-run cap on a held row (or say it runs only once released), with UI cases at 375 px and desktop width. (w8h-github-work-rest rest) Sources: runW8-W8h-fix-w8h-github-work-rest.json (4eebe9d), runW8-W8h-review-w8h-github-work-rest.json (fix-needed: B1 own merged redo, B2 Mark done's Undo, both for the fixup).",
+        "[words, never cut] W8h-ghw3-dialogstale: A false promise in the Start dialog (never cut; review non-blocking 1): the dialog uses the board's earlier read, so it can say 'This session runs \"Write the office hours in hours.md\" (about CHF 0.02)' for a task the session then holds (the other's merged same work, or a wait read since), and the session runs nothing. Read the board (or the holds) fresh for the dialog's plan sentence, or word it as 'if nothing holds it'; a composed case where the hold appears between two reads. (w8h-github-work-rest rest) Sources: runW8-W8h-fix-w8h-github-work-rest.json (4eebe9d), runW8-W8h-review-w8h-github-work-rest.json (fix-needed: B1 own merged redo, B2 Mark done's Undo, both for the fixup).",
         "[tests, never cut] W8g-ghw-4ui: A missing test of a never-cut line (W8f-left-4): UI cases at 375 px and desktop width for a held task's row and drawer. Add next to the heldWhy case in apps/ui/test/project.test.tsx (about :1290): harness.daemon.state.heldWhy set, the row label and the drawer line in Next's exact words at both widths, and no Pause. (w8g-github-work rest) Sources: runW8-W8g-fix-w8g-github-work.json, runW8-W8g-review-w8g-github-work.json, runW8-W8g-fixup-w8g-github-work.json (fixup head bf2e2b8).",
         "[words, never cut] W8g-ghw-guide: A false sentence the person reads (w8g-github-work review non-blocking 2): docs/user-guide.md:166 says 'A task that has not begun on this computer yet cannot begin without GitHub: its row reads 'Waiting for GitHub''. On the bench, with only GitHub's API down, a new task with no copy cloned over git from the remembered address, ran and was kept. Make the sentence true for both cases (API down but git up; both down), checked by a composed case for each, and keep the row's words in step. (w8g-github-work rest) Sources: runW8-W8g-fix-w8g-github-work.json, runW8-W8g-review-w8g-github-work.json, runW8-W8g-fixup-w8g-github-work.json (fixup head bf2e2b8).",
         "[words, never cut] W8g-ghw2-filter: A false label the person reads (never cut; w8g-github-work review non-blocking): a ready task that could not begin because GitHub did not answer has display key 'waiting', so the Tasks tab's Status filter lists 'Waiting for GitHub' under 'Waiting for a task', which it is not. Give it a key or filter entry of its own (append-only in packages/runtime/src/daemon/api-types.ts; TasksTab filter), with a UI case and the fake daemon in step. (w8g-github-work redo rest) Sources: runW8-W8g-fix-w8g-github-work.json (0a6ff74), runW8-W8g-review-w8g-github-work.json, runW8-W8g-fixup-w8g-github-work.json (fixup head 4a0d7fd).",
@@ -3203,7 +3217,8 @@
         "Session lead, 2026-12-01 13:25 UTC (w8g-github-work redo rest): added W8g-ghw2-filter, W8g-ghw2-redo-branch, W8g-ghw2-lastresult, W8g-ghw2-nextclause, W8g-ghw2-title from the W8g redo of w8g-github-work (never-cut ones first in their class, never left in not_done). Items in this order: W8f-left-2, W8f-left-5, W8g-ghw-B5case, W8g-ghw-4ui, W8g-ghw-guide, W8g-ghw-push, W8g-ghw2-filter, W8g-ghw2-redo-branch, W8g-ghw2-lastresult, W8g-ghw2-nextclause, W8g-ghw2-title, W8g-ghw-adr.",
         "Session lead, 2026-12-01 13:30 UTC (w8g-github-work redo B5case): the W8g redo fixup (4a0d7fd) wrote two composed B5 cases in apps/ui/test/two-installs-feed-tail.test.ts (describe \"w8g-github-work, wave 8: kept work whose review waited is merged as any accepted work (W8f-left-1, review B5)\", with a restart while GitHub is away). Check whether they cover W8g-ghw-B5case as written (GitHub drops during the run, the review is refused, GitHub is down at the next session and comes back; no second paid run; the pull request opens once GitHub answers). If they do, record the item as done with that evidence; build only what is missing.",
         "Session lead, 2026-12-01 18:20 UTC (w8f-feed-tail redo rest): added W8g-feed2-cutline, W8g-feed2-firstsight, W8g-feed2-reads from the W8g redo of w8f-feed-tail (the feed's files are w8f-feed-tail's, merged in W8g; this area takes these lines of status-board.ts, the feed's session lines and the Overview listing's reads). Items in this order: W8f-left-2, W8f-left-5, W8g-ghw-B5case, W8g-ghw-4ui, W8g-ghw-guide, W8g-ghw-push, W8g-ghw2-filter, W8g-ghw2-redo-branch, W8g-feed2-cutline, W8g-feed2-firstsight, W8g-ghw2-lastresult, W8g-ghw2-nextclause, W8g-ghw2-title, W8g-feed2-reads, W8g-ghw-adr.",
-        "Session lead, 2026-12-01 22:30 UTC (W8h split): w8h-github-work-rest grew to 13 items and is split; w8h-github-words takes W8g-ghw-4ui, W8g-ghw-guide, W8g-ghw2-filter, W8g-ghw2-lastresult, W8g-ghw2-nextclause, W8g-feed2-reads and runs right after w8h-github-work-rest, from its branch. Both own the same files as before; w8h-github-words touches them only for its items."
+        "Session lead, 2026-12-01 22:30 UTC (W8h split): w8h-github-work-rest grew to 13 items and is split; w8h-github-words takes W8g-ghw-4ui, W8g-ghw-guide, W8g-ghw2-filter, W8g-ghw2-lastresult, W8g-ghw2-nextclause, W8g-feed2-reads and runs right after w8h-github-work-rest, from its branch. Both own the same files as before; w8h-github-words touches them only for its items.",
+        "Session lead, 2026-12-02 02:00 UTC (w8h-github-work-rest rest): added W8h-ghw3-stopreview, W8h-ghw3-heldcost, W8h-ghw3-dialogstale first (never cut) from w8h-github-work-rest's fix and review; this area may touch runner.ts's stopped-review branch, TasksTab's cost cell for held rows and the Start dialog's plan sentence for these items only. Items in this order: W8h-ghw3-stopreview, W8h-ghw3-heldcost, W8h-ghw3-dialogstale, W8g-ghw-4ui, W8g-ghw-guide, W8g-ghw2-filter, W8g-ghw2-lastresult, W8g-ghw2-nextclause, W8g-feed2-reads."
       ],
       "u_entries": [],
       "root_causes": [],
@@ -3231,10 +3246,13 @@
       ],
       "handoff_items": [],
       "owner_questions": [],
-      "size": "6 items, 3 never cut (W8h split). Cut line: the never-cut items first, then the rest in order; the last may end in not_done with the evidence.",
+      "size": "9 items, 6 never cut (W8h split; (w8h-github-work-rest rest) added three never-cut items first). Cut line: the never-cut items first, then the rest in order; the last may end in not_done with the evidence.",
       "sub_run": "W8h",
       "wave": 41,
       "items": [
+        "W8h-ghw3-stopreview",
+        "W8h-ghw3-heldcost",
+        "W8h-ghw3-dialogstale",
         "W8g-ghw-4ui",
         "W8g-ghw-guide",
         "W8g-ghw2-filter",
@@ -3243,8 +3261,8 @@
         "W8g-feed2-reads"
       ],
       "counts": {
-        "items": 6,
-        "never_cut": 3
+        "items": 9,
+        "never_cut": 6
       }
     },
     {
