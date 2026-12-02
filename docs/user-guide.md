@@ -2420,6 +2420,12 @@ is ready)."
   now**. When its computer has not been seen for 30 minutes, the page reads "On your other
   computer, last seen at 09:05" instead of "Working", shows no "Live", and its task card reads
   "Its task when last seen".
+- On the Sessions tab such a session no longer pulses once its computer has not been seen for 30
+  minutes, and Home's and the Overview's block reads "Not seen lately" instead of "Working now"
+  when that is all it lists.
+- Chat says the same: asked what runs or what a session did, it says the session works on your
+  other computer (and that this computer cannot stop it), or when that computer was last seen,
+  never that it works now.
 
 ### The other Forerunner, fresh and plain (2026-12-01)
 

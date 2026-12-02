@@ -4411,7 +4411,19 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
             const gist =
               fakeRunning().find((v) => v.sessionId === s.id)?.text ??
               `${state.projects.find((p) => p.id === id)?.name ?? ""} · picks the next task`;
-            return fakeWorkingRow(s, gist);
+            // w8h-own-devices-rest (W8g-od2-pulse), as the daemon's `sessionRowView`: another
+            // device's session says so; a gone one's length stops at its computer's last sign.
+            const goneAt = state.goneElsewhere?.[s.id];
+            const row = fakeWorkingRow(s, gist);
+            return goneAt
+              ? {
+                  ...row,
+                  durationMs: Math.max(0, Date.parse(goneAt) - Date.parse(s.startedAt ?? goneAt)),
+                  elsewhere: "gone" as const,
+                }
+              : state.runsElsewhere?.[s.id]
+                ? { ...row, elsewhere: "running" as const }
+                : row;
           });
     const rows = ended.slice(from, from + limit);
     const last = rows[rows.length - 1];

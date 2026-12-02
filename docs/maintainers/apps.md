@@ -3779,3 +3779,11 @@ row back as it was, with Mark done again".
   does. Tests: session.test.tsx "w8h-own-devices-rest, wave 8: the page of a session on your
   other computer (W8g-od2-sessionpage)"; the W8e-left-26 cloud-runner case now expects no Stop
   now and the line before any press (changed for the design).
+- SessionsTab.tsx `SessionRow` drops the pulsing dot for a working row with `elsewhere: "gone"`
+  (W8g-od2-pulse); RunIndicator.tsx exports `workingNowHeading`, which Home's and the Overview's
+  block use: "Not seen lately" when every entry is a gone computer's session, else "Working now".
+  The fake daemon's working row carries `elsewhere` and a gone one's `durationMs` (to its last
+  sign), as the daemon's. Tests: sessions-tab.test.tsx "w8h-own-devices-rest, wave 8: a gone
+  computer's session does not pulse on the Sessions tab (W8g-od2-pulse)"; run-indicator.test.tsx
+  "w8h-own-devices-rest, wave 8: Home's and the Overview's block never call a gone computer's
+  session working".

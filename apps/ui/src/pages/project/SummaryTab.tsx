@@ -18,7 +18,7 @@ import { ReadAloud } from "../../components/ReadAloud.tsx";
 import { Button, buttonClassName, ErrorBanner, Loading } from "../../components/ui.tsx";
 import { relativeTime } from "../../lib/time.ts";
 import { useAsync } from "../../lib/use-async.ts";
-import { RunIndicator, useRunning } from "../../shell/RunIndicator.tsx";
+import { RunIndicator, useRunning, workingNowHeading } from "../../shell/RunIndicator.tsx";
 import { refreshProjects, useClient, useUiState, useUiStore } from "../../store/context.tsx";
 import { commandForSetting, SettingChangeDialog } from "../SettingsPage.tsx";
 import { DecisionsSection } from "./DecisionsSection.tsx";
@@ -295,7 +295,7 @@ function WorkingNow({ projectId }: { projectId: string }) {
   return (
     <section data-testid="overview-working" aria-labelledby="overview-working-title">
       <h2 id="overview-working-title" className="font-semibold">
-        Working now
+        {workingNowHeading(running)}
       </h2>
       <div className="mt-1">
         <RunIndicator form="block" projectId={projectId} />

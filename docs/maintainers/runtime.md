@@ -12200,3 +12200,22 @@ text }` from the same `elsewhereNow` read the stop routes use, and a gone one's 
 apps/ui/test/real-daemon.test.ts "w8h-own-devices-rest, wave 8: a session on your other computer
 offers no stop this computer cannot do (W8g-od2-stopmenu, W8g-od2-sessionpage)" (GET /running and
 GET /sessions/:id, seen and gone, the other computer's own view unchanged).
+
+### The Sessions row, Home and chat never call a gone computer's session working (W8g-od2-pulse, W8g-od2-sessionpage's chat half, never cut)
+
+`sessionRowView` (daemon/session-list.ts, rule W8g-7's branch) marks another device's working
+session `elsewhere: "running" | "gone"` (`ProjectSessionRowView.elsewhere`, optional), so the
+Sessions tab pulses only for work known to go on. Chat: `ConversationDeps.sessionDevice` (compose
+passes the claim device) reaches recall (`RecallDeps.deviceId`, passed on as `sessionRowView`'s
+`here`) and the facts' `workingNowBlock(..., here)`. Recall's record then says 'Club site · on
+your other computer, last seen at 09:05' and no "It is working now." for a gone one, "It is
+working on your other computer now." (or "your cloud runner") for one seen lately. `# Working
+now` reads, exactly: '- A session on Club site is running on your other computer: "Fix the menu"
+(the coder); started 5 min ago, 3 steps, CHF 0.00 spent. This computer cannot stop it.' and, once
+its computer is gone, '- A session on Club site is on your other computer, last seen at 09:05:
+"Fix the menu" (the coder); nothing here knows that it still works, and this computer cannot stop
+it.' Before, chat was told "is running" and "It is working now." for it. Tests:
+packages/runtime/test/elsewhere-chat.test.ts (recall and the facts, exact text);
+real-daemon.test.ts "w8h-own-devices-rest, wave 8: a session on your other computer offers no
+stop this computer cannot do" (the Sessions row's mark, and a chat turn's facts through POST
+/chat as the model receives them).

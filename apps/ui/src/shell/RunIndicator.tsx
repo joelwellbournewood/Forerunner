@@ -80,6 +80,17 @@ export function runTitle(running: readonly RunningView[]): string {
     : `● ${first.projectName} · Forerunner`;
 }
 
+/**
+ * w8h-own-devices-rest (W8g-od2-pulse's sibling): the heading of Home's and the Overview's block
+ * (design §3.2, §3.4): "Working now", unless every entry is a session whose computer was not seen
+ * lately (`elsewhere: "gone"`), which nothing here knows to work: then "Not seen lately".
+ */
+export function workingNowHeading(running: readonly RunningView[]): string {
+  return running.length > 0 && running.every((r) => r.elsewhere === "gone")
+    ? "Not seen lately"
+    : "Working now";
+}
+
 export function RunIndicator({
   form = "bar",
   projectId,

@@ -922,6 +922,13 @@ export const ProjectSessionRowView = z.object({
   spentWords: z.string(),
   /** Why it started when the person did not press Start ("started on its schedule"), else null. */
   startedBy: z.string().nullable(),
+  /**
+   * w8h-own-devices-rest (W8g-od2-pulse): a working session another of the person's devices runs:
+   * 'running' while that device was seen within the claim's TTL, 'gone' when it was not (the gist
+   * then says when it was last seen, its length stops there, and nothing pulses). Absent: this
+   * computer's session, an ended one, or an older daemon.
+   */
+  elsewhere: z.enum(["running", "gone"]).optional(),
 });
 export type ProjectSessionRowView = z.infer<typeof ProjectSessionRowView>;
 

@@ -37850,7 +37850,7 @@ describe("w8h-github-words, wave 8: GET /projects/:id/github says when GitHub ca
 // /sessions/:id/stop and /pause refuse it. Now the run bar's entry offers Stop all alone with the
 // refusal's own sentence as its line, and the session view says where it runs; a gone computer's
 // session reads when it was last seen. One store, the person's two desktops composed on it.
-describe("w8h-own-devices-rest, wave 8: a session on your other computer offers no stop this computer cannot do (W8g-od2-stopmenu, W8g-od2-sessionpage)", () => {
+describe("w8h-own-devices-rest, wave 8: a session on your other computer offers no stop this computer cannot do (W8g-od2-stopmenu, W8g-od2-sessionpage, W8g-od2-pulse)", () => {
   const homes: string[] = [];
   const open: RuntimeApp[] = [];
   afterAll(async () => {
@@ -37965,7 +37965,12 @@ describe("w8h-own-devices-rest, wave 8: a session on your other computer offers 
 
     // This computer, while the other was seen lately.
     const deskClock = new SimulatedClock(T0);
-    const desk = await compose(homeA, deskClock, { claimDeviceId: deskA.id });
+    // This computer's model: chat's turn below reads what its facts say runs now.
+    const deskModel = new ScriptedProvider([{ text: "It ran on your other computer." }], deskClock);
+    const desk = await compose(homeA, deskClock, {
+      claimDeviceId: deskA.id,
+      provider: new AcceptingCriticProvider(deskModel),
+    });
     const client = clientOf(desk);
     const entry = async () => (await client.running()).find((r) => r.sessionId === sessionId);
     const seenWords =
@@ -37979,6 +37984,10 @@ describe("w8h-own-devices-rest, wave 8: a session on your other computer offers 
     const seenView = await client.session(sessionId);
     expect(seenView.elsewhere).toEqual({ state: "running", text: seenWords });
     expect(seenView.statusText).toBe("Working");
+    // W8g-od2-pulse: the Sessions row says it runs elsewhere (it still pulses while seen).
+    const listed = async () =>
+      (await client.projectSessions(project.id)).working.find((r) => r.id === sessionId);
+    expect((await listed())?.elsewhere).toBe("running");
 
     // The other computer is not seen for longer than the claim's TTL (30 minutes).
     await deskClock.advance(31 * 60_000);
@@ -37993,6 +38002,27 @@ describe("w8h-own-devices-rest, wave 8: a session on your other computer offers 
     const goneView = await client.session(sessionId);
     expect(goneView.elsewhere).toEqual({ state: "gone", text: gone });
     expect(goneView.statusText).toBe("On your other computer, last seen at 08:00");
+    // W8g-od2-pulse: the Sessions row is marked gone (the tab drops its pulse).
+    expect(await listed()).toMatchObject({
+      elsewhere: "gone",
+      gist: "Club site · on your other computer, last seen at 08:00",
+    });
+    // Chat's facts (the text the model receives) say when that computer was last seen, never
+    // that the session runs (W8g-od2-sessionpage's chat half).
+    await client.chat({
+      humanId: ada,
+      agentId,
+      projectId: project.id,
+      text: "what runs now?",
+      source: "text",
+    });
+    const facts = deskModel.calls
+      .map((c) => JSON.stringify(c.messages))
+      .find((m) => m.includes("# Working now"));
+    expect(facts).toContain(
+      'A session on Club site is on your other computer, last seen at 08:00: \\"Fix the menu\\" (the coder); nothing here knows that it still works, and this computer cannot stop it.',
+    );
+    expect(facts).not.toContain("A session on Club site is running");
     // The routes still refuse it with the same sentence; nothing here ended it.
     const refused = await client.stopSession(sessionId).then(
       () => null,
@@ -38006,5 +38036,7 @@ describe("w8h-own-devices-rest, wave 8: a session on your other computer offers 
     await settleSessions(desk);
     // Once it ended, its page is an ended session's: no line about where it runs.
     expect((await client.session(sessionId)).elsewhere).toBeUndefined();
+    const ended = (await client.projectSessions(project.id)).rows.find((r) => r.id === sessionId);
+    expect(ended?.elsewhere).toBeUndefined();
   }, 90_000);
 });

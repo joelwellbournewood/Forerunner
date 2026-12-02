@@ -1184,3 +1184,37 @@ describe("w8h-own-devices-rest, wave 8: the Stop menu of a session on your other
     expect(within(menu).queryByTestId("run-explain")).toBeNull();
   });
 });
+
+/**
+ * w8h-own-devices-rest, wave 8 (W8g-od2-pulse's sibling, a false status): Home's and the
+ * Overview's block sat under the heading "Working now" when its only entry was a session whose
+ * computer was not seen lately, which nothing here knows to work. Now that block reads "Not seen
+ * lately"; any other entry keeps "Working now".
+ */
+describe("w8h-own-devices-rest, wave 8: Home's and the Overview's block never call a gone computer's session working", () => {
+  it("only a gone entry: 'Not seen lately' on Home and the Overview; one seen lately: 'Working now'", async () => {
+    const harness = createHarness();
+    running(harness);
+    harness.daemon.state.goneElsewhere = { sess_live: "2026-11-30T09:05:00.000Z" };
+    renderApp("/", harness);
+    const home = await screen.findByTestId("working-now");
+    expect(within(home).getByTestId("working-now-heading")).toHaveTextContent(/^Not seen lately$/);
+    expect(home).not.toHaveTextContent("Working now");
+
+    const seen = createHarness();
+    running(seen);
+    seen.daemon.state.runsElsewhere = { sess_live: "pc" };
+    renderApp("/projects/proj_atlas", seen);
+    const overview = (await screen.findAllByTestId("overview-working")).at(-1) as HTMLElement;
+    expect(within(overview).getByRole("heading")).toHaveTextContent(/^Working now$/);
+  });
+
+  it("the Overview of the gone entry's project reads 'Not seen lately'", async () => {
+    const harness = createHarness();
+    running(harness);
+    harness.daemon.state.goneElsewhere = { sess_live: "2026-11-30T09:05:00.000Z" };
+    renderApp("/projects/proj_atlas", harness);
+    const overview = await screen.findByTestId("overview-working");
+    expect(within(overview).getByRole("heading")).toHaveTextContent(/^Not seen lately$/);
+  });
+});

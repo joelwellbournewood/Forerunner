@@ -717,6 +717,10 @@ export async function sessionRowView(
       { working },
     ),
     startedBy: startedByWords(row),
+    // w8h-own-devices-rest (W8g-od2-pulse, rule W8g-7's branch): another device's working
+    // session says so, and whether its computer was seen lately, so the Sessions tab pulses only
+    // for work that is known to go on (and chat's recall says where it runs).
+    ...(gone ? { elsewhere: gone.gone ? ("gone" as const) : ("running" as const) } : {}),
   };
 }
 
