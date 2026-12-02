@@ -2426,7 +2426,13 @@ export class LoopTaskExecutor implements TaskExecutor {
   private async waitWords(
     ctx: Parameters<TaskExecutor["execute"]>[0],
     wait?: CredentialWait,
-  ): Promise<{ timezone?: string; nowMs: number; goesOn: boolean; goesOnAt?: string }> {
+  ): Promise<{
+    timezone?: string;
+    nowMs: number;
+    goesOn: boolean;
+    goesOnAt?: string;
+    handover?: boolean;
+  }> {
     const human = await this.deps.store.human
       .get(ctx.token.claims.ownerHumanId)
       .catch(() => undefined);
@@ -2436,6 +2442,9 @@ export class LoopTaskExecutor implements TaskExecutor {
       ...(human?.timezone ? { timezone: human.timezone } : {}),
       nowMs: this.deps.clock.now(),
       goesOn,
+      // w8h-start-tests (fix-up): the monthly handover test's session waits for nothing (its job
+      // cancels the seed as the session returns), so its seed's stop says the test's words.
+      ...(handoverSession(ctx.session.plan) ? { handover: true } : {}),
       ...(goesOn && wait?.reason === "limit" ? goesOnAtWords(human, wait.until) : {}),
     };
   }
@@ -2753,4 +2762,10 @@ function personsSession(plan: unknown): boolean {
   if (!plan || typeof plan !== "object" || Array.isArray(plan)) return false;
   const by = ((plan as { startedBy?: { by?: unknown } }).startedBy ?? {}).by;
   return by === "person" || by === "continuation";
+}
+
+/** Whether a session is the monthly handover test's (`plan.startedBy.handover`, w8h-start-tests). */
+function handoverSession(plan: unknown): boolean {
+  if (!plan || typeof plan !== "object" || Array.isArray(plan)) return false;
+  return (plan as { startedBy?: { handover?: unknown } }).startedBy?.handover === true;
 }

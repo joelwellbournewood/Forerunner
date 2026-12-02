@@ -135,6 +135,7 @@ import {
   type CredentialWait,
   clockTime,
   goesOnAtWords,
+  HANDOVER_CLAUDE_STOP,
   stoppedRunSentence,
   stopReasonOf,
   waitSentence,
@@ -255,6 +256,11 @@ export interface SessionStartedBy {
   by: StartBy;
   continues?: string;
   continuesAt?: string;
+  /**
+   * w8h-start-tests (fix-up): the monthly handover test's session (`handoverTest`), so the
+   * executor says a credential stop in its seed's run as the test's (nothing waits).
+   */
+  handover?: true;
 }
 
 /**
@@ -798,10 +804,22 @@ export interface SessionStartOptions {
    */
   continues?: string;
   /**
-   * S-10: a schedule the person set (the monthly handover test of a project they turned it on
-   * for): its session goes on after a credential wait like the person's own.
+   * S-10: a schedule the person set: its session goes on after a credential wait like the
+   * person's own. w8h-start-tests (W8f-left-44): the monthly handover test no longer sets it (its
+   * job ends the test when the session returns, so nothing is left to go on with); no start sets
+   * it now.
    */
   personSchedule?: boolean;
+  /**
+   * w8h-start-tests (fix-up of the review, W8f-left-44; ADR 0060, ADR 0118 amended 2026-12-02):
+   * the monthly handover test's session, which runs its seeded task alone and which its job ends
+   * when it returns (the seed cancelled, the fresh agent retired). It takes no other task (none
+   * joins, the person's included), its result names none of the project's other tasks, and a
+   * Claude credential stop in it waits for nothing: its words say the test stopped and runs again
+   * next month (`handoverStopSentence`), it ends `HANDOVER_CLAUDE_STOP`, and the status issue
+   * gets no Waiting for Claude line from it.
+   */
+  handoverTest?: { seedTaskId: string };
   budgetCapUsdMicro: number;
   stepCap?: number;
   wallClockMs?: number;
@@ -1456,9 +1474,11 @@ export class SessionRunner {
     const continued = opts.continues
       ? await store.session.get(opts.continues).catch(() => undefined)
       : undefined;
+    const handover = opts.handoverTest ?? null;
     const startedBy: SessionStartedBy | undefined = by
       ? {
           by,
+          ...(handover ? { handover: true as const } : {}),
           ...(opts.continues ? { continues: opts.continues } : {}),
           ...(continued?.started_at
             ? {
@@ -1769,7 +1789,8 @@ export class SessionRunner {
     // person's policy: the reset time when the session goes on by itself then, "waits for its
     // person's answer" when they are asked first or must save a new credential.
     const sayClaudeWait = (w: CredentialWait | null) => {
-      if (!project || !w) return;
+      // w8h-start-tests (fix-up): the handover test's session goes on with nothing after it.
+      if (!project || !w || handover) return;
       this.deps.statusBoard?.claudeWaiting?.(
         project.id,
         w.ask || !w.until ? { kind: "ask" } : { kind: "wait", until: w.until },
@@ -2428,7 +2449,14 @@ export class SessionRunner {
         /** Tasks not to take again in this session (a peer holds it, the sandbox, a limit). */
         const notAgain = new Set<string>();
         /** At levels 0 and 1 only what the person approved runs (its retries included). */
-        const onlyThese = autonomy < 2 ? new Set(approvalItems.map((i) => i.taskId)) : null;
+        // w8h-start-tests (fix-up, review NB2): the handover test's session runs its seed alone
+        // (before, the re-plan logged 'Took "Write the changelog", made ready while it ran' for
+        // the person's ready task, which `SeedOnlyPlanner` then never ran).
+        const onlyThese = handover
+          ? new Set([handover.seedTaskId])
+          : autonomy < 2
+            ? new Set(approvalItems.map((i) => i.taskId))
+            : null;
         /** What the session's own tasks and the joined work still need of the work budget. */
         const stillNeeded = async (): Promise<number> => {
           if (!project) return 0;
@@ -2463,7 +2491,8 @@ export class SessionRunner {
           (await store.session.get(session.id))?.status === "paused";
         /** Remaining room each promised task split into parts still offers its parts (D7). */
         const partRoom = new Map<string, number>();
-        if (project && this.deps.live) {
+        // The handover test's session takes no work made ready while it runs (none is its own).
+        if (project && this.deps.live && !handover) {
           const handle: AdmitHandle = {
             sessionId: session.id,
             agentId: agent.id,
@@ -3984,9 +4013,10 @@ export class SessionRunner {
                 await this.keepForReview(now, result, runItem.specialist);
                 const owner = await store.human.get(agent.owner_human_id).catch(() => undefined);
                 const personsOwn =
-                  startedBy?.by === "person" ||
-                  startedBy?.by === "continuation" ||
-                  opts.personSchedule === true;
+                  !handover &&
+                  (startedBy?.by === "person" ||
+                    startedBy?.by === "continuation" ||
+                    opts.personSchedule === true);
                 await emit(BILLING_FALLBACK_EVENT, {
                   taskId: task.id,
                   title: task.title,
@@ -4001,6 +4031,7 @@ export class SessionRunner {
                       // S-10: the person's own session goes on after the wait, when their
                       // quiet hours end if they hold it past the reset.
                       goesOn: personsOwn,
+                      ...(handover ? { handover: true } : {}),
                       ...(personsOwn && wait.reason === "limit"
                         ? goesOnAtWords(owner, wait.until)
                         : {}),
@@ -4507,7 +4538,10 @@ export class SessionRunner {
         }
         // Tasks that wait for a credential (U-078): the session ran what could run and ends on
         // the wait's sentence.
-        if (stopReason === "completed" && waitedForCredential) stopReason = CREDENTIAL_WAIT_STOP;
+        // w8h-start-tests (fix-up): the handover test's session waits for nothing (its job ends
+        // the test), so it ends as the test's stop, never as a wait with a Continue.
+        if (stopReason === "completed" && waitedForCredential)
+          stopReason = handover ? HANDOVER_CLAUDE_STOP : CREDENTIAL_WAIT_STOP;
         if (stopReason === "completed" && budget.noNewWork && skipped.length)
           stopReason = "budget_finish_current";
       }
@@ -4553,7 +4587,8 @@ export class SessionRunner {
     let goesOn = false;
     if (waitedForCredential && credentialWait && project && this.deps.continuation) {
       const who = startedBy?.by;
-      const persons = who === "person" || who === "continuation" || opts.personSchedule === true;
+      const persons =
+        !handover && (who === "person" || who === "continuation" || opts.personSchedule === true);
       const row = await store.session.get(session.id).catch(() => undefined);
       const stopping = row?.status === "paused" || personStop !== null || budget.noNewWork;
       const left =
@@ -4737,6 +4772,17 @@ export class SessionRunner {
       (pausedCards.get(id)?.change_card as { review_waits?: unknown } | null)?.review_waits ===
       true;
     const leftOutIds = new Set((plan?.leftOutForBudget ?? []).map((i) => i.taskId));
+    // w8h-start-tests (fix-up, review NB2): the handover test's result names only what it did
+    // with its seed. The project's ready and waiting tasks were never its own (before: '"Write
+    // the changelog" is ready to continue.' for the person's task), and its seed, cancelled by
+    // its job as it returns, continues nowhere. The project's Next (`next_steps`) stays as is.
+    const readyForResult = handover ? [] : endState.readyNow;
+    const waitingForResult = handover ? [] : endState.waitingNow;
+    // The Next of docs/status.md and of the status issue: the project's ready tasks, never one left
+    // to another Forerunner (W8c-left-7), never the handover test's seed (its job cancels it).
+    const nextForStatus = endState.readyNow
+      .filter((t) => !leftToOthers.has(t.id) && t.id !== handover?.seedTaskId)
+      .map((t) => t.title);
     // U-078: the wait's one sentence, its reset in the person's time zone, true when written.
     const waitOwner = credentialWait
       ? await store.human.get(agent.owner_human_id).catch(() => undefined)
@@ -4787,24 +4833,24 @@ export class SessionRunner {
             }),
           }
         : {}),
-      leftOver: endState.readyNow
+      leftOver: readyForResult
         .filter(
           (t) => !leftOutIds.has(t.id) && !leftToOthers.has(t.id) && !waitedForGitHub.has(t.id),
         )
         .map((t) => ({ id: t.id, title: t.title })),
       // W8f-left-1 (review B4): what could not begin because GitHub did not answer, in the
       // log's words (never "ready to continue").
-      ...(endState.readyNow.some((t) => waitedForGitHub.has(t.id))
+      ...(readyForResult.some((t) => waitedForGitHub.has(t.id))
         ? {
-            waitsForGitHub: endState.readyNow
+            waitsForGitHub: readyForResult
               .filter((t) => waitedForGitHub.has(t.id))
               .map((t) => ({ id: t.id, title: t.title })),
           }
         : {}),
       // W8c-left-7: what waits while another Forerunner works on it (never "ready to continue").
-      ...(endState.readyNow.some((t) => leftToOthers.has(t.id))
+      ...(readyForResult.some((t) => leftToOthers.has(t.id))
         ? {
-            leftToOthers: endState.readyNow
+            leftToOthers: readyForResult
               .filter((t) => leftToOthers.has(t.id))
               .map((t) => {
                 const left = leftToOthers.get(t.id);
@@ -4819,7 +4865,7 @@ export class SessionRunner {
               }),
           }
         : {}),
-      waiting: endState.waitingNow.map(waitingOf),
+      waiting: waitingForResult.map(waitingOf),
       waitingForDocker: waitingForSandbox
         .filter((t) => endState.readyNow.some((r) => r.id === t.id))
         .map((t) => ({ id: t.id, title: t.title })),
@@ -4844,6 +4890,8 @@ export class SessionRunner {
         ? {
             credentialWait: waitSentence(credentialWait, {
               goesOn,
+              // w8h-start-tests (fix-up): the handover test's stop waits for nothing.
+              ...(handover ? { handover: true } : {}),
               // S-10: the continuation goes on when the person's quiet hours end, if later.
               ...(goesOn ? goesOnAtWords(waitOwner, credentialWait.until) : {}),
               ...(waitOwner?.timezone ? { timezone: waitOwner.timezone } : {}),
@@ -4854,7 +4902,7 @@ export class SessionRunner {
       spentChfMicro: spentChf,
     };
     const readyAtEnd = (id: string) =>
-      endState.readyNow.some((r) => r.id === id) && !completed.includes(id);
+      readyForResult.some((r) => r.id === id) && !completed.includes(id);
     // D7 (d1109-selftasks-run): a promised task a step added before it took out of the promise
     // is not runnable while it waits for that step; it is named with it ("which waits for it").
     const leftForNext = [...asked]
@@ -4878,7 +4926,7 @@ export class SessionRunner {
       outcome,
       inReview: inReviewNow.map(named),
       leftOutForBudget: (plan?.leftOutForBudget ?? [])
-        .filter((i) => endState.readyNow.some((r) => r.id === i.taskId))
+        .filter((i) => readyForResult.some((r) => r.id === i.taskId))
         .map((i) => ({
           id: i.taskId,
           title: i.title,
@@ -5007,7 +5055,7 @@ export class SessionRunner {
                 ...outcome.waiting.map((w) => `${w.title} (waits on ${w.waitsOn.join(" and ")})`),
                 ...outcome.waitingForDocker.map((t) => `${t.title} (waits for Docker)`),
               ],
-              next: endState.readyNow.filter((t) => !leftToOthers.has(t.id)).map((t) => t.title),
+              next: nextForStatus,
               note: endedNote,
             },
           });
@@ -5049,12 +5097,13 @@ export class SessionRunner {
           endedAt: clock.nowIso(),
           done: completed.map(titleOf).filter((t): t is string => !!t),
           // W8c-left-7: a task left to another Forerunner is not this writer's Next on GitHub.
-          next: endState.readyNow.filter((t) => !leftToOthers.has(t.id)).map((t) => t.title),
+          next: nextForStatus,
         },
-        // W8c-left-4: the Waiting for Claude line stays only while the session waits for it.
+        // W8c-left-4: the Waiting for Claude line stays only while the session waits for it
+        // (the handover test's session waits for nothing: w8h-start-tests fix-up).
         {
           claudeWait:
-            waitedForCredential && credentialWait
+            waitedForCredential && credentialWait && !handover
               ? credentialWait.ask || !credentialWait.until
                 ? { kind: "ask" }
                 : { kind: "wait", until: credentialWait.until }
@@ -5267,9 +5316,13 @@ export class SessionRunner {
           // What is next, true now (titles, as the intake writes them): the ready tasks, then
           // the ones that wait. Before, this was the planned tasks the session skipped, which
           // is empty whenever the plan ran, so the project read "Nothing planned".
+          // w8h-start-tests (fix-up): never the handover test's seed, which its job cancels as
+          // the session returns (before, Read aloud said "Next: Handover check ...").
           next_steps: [
-            ...endState.readyNow.map((t) => t.title),
-            ...endState.waitingNow.map((w) => w.task.title),
+            ...endState.readyNow.filter((t) => t.id !== handover?.seedTaskId).map((t) => t.title),
+            ...endState.waitingNow
+              .filter((w) => w.task.id !== handover?.seedTaskId)
+              .map((w) => w.task.title),
           ].slice(0, 3),
           open_questions: needsHuman.filter((id) => !pausedByYou(id)).length,
           spend_usd_micro: (await store.costLedger.sum({ projectId: project.id })).usd_micro,

@@ -55,6 +55,7 @@ import { fileCannotRunCard } from "@forerunner/runtime/session/cannot-run-card";
 import { clockTime } from "@forerunner/runtime/session/credential-wait";
 import { conflictNoticeSentence } from "@forerunner/runtime/session/dependent-branches";
 import { fileFailedTaskCard, fileReviewFailedRequest } from "@forerunner/runtime/session/findings";
+import { PR_WAITS_REASON } from "@forerunner/runtime/session/github-wait";
 import { NOTHING_NEW_RULE } from "@forerunner/runtime/session/intake";
 import { reportLateStartFailure } from "@forerunner/runtime/session/late-approval";
 import { answersBlockFor } from "@forerunner/runtime/session/person-questions";
@@ -64,7 +65,7 @@ import { noteStartMissed } from "@forerunner/runtime/session/start-missed";
 import { fileTaskProposal } from "@forerunner/runtime/session/task-proposal";
 import { SECRET_NAMES } from "@forerunner/runtime/setup/wizard";
 import { MemoryVault } from "@forerunner/vault";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GitOps } from "../../../packages/capabilities/src/githost/git.ts";
 import { GitHubHost } from "../../../packages/capabilities/src/githost/github.ts";
 import { MemoryGitHost } from "../../../packages/capabilities/src/githost/memory.ts";
@@ -112,7 +113,13 @@ import {
 } from "../src/api/client.ts";
 import { followSandboxPull } from "../src/api/sandbox.ts";
 import { parseDaemonEvent, readSseStream } from "../src/api/sse.ts";
-import { chfToMicro, formatChf, formatMoney } from "../src/lib/money.ts";
+import {
+  chfMicroToUsdMicro,
+  chfToMicro,
+  formatChf,
+  formatMoney,
+  rateOf,
+} from "../src/lib/money.ts";
 import { currentFromLog, taskStepsFromLog } from "../src/lib/session-steps.ts";
 import { memoryStorage } from "../src/lib/storage.ts";
 import {
@@ -2001,8 +2008,9 @@ const WAITING_CALL = { ttftMs: 3_600_000, text: "never sent" };
 
 /**
  * The UI client against a real daemon whose first specialist run waits until it is stopped.
- * By default model calls 1, 3 and 4 wait (each test's running task) and call 2 answers (U-039's
- * next task); `script` replaces that.
+ * By default model call 1 waits (each case's running task: W8h-flake-win, each case of "a task a
+ * session is running" composes its own), call 2 answers (U-039's next task) and the later calls
+ * wait; `script` replaces that.
  */
 async function composeWithWaitingRun(
   script: ConstructorParameters<typeof ScriptedProvider>[0] = [
@@ -2011,11 +2019,7 @@ async function composeWithWaitingRun(
     WAITING_CALL,
     WAITING_CALL,
   ],
-): Promise<{
-  rt: RuntimeApp;
-  client: DaemonClient;
-  provider: ScriptedProvider;
-}> {
+): Promise<WaitingRun> {
   const home = mkdtempSync(join(tmpdir(), "fr-ui-real-run-"));
   const clock = new SimulatedClock("2026-03-05T08:00:00Z");
   const provider = new ScriptedProvider(script, clock);
@@ -2048,7 +2052,41 @@ async function composeWithWaitingRun(
     },
     (input, init) => Promise.resolve(app.request(input, init)),
   );
-  return { rt, client, provider };
+  return { rt, client, provider, home };
+}
+
+/** A daemon of `composeWithWaitingRun`: its runtime, the UI's client, the script and its home. */
+interface WaitingRun {
+  rt: RuntimeApp;
+  client: DaemonClient;
+  provider: ScriptedProvider;
+  home: string;
+}
+
+/**
+ * W8h-flake-win: ends what a case left on its daemon, so nothing it started reaches the next
+ * case: every start that waits is dropped, every session still open gets Stop now, Stop all is
+ * lifted, and the case waits until the agent is free (`settleSessions`, the scheduler's own
+ * state). Before, a case whose wait ran out on a slow Windows runner left its session running,
+ * so the next case's Start was queued behind it ('queued' instead of 'started').
+ */
+async function endWhatRuns(rt: RuntimeApp, client: DaemonClient): Promise<void> {
+  const agentId = rt.agent.id;
+  for (const e of rt.scheduler.pendingStarts(agentId))
+    rt.scheduler.cancelPending(agentId, "test cleanup", e.id);
+  for (const s of await client.sessions({ agentId }))
+    if (["planned", "running", "paused"].includes(s.status))
+      await client.stopSession(s.id).catch(() => undefined);
+  if ((await client.health()).killActive) await client.resume();
+  await settleSessions(rt, async () => `${rt.scheduler.pendingStarts(agentId).length} waiting`);
+}
+
+/** W8h-flake-win: a case's own daemon ends: what runs stops, then it closes and its home goes. */
+async function closeWaitingRun(run: WaitingRun | undefined): Promise<void> {
+  if (!run) return;
+  await endWhatRuns(run.rt, run.client);
+  await run.rt.close();
+  removeHomes([run.home]);
 }
 
 /** Real-time poll for what the daemon does at once; `seen` says what it saw last. */
@@ -2082,6 +2120,47 @@ async function eventually(
 }
 
 /**
+ * w8h-start-tests (W8f-left-35): holds the first Messages API call until `release()`, so a case
+ * can press Start through POST /sessions while that call (a planning call) is at the API and its
+ * answer (a refused key) is not known yet. `reached` resolves when the call arrives.
+ */
+interface FirstCallGate {
+  reached: Promise<void>;
+  release(): void;
+  /** For `gatedFetch`: the first call waits here. */
+  hold(): Promise<void>;
+}
+function firstCallGate(): FirstCallGate {
+  let arrived!: () => void;
+  let letGo!: () => void;
+  const reached = new Promise<void>((r) => {
+    arrived = r;
+  });
+  const released = new Promise<void>((r) => {
+    letGo = r;
+  });
+  let used = false;
+  return {
+    reached,
+    release: () => letGo(),
+    hold: () => {
+      if (used) return Promise.resolve();
+      used = true;
+      arrived();
+      return released;
+    },
+  };
+}
+/** `fetchImpl` whose first `/v1/messages` call waits for `gate` (none: as it is). */
+function gatedFetch(inner: typeof fetch, gate: FirstCallGate | null): typeof fetch {
+  if (!gate) return inner;
+  return (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+    if (new Request(input, init).url.endsWith("/v1/messages")) await gate.hold();
+    return inner(input, init);
+  }) as typeof fetch;
+}
+
+/**
  * The system clock moved to another day: time passes as in the app (each run and each line of
  * a session's log has its own moment), from `start`.
  */
@@ -2100,16 +2179,25 @@ class ShiftedClock extends SystemClock {
 }
 
 describe("the UI client against the real daemon: a task a session is running", () => {
+  // W8h-flake-win: each case owns its daemon, its session and its model calls. Before, the three
+  // cases shared one daemon and one script (calls 1, 3 and 4 waited): on a slow Windows runner the
+  // first case's 3 s wait for a whole second task ran out, its session went on running, and the
+  // next two cases' Start was queued behind it. Each wait is for the real state (the run in its
+  // model call, the agent free again), bounded at 10 s or more with what it saw, and afterEach
+  // ends whatever a case left before its daemon closes.
+  let run: WaitingRun | undefined;
   let rt: RuntimeApp;
   let client: DaemonClient;
   let provider: ScriptedProvider;
 
-  beforeAll(async () => {
-    ({ rt, client, provider } = await composeWithWaitingRun());
+  beforeEach(async () => {
+    run = await composeWithWaitingRun();
+    ({ rt, client, provider } = run);
   }, 120_000);
-  afterAll(async () => {
-    await rt?.close();
-  });
+  afterEach(async () => {
+    await closeWaitingRun(run);
+    run = undefined;
+  }, 60_000);
 
   it("Cancel on the running task: that task's run stops and the session goes on with the next (U-039)", async () => {
     const agentId = (await client.agents())[0]?.id ?? "";
@@ -2145,8 +2233,9 @@ describe("the UI client against the real daemon: a task a session is running", (
     // The first task's specialist is in its model call.
     await eventually(
       async () => (await statusOf(first.id)) === "in_progress" && provider.calls.length === 1,
-      "the first task's run",
+      "the first task's run (at least 10 s of real time)",
       seen,
+      10_000,
     );
 
     // The Tasks tab's Cancel: the version the row shows, the target, the reason.
@@ -2158,11 +2247,10 @@ describe("the UI client against the real daemon: a task a session is running", (
     });
     expect(moved.status).toBe("cancelled");
 
-    await eventually(
-      async () => (await client.session(sessionId)).status === "completed",
-      "the session to complete",
-      seen,
-    );
+    // The session goes on with the second task, a whole run (its folder, its commit, the critic):
+    // the wait is for the agent to be free again, not for a few seconds of a fast machine.
+    await settleSessions(rt, seen);
+    expect((await client.session(sessionId)).status).toBe("completed");
     expect(await statusOf(first.id)).toBe("cancelled");
     expect(await statusOf(second.id)).toBe("done");
     // The result names the work done; the person's own Cancel is not echoed (design §5.11).
@@ -2189,9 +2277,10 @@ describe("the UI client against the real daemon: a task a session is running", (
     expect(running.result).toBe("started");
     expect(running.ahead).toBeUndefined();
     await eventually(
-      async () => provider.calls.length === 3,
-      "the running task's model call",
+      async () => provider.calls.length === 1,
+      "the running task's model call (at least 10 s of real time)",
       async () => `${provider.calls.length} model call(s)`,
+      10_000,
     );
     // The Start dialog's call twice while the session runs.
     const first = await client.startSession({ agentId, projectId: project.id });
@@ -2237,7 +2326,7 @@ describe("the UI client against the real daemon: a task a session is running", (
     const sessionId = started.session?.id ?? "";
     const rowOf = async () => (await client.tasks(project.id)).find((t) => t.id === task.id);
     await eventually(
-      async () => (await rowOf())?.display?.key === "running" && provider.calls.length === 4,
+      async () => (await rowOf())?.display?.key === "running" && provider.calls.length === 1,
       "the task's run",
       async () => `${(await rowOf())?.status}, ${provider.calls.length} model call(s)`,
       10_000,
@@ -2255,10 +2344,8 @@ describe("the UI client against the real daemon: a task a session is running", (
     expect(stopped.change?.sentence).toBe(
       'Stopped "Long task to stop": its run ended and it is paused until you press Resume.',
     );
-    await eventually(
-      async () => (await client.session(sessionId)).status !== "running",
-      "the session to end",
-    );
+    await settleSessions(rt, async () => `session ${(await client.session(sessionId)).status}`);
+    expect((await client.session(sessionId)).status).not.toBe("running");
     expect((await rowOf())?.display?.label).toBe("Paused by you");
   });
 });
@@ -2351,11 +2438,14 @@ describe("the UI client against the real daemon: the Tasks tab's Stop while a se
     const started = await client.startSession({ agentId, projectId: project.id });
     const sessionId = started.session?.id ?? "";
     const rowOf = async (id: string) => (await client.tasks(project.id)).find((t) => t.id === id);
+    // W8h-flake-win: the waits are for the real state, 10 s or more of real time, with what
+    // they saw (before, 3 s for a run's folder and for the whole second task after the Stop).
     await eventually(
       async () =>
         (await rowOf(first.id))?.display?.key === "running" && provider.calls.length === 1,
-      "the first task's run",
+      "the first task's run (at least 10 s of real time)",
       async () => `${(await rowOf(first.id))?.status}, ${provider.calls.length} model call(s)`,
+      10_000,
     );
     const running = await rowOf(first.id);
     const stopped = await client.taskAction(first.id, {
@@ -2363,10 +2453,13 @@ describe("the UI client against the real daemon: the Tasks tab's Stop while a se
       action: "stop",
     });
     expect(stopped.display?.label).toBe("Paused by you");
-    await eventually(
-      async () => (await client.session(sessionId)).status !== "running",
-      "the session to end",
+    // The session goes on with the second task, a whole run, then ends: the agent free again.
+    await settleSessions(
+      rt,
+      async () =>
+        `session ${(await client.session(sessionId)).status}, ${provider.calls.length} model call(s)`,
     );
+    expect((await client.session(sessionId)).status).not.toBe("running");
     expect((await rowOf(first.id))?.display?.label).toBe("Paused by you");
     expect((await rowOf(second.id))?.status).toBe("done");
     // The session went on with the second task; the person's own Stop is not news, and the
@@ -2725,14 +2818,22 @@ describe("the UI client against the real daemon: the task drawer after a session
 });
 
 describe("the UI client against the real daemon: Stop all and the chat's stop while a task runs", () => {
+  // W8h-flake-win (a sibling): each case owns its daemon, so a case that failed half-way (Stop all
+  // still in force, a session still running) never holds the next case's Start.
+  let run: WaitingRun | undefined;
   let rt: RuntimeApp;
   let client: DaemonClient;
   let provider: ScriptedProvider;
 
-  beforeAll(async () => {
+  beforeEach(async () => {
     // Every specialist run waits until it is stopped.
-    ({ rt, client, provider } = await composeWithWaitingRun([WAITING_CALL, WAITING_CALL]));
+    run = await composeWithWaitingRun([WAITING_CALL, WAITING_CALL]);
+    ({ rt, client, provider } = run);
   }, 120_000);
+  afterEach(async () => {
+    await closeWaitingRun(run);
+    run = undefined;
+  }, 60_000);
   /** A project with two ready tasks and a session whose first task is in its model call. */
   async function runningSession(name: string) {
     const calls = provider.calls.length + 1;
@@ -2760,20 +2861,17 @@ describe("the UI client against the real daemon: Stop all and the chat's stop wh
     await eventually(
       async () =>
         (await taskOf(one.id))?.status === "in_progress" && provider.calls.length === calls,
-      "the first task's run",
+      "the first task's run (at least 10 s of real time)",
       seen,
+      10_000,
     );
-    const ended = () =>
-      eventually(
-        async () => !["running", "paused"].includes((await client.session(sessionId)).status),
-        "the session to end",
-        seen,
-      );
+    // The agent free again (the scheduler's own state), then the row says it ended.
+    const ended = async () => {
+      await settleSessions(rt, seen);
+      expect(["running", "paused"]).not.toContain((await client.session(sessionId)).status);
+    };
     return { agentId, project, one, two, sessionId, taskOf, ended };
   }
-  afterAll(async () => {
-    await rt?.close();
-  });
 
   it("the header's Stop all is the person's Stop all, not an error: the session, its task, its log and its result say so (design §4.9)", async () => {
     const { one, two, sessionId, taskOf, ended } = await runningSession("Stop all page");
@@ -8695,6 +8793,9 @@ describe("the UI client against the real daemon: a Claude credential at its limi
       clock,
       answerFor: keyRule({ refuse: ["refused"] }),
     });
+    // w8h-start-tests (W8f-left-35): the planning call that meets the refusal is held at the API
+    // until the person's Start on Notes is pressed, so that Start goes through POST /sessions.
+    const gate = firstCallGate();
     const rt = await composeRuntime({
       env: { FORERUNNER_HOME: home },
       dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
@@ -8702,9 +8803,12 @@ describe("the UI client against the real daemon: a Claude credential at its limi
       clock,
       stateUrl: "sqlite::memory:",
       vault: new MemoryVault({ anthropic_api_key: refused }),
-      fetchImpl: standInFetch(standIn, {
-        fallback: async () => new Response("not here", { status: 404 }),
-      }),
+      fetchImpl: gatedFetch(
+        standInFetch(standIn, {
+          fallback: async () => new Response("not here", { status: 404 }),
+        }),
+        gate,
+      ),
       registryDir: REGISTRY,
       identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
       appVersion: "0.0.0-ui-contract",
@@ -8733,12 +8837,27 @@ describe("the UI client against the real daemon: a Claude credential at its limi
         brief: "A page that shows a random quote.",
         intake: true,
       });
+      // A project with two tasks, and the person's Start on it through POST /sessions, pressed
+      // while the planning call is at the API (the refusal not known yet): it waits behind the
+      // planning call, which holds the agent; its session then meets the key's mark, not the API.
+      // Before (W8f-left-35): the start came from rt.scheduler.requestStart, an internal path.
+      await gate.reached;
+      const notes = await client.createProject({ name: "Notes", goal: "Two notes" });
+      await addTask(client, notes.id, "Write note A");
+      await addTask(client, notes.id, "Write note B");
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const pressed = await client.startSession({ agentId, projectId: notes.id });
+      expect(pressed).toMatchObject({ result: "queued", session: null });
+      gate.release();
       await eventually(
         async () => (await client.intakeStatus(planned.id)).state === "waiting",
         "the planning to wait for a new key",
         async () => JSON.stringify(await client.intakeStatus(planned.id)),
         20_000,
       );
+      // The hold ended; the start that waited begins at the scheduler's next tick (this world
+      // composes without the daemon's services, so the case runs the tick the daemon runs).
+      await rt.scheduler.tick();
       const plan = await client.intakeStatus(planned.id);
       expect(plan.error).toBeNull();
       expect(plan.wait).toMatchObject({
@@ -8758,29 +8877,8 @@ describe("the UI client against the real daemon: a Claude credential at its limi
         action: { kind: "link", label: "Save a new key", to: "/setup" },
       });
 
-      // A project with two tasks: its session meets the mark, not the API, and ends on one
-      // sentence; the rows wait, none failed.
-      const notes = await client.createProject({ name: "Notes", goal: "Two notes" });
-      await addTask(client, notes.id, "Write note A");
-      await addTask(client, notes.id, "Write note B");
-      // l4-starts-carried (L4d-left-2): with the refusal known, a person's Start through the API
-      // is refused in words (the Start dialog's sentence); the session that meets the mark is
-      // one that reached the runner (a start made before the refusal was known).
-      const agentId = (await client.agents())[0]?.id ?? "";
-      const refusedStart = await client.startSession({ agentId, projectId: notes.id }).then(
-        () => null,
-        (e: unknown) => e,
-      );
-      expect((refusedStart as ApiError).message).toBe(
-        "Nothing can run until you save a new API key in Settings.",
-      );
-      await rt.scheduler.requestStart({
-        agentId,
-        projectId: notes.id,
-        trigger: "manual",
-        by: "person",
-        reason: "a start that reached the runner",
-      });
+      // Notes' session meets the mark, not the API, and ends on one sentence; the rows wait,
+      // none failed.
       await eventually(
         async () =>
           (await client.sessions({ projectId: notes.id })).some(
@@ -8808,6 +8906,15 @@ describe("the UI client against the real daemon: a Claude credential at its limi
       });
       // One request reached Anthropic, and was refused.
       expect(calls().map((c) => c.status)).toEqual([401]);
+      // l4-starts-carried (L4d-left-2): with the refusal known, a person's Start through the API
+      // is refused in words (the Start dialog's sentence).
+      const refusedStart = await client.startSession({ agentId, projectId: notes.id }).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect((refusedStart as ApiError).message).toBe(
+        "Nothing can run until you save a new API key in Settings.",
+      );
 
       // The Inbox: exactly one card, with nothing to answer and the link to the setup assistant.
       const open = (await client.inbox(me.id)).requests.filter((r) => r.status === "open");
@@ -11241,6 +11348,11 @@ describe("the UI client against the real daemon: leftovers of wave 7, merge side
           credentials: { github: true, anthropic: false, anthropicSubscription: false },
           stateUrl: "sqlite::memory:",
         },
+        // W8h-flake-win: the watcher's poll is driven by the case (pollOnce), never by the clock,
+        // as in the other describes that poll. Before, its 60 s tick (this clock is real) fell in
+        // the conflict case on four Windows runs: the case's pollOnce joined a poll that had read
+        // the pull request before the case merged its twin, so the row read left_to_you.
+        githostWatch: { enabled: true, pollMs: 86_400_000 },
       },
     ));
   }, 120_000);
@@ -28023,7 +28135,12 @@ describe("l4-starts-sessions, run L4", () => {
    * Messages API stand-in answers a key holding "refused" with 401, and the bench's role-player
    * is the model behind it once a key serves. The home is on disk, so it can be composed again.
    */
-  async function keyWorld(home: string, clock: SimulatedClock, key = refusedKey) {
+  async function keyWorld(
+    home: string,
+    clock: SimulatedClock,
+    key = refusedKey,
+    gate: FirstCallGate | null = null,
+  ) {
     if (!homes.includes(home)) homes.push(home);
     const model = createRolePlayer(
       benchOptionsFromEnv(
@@ -28043,9 +28160,12 @@ describe("l4-starts-sessions, run L4", () => {
       clock,
       stateUrl: `sqlite:${join(home, "state.sqlite")}`,
       vault: new MemoryVault({ anthropic_api_key: key }),
-      fetchImpl: standInFetch(standIn, {
-        fallback: async () => new Response("not here", { status: 404 }),
-      }),
+      fetchImpl: gatedFetch(
+        standInFetch(standIn, {
+          fallback: async () => new Response("not here", { status: 404 }),
+        }),
+        gate,
+      ),
       registryDir: REGISTRY,
       identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
       appVersion: "0.0.0-ui-contract",
@@ -28124,22 +28244,30 @@ describe("l4-starts-sessions, run L4", () => {
     const clock = new SimulatedClock("2026-03-05T08:00:00Z");
     let projectId = "";
     let waitingId = "";
-    const a = await keyWorld(home, clock);
+    const gate = firstCallGate();
+    const a = await keyWorld(home, clock, refusedKey, gate);
     try {
-      await keyRefusedFirst(a.client);
+      // w8h-start-tests (W8f-left-35): the person's Start goes through POST /sessions, as the
+      // Start dialog sends it (before: rt.scheduler.requestStart, an internal path). It is pressed
+      // before the key's refusal is known, as in live check 4's LC-C21: the planning call that
+      // meets the refusal is held at the API, and holds the agent, so the Start waits its turn
+      // behind it; the refusal then comes back, and the session stops at once at the key's mark.
+      const planning = keyRefusedFirst(a.client);
+      await gate.reached;
       const project = await a.client.createProject({ name: "Field notes", goal: "A note" });
       projectId = project.id;
       await readyTask(a.client, project.id, "Write notes/today.md");
-      // l4-starts-carried (L4d-left-2): with the refusal known, a person's Start through the API
-      // is refused in words; the session that stops at once to wait is one that reached the
-      // runner (a start made before the refusal was known, live check 4's LC-C21).
-      await a.rt.scheduler.requestStart({
+      const pressed = await a.client.startSession({
         agentId: a.agentId,
         projectId: project.id,
         trigger: "manual",
-        by: "person",
-        reason: "a start that reached the runner",
       });
+      expect(pressed).toMatchObject({ result: "queued", session: null });
+      gate.release();
+      await planning;
+      // The hold ended; the start that waited begins at the scheduler's next tick (this world
+      // composes without the daemon's services, so the case runs the tick the daemon runs).
+      await a.rt.scheduler.tick();
       await eventually(
         async () => (await a.client.sessions({ projectId: project.id })).length > 0,
         "the person's session to begin (20 s)",
@@ -38803,6 +38931,203 @@ describe("w8g-start-tail, wave 8: the line after a dependency change, exact (W8g
       await rt.close();
     }
   });
+});
+
+/**
+ * w8h-start-tests, wave 8 (W8h-st2-typedbudget, never cut: money; W8g-sm2-rate's sibling). A CHF
+ * budget the person types for a task (New task, the drawer's Edit) reaches the daemon in USD at
+ * the daemon's own rate. GET /projects/:id carries that rate as `rate` (one US dollar in CHF), the
+ * pair the project page hands its dialogs. Before, they used the rate of the project's budget, and
+ * a project with no budget of its own (the default, Money 0/0) carries none, so the UI's 0.80 was
+ * used: at 1.25 a typed CHF 1.00 was stored as USD 1.25 and read back as CHF 1.56.
+ */
+describe("w8h-start-tests, wave 8: a typed task budget is sent at the daemon's rate (W8h-st2-typedbudget)", () => {
+  it("FORERUNNER_CHF_PER_USD=1.25, a project with no budget: GET /projects/:id carries the rate; New task's CHF 1 is stored as USD 0.80 and read back as CHF 1.00, and Edit's CHF 2 as USD 1.60", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, {}, { FORERUNNER_CHF_PER_USD: "1.25" });
+    try {
+      const made = await client.createProject({ name: "Price page", goal: "A page of prices" });
+      const view = await client.project(made.id);
+      expect(view.budget).toEqual({ usdMicro: 0, chfMicro: 0 });
+      expect(view.rate).toEqual({ usdMicro: 1_000_000, chfMicro: 1_250_000 });
+      // The list carries it too (Home's cards).
+      expect((await client.projects()).find((p) => p.id === made.id)?.rate).toEqual(view.rate);
+      // New task's typed "1", converted as the dialog converts it, at the pair the page passes.
+      const sent = chfMicroToUsdMicro(chfToMicro("1") ?? 0, rateOf(view.rate, view.budget));
+      expect(sent).toBe(800_000);
+      const created = await client.createTask(made.id, {
+        title: "Write the price page",
+        outcome: "price.html lists the prices",
+        riskTier: 0,
+        budgetUsdMicro: sent,
+      });
+      expect(created.budget).toEqual({ usdMicro: 800_000, chfMicro: 1_000_000 });
+      // The drawer's Edit: the field reads the daemon's CHF, and a typed "2" goes at its rate.
+      const row = (await client.tasks(made.id)).find((t) => t.id === created.id);
+      expect(row?.budget.chfMicro).toBe(1_000_000);
+      const edited = await client.updateTask(created.id, {
+        version: row?.version ?? 0,
+        budgetUsdMicro: chfMicroToUsdMicro(
+          chfToMicro("2") ?? 0,
+          rateOf(view.rate, row?.budget, view.budget),
+        ),
+      });
+      expect(edited.budget).toEqual({ usdMicro: 1_600_000, chfMicro: 2_000_000 });
+      expect(edited.change?.sentence).toBe('Changed "Write the price page": budget to CHF 2.');
+    } finally {
+      await rt.close();
+    }
+  }, 60_000);
+});
+
+/**
+ * w8h-start-tests, wave 8 (W8h-st2-nodevice, never cut: writing to the person's own work on
+ * another computer). Work kept for GitHub is called gone (its pull request never opens, Redo does
+ * it again) only by the computer whose session ran it: `lastRunHere` is true only when the run's
+ * session names this install's device. One store, two homes, through the UI's client: the laptop
+ * (its daemon registers device L and keeps work while GitHub is away) and a one-shot composed
+ * without its device row (`startServices: false` and no GitHub host: device null), as an `fr`
+ * command on the same store is. Before (w8g-start-tail at 3599e20), a process with no device
+ * counted every run as here, so the one-shot's reads (the Tasks list's and the summary's sweep)
+ * found no hold in its own folders and marked the laptop's kept work gone.
+ */
+describe("w8h-start-tests, wave 8: kept work is gone only where its session ran (W8h-st2-nodevice)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+  const GONE = "Accepted · its kept work is gone";
+  const THERE = "Accepted · pull request opens on your other computer";
+  const WAITS = "Accepted · pull request opens once GitHub answers";
+  const OFFLINE = "Write the offline note in offline.md";
+
+  it("one store: a one-shot without its device row reads the laptop's work kept for GitHub (the Tasks list, the summary, the Start dialog's check): it is never called gone, nothing is promised there, and the laptop's next Start opens its pull request", async () => {
+    const root = mkdtempSync(join(tmpdir(), "fr-ui-real-w8h-nodevice-"));
+    homes.push(root);
+    const bare = join(root, "site.git");
+    await run(["git", "init", "--bare", "-b", "main", bare]);
+    const seed = new GitOps({
+      cwd: join(root, "seed"),
+      identity: { name: "Seed", email: "seed@example.test" },
+    });
+    await seed.clone(bare);
+    writeFileSync(join(root, "seed", "README.md"), "# site\n");
+    await seed.commitAll("seed");
+    await seed.push("main");
+    const memory = new MemoryGitHost("alice");
+    await memory.createRepo({ owner: "o", name: "site", private: true, cloneUrl: bare });
+    const github = { off: false };
+    const gitHost = new Proxy(memory, {
+      get(target, prop) {
+        const value = Reflect.get(target, prop);
+        if (typeof value !== "function") return value;
+        return (...args: unknown[]) =>
+          github.off
+            ? Promise.reject(
+                new ForerunnerError(
+                  "provider_error",
+                  "GitHub API unreachable at http://127.0.0.1:9: connection refused",
+                  { retryable: true },
+                ),
+              )
+            : (value as (...a: unknown[]) => unknown).apply(target, args);
+      },
+    }) as MemoryGitHost;
+    const stateUrl = `sqlite:${join(root, "state.sqlite")}`;
+    const laptopHome = join(root, "laptop");
+    const oneShotHome = join(root, "one-shot");
+    const laptopOver = {
+      env: { FORERUNNER_HOME: laptopHome },
+      dirs: appDirs({ env: { FORERUNNER_HOME: laptopHome } }),
+      stateUrl,
+      gitHost,
+    };
+    type World = Awaited<ReturnType<typeof composeWithRolePlayer>>;
+    let laptop: World = await composeWithRolePlayer({}, laptopOver);
+    let oneShot: World | null = null;
+    const humanId = laptop.rt.human.id;
+    const deviceL = laptop.rt.sessionDeviceId();
+    expect(deviceL).toEqual(expect.any(String));
+    const startAndSettle = async (w: World, projectId: string) => {
+      const started = await w.client.startSession({ agentId: w.rt.agent.id, projectId });
+      expect(started.result).toBe("started");
+      await settleSessions(w.rt);
+      return started.session?.id ?? "";
+    };
+    const addTask = (w: World, projectId: string, title: string) =>
+      w.client.createTask(projectId, {
+        title,
+        outcome: `${title} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+    const reasonOf = async (w: World, id: string) => (await w.rt.store.task.get(id))?.reason;
+    const labelOf = async (w: World, projectId: string, id: string) =>
+      (await w.client.tasks(projectId)).find((t) => t.id === id)?.display?.label;
+    try {
+      const site = await laptop.client.createProject({
+        name: "Kept site",
+        goal: "A site",
+        repos: ["o/site"],
+      });
+      // The laptop has the project's copy, then keeps one task's work while GitHub is away.
+      await addTask(laptop, site.id, "Write the notes page in notes.md");
+      await startAndSettle(laptop, site.id);
+      const kept = await addTask(laptop, site.id, OFFLINE);
+      github.off = true;
+      const keptSession = await startAndSettle(laptop, site.id);
+      expect((await laptop.rt.store.session.get(keptSession))?.device_id).toBe(deviceL);
+      expect(await labelOf(laptop, site.id, kept.id)).toBe(WAITS);
+      const hold = join(laptop.rt.dirs.worktrees, kept.id, ".git", PUSH_HELD_FILE);
+      expect(existsSync(hold)).toBe(true);
+      await laptop.rt.close();
+
+      // A one-shot on the same store, in its own home, composed without its device row.
+      oneShot = await composeWithRolePlayer(
+        {},
+        {
+          env: { FORERUNNER_HOME: oneShotHome, FORERUNNER_HUMAN: humanId },
+          dirs: appDirs({ env: { FORERUNNER_HOME: oneShotHome } }),
+          stateUrl,
+          startServices: false,
+        },
+      );
+      const w1 = oneShot;
+      expect(w1.rt.sessionDeviceId()).toBeNull();
+      // Its reads leave the laptop's kept work waiting, and its check promises nothing it
+      // cannot open. Before: the Tasks list's sweep marked it gone (the row read GONE).
+      expect(await labelOf(w1, site.id, kept.id)).toBe(THERE);
+      await w1.client.projectSummary(site.id);
+      const check = await w1.client.startCheck(site.id);
+      expect(check.pullRequestsWaiting).toEqual([]);
+      expect(await reasonOf(w1, kept.id)).toBe(PR_WAITS_REASON);
+      expect((await w1.client.tasks(site.id)).map((t) => t.display?.label)).not.toContain(GONE);
+      await w1.rt.close();
+      oneShot = null;
+
+      // The laptop again, GitHub answering: still waiting here, and its Start opens it.
+      github.off = false;
+      laptop = await composeWithRolePlayer({}, laptopOver);
+      expect(laptop.rt.sessionDeviceId()).toBe(deviceL);
+      expect(await labelOf(laptop, site.id, kept.id)).toBe(WAITS);
+      expect((await laptop.client.startCheck(site.id)).pullRequestsWaiting).toEqual([
+        { taskId: kept.id, title: OFFLINE },
+      ]);
+      expect(existsSync(hold)).toBe(true);
+      const opened = await startAndSettle(laptop, site.id);
+      const lines = (await laptop.client.sessionEvents(opened))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(
+        lines.filter((l) => l.startsWith(`GitHub answered: "${OFFLINE}" has its pull request #`)),
+        lines.join("\n"),
+      ).toHaveLength(1);
+    } finally {
+      if (oneShot) {
+        await settleSessions(oneShot.rt);
+        await oneShot.rt.close();
+      }
+      await settleSessions(laptop.rt);
+      await laptop.rt.close();
+    }
+  }, 180_000);
 });
 
 // w8f-words-fake, wave 8 (W8h-od3-taskrunning, W8h-od3-sofar, W8h-od4-quit; never cut: false

@@ -105,12 +105,17 @@ describe("fixup-w8g-start-tail, wave 8: work your other computer kept for GitHub
     // Before: a process with no device row counted it as here, so on a shared store it could
     // call the other computer's kept work gone.
     expect(await lastRunHere(store, t.id, null)).toBe(false);
-    const own = await keptBy(null, "Write the help page in help.md");
-    expect(await lastRunHere(store, own.id, null)).toBe(true);
-    expect(await lastRunHere(store, own.id, desk)).toBe(true);
+    // w8h-start-tests (W8h-st2-nodevice): a run whose session names no device is here nowhere,
+    // with a device known here or not (before: here for every process, so a process without its
+    // device row, or the desk, could call it gone on a shared store). Nothing is kept with no run.
+    const unnamed = await keptBy(null, "Write the help page in help.md");
+    expect(await lastRunHere(store, unnamed.id, null)).toBe(false);
+    expect(await lastRunHere(store, unnamed.id, desk)).toBe(false);
+    expect(await lastRunHere(store, unnamed.id, laptop)).toBe(false);
+    expect(await lastRunHere(store, "no-such-task", null)).toBe(true);
     const rows = await store.task.forProject(w.project, {}, { limit: 100 });
-    expect([...(await keptThereOf(store, rows, desk))]).toEqual([t.id]);
-    expect([...(await keptThereOf(store, rows, laptop))]).toEqual([]);
+    expect(new Set(await keptThereOf(store, rows, desk))).toEqual(new Set([t.id, unnamed.id]));
+    expect([...(await keptThereOf(store, rows, laptop))]).toEqual([unnamed.id]);
   });
 
   it("the start check lists a waiting pull request only where this computer can open it (`opensHere`): on the desk, nothing; the laptop, the task", async () => {

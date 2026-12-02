@@ -1,7 +1,7 @@
 import { formatChf } from "@forerunner/billing";
 import { type StopBy, stopByOf } from "../enforcement/killswitch.ts";
 import type { BudgetStopSource } from "./budget-pause.ts";
-import { CREDENTIAL_WAIT_STOP } from "./credential-wait.ts";
+import { CREDENTIAL_WAIT_STOP, HANDOVER_CLAUDE_STOP } from "./credential-wait.ts";
 import { moneyWords } from "./money-words.ts";
 
 /**
@@ -163,6 +163,10 @@ export function sessionStatusText(
     // U-078: no Claude credential could serve its work then; the result says when it goes on.
     case CREDENTIAL_WAIT_STOP:
       return "Stopped to wait for a Claude credential";
+    // w8h-start-tests (fix-up): the handover test's session waits for nothing (its job ends the
+    // test); before, it read "Stopped to wait for a Claude credential".
+    case HANDOVER_CLAUDE_STOP:
+      return "Stopped when Claude was not available";
     default:
       break;
   }

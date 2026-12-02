@@ -1284,7 +1284,10 @@ at once, at a cost per use. While chat waits it says why, and it can still add, 
 tasks. A refused key or sign-in gets one card that says why and what the work does until you
 save a new one; Forerunner never sends it another request meanwhile. Under **Subscription first,
 then ask me** a refused sign-in also gets one card asking whether your API key does the work until
-you save a new one. Changing the rule to one that can spend more asks your yes first.
+you save a new one. Changing the rule to one that can spend more asks your yes first. The monthly
+handover test is not a session of yours: when Claude cannot serve it, it stops there and nothing of
+it waits ("The handover test stopped at your subscription's limit. Nothing waits; the test runs
+again next month."); it takes none of your tasks, and it runs again next month.
 
 ### Which Claude does the work (Settings)
 

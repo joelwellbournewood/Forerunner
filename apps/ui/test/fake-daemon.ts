@@ -2736,6 +2736,14 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       budgetChf: chfOf(missed.budgetUsdMicro),
     });
   };
+  /**
+   * W8h-st2-typedbudget: a Money pair at the daemon's rate, as the daemon's `money(usd, rate)`:
+   * `state.chfPerUsd` when a test sets one (FORERUNNER_CHF_PER_USD), else the fixtures' 0.80.
+   */
+  const moneyAtRate = (usdMicro: number) =>
+    state.chfPerUsd === undefined
+      ? money(usdMicro)
+      : { usdMicro, chfMicro: Math.round(usdMicro * state.chfPerUsd) };
   const projectCardOf = (p: ProjectCard): ProjectCard => {
     const tasks = projectTaskViews(
       state.tasks,
@@ -2871,6 +2879,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       includesWorkOf: includes.length
         ? { text: includesWorkSentence(includes.map((x) => x.name)), projects: includes }
         : null,
+      // W8h-st2-typedbudget, as the daemon's card: one US dollar at its rate (`state.chfPerUsd`).
+      rate: moneyAtRate(1_000_000),
     };
   };
   app.get("/projects", (c) => {
@@ -3675,14 +3685,15 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       claimedBy: null,
       claimExpires: null,
       dependsOn: deps.ids,
-      budget: money(parsed.data.budgetUsdMicro),
+      // W8h-st2-typedbudget, as the daemon: the budget's CHF at the daemon's rate.
+      budget: moneyAtRate(parsed.data.budgetUsdMicro),
       estimate: money(0),
       actual: money(0),
       spent: money(0),
       // Like the daemon (U-042): the task's budget caps its runs; without one, the per-run
       // limit of the default specialist (the registry's coder: USD 3).
       ...(parsed.data.budgetUsdMicro > 0
-        ? { cap: money(parsed.data.budgetUsdMicro), capSource: "task_budget" as const }
+        ? { cap: moneyAtRate(parsed.data.budgetUsdMicro), capSource: "task_budget" as const }
         : { cap: money(3_000_000), capSource: "specialist_limit" as const }),
       specialist: parsed.data.specialist ?? null,
       attempt: 0,
@@ -3829,10 +3840,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     }
     if (b.budgetUsdMicro !== undefined && b.budgetUsdMicro !== task.budget.usdMicro) {
       before.budgetUsdMicro = task.budget.usdMicro;
-      task.budget = money(b.budgetUsdMicro);
+      task.budget = moneyAtRate(b.budgetUsdMicro);
       words.push(
         b.budgetUsdMicro > 0
-          ? `budget to CHF ${(b.budgetUsdMicro * 0.0000008).toFixed(2).replace(/\.00$/, "")}`
+          ? `budget to CHF ${(moneyAtRate(b.budgetUsdMicro).chfMicro / 1_000_000).toFixed(2).replace(/\.00$/, "")}`
           : "no budget of its own",
       );
     }
