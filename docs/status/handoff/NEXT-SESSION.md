@@ -56,6 +56,8 @@ Sunday 2026-12-06 at 05:00 UTC (a continuation is scheduled for 05:10 UTC).
   (design section 5 rule 1), not the work: files, reports ("The whole report"), Details and Chat
   answers are as long as the task needs; no rule changed.
 
+- **2 Dec 09:35 UTC, at the stop:** W8h was stopped at the 92% line during area 4's fix-up (`w8g-start-tail`): its review found one blocking problem (the person's other computer was promised a pull request it cannot open); the fix-up had built it (224442e, rewritten from 01d632d, backed up as `claude/nifty-knuth-f9udt0-backup/w8h-fixup-w8g-start-tail-2`) but had not finished its validation, so the resume reruns the fix-up from that branch. The Desktop app run 127's Windows job passed on re-run (the window check too): the UI failure on 0402fb6 was the timing flake routed as W8h-flake-win.
+
 **To continue (Sunday 6 Dec, after the reset):**
 
 1. Restore `/tmp/frbench` from `claude/nifty-knuth-f9udt0-backup/plan-files` if it is missing
