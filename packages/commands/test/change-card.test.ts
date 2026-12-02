@@ -124,7 +124,7 @@ describe("change card", () => {
       "From CHF 5 to CHF 20.",
       "Scope: this session (PharmaWatch, the active project).",
       "How long: until 06:00.",
-      "Risk: medium. Spend impact: +CHF 15.",
+      "Risk: medium. Spend impact: +CHF 15.00.",
       `Undo: ${UNDO_HINT}`,
     ]);
     expect(renderChangeCard(card, { voice: true })).not.toContain("\n");

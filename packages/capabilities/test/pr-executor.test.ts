@@ -19,6 +19,7 @@ import { GitOps } from "../src/githost/git.ts";
 import { MemoryGitHost } from "../src/githost/memory.ts";
 import {
   branchSegment,
+  conflictCardSteps,
   DEPS_BASE_REF,
   emptiedSentence,
   HELD_FOR_COMMIT_RESUME,
@@ -2949,5 +2950,44 @@ describe("l4-github-carried, run L4", { timeout: 120_000 }, () => {
     expect(
       taskBranchName({ id: "01a19c00-0000-7000-8000-0000abcd1234", title: "Update yarn.lock" }),
     ).toBe("fr/abcd1234-update-yarn-lock");
+  });
+});
+
+/**
+ * w8h-words-redo, wave 8 (W8h-ghw3-jargon; the review of w8h-github-work-rest, non-blocking 5):
+ * the conflict card's steps for work that is only on this computer named git's remote-tracking
+ * refs ("merge origin/fr/… into it", "rebase onto origin/main"), words a person does not use. They
+ * say what to bring in in the person's words, the branch and the folder still named (exact text).
+ */
+describe("w8h-words-redo, wave 8: the conflict card's steps in the person's words (W8h-ghw3-jargon)", () => {
+  const facts = {
+    branch: "fr/0a1b2c3d-write-the-about-page",
+    repo: "o/site",
+    base: "main",
+    files: "about.md",
+    dir: "C:\\Users\\Ada\\Forerunner\\worktrees\\0a1b2c3d",
+    after: "the agent checks the branch against main and updates #4",
+  };
+  it("each form, word for word, and none names origin/", () => {
+    expect(conflictCardSteps({ ...facts, pushed: false, pushedMeanwhile: true })).toEqual([
+      "The work is only on this computer, in C:\\Users\\Ada\\Forerunner\\worktrees\\0a1b2c3d: merge what was pushed to fr/0a1b2c3d-write-the-about-page on GitHub into it there, resolving about.md, and commit",
+      "Push fr/0a1b2c3d-write-the-about-page to o/site",
+      'Answer "I resolved it": the agent checks the branch against main and updates #4',
+    ]);
+    expect(conflictCardSteps({ ...facts, pushed: false, pushedMeanwhile: false })).toEqual([
+      "The branch fr/0a1b2c3d-write-the-about-page is only on this computer, in C:\\Users\\Ada\\Forerunner\\worktrees\\0a1b2c3d: bring in the latest main from GitHub there (rebase onto it or merge it), resolving about.md, and commit",
+      "Push fr/0a1b2c3d-write-the-about-page to o/site if you can",
+      'Answer "I resolved it": the agent checks the branch against main and updates #4',
+    ]);
+    expect(conflictCardSteps({ ...facts, pushed: true, pushedMeanwhile: false })).toEqual([
+      "Fetch fr/0a1b2c3d-write-the-about-page from o/site and bring main into it (rebase onto main or merge main), resolving about.md",
+      "Push fr/0a1b2c3d-write-the-about-page to o/site",
+      'Answer "I resolved it": the agent checks the branch against main and updates #4',
+    ]);
+    for (const pushed of [true, false])
+      for (const pushedMeanwhile of [true, false])
+        expect(conflictCardSteps({ ...facts, pushed, pushedMeanwhile }).join(" ")).not.toMatch(
+          /\borigin\//,
+        );
   });
 });

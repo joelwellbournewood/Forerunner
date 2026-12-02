@@ -15,11 +15,11 @@ import {
   blockedOfHandoff,
   type EndedWaits,
   endedStatusText,
+  endWordsReasonOfHandoff,
   outerLimitPassedOfHandoff,
   planningStatusText,
   reviewWaitsWords,
   stillWaitsText,
-  stopReasonOfHandoff,
 } from "../session/stop-words.ts";
 import type {
   Money,
@@ -389,7 +389,8 @@ export function sessionEndWords(
     return row.status === "completed" ? null : planningStatusText(row.status);
   return endedStatusText(
     row.status,
-    stopReasonOfHandoff(row.handoff),
+    // w8h-words-redo (W8g-sm2-badge): a Start that only waited for GitHub reads "Ended".
+    endWordsReasonOfHandoff(row.handoff),
     waits ?? blockedOfHandoff(row.handoff),
     // fixup-w8-l4-leftovers (L4i-left-28): "Stopped at" only when it spent all of it.
     outerLimitPassedOfHandoff(row.handoff),

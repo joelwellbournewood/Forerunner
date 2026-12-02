@@ -83,6 +83,15 @@ export function formatChfShort(chfMicro: number): string {
   return `CHF ${amount.endsWith(".00") ? amount.slice(0, -3) : amount}`;
 }
 
+/**
+ * "CHF 5.00", "CHF 12.50": money in a sentence, two decimals (design section 5 rule 7).
+ * w8h-words-redo (W8h-st5-chftwo): the card's read-back says "Spend impact: +CHF 15.00."; before,
+ * `formatChfShort` cut it to "+CHF 15.".
+ */
+export function formatChfExact(chfMicro: number): string {
+  return `CHF ${formatAmount(chfMicro, { decimals: 2 })}`;
+}
+
 export interface CardInput {
   command: string;
   what: string;
@@ -253,7 +262,7 @@ export function renderChangeCard(card: ChangeCard, opts: RenderOptions = {}): st
   lines.push(`How long: ${card.duration}.`);
   const cost =
     card.impact.costChfMicro !== undefined
-      ? ` Spend impact: ${card.impact.costChfMicro >= 0 ? "+" : "-"}${formatChfShort(Math.abs(card.impact.costChfMicro))}.`
+      ? ` Spend impact: ${card.impact.costChfMicro >= 0 ? "+" : "-"}${formatChfExact(Math.abs(card.impact.costChfMicro))}.`
       : "";
   lines.push(`Risk: ${card.impact.risk}.${cost}`);
   lines.push(`Undo: ${card.undoHint}`);

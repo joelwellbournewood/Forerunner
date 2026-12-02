@@ -33378,7 +33378,7 @@ describe("w8-feed-tail, wave 8: the header's docs count holds across a restart (
   const homes: string[] = [];
   afterAll(() => removeHomes(homes));
 
-  it("GET /projects/:id: 'Done: all 1 task. 2 pull requests wait for you to merge.' counts the plan's docs pull request with the task's, before and after the daemon starts again on the same home, before any listing of the pull requests (before: 1 after a restart)", async () => {
+  it("GET /projects/:id: 'Done: all 1 task. 1 pull request and the docs one wait for you to merge.' says the plan's docs pull request with the task's, as the Last result counts them (W8h-wf6-prcount), within 80 characters (fixup-w8h-words-redo), before and after the daemon starts again on the same home, before any listing of the pull requests (before: no docs after a restart)", async () => {
     const work = mkdtempSync(join(tmpdir(), "fr-ui-real-w8e-docs-"));
     homes.push(work);
     const bare = join(work, "w8edocs.git");
@@ -33442,11 +33442,22 @@ describe("w8-feed-tail, wave 8: the header's docs count holds across a restart (
       expect(refs.filter((r) => r !== "fr/docs-scaffold")).toEqual([
         expect.stringMatching(/^fr\/[0-9a-f]+-/),
       ]);
-      const header = "Done: all 1 task. 2 pull requests wait for you to merge.";
+      // w8h-words-redo (W8h-wf6-prcount, never cut): the header and the Last result count the
+      // same pull requests: the task's, the one the session left; the header says the docs pull
+      // request apart. Before: "Done: all 1 task. 2 pull requests wait for you to merge." beside
+      // "Left 1 reviewed pull request for you to merge."
+      // fixup-w8h-words-redo: in one clause, within design §5 rule 1's 80 characters (the area's
+      // first words, "Done: all 1 task. 1 pull request waits for you to merge, and the docs pull
+      // request too.", were 87 on every repository project whose docs pull request waits).
+      const header = "Done: all 1 task. 1 pull request and the docs one wait for you to merge.";
+      expect(header.length).toBeLessThanOrEqual(80);
       // The Overview lists them once (its rows: the task's and the docs pull request).
       const rows = (await client.projectPullRequests(project.id)).waiting;
       expect(rows.map((r) => r.kind).sort()).toEqual(["docs", "task"]);
       expect((await client.project(project.id)).statusLine?.text).toBe(header);
+      expect((await client.projectSummary(project.id)).lastSession?.summary).toContain(
+        "Left 1 reviewed pull request for you to merge.",
+      );
 
       // The daemon starts again on the same home; nothing lists the pull requests first.
       await settleSessions(rt);
@@ -33455,6 +33466,9 @@ describe("w8-feed-tail, wave 8: the header's docs count holds across a restart (
       expect((await client.project(project.id)).statusLine?.text).toBe(header);
       expect((await client.projects()).find((p) => p.id === project.id)?.statusLine?.text).toBe(
         header,
+      );
+      expect((await client.projectSummary(project.id)).lastSession?.summary).toContain(
+        "Left 1 reviewed pull request for you to merge.",
       );
     } finally {
       await settleSessions(rt);
@@ -36481,6 +36495,15 @@ describe("w8g-github-work, wave 8: a task that waits for GitHub says so on its r
       expect((await client.projectSummary(site.id)).next).toEqual([
         `"${NOTES}" runs at your next Start once GitHub answers.`,
       ]);
+      // w8h-words-redo (W8h-ghwd-allwait): the header (and Home's card) say what all its tasks
+      // wait for. Before: "0 of 1 done" with Open Tasks and no word of GitHub.
+      const allWait = {
+        kind: "waiting",
+        text: "Waiting for GitHub: 1 task",
+        action: { kind: "link", label: "Open Tasks", to: `/projects/${site.id}/tasks` },
+      };
+      expect((await client.project(site.id)).statusLine).toEqual(allWait);
+      expect((await client.projects()).find((p) => p.id === site.id)?.statusLine).toEqual(allWait);
       // GitHub answers: it runs (its address is known on this computer from now on).
       off = false;
       await startAndSettle(site.id);
@@ -37208,9 +37231,19 @@ describe("w8g-start-money, wave 8: the start check offers the Start that opens a
       const awayLines = (await client.sessionEvents(away))
         .filter((e) => e.audience === "person")
         .map((e) => e.text);
-      expect(awayLines).toContain(
-        `GitHub still did not answer: the pull request of "${OFFLINE}" opens at your next Start once it does.`,
-      );
+      const stillAway = `GitHub still did not answer: the pull request of "${OFFLINE}" opens at your next Start once it does.`;
+      expect(awayLines).toContain(stillAway);
+      // w8h-words-redo (W8g-sm2-badge): the result line says it once; the badge, the Sessions row
+      // and the log's end line do not say "nothing could run" beside it (before: "Ended: nothing
+      // could run" and "Ended: nothing could run: nothing done.").
+      expect(awayLines[awayLines.length - 1]).toBe("Session over.");
+      const awayPage = await client.session(away);
+      expect({ badge: awayPage.statusText, result: awayPage.summary?.split("\n")[0] }).toEqual({
+        badge: "Ended",
+        result: stillAway,
+      });
+      const awayRow = (await client.projectSessions(site.id)).rows.find((r) => r.id === away);
+      expect(awayRow?.endedWords).toBe("Ended");
       await offers();
       // GitHub answers: the Start opens it, with no model call and nothing spent.
       off = false;
@@ -37577,6 +37610,13 @@ describe("w8g-start-money, wave 8: a continuation's Sessions row while it plans 
       expect({ gist: row?.gist, startedBy: row?.startedBy }).toEqual({
         gist: "Notes · plans the session",
         startedBy: "goes on with your session of 10:00",
+      });
+      // w8h-words-redo (W8g-sm2-runbar): the run bar (GET /running) says whose session it goes on
+      // with while it plans, as the row does (before: 'Notes · plans the session').
+      const bar = (await client.running()).find((v) => v.sessionId === going.id);
+      expect({ text: bar?.text, what: bar?.what }).toEqual({
+        text: "Notes · goes on with your session of 10:00",
+        what: "goes on with your session of 10:00",
       });
     } finally {
       await settleSessions(rt);
@@ -38973,7 +39013,7 @@ describe("w8h-start-tests, wave 8: a typed task budget is sent at the daemon's r
         ),
       });
       expect(edited.budget).toEqual({ usdMicro: 1_600_000, chfMicro: 2_000_000 });
-      expect(edited.change?.sentence).toBe('Changed "Write the price page": budget to CHF 2.');
+      expect(edited.change?.sentence).toBe('Changed "Write the price page": budget to CHF 2.00.');
     } finally {
       await rt.close();
     }
@@ -39401,7 +39441,7 @@ describe("w8f-words-fake, wave 8: the Done line counts only opened pull requests
       );
       const overview = { kind: "link", label: "Open Overview", to: `/projects/${site.id}` };
       const both =
-        "Done: all 2 tasks. 1 pull request waits for you to merge, and 1 opens once GitHub answers.";
+        "Done: all 2 tasks. 1 pull request waits for you to merge, and 1 opens at your next Start once GitHub answers.";
       expect((await client.project(site.id)).statusLine, await rows()).toMatchObject({
         kind: "done",
         text: both,
@@ -39409,8 +39449,11 @@ describe("w8f-words-fake, wave 8: the Done line counts only opened pull requests
       });
       // Home says the same.
       expect((await client.projects()).find((p) => p.id === site.id)?.statusLine?.text).toBe(both);
-      // GitHub answers again; the person's Start opens the kept pull request.
+      // GitHub answers again; the person's Start opens the kept pull request. Until that Start
+      // the header keeps saying so (w8h-words-redo, W8h-wf6-headeropens: before, "1 opens once
+      // GitHub answers" promised it would open by itself once GitHub answered).
       github.off = false;
+      expect((await client.project(site.id)).statusLine?.text).toBe(both);
       await startAndSettle(site.id);
       expect(await rows()).toBe(
         "Write the notes page in notes.md=Accepted · waiting for you to merge, Write the opening hours in open.md=Accepted · waiting for you to merge",
@@ -39773,4 +39816,86 @@ describe("w8f-words-fake fixup, wave 8: a screen left open hears when the other 
       await w.done();
     }
   }, 120_000);
+});
+
+// w8h-words-redo, wave 8 (W8g-od2-lowercase; W8f-left-13's siblings): the commands refused a
+// project they could not tell in lower-case internal lines the person can read in chat and the
+// Make one project dialog: 'several projects match "Kite"', 'no project named "Nowhere"' (Make one
+// project), 'no active project; say which project'. Each is a sentence now that says what to do;
+// the fake daemon's project.join says the same (own-devices-routes.test.ts "w8h-words-redo").
+describe("w8h-words-redo, wave 8: the commands' project refusals are sentences (W8g-od2-lowercase)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("POST /commands/execute: several projects match, no project named (Make one project), no project open", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8h-words-"));
+    homes.push(home);
+    const clock = new SimulatedClock("2026-12-02T08:00:00Z");
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: new ScriptedProvider([{ text: "ok" }], clock),
+      registryDir: REGISTRY,
+      identity: { humanName: "Ada", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    try {
+      const { app, token } = createDaemonApp(rt);
+      const client = createClient(
+        {
+          baseUrl: "http://daemon.test",
+          token,
+          source: "env",
+          installId: null,
+          platform: null,
+          shellVersion: null,
+        },
+        (input, init) => Promise.resolve(app.request(input, init)),
+      );
+      // No project is open yet: a command that names none.
+      const none = await client.executeCommands({
+        commands: [{ name: "task.create", params: { title: "Write the menu" } }],
+        wordsUsed: "add a task",
+        source: "ui",
+      });
+      expect(none.status).toBe("refused");
+      expect(none.reason).toBe("No project is open; say which project it is for.");
+      for (const name of ["Kite club", "Kite shop"])
+        await rt.store.project.insert({ name, goal: name, autonomy_level: 2 });
+      const several = await client.executeCommands({
+        commands: [{ name: "task.create", params: { project: "Kite", title: "Write the menu" } }],
+        wordsUsed: "add a task to Kite",
+        source: "ui",
+      });
+      expect(several.status).toBe("refused");
+      expect(several.reason).toBe(
+        'Several projects match "Kite": "Kite club" and "Kite shop". Say which one.',
+      );
+      // Make one project: the dialog sends the names; one nobody has here, then one that matches two.
+      const join1 = await client.executeCommands({
+        commands: [{ name: "project.join", params: { keep: "Nowhere", close: ["Kite club"] } }],
+        wordsUsed: "make one project",
+        source: "ui",
+      });
+      expect(join1.status).toBe("refused");
+      expect(join1.reason).toBe('This computer has no project named "Nowhere".');
+      const join2 = await client.executeCommands({
+        commands: [{ name: "project.join", params: { keep: "Kite", close: ["Kite club"] } }],
+        wordsUsed: "make one project",
+        source: "ui",
+      });
+      expect(join2.status).toBe("refused");
+      expect(join2.reason).toBe(
+        'Several projects match "Kite": "Kite club" and "Kite shop". Say which one.',
+      );
+    } finally {
+      await rt.close();
+    }
+  }, 60_000);
 });

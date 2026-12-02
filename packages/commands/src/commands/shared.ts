@@ -122,6 +122,32 @@ export function noProjectNamedWords(named: string): string {
   return `This computer has no project named "${named}".`;
 }
 
+/**
+ * w8h-words-redo (W8g-od2-lowercase): several projects match the words, named (at most three,
+ * then "and N more") with what to do: 'Several projects match "Kite": "Kite club" and "Kite
+ * shop". Say which one.' Before: 'several projects match "Kite"'. Projects that share one name
+ * cannot be told apart by it: '2 projects are named "Kite"; open the one you mean from Home.'
+ */
+export function severalProjectsWords(named: string, names: readonly string[]): string {
+  const distinct = [...new Set(names.map((n) => n.replace(/\s+/g, " ").trim()))];
+  if (distinct.length <= 1)
+    return `${names.length} projects are named "${distinct[0] ?? named.trim()}"; open the one you mean from Home.`;
+  const quoted = distinct.map((n) => `"${n}"`);
+  const shown = quoted.slice(0, 3);
+  const more = quoted.length - shown.length;
+  const list =
+    more > 0
+      ? `${shown.join(", ")} and ${more} more`
+      : `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}`;
+  return `Several projects match "${named.trim()}": ${list}. Say which one.`;
+}
+
+/**
+ * w8h-words-redo (W8g-od2-lowercase): a command that names no project while none is open (chat
+ * on Home, a palette command). Before: "no active project; say which project".
+ */
+export const NO_PROJECT_OPEN_WORDS = "No project is open; say which project it is for.";
+
 /** The project a command applies to: the named one, else the active one. */
 export async function resolveProject(
   ctx: CommandContext,
@@ -135,16 +161,21 @@ export async function resolveProject(
     const matches = matchProjects(all, named);
     if (matches.length === 1) return { project: matches[0] as ProjectRow, usedActive: false };
     if (matches.length > 1) {
-      throw new ForerunnerError("validation", `several projects match "${named}"`, {
-        details: { candidates: matches.map((m) => m.name) },
-      });
+      throw new ForerunnerError(
+        "validation",
+        severalProjectsWords(
+          named,
+          matches.map((m) => m.name),
+        ),
+        { details: { candidates: matches.map((m) => m.name) } },
+      );
     }
     throw new ForerunnerError("not_found", noProjectNamedWords(named.trim()), {
       details: { named, known: all.map((p) => p.name) },
     });
   }
   if (!ctx.activeProjectId) {
-    throw new ForerunnerError("validation", "no active project; say which project", {
+    throw new ForerunnerError("validation", NO_PROJECT_OPEN_WORDS, {
       details: { hint: "project.switch" },
     });
   }

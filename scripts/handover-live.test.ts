@@ -443,9 +443,13 @@ describe.skipIf(!gitBackend)("handover-live on the fake git host and the fake pr
     const text = out.join("\n");
     expect(text).toContain(`Project: ${projectId} (reused`);
     expect(text).toMatch(/Settings: handover enabled, budget USD 3 /);
-    expect(text).toMatch(/^Handover test \d{4}-\d{2}-\d{2} on widget/m);
+    // w8h-words-redo (W8h-st5-handoverreport): the report in the person's words (the ids and the
+    // URL are the script's own lines below).
+    expect(text).toMatch(
+      /^Handover test on widget: a fresh agent with no memory tried "[^"]+" in the session of \d{2}:\d{2}\.$/m,
+    );
     // The fresh agent made the change: the seeded task is done and its pull request is open.
-    expect(text).toMatch(/^Session \S+ completed: 1 done; task done \(http/m);
+    expect(text).toMatch(/^It made the change in pull request #\d+\./m);
     const pr = /^PR: (http:\/\/127\.0\.0\.1:\d+\/octo\/widget\/pull\/(\d+))$/m.exec(text);
     expect(pr, text).not.toBeNull();
     expect(text).toMatch(
@@ -488,7 +492,9 @@ describe.skipIf(!gitBackend)("handover-live on the fake git host and the fake pr
     expect(resultOf(out), text).toBe("stuck");
     expect(code).toBe(1);
     expect(text).toMatch(/stuck place/);
-    expect(text).toMatch(/Docs task filed: /);
+    expect(text).toMatch(
+      /^Filed the docs task "Docs: where the handover agent got stuck \(\d{4}-\d{2}-\d{2}\)"; it runs at your next Start\.$/m,
+    );
   }, 180_000);
 
   it("no credential value in any printed or logged line, nor in the argv of a spawned process", () => {

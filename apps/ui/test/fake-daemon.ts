@@ -99,6 +99,7 @@ import { cancelWorkLine } from "@forerunner/runtime/daemon/cancel-words";
 import { duplicateProjectSentence } from "@forerunner/runtime/daemon/create-project";
 import {
   includesWorkSentence,
+  JOIN_REFUSED_CHOOSE,
   joinAsk,
   joinedIntoSentence,
   joinedRefusalSentence,
@@ -303,8 +304,10 @@ import {
   startByItselfEffect,
 } from "../../../packages/commands/src/commands/settings.ts";
 import {
+  matchProjects,
   NO_SUCH_PROJECT_WORDS,
   noProjectNamedWords,
+  severalProjectsWords,
 } from "../../../packages/commands/src/commands/shared.ts";
 import { NAME_MADE_ELSEWHERE_SENTENCE } from "../../../packages/runtime/src/daemon/identity.ts";
 import { settingsBodyRefusal } from "../../../packages/runtime/src/daemon/settings-route.ts";
@@ -3886,7 +3889,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       task.budget = moneyAtRate(b.budgetUsdMicro);
       words.push(
         b.budgetUsdMicro > 0
-          ? `budget to CHF ${(moneyAtRate(b.budgetUsdMicro).chfMicro / 1_000_000).toFixed(2).replace(/\.00$/, "")}`
+          ? // w8h-words-redo (W8h-st5-chftwo), as the daemon: two decimals ("CHF 2.00").
+            `budget to CHF ${(moneyAtRate(b.budgetUsdMicro).chfMicro / 1_000_000).toFixed(2)}`
           : "no budget of its own",
       );
     }
@@ -8091,13 +8095,40 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     if (name === "project.join") {
       // OJ-02, as the daemon's `project.join` (medium: the dialog's press is the yes): the
       // closed projects' tasks move into the kept one and they leave Home; Undo puts them back.
-      const keep = projectByRef(typeof params.keep === "string" ? params.keep : undefined);
+      // w8h-words-redo (W8g-od2-lowercase), as the daemon's `projectNamed`: each name by id or by
+      // the words, refused in its sentences (before: "no such project" for every miss).
+      type Named =
+        | { row: (typeof state.projects)[number]; refusal?: undefined }
+        | { row?: undefined; refusal: PlanOutcome };
+      const named = (ref: string): Named => {
+        const direct = state.projects.find((p) => p.id === ref.trim());
+        if (direct) return { row: direct };
+        const hits = matchProjects(state.projects, ref);
+        if (hits.length === 1) return { row: hits[0] as (typeof state.projects)[number] };
+        return {
+          refusal: refuse(
+            hits.length
+              ? severalProjectsWords(
+                  ref,
+                  hits.map((h) => h.name),
+                )
+              : noProjectNamedWords(ref.trim()),
+            hits.length ? "validation" : "not_found",
+          ),
+        };
+      };
+      const kept = named(typeof params.keep === "string" ? params.keep : "");
+      if (!kept.row) return kept.refusal;
+      const keep = kept.row;
       const closeRefs = Array.isArray(params.close) ? params.close.map(String) : [];
-      const close = closeRefs.flatMap((ref) => {
-        const row = projectByRef(ref);
-        return row ? [row] : [];
-      });
-      if (!keep || !close.length) return refuse("no such project", "not_found");
+      const close: (typeof state.projects)[number][] = [];
+      for (const ref of closeRefs) {
+        const one = named(ref);
+        if (!one.row) return one.refusal;
+        const row = one.row;
+        if (!close.some((c) => c.id === row.id)) close.push(row);
+      }
+      if (!close.length || close.some((c) => c.id === keep.id)) return refuse(JOIN_REFUSED_CHOOSE);
       if (state.joinRefusal) return refuse(state.joinRefusal);
       const names = close.map((x) => x.name);
       return {
