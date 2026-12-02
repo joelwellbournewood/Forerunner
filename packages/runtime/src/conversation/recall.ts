@@ -38,7 +38,7 @@ import { wrapUntrusted } from "../injection/scan.ts";
 import { MERGED_THROUGH, mergeModeOf, throughNumberOf } from "../loop/merge-mode.ts";
 import type { MemoryPort } from "../loop/ports.ts";
 import type { StoredStatusRead } from "../loop/status-board.ts";
-import { forerunnerOf } from "../loop/status-read.ts";
+import { ForerunnerOfLine, forerunnerOfLine } from "../loop/status-read.ts";
 import { moneyWords } from "../session/money-words.ts";
 import { ANSWER_CARD_KEYS, isChatOnlyCard } from "../wiring/request-answers.ts";
 import { decisionPairs } from "../wiring/state-ports.ts";
@@ -1134,7 +1134,11 @@ async function documentHits(
  * status issue (each announced line, dated by its comment's GitHub time, named by its login) and
  * what it merged on GitHub (each pull request's title, by its merge time), as records chat can
  * find by date and words ("what did ada's Forerunner do yesterday?"). GitHub text: the records
- * are quoted as data (the result's mark is issue_comment), never instructions.
+ * are quoted as data (the result's mark is issue_comment), never instructions. w8f-chat-tail
+ * (W8g-feed2-recall-login): a line or pull request of this install's own login (`yours`: the
+ * person's other computer, D-W8-15) reads 'Your other computer works on "X" (files a).' and
+ * 'Your other computer merged pull request #3 "X" ...', its `who` "your other computer"; before,
+ * 'ada's Forerunner ...', so chat could tell Ada about herself by her login.
  */
 async function statusHits(
   c: KindContext,
@@ -1147,7 +1151,7 @@ async function statusHits(
     for (const [i, l] of read.announced.entries()) {
       const what =
         l.kind === "working" ? "works on" : l.kind === "waiting" ? "waits to merge" : "paused";
-      const body = `${forerunnerOf(l.login)} ${what} "${l.title}"${l.files.length ? ` (files ${l.files.join(", ")})` : ""}${l.done ? `; done: ${l.done}` : ""}${l.left?.length ? `; left: ${l.left.join("; ")}` : ""}.`;
+      const body = `${ForerunnerOfLine(l)} ${what} "${l.title}"${l.files.length ? ` (files ${l.files.join(", ")})` : ""}${l.done ? `; done: ${l.done}` : ""}${l.left?.length ? `; left: ${l.left.join("; ")}` : ""}.`;
       out.push({
         kind: "status",
         key: `status:${p.id}:a${i}`,
@@ -1157,7 +1161,7 @@ async function statusHits(
         title: l.title,
         earlier: [],
         body,
-        who: forerunnerOf(l.login),
+        who: forerunnerOfLine(l),
         open: async () => body,
         link: null,
       });
@@ -1167,7 +1171,7 @@ async function statusHits(
       // and time); before, only the search line's day said it, so "when was it merged?" had no
       // time to answer with. Never its later edit (updated_at).
       const when = timeWords(m.mergedAt, c.deps.timeZone, c.today);
-      const body = `${m.login ? forerunnerOf(m.login) : "Another Forerunner"} merged pull request #${m.number} "${m.title}"${m.files.length ? ` (files ${m.files.join(", ")})` : ""}${when ? ` on ${when}` : ""}.`;
+      const body = `${m.login ? ForerunnerOfLine({ login: m.login, yours: m.yours }) : "Another Forerunner"} merged pull request #${m.number} "${m.title}"${m.files.length ? ` (files ${m.files.join(", ")})` : ""}${when ? ` on ${when}` : ""}.`;
       out.push({
         kind: "status",
         key: `status:${p.id}:m${m.number}`,
@@ -1177,7 +1181,7 @@ async function statusHits(
         title: m.title,
         earlier: [],
         body,
-        who: m.login ? forerunnerOf(m.login) : null,
+        who: m.login ? forerunnerOfLine({ login: m.login, yours: m.yours }) : null,
         open: async () => body,
         link: null,
       });

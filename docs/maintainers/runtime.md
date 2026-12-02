@@ -12660,3 +12660,22 @@ sets the cap (budget.set stores both again). Test: real-daemon.test.ts "w8f-word
 the default monthly cap at the daemon's rate" (Settings, /me and the start check say CHF 150.00,
 the row holds USD 120, also after a restart; failed before with 234375000 for /me and the month
 left).
+
+### What the model reads of your other computer names your other computer (W8g-feed2-recall-login, never cut)
+
+w8f-chat-tail (2026-12-02): the model-facing lines followed the screens. Chat's recall records of
+the status kind (`statusHits`, conversation/recall.ts) say 'Your other computer works on "X"
+(files about.md).' and 'Your other computer merged pull request #3 "X" (files footer.html) on
+...' for a line or pull request of this install's own login (`AnnouncedWork.yours`,
+`MergedWork.yours`), their `who` "your other computer" (the hit line ends "(your other
+computer)"); the plan-only block's line (`planOnlyGitHubLines`) reads '- Announced on GitHub by
+your other computer: "X" (files about.md)' and a brief's announced line (`briefGitHubSections`)
+'- Your other computer: "X" (files about.md)', through `forerunnerOfLine` and the now exported
+`ForerunnerOfLine` (loop/status-read.ts). Before, each said "ada's Forerunner", so chat could
+answer Ada "ada's Forerunner works on X" about her own other computer, and "what did my other
+computer do?" found nothing. Another person's lines keep their login, and so does everything
+Forerunner writes on GitHub (everyone reads GitHub). Tests: two-installs-chat-tail.test.ts
+'w8f-chat-tail, wave 8: what the model reads of your other computer's work names your other
+computer' (logins { bob: 'ada' }: the records and the answer, the brief, the plan-only block,
+after a restart; failed before with "Nothing matched."), packages/runtime/test/chat-tail.test.ts
+(exact lines).

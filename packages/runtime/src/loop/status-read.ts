@@ -261,8 +261,11 @@ export function forerunnerOfLine(line: Pick<AnnouncedWork, "login" | "yours">): 
   return line.yours ? OTHER_COMPUTER : forerunnerOf(line.login);
 }
 
-/** The same at a sentence's start ("Your other computer", "ada's Forerunner"). */
-function ForerunnerOfLine(line: Pick<AnnouncedWork, "login" | "yours">): string {
+/**
+ * The same at a sentence's start ("Your other computer", "ada's Forerunner"); exported for chat's
+ * recall records (w8f-chat-tail, W8g-feed2-recall-login).
+ */
+export function ForerunnerOfLine(line: Pick<AnnouncedWork, "login" | "yours">): string {
   const who = forerunnerOfLine(line);
   return line.yours ? who.charAt(0).toUpperCase() + who.slice(1) : who;
 }
@@ -622,7 +625,10 @@ function announcedExtra(line: AnnouncedWork, nowMs: number): string[] {
  * The announced and merged lines of the plan-only form's block (inside its data markers),
  * newest first, at most `GITHUB_LINES_LISTED` of each, the rest as one count line (exact text):
  * `- Announced on GitHub by ada's Forerunner: "X" (files a, b)` and `- Merged on GitHub: "Y"
- * (files c)`. A paused line's handoff comes after it, quoted as the rest is.
+ * (files c)`. A paused line's handoff comes after it, quoted as the rest is. w8f-chat-tail
+ * (W8g-feed2-recall-login): a line of this install's own login (`yours`, the person's other
+ * computer) reads `- Announced on GitHub by your other computer: "X" (files a)`; before, the
+ * planner read "ada's Forerunner" for the person's own other computer.
  */
 export function planOnlyGitHubLines(
   announced: readonly AnnouncedWork[],
@@ -634,7 +640,7 @@ export function planOnlyGitHubLines(
   const out: string[] = [];
   for (const line of a.slice(0, GITHUB_LINES_LISTED)) {
     out.push(
-      `- Announced on GitHub by ${forerunnerOf(line.login)}: "${cleanTitle(line.title)}" ${filesClause(line.files, announcedExtra(line, nowMs))}`,
+      `- Announced on GitHub by ${forerunnerOfLine(line)}: "${cleanTitle(line.title)}" ${filesClause(line.files, announcedExtra(line, nowMs))}`,
     );
     if (line.kind === "paused" && (line.done || line.left?.length))
       out.push(
@@ -675,7 +681,9 @@ export const ANNOUNCED_BRIEF_RULE =
  * What every task's brief is told about GitHub (W8-read-4, D-W8-39): the work merged on GitHub
  * since this install's last session, and the work another Forerunner announces, each title
  * JSON-quoted inside the untrusted-data envelope (flagged text is said so there), at most
- * `GITHUB_LINES_LISTED` of each with one count line. Empty when there is neither.
+ * `GITHUB_LINES_LISTED` of each with one count line. Empty when there is neither. An announced
+ * line names its writer (`- ada's Forerunner: "X" (files a)`), or `- Your other computer: "X"
+ * (files a)` for this install's own login (w8f-chat-tail, W8g-feed2-recall-login).
  */
 export function briefGitHubSections(
   merged: readonly MergedWork[],
@@ -703,7 +711,7 @@ export function briefGitHubSections(
         l.kind === "paused" && (l.done || l.left?.length)
           ? `; done: ${JSON.stringify(l.done || "")}; left: ${JSON.stringify(l.left ?? [])}`
           : "";
-      return `- ${forerunnerOf(l.login)}: ${JSON.stringify(l.title)} ${filesClause(l.files, extra)}${handoff}`;
+      return `- ${ForerunnerOfLine(l)}: ${JSON.stringify(l.title)} ${filesClause(l.files, extra)}${handoff}`;
     });
     if (a.length > GITHUB_LINES_LISTED)
       lines.push(moreAnnouncedLine(a.length - GITHUB_LINES_LISTED));
