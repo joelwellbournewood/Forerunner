@@ -679,3 +679,8 @@
 - W8h area 6 (w8f-words-fake) fix done at 7818717: all 12 never-cut items fixed (report saved). Review running in worktree -17 (on its last step at 18:15). Removed worktree -16.
 - Routed (route-w8h-wf6-rest.cjs): W8h-wf6-capmigrate (never cut, old stores' default cap) to w8i-words-nc; W8h-wf6-mobile375 (never cut, phone render test) to w8i-tests-carried; W8h-wf6-fakerate (fake daemon at 0.8) to w8i-fake-drift; W8h-wf6-live to the final check (wave8-plan final_check_additions.w8f_leftovers); stale id W8h-st5-handoverwords dropped from area 6's items. w8h-never-cut 46.
 - Notes: the fixer had to apt-install the Linux desktop packages to run the cargo checks (put in NEXT-SESSION: the environment lacks them after a container restart). StartSessionDialog now follows its started session (shows the result's first line if it ends while open): accepted.
+
+## 2026-12-02 18:55 UTC, check-in 43
+- Usage 8% (latest event 17:58).
+- W8h area 6 review: fix-needed, 2 blocking (an open session page kept "Running" in Tasks in this session after the other computer went quiet; the fake daemon's /health still counted other computers' sessions). Saved runW8-W8h-review-w8f-words-fake.json. Fixup running in worktree -18: 6ee1ce5 fixes both (and re-reads the run bar), now on validation and report. Removed worktree -17.
+- Routed (route-w8h-wf6-rest.cjs, rerun): area 7 w8h-words-redo + W8h-wf6-headeropens, -runbar (check fixup first), -prcount (never cut; area 7 now 14 items, 4 never cut, handoverdocs first); w8i-tests-carried + W8h-wf6-ssetest (never cut) and mobile375 extended (state-api rate test, stale comment); w8i-fake-drift W8h-wf6-fakerate extended (fake budget.set). NB5 (the Start dialog follows its session) accepted. w8h-never-cut 50.

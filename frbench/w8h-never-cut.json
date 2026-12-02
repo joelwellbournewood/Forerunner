@@ -351,8 +351,40 @@
       "id": "W8h-wf6-mobile375",
       "severity": "tests",
       "never_cut": true,
-      "text": "A missing test of a money line (never cut; area 6's not_done for W8h-st5-mobilerate): the phone change card's CHF at the daemon's rate is asserted on the phone controller only (apps/ui/test/mobile-store.test.ts); render the phone screen at 375 px with FORERUNNER_CHF_PER_USD set and assert the card's figure.",
+      "text": "A missing test of a money line (never cut; area 6's not_done for W8h-st5-mobilerate): the phone change card's CHF at the daemon's rate is asserted on the phone controller only (apps/ui/test/mobile-store.test.ts); render the phone screen at 375 px with FORERUNNER_CHF_PER_USD set and assert the card's figure. Also (area 6 review NB2): the real state service's new `rate` field (services/state-api/src/views.ts:526) has no state-api test (the phone test uses the fake state service's hand-set rate): add one; and the comment on ProjectCard.rate in packages/runtime/src/daemon/api-types.ts:340 ('a card the state service serves has none') is out of date: correct it.",
       "area": "w8i-tests-carried",
+      "note": "(w8f-words-fake rest)"
+    },
+    {
+      "id": "W8h-wf6-ssetest",
+      "severity": "tests",
+      "never_cut": true,
+      "text": "A missing test of a never-cut line at the person's boundary (area 6 review NB3, validation rule 3): W8h-od3-stale's SSE change (GET /sessions/:id/events, the session.changed frame) is tested only through createDaemonApp (packages/runtime/test/session-live-stream.test.ts); add the case in apps/ui/test/real-daemon.test.ts through the UI's client.",
+      "area": "w8i-tests-carried",
+      "note": "(w8f-words-fake rest)"
+    },
+    {
+      "id": "W8h-wf6-headeropens",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A promise the code does not keep (never cut; area 6 review NB4): the project header's '1 opens once GitHub answers' copies the row label, but once GitHub answers the pull request opens only at the person's next Start (Next and the drawer say 'opens at your next Start once GitHub answers'). Use the same words in the header; exact-text cases.",
+      "area": "w8h-words-redo",
+      "note": "(w8f-words-fake rest)"
+    },
+    {
+      "id": "W8h-wf6-runbar",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A stale sentence the person reads (never cut; area 6 review NB6; first check whether fixup-w8f-words-fake already did it): on a page left open the run bar kept 'Bakery site · the writer works on \"Write the bread list\" just started' for 30 s after the other computer went gone (refreshed only on events). Read GET /running again on a session.changed frame that says gone; a UI case with the simulated clock.",
+      "area": "w8h-words-redo",
+      "note": "(w8f-words-fake rest)"
+    },
+    {
+      "id": "W8h-wf6-prcount",
+      "severity": "words",
+      "never_cut": true,
+      "text": "Two counts that disagree (never cut; area 6 review NB7, pre-existing): the header counts the docs pull request ('Done: all 1 task. 2 pull requests wait for you to merge.') while Last result says 'Left 1 reviewed pull request for you to merge'. Make both count the same pull requests (say which: the docs one included or not) and assert both in one case.",
+      "area": "w8h-words-redo",
       "note": "(w8f-words-fake rest)"
     }
   ]

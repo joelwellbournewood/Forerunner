@@ -1,0 +1,101 @@
+{
+  "verdict": "fix-needed",
+  "acceptance_walk": "I ran the bench \"review-w8f-words-fake\" (daemon 49555, UI 3155) from this worktree at 781871754, in three runs. Each run was stopped and its home deleted.\n\nNote on screenshots: run 1's and run 2's screenshots were deleted by my own `stop.mjs --clean`. I had moved them into the bench folder before cleaning. The values below are what the walk scripts printed at the time. Run 3 re-walked the case behind the blocking finding, and its screenshots are kept in /tmp/frbench/review-w8f-words-fake-evidence/ (30-seen-left-open.png/.txt, 31-gone-left-open-30s-later.png/.txt). The scripts are in /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/ (walkA.cjs to walkE.cjs, other-computer.ts).\n\n(1) Bench A: `--fresh --provider bench --githost 49556 --env FORERUNNER_CHF_PER_USD=1.25`.\n- W8h-st5-capshown holds everywhere. Settings shows \"Monthly spending cap CHF 150.00\". GET /me gives {usd 120000000, chf 150000000}. The Start dialog says \"Left this month: CHF 150.00.\"\n- W8h-ghwd-header and -cutread hold:\n  - I made a project on bench/seeded and ran task 1 with Start in the UI. Its pull request opened.\n  - I cut GitHub with cut.mjs, added task 2 and pressed Start. The header and Home both read \"Done: all 2 tasks. 2 pull requests wait for you to merge, and 1 opens once GitHub answers.\" (one of the 2 is the docs pull request, which the header already counted before this change).\n  - The rows read \"Accepted \u00b7 waiting for you to merge\" and \"Accepted \u00b7 pull request opens once GitHub answers\".\n  - GET /projects/:id/github gave readLine \"Last read from GitHub just now.\" under \"GitHub cannot be read right now (since 17:54).\" The block itself is not shown on a project worked alone, so only the route was checked.\n  - I restored GitHub and pressed Start. The open dialog changed from \"Started: ...\" to \"GitHub answered: \"Write the opening hours in open.md\" has its pull request #4 now.\" The header then read \"Done: all 2 tasks. 3 pull requests wait for you to merge.\"\n- W8h-st5-drawerresend holds. I made a draft task with a budget of USD 1.50; its Edit field showed 1.88. I changed only the title and saved. The line read 'Changed \"Write the shipping page\": the title to \"Write the shipping page in ship.md\".' The budget stayed {1500000, 1875000}.\n- W8h-od4-quit: /health activeSessions read 0 before, 1 while this computer's own session ran, and 0 at the end.\n\n(2) Gone computer on bench A. other-computer.ts writes what a second desktop writes to the same SQLite store: its device row, a running session that holds \"Fix the menu\" (claimed, in_progress), the task's run, and log lines including the run's budget line. It then moves the device's last_seen and the session's updated_at back 40 minutes.\n- Seen: the row reads Running with Stop. /health on this computer reads 0.\n- Gone:\n  - The Tasks row and drawer read \"On your other computer, last seen at 17:16\" (tone warn, no agent or time) with Cancel only ('Cancel \"Fix the menu\"? Drops it.').\n  - The drawer reads 'Your other computer was last seen at 17:16: its session ends when Forerunner starts there again, or goes on if it wakes.'\n  - The Status filter lists it under \"Not seen lately\", and \"Running\" lists none.\n  - Next reads '\"Fix the menu\": On your other computer, last seen at 17:16'.\n  - The Sessions row's spentWords is \"CHF 0.00\", with no \"so far\".\n  - A freshly loaded session page shows \"Tasks in this session\" in the gone words, no current-steps and no \"This run may spend\". The log keeps the run's budget line.\n  - Chat \"what runs now?\": the facts the model received carry 'running_sessions: 0' and '\"Fix the menu\": On your other computer, last seen at 17:16', and no \"Running\".\n  - /health still reads 0.\n- W8h-od3-stale, a page left open (walkC, reproduced twice):\n  - The header turns to \"On your other computer, last seen at 17:18\", the Live badge goes, and the gone sentence shows, all without a reload.\n  - But \"Tasks in this session\" keeps '\"Write the bread list\" Running' 30 s later. Only a reload changes it to the gone words (31-gone-left-open-30s-later.png). This is blocking finding 1.\n  - In the first of the two runs the run bar on that page also kept 'Bakery site \u00b7 the writer works on \"Write the bread list\" just started' for 30 s. In the second it had changed.\n\n(3) Bench B: `--fresh --provider bench-api --api-key refused`.\n- W8h-st5-refusedstarted holds: the open Start dialog changed from \"Started: the session works until ...\" to \"Waits for a new API key: save one in Settings; then your session goes on. Open the session\".\n- W8h-ghwd-credfilter holds:\n  - Both rows read \"Waits for a new API key\" with display key claude and Pause and Cancel.\n  - The Status filter \"Waiting for Claude\" lists both, and \"Waiting for a task\" lists none, at 1400 and 375 px.\n  - The header reads \"Waiting for a new API key, then it goes on\" with Save a new key.\n\nNo console, page or HTTP problems were recorded in any run. The work goes on by itself where the design says so: the kept pull request opens at Start with no paid run.",
+  "blocking": [
+    {
+      "issue": "W8h-od3-stale (never cut) and W8h-od3-taskrunning (never cut): a session page left open while the other computer goes quiet still says the task is \"Running\". The stream's new session.changed frame turns the header, the badge and the Live mark to the gone words. But the page's \"Tasks in this session\" is not read again, so it keeps \"Running\" beside \"On your other computer, last seen at 17:18\". That is the false word W8h-od3-taskrunning removes from this very section, and the stale seen state W8h-od3-stale asks to end. The new user-guide paragraph promises the opposite: \"A session page you leave open changes to these words by itself once that computer has not been seen for 30 minutes.\"",
+      "where": "apps/ui/src/pages/SessionPage.tsx:305-310 (readTasks effect deps [readTasks, sessionStatus, taskMoves]: a session.changed frame that only changes `elsewhere` triggers no re-read); docs/user-guide.md (2026-12-02, later) paragraph",
+      "evidence": "Bench walk, reproduced twice (walkC.cjs; the second run's screenshots are kept). Seen: 'Tasks in this session \"Write the bread list\" Running' (/tmp/frbench/review-w8f-words-fake-evidence/30-seen-left-open.txt). After the device's last sign moved back 40 minutes, the open page's header changed within about 1 s. Thirty seconds later 'Tasks in this session \"Write the bread list\" Running' was still shown under the badge 'On your other computer, last seen at 17:41' (31-gone-left-open-30s-later.png/.txt). At the same moment GET /sessions/:id/tasks answered here = 'On your other computer, last seen at 17:41', and only a reload showed it. No UI test covers the page's reaction to the gone frame: the only stale test is the daemon-side SSE test in packages/runtime/test/session-live-stream.test.ts.",
+      "expected": "When a session.changed frame changes the session's `elsewhere` state (seen to gone, or back), the page reads its tasks again, so \"Tasks in this session\" reads \"On your other computer, last seen at HH:MM\" without a reload. A UI test should show this: a fake-daemon session page that is open when a gone session.changed frame arrives shows the gone words in session-tasks and no \"Running\". Consider refreshing the run bar's running list on the same frame too: in one of two runs it kept 'the writer works on ... just started' for 30 s."
+    },
+    {
+      "issue": "Validation rule 3 (the fake is updated in the same commit as a changed route) is broken for GET /health. The daemon's activeSessions now counts only this computer's sessions (sessionOfThisDevice). The fake daemon still counts every running session, including the ones it marks as another computer's (state.runsElsewhere / state.goneElsewhere). So Settings' \"Sessions: N active\" and the Updates restart warning in fake-daemon UI tests say what the real daemon no longer says. This is in the area whose job is \"the fake daemon says what the daemon says\".",
+      "where": "apps/ui/test/fake-daemon.ts:2483 (`activeSessions: state.sessions.filter((s) => s.status === \"running\").length`); route changed at packages/runtime/src/daemon/server.ts:704-716 in 3b481d40",
+      "evidence": "grep finds a single activeSessions line in fake-daemon.ts, unchanged by this branch. The daemon side is asserted by real-daemon.test.ts 'w8f-words-fake ... never called running': /health on the other computer reads 1 and on this computer reads 0. The fake would answer 1 for a gone-computer fixture such as gone-words.test.tsx's otherComputersSession.",
+      "expected": "The fake's /health counts only sessions that are not in state.runsElsewhere or state.goneElsewhere (running or paused, as the daemon's session.active does). Add a fake-daemon UI case: Settings shows \"0 active\" while only the other computer's session runs."
+    }
+  ],
+  "claims_checked": [
+    {
+      "claim": "W8h-od3-taskrunning: a gone computer's task never reads Running on its Tasks row, drawer, filter, Next, 'Tasks in this session' or chat's list; chat facts say running_sessions: 0",
+      "holds": false,
+      "note": "Holds on every fresh read: real-daemon case passes now and failed on base at the Tasks row ('running'), and bench walk 2 confirmed it including the chat facts in the model-call log. It does not hold on a session page left open: 'Tasks in this session' keeps 'Running' (blocking 1)."
+    },
+    {
+      "claim": "W8h-od3-sofar: the gone Sessions row has no 'so far'",
+      "holds": true,
+      "note": "Bench /projects/:id/sessions spentWords 'CHF 0.00'; gone-words UI cases at 1280 and 375 px pass and fail on base UI source."
+    },
+    {
+      "claim": "W8h-od3-runline: no live step under 'Its task when last seen' on a gone session's page",
+      "holds": true,
+      "note": "Bench: current-steps count 0, no 'This run may spend' in the header, the log keeps the line. UI case fails on base SessionPage."
+    },
+    {
+      "claim": "W8h-od3-stale: an open session page hears when the other computer goes quiet",
+      "holds": false,
+      "note": "The daemon side holds: session-live-stream case passes and fails on base server.ts (only heartbeat frames). The page's header, badge and Live mark change. The tasks section stays stale (blocking 1)."
+    },
+    {
+      "claim": "W8h-ghwd-credfilter: 'Waiting for Claude' filter entry",
+      "holds": true,
+      "note": "real-daemon 'under the default Wait' now asserts key claude and fails on base. tasks.test.tsx case fails on base UI. Bench B walk confirmed."
+    },
+    {
+      "claim": "W8h-ghwd-header: Done line counts only opened pull requests and says the others",
+      "holds": true,
+      "note": "real-daemon and project-status cases fail on base and pass now. Bench A header: '... 2 pull requests wait for you to merge, and 1 opens once GitHub answers.'"
+    },
+    {
+      "claim": "W8h-ghwd-cutread: 'Last read from GitHub' while GitHub cannot be read",
+      "holds": true,
+      "note": "real-daemon W8g-feed2-cutline case fails on base. The bench route answered readLine 'Last read from GitHub just now.' with the unread line. The changed assertions keep their intent."
+    },
+    {
+      "claim": "W8h-od4-quit: /health counts only this computer's sessions; Quit says 'on this computer'",
+      "holds": true,
+      "note": "The real-daemon case failed on base (expected 1 to be 0). cargo test quit_asks_only_about_this_computers_sessions passes. Bench /health read 0, then 1 during its own session, then 0. The fake daemon was not updated (blocking 2)."
+    },
+    {
+      "claim": "W8h-st5-capshown: default cap stored at the daemon's rate",
+      "holds": true,
+      "note": "The real-daemon case, including a restart, fails on base and passes now. Bench: Settings, /me and the dialog all say CHF 150.00."
+    },
+    {
+      "claim": "W8h-st5-mobilerate: phone converts at the service's rate",
+      "holds": true,
+      "note": "mobile-store case fails on base store.tsx (CHF 40). It is a controller-level test against the fake state service (see non_blocking)."
+    },
+    {
+      "claim": "W8h-st5-drawerresend: Save sends the budget only when changed",
+      "holds": true,
+      "note": "UI case fails on base TaskDrawer. The real-daemon route case passes on both (it pins the route). Bench confirmed."
+    },
+    {
+      "claim": "W8h-st5-refusedstarted: the open Start dialog says the session's line after a refused key",
+      "holds": true,
+      "note": "UI case fails on base. Bench B: the notice changed to 'Waits for a new API key: save one in Settings; then your session goes on. Open the session'."
+    },
+    {
+      "claim": "Validation suites green",
+      "holds": true,
+      "note": "Re-run here:\n- pnpm check: exit 0, 603 files / 6697 tests.\n- UI vitest: 125 files / 1959 tests.\n- Playwright (local config): 46 passed.\n- cargo fmt --check, clippy -D warnings, cargo test: 158 passed.\n- pnpm test:integration: 30 passed, 7 files skipped (Postgres).\n- e2e and injection: not re-run."
+    },
+    {
+      "claim": "No test weakened",
+      "holds": true,
+      "note": "Removed or changed assertions:\n- 'Read from GitHub' changed to 'Last read from GitHub', with an added 'Read from GitHub' check after recovery.\n- Hand-made credential displays changed from key 'waiting' to 'claude'.\n- The fake's sessionTasks route was reworded.\nAll keep their intent; none was deleted or skipped."
+    }
+  ],
+  "non_blocking": [
+    "Fake-daemon money drift remains (capshown's sibling, which the fixer reported). fakeMonthPause (apps/ui/test/fake-daemon.ts:1471) and the fake's budget.set for the monthly cap (:8234, :9528) convert at 0.8 whatever state.chfPerUsd says. At 1.25 the fake's dialog could show 'Left this month' at 1.25 beside a pause sentence at 0.80.",
+    "W8h-st5-mobilerate:\n- The test asserts the phone controller's card value (planCard newValue) at innerWidth 375, not the rendered phone card.\n- The real state service's new `rate` field (services/state-api/src/views.ts:526) is asserted by no state-api test; the phone test uses the fake state service's hand-set rate.\n- The comment on ProjectCard.rate in packages/runtime/src/daemon/api-types.ts:340 ('a card the state service serves has none') is now out of date.",
+    "Rule 3's letter: the SSE change (GET /sessions/:id/events) is tested in packages/runtime/test/session-live-stream.test.ts through createDaemonApp, not in apps/ui/test/real-daemon.test.ts through the UI's client.",
+    "Header words: '1 opens once GitHub answers' copies the row label. Once GitHub answers again, the pull request opens only at the person's next Start, as Next and the drawer say ('opens at your next Start once GitHub answers'). Between the restore and the Start the header slightly over-promises. Consider 'opens at your next Start once GitHub answers' in a later words area.",
+    "The Start dialog now follows any session it started while it stays open. A session that ends meanwhile shows its result's first line, for example 'GitHub answered: \"Write the opening hours in open.md\" has its pull request #4 now.' on bench A. This is true and useful, but it is a behaviour change for the session lead to note (the fixer listed it).",
+    "The run bar is refreshed only on events. On a page left open it kept 'Bakery site \u00b7 the writer works on \"Write the bread list\" just started' for 30 s after the computer went gone, in one of two runs. It is worth fixing together with blocking 1, for example by reading GET /running again on a session.changed frame that says gone.",
+    "Pre-existing, not this area: the header counts the docs pull request ('Done: all 1 task. 2 pull requests wait for you to merge.') while Last result says 'Left 1 reviewed pull request for you to merge'.",
+    "W8h-st5-handoverwords is still in phaseE's items list for this area, but it has no triage row. status-notes.md (2026-12-02 16:00) says the session lead removed it here because the w8h-start-tests fixup did it, so it is correctly absent from the report.",
+    "The fixer's bench did not walk the gone-computer items or header/cutread. I walked them here with a store helper that writes the other desktop's rows; the real two-desktop and real-GitHub checks remain the session lead's final_check_additions as the fixer wrote them."
+  ]
+}
