@@ -1823,6 +1823,10 @@ export const taskReopen: CommandDef<TaskReopenParams> = {
         redoMergeCards: true,
       }),
     );
+    // fixup-w8h-github-work-rest (W8f-left-2): the Redo of a done task is the person's wish to
+    // have it done here: recorded, so no merged pull request for the same work holds it again,
+    // whatever reason follows (the critic sends it back, Stop now, Try again, an Edit).
+    if (task.status === "done") ctx.ports.redone?.(task);
     // budget-resume: what its cancel set aside comes back with it (the Inbox card's Cancel task
     // has no Undo: Reopen is the way back), its work in progress continued by its next run.
     if (task.status === "cancelled" && ctx.ports.bringBackWork) {
@@ -1846,6 +1850,97 @@ export const taskReopen: CommandDef<TaskReopenParams> = {
           ? "; its card is back in the Inbox"
           : `; its ${cards} cards are back in the Inbox`;
     return `Undone: ${title} is ${statusWords(String(b.status) as TaskStatus)} again${back}.`;
+  },
+  undo: (_params, before, after, ctx) => undoMove(before, after, ctx),
+};
+
+// --- task.mark_done --------------------------------------------------------------------------
+
+const markDoneParams = z.object({ ...taskRef });
+export type TaskMarkDoneParams = z.infer<typeof markDoneParams>;
+
+/**
+ * fixup-w8h-github-work-rest (W8f-left-2, review blocking 2; design §3.5: every action has one
+ * Undo right after it, and the person's own clicks are in Changes): the Tasks row's Mark done of
+ * a ready task whose same work another Forerunner's pull request did and is merged
+ * (`ports.doneElsewhere`, the runner's rule over the status board's last good read; refused for
+ * any other task). It closes along the workflow's own edges in one transaction (nothing observes
+ * the steps between) with the reason that names that pull request, so the row reads "Done in
+ * bob's merged pull request #7". No session, no run, no cost. Logged with its Undo, which puts
+ * the task back to ready as it was: still left to the person, so no Start runs it. Not a chat
+ * tool: only the row's button, where that hold is shown, offers it.
+ */
+export const taskMarkDone: CommandDef<TaskMarkDoneParams> = {
+  name: "task.mark_done",
+  subjects: taskSubjects,
+  description:
+    "Mark done a ready task whose same work another Forerunner's pull request did and is merged on GitHub: it closes as done and nothing runs. Only the Tasks row's Mark done offers it.",
+  params: markDoneParams,
+  risk: "low",
+  chatTool: false,
+  scope: "project",
+  reversible: true,
+  undoStrategy: "put the task back to ready, still left to the person",
+  // The card in words (names, never the ids of the request: before, the generic card's value
+  // was the raw parameters).
+  async plan(params, ctx) {
+    const task = await findTask(params, ctx);
+    const where = task.status === "ready" ? await ctx.ports.doneElsewhere?.(task.id) : null;
+    const project = await ctx.store.project.mustGet(task.project_id);
+    return buildCard({
+      command: "task.mark_done",
+      what: `the task ${quote(task.title)}`,
+      oldValue: statusWords(task.status),
+      newValue: statusWords("done"),
+      scope: "project",
+      risk: "low",
+      sentence: where?.sentence ?? `Mark ${quote(task.title)} done.`,
+      reversible: true,
+      projectId: project.id,
+      projectName: project.name,
+      ask: `Mark ${quote(task.title)} done?`,
+    });
+  },
+  async run(params, ctx) {
+    const task = await findTask(params, ctx);
+    const where = task.status === "ready" ? await ctx.ports.doneElsewhere?.(task.id) : null;
+    if (!where)
+      throw new ForerunnerError(
+        "validation",
+        `${quote(task.title)} is not done in a merged pull request now: Mark done is not offered for it.`,
+        { details: { taskId: task.id, reason: "not_offered" } },
+      );
+    // The claim's steps are an agent's (the store refuses them to a person alone); the person's
+    // name is on the close.
+    const actor = { humanId: ctx.humanId, agentId: ctx.agentId };
+    await ctx.store.transaction(async (tx) => {
+      let current = await tx.task.mustGet(task.id);
+      for (const to of ["claimed", "in_progress", "in_review", "done"] as const)
+        current = await tx.task.transition(current.id, current.version, to, where.reason, actor);
+    });
+    return {
+      // The row as it was, so the undo puts it back whole (`undoMove`).
+      before: {
+        task_id: task.id,
+        status: task.status,
+        title: task.title,
+        reason: task.reason,
+        author_human: task.author_human,
+        author_agent: task.author_agent,
+        attempt: task.attempt,
+      },
+      // The Undo's line is kept with the change, so it reads the same after a restart.
+      after: { task_id: task.id, status: "done", title: task.title, undone: where.undone },
+      sentence: where.sentence,
+      projectId: task.project_id,
+      reversible: true,
+    };
+  },
+  undoBlocked: (_params, before, after, ctx) => moveUndoBlocked(before, after, ctx),
+  undoSentence: (_params, _before, after) => {
+    const a = asObject(after);
+    if (typeof a.undone === "string" && a.undone) return a.undone;
+    return `Undone: ${typeof a.title === "string" ? quote(a.title) : "the task"} is open again.`;
   },
   undo: (_params, before, after, ctx) => undoMove(before, after, ctx),
 };

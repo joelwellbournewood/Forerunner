@@ -62,6 +62,7 @@ export const COMMAND_NAMES = [
   "repo.take_over",
   "project.join",
   "task.split",
+  "task.mark_done",
 ] as const;
 export type CommandName = (typeof COMMAND_NAMES)[number];
 
@@ -266,6 +267,23 @@ export interface CommandPorts {
    * built on since). Absent: nothing is set aside.
    */
   setAsideWork?(taskId: string): Promise<{ files: string[]; kept: string | null }>;
+  /**
+   * fixup-w8h-github-work-rest (W8f-left-2): the person redid a done task (`task.reopen` from
+   * done): it is theirs to do here, so another Forerunner's merged pull request for the same work
+   * never holds it again, whatever reason follows (the status board's record, kept across
+   * restarts). Absent: only the reason 'Redo asked by you' says it.
+   */
+  redone?(task: { id: string; project_id: string }): void;
+  /**
+   * fixup-w8h-github-work-rest (W8f-left-2): whether a ready task's same work is done now in
+   * another Forerunner's merged pull request (the status board's last good read, by the runner's
+   * rule), with the words of Mark done: the reason it closes with ("Done in bob's merged pull
+   * request #7; you marked it done."), the line after it and the line after its Undo; null when
+   * it is not. Absent: `task.mark_done` is refused.
+   */
+  doneElsewhere?(
+    taskId: string,
+  ): Promise<{ reason: string; sentence: string; undone: string } | null>;
   /**
    * Lifts Stop all ("Allow sessions again", design §3.1): new sessions may start. Answers
    * whether sessions were stopped. Absent: `session.resume` is refused as unavailable.

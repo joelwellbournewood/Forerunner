@@ -138,6 +138,12 @@ export interface MergedWork {
   /** Who opened it (GitHub's login), when GitHub says. */
   login: string | null;
   flagged: boolean;
+  /**
+   * w8h-github-work-rest (W8f-left-2): its author is this install's own GitHub login, so it is
+   * the person's other computer's work (set by the status board at its read, from GitHub's author
+   * field and the token's own login, as `AnnouncedWork.yours`; absent in a read kept before it).
+   */
+  yours?: boolean;
 }
 
 /** Whether a line holds its work now (D-W8-38), by GitHub's time only. */
@@ -415,6 +421,46 @@ export function sameWorkWaiting(
 }
 
 /**
+ * w8h-github-work-rest (W8f-left-2, never cut: money): another Forerunner's pull request that did
+ * this same work and is merged: every file the task names is in it, under the same title (the
+ * rule of `sameWorkWaiting`, over what the reader saw merged). Before, once that pull request was
+ * merged the waiting line was gone, the task read Ready again and the next Start paid for the
+ * same work a second time. A task that names no file is never matched by code. `reason` is the
+ * task's own: a task the person asked to redo ('Redo asked by you', the Tasks row's Redo) is
+ * done here again, so it is never matched. The newest merge first.
+ *
+ * fixup-w8h-github-work-rest: `redone` (the status board's record of the person's Redo of this
+ * task, `StatusBoard.redoneTasks`) keeps that after the reason changes: the critic sends the redo
+ * back, Stop now, Try again or an Edit replace 'Redo asked by you', and before, the task was held
+ * again as done in the merged pull request.
+ */
+export function sameWorkMerged(
+  files: readonly string[],
+  merged: readonly MergedWork[],
+  title: string,
+  reason?: string | null,
+  redone = false,
+): MergedWork | null {
+  const mine = files.filter((f) => norm(f));
+  const named = title.trim().toLowerCase();
+  if (!mine.length || !named || redone || askedToRedo(reason)) return null;
+  const same = merged.filter(
+    (m) =>
+      m.title.trim().toLowerCase() === named &&
+      mine.every((f) => m.files.some((g) => overlaps(f, g))),
+  );
+  return [...same].sort((a, b) => b.mergedAt.localeCompare(a.mergedAt))[0] ?? null;
+}
+
+/**
+ * W8f-left-2: the reason the person's Redo gives a done task ('Redo asked by you' and their note,
+ * `task.reopen`): they want it done here again, whatever another Forerunner merged.
+ */
+export function askedToRedo(reason: string | null | undefined): boolean {
+  return /^Redo asked by you\b/.test((reason ?? "").trim());
+}
+
+/**
  * w8f-feed-nc (W8e-left-43): the files a task needs that only another Forerunner's open pull
  * request has: of `needed` (the files its failed try's review named), those in a fresh Waiting
  * for Merge line of another writer. The task waits for that pull request's Merge (one paid try
@@ -442,6 +488,7 @@ export {
   needsFilesOf,
   needsFilesReason,
   SAME_WORK_REASON,
+  sameWorkMergedLine,
   sameWorkWaitsLine,
   waitsForMergeLine,
 } from "./status-board-words.ts";

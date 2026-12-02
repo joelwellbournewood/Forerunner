@@ -352,6 +352,13 @@ interface PushHeld {
   /** The session whose run did the work: its pull request says "Opened by Forerunner in" it. */
   sessionId?: string;
   startedAt?: string | null;
+  /**
+   * w8h-github-work-rest (W8g-ghw-push): the head of the task's branch on GitHub as this computer
+   * knew it when the work was kept (null: GitHub had no such branch then). A commit on the branch
+   * that is not this one, pushed there meanwhile, is brought in by a merge before the kept push,
+   * never forced over (`bringInPushedMeanwhile`). Absent from a record kept before it.
+   */
+  hostSha?: string | null;
 }
 
 /**
@@ -1269,18 +1276,69 @@ export class PrTaskExecutor implements TaskExecutor {
       await git.createBranch(branch, kept.sha);
       existingPr = undefined;
     }
+    // w8h-github-work-rest (W8g-ghw2-redo-branch, never cut): the run's own push rule (`freshBranch`)
+    // for kept work too. A redo of a task whose pull request was merged, run while GitHub did not
+    // answer, went on from the merged branch and kept that name; with no pull request open on it,
+    // its pull request opened on the merged one's branch. It goes on a fresh branch now.
+    let freshFromMerged = false;
+    if (!existingPr && branch === kept.branch) {
+      const fresh = await this.freshBranch(git, target, branch);
+      if (fresh !== branch) {
+        branch = fresh;
+        await git.createBranch(branch, kept.sha);
+        freshFromMerged = true;
+      }
+    }
     // As the run's own push decided it; a record kept before W8e-left-4 has no `force`, and one
     // kept while GitHub did not answer knew no pull request: its pull request decides.
-    const force = kept.force ?? !!existingPr;
+    let force = freshFromMerged ? false : (kept.force ?? !!existingPr);
+    // w8h-github-work-rest (W8g-ghw-push, never cut): a commit pushed to the task's branch on
+    // GitHub while the work was kept here (the branch moved from the head this computer knew,
+    // `hostSha`) is brought in by a merge first, so the push below never forces over it. Before,
+    // the fetch ahead of this push made --force-with-lease agree with GitHub and the person's
+    // commit was overwritten.
+    let baseline = kept.sha;
+    let hostNow: string | null | undefined = branch === kept.branch ? kept.hostSha : null;
+    if (branch === kept.branch && kept.hostSha !== undefined) {
+      const brought = await this.bringInPushedMeanwhile(git, branch, kept.hostSha);
+      if (brought.ok) {
+        baseline = await git.headSha();
+        hostNow = brought.head;
+      } else if (opts.conflictCard) {
+        // The conflict card holds the work; its branch is pushed only if GitHub takes it
+        // without force (never over the commit pushed meanwhile).
+        rmSync(file, { force: true });
+        return this.conflict(ctx as ExecuteCtx, {
+          git,
+          dir,
+          branch,
+          target,
+          conflicts: brought.conflicts,
+          costUsdMicro: 0,
+          force: false,
+          superseded: null,
+          pushedMeanwhile: true,
+        });
+      } else {
+        // Reviewed work whose pull request only waits for GitHub: it goes on a branch of its own
+        // (no force), and the branch with the commit pushed meanwhile is left as it is.
+        branch = await this.unusedBranch(git, target, taskBranchName(task));
+        await git.createBranch(branch, kept.sha);
+        existingPr = undefined;
+        force = false;
+        hostNow = null;
+      }
+    }
     let unmerged = await this.unmergedDependencies(task, target);
     const conflict = async (
       conflicts: string[],
       how: { merging?: boolean; rebuild?: DependentRebuild },
     ): Promise<TaskExecutionResult | null> => {
       if (!opts.conflictCard) {
-        // The commit as the run left it, pushed below; nothing of a step half done stays.
+        // The commit as the run left it (with what was pushed meanwhile brought in), pushed
+        // below; nothing of a step half done stays.
         await git.abortUnfinished();
-        await git.createBranch(branch, kept.sha);
+        await git.createBranch(branch, baseline);
         return null;
       }
       // The conflict card holds the work now (its branch is pushed for the person to resolve).
@@ -1333,7 +1391,12 @@ export class PrTaskExecutor implements TaskExecutor {
     // kept work, so a refusal now keeps the new head for the next try.
     const head = await git.headSha();
     if (head !== kept.sha || branch !== kept.branch)
-      await this.keepPushHeld(git, dir, { ...kept, branch, sha: head });
+      await this.keepPushHeld(git, dir, {
+        ...kept,
+        branch,
+        sha: head,
+        ...(hostNow !== undefined ? { hostSha: hostNow } : {}),
+      });
     try {
       await git.push(branch, { force, defaultBranch: target.base });
     } catch (e) {
@@ -1457,6 +1520,8 @@ export class PrTaskExecutor implements TaskExecutor {
       target: Target;
       result: TaskExecutionResult;
       force: boolean | undefined;
+      /** W8g-ghw-push: the branch's head on GitHub as this computer knew it (`PushHeld.hostSha`). */
+      hostSha: string | null;
     },
   ): Promise<TaskExecutionResult> {
     const { git, dir, branch, target, result } = c;
@@ -1482,6 +1547,7 @@ export class PrTaskExecutor implements TaskExecutor {
       summary: result.summary,
       changedFiles,
       ...(c.force !== undefined ? { force: c.force } : {}),
+      hostSha: c.hostSha,
       waitsForGitHub: true,
       sessionId: ctx.session.id,
       startedAt: ctx.session.started_at ?? ctx.session.created_at ?? null,
@@ -1891,6 +1957,11 @@ export class PrTaskExecutor implements TaskExecutor {
     const forceKnown = prUnknown
       ? undefined
       : !!existingPr || ((dropped || !!wip) && (await git.hasRef(`origin/${branch}`)));
+    // w8h-github-work-rest (W8g-ghw-push): the task's branch on GitHub as this computer knows it
+    // now (its last fetch, before the one ahead of the push): a commit pushed there after it is
+    // someone else's, brought in before the push, never forced over.
+    const leasedBranch = branch;
+    const leased = await git.resolveRef(`refs/remotes/origin/${branch}`).catch(() => null);
     try {
       return await this.pushAndOpen(ctx, {
         git,
@@ -1905,6 +1976,7 @@ export class PrTaskExecutor implements TaskExecutor {
         existingPr,
         prUnknown,
         unmerged,
+        leased,
         onBranch: (b) => {
           branch = b;
         },
@@ -1918,6 +1990,7 @@ export class PrTaskExecutor implements TaskExecutor {
         target,
         result,
         force: forceKnown,
+        hostSha: branch === leasedBranch ? leased : null,
       });
     }
   }
@@ -1943,12 +2016,15 @@ export class PrTaskExecutor implements TaskExecutor {
       existingPr: PullRequestInfo | undefined;
       prUnknown: boolean;
       unmerged: UnmergedDependency[];
+      /** W8g-ghw-push: the branch's head on GitHub as this computer knew it before this fetch. */
+      leased: string | null;
       onBranch: (branch: string) => void;
     },
   ): Promise<TaskExecutionResult> {
     const { task } = ctx;
     const { git, dir, target, result, excluded, dropped, wip, answered } = c;
     let { branch, existingPr, unmerged } = c;
+    const leasedBranch = branch;
     await git.fetch();
     if (c.prUnknown) {
       // W8f-left-1: read again now that the run is done, as the run's start would have.
@@ -1969,6 +2045,24 @@ export class PrTaskExecutor implements TaskExecutor {
     }
     // A branch the host still has from before the drop is replaced, never built on.
     const replace = dropped && (await git.hasRef(`origin/${branch}`));
+    // w8h-github-work-rest (W8g-ghw-push's sibling): a commit pushed to the task's branch on
+    // GitHub during the run is brought in by a merge before the push, never forced over (the
+    // fetch above made --force-with-lease agree with GitHub). A dropped branch is replaced.
+    if (!replace && branch === leasedBranch) {
+      const brought = await this.bringInPushedMeanwhile(git, branch, c.leased);
+      if (!brought.ok)
+        return this.conflict(ctx, {
+          git,
+          dir,
+          branch,
+          target,
+          conflicts: brought.conflicts,
+          costUsdMicro: result.costUsdMicro,
+          force: false,
+          superseded: answered?.row ?? null,
+          pushedMeanwhile: true,
+        });
+    }
     // What it builds on may have gone away during the run: rebuilt before it is pushed.
     const rebuilt = await this.rebuildBranch(git, ctx.task, target);
     if (rebuilt?.rebuilt && !rebuilt.after)
@@ -2058,6 +2152,8 @@ export class PrTaskExecutor implements TaskExecutor {
           summary: result.summary,
           changedFiles,
           force: forced,
+          // W8g-ghw-push: what GitHub's branch was at this push (its last fetch).
+          hostSha: await git.resolveRef(`refs/remotes/origin/${branch}`).catch(() => null),
         });
         return {
           outcome: "needs_human",
@@ -2532,6 +2628,30 @@ export class PrTaskExecutor implements TaskExecutor {
     for (const ref of [`origin/${target.base}`, ...unmerged.map((d) => `origin/${d.branch}`)])
       if ((await git.hasRef(ref)) && !(await git.isAncestor(ref, DEPS_BASE_REF))) return false;
     return true;
+  }
+
+  /**
+   * w8h-github-work-rest (W8g-ghw-push, never cut): commits pushed to the task's `branch` on
+   * GitHub that this computer did not know (`known`: the branch's head as this computer last
+   * knew it, null when GitHub had none) are brought into the checked-out branch by a merge,
+   * after a fetch: the push that follows is a fast-forward of what GitHub has, so nothing pushed
+   * there meanwhile is forced over (a force-with-lease after the fetch would agree with GitHub).
+   * Nothing to bring in when GitHub's head is the known one or already in the branch. `head`:
+   * GitHub's head of the branch now. Conflicts are reported (the merge is aborted).
+   */
+  private async bringInPushedMeanwhile(
+    git: GitOps,
+    branch: string,
+    known: string | null,
+  ): Promise<{ ok: true; head: string | null } | { ok: false; conflicts: string[] }> {
+    const head = await git.resolveRef(`refs/remotes/origin/${branch}`);
+    if (!head || head === known || (await git.isAncestor(head))) return { ok: true, head };
+    const merged = await git.mergeFrom(`origin/${branch}`, `Bring in ${branch}`);
+    if (merged.ok) {
+      this.logger.info("commits pushed to the task's branch meanwhile brought in", { branch });
+      return { ok: true, head };
+    }
+    return { ok: false, conflicts: merged.conflicts };
   }
 
   /**
@@ -3719,6 +3839,11 @@ export class PrTaskExecutor implements TaskExecutor {
       merging?: boolean;
       /** A rebuild without a dependency that went away conflicted (ADR 0111). */
       rebuild?: DependentRebuild;
+      /**
+       * w8h-github-work-rest (W8g-ghw-push): commits pushed to the task's branch on GitHub
+       * meanwhile conflict with its work (`bringInPushedMeanwhile`); never pushed with force.
+       */
+      pushedMeanwhile?: boolean;
     },
   ): Promise<TaskExecutionResult> {
     const { task } = ctx;
@@ -3728,13 +3853,15 @@ export class PrTaskExecutor implements TaskExecutor {
     // never its branch ("Rebase of fr/e34de89b-… onto main conflicts"); the steps below still
     // name the branch, where the person fetches it.
     const named = `"${task.title.replace(/\s+/g, " ").trim()}"`;
-    const what = c.again
-      ? `${named} still conflicts with ${target.base}`
-      : c.rebuild
-        ? `Rebuilding ${named} without ${andList(c.rebuild.dropped.map(droppedWords))} conflicts`
-        : c.merging
-          ? `Bringing ${target.base} and the work ${named} builds on into it conflicts`
-          : `${named} conflicts with ${target.base}`;
+    const what = c.pushedMeanwhile
+      ? `What was pushed to the branch of ${named} on GitHub conflicts with its work`
+      : c.again
+        ? `${named} still conflicts with ${target.base}`
+        : c.rebuild
+          ? `Rebuilding ${named} without ${andList(c.rebuild.dropped.map(droppedWords))} conflicts`
+          : c.merging
+            ? `Bringing ${target.base} and the work ${named} builds on into it conflicts`
+            : `${named} conflicts with ${target.base}`;
     let pushed = true;
     // W15B-01: the branch as the run left it is Forerunner's own until it reaches GitHub.
     await this.markOwnUnpushed(c.git);
@@ -3773,11 +3900,17 @@ export class PrTaskExecutor implements TaskExecutor {
             `Push ${branch} to ${repoName}`,
             `Answer "I resolved it": ${after}`,
           ]
-        : [
-            `The branch ${branch} is only on this computer, in ${c.dir}: resolve ${files} there (rebase onto origin/${target.base} or merge it) and commit`,
-            `Push ${branch} to ${repoName} if you can`,
-            `Answer "I resolved it": ${after}`,
-          ],
+        : c.pushedMeanwhile
+          ? [
+              `The work is only on this computer, in ${c.dir}: merge origin/${branch} into it there, resolving ${files}, and commit`,
+              `Push ${branch} to ${repoName}`,
+              `Answer "I resolved it": ${after}`,
+            ]
+          : [
+              `The branch ${branch} is only on this computer, in ${c.dir}: resolve ${files} there (rebase onto origin/${target.base} or merge it) and commit`,
+              `Push ${branch} to ${repoName} if you can`,
+              `Answer "I resolved it": ${after}`,
+            ],
       options: [...REBASE_CONFLICT_OPTIONS],
       blocking: true,
       risk: "medium",

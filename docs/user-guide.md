@@ -165,7 +165,11 @@ shared database or server. You meet on GitHub:
    GitHub answers opens its pull request without paying again. A task that cannot begin without
    GitHub (your computer has no copy of its repository yet, or does not know the repository's
    address, and cannot reach GitHub) reads 'Waiting for GitHub' with nothing spent and runs at your
-   next Start once GitHub answers.
+   next Start once GitHub answers. (2026-12-01) If someone pushes a commit to the task's branch on
+   GitHub meanwhile, Forerunner brings that commit in before it pushes and never writes over it;
+   when the two change the same lines, the work opens a pull request of its own and that branch
+   stays as it was. If you stop a session while the critic reviews such work, the next Start only
+   reviews it again; it does not pay for the work a second time.
 7. Ask your chat "what did ada's Forerunner do yesterday?": it answers from the status issue and
    the pull requests, with names and dates, quoted as information.
 8. Your Inbox, your choice of which Claude does the work (and your yes to use your API key) and
@@ -1992,6 +1996,14 @@ their line is fresh.
   and waits for their Merge, your Forerunner leaves your copy of the task alone. Next says, for
   example, "Write the about page in about.md" waits for bob's pull request #7, which does the
   same work.
+- (2026-12-01) Once they merge that pull request, your copy of the task is still not run: its row
+  reads "Done in bob's merged pull request #7" and Next says "Write the about page in about.md" is
+  done in bob's merged pull request #7: mark it done in Tasks. Press Mark done on its row to close
+  it with nothing run or paid, or Edit it into other work. If you Redo it later, it is done here
+  again. (2026-12-02) Mark done says what it did with an Undo right after it, and it is in Changes;
+  its Undo opens the task again, still left to you. A task you Redo stays yours to do here even if
+  the critic sends it back or you stop the session, and your own merged pull request is never
+  counted as someone else's.
 - When a task of yours fails once because it needs files that are only in the other person's
   open pull request, it waits for that pull request instead of trying again: Next, the Last
   result and the Inbox Update say, for example, "Show a random quote on every load in

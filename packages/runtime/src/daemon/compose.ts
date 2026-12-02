@@ -154,6 +154,11 @@ import {
 import { MERGE_PR_TOOL, ReviewedPrMerge } from "../loop/merge.ts";
 import { RepoCreator, RepoProposals } from "../loop/repo-create.ts";
 import { StatusBoard } from "../loop/status-board.ts";
+import {
+  doneElsewhereReason,
+  markedDoneLine,
+  markedDoneUndoLine,
+} from "../loop/status-board-words.ts";
 import { briefGitHubSections } from "../loop/status-read.ts";
 import { TaskTakeOut } from "../loop/take-out.ts";
 import { evidenceRootOf, keepOnlyThisTry, type TryItPort } from "../loop/try-it.ts";
@@ -4311,6 +4316,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
           const board = statusBoard.read(id);
           return heldByOthersWhy(tasks, board.lastRead?.announced ?? [], clock.now(), {
             readFailed: !!board.lastReadFailed,
+            // w8h-github-work-rest (W8f-left-2): the same work merged by another Forerunner.
+            merged: board.lastRead?.merged ?? [],
+            // fixup-w8h-github-work-rest: a task the person redid here is never held by it.
+            redone: new Set(board.redone ?? []),
           });
         },
       },
@@ -5778,6 +5787,29 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       // budget-resume: the cancel of a paused task sets its work in progress aside (Undo and
       // Reopen bring it back); in the project's folder only while no later task built on it.
       setAsideWork: async (taskId) => executor.setAsideWork(await store.task.mustGet(taskId)),
+      // fixup-w8h-github-work-rest (W8f-left-2): the Redo of a done task is recorded on the
+      // status board, so no merged pull request for the same work holds it again (the runner,
+      // the screens and the start check read the record).
+      redone: (task) => statusBoard.markRedone(task.project_id, task.id),
+      // Mark done's check (`task.mark_done`): the runner's rule over the board's last good read,
+      // as the row shows it (no GitHub call).
+      doneElsewhere: async (taskId) => {
+        const task = await store.task.mustGet(taskId);
+        const tasks = await store.task.forProject(task.project_id, {}, { limit: 10_000 });
+        const board = statusBoard.read(task.project_id);
+        const why = heldByOthersWhy(tasks, board.lastRead?.announced ?? [], clock.now(), {
+          readFailed: !!board.lastReadFailed,
+          merged: board.lastRead?.merged ?? [],
+          redone: new Set(board.redone ?? []),
+        }).get(task.id);
+        if (why?.why !== "same_work_merged" || why.number === undefined) return null;
+        const line = { ...why, number: why.number };
+        return {
+          reason: doneElsewhereReason(line),
+          sentence: markedDoneLine(task.title, line),
+          undone: markedDoneUndoLine(task.title, line),
+        };
+      },
       // session.resume ("resume", "allow sessions again", design §3.1): Stop all lifted, as
       // POST /kill/resume does (kill.json removed by `onResume`), the header told.
       allowSessions: () => {

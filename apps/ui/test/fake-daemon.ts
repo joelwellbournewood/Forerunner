@@ -123,6 +123,9 @@ import {
 import { reviewPartUsdMicro } from "@forerunner/runtime/estimates/model";
 import {
   docsStatusNote,
+  doneElsewhereReason,
+  markedDoneLine,
+  markedDoneUndoLine,
   STATUS_ISSUE_EFFECT,
   STATUS_NOT_YET_SENTENCE,
   type StatusPlace,
@@ -978,7 +981,11 @@ export interface FakeDaemonState {
       string,
       {
         login: string;
-        why: "working" | "same_work" | "needs_files";
+        /**
+         * w8h-github-work-rest (W8f-left-2): "same_work_merged", pull request `number` did the
+         * same work and is merged: the row offers Mark done (`display.mergedPr`).
+         */
+        why: "working" | "same_work" | "needs_files" | "same_work_merged";
         number?: number;
         /**
          * fixup-w8f-feed-tail (W8e-left-60's sibling): the holder is the person's other computer
@@ -3906,6 +3913,55 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const parsed = TaskActionBody.safeParse(await c.req.json());
     if (!parsed.success) return errorBody(c, 400, "validation", parsed.error.message);
     if (parsed.data.version !== task.version) return stale(c, task);
+    // w8h-github-work-rest (W8f-left-2), as the daemon's `markDoneElsewhere`: Mark done closes a
+    // ready task whose same work another Forerunner's merged pull request did (the row shows it
+    // now), as done with that pull request in its reason; no run. fixup-w8h-github-work-rest
+    // (review blocking 2): as the daemon's `task.mark_done`, it is in Changes with its line and
+    // one Undo, which puts the task back as it was (still left to the person).
+    if (parsed.data.action === "mark_done") {
+      const why = heldOf(task.projectId, task.id);
+      if (
+        task.status !== "ready" ||
+        why?.why !== "same_work_merged" ||
+        why.number === undefined ||
+        viewOf(task).display?.key !== "held"
+      )
+        return errorBody(
+          c,
+          409,
+          "validation",
+          `"${task.title}" is ${viewOf(task).display?.label ?? task.status}: Mark done is not offered for it.`,
+        );
+      const line = { ...why, number: why.number };
+      const before = {
+        task_id: task.id,
+        status: task.status,
+        title: task.title,
+        reason: task.reason,
+        attempt: task.attempt,
+      };
+      task.status = "done";
+      task.reason = doneElsewhereReason(line);
+      task.claimedBy = null;
+      touch(task);
+      const entry = pushChange({
+        commands: [{ name: "task.mark_done", params: { task: task.id, project: task.projectId } }],
+        before,
+        after: {
+          task_id: task.id,
+          status: "done",
+          title: task.title,
+          undone: markedDoneUndoLine(task.title, line),
+        },
+        scope: "project",
+        projectId: task.projectId,
+        source: "ui",
+        wordsUsed: ACTION_WORDS.mark_done,
+        sentence: markedDoneLine(task.title, line),
+        reversible: true,
+      });
+      return c.json(changeOf(task, entry));
+    }
     const target = actionTarget(viewOf(task), parsed.data.action);
     if ("refused" in target) return errorBody(c, 409, "conflict", target.refused);
     const from = task.status;
@@ -3944,6 +4000,16 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         redo: "Redo asked by you",
       }[action];
     touch(task);
+    // fixup-w8h-github-work-rest, as the daemon's record of a Redo (`StatusBoard.markRedone`): a
+    // task the person redid is never held by a merged pull request again.
+    // (A fixture names the holder in `heldByOthers` too: that login goes with it.)
+    const merged = state.heldWhy?.[task.projectId];
+    const mergedHold = merged?.[task.id];
+    if (action === "redo" && merged && mergedHold?.why === "same_work_merged") {
+      delete merged[task.id];
+      const by = state.heldByOthers?.[task.projectId];
+      if (by?.[task.id] === mergedHold.login) delete by[task.id];
+    }
     const withdrawnIds =
       ["needs_human", "failed", "in_review"].includes(from) || target.to === "cancelled"
         ? withdrawCards(task.id)
@@ -9353,8 +9419,17 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       without_answers_note_id?: string;
       withdrawn_requests?: string[];
       set_aside?: boolean;
+      undone?: string;
     };
     const task = state.tasks.find((t) => t.id === after.task_id);
+    // fixup-w8h-github-work-rest, as the daemon's `task.mark_done` undo: back to ready with the
+    // reason it had, still left to the person (the merged pull request still holds it).
+    if (first?.name === "task.mark_done" && task && typeof before?.status === "string") {
+      task.status = before.status;
+      if (typeof before.reason === "string") task.reason = before.reason;
+      task.version += 1;
+      sentence = after.undone ?? `Undone: "${task.title}" is open again.`;
+    }
     const words = (s: string) =>
       ({
         draft: "a draft",

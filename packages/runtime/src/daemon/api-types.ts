@@ -474,6 +474,13 @@ export const TaskDisplay = z.object({
       url: z.string().nullable(),
     })
     .optional(),
+  /**
+   * w8h-github-work-rest (W8f-left-2, appended): a ready task (key `held`) whose same work another
+   * Forerunner's pull request did and is merged on GitHub: that pull request's number. No Start
+   * runs it again; the row offers Mark done (`mark_done`). Absent for any other task and from an
+   * older service.
+   */
+  mergedPr: z.number().int().optional(),
 });
 export type TaskDisplay = z.infer<typeof TaskDisplay>;
 
@@ -2103,6 +2110,9 @@ export const TASK_ACTIONS = [
   "cancel",
   "reopen",
   "redo",
+  // w8h-github-work-rest (W8f-left-2, appended): a ready task whose same work another
+  // Forerunner's merged pull request did (`TaskDisplay.mergedPr`) is closed here as done.
+  "mark_done",
 ] as const;
 export type TaskAction = (typeof TASK_ACTIONS)[number];
 
@@ -3983,7 +3993,7 @@ export const DAEMON_ROUTES = {
   updateTask:
     "PUT /tasks/:id (UpdateTaskBody -> TaskChangeView: Edit through the `task.update` command, logged with its Undo; refused 409 conflict with cause validation while the task runs, is being reviewed, is done or cancelled; a stale version is 409 conflict with the task's status now)",
   taskAction:
-    "POST /tasks/:id/action (TaskActionBody { version, action, note? } -> TaskChangeView: a person's action on the Tasks tab, design §3.5: make_ready, pause, resume, stop (stops the run, pauses the task), try_again, go_ahead (back to ready without the answers its cards ask for), cancel, reopen (a cancelled task), redo (a done task); every one logged with its Undo; a move out of waiting for answers withdraws the task's open Inbox cards; the note goes into the task's next brief; an action the task's status does not offer, or a stale version, is 409 conflict naming the status now)",
+    "POST /tasks/:id/action (TaskActionBody { version, action, note? } -> TaskChangeView: a person's action on the Tasks tab, design §3.5: make_ready, pause, resume, stop (stops the run, pauses the task), try_again, go_ahead (back to ready without the answers its cards ask for), cancel, reopen (a cancelled task), redo (a done task), mark_done (a ready task whose same work another Forerunner's pull request did and is merged, display.mergedPr: closed as done with no run, no Undo; Redo brings it back); every other one logged with its Undo; a move out of waiting for answers withdraws the task's open Inbox cards; the note goes into the task's next brief; an action the task's status does not offer, or a stale version, is 409 conflict naming the status now)",
   takeOutTask:
     "POST /tasks/:id/take-out (TaskTakeOutAnswer: 'Take this work out' on a merged task, merged-actions: a branch from main that reverts the task's merge by the way its pull request was merged (a merge commit, a squash or a rebase, read from the merge record and the host), pushed with a pull request 'Take out: <title>' that names the done tasks that built on it; never pushes to main; opened with its number, conflict with one Inbox card, or refused with the sentence why)",
   setTaskDependencies:

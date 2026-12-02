@@ -1,7 +1,9 @@
 // @vitest-environment node
 
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, safeSegment } from "@forerunner/platform";
 import type { ModelRequest } from "@forerunner/runtime/provider/types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GitHubHost } from "../../../packages/capabilities/src/githost/github.ts";
@@ -2463,7 +2465,7 @@ describe("w8g-github-work, wave 8: a kept wait for the other's files holds while
  * read "Ready" with Pause and Cancel and Pause's line said it runs at your next Start.
  */
 describe("w8g-github-work, wave 8: a task the other's pull request holds says so on its Tasks row and drawer (W8f-left-4)", () => {
-  it("memory: Bob's pull request for 'Write the about page in about.md' waits for his Merge; Ada's same task reads 'Waits for bob's pull request #N' with Next's sentence on GET /projects/:id/tasks and GET /tasks/:id, no readyClause, also after her restart; once his pull request is merged and read, it is Ready again", async () => {
+  it("memory: Bob's pull request for 'Write the about page in about.md' waits for his Merge; Ada's same task reads 'Waits for bob's pull request #N' with Next's sentence on GET /projects/:id/tasks and GET /tasks/:id, no readyClause, also after her restart; once his pull request is merged and read, it says the work is done in his merged pull request (W8f-left-2), never Ready", async () => {
     const two = await composeTwo({ host: "memory" });
     const { ada, bob } = two;
     try {
@@ -2506,11 +2508,24 @@ describe("w8g-github-work, wave 8: a task the other's pull request holds says so
       await ada.restart();
       await expectHeld();
       // His pull request is merged on GitHub; her next read no longer sees it waiting.
+      // w8h-github-work-rest (W8f-left-2, design change): the same work is now in main, so the
+      // row no longer waits for it and never reads Ready for a Start that would pay for it again:
+      // it says the work is done in his merged pull request and offers Mark done.
       await host.asLogin("bob").mergePullRequest(two.repo, bobPr.number);
       await ada.rt.statusBoard.readBoard(await ada.rt.store.project.mustGet(made.id));
       const after = (await ada.client.tasks(made.id)).find((t) => t.id === task.id);
-      expect(after?.display?.key).not.toBe("held");
-      expect(JSON.stringify(after?.display)).not.toContain(`#${bobPr.number}`);
+      expect({
+        key: after?.display?.key,
+        label: after?.display?.label,
+        detail: after?.display?.detail,
+        mergedPr: after?.display?.mergedPr,
+      }).toEqual({
+        key: "held",
+        label: `Done in bob's merged pull request #${bobPr.number}`,
+        detail: `"${title}" is done in bob's merged pull request #${bobPr.number}: mark it done in Tasks.`,
+        mergedPr: bobPr.number,
+      });
+      expect(after?.display?.detail).not.toBe(said);
     } finally {
       await settleSessions(ada.rt);
       await settleSessions(bob.rt);
@@ -3473,6 +3488,952 @@ describe("w8g-start-money, wave 8: a pull request that waits for GitHub is a Sta
       // After a restart the opened pull request stays opened and nothing waits.
       await bob.restart();
       expect((await bob.client.startCheck(made.id)).pullRequestsWaiting).toEqual([]);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * w8h-github-work-rest, wave 8 (W8f-left-2, never cut: money). Bob's pull request for the same
+ * work as Ada's task (same title, same file) is merged on GitHub. Before, her board then no longer
+ * saw it waiting, so her task read Ready again and her next Start paid her coder for work already
+ * in main. Now her Start leaves it to her with one line, as Next says it; its row offers Mark
+ * done, which closes it with no run and no cost; a Redo of it is done here again.
+ */
+describe("w8h-github-work-rest, wave 8: work the other person already merged is never paid for again (W8f-left-2)", () => {
+  it("memory: Bob merges his pull request for 'Write the about page in about.md'; Ada's Start (another task ready) leaves her same task with one line and no specialist call or cost; its row, drawer, Next, header and start check say it is done in bob's merged pull request, also after her restart; her Mark done closes it as done with nothing paid; her Redo makes it ready to be done here; neither home writes to the other's work", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { ada, bob } = two;
+    try {
+      const host = two.memory;
+      if (!host) throw new Error("memory host");
+      const made = await teamSite(two);
+      const title = "Write the about page in about.md";
+      const spec = { title, outcome: `${title} is done`, riskTier: 1, specialist: "coder" };
+      await bob.client.createTask(made.id, spec);
+      await startAndWait(bob, made.id, async () => "bob's session");
+      await bob.rt.statusBoard.settled();
+      const bobPr = (await two.pullRequests()).find(
+        (p) => p.authorLogin === "bob" && p.title === title,
+      );
+      if (!bobPr) throw new Error("no pull request of bob's");
+      // Bob merges it on GitHub; then Ada adds the same task and another one.
+      await host.asLogin("bob").mergePullRequest(two.repo, bobPr.number);
+      const task = await ada.client.createTask(made.id, spec);
+      const other = "Write the team list in team.md";
+      await ada.client.createTask(made.id, {
+        title: other,
+        outcome: "team.md lists the team",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const statuses = async () =>
+        (await ada.client.tasks(made.id))
+          .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
+          .join(", ");
+      // Her runs of the task (the other task's brief names Bob's merged work, so a call that
+      // quotes the title is not one of this task's).
+      const adaRuns = async () =>
+        (await ada.rt.store.run.list({ task_id: task.id } as never)).length;
+      const sessionId = await startAndWait(ada, made.id, statuses);
+      expect(await adaRuns(), await statuses()).toBe(0);
+      const said = `"${title}" is done in bob's merged pull request #${bobPr.number}: mark it done in Tasks.`;
+      const lines = (await ada.client.sessionEvents(sessionId))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(
+        lines.filter((l) => l === said),
+        lines.join("\n"),
+      ).toHaveLength(1);
+      // Her Last result and the Session page's summary say it once (the Inbox Update is the one
+      // line of what the session did: the team list).
+      for (const text of [
+        (await ada.client.projectSummary(made.id)).lastSession?.summary ?? "",
+        (await ada.client.session(sessionId)).summary ?? "",
+      ])
+        expect(
+          text.split("\n").filter((l) => l.startsWith(said)),
+          text,
+        ).toHaveLength(1);
+      const costOf = async () =>
+        (await ada.client.costs({ projectId: made.id })).byTask.find((b) => b.key === task.id)?.cost
+          .usdMicro ?? 0;
+      expect(await costOf()).toBe(0);
+      const expectHeld = async () => {
+        const row = (await ada.client.tasks(made.id)).find((t) => t.id === task.id);
+        expect(
+          {
+            status: row?.status,
+            key: row?.display?.key,
+            label: row?.display?.label,
+            detail: row?.display?.detail,
+            mergedPr: row?.display?.mergedPr,
+            readyClause: row?.readyClause ?? null,
+          },
+          await statuses(),
+        ).toEqual({
+          status: "ready",
+          key: "held",
+          label: `Done in bob's merged pull request #${bobPr.number}`,
+          detail: said,
+          mergedPr: bobPr.number,
+          readyClause: null,
+        });
+        expect((await ada.client.task(task.id)).task.display?.detail).toBe(said);
+        expect((await ada.client.projectSummary(made.id)).next).toContain(said);
+        expect((await ada.client.project(made.id)).statusLine?.text).toBe(
+          `1 task is done in bob's merged pull request #${bobPr.number}: mark it done`,
+        );
+        // A Start would run nothing: the start check is refused in Next's words.
+        const check = await ada.client.startCheck(made.id);
+        expect(check.blocked?.sentence, await statuses()).toBe(said);
+      };
+      await expectHeld();
+      // Kept across a restart (the board's last good read keeps what was merged).
+      await ada.restart();
+      await expectHeld();
+      const refused = await ada.client
+        .startSession({ agentId: (await principalOf(ada.client)).id, projectId: made.id })
+        .then(
+          () => null,
+          (e: unknown) => e,
+        );
+      expect(refused, await statuses()).toBeInstanceOf(ApiError);
+      expect((refused as ApiError).message).toBe(said);
+      // Mark done, as the row's button sends it: done, with nothing run or paid.
+      const row = (await ada.client.tasks(made.id)).find((t) => t.id === task.id);
+      const marked = await ada.client.taskAction(task.id, {
+        version: row?.version ?? 0,
+        action: "mark_done",
+      });
+      // fixup-w8h-github-work-rest (review blocking 2): with its line and one Undo, and in Changes.
+      const markedLine = `Marked "${title}" done: bob's merged pull request #${bobPr.number} did its work.`;
+      expect({
+        status: marked.status,
+        label: marked.display?.label,
+        sentence: marked.change?.sentence ?? null,
+        undo: !!marked.change?.undoToken,
+      }).toEqual({
+        status: "done",
+        label: `Done in bob's merged pull request #${bobPr.number}`,
+        sentence: markedLine,
+        undo: true,
+      });
+      expect((await ada.client.projectSummary(made.id)).next ?? []).not.toContain(said);
+      expect(await adaRuns()).toBe(0);
+      expect(await costOf()).toBe(0);
+      await ada.restart();
+      expect((await ada.client.tasks(made.id)).find((t) => t.id === task.id)?.display?.label).toBe(
+        `Done in bob's merged pull request #${bobPr.number}`,
+      );
+      expect(
+        (await ada.client.changes({ projectId: made.id }))
+          .filter((ch) => ch.id === marked.change?.changeLogId)
+          .map((ch) => [ch.sentence, ch.wordsUsed, ch.undoable]),
+      ).toEqual([[markedLine, "Mark done", true]]);
+      // Its Undo after the restart: held again as before (row, drawer, Next, header, start check),
+      // nothing run or paid; then Mark done again.
+      const undone = await ada.client.undoChange(marked.change?.undoToken ?? "");
+      expect({ status: undone.status, sentence: undone.sentence }).toEqual({
+        status: "done",
+        sentence: `Undone: "${title}" is open again; bob's merged pull request #${bobPr.number} did its work, so no Start runs it.`,
+      });
+      await expectHeld();
+      expect(await adaRuns()).toBe(0);
+      const again = (await ada.client.tasks(made.id)).find((t) => t.id === task.id);
+      await ada.client.taskAction(task.id, { version: again?.version ?? 0, action: "mark_done" });
+      // Mark done is offered only while that hold is shown: on the other (done) task it is 409.
+      const otherRow = (await ada.client.tasks(made.id)).find((t) => t.title === other);
+      const notOffered = await ada.client
+        .taskAction(otherRow?.id ?? "", { version: otherRow?.version ?? 0, action: "mark_done" })
+        .then(
+          () => null,
+          (e: unknown) => e,
+        );
+      expect(notOffered).toBeInstanceOf(ApiError);
+      expect((notOffered as ApiError).status).toBe(409);
+      // Her Redo says she wants it done here again: it is ready to run, not held.
+      const done = (await ada.client.tasks(made.id)).find((t) => t.id === task.id);
+      const redone = await ada.client.taskAction(task.id, {
+        version: done?.version ?? 0,
+        action: "redo",
+      });
+      expect({ status: redone.status, key: redone.display?.key }).toEqual({
+        status: "ready",
+        key: "ready",
+      });
+      for (const [login, otherLogin] of [
+        ["ada", "bob"],
+        ["bob", "ada"],
+      ] as const) {
+        const theirs = (await two.pullRequests())
+          .filter((p) => p.authorLogin === otherLogin)
+          .map((p) => p.number);
+        expect(two.writesBy(login).filter((w) => w.number && theirs.includes(w.number))).toEqual(
+          [],
+        );
+      }
+    } finally {
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * w8h-github-work-rest, wave 8 (W8f-left-5, never cut: a missing test of W8e-left-4's line). A
+ * kept push that GitHub refuses for a reason other than the account's access (here the
+ * stand-in's pre-receive refusal, GitHub's GH007) ends the try failed in pushFailedWords' exact
+ * sentence and keeps the work for the next try: no model call, nothing paid again. Before, no
+ * case reached pushKept's non-access branch.
+ */
+describe("w8h-github-work-rest, wave 8: a kept push refused for another reason says so and keeps the work (W8f-left-5)", () => {
+  it("http: Bob's access is lowered during his coder's run, so its push is refused and the work kept; with write back, GitHub's pre-receive refusal (GH007) refuses the kept push: Try again and Start leave the task failed with the exact pushFailedWords sentence, the kept work still in his folder, no specialist call and GET /costs unchanged", async () => {
+    const two = await composeTwo({ host: "http" });
+    try {
+      const { bob } = two;
+      const host = two.http as FakeGitHost;
+      const made = await teamSite(two);
+      const title = "Write the about page in about.md";
+      const task = await bob.client.createTask(made.id, {
+        title,
+        outcome: `${title} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const statuses = async () =>
+        (await bob.client.tasks(made.id))
+          .map((t) => `${t.title}=${t.status} (${t.display?.label}: ${t.display?.detail})`)
+          .join(", ");
+      const isWork = (r: ModelRequest) =>
+        detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(title);
+      const workCalls = () => bob.modelCalls.filter(isWork).length;
+      const held = bob.holdModelCalls(isWork);
+      const agent = await principalOf(bob.client);
+      const started = await bob.client.startSession({ agentId: agent.id, projectId: made.id });
+      await held.waiting;
+      host.removeMember("team", "bob");
+      host.setCollaboratorRole("team/shared", "bob", "read");
+      held.release();
+      await until(
+        "Bob's first session to end",
+        async () => (await bob.client.session(started.session?.id ?? "")).status !== "running",
+        statuses,
+      );
+      await settleSessions(bob.rt);
+      expect((await bob.rt.store.task.mustGet(task.id)).status, await statuses()).toBe(
+        "needs_human",
+      );
+      const calls = workCalls();
+      expect(calls).toBeGreaterThan(0);
+      const costOf = async () =>
+        (await bob.client.costs({ projectId: made.id })).byTask.find((b) => b.key === task.id)?.cost
+          .usdMicro ?? 0;
+      const spent = await costOf();
+      expect(spent).toBeGreaterThan(0);
+      const kept = join(
+        bob.rt.dirs.worktrees,
+        safeSegment(task.id),
+        ".git",
+        "forerunner-push-held.json",
+      );
+      expect(existsSync(kept)).toBe(true);
+      const me = await bob.client.me();
+      const card = (await bob.client.inbox(me.id)).requests.find(
+        (r) => r.taskId === task.id && r.status === "open",
+      );
+      // Write access back, but GitHub's pre-receive check now refuses Bob's commits (GH007, on
+      // the noreply address his commits carry): a refusal that is not about his access.
+      host.setCollaboratorRole("team/shared", "bob", "write");
+      host.setEmailPrivate("bob", `${host.store.user("bob")?.id}+bob@users.noreply.github.com`);
+      const logAt = host.requests().length;
+      await bob.client.answerRequest(card?.id ?? "", {
+        version: card?.version ?? 0,
+        answer: "Try again",
+      });
+      await startAndWait(bob, made.id, statuses);
+      const after = host.requests().slice(logAt);
+      // The kept work was pushed (and refused), and no pull request was opened.
+      expect(
+        after.filter((q) => q.method === "POST" && q.path.endsWith("/git-receive-pack")).length,
+        await statuses(),
+      ).toBeGreaterThan(0);
+      expect(
+        after.filter((q) => q.method === "POST" && q.path === "/repos/team/shared/pulls"),
+      ).toEqual([]);
+      const said =
+        'Forerunner could not push the work to team/shared: git said "GH007: Your push would publish a private email address". Press Try again; if it fails again, look at the repository on GitHub.';
+      const row = await bob.rt.store.task.mustGet(task.id);
+      expect({ status: row.status, reason: row.reason }, await statuses()).toEqual({
+        status: "failed",
+        reason: said,
+      });
+      // Its row leads with the sentence (cut to the row's length) and its card has it whole.
+      const shown = (await bob.client.tasks(made.id)).find((t) => t.id === task.id);
+      expect(shown?.display?.label, await statuses()).toMatch(
+        /^Failed: Forerunner could not push the work to team\/shared: git said "GH007/,
+      );
+      const failedCard = (await bob.client.inbox(me.id)).requests.find(
+        (r) => r.taskId === task.id && r.status === "open",
+      );
+      expect(JSON.stringify(failedCard), await statuses()).toContain(said.replace(/"/g, '\\"'));
+      // The work is still kept for the next try; nothing ran or was paid again.
+      expect(existsSync(kept)).toBe(true);
+      expect(workCalls()).toBe(calls);
+      expect(await costOf()).toBe(spent);
+      expect((await two.pullRequests()).filter((p) => p.authorLogin === "bob")).toEqual([]);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * w8h-github-work-rest, wave 8 (W8g-ghw-B5case, never cut: the missing composed case of review
+ * B5). The W8g fixup's two cases above stop the review by its budget (the review waits for room);
+ * this one stops it as the person does: GitHub drops while Bob's coder works, and his Stop now
+ * ends the session while the critic reviews the kept work. The next Start, with GitHub still
+ * down, reviews it with no specialist call and keeps it waiting for GitHub; once GitHub answers,
+ * the next Start opens its pull request with no model call, and the work is never paid again.
+ */
+describe("w8h-github-work-rest, wave 8: kept work whose review was stopped is not paid again and opens once GitHub answers (W8g-ghw-B5case)", () => {
+  const OFFLINE = "Write the offline note in offline.md";
+  const person = (events: { audience?: string; text: string }[]) =>
+    events.filter((e) => e.audience === "person").map((e) => e.text);
+
+  it("memory: GitHub drops while Bob's coder works; his Stop now ends the session during the critic's review; a Start while GitHub is still down reviews the kept work with no specialist call and keeps its wait (row and Next), after a restart too; once GitHub answers his next Start opens its pull request with no model call and its spend in GET /costs unchanged", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { bob } = two;
+    try {
+      const made = await teamSite(two);
+      const task = await bob.client.createTask(made.id, {
+        title: OFFLINE,
+        outcome: "offline.md holds one line",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const statuses = async () =>
+        (await bob.client.tasks(made.id))
+          .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
+          .join(", ");
+      const isWork = (r: ModelRequest) =>
+        detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(OFFLINE);
+      const isReview = (r: ModelRequest) =>
+        detectRole(r).role === "critic" && JSON.stringify(r.messages).includes(OFFLINE);
+      const workCalls = () => bob.modelCalls.filter(isWork).length;
+      const coder = bob.holdModelCalls(isWork);
+      const agent = await principalOf(bob.client);
+      const started = await bob.client.startSession({ agentId: agent.id, projectId: made.id });
+      const first = started.session?.id ?? "";
+      await coder.waiting;
+      bob.githubOff();
+      const critic = bob.holdModelCalls(isReview);
+      coder.release();
+      await critic.waiting;
+      // The work is kept here (GitHub did not answer); the person stops the session during its
+      // review.
+      expect(
+        person(await bob.client.sessionEvents(first)).filter((l) => l === prWaitsLine(OFFLINE)),
+      ).toHaveLength(1);
+      await bob.client.stopSession(first);
+      critic.release();
+      await until(
+        "Bob's stopped session to end",
+        async () => (await bob.client.session(first)).status !== "running",
+        statuses,
+      );
+      await settleSessions(bob.rt);
+      const calls = workCalls();
+      expect(calls).toBeGreaterThan(0);
+      expect((await two.pullRequests()).filter((p) => p.authorLogin === "bob")).toEqual([]);
+      const costOf = async () =>
+        (await bob.client.costs({ projectId: made.id })).byTask.find((b) => b.key === task.id)?.cost
+          .usdMicro ?? 0;
+
+      // GitHub is still down at the next Start: the review runs, no specialist call; the
+      // accepted work keeps waiting for GitHub.
+      const second = await startAndWait(bob, made.id, statuses);
+      const reviewLines = person(await bob.client.sessionEvents(second));
+      expect(reviewLines, reviewLines.join("\n")).toContain(
+        `The critic reviews "${OFFLINE}": its work was done in an earlier session.`,
+      );
+      expect(workCalls(), await statuses()).toBe(calls);
+      const rowOf = async () => (await bob.client.tasks(made.id)).find((t) => t.id === task.id);
+      const waiting = await rowOf();
+      expect({ status: waiting?.status, label: waiting?.display?.label }, await statuses()).toEqual(
+        { status: "done", label: PR_WAITS_LABEL },
+      );
+      expect((await bob.client.projectSummary(made.id)).next).toContain(prWaitsNext(OFFLINE));
+      expect((await two.pullRequests()).filter((p) => p.authorLogin === "bob")).toEqual([]);
+      await bob.restart();
+      expect((await rowOf())?.display?.label, await statuses()).toBe(PR_WAITS_LABEL);
+      const spent = await costOf();
+      expect(spent).toBeGreaterThan(0);
+
+      // GitHub answers again: the next Start opens its pull request, with no model call.
+      bob.githubOn();
+      const modelCallsBefore = bob.modelCalls.length;
+      const third = await startAndWait(bob, made.id, statuses);
+      const opened = (await two.pullRequests()).filter(
+        (p) => p.authorLogin === "bob" && p.title === OFFLINE,
+      );
+      expect(
+        opened.map((p) => p.state),
+        await statuses(),
+      ).toEqual(["open"]);
+      const number = opened[0]?.number ?? 0;
+      expect(person(await bob.client.sessionEvents(third))).toContain(
+        prOpenedLine(OFFLINE, number),
+      );
+      expect(workCalls()).toBe(calls);
+      expect(bob.modelCalls.length).toBe(modelCallsBefore);
+      expect(await costOf()).toBe(spent);
+      const row = await rowOf();
+      expect({ status: row?.status, label: row?.display?.label }, await statuses()).toEqual({
+        status: "done",
+        label: "Accepted · waiting for you to merge",
+      });
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * w8h-github-work-rest, wave 8 (W8g-ghw-push, never cut: writing to the person's own work on
+ * GitHub). Bob's task has its pull request open; its rework's work is kept on his computer
+ * because GitHub stops answering, and meanwhile a commit is pushed to the task's branch on GitHub
+ * (Bob from another place, or a teammate). Before, the Start once GitHub answered fetched first
+ * and then pushed the kept work with --force-with-lease, which the fetch had just made agree with
+ * GitHub: the pushed commit was overwritten. Now a commit on the branch that this computer did not
+ * know when the work was kept is brought in by a merge first, so it survives.
+ */
+describe("w8h-github-work-rest, wave 8: kept work is pushed without overwriting a commit pushed to its branch meanwhile (W8g-ghw-push)", () => {
+  const title = "Write the about page in about.md";
+
+  /**
+   * Bob's critic sends his task back; GitHub stops answering this computer during the rework,
+   * whose work is kept; meanwhile `file` is committed to the task's branch on GitHub. Then
+   * GitHub answers and Bob's Start (another task ready) pushes the kept rework.
+   */
+  async function keptWhileBranchMoved(
+    two: TwoHomes,
+    scratch: string,
+    file: string,
+    beforeStart?: (taskId: string) => void,
+    /** The commit reaches GitHub after the session ended (the work already kept), not during. */
+    afterSession = false,
+  ) {
+    const { bob } = two;
+    const host = two.memory;
+    if (!host) throw new Error("memory host");
+    const made = await teamSite(two);
+    const task = await bob.client.createTask(made.id, {
+      title,
+      outcome: `${title} is done`,
+      riskTier: 1,
+      specialist: "coder",
+    });
+    const statuses = async () =>
+      (await bob.client.tasks(made.id))
+        .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
+        .join(", ");
+    let reviewed = false;
+    const rework = bob.holdModelCalls((r) => {
+      if (detectRole(r).role === "critic") reviewed = true;
+      return (
+        reviewed &&
+        detectRole(r).role === "specialist" &&
+        JSON.stringify(r.messages).includes(title)
+      );
+    });
+    const agent = await principalOf(bob.client);
+    const started = await bob.client.startSession({ agentId: agent.id, projectId: made.id });
+    await rework.waiting;
+    const [pr] = (await two.pullRequests()).filter((p) => p.authorLogin === "bob");
+    if (!pr) throw new Error("no pull request of bob's");
+    const branch = pr.head.ref;
+    // GitHub stops answering this computer; a commit reaches the task's branch on GitHub.
+    bob.githubOff();
+    const bare = (await host.getRepo(two.repo)).cloneUrl;
+    const pushTheirs = () => {
+      execFileSync("git", ["clone", "-q", "-b", branch, bare, "copy"], { cwd: scratch });
+      const copy = join(scratch, "copy");
+      writeFileSync(join(copy, file), "# Added on GitHub while the work waited\n");
+      const gc = (...args: string[]) =>
+        execFileSync("git", ["-C", copy, ...args], { encoding: "utf8" }).trim();
+      gc("add", file);
+      gc(
+        "-c",
+        "user.name=Bob Ross",
+        "-c",
+        "user.email=bob@example.com",
+        "commit",
+        "-q",
+        "-m",
+        "A note pushed to the branch",
+      );
+      gc("push", "-q", "origin", branch);
+      return gc("rev-parse", "HEAD");
+    };
+    let theirs = afterSession ? "" : pushTheirs();
+    rework.release();
+    await until(
+      "Bob's first session to end",
+      async () => (await bob.client.session(started.session?.id ?? "")).status !== "running",
+      statuses,
+    );
+    await settleSessions(bob.rt);
+    expect((await bob.rt.store.task.mustGet(task.id)).status, await statuses()).toBe("done");
+    // The task's own runs (the other task's brief may quote this title).
+    const runsOf = async () =>
+      (await bob.rt.store.run.list({ task_id: task.id } as never)).filter(
+        (r) => r.specialist === "coder",
+      ).length;
+    const runs = await runsOf();
+    expect(runs).toBeGreaterThan(1);
+    if (afterSession) theirs = pushTheirs();
+    beforeStart?.(task.id);
+    // GitHub answers again; Bob's Start (another task ready) pushes the kept rework.
+    bob.githubOn();
+    await bob.client.createTask(made.id, {
+      title: "Write the team list in team.md",
+      outcome: "team.md lists the team",
+      riskTier: 1,
+      specialist: "coder",
+    });
+    await startAndWait(bob, made.id, statuses);
+    const onGitHub = (...args: string[]) => {
+      try {
+        return execFileSync("git", ["--git-dir", bare, ...args], { encoding: "utf8" }).trim();
+      } catch {
+        return null;
+      }
+    };
+    return { task, pr, branch, theirs, onGitHub, runsOf, runs, statuses };
+  }
+
+  it("memory: Bob's critic sends his task back; GitHub stops answering during the rework, whose work is kept; meanwhile a commit is pushed to the task's branch on GitHub; once GitHub answers, his Start updates the same pull request with the kept rework and that commit survives on its branch, with no specialist call", async () => {
+    const two = await composeTwo({
+      host: "memory",
+      bench: {
+        bob: { FORERUNNER_BENCH_CRITIC_REJECT: title, FORERUNNER_BENCH_CRITIC_REJECT_TIMES: "1" },
+      },
+    });
+    const scratch = mkdtempSync(join(tmpdir(), "fr-w8h-push-"));
+    try {
+      const k = await keptWhileBranchMoved(two, scratch, "PERSON.md", undefined, true);
+      const head = k.onGitHub("rev-parse", `refs/heads/${k.branch}`) ?? "";
+      // The commit pushed meanwhile is still on the branch, under the kept rework.
+      expect(
+        k.onGitHub("merge-base", "--is-ancestor", k.theirs, head),
+        `${k.theirs} on ${k.branch} (${head}): ${k.onGitHub("log", "--oneline", "-5", head)}`,
+      ).toBe("");
+      expect(k.onGitHub("show", `${head}:PERSON.md`)).toContain("Added on GitHub");
+      expect(k.onGitHub("show", `${head}:about.md`) ?? "").not.toBe("");
+      // The same pull request, updated; no specialist call after the rework.
+      const prs = (await two.pullRequests()).filter(
+        (p) => p.authorLogin === "bob" && p.title === title,
+      );
+      expect(prs.map((p) => [p.number, p.state])).toEqual([[k.pr.number, "open"]]);
+      expect(await k.runsOf()).toBe(k.runs);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  }, 300_000);
+
+  it("memory: when the commit pushed meanwhile conflicts with the kept rework (both change about.md), the reviewed rework opens a pull request of its own and the branch with that commit is left exactly as it was: nothing forced over, no specialist call", async () => {
+    const two = await composeTwo({
+      host: "memory",
+      bench: {
+        bob: { FORERUNNER_BENCH_CRITIC_REJECT: title, FORERUNNER_BENCH_CRITIC_REJECT_TIMES: "1" },
+      },
+    });
+    const scratch = mkdtempSync(join(tmpdir(), "fr-w8h-push-conflict-"));
+    try {
+      // The stand-in's rework writes what the first run wrote, so the kept rework is given a
+      // change of its own to about.md here (a commit on its branch, kept as the work).
+      const reworkChanges = (taskId: string) => {
+        const dir = join(two.bob.rt.dirs.worktrees, safeSegment(taskId));
+        const heldFile = join(dir, ".git", "forerunner-push-held.json");
+        const held = JSON.parse(readFileSync(heldFile, "utf8")) as { branch: string; sha: string };
+        const wt = (...args: string[]) =>
+          execFileSync("git", ["-C", dir, ...args], { encoding: "utf8" }).trim();
+        wt("checkout", "-q", held.branch);
+        writeFileSync(join(dir, "about.md"), "# About\n\nThe rework's own words.\n");
+        wt("add", "about.md");
+        wt(
+          "-c",
+          "user.name=Agent",
+          "-c",
+          "user.email=agent@example.com",
+          "commit",
+          "-q",
+          "-m",
+          "Rework",
+        );
+        writeFileSync(heldFile, `${JSON.stringify({ ...held, sha: wt("rev-parse", "HEAD") })}\n`);
+      };
+      const k = await keptWhileBranchMoved(two, scratch, "about.md", reworkChanges, true);
+      // The branch with the commit pushed meanwhile is exactly as it was pushed.
+      expect(k.onGitHub("rev-parse", `refs/heads/${k.branch}`), await k.statuses()).toBe(k.theirs);
+      // The kept rework is on a pull request of its own, on a branch of its own.
+      const row = await two.bob.rt.store.task.mustGet(k.task.id);
+      expect(row.branch, `${await k.statuses()} reason=${row.reason} pr=${row.pr_url}`).not.toBe(
+        k.branch,
+      );
+      const prs = (await two.pullRequests()).filter(
+        (p) => p.authorLogin === "bob" && p.title === title,
+      );
+      expect(
+        prs.map((p) => [p.head.ref, p.state]),
+        await k.statuses(),
+      ).toEqual([
+        [k.branch, "open"],
+        [row.branch, "open"],
+      ]);
+      expect(row.pr_url).toBe(prs[1]?.htmlUrl);
+      expect(await k.runsOf()).toBe(k.runs);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  }, 300_000);
+
+  // The sibling (the same bug class in the run's own push): GitHub answers all along, and a
+  // commit reaches the task's branch while the rework runs. Before, the fetch ahead of the push
+  // made --force-with-lease agree with GitHub and the rework's push overwrote it.
+  it("memory (the run's own push): while Bob's rework runs, a commit is pushed to the task's branch on GitHub; the rework's push brings it in, so it survives under the rework on the same pull request", async () => {
+    const two = await composeTwo({
+      host: "memory",
+      bench: {
+        bob: { FORERUNNER_BENCH_CRITIC_REJECT: title, FORERUNNER_BENCH_CRITIC_REJECT_TIMES: "1" },
+      },
+    });
+    const { bob } = two;
+    const scratch = mkdtempSync(join(tmpdir(), "fr-w8h-push-run-"));
+    try {
+      const host = two.memory;
+      if (!host) throw new Error("memory host");
+      const made = await teamSite(two);
+      await bob.client.createTask(made.id, {
+        title,
+        outcome: `${title} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const statuses = async () =>
+        (await bob.client.tasks(made.id))
+          .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
+          .join(", ");
+      let reviewed = false;
+      const rework = bob.holdModelCalls((r) => {
+        if (detectRole(r).role === "critic") reviewed = true;
+        return (
+          reviewed &&
+          detectRole(r).role === "specialist" &&
+          JSON.stringify(r.messages).includes(title)
+        );
+      });
+      const agent = await principalOf(bob.client);
+      const started = await bob.client.startSession({ agentId: agent.id, projectId: made.id });
+      await rework.waiting;
+      const [pr] = (await two.pullRequests()).filter((p) => p.authorLogin === "bob");
+      if (!pr) throw new Error("no pull request of bob's");
+      const branch = pr.head.ref;
+      const bare = (await host.getRepo(two.repo)).cloneUrl;
+      execFileSync("git", ["clone", "-q", "-b", branch, bare, "copy"], { cwd: scratch });
+      const copy = join(scratch, "copy");
+      writeFileSync(join(copy, "PERSON.md"), "# Added on GitHub while the rework ran\n");
+      const gc = (...args: string[]) =>
+        execFileSync("git", ["-C", copy, ...args], { encoding: "utf8" }).trim();
+      gc("add", "PERSON.md");
+      gc(
+        "-c",
+        "user.name=Bob Ross",
+        "-c",
+        "user.email=bob@example.com",
+        "commit",
+        "-q",
+        "-m",
+        "A note pushed to the branch",
+      );
+      gc("push", "-q", "origin", branch);
+      const theirs = gc("rev-parse", "HEAD");
+      rework.release();
+      await until(
+        "Bob's session to end",
+        async () => (await bob.client.session(started.session?.id ?? "")).status !== "running",
+        statuses,
+      );
+      await settleSessions(bob.rt);
+      const onGitHub = (...args: string[]) => {
+        try {
+          return execFileSync("git", ["--git-dir", bare, ...args], { encoding: "utf8" }).trim();
+        } catch {
+          return null;
+        }
+      };
+      const head = onGitHub("rev-parse", `refs/heads/${branch}`) ?? "";
+      expect(
+        onGitHub("merge-base", "--is-ancestor", theirs, head),
+        `${theirs} on ${branch} (${head}): ${onGitHub("log", "--oneline", "-5", head)}; ${await statuses()}`,
+      ).toBe("");
+      expect(onGitHub("show", `${head}:PERSON.md`)).toContain("Added on GitHub");
+      const prs = (await two.pullRequests()).filter(
+        (p) => p.authorLogin === "bob" && p.title === title,
+      );
+      expect(prs.map((p) => [p.number, p.state])).toEqual([[pr.number, "open"]]);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  }, 300_000);
+});
+
+/**
+ * w8h-github-work-rest, wave 8 (W8g-ghw2-redo-branch, never cut until disproved). Bob's pull
+ * request is merged on GitHub; he presses Redo while GitHub does not answer this computer. The
+ * run goes on from the task's old branch (the last known pull request's), and its work is kept
+ * while GitHub stays away. A run's own push gives a redo after a merge a fresh branch
+ * (`freshBranch`); the kept push did not, so once GitHub answered the redo's pull request opened
+ * on the branch of the merged one.
+ */
+describe("w8h-github-work-rest, wave 8: a redo kept while GitHub was away opens its pull request on a fresh branch (W8g-ghw2-redo-branch)", () => {
+  it("memory: Bob's pull request is merged on GitHub; his Redo runs while GitHub does not answer and its work is kept; once GitHub answers, his Start opens the redo's pull request on a branch of its own (never the merged one's), with no specialist call", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { bob } = two;
+    try {
+      const host = two.memory;
+      if (!host) throw new Error("memory host");
+      const made = await teamSite(two);
+      const title = "Write the about page in about.md";
+      const task = await bob.client.createTask(made.id, {
+        title,
+        outcome: `${title} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const statuses = async () =>
+        (await bob.client.tasks(made.id))
+          .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
+          .join(", ");
+      await startAndWait(bob, made.id, statuses);
+      const [first] = (await two.pullRequests()).filter((p) => p.authorLogin === "bob");
+      if (!first) throw new Error("no pull request of bob's");
+      const oldBranch = first.head.ref;
+      await host.asLogin("bob").mergePullRequest(two.repo, first.number);
+      // Redo, as the row's button sends it, then GitHub stops answering this computer.
+      const done = (await bob.client.tasks(made.id)).find((t) => t.id === task.id);
+      await bob.client.taskAction(task.id, {
+        version: done?.version ?? 0,
+        action: "redo",
+        note: "Add one line about the team",
+      });
+      bob.githubOff();
+      await startAndWait(bob, made.id, statuses);
+      const runsOf = async () =>
+        (await bob.rt.store.run.list({ task_id: task.id } as never)).filter(
+          (r) => r.specialist === "coder",
+        ).length;
+      const runs = await runsOf();
+      expect(runs, await statuses()).toBe(2);
+      const kept = (await bob.client.tasks(made.id)).find((t) => t.id === task.id);
+      expect(kept?.display?.label, await statuses()).toBe(PR_WAITS_LABEL);
+      // GitHub answers again; Bob's Start (another task ready) opens the redo's pull request.
+      bob.githubOn();
+      await bob.client.createTask(made.id, {
+        title: "Write the team list in team.md",
+        outcome: "team.md lists the team",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndWait(bob, made.id, statuses);
+      const row = await bob.rt.store.task.mustGet(task.id);
+      const mine = (await two.pullRequests()).filter(
+        (p) => p.authorLogin === "bob" && p.title === title,
+      );
+      expect(
+        mine.map((p) => [
+          p.number === first.number ? "first" : "redo",
+          p.merged ? "merged" : p.state,
+        ]),
+        await statuses(),
+      ).toEqual([
+        ["first", "merged"],
+        ["redo", "open"],
+      ]);
+      const redo = mine.find((p) => p.number !== first.number);
+      expect(
+        { head: redo?.head.ref, url: row.pr_url, branch: row.branch },
+        `the merged pull request's branch is ${oldBranch}`,
+      ).toEqual({ head: row.branch, url: redo?.htmlUrl, branch: expect.not.stringMatching(/^$/) });
+      expect(redo?.head.ref).not.toBe(oldBranch);
+      expect(await runsOf()).toBe(runs);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * fixup-w8h-github-work-rest, wave 8 (W8f-left-2's siblings, review blocking 1). A task the person
+ * redoes is done here: never held as 'done in a merged pull request', whatever follows the Redo
+ * (the critic sends it back, Stop now during its review, a restart). Before:
+ * - the task's own earlier pull request, once its redo moved to a fresh branch, read as
+ *   "your other computer's merged pull request" (the board left out only the task's current
+ *   branch and pull request), so the rework was dropped after 'Trying again.' and the next Start
+ *   ran nothing;
+ * - a Redo after Mark done held only while its reason still said 'Redo asked by you': the first
+ *   send-back, Stop or Try again replaced it, and the task was held again.
+ */
+describe("w8h-github-work-rest, wave 8 (fixup): a task you redo is done here, never held by a merged pull request (W8f-left-2)", () => {
+  const title = "Write the about page in about.md";
+  const spec = { title, outcome: `${title} is done`, riskTier: 1, specialist: "coder" };
+  const person = (events: { audience?: string; text: string }[]) =>
+    events.filter((e) => e.audience === "person").map((e) => e.text);
+  const MERGED = /merged pull request/;
+
+  /**
+   * The redo runs and the person presses Stop now during its review; after a restart the task is
+   * Ready (row, start check, Next: nothing says a merged pull request did it), and the next Start
+   * runs it: the critic sends it back once and the rework runs in the same session to its accept.
+   */
+  async function stoppedThenRedone(home: Home, projectId: string, taskId: string) {
+    const statuses = async () =>
+      (await home.client.tasks(projectId))
+        .map((t) => `${t.title}=${t.status} (${t.display?.key}: ${t.display?.label}) ${t.reason}`)
+        .join(", ");
+    const isReview = (r: ModelRequest) =>
+      detectRole(r).role === "critic" && JSON.stringify(r.messages).includes(title);
+    const critic = home.holdModelCalls(isReview);
+    const agent = await principalOf(home.client);
+    const started = await home.client.startSession({ agentId: agent.id, projectId });
+    const stopped = started.session?.id ?? "";
+    expect(stopped, await statuses()).not.toBe("");
+    await critic.waiting;
+    await home.client.stopSession(stopped);
+    critic.release();
+    await until(
+      `${home.humanName}'s stopped session to end`,
+      async () => (await home.client.session(stopped)).status !== "running",
+      statuses,
+    );
+    await settleSessions(home.rt);
+    expect(person(await home.client.sessionEvents(stopped)).filter((l) => MERGED.test(l))).toEqual(
+      [],
+    );
+    await home.restart();
+    const row = (await home.client.tasks(projectId)).find((t) => t.id === taskId);
+    expect(
+      { status: row?.status, key: row?.display?.key, mergedPr: row?.display?.mergedPr ?? null },
+      await statuses(),
+    ).toEqual({ status: "ready", key: "ready", mergedPr: null });
+    expect((await home.client.startCheck(projectId)).blocked ?? null, await statuses()).toBeNull();
+    expect(
+      ((await home.client.projectSummary(projectId)).next ?? []).filter((l) => MERGED.test(l)),
+    ).toEqual([]);
+    // The next Start runs it; the critic sends it back once and the rework goes on.
+    home.bench.reject = [title];
+    home.bench.rejectTimes = 1;
+    const again = await startAndWait(home, projectId, statuses);
+    const lines = person(await home.client.sessionEvents(again));
+    expect(
+      lines.filter((l) => MERGED.test(l)),
+      lines.join("\n"),
+    ).toEqual([]);
+    expect(
+      lines.some((l) => l.startsWith(`The coder started "${title}"`)),
+      lines.join("\n"),
+    ).toBe(true);
+    expect(
+      lines.some((l) => l.startsWith(`The critic sent "${title}" back`)),
+      lines.join("\n"),
+    ).toBe(true);
+    expect(lines, lines.join("\n")).toContain(`The critic accepted "${title}".`);
+    expect((await home.rt.store.task.mustGet(taskId)).status, await statuses()).toBe("done");
+  }
+
+  it("memory: Ada's own pull request for the task is merged on GitHub and she presses Redo; Stop now during the redo's review, a restart, and her next Start (sent back once by the critic) all keep it hers: it runs and is reworked, and nothing says your other computer's merged pull request did it", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { ada } = two;
+    try {
+      const host = two.memory;
+      if (!host) throw new Error("memory host");
+      const made = await teamSite(two);
+      const task = await ada.client.createTask(made.id, spec);
+      await startAndWait(ada, made.id, async () => "ada's first session");
+      const first = (await two.pullRequests()).find(
+        (p) => p.authorLogin === "ada" && p.title === title,
+      );
+      if (!first) throw new Error("no pull request of ada's");
+      await host.asLogin("ada").mergePullRequest(two.repo, first.number);
+      const done = (await ada.client.tasks(made.id)).find((t) => t.id === task.id);
+      await ada.client.taskAction(task.id, {
+        version: done?.version ?? 0,
+        action: "redo",
+        note: "Add a second paragraph",
+      });
+      await stoppedThenRedone(ada, made.id, task.id);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+
+  it("memory: Bob merges his pull request for the same work; Ada marks her task done and then presses Redo; Stop now during the redo's review, a restart, and her next Start (sent back once by the critic) all keep it hers: it runs and is reworked, never held by bob's merged pull request again", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { ada, bob } = two;
+    try {
+      const host = two.memory;
+      if (!host) throw new Error("memory host");
+      const made = await teamSite(two);
+      await bob.client.createTask(made.id, spec);
+      await startAndWait(bob, made.id, async () => "bob's session");
+      await bob.rt.statusBoard.settled();
+      const bobPr = (await two.pullRequests()).find(
+        (p) => p.authorLogin === "bob" && p.title === title,
+      );
+      if (!bobPr) throw new Error("no pull request of bob's");
+      await host.asLogin("bob").mergePullRequest(two.repo, bobPr.number);
+      const task = await ada.client.createTask(made.id, spec);
+      await ada.client.createTask(made.id, {
+        title: "Write the team list in team.md",
+        outcome: "team.md lists the team",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      // Her Start leaves it (done in bob's merged pull request); she marks it done, then redoes it.
+      await startAndWait(ada, made.id, async () => "ada's first session");
+      const held = (await ada.client.tasks(made.id)).find((t) => t.id === task.id);
+      expect(held?.display?.mergedPr).toBe(bobPr.number);
+      await ada.client.taskAction(task.id, { version: held?.version ?? 0, action: "mark_done" });
+      const done = (await ada.client.tasks(made.id)).find((t) => t.id === task.id);
+      expect(done?.status).toBe("done");
+      await ada.client.taskAction(task.id, {
+        version: done?.version ?? 0,
+        action: "redo",
+        note: "Write it our own way",
+      });
+      await stoppedThenRedone(ada, made.id, task.id);
     } finally {
       await settleSessions(two.ada.rt);
       await settleSessions(two.bob.rt);

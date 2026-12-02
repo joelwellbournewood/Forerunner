@@ -37534,3 +37534,198 @@ describe("w8g-journey-tail, wave 8: a brief the project holds in part plans its 
     }
   }, 120_000);
 });
+
+// w8h-github-work-rest, wave 8 (W8f-left-2, never cut: money): GET /projects/:id/tasks gives a
+// ready task whose same work another Forerunner's merged pull request did (the status board's last
+// good read, no GitHub call) the display key 'held', 'Done in ada's merged pull request #7', Next's
+// sentence and `mergedPr`; Next, the header and the start check say it; POST /tasks/:id/action
+// `mark_done` closes it as done with that pull request named, and is refused (409, in words) for a
+// task that is not held so; all kept across a restart. The fake daemon answers the same.
+describe("w8h-github-work-rest, wave 8: a task whose same work is merged elsewhere offers Mark done on POST /tasks/:id/action (W8f-left-2)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("ada's merged pull request #7 did the same work: the row, Next, header and start check say so; mark_done of another ready task is 409; mark_done closes it as done, before and after a restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8h-merged-"));
+    homes.push(home);
+    const bare = join(home, "site.git");
+    await run(["git", "init", "--bare", "-b", "main", bare]);
+    const memory = new MemoryGitHost("alice");
+    await memory.createRepo({ owner: "o", name: "site", private: true, cloneUrl: bare });
+    const over = {
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      gitHost: memory,
+    };
+    let { rt, client } = await composeWithRolePlayer({}, over);
+    try {
+      const site = await client.createProject({ name: "Site", goal: "A site", repos: ["o/site"] });
+      const title = "Write the about page in about.md";
+      const task = await client.createTask(site.id, {
+        title,
+        outcome: `${title} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const free = await client.createTask(site.id, {
+        title: "Write the team list in team.md",
+        outcome: "team.md lists the team",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      // What the status board's last good read kept: ada's pull request #7 for the same work,
+      // merged on GitHub (GitHub's words, as the reader keeps them).
+      const file = (rt.statusBoard as unknown as { file(id: string): string }).file(site.id);
+      mkdirSync(join(file, ".."), { recursive: true });
+      writeFileSync(
+        file,
+        JSON.stringify({
+          lastRead: {
+            at: rt.clock.nowIso(),
+            issue: 1,
+            writers: [],
+            announced: [],
+            merged: [
+              {
+                number: 7,
+                title,
+                files: ["about.md"],
+                mergedAt: rt.clock.nowIso(),
+                login: "ada",
+                flagged: false,
+              },
+            ],
+          },
+        }),
+      );
+      const said = `"${title}" is done in ada's merged pull request #7: mark it done in Tasks.`;
+      const label = "Done in ada's merged pull request #7";
+      const expectHeld = async () => {
+        const row = (await client.tasks(site.id)).find((t) => t.id === task.id);
+        expect({
+          status: row?.status,
+          key: row?.display?.key,
+          label: row?.display?.label,
+          detail: row?.display?.detail,
+          mergedPr: row?.display?.mergedPr,
+          readyClause: row?.readyClause ?? null,
+        }).toEqual({
+          status: "ready",
+          key: "held",
+          label,
+          detail: said,
+          mergedPr: 7,
+          readyClause: null,
+        });
+        expect((await client.task(task.id)).task.display?.detail).toBe(said);
+        expect((await client.projectSummary(site.id)).next).toContain(said);
+      };
+      await expectHeld();
+      // mark_done is offered only where the row offers it: the other ready task is refused.
+      const freeRow = (await client.tasks(site.id)).find((t) => t.id === free.id);
+      const refused = await client
+        .taskAction(free.id, { version: freeRow?.version ?? 0, action: "mark_done" })
+        .then(
+          () => null,
+          (e: unknown) => e,
+        );
+      expect(refused).toBeInstanceOf(ApiError);
+      expect((refused as ApiError).status).toBe(409);
+      expect((refused as ApiError).message).toBe(
+        `"Write the team list in team.md" is Ready: Mark done is not offered for it.`,
+      );
+      // With the other task cancelled, the header and the start check say it too.
+      const freeNow = (await client.tasks(site.id)).find((t) => t.id === free.id);
+      await client.taskAction(free.id, { version: freeNow?.version ?? 0, action: "cancel" });
+      expect((await client.project(site.id)).statusLine?.text).toBe(
+        "1 task is done in ada's merged pull request #7: mark it done",
+      );
+      expect((await client.startCheck(site.id)).blocked?.sentence).toBe(said);
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await composeWithRolePlayer({}, over));
+      await expectHeld();
+      // fixup-w8h-github-work-rest (review blocking 2; design §3.5, §5 rule 11): Mark done says
+      // its line with one Undo and is in Changes as the person's click. Before: `change: null`,
+      // no line, no Undo, nothing in GET /changes.
+      const markDone = async () => {
+        const row = (await client.tasks(site.id)).find((t) => t.id === task.id);
+        return client.taskAction(task.id, { version: row?.version ?? 0, action: "mark_done" });
+      };
+      const line = `Marked "${title}" done: ada's merged pull request #7 did its work.`;
+      const marked = await markDone();
+      expect({
+        status: marked.status,
+        label: marked.display?.label,
+        sentence: marked.change?.sentence ?? null,
+        undo: !!marked.change?.undoToken,
+      }).toEqual({ status: "done", label, sentence: line, undo: true });
+      expect((await rt.store.task.mustGet(task.id)).reason).toBe(
+        "Done in ada's merged pull request #7; you marked it done.",
+      );
+      expect(await rt.store.run.forTask(task.id)).toEqual([]);
+      const inChanges = async () =>
+        (await client.changes({ projectId: site.id })).find(
+          (ch) => ch.id === marked.change?.changeLogId,
+        );
+      expect(
+        await inChanges().then((ch) => ({
+          sentence: ch?.sentence,
+          words: ch?.wordsUsed,
+          undoable: ch?.undoable,
+          byYou: ch?.humanId === rt.human.id,
+        })),
+      ).toEqual({ sentence: line, words: "Mark done", undoable: true, byYou: true });
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await composeWithRolePlayer({}, over));
+      expect((await client.tasks(site.id)).find((t) => t.id === task.id)?.display?.label).toBe(
+        label,
+      );
+      // Its Undo, after the restart: ready again and still left to the person (row, Next, the
+      // header and the start check say the merged pull request did it), nothing run.
+      const undone = await client.undoChange(marked.change?.undoToken ?? "");
+      expect({ status: undone.status, sentence: undone.sentence }).toEqual({
+        status: "done",
+        sentence: `Undone: "${title}" is open again; ada's merged pull request #7 did its work, so no Start runs it.`,
+      });
+      await expectHeld();
+      expect((await client.project(site.id)).statusLine?.text).toBe(
+        "1 task is done in ada's merged pull request #7: mark it done",
+      );
+      expect((await client.startCheck(site.id)).blocked?.sentence).toBe(said);
+      expect((await inChanges())?.undoState).toBe("undone");
+      expect(await rt.store.run.forTask(task.id)).toEqual([]);
+      // Mark done again closes it again.
+      expect((await markDone()).change?.sentence).toBe(line);
+      expect((await client.tasks(site.id)).find((t) => t.id === task.id)?.status).toBe("done");
+      // fixup-w8h-github-work-rest (review blocking 1): her Redo makes it hers to do here, also
+      // once another reason replaces 'Redo asked by you' (Pause, then Resume) and after a
+      // restart: Ready for her next Start, never held by the merged pull request again. Before,
+      // the row read 'Done in ada's merged pull request #7' again and no Start ran it.
+      const act = async (action: "redo" | "pause" | "resume") => {
+        const now = (await client.tasks(site.id)).find((t) => t.id === task.id);
+        return client.taskAction(task.id, { version: now?.version ?? 0, action });
+      };
+      await act("redo");
+      await act("pause");
+      await act("resume");
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await composeWithRolePlayer({}, over));
+      const mine = (await client.tasks(site.id)).find((t) => t.id === task.id);
+      expect({
+        status: mine?.status,
+        key: mine?.display?.key,
+        mergedPr: mine?.display?.mergedPr ?? null,
+        reason: (await rt.store.task.mustGet(task.id)).reason,
+      }).toEqual({ status: "ready", key: "ready", mergedPr: null, reason: "Resumed by you" });
+      expect((await client.startCheck(site.id)).blocked ?? null).toBeNull();
+      expect((await client.projectSummary(site.id)).next ?? []).not.toContain(said);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});

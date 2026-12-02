@@ -28,7 +28,23 @@ export const PR_WAITS_LABEL = "Accepted · pull request opens once GitHub answer
 export const PR_WAITS_DETAIL =
   "Its work is kept on this computer, and your next Start once GitHub answers opens its pull request.";
 
-const quoted = (title: string) => `"${title.replace(/\s+/g, " ").trim()}"`;
+/**
+ * A task's title in a wait's line: one line, shortened as the other log lines quote it
+ * (`oneLine(title, 60)` of loop/status-board-words.ts; the same rule here, so this module stays
+ * free of node imports: the UI's Start dialog reads it). w8h-github-work-rest (W8g-ghw2-title):
+ * before, a very long title made the line and the result long.
+ */
+const quoted = (title: string) => `"${shortLine(title, 60)}"`;
+
+function shortLine(text: string, max: number): string {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters become spaces.
+  const one = text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ").replace(/\s+/g, " ");
+  const t = one.trim();
+  if (t.length <= max) return t;
+  const head = t.slice(0, Math.max(1, max - 1));
+  const space = head.lastIndexOf(" ");
+  return `${(space > max / 2 ? head.slice(0, space) : head).replace(/[\s,;:.-]+$/, "")}…`;
+}
 
 /** The session log's line for a task that could not begin (also its result's line). */
 export function githubWaitLine(title: string): string {

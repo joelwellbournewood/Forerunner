@@ -4,6 +4,7 @@ import { leftOutSentence, waitsForNextSessionSentence } from "../daemon/oversize
 import { plainReason } from "../daemon/task-words.ts";
 import {
   OTHER_COMPUTER,
+  sameWorkMergedLine,
   sameWorkWaitsLine,
   waitsForMergeLine,
 } from "../loop/status-board-words.ts";
@@ -43,7 +44,8 @@ export interface NamedTask {
  */
 export type LeftToOther = NamedTask & {
   by: string;
-  why?: "same_work" | "needs_files";
+  /** w8h-github-work-rest (W8f-left-2): `same_work_merged`, pull request `number` did it and is merged. */
+  why?: "same_work" | "needs_files" | "same_work_merged";
   number?: number;
   /**
    * fixup-w8f-feed-tail (W8e-left-60's sibling): `by` is this install's own login: the person's
@@ -333,7 +335,12 @@ export function leftToOthersLines(list: readonly LeftToOther[]): string[] {
     if (t.why) {
       const line = { login: t.by || "another person", number: t.number, yours: t.yours === true };
       waits.push(
-        t.why === "same_work" ? sameWorkWaitsLine(t.title, line) : waitsForMergeLine(t.title, line),
+        // W8f-left-2: the same work merged by another Forerunner: the person marks it done.
+        t.why === "same_work_merged" && t.number !== undefined
+          ? sameWorkMergedLine(t.title, { login: t.by, number: t.number, yours: t.yours === true })
+          : t.why === "same_work"
+            ? sameWorkWaitsLine(t.title, line)
+            : waitsForMergeLine(t.title, line),
       );
       continue;
     }

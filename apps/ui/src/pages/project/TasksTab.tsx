@@ -756,7 +756,8 @@ export function ActionDialog({
           {actionExplain(action, task)}
           {stuck ? ` ${stuck}` : ""}
         </p>
-        {offered ? (
+        {/* w8h-github-work-rest (W8f-left-2): Mark done runs nothing, so no brief takes a note. */}
+        {offered && action !== "mark_done" ? (
           <Field label="Note for the agent (optional)" hint="Goes into the task's next brief.">
             <textarea
               className={`${INPUT_CLASS} min-h-16`}

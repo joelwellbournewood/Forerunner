@@ -3715,3 +3715,33 @@ apps/ui/test/start-money-w8g.test.tsx is this area's UI case file.
   ('Nothing can run: "B" waits on "A", which you paused.') gets only what to do on its list line
   ('Resume "A", or change what it waits for on the Tasks tab.'); the others keep their whole line
   (W8f-left-31; before, the one blocker was said twice).
+
+## What w8g-github-work left, finished (w8h-github-work-rest, 2026-12-01)
+
+### Mark done on a task the other person's merged pull request did (W8f-left-2)
+
+`lib/task-actions.ts`: `ACTIONS.mark_done` ('Mark done', 'Closes it as done: the merged pull
+request did this work, so nothing runs.') and `actionsFor`'s `held` branch: a row whose
+`display.mergedPr` is set (the daemon's merged same-work hold) offers Mark done, Edit and Cancel;
+any other held row keeps Edit, Change what it waits for and Cancel. `TasksTab.tsx`'s
+`ActionDialog` shows no "Note for the agent" field for Mark done (nothing runs, so no brief takes
+it); Mark done sends `POST /tasks/:id/action { action: "mark_done", version }` like the other
+actions, and the row then reads the daemon's done label ('Done in bob's merged pull request #7').
+The fake daemon's `state.heldWhy` takes `why: "same_work_merged"` (with `number`, and `yours` for
+the person's other computer) and answers `mark_done` as the daemon's `markDoneElsewhere` does
+(409 in the daemon's words when the row does not show that hold). Test: merged-elsewhere.test.tsx
+(the row and drawer at 1280 and 375 px, the dialog, the request, your other computer, and no Mark
+done on a held task that only waits).
+
+### fixup-w8h-github-work-rest (2026-12-02): Mark done's line and Undo; a Redo is never held again
+
+Mark done now answers with `change` (its line and undo token) like every other task action, so
+`TasksTab`'s moved line shows 'Marked "X" done: bob's merged pull request #7 did its work.' with
+Undo and In Changes; Undo shows the daemon's 'Undone: "X" is open again; ... so no Start runs it.'
+and the row is held again with Mark done. No UI code changed for it (the moved line is the one
+every action uses). The fake daemon's `mark_done` records a `task.mark_done` change (its undo puts
+the task back with its reason, the line kept in `after.undone`) and refuses with the daemon's code
+`validation`; its Redo drops a `same_work_merged` hold of that task (and the fixture's
+`heldByOthers` login that goes with it), as the daemon's record of a Redo does. Test:
+merged-elsewhere.test.tsx "Mark done says its line with one Undo and In Changes; Undo puts the
+row back as it was, with Mark done again".

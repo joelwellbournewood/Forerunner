@@ -2376,7 +2376,7 @@ reader is `budgetStopAnswer` (`wiring/request-answers.ts`), the words `budgetCar
 `budgetPauseLabel` names an outer limit: "Paused at this month's cap", "Paused at the project's
 budget", ...; before, "Needs your decision: its budget is used") (`cardKindOf` → `budget`; the
 UI offers Answer, Edit and Cancel). `budgetStopTitle` names the limit from `BudgetStop.source`
-('"X" stopped at this month\'s cap of CHF 150.00'). Tests:
+('"X" stopped at this month's cap of CHF 150.00'). Tests:
 `continuity-budget.test.ts` (one card, the result, the Tasks tab and the Inbox agree, CHF only,
 the card across a restart, Continue runs the task to done), `task-budget-cap.test.ts`,
 the phase 1 gate, `inbox.test.tsx` and `real-daemon.test.ts` ("continuity") in `apps/ui`.
@@ -11879,3 +11879,147 @@ it is now" (Zurich to Tokyo between two ticks; the second starts the calibration
 Not built: `validZone`'s silent UTC for a missing or unknown zone (credential-wait.ts) is still
 said without "UTC"; a word for it changes every clock time a person reads when no zone is stored.
 
+## What w8g-github-work left, finished (w8h-github-work-rest, 2026-12-01)
+
+### Work the other person already merged is never paid for again (W8f-left-2, never cut)
+
+Before, once the other Forerunner merged its pull request for the same work as a task here, the
+waiting line was gone from the read, `keptSameWork` cleared `SAME_WORK_REASON`, the task read
+Ready and the next Start paid its specialist for work already in main.
+
+- `loop/status-read.ts` `sameWorkMerged(files, merged, title, reason)`: the rule of
+  `sameWorkWaiting` (every file the task names, the same title, case and spaces ignored) over the
+  read's `merged` list (`StoredStatusRead.merged`, kept in status-issue.json, so it holds across a
+  restart and while GitHub cannot be read), the newest merge first. `askedToRedo(reason)`: a task
+  whose reason is the Redo's ('Redo asked by you', `task.reopen`) is never matched: the person
+  wants it done here again. `MergedWork.yours` is set by the status board at its read for a merged
+  pull request of this install's own login (the person's other computer).
+- Runner, before the claim (first of the GitHub holds: the work is in main): the task is skipped
+  with `task.skipped` reason `same_work_merged` (a person line, `LEFT_TO_OTHERS_REASONS`) and the
+  line `sameWorkMergedLine`: '"X" is done in bob's merged pull request #7: mark it done in
+  Tasks.'; `leftToOthers` carries `why: "same_work_merged"`, so the result says the same line.
+- `daemon/held-by-others.ts` `heldByOthersWhy(..., { merged })` (server.ts `heldWhyNow` and
+  `heldByOthersNow`, compose's start check): `why: "same_work_merged"` with the pull request's
+  number, checked before the other holds. `held-display.ts`: label `sameWorkMergedLabel` ('Done in
+  bob's merged pull request #7'), detail the same line, `TaskDisplay.mergedPr` (appended). Next,
+  the header ('1 task is done in bob's merged pull request #7: mark it done'), the Start dialog's
+  blocker (`heldByOthersSentence`) and `leftToOthersLines` say it.
+- Mark done: `TaskAction` `mark_done` (appended), `ACTION_FROM` ready only. `POST
+  /tasks/:id/action` with `mark_done` (server.ts `markDoneElsewhere`) checks the hold now
+  (`heldWhyNow`), else 409 '"X" is Ready: Mark done is not offered for it.'; it closes the task
+  along the workflow's edges (ready, claimed, in progress, in review, done) in one transaction with
+  the reason `doneElsewhereReason` ('Done in bob's merged pull request #7; you marked it done.'),
+  which `taskDisplay` reads as the done label ('Done in bob's merged pull request #7'). No run, no
+  cost, no change-log row and no Undo (a done task has no way back but Redo, as the Inbox's Mark
+  done anyway). The person's Mark done of a task the critic never reviewed is a decision of this
+  round (ADR 0122's amendment of 2026-12-01, w8h-github-work-rest), beside ADR 0102's removal of
+  the general Mark done button.
+- Known corner: a task redone here that then fails and is tried again reads the merged hold again
+  (its reason is no longer the Redo's); Edit (a new title) makes it other work.
+
+Tests: two-installs-feed-tail.test.ts "w8h-github-work-rest, wave 8: work the other person
+already merged is never paid for again (W8f-left-2)" (two homes; Bob merges, Ada's Start with
+another task ready runs nothing for it, GET /costs 0, row, drawer, Next, header and start check,
+a restart, Mark done, Redo); the W8f-left-4 case of the same file now ends with the merged label
+(it read Ready again before); real-daemon.test.ts "w8h-github-work-rest, wave 8: a task whose
+same work is merged elsewhere offers Mark done on POST /tasks/:id/action (W8f-left-2)" (the 409,
+two restarts); packages/runtime/test/merged-elsewhere.test.ts (the matcher and the exact words);
+apps/ui/test/merged-elsewhere.test.tsx (the row and drawer at 1280 and 375 px, the dialog with no
+note field, the request sent).
+
+### A kept push refused for another reason (W8f-left-5, never cut: the missing case)
+
+pr-executor.ts `pushKept`'s branch for a push GitHub refuses for anything but the account's access
+(W8e-left-4's line) now has its case: two-installs-feed-tail.test.ts "w8h-github-work-rest, wave
+8: a kept push refused for another reason says so and keeps the work (W8f-left-5)" (http). Bob's
+access is lowered during his coder's run, so the push is refused and the work kept; with write
+back, the stand-in's pre-receive refusal (GH007 on his noreply address) refuses the kept push:
+the task is failed with `pushFailedWords`' exact sentence (its card has it whole), the hold file
+stays, no specialist call, GET /costs unchanged, no pull request. No code changed: the case passes
+on the base; a mutation that drops the hold and runs the task again fails it.
+
+### Kept work whose review was stopped is reviewed, never run again (W8g-ghw-B5case, never cut)
+
+Checked first: the W8g fixup's two composed cases (the describe "kept work whose review waited is
+merged as any accepted work") stop the review by its budget (it waits for room), not as the
+person does. The missing case, written as the item says (holdModelCalls on the critic, Stop now,
+then two Starts), failed: Stop now during the review of work kept because GitHub did not answer
+put the task back to Ready (design section 4.9), and the next session ran the specialist again
+from the kept work, paying twice. Now runner.ts's stopped-review branch keeps such a result for
+the review-only pass (`keepForReview`, as the credential wait's branch and a review a limit
+refused do): the next session reviews it with no specialist call, an accept with GitHub still
+down keeps `PR_WAITS_REASON`, and the Start after GitHub answers opens its pull request with no
+model call. Only results with `prWaitsForGitHub` are kept so; any other review stopped by the
+person still runs the task again at the next session (reported for routing). Test:
+two-installs-feed-tail.test.ts "w8h-github-work-rest, wave 8: kept work whose review was stopped
+is not paid again and opens once GitHub answers (W8g-ghw-B5case)" (with a restart).
+
+### A push never forces over a commit pushed to the task's branch meanwhile (W8g-ghw-push, never cut)
+
+The executor's side is in capabilities.md ("A push never forces over a commit pushed to the
+task's branch meanwhile"). For the runner nothing changes: `openWaitingPullRequest` still
+answers `opened` (also when the work went on a branch of its own because what was pushed meanwhile
+conflicts with it; the task then names that branch and its pull request), and a conflict inside a
+run is the usual `needs_human` with its card.
+
+### A redo kept while GitHub was away opens on a fresh branch (w8h-github-work-rest, 2026-12-01)
+
+W8g-ghw2-redo-branch (never cut until disproved: it was real). A Redo of a task whose pull request
+was merged, run while GitHub did not answer, goes on from the task's old branch (`lastKnownPr`:
+the merged pull request's), and its work is kept under that name. The run's own push gives a redo
+after a merge a fresh name (`freshBranch`), but `pushKept` had no such rule: once GitHub answered,
+the redo's pull request opened on the merged one's branch. `pushKept` now applies `freshBranch`
+when no pull request is open on the kept branch: a merged or closed one there gives the work a
+fresh name (`-r2`, ...), pushed without force, and the task names it. Test:
+apps/ui/test/two-installs-feed-tail.test.ts "w8h-github-work-rest, wave 8: a redo kept while
+GitHub was away opens its pull request on a fresh branch (W8g-ghw2-redo-branch)" (failed on the
+base: the redo's pull request's head was the merged one's branch).
+
+### A long title is shortened in the waits' lines (W8g-ghw2-title)
+
+`session/github-wait.ts`'s `quoted` shortens a title as the other log lines do (the rule of
+`oneLine(title, 60)`, copied as `shortLine` so the module stays free of node imports: the UI's
+Start dialog reads `opensWaitingSentence`). Before, a very long title made the log line and the
+result long. Test: packages/runtime/test/github-wait.test.ts "w8h-github-work-rest, wave 8: a long
+title is shortened in the waits' lines (W8g-ghw2-title)" (every line, against `oneLine`).
+
+### Decision (j), recorded (W8g-ghw-adr)
+
+Checked: ADR 0122's amendment of 2026-12-01 (w8g-github-work) already records decision (j): no
+Inbox card for a task that waits for another Forerunner's pull request; its row, drawer, Next,
+the Ready line and the session log say it. This area appended the amendment for the merged
+same-work rule and Mark done (W8f-left-2) after it.
+
+### fixup-w8h-github-work-rest (2026-12-02): a task you redo stays yours; Mark done has its Undo
+
+- `loop/status-board.ts` `readMerged` also leaves out a merged pull request whose mark names a
+  task of this install and whose author is this install's own login (`ownLogin`, the token's,
+  passed by `readBoard`). Before, only each task's current branch and pull request were left out;
+  a Redo moves both to a fresh branch, so the task's own merged pull request read as "your other
+  computer's" and `sameWorkMerged` held the redo (the critic's send-back dropped the rework after
+  'Trying again.'; after Stop now the next Start ran nothing). A mark alone never hides a merge:
+  the author is GitHub's field.
+- `StatusBoard.markRedone(projectId, taskId)` / `redoneTasks(projectId)`: the person's Redo of a
+  done task (`task.reopen` from done calls the command port `redone`, wired in `compose.ts`),
+  kept in the board's file (`redone`, the newest 500) across restarts. `sameWorkMerged` takes
+  `redone` (fifth argument), `heldByOthersWhy`/`heldByOthers` take `opts.redone`
+  (`HeldOpts`), the runner reads `GitHubStatusPort.redoneTasks`, and the server's `boardNow` and
+  compose's start check pass the record, so a task the person redid is never held by a merged
+  pull request, whatever reason follows the Redo (before: only 'Redo asked by you' said it).
+- Mark done (`POST /tasks/:id/action` `mark_done`) runs the registry command `task.mark_done`
+  after the server's check (`markDoneElsewhere`), so it is in Changes with its line and one Undo
+  (design §3.5). The command checks again through the port `doneElsewhere` (compose: the runner's
+  rule over the board's last good read, no GitHub call), which also gives its words:
+  `markedDoneLine` ('Marked "X" done: bob's merged pull request #7 did its work.') and
+  `markedDoneUndoLine` ('Undone: "X" is open again; bob's merged pull request #7 did its work, so
+  no Start runs it.'), in `loop/status-board-words.ts` beside `mergedPrWords` ("bob's merged pull
+  request #7"). The undo is `undoMove`: the task back to ready with its reason, still held.
+
+Tests: apps/ui/test/two-installs-feed-tail.test.ts "w8h-github-work-rest, wave 8 (fixup): a task
+you redo is done here, never held by a merged pull request (W8f-left-2)" (your own merged task's
+Redo, and a Redo after Mark done; each with Stop now during its review, a restart and a send-back
+by the critic); the W8f-left-2 composed case (Mark done's line, Changes and its Undo after a
+restart); real-daemon.test.ts "w8h-github-work-rest, wave 8: a task whose same work is merged
+elsewhere offers Mark done on POST /tasks/:id/action (W8f-left-2)" (GET /changes, Undo after a
+restart, Redo then Pause and Resume after a restart stays Ready); packages/runtime/test/
+merged-elsewhere.test.ts (`sameWorkMerged`'s `redone`).

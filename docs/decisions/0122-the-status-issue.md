@@ -251,3 +251,41 @@ pull request is merged; then it goes to the status issue." (W8b-left-8).
   between two reads, each is told once, oldest first: the feed reads the earlier Last session
   lines from the comment's edit history (one read per version of the comment). When the history
   cannot be read, only the latest is told.
+
+## Amendment, 2026-12-01 (w8h-github-work-rest: W8f-left-2)
+
+- **The same work, merged.** A task whose every file is in another Forerunner's merged pull
+  request under the same title (what the reader saw merged, kept with the last good read) is not
+  run again: the Start leaves it with one line ('"X" is done in bob's merged pull request #7:
+  mark it done in Tasks.'), and its row, drawer, Next, the header and the Start dialog say the
+  same. Before, the merge ended the same-work wait, so the task read Ready and the next Start
+  paid for work already in the default branch. This hold comes before the others (the work is in
+  main) and also holds while GitHub cannot be read. A task the person asked to redo (Redo) is
+  never held by it: they want it done here again.
+- **Mark done, on that row only.** The row of such a task offers Mark done ('Closes it as done:
+  the merged pull request did this work, so nothing runs.'), Edit and Cancel. It closes the task
+  as done with no run and no cost, and the row reads 'Done in bob's merged pull request #7'. It is
+  offered nowhere else: ADR 0102 removed Mark done as a general button because it led to states
+  nothing processed, and that stays; here the done state is true (the work is in main) and
+  nothing waits on a review. The daemon checks the hold when the action arrives and refuses it in
+  words otherwise. Nothing is written to the other person's pull request.
+
+## Amendment, 2026-12-02 (fixup of w8h-github-work-rest: W8f-left-2, review blocking 1 and 2)
+
+- **A task you redo stays yours.** The person's Redo of a done task is recorded (the status
+  board's record of the project, kept across restarts), and no merged pull request for the same
+  work holds that task again, whatever follows the Redo: the critic sends it back, Stop now, Try
+  again, an Edit. Before, only the reason 'Redo asked by you' said it, and the first of those
+  replaced it, so the redo was held again as done.
+- **A task's own pull request is never "elsewhere".** The reader leaves out a merged pull request
+  whose mark names a task of this install and whose author is this install's own GitHub login
+  (GitHub's author field and the token's login; a mark alone, which anyone can copy, never hides
+  another person's merge). Before, it left out only each task's current branch and pull request,
+  and a Redo moves both to a fresh branch: the task's own merged pull request then read as "your
+  other computer's", and the redo was dropped or never ran.
+- **Mark done has its Undo.** Mark done is a registry command (`task.mark_done`, not a chat tool:
+  only the row that shows the hold offers it). It says its line on the Tasks tab with one Undo
+  ('Marked "X" done: bob's merged pull request #7 did its work.') and is in Changes as the
+  person's click (design §3.5: every action has one Undo right after it; §5 rule 11). Its Undo
+  puts the task back as it was, still left to the person ('Undone: "X" is open again; bob's merged
+  pull request #7 did its work, so no Start runs it.'), also after a restart.

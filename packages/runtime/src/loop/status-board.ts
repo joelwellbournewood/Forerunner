@@ -176,6 +176,14 @@ export interface StatusBoardState {
    * `readFailed`), never "Ready". Kept in the file, so a restart keeps it.
    */
   lastReadFailed?: string | null;
+  /**
+   * fixup-w8h-github-work-rest (W8f-left-2): the tasks of this project the person redid here
+   * (Redo of a done task, `markRedone`): they want the work done here, so another Forerunner's
+   * merged pull request for the same work never holds them (`sameWorkMerged`), whatever reason
+   * follows the Redo (the critic sends it back, Stop now, Try again, an Edit). Kept in the file,
+   * so a restart keeps it; the newest 500.
+   */
+  redone?: string[];
 }
 
 /** w8-status-read: one read of the status issue and the merged pull requests, as kept. */
@@ -723,11 +731,16 @@ export class StatusBoard implements StatusBoardPort {
       // w8-github-feed (W8-feed-3): the other writers' open pull requests of the project feed the
       // overlap check and the 'On GitHub' block as Waiting for Merge lines (a heads-up only).
       const open: AnnouncedWork[] = [];
-      const merged = await this.readMerged(project, repo, host, {
-        logins: new Set(writers.map((w) => w.login.toLowerCase())),
-        lines: open,
-        roleOf: role,
-      });
+      // w8h-github-work-rest (W8f-left-2): a merged pull request of this install's own login is
+      // the person's other computer's (its author field and the token's login, as above).
+      const merged = (
+        await this.readMerged(project, repo, host, {
+          logins: new Set(writers.map((w) => w.login.toLowerCase())),
+          lines: open,
+          roleOf: role,
+          ownLogin: login,
+        })
+      ).map((m) => (m.login && yours(m.login) ? { ...m, yours: true } : m));
       for (const line of open) {
         const known = announced.find((a) => a.kind === "waiting" && a.number === line.number);
         if (known) known.url = line.url;
@@ -863,6 +876,13 @@ export class StatusBoard implements StatusBoardPort {
    * The project's pull requests another Forerunner opened and merged (W8-read-4; D-W8-27: only
    * pull requests carrying the project's task mark; a push straight to the default branch is not
    * seen): newest first, this install's own task rows' left out (they are its own tasks).
+   *
+   * fixup-w8h-github-work-rest (W8f-left-2): a task's own earlier pull request is left out too:
+   * one whose mark names a task of this install and whose author is this install's own login
+   * (GitHub's author field and the token's login, never the mark alone, so a copied mark never
+   * hides another person's merge). Before, only each task's current branch and pull request were
+   * left out, and a Redo moves both to a fresh branch: the task's own merged pull request then
+   * read as "your other computer's", which held the redo as done.
    */
   private async readMerged(
     project: ProjectRow,
@@ -872,17 +892,23 @@ export class StatusBoard implements StatusBoardPort {
       logins: Set<string>;
       lines: AnnouncedWork[];
       roleOf: (login: string) => Promise<RepoRole>;
+      /** This install's own GitHub login (the token's). */
+      ownLogin?: string;
     },
   ): Promise<MergedWork[]> {
     const prs = await host.listPullRequests(repo, { state: "all", sort: "updated" });
     const tasks = await this.deps.store.task.list({ project_id: project.id }, { limit: 2000 });
     const branches = new Set(tasks.map((t) => t.branch).filter(Boolean));
     const urls = new Set(tasks.map((t) => t.pr_url).filter(Boolean));
+    const ids = new Set(tasks.map((t) => t.id.toLowerCase()));
+    const own = open?.ownLogin?.toLowerCase() || null;
     const out: MergedWork[] = [];
     for (const pr of prs) {
       const mark = readForerunnerMarker(pr.body ?? "");
       if (mark?.project?.toLowerCase() !== project.id.toLowerCase() || !mark.task) continue;
       if (branches.has(pr.head.ref) || urls.has(pr.htmlUrl)) continue;
+      if (own && (pr.authorLogin ?? "").toLowerCase() === own && ids.has(mark.task.toLowerCase()))
+        continue;
       if (!pr.merged) {
         // w8-github-feed (W8-feed-3): an open one of a writer of the issue (D-W8-37) waits for
         // its person's Merge; its files are what its title and first paragraph name. W8d-left-2:
@@ -1983,6 +2009,22 @@ export class StatusBoard implements StatusBoardPort {
     return join(this.deps.projectsRoot, safeSegment(projectId, "project"), STATUS_BOARD_FILE);
   }
 
+  /**
+   * fixup-w8h-github-work-rest (W8f-left-2): the person redid a done task of the project here
+   * (`task.reopen` from done: the Tasks row's Redo, or chat's): the work is theirs to do here, so
+   * no merged pull request for the same work holds it again (`redoneTasks`). Kept in the file.
+   */
+  markRedone(projectId: string, taskId: string): void {
+    this.update(projectId, (s) => {
+      s.redone = [...(s.redone ?? []).filter((id) => id !== taskId), taskId].slice(-500);
+    });
+  }
+
+  /** The tasks of the project the person redid here (`markRedone`), across restarts. */
+  redoneTasks(projectId: string): ReadonlySet<string> {
+    return new Set(this.read(projectId).redone ?? []);
+  }
+
   /** This writer's record of the project (an empty one when none was written yet). */
   read(projectId: string): StatusBoardState {
     const file = this.file(projectId);
@@ -1997,6 +2039,9 @@ export class StatusBoard implements StatusBoardPort {
         flagTold: [...(o.flagTold ?? [])],
         announcedAt: { ...(o.announcedAt ?? {}) },
         headsUp: { ...(o.headsUp ?? {}) },
+        ...(Array.isArray(o.redone)
+          ? { redone: o.redone.filter((id): id is string => typeof id === "string") }
+          : {}),
       };
     } catch {
       return emptyState();

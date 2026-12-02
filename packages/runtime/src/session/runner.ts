@@ -83,6 +83,8 @@ import {
   needsFilesReason,
   needsOthersFiles,
   SAME_WORK_REASON,
+  sameWorkMerged,
+  sameWorkMergedLine,
   sameWorkWaiting,
   sameWorkWaitsLine,
   statusNotReadLine,
@@ -701,6 +703,12 @@ export interface GitHubStatusPort {
   mergedSince(projectId: string, read: StatusRead["read"]): MergedWork[];
   /** The session ended having told its briefs what was merged up to `upTo`. */
   markMergedSeen(projectId: string, upTo: string | null): void;
+  /**
+   * fixup-w8h-github-work-rest (W8f-left-2): the tasks the person redid here (the board's record
+   * of each Redo, across restarts): no merged pull request for the same work holds them. Absent:
+   * only the reason 'Redo asked by you' says it.
+   */
+  redoneTasks?(projectId: string): ReadonlySet<string>;
   /** W8-read-7: announce a claimed task now; the other writer's earlier line, or null. */
   announceFirst(
     project: ProjectRow,
@@ -1711,7 +1719,7 @@ export class SessionRunner {
       {
         title: string;
         login: string;
-        why?: "same_work" | "needs_files";
+        why?: "same_work" | "needs_files" | "same_work_merged";
         number?: number;
         yours?: boolean;
       }
@@ -3093,6 +3101,43 @@ export class SessionRunner {
             // pull request has waits for its Merge: one paid try at most; once the reader no
             // longer sees that pull request waiting (merged), it is ready again.
             const announced = githubRead?.read?.announced ?? [];
+            // w8h-github-work-rest (W8f-left-2, never cut: money): the same work (every file, the
+            // same title) in another Forerunner's pull request that is merged is not done again:
+            // the task is left to the person (Mark done on its row, or Edit into other work),
+            // with one line, as Next says it. Before, the merge cleared the waiting line and the
+            // next Start paid for the same work a second time. From the last good read too (what
+            // was merged stays merged), so it holds while GitHub cannot be read.
+            // fixup-w8h-github-work-rest: never a task the person redid here (the board's record
+            // of the Redo): the critic's send-back, Stop now or Try again that replaced 'Redo
+            // asked by you' held it again before, and dropped the rework mid-session.
+            const doneThere = sameWorkMerged(
+              files,
+              githubRead?.read?.merged ?? [],
+              item.title,
+              planned?.reason,
+              !!project && !!this.deps.githubStatus?.redoneTasks?.(project.id).has(item.taskId),
+            );
+            if (doneThere) {
+              const line = { ...doneThere, login: doneThere.login ?? "" };
+              skipped.push(item.taskId);
+              notAgain.add(item.taskId);
+              leftToOthers.set(item.taskId, {
+                title: item.title,
+                login: line.login,
+                why: "same_work_merged",
+                number: doneThere.number,
+                ...(doneThere.yours ? { yours: true } : {}),
+              });
+              await emit("task.skipped", {
+                taskId: item.taskId,
+                title: item.title,
+                reason: "same_work_merged",
+                by: line.login || null,
+                number: doneThere.number,
+                line: sameWorkMergedLine(item.title, line),
+              });
+              continue;
+            }
             const fresh = sameWorkWaiting(files, announced, clock.now(), item.title);
             // W8f-left-3's sibling (money): the same-work wait is kept on the task (its reason),
             // so it holds while GitHub cannot be read and the last read no longer names that
@@ -4025,6 +4070,14 @@ export class SessionRunner {
                 // only a claimed or running task, no card was filed and no session plans a task
                 // in review (phase C review).
                 if (now.status === "in_review") {
+                  // w8h-github-work-rest (W8g-ghw-B5case, never cut: money): work kept on this
+                  // computer because GitHub did not answer is finished and paid for; only its
+                  // review and its pull request wait. Its result is kept for the review-only
+                  // pass (as a review a limit refused), so the next session reviews it with no
+                  // specialist call. Before, the next session ran the specialist again from the
+                  // kept work (paid twice).
+                  if (result.prWaitsForGitHub)
+                    await this.keepForReview(now, result, runItem.specialist);
                   const stop = personStopOf(controller.signal.reason);
                   await store.task.restoreStatus(
                     now.id,

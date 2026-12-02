@@ -14,6 +14,8 @@ import {
   OTHER_COMPUTER,
   prOwnerWords,
   SAME_WORK_REASON,
+  sameWorkMergedLabel,
+  sameWorkMergedLine,
   sameWorkWaitsLine,
   waitsForMergeLine,
 } from "../loop/status-board-words.ts";
@@ -28,6 +30,10 @@ import { shortTitle } from "./task-words.ts";
  * request #3", "Waits while your other computer works on it".
  */
 export function heldLabel(why: HeldByOther): string {
+  // w8h-github-work-rest (W8f-left-2): the same work is merged: "Done in bob's merged pull
+  // request #7".
+  if (why.why === "same_work_merged" && why.number !== undefined)
+    return sameWorkMergedLabel({ ...why, number: why.number });
   const login = shortTitle(why.login, 40);
   if (why.why === "working") {
     if (login && why.yours) return `Waits while ${OTHER_COMPUTER} works on it`;
@@ -41,6 +47,8 @@ export function heldLabel(why: HeldByOther): string {
 /** The drawer's line: Next's sentence for the task (exact text). */
 export function heldSentence(title: string, why: HeldByOther): string {
   if (why.why === "working") return heldWords(title, why.login, why.yours === true);
+  if (why.why === "same_work_merged" && why.number !== undefined)
+    return sameWorkMergedLine(title, { ...why, number: why.number });
   return why.why === "same_work" ? sameWorkWaitsLine(title, why) : waitsForMergeLine(title, why);
 }
 
@@ -53,6 +61,8 @@ export function heldDisplay(title: string, why: HeldByOther, base: TaskDisplay):
     tone: "neutral",
     detail: heldSentence(title, why),
     blocker: null,
+    // W8f-left-2: the merged pull request that did its same work: the row offers Mark done.
+    ...(why.why === "same_work_merged" && why.number !== undefined ? { mergedPr: why.number } : {}),
   };
 }
 
