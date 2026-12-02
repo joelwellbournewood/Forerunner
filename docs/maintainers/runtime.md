@@ -12679,3 +12679,28 @@ Forerunner writes on GitHub (everyone reads GitHub). Tests: two-installs-chat-ta
 computer' (logins { bob: 'ada' }: the records and the answer, the brief, the plan-only block,
 after a restart; failed before with "Nothing matched."), packages/runtime/test/chat-tail.test.ts
 (exact lines).
+
+### Chat's read-back of a move says what the Yes does (W8g-sm2-preview, never cut)
+
+w8f-chat-tail (2026-12-02): `previewWork` (session/prepared-work.ts), the line chat's read-back of
+a move to ready ends with, now takes `prepareWork`'s steps in the same order, read-only, from the
+same rows and facts (compose passes `preparedReadDeps`, the deps a card's explain reads too:
+`frozen`, `runningOther`, `quietNow`). With "Start a session by itself" on and the move the
+person's: Stop all reads back 'Sessions are stopped; it runs at your next Start once you allow
+them again.', named tasks that only wait for GitHub (`GITHUB_WAIT_REASON`) 'It runs at your next
+Start once GitHub answers.' (`GITHUB_WAIT_PREPARED`, which `prepareWork` now says too for named
+tasks that only wait for GitHub; the credential-back case that names none keeps 'It runs at your
+next Start.'), quiet hours 'It runs after your quiet hours.', a session of another project 'A
+session starts for it after the current one (this project starts by itself).', else 'A session
+starts for it (this project starts by itself when work is ready).' (`HANDS_OFF_STARTS_PREVIEW`:
+said before anything started; the Yes says '... A session started for it ...'). Whose the move is
+comes from commands' `previewBy` (task.ts): a move chat reads back on the person's own words runs
+as the person after the Yes, so it previews as the person. Before, every chat read-back previewed
+as the agent and said 'It runs at your next Start.' while the Yes, run as the person, started a
+session by itself (and read nothing that holds a hands-off start). No chat command previews a row
+that waits for GitHub today (every move to ready and every edit writes its own reason), so the
+GitHub line is tested at `previewWork` and `prepareWork` with the composed store. Tests:
+apps/ui/test/chat-tail-real.test.ts 'w8f-chat-tail, wave 8: chat's read-back of a move says what
+the Yes does' (the person's words: one session; the agent's own change after a recall: none; Stop
+all; quiet hours; the GitHub line; the first three failed before with 'Make "Write the intro"
+ready? It runs at your next Start.').

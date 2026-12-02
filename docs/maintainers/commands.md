@@ -1343,3 +1343,14 @@ a project name nobody has with `noProjectNamedWords(name)` ('This computer has n
 Tests: `test/mark-done.test.ts` (refused while the port says no, the card, the close with the
 port's words, its Undo; the Redo of a done task calls `redone`, a Reopen of a cancelled one does
 not); `test/registry.test.ts` (the one command that is not a chat tool).
+
+### A move's read-back previews as whoever the Yes runs as (W8g-sm2-preview)
+
+w8f-chat-tail (2026-12-02): `withPreview` (commands/task.ts) asks `ports.previewWork` with
+`previewBy(ctx)`: "person" for the person's own command and for a move chat reads back on the
+person's own words (`ctx.onPersonsWords`, which the executor's `perform` runs as the person after
+the Yes), "agent" for the agent's own change (a turn that read a record). Before, it passed
+"agent" for every chat read-back, so with "Start a session by itself" on the read-back said 'It
+runs at your next Start.' and the Yes started a session by itself. `dependenciesNextLine` reads
+the actor at run time, which is the person's already. Tests: apps/ui/test/chat-tail-real.test.ts
+'w8f-chat-tail, wave 8: chat's read-back of a move says what the Yes does'.

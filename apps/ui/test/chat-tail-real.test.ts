@@ -1,0 +1,274 @@
+// @vitest-environment node
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
+import { appDirs, join, SystemClock } from "@forerunner/platform";
+import { composeRuntime } from "@forerunner/runtime/daemon/compose";
+import { createDaemonApp } from "@forerunner/runtime/daemon/server";
+import { GITHUB_WAIT_REASON } from "@forerunner/runtime/session/github-wait";
+import {
+  GITHUB_WAIT_PREPARED,
+  prepareWork,
+  previewWork,
+} from "@forerunner/runtime/session/prepared-work";
+import { MemoryVault } from "@forerunner/vault";
+import { afterAll, describe, expect, it } from "vitest";
+import { removeHomes, settleSessions } from "../../../packages/runtime/test/helpers.ts";
+import { ModelCallLog } from "../../../testenv/src/bench/call-log.ts";
+import { benchOptionsFromEnv, createRolePlayer } from "../../../testenv/src/bench/role-player.ts";
+import { createClient } from "../src/api/client.ts";
+
+/**
+ * w8f-chat-tail, wave 8: chat's carried work at the boundary the person uses, the UI's own client
+ * against the real daemon (validation rules 1 and 3) with the bench stand-in model. Each later
+ * area appends its own describe block, '<key>, wave 8'.
+ */
+
+const REGISTRY = fileURLToPath(new URL("../../../evals/registry", import.meta.url));
+const NO_ENGINE = {
+  engine: "none" as const,
+  problem: "not_installed" as const,
+  reason: "test: no engine",
+  checkedAt: "2026-03-05T08:00:00.000Z",
+};
+
+const homes: string[] = [];
+afterAll(() => removeHomes(homes));
+
+async function open(prefix: string, opts: { home?: string; env?: Record<string, string> } = {}) {
+  const dir = opts.home ?? mkdtempSync(join(tmpdir(), prefix));
+  if (!opts.home) homes.push(dir);
+  const log = new ModelCallLog({ file: join(dir, "model-calls.jsonl") });
+  const provider = createRolePlayer(
+    benchOptionsFromEnv({ FORERUNNER_BENCH_DELAY_MS: "0", ...opts.env }, log),
+  );
+  const rt = await composeRuntime({
+    env: { FORERUNNER_HOME: dir },
+    dirs: appDirs({ env: { FORERUNNER_HOME: dir } }),
+    config: null,
+    clock: new SystemClock(),
+    stateUrl: `sqlite:${join(dir, "state.sqlite")}`,
+    vault: new MemoryVault(),
+    provider,
+    registryDir: REGISTRY,
+    identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+    appVersion: "0.0.0-ui-contract",
+    sandboxDetection: NO_ENGINE,
+    startServices: false,
+  });
+  const { app, token } = createDaemonApp(rt);
+  const client = createClient(
+    {
+      baseUrl: "http://daemon.test",
+      token,
+      source: "env",
+      installId: null,
+      platform: null,
+      shellVersion: null,
+    },
+    (input, init) => Promise.resolve(app.request(input, init)),
+  );
+  const me = await client.me();
+  const agentId = (await client.agents())[0]?.id ?? "";
+  const chat = (projectId: string, text: string) =>
+    client.chat({ humanId: me.id, agentId, projectId, projectTab: true, text, source: "text" });
+  return { rt, client, me, agentId, chat, home: dir };
+}
+type Opened = Awaited<ReturnType<typeof open>>;
+
+/** "When work is ready: Start a session by itself", as Settings sends it: a yes, then done. */
+async function startByItself(a: Opened, projectId: string) {
+  const asked = await a.client.executeCommands({
+    commands: [
+      { name: "settings.set", params: { key: "start_by_itself", value: true, project: projectId } },
+    ],
+    source: "ui",
+  });
+  expect((await a.client.confirmCommand(asked.pendingId ?? "", { answer: "yes" })).status).toBe(
+    "done",
+  );
+}
+
+/** The person's own clock now in their zone (HH:MM), moved by `minutes`. */
+function zurichClock(minutes: number): string {
+  const d = new Date(Date.now() + minutes * 60_000);
+  return new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: "Europe/Zurich",
+  }).format(d);
+}
+
+const draftBody = (title: string) => ({
+  title,
+  outcome: `${title} is done`,
+  acceptanceCriteria: ["it is done"],
+  riskTier: 1,
+  specialist: "coder",
+  status: "draft" as const,
+});
+
+/**
+ * w8f-chat-tail (W8g-sm2-preview, never cut; the fixer's new problem in W8g-start-money): chat's
+ * read-back of a move that makes a task ready said what prepared work does next by
+ * `previewWork`, which read no task rows and no fact that holds a hands-off start: with "Start a
+ * session by itself" on it always answered 'A session started for it (this project starts by
+ * itself when work is ready).', while the Yes (`prepareWork`) started nothing for work that only
+ * waits for GitHub (W8g-ghw2-handsoff), nothing while sessions are stopped, and held the start in
+ * quiet hours. Now the read-back follows `prepareWork`'s steps, read-only.
+ */
+describe("w8f-chat-tail, wave 8: chat's read-back of a move says what the Yes does with 'Start a session by itself' on (W8g-sm2-preview)", () => {
+  it("the person's own words: chat's 'make it ready' reads back that a session starts for it; the Yes says one started, and exactly one session ran it", async () => {
+    const a = await open("fr-ui-chat-tail-preview-start-");
+    try {
+      const project = await a.client.createProject({ name: "Quote page", goal: "A quote page" });
+      await startByItself(a, project.id);
+      const task = await a.client.createTask(project.id, draftBody("Write the intro"));
+      const asked = await a.chat(
+        project.id,
+        'tool: task_transition {"task": "Write the intro", "to": "ready"}',
+      );
+      expect(asked.pendingConfirmation?.readback).toBe(
+        'Make "Write the intro" ready? A session starts for it (this project starts by itself when work is ready).',
+      );
+      // Nothing moved or started before the Yes.
+      expect((await a.rt.store.task.mustGet(task.id)).status).toBe("draft");
+      expect(await a.client.sessions({ projectId: project.id })).toEqual([]);
+      const yes = await a.chat(project.id, "yes");
+      expect(yes.reply).toContain(
+        '"Write the intro" is ready. A session started for it (this project starts by itself when work is ready).',
+      );
+      await settleSessions(a.rt);
+      expect((await a.client.sessions({ projectId: project.id })).length).toBe(1);
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  }, 60_000);
+
+  it("the agent's own change (its turn read a record): the read-back says it runs at the next Start, and after the Yes no session starts", async () => {
+    const a = await open("fr-ui-chat-tail-preview-agent-");
+    try {
+      const project = await a.client.createProject({ name: "Quote page", goal: "A quote page" });
+      await startByItself(a, project.id);
+      const task = await a.client.createTask(project.id, draftBody("Write the intro"));
+      const asked = await a.chat(
+        project.id,
+        'tool: recall {"words": "intro"} then tool: task_transition {"task": "Write the intro", "to": "ready"}',
+      );
+      expect(asked.pendingConfirmation?.readback).toBe(
+        'Make "Write the intro" ready? It runs at your next Start.',
+      );
+      const yes = await a.chat(project.id, "yes");
+      expect(yes.reply).toContain('"Write the intro" is ready. It runs at your next Start.');
+      expect((await a.rt.store.task.mustGet(task.id)).status).toBe("ready");
+      await settleSessions(a.rt);
+      expect(await a.client.sessions({ projectId: project.id })).toEqual([]);
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  }, 60_000);
+
+  it("sessions stopped: chat's 'make it ready' reads back that sessions are stopped and it runs at the next Start once allowed; the Yes says the same and starts nothing", async () => {
+    const a = await open("fr-ui-chat-tail-preview-stop-");
+    try {
+      const project = await a.client.createProject({ name: "Quote page", goal: "A quote page" });
+      await startByItself(a, project.id);
+      const task = await a.client.createTask(project.id, draftBody("Write the intro"));
+      await a.client.kill({ scope: "all" });
+      const asked = await a.chat(
+        project.id,
+        'tool: task_transition {"task": "Write the intro", "to": "ready"}',
+      );
+      expect(asked.pendingConfirmation?.readback).toBe(
+        'Make "Write the intro" ready? Sessions are stopped; it runs at your next Start once you allow them again.',
+      );
+      const yes = await a.chat(project.id, "yes");
+      expect(yes.reply).toContain(
+        '"Write the intro" is ready. Sessions are stopped; it runs at your next Start once you allow them again.',
+      );
+      expect((await a.rt.store.task.mustGet(task.id)).status).toBe("ready");
+      expect(await a.client.sessions({ projectId: project.id })).toEqual([]);
+      expect(a.rt.scheduler.pendingFor(a.rt.agent.id)).toBeUndefined();
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  }, 60_000);
+
+  it("quiet hours: chat's 'make it ready' reads back that it runs after the quiet hours, as the Yes then says; no session starts in them", async () => {
+    const a = await open("fr-ui-chat-tail-preview-quiet-");
+    try {
+      const project = await a.client.createProject({ name: "Quote page", goal: "A quote page" });
+      await startByItself(a, project.id);
+      const quiet = await a.client.executeCommands({
+        commands: [
+          {
+            name: "settings.set",
+            params: {
+              key: "quiet_hours",
+              value: { start: zurichClock(-60), end: zurichClock(60) },
+            },
+          },
+        ],
+        source: "ui",
+      });
+      if (quiet.status === "pending")
+        await a.client.confirmCommand(quiet.pendingId ?? "", { answer: "yes" });
+      const task = await a.client.createTask(project.id, draftBody("Write the intro"));
+      const asked = await a.chat(
+        project.id,
+        'tool: task_transition {"task": "Write the intro", "to": "ready"}',
+      );
+      expect(asked.pendingConfirmation?.readback).toBe(
+        'Make "Write the intro" ready? It runs after your quiet hours.',
+      );
+      const yes = await a.chat(project.id, "yes");
+      expect(yes.reply).toContain('"Write the intro" is ready. It runs after your quiet hours.');
+      expect((await a.rt.store.task.mustGet(task.id)).status).toBe("ready");
+      expect(await a.client.sessions({ projectId: project.id })).toEqual([]);
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  }, 60_000);
+
+  it("a task that waits for GitHub: the read-back's line and the Yes's line are one sentence, 'Ready: it runs at your next Start once GitHub answers.', and neither starts a session", async () => {
+    const a = await open("fr-ui-chat-tail-preview-github-");
+    try {
+      const project = await a.client.createProject({ name: "Quote page", goal: "A quote page" });
+      await startByItself(a, project.id);
+      const task = await a.client.createTask(project.id, draftBody("Write the intro"));
+      // The state a session leaves when the task could not begin: ready, with the wait's reason.
+      await a.rt.store.task.patch(task.id, { status: "ready", reason: GITHUB_WAIT_REASON });
+      const starts: unknown[] = [];
+      const deps = {
+        store: a.rt.store,
+        start: async (req: unknown) => {
+          starts.push(req);
+          return { id: "s", result: "started" as const };
+        },
+        now: () => new Date().toISOString(),
+      };
+      const req = {
+        agentId: a.rt.agent.id,
+        projectId: project.id,
+        taskIds: [task.id],
+        by: "person" as const,
+      };
+      expect(await previewWork(deps, req)).toBe(GITHUB_WAIT_PREPARED);
+      expect(GITHUB_WAIT_PREPARED).toBe("Ready: it runs at your next Start once GitHub answers.");
+      expect(await prepareWork(deps, { ...req, reason: "a task change made it ready" })).toEqual({
+        outcome: "waits_start",
+        line: GITHUB_WAIT_PREPARED,
+      });
+      expect(starts).toEqual([]);
+      expect(await a.client.sessions({ projectId: project.id })).toEqual([]);
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  }, 60_000);
+});

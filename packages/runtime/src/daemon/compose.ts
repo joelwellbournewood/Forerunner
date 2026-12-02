@@ -327,6 +327,7 @@ import {
   dropStartPending,
   type PrepareDeps,
   type PreparedContext,
+  type PreparedContextDeps,
   type PrepareRequest,
   type PrepareResult,
   preparedContextOf,
@@ -4736,22 +4737,24 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
           prepared: [] as Awaited<ReturnType<typeof wakeBudgetWaitsDetailed>>["prepared"],
         };
       });
-  /** S-9: what prepared work of a project meets now, as `prepareWork` would meet it. */
+  /**
+   * S-9: what prepared work meets now, read-only, as `prepareWork` would meet it: a card's
+   * explain (`preparedContextOf`) and chat's read-back of a move (`previewWork`, w8f-chat-tail
+   * W8g-sm2-preview: before, the read-back read neither Stop all, quiet hours nor another session).
+   */
+  const preparedReadDeps: PreparedContextDeps = {
+    ...prepareDeps,
+    runningOther: (agentId, id) => {
+      const active = scheduler.activeStart(agentId)?.req.projectId;
+      return (!!active && active !== id) || liveSessions.all().some((h) => h.projectId !== id);
+    },
+    quietNow: async () => {
+      await quietHours.refresh();
+      return quietHours.isQuiet(clock.now());
+    },
+  };
   const preparedContext = (projectId: string) =>
-    preparedContextOf(
-      {
-        ...prepareDeps,
-        runningOther: (agentId, id) => {
-          const active = scheduler.activeStart(agentId)?.req.projectId;
-          return (!!active && active !== id) || liveSessions.all().some((h) => h.projectId !== id);
-        },
-        quietNow: async () => {
-          await quietHours.refresh();
-          return quietHours.isQuiet(clock.now());
-        },
-      },
-      { agentId: agent.id, projectId },
-    );
+    preparedContextOf(preparedReadDeps, { agentId: agent.id, projectId });
   /**
    * S-5: the hands-off starts kept on their projects (`summary_cache.start_pending`): each is asked
    * again once quiet hours ended, sessions are allowed and no session of the agent runs or
@@ -5983,7 +5986,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
           })
         )?.line ?? null,
       previewWork: ({ projectId, by, taskIds }) =>
-        previewWork(prepareDeps, {
+        previewWork(preparedReadDeps, {
           agentId: agent.id,
           projectId,
           by,

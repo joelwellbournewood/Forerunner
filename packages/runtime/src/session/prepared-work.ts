@@ -158,8 +158,12 @@ export async function prepareWork(
     if (deps.frozen?.(req.agentId))
       return { outcome: "stopped_all", line: preparedLine("stopped_all") };
     // W8g-ghw2-handsoff: what waits for GitHub is the person's next Start's, not the setting's.
+    // w8f-chat-tail (W8g-sm2-preview): named tasks say so, as chat's read-back (`previewWork`).
     if (!runnableRows.some(startsByItselfFor))
-      return { outcome: "waits_start", line: preparedLine("waits_start") };
+      return {
+        outcome: "waits_start",
+        line: req.taskIds?.length ? GITHUB_WAIT_PREPARED : preparedLine("waits_start"),
+      };
     const entry = await deps.start({
       agentId: req.agentId,
       projectId: req.projectId,
@@ -189,12 +193,50 @@ export async function prepareWork(
 }
 
 /**
+ * w8f-chat-tail (W8g-sm2-preview): the line of prepared work that only waits for GitHub (every
+ * task it names could not begin because GitHub did not answer, `GITHUB_WAIT_REASON`): nothing
+ * starts by itself for it, and it runs at the person's next Start once GitHub answers (the words
+ * of its Tasks row, `GITHUB_WAIT_DETAIL`).
+ */
+export const GITHUB_WAIT_PREPARED = "Ready: it runs at your next Start once GitHub answers.";
+
+/**
+ * w8f-chat-tail (W8g-sm2-preview): the read-back's line where the Yes would start a session by
+ * the hands-off setting: said before anything started, so "starts" (the Yes then says "A session
+ * started for it ...", `preparedLine("started", "hands_off")`).
+ */
+export const HANDS_OFF_STARTS_PREVIEW =
+  "A session starts for it (this project starts by itself when work is ready).";
+
+/** Whether every task named that is ready now waits for GitHub (and at least one is named). */
+async function onlyGitHubWaits(
+  store: StateStore,
+  projectId: string,
+  taskIds: readonly string[] | undefined,
+): Promise<boolean> {
+  if (!taskIds?.length) return false;
+  const rows = await runnableNow(store, projectId, taskIds);
+  return rows.length > 0 && !rows.some(startsByItselfFor);
+}
+
+/**
  * What prepared work would do now, read-only (chat's read-back of a move, S-9): nothing is
  * admitted and nothing starts. A running session answers with the room rule's words, since the
- * room is decided at the move.
+ * room is decided at the move. w8f-chat-tail (W8g-sm2-preview): the same steps as `prepareWork`
+ * in the same order, read from the same rows and facts: with "Start a session by itself" on,
+ * Stop all says sessions are stopped, named tasks that only wait for GitHub say they run at the
+ * next Start once GitHub answers, quiet hours say after them (`quietNow`) and a session of
+ * another project says after the current one (`runningOther`); else "A session starts for it
+ * ..." (`HANDS_OFF_STARTS_PREVIEW`, before anything started). Before, the hands-off line ("A
+ * session started for it ...", in the past) whatever held the start, so a read-back could promise
+ * a start that the Yes did not make. The caller passes the `by` the Yes runs with (chat's move on
+ * the person's own words runs as the person: task.ts `previewBy`).
  */
 export async function previewWork(
-  deps: Pick<PrepareDeps, "store" | "live" | "startedFor" | "continuationWaits">,
+  deps: Pick<
+    PreparedContextDeps,
+    "store" | "live" | "startedFor" | "continuationWaits" | "frozen" | "runningOther" | "quietNow"
+  >,
   req: Pick<PrepareRequest, "agentId" | "projectId" | "by" | "taskIds">,
 ): Promise<string | null> {
   if (!req.projectId) return null;
@@ -209,9 +251,12 @@ export async function previewWork(
   if (handle || deps.startedFor?.(req.agentId, req.projectId)) return preparedLine("no_room");
   if (await deps.continuationWaits?.(req.projectId)) return preparedLine("waits_continuation");
   const project = await deps.store.project.get(req.projectId);
-  return startsByItself(project) && req.by !== "agent"
-    ? preparedLine("started", "hands_off")
-    : preparedLine("waits_start");
+  if (!startsByItself(project) || req.by === "agent") return preparedLine("waits_start");
+  if (deps.frozen?.(req.agentId)) return preparedLine("stopped_all");
+  if (await onlyGitHubWaits(deps.store, req.projectId, req.taskIds)) return GITHUB_WAIT_PREPARED;
+  if (await deps.quietNow?.().catch(() => false)) return preparedLine("deferred", "hands_off");
+  if (deps.runningOther?.(req.agentId, req.projectId)) return preparedLine("queued", "hands_off");
+  return HANDS_OFF_STARTS_PREVIEW;
 }
 
 /**
