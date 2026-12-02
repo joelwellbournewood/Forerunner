@@ -3295,13 +3295,16 @@ export class ConversationAgent {
     }
     if (project) {
       try {
+        // fixup-w8g-start-tail: as this computer's screens say it (work kept on the other one).
+        const here = this.deps.sessionDevice ? { deviceId: this.deps.sessionDevice() } : undefined;
         const tasks = await tasksBlock(store, project.id, {
           sandboxReady: this.deps.sandboxReady?.() ?? null,
           heading: `# Tasks of ${project.name}`,
           empty: emptyTasksLine(plan),
+          here,
         });
         blocks.push(tasks);
-        const last = await lastSessionNow(store, project, chf);
+        const last = await lastSessionNow(store, project, chf, here);
         if (last) blocks.push(last);
         // d1109-chat-guard: a task's reason and the last session's result quote what agents
         // reported; when the scan finds instructions there, the turn reads every change back.

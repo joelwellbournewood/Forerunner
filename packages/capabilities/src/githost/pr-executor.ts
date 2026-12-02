@@ -1463,13 +1463,6 @@ export class PrTaskExecutor implements TaskExecutor {
   }
 
   /**
-   * W8f-left-1: opens the pull request of a run's work kept on this computer because GitHub did
-   * not answer (`prWaitsForGitHub`), with no model call and no cost: its branch is brought up to
-   * date as the run's own push would have, pushed with the force the run's push would have used,
-   * and its pull request opened or updated. GitHub still not answering keeps it (`waits`);
-   * nothing kept so is `none` (no GitHub call at all). Never throws for GitHub's sake.
-   */
-  /**
    * w8g-start-tail (W8g-sm2-holdgone): whether the task's folder still keeps work for a pull
    * request (its hold file), read with no git or GitHub call. An accepted task whose work was kept
    * for GitHub and whose hold is gone can never open its pull request (`openWaitingPullRequest`
@@ -1479,6 +1472,13 @@ export class PrTaskExecutor implements TaskExecutor {
     return existsSync(this.pushHeldPath(join(this.deps.worktreeRoot, safeSegment(taskId))));
   }
 
+  /**
+   * W8f-left-1: opens the pull request of a run's work kept on this computer because GitHub did
+   * not answer (`prWaitsForGitHub`), with no model call and no cost: its branch is brought up to
+   * date as the run's own push would have, pushed with the force the run's push would have used,
+   * and its pull request opened or updated. GitHub still not answering keeps it (`waits`);
+   * nothing kept so is `none` (no GitHub call at all). Never throws for GitHub's sake.
+   */
   async openWaitingPullRequest(ctx: {
     task: TaskRow;
     session: ExecuteCtx["session"];
@@ -4037,18 +4037,18 @@ export class PrTaskExecutor implements TaskExecutor {
   }
 
   /**
-   * The review-only pass (W15-27, TR-15 of ADR 0112): the task's workspace, ready for a review of
-   * the result an earlier session kept, without running the specialist. A repository task's
-   * worktree is put back on its branch (the critic's checks and tries run there); a project's
-   * folder is in place. Null when it cannot be made ready (no worktree, no branch, a checkout
-   * git refuses): the specialist runs again, as before. It writes no commit and pushes nothing.
+   * w8g-start-tail (W8h-od3-estimate): `prepareReview`'s own conditions, read only (no checkout,
+   * no model call): where the task's kept work would be on this computer, or null. A repository
+   * task's address is the one known here when this computer ran a task of the project (no GitHub
+   * call); otherwise it is read as `prepareReview` reads it (a GitHub read, or null when GitHub
+   * does not answer and no address is known here: priced whole, the safe side).
    */
   async reviewWorktreeHere(task: TaskRow): Promise<string | null> {
-    // w8g-start-tail (W8h-od3-estimate): `prepareReview`'s own conditions, read only (no
-    // checkout, no git or GitHub call): where its kept work would be on this computer, or null.
     let target: Target | null;
     try {
-      target = await this.targetOf(task);
+      // fixup-w8g-start-tail (review): the address known here first (before: a GitHub read at
+      // every start check and plan with a review waiting).
+      target = (await this.knownTarget(task)) ?? (await this.targetOf(task));
     } catch {
       return null;
     }
@@ -4060,6 +4060,13 @@ export class PrTaskExecutor implements TaskExecutor {
     return task.branch && existsSync(join(dir, ".git")) ? dir : null;
   }
 
+  /**
+   * The review-only pass (W15-27, TR-15 of ADR 0112): the task's workspace, ready for a review of
+   * the result an earlier session kept, without running the specialist. A repository task's
+   * worktree is put back on its branch (the critic's checks and tries run there); a project's
+   * folder is in place. Null when it cannot be made ready (no worktree, no branch, a checkout
+   * git refuses): the specialist runs again, as before. It writes no commit and pushes nothing.
+   */
   async prepareReview(task: TaskRow): Promise<{ worktree?: string } | null> {
     // W8f-left-1 (review B5): when GitHub does not answer, from the address known here (the
     // review reads this computer's folder only); none known: the review waits for the run.

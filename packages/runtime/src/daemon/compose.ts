@@ -4300,10 +4300,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     if (!startGate) throw new ForerunnerError("internal", "the start check is not ready yet");
     return startGate;
   };
-  /**
-   * The composed start check, the Start dialog's figures (`RuntimeApp.startCheck`): the cap is
-   * the one `runSession` gives a start without a budget; the pricing is the composed planner's.
-   */
   /** W8g-sm2-holdgone: see `RuntimeApp.forgetGoneKeptWork`. Never throws for the reader. */
   const forgetGoneKeptWork = async (projectId: string): Promise<void> => {
     try {
@@ -4318,13 +4314,24 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       );
       if (running.length) return;
       // Only work this computer kept: the other computer's is there, not gone.
-      for (const t of waiting)
-        if (!executor.keepsWorkFor(t.id) && (await lastRunHere(store, t.id, claimHolder.deviceId)))
+      for (const t of waiting) {
+        if (executor.keepsWorkFor(t.id)) continue;
+        if (!(await lastRunHere(store, t.id, claimHolder.deviceId))) continue;
+        // fixup-w8g-start-tail (review): read again just before, so a session that opened it
+        // since (its reason changed) is never marked gone. A session still opening it sets its
+        // own reason after this one (`openOrKeepWaiting`), so the pull request's words win.
+        const now = await store.task.get(t.id);
+        if (now?.status === "done" && now.reason === PR_WAITS_REASON)
           await store.task.patch(t.id, { reason: PR_KEPT_GONE_REASON });
+      }
     } catch (e) {
       logger.info("kept work not checked", { projectId, error: errorMessage(e) });
     }
   };
+  /**
+   * The composed start check, the Start dialog's figures (`RuntimeApp.startCheck`): the cap is
+   * the one `runSession` gives a start without a budget; the pricing is the composed planner's.
+   */
   const startCheckNow = async (projectId: string, budgetUsdMicro?: number) => {
     const project = await store.project.mustGet(projectId);
     // W8g-sm2-holdgone: a waiting pull request whose kept work is gone is promised no more.
@@ -4342,6 +4349,11 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         reviewCallUsdMicro: (task, specialist) => critic.reviewCallUsdMicro(task, specialist),
         // W8h-od3-estimate: a kept review is priced at its review part only where its work is.
         reviewWorktreeHere: (task) => executor.reviewWorktreeHere(task),
+        // fixup-w8g-start-tail (review blocking 1): a waiting pull request is promised only on
+        // the computer that kept its work (the other one's Start cannot open it).
+        opensHere: async (task) =>
+          executor.keepsWorkFor(task.id) &&
+          (await lastRunHere(store, task.id, claimHolder.deviceId)),
         // W8c-left-1: the brief's GitHub sections, as the runner prices them.
         githubTokens: (id) => githubTokensNow(id),
         // w8f-start-money (W8e-left-94): the ready tasks another Forerunner's work holds, from
@@ -5854,7 +5866,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         return { wasStopped };
       },
       // l4-chat-answers (L4-chat-103): chat's "summary" reads the last result as it holds now.
-      resultNow: (projectId, since, text) => resultAfterWait(store, projectId, since, text),
+      resultNow: (projectId, since, text) =>
+        // fixup-w8g-start-tail: a pull request the person's other computer kept opens there.
+        resultAfterWait(store, projectId, since, text, { deviceId: claimHolder.deviceId }),
       // l4-starts-sessions (L4-money-204): a raised limit wakes its paused tasks at the write; the
       // change's sentence says how many and when they run.
       limitChanged: async (projectId) => {

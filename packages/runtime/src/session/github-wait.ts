@@ -43,6 +43,17 @@ export const PR_WAITS_DETAIL =
   "Its work is kept on this computer, and your next Start once GitHub answers opens its pull request.";
 
 /**
+ * fixup-w8g-start-tail (review blocking 1; W8g-sm2-holdgone's two-computer edge): the same task as
+ * the person's other computer shows it (one store, its own folders): the kept work is on the
+ * computer whose run kept it, and only a Start there opens its pull request. Before, this
+ * computer's row said "Its work is kept on this computer" and its Start dialog promised to open
+ * the pull request, and every Start here then ended "Nothing could run" (design section 5 rule 9).
+ */
+export const PR_WAITS_THERE_LABEL = "Accepted · pull request opens on your other computer";
+export const PR_WAITS_THERE_DETAIL =
+  "Its work is kept on your other computer; a Start there opens its pull request once GitHub answers.";
+
+/**
  * A task's title in a wait's line: one line, shortened as the other log lines quote it
  * (`oneLine(title, 60)` of loop/status-board-words.ts; the same rule here, so this module stays
  * free of node imports: the UI's Start dialog reads it). w8h-github-work-rest (W8g-ghw2-title):
@@ -85,6 +96,14 @@ export function githubWaitNext(title: string): string {
 /** Next's line for an accepted task whose pull request waits for GitHub. */
 export function prWaitsNext(title: string): string {
   return `${quoted(title)}: its pull request opens at your next Start once GitHub answers.`;
+}
+
+/**
+ * fixup-w8g-start-tail: Next's line (and the Last result's, rewritten when shown) for that task on
+ * the computer that did not keep its work (`PR_WAITS_THERE_LABEL`).
+ */
+export function prWaitsThereNext(title: string): string {
+  return `${quoted(title)}: its pull request opens at a Start on your other computer once GitHub answers.`;
 }
 
 /**

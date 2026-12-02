@@ -12326,6 +12326,52 @@ start check, POST /sessions, the row, the drawer, Next and the Last result, also
 restart; a session started by nobody that finds it first logs the line once; two computers on
 one store: the desk leaves the laptop's kept work waiting and the laptop's Start opens it).
 
+### Work the other computer kept is promised only there (fixup-w8g-start-tail)
+
+The review of w8g-start-tail found the item's own symptom on the person's other computer (one
+store, its own folders): work the laptop kept for GitHub was not called gone on the desk, but the
+desk's start check still listed it in `pullRequestsWaiting` (the Start dialog said "This session
+opens the waiting pull request of ... if GitHub answers; it costs nothing."), the desk's Start was
+not refused, and every Start there ended "Nothing could run" (the desk's
+`openWaitingPullRequest` answers `none`). Its row said "Its work is kept on this computer".
+Now:
+
+- `startCheck` takes `opensHere(task)` (start-check.ts); compose passes
+  `executor.keepsWorkFor(id) && lastRunHere(store, id, device)`. `pullRequestsWaiting` lists only
+  what this computer's Start can open, so on the desk with nothing else ready the dialog and
+  POST /sessions refuse with "Nothing can run: no task is ready.". A check built without the port
+  lists every such task, as before.
+- `keptThereOf(store, tasks, device)` (review-pending.ts) is the set of accepted tasks at
+  `PR_WAITS_REASON` whose latest work run ran on another device. `loadTaskDisplayContext` takes
+  `here: { deviceId }` and fills `TaskDisplayContext.keptThere`; `taskDisplay` then says
+  `PR_WAITS_THERE_LABEL` "Accepted · pull request opens on your other computer" with
+  `PR_WAITS_THERE_DETAIL` "Its work is kept on your other computer; a Start there opens its pull
+  request once GitHub answers." (github-wait.ts). `overviewNext` reads that label and says
+  `prWaitsThereNext`: '"X": its pull request opens at a Start on your other computer once GitHub
+  answers.'. `resultAfterWait(..., here)` rewrites a stored `prWaitsNext` sentence for such a task
+  the same way (the Overview's Last result and Read aloud, the session page, the Inbox Update,
+  chat's summary and facts).
+- The readers given this install's device: `GET /projects/:id/tasks` and the drawer
+  (`projectTaskViews`), `GET /projects/:id/summary` and POST /projects/:id/speak
+  (`projectSummary`'s `here`), the session page, GET /inbox, chat's `# Tasks` and `# Last session`
+  (agent.ts, read-tools.ts) and the chat's `resultNow`. Readers without it (session-list.ts,
+  recall.ts's labels, task-check.ts) say the shorter label "Accepted · pull request opens once
+  GitHub answers", which is true on either computer.
+- `lastRunHere` with no device known here (a process composed without its device row) counts a
+  run as here only when its session names no device either (before: always here, so such a
+  process on a shared store could call the other computer's kept work gone).
+- `forgetGoneKeptWork` reads the task again just before it marks it gone, so a session that
+  opened its pull request meanwhile (its reason changed) is never marked.
+
+The fake daemon has no second computer, so its answers are unchanged.
+
+Tests: the same describe's "holdgone, two computers" case (the desk's start check and refused
+POST /sessions, its row, drawer, Next and Last result exact, no desk session or model call; then
+the laptop's row, start check and Next unchanged, and its Start opens the pull request); unit:
+packages/runtime/test/kept-there.test.ts (`lastRunHere` and `keptThereOf` with two device rows
+and none, the start check's `opensHere`, the row, Next and the stored result with and without a
+device).
+
 ### A Start that only opened a waiting pull request posts one Update (W8g-sm2-prupdate)
 
 Tested, not changed. A Start whose only work was opening a waiting pull request ends

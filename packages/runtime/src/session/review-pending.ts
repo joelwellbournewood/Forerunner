@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { isInside, join, normalize } from "@forerunner/platform";
 import type { JsonObject, JsonValue, RunRow, StateStore, TaskRow } from "@forerunner/state";
+import { PR_WAITS_REASON } from "./github-wait.ts";
 import type { SearchSeen, TaskExecutionResult } from "./runner.ts";
 import { keptSourcesOf } from "./web-sources.ts";
 
@@ -136,18 +137,44 @@ export async function latestWorkRun(store: StateStore, taskId: string): Promise<
  * w8g-start-tail (W8g-sm2-holdgone's two-computer edge): whether the task's latest work run ran
  * on this computer (`device`, this install's device id), so what it kept is in this computer's
  * folders. Work the person's other computer kept is not gone because it is not here. With no
- * device known here, no run, or no device on its session, it counts as here.
+ * run, or no device on its session, it counts as here.
+ *
+ * fixup-w8g-start-tail (review): with no device known here (a process composed without its device
+ * row), a run whose session names a device ran in another process, so it counts as not here
+ * (before: as here, so such a process on a shared store could call the other computer's kept work
+ * gone). This install's own sessions then name no device either.
  */
 export async function lastRunHere(
   store: StateStore,
   taskId: string,
   device: string | null,
 ): Promise<boolean> {
-  if (!device) return true;
   const run = await latestWorkRun(store, taskId).catch(() => null);
   if (!run) return true;
   const session = await store.session.get(run.session_id).catch(() => undefined);
   return !session?.device_id || session.device_id === device;
+}
+
+/**
+ * fixup-w8g-start-tail (review blocking 1): the accepted tasks among `tasks` whose work was kept
+ * for GitHub (`PR_WAITS_REASON`) by the person's other computer (`lastRunHere` is false): only a
+ * Start there opens their pull requests, so this computer's row, Next and Last result say so and
+ * its start check promises none of them. Read only.
+ */
+export async function keptThereOf(
+  store: StateStore,
+  tasks: readonly Pick<TaskRow, "id" | "status" | "reason">[],
+  device: string | null,
+): Promise<Set<string>> {
+  const there = new Set<string>();
+  for (const t of tasks)
+    if (
+      t.status === "done" &&
+      t.reason === PR_WAITS_REASON &&
+      !(await lastRunHere(store, t.id, device))
+    )
+      there.add(t.id);
+  return there;
 }
 
 /**

@@ -28,6 +28,8 @@ import {
   PR_WAITS_DETAIL,
   PR_WAITS_LABEL,
   PR_WAITS_REASON,
+  PR_WAITS_THERE_DETAIL,
+  PR_WAITS_THERE_LABEL,
 } from "../session/github-wait.ts";
 import {
   outerLimitPausedWords,
@@ -186,6 +188,13 @@ export interface TaskDisplayContext {
     /** Where a refused credential's replacement is saved ("Save a new key", /setup). */
     save?: { label: string; to: string } | null;
   } | null;
+  /**
+   * fixup-w8g-start-tail (review blocking 1): accepted tasks whose work the person's other
+   * computer kept for GitHub (`keptThereOf`): only a Start there opens their pull requests, so the
+   * row says "Accepted · pull request opens on your other computer". Absent: every such task's
+   * work is taken as kept here (a reader that does not know this install's device).
+   */
+  keptThere?: ReadonlySet<string>;
 }
 
 /** A title as a status names it: whole when short, else cut at a word. */
@@ -676,8 +685,12 @@ export function taskDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay
       if (elsewhere) return display("done", elsewhere, "good");
       // w8g-github-work (W8f-left-1): accepted, its work kept on this computer until GitHub
       // answers and takes its pull request (a rework's too: its open pull request lacks it).
+      // fixup-w8g-start-tail (review blocking 1): kept by the person's other computer, whose
+      // Start opens it; this one's cannot, so the row never says "kept on this computer".
       if (task.reason === PR_WAITS_REASON)
-        return display("done", PR_WAITS_LABEL, "good", { detail: PR_WAITS_DETAIL });
+        return ctx.keptThere?.has(task.id)
+          ? display("done", PR_WAITS_THERE_LABEL, "good", { detail: PR_WAITS_THERE_DETAIL })
+          : display("done", PR_WAITS_LABEL, "good", { detail: PR_WAITS_DETAIL });
       // w8g-start-tail (W8g-sm2-holdgone): that kept work is not on this computer any more, so
       // no pull request opens; the row says so once, in place of the promise.
       if (task.reason === PR_KEPT_GONE_REASON)

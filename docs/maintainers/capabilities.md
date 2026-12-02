@@ -1318,7 +1318,12 @@ request that `openWaitingPullRequest` can never open (it answers `none` there).
 `PrTaskExecutor.reviewWorktreeHere(task)` answers where the review-only pass would find the
 task's kept work on this computer, or null. It reads `prepareReview`'s conditions only: for a
 repository task, its worktree with its branch; for a local project, the project's folder with
-`.git`. It does no checkout and makes no git or GitHub call. The runtime's pricing uses it
-(runtime.md, W8h-od3-estimate) so a review kept on the person's other computer is priced with the
-specialist's rerun.
+`.git`. It does no checkout and no model call. Whether the project is a repository's comes from
+the address known here (`knownTarget`, the known-repositories file checked against the project's
+first repository) with no GitHub call; only when this computer knows no address for the project
+does it read it as `prepareReview` does (a GitHub read; GitHub not answering then means null, so
+the task is priced whole, the safe side). fixup-w8g-start-tail: before, every start check and
+plan with a review waiting read the repository from GitHub, and this page said it made no GitHub
+call. The runtime's pricing uses it (runtime.md, W8h-od3-estimate) so a review kept on the
+person's other computer is priced with the specialist's rerun.
 

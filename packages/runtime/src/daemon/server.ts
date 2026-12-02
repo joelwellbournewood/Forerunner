@@ -1496,6 +1496,8 @@ export function createDaemonApp(
         heldByOthers: heldByOthersNow,
         heldWhy: heldWhyNow,
         startMissedNext: missed?.next ?? null,
+        // fixup-w8g-start-tail: work the person's other computer kept opens at a Start there.
+        here: { deviceId: rt.sessionDeviceId() },
       }),
     );
   });
@@ -1527,7 +1529,11 @@ export function createDaemonApp(
     const rows = await rt.store.task.forProject(projectId, {}, { limit: 10_000 });
     // Whether a run or review of each goes on here (L-7): what Stop and Cancel stop at once.
     const ctx = {
-      ...(await loadTaskDisplayContext(rt.store, rows, sandboxReady())),
+      // fixup-w8g-start-tail (review blocking 1): work the person's other computer kept for
+      // GitHub says so on the row and in the drawer, never "kept on this computer".
+      ...(await loadTaskDisplayContext(rt.store, rows, sandboxReady(), {
+        deviceId: rt.sessionDeviceId(),
+      })),
       live: (taskId: string) => rt.kill.hasTask(taskId),
     };
     // W15-20: what each task cost, its reviews included, as Costs > By task reads the ledger.
@@ -2588,6 +2594,8 @@ export function createDaemonApp(
       s.project_id,
       s.ended_at ?? s.created_at,
       view.summary,
+      // fixup-w8g-start-tail: a pull request the person's other computer kept opens there.
+      { deviceId: rt.sessionDeviceId() },
     ).catch(() => view.summary);
     const switchLine = await switchLineOf(s, view.spent.chfMicro).catch(() => null);
     // w8h-own-devices-rest (W8g-od2-sessionpage, never cut): another device's working session
@@ -3096,9 +3104,9 @@ export function createDaemonApp(
           (await rt.store.agent.get(m.from_agent_id))?.name ?? m.from_agent_id,
         );
       // C3-left-8: a session's Update line that promised it goes on says what is true now.
-      const body = await resultAfterWait(rt.store, m.project_id, m.created_at, m.body).catch(
-        () => m.body,
-      );
+      const body = await resultAfterWait(rt.store, m.project_id, m.created_at, m.body, {
+        deviceId: rt.sessionDeviceId(),
+      }).catch(() => m.body);
       // L4-money-207: a restart's Update about an interrupted session offers Continue.
       const action = await crashContinueOf(rt.store, m, {
         chfPerUsd: chf(),
@@ -4127,7 +4135,11 @@ export function createDaemonApp(
     const body = await parse(c, SpeakBody);
     const p = await rt.store.project.mustGet(c.req.param("id"));
     if (!ownsProject(p, who())) return c.json({ ...NOT_YOURS, message: "not your project" }, 403);
-    const summary = await projectSummary(rt.store, p.id, chf());
+    // fixup-w8g-start-tail: the Last result read aloud as the Overview shows it on this computer.
+    const summary = await projectSummary(rt.store, p.id, chf(), {
+      sandboxReady: sandboxNow(),
+      here: { deviceId: rt.sessionDeviceId() },
+    });
     const u = await rt.speech.say({
       text: summary.spoken,
       subject: { kind: "project", id: p.id, name: p.name },
