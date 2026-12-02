@@ -22,6 +22,9 @@ import {
   GITHUB_WAIT_DETAIL,
   GITHUB_WAIT_LABEL,
   GITHUB_WAIT_REASON,
+  PR_KEPT_GONE_DETAIL,
+  PR_KEPT_GONE_LABEL,
+  PR_KEPT_GONE_REASON,
   PR_WAITS_DETAIL,
   PR_WAITS_LABEL,
   PR_WAITS_REASON,
@@ -675,6 +678,10 @@ export function taskDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay
       // answers and takes its pull request (a rework's too: its open pull request lacks it).
       if (task.reason === PR_WAITS_REASON)
         return display("done", PR_WAITS_LABEL, "good", { detail: PR_WAITS_DETAIL });
+      // w8g-start-tail (W8g-sm2-holdgone): that kept work is not on this computer any more, so
+      // no pull request opens; the row says so once, in place of the promise.
+      if (task.reason === PR_KEPT_GONE_REASON)
+        return display("done", PR_KEPT_GONE_LABEL, "warn", { detail: PR_KEPT_GONE_DETAIL });
       // merge-in-app: a task whose pull request has a merge record says whether its work is in
       // main (before, "Done" whether or not anything was merged, and nothing said which).
       const merge = ctx.merges?.get(task.id);

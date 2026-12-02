@@ -68,7 +68,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { GitOps } from "../../../packages/capabilities/src/githost/git.ts";
 import { GitHubHost } from "../../../packages/capabilities/src/githost/github.ts";
 import { MemoryGitHost } from "../../../packages/capabilities/src/githost/memory.ts";
-import { forerunnerMarker } from "../../../packages/capabilities/src/githost/pr-executor.ts";
+import {
+  forerunnerMarker,
+  PUSH_HELD_FILE,
+} from "../../../packages/capabilities/src/githost/pr-executor.ts";
 import { ZERO_REFUSED } from "../../../packages/commands/src/commands/budget.ts";
 import { saidByName } from "../../../packages/critic/src/followup.ts";
 import {
@@ -38131,6 +38134,230 @@ describe("w8g-start-tail, wave 8: the plan card's CHF is the daemon's rate (W8g-
       const startLine = events.filter((e) => e.type === "session.promised").map((e) => e.text);
       expect(startLine).toEqual([
         `It promised ${onCard.agentTasks} tasks, about ${formatChf(onCard.shownChfMicro)}.`,
+      ]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});
+
+/**
+ * w8g-start-tail, wave 8 (W8g-sm2-holdgone, never cut; W8g-sm2-prupdate). Accepted work kept on
+ * this computer because GitHub did not answer (`PR_WAITS_REASON`), as the person meets it through
+ * the UI's client: one home, the memory GitHub behind a switch (W8g-ghw-B3's case above).
+ * - holdgone: when the kept work's hold file is gone (a folder removed by hand, a reinstall that
+ *   kept the store), its pull request can never open. Before, the start check still listed it
+ *   (`pullRequestsWaiting` read only the reason), so the Start dialog promised "opens the waiting
+ *   pull request" on every Start and each session ended "Nothing could run"; the row promised the
+ *   same. Now the reason is cleared, the row says what happened in one line, and the dialog
+ *   promises nothing; a session that finds it first says it once in its log.
+ * - prupdate: a Start whose only work was opening a waiting pull request ends completed and
+ *   posts one Inbox Update with its result's line.
+ */
+describe("w8g-start-tail, wave 8: kept work for GitHub that is gone, and the pull request a Start opened (W8g-sm2-holdgone, W8g-sm2-prupdate)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+  const OFFLINE = "Write the offline note in offline.md";
+  const GONE_LABEL = "Accepted · its kept work is gone";
+  const GONE_DETAIL =
+    "The work kept here for GitHub is not on this computer any more, so no pull request opens. Redo does it again.";
+
+  /** A project whose OFFLINE task is accepted with its work kept here while GitHub was away. */
+  async function keptSite(prefix: string) {
+    const home = mkdtempSync(join(tmpdir(), prefix));
+    homes.push(home);
+    const bare = join(home, "site.git");
+    await run(["git", "init", "--bare", "-b", "main", bare]);
+    const seed = new GitOps({
+      cwd: join(home, "seed"),
+      identity: { name: "Seed", email: "seed@example.test" },
+    });
+    await seed.clone(bare);
+    writeFileSync(join(home, "seed", "README.md"), "# site\n");
+    await seed.commitAll("seed");
+    await seed.push("main");
+    const memory = new MemoryGitHost("alice");
+    await memory.createRepo({ owner: "o", name: "site", private: true, cloneUrl: bare });
+    const github = { off: false };
+    const gitHost = new Proxy(memory, {
+      get(target, prop) {
+        const value = Reflect.get(target, prop);
+        if (typeof value !== "function") return value;
+        return (...args: unknown[]) =>
+          github.off
+            ? Promise.reject(
+                new ForerunnerError(
+                  "provider_error",
+                  "GitHub API unreachable at http://127.0.0.1:9: connection refused",
+                  { retryable: true },
+                ),
+              )
+            : (value as (...a: unknown[]) => unknown).apply(target, args);
+      },
+    }) as MemoryGitHost;
+    const over = {
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      gitHost,
+    };
+    const composed = await composeWithRolePlayer({}, over);
+    const { rt, client } = composed;
+    const startAndSettle = async (projectId: string) => {
+      const started = await client.startSession({ agentId: rt.agent.id, projectId });
+      expect(started.result).toBe("started");
+      await settleSessions(rt);
+      return started.session?.id ?? "";
+    };
+    const site = await client.createProject({
+      name: "Kept site",
+      goal: "A site",
+      repos: ["o/site"],
+    });
+    // A first task runs with GitHub answering, so this computer has the project's copy.
+    await client.createTask(site.id, {
+      title: "Write the notes page in notes.md",
+      outcome: "notes.md holds the notes",
+      riskTier: 1,
+      specialist: "coder",
+    });
+    await startAndSettle(site.id);
+    const offline = await client.createTask(site.id, {
+      title: OFFLINE,
+      outcome: "offline.md holds one line",
+      riskTier: 1,
+      specialist: "coder",
+    });
+    github.off = true;
+    await startAndSettle(site.id);
+    const rowOf = async (c: DaemonClient) =>
+      (await c.tasks(site.id)).find((t) => t.id === offline.id)?.display;
+    expect((await rowOf(client))?.label).toBe("Accepted · pull request opens once GitHub answers");
+    // The kept work's hold file, where the task's folder keeps it.
+    const held = join(rt.dirs.worktrees, offline.id, ".git", PUSH_HELD_FILE);
+    expect(existsSync(held)).toBe(true);
+    return { ...composed, over, github, site, offline, held, rowOf, startAndSettle };
+  }
+
+  it("holdgone: the hold file removed, GitHub answering again: GET /projects/:id/start-check promises nothing and POST /sessions is refused in its sentence; the row and drawer say the kept work is gone in one line; Next no longer promises it; the same after a restart; no model call", async () => {
+    const k = await keptSite("fr-ui-real-w8h-holdgone-");
+    let { rt, client } = k;
+    try {
+      rmSync(k.held);
+      k.github.off = false;
+      const calls = () => k.specialistCalls.length + k.criticCalls.length;
+      const callsBefore = calls();
+      const said = async () => {
+        const check = await client.startCheck(k.site.id);
+        expect({
+          blocked: check.blocked?.sentence ?? null,
+          pullRequestsWaiting: check.pullRequestsWaiting,
+          runnable: check.runnable,
+        }).toEqual({
+          blocked: "Nothing can run: no task is ready.",
+          pullRequestsWaiting: [],
+          runnable: [],
+        });
+        const refused = await client
+          .startSession({ agentId: rt.agent.id, projectId: k.site.id, trigger: "manual" })
+          .then(
+            () => null,
+            (e: unknown) => describeError(e),
+          );
+        expect(refused).toBe("Nothing can run: no task is ready.");
+        expect(await k.rowOf(client)).toMatchObject({ label: GONE_LABEL, detail: GONE_DETAIL });
+        expect((await client.task(k.offline.id)).task.display).toMatchObject({
+          label: GONE_LABEL,
+          detail: GONE_DETAIL,
+        });
+        // Next and the Last result (the session that kept it said it would open) read true now.
+        const summary = await client.projectSummary(k.site.id);
+        expect(JSON.stringify(summary.next)).not.toContain(OFFLINE);
+        const last = summary.lastSession?.summary ?? "";
+        expect(last.split("\n")[0]).toBe(
+          `Did 1 task: "${OFFLINE}". "${OFFLINE}": the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.`,
+        );
+        expect(last).not.toContain("opens at your next Start");
+      };
+      await said();
+      // The daemon starts again on the same home: still nothing promised, the row unchanged.
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await composeWithRolePlayer({}, k.over));
+      await said();
+      expect(calls()).toBe(callsBefore);
+      expect(
+        (await rt.store.session.forProject(k.site.id)).filter((s) => !isIntakeSession(s)),
+      ).toHaveLength(2);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+
+  it("holdgone: a session that finds the kept work gone first (a start nobody pressed, another task ready) says it once in its log, and the row says the same", async () => {
+    const k = await keptSite("fr-ui-real-w8h-holdgone-run-");
+    const { rt, client } = k;
+    try {
+      await client.createTask(k.site.id, {
+        title: "Write the contact page in contact.md",
+        outcome: "contact.md lists the contact",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      // Gone after the last screen read it: the session is the first to find it.
+      rmSync(k.held);
+      k.github.off = false;
+      const entry = await rt.scheduler.requestStart({
+        agentId: rt.agent.id,
+        projectId: k.site.id,
+        trigger: "manual",
+        by: "hands_off",
+        reason: "a start nobody pressed",
+      });
+      await rt.scheduler.runOutcome(entry.id);
+      await settleSessions(rt);
+      const session = (await rt.store.session.forProject(k.site.id))
+        .filter((s) => !isIntakeSession(s))
+        .at(0); // newest first
+      const lines = (await client.sessionEvents(session?.id ?? ""))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(
+        lines.filter(
+          (l) =>
+            l ===
+            `"${OFFLINE}": the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.`,
+        ),
+        lines.join("\n"),
+      ).toHaveLength(1);
+      expect(await k.rowOf(client)).toMatchObject({ label: GONE_LABEL, detail: GONE_DETAIL });
+      expect((await client.startCheck(k.site.id)).pullRequestsWaiting).toEqual([]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+
+  it("prupdate: GitHub answers and the person's Start opens the waiting pull request and nothing else: the session ends completed and posts one Inbox Update, 'Kept site: GitHub answered: \"...\" has its pull request #N now.'", async () => {
+    const k = await keptSite("fr-ui-real-w8h-prupdate-");
+    const { rt, client } = k;
+    try {
+      k.github.off = false;
+      const me = await client.me();
+      const before = (await client.inbox(me.id)).messages.map((m) => m.id);
+      const opened = await k.startAndSettle(k.site.id);
+      expect((await client.session(opened)).status).toBe("completed");
+      const number = Number(
+        /\/pull\/(\d+)/.exec((await client.task(k.offline.id)).task.prUrl ?? "")?.[1] ?? 0,
+      );
+      expect(number).toBeGreaterThan(0);
+      const updates = (await client.inbox(me.id)).messages.filter(
+        (m) => !before.includes(m.id) && m.projectId === k.site.id,
+      );
+      expect(updates.map((m) => m.body)).toEqual([
+        `Kept site: GitHub answered: "${OFFLINE}" has its pull request #${number} now.`,
       ]);
     } finally {
       await settleSessions(rt);

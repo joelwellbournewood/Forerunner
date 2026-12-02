@@ -1304,3 +1304,12 @@ was never found already lists open issues with `pagedConditional` (a 304 per unc
 it was left as it is. Test: apps/ui/test/two-installs-feed-tail.test.ts "w8h-github-words, wave 8:
 the pull request listing's repository and rules reads are conditional (W8g-feed2-reads)" (the http
 stand-in: the second listing's three reads are 304s with If-None-Match).
+
+## Whether a task still keeps work for its pull request (w8g-start-tail, 2026-12-02)
+
+`PrTaskExecutor.keepsWorkFor(taskId)` answers whether the task's folder still holds the hold
+file of work kept for a pull request (`PUSH_HELD_FILE`). It reads only the file system and
+makes no git or GitHub call. The runtime calls it (`RuntimeApp.forgetGoneKeptWork`, runtime.md
+W8g-sm2-holdgone) so that an accepted task whose kept work is gone stops promising a pull
+request that `openWaitingPullRequest` can never open (it answers `none` there).
+

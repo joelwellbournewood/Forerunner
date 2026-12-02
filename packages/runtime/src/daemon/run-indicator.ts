@@ -6,6 +6,7 @@ import {
   otherCredentialOf,
   waitSentence,
 } from "../session/credential-wait.ts";
+import { PR_KEPT_GONE_REASON, prKeptGoneLine, prWaitsNext } from "../session/github-wait.ts";
 import {
   type ElsewhereSeen,
   elsewhereOf,
@@ -77,9 +78,31 @@ export async function resultAfterWait(
   text: string,
 ): Promise<string> {
   if (!projectId || !since) return text;
-  const now = await askFormAfterAnswer(store, projectId, since, text).catch(() => text);
+  const asked = await askFormAfterAnswer(store, projectId, since, text).catch(() => text);
+  const now = await keptWorkGoneNow(store, projectId, asked).catch(() => asked);
   if (!now.includes(GOES_ON_CLAUSE)) return now;
   return (await waitPromiseHolds(store, projectId, since)) ? now : summaryAfterWait(now);
+}
+
+/**
+ * w8g-start-tail (W8g-sm2-holdgone): a stored result that said an accepted task's pull request
+ * opens at the next Start once GitHub answers (`prWaitsNext`) reads, once that task's kept work is
+ * gone from this computer (`PR_KEPT_GONE_REASON`), as the log and the row say it
+ * (`prKeptGoneLine`). A sentence that names several tasks is left as it was written.
+ */
+async function keptWorkGoneNow(
+  store: StateStore,
+  projectId: string,
+  text: string,
+): Promise<string> {
+  if (!text.includes("opens at your next Start once GitHub answers")) return text;
+  const gone = (
+    await store.task.forProject(projectId, { status: "done" }, { limit: 10_000 })
+  ).filter((t) => t.reason === PR_KEPT_GONE_REASON);
+  return gone.reduce(
+    (out, t) => out.split(prWaitsNext(t.title)).join(prKeptGoneLine(t.title)),
+    text,
+  );
 }
 
 /** CE-7's ask form in a stored result ('Waits for your answer: use your API key? The card ...'). */

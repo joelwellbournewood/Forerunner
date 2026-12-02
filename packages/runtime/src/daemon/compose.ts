@@ -304,6 +304,7 @@ import {
   fileCursorStore,
   GitHostWatcher,
 } from "../session/githost-watcher.ts";
+import { PR_KEPT_GONE_REASON, PR_WAITS_REASON } from "../session/github-wait.ts";
 import { waitedForCredential } from "../session/grant-readmit.ts";
 import { IntakeService, type IntakeSyncResult } from "../session/intake.ts";
 import { type LateApprovalSyncResult, syncLateApprovals } from "../session/late-approval.ts";
@@ -947,6 +948,14 @@ export interface RuntimeApp {
    * runner does, with the cap a start without a budget gets (the project's session cap).
    */
   startCheck(projectId: string, budgetUsdMicro?: number): Promise<StartCheck>;
+  /**
+   * w8g-start-tail (W8g-sm2-holdgone): the project's accepted tasks whose work was kept here for
+   * GitHub (`PR_WAITS_REASON`) but whose task folder keeps it no more (the executor's
+   * `keepsWorkFor`) get `PR_KEPT_GONE_REASON`, so nothing promises their pull request again. Read
+   * by the start check, the Tasks list and the Overview; skipped while a session of the project
+   * runs (it opens kept work itself, and says it when its hold is gone).
+   */
+  forgetGoneKeptWork?(projectId: string): Promise<void>;
   /**
    * w8-start-money (L4i-left-1, ADR 0118 amended 2026-11-30): the one start check every start
    * passes (`start-gate.ts`): POST /sessions, chat, the phone, Approve and start, Continue.
@@ -4294,8 +4303,30 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
    * The composed start check, the Start dialog's figures (`RuntimeApp.startCheck`): the cap is
    * the one `runSession` gives a start without a budget; the pricing is the composed planner's.
    */
+  /** W8g-sm2-holdgone: see `RuntimeApp.forgetGoneKeptWork`. Never throws for the reader. */
+  const forgetGoneKeptWork = async (projectId: string): Promise<void> => {
+    try {
+      const waiting = (
+        await store.task.forProject(projectId, { status: "done" }, { limit: 10_000 })
+      ).filter((t) => t.reason === PR_WAITS_REASON);
+      if (!waiting.length) return;
+      // A session of the project may be opening one now (its hold goes before its reason).
+      const running = await store.session.list(
+        { project_id: projectId, status: ["planned", "running"] } as never,
+        { limit: 1 },
+      );
+      if (running.length) return;
+      for (const t of waiting)
+        if (!executor.keepsWorkFor(t.id))
+          await store.task.patch(t.id, { reason: PR_KEPT_GONE_REASON });
+    } catch (e) {
+      logger.info("kept work not checked", { projectId, error: errorMessage(e) });
+    }
+  };
   const startCheckNow = async (projectId: string, budgetUsdMicro?: number) => {
     const project = await store.project.mustGet(projectId);
+    // W8g-sm2-holdgone: a waiting pull request whose kept work is gone is promised no more.
+    await forgetGoneKeptWork(project.id);
     const cap =
       budgetUsdMicro ??
       sessionCapFromSettings(project.settings, clock.now(), DEFAULT_SESSION_CAP_USD_MICRO).usdMicro;
@@ -7231,6 +7262,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // The cap is the one `runSession` gives a start without a budget; the pricing is the
     // composed planner's (`StaticPlanner(500_000, estimates)`).
     startCheck: (projectId, budgetUsdMicro) => startCheckNow(projectId, budgetUsdMicro),
+    forgetGoneKeptWork: (projectId) => forgetGoneKeptWork(projectId),
     get startGate() {
       return startGateNow();
     },

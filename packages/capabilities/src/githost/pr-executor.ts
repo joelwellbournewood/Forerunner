@@ -1469,6 +1469,16 @@ export class PrTaskExecutor implements TaskExecutor {
    * and its pull request opened or updated. GitHub still not answering keeps it (`waits`);
    * nothing kept so is `none` (no GitHub call at all). Never throws for GitHub's sake.
    */
+  /**
+   * w8g-start-tail (W8g-sm2-holdgone): whether the task's folder still keeps work for a pull
+   * request (its hold file), read with no git or GitHub call. An accepted task whose work was kept
+   * for GitHub and whose hold is gone can never open its pull request (`openWaitingPullRequest`
+   * answers `none`): the start check and the Tasks list stop promising it.
+   */
+  keepsWorkFor(taskId: string): boolean {
+    return existsSync(this.pushHeldPath(join(this.deps.worktreeRoot, safeSegment(taskId))));
+  }
+
   async openWaitingPullRequest(ctx: {
     task: TaskRow;
     session: ExecuteCtx["session"];

@@ -149,7 +149,9 @@ import {
   GITHUB_WAIT_EVENT,
   GITHUB_WAIT_REASON,
   githubWaitLine,
+  PR_KEPT_GONE_REASON,
   PR_WAITS_REASON,
+  prKeptGoneLine,
   prNumberOfUrl,
   prOpenedLine,
   prStillWaitsLine,
@@ -6206,6 +6208,18 @@ export class SessionRunner {
     if (r.status === "waits" && when === "accepted") {
       const now = await store.task.mustGet(task.id);
       if (now.status === "done") await store.task.patch(task.id, { reason: PR_WAITS_REASON });
+    }
+    // w8g-start-tail (W8g-sm2-holdgone): kept work whose hold is gone from this computer opens
+    // no pull request ever: the task stops promising one and the log says so once (before: the
+    // reason stayed, so every Start promised it and ended "Nothing could run").
+    if (r.status === "none" && task.reason === PR_WAITS_REASON) {
+      await store.task.patch(task.id, { reason: PR_KEPT_GONE_REASON });
+      await c.emit(GITHUB_WAIT_EVENT, {
+        taskId: task.id,
+        title: task.title,
+        kind: "pull_request_gone",
+        line: prKeptGoneLine(task.title),
+      });
     }
     // w8g-start-money (W8g-ghw-B3): a Start pressed to open it, with GitHub still away, says so
     // in one line (before: only "Ended: nothing could run: nothing done.").

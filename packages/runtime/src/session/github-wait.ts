@@ -19,6 +19,20 @@ export const PR_WAITS_REASON = "its pull request opens once GitHub answers";
 /** The session event of both waits and of the pull request opened afterwards (a person line). */
 export const GITHUB_WAIT_EVENT = "github.waits";
 
+/**
+ * w8g-start-tail (W8g-sm2-holdgone): the reason of an accepted task whose work was kept here for
+ * GitHub (`PR_WAITS_REASON`) but is not on this computer any more (its task folder's hold file is
+ * gone: removed by hand, or a reinstall that kept the store), so its pull request can never open.
+ * Set when a start check, the Tasks list, the Overview or a session finds it; nothing promises it
+ * then (the Start dialog's `pullRequestsWaiting`, the row, Next).
+ */
+export const PR_KEPT_GONE_REASON = "its kept work is not on this computer any more";
+
+/** The Tasks row of an accepted task whose kept work is gone (`PR_KEPT_GONE_REASON`). */
+export const PR_KEPT_GONE_LABEL = "Accepted · its kept work is gone";
+export const PR_KEPT_GONE_DETAIL =
+  "The work kept here for GitHub is not on this computer any more, so no pull request opens. Redo does it again.";
+
 /** The Tasks row of a task that could not begin. */
 export const GITHUB_WAIT_LABEL = "Waiting for GitHub";
 export const GITHUB_WAIT_DETAIL = "It runs at your next Start once GitHub answers.";
@@ -79,6 +93,14 @@ export function prWaitsNext(title: string): string {
  */
 export function prStillWaitsLine(title: string): string {
   return `GitHub still did not answer: the pull request of ${quoted(title)} opens at your next Start once it does.`;
+}
+
+/**
+ * w8g-start-tail (W8g-sm2-holdgone): the session log's line when a Start finds that kept work's
+ * hold is gone (`PR_KEPT_GONE_REASON`): said once, as the row says it.
+ */
+export function prKeptGoneLine(title: string): string {
+  return `${quoted(title)}: the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.`;
 }
 
 /**

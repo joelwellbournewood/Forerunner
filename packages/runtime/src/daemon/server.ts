@@ -1487,6 +1487,8 @@ export function createDaemonApp(
   app.get("/projects/:id/summary", async (c) => {
     // fixup-w8f-start-money: a missed kept start's Next line, computed when shown.
     const project = await rt.store.project.get(c.req.param("id")).catch(() => undefined);
+    // W8g-sm2-holdgone: Next never promises a pull request whose kept work is gone.
+    if (project) await rt.forgetGoneKeptWork?.(project.id);
     const missed = await missedWordsOf(project);
     return c.json(
       await projectSummary(rt.store, c.req.param("id"), chf(), {
@@ -1519,6 +1521,9 @@ export function createDaemonApp(
     }
   };
   const projectTaskViews = async (projectId: string): Promise<TaskView[]> => {
+    // w8g-start-tail (W8g-sm2-holdgone): a row never promises a pull request whose kept work is
+    // gone from this computer.
+    await rt.forgetGoneKeptWork?.(projectId);
     const rows = await rt.store.task.forProject(projectId, {}, { limit: 10_000 });
     // Whether a run or review of each goes on here (L-7): what Stop and Cancel stop at once.
     const ctx = {

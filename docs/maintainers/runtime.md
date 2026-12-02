@@ -12291,3 +12291,40 @@ Tests: packages/runtime/test/start-tail-words.test.ts (exact text, long names an
 case at most 100); real-daemon.test.ts's W8f-left-25 case and start-money-w8g.test.tsx's (exact
 text updated; the real-daemon case now removes its home).
 
+### Kept work that is gone promises nothing (W8g-sm2-holdgone, never cut)
+
+An accepted task whose work was kept here for GitHub (`PR_WAITS_REASON`) is promised by the
+start check (`pullRequestsWaiting`, the Start dialog's "opens the waiting pull request"), its
+row and Next. When its task folder's hold file is gone (removed by hand, a reinstall that kept
+the store), `openWaitingPullRequest` answers `none` and nothing can open it. Before, the reason
+stayed, so every Start promised it and each session ended "Nothing could run". Now:
+
+- `RuntimeApp.forgetGoneKeptWork(projectId)` (compose.ts) gives such a task
+  `PR_KEPT_GONE_REASON` when the executor's `keepsWorkFor(taskId)` (pr-executor.ts, the hold
+  file's existence, no git or GitHub call) says the work is gone. The start check runs it first,
+  and so do `GET /projects/:id/tasks` (and the drawer, through `projectTaskViews`) and
+  `GET /projects/:id/summary`. It is skipped while a session of the project is planned or
+  running, because that session opens kept work itself.
+- The runner's `openOrKeepWaiting` does the same when a session finds it first (`none` for a
+  task still at `PR_WAITS_REASON`) and logs one line, `prKeptGoneLine`: '"X": the work kept
+  here for GitHub is not on this computer any more, so no pull request opens; Redo does it
+  again.'
+- The row (task-words.ts) reads `PR_KEPT_GONE_LABEL` "Accepted · its kept work is gone" (warn)
+  with `PR_KEPT_GONE_DETAIL` "The work kept here for GitHub is not on this computer any more, so
+  no pull request opens. Redo does it again."
+- `resultAfterWait` (run-indicator.ts) reads a stored result's `prWaitsNext` sentence for such a
+  task as `prKeptGoneLine`, on the Overview's Last result, the session page and the Inbox
+  Update. A sentence that names several tasks is left as it was written.
+
+Tests: real-daemon.test.ts "w8g-start-tail, wave 8: kept work for GitHub that is gone ..." (the
+start check, POST /sessions, the row, the drawer, Next and the Last result, also after a
+restart; a session started by nobody that finds it first logs the line once).
+
+### A Start that only opened a waiting pull request posts one Update (W8g-sm2-prupdate)
+
+Tested, not changed. A Start whose only work was opening a waiting pull request ends
+`completed` and posts one Inbox Update with its result's line ("Kept site: GitHub answered:
+"Write the offline note in offline.md" has its pull request #4 now."). The same describe's
+prupdate case asserts the Update. Checked against a mutation: with the stop reason set back to
+`nothing_runnable` for that Start, the case fails because no Update is posted.
+
