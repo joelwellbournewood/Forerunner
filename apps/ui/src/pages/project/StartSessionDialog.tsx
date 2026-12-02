@@ -357,16 +357,33 @@ export function StartSessionDialog({
   const [startedId, setStartedId] = useState<string | null>(null);
   const [checkTick, setCheckTick] = useState(0);
   const [cancelled, setCancelled] = useState<string | null>(null);
+  // w8g-start-tail (W8g-sm2-rate's sibling): the typed CHF goes to the daemon in USD at the
+  // daemon's own rate: the rate of the first Money pair that carries one, the start check's session
+  // budget first (the daemon's figure at its rate, FORERUNNER_CHF_PER_USD or the day's). Before,
+  // a project with no budget of its own (the default, Money 0/0) sent the typed CHF at the UI's
+  // 0.80, so with another rate on the daemon a typed CHF 5.00 became CHF 7.81 there.
+  const [rateRef, setRateRef] = useState<MoneyLike | null>(null);
+  const rateOf = (...pairs: (MoneyLike | null | undefined)[]) =>
+    pairs.find((m) => !!m && m.usdMicro > 0 && m.chfMicro > 0) ?? reference;
   // What a session would do, with the budget typed so far (the project's default while empty).
   const typedChf = budgetTouched && budget.trim() ? chfToMicro(budget.replace(",", ".")) : null;
   const budgetUsdMicro =
-    typedChf !== null && typedChf > 0 ? chfMicroToUsdMicro(typedChf, reference) : undefined;
+    typedChf !== null && typedChf > 0
+      ? chfMicroToUsdMicro(typedChf, rateOf(rateRef, continues?.budget, reference))
+      : undefined;
   const check = useAsync(
     (signal) =>
       open ? client.startCheck(projectId, { budgetUsdMicro }, signal) : Promise.resolve(null),
     [client, projectId, open, budgetUsdMicro, checkTick],
   );
   const data = check.data;
+  // The first start check's session budget carries the daemon's rate; kept while the dialog is
+  // open (a later check is asked with the typed budget, so it carries the same rate).
+  useEffect(() => {
+    const pair = data?.sessionBudget;
+    if (open && !rateRef && pair && pair.usdMicro > 0 && pair.chfMicro > 0) setRateRef(pair);
+    if (!open && rateRef) setRateRef(null);
+  }, [open, data, rateRef]);
   // The real default, filled in once it is known (design §3.6: "CHF 5.00", never a hidden one).
   useEffect(() => {
     if (open && data && !budgetTouched && !budget)
@@ -450,7 +467,9 @@ export function StartSessionDialog({
         trigger: "manual",
         // The default as filled in is the project's own: sent only when the person changed it.
         budgetUsdMicro:
-          budgetTouched && chf !== null && chf > 0 ? chfMicroToUsdMicro(chf, reference) : undefined,
+          budgetTouched && chf !== null && chf > 0
+            ? chfMicroToUsdMicro(chf, rateOf(rateRef, data?.sessionBudget, continues?.budget))
+            : undefined,
         note: note.trim() || undefined,
         // C3-left-7: Continue goes on with the session that waited (its promise and its budget).
         ...(continues ? { continues: continues.sessionId } : {}),

@@ -177,7 +177,7 @@ const RESTING =
  * it said nothing and the person learned it only after the reset.
  */
 describe("w8g-start-money, wave 8: the stopped bar says a kept Continue's money condition (W8f-left-25)", () => {
-  it("the bar shows 'A session of Atlas starts at 09:30 only if this month's cap has its CHF 5.00 budget left (CHF 2.40 now).' before Continue; Continue is sent naming no budget", async () => {
+  it("the bar shows 'Continue starts Atlas at 09:30 if this month's cap has CHF 5.00 left (CHF 2.40 now).' before Continue (w8g-start-tail, W8g-sm2-monthkept); Continue is sent naming no budget", async () => {
     const harness = createHarness({ monthLeftUsdMicro: 3_000_000 });
     await stoppedAtlas(harness);
     harness.daemon.state.credentialWaitNow.proj_atlas = {
@@ -189,7 +189,7 @@ describe("w8g-start-money, wave 8: the stopped bar says a kept Continue's money 
     renderApp("/", harness, { pollIntervalMs: 40 });
     const bar = await screen.findByTestId("kill-banner");
     expect((await within(bar).findByTestId("kill-month-pause")).textContent).toBe(
-      "A session of Atlas starts at 09:30 only if this month's cap has its CHF 5.00 budget left (CHF 2.40 now).",
+      "Continue starts Atlas at 09:30 if this month's cap has CHF 5.00 left (CHF 2.40 now).",
     );
     expect(postedCalls(harness, "/sessions")).toEqual([]);
     await user.click(within(bar).getByTestId("kill-continue"));

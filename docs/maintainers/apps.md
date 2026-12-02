@@ -3819,3 +3819,23 @@ row back as it was, with Mark done again".
   load at /settings on a refused daemon still sent eleven reads. Test: identity-refused.test.tsx
   "in StrictMode, as main.tsx renders it, a load at /settings asks only /health" (a fetch that
   rejects on abort, as a browser's does).
+
+## The start-money tail (w8g-start-tail, 2026-12-02)
+
+- InboxPage.tsx `intakeCardTotal` (W8g-sm2-rate, never cut): each plan row's figure is the
+  daemon's CHF (`planTasks[].estimate.chfMicro`, the Money the daemon sends at its own rate), and
+  a figure it sent in USD only (an older service) is converted at the rate those Money pairs
+  carry; it returns `chfOf(t)` and `rowWords(t)` (the row's "about CHF 0.50") beside `costOf`.
+  Before, the card used the UI's default of 0.80 whatever the daemon's rate was, so with
+  FORERUNNER_CHF_PER_USD set the card and the start line said two figures. The fake daemon's
+  `state.chfPerUsd` (default 0.8) is the daemon's rate for `GET /inbox`'s plan tasks. Tests:
+  start-tail-w8h.test.tsx "w8g-start-tail, wave 8: the plan card's CHF is the daemon's rate";
+  real-daemon.test.ts's twin.
+- StartSessionDialog.tsx (W8g-sm2-rate's sibling): the typed CHF budget goes to the daemon in USD
+  at the daemon's rate: the first Money pair that carries a rate, the start check's
+  `sessionBudget` first (kept while the dialog is open), then a Continue's budget, then the
+  `reference` prop. Before, the dialog used only `reference` (the project's budget), and a
+  project with no budget of its own (Money 0/0, the default) carries no rate, so the UI's 0.80
+  was used: with the daemon at 1.25 a typed CHF 5.00 reached it as USD 6.25 (CHF 7.81 there).
+  The fake's start check gives its budgets at `state.chfPerUsd` (option `chfPerUsd`). Test:
+  start-tail-w8h.test.tsx "the Start dialog sends the typed budget at the daemon's rate".

@@ -533,6 +533,11 @@ export async function projectSummary(
      * words computed when shown (server.ts `missedWordsOf`); said first in Next.
      */
     startMissedNext?: string | null;
+    /**
+     * fixup-w8g-start-tail (review blocking 1): this install's device, so Next and the Last
+     * result say a pull request the person's other computer kept opens at a Start there.
+     */
+    here?: { deviceId: string | null } | undefined;
   },
 ): Promise<ProjectSummary> {
   const p = await store.project.mustGet(projectId);
@@ -557,6 +562,7 @@ export async function projectSummary(
         p.id,
         s.last_session.ended_at ?? null,
         s.last_session.summary,
+        facts?.here,
       ).catch(() => s.last_session?.summary ?? "")
     : "";
   const shownCache =
@@ -572,7 +578,7 @@ export async function projectSummary(
   // Design §3.4 "Next", computed when shown (§5 rule 4): the open tasks in run order, each
   // with its status in words, at most three, then "and N more".
   const tasks = await store.task.list({ project_id: p.id } as never, { limit: 2000 });
-  const ctx = await loadTaskDisplayContext(store, tasks, facts?.sandboxReady ?? null);
+  const ctx = await loadTaskDisplayContext(store, tasks, facts?.sandboxReady ?? null, facts?.here);
   const held = facts?.heldByOthers?.(p.id, tasks) ?? new Map<string, string>();
   const heldWhy = facts?.heldWhy?.(p.id, tasks) ?? new Map<string, HeldByOther>();
   const nextLines = overviewNext(

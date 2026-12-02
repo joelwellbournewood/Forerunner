@@ -162,7 +162,12 @@ shared database or server. You meet on GitHub:
    updated 14:05; it updates when GitHub answers.'; your comment is updated once it answers.
    (2026-12-01) A task whose work is done while GitHub does not answer keeps its work on your
    computer and reads 'Accepted · pull request opens once GitHub answers'; your next Start once
-   GitHub answers opens its pull request without paying again. (2026-12-02) A task your computer
+   GitHub answers opens its pull request without paying again, and the Inbox gets one Update
+   that says so. (2026-12-02) If that kept work is no longer on your computer (its folder was
+   removed), the task reads 'Accepted · its kept work is gone', nothing promises its pull request
+   any more, and Redo does the work again. Work your other computer kept stays waiting there:
+   this computer reads 'Accepted · pull request opens on your other computer', promises nothing in
+   its Start dialog, and a Start on the other computer opens it. (2026-12-02) A task your computer
    has no copy of yet begins anyway when only GitHub's website and API are down: its copy comes
    over git from the repository's address your computer remembers from an earlier session, it
    runs, and its pull request waits as above. Only when git cannot reach GitHub either, or your computer
@@ -2459,10 +2464,14 @@ is ready)."
 - With "Start a session by itself" on, a task that waits for GitHub ("Waiting for GitHub") starts
   no session by itself: it runs at your next Start once GitHub answers. Other work you make ready
   still starts one.
+- (2026-12-02) A task whose review did not finish keeps its work so that only the review is
+  paid for next time. On your other computer that work is not there, so the task runs again and
+  the Start dialog there prices the whole task, not only its review.
 - When sessions are stopped and "Continue where it stopped" would keep a project's start for your
   subscription's reset, the stopped bar says before you press it when and on what condition it
-  starts, for example "A session of Atlas starts at 09:30 only if this month's cap has its CHF 5.00
-  budget left (CHF 2.40 now)." Before, the bar said nothing for such a project.
+  starts, for example "Continue starts Atlas at 09:30 if this month's cap has CHF 5.00 left (CHF
+  2.40 now)." Allow sessions again starts nothing. Before, the bar said nothing for such a project
+  (2026-12-02: the sentence now names the button it is about and fits on one line).
 - In the Start dialog, a budget above what is left of your monthly cap now says what to do too:
   "That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise
   the cap in Settings." When one task waits on another that holds it, the dialog says the blocker

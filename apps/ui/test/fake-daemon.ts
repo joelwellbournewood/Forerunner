@@ -1187,6 +1187,12 @@ export interface FakeDaemonState {
    * Absent: 1 (nothing learned).
    */
   planEstimateRatio?: number;
+  /**
+   * w8g-start-tail (W8g-sm2-rate): the daemon's CHF per USD (FORERUNNER_CHF_PER_USD, or the day's
+   * rate): as the daemon, `GET /inbox` gives each plan task its figure as Money at it. Absent:
+   * the fake's rate of 0.8.
+   */
+  chfPerUsd?: number;
 }
 
 const DESKTOP_OFF: DesktopControlView = {
@@ -1484,6 +1490,11 @@ function fakeStartCheck(
     held?: { needsYou: HeldTask | null; held: Record<string, HeldTask> };
     /** W8f-left-27: the project's own session budget (USD micro), as the daemon's `sessionCapOf`. */
     sessionBudgetUsdMicro?: number;
+    /**
+     * w8g-start-tail (W8g-sm2-rate's sibling): the daemon's rate (`state.chfPerUsd`): the session
+     * and work budgets are Money at it, as the daemon's. Absent: the fake's rate of 0.8.
+     */
+    chfPerUsd?: number;
   } = {},
 ): StartCheckView {
   const byId = new Map(tasks.map((t) => [t.id, t]));
@@ -1498,6 +1509,10 @@ function fakeStartCheck(
     .sort((a, b) => rank[b.priority] - rank[a.priority]);
   const cap = budgetUsdMicro ?? opts.sessionBudgetUsdMicro ?? FAKE_SESSION_CAP_USD_MICRO;
   const work = Math.floor(cap * 0.8);
+  const atRate = (usd: number) =>
+    opts.chfPerUsd === undefined
+      ? money(usd)
+      : { usdMicro: usd, chfMicro: Math.round(usd * opts.chfPerUsd) };
   const runnable: StartCheckView["runnable"] = [];
   const overBudget: (StartCheckView["overBudget"][number] & { at: number })[] = [];
   const waiting: StartCheckView["waiting"] = [];
@@ -1688,8 +1703,8 @@ function fakeStartCheck(
               };
   return {
     projectId,
-    sessionBudget: money(cap),
-    workBudget: money(work),
+    sessionBudget: atRate(cap),
+    workBudget: atRate(work),
     ready: ready.length,
     runnable,
     overBudget: overBudgetView,
@@ -4217,6 +4232,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         continuing: fakeContinuing(state.requests),
         held: fakeHeld(state.tasks, state.requests, state.taskMeta.pausedByPerson, id),
         ...(state.sessionBudgets[id] ? { sessionBudgetUsdMicro: state.sessionBudgets[id] } : {}),
+        ...(state.chfPerUsd !== undefined ? { chfPerUsd: state.chfPerUsd } : {}),
       },
     );
     // w8f-start-money (W8e-left-94), as the daemon's one start check: a ready task another
@@ -5071,6 +5087,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           has: (name) => name in FAKE_REGISTRY_TOOLS,
           forTask: async ({ specialist, projectId, task }) =>
             runsOnFor(specialist, projectId, task),
+          // w8g-start-tail (W8g-sm2-rate), as the daemon: each figure as Money at its rate.
+          chfPerUsd: state.chfPerUsd ?? 0.8,
           // W15B-07, as the daemon: who reads web pages, from the registry entry.
           readsWeb: (name) => (FAKE_REGISTRY_TOOLS[name] ?? []).includes("cc:WebFetch"),
           // As the daemon: the figure the Start dialog will show (leftovers7-session), and the
@@ -5089,7 +5107,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           // fake's default session cap less the fifth kept for reviews).
           workBudget: {
             usdMicro: async () => Math.floor(FAKE_SESSION_CAP_USD_MICRO * 0.8),
-            chfPerUsd: 0.8,
+            chfPerUsd: state.chfPerUsd ?? 0.8,
           },
         },
       );

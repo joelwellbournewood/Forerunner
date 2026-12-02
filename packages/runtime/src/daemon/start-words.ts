@@ -38,6 +38,14 @@ export function monthKeptSentence(budgetChf: string, leftChf: string): string {
  * below its session budget: the kept answer's words ("A session of X starts at 09:30.") with the
  * condition `monthKeptSentence` says once it is kept (exact text). Before, the bar said nothing
  * for it and the person learned it only after the reset, from the missed line.
+ *
+ * w8g-start-tail (W8g-sm2-monthkept, never cut): it says what Continue does ("Continue starts
+ * Atlas at 09:30 if this month's cap has CHF 5.00 left (CHF 2.40 now)."): Allow sessions again,
+ * beside it, starts nothing. One consequence line of at most 100 characters (design section 5
+ * rule 1): a name that does not fit is cut at a word; with no room for twelve characters of it the
+ * line names none ("Continue starts at Tue 1 Dec, 09:30 if ..."). Before: "A session of Atlas starts
+ * at 09:30 only if this month's cap has its CHF 5.00 budget left (CHF 2.40 now).", a start stated
+ * as a fact before the press, 104 characters and over 120 with a long name or a day.
  */
 export function monthKeptAtSentence(
   projectName: string,
@@ -45,8 +53,17 @@ export function monthKeptAtSentence(
   budgetChf: string,
   leftChf: string,
 ): string {
-  return `A session of ${projectName} starts ${when} only if this month's cap has its ${budgetChf} budget left (${leftChf} now).`;
+  const say = (name: string | null) =>
+    `Continue starts ${name ? `${name} ` : ""}${when} if this month's cap has ${budgetChf} left (${leftChf} now).`;
+  const name = projectName.replace(/\s+/g, " ").trim();
+  const full = say(name);
+  if (full.length <= MONTH_KEPT_MAX) return full;
+  const room = MONTH_KEPT_MAX - (full.length - name.length);
+  return room >= 12 ? say(shortTitle(name, room)) : say(null);
 }
+
+/** Design section 5 rule 1: a consequence line is at most 100 characters. */
+const MONTH_KEPT_MAX = 100;
 
 /** W8e-left-94: a ready task another Forerunner's work holds, and why (the runner's rule). */
 export interface HeldStartTask {

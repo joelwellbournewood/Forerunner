@@ -1174,6 +1174,13 @@ export const HumanRequestView = z.object({
          */
         estimateUsdMicro: z.number().int().nullable().optional(),
         /**
+         * w8g-start-tail (W8g-sm2-rate): `estimateUsdMicro` with its CHF at the daemon's rate
+         * (FORERUNNER_CHF_PER_USD or the day's rate), the rate the session's start line says the
+         * plan's figure at; null where `estimateUsdMicro` is. The card shows this CHF. Absent from
+         * an older service (the card then converts at the default rate).
+         */
+        estimate: Money.nullable().optional(),
+        /**
          * W15B-07: a limit of this project's that leaves the task unable to do its work as
          * planned, in one sentence for the card ("Reads no website: this project's "only these
          * websites" list is empty. ..."); null when none. Absent from an older service.
@@ -1938,8 +1945,8 @@ export const KillBody = z.object({
  * has CHF 1.60 left: the work pauses there until you raise the cap or the month ends."); null
  * otherwise. w8g-start-money (W8f-left-25): for a stopped project whose start Continue would keep
  * for a Claude credential's reset, measured then at its budget, the same field says when and on
- * what condition it starts ("A session of Quote page starts at 09:30 only if this month's cap has
- * its CHF 5.00 budget left (CHF 2.40 now).", `monthKeptAtSentence`); the first stopped project
+ * what condition it starts ("Continue starts Quote page at 09:30 if this month's cap has CHF 5.00
+ * left (CHF 2.40 now).", `monthKeptAtSentence`, w8g-start-tail); the first stopped project
  * with a sentence speaks.
  */
 export const KillStateView = z.object({

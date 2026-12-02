@@ -343,12 +343,6 @@ function PersonQuestionsForm({
 }
 
 /**
- * The intake card's estimates in CHF (U-074), at the default rate the card has no other for;
- * under a centime "less than CHF 0.01", never "CHF 0.00" (W15-74).
- */
-const aboutUsd = (micro: number): string => aboutChf(usdMicroToChfMicro(micro));
-
-/**
  * A drafted decision doc as text (design §3.3: "rendered as text, never raw markdown"): the
  * heading marks, bullets and emphasis become plain lines.
  */
@@ -405,12 +399,22 @@ function planTaskOf(planTasks: HumanRequestView["planTasks"], t: IntakeCardTask)
  * the rows show (each rounded to the centime), so they add up as read; under a centime in all it
  * reads "less than CHF 0.01". Exported so the real-daemon case reads the card's figure as shown
  * (w8g-start-money, W8f-left-24: Approve and start's start line says the same figure).
+ *
+ * w8g-start-tail (W8g-sm2-rate): each figure is in CHF at the daemon's rate, the one the start
+ * line says the plan's figure at: the daemon's Money per plan task (`planTasks[].estimate`), and
+ * a figure the daemon sent in USD only (the plan's own, from an older service) at the rate those
+ * Money pairs carry. Before, the card converted at the UI's default (0.80) whatever the daemon's
+ * rate was (FORERUNNER_CHF_PER_USD), so the card and the start line said two figures.
  */
 export function intakeCardTotal(
   card: IntakeCardView,
   planTasks: HumanRequestView["planTasks"],
 ): {
   costOf: (t: IntakeCardTask) => number | undefined;
+  /** The task's figure in CHF micro-units at the daemon's rate; undefined when not known. */
+  chfOf: (t: IntakeCardTask) => number | undefined;
+  /** The row's figure as the card shows it ("about CHF 0.20"); null when not known. */
+  rowWords: (t: IntakeCardTask) => string | null;
   /** The tasks a specialist does (the person's left out). */
   agentTasks: number;
   /** The total as the card shows it, in CHF micro-units (the rows' rounded figures). */
@@ -420,19 +424,36 @@ export function intakeCardTotal(
   const tasks = [...card.milestones.flatMap((m) => m.tasks), ...card.looseTasks];
   const isPerson = (t: IntakeCardTask) => t.specialist === "person";
   const estimate = new Map(card.firstSession.items.map((i) => [i.key, i.estimateUsdMicro]));
+  // The daemon's rate, as its Money pairs carry it (the largest figure, so rounding is least).
+  const rate =
+    (planTasks ?? [])
+      .map((p) => p.estimate)
+      .filter((m): m is NonNullable<typeof m> => !!m && m.usdMicro > 0 && m.chfMicro > 0)
+      .sort((a, b) => b.usdMicro - a.usdMicro)[0] ?? undefined;
   const costOf = (t: IntakeCardTask) => {
     const now = planTaskOf(planTasks, t)?.estimateUsdMicro;
     if (typeof now === "number") return now;
     return t.key !== null ? estimate.get(t.key) : undefined;
   };
+  const chfOf = (t: IntakeCardTask) => {
+    const money = planTaskOf(planTasks, t)?.estimate;
+    if (money) return money.chfMicro;
+    const usd = costOf(t);
+    return usd === undefined ? undefined : usdMicroToChfMicro(usd, rate);
+  };
   const agentTasks = tasks.filter((t) => !isPerson(t));
-  const estimated = agentTasks.filter((t) => costOf(t) !== undefined);
-  const shownChf = (usd: number) => Math.round(usdMicroToChfMicro(usd) / 10_000) * 10_000;
-  const exactChf = estimated.reduce((s, t) => s + usdMicroToChfMicro(costOf(t) ?? 0), 0);
-  const shownTotal = estimated.reduce((s, t) => s + shownChf(costOf(t) ?? 0), 0);
+  const estimated = agentTasks.filter((t) => chfOf(t) !== undefined);
+  const shownChf = (chf: number) => Math.round(chf / 10_000) * 10_000;
+  const exactChf = estimated.reduce((s, t) => s + (chfOf(t) ?? 0), 0);
+  const shownTotal = estimated.reduce((s, t) => s + shownChf(chfOf(t) ?? 0), 0);
   const shownChfMicro = shownTotal > 0 ? shownTotal : exactChf;
   return {
     costOf,
+    chfOf,
+    rowWords: (t) => {
+      const chf = chfOf(t);
+      return chf === undefined ? null : aboutChf(chf);
+    },
     agentTasks: agentTasks.length,
     shownChfMicro,
     totalWords: planTotalWords({
@@ -475,7 +496,7 @@ function IntakeCard({
   const hereOf = (t: IntakeCardTask) => planTaskOf(planTasks, t);
   const tasks = [...card.milestones.flatMap((m) => m.tasks), ...card.looseTasks];
   const isPerson = (t: IntakeCardTask) => t.specialist === "person";
-  const { costOf, totalWords } = intakeCardTotal(card, planTasks);
+  const { rowWords, totalWords } = intakeCardTotal(card, planTasks);
   const decision = card.docs.find((d) => isDecisionDoc(d.path));
   const decided = intakeDecisionLine(card);
   const titleOf = (key: string) => tasks.find((t) => t.key === key)?.title ?? null;
@@ -487,7 +508,7 @@ function IntakeCard({
     >
       <ol className="list-decimal space-y-0.5 pl-5" data-testid="intake-tasks">
         {tasks.map((t) => {
-          const cost = costOf(t);
+          const cost = rowWords(t);
           const after = t.dependsOn.map(titleOf).filter((x): x is string => x !== null);
           const needsDocker = (t.riskTier ?? 0) >= 2 && dockerReady === false;
           const here = hereOf(t);
@@ -513,11 +534,7 @@ function IntakeCard({
                   ? "you: answer its questions"
                   : // W15-43: the specialist in words ("writer"), never the registry's key.
                     (specialistName(t.specialist) ?? "the agent chooses who")}
-                {isPerson(t)
-                  ? ""
-                  : cost !== undefined
-                    ? ` · ${aboutUsd(cost)}`
-                    : " · cost not known"}
+                {isPerson(t) ? "" : cost !== null ? ` · ${cost}` : " · cost not known"}
                 {after.length ? ` · after ${after.map((a) => `"${a}"`).join(", ")}` : ""}
               </span>
               {badges.map((b) => (

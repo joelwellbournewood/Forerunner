@@ -12258,3 +12258,184 @@ same (ProjectPage.tsx). Tests: real-daemon.test.ts "w8h-own-devices-rest, wave 8
 your other computer offers no stop this computer cannot do" (the card, seen and gone);
 session.test.tsx "gone: the project's header offers Open the session, never Open running
 session".
+
+## The start-money tail (w8g-start-tail, 2026-12-02)
+
+### The plan card's CHF is the daemon's rate (W8g-sm2-rate, never cut)
+
+`planTaskViews` (daemon/plan-tasks.ts) takes the daemon's rate (`PlanTasksDeps.chfPerUsd`,
+server.ts passes `rt.chfPerUsd()`) and sends each plan task's figure as Money as well
+(`planTasks[].estimate`, `{ usdMicro, chfMicro }` at that rate; null where `estimateUsdMicro` is
+null; absent without the rate, as from an older service). The Inbox's plan card shows that CHF
+(apps.md), so the card and Approve and start's start line ("It promised 2 tasks, about CHF
+0.41.", event-lines.ts at the same rate) say one figure. Before, the card converted the USD
+figures at the UI's default of 0.80 while the start line used the daemon's rate
+(FORERUNNER_CHF_PER_USD, read in compose.ts into `lastRate`): with the variable at 1.25 the card
+said CHF 0.26 and the start line CHF 0.41 for one plan. Tests: real-daemon.test.ts
+"w8g-start-tail, wave 8: the plan card's CHF is the daemon's rate (W8g-sm2-rate)" (composed with
+FORERUNNER_CHF_PER_USD=1.25: the rows and total as the card shows them, then the start line);
+start-tail-w8h.test.tsx (the card at the fake's `state.chfPerUsd`).
+
+### The stopped bar's kept sentence says what Continue does (W8g-sm2-monthkept, never cut)
+
+`monthKeptAtSentence` (daemon/start-words.ts, `GET /kill`'s `monthPause` for a stopped project
+whose Continue would be kept for a credential's reset) now reads "Continue starts Atlas at 09:30
+if this month's cap has CHF 5.00 left (CHF 2.40 now)." Its subject is the button, so it is true
+before the press (Allow sessions again starts nothing), and it is at most 100 characters (design
+section 5 rule 1): a name that does not fit is cut at a word (`shortTitle`), and with room for
+fewer than twelve characters the line names none ("Continue starts at Tue 1 Dec, 09:30 if ...").
+Old: "A session of Atlas starts at 09:30 only if this month's cap has its CHF 5.00 budget left (CHF
+2.40 now)." (104 characters, over 120 with a long name or a day). The kept answer's own
+`monthKeptSentence` ("It starts then only if ...") is unchanged: it is said after the press.
+Tests: packages/runtime/test/start-tail-words.test.ts (exact text, long names and days, every
+case at most 100); real-daemon.test.ts's W8f-left-25 case and start-money-w8g.test.tsx's (exact
+text updated; the real-daemon case now removes its home).
+
+### Kept work that is gone promises nothing (W8g-sm2-holdgone, never cut)
+
+An accepted task whose work was kept here for GitHub (`PR_WAITS_REASON`) is promised by the
+start check (`pullRequestsWaiting`, the Start dialog's "opens the waiting pull request"), its
+row and Next. When its task folder's hold file is gone (removed by hand, a reinstall that kept
+the store), `openWaitingPullRequest` answers `none` and nothing can open it. Before, the reason
+stayed, so every Start promised it and each session ended "Nothing could run". Now:
+
+- `RuntimeApp.forgetGoneKeptWork(projectId)` (compose.ts) gives such a task
+  `PR_KEPT_GONE_REASON` when the executor's `keepsWorkFor(taskId)` (pr-executor.ts, the hold
+  file's existence, no git or GitHub call) says the work is gone. The start check runs it first,
+  and so do `GET /projects/:id/tasks` (and the drawer, through `projectTaskViews`) and
+  `GET /projects/:id/summary`. It is skipped while a session of the project is planned or
+  running, because that session opens kept work itself.
+- The runner's `openOrKeepWaiting` does the same when a session finds it first (`none` for a
+  task still at `PR_WAITS_REASON`) and logs one line, `prKeptGoneLine`: '"X": the work kept
+  here for GitHub is not on this computer any more, so no pull request opens; Redo does it
+  again.'
+- The row (task-words.ts) reads `PR_KEPT_GONE_LABEL` "Accepted · its kept work is gone" (warn)
+  with `PR_KEPT_GONE_DETAIL` "The work kept here for GitHub is not on this computer any more, so
+  no pull request opens. Redo does it again."
+- `resultAfterWait` (run-indicator.ts) reads a stored result's `prWaitsNext` sentence for such a
+  task as `prKeptGoneLine`, on the Overview's Last result, the session page and the Inbox
+  Update. A sentence that names several tasks is left as it was written.
+
+Only work this computer kept is ever called gone: `lastRunHere` (session/review-pending.ts) asks
+whether the task's latest work run's session ran on this install's device (`claimHolder`), and
+the sweep and the runner both check it. Work the person's other computer kept (one store, its own
+folders) is there, not gone, and keeps its wait: that computer's next Start opens it.
+
+Tests: real-daemon.test.ts "w8g-start-tail, wave 8: kept work for GitHub that is gone ..." (the
+start check, POST /sessions, the row, the drawer, Next and the Last result, also after a
+restart; a session started by nobody that finds it first logs the line once; two computers on
+one store: the desk leaves the laptop's kept work waiting and the laptop's Start opens it).
+
+### Work the other computer kept is promised only there (fixup-w8g-start-tail)
+
+The review of w8g-start-tail found the item's own symptom on the person's other computer (one
+store, its own folders): work the laptop kept for GitHub was not called gone on the desk, but the
+desk's start check still listed it in `pullRequestsWaiting` (the Start dialog said "This session
+opens the waiting pull request of ... if GitHub answers; it costs nothing."), the desk's Start was
+not refused, and every Start there ended "Nothing could run" (the desk's
+`openWaitingPullRequest` answers `none`). Its row said "Its work is kept on this computer".
+Now:
+
+- `startCheck` takes `opensHere(task)` (start-check.ts); compose passes
+  `executor.keepsWorkFor(id) && lastRunHere(store, id, device)`. `pullRequestsWaiting` lists only
+  what this computer's Start can open, so on the desk with nothing else ready the dialog and
+  POST /sessions refuse with "Nothing can run: no task is ready.". A check built without the port
+  lists every such task, as before.
+- `keptThereOf(store, tasks, device)` (review-pending.ts) is the set of accepted tasks at
+  `PR_WAITS_REASON` whose latest work run ran on another device. `loadTaskDisplayContext` takes
+  `here: { deviceId }` and fills `TaskDisplayContext.keptThere`; `taskDisplay` then says
+  `PR_WAITS_THERE_LABEL` "Accepted · pull request opens on your other computer" with
+  `PR_WAITS_THERE_DETAIL` "Its work is kept on your other computer; a Start there opens its pull
+  request once GitHub answers." (github-wait.ts). `overviewNext` reads that label and says
+  `prWaitsThereNext`: '"X": its pull request opens at a Start on your other computer once GitHub
+  answers.'. `resultAfterWait(..., here)` rewrites a stored `prWaitsNext` sentence for such a task
+  the same way (the Overview's Last result and Read aloud, the session page, the Inbox Update,
+  chat's summary and facts).
+- The readers given this install's device: `GET /projects/:id/tasks` and the drawer
+  (`projectTaskViews`), `GET /projects/:id/summary` and POST /projects/:id/speak
+  (`projectSummary`'s `here`), the session page, GET /inbox, chat's `# Tasks` and `# Last session`
+  (agent.ts, read-tools.ts) and the chat's `resultNow`. Readers without it (session-list.ts,
+  recall.ts's labels, task-check.ts) say the shorter label "Accepted · pull request opens once
+  GitHub answers", which is true on either computer.
+- `lastRunHere` with no device known here (a process composed without its device row) counts a
+  run as here only when its session names no device either (before: always here, so such a
+  process on a shared store could call the other computer's kept work gone).
+- `forgetGoneKeptWork` reads the task again just before it marks it gone, so a session that
+  opened its pull request meanwhile (its reason changed) is never marked.
+
+The fake daemon has no second computer, so its answers are unchanged.
+
+Tests: the same describe's "holdgone, two computers" case (the desk's start check and refused
+POST /sessions, its row, drawer, Next and Last result exact, no desk session or model call; then
+the laptop's row, start check and Next unchanged, and its Start opens the pull request); unit:
+packages/runtime/test/kept-there.test.ts (`lastRunHere` and `keptThereOf` with two device rows
+and none, the start check's `opensHere`, the row, Next and the stored result with and without a
+device). The runner's own check (`openOrKeepWaiting` calls kept work gone only when
+`lastRunHere`) has its case too, "holdgone, two computers: a session her desk runs for other
+work ...": the desk runs a contact page in a session of its own, its log says nothing about the
+laptop's task and its row still reads "opens on your other computer"; the laptop's next Start
+opens the pull request (checked against a mutation that drops the check: the desk's log then
+says the kept work is gone).
+
+### A Start that only opened a waiting pull request posts one Update (W8g-sm2-prupdate)
+
+Tested, not changed. A Start whose only work was opening a waiting pull request ends
+`completed` and posts one Inbox Update with its result's line ("Kept site: GitHub answered:
+"Write the offline note in offline.md" has its pull request #4 now."). The same describe's
+prupdate case asserts the Update. Checked against a mutation: with the stop reason set back to
+`nothing_runnable` for that Start, the case fails because no Update is posted.
+
+### Bob's waiting pull request never touches Ada's (W8g-sm2-adaside, never cut)
+
+Tested, not changed. two-installs-feed-tail.test.ts's W8g-ghw-B3 case now has Ada open her own
+pull request ("Write the team list in team.md") before Bob's work starts. After Bob's Start opens
+his waiting pull request once GitHub answers, the case asserts that Bob's Forerunner wrote its
+own pull request and that none of its writes (`two.writesBy("bob")`) names any of Ada's pull
+requests. Ada's pull requests also stay as she left them: open, unmerged, with the same title and
+the same head commit, so nothing was rebuilt over them. Checked against a mutation: a comment
+written as bob on Ada's pull request makes the case fail.
+
+### A kept review is priced at its review part only where its work is (W8h-od3-estimate, never cut)
+
+`reviewWaitsFor(store, task, here?)` (session/review-pending.ts) takes the executor's new
+`reviewWorktreeHere(task)` (runner.ts `TaskExecutor`, pr-executor.ts). That method reads
+`prepareReview`'s own conditions without a checkout or any git or GitHub call: the task's
+worktree with its branch for a repository task, or the project's folder for a local one, else
+null. With it, a kept result counts as "only its review is left" only where that folder is on this
+computer and its changed files hash as they were kept (`workHash`), which is exactly what
+`reviewOnlyResult` checks before the pass. The start check (`StartCheckDeps.reviewWorktreeHere`,
+wired in compose.ts), the runner's plan (`reviewWaits`) and `priceNow` all read it this way.
+Before, the person's other computer (one store, its own folders) priced the task at its review
+part, then could not prepare the pass and ran the specialist again, so the Start dialog's figure
+and the start line were too low for that run. The session budget still held. A worktree that is
+on another branch hashes differently and is priced whole, which is on the safe side.
+
+Tests: real-daemon.test.ts "w8g-start-tail, wave 8: a review kept on your other computer is
+priced with its rerun" (two homes on one SQLite store, the second bound by FORERUNNER_HUMAN:
+the laptop prices the review part, the desk prices the whole task, also after a restart, and
+its session's start line says that figure while the coder runs again). Test changed for the
+design: the W8b-left-2 case "prices a task whose kept result waits for its review at its review
+part" now keeps its work in the project's folder with the real hash, because a made-up hash with
+no folder is now priced whole, as the pass would rerun it.
+
+### The dependency line's goes-on clause and fallback, exact at the daemon (W8g-sm2-exacttext)
+
+Tested, not changed. real-daemon.test.ts "w8g-start-tail, wave 8: the line after a dependency
+change, exact" reads both forms through the Tasks drawer's route (POST /tasks/:id/dependencies,
+`change.sentence`). The first is the goes-on clause while the person's session waits to go on (a
+continuation kept on the source's wait): '"Write the FAQ" now waits for "Write the README". It
+runs after it is done, when your session goes on if it fits, else your next Start.' The second is
+the fallback when the undone names do not fit in 100 characters: '... It runs after those tasks are
+done, at your next Start.'. Each was checked against a mutation of its words in
+commands/task.ts `afterDependenciesLine`. fixup-w8g-start-tail (review): the fallback case
+asserts the whole sentence, its names cut at 60 characters as the change quotes them (before:
+its head by `startsWith` only).
+
+### The kept pull requests' result names at most three (W8g-sm2-morecap)
+
+Already true on this branch: w8h-github-words' fixup (0a9a6d11, W8g-ghw2-lastresult) made the
+"kept pull requests" builder say one sentence for each kind that names up to three tasks and then
+"and N more". Its case with four opened pull requests and four still waiting is
+packages/runtime/test/github-wait.test.ts "the pull requests a Start opened, or found GitHub still
+not answering for: one sentence each, at most three names".
+
