@@ -1,0 +1,34 @@
+Forerunner
+Quote rate
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Quote rate · the critic checks "Build the random quote page in…"
+just started
+Stop ▾
+Inbox
+Refresh
+Needs you (1)
+Done: Plan approved: 2 tasks written; working on them.
+Quote rate
+just now
+
+Create a repository for "Quote rate"?
+
+Code work is planned for it, and it has none: its tasks run in the project's folder on this computer.
+
+Details
+Create the repository
+Makes it on GitHub, private, with the project's folder as its first commit.
+Not now
+Tasks keep running in the project's folder; the agent does not ask again.
+Updates
+
+No updates.
+
+Answered (1)

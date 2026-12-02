@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "kdf": {
+    "salt": "e2XpYYGISwPE7dqEd7JzmQ==",
+    "N": 16384,
+    "r": 8,
+    "p": 1
+  },
+  "check": {
+    "iv": "xZIb5eWKbPPnnNcY",
+    "tag": "pe9NB8QINFuHVtNjy1V/Jw==",
+    "ct": "rm8AKQqtad5JXlNBDzYKVzKhLS8zUQ=="
+  },
+  "entries": {
+    "github_token": {
+      "iv": "sEMyXmNVrf8SQz9c",
+      "tag": "W5gUQU93++bdvaKQtNeAWg==",
+      "ct": "e5iOkanhtdkPcST0APXfBm/32rmDsX8+q5CnhjVCkTyKo6K+NdxEyg=="
+    },
+    "forerunner.install_wrap_key": {
+      "iv": "nSedHcrL/ptbdKEd",
+      "tag": "knxciltSUudpEViz10qQoA==",
+      "ct": "W/WIMVIXESWNUIlFHYRfSOIDyZPk9NeRFpLQmvTpnAnKp+KYWq2wYAvKBtA="
+    }
+  }
+}

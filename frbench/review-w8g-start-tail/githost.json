@@ -1,0 +1,15 @@
+{
+  "url": "http://127.0.0.1:49573",
+  "token": "ghp_lqlkYouryZuQ9rZgzF2kAWwAVEak3v0HYcKQ",
+  "login": "ada",
+  "repos": [
+    "ada/shared",
+    "ada/empty"
+  ],
+  "users": {
+    "ada": {
+      "token": "ghp_lqlkYouryZuQ9rZgzF2kAWwAVEak3v0HYcKQ"
+    }
+  },
+  "pid": 4845
+}

@@ -1,0 +1,41 @@
+{
+  "name": "review-w8g-start-tail",
+  "daemonUrl": "http://127.0.0.1:49553",
+  "uiUrl": "http://127.0.0.1:3153",
+  "home": "/tmp/frbench/review-w8g-start-tail/home",
+  "token": "jrtm4jQdU3gy0E-SgZ7Wuc-Ct6o9qMe4",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_CHF_PER_USD": "1.25"
+  },
+  "daemonPort": 49553,
+  "uiPort": 3153,
+  "pids": {
+    "daemon": 4905,
+    "ui": 4970,
+    "githost": 4845,
+    "githubProxy": 4878
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49573",
+    "via": "http://127.0.0.1:45589",
+    "login": "ada",
+    "repos": [
+      "ada/shared",
+      "ada/empty"
+    ],
+    "users": [
+      "ada"
+    ]
+  },
+  "daemonNodePid": 4912,
+  "projectsRoot": "/tmp/frbench/review-w8g-start-tail/home/data/projects",
+  "modelCallLog": "/tmp/frbench/review-w8g-start-tail/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/review-w8g-start-tail/daemon.log",
+    "ui": "/tmp/frbench/review-w8g-start-tail/ui.log"
+  },
+  "steps": "/tmp/frbench/review-w8g-start-tail/steps",
+  "startedAt": "2026-12-02T08:16:31.967Z"
+}

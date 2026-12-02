@@ -1,0 +1,41 @@
+{
+ "v": 1,
+ "issue": 2,
+ "pinned": true,
+ "commentId": 1016,
+ "sent": "<!-- forerunner:status-writer v1 key=01a235d4-eeb2-72c8-96d4-96b06eb39e3e writer=709357caf288ce7a -->\n**Agent (Forerunner)** · ada · updated 2 Dec 08:18 UTC\n\nWaiting for Merge\n- #3 \"Write the notes page in notes.md\" · files notes.md\n\nLast session (2 Dec 08:18 UTC): did 1 task: \"Write the offline note in offline.md\".\n",
+ "sentAt": "2026-12-02T08:18:31.509Z",
+ "pending": null,
+ "login": "ada",
+ "place": "on",
+ "placeRepo": "ada/shared",
+ "placeName": null,
+ "public": false,
+ "working": {},
+ "lastSession": {
+  "endedAt": "2026-12-02T08:18:08.865Z",
+  "done": [
+   "Write the offline note in offline.md"
+  ],
+  "next": []
+ },
+ "told": {},
+ "bodyAt": "2026-12-02T08:18:31.523Z",
+ "oldPrChecked": true,
+ "guide": "on",
+ "lastRead": {
+  "at": "2026-12-02T08:18:14.118Z",
+  "issue": 2,
+  "writers": [],
+  "announced": [],
+  "merged": []
+ },
+ "mergedMark": null,
+ "flagTold": [],
+ "announcedAt": {},
+ "headsUp": {},
+ "claudeWait": null,
+ "lastReadFailed": null,
+ "sentUpdatedAt": "2026-12-02T08:18:31.508Z",
+ "bodyWanted": false
+}

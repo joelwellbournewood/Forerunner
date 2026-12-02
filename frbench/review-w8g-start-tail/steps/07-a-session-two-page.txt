@@ -1,0 +1,43 @@
+Forerunner
+Quote rate
+▾
+Home
+Inbox2
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Budget page · session at 08:17
+Done
+Agent
+Open the project
+All sessions
+Steps
+10
+Spent of this session's budget
+CHF 0.02 of CHF 5.00 (0%)
+Tasks in this session
+"Write the notes in notes.md"
+Done
+CHF 0.02
+
+Did 1 task: "Write the notes in notes.md". Nothing left. CHF 0.02.
+
+Read aloud
+Details
+Follow
+08:17
+You started the session with a budget of CHF 5.00.
+08:17
+The coder started "Write the notes in notes.md" (about CHF 0.04).
+08:17
+Changed notes.md.
+08:17
+The coder finished "Write the notes in notes.md" (CHF 0.01).
+CHF 0.01
+08:17
+The critic accepted "Write the notes in notes.md".
+CHF 0.01
+08:17
+Session over: 1 done. CHF 0.02.

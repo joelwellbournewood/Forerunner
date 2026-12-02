@@ -1,123 +1,103 @@
-// fixup-l4-starts-carried bench walk B (--provider bench-api --api-key limited,
-// FORERUNNER_BENCH_API_LIMIT_MIN=2): chat's start kept for the reset runs at the reset; its Undo is
-// then refused in words (the review's blocking 3), in chat and on the Changes screen.
+// Review walk B (w8g-start-tail, W8g-sm2-holdgone and W8g-sm2-prupdate): accepted work kept while
+// GitHub's API was cut; its folder removed; GitHub on: Tasks row, drawer, Start dialog, Overview.
 "use strict";
-const path = require("node:path");
 const fs = require("node:fs");
-const repo = process.argv[2];
-const name = process.argv[3];
-const out = process.argv[4];
-const { openApp, step, api, until, skipSetup, bench } = require(
-  path.join(repo, "scripts/bench/recorder.cjs"),
-);
+const path = require("node:path");
+const { execFileSync } = require("node:child_process");
+const WT = "/home/user/Forerunner/.claude/worktrees/wf_d7627aa5-b94-11";
+const { openApp, step, api, until, waitForSession } = require(`${WT}/scripts/bench/recorder.cjs`);
+const NAME = "review-w8g-start-tail";
+const HOME = "/tmp/frbench/review-w8g-start-tail/home";
+const out = (s) => console.log(`[walk-b] ${s}`);
+const cut = (state) =>
+  execFileSync("node", [`${WT}/scripts/bench/cut.mjs`, NAME, "github", state], { stdio: "inherit" });
+const OFFLINE = "Write the offline note in offline.md";
 
-const checks = [];
-const check = (label, ok, seen) => {
-  checks.push({ label, ok: !!ok, seen });
-  console.log(`${ok ? "PASS" : "FAIL"} ${label}${ok ? "" : ` :: ${String(seen).slice(0, 500)}`}`);
-};
-const gone =
-  "the start kept for the reset has already run or was cancelled; there is nothing to undo";
+async function startFromDialog(page, base, projectId) {
+  await page.goto(`${base}/projects/${projectId}`);
+  await page.waitForTimeout(2000);
+  await page.getByTestId("start-session").first().click();
+  const dialog = page.getByTestId("start-session-dialog");
+  await dialog.waitFor();
+  await page.waitForTimeout(1500);
+  return dialog;
+}
 
 (async () => {
-  const ui = bench(name).uiUrl.replace(/\/$/, "");
-  const project = await api(name, "POST", "/projects", { name: "Map notes", goal: "A note" });
-  await api(name, "POST", `/projects/${project.id}/tasks`, {
-    title: "Write notes/map.md",
-    outcome: "notes/map.md is written",
-    acceptanceCriteria: ["it is written"],
-    priority: "medium",
-    status: "ready",
-    dependsOn: [],
-    budgetUsdMicro: 0,
-    specialist: "coder",
-    riskTier: 0,
-  });
-  const agents = await api(name, "GET", "/agents");
-  const first = await api(name, "POST", "/sessions", {
-    agentId: agents[0].id,
-    projectId: project.id,
-    trigger: "manual",
-  });
-  await until(
-    async () => {
-      const s = await api(name, "GET", `/sessions?projectId=${project.id}`);
-      return s.length > 0 && s.every((x) => !["planned", "running", "paused"].includes(x.status));
-    },
-    60_000,
-    1000,
-    "the first session to end to wait",
-  );
-  check("the first start met the limit", first.result === "started" || first.result === "kept", first);
-  await api(name, "POST", `/projects/${project.id}/continuation/cancel`, {});
-  const { browser, page } = await openApp(name);
-  await skipSetup(page).catch(() => undefined);
-  await page.goto(`${ui}/projects/${project.id}/chat`);
-  const input = page.getByTestId("chat-input");
-  await input.waitFor();
-  await input.fill("run it now");
-  await page.getByTestId("chat-send").click();
-  await page.getByTestId("pending-confirmation").waitFor({ timeout: 30_000 });
-  const readback = await page.getByTestId("pending-confirmation").innerText();
-  await step(page, "after-b1-chat-readback-start-at-the-reset");
-  check("the read-back names the reset's time", /Start a session on Map notes at \d{2}:\d{2} \(up to CHF \d+\.\d{2}\)\?/.test(readback), readback);
-  await page.getByTestId("confirm-yes").click();
-  await page.waitForFunction(
-    () => /A session of Map notes starts at \d{2}:\d{2}\./.test(document.body.innerText),
-    null,
-    { timeout: 30_000 },
-  );
-  await step(page, "after-b2-chat-kept-with-undo");
-  check("chat says the start is kept", true, "");
-  // Wait for the reset: the kept start runs once and finishes the task.
-  await until(
-    async () => {
-      const ts = await api(name, "GET", `/projects/${project.id}/tasks`);
-      return ts.length > 0 && ts.every((t) => t.status === "done");
-    },
-    300_000,
-    3000,
-    "the kept start to run at the reset and finish the task",
-  );
-  await until(
-    async () => {
-      const s = await api(name, "GET", `/sessions?projectId=${project.id}`);
-      return s.every((x) => !["planned", "running", "paused"].includes(x.status));
-    },
-    60_000,
-    1000,
-    "the session to end",
-  );
-  const sessions = await api(name, "GET", `/sessions?projectId=${project.id}`);
-  check("one session ran at the reset (two in all)", sessions.length === 2, sessions.map((s) => s.status));
-  await page.goto(`${ui}/projects/${project.id}/chat`);
-  await page.getByTestId("chat-messages").waitFor();
-  await page.waitForTimeout(1000);
-  const undo = page.getByTestId("chat-undo");
-  if (await undo.count()) {
-    await undo.last().click();
-    await page.getByTestId("chat-undo-note").last().waitFor({ timeout: 15_000 });
-    const note = await page.getByTestId("chat-undo-note").last().innerText();
-    await step(page, "after-b3-chat-undo-after-the-start-ran");
-    check("chat's Undo after the start ran is refused in words", note.includes(`Not undone: ${gone}.`), note);
-    check("chat's Undo never says Undone", !/Undone:/.test(note), note);
-  } else {
-    await step(page, "after-b3-chat-no-undo-after-the-start-ran");
-    check("chat offers no Undo once the start ran", true, "");
+  const { browser, page } = await openApp(NAME);
+  const base = new URL(page.url()).origin;
+  try {
+    const project = await api(NAME, "POST", "/projects", {
+      name: "Kept site",
+      goal: "A site",
+      repos: ["ada/shared"],
+    });
+    const pid = project.id;
+    out(`project ${pid}`);
+    await api(NAME, "POST", `/projects/${pid}/tasks`, {
+      title: "Write the notes page in notes.md",
+      outcome: "notes.md holds the notes",
+      riskTier: 1,
+      specialist: "coder",
+    });
+    // First session with GitHub answering: this computer gets the project's copy.
+    let dialog = await startFromDialog(page, base, pid);
+    let before = new Set((await api(NAME, "GET", `/sessions?projectId=${pid}`)).map((s) => s.id));
+    await dialog.getByTestId("confirm-start-session").click();
+    let sid = await until(async () => (await api(NAME, "GET", `/sessions?projectId=${pid}`)).find((s) => !before.has(s.id))?.id ?? null, 30_000, 500, "s1");
+    await waitForSession(NAME, sid);
+    out("first session ended");
+    const offline = await api(NAME, "POST", `/projects/${pid}/tasks`, {
+      title: OFFLINE,
+      outcome: "offline.md holds one line",
+      riskTier: 1,
+      specialist: "coder",
+    });
+    cut("off");
+    dialog = await startFromDialog(page, base, pid);
+    before = new Set((await api(NAME, "GET", `/sessions?projectId=${pid}`)).map((s) => s.id));
+    await dialog.getByTestId("confirm-start-session").click();
+    sid = await until(async () => (await api(NAME, "GET", `/sessions?projectId=${pid}`)).find((s) => !before.has(s.id))?.id ?? null, 30_000, 500, "s2");
+    await waitForSession(NAME, sid);
+    const rows = await api(NAME, "GET", `/projects/${pid}/tasks`);
+    out(`row while cut: ${rows.find((t) => t.id === offline.id)?.display?.label}`);
+    await page.goto(`${base}/projects/${pid}/tasks`);
+    await page.waitForTimeout(2000);
+    await step(page, "b tasks kept while github is cut");
+    cut("on");
+    // Before the folder goes: the Start dialog offers to open the waiting pull request.
+    dialog = await startFromDialog(page, base, pid);
+    const offered = await step(page, "b start dialog offers the waiting pull request");
+    out(`dialog before removal: ${offered.split("\n").filter((l) => /pull request|Nothing|session runs|opens/i.test(l)).join(" | ")}`);
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    // The task's folder is removed (as by hand).
+    const folder = path.join(HOME, "worktrees", offline.id);
+    out(`folder exists: ${fs.existsSync(folder)}; hold: ${fs.existsSync(path.join(folder, ".git", "forerunner-push-held.json"))}`);
+    fs.rmSync(folder, { recursive: true, force: true });
+    await page.goto(`${base}/projects/${pid}/tasks`);
+    await page.waitForTimeout(2500);
+    const tasksText = await step(page, "b tasks after the folder is gone");
+    out(`tasks: ${tasksText.split("\n").filter((l) => /Accepted|gone|offline/i.test(l)).join(" | ")}`);
+    await page.getByText(OFFLINE, { exact: false }).first().click();
+    await page.waitForTimeout(1500);
+    const drawer = await step(page, "b drawer of the gone task");
+    out(`drawer: ${drawer.split("\n").filter((l) => /kept|gone|Redo|pull request/i.test(l)).join(" | ")}`);
+    dialog = await startFromDialog(page, base, pid);
+    const dtext = await step(page, "b start dialog after the folder is gone");
+    out(`dialog after removal: ${dtext.split("\n").filter((l) => /pull request|Nothing|session runs|opens|ready/i.test(l)).join(" | ")}`);
+    const startDisabled = await dialog.getByTestId("confirm-start-session").isDisabled().catch(() => null);
+    out(`Start disabled: ${startDisabled}`);
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click().catch(() => undefined);
+    await page.goto(`${base}/projects/${pid}`);
+    await page.waitForTimeout(2000);
+    const ov = await step(page, "b overview after the folder is gone");
+    out(`overview: ${ov.split("\n").slice(0, 40).join(" | ").slice(0, 1500)}`);
+    const sessions = await api(NAME, "GET", `/sessions?projectId=${pid}`);
+    out(`sessions: ${sessions.length}`);
+  } finally {
+    await browser.close();
   }
-  const changes = await api(name, "GET", `/changes?projectId=${project.id}`);
-  const row = changes.find((c) => (c.commands?.[0]?.name ?? "") === "session.start");
-  check("the change row is refused with the reason", row?.undoBlockedReason === gone || row?.undoState === "irreversible", row);
-  await page.goto(`${ui}/changes`);
-  await page.waitForTimeout(1500);
-  const changesText = await step(page, "after-b4-changes-screen");
-  check("Changes shows the reason in place of Undo", changesText.includes(gone) || /cannot be undone/i.test(changesText), changesText.slice(0, 2000));
-  fs.writeFileSync(out, JSON.stringify({ checks, row }, null, 2));
-  await browser.close();
-  const failed = checks.filter((c) => !c.ok).length;
-  console.log(`${checks.length - failed}/${checks.length} checks passed`);
-  process.exit(failed ? 1 : 0);
 })().catch((e) => {
   console.error(e);
-  process.exit(2);
+  process.exit(1);
 });
