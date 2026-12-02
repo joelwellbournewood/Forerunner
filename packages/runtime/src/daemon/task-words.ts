@@ -195,6 +195,14 @@ export interface TaskDisplayContext {
    * work is taken as kept here (a reader that does not know this install's device).
    */
   keptThere?: ReadonlySet<string>;
+  /**
+   * w8f-words-fake (W8h-od3-taskrunning, never cut): the tasks a session of the person's other
+   * computer holds while that computer was not seen within the claim's TTL (`goneTasksOf`), with
+   * the run bar's words for it: the row reads "On your other computer, last seen at 05:06" (key
+   * `gone`), never "Running" or "Being reviewed", which nothing here knows. Absent: none (a
+   * reader that does not know this install's device).
+   */
+  gone?: ReadonlyMap<string, { label: string; detail: string }>;
 }
 
 /** A title as a status names it: whole when short, else cut at a word. */
@@ -667,6 +675,15 @@ function owedFolderWait(merge: Parameters<typeof owedMergeWait>[0]): TaskDisplay
   return sentence ? display("done", OWED_FOLDER_LABEL, "warn", { detail: sentence }) : null;
 }
 
+/**
+ * w8f-words-fake (W8h-od3-taskrunning): a task a gone computer's session holds (`ctx.gone`), in
+ * the run bar's words. No agent, no "since" and no Cancel line about a run that stops: nothing
+ * here runs it.
+ */
+function goneDisplay(words: { label: string; detail: string } | undefined): TaskDisplay {
+  return display("gone", words?.label ?? "", "warn", { detail: words?.detail ?? null });
+}
+
 export function taskDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay {
   const card = ctx.cards.get(task.id);
   switch (task.status) {
@@ -764,6 +781,9 @@ export function taskDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay
       });
     }
     case "in_review":
+      // w8f-words-fake (W8h-od3-taskrunning): reviewed by a session of the other computer that
+      // was not seen lately: nothing here knows the critic still checks it.
+      if (!card && ctx.gone?.has(task.id)) return goneDisplay(ctx.gone.get(task.id));
       // A review that ended without a verdict the work can follow (it failed, U-045, or an
       // earlier finding is still open) waits on its card: no critic is checking the work, and
       // only the card moves it (phase C review: it read "Being reviewed", and Cancel promised
@@ -799,6 +819,10 @@ export function taskDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay
       });
     case "claimed":
     case "in_progress": {
+      // w8f-words-fake (W8h-od3-taskrunning, never cut): held by a session of the other computer
+      // that was not seen within the claim's TTL: when it was last seen, never "Running" (the
+      // bench's Tasks row read "Running · Agent, just now" under a bar that said "last seen").
+      if (ctx.gone?.has(task.id)) return goneDisplay(ctx.gone.get(task.id));
       const run = ctx.runs.get(task.id);
       const agentName = task.claimed_by ? (ctx.agentNames.get(task.claimed_by) ?? null) : null;
       return display("running", "Running", "info", {
@@ -956,8 +980,10 @@ export function taskDisplay(task: TaskRow, ctx: TaskDisplayContext): TaskDisplay
       // "Waiting for GitHub", never under "Waiting for a task".
       if (task.reason === GITHUB_WAIT_REASON)
         return display("github", GITHUB_WAIT_LABEL, "warn", { detail: GITHUB_WAIT_DETAIL });
+      // w8f-words-fake (W8h-ghwd-credfilter): its own key, so the Status filter lists it as
+      // "Waiting for Claude", never under "Waiting for a task".
       if (ctx.credentialWait && task.reason === CREDENTIAL_WAIT_REASON)
-        return display("waiting", ctx.credentialWait.label, "warn", {
+        return display("claude", ctx.credentialWait.label, "warn", {
           detail: ctx.credentialWait.detail,
         });
       // P7-20: work in progress from a paused run is set aside by a Cancel (before: "Drops it.").

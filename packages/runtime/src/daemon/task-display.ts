@@ -23,6 +23,7 @@ import {
   waitRowWords,
 } from "../session/credential-wait.ts";
 import { TASK_FILES_EVENT } from "../session/peers.ts";
+import { elsewhereOf, goneComputerSentence, goneComputerStatus } from "../session/recovery.ts";
 import { keptThereOf } from "../session/review-pending.ts";
 import {
   outerLimitPassedOfHandoff,
@@ -52,12 +53,14 @@ function money(usdMicro: number, chfPerUsd: number) {
  * Reads what `taskDisplay` needs for the tasks of one project. fixup-w8g-start-tail (review
  * blocking 1): with `here` (this install's device), work the person's other computer kept for
  * GitHub reads as kept there (`keptThere`); without it, as kept here (as before).
+ * w8f-words-fake (W8h-od3-taskrunning): with `here`, a task a session of the other computer
+ * holds while that computer was not seen lately reads when it was last seen (`gone`).
  */
 export async function loadTaskDisplayContext(
   store: StateStore,
   projectTasks: readonly TaskRow[],
   sandboxReady: boolean | null,
-  here?: { deviceId: string | null },
+  here?: TaskDisplayHere,
 ): Promise<TaskDisplayContext> {
   const tasks = new Map(projectTasks.map((t) => [t.id, t]));
   // A task waits for tasks of its own project; one from elsewhere (an old row) is read too.
@@ -123,6 +126,7 @@ export async function loadTaskDisplayContext(
   const project = projectId ? await store.project.get(projectId) : undefined;
   const linked = project?.repos[0]?.trim();
   const keptThere = here ? await keptThereOf(store, projectTasks, here.deviceId) : null;
+  const gone = here ? await goneTasksOf(store, projectTasks, here) : null;
   return {
     tasks,
     cards,
@@ -137,7 +141,76 @@ export async function loadTaskDisplayContext(
     ...(credentialWait ? { credentialWait } : {}),
     ...(linked && isAbsolute(linked) ? { ownFolder: true } : {}),
     ...(keptThere?.size ? { keptThere } : {}),
+    ...(gone?.size ? { gone } : {}),
   };
+}
+
+/**
+ * Where the reader is (`loadTaskDisplayContext`'s `here`): this install's device, and for the
+ * words of a gone computer's task now and the person's zone (absent: the store's clock, and the
+ * zone of the person whose agent runs that session).
+ */
+export interface TaskDisplayHere {
+  deviceId: string | null;
+  nowMs?: number;
+  timezone?: string | undefined;
+}
+
+/**
+ * w8f-words-fake (W8h-od3-taskrunning, never cut; W8f-left-8's rule): the project's tasks a
+ * working session of the person's other computer holds (its latest run is that session's) while
+ * that computer was not seen within the claim's TTL (`elsewhereOf`), with the run bar's words:
+ * "On your other computer, last seen at 05:06" and the sentence Stop on it answers. Before, such
+ * a task read "Running" on its row, its drawer, the Overview's Next, a session page's "Tasks in
+ * this session" and chat's task list, under a bar that said when that computer was last seen.
+ * Reads nothing but the store; a task this computer runs, or one of a computer seen lately, is
+ * not among them.
+ */
+export async function goneTasksOf(
+  store: StateStore,
+  projectTasks: readonly TaskRow[],
+  here: TaskDisplayHere,
+): Promise<Map<string, { label: string; detail: string }>> {
+  const out = new Map<string, { label: string; detail: string }>();
+  const held = projectTasks.filter((t) =>
+    ["claimed", "in_progress", "in_review"].includes(t.status),
+  );
+  const projectId = held[0]?.project_id;
+  if (!projectId) return out;
+  const nowMs = here.nowMs ?? store.clock.now();
+  const working = await store.session
+    .list({ project_id: projectId, status: ["planned", "running", "paused"] } as never, {
+      limit: 50,
+    })
+    .catch(() => []);
+  const goneSessions = new Map<string, { label: string; detail: string }>();
+  for (const s of working) {
+    const seen = await elsewhereOf(store, s, { deviceId: here.deviceId, nowMs }).catch(() => null);
+    if (!seen?.gone) continue;
+    const timezone = here.timezone ?? (await zoneOfAgent(store, s.agent_id));
+    const clock = { timezone, nowMs };
+    goneSessions.set(s.id, {
+      label: goneComputerStatus(seen, clock),
+      detail: goneComputerSentence(seen, clock),
+    });
+  }
+  if (!goneSessions.size) return out;
+  for (const t of held) {
+    const latest = await store.run.list({ task_id: t.id } as never, {
+      orderBy: [{ column: "created_at", direction: "desc" }],
+      limit: 1,
+    });
+    const words = latest[0] ? goneSessions.get(latest[0].session_id) : undefined;
+    if (words) out.set(t.id, words);
+  }
+  return out;
+}
+
+/** The time zone of the person whose agent runs a session (the words' clock); UTC unknown. */
+async function zoneOfAgent(store: StateStore, agentId: string): Promise<string | undefined> {
+  const agent = await store.agent.get(agentId).catch(() => undefined);
+  if (!agent) return undefined;
+  return (await store.human.get(agent.owner_human_id).catch(() => undefined))?.timezone;
 }
 
 /**

@@ -521,6 +521,9 @@ export async function projectCard(
     health,
     spend: { usdMicro: spend.usd_micro, chfMicro: spend.chf_micro },
     budget: money(p.budget_usd_micro, rate),
+    // w8f-words-fake (W8h-st5-mobilerate): one US dollar at the service's rate, as the daemon's
+    // card carries it, so the phone converts at this rate, also with no budget set.
+    rate: money(1_000_000, rate),
     waitingOnYou: openRequests.length,
     latestCriticGrade: grade === undefined || grade === null ? null : Number(grade),
     lastSessionAt,

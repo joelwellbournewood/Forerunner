@@ -35,6 +35,7 @@ import {
 } from "@forerunner/runtime/daemon/compose";
 import { createProjectRecord } from "@forerunner/runtime/daemon/create-project";
 import { createRefusedDaemonApp } from "@forerunner/runtime/daemon/refused";
+import { RUN_CHANGED_EVENT } from "@forerunner/runtime/daemon/run-words";
 import { createDaemonApp } from "@forerunner/runtime/daemon/server";
 import {
   githubSectionsTokens,
@@ -8542,6 +8543,9 @@ describe("the UI client against the real daemon: a Claude credential at its limi
         ["ready", "Waits until 11:40 (your subscription's limit)"],
         ["ready", "Waits until 11:40 (your subscription's limit)"],
       ]);
+      // w8f-words-fake (W8h-ghwd-credfilter): the Status filter lists them under "Waiting for
+      // Claude" (before: key "waiting", listed under "Waiting for a task").
+      expect(tasks.map((t) => t.display?.key)).toEqual(["claude", "claude"]);
       // 'Wait': nothing moved onto the API key.
       expect(workCalls(onKey)).toHaveLength(0);
       expect(sdkCalls).toHaveLength(1);
@@ -37991,11 +37995,15 @@ describe("w8h-github-words, wave 8: GET /projects/:id/github says when GitHub ca
       expect(view.unreadLine).toBe(
         `GitHub cannot be read right now (since ${clockTime(failedAt, zone, now)}).`,
       );
-      expect(view.readLine).toBe("Read from GitHub just now.");
-      // A read that works clears the mark: the line is left out.
+      // w8f-words-fake (W8h-ghwd-cutread): under that line, "Last read ..." (before: "Read from
+      // GitHub just now.", which read as a contradiction right under "cannot be read").
+      expect(view.readLine).toBe("Last read from GitHub just now.");
+      // A read that works clears the mark: the line is left out, and the read line says "Read".
       const read = await rt.statusBoard.readBoard(await rt.store.project.mustGet(project.id));
       expect(read.ok).toBe(true);
-      expect((await client.onGitHub(project.id)).unreadLine).toBeUndefined();
+      const after = await client.onGitHub(project.id);
+      expect(after.unreadLine).toBeUndefined();
+      expect(after.readLine).toBe("Read from GitHub just now.");
     } finally {
       await settleSessions(rt);
       await rt.close();
@@ -39121,4 +39129,648 @@ describe("w8h-start-tests, wave 8: kept work is gone only where its session ran 
       await laptop.rt.close();
     }
   }, 180_000);
+});
+
+// w8f-words-fake, wave 8 (W8h-od3-taskrunning, W8h-od3-sofar, W8h-od4-quit; never cut: false
+// sentences). Once the person's other computer was not seen within the claim's TTL, the run bar,
+// the session page and the Sessions row said when it was last seen, but the task its session
+// held still read "Running" on its Tasks row, in the Overview's Next, in the session page's
+// "Tasks in this session" and in chat's task list; chat's facts said "running_sessions: 1"; the
+// Sessions row said "CHF 0.00 so far"; and /health counted the other computer's session as this
+// computer's (the desktop's Quit asked whether to stop a session that runs elsewhere). One store,
+// the person's two desktops composed on it.
+describe("w8f-words-fake, wave 8: a task your gone computer's session holds is never called running (W8h-od3-taskrunning, W8h-od3-sofar, W8h-od4-quit)", () => {
+  const homes: string[] = [];
+  const open: RuntimeApp[] = [];
+  afterAll(async () => {
+    for (const rt of open) await rt.close().catch(() => undefined);
+    removeHomes(homes);
+  });
+  const T0 = "2026-11-30T08:00:00Z";
+  const clientOf = (rt: RuntimeApp) => {
+    const { app, token } = createDaemonApp(rt);
+    return createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+  };
+
+  it("GET /projects/:id/tasks, /projects/:id/summary, /sessions/:id/tasks, /projects/:id/sessions, chat's facts and /health say what is known of it", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "fr-ui-wf-data-"));
+    const homeA = mkdtempSync(join(tmpdir(), "fr-ui-wf-desk-"));
+    const homeB = mkdtempSync(join(tmpdir(), "fr-ui-wf-other-"));
+    homes.push(dataDir, homeA, homeB);
+    const stateUrl = `sqlite:${join(dataDir, "state.sqlite")}`;
+    const compose = (
+      home: string,
+      clock: SimulatedClock,
+      extra: Partial<ComposeOptions>,
+      script: ConstructorParameters<typeof ScriptedProvider>[0] = [{ text: "ok" }],
+    ) =>
+      composeRuntime({
+        env: { FORERUNNER_HOME: home },
+        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+        config: null,
+        clock,
+        stateUrl,
+        vault: new MemoryVault(),
+        provider: new AcceptingCriticProvider(new ScriptedProvider(script, clock)),
+        registryDir: REGISTRY,
+        appVersion: "0.0.0-ui-contract",
+        sandboxDetection: NO_ENGINE,
+        startServices: false,
+        statusDaemon: false,
+        ...extra,
+      }).then((rt) => {
+        open.push(rt);
+        return rt;
+      });
+    const first = await compose(homeA, new SimulatedClock(T0), {
+      identity: { humanName: "Ada", agentName: "Alice", timezone: "UTC" },
+    });
+    const ada = first.human.id;
+    const agentId = first.agent.id;
+    const project = await first.store.project.insert({
+      name: "Club site",
+      goal: "Menus that work",
+      autonomy_level: 2,
+    });
+    const task = await first.store.task.insert({
+      project_id: project.id,
+      title: "Fix the menu",
+      outcome: "The menu opens on phones",
+      acceptance_criteria: ["opens"],
+      risk_tier: 0,
+      status: "ready",
+      priority: 5,
+      est_cost_usd_micro: 100_000,
+      reason: "seed",
+    });
+    const device = (name: string) =>
+      first.store.device.register({
+        owner_human_id: ada,
+        name,
+        platform: "linux",
+        public_key: `${name}-public-key`,
+        kind: "desktop",
+      });
+    const deskA = await device("ada-laptop");
+    const deskB = await device("ada-desk");
+    await first.close();
+
+    // Her other computer starts a session; its model call is held.
+    const other = await compose(
+      homeB,
+      new SimulatedClock(T0),
+      { identity: { humanId: ada, agentId }, claimDeviceId: deskB.id },
+      [WAITING_CALL],
+    );
+    const started = await clientOf(other).startSession({
+      agentId,
+      projectId: project.id,
+      trigger: "manual",
+    });
+    const sessionId = started.session?.id ?? "";
+    await eventually(
+      async () =>
+        (await other.store.event.ofTypes(sessionId, ["task.started"], { limit: 1 })).length > 0,
+      "the other computer's task to start",
+      async () => JSON.stringify(started),
+      15_000,
+    );
+    await other.store.device.seen(deskB.id, T0);
+    // W8h-od4-quit: the other computer's own /health counts its session (its Quit asks).
+    expect((await clientOf(other).health()).activeSessions).toBe(1);
+
+    const deskClock = new SimulatedClock(T0);
+    const deskModel = new ScriptedProvider([{ text: "It ran on your other computer." }], deskClock);
+    const desk = await compose(homeA, deskClock, {
+      claimDeviceId: deskA.id,
+      provider: new AcceptingCriticProvider(deskModel),
+    });
+    const client = clientOf(desk);
+    // W8h-od4-quit: this computer runs nothing, so its Quit asks nothing (before: 1).
+    expect((await client.health()).activeSessions).toBe(0);
+    const row = async () => (await client.tasks(project.id)).find((t) => t.id === task.id);
+    // Seen lately, the task runs there: "Running" is true.
+    expect((await row())?.display).toMatchObject({ key: "running", label: "Running" });
+
+    // The other computer is not seen for longer than the claim's TTL (30 minutes).
+    await deskClock.advance(31 * 60_000);
+    const lastSeen = "On your other computer, last seen at 08:00";
+    const gone =
+      "Your other computer was last seen at 08:00: its session ends when Forerunner starts there again, or goes on if it wakes.";
+    // The Tasks row and the drawer (the same display), and the Status filter's group.
+    expect((await row())?.display).toMatchObject({
+      key: "gone",
+      label: lastSeen,
+      tone: "warn",
+      detail: gone,
+      agentName: null,
+      since: null,
+    });
+    expect((await client.task(task.id)).task.display).toMatchObject({
+      key: "gone",
+      label: lastSeen,
+    });
+    // The Overview's Next.
+    expect((await client.projectSummary(project.id)).next).toEqual([`"Fix the menu": ${lastSeen}`]);
+    // The session page's "Tasks in this session".
+    expect((await client.sessionTasks(sessionId)).tasks).toEqual([
+      expect.objectContaining({ title: "Fix the menu", here: lastSeen, now: null }),
+    ]);
+    // W8h-od3-sofar: the Sessions row says no "so far" of a session nothing knows goes on.
+    const listed = (await client.projectSessions(project.id)).working.find(
+      (r) => r.id === sessionId,
+    );
+    expect(listed).toMatchObject({ elsewhere: "gone", spentWords: "CHF 0.00" });
+    // W8h-od4-quit: still nothing of this computer's to stop.
+    expect((await client.health()).activeSessions).toBe(0);
+    // Chat's facts (the text the model receives): the task list says when it was last seen, and
+    // no session is counted as running.
+    await client.chat({
+      humanId: ada,
+      agentId,
+      projectId: project.id,
+      text: "what runs now?",
+      source: "text",
+    });
+    const facts = deskModel.calls
+      .map((c) => JSON.stringify(c.messages))
+      .find((m) => m.includes("# Working now"));
+    expect(facts).toContain("running_sessions: 0");
+    expect(facts).toContain(`\\"Fix the menu\\": ${lastSeen}`);
+    expect(facts).not.toContain("Running");
+
+    await other.kill.stop({ sessionId }, "test over", { freeze: false, by: "you" });
+    await settleSessions(other);
+    await settleSessions(desk);
+  }, 90_000);
+});
+
+// w8f-words-fake, wave 8 (W8h-ghwd-header, never cut: a false sentence; the sibling of
+// W8g-ghw2-lastresult). The Overview header and Home said "Done: all 2 tasks. 1 pull request
+// waits for you to merge." with no word of the accepted task whose pull request had not opened
+// yet because GitHub did not answer (its row: "Accepted · pull request opens once GitHub
+// answers"); the review read "2 pull requests wait" where one had not opened. Only opened pull
+// requests wait for the person's Merge, and the others' wait is said in the same line.
+describe("w8f-words-fake, wave 8: the Done line counts only opened pull requests as waiting to merge (W8h-ghwd-header)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("GET /projects/:id and GET /projects: one opened, one that opens once GitHub answers; after the Start that opens it, two wait for your merge", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-wf-header-"));
+    homes.push(home);
+    const bare = join(home, "site.git");
+    await run(["git", "init", "--bare", "-b", "main", bare]);
+    const seed = new GitOps({
+      cwd: join(home, "seed"),
+      identity: { name: "Seed", email: "seed@example.test" },
+    });
+    await seed.clone(bare);
+    writeFileSync(join(home, "seed", "README.md"), "# site\n");
+    await seed.commitAll("seed");
+    await seed.push("main");
+    const memory = new MemoryGitHost("alice");
+    await memory.createRepo({ owner: "o", name: "site", private: true, cloneUrl: bare });
+    const github = { off: false };
+    const gitHost = new Proxy(memory, {
+      get(target, prop) {
+        const value = Reflect.get(target, prop);
+        if (typeof value !== "function") return value;
+        return (...args: unknown[]) =>
+          github.off
+            ? Promise.reject(
+                new ForerunnerError(
+                  "provider_error",
+                  "GitHub API unreachable at http://127.0.0.1:9: connection refused",
+                  { retryable: true },
+                ),
+              )
+            : (value as (...a: unknown[]) => unknown).apply(target, args);
+      },
+    }) as MemoryGitHost;
+    const { rt, client } = await composeWithRolePlayer(
+      {},
+      {
+        env: { FORERUNNER_HOME: home },
+        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+        gitHost,
+      },
+    );
+    try {
+      const startAndSettle = async (projectId: string) => {
+        const started = await client.startSession({ agentId: rt.agent.id, projectId });
+        expect(started.result).toBe("started");
+        await settleSessions(rt);
+      };
+      const site = await client.createProject({
+        name: "Club notes",
+        goal: "The notes and the opening hours",
+        repos: ["o/site"],
+      });
+      // A first task runs with GitHub answering: its pull request opens and waits for Merge.
+      await client.createTask(site.id, {
+        title: "Write the notes page in notes.md",
+        outcome: "notes.md holds the notes",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndSettle(site.id);
+      // The second is accepted while GitHub does not answer: its work is kept here.
+      await client.createTask(site.id, {
+        title: "Write the opening hours in open.md",
+        outcome: "open.md holds the hours",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      github.off = true;
+      await startAndSettle(site.id);
+      const rows = async () =>
+        (await client.tasks(site.id)).map((t) => `${t.title}=${t.display?.label}`).join(", ");
+      expect(await rows()).toBe(
+        "Write the notes page in notes.md=Accepted · waiting for you to merge, Write the opening hours in open.md=Accepted · pull request opens once GitHub answers",
+      );
+      const overview = { kind: "link", label: "Open Overview", to: `/projects/${site.id}` };
+      const both =
+        "Done: all 2 tasks. 1 pull request waits for you to merge, and 1 opens once GitHub answers.";
+      expect((await client.project(site.id)).statusLine, await rows()).toMatchObject({
+        kind: "done",
+        text: both,
+        action: overview,
+      });
+      // Home says the same.
+      expect((await client.projects()).find((p) => p.id === site.id)?.statusLine?.text).toBe(both);
+      // GitHub answers again; the person's Start opens the kept pull request.
+      github.off = false;
+      await startAndSettle(site.id);
+      expect(await rows()).toBe(
+        "Write the notes page in notes.md=Accepted · waiting for you to merge, Write the opening hours in open.md=Accepted · waiting for you to merge",
+      );
+      expect((await client.project(site.id)).statusLine).toMatchObject({
+        text: "Done: all 2 tasks. 2 pull requests wait for you to merge.",
+        action: overview,
+      });
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});
+
+// w8f-words-fake, wave 8 (W8h-st5-capshown, never cut: a money figure). With
+// FORERUNNER_CHF_PER_USD=1.25 the first start stored the default monthly cap (CHF 150) in USD at
+// 0.80 (USD 187.50) beside its CHF figure, so Settings said "CHF 150.00" while GET /me's cap and
+// the Start dialog's "Left this month" said CHF 234.38 and 234.36. The default is stored at the
+// daemon's own rate now, so every screen gives one figure, also after a restart.
+describe("w8f-words-fake, wave 8: the default monthly cap at the daemon's rate (W8h-st5-capshown)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("FORERUNNER_CHF_PER_USD=1.25: Settings, GET /me and GET /projects/:id/start-check say CHF 150.00, also after a restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-wf-cap-"));
+    homes.push(home);
+    const over = {
+      env: { FORERUNNER_HOME: home, FORERUNNER_CHF_PER_USD: "1.25" },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+    };
+    const figures = async (client: DaemonClient, projectId: string) => {
+      const row = (await client.settings()).find((s) => s.key === "human.monthly_cap");
+      const me = await client.me();
+      const check = await client.startCheck(projectId);
+      return {
+        settings: (row?.value as { chfMicro?: number } | undefined)?.chfMicro,
+        me: me.monthlyCap.chfMicro,
+        monthLeft: check.monthLeft?.chfMicro,
+      };
+    };
+    const first = await composeWithRolePlayer({}, over);
+    let projectId = "";
+    try {
+      projectId = (await first.client.createProject({ name: "Cap", goal: "A page" })).id;
+      // The cap is CHF 150 everywhere; nothing was spent this month.
+      expect(await figures(first.client, projectId)).toEqual({
+        settings: 150_000_000,
+        me: 150_000_000,
+        monthLeft: 150_000_000,
+      });
+      // Enforced at the same figure: USD 120 at 1.25.
+      expect((await first.rt.store.human.mustGet(first.rt.human.id)).monthly_cap_usd_micro).toBe(
+        120_000_000,
+      );
+    } finally {
+      await settleSessions(first.rt);
+      await first.rt.close();
+    }
+    const again = await composeWithRolePlayer({}, over);
+    try {
+      expect(await figures(again.client, projectId)).toEqual({
+        settings: 150_000_000,
+        me: 150_000_000,
+        monthLeft: 150_000_000,
+      });
+    } finally {
+      await settleSessions(again.rt);
+      await again.rt.close();
+    }
+  });
+});
+
+// w8f-words-fake, wave 8 (W8h-st5-drawerresend, never cut: writing to the person's own data).
+// The drawer's Save sent the budget back on every save, converted from a field rounded to cents;
+// it now sends the body below when only the title changed. The daemon keeps the budget as it was
+// and the change's line names the title alone (the UI twin is words-fake-money.test.tsx).
+describe("w8f-words-fake, wave 8: an Edit without a budget leaves the budget as it is (W8h-st5-drawerresend)", () => {
+  it("PUT /tasks/:id with the drawer's body and no budgetUsdMicro, the daemon at 1.25: the planner's USD 1.50 stays, and the line says the title only", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, {}, { FORERUNNER_CHF_PER_USD: "1.25" });
+    try {
+      const project = await client.createProject({ name: "Shop", goal: "A page" });
+      const task = await rt.store.task.insert({
+        project_id: project.id,
+        title: "Write the shipping page",
+        outcome: "ship.html says how parcels go",
+        acceptance_criteria: ["it lists the carriers"],
+        status: "ready",
+        priority: 5,
+        risk_tier: 1,
+        budget_usd_micro: 1_500_000,
+        reason: "planned",
+      } as never);
+      const shown = (await client.tasks(project.id)).find((t) => t.id === task.id);
+      expect(shown?.budget).toEqual({ usdMicro: 1_500_000, chfMicro: 1_875_000 });
+      const changed = await client.updateTask(task.id, {
+        version: task.version,
+        title: "Write the shipping page in ship.md",
+        outcome: "ship.html says how parcels go",
+        acceptanceCriteria: ["it lists the carriers"],
+        priority: shown?.priority ?? "medium",
+        riskTier: 1,
+        specialist: null,
+      });
+      expect(changed.change?.sentence ?? "").not.toContain("budget");
+      expect((await rt.store.task.mustGet(task.id)).budget_usd_micro).toBe(1_500_000);
+      expect((await client.tasks(project.id)).find((t) => t.id === task.id)?.budget).toEqual({
+        usdMicro: 1_500_000,
+        chfMicro: 1_875_000,
+      });
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  });
+});
+
+// w8f-words-fake fixup, wave 8 (W8h-od3-stale, never cut: a stale view; the review's blocking 1
+// and its run bar note). A screen left open while the person's other computer went quiet kept
+// the seen state: the session page's stream turned its header, but nothing told the run bar,
+// Home or the Overview (on the bench the bar kept 'the writer works on "Write the bread list"'
+// for 30 s): the run indicator sent `run.changed` only on this daemon's own session events,
+// project changes and starts, and a computer that stops being seen sends none. Now the run
+// indicator is read again on each /events heartbeat and when a session's stream sees where its
+// session runs change; a list that changed goes out, with `project.changed` for each project
+// whose session changed where it runs (Next, the project's line). One store, Ada's two desktops
+// composed on it.
+describe("w8f-words-fake fixup, wave 8: a screen left open hears when the other computer goes quiet (W8h-od3-stale)", () => {
+  const homes: string[] = [];
+  const open: RuntimeApp[] = [];
+  afterAll(async () => {
+    for (const rt of open) await rt.close().catch(() => undefined);
+    removeHomes(homes);
+  });
+  const T0 = "2026-11-30T08:00:00Z";
+  const LAST_SEEN = "last seen at 08:00";
+  const clientOf = (rt: RuntimeApp) => {
+    const { app, token } = createDaemonApp(rt);
+    return createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+  };
+  /** Ada's other computer runs a session on "Fix the menu" (its model call held); this one watches. */
+  const twoDesktops = async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "fr-ui-wfx-data-"));
+    const homeA = mkdtempSync(join(tmpdir(), "fr-ui-wfx-desk-"));
+    const homeB = mkdtempSync(join(tmpdir(), "fr-ui-wfx-other-"));
+    homes.push(dataDir, homeA, homeB);
+    const stateUrl = `sqlite:${join(dataDir, "state.sqlite")}`;
+    const compose = (
+      home: string,
+      clock: SimulatedClock,
+      extra: Partial<ComposeOptions>,
+      script: ConstructorParameters<typeof ScriptedProvider>[0] = [{ text: "ok" }],
+    ) =>
+      composeRuntime({
+        env: { FORERUNNER_HOME: home },
+        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+        config: null,
+        clock,
+        stateUrl,
+        vault: new MemoryVault(),
+        provider: new AcceptingCriticProvider(new ScriptedProvider(script, clock)),
+        registryDir: REGISTRY,
+        appVersion: "0.0.0-ui-contract",
+        sandboxDetection: NO_ENGINE,
+        startServices: false,
+        statusDaemon: false,
+        ...extra,
+      }).then((rt) => {
+        open.push(rt);
+        return rt;
+      });
+    const first = await compose(homeA, new SimulatedClock(T0), {
+      identity: { humanName: "Ada", agentName: "Alice", timezone: "UTC" },
+    });
+    const ada = first.human.id;
+    const agentId = first.agent.id;
+    const project = await first.store.project.insert({
+      name: "Club site",
+      goal: "Menus that work",
+      autonomy_level: 2,
+    });
+    await first.store.task.insert({
+      project_id: project.id,
+      title: "Fix the menu",
+      outcome: "The menu opens on phones",
+      acceptance_criteria: ["opens"],
+      risk_tier: 0,
+      status: "ready",
+      priority: 5,
+      est_cost_usd_micro: 100_000,
+      reason: "seed",
+    });
+    const device = (name: string) =>
+      first.store.device.register({
+        owner_human_id: ada,
+        name,
+        platform: "linux",
+        public_key: `${name}-public-key`,
+        kind: "desktop",
+      });
+    const deskA = await device("ada-laptop");
+    const deskB = await device("ada-desk");
+    await first.close();
+    const other = await compose(
+      homeB,
+      new SimulatedClock(T0),
+      { identity: { humanId: ada, agentId }, claimDeviceId: deskB.id },
+      [WAITING_CALL],
+    );
+    const started = await clientOf(other).startSession({
+      agentId,
+      projectId: project.id,
+      trigger: "manual",
+    });
+    const sessionId = started.session?.id ?? "";
+    await eventually(
+      async () =>
+        (await other.store.event.ofTypes(sessionId, ["task.started"], { limit: 1 })).length > 0,
+      "the other computer's task to start",
+      async () => JSON.stringify(started),
+      15_000,
+    );
+    await other.store.device.seen(deskB.id, T0);
+    const deskClock = new SimulatedClock(T0);
+    const desk = await compose(homeA, deskClock, { claimDeviceId: deskA.id });
+    const client = clientOf(desk);
+    // Seen lately: the bar says what runs there, with no "last seen".
+    const seen = await client.running();
+    expect(seen.map((v) => v.sessionId)).toEqual([sessionId]);
+    expect(seen[0]?.text).not.toContain("last seen");
+    const done = async () => {
+      await other.kill.stop({ sessionId }, "test over", { freeze: false, by: "you" });
+      await settleSessions(other);
+      await settleSessions(desk);
+    };
+    return { desk, client, deskClock, sessionId, projectId: project.id, done };
+  };
+
+  it("/events alone (a run bar, Home or the Overview left open): within its next heartbeat, run.changed in the gone words and the project's project.changed", async () => {
+    const w = await twoDesktops();
+    const ac = new AbortController();
+    const frames: { event: string; data: string }[] = [];
+    try {
+      const res = await w.client.raw({
+        method: "GET",
+        path: "/events",
+        accept: "text/event-stream",
+        signal: ac.signal,
+      });
+      void (async () => {
+        try {
+          for await (const f of readSseStream(res)) frames.push({ event: f.event, data: f.data });
+        } catch {
+          // closed at the end of the test
+        }
+      })();
+      // The other computer is not seen for longer than the claim's TTL; nothing else happens.
+      await w.deskClock.advance(31 * 60_000);
+      const goneFrame = () =>
+        frames.find((f) => f.event === "run.changed" && f.data.includes(LAST_SEEN));
+      // The heartbeat comes every 15 s of real time.
+      await eventually(
+        async () => goneFrame() !== undefined,
+        "a run.changed frame in the gone words (40 s)",
+        async () => JSON.stringify(frames.map((f) => `${f.event} ${f.data.slice(0, 160)}`)),
+        40_000,
+      );
+      const list = JSON.parse(goneFrame()?.data ?? "[]") as { sessionId: string; text: string }[];
+      expect(list).toEqual([
+        expect.objectContaining({
+          sessionId: w.sessionId,
+          text: `Club site · on your other computer, ${LAST_SEEN}`,
+        }),
+      ]);
+      await eventually(
+        async () =>
+          frames.some(
+            (f) =>
+              f.event === "project.changed" &&
+              (JSON.parse(f.data) as { id: string }).id === w.projectId,
+          ),
+        "the project's project.changed frame (10 s)",
+        async () => JSON.stringify(frames.map((f) => f.event)),
+        10_000,
+      );
+    } finally {
+      ac.abort();
+      await w.done();
+    }
+  }, 120_000);
+
+  it("the session's page open (no /events): its stream's frame pokes the run indicator, so run.changed and the project's change follow at once", async () => {
+    const w = await twoDesktops();
+    const ac = new AbortController();
+    const frames: { event: string; data: string }[] = [];
+    const runs: string[] = [];
+    const projects: string[] = [];
+    const onRun = (views: { text: string }[]) => runs.push(views.map((v) => v.text).join("|"));
+    const onProject = (p: { id: string }) => projects.push(p.id);
+    w.desk.events.on(RUN_CHANGED_EVENT, onRun);
+    w.desk.events.on("project", onProject);
+    const listening = w.desk.events.listenerCount("session");
+    try {
+      const res = await w.client.raw({
+        method: "GET",
+        path: `/sessions/${w.sessionId}/events`,
+        accept: "text/event-stream",
+        signal: ac.signal,
+      });
+      void (async () => {
+        try {
+          for await (const f of readSseStream(res)) frames.push({ event: f.event, data: f.data });
+        } catch {
+          // closed at the end of the test
+        }
+      })();
+      // The stream took its first look (seen lately) once it listens for this daemon's events.
+      await eventually(
+        async () => w.desk.events.listenerCount("session") > listening,
+        "the session's stream to read its session once (10 s)",
+        async () => JSON.stringify(frames.map((f) => f.event)),
+        10_000,
+      );
+      expect(frames.some((f) => f.event === "session.changed")).toBe(false);
+      expect(runs.some((r) => r.includes(LAST_SEEN))).toBe(false);
+      await w.deskClock.advance(31 * 60_000);
+      await eventually(
+        async () => frames.some((f) => f.event === "session.changed" && f.data.includes(LAST_SEEN)),
+        "the session's stream to send its row in the gone words (15 s)",
+        async () => JSON.stringify(frames.map((f) => f.event)),
+        15_000,
+      );
+      await eventually(
+        async () => runs.some((r) => r === `Club site · on your other computer, ${LAST_SEEN}`),
+        "the run indicator's run.changed in the gone words (15 s)",
+        async () => JSON.stringify(runs),
+        15_000,
+      );
+      await eventually(
+        async () => projects.includes(w.projectId),
+        "the project's change (15 s)",
+        async () => JSON.stringify(projects),
+        15_000,
+      );
+    } finally {
+      w.desk.events.off(RUN_CHANGED_EVENT, onRun);
+      w.desk.events.off("project", onProject);
+      ac.abort();
+      await w.done();
+    }
+  }, 120_000);
 });

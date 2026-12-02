@@ -12516,3 +12516,147 @@ its day, and `fr jobs handover --force` (`registerJobsCli`), read through `/proj
 `/sessions`, `/projects/:id/sessions`, `/sessions/:id`, `/sessions/:id/events` and `/inbox`, before
 and after a restart. The readmit pair in session-join.test.ts keeps an internal live-session
 handle: no route lets a person put a task back into a running session's promise at that moment.
+
+## The carried words and the fake daemon (w8f-words-fake, 2026-12-02)
+
+### A task a gone computer's session holds is never called running (W8h-od3-taskrunning, never cut)
+
+W8f-left-8's rule (a session of the person's other computer that was not seen within the claim's
+TTL says when it was last seen, never that it works) reached the run bar, the session page and
+the Sessions row, but not the task that session holds: it read "Running" on its Tasks row and
+drawer, in the Overview's Next, in the session page's "Tasks in this session" and in chat's task
+list, and chat's facts said `running_sessions: 1`. The task stays `in_progress` in the store until
+a start check lapses its claim, so the words must come from the session, not the status.
+
+- `task-display.ts` `goneTasksOf(store, projectTasks, here)`: the project's claimed, in-progress
+  and in-review tasks whose latest run belongs to a working session that `elsewhereOf` marks gone,
+  with `goneComputerStatus` ("On your other computer, last seen at 05:06") and
+  `goneComputerSentence` as their words. `loadTaskDisplayContext`'s `here` is now
+  `TaskDisplayHere` (`deviceId`, optional `nowMs` and `timezone`; absent: the store's clock and
+  the zone of the person whose agent runs the session); with `here` it fills `ctx.gone`.
+- `task-words.ts` `taskDisplay`: a task in `ctx.gone` has the new display key `gone` (appended to
+  `TASK_DISPLAY_KEYS`; Status filter entry "Not seen lately", the heading Home and the Overview
+  already give such a session), tone `warn`, the sentence as `detail`, no agent, no `since` and no
+  Cancel line about a run that stops. An in-review task with a card keeps its card's words.
+  `NEXT_RANK.gone` is 0 (where "running" was).
+- `session-list.ts` `sessionTasksView(store, sessionId, here?)`: the running task of a gone
+  session reads the gone words (`here` key `gone`), and the route passes `runHereNow()` (server.ts:
+  `hereNow()` plus now and the person's zone).
+- Chat: `tasksBlock` already passed `here`; recall's `taskLabels`, `taskDetailLines` and the
+  task view of `task_get` now pass `RecallDeps.deviceId` (`recallHere`). The volatile preamble's
+  `running_sessions` no longer counts a session whose computer is gone (`elsewhereOf` with
+  `ConversationDeps.sessionDevice`); its '# Working now' line says when that computer was last seen.
+- Sibling searched: every `loadTaskDisplayContext` caller. The project card's status sentence
+  (views.ts `projectCardView`) reads no running key (the run indicator says it); the start check
+  (`task-check.ts`) counts ready tasks only, so neither needs `here`.
+
+### A gone computer's Sessions row says no "so far" (W8h-od3-sofar, never cut)
+
+`sessionRowView` passes `working: working && !gone.gone` to `spentWords`, so the row of a session
+whose computer was not seen lately reads "05:46 · under a minute · CHF 0.00", never "CHF 0.00 so
+far" (the words promised work that goes on). This computer's working rows and the other
+computer's seen rows keep "so far".
+
+### /health counts only this computer's sessions (W8h-od4-quit, never cut)
+
+`GET /health`'s `activeSessions` counts the person's running and paused work sessions that
+`sessionOfThisDevice` gives to this computer (`rt.sessionDeviceId()`; a runtime without a device
+keeps the old rule: every `pc` row with no other device named). Before, `session.active(agentId)`
+counted the other computer's (and the cloud runner's) sessions on the same store, and the
+desktop's Quit asked "A session is running. Quitting stops it ..." on a computer that ran none.
+The desktop's question now says "on this computer" (apps.md). The Settings page's "N active" and
+the Updates page's restart warning read the same count, and quitting or restarting here stops only
+this computer's sessions, so they are right too.
+
+Tests: real-daemon.test.ts "w8f-words-fake, wave 8: a task your gone computer's session holds is
+never called running" (two desktops composed on one SQLite store; the other computer's session
+holds a task; after 31 minutes on this computer's clock: the Tasks row and drawer, Next, "Tasks in
+this session", the Sessions row, the chat facts the model receives, and /health on both
+computers). Before the fix it failed at /health (1, expected 0) and, with that line taken out, at
+the Tasks row ("Running", agent "Alice").
+
+### An open session page turns to the gone words when the other computer goes quiet (W8h-od3-stale, never cut)
+
+`GET /sessions/:id/events` (SSE) sends the row as `session.changed` when its key changes; the key
+was the row's status, steps, spend and ledger entries, and nothing of those changes when the
+person's other computer stops being seen, so a page left open kept "Working", "Live" and "This
+session runs on your other computer ..., so it keeps running.". The key now also carries whether
+`elsewhereNow(row)` marks the session gone (read at each one-second tick), so the frame with
+`statusText` "On your other computer, last seen at 08:00" and `elsewhere.state` "gone" goes out
+once the claim's TTL (30 minutes) has passed. Test: session-live-stream.test.ts "w8f-words-fake,
+wave 8: an open session stream says when the other computer goes quiet" (this computer composed
+on a store with the other computer's running session; no frame while it is seen, one frame with
+the gone words after the simulated clock moves 31 minutes; fails on the old key).
+
+Fixup (2026-12-02, the review's blocking 1 and its run bar note): the run indicator heard nothing
+either. `run.changed` went out only after this daemon's own session events, project changes and
+starts, and a computer that stops being seen sends none, so the bar, Home and the Overview kept
+'the writer works on ...' (30 s on the bench, until some other event). Now:
+- `GET /events` pokes `rt.running` on each heartbeat (every 15 s; the list goes out only when it
+  changed, as before), and the session stream above pokes it when where its session runs changes
+  ("" here, "seen" or "gone" elsewhere), so the bar turns with the page.
+- The run indicator (`running` in compose.ts) remembers where each listed session ran when it last
+  sent the list; a session whose place changed (or that is first listed as gone) emits `project`
+  for its project after `run.changed`, so the project card, the Tasks tab and the Overview read
+  the daemon's words again. A new entry needs none (the screens follow the list's keys).
+Tests: real-daemon.test.ts "w8f-words-fake fixup, wave 8: a screen left open hears when the other
+computer goes quiet" (two desktops on one SQLite store; `/events` alone: a `run.changed` in the
+gone words and the project's `project.changed` within the next heartbeat; the session's stream
+alone, no `/events`: the same through the stream's poke). Both failed before (no `run.changed`).
+
+### A task that waits for Claude has its own Status filter entry (W8h-ghwd-credfilter, never cut)
+
+W8g-ghw2-filter's sibling: `taskDisplay`'s credential-wait branch (a ready task with
+`CREDENTIAL_WAIT_REASON` while the project's work waits for a Claude credential) gave the display
+key `waiting`, so the Tasks tab's Status filter listed it under "Waiting for a task". It now has
+the key `claude` (appended to `TASK_DISPLAY_KEYS`; filter entry "Waiting for Claude"; `NEXT_RANK`
+4, where it was), with the same label and detail as before ("Waits until 15:40 (your
+subscription's limit)", "Waits for a new API key"). `projectStatusLine`'s two credential branches
+(the ask card's and the wait's head) match the `claude` key. Tests: tasks.test.tsx "w8f-words-fake,
+wave 8: 'Waiting for Claude' has its own Status filter entry" (fails on the old key: `data-status`
+"waiting"); real-daemon.test.ts "under the default 'Wait': ..." now also asserts the key.
+credential-policy-view.test.ts's hand-made displays use the new key (they stand for the daemon's).
+
+### The Done line counts only opened pull requests as waiting to merge (W8h-ghwd-header, never cut)
+
+`projectStatusLine`'s Done branch counted the task pull requests whose row reads "Accepted ·
+waiting for you to merge" and the docs pull requests the last listing offered, and said nothing
+of accepted work whose pull request had not opened yet ("Accepted · pull request opens once
+GitHub answers", or "... opens on your other computer"): the header read "Done: all 2 tasks. 1
+pull request waits for you to merge." beside a Next that said the other's pull request opens at
+the next Start. Now those are counted apart and said in the same line: "Done: all 2 tasks. 1 pull
+request waits for you to merge, and 1 opens once GitHub answers."; alone, "Done: all 2 tasks. 2
+pull requests open once GitHub answers."; after the tasks that need the person, "... 1 task needs
+you on the Overview, and 1 pull request opens once GitHub answers."; on the other computer, "1
+opens on your other computer". Clauses are joined "A, B, and C". Tests: real-daemon.test.ts
+"w8f-words-fake, wave 8: the Done line counts only opened pull requests as waiting to merge" (a
+task's pull request opened, the next accepted while GitHub is cut, then the Start that opens it:
+GET /projects/:id and GET /projects; fails on the old line), project-status.test.ts's
+word-for-word mixes.
+
+### "Last read from GitHub" while GitHub cannot be read (W8h-ghwd-cutread, never cut)
+
+`onGitHubOf` (daemon/github-feed.ts) builds the On GitHub block's last line with
+`readFromGitHubLine(age, unreadNow)` (loop/status-board-words.ts): "Read from GitHub 2 minutes
+ago." while GitHub can be read, "Last read from GitHub just now." while `unreadLine` ("GitHub
+cannot be read right now (since 03:22).") shows right above it. Before, the two lines read as a
+contradiction right after a cut. The fake daemon's GET /projects/:id/github turns its "Read from
+GitHub ..." line the same way while its unread mark is set. Tests: on-github.test.tsx
+"w8f-words-fake, wave 8: the last read's line says 'Last read' while GitHub cannot be read" (1280
+and 375 px, and "Read" again once GitHub answers); real-daemon.test.ts's W8g-feed2-cutline case
+and two-installs-feed-tail.test.ts's now expect "Last read ..." under the unread line and "Read
+..." after a read that works (both changed for this item).
+
+### The default monthly cap is stored at the daemon's rate (W8h-st5-capshown, never cut)
+
+compose.ts `configuredChfPerUsd(opts, env)`: the composer's `chfPerUsd`, else
+FORERUNNER_CHF_PER_USD, else 0.80. The first start's default monthly cap (CHF 150, beside its CHF
+figure) is stored in USD at it, the fixed rate source uses it and so does the first rate before the
+source answers. Before, the cap was stored at 0.80 whatever the variable said, so with 1.25
+Settings read CHF 150.00 (the stored CHF figure) while GET /me's `monthlyCap` and the Start
+dialog's "Left this month" read CHF 234.38 (USD 187.50 at 1.25), and the cap in force was the
+larger. A store made before this fix with the variable set keeps its USD figure until the person
+sets the cap (budget.set stores both again). Test: real-daemon.test.ts "w8f-words-fake, wave 8:
+the default monthly cap at the daemon's rate" (Settings, /me and the start check say CHF 150.00,
+the row holds USD 120, also after a restart; failed before with 234375000 for /me and the month
+left).

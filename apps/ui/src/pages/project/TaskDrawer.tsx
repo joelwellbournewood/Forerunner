@@ -649,7 +649,11 @@ function EditTaskForm({
   // Before, both went at the rate of the project's budget, which a project with no budget of its
   // own (Money 0/0) does not carry, so the UI's 0.80 turned CHF 1.00 at 1.25 into 0.64 and back.
   const rate = rateOf(reference, task.budget);
-  const [budget, setBudget] = useState(
+  // w8f-words-fake (W8h-st5-drawerresend, never cut): the field as it opened, so Save sends the
+  // budget only when the person changed it. Before, Save always sent the field's CHF (rounded to
+  // cents) back in USD: a planner's USD 1.50 at 1.25 read 1.88 and came back as USD 1.504, so a
+  // title change also changed the budget and the line said "budget to CHF 1.88".
+  const [openedBudget] = useState(() =>
     task.budget.usdMicro > 0
       ? formatAmount(
           task.budget.chfMicro > 0
@@ -658,6 +662,7 @@ function EditTaskForm({
         )
       : "",
   );
+  const [budget, setBudget] = useState(openedBudget);
   const [specialist, setSpecialist] = useState(task.specialist ?? WHO_AGENT);
   // What the select shows: the stored level (a stored tier 0 is the light review, ADR 0104), or
   // the one chosen, never below what the chosen specialist keeps (a deploy or a migration keeps
@@ -690,7 +695,9 @@ function EditTaskForm({
         .filter(Boolean),
       priority: priority as UpdateTaskInput["priority"],
       riskTier: sentTier,
-      budgetUsdMicro: chf > 0 ? chfMicroToUsdMicro(chf, rate) : 0,
+      ...(budget.trim() !== openedBudget.trim()
+        ? { budgetUsdMicro: chf > 0 ? chfMicroToUsdMicro(chf, rate) : 0 }
+        : {}),
       specialist: specialist === WHO_AGENT ? null : specialist,
       ...(note.trim() ? { note: note.trim() } : {}),
     };

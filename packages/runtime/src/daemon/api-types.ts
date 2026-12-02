@@ -408,6 +408,14 @@ export const TASK_DISPLAY_KEYS = [
   // GitHub did not answer ("Waiting for GitHub"); before, it was "waiting", which the Status
   // filter calls "Waiting for a task".
   "github",
+  // w8f-words-fake (W8h-od3-taskrunning, appended): a task a session of the person's other
+  // computer holds while that computer was not seen lately ("On your other computer, last seen
+  // at 05:06"); before, it read "Running", which nothing here knows.
+  "gone",
+  // w8f-words-fake (W8h-ghwd-credfilter, appended): a ready task that waits for a Claude
+  // credential ("Waits until 15:40 (your subscription's limit)", "Waits for a new API key");
+  // before, it was "waiting", which the Status filter calls "Waiting for a task".
+  "claude",
 ] as const;
 export type TaskDisplayKey = (typeof TASK_DISPLAY_KEYS)[number];
 
@@ -429,6 +437,11 @@ export const TASK_DISPLAY_FILTERS: ReadonlyArray<{ key: TaskDisplayKey; label: s
   { key: "held", label: "Waiting for another Forerunner" },
   // w8h-github-words (W8g-ghw2-filter, appended).
   { key: "github", label: "Waiting for GitHub" },
+  // w8f-words-fake (W8h-od3-taskrunning, appended): the heading Home and the Overview give such
+  // a session ("Not seen lately").
+  { key: "gone", label: "Not seen lately" },
+  // w8f-words-fake (W8h-ghwd-credfilter, appended).
+  { key: "claude", label: "Waiting for Claude" },
 ];
 
 export const TaskDisplay = z.object({

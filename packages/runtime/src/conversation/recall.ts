@@ -605,10 +605,29 @@ async function mergeWords(c: KindContext, p: ProjectRow, task: TaskRow): Promise
   }
 }
 
+/**
+ * w8f-words-fake (W8h-od3-taskrunning): where the reader is, for the display context, when this
+ * computer's device is known (absent: every session reads as this computer's, as before).
+ */
+function recallHere(deps: {
+  deviceId?: string | null;
+  timeZone?: string;
+  nowMs?: number;
+}): { deviceId: string | null; timezone?: string; nowMs?: number } | undefined {
+  if (deps.deviceId === undefined) return undefined;
+  return {
+    deviceId: deps.deviceId,
+    ...(deps.timeZone ? { timezone: deps.timeZone } : {}),
+    ...(deps.nowMs !== undefined ? { nowMs: deps.nowMs } : {}),
+  };
+}
+
 /** Status words of every task of a project (design §2's map, the Tasks screen's words). */
 async function taskLabels(c: KindContext, rows: readonly TaskRow[]): Promise<Map<string, string>> {
   c.deps.scope.reads++;
-  const ctx = await loadTaskDisplayContext(c.deps.store, rows, null);
+  // w8f-words-fake (W8h-od3-taskrunning): a task a gone computer's session holds, as the Tasks
+  // list says it ("On your other computer, last seen at 05:06"), never "Running".
+  const ctx = await loadTaskDisplayContext(c.deps.store, rows, null, recallHere(c.deps));
   return new Map(rows.map((t) => [t.id, taskDisplay(t, ctx).label]));
 }
 
@@ -682,6 +701,8 @@ export async function taskDetailLines(
     sandboxReady?: () => boolean | null;
     timeZone?: string;
     nowMs?: number;
+    /** w8f-words-fake (W8h-od3-taskrunning): this computer's device (`RecallDeps.deviceId`). */
+    deviceId?: string | null;
   },
   project: ProjectRow,
   task: TaskRow,
@@ -691,7 +712,12 @@ export async function taskDetailLines(
   const today = zone ? localDate(deps.nowMs ?? Date.now(), zone) : "";
   const began = (iso: string) => (zone ? timeWords(iso, zone, today) || iso : iso);
   const rows = await deps.store.task.forProject(project.id, {}, { limit: RECALL_BOUNDS.tasks });
-  const ctx = await loadTaskDisplayContext(deps.store, rows, deps.sandboxReady?.() ?? null);
+  const ctx = await loadTaskDisplayContext(
+    deps.store,
+    rows,
+    deps.sandboxReady?.() ?? null,
+    recallHere(deps),
+  );
   const views = runOrder(rows).map((t, i) =>
     taskView(t, chf, undefined, { display: taskDisplay(t, ctx), runOrder: i }),
   );
@@ -733,6 +759,7 @@ async function taskText(
       sandboxReady: () => null,
       timeZone: c.deps.timeZone,
       nowMs: c.deps.nowMs,
+      ...(c.deps.deviceId !== undefined ? { deviceId: c.deps.deviceId } : {}),
     },
     p,
     t,

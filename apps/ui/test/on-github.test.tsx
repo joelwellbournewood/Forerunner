@@ -202,7 +202,8 @@ describe("w8h-github-words, wave 8: the On GitHub block says GitHub cannot be re
     return harness;
   };
 
-  it("GitHub cannot be read since 14:05: the line is shown above 'Read from GitHub 9 minutes ago.'", async () => {
+  // w8f-words-fake (W8h-ghwd-cutread): the last read's line under it now says "Last read".
+  it("GitHub cannot be read since 14:05: the line is shown above 'Last read from GitHub 9 minutes ago.'", async () => {
     const harness = withBob();
     const failedAt = new Date();
     failedAt.setUTCHours(14, 5, 0, 0);
@@ -217,7 +218,7 @@ describe("w8h-github-words, wave 8: the On GitHub block says GitHub cannot be re
     const texts = [...block.querySelectorAll("p")].map((p) => p.textContent);
     expect(texts.slice(-2)).toEqual([
       `GitHub cannot be read right now (since ${hhmm}).`,
-      "Read from GitHub 9 minutes ago.",
+      "Last read from GitHub 9 minutes ago.",
     ]);
   });
 
@@ -226,4 +227,69 @@ describe("w8h-github-words, wave 8: the On GitHub block says GitHub cannot be re
     const block = await screen.findByTestId("on-github");
     expect(within(block).queryByTestId("on-github-unread")).toBeNull();
   });
+});
+
+/**
+ * w8f-words-fake, wave 8 (W8h-ghwd-cutread, never cut: two lines that read as a contradiction).
+ * Right after GitHub was cut, the On GitHub block read "GitHub cannot be read right now (since
+ * 03:22)." directly above "Read from GitHub just now." (the review's bench steps 15 and 16).
+ * While the cannot-be-read line shows, the read line says "Last read from GitHub ..."; once GitHub
+ * answers, "Read from GitHub ..." again. At the phone's width and the desktop's.
+ */
+describe("w8f-words-fake, wave 8: the last read's line says 'Last read' while GitHub cannot be read (W8h-ghwd-cutread)", () => {
+  const setWidth = (px: number) => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: px });
+    window.dispatchEvent(new Event("resize"));
+  };
+  const justCut = () => {
+    const harness = createHarness();
+    harness.daemon.state.onGitHub = {
+      proj_atlas: {
+        writers: [
+          {
+            name: "bob's Forerunner",
+            login: "bob",
+            lapsed: null,
+            lines: [
+              {
+                kind: "last",
+                text: 'Last session: did 1 task ("Write the team page").',
+                url: null,
+              },
+            ],
+          },
+        ],
+        readLine: "Read from GitHub just now.",
+      },
+    };
+    return harness;
+  };
+  for (const width of [1280, 375])
+    it(`at ${width} px: 'GitHub cannot be read right now (since HH:MM).' then 'Last read from GitHub just now.'; after GitHub answers, 'Read from GitHub just now.' alone`, async () => {
+      setWidth(width);
+      const harness = justCut();
+      const failedAt = new Date(Date.now() - 60_000);
+      const hhmm = `${String(failedAt.getUTCHours()).padStart(2, "0")}:${String(failedAt.getUTCMinutes()).padStart(2, "0")}`;
+      harness.daemon.state.githubReadFailed = { proj_atlas: true };
+      harness.daemon.state.githubReadFailedAt = { proj_atlas: failedAt.toISOString() };
+      const view = renderApp("/projects/proj_atlas/summary", harness);
+      const block = await screen.findByTestId("on-github");
+      await within(block).findByTestId("on-github-unread");
+      const texts = () => [...block.querySelectorAll("p")].map((p) => p.textContent);
+      expect(texts().slice(-2)).toEqual([
+        `GitHub cannot be read right now (since ${hhmm}).`,
+        "Last read from GitHub just now.",
+      ]);
+      expect(block).not.toHaveTextContent(/(^|\. )Read from GitHub/);
+      view.unmount();
+      setWidth(1024);
+
+      // GitHub answers again: the mark is gone, and the read line says "Read" again.
+      harness.daemon.state.githubReadFailed = {};
+      renderApp("/projects/proj_atlas/summary", harness);
+      const again = await screen.findByTestId("on-github");
+      await within(again).findByText("Read from GitHub just now.");
+      expect(within(again).queryByTestId("on-github-unread")).toBeNull();
+      expect(again).not.toHaveTextContent("Last read");
+    });
 });

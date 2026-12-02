@@ -830,3 +830,14 @@ export function unreadLineOf(
   if (!failedAt) return null;
   return `GitHub cannot be read right now (since ${clockTime(failedAt, timezone, nowMs)}).`;
 }
+
+/**
+ * w8f-words-fake (W8h-ghwd-cutread, never cut): the block's last line, its last good read's age:
+ * "Read from GitHub 2 minutes ago."; "Last read from GitHub just now." while GitHub cannot be
+ * read (`unreadLineOf`'s line is right above it). Before, "GitHub cannot be read right now
+ * (since 03:22)." stood directly above "Read from GitHub just now.", two lines that read as a
+ * contradiction.
+ */
+export function readFromGitHubLine(age: string, unreadNow: boolean): string {
+  return `${unreadNow ? "Last read" : "Read"} from GitHub ${age}.`;
+}

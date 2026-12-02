@@ -2614,3 +2614,54 @@ describe("w8h-github-words, wave 8: 'Waiting for GitHub' has its own Status filt
     );
   });
 });
+
+/**
+ * w8f-words-fake, wave 8 (W8h-ghwd-credfilter, never cut: a false label the person reads; the
+ * sibling of W8g-ghw2-filter): a ready task that waits for a Claude credential has its own
+ * Status filter entry, "Waiting for Claude". Before, its display key was "waiting", so the
+ * filter listed it under "Waiting for a task", which it is not. The fake daemon words it with
+ * the daemon's own `taskDisplay`.
+ */
+describe("w8f-words-fake, wave 8: 'Waiting for Claude' has its own Status filter entry (W8h-ghwd-credfilter)", () => {
+  it("the credential wait is found under 'Waiting for Claude', not under 'Waiting for a task'; a task that waits for another stays there", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    addTask(harness, "t_wait", "Write note A", {
+      status: "ready",
+      reason: CREDENTIAL_WAIT_REASON,
+      dependsOn: [],
+    });
+    harness.daemon.state.taskMeta.credentialWaits.set("proj_atlas", {
+      label: "Waits until 16:40 (your API key's limit)",
+      detail: "Then your session goes on.",
+    });
+    addTask(harness, "task_dep", "Create notes/todo.md", {
+      status: "ready",
+      dependsOn: ["task_3"],
+    });
+    renderApp("/projects/proj_atlas/tasks", harness);
+    const waits = await rowOf("t_wait");
+    expect(within(waits).getByTestId("task-status")).toHaveTextContent(
+      "Waits until 16:40 (your API key's limit)",
+    );
+    expect(waits.getAttribute("data-status")).toBe("claude");
+    // The same actions as before the key: it waits; Pause keeps it back.
+    expect(within(waits).getByTestId("action-pause")).toBeInTheDocument();
+    const filter = screen.getByTestId("filter-status") as HTMLSelectElement;
+    const options = [...filter.options].map((o) => o.textContent);
+    expect(options).toContain("Waiting for a task");
+    expect(options).toContain("Waiting for Claude");
+    await user.selectOptions(filter, "Waiting for a task");
+    await waitFor(() =>
+      expect(screen.getAllByTestId("task-row").map((r) => r.getAttribute("data-task-id"))).toEqual([
+        "task_dep",
+      ]),
+    );
+    await user.selectOptions(filter, "Waiting for Claude");
+    await waitFor(() =>
+      expect(screen.getAllByTestId("task-row").map((r) => r.getAttribute("data-task-id"))).toEqual([
+        "t_wait",
+      ]),
+    );
+  });
+});

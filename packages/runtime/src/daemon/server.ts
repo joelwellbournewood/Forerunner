@@ -701,8 +701,19 @@ export function createDaemonApp(
       // and said "sqlite" while FORERUNNER_STATE_URL named another store).
       stateUrl: rt.stateUrl.replace(/\/\/[^@]*@/, "//[REDACTED]@"),
       vaultBackend: rt.vault.backend,
-      activeSessions: active.filter((s) => s.summary !== "conversation" && !isIntakeSession(s))
-        .length,
+      // w8f-words-fake (W8h-od4-quit, never cut): only this computer's sessions. The desktop's
+      // Quit asks from this count ("A session is running on this computer. Quitting stops it");
+      // before, a session of the person's other computer (or the cloud runner) on the same store
+      // was counted, and Quit asked to stop work that quitting here leaves running.
+      activeSessions: active.filter(
+        (s) =>
+          s.summary !== "conversation" &&
+          !isIntakeSession(s) &&
+          sessionOfThisDevice(
+            s,
+            typeof rt.sessionDeviceId === "function" ? rt.sessionDeviceId() : null,
+          ),
+      ).length,
       killActive: rt.kill.isFrozen({ agentId: rt.agent.id }),
       sandbox: sandboxHealth(
         rt.sandbox.readiness.current() ?? (await rt.sandbox.readiness.ensureChecked()),
@@ -1090,6 +1101,16 @@ export function createDaemonApp(
    */
   const hereNow = (): { deviceId: string | null } | undefined =>
     typeof rt.sessionDeviceId === "function" ? { deviceId: rt.sessionDeviceId() } : undefined;
+  /**
+   * w8f-words-fake (W8h-od3-taskrunning): `hereNow` with now and the person's zone, for the words
+   * of a task a gone computer's session holds ("On your other computer, last seen at 05:06").
+   */
+  const runHereNow = async () => {
+    const here = hereNow();
+    if (!here) return undefined;
+    const timezone = (await rt.store.human.get(rt.human.id).catch(() => undefined))?.timezone;
+    return { ...here, nowMs: rt.clock.now(), timezone };
+  };
   /**
    * fixup-w8-feed-tail (W8d-left-9): the ready tasks another Forerunner's fresh line holds, from
    * the status board's last good read (no GitHub call), for Next and the Ready line.
@@ -2221,7 +2242,8 @@ export function createDaemonApp(
   });
   // The session page's "Tasks in this session" (d1109-sessions, U-086): what each task did here.
   app.get("/sessions/:id/tasks", async (c) =>
-    c.json(await sessionTasksView(rt.store, c.req.param("id"))),
+    // w8f-words-fake (W8h-od3-taskrunning): a gone computer's task reads when it was last seen.
+    c.json(await sessionTasksView(rt.store, c.req.param("id"), await runHereNow())),
   );
 
   // The start dialog opens the session it started (U-003): a started run is waited for until its
@@ -2704,6 +2726,8 @@ export function createDaemonApp(
       // The row's steps, spend and status as last sent: a change is one `session.changed` frame
       // (design §4.14), so the page's steps and spend move while a task runs.
       let shown = "";
+      /** Where the session runs as last read ("" here, "seen" or "gone" elsewhere). */
+      let shownWhere: string | null = null;
       const flush = async () => {
         const rows = await rt.store.event.list(id, seq, 500);
         for (const e of rows) {
@@ -2718,7 +2742,21 @@ export function createDaemonApp(
         // The ledger's entries too (d1109-sessions): a booking only the ledger gets (the
         // critic's review) moves the page's spend, which reads the ledger's sum.
         const booked = row ? (await rt.store.costLedger.sum({ sessionId: id })).entries : 0;
-        const key = row ? `${row.status}:${row.steps}:${row.spent_usd_micro}:${booked}` : "";
+        // w8f-words-fake (W8h-od3-stale, never cut): and whether the other computer that runs it
+        // was seen within the claim's TTL, so a page left open turns to the gone words ("On your
+        // other computer, last seen at 09:05") when that computer goes quiet; before, nothing on
+        // the row changed then, and the page kept "Working", "Live" and "it keeps running".
+        const away = row ? await elsewhereNow(row).catch(() => null) : null;
+        const where = away ? (away.seen.gone ? "gone" : "seen") : "";
+        const key = row
+          ? `${row.status}:${row.steps}:${row.spent_usd_micro}:${booked}:${where === "gone" ? "gone" : ""}`
+          : "";
+        // w8f-words-fake fixup (W8h-od3-stale): where it runs changed (the other computer went
+        // quiet, or is seen again): the run indicator is read again too, so the run bar of every
+        // window says it with the page (on the bench the bar kept 'the writer works on ...' for
+        // 30 s), and its project's screens follow (`project.changed`, see `running` in compose).
+        if (row && shownWhere !== null && where !== shownWhere) rt.running.poke();
+        if (row) shownWhere = where;
         if (row && key !== shown) {
           const first = shown === "";
           shown = key;
@@ -4311,6 +4349,11 @@ export function createDaemonApp(
             event: "heartbeat",
             data: JSON.stringify({ at: rt.clock.nowIso() }),
           });
+          // w8f-words-fake fixup (W8h-od3-stale): what runs now is read again on each heartbeat
+          // (sent only when it changed): a session of the person's other computer whose computer
+          // stops being seen changes nothing on this daemon, so a run bar, Home or Overview left
+          // open kept 'the writer works on ...' after the run bar's own words had turned.
+          rt.running.poke();
           return true;
         });
       } finally {

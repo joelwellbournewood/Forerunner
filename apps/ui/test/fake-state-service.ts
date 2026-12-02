@@ -252,6 +252,8 @@ export const FAKE_PROJECTS: ProjectCard[] = [
     health: "attention",
     spend: money(12_500_000),
     budget: money(62_500_000),
+    // w8f-words-fake (W8h-st5-mobilerate), as the state service: one US dollar at its rate.
+    rate: money(1_000_000),
     waitingOnYou: 2,
     latestCriticGrade: 78,
     lastSessionAt: "2026-10-19T20:00:00.000Z",
@@ -268,6 +270,8 @@ export const FAKE_PROJECTS: ProjectCard[] = [
     health: "good",
     spend: money(0),
     budget: money(25_000_000),
+    // w8f-words-fake (W8h-st5-mobilerate), as the state service: one US dollar at its rate.
+    rate: money(1_000_000),
     waitingOnYou: 0,
     latestCriticGrade: null,
     lastSessionAt: null,
@@ -284,6 +288,8 @@ export const FAKE_PROJECTS: ProjectCard[] = [
     health: "good",
     spend: money(5_000_000),
     budget: money(50_000_000),
+    // w8f-words-fake (W8h-st5-mobilerate), as the state service: one US dollar at its rate.
+    rate: money(1_000_000),
     waitingOnYou: 1,
     latestCriticGrade: 85,
     lastSessionAt: "2026-10-18T22:00:00.000Z",

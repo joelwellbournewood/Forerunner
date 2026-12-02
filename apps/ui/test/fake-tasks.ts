@@ -144,6 +144,11 @@ export function projectTaskViews(
   requests: readonly HumanRequestView[],
   sandboxReady: boolean,
   meta: FakeTaskMeta,
+  /**
+   * w8f-words-fake (W8h-od3-taskrunning): the tasks a gone computer's session holds, with the
+   * daemon's words (`TaskDisplayContext.gone`, built from the fake's `goneElsewhere`).
+   */
+  gone?: ReadonlyMap<string, { label: string; detail: string }>,
 ): TaskView[] {
   const mine = all.filter((t) => t.projectId === projectId);
   const rows = mine.map((t) => rowOf(t, meta));
@@ -163,6 +168,7 @@ export function projectTaskViews(
     ...(meta.ownFolder?.has(projectId) ? { ownFolder: true } : {}),
     ...(meta.merges?.size ? { merges: meta.merges } : {}),
     ...(meta.heldWork?.size ? { heldWork: meta.heldWork } : {}),
+    ...(gone?.size ? { gone } : {}),
   };
   const byId = new Map(mine.map((t) => [t.id, t]));
   return runOrder(rows).map((row, i) => {

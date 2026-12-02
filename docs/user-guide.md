@@ -163,7 +163,9 @@ shared database or server. You meet on GitHub:
    (2026-12-01) A task whose work is done while GitHub does not answer keeps its work on your
    computer and reads 'Accepted · pull request opens once GitHub answers'; your next Start once
    GitHub answers opens its pull request without paying again, and the Inbox gets one Update
-   that says so. (2026-12-02) If that kept work is no longer on your computer (its folder was
+   that says so. The project's header counts only opened pull requests as waiting for your
+   Merge and says the others in the same line ('Done: all 2 tasks. 1 pull request waits for you
+   to merge, and 1 opens once GitHub answers.'). (2026-12-02) If that kept work is no longer on your computer (its folder was
    removed), the task reads 'Accepted · its kept work is gone', nothing promises its pull request
    any more, and Redo does the work again. Work your other computer kept stays waiting there:
    this computer reads 'Accepted · pull request opens on your other computer', promises nothing in
@@ -1343,7 +1345,9 @@ new API key in Settings." and offers no Start; every Start says the same and sta
 Continue, the phone, chat's "start a session" and a Start sent to Forerunner's service, whether
 or not a session of yours waits to go on (a waiting session says it goes on once you save a new
 one). A Start from the phone that meets this lifts no Stop all; while Stop all is on, the other
-Starts say that first, as the dialog does.
+Starts say that first, as the dialog does. (2026-12-02) If the refusal comes only after you pressed Start (the
+session's first call met it), the dialog, still open, changes "Started: ..." to the session's
+own line: "Waits for a new API key: save one in Settings; then your session goes on."
 
 Under "Subscription first, then ask me", while your subscription is out and your API key could
 run, the project's line says "Ready: 2 tasks; your subscription is at its limit until 02:51;
@@ -1374,7 +1378,8 @@ A waiting task's row says why and until when: "Waits until 15:40 (your subscript
 answer: use your API key?" with **Answer**. The project's status line says it once ("Waiting for
 you: use your API key?"). A task only one of your credentials can do here says so: "Waits for your
 API key: only it can read web pages here.", with what holds the key and when it is back under it;
-the status line and the bar at the top say the same.
+the status line and the bar at the top say the same. (2026-12-02) The Tasks tab's Status filter
+lists these tasks under **Waiting for Claude**, no longer under "Waiting for a task".
 
 Reaching the share of your subscription that Forerunner may use in the middle of a task is
 running out too, and your choice decides what happens, as for a usage limit: the work goes on
@@ -2268,7 +2273,8 @@ When someone else works on the same project with their own Forerunner, your Over
 now, its pull requests that wait for its person to merge them (with Open on GitHub), its paused
 work and its last session. It is read from GitHub about once a minute while you look at it; while
 GitHub cannot be read, the block says so with since when ("GitHub cannot be read right now (since
-14:05).") above the time of its last read, whose lines it still shows (2026-12-02). You
+14:05).") above the time of its last read ("Last read from GitHub 9 minutes ago."), whose lines
+it still shows (2026-12-02). You
 never see their spending, and nothing there has a Merge or Stop: each person merges their own
 pull requests. A pull request of theirs that the block does not show (their Forerunner writes no
 status comment) is listed under "ada's pull requests", never under Your files. The first
@@ -2440,6 +2446,19 @@ is ready)."
 - Chat says the same: asked what runs or what a session did, it says the session works on your
   other computer (and that this computer cannot stop it), or when that computer was last seen,
   never that it works now.
+- (2026-12-02, later) The task such a session holds says the same once that computer has not been
+  seen for 30 minutes: its Tasks row, its drawer, the Overview's Next, the session page's "Tasks
+  in this session" and chat's task list read "On your other computer, last seen at 09:05", never
+  "Running". The Tasks tab's Status filter lists it under **Not seen lately**, and the row offers
+  **Cancel** only (Stop said "Its run stops now", which this computer cannot do). The session's
+  row on the Sessions tab gives what it spent without "so far", and its page no longer shows the
+  run's steps under "Its task when last seen" (they said what the run does now); the log below
+  keeps each one with its time. A session page you leave open changes to these words by itself
+  once that computer has not been seen for 30 minutes, its "Tasks in this session" too; so do the
+  bar at the top, Home and the Overview's Next, within about 15 seconds.
+- **Quit Forerunner** asks only about the sessions of this computer ("A session is running on
+  this computer. Quitting stops it ..."): a session your other computer runs on the same data
+  goes on whatever this one does, so it is never counted.
 
 ### The other Forerunner, fresh and plain (2026-12-01)
 

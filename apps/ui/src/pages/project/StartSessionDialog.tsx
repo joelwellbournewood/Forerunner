@@ -394,6 +394,28 @@ export function StartSessionDialog({
         ),
       );
   }, [open, data, budgetTouched, budget, continues]);
+  // w8f-words-fake (W8h-st5-refusedstarted, never cut): while the dialog stays open after a
+  // Start, it follows that session; once it stopped (a refused key: it stops to wait for a new
+  // one), the notice says what happened and what to do in the daemon's words, the first line of
+  // the session's result ("Waits for a new API key: save one in Settings; then your session goes
+  // on."). Before, "Started: the session works until ..." stayed although it had stopped.
+  useEffect(() => {
+    if (!open || !startedId) return;
+    let stopped = false;
+    const follow = async () => {
+      const s = await client.session(startedId).catch(() => null);
+      if (stopped || !s || ["planned", "running", "paused"].includes(s.status)) return;
+      const line = (s.summary ?? "").split("\n")[0]?.trim();
+      if (line) setNotice(line);
+      stopped = true;
+    };
+    const timer = setInterval(() => void follow(), 1000);
+    void follow();
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [client, open, startedId]);
   useEffect(() => {
     if (!open) {
       setNotice(null);

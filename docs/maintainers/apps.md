@@ -3858,3 +3858,80 @@ row back as it was, with Mark done again".
   the report's USD eval budget at `rateOf(...projects' rate, ...projects' budget)`. Before, it took
   the first project with a budget, and with none the UI's 0.80. Test: start-tests-w8h.test.tsx
   "the same rate on Updates".
+
+## The carried words and the fake daemon (w8f-words-fake, 2026-12-02)
+
+- task-actions.ts `actionsFor` (W8h-od3-taskrunning, never cut): the new display key `gone` (a
+  task a session of the person's other computer holds while that computer was not seen lately)
+  offers Cancel only; Stop's line "Its run stops now" is nothing this computer can do, and
+  `cancelWorkLine` says no run stops for it ("Drops it."). The Status filter's "Not seen lately"
+  comes from `TASK_DISPLAY_FILTERS`. The Tasks row shows no "Agent, just now" for it (only the
+  `running` key shows the agent and the time).
+- SessionPage.tsx (W8h-od3-runline, never cut): a gone computer's session shows no live steps
+  under "Its task when last seen": the run's steps said what it does now ("This run may spend CHF
+  2.40: before a step ... it is told to wrap up"). The log below keeps each line with its time.
+- Fake daemon (W8h-od3-taskrunning, W8h-od3-sofar): `taskViewsOf` gives `projectTaskViews` the
+  tasks of `state.goneElsewhere`'s working sessions (their `currentTask`) as `gone`, so the
+  daemon's own `taskDisplay` words them; `GET /sessions/:id/tasks` turns a gone session's
+  "Running" entry into the gone words; a gone Sessions row's `spentWords` drops " so far".
+- Desktop shell (W8h-od4-quit, never cut): `quit_confirm_text` says "A session is running on this
+  computer. Quitting stops it ..." ("2 sessions are running on this computer. ..."), because
+  `/health`'s `activeSessions` now counts only this computer's sessions; a session of the person's
+  other computer on the same store goes on whatever this one does. Cargo test:
+  actions.rs `quit_asks_only_about_this_computers_sessions` (the exact texts, and no question when
+  `/health` says 0 while the tray's copy still says 1).
+- Tests: gone-words.test.tsx "w8f-words-fake, wave 8: a task your gone computer's session holds
+  is never called running" (the row and drawer at 1280 and 375 px, the filter, Cancel and no Stop,
+  "Tasks in this session") and "... a gone computer's session says nothing of what goes on" (no
+  live steps on its page, its Sessions row without "so far" at both widths; the seen and own
+  controls keep "Running", Stop, the steps and "so far"). Six of its ten cases fail on the code
+  before this area; the four controls pass on both.
+- task-actions.ts (W8h-ghwd-credfilter): the display key `claude` (a ready task that waits for a
+  Claude credential; Status filter "Waiting for Claude") offers what `waiting` offered: Pause, Edit,
+  Change what it waits for and Cancel.
+- TaskDrawer.tsx Edit (W8h-st5-drawerresend, never cut): the budget field remembers what it
+  opened with, and Save sends `budgetUsdMicro` only when the person changed it. Before, every Save
+  sent the field's CHF (rounded to cents) back in USD, so a planner's USD 1.50 at 1.25 (shown 1.88)
+  came back as USD 1.504 when only the title changed, and the line said "budget to CHF 1.88".
+  Tests: words-fake-money.test.tsx "the drawer's Save sends the budget only when you changed it";
+  real-daemon.test.ts "an Edit without a budget leaves the budget as it is".
+- mobile/store.tsx `cardContext` (W8h-st5-mobilerate, never cut): the phone's CHF per USD is the
+  `rate` its project cards carry (one US dollar in CHF; the state service now sends it, as the
+  daemon's card does), then a budget or spend pair, then 0.80. Before, only the pairs, so with no
+  budgets a USD amount on a change card was shown at 0.80 whatever the service's rate.
+  `chfPerUsdFrom` skips missing pairs. The fake state service's cards carry `rate` at its 0.80.
+  Test: mobile-store.test.ts "the phone converts at the service's rate" (rate 1.25, no budgets: a
+  USD 50 budget reads CHF 62.50; failed before with CHF 40).
+- Fake daemon (W8h-st5-capshown): the start check's `monthLeft` is at `state.chfPerUsd` (before,
+  at 0.80 whatever the test set). Test: words-fake-money.test.tsx "the Start dialog's month left
+  at the daemon's rate".
+- StartSessionDialog.tsx (W8h-st5-refusedstarted, never cut): while the dialog stays open after a
+  Start that began a session, it reads that session (GET /sessions/:id, each second) and, once it
+  is no longer planned, running or paused, the notice becomes the first line of the session's
+  result in the daemon's words (a refused key: "Waits for a new API key: save one in Settings;
+  then your session goes on."), with Open the session beside it. Before, "Started: the session
+  works until ..." stayed although the session had stopped to wait. Tests: words-fake-money.test.tsx
+  "the Start dialog says when its session stopped to wait for a key" (exact text; a session that
+  goes on keeps "Started: ..."); the daemon's line is asserted by real-daemon.test.ts "a refused API
+  key: ..." (GET /sessions/:id's summary).
+- Fixup (2026-12-02; W8h-od3-stale and W8h-od3-taskrunning, never cut; the review's blocking 1):
+  SessionPage.tsx reads "Tasks in this session" again when where the session runs changes
+  (`session.elsewhere.state`, or here): the frame that turned the header to "On your other
+  computer, last seen at 17:41" left the section at '"Write the bread list" Running' until a
+  reload. SummaryTab.tsx reads Last result and Next again when a running entry's `elsewhere`
+  changes (it read them only on the entry's key and state), so Next stops saying "Running" of a
+  gone computer's task; the daemon now sends that `run.changed` by itself (runtime.md).
+- Fake daemon (fixup; validation rule 3 for W8h-od4-quit, the review's blocking 2): `/health`'s
+  `activeSessions` counts running and paused sessions that are not in `state.runsElsewhere` or
+  `state.goneElsewhere`, as the daemon counts only this computer's (it counted every running one).
+  Its streams tick as the daemon's (W8h-od3-stale): a session's stream sends `session.changed` in
+  the new words when `whereOf(id)` changes, and each `/events` heartbeat and that change run
+  `elsewhereTick`, which sends `run.changed` and the project's `project.changed` when a working
+  session changed where it runs. The summary's Next gets `goneTasks()` too, as the daemon's.
+- Tests: gone-words.test.tsx "w8f-words-fake fixup, wave 8: a page left open hears when the other
+  computer goes quiet" (the session page at 1280 and 375 px with polling, and on the live stream
+  with no polling: the tasks section and the bar turn with no reload; the Overview at both widths:
+  Next turns on the daemon's frames) and "... /health counts only this computer's sessions"
+  (Settings says 0 active for the other computer's session, seen or gone; 1 for this computer's).
+  Each failed before: the session page's at "Tasks in this session" ("Running"), the Overview's at
+  Next, Settings' at "1 active".

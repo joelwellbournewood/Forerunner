@@ -109,6 +109,8 @@ export function actionsFor(
     case "docker":
     // w8h-github-words (W8g-ghw2-filter): it waits for GitHub to answer; the next Start tries it.
     case "github":
+    // w8f-words-fake (W8h-ghwd-credfilter): it waits for a Claude credential, as before the key.
+    case "claude":
       return ["pause", "edit", "dependencies", "cancel"];
     case "stuck":
       return ["dependencies", "edit", "cancel"];
@@ -121,6 +123,11 @@ export function actionsFor(
       return ["edit", "dependencies", "cancel"];
     case "running":
       return ["stop", "cancel"];
+    // w8f-words-fake (W8h-od3-taskrunning): a session of your other computer that was not seen
+    // lately holds it. Stop's line ("Its run stops now") is nothing this computer can do; Cancel
+    // drops it here, and that computer's run stops on its own once it sees the move.
+    case "gone":
+      return ["cancel"];
     case "review":
       return ["cancel"];
     case "answer":

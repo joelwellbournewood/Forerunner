@@ -305,11 +305,17 @@ export function SessionPage() {
     (e) => e.type === "task.started" || e.type === "task.finished",
   ).length;
   const sessionStatus = session?.status ?? null;
+  // w8f-words-fake fixup (W8h-od3-stale, W8h-od3-taskrunning; never cut): and when where it runs
+  // changes (the other computer goes quiet, or is seen again): the frame that turns the header to
+  // "On your other computer, last seen at 09:05" turns its tasks too. Before, "Tasks in this
+  // session" kept '"Write the bread list" Running' beside it until a reload.
+  const whereItRuns = session?.id === id ? (session.elsewhere?.state ?? "here") : null;
   useEffect(() => {
     if (!sessionStatus) return;
     void taskMoves;
+    void whereItRuns;
     void readTasks();
-  }, [readTasks, sessionStatus, taskMoves]);
+  }, [readTasks, sessionStatus, taskMoves, whereItRuns]);
   const spentWhileWorking =
     session?.id === id && !ENDED.has(session.status) ? session.spent.chfMicro : null;
   useEffect(() => {
@@ -529,7 +535,11 @@ export function SessionPage() {
                   between.text
                 )}
               </div>
-              {current && !between.review && current.steps.length > 0 ? (
+              {/* w8f-words-fake (W8h-od3-runline, never cut): a gone computer's session shows
+                  no live steps under "Its task when last seen": they said what the run does now
+                  ("This run may spend CHF 2.40: before a step ... it is told to wrap up"), which
+                  nothing here knows. The log below keeps each line with its time. */}
+              {current && !between.review && !gone && current.steps.length > 0 ? (
                 <ul
                   className="mt-1 space-y-0.5 text-xs text-neutral-700 dark:text-neutral-300"
                   data-testid="current-steps"

@@ -1196,7 +1196,14 @@ export class MobileController {
         budgetChfMicro: p.budget.chfMicro,
       })),
       monthlyCeilingChfMicro: this.state.session?.monthlyCapChfMicro ?? null,
-      chfPerUsd: chfPerUsdFrom(this.state.projects.flatMap((p) => [p.budget, p.spend])),
+      // w8f-words-fake (W8h-st5-mobilerate, never cut): the rate the service sends with its
+      // cards (`rate`, one US dollar in CHF) first; else what a budget or spend pair implies.
+      // Before, only those pairs, and with none (no budgets yet) the UI's 0.80 whatever the
+      // service's rate was.
+      chfPerUsd: chfPerUsdFrom([
+        ...this.state.projects.map((p) => p.rate),
+        ...this.state.projects.flatMap((p) => [p.budget, p.spend]),
+      ]),
     };
   }
 

@@ -297,6 +297,8 @@ export function readTools(deps: ReadToolDeps): ToolSpec[] {
         {
           ...deps,
           ...(deps.recall ? { timeZone: deps.recall.timeZone, nowMs: deps.recall.nowMs } : {}),
+          // w8f-words-fake (W8h-od3-taskrunning): a gone computer's task, as the Tasks row says.
+          ...(deps.recall?.deviceId !== undefined ? { deviceId: deps.recall.deviceId } : {}),
         },
         project,
         task,

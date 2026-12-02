@@ -2,7 +2,7 @@ import { formatChf } from "@forerunner/billing";
 import { ForerunnerError } from "@forerunner/platform";
 import type { HumanRequestRow, SessionRow, StateStore, TaskRow } from "@forerunner/state";
 import { moneyWords } from "../session/money-words.ts";
-import { elsewhereOf, isIntakeSession, namesOf } from "../session/recovery.ts";
+import { elsewhereOf, goneComputerStatus, isIntakeSession, namesOf } from "../session/recovery.ts";
 import {
   type LastSessionOutcome,
   type NamedTask,
@@ -712,9 +712,11 @@ export async function sessionRowView(
     countsWords: countsWords(counts),
     endedWords: listEndWords(row, waits, counts.needsYou),
     spent,
+    // w8f-words-fake (W8h-od3-sofar, never cut): "so far" says the work goes on, which nothing
+    // here knows of a gone computer's session ("CHF 0.00 so far" read on its row).
     spentWords: spentWords(
       { chfMicro: spent.chfMicro, kinds: ctx.spend?.kinds ?? [] },
-      { working },
+      { working: working && !gone?.gone },
     ),
     startedBy: startedByWords(row),
     // w8h-own-devices-rest (W8g-od2-pulse, rule W8g-7's branch): another device's working
@@ -825,7 +827,11 @@ function hereOf(
   record: SessionRecord | null,
   taskId: string,
   runningId: string | null,
+  goneWords?: string | null,
 ): { words: string; key: string | null } {
+  // w8f-words-fake (W8h-od3-taskrunning, never cut): the task of a session whose computer was not
+  // seen lately reads when it was last seen, as the page's badge does, never "Running".
+  if (runningId === taskId && goneWords) return { words: goneWords, key: "gone" };
   if (runningId === taskId) return { words: "Running", key: "running" };
   if (!record) return { words: "Worked on", key: null };
   const has = (l: readonly NamedTask[]) => l.some((t) => t.id === taskId);
@@ -859,6 +865,12 @@ function hereOf(
 export async function sessionTasksView(
   store: StateStore,
   sessionId: string,
+  /**
+   * w8f-words-fake (W8h-od3-taskrunning): this computer's device, the person's zone and now: the
+   * running task of another device's session whose computer was not seen lately reads when it
+   * was last seen. Absent: every session reads as this computer's.
+   */
+  here?: RunHere,
 ): Promise<SessionTasksView> {
   const row = await store.session.mustGet(sessionId);
   if (isIntakeSession(row) || row.summary === "conversation")
@@ -882,6 +894,8 @@ export async function sessionTasksView(
     ])
       if (!order.includes(t.id)) order.push(t.id);
   const runningId = working ? await runningTaskIdOf(store, row.id) : null;
+  const gone = working && here ? await elsewhereOf(store, row, here).catch(() => null) : null;
+  const goneWords = gone?.gone ? goneComputerStatus(gone, here as RunHere) : null;
   const spendByTask = new Map(
     (await store.costLedger.breakdown("task_id", { sessionId })).map((b) => [b.key, b]),
   );
@@ -893,9 +907,9 @@ export async function sessionTasksView(
   const projectTasks = row.project_id
     ? await store.task.list({ project_id: row.project_id } as never, { limit: 2000 })
     : rows;
-  const ctx = await loadTaskDisplayContext(store, projectTasks, null);
+  const ctx = await loadTaskDisplayContext(store, projectTasks, null, here);
   const tasks: SessionTaskView[] = rows.map((t) => {
-    const here = hereOf(record, t.id, runningId);
+    const here = hereOf(record, t.id, runningId, goneWords);
     const display = taskDisplay(t, ctx);
     const b = spendByTask.get(t.id);
     const spent: Money = b
