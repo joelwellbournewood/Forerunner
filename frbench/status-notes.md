@@ -550,3 +550,8 @@
 - fixup:w8h-github-work-rest running (b94-3): 3 signed commits at e4b4b55 (9ab9a20 B1+B2: a task you redo is done here, Mark done has its Undo; b43b204 docs; e4b4b55 Mark done's card names the task). Validation next. Pushed w8h-fix-/fixup-w8h-github-work-rest = e4b4b55.
 - Routed now (before w8h-github-words starts and reads phaseE.json) with /tmp/frbench/route-w8h-ghw-rest.cjs (tag '(w8h-github-work-rest rest)'; backups *.bak-ghw3): never cut first in w8h-github-words: W8h-ghw3-stopreview (money: Stop now during any review pays the specialist again), -heldcost (held row's per-run cap line), -dialogstale (Start dialog promises a task the session then holds) -> github-words 9 items, 6 never cut; -redomark, -label, -fakecode, -jargon, -repeat to w8h-words-redo (15); design 3.5 Mark done line to phaseG-notes. w8h-never-cut.json 24.
 - Usage: no newer event than 82% at 01:13 in two pages.
+
+## 2026-12-02 02:44 UTC, check-in 23
+- fixup:w8h-github-work-rest done at e4b4b55 (B1 own merged redo runs, B2 Mark done has Undo + Changes; 10 signed commits in the area). Saved runW8-W8h-fixup-w8h-github-work-rest.json. Its leftovers were already routed (route-w8h-ghw-rest.cjs). Area 1 DONE. Worktree b94-3 removed.
+- fix:w8h-github-words running (b94-4): 7 signed commits at c3b3d74 (all 6 never-cut items: stopreview, heldcost, dialogstale, 4ui/filter, guide, cutline, firstsight); lastresult, nextclause, reads in progress. Pushed.
+- Usage: no newer event than 82% at 01:13 in two pages.

@@ -1,0 +1,132 @@
+{
+  "area": "w8h-github-work-rest",
+  "branch": "fix/w8h-github-work-rest",
+  "head_sha": "e4b4b55c7aa76d4b305c025174cd4f697b6769b6",
+  "commits": [
+    {
+      "sha": "9ab9a204",
+      "subject": "github-work: a task you redo is done here, and Mark done has its Undo (W8f-left-2)"
+    },
+    {
+      "sha": "b43b204b",
+      "subject": "github-work: record the Redo rule and Mark done's Undo (W8f-left-2)"
+    },
+    {
+      "sha": "e4b4b55c",
+      "subject": "github-work: Mark done's card names the task, never its ids (W8f-left-2)"
+    }
+  ],
+  "fixed": [
+    {
+      "problem": "Review blocking 1 (regression from W8f-left-2). A Redo of the person's own merged task was held as 'done in your other computer's merged pull request #N' and never ran. There were two ways in. (a) The critic sent the redo back: the rework was dropped after 'Trying again.'. (b) Stop now during the redo's review: the next Start ran nothing and Mark done was offered. A Redo after Mark done was also held again, because the critic's send-back, Stop now, Try again or an Edit replaced the reason 'Redo asked by you', the only exemption. This broke the user guide's 'If you Redo it later, it is done here again.' and ADR 0122's 'A task the person asked to redo (Redo) is never held by it'.",
+      "u_ids": [
+        "W8f-left-2"
+      ],
+      "failing_test_before": "apps/ui/test/two-installs-feed-tail.test.ts 'w8h-github-work-rest, wave 8 (fixup): a task you redo is done here, never held by a merged pull request (W8f-left-2)', two cases.\n- Ada's own merged task, then Redo.\n- Bob merges, Ada presses Mark done, then Redo.\nEach case has Stop now during the redo's review, a restart, then a Start that the critic sends back once.\nOn the fixer's sources:\n- Case 1 logged '\"Write the about page in about.md\" is done in your other computer's merged pull request #3: mark it done in Tasks.' and 'Session over: 1 not started.'.\n- Case 2's row after the restart was held: 'Done in bob's merged pull request #3', reason 'Stopped by you'.\nAlso failing before: real-daemon.test.ts 'w8h-github-work-rest, wave 8: a task whose same work is merged elsewhere offers Mark done on POST /tasks/:id/action (W8f-left-2)', its new part: Redo, then Pause and Resume, then a restart must stay Ready.\nLogs: /tmp/frbench/fixup-w8h-ghw/logs/b1-before.log and b2-before.log (the fixer's sources restored temporarily).",
+      "how": "There were two root causes.\n\n1. packages/runtime/src/loop/status-board.ts readMerged left out only each task's current branch and pr_url, and a Redo moves both to a fresh branch. It now also leaves out a merged pull request when both hold:\n- its Forerunner mark names a task of this install;\n- its author is this install's own GitHub login (`ownLogin`, the token's, passed by readBoard).\nGitHub's author field is required, so a copied mark never hides another person's merge.\n\n2. The Redo intent is now durable, with no migration:\n- StatusBoard.markRedone / redoneTasks keep a `redone` list in the board's per-project file (the newest 500), so it survives restarts.\n- task.reopen from done calls the new command port `redone`, which compose.ts wires to markRedone.\n- sameWorkMerged takes `redone` (a fifth argument).\n- heldByOthersWhy and heldByOthers take opts.redone (a new HeldOpts type).\n- The runner reads GitHubStatusPort.redoneTasks.\n- server.ts boardNow and compose's start check pass the record.\nThe runner, the row, the drawer, Next, the header and the start check therefore never hold a redone task by a merged pull request, whatever reason follows.\n\nThe fake daemon's Redo drops a same_work_merged hold, as the record does.\n\nSiblings checked:\n- every caller of sameWorkMerged and heldByOthersWhy (runner, server, compose start check, the Mark done port);\n- the merged-since feed for briefs, which also no longer names the task's own merged pull request as another's.",
+      "check_in_the_app": "Stand-in bench (fixup-w8h-github-work-rest: daemon 49560, UI 3160, stand-in GitHub 49562, ada and bob in team, FORERUNNER_BENCH_CRITIC_DELAY_MS=6000, FORERUNNER_BENCH_CRITIC_REJECT=faq).\nWalk script: /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/fx-walk.cjs, parts ECD1, then restart-daemon.mjs, then D2. 8/8 checks pass.\n\nC (your own task):\n1. Add 'Write the office hours in hours.md' and Start. It is accepted with its pull request.\n2. Merge that pull request on GitHub.\n3. Press Redo with a note, edit what done looks like, and Start.\n4. Press Stop now while the critic reviews.\n- The row reads Ready, never 'merged pull request'. Overview Next never says 'other computer'.\n5. Start again.\n- The log says 'The coder started \"Write the office hours in hours.md\"' and the critic accepts it.\n\nD (the critic sends the redo back):\n1. 'Write the faq in faq.md' is accepted after one send-back. Merge its pull request.\n2. Restart the daemon.\n3. Press Redo, edit it, and Start.\n- The log says 'The critic sent \"Write the faq in faq.md\" back: ... Trying again.', then 'Changed faq.md', then 'The critic accepted'. No merged-pull-request line.\n\nE (after Mark done):\n1. Mark done, then Redo with a note, then Start.\n2. Press Stop now during the review.\n- The row reads Ready.\n3. Start again. The coder runs it.\n\nLive (F-W8-1/F-W8-2, real GitHub and real model):\n(a) Merge your own task's pull request on GitHub. Press Redo with a note and Start. Press Stop now while the critic reviews, then Start again.\n- The redo runs. Nothing says 'your other computer's merged pull request'.\n(b) The same, but let the critic send the redo back.\n- The rework runs in the same session.\n(c) With two accounts: Bob merges the same work. Ada presses Mark done, then Redo, then Stop now during the review, then Start.\n- It runs, and is never held again."
+    },
+    {
+      "problem": "Review blocking 2. Mark done, the area's new person action, had no confirmation line, no Undo and no entry in Changes (design \u00a73.5: every action has one Undo right after it; \u00a75 rule 11). server.ts moved the task directly and answered change: null.",
+      "u_ids": [
+        "W8f-left-2"
+      ],
+      "failing_test_before": "These failed on the fixer's sources:\n- apps/ui/test/merged-elsewhere.test.tsx 'Mark done says its line with one Undo and In Changes; Undo puts the row back as it was, with Mark done again': no task-moved element.\n- apps/ui/test/real-daemon.test.ts 'w8h-github-work-rest, wave 8: a task whose same work is merged elsewhere offers Mark done on POST /tasks/:id/action (W8f-left-2)': now asserts the line, the undo token, GET /changes as the person's click, and the Undo after a restart.\n- apps/ui/test/two-installs-feed-tail.test.ts 'w8h-github-work-rest, wave 8: work the other person already merged is never paid for again (W8f-left-2)': now asserts Mark done's line, Changes, and the Undo after a restart, held again.\nLog: /tmp/frbench/fixup-w8h-ghw/logs/b2-before.log.\nUnit: packages/commands/test/mark-done.test.ts (new).",
+      "how": "Mark done is now the registry command task.mark_done (packages/commands/src/commands/task.ts):\n- It is in COMMAND_NAMES, registered, and has chatTool: false, so only the Tasks row that shows the hold offers it.\n- It checks again through the new port `doneElsewhere`. compose.ts implements the port with the runner's rule over the board's last good read (no GitHub call). The port also gives the reason and the words.\n- It closes the task (ready, claimed, in progress, in review, done) in one transaction: the agent carries the claim's steps, and the close is the person's.\n- Its before and after are recorded. Undo is undoMove (back to ready with the reason it had, still held), and undoBlocked is moveUndoBlocked.\n- The Undo's line is kept in after.undone, so it reads the same after a restart.\n- Its plan is a card in words. Without one, the generic card showed raw ids; the bench walk found this.\n\nserver.ts markDoneElsewhere keeps its 409 pre-check and then runs taskCommand('task.mark_done'), so the response carries change {sentence, undoToken}. TasksTab's existing moved line shows the line with Undo and In Changes; no UI code changed.\n\nNew exact words in loop/status-board-words.ts:\n- mergedPrWords: \"bob's merged pull request #7\". sameWorkMergedLabel now uses it.\n- markedDoneLine: 'Marked \"X\" done: bob's merged pull request #7 did its work.'\n- markedDoneUndoLine: 'Undone: \"X\" is open again; bob's merged pull request #7 did its work, so no Start runs it.'\n\nThe fake daemon:\n- records a task.mark_done change and undoes it the same way;\n- answers its refusal with the daemon's code 'validation' (it said 'conflict' before; this was the reviewer's non-blocking note).",
+      "check_in_the_app": "Stand-in bench, same bench. Walk part A: 13/13 checks.\n1. Bob merges a pull request titled 'Write the about page in about.md' with the project's mark.\n2. Ada adds the same task and 'Write the team list in team.md', then presses Start session and Start.\n- Log: '\"Write the about page in about.md\" is done in bob's merged pull request #2: mark it done in Tasks.' Costs CHF 0.\n- Row: 'Done in bob's merged pull request #2' with Mark done and no Pause.\n3. Press Mark done in the drawer.\n- The dialog has no note field.\n- Tasks shows 'Marked \"Write the about page in about.md\" done: bob's merged pull request #2 did its work.' with Undo and In Changes (05-a03-mark-done-after.png).\n- Changes lists it with Undo (06-a04-changes.png).\n4. Undo.\n- 'Undone: \"Write the about page in about.md\" is open again; bob's merged pull request #2 did its work, so no Start runs it.'\n- The row is held again with Mark done (09, 12).\n5. Check the Tasks page at 375 px: no horizontal scroll (13).\n\nScreenshots are in /tmp/frbench/fixup-w8h-github-work-rest/steps/.\n\nLive (F-W8-1, two real accounts):\n1. Bob's Forerunner merges the same work. Ada presses Mark done on the row.\n- The line and Undo show. Changes has it.\n2. Press Undo.\n- The row reads 'Done in bob's merged pull request #N' with Mark done again, and a Start does not run it."
+    }
+  ],
+  "not_done": [
+    {
+      "problem": "BEFORE screenshots on the bench for the two blocking findings",
+      "why": "The reviewer's bench walk already captured the before state: /tmp/frbench/review-w8h-github-work-rest/steps/30-c09-session-page.png, 31-c09-tasks-row.png, 40-d04-redo-session.png and 09-a07-mark-done-after.png. The failing-first logs of the composed, real-daemon and UI cases are in /tmp/frbench/fixup-w8h-ghw/logs/b1-before.log and b2-before.log."
+    },
+    {
+      "problem": "The reviewer's non-blocking notes that are outside the blocking findings",
+      "why": "Left as the reviewer filed them:\n- The Start dialog uses the board's earlier read.\n- The Cost column of a held row.\n- The merged label's login is not shortened; GitHub logins are at most 39 characters.\n- origin/<branch> in the conflict card's steps.\n- The held line repeats at each Start.\n- The Stop-during-review sibling for work that is not kept for GitHub.\n- The Status filter words, for w8h-github-words.\n- Design \u00a73.5's table, which only the session lead edits.\nThe fake's refusal code mismatch was fixed."
+    }
+  ],
+  "validation": [
+    {
+      "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check (on e4b4b55c)",
+      "result": "exit 0. Lint: 22 warnings, 0 errors (the same pre-existing warnings). check-paths ok (1712 files). Typecheck ok, including apps/ui. Unit: 598 files, 6672 passed, 7 skipped. docs-check ok (35 files). link-check ok (216 files). secret-scan clean (2386 files). Log: /tmp/frbench/fixup-w8h-ghw/logs/check2.log."
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx vitest run --config vitest.config.ts",
+      "result": "exit 0: 121 files, 1872 passed. This is 3 more than the fixer's 1869: the two composed fixup cases and the UI Undo case. Log: ui-suite.log."
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+      "result": "exit 0: 5 files passed, 7 skipped (no Postgres). 30 passed, 88 skipped."
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+      "result": "exit 0: 14 files. 27 passed, 1 skipped."
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts",
+      "result": "exit 0: 46 passed. The local config was removed afterwards and never committed."
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+      "result": "PASS: 108 cases, 0 failed."
+    },
+    {
+      "command": "failing-first: the fixer's sources (packages/commands index/task/types, runtime compose/held-by-others/server/status-board(-words)/status-read/runner, fake-daemon) restored temporarily with git checkout fix/w8h-github-work-rest@4eebe9de -- <files>, then put back",
+      "result": "These 5 targeted cases fail on the fixer's sources:\n- the two composed fixup cases;\n- the composed W8f-left-2 case (Mark done's change is null);\n- the real-daemon Mark done case;\n- the merged-elsewhere UI Undo case (no task-moved).\nAll pass now. Logs: /tmp/frbench/fixup-w8h-ghw/logs/b1-before.log and b2-before.log."
+    },
+    {
+      "command": "bench walk fixup-w8h-github-work-rest (daemon 49560, UI 3160, stand-in 49562; fx-walk.cjs parts A, ECD1, then restart-daemon, then D2)",
+      "result": "20/20 checks:\n- A: 13 (W8f-left-2 acceptance, Mark done line, Undo, Changes, Undo button, 375 px).\n- E: 2 (Mark done then Redo, Stop, Start runs it).\n- C: 3 (own merged task Redo, Stop, Start runs it).\n- D: 2 (own merged task's Redo sent back by the critic is reworked).\nStopped with stop.mjs --clean: the home is removed and steps/ is kept."
+    },
+    {
+      "command": "git grep -n '^<<<<<<< '",
+      "result": "nothing"
+    },
+    {
+      "command": "cargo fmt/clippy/test",
+      "result": "Not run: no desktop shell file changed."
+    }
+  ],
+  "screenshots": {
+    "before": [
+      "/tmp/frbench/review-w8h-github-work-rest/steps/30-c09-session-page.png",
+      "/tmp/frbench/review-w8h-github-work-rest/steps/31-c09-tasks-row.png",
+      "/tmp/frbench/review-w8h-github-work-rest/steps/40-d04-redo-session.png",
+      "/tmp/frbench/review-w8h-github-work-rest/steps/09-a07-mark-done-after.png"
+    ],
+    "after": [
+      "/tmp/frbench/fixup-w8h-github-work-rest/steps/05-a03-mark-done-after.png",
+      "/tmp/frbench/fixup-w8h-github-work-rest/steps/06-a04-changes.png",
+      "/tmp/frbench/fixup-w8h-github-work-rest/steps/09-a06-tasks-row-after-undo.png",
+      "/tmp/frbench/fixup-w8h-github-work-rest/steps/12-a08-undo-pressed.png",
+      "/tmp/frbench/fixup-w8h-github-work-rest/steps/13-a09-tasks-375.png",
+      "/tmp/frbench/fixup-w8h-github-work-rest/steps/22-e04-tasks-row.png",
+      "/tmp/frbench/fixup-w8h-github-work-rest/steps/33-c04-tasks-row.png",
+      "/tmp/frbench/fixup-w8h-github-work-rest/steps/42-d04-redo-session.png"
+    ]
+  },
+  "tests_changed_for_design": [
+    {
+      "test": "packages/commands/test/registry.test.ts 'generates one ToolSpec per command the chat may call, with tool-safe names'",
+      "why": "task.mark_done is the one command that is not a chat tool (chatTool: false). Only the Tasks row that shows the merged same-work hold offers it, so the chat model cannot mark work done with a made-up reason. The count is now COMMAND_NAMES.length - 1, and task_mark_done is asserted absent. The model's tool list itself is unchanged."
+    },
+    {
+      "test": "apps/ui/test/real-daemon.test.ts 'w8h-github-work-rest ... offers Mark done on POST /tasks/:id/action (W8f-left-2)'",
+      "why": "It asserted `change: null`, which is the missing Undo this fixup removes (blocking 2). It now asserts:\n- the line and undo token;\n- GET /changes as the person's click;\n- the Undo after a restart (held again; header and start check);\n- Mark done again;\n- Redo, then Pause and Resume, then a restart stays Ready.\nThis is the same area's case, made stronger."
+    }
+  ],
+  "new_problems": [
+    "Not new, still open (the fixer's note, confirmed on the bench): Stop now during the critic's review of any work not kept for GitHub returns the task to Ready, and the next Start pays the specialist again. Bench E and C: after the stop, the next session logged 'The coder started ...' again. This needs keepForReview for every finished result in runner.ts's stopped-review branch (about :4072), with a composed case.",
+    "Design \u00a73.5's table still lists Mark done among the removed buttons. Mark done is now an undoable logged action on that one row. Suggested design line (core-experience.md \u00a73.5, session lead): 'Ready, done in another Forerunner's merged pull request | Mark done | Closes it as done: the merged pull request did this work, so nothing runs.' Undo line: 'Undone: \"X\" is open again; bob's merged pull request #7 did its work, so no Start runs it.'"
+  ],
+  "notes_for_other_areas": [
+    "w8h-github-words (next) and w8f-words-fake: new exact words in loop/status-board-words.ts.\n- mergedPrWords: \"bob's merged pull request #7\", or \"your other computer's ...\", or \"another Forerunner's ...\". sameWorkMergedLabel is now 'Done in ' plus it.\n- markedDoneLine: 'Marked \"X\" done: bob's merged pull request #7 did its work.'\n- markedDoneUndoLine: 'Undone: \"X\" is open again; bob's merged pull request #7 did its work, so no Start runs it.'\nA rewording updates merged-elsewhere.test.tsx, real-daemon.test.ts, the two-installs-feed-tail W8f-left-2 case and packages/runtime/test/merged-elsewhere.test.ts.",
+    "API appended:\n- Command task.mark_done (COMMAND_NAMES, chatTool: false).\n- Command ports `redone(task)` and `doneElsewhere(taskId) -> {reason, sentence, undone} | null` in packages/commands/src/types.ts.\n- StatusBoard.markRedone / redoneTasks, and the board file's `redone` field (the newest 500).\n- GitHubStatusPort.redoneTasks (optional).\n- sameWorkMerged's fifth argument `redone`.\n- HeldOpts.redone on heldByOthersWhy and heldByOthers.\n- StatusBoard.readMerged's open.ownLogin.\nPOST /tasks/:id/action mark_done now answers change {changeLogId, undoToken, sentence}. It is logged with words_used 'Mark done' and source 'ui'.",
+    "Fake daemon:\n- mark_done records a task.mark_done change (after.undone); the undo restores status and reason.\n- The refusal code is now 'validation', like the daemon's.\n- Redo of a task held with why same_work_merged drops that hold and the fixture's matching heldByOthers login.",
+    "Suggested CHANGELOG line: 'A task you redo is yours to do here: a merged pull request (yours or another Forerunner's) never holds it again, even after the critic sends it back or you stop the session; Mark done says what it did with an Undo and is in Changes.'",
+    "Suggested UPDATE-LOG line: 'fixup-w8h-github-work-rest (2026-12-02): review blocking 1 (a task's own merged pull request left out by mark and own login; the Redo recorded on the status board, so a send-back, Stop now, Try again or Edit never brings the merged hold back) and blocking 2 (Mark done is task.mark_done: line, Undo, Changes, a card in words). Composed two-home cases with Stop now, a restart and a send-back, real-daemon with a restart, UI, commands unit; bench 20/20; every suite green.'",
+    "final_check_additions for F (real GitHub and real model), each the check_in_the_app steps above:\n- own-task Redo after a real merge, with Stop now during a real critic call;\n- the real critic sending the redo back;\n- two accounts: Mark done, Undo, then Mark done, Redo, Stop, Start.",
+    "No migration (0012 is still free) and no new ADR number (0125 is still free). ADR 0122 has a second dated amendment of 2026-12-02. No owner question was opened."
+  ]
+}
