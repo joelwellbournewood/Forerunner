@@ -535,3 +535,8 @@
 - W8h: fix:w8h-github-work-rest done at 4eebe9d (7 signed commits on af78b12; all 7 items incl. 5 never cut). Saved runW8-W8h-fix-w8h-github-work-rest.json. Worktree b94-1 removed. Pushed.
 - new_problems to route after the review: (1) money, never cut: Stop now during the critic's review of any other work sends the task to Ready and the next session runs the specialist again (runner.ts 'session stopped during the review' ~:4062 keeps the result only for prWaitsForGitHub); (2) W8f-left-2 corner: a redo after Mark done that fails and retries reads the merged hold again (needs a durable mark); (3) a held row's Cost column says 'each run stops at CHF 2.40' though no Start runs it (pre-existing; money words); (4) design 3.5 still lists Mark done as removed: session lead's core-experience.md line (to phaseG-notes).
 - review:w8h-github-work-rest running (b94-2). Usage: no newer event than 78% at 21:27 in two pages.
+
+## 2026-12-02 00:47 UTC, container restart 3; W8h resumed
+- The container restarted ~00:44; W8h task wanclyvgw stopped during review:w8h-github-work-rest (no result). /tmp/frbench, the repo, all branches and the journal survived (machine not replaced).
+- Removed the stale review worktree wf_d7627aa5-b94-2 (detached, no changes; unlocked first) and its worktree-* branch.
+- Resumed W8h as task w71aeqrh0 (same run wf_d7627aa5-b94): the fix result replays from the journal; the review runs again. Check-in 21 trigger updated to the new task id.
