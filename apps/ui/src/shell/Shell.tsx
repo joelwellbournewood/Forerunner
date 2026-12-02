@@ -49,8 +49,11 @@ export function Shell() {
   // page is on screen: the header names it (read once from GET /projects/:id), never the active
   // project; the switcher list stays the active projects, with none of them shown as current.
   const [shownElsewhere, setShownElsewhere] = useState<{ id: string; name: string } | null>(null);
+  // w8h-own-devices-rest (W8g-od2-routes): read only once /health answered and was not refused
+  // (a refused daemon answers every other route with a 409).
+  const healthOk = !!state.connection.health && !state.connection.health.refused;
   useEffect(() => {
-    if (!viewedId || viewed) return;
+    if (!viewedId || viewed || !healthOk) return;
     let gone = false;
     client
       .project(viewedId)
@@ -65,7 +68,7 @@ export function Shell() {
     return () => {
       gone = true;
     };
-  }, [client, viewedId, viewed]);
+  }, [client, viewedId, viewed, healthOk]);
   const headerName = viewed
     ? viewed.name
     : viewedId && shownElsewhere?.id === viewedId
@@ -517,7 +520,12 @@ export function Shell() {
             >
               {connection.health.refused.sentence}
             </div>
-          ) : (
+          ) : connection.status === "connecting" && !connection.health ? null : (
+            // w8h-own-devices-rest (W8g-od2-routes): no page mounts before the first /health
+            // answer, so a load at another route than '/' (the desktop shell reloads at the
+            // current route after a daemon restart) sends no page read to a refused daemon.
+            // Before, /settings mounted at once and its reads each drew a 409 the bench logged.
+            // A daemon that does not answer still shows the page with its own error, as before.
             <Outlet />
           )}
         </main>

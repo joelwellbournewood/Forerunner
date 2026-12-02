@@ -7,7 +7,7 @@ import { createClient, describeError } from "../src/api/client.ts";
 import { memoryStorage } from "../src/lib/storage.ts";
 import { createStore } from "../src/store/store.ts";
 import { createFakeDaemon } from "./fake-daemon.ts";
-import { fetchFromApp, testConfig } from "./helpers.tsx";
+import { createHarness, fetchFromApp, renderApp, testConfig } from "./helpers.tsx";
 
 const SENTENCE =
   "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together.";
@@ -112,5 +112,32 @@ describe("w8g-own-devices, wave 8: the refused screen reads nothing but /health 
     await new Promise((r) => setTimeout(r, 300));
     expect(new Set(daemon.state.gets)).toEqual(new Set(["/health"]));
     expect(daemon.state.calls).toEqual([]);
+  });
+});
+
+/**
+ * w8h-own-devices-rest, wave 8 (W8g-od2-routes): W8f-left-15 held only for a start at '/'. A full
+ * load at another route (the desktop shell reloads at the current route after a daemon restart)
+ * mounted that page before /health answered, because the shell rendered the page while /health
+ * was still on its way; each of its reads was refused with a 409 the bench logged as a problem.
+ * Now no page mounts before the first /health answer.
+ */
+describe("w8h-own-devices-rest, wave 8: a refused start at another route reads nothing but /health (W8g-od2-routes)", () => {
+  for (const path of ["/settings", "/projects/proj_atlas", "/inbox"])
+    it(`at ${path}: only /health is asked, and the refusal shows`, async () => {
+      const harness = createHarness();
+      harness.daemon.state.identityRefused = SENTENCE;
+      renderApp(path, harness);
+      expect(await screen.findByTestId("identity-refused")).toHaveTextContent(SENTENCE);
+      // Real time for any read the page would send after mounting.
+      await new Promise((r) => setTimeout(r, 300));
+      expect(new Set(harness.daemon.state.gets)).toEqual(new Set(["/health"]));
+      expect(harness.daemon.state.calls).toEqual([]);
+    });
+
+  it("a daemon that answers lets the page read as before", async () => {
+    const harness = createHarness();
+    renderApp("/settings", harness);
+    await waitFor(() => expect(harness.daemon.state.gets).toContain("/settings"));
   });
 });

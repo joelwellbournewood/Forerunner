@@ -3787,3 +3787,12 @@ row back as it was, with Mark done again".
   computer's session does not pulse on the Sessions tab (W8g-od2-pulse)"; run-indicator.test.tsx
   "w8h-own-devices-rest, wave 8: Home's and the Overview's block never call a gone computer's
   session working".
+- Shell.tsx (W8g-od2-routes): no page mounts (`<Outlet/>`) while the connection is `connecting`
+  with no /health answer yet, and the header's read of a project not in the list waits for a
+  /health that answered and was not refused. A full load at /settings, /inbox or a project page
+  (the desktop shell reloads at the current route after a daemon restart) then sends nothing but
+  /health to a refused daemon; before, the page mounted at once and each of its reads drew a 409.
+  A daemon that does not answer still shows the page with its own error. Tests:
+  identity-refused.test.tsx "w8h-own-devices-rest, wave 8: a refused start at another route reads
+  nothing but /health (W8g-od2-routes)"; project-overview.test.tsx's PR-group case now waits for
+  the group (it read it synchronously right after another element appeared).
