@@ -710,3 +710,13 @@
 - W8h area 7 (w8h-words-redo): review fix-needed (1 blocking: the Done line passed 80 characters); fixup 8c46510 keeps it within 80 (check 6711, UI 1971, Playwright 46, integration, e2e, bench walk 24 steps). Reports saved. Early merge started as workflow wxj61nrc6 (run wf_dc9cf553-dc1, bench merge-w41e 49557/3157, no cargo since apps/desktop is unchanged); merge commit f820f90 made, validation running. Removed worktrees -20, -21.
 - Routed (route-w8h-wr7-rest.cjs, extended): W8h-wr7-ghwaitline (never cut: 'Waiting for GitHub' stays after GitHub answers) to w8i-words-nc; -lowercase, -gistscope and extended -handoverids/-doneline to w8i-redo-words; -fakeresolve to w8i-fake-drift; -minor (comment, date zone, assertion) to w8i-carried-minor; W8h-wr7-live to the final check. w8h-never-cut 51.
 - W8h area 8 (w8f-chat-tail) fix running in worktree -22 (fix/w8f-chat-tail efa389f): recall-login done, on W8g-sm2-preview.
+
+## 2026-12-02 21:47 UTC, W8h area 7 merged and pushed
+- Merge workflow wxj61nrc6: fix/w8h-words-redo (8c46510) merged as f820f909 and pushed (bf9f595..f820f90). All 16 commits signed. Validation: audit, check 6711, UI 1971, integration, e2e, injection, approvals-web 59, Playwright 46, smoke 25/25 (no cargo: apps/desktop unchanged). Report runW8-W8h-merge-7.json.
+- Desktop app re-run on bf9f595 (46954823794): all green after one re-run of tauri build (windows-latest) (the 1 s project-overview test; W8h-win-flake2 routed to W8i). CI 386 and Desktop app on f820f90 started (46978163322, 46978163348).
+
+## 2026-12-02 22:05 UTC, check-in 48
+- Usage 12% (21:41). Since the 12:42 reset about 1.3% an hour; at that rate the 92% line is reached around 5 Dec 10:00 UTC, before the window resets (6 Dec 05:00). So W8i runs after W8h, not alongside it (running them together would spend the same budget sooner, with merge-conflict risk, and gain no work).
+- CI 386 (46978163322) and Desktop app (46978163348) on f820f90 running (audit, Docker review, image, gitleaks green).
+- W8h area 8 (w8f-chat-tail) fix in worktree -22 at 7aa57c4: recall-login and preview (never cut) done, recall bundle in progress (L4-chat-105, -109, -113 done). Backups pushed; journal copied.
+- W8i ports: wave 42 = 49580-49607 / UI 3180-3207, no overlap with W8h (49540-49567).

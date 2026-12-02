@@ -1,0 +1,24 @@
+{
+  "pushed": true,
+  "head_sha": "f820f909844ca7bb14f4608c26d3cd0ecbbac412",
+  "merged": [
+    "fix/w8h-words-redo (8c46510e, W8h area 7) merged --no-ff into claude/nifty-knuth-f9udt0 at bf9f5959 with no conflicts. The merge commit is f820f909, parents bf9f5959 and 8c46510e. The merged tree is identical to the tree of fix/w8h-words-redo (e9e4416b), because that branch already contained bf9f5959."
+  ],
+  "validation": [
+    "Before the merge: the checkout was clean, and HEAD was equal to origin/claude/nifty-knuth-f9udt0 (bf9f5959).",
+    "pnpm install --frozen-lockfile: ok",
+    "pnpm audit --audit-level high: exit 0. It found 9 vulnerabilities (2 low, 7 moderate) and none high or critical.",
+    "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 pnpm check: exit 0. Unit tests: 603 files, 6711 passed, 7 skipped. docs-check ok (39 files), link-check ok (216 files), secret-scan clean (2395 files).",
+    "UI vitest (apps/ui, vitest.config.ts): 125 files, 1971 tests passed",
+    "pnpm test:integration: exit 0. 5 files passed and 7 were skipped (30 tests passed, 88 skipped). The skipped files are gated; I did not find out what gates them or compare the count with bf9f5959.",
+    "pnpm test:e2e: 14 files passed (27 tests passed, 1 skipped)",
+    "pnpm test:injection: exit 0, with 'Failures: None'",
+    "approvals-web (pnpm test): 11 files, 59 tests passed",
+    "Playwright for apps/ui with the local config: 46 passed. I copied the config in as apps/ui/playwright.local.config.ts and removed it afterwards, so the tree is clean and nothing was committed.",
+    "Desktop shell: git diff --stat bf9f5959 fix/w8h-words-redo -- apps/desktop is empty, so the cargo checks were not needed and I did not run them.",
+    "Every heavy command ran on its own, under flock /tmp/frbench/heavy.lock."
+  ],
+  "smoke": "Bench merge-w41e (stand-in model, provider bench, daemon port 49557, UI port 3157, --fresh): the smoke journey passed 25 of 25 checks, with 0 findings and 0 recorded problems. Model calls: intake 1, specialist 9, critic 6, chat 1, all costing USD 0.000. stop.mjs --name merge-w41e --clean then shut it down: no process was left and both ports are free. The result file is /tmp/frbench/merge-w41e/steps/smoke-result.json.",
+  "signatures": "All 16 commits in bf9f5959..f820f909 carry an SSH signature (git cat-file -p shows 'BEGIN SSH SIGNATURE'). git log %G? shows 'N' only because gpg.ssh.allowedSignersFile is not configured here, so git cannot verify the signatures; they are present. I amended the merge commit f820f909 with git commit --amend -S so that its message ends with exactly the Co-Authored-By and Claude-Session trailer lines; there are no other model identifiers. The push was a fast-forward from bf9f5959 to f820f909 and succeeded on the first try, with no force. git ls-remote shows refs/heads/claude/nifty-knuth-f9udt0 = f820f909844ca7bb14f4608c26d3cd0ecbbac412.",
+  "problems_left": []
+}
