@@ -4257,8 +4257,13 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         // its seed and retires its agent), so a credential wait in it keeps no continuation.
         // Before ('S-10: a schedule the person set goes on'), it kept one, and at the reset the
         // retired handover agent went on with the project's other ready work, paid, with nobody's
-        // Start (only the person's own session goes on by itself).
+        // Start (only the person's own session goes on by itself). ADR 0118's amendment of
+        // 2026-12-02, confirmed by the session lead.
         by: "schedule",
+        // Fix-up of the review: the session is the test's, so it takes its seed alone and says a
+        // credential stop as the test's ("The handover test stopped at ... Nothing waits; the
+        // test runs again next month."), never "then it runs at your next Start".
+        handoverTest: { seedTaskId: taskId },
         budgetCapUsdMicro,
         appVersion,
         // W8e-left-26: the row names the device that runs it.

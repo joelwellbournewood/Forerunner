@@ -12475,7 +12475,9 @@ session named no device counted as here for every process (the w8g-start-tail fi
 only the case of a session that names a device), so on a shared store the person's desk, or a
 process without its device row, could mark work another computer kept as gone. Every desktop
 daemon and the cloud runner register a device and name it on their sessions, so their own kept
-work still reads as here; a one-shot starts no session (the daemon does). Tests:
+work still reads as here. A one-shot starts no session of the person's; `fr jobs handover`
+runs the handover test's session, whose job cancels its seed as it returns, so it leaves no kept
+work behind (the review's correction of this sentence, which said a one-shot starts none). Tests:
 real-daemon.test.ts "w8h-start-tests, wave 8: kept work is gone only where its session ran" (one
 store, the laptop's daemon and a process composed without its device row, each keeping work for
 GitHub); kept-there.test.ts (the unit rule; its no-device assertions changed for this design).
@@ -12493,3 +12495,24 @@ project's other ready tasks, paid, with nobody's Start. `SessionStartOptions.per
 The tests bundle's other new cases in this area: continuation.test.ts "Stop now during a
 continuation" (also after a restart) and session-join.test.ts's readmit pair (a task that waited
 inside the session runs again in it only when readmitted).
+
+Fix-up of the review (design section 5 rule 9; ADR 0118's second amendment of 2026-12-02, the first
+confirmed by the session lead): compose starts the handover's session with
+`handoverTest: { seedTaskId }` (`SessionStartOptions`; kept on the row as `plan.startedBy.handover`).
+The runner then takes the seed alone (`onlyThese` is the seed, no live admit handle, so nothing
+joins: before, the re-plan logged 'Took "Write the changelog", made ready while it ran' for the
+person's task, which `SeedOnlyPlanner` never ran), the outcome's ready and waiting lists are empty
+(its seed is cancelled by the job; the project's other tasks are not its own; `next_steps` keeps the
+project's Next without the seed), a credential stop ends it `HANDOVER_CLAUDE_STOP` (stop words
+"Stopped when Claude was not available"; `waitBlockOf` gives no block, since that reads only
+`CREDENTIAL_WAIT_STOP`), its `credentialWait` is `handoverStopSentence` ("The handover test stopped
+at your subscription's limit. Nothing waits; the test runs again next month."; refused, share, key
+month and policy forms beside it), and it says no Waiting for Claude line to the status board. The
+executor reads `plan.startedBy.handover` (`waitWords`), so the seed's stop line is
+`stoppedRunSentence(..., { handover: true })`: "Your Claude subscription reached its usage limit.
+Nothing waits; the handover test runs again next month." The handover case is driven at the
+person's boundary: settings.set "handover" through `POST /commands/execute`, the scheduler's tick on
+its day, and `fr jobs handover --force` (`registerJobsCli`), read through `/projects/:id/summary`,
+`/sessions`, `/projects/:id/sessions`, `/sessions/:id`, `/sessions/:id/events` and `/inbox`, before
+and after a restart. The readmit pair in session-join.test.ts keeps an internal live-session
+handle: no route lets a person put a task back into a running session's promise at that moment.

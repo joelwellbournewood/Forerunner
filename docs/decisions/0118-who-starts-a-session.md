@@ -364,7 +364,7 @@ that does not fit is cut at a word, and with no room for one the line names none
 words stated the start as a fact before the press ("A session of Atlas starts at 09:30 only if
 ..."), which only Continue makes true, and ran past 120 characters with a long name or a day.
 
-Amended 2026-12-02 (w8h-start-tests, W8f-left-44; for the session lead to confirm): point 6's "a
+Amended 2026-12-02 (w8h-start-tests, W8f-left-44; confirmed by the session lead, 2026-12-02): point 6's "a
 schedule the person set" no longer keeps a continuation. The only such schedule is the monthly
 handover test, and its job ends the test when its session returns: it cancels the seeded change,
 retires the fresh agent and files its report. A continuation kept for that session went on at the
@@ -377,3 +377,20 @@ tries again. Test: packages/runtime/test/continuation.test.ts "w8h-start-tests, 
 test's session keeps no continuation". If the handover test should instead go on after its wait,
 its job has to keep the seed and the agent until the continuation ends, and the continuation has
 to run the handover's own runner (no memory, the seed only); that is a change of its own.
+
+Amended 2026-12-02 (w8h-start-tests fix-up of the review; design section 5 rule 9): the handover
+test's session says what the app does with it. It is started with `handoverTest` (its seed), so it
+takes its seed alone (no other ready task joins it, the person's included), its result names none
+of the project's other tasks, and a Claude credential stop in it ends the session as the test's
+stop (`HANDOVER_CLAUDE_STOP`, "Stopped when Claude was not available"; no wait block, no Continue,
+no Waiting for Claude line on the status issue) with one sentence everywhere it is read: "The
+handover test stopped at your subscription's limit. Nothing waits; the test runs again next
+month." (its seed's log line: "Your Claude subscription reached its usage limit. Nothing waits;
+the handover test runs again next month."). Before the fix-up, these places said "Waits until
+15:00 (your subscription's limit); then it runs at your next Start." while its job cancelled the
+seed, and its log and result named the person's ready task ('Took "Write the changelog", made
+ready while it ran', '"Write the changelog" is ready to continue.'), which it never ran. Tests:
+continuation.test.ts "w8h-start-tests, wave 8: the handover test's session keeps no continuation"
+(turned on with settings.set, fired by the scheduler, also run with `fr jobs handover --force`;
+read through the routes before and after a restart) and "the handover test's stop in words, for
+every credential stop".

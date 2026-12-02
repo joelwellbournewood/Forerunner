@@ -10,6 +10,7 @@ import { formatChf, usdToChfMicro } from "@forerunner/billing";
 import { branchWords } from "@forerunner/capabilities";
 import { quotedWords, saidByName } from "@forerunner/critic";
 import { AUTONOMY_NAMES } from "../enforcement/autonomy.ts";
+import { CREDENTIAL_WAIT_STOP, HANDOVER_CLAUDE_STOP } from "../session/credential-wait.ts";
 import { aboutWords, moneyWords, moneyWordsFirst } from "../session/money-words.ts";
 import { reviewWaitsWords, sessionStatusText } from "../session/stop-words.ts";
 import {
@@ -383,9 +384,10 @@ export function personLine(type: string, p: Payload, chfPerUsd: number): string 
       const status = sessionStatusText(s("status"), s("stopReason"), p.limitPassed === true);
       const head = status === "Done" ? "Session over" : status;
       // U-078: the tasks that wait for a credential are said by the wait's line, not again as
-      // "not started".
-      const said =
-        s("stopReason") === "credential_wait" ? endedCounts({ ...p, skipped: 0 }) : counts;
+      // "not started" (the handover test's stop too: its seed's line says what comes of it).
+      const said = [CREDENTIAL_WAIT_STOP, HANDOVER_CLAUDE_STOP].includes(s("stopReason"))
+        ? endedCounts({ ...p, skipped: 0 })
+        : counts;
       return `${head}: ${said || "nothing done"}.${money}`;
     }
     case "session.plan_filed":
