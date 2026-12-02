@@ -618,3 +618,9 @@
 - Desktop app 127 re-run: Windows GREEN (tauri build and desktop window check). W8h-flake-win confirmed as a flake (still first in w8h-start-tests: make the Windows run reliably green).
 - CI 380 (c72ed08) cancelled by 381 (e8c8ddb, running; docs only). NEXT-SESSION.md: dated stop line committed signed and pushed at 9b375cf.
 - Continuation: trig_01DthqYncHXhNsynjkGF7LwU at 2026-12-06T05:10:00Z. No other check-ins pending.
+
+## 2026-12-02 12:55 UTC, owner reset the usage; work continues
+- Owner: "keep going, i reset" (usage 0% at 12:42 UTC; resetsAt still 6 Dec 05:00). Recorded in owner-decisions-2026-11-09.md.
+- Split the overflow of W8h areas 5-7 into a new sub-run W8i with /tmp/frbench/split-w8i-areas.cjs (tag '(W8i split)'; backups *.bak-w8i), keeping W8h's keys (its resume cache): w8h-start-tests 6 (4 nc), w8f-words-fake 8 (8 nc), w8h-words-redo 8; W8i (wave 42): w8i-words-nc 6 (2 nc), w8i-tests-carried 5, w8i-carried-minor 4, w8i-fake-drift 5, w8i-redo-words 6, w8i-redo-minor-a 5, w8i-redo-minor-b 4, w8i-redo-tests 5.
+- W8h script: ARGS.fixupNotes['w8g-start-tail'] gets a RESUME note (start from fix/w8g-start-tail at 224442e). Resumed W8h as task wq7ayovvz (run wf_d7627aa5-b94): areas 1-4's fix and review replay; area 4's fixup runs again.
+- The 6 Dec continuation trigger (trig_01DthqYncHXhNsynjkGF7LwU) stays; update its prompt at the next wrap-up.

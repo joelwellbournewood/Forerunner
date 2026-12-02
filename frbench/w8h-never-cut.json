@@ -152,7 +152,7 @@
       "severity": "words",
       "never_cut": true,
       "text": "A guide sentence that may promise more than the app does (never cut until the live check shows it true; review non-blocking 4): docs/user-guide.md says 'The sentence names only whose work holds the brief', but when the model's plan.reason quotes no title the code falls back to every holder as an 'or' list. Either make the fallback name only the holders whose titles match the brief (a stand-in case where plan.reason quotes nothing), or soften the guide's 'only' to what the code does; keep the guide and the code in step.",
-      "area": "w8f-words-fake",
+      "area": "w8i-words-nc",
       "note": "(w8g-journey-tail redo rest)"
     },
     {
@@ -288,7 +288,7 @@
       "severity": "words",
       "never_cut": true,
       "text": "A promise kept after it is false (never cut; review non-blocking 8, the fixer's new problem): resultAfterWait (run-indicator.ts keptWorkGoneNow) rewrites only the one-task stored sentence; a grouped sentence ('\"A\" and \"B\": their pull requests open at your next Start once GitHub answers.') keeps its promise after one of them is gone, and status texts read elsewhere (chat's project status) see the gone mark only after a screen or start check runs the lazy sweep. Rewrite grouped sentences too and run the sweep before chat reads the status; unit and chat cases.",
-      "area": "w8f-words-fake",
+      "area": "w8i-words-nc",
       "note": "(w8g-start-tail rest)"
     }
   ]
