@@ -587,3 +587,6 @@
 - fixup:w8h-own-devices-rest done at b4e37e7 (the Overview's Running now for a gone session). Saved runW8-W8h-fixup-w8h-own-devices-rest.json. Area 3 DONE. Worktree b94-9 removed. Its new problem W8h-od4-quit (desktop Quit question counts another computer's session; never cut) added to w8f-words-fake after its never-cut items (22 items, 9 nc; tag '(w8h-own-devices-rest fixup rest)'; backups *.bak-od4). w8h-never-cut.json 34.
 - W8h area 4 fix:w8g-start-tail running (b94-10; on b4e37e7).
 - Merge of areas 1-3 launched as workflow wm4ofw2pn (run wf_966a8f8d-140): merges fix/w8h-github-work-rest, fix/w8h-github-words, fix/w8h-own-devices-rest into claude/nifty-knuth-f9udt0 (af78b12) in the main checkout, full validation incl. audit, Playwright, smoke, signatures, push.
+
+## 2026-12-02 07:20 UTC, W8h areas 1-3 merged and pushed
+- Merge (wm4ofw2pn, wf_966a8f8d-140) done: pushed at 0402fb6 (af78b12..0402fb6: 36 commits, all signed; 3 merges amended with the trailers; no conflicts). Validation: audit (no high/critical; 2 low, 7 moderate), pnpm check 6682, UI 1918, integration, e2e 27, injection 108/108, Playwright 46, smoke 25/25. No problems left. Saved runW8-W8h-merge-1to3.json.
