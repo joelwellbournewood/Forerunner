@@ -394,6 +394,14 @@
       "text": "A sentence that stops being true (never cut; area 7 review NB1): once GitHub answers again, the project line still reads 'Waiting for GitHub: 1 task' until the next Start (the same pattern W8h-wf6-headeropens fixed for pull requests). Say what is true after GitHub returns (the task runs at the next Start); a case with GitHub cut and restored, before the Start.",
       "area": "w8i-words-nc",
       "note": "(w8h-words-redo rest)"
+    },
+    {
+      "id": "W8h-ct8-waitkept",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money and a false row (never cut; area 8's new problem, review NB2 and NB3): a ready task that waits for GitHub loses that wait when the person edits it or changes what it waits for: setDependencies and update replace the reason on a ready row (changeAuthor in packages/state/src/repos/task.ts:76-88 keeps the reason only for needs_human and failed). Its row then reads 'Ready' while GitHub has not answered, and the hands-off setting counts it as work (a session could start and pay for work that is kept and waits only for GitHub). Keep GITHUB_WAIT_REASON on a ready row through an edit (state layer, or the callers), with a restart case and a hands-off case (no session starts). Then the user guide's clause (docs/user-guide.md:2524-2525) that chat's question before a change reads 'It runs at your next Start once GitHub answers' becomes reachable: add the chat case with exact text at the person's boundary (the spec's W8g-sm2-preview case), or reword the clause if it still cannot be reached; and drop the internal tool name 'session_last' from that paragraph.",
+      "area": "w8i-words-nc",
+      "note": "(w8f-chat-tail rest)"
     }
   ]
 }

@@ -1,0 +1,46 @@
+Forerunner
+Notes
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Notes
+0 of 2 done; 1 draft to make ready
+Open Tasks
+Create a repository
+Start session
+
+Keep notes
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+
+Ask what is going on, what failed and why, or what is left. Tell me what to change: a change to a task is read back once and waits for your Yes.
+
+switch to Site
+Switched the active project to Site. This chat stays about Notes.
+Undo
+Open Site
+tool: session_last {} then say: The session_last lookup also reported no session.
+Make this a task
+[stand-in model] The last session also reported no session.
+tool: task_transition {"task": "Write the intro", "to": "ready"}
+[stand-in model]
+
+Make "Write the intro" ready? A session starts for it (this project starts by itself when work is ready). (you said yes)
+
+yes
+"Write the intro" is ready.
+Undo
+Send
+Try:
+what is left?
+add a task: …
+stop after this task

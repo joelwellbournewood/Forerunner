@@ -1,0 +1,35 @@
+Forerunner
+Docs
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Claude is not connected: planning and tasks need it. You can still add tasks.
+Connect
+Docs
+No tasks yet
+Open Tasks
+Create a repository
+Start session
+
+A README
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+
+Ask what is going on, what failed and why, or what is left. Tell me what to change: a change to a task is read back once and waits for your Yes.
+
+Ask what is going on, or tell me what to change.
+
+Send
+Try:
+what is left?
+add a task: …
+stop after this task

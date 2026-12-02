@@ -1,0 +1,75 @@
+{
+  "verdict": "fix-needed",
+  "acceptance_walk": "Worktree checked out detached at fix/w8f-chat-tail (3207f8f2), pnpm install --frozen-lockfile. Bench \"review-w8f-chat-tail\" (daemon 49557, UI 3157, --fresh), started from this worktree; walked with scripts/bench/recorder.cjs through the real UI. Screenshots copied to /tmp/frbench/review-w8f-chat-tail-evidence/.\n\nWalk 1 (--provider bench), /tmp/frbench/review-w8f-chat-tail-evidence/walk1/:\n- 02-switch-to-site-link.png: in Notes' Chat tab, \"switch to Site\" answers \"Switched the active project to Site. This chat stays about Notes.\" with Undo, and an \"Open Site\" link under it. 03-open-site-clicked.png: the link opens Site (/projects/<id>/summary). Matches design 3.9 and section 5.\n- 04/05-reply-names-no-tool*.png: 'tool: session_last {} then say: The session_last lookup also reported no session.' reads \"[stand-in model] The last session also reported no session.\", also after a reload.\n- \"Start a session by itself\" turned on for Notes, as Settings sends it. 08-readback-handsoff-starts.png and 09-plain-task-yes.png: a plain draft made ready reads back 'Make \"Write the summary\" ready? A session starts for it (this project starts by itself when work is ready).' After Yes, one session starts. Correct.\n- 06-readback-dependent-task.png and 07-dependent-task-yes.png (FAILS): draft \"Write the intro\" waits for the draft \"Write the outline\". The chat read-back says 'Make \"Write the intro\" ready? A session starts for it (this project starts by itself when work is ready).' After Yes the reply is only '\"Write the intro\" is ready.', the header reads \"0 of 2 done; 1 draft to make ready\", and GET /sessions has 0 sessions. The read-back promises a start that the Yes does not make.\n\nWalk 2 (--provider none, no Claude credential), /tmp/frbench/review-w8f-chat-tail-evidence/walk2/:\n- 02-fix-needs-claude-link.png: \"fix the tasks\" answers \"Fixing the tasks needs Claude: connect it in Settings, Basics.\" with \"Open Settings\" under it.\n- 03-settings-accounts-landed.png: the link lands on /settings#accounts. Accounts and keys is at the top, data-targeted=true, and shows \"Claude: not connected [Connect Claude]\".\n- The link is still there after a reload. problems.jsonl was empty on both walks.\n\nBench stopped with scripts/bench/stop.mjs; its home and directory deleted.",
+  "blocking": [
+    {
+      "issue": "W8g-sm2-preview (never cut) is only half done: with 'Start a session by itself' on, chat's read-back of a move on the person's words promises 'A session starts for it ...' for a task no session can run. Two cases: a task that waits for an unfinished task, and a task planned for the person. The Yes starts nothing and says only '\"X\" is ready.'. The fix brought this to chat: before it, chat's read-back always previewed as the agent and said 'It runs at your next Start.'. The fixer says previewWork follows 'prepareWork's steps in the same order', but it skips prepareWork's first step, runnableNow -> nothing_to_run (readyTasks filters out tasks with an unfinished dependency, and runnableNow filters out specialist 'person').",
+      "where": "packages/runtime/src/session/prepared-work.ts:235-259 (previewWork; HANDS_OFF_STARTS_PREVIEW at :259), reached through packages/commands/src/commands/task.ts withPreview/previewBy (:2080-2100)",
+      "evidence": "Bench walk through the real UI: /tmp/frbench/review-w8f-chat-tail-evidence/walk1/06-readback-dependent-task.png shows the read-back 'Make \"Write the intro\" ready? A session starts for it (this project starts by itself when work is ready).'; 07-dependent-task-yes.png shows the Yes as '\"Write the intro\" is ready.', and GET /sessions returned 0. A scratch case through the UI's client against the real daemon (same harness as apps/ui/test/chat-tail-real.test.ts, not committed) gave the same. Dependent task: READBACK 'Make \"Write the intro\" ready? A session starts for it (...)', YES '\"Write the intro\" is ready.', 0 sessions. Task with specialist 'person': READBACK 'Make \"Call the printer\" ready? A session starts for it (...)', YES '\"Call the printer\" is ready.', 0 sessions. The same scratch case on the base sources read back 'It runs at your next Start.' in both cases. This breaks the item's own text ('Make the read-back say what will happen') and design section 5 rule 9 (no promises the code does not keep).",
+      "expected": "previewWork reads the named tasks as they will be once made ready: their dependencies, and whether they are planned for the person. When none could run, it promises no start, so the read-back matches what the Yes says (no line, or the waits-for words). Add a chat case at the UI's client against the real daemon, with exact text and the hands-off setting on, for a task that waits for an unfinished task and for a task planned for the person. Each case asserts the read-back and the Yes and that no session starts. Then search the siblings that share withPreview: Resume and Reopen of such tasks (moveCard)."
+    }
+  ],
+  "claims_checked": [
+    {
+      "claim": "W8g-feed2-recall-login: chat's recall records, the brief's announced lines and the plan-only block say 'your other computer' for this install's own login, also after a restart; the status comments on GitHub keep the login",
+      "holds": true,
+      "note": "apps/ui/test/two-installs-chat-tail.test.ts passes on the branch. It fails on the base sources with recall 'Nothing matched.', as the fixer quotes. The packages/runtime/test/chat-tail.test.ts exact-text cases also fail on base. The case runs on two composed homes with a restart and asserts both GitHub comments are ada's."
+    },
+    {
+      "claim": "W8g-sm2-preview: the read-back says what the Yes does (person's words with the setting on, Stop all, quiet hours, the agent's own change after a lookup, GitHub wait)",
+      "holds": false,
+      "note": "The four chat cases in apps/ui/test/chat-tail-real.test.ts pass on the branch and fail on base. The GitHub-wait case calls previewWork and prepareWork directly, not through chat; the fixer says chat cannot reach that case. The claim that previewWork follows prepareWork's steps does not hold: a task with an unfinished dependency or planned for the person reads back a start that never happens (see blocking)."
+    },
+    {
+      "claim": "L4-chat-105: a closed project's lessons reach the kept project's recall, brief and chat after Make one project, after a restart, and stop after Undo",
+      "holds": true,
+      "note": "packages/runtime/test/join-lessons.test.ts and packages/memory/test/retrieval.test.ts pass on the branch. On base, join-lessons fails at the port after the join (expected [lesson], got [])."
+    },
+    {
+      "claim": "L4-chat-109 and the status golden case: the record ranks above the person's own question, the snippet centres on the rarest word, a three-question card keeps all answers",
+      "holds": true,
+      "note": "The chat-tail.test.ts and recall-rank.test.ts cases pass on the branch and fail on base. The golden-set case with status records passes on both, as the fixer says (no code change needed)."
+    },
+    {
+      "claim": "L4-chat-113: a chat reply names no tool",
+      "holds": true,
+      "note": "The real-daemon chat case and the exact-text unit cases fail on base and pass on the branch. Seen on the bench, also after a reload."
+    },
+    {
+      "claim": "L4-chat-104 and W8e-left-76: 'Open Site' after a switch, 'Open Settings' under FIX_NEEDS_CLAUDE landing on Accounts and keys; route shape in real-daemon.test.ts, fake changed in the same commit",
+      "holds": true,
+      "note": "The real-daemon cases, the chat-tail.test.tsx UI cases and the Playwright settings-links case pass (Playwright 47/47). The real-daemon and UI cases fail on base. Fake and real-daemon test are in the same commit e7cd2c7c. Seen on both bench walks. A scratch compose-twice case showed the link survives a restart."
+    },
+    {
+      "claim": "W8e-left-77: a card filed by chat keeps its conversation, so it is found with no chat.reply row read; an old card keeps the scan",
+      "holds": true,
+      "note": "The chat-tail-real case fails on base and passes on the branch. A scratch compose-twice case found the card's conversation after a restart."
+    },
+    {
+      "claim": "W8e-left-53 (removeHomes part): chat-steering removes its homes",
+      "holds": true,
+      "note": "Both describe homes are pushed to a list that afterAll removes."
+    },
+    {
+      "claim": "Validation: pnpm check, the UI suite, Playwright and e2e green after the merge",
+      "holds": true,
+      "note": "Re-run here under flock on the branch. pnpm check: 605 files, 6722 passed, 7 skipped; docs-check ok, link-check ok, secret-scan clean. UI vitest: 128 files, 1984 passed. Playwright (local config): 47 passed. pnpm test:e2e: 27 passed, 1 skipped. No test removed or weakened: the only removed lines in test files are a widened helper type, an import and the fake's reply refactored into stays/link."
+    },
+    {
+      "claim": "not_done items carry reasons",
+      "holds": true,
+      "note": "L4-chat-101 fallback, L4a-left-6, L4i-left-41/-42/-46/-55 and the rest of L4i-left-56 are all in not_done with reasons."
+    }
+  ],
+  "non_blocking": [
+    "Order: the spec puts W8e-left-54 and -53 above the cut line and -76 and -77 below it. The fixer built -76 and -77 while leaving most of -53 (above the cut) and -54's L4-chat-101 fallback and L4a-left-6 undone. Each has a reason in not_done, but the order rule was not kept.",
+    "The user guide (docs/user-guide.md:2524-2525) says chat's question before a change reads 'It runs at your next Start once GitHub answers' for a task that waits for GitHub. By the fixer's own account, no chat move can reach that line today: such a task is already ready, and an edit drops the wait reason (new_problems 1). Drop or reword that clause until chat can say it. The same paragraph names the internal tool 'session_last'.",
+    "The spec asked for 'a chat case with exact text' for the GitHub-wait read-back. The test calls previewWork and prepareWork directly with deps that leave out frozen, quietNow and runningOther. This is acceptable given the reachability argument, but it is not the boundary case the spec named.",
+    "withoutToolNames only absorbs 'the' before a tool name, and every replacement starts with 'the'. So 'a recall_open lookup' becomes 'a the record' and 'my session_last call' becomes 'my the last session'. A task title or code name in the reply that equals one of the turn's tool names (for example 'Fix the files_list output') is also rewritten. Both are rare and minor.",
+    "Rule 4 gap: no committed test reads the new persisted fields after a restart (chat.reply's link and change_card.conversation). A scratch compose-twice case here showed both survive a restart, so the behaviour is right and only the case is missing.",
+    "questionsDetail's 'Answer: a1; a2; a3.' no longer pairs each answer with its question. When the questions are cut to the minimum, the model reads the answers without knowing which question each belongs to; recall_open still has the full text.",
+    "joinedFromOf reads only one level: lessons of a project joined into B do not reach C after B is joined into C. This is an edge of L4-chat-105.",
+    "Sibling logged by the fixer: NO_MODEL_CHAT_REPLY has no link (new_problems 2). The rule 8 sibling search is otherwise sound: every user of forerunnerOf in conversation and loop was checked, and github-feed's person-facing lines are another area's.",
+    "Live checks owed (F-W8-2): two installs of one login asking 'what did my other computer do?'; no tool name over a turn of lookups; the read-back with the hands-off setting on. Add to them a draft that waits for another task: after the fix it must not promise a session."
+  ]
+}

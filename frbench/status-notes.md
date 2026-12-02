@@ -725,3 +725,8 @@
 - Usage 13% (22:25).
 - CI 386 (46978163322) and Desktop app (46978163348) on f820f90: ALL green, Windows and Linux, no re-run (the project-overview Windows test passed this time).
 - W8h area 8 (w8f-chat-tail) fix in worktree -22 at 3207f8f (9 commits + merge of f820f90): recall-login, preview (never cut), recall bundle items -105/-109/-113/-104, W8e-left-76, -77, part of the tests bundle; tests bundle and validation left. Backed up; journal copied.
+
+## 2026-12-02 23:35 UTC, check-in 50
+- Usage 14% (23:00).
+- W8h area 8 (w8f-chat-tail): fix done at 3207f8f (8 fixed groups incl. both never-cut items); review fix-needed, 1 blocking (W8g-sm2-preview half done: with hands-off on, chat's read-back promises 'A session starts for it' for a task no session can run: one that waits for an unfinished task, or one planned for the person). Fixup running in worktree -24. Reports saved. Removed worktrees -22, -23.
+- Routed (route-w8h-ct8-rest.cjs): W8h-ct8-waitkept (never cut, money: an edit drops a ready task's GitHub wait, so hands-off could start and pay; plus the guide clause and its chat case) to w8i-words-nc (now 10 items, 5 never cut); -nomodellink, -toolnames to w8i-redo-words; -tests (L4a-left-6, L4i-left-41/-46/-55/-56, restart case of chat link) to w8i-redo-tests; -fakesplit to w8i-fake-drift; -minor (L4-chat-101 fallback, questionsDetail pairs, joinedFromOf chain) to w8i-carried-minor; W8h-ct8-live to the final check. w8h-never-cut 52.
