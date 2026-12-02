@@ -5,7 +5,14 @@ import { MemoryVault } from "@forerunner/vault";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { createDaemonApp } from "../src/daemon/server.ts";
-import { ScriptedProvider } from "./helpers.ts";
+import { removeHomes, ScriptedProvider } from "./helpers.ts";
+
+/**
+ * w8f-chat-tail (W8e-left-53, L4i-left-56): every home a describe makes is removed after it
+ * (before, the two mkdtemp homes stayed behind on the disk).
+ */
+const homes: string[] = [];
+afterAll(() => removeHomes(homes));
 
 /**
  * Steering by chat on the composed daemon (design §3.9; the 2026-11-01 walk, acceptance c, d
@@ -69,6 +76,7 @@ describe("steering by chat (design §3.9)", () => {
 
   beforeAll(async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-chat-steering-"));
+    homes.push(home);
     rt = await composeRuntime({
       env: { FORERUNNER_HOME: home },
       dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
@@ -301,6 +309,7 @@ describe("l4-chat-depth, run L4: a dependency change says when the task runs (L4
 
   beforeAll(async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-chat-steering-l4-"));
+    homes.push(home);
     rt = await composeRuntime({
       env: { FORERUNNER_HOME: home },
       dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
