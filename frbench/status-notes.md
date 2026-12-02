@@ -637,3 +637,10 @@
 - CI 383 / Desktop app 128 on 3b15e9f: audit, Docker review, image, gitleaks green; checks and tauri builds running.
 - W8h area 5 fix:w8h-start-tests: 5 signed commits at 254043a (W8h-flake-win root cause: real-daemon cases own their sessions and wait on the real state; typedbudget, nodevice, statusbody never cut; W8f-left-35); -44 tests bundle and validation next. Pushed.
 - Usage: first page of events shows nothing newer than the reset (0% at 12:42).
+
+## 2026-12-02 15:00 UTC, check-in 37
+- Usage 4% (14:46; reset 12:42). CI 383 on 3b15e9f: Linux check, audit, Docker review, image, gitleaks green; Windows check running. Desktop 128: Linux green, Windows running.
+- W8h area 5 (w8h-start-tests) fix done at ca42241 (8 signed commits): W8h-flake-win (9b8b3c7), typedbudget, nodevice, statusbody (a check: the body write is safe; ADR 0122 amendment), W8f-left-35, W8f-left-44 parts (Stop now during a continuation, readmit case, handover keeps no continuation). Review running.
+- Decision (session lead): confirmed the ADR 0118 amendment (the handover test's session keeps no continuation, per the owner's money rule). Phase G note W8h-st5-adr0118.
+- Routed (route-w8h-st5-rest.cjs): W8h-st5-handoverwords (never cut, false sentence) to w8f-words-fake (area 6, now 9 items); W8h-st5-ba7 (never cut, money test), W8h-st5-heldjob, W8h-st5-benchlimit to w8i-tests-carried. w8h-never-cut 40.
+- Backups: fix/w8h-start-tests ca42241 pushed; journal copied.

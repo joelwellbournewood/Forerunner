@@ -23,5 +23,6 @@
     "ui": "/tmp/frbench/fix-w8h-start-tests/ui.log"
   },
   "steps": "/tmp/frbench/fix-w8h-start-tests/steps",
-  "startedAt": "2026-12-02T14:02:28.040Z"
+  "startedAt": "2026-12-02T14:02:28.040Z",
+  "stoppedAt": "2026-12-02T14:17:30.834Z"
 }

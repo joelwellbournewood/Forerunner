@@ -290,6 +290,22 @@
       "text": "A promise kept after it is false (never cut; review non-blocking 8, the fixer's new problem): resultAfterWait (run-indicator.ts keptWorkGoneNow) rewrites only the one-task stored sentence; a grouped sentence ('\"A\" and \"B\": their pull requests open at your next Start once GitHub answers.') keeps its promise after one of them is gone, and status texts read elsewhere (chat's project status) see the gone mark only after a screen or start check runs the lazy sweep. Rewrite grouped sentences too and run the sweep before chat reads the status; unit and chat cases.",
       "area": "w8i-words-nc",
       "note": "(w8g-start-tail rest)"
+    },
+    {
+      "id": "W8h-st5-handoverwords",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A false sentence the person reads (never cut; area 5's new problem): the handover test's session no longer keeps a continuation (w8h-start-tests ca42241, ADR 0118 amendment, confirmed by the session lead), but a handover session that ends at a credential wait still says 'Waits until 15:00 (your subscription's limit); then it runs at your next Start.' while its job cancels the seed: the words promise a run nobody will make. Say what is true (the test ended unfinished at the limit; next month's test tries again), in jobs/handover.ts or the runner's schedule wording; a unit case with the exact sentence and the UI case where it shows. Also in docs/decisions/0118-who-starts-a-session.md change the amendment's 'for the session lead to confirm' to 'confirmed by the session lead, 2026-12-02'.",
+      "area": "w8f-words-fake",
+      "note": "(w8h-start-tests rest)"
+    },
+    {
+      "id": "W8h-st5-ba7",
+      "severity": "tests",
+      "never_cut": true,
+      "text": "A missing test of a money line (never cut; W8f-left-44 BA-7, not built in area 5): composed restart cases where the estimates read live equal the estimates after composing twice: (a) done, Redo, done; (b) failed, Try again, done; (c) merged by the watcher; (d) cancelled in the Inbox; the Start dialog's and the plan card's figures equal before and after. Unit cases exist (packages/runtime/test/estimates.test.ts:1234, :224, :594; wiring.test.ts:149).",
+      "area": "w8i-tests-carried",
+      "note": "(w8h-start-tests rest)"
     }
   ]
 }
