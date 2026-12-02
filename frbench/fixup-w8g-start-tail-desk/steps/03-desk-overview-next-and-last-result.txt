@@ -36,9 +36,34 @@ On GitHub: ada/shared
 
 Merging: you press Merge · Change
 
-GitHub did not answer, so the pull requests are not listed. Try again later.
+Waiting for you to merge
+
+Merge puts the work into main with a merge commit; one that builds on others merges them first.
+
+Reviewed by the critic
+
+"Write the notes page in notes.md" · pull request #3
+Open
+Merge
+Open this version
+
+Forerunner's docs, merge them when you like
+
+"The project's standard docs" · pull request #1
+Open
+Merge
+Open this version
 
 Changed by the last session: offline.md
+
+On GitHub
+
+Your other computer
+
+#3 "Write the notes page in notes.md" waits for you to merge it on your other computer.
+Last session (12:52): did 1 task ("Write the offline note in offline.md").
+
+Read from GitHub just now.
 
 Research reads: any public website · Change
 Decisions

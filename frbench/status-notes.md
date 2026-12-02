@@ -624,3 +624,8 @@
 - Split the overflow of W8h areas 5-7 into a new sub-run W8i with /tmp/frbench/split-w8i-areas.cjs (tag '(W8i split)'; backups *.bak-w8i), keeping W8h's keys (its resume cache): w8h-start-tests 6 (4 nc), w8f-words-fake 8 (8 nc), w8h-words-redo 8; W8i (wave 42): w8i-words-nc 6 (2 nc), w8i-tests-carried 5, w8i-carried-minor 4, w8i-fake-drift 5, w8i-redo-words 6, w8i-redo-minor-a 5, w8i-redo-minor-b 4, w8i-redo-tests 5.
 - W8h script: ARGS.fixupNotes['w8g-start-tail'] gets a RESUME note (start from fix/w8g-start-tail at 224442e). Resumed W8h as task wq7ayovvz (run wf_d7627aa5-b94): areas 1-4's fix and review replay; area 4's fixup runs again.
 - The 6 Dec continuation trigger (trig_01DthqYncHXhNsynjkGF7LwU) stays; update its prompt at the next wrap-up.
+
+## 2026-12-02 13:30 UTC, check-in 35
+- fixup:w8g-start-tail (rerun) done at 5fa3b52 (2 fixed: holdgone on the other computer; the exact-text fallback). Saved runW8-W8h-fixup-w8g-start-tail.json. Area 4 DONE. Its not_done/new_problems were all routed at 09:00 (route-w8h-st-rest.cjs); the 'vm' device name is expected on one machine. Worktree b94-12 removed. Backed up.
+- Merge of area 4 launched: task wz7qwtmxg (run wf_1f2c1fb8-b5e): fix/w8g-start-tail into claude/nifty-knuth-f9udt0 (9b375cf), full validation, smoke, push.
+- W8h area 5 fix:w8h-start-tests running (b94-13).

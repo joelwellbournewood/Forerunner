@@ -3,17 +3,17 @@
   "daemonUrl": "http://127.0.0.1:49563",
   "uiUrl": "http://127.0.0.1:3163",
   "home": "/tmp/frbench/fixup-w8g-start-tail-desk/home",
-  "token": "vzu2p7qMg82KMXx0R8luqycyo3uWqeDO",
+  "token": "zDOB5KOYVzqcI-oQZj6Xpqetxn5lfwy1",
   "provider": "bench",
   "live": false,
   "env": {},
   "daemonPort": 49563,
   "uiPort": 3163,
   "pids": {
-    "daemon": 14089,
-    "ui": 14138
+    "daemon": 5736,
+    "ui": 5783
   },
-  "daemonNodePid": 14096,
+  "daemonNodePid": 5743,
   "projectsRoot": "/tmp/frbench/fixup-w8g-start-tail-desk/home/data/projects",
   "modelCallLog": "/tmp/frbench/fixup-w8g-start-tail-desk/home/bench/model-calls.jsonl",
   "logs": {
@@ -21,6 +21,6 @@
     "ui": "/tmp/frbench/fixup-w8g-start-tail-desk/ui.log"
   },
   "steps": "/tmp/frbench/fixup-w8g-start-tail-desk/steps",
-  "startedAt": "2026-12-02T09:01:37.001Z",
-  "stoppedAt": "2026-12-02T09:02:20.021Z"
+  "startedAt": "2026-12-02T12:53:09.835Z",
+  "stoppedAt": "2026-12-02T12:54:10.251Z"
 }

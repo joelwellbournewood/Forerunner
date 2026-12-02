@@ -1,0 +1,37 @@
+{
+  "projectId": "01a236d0-6bc4-7690-88f8-4028c98493e2",
+  "taskId": "01a236d0-8702-77d6-a719-f8abaa322bb5",
+  "laptopRow": {
+    "key": "done",
+    "label": "Accepted · pull request opens once GitHub answers",
+    "tone": "good",
+    "detail": "Its work is kept on this computer, and your next Start once GitHub answers opens its pull request.",
+    "agentName": null,
+    "since": null,
+    "blocker": null
+  },
+  "laptopCheck": {
+    "blocked": null,
+    "pullRequestsWaiting": [
+      {
+        "taskId": "01a236d0-8702-77d6-a719-f8abaa322bb5",
+        "title": "Write the offline note in offline.md"
+      }
+    ]
+  },
+  "laptopDialog": [
+    "Done: all 2 tasks. 2 pull requests wait for you to merge.",
+    "Did 1 task: \"Write the offline note in offline.md\". \"Write the offline note in offline.md\": its pull request opens at your next Start once GitHub answers.",
+    "\"Write the offline note in offline.md\": its pull request opens at your next Start once GitHub answers.",
+    "\"Write the notes page in notes.md\" · pull request #3",
+    "\"The project's standard docs\" · pull request #1",
+    "Goes into the brief of every task the next session runs, or of the task it names.",
+    "This session opens the waiting pull request of \"Write the offline note in offline.md\" if GitHub answers; it costs nothing.",
+    "Goes into the brief of every task this session runs.",
+    "Start: works until nothing more can run, the budget is used, or you stop it."
+  ],
+  "laptopNext": [
+    "\"Write the offline note in offline.md\": its pull request opens at your next Start once GitHub answers."
+  ],
+  "laptopLast": "Did 1 task: \"Write the offline note in offline.md\". \"Write the offline note in offline.md\": its pull request opens at your next Start once GitHub answers.\nCHF 0.01."
+}

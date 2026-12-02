@@ -1,0 +1,37 @@
+{
+  "rowBefore": {
+    "key": "done",
+    "label": "Accepted · pull request opens once GitHub answers",
+    "tone": "good",
+    "detail": "Its work is kept on this computer, and your next Start once GitHub answers opens its pull request.",
+    "agentName": null,
+    "since": null,
+    "blocker": null
+  },
+  "checkBefore": {
+    "blocked": null,
+    "pullRequestsWaiting": [
+      {
+        "taskId": "01a236d0-8702-77d6-a719-f8abaa322bb5",
+        "title": "Write the offline note in offline.md"
+      }
+    ],
+    "runnable": []
+  },
+  "session": {
+    "status": "completed"
+  },
+  "lines": [
+    "You started the session with a budget of CHF 5.00.",
+    "GitHub answered: \"Write the offline note in offline.md\" has its pull request #5 now.",
+    "Pull request #5 waits for you to merge it: press Merge on the Overview.",
+    "Session over: 1 pull request opened."
+  ],
+  "after": {
+    "prUrl": "http://127.0.0.1:49583/ada/shared/pull/5",
+    "label": "Accepted · waiting for you to merge"
+  },
+  "updates": [
+    "Kept site: GitHub answered: \"Write the offline note in offline.md\" has its pull request #5 now."
+  ]
+}
