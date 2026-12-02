@@ -41,6 +41,7 @@ import {
 } from "../src/jobs/handover-seed.ts";
 import type { Notification, NotificationRecord } from "../src/notifications/types.ts";
 import type { ModelRequest } from "../src/provider/types.ts";
+import { HANDOVER_CLAUDE_STOP } from "../src/session/credential-wait.ts";
 import { LoopTaskExecutor, type SpecialistSpec } from "../src/session/executor.ts";
 import { StaticPlanner } from "../src/session/runner.ts";
 import { Scheduler } from "../src/session/triggers.ts";
@@ -1005,5 +1006,188 @@ describe("monthly handover test job (P.15)", () => {
       isHandoverRequest({ agentId: "alice", projectId: "p1", trigger: "schedule", reason: "" }),
     ).toBe(false);
     expect(new SimulatedClock("2026-10-20T09:00:00Z").nowIso()).toBe("2026-10-20T09:00:00.000Z");
+  });
+});
+
+/**
+ * w8h-words-redo, wave 8 (W8h-st5-handoverdocs, never cut; the session lead's decision of
+ * 2026-12-02 16:45 UTC): a stop for a Claude credential is no stuck place, a real stuck place
+ * still is. The handover test's session that stops for Claude (`HANDOVER_CLAUDE_STOP`: the
+ * subscription's limit, a refused key) leaves its seed ready; before, that end was filed as "the
+ * seeded task ended ready, not done: the change was not made" in a docs task the person's next
+ * Start ran and paid for. A file the fresh agent read twice before the stop is still a stuck
+ * place, and its docs task is still filed, naming that file and not the stop. A tool the registry
+ * withheld at the run's start (`registry.tool_unmapped`) is the app's set-up, no stuck place. The
+ * composed case at the person's boundary (Settings, the scheduler, the Inbox, the next Start, a
+ * restart) is in continuation.test.ts ("w8h-words-redo, wave 8").
+ */
+describe("w8h-words-redo, wave 8: a Claude stop is no stuck place; a real stuck place still files its docs task (W8h-st5-handoverdocs)", () => {
+  const STOPPED =
+    "The handover test stopped at your subscription's limit. Nothing waits; the test runs again next month.";
+
+  /** A handover job whose session reads `reads` (in order), then stops for Claude. */
+  const stoppingJob = (h: Harness, reads: string[]) =>
+    new HandoverJob({
+      store: h.w.store,
+      clock: h.w.clock,
+      humanId: h.w.human,
+      agentId: h.w.alice,
+      reportDir: h.reportDir,
+      notifier: h.notifier,
+      runSession: async (req) => {
+        const session = await h.w.store.session.insert({
+          agent_id: req.agentId,
+          project_id: req.projectId,
+          trigger: "schedule",
+          plan: { items: [], estimateUsdMicro: 0, summary: "" },
+          reason: "handover test session",
+          budget_cap_usd_micro: req.budgetCapUsdMicro,
+          step_cap: 10,
+          spent_usd_micro: 0,
+          steps: 0,
+          started_at: h.w.clock.nowIso(),
+          status: "completed",
+          summary: STOPPED,
+          handoff: { outcome: { credentialWait: STOPPED } },
+          runner: "pc",
+          author_agent: req.agentId,
+        });
+        const audit = (tool: string, input: string, allowed = true, denied: string | null = null) =>
+          h.w.store.auditLog.append({
+            session_id: session.id,
+            run_id: null,
+            agent_id: req.agentId,
+            human_id: h.w.human,
+            tool,
+            input_summary: input,
+            result_summary: allowed ? "# text" : "",
+            allowed,
+            denied_reason: denied,
+            cost_usd_micro: 0,
+            occurred_at: h.w.clock.nowIso(),
+            token_id: null,
+            author_agent: req.agentId,
+          });
+        // The registry withholds cc:Bash at the run's start (no sandbox): the app's set-up.
+        await audit(
+          "registry.tool_unmapped",
+          '{"specialist":"coder","tool":"cc:Bash"}',
+          false,
+          "tool_not_allowed: cc:Bash would run on the host where the Claude Code subprocess runs",
+        );
+        for (const path of reads) await audit("read_file", JSON.stringify({ path }));
+        return {
+          sessionId: session.id,
+          status: "completed",
+          completed: [],
+          needsHuman: [],
+          failed: [],
+          spentUsdMicro: 0,
+          summary: STOPPED,
+          memory: null,
+          stopReason: HANDOVER_CLAUDE_STOP,
+          handoff: { outcome: { credentialWait: STOPPED } },
+        } as never;
+      },
+    });
+
+  const turnedOn = async (h: Harness) => {
+    const project = await h.w.store.project.mustGet(h.w.project);
+    await h.w.store.project.update(h.w.project, project.version, {
+      settings: { ...project.settings, handover: { enabled: true, seed: SEED } },
+    });
+  };
+  const docsTasks = async (h: Harness) =>
+    (await h.w.store.task.list({ project_id: h.w.project } as never)).filter((t) =>
+      t.title.startsWith("Docs: where the handover agent got stuck"),
+    );
+
+  it("stopped for Claude before any stuck place: no docs task, and the report says it stopped and runs again next month", async () => {
+    const h = await harness([]);
+    try {
+      await turnedOn(h);
+      const r = await stoppingJob(h, ["README.md", "docs/testing.md"]).run(h.w.project);
+      expect(r.status).toBe("ran");
+      expect(r.report?.task.status).toBe("ready");
+      expect(r.report?.stuck).toEqual([]);
+      expect(r.report?.docsTaskId).toBeNull();
+      expect(r.report?.claudeStop).toBe(STOPPED);
+      expect(await docsTasks(h)).toEqual([]);
+      const inbox = await h.w.store.message.inbox({ humanId: h.w.human });
+      const body = inbox.find((m) => m.id === r.messageId)?.body ?? "";
+      expect(body).toContain(STOPPED);
+      expect(body).toContain("No stuck place before it stopped, so no docs task.");
+      expect(body).not.toMatch(/the change was not made|Docs task filed|tool_unmapped/);
+      // The seed never becomes regular work: cancelled, as after any run.
+      const seeds = (await h.w.store.task.list({ project_id: h.w.project } as never)).filter(
+        (t) => t.title === SEED.title,
+      );
+      expect(seeds.map((t) => t.status)).toEqual(["cancelled"]);
+    } finally {
+      await h.w.close();
+    }
+  });
+
+  it("a file read twice before the stop is still a stuck place: its docs task is filed, naming that file and not the stop", async () => {
+    const h = await harness([]);
+    try {
+      await turnedOn(h);
+      const r = await stoppingJob(h, ["README.md", "src/clamp.js", "src/clamp.js"]).run(
+        h.w.project,
+      );
+      expect(r.report?.stuck).toEqual([
+        { kind: "reread", tool: "read_file", files: ["src/clamp.js"], count: 2 },
+      ]);
+      const [docs, ...more] = await docsTasks(h);
+      expect(more).toEqual([]);
+      expect(docs?.id).toBe(r.report?.docsTaskId);
+      expect(docs?.status).toBe("ready");
+      expect(docs?.outcome).toContain("src/clamp.js read 2 times");
+      expect(docs?.outcome).not.toMatch(/the change was not made|tool_unmapped|cc:Bash/);
+      const inbox = await h.w.store.message.inbox({ humanId: h.w.human });
+      const body = inbox.find((m) => m.id === r.messageId)?.body ?? "";
+      expect(body).toContain(STOPPED);
+      expect(body).toContain("1 stuck place before it stopped:");
+    } finally {
+      await h.w.close();
+    }
+  });
+
+  it("stuckPlaces: a Claude stop drops the seed's end short of done (a failed seed still counts); a withheld tool is never a refusal", () => {
+    const facts = (taskStatus: TaskStatus) => ({
+      agentId: "fresh",
+      seedFiles: ["src/x.ts"],
+      taskStatus,
+      sessionStatus: "completed" as const,
+      claudeStopped: true,
+    });
+    for (const status of ["ready", "claimed", "in_progress", "needs_human", "draft"] as const)
+      expect(stuckPlaces([], facts(status))).toEqual([]);
+    expect(stuckPlaces([], facts("failed"))).toEqual([
+      { kind: "task_failed", files: ["src/x.ts"] },
+    ]);
+    const withheld = {
+      id: "a",
+      created_at: "",
+      updated_at: "",
+      author_agent: null,
+      author_human: null,
+      version: 1,
+      session_id: "s",
+      run_id: null,
+      agent_id: "fresh",
+      human_id: "h",
+      tool: "registry.tool_unmapped",
+      input_summary: '{"specialist":"coder","tool":"cc:Bash"}',
+      result_summary: "",
+      allowed: false,
+      denied_reason: "tool_not_allowed: cc:Bash",
+      cost_usd_micro: 0,
+      occurred_at: "",
+      token_id: null,
+    } as AuditLogRow;
+    expect(
+      stuckPlaces([withheld], { ...facts("done"), claudeStopped: false, taskPrUrl: "https://x/1" }),
+    ).toEqual([]);
   });
 });

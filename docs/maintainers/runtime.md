@@ -2926,7 +2926,18 @@ calibrate [--force]`, `fr jobs handover <project> [--force]`, `fr jobs reports` 
   PR), the seeded task ending `needs_human` or `failed`, the seeded task ending
   anywhere short of `done` or `in_review` (`task_unfinished`: sent back by the critic and left
   `ready`, never planned, stopped `in_progress`; the change was not made), the session ending
-  `failed` or `killed`. Any stuck place files ONE docs task on the project (`docsTaskFor`:
+  `failed` or `killed`. Two things are no stuck place (w8h-words-redo, 2026-12-02, the session
+  lead's decision; W8h-st5-handoverdocs): a session that stopped for a Claude credential
+  (`HANDOVER_CLAUDE_STOP`, read by `claudeStopOf(result)` and passed as `claudeStopped`) drops
+  the seed's end short of done or `needs_human` (a `failed` seed still counts), since Claude was
+  not available and no doc could have helped; the report keeps the stop's sentence as
+  `claudeStop` and says "No stuck place before it stopped, so no docs task." (or "N stuck
+  places before it stopped:" for real ones, which still file the docs task). Before, the stop
+  filed "the seeded task ended ready, not done" as a ready docs task the person's next Start
+  ran and paid for. And a `registry.tool_unmapped` row (a tool the registry withheld at the
+  run's start, e.g. `cc:Bash` with no sandbox) is the app's set-up, no refused call. Tests:
+  `handover-job.test.ts` and `continuation.test.ts` "w8h-words-redo, wave 8". Any stuck place
+  files ONE docs task on the project (`docsTaskFor`:
   every place as a line, one acceptance criterion per file name). Tool output, the hooks'
   reasons and paths are data: one that `scanForInjection` flags is withheld from the task
   (`[withheld: instruction-shaped ...]`; the audit row keeps the original), since the docs task

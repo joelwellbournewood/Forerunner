@@ -1287,7 +1287,9 @@ then ask me** a refused sign-in also gets one card asking whether your API key d
 you save a new one. Changing the rule to one that can spend more asks your yes first. The monthly
 handover test is not a session of yours: when Claude cannot serve it, it stops there and nothing of
 it waits ("The handover test stopped at your subscription's limit. Nothing waits; the test runs
-again next month."); it takes none of your tasks, and it runs again next month.
+again next month."); it takes none of your tasks, and it runs again next month. Its report in the
+Inbox says so too, and such a stop files no docs task: only a place where the fresh agent really
+got stuck does (2026-12-02).
 
 ### Which Claude does the work (Settings)
 

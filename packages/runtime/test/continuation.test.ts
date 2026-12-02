@@ -1028,3 +1028,81 @@ describe("w8h-start-tests, wave 8: the handover test's stop in words, for every 
     expect(sessionStatusText("completed", HANDOVER_CLAUDE_STOP)).toBe(HANDOVER_ENDED);
   });
 });
+
+/**
+ * w8h-words-redo, wave 8 (W8h-st5-handoverdocs, never cut; the session lead's decision of
+ * 2026-12-02 16:45 UTC): a stop for a Claude credential is no stuck place. Before, when the
+ * handover test's session stopped at the subscription's limit (or a refused key), its job still
+ * recorded "the seeded task ended ready, not done: the change was not made" and filed a ready docs
+ * task "Docs: where the handover agent got stuck (<date>)", which the person's next Start then ran
+ * and paid for although the agent was not stuck: Claude was not available. Now the job files no
+ * docs task for the stop and records the test as stopped at the limit (it runs again next month).
+ * Driven where the person drives it (Settings turns the test on, the scheduler fires it, Start is
+ * POST /sessions), read through the routes before and after a restart. The case with a real stuck
+ * place, whose docs task is still filed, is in handover-job.test.ts ("w8h-words-redo, wave 8").
+ */
+describe("w8h-words-redo, wave 8: a Claude stop in the handover test is no stuck place (W8h-st5-handoverdocs)", () => {
+  const isDocsTask = (title: string) =>
+    title.startsWith("Docs: where the handover agent got stuck");
+
+  it("the test meets the limit at its scheduled run: no docs task is filed, its report says it stopped at the limit and runs again next month, and the person's next Start pays for nothing it left, also after a restart", async () => {
+    const clock = new SimulatedClock("2026-10-30T09:00:00Z");
+    const calls: string[] = [];
+    const w1 = await compose({ clock, calls });
+    // A project with no other work: whatever the next Start runs, the test left it.
+    const project = await w1.rt.store.project.insert({
+      name: "Limits",
+      goal: "Keep working",
+      autonomy_level: 2,
+    });
+    await turnOnHandover(w1, project.id);
+    await w1.rt.scheduler.tick();
+    clock.set(Date.parse(START));
+    await w1.rt.scheduler.tick();
+    await handoverOver(w1, project.id);
+    expect(calls).toHaveLength(1);
+
+    const said = async (w: World) => {
+      // The Tasks tab: the seed, cancelled; no docs task.
+      const rows = await w.get<{ title: string; status: string }[]>(
+        `/projects/${project.id}/tasks`,
+      );
+      expect(rows.json.filter((t) => isDocsTask(t.title))).toEqual([]);
+      expect(rows.json.map((t) => t.status)).toEqual(["cancelled"]);
+      // The report in the Inbox says it stopped at the limit and filed no docs task.
+      const r = await handoverWords(w, project.id);
+      const report = r.updates.find((b) => b.startsWith("Handover test "));
+      expect(report, r.updates.join(" | ")).toBeDefined();
+      expect(report).toContain(HANDOVER_STOPPED);
+      expect(report).toContain("No stuck place before it stopped, so no docs task.");
+      expect(report).not.toMatch(/stuck place:|stuck places:|the change was not made|Docs task/);
+      // The report kept on disk records the stop, not a stuck place.
+      const [kept] = w.rt.jobs.handover.reports(project.id);
+      expect(kept).toMatchObject({ stuck: 0, docsTaskId: null });
+    };
+    await said(w1);
+
+    // At the reset the person presses Start: nothing the test left is there to run or pay.
+    const startAfterReset = async (w: World) => {
+      const started = await w.post<{ result?: string }>("/sessions", {
+        agentId: w.rt.agent.id,
+        projectId: project.id,
+        trigger: "manual",
+        budgetUsdMicro: BUDGET,
+      });
+      await nothingMore(w.rt);
+      const all = await sessionsOf(w.rt, project.id);
+      const paid = all.filter((s) => s.agent_id === w.rt.agent.id && s.spent_usd_micro > 0);
+      expect(paid, JSON.stringify(started.json)).toEqual([]);
+      expect(calls).toHaveLength(1);
+    };
+    await atTheReset(w1);
+    await startAfterReset(w1);
+    await w1.close();
+
+    const w2 = await compose({ home: w1.home, clock, calls });
+    await said(w2);
+    await atTheReset(w2, "2026-10-31T15:00:00Z");
+    await startAfterReset(w2);
+  }, 90_000);
+});
