@@ -12479,3 +12479,17 @@ work still reads as here; a one-shot starts no session (the daemon does). Tests:
 real-daemon.test.ts "w8h-start-tests, wave 8: kept work is gone only where its session ran" (one
 store, the laptop's daemon and a process composed without its device row, each keeping work for
 GitHub); kept-there.test.ts (the unit rule; its no-device assertions changed for this design).
+
+### The handover test's session keeps no continuation (W8f-left-44)
+
+compose's handover wiring (`handoverJob.runSession`) no longer passes `personSchedule: true` to the
+runner, so a credential wait in the monthly handover test's session keeps no continuation. Its job
+ends the test when the session returns (the seed cancelled, the fresh agent retired, the report
+filed); before, the continuation went on at the reset as the retired handover agent with the
+project's other ready tasks, paid, with nobody's Start. `SessionStartOptions.personSchedule` stays
+(no start sets it now). ADR 0118's amendment of 2026-12-02 says why. Test: continuation.test.ts
+"w8h-start-tests, wave 8: the handover test's session keeps no continuation" (it failed before:
+"Your session of 10:00 goes on by itself at 15:00.", and the reset ran the person's task).
+The tests bundle's other new cases in this area: continuation.test.ts "Stop now during a
+continuation" (also after a restart) and session-join.test.ts's readmit pair (a task that waited
+inside the session runs again in it only when readmitted).

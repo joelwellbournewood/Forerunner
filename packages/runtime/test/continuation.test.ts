@@ -755,3 +755,55 @@ describe("w8h-start-tests, wave 8: Stop now during a continuation (W8f-left-44)"
     expect(calls).toHaveLength(2);
   }, 90_000);
 });
+
+/**
+ * w8h-start-tests, wave 8 (W8f-left-44: W8e-left-39's tests bundle, C3-left-5's "the handover
+ * test's continuation"; restart first). The monthly handover test runs a session of its own (a
+ * fresh agent, the seeded change) and ends the test when that session returns: the seed is
+ * cancelled, the fresh agent retired, the report filed. A credential wait in that session keeps no
+ * continuation. Before, it kept one ("a schedule the person set goes on"), so at the reset the
+ * retired handover agent went on with the project's other ready tasks: the person's own
+ * "Write the changelog" and the docs task the test filed, paid, with nobody's Start (only the
+ * person's own session goes on by itself, the owner's rule for money and control).
+ */
+describe("w8h-start-tests, wave 8: the handover test's session keeps no continuation (W8f-left-44)", () => {
+  it("the handover test's session meets the limit: nothing waits to go on, the reset starts nothing (the person's task stays ready), and a restart neither", async () => {
+    const clock = new SimulatedClock(START);
+    const calls: string[] = [];
+    const w1 = await compose({ clock, calls });
+    const { project, task } = await changelog(w1.rt);
+    const row = await w1.rt.store.project.mustGet(project.id);
+    await w1.rt.store.project.update(project.id, row.version, {
+      settings: { ...row.settings, handover: { enabled: true } },
+    });
+    const ended = async (w: World) =>
+      until("every session of the project to end", async () =>
+        (await sessionsOf(w.rt, project.id)).every(
+          (x) => !["running", "planned", "paused"].includes(x.status),
+        ),
+      );
+    const ran = await w1.rt.jobs.handover.run(project.id);
+    expect(ran.status).toBe("ran");
+    const [only] = await sessionsOf(w1.rt, project.id);
+    expect(only?.agent_id).not.toBe(w1.rt.agent.id);
+    expect(calls).toHaveLength(1);
+    expect(await w1.rt.continuations.waiting(project.id)).toBeNull();
+    await atTheReset(w1);
+    await atTheReset(w1, "2026-10-31T15:00:00Z");
+    await ended(w1);
+    await nothingMore(w1.rt);
+    expect(await sessionsOf(w1.rt, project.id)).toHaveLength(1);
+    expect(calls).toHaveLength(1);
+    expect((await w1.rt.store.task.mustGet(task.id)).status).toBe("ready");
+    await w1.close();
+
+    const w2 = await compose({ home: w1.home, clock, calls });
+    expect(await w2.rt.continuations.waiting(project.id)).toBeNull();
+    await atTheReset(w2, "2026-10-31T16:00:00Z");
+    await ended(w2);
+    await nothingMore(w2.rt);
+    expect(await sessionsOf(w2.rt, project.id)).toHaveLength(1);
+    expect(calls).toHaveLength(1);
+    expect((await w2.rt.store.task.mustGet(task.id)).status).toBe("ready");
+  }, 90_000);
+});

@@ -798,8 +798,10 @@ export interface SessionStartOptions {
    */
   continues?: string;
   /**
-   * S-10: a schedule the person set (the monthly handover test of a project they turned it on
-   * for): its session goes on after a credential wait like the person's own.
+   * S-10: a schedule the person set: its session goes on after a credential wait like the
+   * person's own. w8h-start-tests (W8f-left-44): the monthly handover test no longer sets it (its
+   * job ends the test when the session returns, so nothing is left to go on with); no start sets
+   * it now.
    */
   personSchedule?: boolean;
   budgetCapUsdMicro: number;

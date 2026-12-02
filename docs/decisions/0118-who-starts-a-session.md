@@ -363,3 +363,17 @@ at 09:30 if this month's cap has CHF 5.00 left (CHF 2.40 now)." (`monthKeptAtSen
 that does not fit is cut at a word, and with no room for one the line names none. The earlier
 words stated the start as a fact before the press ("A session of Atlas starts at 09:30 only if
 ..."), which only Continue makes true, and ran past 120 characters with a long name or a day.
+
+Amended 2026-12-02 (w8h-start-tests, W8f-left-44; for the session lead to confirm): point 6's "a
+schedule the person set" no longer keeps a continuation. The only such schedule is the monthly
+handover test, and its job ends the test when its session returns: it cancels the seeded change,
+retires the fresh agent and files its report. A continuation kept for that session went on at the
+reset anyway, as the retired handover agent, with the project's other ready tasks (the person's own
+work and the docs task the test filed), paid, with nobody's Start. The owner's rule for money and
+control allows a session nobody pressed only for the person's own session going on. The handover's
+session now keeps no continuation (compose's handover wiring no longer passes `personSchedule`); a
+credential wait in it ends the test as unfinished, as any other stuck place, and next month's run
+tries again. Test: packages/runtime/test/continuation.test.ts "w8h-start-tests, wave 8: the handover
+test's session keeps no continuation". If the handover test should instead go on after its wait,
+its job has to keep the seed and the agent until the continuation ends, and the continuation has
+to run the handover's own runner (no memory, the seed only); that is a change of its own.

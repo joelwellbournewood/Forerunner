@@ -4253,9 +4253,12 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         agentId,
         projectId,
         trigger: "schedule",
-        // S-10: a schedule the person set: its session goes on after a credential wait.
+        // w8h-start-tests (W8f-left-44): the test ends when this session returns (the job cancels
+        // its seed and retires its agent), so a credential wait in it keeps no continuation.
+        // Before ('S-10: a schedule the person set goes on'), it kept one, and at the reset the
+        // retired handover agent went on with the project's other ready work, paid, with nobody's
+        // Start (only the person's own session goes on by itself).
         by: "schedule",
-        personSchedule: true,
         budgetCapUsdMicro,
         appVersion,
         // W8e-left-26: the row names the device that runs it.
