@@ -1079,7 +1079,10 @@ session of the project runs and none began since (once one did, it went on with 
 line keeps only Mark read); pressing it marks the line read. The next Start works at once too. Its page still says what it finished and what it
 spent before Forerunner closed ("Interrupted: Forerunner closed: 1 done. CHF 0.01."), with the same
 amount in "Spent of this session's budget", and the Overview shows it as the last session. Stop on a session that nothing runs any more
-ends it the same way.
+ends it the same way. A task the critic was reviewing when Forerunner closed keeps its finished
+work as Stop now does: the next session reviews it without running the specialist again, so the
+work is paid for once (unless its files changed meanwhile; then it runs again), and the Start
+dialog prices only its review.
 
 ## Inbox
 

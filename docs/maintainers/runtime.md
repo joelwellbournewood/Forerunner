@@ -12160,3 +12160,26 @@ its review waits for room in its budget.' Before, Next used the label as a claus
 footer": Review waits for room in its budget'). The fake daemon's Next is the runtime's
 `overviewNext`, so it is in step. Test: task-budget-all.test.ts "BA-3: a review its task's budget
 cannot pay a first call for is not started ..." (GET /projects/:id/summary's next).
+
+## Own-device corners the W8g redo left (w8h-own-devices-rest, 2026-12-02)
+
+### A hard end during the review keeps the work for the review-only pass (W8h-ghwd-recovery, never cut)
+
+W8h-ghw3-stopreview kept a finished run's result only when a stop the process saw ended its
+review. An end nothing in the process can catch while the critic reviews (the process killed, a
+power cut, a Windows update restart) left the task in review; the next start's recovery
+(`recovery.ts` `endDeadSession` → `reviewBackToReady`), or a start check that found the review's
+claim lapsed (`lapseClaims` → `reviewBackToReady`, a start with no recovery: `fr start` beside no
+daemon), put it back to Ready with nothing kept, and the next session ran the specialist again
+(bench walk 5 of the github-words review: coder calls 3 → 7). runner.ts now writes the result's
+review-pending entry on its run row (`keepForReview`) right before the critic's review, once the
+task is in review, and drops it (`dropKeptForReview`) once `reviewTask` returns; the branches
+that keep a result for later (a refused review, a credential wait, a stopped review) write it
+again. Both recovery paths therefore find the entry: `reviewWaitsFor` prices the task at its
+review part in the plan and the Start dialog, and `reviewOnlyResult` reviews it with no
+specialist call when the attempt and the work (`workHash`) are unchanged; else it runs again, as
+before. A verdict never leaves an entry behind for a Redo. Tests: packages/runtime/test/
+review-hard-end.test.ts (the second daemon composed on the same home while the first is inside
+the critic's call: the restart's recovery case and the lapsed-claim case; GET /costs shows one
+coder run, the second session's log 'The critic reviews "X": its work was done in an earlier
+session.').

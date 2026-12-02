@@ -3887,6 +3887,16 @@ export class SessionRunner {
               await recordMove(toReview, result.outcome, "review", stoppedByMove(reviewController));
               continue;
             }
+            // w8h-own-devices-rest (W8h-ghwd-recovery, never cut: money): the specialist's result
+            // is kept on its run row for the review-only pass before the critic starts, so an end
+            // nothing here can catch (the process killed, a power cut, a Windows update restart)
+            // leaves it behind: the startup recovery, or a start check that finds the review's
+            // claim lapsed, puts the task back to Ready (`reviewBackToReady`) and the next session
+            // reviews this result with no specialist call (`reviewOnlyResult` checks the attempt
+            // and that the work is unchanged). Before, only a stop this process saw kept it, so
+            // the next session ran the specialist again (paid twice). Cleared once the review
+            // returns; the paths that keep it for later write it again.
+            if (this.deps.critic) await this.keepForReview(toReview, result, runItem.specialist);
             // The critic (spec H, ADR 0104): every task is reviewed before it can count as
             // done (tier 0 as the light review); the verdict is applied through the state
             // workflow.
@@ -3912,6 +3922,10 @@ export class SessionRunner {
             } finally {
               endReviewHold();
             }
+            // W8h-ghwd-recovery: the review returned (a verdict, a refusal, a failure or a stop):
+            // what was kept for a hard end is dropped; a refused or stopped review keeps it again
+            // below (`keepForReview`), so a verdict never leaves a kept result behind for a Redo.
+            if (reviewed) await this.dropKeptForReview(task.id, result);
             if (!reviewed) {
               inReview.push(task.id);
             } else if ("refused" in reviewed) {
@@ -5733,6 +5747,24 @@ export class SessionRunner {
     } catch (e) {
       this.logger.warn("the run's result was not kept for its review", {
         taskId: task.id,
+        error: errorMessage(e),
+      });
+    }
+  }
+
+  /**
+   * w8h-own-devices-rest (W8h-ghwd-recovery): drops the result kept on the run's row while its
+   * review ran. A failure only leaves it there: the next pass still checks the attempt and the
+   * work before it takes it (`reviewOnlyResult`).
+   */
+  private async dropKeptForReview(taskId: string, result: TaskExecutionResult): Promise<void> {
+    if (!result.runId) return;
+    try {
+      const run = await this.deps.store.run.get(result.runId);
+      if (run) await clearPending(this.deps.store, run);
+    } catch (e) {
+      this.logger.warn("the result kept during its review was not dropped", {
+        taskId,
         error: errorMessage(e),
       });
     }
