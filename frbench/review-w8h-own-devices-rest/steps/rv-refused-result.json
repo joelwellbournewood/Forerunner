@@ -1,0 +1,38 @@
+{
+ "/settings": {
+  "refusedShown": true,
+  "hint": "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together. If this is your own data from an earlier Forerunner, set FORERUNNER_HUMAN to 01a23546-dba0-749f-bf14-b2b71dcdfe06, your id there, then start Forerunner again.",
+  "daemonReads": [
+   "/settings",
+   "/health"
+  ],
+  "problems": []
+ },
+ "/inbox": {
+  "refusedShown": true,
+  "hint": "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together. If this is your own data from an earlier Forerunner, set FORERUNNER_HUMAN to 01a23546-dba0-749f-bf14-b2b71dcdfe06, your id there, then start Forerunner again.",
+  "daemonReads": [
+   "/inbox",
+   "/health"
+  ],
+  "problems": []
+ },
+ "/costs": {
+  "refusedShown": true,
+  "hint": "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together. If this is your own data from an earlier Forerunner, set FORERUNNER_HUMAN to 01a23546-dba0-749f-bf14-b2b71dcdfe06, your id there, then start Forerunner again.",
+  "daemonReads": [
+   "/costs",
+   "/health"
+  ],
+  "problems": []
+ },
+ "/projects/01a2c3d4-0000-7000-8000-00000000dead": {
+  "refusedShown": true,
+  "hint": "This computer points at another person's Forerunner data. Use your own Forerunner, link the repository and choose Work together. If this is your own data from an earlier Forerunner, set FORERUNNER_HUMAN to 01a23546-dba0-749f-bf14-b2b71dcdfe06, your id there, then start Forerunner again.",
+  "daemonReads": [
+   "/projects/01a2c3d4-0000-7000-8000-00000000dead",
+   "/health"
+  ],
+  "problems": []
+ }
+}

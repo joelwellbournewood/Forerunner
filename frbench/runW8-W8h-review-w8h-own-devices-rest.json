@@ -1,0 +1,85 @@
+{
+  "verdict": "fix-needed",
+  "acceptance_walk": "Bench \"review-w8h-own-devices-rest\" (daemon 49552, UI 3152, --fresh --provider bench, critic delay 15 s), started from this worktree at e410c16e. Every bench was stopped and every home deleted at the end. Steps are under /tmp/frbench/review-w8h-own-devices-rest/steps/ unless named otherwise.\n\n(1) W8h-ghwd-recovery, a hard end during the review (script rv-recovery.cjs). I made the project \"Bakery notes\" with one coder task. On the Overview I pressed Start session; the dialog said about CHF 0.06 (01-rv1-start-dialog-first) and I pressed Start. I waited until the critic's call was under way (02-rv2-first-session-critic-reviewing: \"Being reviewed\", 3 coder calls, costs show coder 1 run). Then I ran restart-daemon --hard.\n- After the restart the Tasks tab reads Ready, attempt 0 (03-rv3-tasks-after-hard-end).\n- The first session reads 'Interrupted: Forerunner closed while this session ran. \"Write the welcome note in welcome.md\" is ready again.' (04).\n- Start session now prices only the review: \"about CHF 0.02\", start-check 30000 usdMicro (05-rv5-start-dialog-after-hard-end).\n- I pressed Start. The log reads: 'You started the session with a budget of CHF 5.00.' / 'The critic reviews \"Write the welcome note in welcome.md\": its work was done in an earlier session.' / 'The critic accepted ...' / 'Session over: 1 done. CHF 0.01.' There is no coder line (06-rv6-second-session-reviews-only).\n- Coder calls stayed at 3 (3 -> 3). GET /costs shows coder 1 run, critic 1 run. The task is Done and no problems were logged (rv-recovery-result.json).\n\n(2) Other computer, seen then gone (rv-start-b.mjs and rv-elsewhere.cjs). A second daemon with no UI ran on its own home, bound to A's store by FORERUNNER_STATE_URL and FORERUNNER_HUMAN, with its model replies held 60 s. It started a session on the \"Menu site\" project.\n- Seen, on A: the run bar's Stop menu shows only run-stop-head, run-explain and kill-switch. The line reads \"This session runs on your other computer, not on this one, so it keeps running.\", and the button title reads \"Stop every session on this computer\" (09-seen-run-bar-stop-menu).\n- Opened from the bar, the session page has no buttons. It shows the same line and reads Working/Live (10).\n- The Sessions row pulses (1). The header and Home offer \"Open running session\". POST /sessions/:id/stop answers 409 with the same sentence.\n- Then I killed B's daemon by its own PIDs (SIGKILL) and set B's device last_seen and the session's updated_at back 40 minutes in A's SQLite store.\n- Gone, on A: Home's block reads \"Not seen lately\", the bar reads \"Menu site \u00b7 on your other computer, last seen at 05:06\", and the menu offers Stop all alone under \"Your other computer was last seen at 05:06: its session ends when Forerunner starts there again, or goes on if it wakes.\" (14, 15).\n- The session page shows the badge \"On your other computer, last seen at 05:06\", no Live, no stops, and \"Its task when last seen\" (16).\n- The Sessions tab shows pulse 0 (17). The header and Home's line say \"Open the session\" (18).\n- Chat on A (\"What is running now?\"): the facts the model got read '- A session on Menu site is on your other computer, last seen at 05:06: \"Write the menu page in menu.md\" (the coder); nothing here knows that it still works, and this computer cannot stop it.'\n- BUT the same Overview (18-gone-project-overview.png) reads \"Not seen lately\" and then, under Last result, \"Running now: Open the session\". It also reads 'Next: \"Write the menu page in menu.md\": Running', and the session page's \"Tasks in this session\" reads Running.\n\n(3) W8g-od2-routes and W8g-od2-humanhint (rv-start-c.mjs and rv-refused.cjs). A third daemon ran on A's store with nothing naming the person, and the UI was loaded at /settings, /inbox, /costs and /projects/<unknown>. Every route shows only the refusal, with \"set FORERUNNER_HUMAN to 01a23546-..., your id there, then start Forerunner again.\" The only daemon read was /health, and problems were [] (/tmp/frbench/review-w8h-own-devices-rest-c/steps/01..04). B had started fine with FORERUNNER_HUMAN set to that same id.\n\n(4) The other checks (rv-misc.cjs):\n- The unknown project page shows \"This computer has no such project. Open one from Home.\" with Open Home and no Retry, and Open Home opens Home (steps unknown-project*).\n- With a daemon that does not answer, /settings still mounts its page with \"Not connected ... Retry now\", so it is not blank.",
+  "blocking": [
+    {
+      "issue": "W8g-od2-sessionpage/pulse sibling missed, never-cut class: on the Overview, a gone computer's session is still called running. When the session is the project's first, Last result reads \"Running now: Open the session\", right under the \"Not seen lately\" block this area added on the same screen. The fixer edited SummaryTab.tsx (the WorkingNow heading) and changed ProjectPage's \"Open running session\" for gone, but left this line. It is neither fixed nor logged in new_problems or not_done, so validation rule 8 is broken. The area's own requirement is that such a session is \"never ... called working anywhere\".",
+      "evidence": "Bench step /tmp/frbench/review-w8h-own-devices-rest/steps/18-gone-project-overview.png (text in 18-gone-project-overview.txt:25-30): 'Not seen lately / Menu site \u00b7 on your other computer, last seen at 05:06 / Stop \u25be / Last result / Running now: Open the session'. GET /projects/:id gives working.elsewhere = 'gone', so the data is there. Code: SummaryTab.tsx:393-405 renders 'Running now:' whenever project.working is set and there is no lastSession.",
+      "expected": "When project.working.elsewhere === 'gone', the Last result line does not say \"Running now\". Use the gone words the rest of the area uses (e.g. 'On your other computer, last seen at HH:MM: Open the session', from the card or the run entry). Add a UI case through the fake daemon: goneElsewhere for the project's only working session, no lastSession, assert the line's exact text and that \"Running now\" is absent. Keep the seen case reading \"Running now\" (it is true there).",
+      "where": "apps/ui/src/pages/project/SummaryTab.tsx:398"
+    }
+  ],
+  "claims_checked": [
+    {
+      "claim": "W8h-ghwd-recovery: a hard end during the critic's review keeps the work. The restart (or a lapsed claim) puts the task back to Ready, priced at its review, and the next Start reviews it with no specialist call. GET /costs shows one coder run.",
+      "holds": true,
+      "note": "review-hard-end.test.ts passes (2 cases). Both fail with the area base's runner.ts (0a9a6d11): the second session runs the coder, and the lapsed dialog prices 130000. The bench walk agrees: coder calls 3 -> 3, CHF 0.06 -> 0.02 in the dialog, 'The critic reviews ...: its work was done in an earlier session.'"
+    },
+    {
+      "claim": "W8g-od2-stopmenu: an entry of another device's session offers only Stop all, with the routes' sentence. The fake daemon is in step.",
+      "holds": true,
+      "note": "run-indicator.test.tsx new describe passes and fails on the old UI and fake. real-daemon case: GET /running gives stop ['all'] and the explain. On the bench, the seen and gone menus have exactly 3 items (head, explain, Stop all)."
+    },
+    {
+      "claim": "W8g-od2-sessionpage: the session page, recall and '# Working now' say where it runs; a gone one reads when it was last seen, never Working or Live; the header and Home say 'Open the session'.",
+      "holds": true,
+      "note": "session.test.tsx, the real-daemon case and elsewhere-chat.test.ts pass, and each fails on the base code. Bench steps 10 and 16 match, and so do the chat facts. The Overview's 'Running now:' line is missed (see blocking)."
+    },
+    {
+      "claim": "W8g-od2-pulse: no pulse for a gone row; Home's and the Overview's heading reads 'Not seen lately'.",
+      "holds": true,
+      "note": "sessions-tab and run-indicator cases fail on the old code. Bench: pulse 1 while seen, 0 when gone; heading 'Not seen lately'."
+    },
+    {
+      "claim": "W8g-od2-humanhint: the refusal names the exact id to set.",
+      "holds": true,
+      "note": "The bench refused screen shows the id. B started on the same store with FORERUNNER_HUMAN set to that id. The email selector is still covered by other compose-identity cases."
+    },
+    {
+      "claim": "W8g-od2-routes: a refused start at another route reads only /health, StrictMode included.",
+      "holds": true,
+      "note": "identity-refused.test.tsx cases fail on the old UI. Bench at /settings, /inbox, /costs and an unknown project: only /health, problems []. A daemon that does not answer still mounts the page with its error."
+    },
+    {
+      "claim": "W8g-od2-keepclaim: a throwing read at the review's start ends the hold.",
+      "holds": true,
+      "note": "review-hold.test.ts fails with the base runner.ts and passes now."
+    },
+    {
+      "claim": "W8g-od2-retry: the unknown project page offers Open Home, not Retry.",
+      "holds": true,
+      "note": "unknown-project.test.tsx fails on the old UI. On the bench the banner has only 'Open Home', which opens Home."
+    },
+    {
+      "claim": "W8g-od2-realtime-doc: the late-row pass's limit is documented.",
+      "holds": true,
+      "note": "docs/maintainers/state-service.md has the paragraph."
+    },
+    {
+      "claim": "Validation: pnpm test, UI vitest, Playwright, e2e and integration are green.",
+      "holds": true,
+      "note": "Re-run here (flock): pnpm test 601 files, 6682 passed / 7 skipped; UI vitest 121 files, 1913 passed; Playwright 46 passed; e2e 27 passed / 1 skipped; integration 30 passed (Postgres ones skipped)."
+    },
+    {
+      "claim": "Routes changed together with real-daemon cases and the fake daemon in the same commit.",
+      "holds": true,
+      "note": "3ef9724f, 497a61d4 and 94e330c2 each change server/api-types/run-indicator/session-list/views together with fake-daemon.ts and real-daemon.test.ts. 7a7e6adc (identity) needs no fake change: the fake takes its sentence from the test."
+    },
+    {
+      "claim": "Changed tests keep their intent.",
+      "holds": true,
+      "note": "L4-money-207 still asserts that the second Continue gets what is left (it now waits for critic.review_started, because the coder no longer reruns). The W8f-left-8 run-bar cases and the cloud-runner session case now assert the sentence shown before any press and that nothing is posted. The project-overview change is findByTestId only."
+    }
+  ],
+  "non_blocking": [
+    "Routed by the fixer (new_problems), seen on the bench: a gone computer's task still reads 'Running' in the session page's 'Tasks in this session' (16-gone-session-page-from-bar), the Tasks tab group and row (19), the Overview's Next line (18), and chat's task list. Chat's facts also say 'running_sessions: 1' next to the gone '# Working now' line. w8f-words-fake (task-words.ts / session-list.ts) should take all of these. The live chat check should confirm the real model trusts '# Working now' over the task list.",
+    "The Sessions row of a gone session reads '05:46 \u00b7 under a minute \u00b7 CHF 0.00 so far' (17-gone-sessions-tab.txt). 'so far' implies the work goes on (session-list spentWords, owned by another area).",
+    "The session page of a gone session keeps the present-tense run line 'This run may spend CHF 2.40: before a step that could take it past CHF 1.92 it is told to wrap up ...' under 'Its task when last seen'.",
+    "A session page left open while the other computer goes quiet keeps showing the seen state ('This session runs on your other computer ...', 'Working', 'Live'). The SSE session stream sends session.changed only when steps, spend or status change, and nothing changes when the computer goes quiet. A reload shows the gone words, and polling mode re-reads.",
+    "The id hint is shown to anyone whose install points at the store, not only the owner of the data. This is the session lead's recorded decision, and the store's credentials already expose the id. ADR 0123's amendment says it is 'never written anywhere', but it also names the daemon's start line, which goes into the daemon log; the wording could be tightened.",
+    "Cross-device lapsed review on a local (no-repository) project: the other computer's Start dialog prices only the review (reviewWaitsFor). reviewOnlyResult then cannot prepare the workspace there and the specialist reruns, so the estimate is low for that run. This is an edge case; the session budget still holds.",
+    "The fixer's own note stands: a process death in the tiny window between a verdict and dropKeptForReview leaves a review-pending entry. A later Redo of a done task (its attempt unchanged) could then be reviewed instead of rerun when the work hash is unchanged. Clearing the entry in the Redo command (commands/task.ts owner) would close it.",
+    "The recall half is tested by calling recallTools with deviceId directly (elsewhere-chat.test.ts). The compose wiring (ConversationDeps.sessionDevice -> RecallDeps.deviceId) is covered at the daemon boundary only for '# Working now' (the real-daemon chat turn), not for a recall hit.",
+    "While the first /health is still pending, the main area is now blank instead of each page's Loading. It is brief on the bench and the header says 'connecting'. A daemon that never answers still mounts pages once the read fails."
+  ]
+}

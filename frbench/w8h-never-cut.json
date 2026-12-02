@@ -210,6 +210,46 @@
       "text": "Two lines that read as a contradiction (never cut; review non-blocking 4): right after GitHub is cut, the On GitHub block reads 'GitHub cannot be read right now (since 03:22).' directly above 'Read from GitHub just now.' (bench steps 15 and 16). While the cannot-be-read line shows, say 'Last read from GitHub ...'; a UI case.",
       "area": "w8f-words-fake",
       "note": "(w8h-github-words rest)"
+    },
+    {
+      "id": "W8h-od3-taskrunning",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A false status (never cut; the fixer's new problem and not_done, review non-blocking 1): a task held by a gone computer's session still reads 'Running' in the session page's 'Tasks in this session' (session-list.ts hereOf about :829), on its Tasks row, group and drawer (task-words.ts in_progress), in the Overview's Next line and in chat's task list; chat's facts also say 'running_sessions: 1' next to the gone '# Working now' line; the task stays in_progress in the store until a start check lapses its claim. Use the gone words wherever the session is gone (W8f-left-8's rule), with UI, real-daemon and chat cases; screenshots in /tmp/frbench/review-w8h-own-devices-rest/steps (16, 18, 19).",
+      "area": "w8f-words-fake",
+      "note": "(w8h-own-devices-rest rest)"
+    },
+    {
+      "id": "W8h-od3-sofar",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A sentence that says the work goes on (never cut; review non-blocking 2): the Sessions row of a gone session reads '05:46 · under a minute · CHF 0.00 so far' (session-list spentWords); 'so far' implies it continues. Drop 'so far' for a gone session; a UI case.",
+      "area": "w8f-words-fake",
+      "note": "(w8h-own-devices-rest rest)"
+    },
+    {
+      "id": "W8h-od3-runline",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A present-tense promise on a gone session (never cut; review non-blocking 3): the session page of a gone session keeps 'This run may spend CHF 2.40: before a step that could take it past CHF 1.92 it is told to wrap up ...' under 'Its task when last seen'. Say it in the past or leave it out for a gone session; a UI case.",
+      "area": "w8f-words-fake",
+      "note": "(w8h-own-devices-rest rest)"
+    },
+    {
+      "id": "W8h-od3-stale",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A stale view (never cut; review non-blocking 4): a session page left open while the other computer goes quiet keeps the seen state ('This session runs on your other computer ...', 'Working', 'Live'), because the SSE stream sends session.changed only when steps, spend or status change. Send a change (or re-read) when the device's last-seen crosses the gone line; a composed case with a fake clock.",
+      "area": "w8f-words-fake",
+      "note": "(w8h-own-devices-rest rest)"
+    },
+    {
+      "id": "W8h-od3-estimate",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A money estimate that is too low (never cut; review non-blocking 6): a cross-device lapsed review on a local (no-repository) project: the other computer's Start dialog prices only the review (reviewWaitsFor), but reviewOnlyResult cannot prepare the workspace there and the specialist reruns, so the shown estimate is low for that run (the session budget still holds). Price the specialist too when the review cannot run here, or say so; a composed two-home case.",
+      "area": "w8g-start-tail",
+      "note": "(w8h-own-devices-rest rest)"
     }
   ]
 }

@@ -1,0 +1,36 @@
+{
+  "name": "review-w8h-own-devices-rest",
+  "daemonUrl": "http://127.0.0.1:49552",
+  "uiUrl": "http://127.0.0.1:3152",
+  "home": "/tmp/frbench/review-w8h-own-devices-rest/home",
+  "token": "Me28V_OK8fhTYR0VacM_BovAaEUiUjML",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_BENCH_CRITIC_DELAY_MS": "15000",
+    "FORERUNNER_BENCH_DELAY_MS": "250"
+  },
+  "daemonPort": 49552,
+  "uiPort": 3152,
+  "pids": {
+    "daemon": 11267,
+    "ui": 11019
+  },
+  "daemonNodePid": 11274,
+  "projectsRoot": "/tmp/frbench/review-w8h-own-devices-rest/home/data/projects",
+  "modelCallLog": "/tmp/frbench/review-w8h-own-devices-rest/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/review-w8h-own-devices-rest/daemon.log",
+    "ui": "/tmp/frbench/review-w8h-own-devices-rest/ui.log"
+  },
+  "steps": "/tmp/frbench/review-w8h-own-devices-rest/steps",
+  "startedAt": "2026-12-02T05:42:47.033Z",
+  "restarts": [
+    {
+      "at": "2026-12-02T05:43:35.552Z",
+      "hard": true,
+      "stopped": "daemon: group ended without asking (gone)"
+    }
+  ],
+  "stoppedAt": "2026-12-02T05:50:00.507Z"
+}

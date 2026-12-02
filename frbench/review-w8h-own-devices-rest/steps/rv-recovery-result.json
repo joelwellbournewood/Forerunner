@@ -1,0 +1,84 @@
+{
+ "projectId": "01a23547-7981-743e-8a3b-0d9de88733de",
+ "dialog1": "Forerunner\nBakery notes\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nBakery notes\nReady: 1 task waits for your Start\nCreate a repository\nStart session\n\nA welcome note\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\n\nNo session yet.\n\nNext\n\"Write the welcome note in welcome.md\": Ready\nYour files\n/tmp/frbench/review-w8h-own-devices-rest/home/data/projects/01a23547-7981-743e-8a3b-0d9de88733de/workspace\nCopy path\nSee every file\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.\n\nStart a session\n×\n\nThis session runs \"Write the welcome note in welcome.md\" (about CHF 0.06).\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 150.00.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart",
+ "firstSession": "01a23547-81d4-7348-abfd-ba530893ec4d",
+ "reviewing": "Forerunner\nBakery notes\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nBakery notes · the critic checks \"Write the welcome note in welcome.md\"\njust started\nStop ▾\nBakery notes · session at 05:43\nWorking\nAgent\nOpen the project\nAll sessions\nLive\nStop after this task\nStop now\nCurrent task\nThe critic checks \"Write the welcome note in welcome.md\"\nSteps\n5\nSpent of this session's budget\nCHF 0.01 of CHF 5.00 (0%)\nTasks in this session\n\"Write the welcome note in welcome.md\"\nWorked on\nnow: Being reviewed\nCHF 0.01\nDetails\nFollow\n05:43\nYou started the session with a budget of CHF 5.00.\n05:43\nThe coder started \"Write the welcome note in welcome.md\" (about CHF 0.06).\n05:43\nChanged welcome.md.\n05:43\nThe coder finished \"Write the welcome note in welcome.md\" (CHF 0.01).\nCHF 0.01",
+ "coderCallsFirst": 3,
+ "criticCallsFirst": 0,
+ "costsFirst": [
+  {
+   "key": "coder",
+   "label": "the coder",
+   "cost": {
+    "usdMicro": 6819,
+    "chfMicro": 5455
+   },
+   "runs": 1,
+   "accepted": 0,
+   "tries": 1,
+   "waiting": 0
+  }
+ ],
+ "afterCrash": {
+  "status": "ready",
+  "label": "Ready",
+  "attempt": 0
+ },
+ "tasksAfter": "Forerunner\nBakery notes\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nBakery notes\nReady: 1 task waits for your Start\nCreate a repository\nStart session\n\nA welcome note\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nStatus\nAll\nRunning\nBeing reviewed\nNeeds your answer\nReady\nWaiting for a task\nStuck\nWaiting for Docker\nPaused\nFailed\nDraft\nDone\nCancelled\nWaiting for another Forerunner\nWaiting for GitHub\nWho does it\nAnyone\ncoder\nSearch\nRefresh\nNew task\nTask\tStatus\tWho does it\tCost\tCritic\tActions\nWrite the welcome note in welcome.md\nLight review · Medium priority\n\tReady\tcoder\tCHF 0.01\neach run stops at CHF 2.40 (the coder's limit)\n\t—\t\nPause\nCancel",
+ "firstSummary": "Interrupted: Forerunner closed while this session ran. \"Write the welcome note in welcome.md\" is ready again.",
+ "firstSessionPage": "Forerunner\nBakery notes\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nBakery notes · session at 05:43\nInterrupted: Forerunner closed\nAgent\nOpen the project\nAll sessions\nSteps\n5\nSpent of this session's budget\nCHF 0.01 of CHF 5.00 (0%)\nTasks in this session\n\"Write the welcome note in welcome.md\"\nWorked on\nnow: Ready\nCHF 0.01\n\nInterrupted: Forerunner closed while this session ran. \"Write the welcome note in welcome.md\" is ready again.\n\nRead aloud\nDetails\nFollow\n05:43\nYou started the session with a budget of CHF 5.00.\n05:43\nThe coder started \"Write the welcome note in welcome.md\" (about CHF 0.06).\n05:43\nChanged welcome.md.\n05:43\nThe coder finished \"Write the welcome note in welcome.md\" (CHF 0.01).\nCHF 0.01\n05:43\nInterrupted: Forerunner closed: nothing done. CHF 0.01.",
+ "startCheck": {
+  "ready": 1,
+  "runnable": [
+   {
+    "taskId": "01a23547-79a8-7726-8d86-f6ffcdd7fed0",
+    "title": "Write the welcome note in welcome.md",
+    "estimate": {
+     "usdMicro": 30000,
+     "chfMicro": 24000
+    }
+   }
+  ]
+ },
+ "dialog2": "Forerunner\nBakery notes\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nBakery notes\nReady: 1 task waits for your Start\nCreate a repository\nStart session\n\nA welcome note\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nRead aloud\n\nInterrupted: Forerunner closed while this session ran. \"Write the welcome note in welcome.md\" is ready again.\n\njust now · Open the session\n\nNext\n\"Write the welcome note in welcome.md\": Ready\nYour files\n/tmp/frbench/review-w8h-own-devices-rest/home/data/projects/01a23547-7981-743e-8a3b-0d9de88733de/workspace\nCopy path\n\nChanged by the last session: welcome.md\n\nSee every file\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.\n\nStart a session\n×\n\nThis session runs \"Write the welcome note in welcome.md\" (about CHF 0.02).\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 149.99.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart",
+ "secondSession": "01a23547-c0f4-7059-a1d2-30adbec6134c",
+ "secondPage": "Forerunner\nBakery notes\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nBakery notes · session at 05:43\nDone\nAgent\nOpen the project\nAll sessions\nSteps\n5\nSpent of this session's budget\nCHF 0.01 of CHF 5.00 (0%)\nTasks in this session\n\"Write the welcome note in welcome.md\"\nDone\nCHF 0.01\n\nDid 1 task: \"Write the welcome note in welcome.md\". Nothing left. CHF 0.01.\n\nRead aloud\nDetails\nFollow\n05:43\nYou started the session with a budget of CHF 5.00.\n05:43\nThe critic reviews \"Write the welcome note in welcome.md\": its work was done in an earlier session.\n05:44\nThe critic accepted \"Write the welcome note in welcome.md\".\nCHF 0.01\n05:44\nSession over: 1 done. CHF 0.01.",
+ "secondEvents": [
+  "You started the session with a budget of CHF 5.00.",
+  "The critic reviews \"Write the welcome note in welcome.md\": its work was done in an earlier session.",
+  "The critic accepted \"Write the welcome note in welcome.md\".",
+  "Session over: 1 done. CHF 0.01."
+ ],
+ "coderCallsAfter": 3,
+ "criticCallsAfter": 3,
+ "costsAfter": [
+  {
+   "key": "critic",
+   "label": "the critic",
+   "cost": {
+    "usdMicro": 10664,
+    "chfMicro": 8531
+   },
+   "runs": 1,
+   "accepted": null
+  },
+  {
+   "key": "coder",
+   "label": "the coder",
+   "cost": {
+    "usdMicro": 6819,
+    "chfMicro": 5455
+   },
+   "runs": 1,
+   "accepted": 1,
+   "tries": 1,
+   "waiting": 0
+  }
+ ],
+ "final": {
+  "status": "done",
+  "label": "Done"
+ },
+ "costsPage": "Forerunner\nBakery notes\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nPage not found\n\nBack to Home",
+ "problems": 0
+}

@@ -1,0 +1,24 @@
+{
+  "name": "review-w8h-own-devices-rest-c",
+  "daemonUrl": "http://127.0.0.1:49562",
+  "uiUrl": "http://127.0.0.1:3152",
+  "home": "/tmp/frbench/review-w8h-own-devices-rest-c/home",
+  "token": "e4837c482cfc0cc2091d3d5f19da0fe29159fcfe23d8baeacdd6e64df3015f73",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_STATE_URL": "sqlite:/tmp/frbench/review-w8h-own-devices-rest/home/data/state.sqlite"
+  },
+  "daemonPort": 49562,
+  "pids": {
+    "daemon": 12832
+  },
+  "daemonNodePid": 12839,
+  "modelCallLog": "/tmp/frbench/review-w8h-own-devices-rest-c/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/review-w8h-own-devices-rest-c/daemon.log"
+  },
+  "steps": "/tmp/frbench/review-w8h-own-devices-rest-c/steps",
+  "startedAt": "2026-12-02T05:47:51.458Z",
+  "stoppedAt": "2026-12-02T05:50:00.712Z"
+}

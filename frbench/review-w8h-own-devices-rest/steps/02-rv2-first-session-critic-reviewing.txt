@@ -1,0 +1,43 @@
+Forerunner
+Bakery notes
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Bakery notes · the critic checks "Write the welcome note in welcome.md"
+just started
+Stop ▾
+Bakery notes · session at 05:43
+Working
+Agent
+Open the project
+All sessions
+Live
+Stop after this task
+Stop now
+Current task
+The critic checks "Write the welcome note in welcome.md"
+Steps
+5
+Spent of this session's budget
+CHF 0.01 of CHF 5.00 (0%)
+Tasks in this session
+"Write the welcome note in welcome.md"
+Worked on
+now: Being reviewed
+CHF 0.01
+Details
+Follow
+05:43
+You started the session with a budget of CHF 5.00.
+05:43
+The coder started "Write the welcome note in welcome.md" (about CHF 0.06).
+05:43
+Changed welcome.md.
+05:43
+The coder finished "Write the welcome note in welcome.md" (CHF 0.01).
+CHF 0.01

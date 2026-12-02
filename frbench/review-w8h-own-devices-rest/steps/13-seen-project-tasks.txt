@@ -1,0 +1,57 @@
+Forerunner
+Menu site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Menu site · the coder works on "Write the menu page in menu.md"
+just started
+Stop ▾
+Menu site
+The coder works on "Write the menu page in menu.md" (0 of 1 done)
+Create a repository
+Open running session
+
+Menus that work
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write the menu page in menu.md
+Light review · Medium priority
+	Running
+Agent, just now
+	coder	
+each run stops at CHF 2.40 (the coder's limit)
+	—	
+Stop
+Cancel

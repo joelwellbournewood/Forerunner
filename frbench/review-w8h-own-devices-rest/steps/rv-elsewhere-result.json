@@ -1,0 +1,143 @@
+{
+ "projectId": "01a23549-da3b-7783-b499-7c03cd477fc7",
+ "sessionId": "01a23549-da78-7020-85ea-f236e966930a",
+ "seenHome": "Forerunner\nMenu site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nMenu site · the coder works on \"Write the menu page in menu.md\"\njust started\nStop ▾\nHome\nWorking now\nMenu site · the coder works on \"Write the menu page in menu.md\"\njust started\nStop ▾\nProjects\nDescribe what you want; the agent drafts a plan for you to approve.\nNew project\nBakery notes\nDone: all 1 task.\nOpen your files\n1 of 1 done\nMenu site\nThe coder works on \"Write the menu page in menu.md\" (0 of 1 done)\nOpen running session\n0 of 1 done",
+ "seenMenu": "Menu site · the coder works on \"Write the menu page in menu.md\"\n\nThis session runs on your other computer, not on this one, so it keeps running.\n\nStop all\nStops every session running on this computer now. No session starts here until you allow it again.",
+ "seenMenuItems": [
+  "run-stop-head",
+  "run-explain",
+  "kill-switch"
+ ],
+ "seenStopTitle": "Stop every session on this computer",
+ "seenSessionUrl": "http://127.0.0.1:3152/sessions/01a23549-da78-7020-85ea-f236e966930a",
+ "seenSession": "Forerunner\nMenu site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nMenu site · the coder works on \"Write the menu page in menu.md\"\njust started\nStop ▾\nMenu site · session at 05:46\nWorking\nAgent\nOpen the project\nAll sessions\nLive\n\nThis session runs on your other computer, not on this one, so it keeps running.\n\nCurrent task\n\"Write the menu page in menu.md\" · coder\nThis run may spend CHF 2.40: before a step that could take it past CHF 1.92 it is told to wrap up, keeping a reserve of CHF 0.48 to finish.\nSteps\n0\nSpent of this session's budget\nCHF 0.00 of CHF 5.00 (0%)\nTasks in this session\n\"Write the menu page in menu.md\"\nRunning\nDetails\nFollow\n05:46\nYou started the session with a budget of CHF 5.00.\n05:46\nThe coder started \"Write the menu page in menu.md\" (about CHF 0.03).",
+ "seenSessionButtons": [],
+ "seenSessions": "Forerunner\nMenu site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nMenu site · the coder works on \"Write the menu page in menu.md\"\njust started\nStop ▾\nMenu site\nThe coder works on \"Write the menu page in menu.md\" (0 of 1 done)\nCreate a repository\nOpen running session\n\nMenus that work\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nSessions\nPlan\nDocs\nReviews\nCosts\nData\n1 session\nMenu site · the coder works on \"Write the menu page in menu.md\"\n05:46 · just started · CHF 0.00 so far",
+ "seenPulse": 1,
+ "seenOverview": "Forerunner\nMenu site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nMenu site · the coder works on \"Write the menu page in menu.md\"\njust started\nStop ▾\nMenu site\nThe coder works on \"Write the menu page in menu.md\" (0 of 1 done)\nCreate a repository\nOpen running session\n\nMenus that work\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nWorking now\nMenu site · the coder works on \"Write the menu page in menu.md\"\njust started\nStop ▾\nLast result\n\nRunning now: Open the session\n\nNext\n\"Write the menu page in menu.md\": Running\nYour files\n/tmp/frbench/review-w8h-own-devices-rest/home/data/projects/01a23549-da3b-7783-b499-7c03cd477fc7/workspace\nCopy path\nSee every file\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.",
+ "seenOpenLabel": [
+  "Open running session"
+ ],
+ "seenTasks": "Forerunner\nMenu site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nMenu site · the coder works on \"Write the menu page in menu.md\"\njust started\nStop ▾\nMenu site\nThe coder works on \"Write the menu page in menu.md\" (0 of 1 done)\nCreate a repository\nOpen running session\n\nMenus that work\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nStatus\nAll\nRunning\nBeing reviewed\nNeeds your answer\nReady\nWaiting for a task\nStuck\nWaiting for Docker\nPaused\nFailed\nDraft\nDone\nCancelled\nWaiting for another Forerunner\nWaiting for GitHub\nWho does it\nAnyone\ncoder\nSearch\nRefresh\nNew task\nTask\tStatus\tWho does it\tCost\tCritic\tActions\nWrite the menu page in menu.md\nLight review · Medium priority\n\tRunning\nAgent, just now\n\tcoder\t\neach run stops at CHF 2.40 (the coder's limit)\n\t—\t\nStop\nCancel",
+ "seenApi": {
+  "running": [
+   {
+    "text": "Menu site · the coder works on \"Write the menu page in menu.md\"",
+    "stop": [
+     "all"
+    ],
+    "explain": "This session runs on your other computer, not on this one, so it keeps running.",
+    "elsewhere": "running"
+   }
+  ],
+  "session": {
+   "status": "running",
+   "statusText": "Working",
+   "elsewhere": {
+    "state": "running",
+    "text": "This session runs on your other computer, not on this one, so it keeps running."
+   }
+  },
+  "card": {
+   "working": {
+    "sessionId": "01a23549-da78-7020-85ea-f236e966930a",
+    "agentName": "Agent",
+    "taskId": "01a23549-da4e-7676-9737-a1b7490a93e6",
+    "taskTitle": "Write the menu page in menu.md",
+    "since": "2026-12-02T05:46:02.232Z",
+    "elsewhere": "running"
+   },
+   "statusLine": {
+    "kind": "working",
+    "text": "The coder works on \"Write the menu page in menu.md\" (0 of 1 done)",
+    "action": {
+     "kind": "link",
+     "label": "Open running session",
+     "to": "/sessions/01a23549-da78-7020-85ea-f236e966930a"
+    }
+   }
+  }
+ },
+ "seenStopRoute": {
+  "status": 409,
+  "body": {
+   "code": "conflict",
+   "message": "This session runs on your other computer, not on this one, so it keeps running.",
+   "details": {
+    "reason": "runs_elsewhere",
+    "cause": "validation"
+   }
+  }
+ },
+ "goneHome": "Forerunner\nMenu site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nMenu site · on your other computer, last seen at 05:06\nStop ▾\nHome\nNot seen lately\nMenu site · on your other computer, last seen at 05:06\nStop ▾\nProjects\nDescribe what you want; the agent drafts a plan for you to approve.\nNew project\nBakery notes\nDone: all 1 task.\nOpen your files\n1 of 1 done\nMenu site\nOn your other computer, last seen at 05:06 (0 of 1 done)\nOpen the session\n0 of 1 done",
+ "goneMenu": "Menu site · on your other computer, last seen at 05:06\n\nYour other computer was last seen at 05:06: its session ends when Forerunner starts there again, or goes on if it wakes.\n\nStop all\nStops every session running on this computer now. No session starts here until you allow it again.",
+ "goneMenuItems": [
+  "run-stop-head",
+  "run-explain",
+  "kill-switch"
+ ],
+ "goneStopTitle": "Stop every session on this computer",
+ "goneSessionUrl": "http://127.0.0.1:3152/sessions/01a23549-da78-7020-85ea-f236e966930a",
+ "goneSession": "Forerunner\nMenu site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nMenu site · on your other computer, last seen at 05:06\nStop ▾\nMenu site · session at 05:46\nOn your other computer, last seen at 05:06\nAgent\nOpen the project\nAll sessions\n\nYour other computer was last seen at 05:06: its session ends when Forerunner starts there again, or goes on if it wakes.\n\nIts task when last seen\n\"Write the menu page in menu.md\" · coder\nThis run may spend CHF 2.40: before a step that could take it past CHF 1.92 it is told to wrap up, keeping a reserve of CHF 0.48 to finish.\nSteps\n0\nSpent of this session's budget\nCHF 0.00 of CHF 5.00 (0%)\nTasks in this session\n\"Write the menu page in menu.md\"\nRunning\nDetails\nFollow\n05:46\nYou started the session with a budget of CHF 5.00.\n05:46\nThe coder started \"Write the menu page in menu.md\" (about CHF 0.03).",
+ "goneSessionButtons": [],
+ "goneSessions": "Forerunner\nMenu site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nMenu site · on your other computer, last seen at 05:06\nStop ▾\nMenu site\nOn your other computer, last seen at 05:06 (0 of 1 done)\nCreate a repository\nOpen the session\n\nMenus that work\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nSessions\nPlan\nDocs\nReviews\nCosts\nData\n1 session\nMenu site · on your other computer, last seen at 05:06\n05:46 · under a minute · CHF 0.00 so far",
+ "gonePulse": 0,
+ "goneOverview": "Forerunner\nMenu site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nMenu site · on your other computer, last seen at 05:06\nStop ▾\nMenu site\nOn your other computer, last seen at 05:06 (0 of 1 done)\nCreate a repository\nOpen the session\n\nMenus that work\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nNot seen lately\nMenu site · on your other computer, last seen at 05:06\nStop ▾\nLast result\n\nRunning now: Open the session\n\nNext\n\"Write the menu page in menu.md\": Running\nYour files\n/tmp/frbench/review-w8h-own-devices-rest/home/data/projects/01a23549-da3b-7783-b499-7c03cd477fc7/workspace\nCopy path\nSee every file\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.",
+ "goneOpenLabel": [
+  "Open the session"
+ ],
+ "goneTasks": "Forerunner\nMenu site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nMenu site · on your other computer, last seen at 05:06\nStop ▾\nMenu site\nOn your other computer, last seen at 05:06 (0 of 1 done)\nCreate a repository\nOpen the session\n\nMenus that work\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nStatus\nAll\nRunning\nBeing reviewed\nNeeds your answer\nReady\nWaiting for a task\nStuck\nWaiting for Docker\nPaused\nFailed\nDraft\nDone\nCancelled\nWaiting for another Forerunner\nWaiting for GitHub\nWho does it\nAnyone\ncoder\nSearch\nRefresh\nNew task\nTask\tStatus\tWho does it\tCost\tCritic\tActions\nWrite the menu page in menu.md\nLight review · Medium priority\n\tRunning\nAgent, just now\n\tcoder\t\neach run stops at CHF 2.40 (the coder's limit)\n\t—\t\nStop\nCancel",
+ "goneApi": {
+  "running": [
+   {
+    "text": "Menu site · on your other computer, last seen at 05:06",
+    "stop": [
+     "all"
+    ],
+    "explain": "Your other computer was last seen at 05:06: its session ends when Forerunner starts there again, or goes on if it wakes.",
+    "elsewhere": "gone"
+   }
+  ],
+  "session": {
+   "status": "running",
+   "statusText": "On your other computer, last seen at 05:06",
+   "elsewhere": {
+    "state": "gone",
+    "text": "Your other computer was last seen at 05:06: its session ends when Forerunner starts there again, or goes on if it wakes."
+   }
+  },
+  "card": {
+   "working": {
+    "sessionId": "01a23549-da78-7020-85ea-f236e966930a",
+    "agentName": "Agent",
+    "taskId": "01a23549-da4e-7676-9737-a1b7490a93e6",
+    "taskTitle": "Write the menu page in menu.md",
+    "since": "2026-12-02T05:46:02.232Z",
+    "elsewhere": "gone"
+   },
+   "statusLine": {
+    "kind": "working",
+    "text": "On your other computer, last seen at 05:06 (0 of 1 done)",
+    "action": {
+     "kind": "link",
+     "label": "Open the session",
+     "to": "/sessions/01a23549-da78-7020-85ea-f236e966930a"
+    }
+   }
+  }
+ },
+ "goneStopRoute": {
+  "status": 409,
+  "body": {
+   "code": "conflict",
+   "message": "Your other computer was last seen at 05:06: its session ends when Forerunner starts there again, or goes on if it wakes.",
+   "details": {
+    "reason": "runs_elsewhere",
+    "cause": "validation"
+   }
+  }
+ },
+ "chat": "Forerunner\nMenu site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nMenu site · on your other computer, last seen at 05:06\nStop ▾\nMenu site\nOn your other computer, last seen at 05:06 (0 of 1 done)\nCreate a repository\nOpen the session\n\nMenus that work\n\nOverview\nTasks\nChat\nFiles\nMore ▾\n\nAsk what is going on, what failed and why, or what is left. Tell me what to change: a change to a task is read back once and waits for your Yes.\n\nWhat is running now?\nMake this a task\n[stand-in model] I was given no earlier turn of this conversation, 2 projects in the system prompt with one marked active, a task list, no project doc excerpts, no lessons, the facts now, today, active_project, unread_messages, open_requests, running_sessions, thinking_longer, and 37 command tools. First task: \"Write the menu page in menu.md\": Running.\nThink it throughThinks longer on this model: about 30 seconds, at most CHF 0.13.\nSend\nTry:\nwhat is left?\nadd a task: …\nstop after this task",
+ "chatWorkingNow": "# Working now\\n- A session on Menu site is on your other computer, last seen at 05:06: \\\"Write the menu page in menu.md\\\" (the coder); nothing here knows that it still works, and this computer cannot stop it.\\n\\n# Your files\\nThe project's folder: /tmp/frbench/review-w8h-own-devices-rest/home/data/projects/01a23549-da3b-7783-b499-7c03cd477fc7/workspace\",\"stableChars\":20}]",
+ "chatMe": "01a23546-dba0-749f-bf14-b2b71dcdfe06"
+}
