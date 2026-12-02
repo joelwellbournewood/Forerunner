@@ -3634,6 +3634,10 @@ and 375 px).
 The fake daemon's command branches that resolve a project answer as `resolveProject` does
 (`noSuchProject`: 'This computer has no project named "X".' or NO_SUCH_PROJECT_WORDS) instead of
 "no such project"; project.join keeps its own line (project-join.ts is not this area's).
+w8h-words-redo (W8g-od2-lowercase, 2026-12-02): the fake's project.join now names each project as
+the daemon's `projectNamed` does (by id, else `matchProjects`) and refuses in its sentences:
+`noProjectNamedWords`, `severalProjectsWords`, and `JOIN_REFUSED_CHOOSE` for no other project
+(test: own-devices-routes.test.ts "w8h-words-redo, wave 8").
 
 ### The refused screen reads nothing but /health (W8f-left-15)
 

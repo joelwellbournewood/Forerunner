@@ -1307,6 +1307,16 @@ daemon's NO_SUCH_PROJECT, kept equal by packages/runtime/test/unknown-project-wo
 a project name nobody has with `noProjectNamedWords(name)` ('This computer has no project named
 "Nowhere".'). Before: "the active project no longer exists" and 'no project named "Nowhere"'.
 
+w8h-words-redo (W8g-od2-lowercase, 2026-12-02): its siblings say what to do too. Several projects
+that match the words are `severalProjectsWords(named, names)` ('Several projects match "Kite":
+"Kite club" and "Kite shop". Say which one.'; at most three names, then "and N more"; projects
+that share one name: '2 projects are named "Kite"; open the one you mean from Home.'), and a
+command with no project while none is open is `NO_PROJECT_OPEN_WORDS` ("No project is open; say
+which project it is for."). project-join.ts's `projectNamed` uses the same two sentences
+(before: 'several projects match "X"' and 'no project named "X"'). Tests: real-daemon.test.ts
+"w8h-words-redo, wave 8: the commands' project refusals are sentences"; the fake's project.join
+in own-devices-routes.test.ts.
+
 - **The line after a dependency change, plain and within 100 characters** (w8g-start-money,
   W8f-left-28, 2026-12-01): `afterDependenciesLine`'s hands-off clause is "at your next Start or
   when you make other work ready" (old: "at your next Start or in a session that new work you make

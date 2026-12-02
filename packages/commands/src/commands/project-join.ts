@@ -31,7 +31,13 @@ import type { JsonObject, JsonValue, ProjectRow, StateStore } from "@forerunner/
 import { z } from "zod";
 import { buildCard } from "../change-card.ts";
 import type { CommandContext, CommandDef, ProjectTogetherFacts } from "../types.ts";
-import { asObject, authorOf, matchProjects } from "./shared.ts";
+import {
+  asObject,
+  authorOf,
+  matchProjects,
+  noProjectNamedWords,
+  severalProjectsWords,
+} from "./shared.ts";
 
 /** The settings key a removed project keeps its name under (`project.create`'s Undo, W15-36). */
 const REMOVED_NAME_KEY = "removed_name";
@@ -100,9 +106,16 @@ async function projectNamed(store: StateStore, named: string): Promise<ProjectRo
     named,
   );
   if (hits.length === 1) return hits[0] as ProjectRow;
+  // w8h-words-redo (W8g-od2-lowercase): in the sentences resolveProject says (before: 'several
+  // projects match "X"' and 'no project named "X"', lower-case internal lines).
   throw new ForerunnerError(
     hits.length ? "validation" : "not_found",
-    hits.length ? `several projects match "${named}"` : `no project named "${named}"`,
+    hits.length
+      ? severalProjectsWords(
+          named,
+          hits.map((h) => h.name),
+        )
+      : noProjectNamedWords(named.trim()),
     { details: { named } },
   );
 }

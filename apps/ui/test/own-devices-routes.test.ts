@@ -102,3 +102,36 @@ describe("w8g-own-devices, wave 8: the fake's commands say a project this comput
     expect(active.reason).toBe("This computer has no such project. Open one from Home.");
   });
 });
+
+// w8h-words-redo, wave 8 (W8g-od2-lowercase): the fake's Make one project (project.join) refuses
+// a name it cannot tell in the daemon's sentences (real-daemon.test.ts "w8h-words-redo, wave 8:
+// the commands' project refusals are sentences"); before: "no such project" for every miss.
+describe("w8h-words-redo, wave 8: the fake's Make one project says a name it cannot tell in words (W8g-od2-lowercase)", () => {
+  it("a name nobody has here, a name several projects match, and no other project", async () => {
+    const daemon = createFakeDaemon({ token: "tok" });
+    const client = createClient(testConfig("tok"), fetchFromApp(daemon.app));
+    const [first] = daemon.state.projects;
+    if (!first) throw new Error("the fixtures have no project");
+    daemon.state.projects.push(
+      { ...first, id: "proj_kite_club", name: "Kite club" },
+      { ...first, id: "proj_kite_shop", name: "Kite shop" },
+    );
+    const join = (keep: string, close: string[]) =>
+      client.executeCommands({
+        commands: [{ name: "project.join", params: { keep, close } }],
+        wordsUsed: "make one project",
+        source: "ui",
+      });
+    const nowhere = await join("Nowhere", ["Kite club"]);
+    expect(nowhere.status).toBe("refused");
+    expect(nowhere.reason).toBe('This computer has no project named "Nowhere".');
+    const several = await join("Kite", ["Kite club"]);
+    expect(several.status).toBe("refused");
+    expect(several.reason).toBe(
+      'Several projects match "Kite": "Kite club" and "Kite shop". Say which one.',
+    );
+    const itself = await join("Kite club", ["Kite club"]);
+    expect(itself.status).toBe("refused");
+    expect(itself.reason).toBe("Choose the project to keep and at least one other.");
+  });
+});

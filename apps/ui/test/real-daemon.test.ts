@@ -39788,3 +39788,85 @@ describe("w8f-words-fake fixup, wave 8: a screen left open hears when the other 
     }
   }, 120_000);
 });
+
+// w8h-words-redo, wave 8 (W8g-od2-lowercase; W8f-left-13's siblings): the commands refused a
+// project they could not tell in lower-case internal lines the person can read in chat and the
+// Make one project dialog: 'several projects match "Kite"', 'no project named "Nowhere"' (Make one
+// project), 'no active project; say which project'. Each is a sentence now that says what to do;
+// the fake daemon's project.join says the same (own-devices-routes.test.ts "w8h-words-redo").
+describe("w8h-words-redo, wave 8: the commands' project refusals are sentences (W8g-od2-lowercase)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("POST /commands/execute: several projects match, no project named (Make one project), no project open", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8h-words-"));
+    homes.push(home);
+    const clock = new SimulatedClock("2026-12-02T08:00:00Z");
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: new ScriptedProvider([{ text: "ok" }], clock),
+      registryDir: REGISTRY,
+      identity: { humanName: "Ada", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    try {
+      const { app, token } = createDaemonApp(rt);
+      const client = createClient(
+        {
+          baseUrl: "http://daemon.test",
+          token,
+          source: "env",
+          installId: null,
+          platform: null,
+          shellVersion: null,
+        },
+        (input, init) => Promise.resolve(app.request(input, init)),
+      );
+      // No project is open yet: a command that names none.
+      const none = await client.executeCommands({
+        commands: [{ name: "task.create", params: { title: "Write the menu" } }],
+        wordsUsed: "add a task",
+        source: "ui",
+      });
+      expect(none.status).toBe("refused");
+      expect(none.reason).toBe("No project is open; say which project it is for.");
+      for (const name of ["Kite club", "Kite shop"])
+        await rt.store.project.insert({ name, goal: name, autonomy_level: 2 });
+      const several = await client.executeCommands({
+        commands: [{ name: "task.create", params: { project: "Kite", title: "Write the menu" } }],
+        wordsUsed: "add a task to Kite",
+        source: "ui",
+      });
+      expect(several.status).toBe("refused");
+      expect(several.reason).toBe(
+        'Several projects match "Kite": "Kite club" and "Kite shop". Say which one.',
+      );
+      // Make one project: the dialog sends the names; one nobody has here, then one that matches two.
+      const join1 = await client.executeCommands({
+        commands: [{ name: "project.join", params: { keep: "Nowhere", close: ["Kite club"] } }],
+        wordsUsed: "make one project",
+        source: "ui",
+      });
+      expect(join1.status).toBe("refused");
+      expect(join1.reason).toBe('This computer has no project named "Nowhere".');
+      const join2 = await client.executeCommands({
+        commands: [{ name: "project.join", params: { keep: "Kite", close: ["Kite club"] } }],
+        wordsUsed: "make one project",
+        source: "ui",
+      });
+      expect(join2.status).toBe("refused");
+      expect(join2.reason).toBe(
+        'Several projects match "Kite": "Kite club" and "Kite shop". Say which one.',
+      );
+    } finally {
+      await rt.close();
+    }
+  }, 60_000);
+});
