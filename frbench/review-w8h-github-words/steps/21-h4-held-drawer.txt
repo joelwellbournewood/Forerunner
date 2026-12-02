@@ -1,0 +1,74 @@
+Forerunner
+Club site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club site
+Ready: 1 task waits while bob's Forerunner works on it
+Start session
+
+A small site for the club
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write the meeting note in meeting.md
+Light review · Medium priority · PR
+	Accepted · waiting for you to merge	coder	CHF 0.02	Reviewed	
+Redo
+
+Write the office hours in hours.md
+Light review · Medium priority
+	Waits while bob's Forerunner works on it	coder		—	
+Cancel
+Write the office hours in hours.md
+×
+Waits while bob's Forerunner works on it
+Light review · Medium priority · coder
+
+"Write the office hours in hours.md" waits while bob's Forerunner works on it.
+
+What done looks like
+
+hours.md lists the office hours
+
+What you can do
+Edit
+Change the wording, priority, budget, review level or specialist.
+Change what it waits for
+Pick the tasks that must finish first.
+Cancel
+Drops it.
+Runs
+
+No run yet.

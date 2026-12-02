@@ -1,0 +1,76 @@
+{
+ "siteTasksBefore": [
+  "Write the meeting note in meeting.md=done",
+  "Write the office hours in hours.md=cancelled"
+ ],
+ "sid": "01a234ca-1c3b-7073-b0c7-f5c614fc24cf",
+ "cutAt": "2026-12-02T03:26:34.011Z",
+ "overview": "Forerunner\nClub site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nClub site\nDone: all 2 tasks. 2 pull requests wait for you to merge.\nOpen Overview\nStart session\n\nA small site for the club\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nRead aloud\n\nDid 1 task: \"Write the opening hours in open.md\". \"Write the opening hours in open.md\": its pull request opens at your next Start once GitHub answers.\nCHF 0.01.\n\njust now · Open the session · All 3 sessions\n\nNext\n\"Write the opening hours in open.md\": its pull request opens at your next Start once GitHub answers.\nYour files\n\nOn GitHub: team/shared\n\nMerging: you press Merge · Change\n\nGitHub did not answer, so the pull requests are not listed. Try again later.\n\nChanged by the last session: open.md\n\nOn GitHub\n\nbob's Forerunner\n\nLast session (03:23): did 1 task (\"Write the about page in about.md\").\n\nRead from GitHub just now.\n\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.",
+ "summary": {
+  "goal": "A small site for the club",
+  "stage": "done",
+  "lastSession": {
+   "id": "01a234ca-1c3b-7073-b0c7-f5c614fc24cf",
+   "endedAt": "2026-12-02T03:26:40.340Z",
+   "summary": "Did 1 task: \"Write the opening hours in open.md\". \"Write the opening hours in open.md\": its pull request opens at your next Start once GitHub answers.\nCHF 0.01.",
+   "stopReason": "completed",
+   "changedFiles": [
+    "open.md"
+   ]
+  },
+  "nextSteps": [],
+  "next": [
+   "\"Write the opening hours in open.md\": its pull request opens at your next Start once GitHub answers."
+  ],
+  "openQuestions": 0,
+  "spend": {
+   "usdMicro": 38843,
+   "chfMicro": 31074
+  },
+  "spoken": "Club site. Goal: A small site for the club. Stage: done. Last session: Did 1 task: \"Write the opening hours in open.md\". \"Write the opening hours in open.md\": its pull request opens at your next Start once GitHub answers.\nCHF 0.01. 0 open questions. Spent 0.03 francs.",
+  "sessionCount": 3
+ },
+ "session": "Did 1 task: \"Write the opening hours in open.md\". \"Write the opening hours in open.md\": its pull request opens at your next Start once GitHub answers.\nCHF 0.01.",
+ "tasksSite": "Forerunner\nClub site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nClub site\nDone: all 2 tasks. 2 pull requests wait for you to merge.\nOpen Overview\nStart session\n\nA small site for the club\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nStatus\nAll\nRunning\nBeing reviewed\nNeeds your answer\nReady\nWaiting for a task\nStuck\nWaiting for Docker\nPaused\nFailed\nDraft\nDone\nCancelled\nWaiting for another Forerunner\nWaiting for GitHub\nWho does it\nAnyone\ncoder\nSearch\nRefresh\nNew task\nTask\tStatus\tWho does it\tCost\tCritic\tActions\nWrite the meeting note in meeting.md\nLight review · Medium priority · PR\n\tAccepted · waiting for you to merge\tcoder\tCHF 0.02\tReviewed\t\nRedo\n\nWrite the office hours in hours.md\nLight review · Medium priority\n\tCancelled\tcoder\t\t—\t\nReopen\n\nWrite the opening hours in open.md\nLight review · Medium priority\n\tAccepted · pull request opens once GitHub answers\tcoder\tCHF 0.01\tReviewed\t\nRedo",
+ "notesDialog": "Forerunner\nClub notes\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nClub notes\nReady: 2 tasks wait for your Start\nStart session\n\nNotes for the club\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\n\nNo session yet.\n\nNext\n\"Write the notes page in notes.md\": Ready\n\"Write the rules page in rules.md\": Ready\nYour files\n\nOn GitHub: team/empty\n\nMerging: you press Merge · Change\n\nGitHub did not answer, so the pull requests are not listed. Try again later.\n\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.\n\nStart a session\n×\n\nThis session runs \"Write the notes page in notes.md\" (about CHF 0.02) and 1 more (about CHF 0.02).\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 149.97.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart",
+ "notesSession": "\"Write the notes page in notes.md\" could not begin because GitHub did not answer; it runs at your next Start once GitHub answers. \"Write the rules page in rules.md\" could not begin because GitHub did not answer; it runs at your next Start once GitHub answers.",
+ "notesRows": [
+  {
+   "status": "github",
+   "text": "Write the notes page in notes.md\nLight review · Medium priority\n\tWaiting for GitHub\tcoder\t\neach run stops at CHF 2.40 (the coder's limit)\n\t—\t\nPause\nCancel"
+  },
+  {
+   "status": "github",
+   "text": "Write the rules page in rules.md\nLight review · Medium priority\n\tWaiting for GitHub\tcoder\t\neach run stops at CHF 2.40 (the coder's limit)\n\t—\t\nPause\nCancel"
+  }
+ ],
+ "notesTasks": "Forerunner\nClub notes\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nClub notes\n0 of 2 done\nOpen Tasks\nStart session\n\nNotes for the club\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nStatus\nAll\nRunning\nBeing reviewed\nNeeds your answer\nReady\nWaiting for a task\nStuck\nWaiting for Docker\nPaused\nFailed\nDraft\nDone\nCancelled\nWaiting for another Forerunner\nWaiting for GitHub\nWho does it\nAnyone\ncoder\nSearch\nRefresh\nNew task\nTask\tStatus\tWho does it\tCost\tCritic\tActions\nWrite the notes page in notes.md\nLight review · Medium priority\n\tWaiting for GitHub\tcoder\t\neach run stops at CHF 2.40 (the coder's limit)\n\t—\t\nPause\nCancel\n\nWrite the rules page in rules.md\nLight review · Medium priority\n\tWaiting for GitHub\tcoder\t\neach run stops at CHF 2.40 (the coder's limit)\n\t—\t\nPause\nCancel",
+ "filterOptions": [
+  "All",
+  "Running",
+  "Being reviewed",
+  "Needs your answer",
+  "Ready",
+  "Waiting for a task",
+  "Stuck",
+  "Waiting for Docker",
+  "Paused",
+  "Failed",
+  "Draft",
+  "Done",
+  "Cancelled",
+  "Waiting for another Forerunner",
+  "Waiting for GitHub"
+ ],
+ "filteredGithub": [
+  "github",
+  "github"
+ ],
+ "filteredTask": [],
+ "notesOverview": "Forerunner\nClub notes\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nClub notes\n0 of 2 done\nOpen Tasks\nStart session\n\nNotes for the club\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nRead aloud\n\n\"Write the notes page in notes.md\" could not begin because GitHub did not answer; it runs at your next Start once GitHub answers. \"Write the rules page in rules.md\" could not begin because GitHub did not answer; it runs at your next Start once GitHub answers.\n\njust now · Open the session\n\nNext\n\"Write the notes page in notes.md\" runs at your next Start once GitHub answers.\n\"Write the rules page in rules.md\" runs at your next Start once GitHub answers.\nYour files\n\nOn GitHub: team/empty\n\nMerging: you press Merge · Change\n\nGitHub did not answer, so the pull requests are not listed. Try again later.\n\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.",
+ "sid2": "01a234ca-7ace-73be-82e2-f6f993577f0f",
+ "again": null,
+ "callsDelta": 0,
+ "session2": "GitHub answered: \"Write the opening hours in open.md\" has its pull request #4 now.\nLeft 1 reviewed pull request for you to merge.",
+ "overviewBack": "Forerunner\nClub site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nClub site\nDone: all 2 tasks. 3 pull requests wait for you to merge.\nOpen Overview\nStart session\n\nA small site for the club\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nRead aloud\n\nGitHub answered: \"Write the opening hours in open.md\" has its pull request #4 now.\nLeft 1 reviewed pull request for you to merge.\n\njust now · Open the session · All 4 sessions\n\nYour files\n\nOn GitHub: team/shared\n\nMerging: you press Merge · Change\n\nWaiting for you to merge\n\nMerge puts the work into main with a merge commit; one that builds on others merges them first.\n\nReviewed by the critic\n\n\"Write the meeting note in meeting.md\" · pull request #3\nOpen\nMerge\nOpen this version\n\"Write the opening hours in open.md\" · pull request #4\nOpen\nMerge\nOpen this version\n\nForerunner's docs, merge them when you like\n\n\"The project's standard docs\" · pull request #1\nOpen\nMerge\nOpen this version\nOn GitHub\n\nbob's Forerunner\n\nLast session (03:23): did 1 task (\"Write the about page in about.md\").\n\nRead from GitHub just now.\n\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names."
+}

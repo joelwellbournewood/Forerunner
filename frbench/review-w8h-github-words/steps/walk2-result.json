@@ -1,0 +1,77 @@
+{
+ "issue": 2,
+ "dialog1": {
+  "ms": 28,
+  "plan": "This session runs \"Write the office hours in hours.md\" (about CHF 0.04).",
+  "blocked": null,
+  "startDisabled": false
+ },
+ "bobCommentId": 1021,
+ "postedAt": "2026-12-02T03:22:29.104Z",
+ "dialog2": {
+  "ms": 72,
+  "plan": "This session runs \"Write the office hours in hours.md\" (about CHF 0.04).",
+  "blocked": null,
+  "startDisabled": false
+ },
+ "dialog2At": "2026-12-02T03:22:41.721Z",
+ "rows": [
+  {
+   "id": "01a234c4-12cd-7774-a954-ded3055bb0ca",
+   "status": "done",
+   "text": "Write the meeting note in meeting.md\nLight review · Medium priority · PR\n\tAccepted · waiting for you to merge\tcoder\tCHF 0.02\tReviewed\t\nRedo",
+   "cap": null
+  },
+  {
+   "id": "01a234c6-62f6-728c-8926-f0f305995802",
+   "status": "ready",
+   "text": "Write the office hours in hours.md\nLight review · Medium priority\n\tReady\tcoder\t\neach run stops at CHF 2.40 (the coder's limit)\n\t—\t\nPause\nCancel",
+   "cap": "each run stops at CHF 2.40 (the coder's limit)"
+  }
+ ],
+ "rows375": [
+  {
+   "status": "done",
+   "cap": null
+  },
+  {
+   "status": "ready",
+   "cap": "each run stops at CHF 2.40 (the coder's limit)"
+  }
+ ],
+ "onGithub1": "On GitHubbob's ForerunnerWorks on \"Write the office hours in hours.md\".Last session (03:20): did 1 task (\"Write the about page in about.md\").Read from GitHub just now.",
+ "cutAt": "2026-12-02T03:22:45.844Z",
+ "dialogCut": {
+  "ms": 26,
+  "plan": "This session runs \"Write the office hours in hours.md\" (about CHF 0.04).",
+  "blocked": null,
+  "startDisabled": false
+ },
+ "onGithubCut": "On GitHubbob's ForerunnerWorks on \"Write the office hours in hours.md\".Last session (03:20): did 1 task (\"Write the about page in about.md\").GitHub cannot be read right now (since 03:22).Read from GitHub just now.",
+ "githubViewCut": {
+  "writers": [
+   {
+    "name": "bob's Forerunner",
+    "login": "bob",
+    "lapsed": null,
+    "lines": [
+     {
+      "kind": "working",
+      "text": "Works on \"Write the office hours in hours.md\".",
+      "url": null
+     },
+     {
+      "kind": "last",
+      "text": "Last session (03:20): did 1 task (\"Write the about page in about.md\").",
+      "url": null
+     }
+    ]
+   }
+  ],
+  "readLine": "Read from GitHub just now.",
+  "unreadLine": "GitHub cannot be read right now (since 03:22)."
+ },
+ "onGithubAfterRestart": "On GitHubbob's ForerunnerWorks on \"Write the office hours in hours.md\".Last session (03:20): did 1 task (\"Write the about page in about.md\").GitHub cannot be read right now (since 03:22).Read from GitHub just now.",
+ "backAfterMs": 52637,
+ "onGithubBack": "On GitHubbob's ForerunnerWorks on \"Write the office hours in hours.md\".Last session (03:20): did 1 task (\"Write the about page in about.md\").Read from GitHub just now."
+}

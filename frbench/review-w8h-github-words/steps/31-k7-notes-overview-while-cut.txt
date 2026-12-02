@@ -1,0 +1,49 @@
+Forerunner
+Club notes
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club notes
+0 of 2 done
+Open Tasks
+Start session
+
+Notes for the club
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+"Write the notes page in notes.md" could not begin because GitHub did not answer; it runs at your next Start once GitHub answers. "Write the rules page in rules.md" could not begin because GitHub did not answer; it runs at your next Start once GitHub answers.
+
+just now · Open the session
+
+Next
+"Write the notes page in notes.md" runs at your next Start once GitHub answers.
+"Write the rules page in rules.md" runs at your next Start once GitHub answers.
+Your files
+
+On GitHub: team/empty
+
+Merging: you press Merge · Change
+
+GitHub did not answer, so the pull requests are not listed. Try again later.
+
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

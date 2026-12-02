@@ -561,3 +561,9 @@
 - not_done: -4ui (already built in W8g, recorded), feed2-reads back-off (conditional pages already free; a back-off would delay first sight: reasoned), BEFORE screenshots, two-bench walks (composed cases cover; F steps listed).
 - new_problems to route after the review: a ready task a Claude credential holds has display key 'waiting' and sits under 'Waiting for a task' (W8g-ghw2-filter's sibling: false label, never cut); a project whose tasks all wait for GitHub has a header with no word of GitHub (project-status.ts); commit 66453971 does not typecheck alone (next commit fixes; bisect note).
 - review:w8h-github-words running (b94-5). Usage: no newer event than 82% at 01:13 in two pages.
+
+## 2026-12-02 04:10 UTC, check-in 25
+- review:w8h-github-words: fix-needed, 1 blocking (Last result names every waiting pull request in a full sentence, no 'and N more' cap: result.ts:570). Saved runW8-W8h-review-w8h-github-words.json. Review worktree b94-5 removed. fixup:w8h-github-words running (b94-6): cap done at 0a9a6d1, validating.
+- Routed now with /tmp/frbench/route-w8h-ghwords.cjs (tag '(w8h-github-words rest)'; backups *.bak-ghwd): never cut W8h-ghwd-recovery (money: recovery.ts reviewBackToReady after a hard end or a lapsed review claim pays the specialist again) first in w8h-own-devices-rest (9 items, 4 nc); never cut -credfilter, -header ('2 pull requests wait for you to merge' while one has not opened), -cutread ('cannot be read now' above 'Read just now') first in w8f-words-fake (17, 4 nc); -oneplace (session lead: full sentence in Next, short clause in Last result), -allwait, -clock to w8h-words-redo (18); F-W8-1 W8h-ghwd-live. w8h-never-cut.json 28.
+- NOTE for next week: w8f-words-fake (17) and w8h-words-redo (18) need a re-split before they start.
+- Usage: no newer event than 82% at 01:13 in two pages.

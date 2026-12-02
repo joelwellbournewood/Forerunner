@@ -1,0 +1,52 @@
+☰
+Forerunner
+Club site
+▾
+connected
+Talk
+Ctrl+K
+⚙
+Club site
+Done: all 5 tasks. 2 pull requests wait for you to merge.
+Open Overview
+Start session
+
+A small site for the club
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+Did 4 tasks: "Write the opening hours in hours.md", "Write the menu in menu.md", "Write the team list in team.md" and 1 more. "Write the opening hours in hours.md", "Write the menu in menu.md", "Write the team list in team.md" and 1 more: their pull requests open at your next Start once GitHub answers.
+CHF 0.06.
+
+just now · Open the session · All 2 sessions
+
+Next
+"Write the opening hours in hours.md": its pull request opens at your next Start once GitHub answers.
+"Write the menu in menu.md": its pull request opens at your next Start once GitHub answers.
+"Write the team list in team.md": its pull request opens at your next Start once GitHub answers.
+and 1 more
+Your files
+
+On GitHub: bench/seeded
+
+Merging: you press Merge · Change
+
+GitHub did not answer, so the pull requests are not listed. Try again later.
+
+Changed by the last session: hours.md, menu.md, team.md, contact.md
+
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

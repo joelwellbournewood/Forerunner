@@ -1,0 +1,92 @@
+Forerunner
+Club site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club site · session at 03:59
+Done
+Agent
+Open the project
+All sessions
+Steps
+40
+Spent of this session's budget
+CHF 0.06 of CHF 5.00 (1%)
+Tasks in this session
+"Write the opening hours in hours.md"
+Done
+CHF 0.01
+"Write the menu in menu.md"
+Done
+CHF 0.01
+"Write the team list in team.md"
+Done
+CHF 0.01
+"Write the contact page in contact.md"
+Done
+CHF 0.01
+
+Did 4 tasks: "Write the opening hours in hours.md", "Write the menu in menu.md", "Write the team list in team.md" and 1 more. "Write the opening hours in hours.md", "Write the menu in menu.md", "Write the team list in team.md" and 1 more: their pull requests open at your next Start once GitHub answers. CHF 0.06.
+
+Read aloud
+Details
+Follow
+03:59
+You started the session with a budget of CHF 5.00.
+03:59
+GitHub status not read: GitHub did not answer; the last good read is from just now.
+03:59
+The coder started "Write the opening hours in hours.md" (about CHF 0.03).
+03:59
+Changed hours.md.
+03:59
+The coder finished "Write the opening hours in hours.md" (CHF 0.01).
+CHF 0.01
+03:59
+"Write the opening hours in hours.md" is kept on this computer because GitHub did not answer; its pull request opens at your next Start once GitHub answers.
+03:59
+The critic accepted "Write the opening hours in hours.md".
+CHF 0.01
+03:59
+The coder started "Write the menu in menu.md" (about CHF 0.03).
+03:59
+Changed menu.md.
+03:59
+The coder finished "Write the menu in menu.md" (CHF 0.01).
+CHF 0.01
+03:59
+"Write the menu in menu.md" is kept on this computer because GitHub did not answer; its pull request opens at your next Start once GitHub answers.
+03:59
+The critic accepted "Write the menu in menu.md".
+CHF 0.01
+03:59
+The coder started "Write the team list in team.md" (about CHF 0.03).
+03:59
+Changed team.md.
+03:59
+The coder finished "Write the team list in team.md" (CHF 0.01).
+CHF 0.01
+03:59
+"Write the team list in team.md" is kept on this computer because GitHub did not answer; its pull request opens at your next Start once GitHub answers.
+03:59
+The critic accepted "Write the team list in team.md".
+CHF 0.01
+03:59
+The coder started "Write the contact page in contact.md" (about CHF 0.03).
+03:59
+Changed contact.md.
+03:59
+The coder finished "Write the contact page in contact.md" (CHF 0.01).
+CHF 0.01
+03:59
+"Write the contact page in contact.md" is kept on this computer because GitHub did not answer; its pull request opens at your next Start once GitHub answers.
+03:59
+The critic accepted "Write the contact page in contact.md".
+CHF 0.01
+03:59
+Session over: 4 done. CHF 0.06.

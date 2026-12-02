@@ -1,0 +1,8 @@
+{
+ "lines": [
+  "\"Write a.md\" waits for bob's pull request #10, which does the same work. \"Write b.md\" waits for bob's pull request #11, which does the same work. \"Write c.md\" waits for bob's pull request #12, which does the same work. \"Write d.md\" waits for bob's pull request #13, which does the same work. \"Write e.md\" waits for bob's pull request #14, which does the same work."
+ ],
+ "lengths": [
+  364
+ ]
+}

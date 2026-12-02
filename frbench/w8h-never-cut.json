@@ -178,6 +178,38 @@
       "text": "A false promise in the Start dialog (never cut; review non-blocking 1): the dialog uses the board's earlier read, so it can say 'This session runs \"Write the office hours in hours.md\" (about CHF 0.02)' for a task the session then holds (the other's merged same work, or a wait read since), and the session runs nothing. Read the board (or the holds) fresh for the dialog's plan sentence, or word it as 'if nothing holds it'; a composed case where the hold appears between two reads.",
       "area": "w8h-github-words",
       "note": "(w8h-github-work-rest rest)"
+    },
+    {
+      "id": "W8h-ghwd-recovery",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money (never cut; review non-blocking 1, W8h-ghw3-stopreview's sibling): packages/runtime/src/session/recovery.ts reviewBackToReady (startup recovery after a hard end, and lapseClaims for a review claim that lapsed) puts an in_review task back to Ready without keepForReview, so the next Start runs the specialist again and pays twice (bench walk 5: /tmp/frbench/review-w8h-github-words/steps/walk5-result.json, script walk5-hard-end-during-review.cjs). Keep the specialist's result for review in both paths (as W8h-ghw3-stopreview did for Stop now); a composed case with a hard end during the critic's call and a restart: GET /costs shows no second specialist run.",
+      "area": "w8h-own-devices-rest",
+      "note": "(w8h-github-words rest)"
+    },
+    {
+      "id": "W8h-ghwd-credfilter",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A false label (never cut; the fixer's new problem, W8g-ghw2-filter's sibling): a ready task that a Claude credential holds still has display key 'waiting' (packages/runtime/src/daemon/task-words.ts, the credentialWait branch after the GitHub wait), so the Tasks tab's Status filter lists it under 'Waiting for a task'. Append a key (e.g. 'claude') with its own filter entry, as W8g-ghw2-filter did for GitHub; UI case and the fake daemon in step.",
+      "area": "w8f-words-fake",
+      "note": "(w8h-github-words rest)"
+    },
+    {
+      "id": "W8h-ghwd-header",
+      "severity": "words",
+      "never_cut": true,
+      "text": "A false sentence (never cut; review non-blocking 2, lastresult's sibling): the Overview header says 'Done: all 2 tasks. 2 pull requests wait for you to merge.' while one of them has not opened yet ('its pull request opens at your next Start once GitHub answers') (daemon/project-status.ts). Count only opened pull requests as waiting to merge and say the other's wait in the same line; a real-daemon case.",
+      "area": "w8f-words-fake",
+      "note": "(w8h-github-words rest)"
+    },
+    {
+      "id": "W8h-ghwd-cutread",
+      "severity": "words",
+      "never_cut": true,
+      "text": "Two lines that read as a contradiction (never cut; review non-blocking 4): right after GitHub is cut, the On GitHub block reads 'GitHub cannot be read right now (since 03:22).' directly above 'Read from GitHub just now.' (bench steps 15 and 16). While the cannot-be-read line shows, say 'Last read from GitHub ...'; a UI case.",
+      "area": "w8f-words-fake",
+      "note": "(w8h-github-words rest)"
     }
   ]
 }

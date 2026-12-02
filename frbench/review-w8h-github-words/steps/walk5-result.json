@@ -1,0 +1,19 @@
+{
+ "coderCallsFirst": 3,
+ "afterCrash": {
+  "status": "ready",
+  "label": "Ready"
+ },
+ "firstSession": "Interrupted: Forerunner closed while this session ran. \"Write the welcome note in welcome.md\" is ready again.",
+ "startCheck": "{\"projectId\":\"01a234c4-1130-7789-b23d-8214ffe32b05\",\"sessionBudget\":{\"usdMicro\":6250000,\"chfMicro\":5000000},\"workBudget\":{\"usdMicro\":5000000,\"chfMicro\":4000000},\"ready\":1,\"runnable\":[{\"taskId\":\"01a234cb-7bcf-7469-a9e3-fb2478e71cc2\",\"title\":\"Write the welcome note in welcome.md\",\"estimate\":{\"usdMicro\":30429,\"chfMicro\":24343}}],\"overBudget\":[],\"later\":[],\"laterBeyond\":[],\"blocked\":null,\"busy\":false,\"planning\":false,\"monthLeft\":{\"usdMicro\":187453836,\"chfMicro\":149963069},\"monthPause\":null,\"waiting\":[],\"waitingForSandbox\":null,\"oversized\":null,\"credential\":null,\"pullRequestsWaiting\":[],\"reviewMayW",
+ "coderCallsAfterSecond": 7,
+ "secondEvents": [
+  "You started the session with a budget of CHF 5.00.",
+  "The coder started \"Write the welcome note in welcome.md\" (about CHF 0.02).",
+  "Changed welcome.md, in pull request #5.",
+  "The coder finished \"Write the welcome note in welcome.md\" (CHF 0.01).",
+  "The critic accepted \"Write the welcome note in welcome.md\".",
+  "Pull request #5 waits for you to merge it: press Merge on the Overview.",
+  "Session over: 1 done. CHF 0.02."
+ ]
+}

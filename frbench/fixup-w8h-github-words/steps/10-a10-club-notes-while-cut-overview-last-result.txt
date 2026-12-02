@@ -1,0 +1,51 @@
+Forerunner
+Club notes
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club notes
+0 of 4 done
+Open Tasks
+Start session
+
+Notes for the club
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+"Write the opening hours in hours.md", "Write the menu in menu.md", "Write the team list in team.md" and 1 more could not begin because GitHub did not answer; they run at your next Start once GitHub answers.
+
+just now · Open the session
+
+Next
+"Write the opening hours in hours.md" runs at your next Start once GitHub answers.
+"Write the menu in menu.md" runs at your next Start once GitHub answers.
+"Write the team list in team.md" runs at your next Start once GitHub answers.
+and 1 more
+Your files
+
+On GitHub: bench/empty
+
+Merging: you press Merge · Change
+
+GitHub did not answer, so the pull requests are not listed. Try again later.
+
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

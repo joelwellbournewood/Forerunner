@@ -1,0 +1,66 @@
+{
+ "checks": [
+  {
+   "name": "four waiting pull requests: one sentence on the Overview",
+   "ok": true,
+   "detail": "Did 4 tasks: \"Write the opening hours in hours.md\", \"Write the menu in menu.md\", \"Write the team list in team.md\" and 1 more. \"Write the opening hours in hours.md\", \"Write the menu in menu.md\", \"Write the team list in team.md\" and 1 more: their pull requests open at your next Start once GitHub answers.\nCHF 0.06."
+  },
+  {
+   "name": "four waiting pull requests: one sentence on the Session page",
+   "ok": true,
+   "detail": "Did 4 tasks: \"Write the opening hours in hours.md\", \"Write the menu in menu.md\", \"Write the team list in team.md\" and 1 more. \"Write the opening hours in hours.md\", \"Write the menu in menu.md\", \"Write the team list in team.md\" and 1 more: their pull requests open at your next Start once GitHub answers. CHF 0.06."
+  },
+  {
+   "name": "no sentence per task",
+   "ok": true,
+   "detail": "Did 4 tasks: \"Write the opening hours in hours.md\", \"Write the menu in menu.md\", \"Write the team list in team.md\" and 1 more. \"Write the opening hours in hours.md\", \"Write the menu in menu.md\", \"Write the team list in team.md\" and 1 more: their pull requests open at your next Start once GitHub answers.\nCHF 0.06."
+  },
+  {
+   "name": "after a restart the Last result is the same",
+   "ok": true,
+   "detail": "Did 4 tasks: \"Write the opening hours in hours.md\", \"Write the menu in menu.md\", \"Write the team list in team.md\" and 1 more. \"Write the opening hours in hours.md\", \"Write the menu in menu.md\", \"Write the team list in team.md\" and 1 more: their pull requests open at your next Start once GitHub answers.\nCHF 0.06."
+  },
+  {
+   "name": "still cut: one sentence",
+   "ok": true,
+   "detail": "GitHub still did not answer: the pull requests of \"Write the opening hours in hours.md\", \"Write the menu in menu.md\", \"Write the team list in team.md\" and 1 more open at your next Start once it does."
+  },
+  {
+   "name": "still cut: no coder call",
+   "ok": true,
+   "detail": "12 vs 12"
+  },
+  {
+   "name": "could not begin: one sentence",
+   "ok": true,
+   "detail": "\"Write the opening hours in hours.md\", \"Write the menu in menu.md\", \"Write the team list in team.md\" and 1 more could not begin because GitHub did not answer; they run at your next Start once GitHub answers."
+  },
+  {
+   "name": "could not begin: never ready to continue",
+   "ok": true,
+   "detail": "\"Write the opening hours in hours.md\", \"Write the menu in menu.md\", \"Write the team list in team.md\" and 1 more could not begin because GitHub did not answer; they run at your next Start once GitHub answers."
+  },
+  {
+   "name": "GitHub back: one sentence",
+   "ok": true,
+   "detail": "GitHub answered: \"Write the opening hours in hours.md\", \"Write the menu in menu.md\", \"Write the team list in team.md\" and 1 more have their pull requests now.\nLeft 4 reviewed pull requests for you to merge."
+  },
+  {
+   "name": "GitHub back: no coder call",
+   "ok": true,
+   "detail": "12 vs 12"
+  }
+ ],
+ "first": "Did 1 task: \"Write the welcome note in welcome.md\".\nLeft 1 reviewed pull request for you to merge. Nothing left. CHF 0.01.",
+ "away": {
+  "last": "Did 4 tasks: \"Write the opening hours in hours.md\", \"Write the menu in menu.md\", \"Write the team list in team.md\" and 1 more. \"Write the opening hours in hours.md\", \"Write the menu in menu.md\", \"Write the team list in team.md\" and 1 more: their pull requests open at your next Start once GitHub answers.\nCHF 0.06.",
+  "page": "Did 4 tasks: \"Write the opening hours in hours.md\", \"Write the menu in menu.md\", \"Write the team list in team.md\" and 1 more. \"Write the opening hours in hours.md\", \"Write the menu in menu.md\", \"Write the team list in team.md\" and 1 more: their pull requests open at your next Start once GitHub answers. CHF 0.06."
+ },
+ "coderCallsAfterAway": 12,
+ "stillDialog": "Forerunner\nClub site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nClub site\nDone: all 5 tasks. 2 pull requests wait for you to merge.\nOpen Overview\nStart session\n\nA small site for the club\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nRead aloud\n\nDid 4 tasks: \"Write the opening hours in hours.md\", \"Write the menu in menu.md\", \"Write the team list in team.md\" and 1 more. \"Write the opening hours in hours.md\", \"Write the menu in menu.md\", \"Write the team list in team.md\" and 1 more: their pull requests open at your next Start once GitHub answers.\nCHF 0.06.\n\njust now · Open the session · All 2 sessions\n\nNext\n\"Write the opening hours in hours.md\": its pull request opens at your next Start once GitHub answers.\n\"Write the menu in menu.md\": its pull request opens at your next Start once GitHub answers.\n\"Write the team list in team.md\": its pull request opens at your next Start once GitHub answers.\nand 1 more\nYour files\n\nOn GitHub: bench/seeded\n\nMerging: you press Merge · Change\n\nGitHub did not answer, so the pull requests are not listed. Try again later.\n\nChanged by the last session: hours.md, menu.md, team.md, contact.md\n\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.\n\nStart a session\n×\n\nThis session opens the waiting pull requests of \"Write the opening hours in hours.md\", \"Write the menu in menu.md\", \"Write the team list in team.md\" and 1 more if GitHub answers; it costs nothing.\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 149.93.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart",
+ "still": "GitHub still did not answer: the pull requests of \"Write the opening hours in hours.md\", \"Write the menu in menu.md\", \"Write the team list in team.md\" and 1 more open at your next Start once it does.",
+ "notes": "\"Write the opening hours in hours.md\", \"Write the menu in menu.md\", \"Write the team list in team.md\" and 1 more could not begin because GitHub did not answer; they run at your next Start once GitHub answers.",
+ "back": "GitHub answered: \"Write the opening hours in hours.md\", \"Write the menu in menu.md\", \"Write the team list in team.md\" and 1 more have their pull requests now.\nLeft 4 reviewed pull requests for you to merge.",
+ "backSession": "01a234e8-d948-70f7-b46b-bc48a69d616f",
+ "ok": true
+}

@@ -1,0 +1,44 @@
+{
+  "name": "fixup-w8h-github-words",
+  "daemonUrl": "http://127.0.0.1:49561",
+  "uiUrl": "http://127.0.0.1:3161",
+  "home": "/tmp/frbench/fixup-w8h-github-words/home",
+  "token": "wneM45rP33bxm4zWRTOQefMZDagzpeao",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49561,
+  "uiPort": 3161,
+  "pids": {
+    "daemon": 30506,
+    "ui": 29567,
+    "githost": 29449,
+    "githubProxy": 29482
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49563",
+    "via": "http://127.0.0.1:36165",
+    "login": "bench",
+    "repos": [
+      "bench/empty",
+      "bench/seeded"
+    ]
+  },
+  "daemonNodePid": 30513,
+  "projectsRoot": "/tmp/frbench/fixup-w8h-github-words/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fixup-w8h-github-words/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fixup-w8h-github-words/daemon.log",
+    "ui": "/tmp/frbench/fixup-w8h-github-words/ui.log"
+  },
+  "steps": "/tmp/frbench/fixup-w8h-github-words/steps",
+  "startedAt": "2026-12-02T03:58:39.516Z",
+  "restarts": [
+    {
+      "at": "2026-12-02T03:59:44.516Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    }
+  ],
+  "stoppedAt": "2026-12-02T04:00:33.375Z"
+}

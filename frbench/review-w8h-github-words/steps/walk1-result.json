@@ -1,0 +1,48 @@
+{
+ "projectId": "01a234c4-1130-7789-b23d-8214ffe32b05",
+ "plan1": "This session runs \"Write the meeting note in meeting.md\" (about CHF 0.06).",
+ "first": "01a234c4-e250-761c-a712-7a77bc84d2be",
+ "reviewing": "Forerunner\nClub site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nClub site · the critic checks \"Write the meeting note in meeting.md\"\njust started\nStop ▾\nClub site · session at 03:20\nWorking\nAgent\nOpen the project\nAll sessions\nLive\nStop after this task\nStop now\nCurrent task\nThe critic checks \"Write the meeting note in meeting.md\"\nSteps\n5\nSpent of this session's budget\nCHF 0.01 of CHF 5.00 (0%)\nPull requests\n\"Write the meeting note in meeting.md\" · pull request #3\nOpen\nTasks in this session\n\"Write the meeting note in meeting.md\"\nWorked on\nnow: Being reviewed\nCHF 0.01\nDetails\nFollow\n03:20\nYou started the session with a budget of CHF 5.00.\n03:20\nThe coder started \"Write the meeting note in meeting.md\" (about CHF 0.06).\n03:20\nChanged meeting.md, in pull request #3.\n03:20\nThe coder finished \"Write the meeting note in meeting.md\" (CHF 0.01).\nCHF 0.01",
+ "confirm": "Stops the current task at once. It goes back to Ready; what it wrote so far stays in the folder.Stop nowKeep going",
+ "stopped": "Forerunner\nClub site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nClub site · session at 03:20\nStopped by you\nAgent\nOpen the project\nAll sessions\nSteps\n6\nSpent of this session's budget\nCHF 0.01 of CHF 5.00 (0%)\nPull requests\n\"Write the meeting note in meeting.md\" · pull request #3\nOpen\nTasks in this session\n\"Write the meeting note in meeting.md\"\nWorked on\nnow: Ready\nCHF 0.01\n\nStopped by you. \"Write the meeting note in meeting.md\" is ready to continue. CHF 0.01.\n\nRead aloud\nDetails\nFollow\n03:20\nYou started the session with a budget of CHF 5.00.\n03:20\nThe coder started \"Write the meeting note in meeting.md\" (about CHF 0.06).\n03:20\nChanged meeting.md, in pull request #3.\n03:20\nThe coder finished \"Write the meeting note in meeting.md\" (CHF 0.01).\nCHF 0.01\n03:20\nStopped by you during \"Write the meeting note in meeting.md\". It is ready again.\n03:20\nSession over. CHF 0.01.",
+ "coderCallsAfterStop": 3,
+ "coderCallsBeforeStop": 3,
+ "tasksAfterStop": "Forerunner\nClub site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nClub site\nReady: 1 task waits for your Start\nStart session\n\nA small site for the club\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nStatus\nAll\nRunning\nBeing reviewed\nNeeds your answer\nReady\nWaiting for a task\nStuck\nWaiting for Docker\nPaused\nFailed\nDraft\nDone\nCancelled\nWaiting for another Forerunner\nWaiting for GitHub\nWho does it\nAnyone\ncoder\nSearch\nRefresh\nNew task\nTask\tStatus\tWho does it\tCost\tCritic\tActions\nWrite the meeting note in meeting.md\nLight review · Medium priority · PR\n\tReady\tcoder\tCHF 0.01\neach run stops at CHF 2.40 (the coder's limit)\n\t—\t\nPause\nCancel",
+ "overviewAfterStop": "Forerunner\nClub site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nClub site\nReady: 1 task waits for your Start\nStart session\n\nA small site for the club\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nRead aloud\n\nStopped by you. \"Write the meeting note in meeting.md\" is ready to continue. CHF 0.01.\n\njust now · Open the session\n\nNext\n\"Write the meeting note in meeting.md\": Ready\nYour files\n\nOn GitHub: team/shared\n\nMerging: you press Merge · Change\n\nWaiting for you to merge\n\nMerge puts the work into main with a merge commit; one that builds on others merges them first.\n\nForerunner's docs, merge them when you like\n\n\"The project's standard docs\" · pull request #1\nOpen\nMerge\nOpen this version\n\nChanged by the last session: meeting.md\n\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.",
+ "plan2": "This session runs \"Write the meeting note in meeting.md\" (about CHF 0.02).",
+ "second": "01a234c5-0661-73c6-9d74-5bcfbf94cb21",
+ "secondPage": "Forerunner\nClub site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nClub site · session at 03:20\nDone\nAgent\nOpen the project\nAll sessions\nSteps\n5\nSpent of this session's budget\nCHF 0.01 of CHF 5.00 (0%)\nTasks in this session\n\"Write the meeting note in meeting.md\"\nDone\nCHF 0.01\n\nDid 1 task: \"Write the meeting note in meeting.md\". Left 1 reviewed pull request for you to merge. Nothing left. CHF 0.01.\n\nRead aloud\nShow:\nUpdates (17)\nDetails\nShow the raw events\nFollow\n03:20\nYou started the session with a budget of CHF 5.00.\n03:20\nMemory: 0 lessons, 0 of 1500 tokens.\n03:20\nState brief ready: 0 unread, 1 ready task.\n03:20\nRead the status issue on GitHub: nothing announced by another Forerunner, nothing merged since the last session.\n03:20\nNo other agent works on this project right now.\n03:20\nPlan: 1 ready task in priority order.\n03:20\nIt promised 1 task, about CHF 0.02.\n03:20\nThe critic reviews \"Write the meeting note in meeting.md\": its work was done in an earlier session.\n03:20\nThe critic started a light review (attempt 1).\n03:21\nCritic review of the work (a light review): accepted, grade 86, 0 findings, CHF 0.01.\nCHF 0.01\n03:21\nThe critic accepted \"Write the meeting note in meeting.md\".\nCHF 0.01\n03:21\nPull request #3 waits for you to merge it: press Merge on the Overview.\n03:21\nCreated the project status in docs/status.md, kept in the app.\n03:21\nSession review measured: 1 of 1 planned task done; the planned tasks cost CHF 0.01 against an estimate of CHF 0.02.\n03:21\nSession review: accepted (grade 100, 0 findings).\n03:21\nSession over: 1 done. CHF 0.01.\n03:21\nNotified you: \"Club site: did 1 task: \"Write the meeting note in…\"\".",
+ "coderCallsAfterSecond": 3,
+ "bySpecialist": [
+  {
+   "key": "critic",
+   "label": "the critic",
+   "cost": {
+    "usdMicro": 13953,
+    "chfMicro": 11162
+   },
+   "runs": 2,
+   "accepted": null
+  },
+  {
+   "key": "coder",
+   "label": "the coder",
+   "cost": {
+    "usdMicro": 7105,
+    "chfMicro": 5684
+   },
+   "runs": 1,
+   "accepted": 1,
+   "tries": 1,
+   "waiting": 0
+  }
+ ],
+ "overviewEnd": "Forerunner\nClub site\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nClub site\nDone: all 1 task. 2 pull requests wait for you to merge.\nOpen Overview\nStart session\n\nA small site for the club\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nRead aloud\n\nDid 1 task: \"Write the meeting note in meeting.md\".\nLeft 1 reviewed pull request for you to merge. Nothing left. CHF 0.01.\n\njust now · Open the session · All 2 sessions\n\nYour files\n\nOn GitHub: team/shared\n\nMerging: you press Merge · Change\n\nWaiting for you to merge\n\nMerge puts the work into main with a merge commit; one that builds on others merges them first.\n\nReviewed by the critic\n\n\"Write the meeting note in meeting.md\" · pull request #3\nOpen\nMerge\nOpen this version\n\nForerunner's docs, merge them when you like\n\n\"The project's standard docs\" · pull request #1\nOpen\nMerge\nOpen this version\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.",
+ "events2": [
+  "You started the session with a budget of CHF 5.00.",
+  "The critic reviews \"Write the meeting note in meeting.md\": its work was done in an earlier session.",
+  "The critic accepted \"Write the meeting note in meeting.md\".",
+  "Pull request #3 waits for you to merge it: press Merge on the Overview.",
+  "Session over: 1 done. CHF 0.01."
+ ]
+}
