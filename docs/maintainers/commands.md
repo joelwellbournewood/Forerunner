@@ -1354,3 +1354,10 @@ the Yes), "agent" for the agent's own change (a turn that read a record). Before
 runs at your next Start.' and the Yes started a session by itself. `dependenciesNextLine` reads
 the actor at run time, which is the person's already. Tests: apps/ui/test/chat-tail-real.test.ts
 'w8f-chat-tail, wave 8: chat's read-back of a move says what the Yes does'.
+
+### The conversation a card is read back in (W8e-left-77)
+
+w8f-chat-tail (2026-12-02): `CommandContext.conversation` (optional, beside `sessionId`): the
+conversation a chat or voice read-back is said in (its project's id, or null for the one outside
+any project). The executor stores it on the card it files (`change_card.conversation`), and
+nothing else reads it here; the runtime's `conversationOfCard` reads it when the card closes.

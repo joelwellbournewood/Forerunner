@@ -187,10 +187,16 @@ const CARD_REPLY_SCAN = 400;
  * read it back (a card from a settings screen, or one older than the rows looked at).
  */
 export async function conversationOfCard(
-  store: Pick<StateStore, "event">,
+  store: Pick<StateStore, "event"> & Partial<Pick<StateStore, "humanRequest">>,
   sessionId: string,
   cardId: string,
 ): Promise<string | null | undefined> {
+  // w8f-chat-tail (W8e-left-77): a card chat or voice filed since keeps its conversation
+  // (`change_card.conversation`); only an older card is looked for among the replies.
+  const card = await store.humanRequest?.get(cardId).catch(() => undefined);
+  const kept = obj(card?.change_card);
+  if ("conversation" in kept)
+    return typeof kept.conversation === "string" && kept.conversation ? kept.conversation : null;
   const rows = await store.event.ofTypes(sessionId, ["chat.reply"], { limit: CARD_REPLY_SCAN });
   for (const row of rows) {
     const p = obj(row.payload);

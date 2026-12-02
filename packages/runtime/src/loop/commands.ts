@@ -229,6 +229,8 @@ export class CommandLoop implements ConversationCommands {
       // d1109-chat-guard: read when each call's context is built, so a record read earlier in
       // the turn makes the executor read this change back.
       ...(turn.recordsRead ? { recordsRead: true } : {}),
+      // w8f-chat-tail (W8e-left-77): the conversation a read-back's card is filed from.
+      ...(turn.conversation !== undefined ? { conversation: turn.conversation } : {}),
       ...over,
     };
   }

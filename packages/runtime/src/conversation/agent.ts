@@ -1253,6 +1253,8 @@ export class ConversationAgent {
       // newest switch of this conversation named, not the one the registry holds now (a later
       // switch in the header is not this conversation's "there").
       ...(switchedHere ? { namedProjectId: switchedHere } : {}),
+      // w8f-chat-tail (W8e-left-77): the conversation a card read back in this turn keeps.
+      conversation: conversationProject,
     };
     /** Set when a stop cancelled the pending card on its way to the registry (spec O.9). */
     let cancelledForStop = false;

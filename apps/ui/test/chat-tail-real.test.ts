@@ -3,6 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { appDirs, join, SystemClock } from "@forerunner/platform";
+import { conversationOfCard } from "@forerunner/runtime/conversation/transcript";
 import { composeRuntime } from "@forerunner/runtime/daemon/compose";
 import { createDaemonApp } from "@forerunner/runtime/daemon/server";
 import { GITHUB_WAIT_REASON } from "@forerunner/runtime/session/github-wait";
@@ -298,4 +299,73 @@ describe("w8f-chat-tail, wave 8: a chat reply names no tool (L4-chat-113)", () =
       await a.rt.close();
     }
   }, 60_000);
+});
+
+/**
+ * w8f-chat-tail (W8e-left-77, W8c-left-23): a card chat files keeps the conversation it was read
+ * back in, so the screens of that conversation are told when it closes without reading up to 400
+ * chat.reply rows of the session; a card filed before keeps the scan.
+ */
+describe("w8f-chat-tail, wave 8: a card finds its conversation without scanning (W8e-left-77)", () => {
+  it("a read-back chat files keeps its conversation: found with no chat.reply row read, also past 400 later replies; an older card without it is found by the scan", async () => {
+    const a = await open("fr-ui-chat-tail-cardconv-");
+    try {
+      const project = await a.client.createProject({ name: "Quote page", goal: "A quote page" });
+      await a.client.createTask(project.id, draftBody("Write the intro"));
+      const asked = await a.chat(
+        project.id,
+        'tool: task_transition {"task": "Write the intro", "to": "ready"}',
+      );
+      const cardId = asked.pendingConfirmation?.id ?? "";
+      expect(cardId).not.toBe("");
+      const card = await a.rt.store.humanRequest.mustGet(cardId);
+      expect((card.change_card as { conversation?: unknown }).conversation).toBe(project.id);
+      const sessionId = card.session_id ?? "";
+      // 401 later replies in the same conversation session (more than the scan reads).
+      for (let i = 0; i < 401; i++)
+        await a.rt.store.event.append(sessionId, "chat.reply", {
+          transcriptId: `later-${i}`,
+          text: `reply ${i}`,
+          conversationProjectId: null,
+        } as never);
+      let scanned = 0;
+      const counting = {
+        humanRequest: a.rt.store.humanRequest,
+        event: {
+          ofTypes: async (...args: Parameters<typeof a.rt.store.event.ofTypes>) => {
+            const rows = await a.rt.store.event.ofTypes(...args);
+            scanned += rows.length;
+            return rows;
+          },
+        },
+      };
+      expect(await conversationOfCard(counting as never, sessionId, cardId)).toBe(project.id);
+      expect(scanned).toBe(0);
+      // A card filed before the field: the scan of the replies finds it (here, within its 400).
+      const old = await a.rt.store.humanRequest.insert({
+        human_id: a.me.id,
+        project_id: project.id,
+        session_id: sessionId,
+        kind: "approval",
+        why: "an older read-back",
+        steps: [],
+        options: ["yes", "no"],
+        blocking: false,
+        risk: "low",
+        change_card: { what: "an older read-back" },
+      } as never);
+      await a.rt.store.event.append(sessionId, "chat.reply", {
+        transcriptId: "old",
+        text: "Make it so?",
+        pendingId: old.id,
+        conversationProjectId: project.id,
+      } as never);
+      scanned = 0;
+      expect(await conversationOfCard(counting as never, sessionId, old.id)).toBe(project.id);
+      expect(scanned).toBeGreaterThan(0);
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  }, 120_000);
 });

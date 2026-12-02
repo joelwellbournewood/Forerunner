@@ -781,6 +781,8 @@ export class CommandExecutor {
         expires_at: expiresAt,
         ...(untilAnswered ? { until_answered: true } : {}),
         words_used: ctx.wordsUsed,
+        // w8f-chat-tail (W8e-left-77): the conversation it is read back in (chat or voice).
+        ...(ctx.conversation !== undefined ? { conversation: ctx.conversation } : {}),
         ...(chatOnly ? { chat_only: true } : {}),
         ...(calls
           ? { calls: JSON.parse(JSON.stringify(calls)), context: stored }

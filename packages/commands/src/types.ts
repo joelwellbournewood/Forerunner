@@ -626,6 +626,13 @@ export interface CommandContext {
   /** Session whose event log receives the spoken sentence (the conversation session). */
   sessionId?: string | null;
   /**
+   * w8f-chat-tail (W8e-left-77, W8c-left-23): the conversation a chat or voice read-back is said
+   * in: its project's id, or null for the one outside any project. Stored on the card it files
+   * (`change_card.conversation`), so the screens that show that conversation are told when the
+   * card closes without scanning the session's replies. Absent outside a conversation.
+   */
+  conversation?: string | null;
+  /**
    * d1109-chat-guard (ADR 0114): the chat turn this change comes from read a record (a read
    * tool's or a command's answer marked untrusted, a card listed in full in words Forerunner did
    * not write, a flagged excerpt, lesson or task line in the facts). The executor then reads

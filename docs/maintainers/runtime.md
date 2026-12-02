@@ -12768,3 +12768,15 @@ conversation/sentences.ts, through `ChatTaskFixResult.link`). Before, neither re
 chat replies had no slot for one. Tests: real-daemon.test.ts 'w8f-chat-tail, wave 8: a chat
 reply's link' (both, and "open Site" carries none), chat-tail.test.tsx, Playwright
 settings-links.spec.ts (the link lands on Accounts and keys).
+
+### A card finds its conversation without scanning (W8e-left-77)
+
+w8f-chat-tail (2026-12-02): a chat or voice turn names its conversation (`CommandTurn.conversation`,
+the conversation's project id or null; agent.ts), the command loop passes it into each call's
+`CommandContext.conversation` (loop/commands.ts `contextFor`), and the executor keeps it on the
+card it files (`change_card.conversation`). `conversationOfCard` (conversation/transcript.ts)
+reads the card first and scans up to 400 chat.reply rows of the session only for a card filed
+before (no such key). compose's `onClosed` call is unchanged. Before, every closed chat card read
+up to 400 rows, and a card read back more than 400 replies ago was not found. Test:
+apps/ui/test/chat-tail-real.test.ts 'a card finds its conversation without scanning' (401 later
+replies, no row read; an older card found by the scan).
