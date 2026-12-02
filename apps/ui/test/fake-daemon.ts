@@ -1490,6 +1490,11 @@ function fakeStartCheck(
     held?: { needsYou: HeldTask | null; held: Record<string, HeldTask> };
     /** W8f-left-27: the project's own session budget (USD micro), as the daemon's `sessionCapOf`. */
     sessionBudgetUsdMicro?: number;
+    /**
+     * w8g-start-tail (W8g-sm2-rate's sibling): the daemon's rate (`state.chfPerUsd`): the session
+     * and work budgets are Money at it, as the daemon's. Absent: the fake's rate of 0.8.
+     */
+    chfPerUsd?: number;
   } = {},
 ): StartCheckView {
   const byId = new Map(tasks.map((t) => [t.id, t]));
@@ -1504,6 +1509,10 @@ function fakeStartCheck(
     .sort((a, b) => rank[b.priority] - rank[a.priority]);
   const cap = budgetUsdMicro ?? opts.sessionBudgetUsdMicro ?? FAKE_SESSION_CAP_USD_MICRO;
   const work = Math.floor(cap * 0.8);
+  const atRate = (usd: number) =>
+    opts.chfPerUsd === undefined
+      ? money(usd)
+      : { usdMicro: usd, chfMicro: Math.round(usd * opts.chfPerUsd) };
   const runnable: StartCheckView["runnable"] = [];
   const overBudget: (StartCheckView["overBudget"][number] & { at: number })[] = [];
   const waiting: StartCheckView["waiting"] = [];
@@ -1694,8 +1703,8 @@ function fakeStartCheck(
               };
   return {
     projectId,
-    sessionBudget: money(cap),
-    workBudget: money(work),
+    sessionBudget: atRate(cap),
+    workBudget: atRate(work),
     ready: ready.length,
     runnable,
     overBudget: overBudgetView,
@@ -4223,6 +4232,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         continuing: fakeContinuing(state.requests),
         held: fakeHeld(state.tasks, state.requests, state.taskMeta.pausedByPerson, id),
         ...(state.sessionBudgets[id] ? { sessionBudgetUsdMicro: state.sessionBudgets[id] } : {}),
+        ...(state.chfPerUsd !== undefined ? { chfPerUsd: state.chfPerUsd } : {}),
       },
     );
     // w8f-start-money (W8e-left-94), as the daemon's one start check: a ready task another
