@@ -1174,6 +1174,13 @@ export const HumanRequestView = z.object({
          */
         estimateUsdMicro: z.number().int().nullable().optional(),
         /**
+         * w8g-start-tail (W8g-sm2-rate): `estimateUsdMicro` with its CHF at the daemon's rate
+         * (FORERUNNER_CHF_PER_USD or the day's rate), the rate the session's start line says the
+         * plan's figure at; null where `estimateUsdMicro` is. The card shows this CHF. Absent from
+         * an older service (the card then converts at the default rate).
+         */
+        estimate: Money.nullable().optional(),
+        /**
          * W15B-07: a limit of this project's that leaves the task unable to do its work as
          * planned, in one sentence for the card ("Reads no website: this project's "only these
          * websites" list is empty. ..."); null when none. Absent from an older service.

@@ -38068,3 +38068,66 @@ describe("w8h-own-devices-rest, wave 8: a session on your other computer offers 
     expect(ended?.elsewhere).toBeUndefined();
   }, 90_000);
 });
+
+/**
+ * w8g-start-tail, wave 8 (W8g-sm2-rate, never cut; W8e-left-11's sibling): the plan card's
+ * figures are in CHF at the daemon's rate (FORERUNNER_CHF_PER_USD, or the day's rate), the rate
+ * Approve and start's start line says them at. Before, the card turned its USD figures into CHF
+ * at the UI's default (0.80) while the start line used the daemon's: with the variable set the
+ * card and the start line said two figures for one plan, and nothing said so.
+ */
+describe("w8g-start-tail, wave 8: the plan card's CHF is the daemon's rate (W8g-sm2-rate)", () => {
+  it("FORERUNNER_CHF_PER_USD=1.25: the card's rows and total as the card shows them (GET /inbox) and Approve and start's start line (GET /sessions/:id/events) say one CHF figure", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, {}, { FORERUNNER_CHF_PER_USD: "1.25" });
+    try {
+      // The daemon's rate is the variable's (read once at compose).
+      await new Promise((r) => setTimeout(r, 0));
+      expect(rt.chfPerUsd()).toBe(1.25);
+      const brief = "A page that shows a random quote";
+      const project = await client.createProject({
+        name: "Quote rate",
+        goal: goalFromBrief(brief),
+        brief,
+        intake: true,
+      });
+      await rt.intake.inFlight(project.id);
+      const me = await client.me();
+      const card = (await client.inbox(me.id)).requests.find(
+        (r) => r.projectId === project.id && r.status === "open",
+      );
+      if (!card?.planTasks) throw new Error("no plan card");
+      const shown = intakeCardOf(card.changeCard);
+      if (!shown) throw new Error("no plan card view");
+      const onCard = intakeCardTotal(shown, card.planTasks);
+      // Each row's figure is the daemon's CHF for that task (its USD at 1.25), as the row shows it.
+      const priced = card.planTasks.filter((t) => (t.estimateUsdMicro ?? 0) > 0);
+      expect(priced.length).toBeGreaterThan(0);
+      for (const t of priced) {
+        const row = [...shown.milestones.flatMap((m) => m.tasks), ...shown.looseTasks].find(
+          (x) => x.title === t.title,
+        );
+        if (!row) throw new Error(`no row for ${t.title}`);
+        expect(onCard.rowWords(row)).toBe(
+          `about ${formatChf(Math.round((t.estimateUsdMicro ?? 0) * 1.25))}`,
+        );
+      }
+      expect(onCard.totalWords).toBe(
+        `About ${formatChf(onCard.shownChfMicro)} for the ${onCard.agentTasks} tasks.`,
+      );
+      await client.answerRequest(card.id, { version: card.version, answer: "Approve and start" });
+      await settleSessions(rt);
+      const sessions = (await rt.store.session.forProject(project.id)).filter(
+        (x) => !isIntakeSession(x),
+      );
+      expect(sessions).toHaveLength(1);
+      const events = await client.sessionEvents(sessions[0]?.id ?? "");
+      const startLine = events.filter((e) => e.type === "session.promised").map((e) => e.text);
+      expect(startLine).toEqual([
+        `It promised ${onCard.agentTasks} tasks, about ${formatChf(onCard.shownChfMicro)}.`,
+      ]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});

@@ -3001,6 +3001,8 @@ export function createDaemonApp(
       const planTasks = await planTaskViews(row, {
         has: (name) => rt.specialists(name) !== undefined,
         forTask: (input) => chooseFor(input),
+        // w8g-start-tail (W8g-sm2-rate): each figure in CHF at the rate the start line uses.
+        chfPerUsd: chf(),
         // W15B-07: who reads web pages, as the credential chooser reads the registry entry.
         readsWeb: (name) => {
           const spec = rt.specialists(name);

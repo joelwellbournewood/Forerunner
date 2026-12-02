@@ -12258,3 +12258,20 @@ same (ProjectPage.tsx). Tests: real-daemon.test.ts "w8h-own-devices-rest, wave 8
 your other computer offers no stop this computer cannot do" (the card, seen and gone);
 session.test.tsx "gone: the project's header offers Open the session, never Open running
 session".
+
+## The start-money tail (w8g-start-tail, 2026-12-02)
+
+### The plan card's CHF is the daemon's rate (W8g-sm2-rate, never cut)
+
+`planTaskViews` (daemon/plan-tasks.ts) takes the daemon's rate (`PlanTasksDeps.chfPerUsd`,
+server.ts passes `rt.chfPerUsd()`) and sends each plan task's figure as Money as well
+(`planTasks[].estimate`, `{ usdMicro, chfMicro }` at that rate; null where `estimateUsdMicro` is
+null; absent without the rate, as from an older service). The Inbox's plan card shows that CHF
+(apps.md), so the card and Approve and start's start line ("It promised 2 tasks, about CHF
+0.41.", event-lines.ts at the same rate) say one figure. Before, the card converted the USD
+figures at the UI's default of 0.80 while the start line used the daemon's rate
+(FORERUNNER_CHF_PER_USD, read in compose.ts into `lastRate`): with the variable at 1.25 the card
+said CHF 0.26 and the start line CHF 0.41 for one plan. Tests: real-daemon.test.ts
+"w8g-start-tail, wave 8: the plan card's CHF is the daemon's rate (W8g-sm2-rate)" (composed with
+FORERUNNER_CHF_PER_USD=1.25: the rows and total as the card shows them, then the start line);
+start-tail-w8h.test.tsx (the card at the fake's `state.chfPerUsd`).

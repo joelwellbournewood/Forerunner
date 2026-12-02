@@ -1187,6 +1187,12 @@ export interface FakeDaemonState {
    * Absent: 1 (nothing learned).
    */
   planEstimateRatio?: number;
+  /**
+   * w8g-start-tail (W8g-sm2-rate): the daemon's CHF per USD (FORERUNNER_CHF_PER_USD, or the day's
+   * rate): as the daemon, `GET /inbox` gives each plan task its figure as Money at it. Absent:
+   * the fake's rate of 0.8.
+   */
+  chfPerUsd?: number;
 }
 
 const DESKTOP_OFF: DesktopControlView = {
@@ -5071,6 +5077,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           has: (name) => name in FAKE_REGISTRY_TOOLS,
           forTask: async ({ specialist, projectId, task }) =>
             runsOnFor(specialist, projectId, task),
+          // w8g-start-tail (W8g-sm2-rate), as the daemon: each figure as Money at its rate.
+          chfPerUsd: state.chfPerUsd ?? 0.8,
           // W15B-07, as the daemon: who reads web pages, from the registry entry.
           readsWeb: (name) => (FAKE_REGISTRY_TOOLS[name] ?? []).includes("cc:WebFetch"),
           // As the daemon: the figure the Start dialog will show (leftovers7-session), and the
@@ -5089,7 +5097,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           // fake's default session cap less the fifth kept for reviews).
           workBudget: {
             usdMicro: async () => Math.floor(FAKE_SESSION_CAP_USD_MICRO * 0.8),
-            chfPerUsd: 0.8,
+            chfPerUsd: state.chfPerUsd ?? 0.8,
           },
         },
       );

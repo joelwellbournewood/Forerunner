@@ -44,6 +44,12 @@ export interface PlanTasksDeps {
    * nothing). Absent: no task gets it.
    */
   workBudget?: { usdMicro(): Promise<number>; chfPerUsd: number };
+  /**
+   * w8g-start-tail (W8g-sm2-rate): the daemon's rate (`RuntimeApp.chfPerUsd`, the one the start
+   * line says the plan's figure at): each task's figure is sent as Money at it, so the card's CHF
+   * and the start line's are one. Absent: no `estimate` (the card converts at the default rate).
+   */
+  chfPerUsd?: number;
   estimate?: {
     /** W15B-07: its `settings` (when given) hold the site rule the notes read. */
     project: Pick<ProjectRow, "name" | "small_project_mode"> &
@@ -207,6 +213,17 @@ export async function planTaskViews(
       specialist: known,
       unknown: named && !person && !known ? named : null,
       estimateUsdMicro,
+      ...(deps.chfPerUsd !== undefined
+        ? {
+            estimate:
+              estimateUsdMicro === null
+                ? null
+                : {
+                    usdMicro: estimateUsdMicro,
+                    chfMicro: usdToChfMicro(Math.max(0, estimateUsdMicro), deps.chfPerUsd),
+                  },
+          }
+        : {}),
       runsOn: known
         ? await deps
             .forTask({
