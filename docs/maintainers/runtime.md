@@ -12449,3 +12449,15 @@ it says to its 20 s failure ("still waiting after 20 s for the session to end (.
 that waits for a session's end on the scheduler's state, not only before a close, says where it
 stood. Why the UI suite's real-daemon cases now wait this way: testing.md, "Real-time waits on
 real work, and the watcher's tick in a case that polls".
+
+### The daemon's rate on the project card (W8h-st2-typedbudget)
+
+`ProjectCard.rate` (api-types.ts, appended and optional; views.ts `projectCard`): one US dollar in
+CHF at the daemon's rate, `money(1_000_000, chfPerUsd)` (FORERUNNER_CHF_PER_USD or the day's).
+GET /projects and GET /projects/:id carry it. It is the pair the project page hands New task, the
+drawer's Edit and the Start dialog, so a CHF budget the person types reaches the daemon in USD at
+the daemon's rate. Before, they used the project's budget as the pair, and a project with no budget
+of its own (Money 0/0, the default) carries no rate, so the UI's 0.80 was used: with the daemon at
+1.25 a typed CHF 1.00 was stored as USD 1.25 and read back as CHF 1.56. A card the state service
+serves has no `rate`; the UI then falls back to the first Money pair that carries one. Tests:
+real-daemon.test.ts "w8h-start-tests, wave 8: a typed task budget is sent at the daemon's rate".

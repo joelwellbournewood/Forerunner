@@ -3839,3 +3839,22 @@ row back as it was, with Mark done again".
   was used: with the daemon at 1.25 a typed CHF 5.00 reached it as USD 6.25 (CHF 7.81 there).
   The fake's start check gives its budgets at `state.chfPerUsd` (option `chfPerUsd`). Test:
   start-tail-w8h.test.tsx "the Start dialog sends the typed budget at the daemon's rate".
+
+## w8h-start-tests (wave 8, W8h, 2026-12-02)
+
+- A CHF budget typed for a task goes at the daemon's rate (W8h-st2-typedbudget, never cut; the
+  sibling of W8g-sm2-rate): `lib/money.ts` `rateOf(...pairs)` is the first Money pair that carries
+  a rate (both figures above zero). ProjectPage.tsx passes `rateOf(view.rate, view.budget)` as the
+  `reference` of the Tasks tab (New task, the drawer), the Chat tab (New task from a line) and the
+  Start dialog. TaskDrawer.tsx's Edit shows the task budget's own CHF (`task.budget.chfMicro`, the
+  daemon's figure) and sends a typed CHF at `rateOf(reference, task.budget)`. Before, both dialogs
+  converted at the project's budget, which a project with no budget of its own (Money 0/0) does not
+  carry, so the UI's 0.80 was used: at 1.25 a typed CHF 1.00 became USD 1.25 (CHF 1.56 there) and
+  a CHF 1.00 budget read 0.64 in the drawer. The fake daemon's project card carries `rate` at
+  `state.chfPerUsd`, and its New task and Edit store the budget at that rate (`moneyAtRate`), the
+  change's sentence too. Tests: start-tests-w8h.test.tsx "a typed task budget is sent at the
+  daemon's rate" (New task, the drawer's Edit, the Chat tab's New task); real-daemon.test.ts twin.
+- UpdatesPage.tsx (the same bug class, a figure shown): Run evaluations' "(up to CHF x)" converts
+  the report's USD eval budget at `rateOf(...projects' rate, ...projects' budget)`. Before, it took
+  the first project with a budget, and with none the UI's 0.80. Test: start-tests-w8h.test.tsx
+  "the same rate on Updates".

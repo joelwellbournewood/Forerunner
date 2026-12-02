@@ -112,7 +112,13 @@ import {
 } from "../src/api/client.ts";
 import { followSandboxPull } from "../src/api/sandbox.ts";
 import { parseDaemonEvent, readSseStream } from "../src/api/sse.ts";
-import { chfToMicro, formatChf, formatMoney } from "../src/lib/money.ts";
+import {
+  chfMicroToUsdMicro,
+  chfToMicro,
+  formatChf,
+  formatMoney,
+  rateOf,
+} from "../src/lib/money.ts";
 import { currentFromLog, taskStepsFromLog } from "../src/lib/session-steps.ts";
 import { memoryStorage } from "../src/lib/storage.ts";
 import {
@@ -38851,4 +38857,50 @@ describe("w8g-start-tail, wave 8: the line after a dependency change, exact (W8g
       await rt.close();
     }
   });
+});
+
+/**
+ * w8h-start-tests, wave 8 (W8h-st2-typedbudget, never cut: money; W8g-sm2-rate's sibling). A CHF
+ * budget the person types for a task (New task, the drawer's Edit) reaches the daemon in USD at
+ * the daemon's own rate. GET /projects/:id carries that rate as `rate` (one US dollar in CHF), the
+ * pair the project page hands its dialogs. Before, they used the rate of the project's budget, and
+ * a project with no budget of its own (the default, Money 0/0) carries none, so the UI's 0.80 was
+ * used: at 1.25 a typed CHF 1.00 was stored as USD 1.25 and read back as CHF 1.56.
+ */
+describe("w8h-start-tests, wave 8: a typed task budget is sent at the daemon's rate (W8h-st2-typedbudget)", () => {
+  it("FORERUNNER_CHF_PER_USD=1.25, a project with no budget: GET /projects/:id carries the rate; New task's CHF 1 is stored as USD 0.80 and read back as CHF 1.00, and Edit's CHF 2 as USD 1.60", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, {}, { FORERUNNER_CHF_PER_USD: "1.25" });
+    try {
+      const made = await client.createProject({ name: "Price page", goal: "A page of prices" });
+      const view = await client.project(made.id);
+      expect(view.budget).toEqual({ usdMicro: 0, chfMicro: 0 });
+      expect(view.rate).toEqual({ usdMicro: 1_000_000, chfMicro: 1_250_000 });
+      // The list carries it too (Home's cards).
+      expect((await client.projects()).find((p) => p.id === made.id)?.rate).toEqual(view.rate);
+      // New task's typed "1", converted as the dialog converts it, at the pair the page passes.
+      const sent = chfMicroToUsdMicro(chfToMicro("1") ?? 0, rateOf(view.rate, view.budget));
+      expect(sent).toBe(800_000);
+      const created = await client.createTask(made.id, {
+        title: "Write the price page",
+        outcome: "price.html lists the prices",
+        riskTier: 0,
+        budgetUsdMicro: sent,
+      });
+      expect(created.budget).toEqual({ usdMicro: 800_000, chfMicro: 1_000_000 });
+      // The drawer's Edit: the field reads the daemon's CHF, and a typed "2" goes at its rate.
+      const row = (await client.tasks(made.id)).find((t) => t.id === created.id);
+      expect(row?.budget.chfMicro).toBe(1_000_000);
+      const edited = await client.updateTask(created.id, {
+        version: row?.version ?? 0,
+        budgetUsdMicro: chfMicroToUsdMicro(
+          chfToMicro("2") ?? 0,
+          rateOf(view.rate, row?.budget, view.budget),
+        ),
+      });
+      expect(edited.budget).toEqual({ usdMicro: 1_600_000, chfMicro: 2_000_000 });
+      expect(edited.change?.sentence).toBe('Changed "Write the price page": budget to CHF 2.');
+    } finally {
+      await rt.close();
+    }
+  }, 60_000);
 });

@@ -384,6 +384,8 @@ export async function projectCard(
       : {}),
     joinedInto: joined,
     includesWorkOf: includes,
+    // W8h-st2-typedbudget: the daemon's rate, for a CHF amount typed for one of its tasks.
+    rate: money(1_000_000, chfPerUsd),
   };
 }
 

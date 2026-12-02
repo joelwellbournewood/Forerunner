@@ -112,6 +112,15 @@ export function usdMicroToChfMicro(usdMicro: number, reference?: MoneyLike): num
       : DEFAULT_CHF_PER_USD;
   return roundHalfUp(Math.max(0, usdMicro) * rate);
 }
+/**
+ * W8h-st2-typedbudget: the first Money pair that carries the daemon's rate (both figures above
+ * zero), for a CHF amount the person types: the project's `rate` first (one US dollar at the
+ * daemon's rate), then any other pair. A budget of 0/0 carries none; undefined when no pair does,
+ * and then the conversions above use the documented default.
+ */
+export function rateOf(...pairs: (MoneyLike | null | undefined)[]): MoneyLike | undefined {
+  return pairs.find((m): m is MoneyLike => !!m && m.usdMicro > 0 && m.chfMicro > 0);
+}
 export function chfMicroToUsdMicro(chfMicro: number, reference?: MoneyLike): number {
   const rate =
     reference && reference.chfMicro > 0 && reference.usdMicro > 0

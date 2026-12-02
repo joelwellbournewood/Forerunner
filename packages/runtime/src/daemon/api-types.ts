@@ -333,6 +333,13 @@ export const ProjectCard = z.object({
     })
     .nullable()
     .optional(),
+  /**
+   * W8h-st2-typedbudget: one US dollar in CHF at the daemon's rate (FORERUNNER_CHF_PER_USD or
+   * the day's), the pair a CHF amount the person types for a task is sent at (New task, the
+   * drawer's Edit). A project with no budget of its own carries Money 0/0, which has no rate.
+   * Optional and appended (a card the state service serves has none).
+   */
+  rate: Money.optional(),
 });
 export type ProjectCard = z.infer<typeof ProjectCard>;
 

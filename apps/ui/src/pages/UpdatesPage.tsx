@@ -5,7 +5,7 @@ import type { AppUpdateView, ModelWatchAnswerInput, UpdatesView } from "../api/c
 import { ExternalLink } from "../components/ExternalLink.tsx";
 import { Badge, Button, ErrorBanner, Loading, type Tone } from "../components/ui.tsx";
 import { formatBytes } from "../lib/format.ts";
-import { formatChf, usdMicroToChfMicro } from "../lib/money.ts";
+import { formatChf, rateOf, usdMicroToChfMicro } from "../lib/money.ts";
 import { formatDateTime } from "../lib/time.ts";
 import { useAsync } from "../lib/use-async.ts";
 import { useClient, useUiState } from "../store/context.tsx";
@@ -122,12 +122,16 @@ export function UpdatesPage() {
   const recommendations = report?.recommendations ?? [];
   const chosen = recommendations.filter((r) => adopt[r.id] ?? true).map((r) => r.id);
   // What "Run evaluations" may spend, before it runs (U-076): the report's eval budget, in CHF
-  // at the rate the project cards carry.
+  // at the rate the project cards carry. W8h-st2-typedbudget's sibling: the cards' `rate` first
+  // (the daemon's rate), since no project may have a budget of its own (Money 0/0 has no rate).
   const evalBudget = report?.eval_budget_usd_micro;
   const evalCost =
     typeof evalBudget === "number" && evalBudget > 0
       ? formatChf(
-          usdMicroToChfMicro(evalBudget, projects.find((p) => p.budget.usdMicro > 0)?.budget),
+          usdMicroToChfMicro(
+            evalBudget,
+            rateOf(...projects.map((p) => p.rate), ...projects.map((p) => p.budget)),
+          ),
         )
       : null;
 
