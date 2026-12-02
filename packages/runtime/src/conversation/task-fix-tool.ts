@@ -35,6 +35,7 @@ import { keptNotesOf, takeNotes } from "../session/task-list-notes.ts";
 import { proposalLine } from "../session/task-proposal.ts";
 import {
   FIX_NEEDS_CLAUDE,
+  FIX_NEEDS_CLAUDE_LINK,
   fixAsk,
   fixBusyReply,
   fixChangedReply,
@@ -110,6 +111,8 @@ export interface ChatTaskFixResult {
   footer: string | null;
   /** A reply about the app (no change, no answer): "make this a task" skips it. */
   notice: boolean;
+  /** w8f-chat-tail (W8e-left-76): where the reply points in the app (Settings for Claude). */
+  link?: { label: string; to: string } | null;
 }
 
 /**
@@ -144,7 +147,9 @@ export async function fixTasksInChat(input: ChatTaskFixInput): Promise<ChatTaskF
     ...extra,
   });
   const deps = input.deps;
-  if (!deps || !input.commands.planFix || !deps.check.provider()) return nothing(FIX_NEEDS_CLAUDE);
+  // w8f-chat-tail (W8e-left-76): the reply links where Claude is connected.
+  const needsClaude = () => nothing(FIX_NEEDS_CLAUDE, { link: { ...FIX_NEEDS_CLAUDE_LINK } });
+  if (!deps || !input.commands.planFix || !deps.check.provider()) return needsClaude();
   // One check of a project at a time (the session's boundary check holds the same lock).
   if (taskCheckRunning(project.id)) return nothing(fixBusyReply(project.name));
   const rate = deps.chfPerUsd?.() ?? DEFAULT_CHF_PER_USD;
@@ -187,7 +192,7 @@ export async function fixTasksInChat(input: ChatTaskFixInput): Promise<ChatTaskF
       request: fixRequestOf(input.request),
     });
     if (run.status === "not_made") {
-      if (run.reason === "no_provider") return nothing(FIX_NEEDS_CLAUDE);
+      if (run.reason === "no_provider") return needsClaude();
       if (run.reason === "no_room") return nothing(fixNoRoomReply(room?.level ?? "project"));
       // SC-14 (D5): the person's policy holds the call: no call, nothing booked, the notes kept.
       const wait = run.wait;

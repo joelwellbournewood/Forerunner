@@ -2510,3 +2510,29 @@ is ready)."
   the cap in Settings." When one task waits on another that holds it, the dialog says the blocker
   once and its list line says only what to do ("Resume "Write the club song", or change what it
   waits for on the Tasks tab.").
+
+### Chat says what is true, finds more, and links where it points (2026-12-02)
+
+- When you use Forerunner on two computers with one GitHub login, chat speaks of the other one as
+  "your other computer": ask "what did my other computer do?" and it answers, for example, "Your
+  other computer works on "Write the about page"". What your other computer announced is also
+  named that way in what each task and plan is told. Everyone else's Forerunner keeps its GitHub
+  name, and GitHub itself keeps your login.
+- When "Start a session by itself" is on, chat's question before a change ("Make "Write the
+  intro" ready? ...") says what your Yes will do: "A session starts for it" when one will, "It
+  runs after your quiet hours" in your quiet hours, and "Sessions are stopped; it runs at your
+  next Start once you allow them again" while sessions are stopped. A change chat proposes after
+  looking something up stays its own, and says it runs at your next Start. For a task that waits
+  for another unfinished task, or one only you can do, the question says nothing about a session:
+  your Yes starts none for it.
+- After Make one project, the lessons the closed project learned reach the project it joined
+  (your agent's sessions, each task, and chat). Undo of the join takes them back to the closed
+  project.
+- Chat's lookups find the thing before your own question about it ("the FAQ" finds the FAQ task
+  first), show the part of a long record that matches your words, and show every answer of a card
+  that asked several questions.
+- Chat never names its own tools in a reply: it says what it looked at in plain words, such as
+  "the last session".
+- "switch to Site" in another project's Chat tab keeps the tab and shows "Open Site" under the
+  reply. Without Claude, "fix the tasks" answers "Fixing the tasks needs Claude: connect it in
+  Settings, Basics." with "Open Settings", which opens Settings at Accounts and keys.

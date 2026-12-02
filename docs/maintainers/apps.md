@@ -3939,3 +3939,14 @@ row back as it was, with Mark done again".
   (Settings says 0 active for the other computer's session, seen or gone; 1 for this computer's).
   Each failed before: the session page's at "Tasks in this session" ("Running"), the Overview's at
   Next, Settings' at "1 active".
+
+## A chat reply's link (w8f-chat-tail, L4-chat-104, W8e-left-76)
+
+`Conversation.tsx` shows a reply's `link` (`ChatLinkView`: label and an in-app path; nothing else
+is a link) under the reply's text (`chat-reply-link`): "Open Site" after "switch to Site" in
+another project's Chat tab, "Open Settings" under "Fixing the tasks needs Claude: connect it in
+Settings, Basics.". Settings, Basics' "Accounts and keys" has the id `accounts`
+(`/settings#accounts` lands on it through `useScrollToHash`). The fake daemon sends the same
+`link` (its "switch to" reply; `nextChatTurn.link`, also through `/__test/next-chat-turn` for
+Playwright) and keeps it on the conversation's turn. Tests: chat-tail.test.tsx, e2e
+settings-links.spec.ts.

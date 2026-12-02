@@ -161,6 +161,7 @@ import {
   TRANSCRIPT_SHOW_LIMIT,
   type TranscriptTurn,
   withoutAppMarkers,
+  withoutToolNames,
 } from "./transcript.ts";
 
 /** A chat turn's budget when the composition names none: USD 0.05 (raised per turn, see below). */
@@ -486,6 +487,12 @@ export interface ChatReply {
    * press sends the same question again with `oneOffSwitch`.
    */
   oneOff?: { label: string; explain: string } | null;
+  /**
+   * w8f-chat-tail (L4-chat-104, W8e-left-76): where the reply points in the app, a link under it
+   * ("Open Site" after "switch to Site" in another project's tab; "Open Settings" under "Fixing
+   * the tasks needs Claude: ...").
+   */
+  link?: { label: string; to: string } | null;
 }
 
 /** An offer under a chat answer (d1109-chat-depth): its line and the action that takes it. */
@@ -1246,6 +1253,8 @@ export class ConversationAgent {
       // newest switch of this conversation named, not the one the registry holds now (a later
       // switch in the header is not this conversation's "there").
       ...(switchedHere ? { namedProjectId: switchedHere } : {}),
+      // w8f-chat-tail (W8e-left-77): the conversation a card read back in this turn keeps.
+      conversation: conversationProject,
     };
     /** Set when a stop cancelled the pending card on its way to the registry (spec O.9). */
     let cancelledForStop = false;
@@ -1285,6 +1294,7 @@ export class ConversationAgent {
         // C5-left-3: a hold reply keeps its one-off press, so the conversation shows it again.
         ...(extra.oneOff ? { oneOff: extra.oneOff } : {}),
         ...(extra.footer ? { footer: extra.footer } : {}),
+        ...(extra.link ? { link: extra.link } : {}),
       } as never);
       return {
         reply,
@@ -1417,7 +1427,7 @@ export class ConversationAgent {
       return finish(
         r.reply,
         r.results.flatMap((x) => this.actionsOf(x, x.commands)),
-        { costUsdMicro: r.costUsdMicro, footer: r.footer },
+        { costUsdMicro: r.costUsdMicro, footer: r.footer, ...(r.link ? { link: r.link } : {}) },
         { notice: r.notice },
       );
     }
@@ -1491,6 +1501,10 @@ export class ConversationAgent {
           tabProject && target !== tabProject.id && !OPEN_PROJECT_RE.test(line)
             ? `This chat stays about ${tabProject.name}.`
             : "";
+        // w8f-chat-tail (L4-chat-104): the tab stays on its project, so the reply links the one
+        // switched to ("Open Site"), by its id and its name now, read from the store.
+        const switchedTo =
+          stays && typeof target === "string" ? await store.project.get(target) : undefined;
         return this.replyForResult(
           r,
           parsed.commands.map((c) => c.name),
@@ -1499,6 +1513,12 @@ export class ConversationAgent {
           left,
           { key: pendingKey, earlier: pending },
           stays,
+          switchedTo
+            ? {
+                label: `Open ${switchedTo.name}`,
+                to: `/projects/${encodeURIComponent(switchedTo.id)}`,
+              }
+            : null,
         );
       }
     }
@@ -1622,6 +1642,8 @@ export class ConversationAgent {
         return t.execute(input, ctx);
       },
     });
+    /** The names of the tools this turn's passes had (`withoutToolNames`, L4-chat-113). */
+    const turnToolNames = new Set<string>();
     /**
      * A pass's tools: the registry's commands, the read tools and recall (sized for the pass), and
      * answer_thoroughly on the fast pass only (after the recall tools, gated in code, so the fast
@@ -1682,6 +1704,8 @@ export class ConversationAgent {
       }))
         tools.register(noteRecordsRead(t, turn));
       if (extra) tools.register(extra);
+      // w8f-chat-tail (L4-chat-113): every tool a pass of this turn had, so the reply names none.
+      for (const n of tools.names()) turnToolNames.add(n);
       return tools;
     };
     // The chat mode's tier, effort and target from the tables in force (ADR 0039).
@@ -2434,16 +2458,20 @@ export class ConversationAgent {
     // l4-chat-answers (L4-chat-112, a security rule): a line only the app writes ("The app did:
     // …") is never the model's: it is left out of what the person is shown and what is stored, so
     // a forged change line cannot pose as a change in the conversation or a later turn's history.
+    // w8f-chat-tail (L4-chat-113): a tool's name the model let slip reads in the person's words.
     let reply = claimGuard?.replaced
       ? this.trueLine(results, didAll, claimGuard.kind)
-      : withoutAppMarkers(
-          stopped
-            ? completeSentencesOf(streamed)
-            : !result
-              ? ""
-              : truncated
-                ? completeSentencesOf(result.finalText)
-                : result.finalText.trim(),
+      : withoutToolNames(
+          withoutAppMarkers(
+            stopped
+              ? completeSentencesOf(streamed)
+              : !result
+                ? ""
+                : truncated
+                  ? completeSentencesOf(result.finalText)
+                  : result.finalText.trim(),
+          ),
+          turnToolNames,
         );
     // An ask the person's own words made (no model call): the reply is the ask line alone.
     const ownAsk = !result && offer !== null;
@@ -3013,6 +3041,8 @@ export class ConversationAgent {
     waiting: { key: string; earlier: PendingConfirmation | null },
     /** A sentence after the change's own, before its "Undo." (l4-chat-answers, L4-chat-104). */
     after = "",
+    /** w8f-chat-tail (L4-chat-104): where a done change's reply points in the app. */
+    link: { label: string; to: string } | null = null,
   ): Promise<ChatReply> {
     if (r.status === "pending" && r.pendingId) {
       const card = cardOf(r, commands);
@@ -3024,7 +3054,11 @@ export class ConversationAgent {
       after && r.status === "done"
         ? said.replace(/(\s*\bUndo\.)?\s*$/, (undo) => ` ${after}${undo}`)
         : said;
-    return finish(`${done}${tail}`, this.actionsOf(r, commands));
+    return finish(
+      `${done}${tail}`,
+      this.actionsOf(r, commands),
+      link && r.status === "done" ? { link } : {},
+    );
   }
 
   /**

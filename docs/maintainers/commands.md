@@ -1363,3 +1363,28 @@ not); `test/registry.test.ts` (the one command that is not a chat tool).
 daemon's task edit says the same. Tests: real-daemon.test.ts "w8h-start-tests ... New task's CHF 1
 is stored as USD 0.80" (Edit's sentence), apps/ui/test/start-tests-w8h.test.tsx (the drawer),
 test/change-card.test.ts (the read-back).
+
+### A move's read-back previews as whoever the Yes runs as (W8g-sm2-preview)
+
+w8f-chat-tail (2026-12-02): `withPreview` (commands/task.ts) asks `ports.previewWork` with
+`previewBy(ctx)`: "person" for the person's own command and for a move chat reads back on the
+person's own words (`ctx.onPersonsWords`, which the executor's `perform` runs as the person after
+the Yes), "agent" for the agent's own change (a turn that read a record). Before, it passed
+"agent" for every chat read-back, so with "Start a session by itself" on the read-back said 'It
+runs at your next Start.' and the Yes started a session by itself. `dependenciesNextLine` reads
+the actor at run time, which is the person's already. Tests: apps/ui/test/chat-tail-real.test.ts
+'w8f-chat-tail, wave 8: chat's read-back of a move says what the Yes does'.
+
+fixup-w8f-chat-tail (2026-12-02): `ports.previewWork` answers null for a task no session could run
+once it is ready (a task it waits for is not done, or it is planned for the person), as the Yes's
+`prepareWork` says no line for it; `withPreview` then reads back the move's own question alone
+('Make "Write the intro" ready?', 'Reopen "Write the intro"? It is ready again.'). A dependency
+change's line for a task that still waits asks with `afterWaits: true`, the "when" once what it
+waits for is done, so "It runs after it is done, <when>." keeps its words.
+
+### The conversation a card is read back in (W8e-left-77)
+
+w8f-chat-tail (2026-12-02): `CommandContext.conversation` (optional, beside `sessionId`): the
+conversation a chat or voice read-back is said in (its project's id, or null for the one outside
+any project). The executor stores it on the card it files (`change_card.conversation`), and
+nothing else reads it here; the runtime's `conversationOfCard` reads it when the card closes.

@@ -38,7 +38,7 @@ import { wrapUntrusted } from "../injection/scan.ts";
 import { MERGED_THROUGH, mergeModeOf, throughNumberOf } from "../loop/merge-mode.ts";
 import type { MemoryPort } from "../loop/ports.ts";
 import type { StoredStatusRead } from "../loop/status-board.ts";
-import { forerunnerOf } from "../loop/status-read.ts";
+import { ForerunnerOfLine, forerunnerOfLine } from "../loop/status-read.ts";
 import { moneyWords } from "../session/money-words.ts";
 import { ANSWER_CARD_KEYS, isChatOnlyCard } from "../wiring/request-answers.ts";
 import { decisionPairs } from "../wiring/state-ports.ts";
@@ -782,7 +782,11 @@ const ASKED_MAX = 120;
  * what it asked; several questions are joined with " | " as recall_open joins them, cut with "…"
  * at `ASKED_MAX`. Null for every other card: its title is its question (L4-chat-107).
  */
-function askedOf(r: Pick<HumanRequestRow, "steps" | "change_card">, title: string): string | null {
+function askedOf(
+  r: Pick<HumanRequestRow, "steps" | "change_card">,
+  title: string,
+  max = ASKED_MAX,
+): string | null {
   const key = (r.change_card as { key?: unknown } | null)?.key;
   if (typeof key !== "string" || !key.startsWith(ANSWER_CARD_KEYS.personQuestionsPrefix))
     return null;
@@ -790,8 +794,38 @@ function askedOf(r: Pick<HumanRequestRow, "steps" | "change_card">, title: strin
     .map((s) => shown(withoutNoActionGiven(String(s))))
     .filter((s) => s && !title.includes(s));
   if (!questions.length) return null;
-  const words = cut(questions.join(" | "), ASKED_MAX);
+  const words = cut(questions.join(" | "), max);
   return `It asked: ${words}${/[?.!…]$/.test(words) ? "" : "."}`;
+}
+
+/** A hit line's snippet at most this long (`snippetOf`). */
+const SNIPPET_MAX = 160;
+
+/**
+ * w8f-chat-tail (L4-chat-109): a questions card's hit detail with every answer in it: the
+ * questions are cut to the room the answers leave in the hit's snippet (never below 30
+ * characters), and what came of it follows only where it still fits (its open record says it).
+ * Before, the questions took up to 120 characters and the snippet's 160 cut the later answers of
+ * a card that asked several.
+ */
+function questionsDetail(
+  r: Pick<HumanRequestRow, "why" | "steps" | "options" | "answer" | "change_card">,
+  title: string,
+  answerLine: string,
+  said: string,
+): string | null {
+  const full = askedOf(r, title);
+  if (!full) return null;
+  // The questions are said once ("It asked: ..."), so the answers follow alone, in their order.
+  const pairs = decisionPairs(r);
+  if (answerLine && pairs.length > 1)
+    answerLine = `Answer: ${pairs.map((p) => p.chosen).join("; ")}.`;
+  const room = SNIPPET_MAX - (answerLine ? answerLine.length + 1 : 0) - "It asked: ".length - 1;
+  const asked = answerLine
+    ? (askedOf(r, title, Math.max(30, Math.min(ASKED_MAX, room))) ?? full)
+    : full;
+  const withSaid = [asked, answerLine, said].filter(Boolean).join(" ");
+  return withSaid.length <= SNIPPET_MAX ? withSaid : [asked, answerLine].filter(Boolean).join(" ");
 }
 
 async function cardHits(
@@ -839,8 +873,8 @@ async function cardHits(
     const said = answered
       ? (v.outcome ?? (answer ? `You answered: ${answer}.` : "Answered."))
       : "Waiting for your answer in the Inbox.";
-    const asked = askedOf(r, title);
     const answerLine = answered && answer && !said.includes(answer) ? `Answer: ${answer}.` : "";
+    const asked = questionsDetail(r, title, answerLine, said);
     out.push({
       kind: "cards",
       key: `card:${r.id}`,
@@ -854,9 +888,7 @@ async function cardHits(
       // L4-chat-107: a questions card's title does not carry its questions, so the hit line
       // starts with them, then the answer, then what came of it (live check 4: chat said the
       // records do not say what the writer asked, which only recall_open showed).
-      detail: asked
-        ? [asked, answerLine, said].filter(Boolean).join(" ")
-        : `${said}${answerLine ? ` ${answerLine}` : ""}`,
+      detail: asked ?? `${said}${answerLine ? ` ${answerLine}` : ""}`,
       body: [
         said,
         answered && answer && !said.includes(answer) ? `Answer: ${answer}.` : "",
@@ -1134,7 +1166,11 @@ async function documentHits(
  * status issue (each announced line, dated by its comment's GitHub time, named by its login) and
  * what it merged on GitHub (each pull request's title, by its merge time), as records chat can
  * find by date and words ("what did ada's Forerunner do yesterday?"). GitHub text: the records
- * are quoted as data (the result's mark is issue_comment), never instructions.
+ * are quoted as data (the result's mark is issue_comment), never instructions. w8f-chat-tail
+ * (W8g-feed2-recall-login): a line or pull request of this install's own login (`yours`: the
+ * person's other computer, D-W8-15) reads 'Your other computer works on "X" (files a).' and
+ * 'Your other computer merged pull request #3 "X" ...', its `who` "your other computer"; before,
+ * 'ada's Forerunner ...', so chat could tell Ada about herself by her login.
  */
 async function statusHits(
   c: KindContext,
@@ -1147,7 +1183,7 @@ async function statusHits(
     for (const [i, l] of read.announced.entries()) {
       const what =
         l.kind === "working" ? "works on" : l.kind === "waiting" ? "waits to merge" : "paused";
-      const body = `${forerunnerOf(l.login)} ${what} "${l.title}"${l.files.length ? ` (files ${l.files.join(", ")})` : ""}${l.done ? `; done: ${l.done}` : ""}${l.left?.length ? `; left: ${l.left.join("; ")}` : ""}.`;
+      const body = `${ForerunnerOfLine(l)} ${what} "${l.title}"${l.files.length ? ` (files ${l.files.join(", ")})` : ""}${l.done ? `; done: ${l.done}` : ""}${l.left?.length ? `; left: ${l.left.join("; ")}` : ""}.`;
       out.push({
         kind: "status",
         key: `status:${p.id}:a${i}`,
@@ -1157,7 +1193,7 @@ async function statusHits(
         title: l.title,
         earlier: [],
         body,
-        who: forerunnerOf(l.login),
+        who: forerunnerOfLine(l),
         open: async () => body,
         link: null,
       });
@@ -1167,7 +1203,7 @@ async function statusHits(
       // and time); before, only the search line's day said it, so "when was it merged?" had no
       // time to answer with. Never its later edit (updated_at).
       const when = timeWords(m.mergedAt, c.deps.timeZone, c.today);
-      const body = `${m.login ? forerunnerOf(m.login) : "Another Forerunner"} merged pull request #${m.number} "${m.title}"${m.files.length ? ` (files ${m.files.join(", ")})` : ""}${when ? ` on ${when}` : ""}.`;
+      const body = `${m.login ? ForerunnerOfLine({ login: m.login, yours: m.yours }) : "Another Forerunner"} merged pull request #${m.number} "${m.title}"${m.files.length ? ` (files ${m.files.join(", ")})` : ""}${when ? ` on ${when}` : ""}.`;
       out.push({
         kind: "status",
         key: `status:${p.id}:m${m.number}`,
@@ -1177,7 +1213,7 @@ async function statusHits(
         title: m.title,
         earlier: [],
         body,
-        who: m.login ? forerunnerOf(m.login) : null,
+        who: m.login ? forerunnerOfLine({ login: m.login, yours: m.yours }) : null,
         open: async () => body,
         link: null,
       });
@@ -1439,6 +1475,9 @@ export interface RankedHit {
   strong: boolean;
 }
 
+/** How much the person's own question line counts beside other records (L4-chat-109). */
+const OWN_QUESTION_WEIGHT = 0.5;
+
 /**
  * The records ranked for the words (deterministic, local; no model, no network, no index):
  * BM25 over the words and their other words (the memory's own `rankChunks`, a title counted
@@ -1448,7 +1487,8 @@ export interface RankedHit {
  * earlier) counts three times, a record of this conversation's project one and a half; the
  * newest first on ties. A hit is strong when its score is at least 0.6 of the best and its words
  * cover half the terms of the words (or of one of the other words), else weak. No words: the
- * newest first, all strong (the date window is the match).
+ * newest first, all strong (the date window is the match). The person's own question line counts
+ * half (`OWN_QUESTION_WEIGHT`, L4-chat-109).
  */
 export function rankRecords(
   records: readonly RecallRecord[],
@@ -1497,6 +1537,11 @@ export function rankRecords(
     let score = s;
     if ([r.title, ...r.earlier].some((t) => exact.has(norm(t)))) score *= 3;
     if (opts.projectId && r.projectId === opts.projectId) score *= 1.5;
+    // w8f-chat-tail (L4-chat-109): the person's own question about a thing is not the thing:
+    // their question line counts half, so "the FAQ" finds the FAQ task before "what happened to
+    // the FAQ?" (it still comes, after; a search of the conversation alone finds it first).
+    if (r.kind === "conversation" && r.who === "you" && /\?\s*$/.test(r.body.trim()))
+      score *= OWN_QUESTION_WEIGHT;
     return { i, r, score };
   });
   scored.sort((a, b) => b.score - a.score || newest(a.r, b.r));
@@ -1600,20 +1645,40 @@ function candidates(
   return found;
 }
 
-/** A snippet of the body around the first word of the search, at most `max` characters. */
-function snippetOf(body: string, words: string, max = 160): string {
+/**
+ * A snippet of the body, at most `max` characters, centred on the word of the search that tells
+ * the records apart: of the search's words in the body, the one the fewest of `among` hold (the
+ * records of this search), the earliest on a tie. w8f-chat-tail (L4-chat-109): before, around the
+ * first word found, so "page croissant" showed the page's first lines and not the croissant.
+ */
+export function snippetOf(
+  body: string,
+  words: string,
+  max = SNIPPET_MAX,
+  among: readonly Pick<RecallRecord, "title" | "body">[] = [],
+): string {
   const text = shown(body);
   if (text.length <= max) return text;
-  const terms = docTerms(words);
   const lower = text.toLowerCase();
+  const held = among.map((r) => `${r.title} ${r.body}`.toLowerCase());
   let at = -1;
-  for (const t of terms) {
+  let len = 0;
+  let rarest = Number.POSITIVE_INFINITY;
+  for (const t of new Set(docTerms(words))) {
     const i = lower.indexOf(t);
-    if (i >= 0 && (at < 0 || i < at)) at = i;
+    if (i < 0) continue;
+    const holders = held.filter((h) => h.includes(t)).length;
+    if (holders < rarest || (holders === rarest && i < at)) {
+      rarest = holders;
+      at = i;
+      len = t.length;
+    }
   }
-  const start = at > 40 ? at - 40 : 0;
-  const piece = text.slice(start, start + max - 2);
-  return `${start > 0 ? "…" : ""}${piece}${start + max - 2 < text.length ? "…" : ""}`;
+  const span = max - 2;
+  const start =
+    at < 0 ? 0 : Math.max(0, Math.min(text.length - span, at - Math.floor((span - len) / 2)));
+  const piece = text.slice(start, start + span);
+  return `${start > 0 ? "…" : ""}${piece}${start + span < text.length ? "…" : ""}`;
 }
 
 /** The kinds and projects looked through, and the window, in words. */
@@ -1746,7 +1811,12 @@ export function recallTools(deps: RecallDeps): ToolSpec[] {
         const said = r.detail ?? r.body;
         const snippet =
           said && said !== r.title
-            ? snippetOf(said, [input.words ?? "", ...(input.also ?? [])].join(" "))
+            ? snippetOf(
+                said,
+                [input.words ?? "", ...(input.also ?? [])].join(" "),
+                SNIPPET_MAX,
+                ranked.map((x) => x.record),
+              )
             : "";
         return `${head}${snippet ? `: ${snippet}` : ""}${r.who ? ` (${r.who})` : ""}`;
       });

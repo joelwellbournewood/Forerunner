@@ -39899,3 +39899,120 @@ describe("w8h-words-redo, wave 8: the commands' project refusals are sentences (
     }
   }, 60_000);
 });
+
+/**
+ * w8f-chat-tail, wave 8 (L4-chat-104, W8e-left-76): POST /chat's answer and GET
+ * /projects/:id/conversation's turn carry `link`, a place in the app the reply points to (route
+ * shape appended; the fake daemon in the same commit). "Fixing the tasks needs Claude: connect it
+ * in Settings, Basics." links Settings' Accounts and keys; "switch to Site" in Notes' own Chat
+ * tab, which stays on Notes, links Site.
+ */
+describe("w8f-chat-tail, wave 8: a chat reply's link (L4-chat-104, W8e-left-76)", () => {
+  const linkHomes: string[] = [];
+  afterAll(() => removeHomes(linkHomes));
+  const clientOf = (rt: RuntimeApp) => {
+    const { app, token } = createDaemonApp(rt);
+    return createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+  };
+
+  it("without Claude, 'fix the tasks' answers 'Fixing the tasks needs Claude: ...' with the link 'Open Settings' to /settings#accounts, in the answer and the conversation kept", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-chattail-noclaude-"));
+    linkHomes.push(home);
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock: new SimulatedClock("2026-12-02T09:00:00Z"),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    try {
+      const client = clientOf(rt);
+      const me = await client.me();
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const project = await client.createProject({ name: "Docs", goal: "A README" });
+      const r = await client.chat({
+        humanId: me.id,
+        agentId,
+        projectId: project.id,
+        projectTab: true,
+        text: "fix the tasks",
+        source: "text",
+      });
+      expect(r.reply).toBe("Fixing the tasks needs Claude: connect it in Settings, Basics.");
+      expect(r.link).toEqual({ label: "Open Settings", to: "/settings#accounts" });
+      const kept = await client.conversation(project.id);
+      expect(kept.turns.at(-1)?.reply?.link).toEqual({
+        label: "Open Settings",
+        to: "/settings#accounts",
+      });
+    } finally {
+      await rt.close();
+    }
+  }, 60_000);
+
+  it("'switch to Site' in Notes' own Chat tab says the tab stays on Notes and links Site (its page); 'open Site' and a plain answer carry no link", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-chattail-switch-"));
+    linkHomes.push(home);
+    const log = new ModelCallLog({ file: join(home, "model-calls.jsonl") });
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock: new SystemClock(),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: createRolePlayer(benchOptionsFromEnv({ FORERUNNER_BENCH_DELAY_MS: "0" }, log)),
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    try {
+      const client = clientOf(rt);
+      const me = await client.me();
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const notes = await client.createProject({ name: "Notes", goal: "Notes" });
+      const site = await client.createProject({ name: "Site", goal: "A site" });
+      const chat = (text: string) =>
+        client.chat({
+          humanId: me.id,
+          agentId,
+          projectId: notes.id,
+          projectTab: true,
+          text,
+          source: "text",
+        });
+      const r = await chat("switch to Site");
+      expect(r.reply).toBe(
+        "Switched the active project to Site. This chat stays about Notes. Undo.",
+      );
+      expect(r.link).toEqual({ label: "Open Site", to: `/projects/${site.id}` });
+      expect((await client.conversation(notes.id)).turns.at(-1)?.reply?.link).toEqual({
+        label: "Open Site",
+        to: `/projects/${site.id}`,
+      });
+      const opened = await chat("open Site");
+      expect(opened.link ?? null).toBeNull();
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 60_000);
+});

@@ -1345,6 +1345,14 @@ export type ChatRequestBody = z.infer<typeof ChatRequestBody>;
 export const ChatOneOffView = z.object({ label: z.string(), explain: z.string() });
 
 /**
+ * w8f-chat-tail (L4-chat-104, W8e-left-76): a place in the app a reply points to, as a link under
+ * it: its words ("Open Site", "Open Settings") and its path in the app ("/projects/<id>",
+ * "/settings#accounts"); never an address outside the app. Absent from an older daemon.
+ */
+export const ChatLinkView = z.object({ label: z.string(), to: z.string() });
+export type ChatLinkView = z.infer<typeof ChatLinkView>;
+
+/**
  * What the app offers under a chat answer (d1109-chat-depth): an ask line with Go ahead, a closer
  * look with Think it through (and its consequence line), or a cap line with nothing to press.
  * `line` is null for Think it through alone under a quick answer.
@@ -1478,6 +1486,8 @@ export const ConversationTurnView = z.object({
        * API key: about CHF 0.02.'; null otherwise. Absent from an older daemon.
        */
       oneOff: ChatOneOffView.nullable().optional(),
+      /** w8f-chat-tail (appended): where the reply points in the app; null for none. */
+      link: ChatLinkView.nullable().optional(),
     })
     .nullable(),
   /** d1109-chat-depth: Forerunner closed before answering this line (a restart cut it off). */
@@ -1533,6 +1543,8 @@ export const ChatReplyView = z.object({
   offer: ChatOfferView.nullable().optional(),
   /** C5-left-3: the hold reply's one-off press; null otherwise. Absent from an older daemon. */
   oneOff: ChatOneOffView.nullable().optional(),
+  /** w8f-chat-tail (appended): where the reply points in the app; null for none. */
+  link: ChatLinkView.nullable().optional(),
 });
 export type ChatReplyView = z.infer<typeof ChatReplyView>;
 

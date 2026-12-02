@@ -344,6 +344,12 @@ export interface CommandTurn {
    * excepted). Mutable on purpose: a lookup earlier in the turn counts for the calls after it.
    */
   recordsRead?: boolean;
+  /**
+   * w8f-chat-tail (W8e-left-77): the conversation this turn is in (its project's id, or null for
+   * the one outside any project), which a card filed by its read-back keeps
+   * (`CommandContext.conversation`).
+   */
+  conversation?: string | null;
 }
 
 export interface CommandCallLike {

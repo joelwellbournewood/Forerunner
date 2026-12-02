@@ -12736,3 +12736,139 @@ sets the cap (budget.set stores both again). Test: real-daemon.test.ts "w8f-word
 the default monthly cap at the daemon's rate" (Settings, /me and the start check say CHF 150.00,
 the row holds USD 120, also after a restart; failed before with 234375000 for /me and the month
 left).
+
+### What the model reads of your other computer names your other computer (W8g-feed2-recall-login, never cut)
+
+w8f-chat-tail (2026-12-02): the model-facing lines followed the screens. Chat's recall records of
+the status kind (`statusHits`, conversation/recall.ts) say 'Your other computer works on "X"
+(files about.md).' and 'Your other computer merged pull request #3 "X" (files footer.html) on
+...' for a line or pull request of this install's own login (`AnnouncedWork.yours`,
+`MergedWork.yours`), their `who` "your other computer" (the hit line ends "(your other
+computer)"); the plan-only block's line (`planOnlyGitHubLines`) reads '- Announced on GitHub by
+your other computer: "X" (files about.md)' and a brief's announced line (`briefGitHubSections`)
+'- Your other computer: "X" (files about.md)', through `forerunnerOfLine` and the now exported
+`ForerunnerOfLine` (loop/status-read.ts). Before, each said "ada's Forerunner", so chat could
+answer Ada "ada's Forerunner works on X" about her own other computer, and "what did my other
+computer do?" found nothing. Another person's lines keep their login, and so does everything
+Forerunner writes on GitHub (everyone reads GitHub). Tests: two-installs-chat-tail.test.ts
+'w8f-chat-tail, wave 8: what the model reads of your other computer's work names your other
+computer' (logins { bob: 'ada' }: the records and the answer, the brief, the plan-only block,
+after a restart; failed before with "Nothing matched."), packages/runtime/test/chat-tail.test.ts
+(exact lines).
+
+### Chat's read-back of a move says what the Yes does (W8g-sm2-preview, never cut)
+
+w8f-chat-tail (2026-12-02): `previewWork` (session/prepared-work.ts), the line chat's read-back of
+a move to ready ends with, now takes `prepareWork`'s steps in the same order, read-only, from the
+same rows and facts (compose passes `preparedReadDeps`, the deps a card's explain reads too:
+`frozen`, `runningOther`, `quietNow`). With "Start a session by itself" on and the move the
+person's: Stop all reads back 'Sessions are stopped; it runs at your next Start once you allow
+them again.', named tasks that only wait for GitHub (`GITHUB_WAIT_REASON`) 'It runs at your next
+Start once GitHub answers.' (`GITHUB_WAIT_PREPARED`, which `prepareWork` now says too for named
+tasks that only wait for GitHub; the credential-back case that names none keeps 'It runs at your
+next Start.'), quiet hours 'It runs after your quiet hours.', a session of another project 'A
+session starts for it after the current one (this project starts by itself).', else 'A session
+starts for it (this project starts by itself when work is ready).' (`HANDS_OFF_STARTS_PREVIEW`:
+said before anything started; the Yes says '... A session started for it ...'). Whose the move is
+comes from commands' `previewBy` (task.ts): a move chat reads back on the person's own words runs
+as the person after the Yes, so it previews as the person. Before, every chat read-back previewed
+as the agent and said 'It runs at your next Start.' while the Yes, run as the person, started a
+session by itself (and read nothing that holds a hands-off start). No chat command previews a row
+that waits for GitHub today (every move to ready and every edit writes its own reason), so the
+GitHub line is tested at `previewWork` and `prepareWork` with the composed store. Tests:
+apps/ui/test/chat-tail-real.test.ts 'w8f-chat-tail, wave 8: chat's read-back of a move says what
+the Yes does' (the person's words: one session; the agent's own change after a recall: none; Stop
+all; quiet hours; the GitHub line; the first three failed before with 'Make "Write the intro"
+ready? It runs at your next Start.').
+
+fixup-w8f-chat-tail (2026-12-02, the review's blocking finding): `previewWork` takes
+`prepareWork`'s first step too, read before the move (`runnableOnceReady`): the named tasks as they
+will be once ready, by `runnableNow`'s rule over their own rows (of the project, not planned for
+the person, every task they wait for done). When none could run, it answers null, as the Yes
+prepares nothing and says no line (`nothing_to_run`). Before, with "Start a session by itself" on,
+'Make "Write the intro" ready?' read back 'A session starts for it (this project starts by itself
+when work is ready).' for a task that waits for an unfinished task or is planned for the person,
+and the Yes said only '"Write the intro" is ready.' and started nothing; without the setting it
+read back 'It runs at your next Start.'. Now the read-back is 'Make "Write the intro" ready?' (and
+'Reopen "X"? It is ready again.', 'Resume "X"? It is ready again.'). The running session's
+`preview` and the GitHub rule read only the tasks that could run. `afterWaits: true` reads them as
+if what they wait for were done: commands' `dependenciesNextLine` asks so for the "when" of "It
+runs after it is done, <when>." (unchanged). Tests: apps/ui/test/chat-tail-real.test.ts (same
+describe) 'a task that waits for an unfinished task ...', 'a task planned for the person ...' and
+'the siblings that share the read-back, Reopen and Resume ...', each failing before.
+
+### A closed project's lessons reach the project it joined (L4-chat-105)
+
+w8f-chat-tail (2026-12-02): `MemoryLoop.recall` (loop/memory.ts) reads the kept project's
+`joined_from` (`joinedFromOf`, daemon/join-words.ts) at each recall and asks the memory package
+for those projects' lessons too (`alsoProjectIds`). The runner's state brief, the session
+executor's task brief and chat's lessons block all recall through it, unchanged. Undo of the join
+takes the id out of `joined_from`, so the next recall leaves the closed project's lessons out
+again. Before, after Make one project the lessons the closed project's sessions had recorded
+never reached the kept project's sessions or chat. Test: packages/runtime/test/join-lessons.test.ts
+(the port, a task brief and chat's request before the join, after it, after a restart and after
+the Undo; failed before at the port after the join).
+
+### Recall ranks the record above the person's own question; the hit line shows what matters (L4-chat-109)
+
+w8f-chat-tail (2026-12-02), conversation/recall.ts: `rankRecords` counts the person's own
+question line (a conversation record of "you" ending in "?") half (`OWN_QUESTION_WEIGHT`), so
+"the FAQ" finds the FAQ task before "what happened to the FAQ?" (the question still comes,
+after). `snippetOf` (exported) centres a hit's 160 characters on the word of the search the
+fewest of the search's records hold (the earliest on a tie); before, around the first word found,
+so "page croissant" showed the page's first lines. A questions card's hit detail
+(`questionsDetail`) gives the answers alone, in their order ("Answer: Old town and the station
+quarter; CHF 5.00; Until 14:00."), and cuts the questions to the room they leave in the snippet
+(never below 30 characters); what came of it follows only where it fits. Before, the questions
+took up to 120 characters and each answer repeated its question, so a card that asked three lost
+its later answers. The golden set also runs with the status kind's records beside the seeded
+home's (W8e-left-54): "what did ada's Forerunner do?" finds her two status records first and an
+opened one keeps GitHub's mark (no code change was needed). Tests: recall-rank.test.ts
+'w8f-chat-tail, wave 8: the golden set's status kind' and '... a three-question card's hit holds
+all three answers', chat-tail.test.ts '... recall ranks the record above the person's own
+question ...' (failed before: the question first, the snippet from the start, two answers cut).
+
+### A chat reply names no tool (L4-chat-113)
+
+w8f-chat-tail (2026-12-02): the prompt's rule ("Never name a tool or a lookup ...") stays, and the
+reply text step (conversation/agent.ts) now also passes the model's words through
+`withoutToolNames(text, names)` (conversation/transcript.ts, beside `withoutAppMarkers`) with the
+names of every tool the turn's passes had (`turnToolNames`). A name with an underscore is replaced
+wherever it stands, with "the" before it and "lookup", "tool", "call", "function" or "search" after
+it, by what it read in the person's words (`TOOL_WORDS`: session_last "the last session",
+tasks_list "the task list", task_get "the task's record", recall "the records", recall_open "the
+record", files_list "the files", answer_thoroughly "a closer look", fix_tasks "the task check"; a
+command's tool "the change"); a plain word such as "recall" only in quotes or backticks. So live
+check 4's "The session_last lookup also reported no session" reads "The last session also reported
+no session", in the reply and the conversation kept. Tests: chat-tail.test.ts 'a reply names no
+tool' (exact text; "I recall ..." and my_notes.md stay), apps/ui/test/chat-tail-real.test.ts 'a chat
+reply names no tool' (POST /chat and GET /projects/:id/conversation).
+
+### A chat reply's link: "Open Site" after a switch, "Open Settings" when Claude is missing (L4-chat-104, W8e-left-76)
+
+w8f-chat-tail (2026-12-02): a chat reply may point to a place in the app (`ChatReply.link`, `{
+label, to }`, `to` a path inside the app only). It is stored on the chat.reply row (`link`,
+read back by `linkOf` in conversation/transcript.ts, which keeps only "/..." paths), and served
+on POST /chat's answer and on each turn of GET /projects/:id/conversation and GET /conversation
+(`ChatLinkView`, appended to `ChatReplyView` and `ConversationTurnView.reply` in api-types.ts).
+Two replies carry one: "switch to Site" in Notes' own Chat tab ("Switched the active project to
+Site. This chat stays about Notes. Undo.") links "Open Site" to /projects/<id> (agent.ts' switch
+reply through `replyForResult`'s `link`, the project read again from the store), and "fix the
+tasks" without Claude ("Fixing the tasks needs Claude: connect it in Settings, Basics.",
+`FIX_NEEDS_CLAUDE`) links "Open Settings" to /settings#accounts (`FIX_NEEDS_CLAUDE_LINK`,
+conversation/sentences.ts, through `ChatTaskFixResult.link`). Before, neither reply had a link:
+chat replies had no slot for one. Tests: real-daemon.test.ts 'w8f-chat-tail, wave 8: a chat
+reply's link' (both, and "open Site" carries none), chat-tail.test.tsx, Playwright
+settings-links.spec.ts (the link lands on Accounts and keys).
+
+### A card finds its conversation without scanning (W8e-left-77)
+
+w8f-chat-tail (2026-12-02): a chat or voice turn names its conversation (`CommandTurn.conversation`,
+the conversation's project id or null; agent.ts), the command loop passes it into each call's
+`CommandContext.conversation` (loop/commands.ts `contextFor`), and the executor keeps it on the
+card it files (`change_card.conversation`). `conversationOfCard` (conversation/transcript.ts)
+reads the card first and scans up to 400 chat.reply rows of the session only for a card filed
+before (no such key). compose's `onClosed` call is unchanged. Before, every closed chat card read
+up to 400 rows, and a card read back more than 400 replies ago was not found. Test:
+apps/ui/test/chat-tail-real.test.ts 'a card finds its conversation without scanning' (401 later
+replies, no row read; an older card found by the scan).

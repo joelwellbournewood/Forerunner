@@ -199,3 +199,134 @@ describe("d1109-chat-recall, run C: the bench walk's finding", () => {
     expect(ranked.map((h) => h.record.title)).not.toContain("what is left?");
   });
 });
+
+/**
+ * w8f-chat-tail, wave 8 (W8e-left-54, W8c-left-30: the golden set was not re-run against
+ * w8-status-read's 'status' kind): what another Forerunner of the project says on its status
+ * issue and merged on GitHub, beside the seeded home's records. "what did ada's Forerunner do?"
+ * (a model's recall words: "ada's Forerunner") finds her status records first, and an opened one
+ * keeps GitHub's mark (issue_comment), as its search did.
+ */
+describe("w8f-chat-tail, wave 8: the golden set's status kind (W8e-left-54)", () => {
+  const read = (projectId: string) =>
+    projectId === home.quote
+      ? ({
+          at: RECALL_HOME_NOW,
+          issue: 1,
+          writers: [],
+          announced: [
+            {
+              login: "ada",
+              kind: "working",
+              title: "Write the quote form in form.html",
+              files: ["form.html"],
+              seenAt: "2026-11-14T09:00:00.000Z",
+              until: "2026-11-14T09:40:00.000Z",
+              flagged: false,
+            },
+          ],
+          merged: [
+            {
+              number: 3,
+              title: "Add the price table in prices.html",
+              files: ["prices.html"],
+              mergedAt: "2026-11-13T15:00:00.000Z",
+              login: "ada",
+              flagged: false,
+            },
+          ],
+        } as never)
+      : null;
+
+  async function search(input: Record<string, unknown>) {
+    const scope = new RecallScope();
+    const [recall, recallOpen] = recallTools({
+      store,
+      humanId: human,
+      agent: await store.agent.mustGet(alice),
+      projectId: home.quote,
+      scope,
+      timeZone: "Europe/Zurich",
+      nowMs: clock.now(),
+      line: "x",
+      countTokens: (t) => Math.ceil(t.length / 4),
+      memory,
+      docsDirs: async (id) => (id === home.quote ? [docs] : []),
+      githubStatus: async (id) => read(id),
+    });
+    const found = await recall?.execute(input as never, {} as never);
+    return { found, open: (ref: string) => recallOpen?.execute({ ref } as never, {} as never) };
+  }
+
+  it("'what did ada's Forerunner do?' ranks her two status records first; the search and an opened status record are GitHub's text (issue_comment)", async () => {
+    const { found, open } = await search({ words: "ada's Forerunner" });
+    const hits = String(found?.content ?? "")
+      .split("\n")
+      .filter((l) => /^r\d+ \[/.test(l));
+    expect(hits.slice(0, 2).map((h) => /^r\d+ \[([^,]+),/.exec(h)?.[1])).toEqual([
+      "status line",
+      "status line",
+    ]);
+    expect(hits.slice(0, 2).join("\n")).toContain("Write the quote form in form.html");
+    expect(hits.slice(0, 2).join("\n")).toContain("Add the price table in prices.html");
+    expect(found?.untrusted?.source).toBe("issue_comment");
+    const opened = await open("r1");
+    expect(opened?.untrusted?.source).toBe("issue_comment");
+    expect(String(opened?.content ?? "")).toMatch(/ada's Forerunner (?:works on|merged)/);
+  });
+
+  it("the golden set holds its thresholds with the status records beside the seeded home's", async () => {
+    let inThree = 0;
+    let rr = 0;
+    for (const g of RECALL_GOLDEN) {
+      const { found } = await search(g.input);
+      const hits = String(found?.content ?? "")
+        .split("\n")
+        .filter((l) => /^r\d+ \[/.test(l));
+      const at = hits.findIndex((h) => h.includes(g.expect));
+      if (at >= 0 && at < 3) inThree++;
+      if (at >= 0) rr += 1 / (at + 1);
+    }
+    expect(inThree / RECALL_GOLDEN.length).toBeGreaterThanOrEqual(0.9);
+    expect(rr / RECALL_GOLDEN.length).toBeGreaterThanOrEqual(0.75);
+  });
+});
+
+/**
+ * w8f-chat-tail, wave 8 (W8e-left-54, L4-chat-109): a card that asked several questions keeps
+ * every answer on its hit line. Its questions took up to 120 characters of the line, and the
+ * 160 characters of the snippet then cut its later answers.
+ */
+describe("w8f-chat-tail, wave 8: a three-question card's hit holds all three answers (L4-chat-109)", () => {
+  it("the hit line of an answered card that asked three long questions shows each answer, within the snippet's 160 characters", async () => {
+    const why = "Questions about the delivery service";
+    const steps = [
+      "Which streets does the delivery service reach on weekdays and on weekends?",
+      "What does a delivery cost for an order below CHF 30?",
+      "Until what time can a customer order a delivery for the same day?",
+    ];
+    const answers = ["Old town and the station quarter", "CHF 5.00", "Until 14:00"];
+    const card = await store.humanRequest.insert({
+      human_id: human,
+      project_id: home.quote,
+      kind: "decision",
+      why,
+      steps,
+      options: [],
+      blocking: false,
+      risk: "low",
+      change_card: { key: `person_questions:${why}`, outcome: "answered" },
+    } as never);
+    await store.humanRequest.answer(
+      card.id,
+      card.version,
+      { answers: steps.map((question, i) => ({ question, answer: answers[i] })) } as never,
+      human,
+    );
+    const hits = await ask({ words: "delivery service", kinds: ["cards"] });
+    const line = hits.find((h) => h.includes("It asked:")) ?? "";
+    for (const a of answers) expect(line, line).toContain(a);
+    const snippet = line.slice(line.indexOf("It asked:")).replace(/ \(you\)$/, "");
+    expect(snippet.length, snippet).toBeLessThanOrEqual(160);
+  });
+});

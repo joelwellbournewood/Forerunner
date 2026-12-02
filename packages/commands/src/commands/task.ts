@@ -2069,6 +2069,18 @@ function afterMove(line: string): string {
   return line.replace(/^Ready: (\S)/, (_m, c: string) => c.toUpperCase());
 }
 
+/**
+ * w8f-chat-tail (W8g-sm2-preview): whose the Yes to a read-back is. A move chat reads back on the
+ * person's own words (`onPersonsWords`, set in code by the conversation loop) runs as the person
+ * once they say yes (the executor's `perform`), so its prepared work is the person's and the
+ * hands-off setting may start a session for it; any other move of the agent's stays the agent's.
+ * Before, every read-back previewed as the agent ("It runs at your next Start.") while the Yes
+ * ran as the person and started a session by itself.
+ */
+function previewBy(ctx: CommandContext): "person" | "agent" {
+  return ctx.actor.kind === "agent" && ctx.onPersonsWords !== true ? "agent" : "person";
+}
+
 /** The read-back of such a move with what would happen next, read-only (S-9). */
 async function withPreview(
   ctx: CommandContext,
@@ -2080,7 +2092,7 @@ async function withPreview(
   const line = await ctx.ports
     .previewWork({
       projectId: task.project_id,
-      by: ctx.actor.kind === "agent" ? "agent" : "person",
+      by: previewBy(ctx),
       // L4g-left-2: the running session reads the task's estimate, as its admit does.
       taskIds: [task.id],
     })
@@ -2398,12 +2410,15 @@ async function dependenciesNextLine(
       : afterMove(preview);
     return { ...outcome, sentence: `${outcome.sentence} ${line}` };
   }
+  // fixup-w8f-chat-tail: the "when" once what it waits for is done (`afterWaits`); read as it is
+  // now, a task that waits previews no line (the Yes of a move prepares nothing for it).
   const preview = ctx.ports.previewWork
     ? await ctx.ports
         .previewWork({
           projectId: task.project_id,
           by: ctx.actor.kind === "agent" ? "agent" : "person",
           taskIds: [task.id],
+          afterWaits: true,
         })
         .catch(() => null)
     : null;

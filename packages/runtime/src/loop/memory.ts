@@ -44,6 +44,7 @@ import {
   parseStoreUrl,
   type StateStore,
 } from "@forerunner/state";
+import { joinedFromOf } from "../daemon/join-words.ts";
 import { WEEK_MINUTES } from "../models/watch.ts";
 import { screenLessons } from "../session/lessons.ts";
 import type { Schedule, Scheduler, StartRequest } from "../session/triggers.ts";
@@ -252,6 +253,13 @@ export class MemoryLoop implements MemoryPort {
   // -------------------------------------------------------------------------------------
   // The port the runner and the executor use
 
+  /** The projects closed into `projectId` by Make one project (none on a failed read). */
+  private async joinedInto(projectId: string | null): Promise<string[]> {
+    if (!projectId) return [];
+    const project = await this.deps.store.project.get(projectId).catch(() => undefined);
+    return project ? joinedFromOf(project) : [];
+  }
+
   async recall(req: MemoryRecallRequest): Promise<MemoryRecallResult> {
     const grant = grantFor(req.kind, req.agentId);
     const empty: MemoryRecallResult = {
@@ -262,11 +270,16 @@ export class MemoryLoop implements MemoryPort {
       warnings: [],
     };
     if (grant.scopes.length === 0 || req.maxTokens <= 0) return empty;
+    // w8f-chat-tail (L4-chat-105): a project kept by Make one project reads the lessons of the
+    // projects closed into it (its `joined_from`, read at each recall, so an Undo of the join
+    // stops them at once). The runner's, the session executor's and chat's recalls all come here.
+    const joined = await this.joinedInto(req.projectId);
     let loaded: Awaited<ReturnType<MemoryService["recallForSession"]>>;
     try {
       loaded = await this.service.recallForSession({
         grant,
         projectId: req.projectId,
+        ...(joined.length ? { alsoProjectIds: joined } : {}),
         brief: req.query,
         tags: req.tags ?? [],
         maxTokens: req.maxTokens,

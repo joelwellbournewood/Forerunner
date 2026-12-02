@@ -1072,6 +1072,11 @@ export interface FakeDaemonState {
     /** C5-left-3: the reply text of this turn (a hold reply, or the answer the press gets). */
     reply?: string;
     /**
+     * w8f-chat-tail (W8e-left-76, L4-chat-104): where the reply points in the app, as the daemon
+     * sends it ("Open Settings" under "Fixing the tasks needs Claude: ...").
+     */
+    link?: { label: string; to: string } | null;
+    /**
      * l4-cred-engine L4-creds-4: the reply says the answer failed (the daemon's chat.reply row
      * with `failed`, a notice): the conversation's turn has `failed`, so Ask again is under it.
      */
@@ -5820,15 +5825,19 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           sentence,
           reversible: true,
         });
+        // w8f-chat-tail (L4-chat-104): the tab stays on its project, so the reply links the one
+        // switched to, as the daemon does.
+        const tab = projectTab ? state.projects.find((p) => p.id === projectId) : undefined;
+        const stays = !!tab && tab.id !== target.id && !/^open\b/i.test(text.trim());
         return {
           ...base,
           activeProjectId: target.id,
-          reply: (() => {
-            const tab = projectTab ? state.projects.find((p) => p.id === projectId) : undefined;
-            return tab && tab.id !== target.id && !/^open\b/i.test(text.trim())
-              ? sentence.replace(/ Undo\.$/, ` This chat stays about ${tab.name}. Undo.`)
-              : sentence;
-          })(),
+          reply: stays
+            ? sentence.replace(/ Undo\.$/, ` This chat stays about ${tab?.name}. Undo.`)
+            : sentence,
+          link: stays
+            ? { label: `Open ${target.name}`, to: `/projects/${encodeURIComponent(target.id)}` }
+            : null,
           actions: [
             { kind: "project.switch", summary: sentence, id: entry.id, undoToken: entry.id },
           ],
@@ -6165,6 +6174,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         footer: reply.footer ?? null,
         offer: reply.offer ?? null,
         oneOff: reply.oneOff ?? null,
+        // w8f-chat-tail: where the reply points in the app, as the daemon keeps it.
+        link: reply.link ?? null,
       },
       // L4-creds-4: a reply that says the answer failed (Ask again under it).
       ...(failed ? { failed: true } : {}),
@@ -6282,6 +6293,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         footer: extra?.footer ?? null,
         offer: extra?.offer ?? null,
         oneOff: extra?.oneOff ?? null,
+        link: extra?.link ?? base.link ?? null,
       },
       extra?.failed === true,
     );
@@ -6360,6 +6372,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         ...(extra?.reply ? { reply: extra.reply } : {}),
         ...(stopped ? { reply: "" } : {}),
         oneOff: stopped ? null : (extra?.oneOff ?? null),
+        link: stopped ? null : (extra?.link ?? base.link ?? null),
         depth: extra?.depth ?? "quick",
         footer: stopped
           ? "You stopped this answer: under CHF 0.01 spent."

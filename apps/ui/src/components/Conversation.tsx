@@ -679,6 +679,18 @@ function Turn({
               ) : null}
             </div>
           ))}
+          {/* w8f-chat-tail (L4-chat-104, W8e-left-76): where the reply points in the app
+              ("Open Site", "Open Settings"), under its words and the change's line; only a path
+              inside the app is a link. */}
+          {r.link?.to.startsWith("/") && !r.link.to.startsWith("//") ? (
+            <Link
+              to={r.link.to}
+              className="mt-1 block w-fit text-xs underline"
+              data-testid={`${testIds}-reply-link`}
+            >
+              {r.link.label}
+            </Link>
+          ) : null}
           {!readOnly && r.question?.options.length ? (
             <div className="mt-2 flex flex-wrap gap-2">
               {r.question.options.map((o) => (

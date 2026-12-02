@@ -75,6 +75,8 @@ export interface TranscriptReply {
   failed?: boolean;
   /** C5-left-3: a hold reply's one-off press ("Use API key") with its consequence line. */
   oneOff?: { label: string; explain: string } | null;
+  /** w8f-chat-tail (L4-chat-104, W8e-left-76): where the reply points in the app. */
+  link?: { label: string; to: string } | null;
   /**
    * fixup-l4-cred-screens (L4-creds-19): the app's own hold reply ("Your Claude subscription is
    * at its limit until 15:40, so I have not answered. ..."): the credential policy held the
@@ -162,8 +164,17 @@ function replyOf(p: Record<string, unknown>): TranscriptReply {
       typeof obj(p.oneOff).label === "string" && typeof obj(p.oneOff).explain === "string"
         ? { label: str(obj(p.oneOff).label), explain: str(obj(p.oneOff).explain) }
         : null,
+    link: linkOf(p.link),
     ...(p.hold === true ? { hold: true } : {}),
   };
+}
+
+/** A stored reply's link: words and a path inside the app ("/..."), else none. */
+function linkOf(raw: unknown): { label: string; to: string } | null {
+  const l = obj(raw);
+  const label = str(l.label);
+  const to = str(l.to);
+  return label && to.startsWith("/") && !to.startsWith("//") ? { label, to } : null;
 }
 
 /** How far back `conversationOfCard` looks for the reply that read a card back. */
@@ -176,10 +187,16 @@ const CARD_REPLY_SCAN = 400;
  * read it back (a card from a settings screen, or one older than the rows looked at).
  */
 export async function conversationOfCard(
-  store: Pick<StateStore, "event">,
+  store: Pick<StateStore, "event"> & Partial<Pick<StateStore, "humanRequest">>,
   sessionId: string,
   cardId: string,
 ): Promise<string | null | undefined> {
+  // w8f-chat-tail (W8e-left-77): a card chat or voice filed since keeps its conversation
+  // (`change_card.conversation`); only an older card is looked for among the replies.
+  const card = await store.humanRequest?.get(cardId).catch(() => undefined);
+  const kept = obj(card?.change_card);
+  if ("conversation" in kept)
+    return typeof kept.conversation === "string" && kept.conversation ? kept.conversation : null;
   const rows = await store.event.ofTypes(sessionId, ["chat.reply"], { limit: CARD_REPLY_SCAN });
   for (const row of rows) {
     const p = obj(row.payload);
@@ -462,6 +479,65 @@ export function withoutAppMarkers(text: string): string {
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+/**
+ * w8f-chat-tail (L4-chat-113): what the person reads for a tool's name a reply let slip (live check
+ * 4: "The session_last lookup also reported no session"): the thing read, in their words. A
+ * command's tool ("task_create") is "the change"; any other is "the records".
+ */
+const TOOL_WORDS: Readonly<Record<string, string>> = {
+  session_last: "the last session",
+  tasks_list: "the task list",
+  task_get: "the task's record",
+  recall: "the records",
+  recall_open: "the record",
+  files_list: "the files",
+  answer_thoroughly: "a closer look",
+  fix_tasks: "the task check",
+};
+
+function toolWords(name: string): string {
+  return (
+    TOOL_WORDS[name] ??
+    (/^(?:task|project|settings|budget|session|model|kill|undo|memory)_/.test(name)
+      ? "the change"
+      : "the records")
+  );
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * w8f-chat-tail (L4-chat-113; the prompt's rule "Never name a tool or a lookup", which a model
+ * still broke in live check 4): a reply with the turn's tool names (`names`, the tools its passes
+ * had) said in the person's words: "The session_last lookup also reported no session" reads "The
+ * last session also reported no session". A name with an underscore is replaced wherever it
+ * stands, with "the" before it and "lookup", "tool", "call", "function" or "search" after it; a
+ * plain word ("recall") only in quotes or backticks, where it is a name, never as a word of the
+ * person's language.
+ */
+export function withoutToolNames(text: string, names: Iterable<string>): string {
+  let out = text;
+  for (const name of new Set(names)) {
+    if (!name || !out.toLowerCase().includes(name.toLowerCase())) continue;
+    const n = escapeRe(name);
+    const named = name.includes("_") ? `[\`'"]?${n}[\`'"]?` : `[\`'"]${n}[\`'"]`;
+    const re = new RegExp(
+      `(^|[^A-Za-z0-9_])(the\\s+)?${named}(?:\\s+(?:lookup|tool|call|function|search))?(?![A-Za-z0-9_])`,
+      "gi",
+    );
+    out = out.replace(
+      re,
+      (_m, lead: string, the: string | undefined, offset: number, all: string) => {
+        const words = toolWords(name);
+        const before = all.slice(0, offset + lead.length);
+        const capital = the ? /^T/.test(the) : /(?:^|[.!?]\s+)$/.test(before);
+        return `${lead}${capital ? words.charAt(0).toUpperCase() + words.slice(1) : words}`;
+      },
+    );
+  }
+  return out;
 }
 
 /**
