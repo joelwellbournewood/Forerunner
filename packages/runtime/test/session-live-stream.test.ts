@@ -182,7 +182,7 @@ describe("w8f-words-fake, wave 8: an open session stream says when the other com
     const decoder = new TextDecoder();
     let text = "";
     // One read in flight at a time: a read the wait gave up on still gets the next chunk.
-    let pending: Promise<ReadableStreamReadResult<Uint8Array>> | null = null;
+    let pending: ReturnType<typeof reader.read> | null = null;
     const readFor = async (ms: number, until: () => boolean) => {
       const deadline = Date.now() + ms;
       while (!until() && Date.now() < deadline) {
