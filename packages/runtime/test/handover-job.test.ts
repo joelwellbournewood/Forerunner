@@ -409,7 +409,20 @@ describe("monthly handover test job (P.15)", () => {
       });
       expect(msg?.body).toContain("3 stuck place");
       expect(msg?.body).toContain("src/clamp.js");
-      expect(msg?.body).toContain(docs.id);
+      // w8h-words-redo (W8h-st5-handoverreport): the report names the docs task by its title,
+      // the session by its time, the change by what became of it; no id, no path, no raw state.
+      const said = (msg?.body ?? "").split("\n");
+      expect(said[0]).toBe(
+        `Handover test on ${(await w.store.project.mustGet(w.project)).name}: a fresh agent with no memory tried "${SEED.title}" in the session of 09:00.`,
+      );
+      expect(said[1]).toMatch(/^It made the change\. It cost CHF \d+\.\d{2}\.$/);
+      expect(said.at(-1)).toBe(
+        'Filed the docs task "Docs: where the handover agent got stuck (2026-10-20)"; it runs at your next Start.',
+      );
+      expect(msg?.body).not.toContain(docs.id);
+      expect(msg?.body).not.toContain(report.sessionId);
+      expect(msg?.body).not.toContain(reportDir);
+      expect(msg?.body).not.toMatch(/\b(?:completed|needs_human|in_review)\b/);
       expect(notifier.sent).toHaveLength(1);
       expect(notifier.sent[0]).toMatchObject({
         kind: "handover_report",
@@ -481,7 +494,8 @@ describe("monthly handover test job (P.15)", () => {
       expect((await w.store.task.list({ project_id: w.project } as never)).length).toBe(
         tasksBefore + 1, // the seeded task only
       );
-      expect(notifier.sent[0]?.title).toContain("0 stuck places");
+      // w8h-words-redo (W8h-st5-handoverreport, design §5 rule 5): no zero count.
+      expect(notifier.sent[0]?.title).toBe("Handover test 2026-10-20 on Sample: no stuck place");
       expect(notifier.sent[0]?.title).not.toContain("docs task");
       const inbox = await w.store.message.inbox({ humanId: w.human });
       expect(inbox.find((m) => m.id === r.messageId)?.body).toContain("no stuck place");
@@ -572,7 +586,10 @@ describe("monthly handover test job (P.15)", () => {
       ]);
       expect(r.report?.docsTaskId).toBeTruthy();
       const docsTask = await w.store.task.mustGet(r.report?.docsTaskId as string);
-      expect(docsTask.outcome).toContain("the seeded task ended ready, not done");
+      // w8h-words-redo (W8h-st5-handoverreport): in plain words, no raw state ("ended ready").
+      expect(docsTask.outcome).toContain(
+        "the seeded task was not finished: the change was not made",
+      );
       expect(notifier.sent.at(-1)?.title).toContain("1 stuck place");
       const tasks = await seededTask();
       expect(tasks.map((t) => t.status)).toEqual(["cancelled", "cancelled"]);
@@ -676,7 +693,9 @@ describe("monthly handover test job (P.15)", () => {
     expect(docs.title).toBe("Docs: where the handover agent got stuck (2026-10-20)");
     expect(docs.outcome).toContain("docs/a.md read 3 times");
     expect(docs.outcome).toContain("run_command failed: ERROR: exit 1");
-    expect(docs.outcome).toContain("needs_human");
+    // w8h-words-redo (W8h-st5-handoverreport): the seed's end in plain words, never "needs_human".
+    expect(docs.outcome).toContain("the seeded task ended waiting for an answer from a person");
+    expect(docs.outcome).not.toContain("needs_human");
     expect(docs.acceptance_criteria).toHaveLength(3); // docs/a.md, src/x.ts, and the next run
   });
 

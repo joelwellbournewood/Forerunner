@@ -57,8 +57,9 @@ import { MERGE_PR_TOOL } from "../loop/merge.ts";
 import type { NotifierLike } from "../notifications/producers.ts";
 import { handoverReport as handoverReportNotification } from "../notifications/producers.ts";
 import { TOOL_UNMAPPED_AUDIT } from "../registry/tools.ts";
-import { countsBrief, countsOf } from "../session/counts.ts";
 import { HANDOVER_CLAUDE_STOP } from "../session/credential-wait.ts";
+import { prNumberOfUrl } from "../session/github-wait.ts";
+import { moneyWords } from "../session/money-words.ts";
 import type { Planner, PlannerContext, SessionPlan, SessionResult } from "../session/runner.ts";
 import {
   localParts,
@@ -338,6 +339,16 @@ function isMergeLeftToHuman(r: AuditLogRow): boolean {
   return r.tool === MERGE_PR_TOOL && /^autonomy_insufficient(:|$)/.test(r.denied_reason ?? "");
 }
 
+/** "10:00": a time of day as the report says it. */
+function hhmm(p: { hour: number; minute: number }): string {
+  return `${String(p.hour).padStart(2, "0")}:${String(p.minute).padStart(2, "0")}`;
+}
+
+/**
+ * One stuck place as a line of the docs task and the report. w8h-words-redo
+ * (W8h-st5-handoverreport, design section 5 rule 6): the seed's and the session's ends in plain
+ * words, never a raw state ("ended needs_human", "ended ready, not done").
+ */
 export function describeStuckPlace(p: StuckPlace): string {
   const files = p.files.join(", ");
   switch (p.kind) {
@@ -348,13 +359,13 @@ export function describeStuckPlace(p: StuckPlace): string {
     case "refused":
       return `${p.tool}${files ? ` ${files}` : ""} refused: ${p.detail}`;
     case "task_needs_human":
-      return `the seeded task ended needs_human (${files})`;
+      return `the seeded task ended waiting for an answer from a person (${files})`;
     case "task_failed":
-      return `the seeded task ended failed (${files})`;
+      return `the seeded task failed (${files})`;
     case "task_unfinished":
-      return `the seeded task ended ${p.detail}, not done: the change was not made (${files})`;
+      return `the seeded task was not finished: the change was not made (${files})`;
     case "session_failed":
-      return `the session ended failed (${files})`;
+      return `the session failed (${files})`;
   }
 }
 
@@ -422,6 +433,12 @@ export interface HandoverReport {
    * written before it) for any other end.
    */
   claudeStop?: string | null;
+  /**
+   * w8h-words-redo (W8h-st5-handoverreport): the session's start in the person's zone ("10:00")
+   * and the docs task's title, as the report names them; absent on reports written before.
+   */
+  sessionTime?: string;
+  docsTaskTitle?: string | null;
 }
 
 export interface HandoverReportSummary {
@@ -477,12 +494,29 @@ export interface HandoverJobDeps {
   timezone?: () => Promise<string> | string;
 }
 
+/**
+ * The report as the person reads it in the Inbox (and `fr jobs handover` prints it).
+ * w8h-words-redo (W8h-st5-handoverreport; design section 5 rules 3 and 6): names and plain words:
+ * the session's time, what became of the change, the docs task's title. Before, it showed the
+ * session's id, a raw state ("completed", "task ready"), the docs task's id and the report file's
+ * path ('Session 01a23784-... completed: ...; task ready; CHF 0.00.', 'Docs task filed: 01a2...',
+ * 'Report: /tmp/.../handover-2026-12-02.json'); the file and the ids stay in the report itself.
+ */
 export function formatHandoverReport(r: HandoverReport): string {
+  const chf =
+    r.session.spentChfMicro ??
+    usdToChfMicro(Math.max(0, Math.round(r.session.spentUsdMicro)), DEFAULT_CHF_PER_USD);
+  const cost = chf > 0 ? ` It cost ${moneyWords(formatChf(chf), chf)}.` : "";
+  const at = r.sessionTime ?? (r.startedAt ?? `${r.date}T00:00`).slice(11, 16);
+  const pr = prNumberOfUrl(r.task.prUrl);
   const lines = [
-    `Handover test ${r.date} on ${r.projectName}: "${r.seed.title}" by a fresh agent (${r.agentName}, no memory).`,
-    `Session ${r.sessionId} ${r.session.status}: ${countsBrief(countsOf(r.session))}; task ${r.task.status}${r.task.prUrl ? ` (${r.task.prUrl})` : ""}; ${formatChf(r.session.spentChfMicro ?? usdToChfMicro(Math.max(0, Math.round(r.session.spentUsdMicro)), DEFAULT_CHF_PER_USD))}.`,
+    `Handover test on ${r.projectName}: a fresh agent with no memory tried "${r.seed.title}" in the session of ${at}.`,
+    r.claudeStop
+      ? `${r.claudeStop}${cost}`
+      : FINISHED.includes(r.task.status)
+        ? `It made the change${pr !== null ? ` in pull request #${pr}` : ""}.${cost}`
+        : `It did not make the change.${cost}`,
   ];
-  if (r.claudeStop) lines.push(r.claudeStop);
   if (r.stuck.length === 0)
     lines.push(
       r.claudeStop
@@ -494,9 +528,11 @@ export function formatHandoverReport(r: HandoverReport): string {
       `${r.stuck.length} stuck place${r.stuck.length === 1 ? "" : "s"}${r.claudeStop ? " before it stopped" : ""}:`,
     );
     for (const p of r.stuck) lines.push(`- ${describeStuckPlace(p)}`);
-    if (r.docsTaskId) lines.push(`Docs task filed: ${r.docsTaskId}.`);
+    if (r.docsTaskId)
+      lines.push(
+        `Filed the docs task "${r.docsTaskTitle ?? `Docs: where the handover agent got stuck (${r.date})`}"; it runs at your next Start.`,
+      );
   }
-  if (r.file) lines.push(`Report: ${r.file}`);
   return lines.join("\n");
 }
 
@@ -677,6 +713,7 @@ export class HandoverJob {
 
     // 4. One docs task with the file names, when the agent got stuck anywhere.
     let docsTaskId: string | null = null;
+    let docsTaskTitle: string | null = null;
     if (stuck.length > 0) {
       const docs = docsTaskFor(stuck, { date, seedTitle: seed.title });
       const row = await store.task.insert({
@@ -696,6 +733,7 @@ export class HandoverJob {
         author_agent: this.deps.agentId,
       });
       docsTaskId = row.id;
+      docsTaskTitle = row.title;
     }
 
     // 5. The report: a dated file, the inbox, a notification, an audit row; the agent retired.
@@ -730,6 +768,8 @@ export class HandoverJob {
       docsTaskId,
       file: null,
       claudeStop,
+      sessionTime: hhmm(localParts(Date.parse(now), timezone)),
+      docsTaskTitle,
     };
     report.file = this.write(report);
     const body = formatHandoverReport(report);

@@ -942,7 +942,10 @@ describe("w8h-start-tests, wave 8: the handover test's session keeps no continua
     program.exitOverride();
     registerJobsCli(program, { open: async () => w.rt, out: (l) => lines.push(l) });
     await program.parseAsync(["node", "fr", "jobs", "handover", "Limits", "--force"]);
-    expect(lines.join("\n")).toMatch(/^Handover test 2026-10-31 on Limits: "Handover check/);
+    // w8h-words-redo (W8h-st5-handoverreport): the report in the person's words.
+    expect(lines.join("\n")).toMatch(
+      /^Handover test on Limits: a fresh agent with no memory tried "Handover check 2026-10-31: note the run in the runbook" in the session of 10:00\.\nIt made the change/,
+    );
     await handoverOver(w, project.id);
     expect(calls).toHaveLength(1);
     const r = await handoverWords(w, project.id);
@@ -1073,9 +1076,13 @@ describe("w8h-words-redo, wave 8: a Claude stop in the handover test is no stuck
       const r = await handoverWords(w, project.id);
       const report = r.updates.find((b) => b.startsWith("Handover test "));
       expect(report, r.updates.join(" | ")).toBeDefined();
-      expect(report).toContain(HANDOVER_STOPPED);
-      expect(report).toContain("No stuck place before it stopped, so no docs task.");
-      expect(report).not.toMatch(/stuck place:|stuck places:|the change was not made|Docs task/);
+      // Exact text (W8h-st5-handoverreport): the session's time in the person's zone, the stop,
+      // no stuck place; no id, path or raw state.
+      expect(report?.split("\n")).toEqual([
+        'Handover test on Limits: a fresh agent with no memory tried "Handover check 2026-10-31: note the run in the runbook" in the session of 10:00.',
+        HANDOVER_STOPPED,
+        "No stuck place before it stopped, so no docs task.",
+      ]);
       // The report kept on disk records the stop, not a stuck place.
       const [kept] = w.rt.jobs.handover.reports(project.id);
       expect(kept).toMatchObject({ stuck: 0, docsTaskId: null });

@@ -2936,7 +2936,17 @@ calibrate [--force]`, `fr jobs handover <project> [--force]`, `fr jobs reports` 
   filed "the seeded task ended ready, not done" as a ready docs task the person's next Start
   ran and paid for. And a `registry.tool_unmapped` row (a tool the registry withheld at the
   run's start, e.g. `cc:Bash` with no sandbox) is the app's set-up, no refused call. Tests:
-  `handover-job.test.ts` and `continuation.test.ts` "w8h-words-redo, wave 8". Any stuck place
+  `handover-job.test.ts` and `continuation.test.ts` "w8h-words-redo, wave 8". The report the
+  Inbox gets (`formatHandoverReport`, also `fr jobs handover`'s print; W8h-st5-handoverreport)
+  names things as the person does: 'Handover test on <project>: a fresh agent with no memory
+  tried "<seed>" in the session of 10:00.' (`sessionTime`, the person's zone at the run), then
+  "It made the change in pull request #3. It cost CHF 0.40." / "It did not make the change." /
+  the Claude stop's sentence, the stuck lines, and 'Filed the docs task "Docs: where the handover
+  agent got stuck (<date>)"; it runs at your next Start.' (`docsTaskTitle`). No session or docs
+  task id, no raw state, no report path (the ids and the file stay in the report's JSON). The
+  stuck lines say the seed's end in words ("the seeded task was not finished: the change was not
+  made", "... ended waiting for an answer from a person"), and the notification's title drops
+  "(session completed)" and says "no stuck place" for none. Any stuck place
   files ONE docs task on the project (`docsTaskFor`:
   every place as a line, one acceptance criterion per file name). Tool output, the hooks'
   reasons and paths are data: one that `scanForInjection` flags is withheld from the task
