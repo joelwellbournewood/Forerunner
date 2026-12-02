@@ -15,6 +15,66 @@ has approved this plan and asked for it to be done thoroughly, hands-on, for rea
   header `x-api-key` and no prefix. **Step 0 below checks which one works.** Never print, log or
   commit the key; never ask the owner to paste it into chat.
 
+## Status at 2026-12-02 09:00 UTC (wave 8 through W8g merged, W8h half merged; paused at the weekly limit)
+
+**Head: 0402fb6** (pushed; every commit signed). CI run 379 on it is green on Windows and Linux.
+The Desktop app run 127 built on Linux; its Windows job failed three timing-sensitive UI tests in
+`apps/ui/test/real-daemon.test.ts` ("a task a session is running"), which passed in CI's own Windows
+check on the same commit and have failed now and then on Windows since W8g; a re-run was requested,
+and finding the cause is the first item of the next area (below). Weekly usage was 89% at 07:44 UTC;
+work stops at the owner's 92% line (owner, 1 Dec: "ok lets say 92%") and continues after the reset on
+Sunday 2026-12-06 at 05:00 UTC (a continuation is scheduled for 05:10 UTC).
+
+- **This week merged**: W8c (79b383b, 29 Nov), W8d (e156a1d), W8e (be996f5, 30 Nov), W8f
+  (065fe44, 1 Dec), W8g (63948f9, 1 Dec 22:06: w8g-github-work, w8g-own-devices, w8f-feed-tail,
+  w8g-start-money, w8g-journey-tail), the dependency audit fix (af78b12: patched cross-spawn,
+  react-router and ws after advisories published 1 Dec; CI and the Desktop app no longer run for the
+  session's backup branches `claude/nifty-knuth-f9udt0-backup/**`), and W8h areas 1 to 3 (0402fb6,
+  2 Dec 07:16: w8h-github-work-rest, w8h-github-words, w8h-own-devices-rest). Each area was fixed,
+  reviewed on the bench independently, fixed up where the review found blocking problems, and
+  merged with the full validation (audit, unit, UI, Playwright, integration, e2e, injection 108/108,
+  smoke journey 25/25).
+- **The machine was replaced on 1 Dec at about 10:26 UTC.** The plan files came back from the
+  backup branch; W8g's first build (about 5 hours, not yet pushed) was lost and redone from its
+  saved reports in about 11 hours. Since then every area branch is pushed to
+  `claude/nifty-knuth-f9udt0-backup/w8g-*` and `.../w8h-*` at each check-in, and each run's journal is
+  copied to `/tmp/frbench/journals/` before the plan-file backup. Two later container restarts lost
+  nothing (resumed from the journal).
+- **W8h** (run `wf_d7627aa5-b94`, script `.claude/worktrees/_wf-scripts/forerunner-phase-e6-W8h.js`)
+  has 8 areas, split for size on 1 Dec (`frbench/split-w8h-areas.cjs`): 1 to 3 merged; 4
+  `w8g-start-tail` fixed at 3599e20 (branch `fix/w8g-start-tail`, backed up), its review was
+  running when work stopped; 5 `w8h-start-tests` (8 items; first: the Windows test flake,
+  W8h-flake-win); 6 `w8f-words-fake` (22 items, 9 never cut) and 7 `w8h-words-redo` (23 items)
+  must each be split again before they start (an area of more than about 8 items runs out of room);
+  8 `w8f-chat-tail` (6 items, 2 never cut). Every leftover of W8g and W8h was routed by a tagged,
+  idempotent script in `frbench/` (route-w8g-*-redo.cjs, route-w8h-*.cjs) into a later area; the
+  open never-cut items are listed in `frbench/w8h-never-cut.json` (34).
+- **The owner's decisions this week**: wrap-up at 92% weekly usage; D10 (agents use skills as
+  declared; helpers per sub-agent read, draft, check and research, with a subset of the parent's
+  skills; defaults HQ-1 a and HQ-2 a stand unless the owner answers); the feature status table is
+  information only. Asked what "a result is three lines at most" means: it is the session summary
+  (design section 5 rule 1), not the work: files, reports ("The whole report"), Details and Chat
+  answers are as long as the task needs; no rule changed.
+
+**To continue (Sunday 6 Dec, after the reset):**
+
+1. Restore `/tmp/frbench` from `claude/nifty-knuth-f9udt0-backup/plan-files` if it is missing
+   (`git fetch origin 'refs/heads/claude/nifty-knuth-f9udt0-backup/*:refs/remotes/origin/backup/*'`,
+   then `git archive origin/backup/plan-files frbench | tar -x -C /tmp`), and the workflow scripts
+   (`git archive origin/backup/plan-files workflow-scripts | tar -x -C /tmp/frbench`, then copy the
+   `forerunner-phase-e6*.js` files to `.claude/worktrees/_wf-scripts/`).
+2. Check the Desktop app on 0402fb6 (run 127's re-run, or the next run); a red Windows UI run is the
+   flake routed as W8h-flake-win unless it fails in a new place.
+3. Resume W8h: if the run's journal is still at
+   `~/.claude/projects/<session>/subagents/workflows/wf_d7627aa5-b94/journal.jsonl` (or put back from
+   `/tmp/frbench/journals/`), resume with `resumeFromRunId: wf_d7627aa5-b94` after removing stale
+   worktrees; otherwise restore the area branches from the backup refs and build a sub-run of the
+   areas left with `node build-wave8-args.cjs` (base 0402fb6).
+4. Split `w8f-words-fake` and `w8h-words-redo` before they start, never-cut items first.
+5. Merge each finished W8h area as 1 to 3 were (full validation, smoke, signatures, push; CI and the
+   Desktop app on Windows and Linux). Then SK (skills-run, skills-find, skills-agents, helpers-core,
+   helpers-visible), F (final check), G (hand-over), G2 and H (phone).
+
 ## Status at 2026-11-25 06:10 UTC (wave 8 W8a and W8b merged; paused at the weekly limit)
 
 **Head: 25010cf** (pushed, 45 signed commits since 8299aa3). CI run 340 and Desktop app run 95
