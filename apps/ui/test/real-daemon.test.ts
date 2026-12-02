@@ -59,7 +59,7 @@ import { NOTHING_NEW_RULE } from "@forerunner/runtime/session/intake";
 import { reportLateStartFailure } from "@forerunner/runtime/session/late-approval";
 import { answersBlockFor } from "@forerunner/runtime/session/person-questions";
 import { isIntakeSession } from "@forerunner/runtime/session/recovery";
-import { keepPending } from "@forerunner/runtime/session/review-pending";
+import { keepPending, workHash } from "@forerunner/runtime/session/review-pending";
 import { noteStartMissed } from "@forerunner/runtime/session/start-missed";
 import { fileTaskProposal } from "@forerunner/runtime/session/task-proposal";
 import { SECRET_NAMES } from "@forerunner/runtime/setup/wizard";
@@ -68,7 +68,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { GitOps } from "../../../packages/capabilities/src/githost/git.ts";
 import { GitHubHost } from "../../../packages/capabilities/src/githost/github.ts";
 import { MemoryGitHost } from "../../../packages/capabilities/src/githost/memory.ts";
-import { forerunnerMarker } from "../../../packages/capabilities/src/githost/pr-executor.ts";
+import {
+  forerunnerMarker,
+  PUSH_HELD_FILE,
+} from "../../../packages/capabilities/src/githost/pr-executor.ts";
 import { ZERO_REFUSED } from "../../../packages/commands/src/commands/budget.ts";
 import { saidByName } from "../../../packages/critic/src/followup.ts";
 import {
@@ -7791,6 +7794,8 @@ describe("the UI client against the real daemon: the credential chooser says whe
           // The plan's first session names no figure for it (leftovers7-session: each plan task
           // carries the figure the Start dialog will show; none here).
           estimateUsdMicro: null,
+          // w8g-start-tail (W8g-sm2-rate): the same figure as Money at the daemon's rate; none.
+          estimate: null,
           runsOn: null,
           // W15B-07: no limit of the project's to say.
           note: null,
@@ -7802,6 +7807,7 @@ describe("the UI client against the real daemon: the credential chooser says whe
           specialist: "coder",
           unknown: null,
           estimateUsdMicro: null,
+          estimate: null,
           runsOn: { kind: "api_key", line: null },
           note: null,
         },
@@ -33750,6 +33756,12 @@ describe("w8-start-money, wave 8: the one start check (L4i-left-1)", () => {
         ["Write the footer", Math.min(estimate.usdMicro, 200_000)],
       ]);
       // The work ran and kept its result for the review (W15-27's review-only pass).
+      // w8g-start-tail (W8h-od3-estimate): in the project's folder on this computer, unchanged,
+      // as the pass needs it (a kept result whose work is not here is priced whole).
+      const workspace = projectWorkspaceDir(rt.data.assets.projectsRoot, project.id);
+      mkdirSync(workspace, { recursive: true });
+      await run(["git", "init", "-b", "main", workspace]);
+      writeFileSync(join(workspace, "footer.html"), "<footer>Footer</footer>\n");
       const session = await rt.store.session.insert({
         agent_id: rt.agent.id,
         project_id: project.id,
@@ -33757,19 +33769,19 @@ describe("w8-start-money, wave 8: the one start check (L4i-left-1)", () => {
         runner: "pc",
         budget_cap_usd_micro: 1_000_000,
       });
-      const run = await rt.store.run.insert({
+      const ranRun = await rt.store.run.insert({
         session_id: session.id,
         task_id: task.id,
         specialist: "coder",
         model: "fake",
       });
-      await keepPending(rt.store, run.id, {
+      await keepPending(rt.store, ranRun.id, {
         attempt: task.attempt,
         specialist: "coder",
         summary: "Wrote footer.html.",
         finalReport: "Wrote footer.html.",
         changedFiles: ["footer.html"],
-        workHash: "h1",
+        workHash: workHash(workspace, ["footer.html"]),
       });
       const after = await client.startCheck(project.id);
       expect(after.runnable.map((t) => [t.title, t.estimate.usdMicro])).toEqual([
@@ -37098,7 +37110,7 @@ describe("w8g-start-money, wave 8: the start check offers the Start that opens a
 // kept and its answer says the condition again. Before, GET /kill said nothing for it (its kept
 // start is measured at its time, not paused) and the person learned it only after the reset.
 describe("w8g-start-money, wave 8: the stopped bar says a kept Continue's money condition before the press (W8f-left-25)", () => {
-  it("GET /kill: 'A session of Kept page starts at 09:30 only if this month's cap has its CHF 5.00 budget left (CHF 2.40 now).'; Continue's start is kept with 'It starts then only if ...'; with the cap raised nothing is said", async () => {
+  it("GET /kill: 'Continue starts Kept page at 09:30 if this month's cap has CHF 5.00 left (CHF 2.40 now).' (w8g-start-tail, W8g-sm2-monthkept: what Continue does, at most 100 characters); Continue's start is kept with 'It starts then only if ...'; with the cap raised nothing is said", async () => {
     const key = ["sk-ant-api03-", "keptcontinue", "8".repeat(40)].join(""); // not-a-secret
     const clock = new SimulatedClock("2026-11-09T08:00:00Z");
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8g-kept-continue-"));
@@ -37185,12 +37197,17 @@ describe("w8g-start-money, wave 8: the stopped bar says a kept Continue's money 
       });
       // CHF 2.40 left of the month (USD 3.00); the project's session budget is CHF 5.00.
       await rt.store.human.patch(rt.human.id, { monthly_cap_usd_micro: 3_000_000 } as never);
-      expect(await client.killState()).toEqual({
+      // w8g-start-tail (W8g-sm2-monthkept, never cut): the bar's sentence says what Continue does
+      // (Allow sessions again starts nothing), within design section 5's 100 characters. Before:
+      // 'A session of Kept page starts at 09:30 only if ...' (108), a start stated as a fact.
+      const bar = await client.killState();
+      expect(bar).toEqual({
         killActive: true,
         stoppedProjects: [project.id],
         monthPause:
-          "A session of Kept page starts at 09:30 only if this month's cap has its CHF 5.00 budget left (CHF 2.40 now).",
+          "Continue starts Kept page at 09:30 if this month's cap has CHF 5.00 left (CHF 2.40 now).",
       });
+      expect(bar.monthPause?.length).toBeLessThanOrEqual(100);
       // Continue where it stopped, as the bar sends it: the resume, then a start with no budget.
       expect((await client.resume()).stoppedProjects).toEqual([project.id]);
       expect((await client.startCheck(project.id)).blocked?.startLabel).toBe("Start at 09:30");
@@ -37214,6 +37231,8 @@ describe("w8g-start-money, wave 8: the stopped bar says a kept Continue's money 
     } finally {
       await rt.kill.stop("all", "test over", { by: "you", freeze: false }).catch(() => undefined);
       await rt.close();
+      // w8g-start-tail: the case's home is removed (the review of w8g-start-money saw it left).
+      removeHomes([home]);
     }
   }, 120_000);
 });
@@ -38067,4 +38086,714 @@ describe("w8h-own-devices-rest, wave 8: a session on your other computer offers 
     const ended = (await client.projectSessions(project.id)).rows.find((r) => r.id === sessionId);
     expect(ended?.elsewhere).toBeUndefined();
   }, 90_000);
+});
+
+/**
+ * w8g-start-tail, wave 8 (W8g-sm2-rate, never cut; W8e-left-11's sibling): the plan card's
+ * figures are in CHF at the daemon's rate (FORERUNNER_CHF_PER_USD, or the day's rate), the rate
+ * Approve and start's start line says them at. Before, the card turned its USD figures into CHF
+ * at the UI's default (0.80) while the start line used the daemon's: with the variable set the
+ * card and the start line said two figures for one plan, and nothing said so.
+ */
+describe("w8g-start-tail, wave 8: the plan card's CHF is the daemon's rate (W8g-sm2-rate)", () => {
+  it("FORERUNNER_CHF_PER_USD=1.25: the card's rows and total as the card shows them (GET /inbox) and Approve and start's start line (GET /sessions/:id/events) say one CHF figure", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, {}, { FORERUNNER_CHF_PER_USD: "1.25" });
+    try {
+      // The daemon's rate is the variable's (read once at compose).
+      await new Promise((r) => setTimeout(r, 0));
+      expect(rt.chfPerUsd()).toBe(1.25);
+      const brief = "A page that shows a random quote";
+      const project = await client.createProject({
+        name: "Quote rate",
+        goal: goalFromBrief(brief),
+        brief,
+        intake: true,
+      });
+      await rt.intake.inFlight(project.id);
+      const me = await client.me();
+      const card = (await client.inbox(me.id)).requests.find(
+        (r) => r.projectId === project.id && r.status === "open",
+      );
+      if (!card?.planTasks) throw new Error("no plan card");
+      const shown = intakeCardOf(card.changeCard);
+      if (!shown) throw new Error("no plan card view");
+      const onCard = intakeCardTotal(shown, card.planTasks);
+      // Each row's figure is the daemon's CHF for that task (its USD at 1.25), as the row shows it.
+      const priced = card.planTasks.filter((t) => (t.estimateUsdMicro ?? 0) > 0);
+      expect(priced.length).toBeGreaterThan(0);
+      for (const t of priced) {
+        const row = [...shown.milestones.flatMap((m) => m.tasks), ...shown.looseTasks].find(
+          (x) => x.title === t.title,
+        );
+        if (!row) throw new Error(`no row for ${t.title}`);
+        expect(onCard.rowWords(row)).toBe(
+          `about ${formatChf(Math.round((t.estimateUsdMicro ?? 0) * 1.25))}`,
+        );
+      }
+      expect(onCard.totalWords).toBe(
+        `About ${formatChf(onCard.shownChfMicro)} for the ${onCard.agentTasks} tasks.`,
+      );
+      await client.answerRequest(card.id, { version: card.version, answer: "Approve and start" });
+      await settleSessions(rt);
+      const sessions = (await rt.store.session.forProject(project.id)).filter(
+        (x) => !isIntakeSession(x),
+      );
+      expect(sessions).toHaveLength(1);
+      const events = await client.sessionEvents(sessions[0]?.id ?? "");
+      const startLine = events.filter((e) => e.type === "session.promised").map((e) => e.text);
+      expect(startLine).toEqual([
+        `It promised ${onCard.agentTasks} tasks, about ${formatChf(onCard.shownChfMicro)}.`,
+      ]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});
+
+/**
+ * w8g-start-tail, wave 8 (W8g-sm2-holdgone, never cut; W8g-sm2-prupdate). Accepted work kept on
+ * this computer because GitHub did not answer (`PR_WAITS_REASON`), as the person meets it through
+ * the UI's client: one home, the memory GitHub behind a switch (W8g-ghw-B3's case above).
+ * - holdgone: when the kept work's hold file is gone (a folder removed by hand, a reinstall that
+ *   kept the store), its pull request can never open. Before, the start check still listed it
+ *   (`pullRequestsWaiting` read only the reason), so the Start dialog promised "opens the waiting
+ *   pull request" on every Start and each session ended "Nothing could run"; the row promised the
+ *   same. Now the reason is cleared, the row says what happened in one line, and the dialog
+ *   promises nothing; a session that finds it first says it once in its log.
+ * - prupdate: a Start whose only work was opening a waiting pull request ends completed and
+ *   posts one Inbox Update with its result's line.
+ */
+describe("w8g-start-tail, wave 8: kept work for GitHub that is gone, and the pull request a Start opened (W8g-sm2-holdgone, W8g-sm2-prupdate)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+  const OFFLINE = "Write the offline note in offline.md";
+  const GONE_LABEL = "Accepted · its kept work is gone";
+  const GONE_DETAIL =
+    "The work kept here for GitHub is not on this computer any more, so no pull request opens. Redo does it again.";
+
+  /** A project whose OFFLINE task is accepted with its work kept here while GitHub was away. */
+  async function keptSite(prefix: string) {
+    const home = mkdtempSync(join(tmpdir(), prefix));
+    homes.push(home);
+    const bare = join(home, "site.git");
+    await run(["git", "init", "--bare", "-b", "main", bare]);
+    const seed = new GitOps({
+      cwd: join(home, "seed"),
+      identity: { name: "Seed", email: "seed@example.test" },
+    });
+    await seed.clone(bare);
+    writeFileSync(join(home, "seed", "README.md"), "# site\n");
+    await seed.commitAll("seed");
+    await seed.push("main");
+    const memory = new MemoryGitHost("alice");
+    await memory.createRepo({ owner: "o", name: "site", private: true, cloneUrl: bare });
+    const github = { off: false };
+    const gitHost = new Proxy(memory, {
+      get(target, prop) {
+        const value = Reflect.get(target, prop);
+        if (typeof value !== "function") return value;
+        return (...args: unknown[]) =>
+          github.off
+            ? Promise.reject(
+                new ForerunnerError(
+                  "provider_error",
+                  "GitHub API unreachable at http://127.0.0.1:9: connection refused",
+                  { retryable: true },
+                ),
+              )
+            : (value as (...a: unknown[]) => unknown).apply(target, args);
+      },
+    }) as MemoryGitHost;
+    const over = {
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      gitHost,
+    };
+    const composed = await composeWithRolePlayer({}, over);
+    const { rt, client } = composed;
+    const startAndSettle = async (projectId: string) => {
+      const started = await client.startSession({ agentId: rt.agent.id, projectId });
+      expect(started.result).toBe("started");
+      await settleSessions(rt);
+      return started.session?.id ?? "";
+    };
+    const site = await client.createProject({
+      name: "Kept site",
+      goal: "A site",
+      repos: ["o/site"],
+    });
+    // A first task runs with GitHub answering, so this computer has the project's copy.
+    await client.createTask(site.id, {
+      title: "Write the notes page in notes.md",
+      outcome: "notes.md holds the notes",
+      riskTier: 1,
+      specialist: "coder",
+    });
+    await startAndSettle(site.id);
+    const offline = await client.createTask(site.id, {
+      title: OFFLINE,
+      outcome: "offline.md holds one line",
+      riskTier: 1,
+      specialist: "coder",
+    });
+    github.off = true;
+    await startAndSettle(site.id);
+    const rowOf = async (c: DaemonClient) =>
+      (await c.tasks(site.id)).find((t) => t.id === offline.id)?.display;
+    expect((await rowOf(client))?.label).toBe("Accepted · pull request opens once GitHub answers");
+    // The kept work's hold file, where the task's folder keeps it.
+    const held = join(rt.dirs.worktrees, offline.id, ".git", PUSH_HELD_FILE);
+    expect(existsSync(held)).toBe(true);
+    return { ...composed, over, github, site, offline, held, rowOf, startAndSettle };
+  }
+
+  it("holdgone: the hold file removed, GitHub answering again: GET /projects/:id/start-check promises nothing and POST /sessions is refused in its sentence; the row and drawer say the kept work is gone in one line; Next no longer promises it; the same after a restart; no model call", async () => {
+    const k = await keptSite("fr-ui-real-w8h-holdgone-");
+    let { rt, client } = k;
+    try {
+      rmSync(k.held);
+      k.github.off = false;
+      const calls = () => k.specialistCalls.length + k.criticCalls.length;
+      const callsBefore = calls();
+      const said = async () => {
+        const check = await client.startCheck(k.site.id);
+        expect({
+          blocked: check.blocked?.sentence ?? null,
+          pullRequestsWaiting: check.pullRequestsWaiting,
+          runnable: check.runnable,
+        }).toEqual({
+          blocked: "Nothing can run: no task is ready.",
+          pullRequestsWaiting: [],
+          runnable: [],
+        });
+        const refused = await client
+          .startSession({ agentId: rt.agent.id, projectId: k.site.id, trigger: "manual" })
+          .then(
+            () => null,
+            (e: unknown) => describeError(e),
+          );
+        expect(refused).toBe("Nothing can run: no task is ready.");
+        expect(await k.rowOf(client)).toMatchObject({ label: GONE_LABEL, detail: GONE_DETAIL });
+        expect((await client.task(k.offline.id)).task.display).toMatchObject({
+          label: GONE_LABEL,
+          detail: GONE_DETAIL,
+        });
+        // Next and the Last result (the session that kept it said it would open) read true now.
+        const summary = await client.projectSummary(k.site.id);
+        expect(JSON.stringify(summary.next)).not.toContain(OFFLINE);
+        const last = summary.lastSession?.summary ?? "";
+        expect(last.split("\n")[0]).toBe(
+          `Did 1 task: "${OFFLINE}". "${OFFLINE}": the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.`,
+        );
+        expect(last).not.toContain("opens at your next Start");
+      };
+      await said();
+      // The daemon starts again on the same home: still nothing promised, the row unchanged.
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await composeWithRolePlayer({}, k.over));
+      await said();
+      expect(calls()).toBe(callsBefore);
+      expect(
+        (await rt.store.session.forProject(k.site.id)).filter((s) => !isIntakeSession(s)),
+      ).toHaveLength(2);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+
+  it("holdgone: a session that finds the kept work gone first (a start nobody pressed, another task ready) says it once in its log, and the row says the same", async () => {
+    const k = await keptSite("fr-ui-real-w8h-holdgone-run-");
+    const { rt, client } = k;
+    try {
+      await client.createTask(k.site.id, {
+        title: "Write the contact page in contact.md",
+        outcome: "contact.md lists the contact",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      // Gone after the last screen read it: the session is the first to find it.
+      rmSync(k.held);
+      k.github.off = false;
+      const entry = await rt.scheduler.requestStart({
+        agentId: rt.agent.id,
+        projectId: k.site.id,
+        trigger: "manual",
+        by: "hands_off",
+        reason: "a start nobody pressed",
+      });
+      await rt.scheduler.runOutcome(entry.id);
+      await settleSessions(rt);
+      const session = (await rt.store.session.forProject(k.site.id))
+        .filter((s) => !isIntakeSession(s))
+        .at(0); // newest first
+      const lines = (await client.sessionEvents(session?.id ?? ""))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(
+        lines.filter(
+          (l) =>
+            l ===
+            `"${OFFLINE}": the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.`,
+        ),
+        lines.join("\n"),
+      ).toHaveLength(1);
+      expect(await k.rowOf(client)).toMatchObject({ label: GONE_LABEL, detail: GONE_DETAIL });
+      expect((await client.startCheck(k.site.id)).pullRequestsWaiting).toEqual([]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+
+  it("holdgone, two computers: work the laptop kept for GitHub is not gone for her desk (one store, its own folders): the desk's start check promises nothing and refuses its Start, its row, drawer, Next and Last result say the pull request opens on her other computer, and the laptop's next Start opens it", async () => {
+    const k = await keptSite("fr-ui-real-w8h-holdgone-desk-");
+    let { rt, client } = k;
+    const deskHome = mkdtempSync(join(tmpdir(), "fr-ui-real-w8h-holdgone-desk-b-"));
+    homes.push(deskHome);
+    const WAITS_LABEL = "Accepted · pull request opens once GitHub answers";
+    const WAITS_DETAIL =
+      "Its work is kept on this computer, and your next Start once GitHub answers opens its pull request.";
+    // fixup-w8g-start-tail (review blocking 1): the desk cannot open it; it says where it opens.
+    const THERE_LABEL = "Accepted · pull request opens on your other computer";
+    const THERE_DETAIL =
+      "Its work is kept on your other computer; a Start there opens its pull request once GitHub answers.";
+    const THERE_NEXT = `"${OFFLINE}": its pull request opens at a Start on your other computer once GitHub answers.`;
+    try {
+      k.github.off = false;
+      const humanId = rt.human.id;
+      const sessionsBefore = (await rt.store.session.forProject(k.site.id)).length;
+      await settleSessions(rt);
+      await rt.close();
+      const desk = await composeWithRolePlayer(
+        {},
+        {
+          ...k.over,
+          env: { FORERUNNER_HOME: deskHome, FORERUNNER_HUMAN: humanId },
+          dirs: appDirs({ env: { FORERUNNER_HOME: deskHome } }),
+        },
+      );
+      try {
+        expect(desk.rt.human.id).toBe(humanId);
+        // Before: the desk's check listed it ('This session opens the waiting pull request of
+        // ...; it costs nothing.'), Start was not refused, and each Start there ended "Nothing
+        // could run". The desk cannot open it: its Start dialog promises nothing.
+        const check = await desk.client.startCheck(k.site.id);
+        expect({
+          blocked: check.blocked?.sentence ?? null,
+          pullRequestsWaiting: check.pullRequestsWaiting,
+          runnable: check.runnable,
+        }).toEqual({
+          blocked: "Nothing can run: no task is ready.",
+          pullRequestsWaiting: [],
+          runnable: [],
+        });
+        const refused = await desk.client
+          .startSession({ agentId: desk.rt.agent.id, projectId: k.site.id, trigger: "manual" })
+          .then(
+            () => null,
+            (e: unknown) => describeError(e),
+          );
+        expect(refused).toBe("Nothing can run: no task is ready.");
+        // Her desk has no copy of that work, but it is not gone: it is on her laptop, and the
+        // row says so (before: "Its work is kept on this computer, ...").
+        expect(await k.rowOf(desk.client)).toMatchObject({
+          label: THERE_LABEL,
+          tone: "good",
+          detail: THERE_DETAIL,
+        });
+        expect((await desk.client.task(k.offline.id)).task.display).toMatchObject({
+          label: THERE_LABEL,
+          detail: THERE_DETAIL,
+        });
+        // Next and the Last result (the laptop's session said "at your next Start") say where.
+        const summary = await desk.client.projectSummary(k.site.id);
+        expect(summary.next).toContain(THERE_NEXT);
+        expect(JSON.stringify(summary.next)).not.toContain("opens at your next Start");
+        const last = summary.lastSession?.summary ?? "";
+        expect(last.split("\n")[0]).toBe(`Did 1 task: "${OFFLINE}". ${THERE_NEXT}`);
+        expect(last).not.toContain("opens at your next Start");
+        expect(THERE_DETAIL.length).toBeLessThanOrEqual(100);
+        // The desk made no model call.
+        expect(desk.specialistCalls.length + desk.criticCalls.length).toBe(0);
+      } finally {
+        await settleSessions(desk.rt);
+        await desk.rt.close();
+      }
+      // The laptop (the same store, read again): still waiting here, and still promised here.
+      ({ rt, client } = await composeWithRolePlayer({}, k.over));
+      expect(await k.rowOf(client)).toMatchObject({ label: WAITS_LABEL, detail: WAITS_DETAIL });
+      const here = await client.startCheck(k.site.id);
+      expect({
+        blocked: here.blocked?.sentence ?? null,
+        pullRequestsWaiting: here.pullRequestsWaiting,
+      }).toEqual({
+        blocked: null,
+        pullRequestsWaiting: [{ taskId: k.offline.id, title: OFFLINE }],
+      });
+      expect(
+        ((await client.projectSummary(k.site.id)).next ?? []).filter((l) => l.includes(OFFLINE)),
+      ).toEqual([`"${OFFLINE}": its pull request opens at your next Start once GitHub answers.`]);
+      // The desk started no session.
+      expect((await rt.store.session.forProject(k.site.id)).length).toBe(sessionsBefore);
+      const started = await client.startSession({ agentId: rt.agent.id, projectId: k.site.id });
+      await settleSessions(rt);
+      const lines = (await client.sessionEvents(started.session?.id ?? ""))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(
+        lines.filter((l) => l.startsWith(`GitHub answered: "${OFFLINE}" has its pull request #`)),
+        lines.join("\n"),
+      ).toHaveLength(1);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+
+  it("holdgone, two computers: a session her desk runs for other work leaves the work her laptop kept for GitHub waiting: no gone mark and no line about it in the desk's log, its row still says it opens on her other computer, and the laptop's next Start opens it", async () => {
+    // fixup-w8g-start-tail (review blocking 1's sibling): the runner's own check at a session's
+    // start (`openOrKeepWaiting`), which no case reached: the desk's executor answers `none` for
+    // the laptop's kept work (no hold in the desk's folders), and only work this computer kept
+    // may be called gone there.
+    const k = await keptSite("fr-ui-real-w8h-holdgone-deskrun-");
+    let { rt, client } = k;
+    const deskHome = mkdtempSync(join(tmpdir(), "fr-ui-real-w8h-holdgone-deskrun-b-"));
+    homes.push(deskHome);
+    const CONTACT = "Write the contact page in contact.md";
+    const THERE_LABEL = "Accepted · pull request opens on your other computer";
+    const THERE_DETAIL =
+      "Its work is kept on your other computer; a Start there opens its pull request once GitHub answers.";
+    try {
+      k.github.off = false;
+      const humanId = rt.human.id;
+      await settleSessions(rt);
+      await rt.close();
+      const desk = await composeWithRolePlayer(
+        {},
+        {
+          ...k.over,
+          env: { FORERUNNER_HOME: deskHome, FORERUNNER_HUMAN: humanId },
+          dirs: appDirs({ env: { FORERUNNER_HOME: deskHome } }),
+        },
+      );
+      try {
+        expect(desk.rt.human.id).toBe(humanId);
+        const contact = await desk.client.createTask(k.site.id, {
+          title: CONTACT,
+          outcome: "contact.md lists the contact",
+          riskTier: 1,
+          specialist: "coder",
+        });
+        // The desk's Start dialog offers the contact page only.
+        const check = await desk.client.startCheck(k.site.id);
+        expect({
+          blocked: check.blocked?.sentence ?? null,
+          pullRequestsWaiting: check.pullRequestsWaiting,
+        }).toEqual({ blocked: null, pullRequestsWaiting: [] });
+        const started = await desk.client.startSession({
+          agentId: desk.rt.agent.id,
+          projectId: k.site.id,
+        });
+        expect(started.result).toBe("started");
+        await settleSessions(desk.rt);
+        expect((await desk.client.task(contact.id)).task.status).toBe("done");
+        const lines = (await desk.client.sessionEvents(started.session?.id ?? ""))
+          .filter((e) => e.audience === "person")
+          .map((e) => e.text);
+        // Before the runner's check (the first version of W8g-sm2-holdgone): '"Write the
+        // offline note in offline.md": the work kept here for GitHub is not on this computer
+        // any more, ...', and the laptop's row said its kept work is gone.
+        expect(
+          lines.filter((l) => l.includes(OFFLINE)),
+          lines.join("\n"),
+        ).toEqual([]);
+        expect(await k.rowOf(desk.client)).toMatchObject({
+          label: THERE_LABEL,
+          detail: THERE_DETAIL,
+        });
+      } finally {
+        await settleSessions(desk.rt);
+        await desk.rt.close();
+      }
+      // The laptop (the same store, read again): still waiting here, and its Start opens it.
+      ({ rt, client } = await composeWithRolePlayer({}, k.over));
+      expect((await k.rowOf(client))?.label).toBe(
+        "Accepted · pull request opens once GitHub answers",
+      );
+      expect((await client.startCheck(k.site.id)).pullRequestsWaiting).toEqual([
+        { taskId: k.offline.id, title: OFFLINE },
+      ]);
+      const opened = await client.startSession({ agentId: rt.agent.id, projectId: k.site.id });
+      await settleSessions(rt);
+      const laptopLines = (await client.sessionEvents(opened.session?.id ?? ""))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(
+        laptopLines.filter((l) =>
+          l.startsWith(`GitHub answered: "${OFFLINE}" has its pull request #`),
+        ),
+        laptopLines.join("\n"),
+      ).toHaveLength(1);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+
+  it("prupdate: GitHub answers and the person's Start opens the waiting pull request and nothing else: the session ends completed and posts one Inbox Update, 'Kept site: GitHub answered: \"...\" has its pull request #N now.'", async () => {
+    const k = await keptSite("fr-ui-real-w8h-prupdate-");
+    const { rt, client } = k;
+    try {
+      k.github.off = false;
+      const me = await client.me();
+      const before = (await client.inbox(me.id)).messages.map((m) => m.id);
+      const opened = await k.startAndSettle(k.site.id);
+      expect((await client.session(opened)).status).toBe("completed");
+      const number = Number(
+        /\/pull\/(\d+)/.exec((await client.task(k.offline.id)).task.prUrl ?? "")?.[1] ?? 0,
+      );
+      expect(number).toBeGreaterThan(0);
+      const updates = (await client.inbox(me.id)).messages.filter(
+        (m) => !before.includes(m.id) && m.projectId === k.site.id,
+      );
+      expect(updates.map((m) => m.body)).toEqual([
+        `Kept site: GitHub answered: "${OFFLINE}" has its pull request #${number} now.`,
+      ]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});
+
+/**
+ * w8g-start-tail, wave 8 (W8h-od3-estimate, never cut: money). A task's review the person's
+ * laptop could not finish (a limit refused it, or the laptop ended hard while the critic ran)
+ * keeps the finished work's result for the review-only pass. The Start dialog priced the task at
+ * its review part wherever it was opened. On the person's other computer (one store, its own
+ * folders) the work is not there, so the pass cannot prepare it and the specialist runs again:
+ * the dialog's estimate and the session's start line were too low for that run (the session
+ * budget still held). Now the review part is the price only where the kept work is here and
+ * unchanged, as the pass itself checks; elsewhere the task is priced whole. Two homes on one
+ * store, each driven through the UI's client; the restart case composes the other computer again.
+ */
+describe("w8g-start-tail, wave 8: a review kept on your other computer is priced with its rerun (W8h-od3-estimate)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("local project: the laptop that ran the work prices the kept review at its review part; her desk (same store, its own folders) prices the whole task in GET /projects/:id/start-check, also after a restart, and its session's start line says the same figure while the coder runs again", async () => {
+    const root = mkdtempSync(join(tmpdir(), "fr-ui-real-w8h-review-here-"));
+    homes.push(root);
+    const stateUrl = `sqlite:${join(root, "state.sqlite")}`;
+    const laptopHome = join(root, "laptop");
+    const deskHome = join(root, "desk");
+    const composeAt = (home: string, env: Record<string, string> = {}) =>
+      composeWithRolePlayer(
+        {},
+        {
+          env: { FORERUNNER_HOME: home, ...env },
+          dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+          stateUrl,
+          startServices: false,
+        },
+      );
+    const laptop = await composeAt(laptopHome);
+    let laptopOpen = true;
+    let desk: Awaited<ReturnType<typeof composeAt>> | null = null;
+    try {
+      const humanId = laptop.rt.human.id;
+      const project = await laptop.client.createProject({ name: "Club notes", goal: "Notes" });
+      const created = await laptop.client.createTask(project.id, {
+        title: "Write the footer in footer.md",
+        outcome: "footer.md is written",
+        acceptanceCriteria: ["footer.md exists"],
+        riskTier: 1,
+        priority: "medium",
+        status: "ready",
+        budgetUsdMicro: 0,
+        specialist: "coder",
+      });
+      const task = await laptop.rt.store.task.mustGet(created.id);
+      const estimate = laptop.rt.estimates.estimate({
+        specialist: task.specialist,
+        risk_tier: task.risk_tier,
+        est_cost_usd_micro: task.est_cost_usd_micro,
+        budget_usd_micro: task.budget_usd_micro,
+        outcome: task.outcome,
+        acceptance_criteria: task.acceptance_criteria,
+      });
+      expect(estimate.reviewUsdMicro).toBeGreaterThan(0);
+      expect(estimate.reviewUsdMicro).toBeLessThan(estimate.usdMicro);
+      // The laptop's coder wrote footer.md in the project's folder there; the review did not
+      // finish, so the run kept its result for the review-only pass.
+      const workspace = projectWorkspaceDir(laptop.rt.data.assets.projectsRoot, project.id);
+      mkdirSync(workspace, { recursive: true });
+      await run(["git", "init", "-b", "main", workspace]);
+      writeFileSync(join(workspace, "footer.md"), "Footer\n");
+      const session = await laptop.rt.store.session.insert({
+        agent_id: laptop.rt.agent.id,
+        project_id: project.id,
+        trigger: "manual",
+        runner: "pc",
+        budget_cap_usd_micro: 1_000_000,
+      });
+      const ran = await laptop.rt.store.run.insert({
+        session_id: session.id,
+        task_id: task.id,
+        specialist: "coder",
+        model: "fake",
+      });
+      await keepPending(laptop.rt.store, ran.id, {
+        attempt: task.attempt,
+        specialist: "coder",
+        summary: "Wrote footer.md.",
+        finalReport: "Wrote footer.md.",
+        changedFiles: ["footer.md"],
+        workHash: workHash(workspace, ["footer.md"]),
+      });
+      await laptop.rt.store.session.patch(session.id, {
+        status: "completed",
+        ended_at: laptop.rt.clock.nowIso(),
+      } as never);
+      const priceOf = async (client: DaemonClient) =>
+        (await client.startCheck(project.id)).runnable.map((t) => [t.title, t.estimate.usdMicro]);
+      // Here the kept work is in place: only the review is left to pay.
+      expect(await priceOf(laptop.client)).toEqual([
+        ["Write the footer in footer.md", estimate.reviewUsdMicro],
+      ]);
+      await settleSessions(laptop.rt);
+      await laptop.rt.close();
+      laptopOpen = false;
+
+      // Her desk: the same store, its own folders. The work is not here, so the specialist runs
+      // again: the task is priced whole (before: its review part).
+      desk = await composeAt(deskHome, { FORERUNNER_HUMAN: humanId });
+      expect(desk.rt.human.id).toBe(humanId);
+      expect(await priceOf(desk.client)).toEqual([
+        ["Write the footer in footer.md", estimate.usdMicro],
+      ]);
+      await settleSessions(desk.rt);
+      await desk.rt.close();
+      desk = null;
+      desk = await composeAt(deskHome, { FORERUNNER_HUMAN: humanId });
+      expect(await priceOf(desk.client)).toEqual([
+        ["Write the footer in footer.md", estimate.usdMicro],
+      ]);
+      // Its Start: the coder runs again, and the start line says the dialog's figure.
+      const started = await desk.client.startSession({
+        agentId: desk.rt.agent.id,
+        projectId: project.id,
+      });
+      await settleSessions(desk.rt);
+      expect(desk.specialistCalls.length).toBeGreaterThan(0);
+      const events = await desk.client.sessionEvents(started.session?.id ?? "");
+      expect(events.filter((e) => e.type === "session.promised").map((e) => e.text)).toEqual([
+        `It promised 1 task, about ${formatChf(Math.round(estimate.usdMicro * desk.rt.chfPerUsd()))}.`,
+      ]);
+    } finally {
+      if (desk) {
+        await settleSessions(desk.rt);
+        await desk.rt.close();
+      }
+      if (laptopOpen) {
+        await settleSessions(laptop.rt);
+        await laptop.rt.close();
+      }
+    }
+  }, 120_000);
+});
+
+/**
+ * w8g-start-tail, wave 8 (W8g-sm2-exacttext): two forms of the line after a dependency change
+ * that w8g-start-money reworded were asserted with exact text only in the commands package (or
+ * by length and a pattern). Here each is read as the Tasks drawer's "Change what it waits for"
+ * gets it (POST /tasks/:id/dependencies, the change's sentence), exact:
+ * - the goes-on clause, while the person's session waits to go on (a continuation kept for a
+ *   Claude credential's reset): "... It runs after it is done, when your session goes on if it
+ *   fits, else your next Start.";
+ * - the fallback when the undone tasks' names do not fit in 100 characters: "... It runs after
+ *   those tasks are done, at your next Start.".
+ */
+describe("w8g-start-tail, wave 8: the line after a dependency change, exact (W8g-sm2-exacttext)", () => {
+  const LONG_A = "Write the long introduction to the club's garden with every season";
+  const LONG_B = "Write the long list of the club's tools with where each one is kept";
+
+  it("POST /tasks/:id/dependencies while the person's session waits to go on: 'It runs after it is done, when your session goes on if it fits, else your next Start.'", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, { startServices: false });
+    try {
+      const project = await client.createProject({ name: "Garden club", goal: "A page" });
+      const readme = await client.createTask(project.id, {
+        title: "Write the README",
+        outcome: "README.md says what the page is",
+      });
+      const faq = await client.createTask(project.id, {
+        title: "Write the FAQ",
+        outcome: "faq.md answers three questions",
+      });
+      // The person's session stopped at a Claude credential's limit and waits to go on at its
+      // reset: its continuation is kept on the source's wait (S-10).
+      const source = (await rt.store.billingSource.list({} as never, { limit: 20 }))[0];
+      if (!source) throw new Error("no billing source");
+      await rt.store.billingSource.patch(source.id, {
+        limits: {
+          ...source.limits,
+          restingUntil: new Date(rt.clock.now() + 60 * 60_000).toISOString(),
+          waiting: [
+            {
+              projectId: project.id,
+              agentId: rt.agent.id,
+              since: rt.clock.nowIso(),
+              kept: { by: "continuation", at: rt.clock.nowIso() },
+            },
+          ],
+        },
+      } as never);
+      const now = (await client.tasks(project.id)).find((t) => t.id === faq.id);
+      const changed = await client.setTaskDependencies(faq.id, {
+        version: now?.version ?? 0,
+        dependsOn: [readme.id],
+      });
+      expect(changed.change?.sentence).toBe(
+        '"Write the FAQ" now waits for "Write the README". It runs after it is done, when your session goes on if it fits, else your next Start.',
+      );
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  });
+
+  it("POST /tasks/:id/dependencies with two long undone titles beside a done one: '... It runs after those tasks are done, at your next Start.'", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, { startServices: false });
+    try {
+      const project = await client.createProject({ name: "Garden club", goal: "A page" });
+      const done = await client.createTask(project.id, {
+        title: "Write the README",
+        outcome: "README.md says what the page is",
+      });
+      await rt.store.task.patch(done.id, { status: "done" });
+      const a = await client.createTask(project.id, { title: LONG_A, outcome: "it is written" });
+      const b = await client.createTask(project.id, { title: LONG_B, outcome: "it is written" });
+      const faq = await client.createTask(project.id, {
+        title: "Write the FAQ",
+        outcome: "faq.md answers three questions",
+      });
+      const now = (await client.tasks(project.id)).find((t) => t.id === faq.id);
+      const changed = await client.setTaskDependencies(faq.id, {
+        version: now?.version ?? 0,
+        dependsOn: [done.id, a.id, b.id],
+      });
+      // fixup-w8g-start-tail (review): the whole sentence, exact (before: its head by startsWith
+      // only). Each name is cut at 60 characters, as the change's sentence quotes it.
+      expect(changed.change?.sentence).toBe(
+        `"Write the FAQ" now waits for "Write the README", "Write the long introduction to the club's garden with every…" and "Write the long list of the club's tools with where each one…". It runs after those tasks are done, at your next Start.`,
+      );
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  });
 });

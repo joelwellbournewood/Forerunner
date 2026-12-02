@@ -111,6 +111,12 @@ const ok = (content: string, kind: ReadRecordKind): ToolResult => ({
   content,
   untrusted: { source: "agent_output", origin: `record:${kind}` },
 });
+/**
+ * fixup-w8g-start-tail: this install's device (the recall deps carry it), so the tools read a
+ * pull request the person's other computer kept as this computer's screens say it. Absent: none.
+ */
+const hereOf = (deps: ReadToolDeps): { deviceId: string | null } | undefined =>
+  deps.recall?.deviceId !== undefined ? { deviceId: deps.recall.deviceId } : undefined;
 /** A refusal in Forerunner's own words; one that lists names agents wrote is a record too. */
 const err = (content: string, kind?: ReadRecordKind): ToolResult => ({
   content,
@@ -262,6 +268,8 @@ export function readTools(deps: ReadToolDeps): ToolSpec[] {
           sandboxReady: deps.sandboxReady?.() ?? null,
           max: 200,
           heading: `# Tasks of ${project.name}`,
+          // fixup-w8g-start-tail: as this computer's Tasks list says it.
+          here: hereOf(deps),
         }),
         "tasks",
       );
@@ -311,7 +319,7 @@ export function readTools(deps: ReadToolDeps): ToolSpec[] {
       const project = await projectOf(deps, input.project);
       if (typeof project === "string") return err(project);
       // l4-chat-answers (L4-chat-103): the result as it holds now (after Cancel, no promise).
-      const last = await lastSessionNow(deps.store, project);
+      const last = await lastSessionNow(deps.store, project, undefined, hereOf(deps));
       return ok(last || `${project.name} has had no session yet.`, "session");
     },
   };

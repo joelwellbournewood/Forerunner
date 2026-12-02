@@ -356,3 +356,10 @@ measured at its time (the first kind). Its line when the cap refuses it then rea
 10:02: raise this month's cap in Settings" with Open Settings and comes after a Stuck task's line
 (daemon/project-status.ts); the figure left now is said once, first in Next. The table's "a kept
 start's line" above reads so from this date.
+
+Amended 2026-12-02 (w8g-start-tail, W8g-sm2-monthkept): the stopped bar's kept-Continue sentence
+says what the Continue button does, as one line of at most 100 characters: "Continue starts Atlas
+at 09:30 if this month's cap has CHF 5.00 left (CHF 2.40 now)." (`monthKeptAtSentence`). A name
+that does not fit is cut at a word, and with no room for one the line names none. The earlier
+words stated the start as a fact before the press ("A session of Atlas starts at 09:30 only if
+..."), which only Continue makes true, and ran past 120 characters with a long name or a day.

@@ -157,11 +157,21 @@ async function taskLine(
 export async function tasksBlock(
   store: StateStore,
   projectId: string,
-  opts: { sandboxReady?: boolean | null; max?: number; heading?: string; empty?: string } = {},
+  opts: {
+    sandboxReady?: boolean | null;
+    max?: number;
+    heading?: string;
+    empty?: string;
+    /**
+     * fixup-w8g-start-tail: this install's device, so a pull request the person's other
+     * computer kept reads as the Tasks row says it there ("opens on your other computer").
+     */
+    here?: { deviceId: string | null } | undefined;
+  } = {},
 ): Promise<string> {
   const rows = await store.task.forProject(projectId, {}, { limit: 10_000 });
   if (!rows.length) return `${opts.heading ?? "# Tasks"}\n${opts.empty ?? "(no tasks yet)"}`;
-  const ctx = await loadTaskDisplayContext(store, rows, opts.sandboxReady ?? null);
+  const ctx = await loadTaskDisplayContext(store, rows, opts.sandboxReady ?? null, opts.here);
   const ordered = runOrder(rows);
   const titles = new Map(rows.map((t) => [t.id, t.title]));
   const earlier = await earlierTitlesOf(store, projectId);
@@ -223,6 +233,8 @@ export async function lastSessionNow(
   store: StateStore,
   project: ProjectRow,
   chfPerUsd = 1,
+  /** fixup-w8g-start-tail: this install's device (`resultAfterWait`'s `here`). */
+  here?: { deviceId: string | null },
 ): Promise<string> {
   const cache = (project.summary_cache ?? {}) as {
     last_session?: { summary?: unknown; ended_at?: unknown };
@@ -231,7 +243,7 @@ export async function lastSessionNow(
   if (typeof stored !== "string" || !stored) return lastSessionBlock(project, chfPerUsd);
   const since =
     typeof cache.last_session?.ended_at === "string" ? cache.last_session.ended_at : null;
-  const now = await resultAfterWait(store, project.id, since, stored).catch(() => stored);
+  const now = await resultAfterWait(store, project.id, since, stored, here).catch(() => stored);
   if (now === stored) return lastSessionBlock(project, chfPerUsd);
   const shown = {
     ...project,

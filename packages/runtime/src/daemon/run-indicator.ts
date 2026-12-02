@@ -7,11 +7,18 @@ import {
   waitSentence,
 } from "../session/credential-wait.ts";
 import {
+  PR_KEPT_GONE_REASON,
+  prKeptGoneLine,
+  prWaitsNext,
+  prWaitsThereNext,
+} from "../session/github-wait.ts";
+import {
   type ElsewhereSeen,
   elsewhereOf,
   goneComputerWhat,
   runsElsewhereSentence,
 } from "../session/recovery.ts";
+import { keptThereOf } from "../session/review-pending.ts";
 import { keptContinuationOf, keptStartOf } from "../wiring/billing-pick.ts";
 import type { RunningHealth, RunningView } from "./api-types.ts";
 import { isIntakeSession } from "./project-status.ts";
@@ -75,11 +82,46 @@ export async function resultAfterWait(
   projectId: string | null | undefined,
   since: string | null | undefined,
   text: string,
+  /**
+   * fixup-w8g-start-tail (review blocking 1): this install's device: a promise of a pull request
+   * whose work the person's other computer kept reads "at a Start on your other computer"
+   * (`prWaitsThereNext`). Absent: not rewritten so.
+   */
+  here?: { deviceId: string | null },
 ): Promise<string> {
   if (!projectId || !since) return text;
-  const now = await askFormAfterAnswer(store, projectId, since, text).catch(() => text);
+  const asked = await askFormAfterAnswer(store, projectId, since, text).catch(() => text);
+  const now = await keptWorkGoneNow(store, projectId, asked, here).catch(() => asked);
   if (!now.includes(GOES_ON_CLAUSE)) return now;
   return (await waitPromiseHolds(store, projectId, since)) ? now : summaryAfterWait(now);
+}
+
+/**
+ * w8g-start-tail (W8g-sm2-holdgone): a stored result that said an accepted task's pull request
+ * opens at the next Start once GitHub answers (`prWaitsNext`) reads, once that task's kept work is
+ * gone from this computer (`PR_KEPT_GONE_REASON`), as the log and the row say it
+ * (`prKeptGoneLine`). A sentence that names several tasks is left as it was written.
+ */
+async function keptWorkGoneNow(
+  store: StateStore,
+  projectId: string,
+  text: string,
+  here?: { deviceId: string | null },
+): Promise<string> {
+  if (!text.includes("opens at your next Start once GitHub answers")) return text;
+  const done = await store.task.forProject(projectId, { status: "done" }, { limit: 10_000 });
+  const gone = done.filter((t) => t.reason === PR_KEPT_GONE_REASON);
+  const goneSaid = gone.reduce(
+    (out, t) => out.split(prWaitsNext(t.title)).join(prKeptGoneLine(t.title)),
+    text,
+  );
+  // fixup-w8g-start-tail (review blocking 1): on the computer that did not keep the work, the
+  // promise names the computer whose Start opens it, as the row and Next do there.
+  if (!here) return goneSaid;
+  const there = await keptThereOf(store, done, here.deviceId);
+  return done
+    .filter((t) => there.has(t.id))
+    .reduce((out, t) => out.split(prWaitsNext(t.title)).join(prWaitsThereNext(t.title)), goneSaid);
 }
 
 /** CE-7's ask form in a stored result ('Waits for your answer: use your API key? The card ...'). */

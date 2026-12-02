@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { isInside, join, normalize } from "@forerunner/platform";
 import type { JsonObject, JsonValue, RunRow, StateStore, TaskRow } from "@forerunner/state";
+import { PR_WAITS_REASON } from "./github-wait.ts";
 import type { SearchSeen, TaskExecutionResult } from "./runner.ts";
 import { keptSourcesOf } from "./web-sources.ts";
 
@@ -133,19 +134,74 @@ export async function latestWorkRun(store: StateStore, taskId: string): Promise<
 }
 
 /**
+ * w8g-start-tail (W8g-sm2-holdgone's two-computer edge): whether the task's latest work run ran
+ * on this computer (`device`, this install's device id), so what it kept is in this computer's
+ * folders. Work the person's other computer kept is not gone because it is not here. With no
+ * run, or no device on its session, it counts as here.
+ *
+ * fixup-w8g-start-tail (review): with no device known here (a process composed without its device
+ * row), a run whose session names a device ran in another process, so it counts as not here
+ * (before: as here, so such a process on a shared store could call the other computer's kept work
+ * gone). This install's own sessions then name no device either.
+ */
+export async function lastRunHere(
+  store: StateStore,
+  taskId: string,
+  device: string | null,
+): Promise<boolean> {
+  const run = await latestWorkRun(store, taskId).catch(() => null);
+  if (!run) return true;
+  const session = await store.session.get(run.session_id).catch(() => undefined);
+  return !session?.device_id || session.device_id === device;
+}
+
+/**
+ * fixup-w8g-start-tail (review blocking 1): the accepted tasks among `tasks` whose work was kept
+ * for GitHub (`PR_WAITS_REASON`) by the person's other computer (`lastRunHere` is false): only a
+ * Start there opens their pull requests, so this computer's row, Next and Last result say so and
+ * its start check promises none of them. Read only.
+ */
+export async function keptThereOf(
+  store: StateStore,
+  tasks: readonly Pick<TaskRow, "id" | "status" | "reason">[],
+  device: string | null,
+): Promise<Set<string>> {
+  const there = new Set<string>();
+  for (const t of tasks)
+    if (
+      t.status === "done" &&
+      t.reason === PR_WAITS_REASON &&
+      !(await lastRunHere(store, t.id, device))
+    )
+      there.add(t.id);
+  return there;
+}
+
+/**
  * w8-start-money (W8b-left-2, L4-money-105): whether the task's kept result waits for its review
  * (its latest work run keeps a review-pending entry of the task's current attempt), so its next
  * pass runs the critic only. The runner's plan, its `priceNow` and the Start dialog's check then
  * price that pass at the task's review part (`reviewOnlyPriceUsdMicro`), not its whole estimate.
  * Read only: the pass itself still checks that the work is unchanged (`reviewOnlyResult`).
+ *
+ * w8g-start-tail (W8h-od3-estimate): with `here` (the executor's `reviewWorktreeHere`), also only
+ * where the kept work is on this computer and unchanged (`workHash`), as the pass checks it: on
+ * the person's other computer, or with the folder gone, the pass cannot be prepared and the
+ * specialist runs again, so the task is priced whole. Before, the Start dialog there priced only
+ * the review. `here` answering undefined (an executor that does not say) checks nothing more.
  */
-export async function reviewWaitsFor(
+export async function reviewWaitsFor<T extends Pick<TaskRow, "id" | "attempt">>(
   store: StateStore,
-  task: Pick<TaskRow, "id" | "attempt">,
+  task: T,
+  here?: (task: T) => Promise<string | null | undefined>,
 ): Promise<boolean> {
   const run = await latestWorkRun(store, task.id).catch(() => null);
   const pending = run ? pendingOfRun(run) : null;
-  return !!pending && pending.attempt === task.attempt;
+  if (!pending || pending.attempt !== task.attempt) return false;
+  if (!here) return true;
+  const worktree = await here(task).catch(() => null);
+  if (worktree === undefined) return true;
+  return worktree !== null && workHash(worktree, pending.changedFiles) === pending.workHash;
 }
 
 /** Keeps `pending` on the run's row (replacing an earlier one). */

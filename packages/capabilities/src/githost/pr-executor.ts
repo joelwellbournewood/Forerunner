@@ -1463,6 +1463,16 @@ export class PrTaskExecutor implements TaskExecutor {
   }
 
   /**
+   * w8g-start-tail (W8g-sm2-holdgone): whether the task's folder still keeps work for a pull
+   * request (its hold file), read with no git or GitHub call. An accepted task whose work was kept
+   * for GitHub and whose hold is gone can never open its pull request (`openWaitingPullRequest`
+   * answers `none`): the start check and the Tasks list stop promising it.
+   */
+  keepsWorkFor(taskId: string): boolean {
+    return existsSync(this.pushHeldPath(join(this.deps.worktreeRoot, safeSegment(taskId))));
+  }
+
+  /**
    * W8f-left-1: opens the pull request of a run's work kept on this computer because GitHub did
    * not answer (`prWaitsForGitHub`), with no model call and no cost: its branch is brought up to
    * date as the run's own push would have, pushed with the force the run's push would have used,
@@ -4024,6 +4034,30 @@ export class PrTaskExecutor implements TaskExecutor {
       base: target.base,
     });
     return pr.htmlUrl;
+  }
+
+  /**
+   * w8g-start-tail (W8h-od3-estimate): `prepareReview`'s own conditions, read only (no checkout,
+   * no model call): where the task's kept work would be on this computer, or null. A repository
+   * task's address is the one known here when this computer ran a task of the project (no GitHub
+   * call); otherwise it is read as `prepareReview` reads it (a GitHub read, or null when GitHub
+   * does not answer and no address is known here: priced whole, the safe side).
+   */
+  async reviewWorktreeHere(task: TaskRow): Promise<string | null> {
+    let target: Target | null;
+    try {
+      // fixup-w8g-start-tail (review): the address known here first (before: a GitHub read at
+      // every start check and plan with a review waiting).
+      target = (await this.knownTarget(task)) ?? (await this.targetOf(task));
+    } catch {
+      return null;
+    }
+    if (!target) {
+      const workspace = (await this.deps.workspaceFor?.(task)) ?? null;
+      return workspace && existsSync(join(workspace, ".git")) ? workspace : null;
+    }
+    const dir = join(this.deps.worktreeRoot, safeSegment(task.id));
+    return task.branch && existsSync(join(dir, ".git")) ? dir : null;
   }
 
   /**

@@ -8,6 +8,7 @@ import type { ModelRequest } from "@forerunner/runtime/provider/types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GitHubHost } from "../../../packages/capabilities/src/githost/github.ts";
 import { forerunnerMarker } from "../../../packages/capabilities/src/githost/pr-executor.ts";
+import type { PullRequestInfo } from "../../../packages/capabilities/src/githost/types.ts";
 import { FEED_IDLE_POLL_MS } from "../../../packages/runtime/src/daemon/github-feed.ts";
 import { ANNOUNCED_BRIEF_RULE } from "../../../packages/runtime/src/loop/status-read.ts";
 import { clockTime } from "../../../packages/runtime/src/session/credential-wait.ts";
@@ -3380,11 +3381,34 @@ describe("w8g-start-money, wave 8: a pull request that waits for GitHub is a Sta
   const person = (events: { audience?: string; text: string }[]) =>
     events.filter((e) => e.audience === "person").map((e) => e.text);
 
-  it("memory: GitHub stops answering Bob while his coder works, so the accepted work is kept on his computer; with nothing else ready his start check is not refused and says the Start opens the waiting pull request at no cost; a Start while GitHub is still away keeps it and says so; once GitHub answers his Start opens it with no specialist call, GET /costs unchanged, and the next start check is refused again", async () => {
+  it("memory: GitHub stops answering Bob while his coder works, so the accepted work is kept on his computer; with nothing else ready his start check is not refused and says the Start opens the waiting pull request at no cost; a Start while GitHub is still away keeps it and says so; once GitHub answers his Start opens it with no specialist call, GET /costs unchanged, and the next start check is refused again; Ada's own open pull request is never written to, commented on, closed or rebuilt by Bob's Forerunner (w8g-start-tail, W8g-sm2-adaside)", async () => {
     const two = await composeTwo({ host: "memory" });
-    const { bob } = two;
+    const { ada, bob } = two;
     try {
       const made = await teamSite(two);
+      // w8g-start-tail (W8g-sm2-adaside, never cut): Ada's own pull request is open on GitHub
+      // before Bob's work starts, so what Bob's Start writes once GitHub answers can be checked
+      // against it.
+      await ada.client.createTask(made.id, {
+        title: "Write the team list in team.md",
+        outcome: "team.md lists the team",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndWait(ada, made.id, async () => "ada's session");
+      const adaShape = (p: PullRequestInfo) => ({
+        number: p.number,
+        state: p.state,
+        merged: p.merged,
+        title: p.title,
+        head: p.head.sha,
+      });
+      const adasBefore = (await two.pullRequests()).filter((p) => p.authorLogin === "ada");
+      expect(
+        adasBefore.filter((p) => p.title === "Write the team list in team.md").map((p) => p.state),
+        JSON.stringify(adasBefore.map((p) => p.title)),
+      ).toEqual(["open"]);
+      const adaNumbers = adasBefore.map((p) => p.number);
       const task = await bob.client.createTask(made.id, {
         title: OFFLINE,
         outcome: "offline.md holds one line",
@@ -3488,6 +3512,21 @@ describe("w8g-start-money, wave 8: a pull request that waits for GitHub is a Sta
       // After a restart the opened pull request stays opened and nothing waits.
       await bob.restart();
       expect((await bob.client.startCheck(made.id)).pullRequestsWaiting).toEqual([]);
+      // W8g-sm2-adaside: Bob's Forerunner opened its own pull request (a write of its own), and
+      // none of its writes names Ada's pull request: no update, comment, review, merge or close.
+      // Hers is as she left it: open, unmerged, its title and its branch's head the same (no
+      // rebuild pushed over it).
+      const bobs = two.writesBy("bob");
+      expect(bobs.some((w) => w.action === "pull_request.create" && w.number === number)).toBe(
+        true,
+      );
+      expect(
+        bobs.filter((w) => w.number !== undefined && adaNumbers.includes(w.number)),
+        JSON.stringify(bobs),
+      ).toEqual([]);
+      expect(
+        (await two.pullRequests()).filter((p) => adaNumbers.includes(p.number)).map(adaShape),
+      ).toEqual(adasBefore.map(adaShape));
     } finally {
       await settleSessions(two.ada.rt);
       await settleSessions(two.bob.rt);

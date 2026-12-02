@@ -23,6 +23,7 @@ import {
   waitRowWords,
 } from "../session/credential-wait.ts";
 import { TASK_FILES_EVENT } from "../session/peers.ts";
+import { keptThereOf } from "../session/review-pending.ts";
 import {
   outerLimitPassedOfHandoff,
   stopLimitWords,
@@ -47,11 +48,16 @@ function money(usdMicro: number, chfPerUsd: number) {
   return { usdMicro, chfMicro: Math.round(usdMicro * chfPerUsd) };
 }
 
-/** Reads what `taskDisplay` needs for the tasks of one project. */
+/**
+ * Reads what `taskDisplay` needs for the tasks of one project. fixup-w8g-start-tail (review
+ * blocking 1): with `here` (this install's device), work the person's other computer kept for
+ * GitHub reads as kept there (`keptThere`); without it, as kept here (as before).
+ */
 export async function loadTaskDisplayContext(
   store: StateStore,
   projectTasks: readonly TaskRow[],
   sandboxReady: boolean | null,
+  here?: { deviceId: string | null },
 ): Promise<TaskDisplayContext> {
   const tasks = new Map(projectTasks.map((t) => [t.id, t]));
   // A task waits for tasks of its own project; one from elsewhere (an old row) is read too.
@@ -116,6 +122,7 @@ export async function loadTaskDisplayContext(
   // computer) keeps what a cancelled run wrote: the Cancel dialog says so.
   const project = projectId ? await store.project.get(projectId) : undefined;
   const linked = project?.repos[0]?.trim();
+  const keptThere = here ? await keptThereOf(store, projectTasks, here.deviceId) : null;
   return {
     tasks,
     cards,
@@ -129,6 +136,7 @@ export async function loadTaskDisplayContext(
     ...(project ? { mergeMode: mergeModeOf(project.settings) } : {}),
     ...(credentialWait ? { credentialWait } : {}),
     ...(linked && isAbsolute(linked) ? { ownFolder: true } : {}),
+    ...(keptThere?.size ? { keptThere } : {}),
   };
 }
 
