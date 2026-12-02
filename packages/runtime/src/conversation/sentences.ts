@@ -72,6 +72,13 @@ export function completeSentencesOf(text: string): string {
 // Claude." and nothing else.
 export const FIX_NEEDS_CLAUDE = "Fixing the tasks needs Claude: connect it in Settings, Basics.";
 
+/**
+ * w8f-chat-tail (W8e-left-76; design §5 rule 8: the right kind of link beside a step the person
+ * takes): the link under `FIX_NEEDS_CLAUDE`, to Settings, Basics' "Accounts and keys", where Claude
+ * is connected (`/settings#accounts`, the section's id).
+ */
+export const FIX_NEEDS_CLAUDE_LINK = { label: "Open Settings", to: "/settings#accounts" } as const;
+
 /** The waiting line while the check runs (design §3.9: what chat is doing while you wait). */
 export function fixCheckingStep(project: string): string {
   return `Checking the tasks of ${project}…`;

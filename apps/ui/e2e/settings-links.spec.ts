@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { daemonUrl, resetDaemon } from "./helpers.ts";
+import { daemonUrl, nextChatTurn, resetDaemon } from "./helpers.ts";
 
 test.beforeEach(async ({ request }) => resetDaemon(request));
 
@@ -89,4 +89,33 @@ test("a link to Other settings lands on it after the sections above it load, and
   // Give a re-landing every chance to happen, then check it did not.
   await page.waitForTimeout(500);
   expect(await offset(page)).toBeGreaterThan(300);
+});
+
+/**
+ * w8f-chat-tail (W8e-left-76): chat's "Fixing the tasks needs Claude: connect it in Settings,
+ * Basics." carries "Open Settings", which lands on Accounts and keys (`/settings#accounts`), where
+ * Claude is connected, in view once the page has loaded.
+ */
+test("chat's 'Open Settings' under 'Fixing the tasks needs Claude' lands on Accounts and keys", async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await nextChatTurn(request, {
+    reply: "Fixing the tasks needs Claude: connect it in Settings, Basics.",
+    link: { label: "Open Settings", to: "/settings#accounts" },
+  });
+  await page.goto("/projects/proj_atlas/chat");
+  const input = page.getByTestId("chat-input");
+  await expect(input).toBeEnabled();
+  await input.fill("fix the tasks");
+  await page.getByTestId("chat-send").click();
+  const link = page.getByTestId("chat-reply-link");
+  await expect(link).toHaveText("Open Settings");
+  await link.click();
+  await expect(page).toHaveURL(/\/settings#accounts$/);
+  const accounts = page.locator("#accounts");
+  await expect(accounts).toHaveAttribute("data-targeted", "true");
+  await expect(accounts).toBeInViewport();
+  await expect(accounts.getByText("Accounts and keys")).toBeVisible();
 });

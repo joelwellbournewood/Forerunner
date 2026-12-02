@@ -629,6 +629,17 @@ function Turn({
       {r ? (
         <Bubble who="agent" testIds={testIds} via={via}>
           {showText ? <RichText text={inAppText(replyText)} /> : null}
+          {/* w8f-chat-tail (L4-chat-104, W8e-left-76): where the reply points in the app
+              ("Open Site", "Open Settings"); only a path inside the app is a link. */}
+          {r.link && r.link.to.startsWith("/") && !r.link.to.startsWith("//") ? (
+            <Link
+              to={r.link.to}
+              className="mt-1 inline-block text-xs underline"
+              data-testid={`${testIds}-reply-link`}
+            >
+              {r.link.label}
+            </Link>
+          ) : null}
           {turn.failed && newest ? (
             <Button
               className="mt-1 px-2 py-0.5 text-xs"

@@ -39,7 +39,14 @@ export async function recordedCalls(request: APIRequestContext): Promise<Recorde
 /** d1109-chat-depth: what the next chat turn does beyond its reply (steps, a hold until Stop). */
 export async function nextChatTurn(
   request: APIRequestContext,
-  turn: { steps?: { text: string; reset?: boolean }[]; hold?: boolean; depth?: string },
+  turn: {
+    steps?: { text: string; reset?: boolean }[];
+    hold?: boolean;
+    depth?: string;
+    /** w8f-chat-tail: the reply's text and its link, as the daemon sends them. */
+    reply?: string;
+    link?: { label: string; to: string } | null;
+  },
 ): Promise<void> {
   const res = await request.post(`${daemonUrl()}/__test/next-chat-turn`, {
     headers: headers(),

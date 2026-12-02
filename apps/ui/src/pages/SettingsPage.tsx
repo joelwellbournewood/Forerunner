@@ -948,7 +948,10 @@ function AccountsSection() {
         (!creds || creds.anthropicApiKey || creds.subscription || !refused.length);
   return (
     <div
-      className="rounded border border-neutral-200 p-3 dark:border-neutral-800"
+      // w8f-chat-tail (W8e-left-76): chat's "Open Settings" under "Fixing the tasks needs Claude"
+      // lands here (`/settings#accounts`), where Claude is connected.
+      id="accounts"
+      className="scroll-mt-4 rounded border border-neutral-200 p-3 dark:border-neutral-800"
       data-testid="settings-accounts"
     >
       <h3 className="font-semibold">Accounts and keys</h3>

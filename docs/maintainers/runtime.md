@@ -12751,3 +12751,20 @@ check 4's "The session_last lookup also reported no session" reads "The last ses
 no session", in the reply and the conversation kept. Tests: chat-tail.test.ts 'a reply names no
 tool' (exact text; "I recall ..." and my_notes.md stay), apps/ui/test/chat-tail-real.test.ts 'a chat
 reply names no tool' (POST /chat and GET /projects/:id/conversation).
+
+### A chat reply's link: "Open Site" after a switch, "Open Settings" when Claude is missing (L4-chat-104, W8e-left-76)
+
+w8f-chat-tail (2026-12-02): a chat reply may point to a place in the app (`ChatReply.link`, `{
+label, to }`, `to` a path inside the app only). It is stored on the chat.reply row (`link`,
+read back by `linkOf` in conversation/transcript.ts, which keeps only "/..." paths), and served
+on POST /chat's answer and on each turn of GET /projects/:id/conversation and GET /conversation
+(`ChatLinkView`, appended to `ChatReplyView` and `ConversationTurnView.reply` in api-types.ts).
+Two replies carry one: "switch to Site" in Notes' own Chat tab ("Switched the active project to
+Site. This chat stays about Notes. Undo.") links "Open Site" to /projects/<id> (agent.ts' switch
+reply through `replyForResult`'s `link`, the project read again from the store), and "fix the
+tasks" without Claude ("Fixing the tasks needs Claude: connect it in Settings, Basics.",
+`FIX_NEEDS_CLAUDE`) links "Open Settings" to /settings#accounts (`FIX_NEEDS_CLAUDE_LINK`,
+conversation/sentences.ts, through `ChatTaskFixResult.link`). Before, neither reply had a link:
+chat replies had no slot for one. Tests: real-daemon.test.ts 'w8f-chat-tail, wave 8: a chat
+reply's link' (both, and "open Site" carries none), chat-tail.test.tsx, Playwright
+settings-links.spec.ts (the link lands on Accounts and keys).

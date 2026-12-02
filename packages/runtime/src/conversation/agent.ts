@@ -487,6 +487,12 @@ export interface ChatReply {
    * press sends the same question again with `oneOffSwitch`.
    */
   oneOff?: { label: string; explain: string } | null;
+  /**
+   * w8f-chat-tail (L4-chat-104, W8e-left-76): where the reply points in the app, a link under it
+   * ("Open Site" after "switch to Site" in another project's tab; "Open Settings" under "Fixing
+   * the tasks needs Claude: ...").
+   */
+  link?: { label: string; to: string } | null;
 }
 
 /** An offer under a chat answer (d1109-chat-depth): its line and the action that takes it. */
@@ -1286,6 +1292,7 @@ export class ConversationAgent {
         // C5-left-3: a hold reply keeps its one-off press, so the conversation shows it again.
         ...(extra.oneOff ? { oneOff: extra.oneOff } : {}),
         ...(extra.footer ? { footer: extra.footer } : {}),
+        ...(extra.link ? { link: extra.link } : {}),
       } as never);
       return {
         reply,
@@ -1418,7 +1425,7 @@ export class ConversationAgent {
       return finish(
         r.reply,
         r.results.flatMap((x) => this.actionsOf(x, x.commands)),
-        { costUsdMicro: r.costUsdMicro, footer: r.footer },
+        { costUsdMicro: r.costUsdMicro, footer: r.footer, ...(r.link ? { link: r.link } : {}) },
         { notice: r.notice },
       );
     }
@@ -1492,6 +1499,10 @@ export class ConversationAgent {
           tabProject && target !== tabProject.id && !OPEN_PROJECT_RE.test(line)
             ? `This chat stays about ${tabProject.name}.`
             : "";
+        // w8f-chat-tail (L4-chat-104): the tab stays on its project, so the reply links the one
+        // switched to ("Open Site"), by its id and its name now, read from the store.
+        const switchedTo =
+          stays && typeof target === "string" ? await store.project.get(target) : undefined;
         return this.replyForResult(
           r,
           parsed.commands.map((c) => c.name),
@@ -1500,6 +1511,12 @@ export class ConversationAgent {
           left,
           { key: pendingKey, earlier: pending },
           stays,
+          switchedTo
+            ? {
+                label: `Open ${switchedTo.name}`,
+                to: `/projects/${encodeURIComponent(switchedTo.id)}`,
+              }
+            : null,
         );
       }
     }
@@ -3022,6 +3039,8 @@ export class ConversationAgent {
     waiting: { key: string; earlier: PendingConfirmation | null },
     /** A sentence after the change's own, before its "Undo." (l4-chat-answers, L4-chat-104). */
     after = "",
+    /** w8f-chat-tail (L4-chat-104): where a done change's reply points in the app. */
+    link: { label: string; to: string } | null = null,
   ): Promise<ChatReply> {
     if (r.status === "pending" && r.pendingId) {
       const card = cardOf(r, commands);
@@ -3033,7 +3052,11 @@ export class ConversationAgent {
       after && r.status === "done"
         ? said.replace(/(\s*\bUndo\.)?\s*$/, (undo) => ` ${after}${undo}`)
         : said;
-    return finish(`${done}${tail}`, this.actionsOf(r, commands));
+    return finish(
+      `${done}${tail}`,
+      this.actionsOf(r, commands),
+      link && r.status === "done" ? { link } : {},
+    );
   }
 
   /**

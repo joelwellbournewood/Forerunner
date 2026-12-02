@@ -419,6 +419,8 @@ export function createDaemonApp(
       : null,
     // C5-left-3 (CE-9): the hold reply's "Use API key" for this one question.
     oneOff: r.oneOff ?? null,
+    // w8f-chat-tail (L4-chat-104, W8e-left-76): where the reply points in the app.
+    link: r.link ?? null,
   });
 
   // Every open SSE stream registers how to end it: `server.close()` waits for in-flight
@@ -3581,6 +3583,8 @@ export function createDaemonApp(
                 // C5-left-3: the newest hold reply's "Use API key" (an older one's question
                 // has moved on: a press would answer it out of turn).
                 oneOff: newest && r.oneOff ? r.oneOff : null,
+                // w8f-chat-tail: where the reply points in the app, as its row keeps it.
+                link: r.link ?? null,
               }
             : null,
           // A line with no reply that is not being answered: Forerunner closed before answering

@@ -75,6 +75,8 @@ export interface TranscriptReply {
   failed?: boolean;
   /** C5-left-3: a hold reply's one-off press ("Use API key") with its consequence line. */
   oneOff?: { label: string; explain: string } | null;
+  /** w8f-chat-tail (L4-chat-104, W8e-left-76): where the reply points in the app. */
+  link?: { label: string; to: string } | null;
   /**
    * fixup-l4-cred-screens (L4-creds-19): the app's own hold reply ("Your Claude subscription is
    * at its limit until 15:40, so I have not answered. ..."): the credential policy held the
@@ -162,8 +164,17 @@ function replyOf(p: Record<string, unknown>): TranscriptReply {
       typeof obj(p.oneOff).label === "string" && typeof obj(p.oneOff).explain === "string"
         ? { label: str(obj(p.oneOff).label), explain: str(obj(p.oneOff).explain) }
         : null,
+    link: linkOf(p.link),
     ...(p.hold === true ? { hold: true } : {}),
   };
+}
+
+/** A stored reply's link: words and a path inside the app ("/..."), else none. */
+function linkOf(raw: unknown): { label: string; to: string } | null {
+  const l = obj(raw);
+  const label = str(l.label);
+  const to = str(l.to);
+  return label && to.startsWith("/") && !to.startsWith("//") ? { label, to } : null;
 }
 
 /** How far back `conversationOfCard` looks for the reply that read a card back. */
