@@ -4721,3 +4721,92 @@ describe("w8h-github-words, wave 8: the On GitHub block says when GitHub cannot 
     }
   }, 300_000);
 });
+
+/**
+ * w8h-github-words, wave 8 (W8g-feed2-firstsight, never cut: W8e-left-95's sibling, a sentence the
+ * user guide promises: "after each of its sessions, one Updates line says what it did"). When Ada
+ * first saw Bob's Forerunner its comment had no Last session line yet (his first session was
+ * running), so nothing was told for him; then three of his sessions ended before her next read,
+ * and the feed told only the comment's current line (the last session). Each session not yet
+ * told is told, also after such a first sight.
+ */
+describe("w8h-github-words, wave 8: each of Bob's sessions is told after a first sight with no Last session line (W8g-feed2-firstsight)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  it("memory: Ada first sees bob's Forerunner while his first session runs; his three sessions end before her next read; her Updates get one line for each, naming its task, and nothing more at the read after", async () => {
+    const two = await composeTwo({ host: "memory" });
+    try {
+      const { ada, bob } = two;
+      const made = await teamSite(two);
+      const intervalPassed = intervalPasses();
+      const linesOf = async (home: Home) => {
+        const me = await home.client.me();
+        return (await home.client.inbox(me.id)).messages.map((m) => m.body);
+      };
+      const sessionLines = async () =>
+        (await linesOf(ada)).filter((l) => l.startsWith(`bob's Forerunner on "Team site": `));
+      const saw = async () =>
+        `Bob's tasks: ${(await bob.client.tasks(made.id)).map((t) => `${t.title}=${t.status}`).join(", ")}; Ada's Updates: ${JSON.stringify(await linesOf(ada))}`;
+      const add = (title: string) =>
+        bob.client.createTask(made.id, {
+          title,
+          outcome: `${title} is done`,
+          riskTier: 1,
+          specialist: "coder",
+        });
+      const TITLES = [
+        "Write the team page in team.md",
+        "Write the news page in news.md",
+        "Write the about page in about.md",
+      ] as const;
+      // Bob's first session runs: his comment says what he works on, with no Last session line.
+      await add(TITLES[0]);
+      const coder = bob.holdModelCalls(
+        (r) =>
+          detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(TITLES[0]),
+      );
+      const agent = await principalOf(bob.client);
+      const started = await bob.client.startSession({ agentId: agent.id, projectId: made.id });
+      const first = started.session?.id ?? "";
+      await coder.waiting;
+      await bob.rt.statusBoard.settled();
+      // Ada's feed sees him for the first time: the first-writer line only.
+      await intervalPassed();
+      await ada.rt.githubFeed.tick();
+      expect(await linesOf(ada), await saw()).toContain(
+        `bob's Forerunner works on "Team site" too: its work shows under On GitHub.`,
+      );
+      expect(await sessionLines()).toEqual([]);
+      // His three sessions end before her next read.
+      coder.release();
+      await until(
+        "Bob's first session to end",
+        async () => (await bob.client.session(first)).status !== "running",
+        saw,
+      );
+      await settleSessions(bob.rt);
+      await bob.rt.statusBoard.settled();
+      for (const title of TITLES.slice(1)) {
+        await add(title);
+        await startAndWait(bob, made.id, saw);
+        await bob.rt.statusBoard.settled();
+      }
+      await intervalPassed();
+      await ada.rt.githubFeed.tick();
+      const told = await sessionLines();
+      expect(new Set(told), await saw()).toEqual(
+        new Set(TITLES.map((t) => `bob's Forerunner on "Team site": did 1 task ("${t}").`)),
+      );
+      expect(told).toHaveLength(3);
+      // The next read tells nothing again.
+      await intervalPassed();
+      await ada.rt.githubFeed.tick();
+      expect(await sessionLines()).toHaveLength(3);
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});

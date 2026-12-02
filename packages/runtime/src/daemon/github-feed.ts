@@ -225,14 +225,23 @@ const MONTH_INDEX: Record<string, number> = {
  * the year is the one that puts it closest before now. Anything else is kept as written.
  */
 export function stampInZone(stamp: string, timezone: string | undefined, nowMs: number): string {
+  const t = stampMs(stamp, nowMs);
+  if (t === null) return stamp;
+  return clockTime(new Date(t).toISOString(), timezone, nowMs);
+}
+
+/**
+ * A Last session stamp ("24 Nov 21:05 UTC") as an instant, the year the one that puts it closest
+ * before now; null for anything else.
+ */
+export function stampMs(stamp: string, nowMs: number): number | null {
   const m = /^(\d{1,2}) ([A-Z][a-z]{2}) (\d{2}):(\d{2}) UTC$/.exec(stamp.trim());
   const month = m ? MONTH_INDEX[m[2] as string] : undefined;
-  if (!m || month === undefined) return stamp;
+  if (!m || month === undefined) return null;
   const year = new Date(nowMs).getUTCFullYear();
   const at = (y: number) => Date.UTC(y, month, Number(m[1]), Number(m[3]), Number(m[4]), 0, 0);
   // A stamp more than a day ahead of now is last year's (a comment from late December).
-  const t = at(year) > nowMs + 24 * 60 * 60_000 ? at(year - 1) : at(year);
-  return clockTime(new Date(t).toISOString(), timezone, nowMs);
+  return at(year) > nowMs + 24 * 60 * 60_000 ? at(year - 1) : at(year);
 }
 
 /**
@@ -609,7 +618,9 @@ export class GitHubFeed {
         continue;
       }
       if (!last || st.sessions[key] === stamp) continue;
-      const sessions = await this.sessionsSince(project, w, st.sessions[key] ?? null, last);
+      const sessions = await this.sessionsSince(project, w, st.sessions[key] ?? null, last, {
+        firstSeen: st.firstTold[login] ?? null,
+      });
       this.save(project.id, (s) => {
         s.sessions[key] = stamp;
       });
@@ -628,18 +639,38 @@ export class GitHubFeed {
    * version of the comment); before, only the comment's current line was told, so Ada heard of
    * the last of Bob's sessions only. When the history cannot be read, or the told one is not in
    * it (more than GitHub's window of edits ago), only `last` is told, as before.
+   *
+   * w8h-github-words (W8g-feed2-firstsight, never cut): `told` null is a writer first seen with
+   * no Last session line (its first session was running): every session in the history is new
+   * then, from the first sight on (a stamp a minute before it or later: the stamp has the minute
+   * only), each told once, oldest first, the current line last. Before, only `last` was told, so
+   * Ada heard of the last of Bob's sessions only.
    */
   private async sessionsSince(
     project: ProjectRow,
     w: StoredStatusRead["writers"][number],
     told: string | null,
     last: LastSession,
+    opts: { firstSeen?: string | null } = {},
   ): Promise<LastSession[]> {
-    if (told === null || !this.deps.board.sessionLinesOf) return [last];
+    if (!this.deps.board.sessionLinesOf) return [last];
     const lines = await this.deps.board.sessionLinesOf(project, w).catch(() => null);
     const history = (lines ?? [])
       .map((l) => parseLastSessionLine(l))
       .filter((l): l is LastSession => l !== null);
+    if (told === null) {
+      const now = this.deps.clock.now();
+      const seen = Date.parse(opts.firstSeen ?? "");
+      const since: LastSession[] = [];
+      for (const l of [...history, last]) {
+        const at = stampMs(l.stamp, now);
+        if (Number.isFinite(seen) && at !== null && at < seen - 60_000) continue;
+        const k = sessionKey(l);
+        if (since.some((s) => sessionKey(s) === k)) continue;
+        since.push(l);
+      }
+      return since.length ? since : [last];
+    }
     // The told session, the newest of its kind (a record kept as the stamp alone counts too).
     let at = -1;
     for (let i = history.length - 1; i >= 0 && at < 0; i--) {

@@ -12103,3 +12103,18 @@ cannot be read now (W8g-feed2-cutline)" (GitHub cut at Ada's client, a restart, 
 real-daemon.test.ts "w8h-github-words, wave 8: GET /projects/:id/github says when GitHub cannot
 be read now (W8g-feed2-cutline)"; on-github.test.tsx (the line above the read line, and none
 while GitHub can be read).
+
+### Each session is told after a first sight with no Last session line (W8g-feed2-firstsight, never cut)
+
+`GitHubFeed.tellNew` keeps, per writer, the session it told last (`sessions[key]`); a writer first
+seen while its first session ran has no Last session line, so its record is null. `sessionsSince`
+answered such a record with the comment's current line only, so when several of the other
+Forerunner's sessions ended before the next read, Ada's Updates named only the last of Bob's
+sessions (the user guide promises one line after each). Now a null record reads the comment's
+edit history (`StatusBoard.sessionLinesOf`, as for a told session) and tells every session in it
+from the first sight on (`firstTold[login]`; a stamp more than a minute before it is left out,
+`stampMs` parses the stamp), each once, oldest first, the current line last; with no history it
+tells the current line, as before. Test: two-installs-feed-tail.test.ts "w8h-github-words, wave
+8: each of Bob's sessions is told after a first sight with no Last session line
+(W8g-feed2-firstsight)" (Ada first sees Bob while his first session runs; three sessions end
+before her next read: three lines, and none more at the read after).
