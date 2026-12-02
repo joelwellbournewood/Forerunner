@@ -140,6 +140,11 @@ export interface StartCheck {
    * first, with no model call and no cost (`SessionRunner`'s start), so such a Start is not
    * refused even when nothing else would run. In the order they were made. Absent from a check
    * built by hand: none.
+   *
+   * fixup-w8g-start-tail (review blocking 1): only those this computer can open (`opensHere`:
+   * their kept work is in this computer's folders). Work the person's other computer kept is
+   * opened by a Start there; before, this computer's dialog promised it too, its Start was not
+   * refused, and every Start here ended "Nothing could run".
    */
   pullRequestsWaiting?: { taskId: string; title: string }[];
 }
@@ -274,6 +279,13 @@ export async function startCheck(
      * there, as the runner prices it. Absent: as before.
      */
     reviewWorktreeHere?: (task: TaskRow) => Promise<string | null>;
+    /**
+     * fixup-w8g-start-tail (review blocking 1): whether a Start on this computer can open the
+     * pull request of an accepted task whose work was kept for GitHub (its kept work is here:
+     * the run that kept it ran on this computer and its hold is in this computer's folder).
+     * Absent: every such task counts (a check built without the executor).
+     */
+    opensHere?: (task: TaskRow) => Promise<boolean>;
     /**
      * w8-start-money (W8c-left-1): the tokens of the brief's GitHub sections a task of the project
      * would be given now (the runner's `githubBriefFor` over the last good status read), priced
@@ -481,11 +493,13 @@ export async function startCheck(
     }
   }
   // W8g-ghw-B3: accepted work whose pull request waits for GitHub; a Start opens it at no cost.
-  const pullRequestsWaiting = (
-    await store.task.forProject(projectId, { status: "done" }, { limit: 10_000 })
-  )
-    .filter((t) => t.reason === PR_WAITS_REASON)
-    .map((t) => ({ taskId: t.id, title: t.title }));
+  // fixup-w8g-start-tail: only where its kept work is, so this computer's Start can open it.
+  const pullRequestsWaiting: { taskId: string; title: string }[] = [];
+  for (const t of await store.task.forProject(projectId, { status: "done" }, { limit: 10_000 })) {
+    if (t.reason !== PR_WAITS_REASON) continue;
+    if (deps.opensHere && !(await deps.opensHere(t).catch(() => false))) continue;
+    pullRequestsWaiting.push({ taskId: t.id, title: t.title });
+  }
   return {
     projectId,
     sessionBudgetUsdMicro,

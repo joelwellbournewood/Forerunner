@@ -16,7 +16,9 @@ import {
   GITHUB_WAIT_REASON,
   githubWaitNext,
   PR_WAITS_REASON,
+  PR_WAITS_THERE_LABEL,
   prWaitsNext,
+  prWaitsThereNext,
 } from "../session/github-wait.ts";
 import type { ProjectCard, TaskDisplay } from "./api-types.ts";
 import type { HeldByOther } from "./held-by-others.ts";
@@ -788,9 +790,12 @@ export function overviewNext(
     .filter(({ task }) => (task.status !== "done" || prWaits(task)) && task.status !== "cancelled")
     .sort((a, b) => NEXT_RANK[a.display.key] - NEXT_RANK[b.display.key]);
   const lines = open.slice(0, NEXT_LINES).map(({ task, display, heldBy, heldWhy }) =>
-    // W8f-left-1: a task that waits for GitHub, in the log's words.
+    // W8f-left-1: a task that waits for GitHub, in the log's words. fixup-w8g-start-tail: one
+    // the person's other computer kept opens at a Start there (its row says so).
     prWaits(task)
-      ? prWaitsNext(shortTitle(task.title, 60))
+      ? display.label === PR_WAITS_THERE_LABEL
+        ? prWaitsThereNext(shortTitle(task.title, 60))
+        : prWaitsNext(shortTitle(task.title, 60))
       : task.status === "ready" && task.reason === GITHUB_WAIT_REASON
         ? githubWaitNext(shortTitle(task.title, 60))
         : // fixup-w8-feed-tail (W8d-left-9): before, '"X": Ready', inviting a Start that skips it.

@@ -38349,14 +38349,23 @@ describe("w8g-start-tail, wave 8: kept work for GitHub that is gone, and the pul
     }
   }, 120_000);
 
-  it("holdgone, two computers: work the laptop kept for GitHub is not gone for her desk (one store, its own folders): the desk's start check, Tasks list and Overview leave it waiting, and the laptop's next Start opens its pull request", async () => {
+  it("holdgone, two computers: work the laptop kept for GitHub is not gone for her desk (one store, its own folders): the desk's start check promises nothing and refuses its Start, its row, drawer, Next and Last result say the pull request opens on her other computer, and the laptop's next Start opens it", async () => {
     const k = await keptSite("fr-ui-real-w8h-holdgone-desk-");
     let { rt, client } = k;
     const deskHome = mkdtempSync(join(tmpdir(), "fr-ui-real-w8h-holdgone-desk-b-"));
     homes.push(deskHome);
+    const WAITS_LABEL = "Accepted · pull request opens once GitHub answers";
+    const WAITS_DETAIL =
+      "Its work is kept on this computer, and your next Start once GitHub answers opens its pull request.";
+    // fixup-w8g-start-tail (review blocking 1): the desk cannot open it; it says where it opens.
+    const THERE_LABEL = "Accepted · pull request opens on your other computer";
+    const THERE_DETAIL =
+      "Its work is kept on your other computer; a Start there opens its pull request once GitHub answers.";
+    const THERE_NEXT = `"${OFFLINE}": its pull request opens at a Start on your other computer once GitHub answers.`;
     try {
       k.github.off = false;
       const humanId = rt.human.id;
+      const sessionsBefore = (await rt.store.session.forProject(k.site.id)).length;
       await settleSessions(rt);
       await rt.close();
       const desk = await composeWithRolePlayer(
@@ -38369,20 +38378,67 @@ describe("w8g-start-tail, wave 8: kept work for GitHub that is gone, and the pul
       );
       try {
         expect(desk.rt.human.id).toBe(humanId);
-        await desk.client.startCheck(k.site.id);
-        await desk.client.projectSummary(k.site.id);
-        // Her desk has no copy of that work, but it is not gone: it is on her laptop.
-        expect((await k.rowOf(desk.client))?.label).toBe(
-          "Accepted · pull request opens once GitHub answers",
-        );
+        // Before: the desk's check listed it ('This session opens the waiting pull request of
+        // ...; it costs nothing.'), Start was not refused, and each Start there ended "Nothing
+        // could run". The desk cannot open it: its Start dialog promises nothing.
+        const check = await desk.client.startCheck(k.site.id);
+        expect({
+          blocked: check.blocked?.sentence ?? null,
+          pullRequestsWaiting: check.pullRequestsWaiting,
+          runnable: check.runnable,
+        }).toEqual({
+          blocked: "Nothing can run: no task is ready.",
+          pullRequestsWaiting: [],
+          runnable: [],
+        });
+        const refused = await desk.client
+          .startSession({ agentId: desk.rt.agent.id, projectId: k.site.id, trigger: "manual" })
+          .then(
+            () => null,
+            (e: unknown) => describeError(e),
+          );
+        expect(refused).toBe("Nothing can run: no task is ready.");
+        // Her desk has no copy of that work, but it is not gone: it is on her laptop, and the
+        // row says so (before: "Its work is kept on this computer, ...").
+        expect(await k.rowOf(desk.client)).toMatchObject({
+          label: THERE_LABEL,
+          tone: "good",
+          detail: THERE_DETAIL,
+        });
+        expect((await desk.client.task(k.offline.id)).task.display).toMatchObject({
+          label: THERE_LABEL,
+          detail: THERE_DETAIL,
+        });
+        // Next and the Last result (the laptop's session said "at your next Start") say where.
+        const summary = await desk.client.projectSummary(k.site.id);
+        expect(summary.next).toContain(THERE_NEXT);
+        expect(JSON.stringify(summary.next)).not.toContain("opens at your next Start");
+        const last = summary.lastSession?.summary ?? "";
+        expect(last.split("\n")[0]).toBe(`Did 1 task: "${OFFLINE}". ${THERE_NEXT}`);
+        expect(last).not.toContain("opens at your next Start");
+        expect(THERE_DETAIL.length).toBeLessThanOrEqual(100);
+        // The desk made no model call.
+        expect(desk.specialistCalls.length + desk.criticCalls.length).toBe(0);
       } finally {
         await settleSessions(desk.rt);
         await desk.rt.close();
       }
+      // The laptop (the same store, read again): still waiting here, and still promised here.
       ({ rt, client } = await composeWithRolePlayer({}, k.over));
-      expect((await k.rowOf(client))?.label).toBe(
-        "Accepted · pull request opens once GitHub answers",
-      );
+      expect(await k.rowOf(client)).toMatchObject({ label: WAITS_LABEL, detail: WAITS_DETAIL });
+      const here = await client.startCheck(k.site.id);
+      expect({
+        blocked: here.blocked?.sentence ?? null,
+        pullRequestsWaiting: here.pullRequestsWaiting,
+      }).toEqual({
+        blocked: null,
+        pullRequestsWaiting: [{ taskId: k.offline.id, title: OFFLINE }],
+      });
+      expect(
+        (await client.projectSummary(k.site.id)).next.filter((l) => l.includes(OFFLINE)),
+      ).toEqual([`"${OFFLINE}": its pull request opens at your next Start once GitHub answers.`]);
+      // The desk started no session.
+      expect((await rt.store.session.forProject(k.site.id)).length).toBe(sessionsBefore);
       const started = await client.startSession({ agentId: rt.agent.id, projectId: k.site.id });
       await settleSessions(rt);
       const lines = (await client.sessionEvents(started.session?.id ?? ""))
