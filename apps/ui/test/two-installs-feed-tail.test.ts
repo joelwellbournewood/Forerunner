@@ -10,6 +10,12 @@ import { GitHubHost } from "../../../packages/capabilities/src/githost/github.ts
 import { forerunnerMarker } from "../../../packages/capabilities/src/githost/pr-executor.ts";
 import type { PullRequestInfo } from "../../../packages/capabilities/src/githost/types.ts";
 import { FEED_IDLE_POLL_MS } from "../../../packages/runtime/src/daemon/github-feed.ts";
+import { withoutAgentMark, writerFilter } from "../../../packages/runtime/src/loop/status-board.ts";
+import {
+  parseWriterComment,
+  renderIssueBody,
+  statusIssueMarker,
+} from "../../../packages/runtime/src/loop/status-board-words.ts";
 import { ANNOUNCED_BRIEF_RULE } from "../../../packages/runtime/src/loop/status-read.ts";
 import { clockTime } from "../../../packages/runtime/src/session/credential-wait.ts";
 import {
@@ -3527,6 +3533,66 @@ describe("w8g-start-money, wave 8: a pull request that waits for GitHub is a Sta
       expect(
         (await two.pullRequests()).filter((p) => adaNumbers.includes(p.number)).map(adaShape),
       ).toEqual(adasBefore.map(adaShape));
+      // w8h-start-tests (W8h-st2-statusbody, never cut until shown safe). Bob's Forerunner also
+      // writes the status issue's body (updateIssue, body only). ADR 0122 point 6 makes the body
+      // a view any writer rebuilds from the writers' comments, quoting each writer's own lines;
+      // no part of it is Bob's or Ada's to keep. What Bob writes on the status issue is his own
+      // comment and that view: never Ada's comment (no edit, no delete), the issue's title,
+      // state or labels; the body's first line is the project's marker, Ada's lines in it are
+      // the ones her comment says (the body is exactly the view of the comments, so her own
+      // Forerunner's next rebuild writes nothing new), and it carries no money or email.
+      await bob.rt.statusBoard.settled();
+      await ada.rt.statusBoard.settled();
+      const memory = two.memory;
+      if (!memory) throw new Error("memory host");
+      const status = (await memory.listIssues(two.repo, { state: "all" })).find((i) =>
+        i.title.startsWith("Forerunner status:"),
+      );
+      if (!status) throw new Error("no status issue");
+      const comments = (await memory.listIssueComments(two.repo, status.number)).comments;
+      const adaComments = comments.filter((c) => c.author === "ada");
+      expect(adaComments.map((c) => parseWriterComment(c.body)?.login)).toEqual(["ada"]);
+      const bobOnIssue = two.writesBy("bob").filter((w) => w.number === status.number);
+      const kinds = bobOnIssue.map((w) =>
+        w.action === "issue.update" ? `${w.action}:${w.detail}` : w.action,
+      );
+      expect(kinds, JSON.stringify(bobOnIssue)).toContain("issue.update:body");
+      expect(
+        kinds.filter((k) => !["comment", "comment.update", "issue.update:body"].includes(k)),
+        JSON.stringify(bobOnIssue),
+      ).toEqual([]);
+      expect(
+        bobOnIssue.filter((w) => adaComments.some((c) => String(c.id) === w.detail)),
+        JSON.stringify(bobOnIssue),
+      ).toEqual([]);
+      expect(two.writesBy("bob").filter((w) => w.action === "comment.delete")).toEqual([]);
+      const body = (await memory.getIssue(two.repo, status.number)).body ?? "";
+      expect(body.split("\n")[0]).toBe(statusIssueMarker(made.id));
+      // The view of the comments, built as every writer builds it (the newest comment of each
+      // writer that passes the writer filter, by login).
+      const roleOf = (login: string) => memory.getRepoPermission(two.repo, login);
+      const writers: Parameters<typeof renderIssueBody>[1][number][] = [];
+      const seen = new Set<string>();
+      for (const c of [...comments].sort((a, b) => b.id - a.id)) {
+        const parsed = await writerFilter(c, made.id, roleOf);
+        if (!parsed || seen.has(`${c.author.toLowerCase()}:${parsed.writer}`)) continue;
+        seen.add(`${c.author.toLowerCase()}:${parsed.writer}`);
+        writers.push({
+          login: c.author,
+          agentName: parsed.agentName,
+          updated: parsed.updated,
+          working: parsed.working,
+          waiting: parsed.waiting,
+          paused: parsed.paused,
+          lastSession: parsed.lastSession,
+        });
+      }
+      writers.sort(
+        (a, b) => a.login.localeCompare(b.login) || a.agentName.localeCompare(b.agentName),
+      );
+      expect(writers.map((w) => w.login)).toEqual(["ada", "bob"]);
+      expect(withoutAgentMark(body)).toBe(withoutAgentMark(renderIssueBody(made.id, writers)));
+      expect(body).not.toMatch(/CHF|USD|\$\s?\d|@example\.test/);
     } finally {
       await settleSessions(two.ada.rt);
       await settleSessions(two.bob.rt);

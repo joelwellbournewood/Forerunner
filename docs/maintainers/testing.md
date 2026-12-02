@@ -3766,3 +3766,12 @@ Two causes, both in the tests, none in the product:
 what it says to its 20 s failure. A new real-time wait in these files: wait for the scheduler's
 state or an event, or give at least 10 s with what it saw, and leave nothing running or waiting for
 the next case (`closeWaitingRun`).
+
+## The status issue's body another writer rebuilds (w8h-start-tests, 2026-12-02)
+
+W8h-st2-statusbody: apps/ui/test/two-installs-feed-tail.test.ts's W8g-ghw-B3 case now also checks
+Bob's writes on the status issue (memory host): only his own comment (`comment`, `comment.update`)
+and `issue.update` with `detail` "body"; none names Ada's comment's id; the body's first line is
+`statusIssueMarker(projectId)`; and the body equals `renderIssueBody` over the comments as
+`rebuildBody` reads them (`writerFilter`, the newest comment of each writer, sorted by login), with
+`withoutAgentMark` on both sides. ADR 0122's amendment of 2026-12-02 records why this is safe.
