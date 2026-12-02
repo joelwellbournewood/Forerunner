@@ -677,6 +677,14 @@ export interface TaskExecutor {
    */
   prepareReview?(task: TaskRow): Promise<{ worktree?: string } | null>;
   /**
+   * w8g-start-tail (W8h-od3-estimate): where the review-only pass would find the task's kept work
+   * on this computer (its worktree, or the project's folder), read without git or GitHub; null
+   * when it is not here (another computer ran it, or the folder is gone), so the pass cannot be
+   * prepared and the specialist runs again. The plan and the Start dialog price the pass at its
+   * review part only where this answers a folder whose work is unchanged. Absent: not asked.
+   */
+  reviewWorktreeHere?(task: TaskRow): Promise<string | null>;
+  /**
    * w8g-github-work (W8f-left-1): the run's work kept on this computer because GitHub did not
    * answer (`prWaitsForGitHub`) is pushed and its pull request opened, with no model call and no
    * cost. Never throws for GitHub's sake. Absent: no work is ever kept that way.
@@ -2122,7 +2130,8 @@ export class SessionRunner {
         token,
         budget,
         keptWork,
-        reviewWaits: (t) => reviewWaitsFor(store, t),
+        // W8h-od3-estimate: the review part only where the kept work is here, unchanged.
+        reviewWaits: (t) => reviewWaitsFor(store, t, this.reviewHere),
       });
       /** What the session's tasks may spend: its cap less the review reserve. */
       const workBudgetUsdMicro = Math.floor(opts.budgetCapUsdMicro * (1 - reserveShare));
@@ -5792,13 +5801,23 @@ export class SessionRunner {
   }
 
   /**
+   * w8g-start-tail (W8h-od3-estimate): where the kept work of a task's review-only pass is on
+   * this computer (`TaskExecutor.reviewWorktreeHere`), for `reviewWaitsFor`. Absent from an
+   * executor that does not say: the pass is priced as before.
+   */
+  private readonly reviewHere = (task: TaskRow): Promise<string | null | undefined> =>
+    this.deps.executor.reviewWorktreeHere
+      ? this.deps.executor.reviewWorktreeHere(task)
+      : Promise.resolve(undefined);
+
+  /**
    * A task priced as the planner prices it now (S-6, S-7): its whole estimate (the learned one,
    * its own, its budget, the default), less what its paused runs kept, within its own budget.
    */
   private async priceNow(task: TaskRow): Promise<number> {
     // w8-start-money (W8b-left-2): a kept result that waits for its review is priced at the
     // review part, as the plan item and the Start dialog price it.
-    if (await reviewWaitsFor(this.deps.store, task)) {
+    if (await reviewWaitsFor(this.deps.store, task, this.reviewHere)) {
       const review = reviewOnlyPriceUsdMicro(this.deps.planner.reviewPartOf?.(task), task);
       if (review !== null) return review;
     }

@@ -12338,3 +12338,26 @@ requests. Ada's pull requests also stay as she left them: open, unmerged, with t
 the same head commit, so nothing was rebuilt over them. Checked against a mutation: a comment
 written as bob on Ada's pull request makes the case fail.
 
+### A kept review is priced at its review part only where its work is (W8h-od3-estimate, never cut)
+
+`reviewWaitsFor(store, task, here?)` (session/review-pending.ts) takes the executor's new
+`reviewWorktreeHere(task)` (runner.ts `TaskExecutor`, pr-executor.ts). That method reads
+`prepareReview`'s own conditions without a checkout or any git or GitHub call: the task's
+worktree with its branch for a repository task, or the project's folder for a local one, else
+null. With it, a kept result counts as "only its review is left" only where that folder is on this
+computer and its changed files hash as they were kept (`workHash`), which is exactly what
+`reviewOnlyResult` checks before the pass. The start check (`StartCheckDeps.reviewWorktreeHere`,
+wired in compose.ts), the runner's plan (`reviewWaits`) and `priceNow` all read it this way.
+Before, the person's other computer (one store, its own folders) priced the task at its review
+part, then could not prepare the pass and ran the specialist again, so the Start dialog's figure
+and the start line were too low for that run. The session budget still held. A worktree that is
+on another branch hashes differently and is priced whole, which is on the safe side.
+
+Tests: real-daemon.test.ts "w8g-start-tail, wave 8: a review kept on your other computer is
+priced with its rerun" (two homes on one SQLite store, the second bound by FORERUNNER_HUMAN:
+the laptop prices the review part, the desk prices the whole task, also after a restart, and
+its session's start line says that figure while the coder runs again). Test changed for the
+design: the W8b-left-2 case "prices a task whose kept result waits for its review at its review
+part" now keeps its work in the project's folder with the real hash, because a made-up hash with
+no folder is now priced whole, as the pass would rerun it.
+

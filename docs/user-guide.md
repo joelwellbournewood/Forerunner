@@ -2462,6 +2462,9 @@ is ready)."
 - With "Start a session by itself" on, a task that waits for GitHub ("Waiting for GitHub") starts
   no session by itself: it runs at your next Start once GitHub answers. Other work you make ready
   still starts one.
+- (2026-12-02) A task whose review did not finish keeps its work so that only the review is
+  paid for next time. On your other computer that work is not there, so the task runs again and
+  the Start dialog there prices the whole task, not only its review.
 - When sessions are stopped and "Continue where it stopped" would keep a project's start for your
   subscription's reset, the stopped bar says before you press it when and on what condition it
   starts, for example "Continue starts Atlas at 09:30 if this month's cap has CHF 5.00 left (CHF

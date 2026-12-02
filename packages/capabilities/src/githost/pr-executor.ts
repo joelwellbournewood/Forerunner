@@ -4043,6 +4043,23 @@ export class PrTaskExecutor implements TaskExecutor {
    * folder is in place. Null when it cannot be made ready (no worktree, no branch, a checkout
    * git refuses): the specialist runs again, as before. It writes no commit and pushes nothing.
    */
+  async reviewWorktreeHere(task: TaskRow): Promise<string | null> {
+    // w8g-start-tail (W8h-od3-estimate): `prepareReview`'s own conditions, read only (no
+    // checkout, no git or GitHub call): where its kept work would be on this computer, or null.
+    let target: Target | null;
+    try {
+      target = await this.targetOf(task);
+    } catch {
+      return null;
+    }
+    if (!target) {
+      const workspace = (await this.deps.workspaceFor?.(task)) ?? null;
+      return workspace && existsSync(join(workspace, ".git")) ? workspace : null;
+    }
+    const dir = join(this.deps.worktreeRoot, safeSegment(task.id));
+    return task.branch && existsSync(join(dir, ".git")) ? dir : null;
+  }
+
   async prepareReview(task: TaskRow): Promise<{ worktree?: string } | null> {
     // W8f-left-1 (review B5): when GitHub does not answer, from the address known here (the
     // review reads this computer's folder only); none known: the review waits for the run.

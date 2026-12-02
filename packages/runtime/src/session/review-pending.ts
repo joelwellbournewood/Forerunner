@@ -138,14 +138,25 @@ export async function latestWorkRun(store: StateStore, taskId: string): Promise<
  * pass runs the critic only. The runner's plan, its `priceNow` and the Start dialog's check then
  * price that pass at the task's review part (`reviewOnlyPriceUsdMicro`), not its whole estimate.
  * Read only: the pass itself still checks that the work is unchanged (`reviewOnlyResult`).
+ *
+ * w8g-start-tail (W8h-od3-estimate): with `here` (the executor's `reviewWorktreeHere`), also only
+ * where the kept work is on this computer and unchanged (`workHash`), as the pass checks it: on
+ * the person's other computer, or with the folder gone, the pass cannot be prepared and the
+ * specialist runs again, so the task is priced whole. Before, the Start dialog there priced only
+ * the review. `here` answering undefined (an executor that does not say) checks nothing more.
  */
-export async function reviewWaitsFor(
+export async function reviewWaitsFor<T extends Pick<TaskRow, "id" | "attempt">>(
   store: StateStore,
-  task: Pick<TaskRow, "id" | "attempt">,
+  task: T,
+  here?: (task: T) => Promise<string | null | undefined>,
 ): Promise<boolean> {
   const run = await latestWorkRun(store, task.id).catch(() => null);
   const pending = run ? pendingOfRun(run) : null;
-  return !!pending && pending.attempt === task.attempt;
+  if (!pending || pending.attempt !== task.attempt) return false;
+  if (!here) return true;
+  const worktree = await here(task).catch(() => null);
+  if (worktree === undefined) return true;
+  return worktree !== null && workHash(worktree, pending.changedFiles) === pending.workHash;
 }
 
 /** Keeps `pending` on the run's row (replacing an earlier one). */

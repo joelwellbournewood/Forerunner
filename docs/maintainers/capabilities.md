@@ -1313,3 +1313,12 @@ makes no git or GitHub call. The runtime calls it (`RuntimeApp.forgetGoneKeptWor
 W8g-sm2-holdgone) so that an accepted task whose kept work is gone stops promising a pull
 request that `openWaitingPullRequest` can never open (it answers `none` there).
 
+## Where a kept review's work is (w8g-start-tail, 2026-12-02)
+
+`PrTaskExecutor.reviewWorktreeHere(task)` answers where the review-only pass would find the
+task's kept work on this computer, or null. It reads `prepareReview`'s conditions only: for a
+repository task, its worktree with its branch; for a local project, the project's folder with
+`.git`. It does no checkout and makes no git or GitHub call. The runtime's pricing uses it
+(runtime.md, W8h-od3-estimate) so a review kept on the person's other computer is priced with the
+specialist's rerun.
+

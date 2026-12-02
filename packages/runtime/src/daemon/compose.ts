@@ -4338,6 +4338,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         sandbox: sandbox.gate,
         // C4b-left-5: one critic call's worst case, as the runner keeps room for it.
         reviewCallUsdMicro: (task, specialist) => critic.reviewCallUsdMicro(task, specialist),
+        // W8h-od3-estimate: a kept review is priced at its review part only where its work is.
+        reviewWorktreeHere: (task) => executor.reviewWorktreeHere(task),
         // W8c-left-1: the brief's GitHub sections, as the runner prices them.
         githubTokens: (id) => githubTokensNow(id),
         // w8f-start-money (W8e-left-94): the ready tasks another Forerunner's work holds, from

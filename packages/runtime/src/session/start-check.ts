@@ -269,6 +269,12 @@ export async function startCheck(
     /** C4b-left-5: one critic call's worst case at a task's review tier (the runner's `W`). */
     reviewCallUsdMicro?: (task: TaskRow, specialist?: string) => Promise<{ worstUsdMicro: number }>;
     /**
+     * w8g-start-tail (W8h-od3-estimate): where a kept result's work is on this computer (the
+     * executor's `reviewWorktreeHere`): its review-only pass is priced at its review part only
+     * there, as the runner prices it. Absent: as before.
+     */
+    reviewWorktreeHere?: (task: TaskRow) => Promise<string | null>;
+    /**
      * w8-start-money (W8c-left-1): the tokens of the brief's GitHub sections a task of the project
      * would be given now (the runner's `githubBriefFor` over the last good status read), priced
      * into each task's figure as the runner prices it. Absent: 0.
@@ -323,7 +329,7 @@ export async function startCheck(
     const kept = keptOf.get(t.id) ?? null;
     // w8-start-money (W8b-left-2, L4-money-105): a kept result that waits for its review is
     // priced at its review part, as the runner's plan item and `priceNow` price that pass.
-    if (estimates && (await reviewWaitsFor(store, t))) {
+    if (estimates && (await reviewWaitsFor(store, t, deps.reviewWorktreeHere))) {
       const review = reviewOnlyPriceUsdMicro(
         estimates.estimate({
           specialist: t.specialist,

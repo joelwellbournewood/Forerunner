@@ -59,7 +59,7 @@ import { NOTHING_NEW_RULE } from "@forerunner/runtime/session/intake";
 import { reportLateStartFailure } from "@forerunner/runtime/session/late-approval";
 import { answersBlockFor } from "@forerunner/runtime/session/person-questions";
 import { isIntakeSession } from "@forerunner/runtime/session/recovery";
-import { keepPending } from "@forerunner/runtime/session/review-pending";
+import { keepPending, workHash } from "@forerunner/runtime/session/review-pending";
 import { noteStartMissed } from "@forerunner/runtime/session/start-missed";
 import { fileTaskProposal } from "@forerunner/runtime/session/task-proposal";
 import { SECRET_NAMES } from "@forerunner/runtime/setup/wizard";
@@ -33753,6 +33753,12 @@ describe("w8-start-money, wave 8: the one start check (L4i-left-1)", () => {
         ["Write the footer", Math.min(estimate.usdMicro, 200_000)],
       ]);
       // The work ran and kept its result for the review (W15-27's review-only pass).
+      // w8g-start-tail (W8h-od3-estimate): in the project's folder on this computer, unchanged,
+      // as the pass needs it (a kept result whose work is not here is priced whole).
+      const workspace = projectWorkspaceDir(rt.data.assets.projectsRoot, project.id);
+      mkdirSync(workspace, { recursive: true });
+      await run(["git", "init", "-b", "main", workspace]);
+      writeFileSync(join(workspace, "footer.html"), "<footer>Footer</footer>\n");
       const session = await rt.store.session.insert({
         agent_id: rt.agent.id,
         project_id: project.id,
@@ -33760,19 +33766,19 @@ describe("w8-start-money, wave 8: the one start check (L4i-left-1)", () => {
         runner: "pc",
         budget_cap_usd_micro: 1_000_000,
       });
-      const run = await rt.store.run.insert({
+      const ranRun = await rt.store.run.insert({
         session_id: session.id,
         task_id: task.id,
         specialist: "coder",
         model: "fake",
       });
-      await keepPending(rt.store, run.id, {
+      await keepPending(rt.store, ranRun.id, {
         attempt: task.attempt,
         specialist: "coder",
         summary: "Wrote footer.html.",
         finalReport: "Wrote footer.html.",
         changedFiles: ["footer.html"],
-        workHash: "h1",
+        workHash: workHash(workspace, ["footer.html"]),
       });
       const after = await client.startCheck(project.id);
       expect(after.runnable.map((t) => [t.title, t.estimate.usdMicro])).toEqual([
@@ -38362,6 +38368,143 @@ describe("w8g-start-tail, wave 8: kept work for GitHub that is gone, and the pul
     } finally {
       await settleSessions(rt);
       await rt.close();
+    }
+  }, 120_000);
+});
+
+/**
+ * w8g-start-tail, wave 8 (W8h-od3-estimate, never cut: money). A task's review the person's
+ * laptop could not finish (a limit refused it, or the laptop ended hard while the critic ran)
+ * keeps the finished work's result for the review-only pass. The Start dialog priced the task at
+ * its review part wherever it was opened. On the person's other computer (one store, its own
+ * folders) the work is not there, so the pass cannot prepare it and the specialist runs again:
+ * the dialog's estimate and the session's start line were too low for that run (the session
+ * budget still held). Now the review part is the price only where the kept work is here and
+ * unchanged, as the pass itself checks; elsewhere the task is priced whole. Two homes on one
+ * store, each driven through the UI's client; the restart case composes the other computer again.
+ */
+describe("w8g-start-tail, wave 8: a review kept on your other computer is priced with its rerun (W8h-od3-estimate)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("local project: the laptop that ran the work prices the kept review at its review part; her desk (same store, its own folders) prices the whole task in GET /projects/:id/start-check, also after a restart, and its session's start line says the same figure while the coder runs again", async () => {
+    const root = mkdtempSync(join(tmpdir(), "fr-ui-real-w8h-review-here-"));
+    homes.push(root);
+    const stateUrl = `sqlite:${join(root, "state.sqlite")}`;
+    const laptopHome = join(root, "laptop");
+    const deskHome = join(root, "desk");
+    const composeAt = (home: string, env: Record<string, string> = {}) =>
+      composeWithRolePlayer(
+        {},
+        {
+          env: { FORERUNNER_HOME: home, ...env },
+          dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+          stateUrl,
+          startServices: false,
+        },
+      );
+    const laptop = await composeAt(laptopHome);
+    let laptopOpen = true;
+    let desk: Awaited<ReturnType<typeof composeAt>> | null = null;
+    try {
+      const humanId = laptop.rt.human.id;
+      const project = await laptop.client.createProject({ name: "Club notes", goal: "Notes" });
+      const created = await laptop.client.createTask(project.id, {
+        title: "Write the footer in footer.md",
+        outcome: "footer.md is written",
+        acceptanceCriteria: ["footer.md exists"],
+        riskTier: 1,
+        priority: "medium",
+        status: "ready",
+        budgetUsdMicro: 0,
+        specialist: "coder",
+      });
+      const task = await laptop.rt.store.task.mustGet(created.id);
+      const estimate = laptop.rt.estimates.estimate({
+        specialist: task.specialist,
+        risk_tier: task.risk_tier,
+        est_cost_usd_micro: task.est_cost_usd_micro,
+        budget_usd_micro: task.budget_usd_micro,
+        outcome: task.outcome,
+        acceptance_criteria: task.acceptance_criteria,
+      });
+      expect(estimate.reviewUsdMicro).toBeGreaterThan(0);
+      expect(estimate.reviewUsdMicro).toBeLessThan(estimate.usdMicro);
+      // The laptop's coder wrote footer.md in the project's folder there; the review did not
+      // finish, so the run kept its result for the review-only pass.
+      const workspace = projectWorkspaceDir(laptop.rt.data.assets.projectsRoot, project.id);
+      mkdirSync(workspace, { recursive: true });
+      await run(["git", "init", "-b", "main", workspace]);
+      writeFileSync(join(workspace, "footer.md"), "Footer\n");
+      const session = await laptop.rt.store.session.insert({
+        agent_id: laptop.rt.agent.id,
+        project_id: project.id,
+        trigger: "manual",
+        runner: "pc",
+        budget_cap_usd_micro: 1_000_000,
+      });
+      const ran = await laptop.rt.store.run.insert({
+        session_id: session.id,
+        task_id: task.id,
+        specialist: "coder",
+        model: "fake",
+      });
+      await keepPending(laptop.rt.store, ran.id, {
+        attempt: task.attempt,
+        specialist: "coder",
+        summary: "Wrote footer.md.",
+        finalReport: "Wrote footer.md.",
+        changedFiles: ["footer.md"],
+        workHash: workHash(workspace, ["footer.md"]),
+      });
+      await laptop.rt.store.session.patch(session.id, {
+        status: "completed",
+        ended_at: laptop.rt.clock.nowIso(),
+      } as never);
+      const priceOf = async (client: DaemonClient) =>
+        (await client.startCheck(project.id)).runnable.map((t) => [t.title, t.estimate.usdMicro]);
+      // Here the kept work is in place: only the review is left to pay.
+      expect(await priceOf(laptop.client)).toEqual([
+        ["Write the footer in footer.md", estimate.reviewUsdMicro],
+      ]);
+      await settleSessions(laptop.rt);
+      await laptop.rt.close();
+      laptopOpen = false;
+
+      // Her desk: the same store, its own folders. The work is not here, so the specialist runs
+      // again: the task is priced whole (before: its review part).
+      desk = await composeAt(deskHome, { FORERUNNER_HUMAN: humanId });
+      expect(desk.rt.human.id).toBe(humanId);
+      expect(await priceOf(desk.client)).toEqual([
+        ["Write the footer in footer.md", estimate.usdMicro],
+      ]);
+      await settleSessions(desk.rt);
+      await desk.rt.close();
+      desk = null;
+      desk = await composeAt(deskHome, { FORERUNNER_HUMAN: humanId });
+      expect(await priceOf(desk.client)).toEqual([
+        ["Write the footer in footer.md", estimate.usdMicro],
+      ]);
+      // Its Start: the coder runs again, and the start line says the dialog's figure.
+      const started = await desk.client.startSession({
+        agentId: desk.rt.agent.id,
+        projectId: project.id,
+      });
+      await settleSessions(desk.rt);
+      expect(desk.specialistCalls.length).toBeGreaterThan(0);
+      const events = await desk.client.sessionEvents(started.session?.id ?? "");
+      expect(events.filter((e) => e.type === "session.promised").map((e) => e.text)).toEqual([
+        `It promised 1 task, about ${formatChf(Math.round(estimate.usdMicro * desk.rt.chfPerUsd()))}.`,
+      ]);
+    } finally {
+      if (desk) {
+        await settleSessions(desk.rt);
+        await desk.rt.close();
+      }
+      if (laptopOpen) {
+        await settleSessions(laptop.rt);
+        await laptop.rt.close();
+      }
     }
   }, 120_000);
 });
