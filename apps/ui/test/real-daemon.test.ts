@@ -38696,10 +38696,10 @@ describe("w8g-start-tail, wave 8: the line after a dependency change, exact (W8g
         version: now?.version ?? 0,
         dependsOn: [done.id, a.id, b.id],
       });
-      const sentence = changed.change?.sentence ?? "";
-      expect(sentence.startsWith('"Write the FAQ" now waits for ')).toBe(true);
-      expect(sentence.slice(sentence.indexOf("It runs"))).toBe(
-        "It runs after those tasks are done, at your next Start.",
+      // fixup-w8g-start-tail (review): the whole sentence, exact (before: its head by startsWith
+      // only). Each name is cut at 60 characters, as the change's sentence quotes it.
+      expect(changed.change?.sentence).toBe(
+        `"Write the FAQ" now waits for "Write the README", "Write the long introduction to the club's garden with every…" and "Write the long list of the club's tools with where each one…". It runs after those tasks are done, at your next Start.`,
       );
     } finally {
       await settleSessions(rt);
