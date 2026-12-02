@@ -225,6 +225,7 @@ import {
 import {
   budgetStopReasonOf,
   endedStatusText,
+  endWordsReason,
   outerLimitPassed,
   type PersonStop,
   personStopOf,
@@ -5030,7 +5031,8 @@ export class SessionRunner {
         // zero never reads "CHF 0.00" (the result beside it says "Less than CHF 0.01.").
         const endedNote = `${endedStatusText(
           status,
-          stopReason,
+          // w8h-words-redo (W8g-sm2-badge): "Ended" for a Start that only waited for GitHub.
+          endWordsReason(stopReason, keptPullRequests.waits.length),
           {
             needYou: waits.filter((id) => !pausedIds.has(id)).length,
             paused: waits.filter((id) => pausedIds.has(id) && !reviewIds.has(id)).length,
@@ -5521,6 +5523,11 @@ export class SessionRunner {
       // W8g-ghw-B3: a session whose start opened kept work's pull requests did that much.
       ...(keptPullRequests.opened.length
         ? { pullRequestsOpened: keptPullRequests.opened.length }
+        : {}),
+      // w8h-words-redo (W8g-sm2-badge): and those GitHub still did not take, so the end line
+      // leaves their "nothing could run" to the line that said it.
+      ...(keptPullRequests.waits.length
+        ? { pullRequestsWaiting: keptPullRequests.waits.length }
         : {}),
       inReview: inReview.length,
       failed: failed.length,

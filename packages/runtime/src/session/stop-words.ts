@@ -160,6 +160,9 @@ export function sessionStatusText(
       return "Ended with a plan for you to approve";
     case "nothing_runnable":
       return "Ended: nothing could run";
+    // w8h-words-redo (W8g-sm2-badge): the result line says why (GitHub still did not answer).
+    case KEPT_PR_STILL_WAITS_END:
+      return "Ended";
     // U-078: no Claude credential could serve its work then; the result says when it goes on.
     case CREDENTIAL_WAIT_STOP:
       return "Stopped to wait for a Claude credential";
@@ -329,4 +332,28 @@ export function stopReasonOfHandoff(handoff: unknown): string | null {
   if (!handoff || typeof handoff !== "object" || Array.isArray(handoff)) return null;
   const r = (handoff as { stop_reason?: unknown }).stop_reason;
   return typeof r === "string" ? r : null;
+}
+
+/**
+ * w8h-words-redo (W8g-sm2-badge): the end, for its words only, of a Start whose only work was
+ * opening work kept for GitHub while GitHub still did not answer (the runner's
+ * `nothing_runnable` with `pullRequestsWaiting`). Its result line says it once ("GitHub still
+ * did not answer: the pull request of "X" opens at your next Start once it does."), so the badge
+ * says "Ended" and the log's end line "Session over."; before, both said "nothing could run"
+ * beside it. Never stored: the stop reason stays `nothing_runnable` for every rule that reads it.
+ */
+export const KEPT_PR_STILL_WAITS_END = "kept_pr_still_waits";
+
+/** The stop reason as an ended session's words read it (`KEPT_PR_STILL_WAITS_END` for that end). */
+export function endWordsReason(stopReason: string | null, keptPrWaits: number): string | null {
+  return stopReason === "nothing_runnable" && keptPrWaits > 0
+    ? KEPT_PR_STILL_WAITS_END
+    : stopReason;
+}
+
+/** `endWordsReason` of a stored session (its handoff's outcome lists the kept work that waits). */
+export function endWordsReasonOfHandoff(handoff: unknown): string | null {
+  const waits = (handoff as { outcome?: { pullRequestsWaiting?: unknown } } | null)?.outcome
+    ?.pullRequestsWaiting;
+  return endWordsReason(stopReasonOfHandoff(handoff), Array.isArray(waits) ? waits.length : 0);
 }

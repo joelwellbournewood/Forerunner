@@ -11791,7 +11791,13 @@ carries `pullRequestsOpened` / `pullRequestsWaiting` (result.ts' "kept pull requ
 for such a Start). The end line counts them: 'Session over: 1 pull request opened.'
 (`session.ended` payload `pullRequestsOpened`). A Start whose only work was opening them ends with
 the stop reason `completed` (its status badge "Done"; bench walk: it read "Ended: nothing could
-run"), one that found GitHub still away with `nothing_runnable`. The fake daemon's start check mirrors the field and
+run"), one that found GitHub still away with `nothing_runnable`. w8h-words-redo (2026-12-02,
+W8g-sm2-badge): that last one's words leave the reason to its result line: `endWordsReason` /
+`endWordsReasonOfHandoff` (stop-words.ts) read it as `KEPT_PR_STILL_WAITS_END` (words only; the
+stored stop reason stays `nothing_runnable` for every rule), so its badge and Sessions row read
+"Ended" and its log's end line "Session over." (the `session.ended` payload carries
+`pullRequestsWaiting`); before, "Ended: nothing could run" and "Ended: nothing could run: nothing
+done." stood beside "GitHub still did not answer: ...". The fake daemon's start check mirrors the field and
 the blocker. Tests: two-installs-feed-tail.test.ts "w8g-start-money, wave 8: a pull request that
 waits for GitHub is a Start of its own" (two homes: GitHub off during the run, a Start while it
 is still away, then back: opened with no model call, GET /costs unchanged, a restart);

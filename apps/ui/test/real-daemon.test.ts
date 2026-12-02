@@ -37219,9 +37219,19 @@ describe("w8g-start-money, wave 8: the start check offers the Start that opens a
       const awayLines = (await client.sessionEvents(away))
         .filter((e) => e.audience === "person")
         .map((e) => e.text);
-      expect(awayLines).toContain(
-        `GitHub still did not answer: the pull request of "${OFFLINE}" opens at your next Start once it does.`,
-      );
+      const stillAway = `GitHub still did not answer: the pull request of "${OFFLINE}" opens at your next Start once it does.`;
+      expect(awayLines).toContain(stillAway);
+      // w8h-words-redo (W8g-sm2-badge): the result line says it once; the badge, the Sessions row
+      // and the log's end line do not say "nothing could run" beside it (before: "Ended: nothing
+      // could run" and "Ended: nothing could run: nothing done.").
+      expect(awayLines[awayLines.length - 1]).toBe("Session over.");
+      const awayPage = await client.session(away);
+      expect({ badge: awayPage.statusText, result: awayPage.summary?.split("\n")[0] }).toEqual({
+        badge: "Ended",
+        result: stillAway,
+      });
+      const awayRow = (await client.projectSessions(site.id)).rows.find((r) => r.id === away);
+      expect(awayRow?.endedWords).toBe("Ended");
       await offers();
       // GitHub answers: the Start opens it, with no model call and nothing spent.
       off = false;
