@@ -3865,3 +3865,20 @@ describes do. The file's cleanup waits for each copy a case worked in (`docsFor`
 free of git (`ProjectDocs.withCopy` with nothing to do, at most 30 s), then removes the folders
 with `maxRetries: 10, retryDelay: 200`; before, it removed them at once, under a timed-out case's
 git.
+
+## The docs check finds the branch this work started from (w8i-redo-tests, 2026-12-03)
+
+W8i-fd-docscheck: in a worktree `pnpm docs:check` printed "nothing was checked: origin/main is
+not in this checkout ..." and exited 0 unless given `--base`, so `pnpm check` was green there
+without the docs check (the 2026-12-01 bullet above). `scripts/docs-check.mjs` now finds the base
+itself (`findBase`): `--base` or `DOCS_CHECK_BASE` when given, else the first of
+`BASE_CANDIDATES` the checkout has (origin/claude/nifty-knuth-f9udt0, claude/nifty-knuth-f9udt0,
+origin/main), and says which on its first line ("docs-check: against
+origin/claude/nifty-knuth-f9udt0, the branch this work started from."). It diffs from the
+merge-base with it, as before (`base...HEAD`). With none of them, a `--base` that is not there, or
+a diff that fails, it exits 1 with the sentence on stderr. CI still passes `--base
+origin/<base_ref>`. Tests: scripts/docs-check.test.ts 'w8i-redo-tests, wave 8: the docs check
+finds the branch this work started from' (a module changed without its doc fails with no --base
+in a checkout with the remote-tracking ref, and with only the local branch; with the doc it
+passes; no base fails), which failed before; the earlier case 'says what it needs when origin/main
+is not there' now expects exit 1.

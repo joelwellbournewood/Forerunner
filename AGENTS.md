@@ -53,7 +53,7 @@ pnpm typecheck                     # tsc for node packages, per-app tsc for the 
 pnpm test                          # unit tests: fake provider, no network
 pnpm test:integration              # stand-ins: local Postgres, mail server, fake git host (run before every push)
 pnpm test:e2e                      # the release scenarios and phase gates (fake provider; run before every push)
-pnpm docs:check --base origin/main # module changed => its doc changed, or "docs: none needed: <why>"
+pnpm docs:check                    # module changed => its doc changed, or "docs: none needed: <why>" (finds its base; --base <ref> to name one)
 pnpm secrets:scan                  # repo and logs scan for credential shapes
 pnpm docs:schema                   # regenerate docs/maintainers/data-model.md from the schema
 pnpm state-api                     # run the shared state service locally
