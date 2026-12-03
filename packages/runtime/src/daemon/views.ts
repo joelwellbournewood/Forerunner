@@ -515,7 +515,11 @@ export function withoutReadyClause(text: string): string {
     .map((line) =>
       line
         .replace(/(?:^|\s)[^.]*\b(?:is|are) ready to continue\.(?=\s|$)/g, "")
-        .replace(/(?:^|\s)Left \d+ reviewed pull requests? for you to merge\.(?=\s|$)/g, "")
+        // w8i-redo-minor-a (W8h-wr7-gistscope): "This session left ..." since; "Left ..." before.
+        .replace(
+          /(?:^|\s)(?:This session left|Left) \d+ reviewed pull requests? for you to merge\.(?=\s|$)/g,
+          "",
+        )
         .replace(
           /(?:^|\s)\d+ reviewed pull requests? merges? by (?:itself|themselves) once (?:its|their) checks pass\.(?=\s|$)/g,
           "",
@@ -854,9 +858,11 @@ export function sessionView(
     currentTask: current,
     // A planning call's row says what became of its plan, never "intake: Quote page
     // (completed)"; a session's result reads its cost sentence from the ledger's sum now.
+    // w8i-redo-minor-a (W8i-fd-requestid): a summary stored with an id in it (the session
+    // review's correction wrote "(request <id>)" before) reads without it (design section 5).
     summary: planning
       ? planningGist(planningFacts)
-      : resultTextNow(s.summary, outcomeOfHandoff(s.handoff), spent.chfMicro),
+      : withoutIds(resultTextNow(s.summary, outcomeOfHandoff(s.handoff), spent.chfMicro)),
     handoff: s.handoff,
     runner: s.runner,
     // How it ended, in words (session-engine, design §3.7).

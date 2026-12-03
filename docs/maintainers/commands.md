@@ -1317,6 +1317,22 @@ which project it is for."). project-join.ts's `projectNamed` uses the same two s
 "w8h-words-redo, wave 8: the commands' project refusals are sentences"; the fake's project.join
 in own-devices-routes.test.ts.
 
+w8i-redo-minor-a (W8h-wr7-lowercase, 2026-12-03): the last lowercase refusals a person reads in
+chat or the palette are sentences, and none says a request id or a device id back. "Go back"
+with no earlier project: "There is no earlier project to go back to." (before: "there is no
+previous project to go back to"). `request.answer` with a reference no open request has: "No open
+request matches that; the Inbox lists the open ones." (before: "no open request 0193"); one that
+several match: "Several open requests match that; answer the one you mean in the Inbox." (before:
+"several open requests start with 0"; `details.candidates` still lists the ids for the caller).
+`device.revoke` with a name none of the person's paired devices has: 'None of your paired devices
+is named "Tablet".' (before: "no paired device named Tablet"); another person's device id: "None
+of your paired devices matches that." (before: "no device <id>"); a name several match is
+`severalNamesWords("Several of your paired devices", named, names)` ('Several of your paired
+devices match "phone": "Phone at home" and "Phone at work". Say which one.'), the same list
+`severalProjectsWords` says (it now calls `severalNamesWords`). Test: real-daemon.test.ts "POST
+/commands/execute: back with no project before, a request nobody has open, a device nobody
+paired, one name two devices match".
+
 - **The line after a dependency change, plain and within 100 characters** (w8g-start-money,
   W8f-left-28, 2026-12-01): `afterDependenciesLine`'s hands-off clause is "at your next Start or
   when you make other work ready" (old: "at your next Start or in a session that new work you make
@@ -1353,6 +1369,17 @@ in own-devices-routes.test.ts.
 Tests: `test/mark-done.test.ts` (refused while the port says no, the card, the close with the
 port's words, its Undo; the Redo of a done task calls `redone`, a Reopen of a cancelled one does
 not); `test/registry.test.ts` (the one command that is not a chat tool).
+
+**A Redo drops a result kept for a review-only pass (w8i-redo-minor-a, W8h-od3-redowindow, 2026-12-03).**
+`task.reopen` of a done task calls the runtime's `dropKeptForRedo` (session/review-pending.ts) in the
+move's own transaction: every run of the task loses its `reviewPending` artifact (the run's other
+artifacts stay). The runner keeps one while the critic reviews and drops it once the review returns;
+an app that ended between the verdict and the drop left it on a done task, and since a Redo keeps the
+attempt and the work is unchanged, the next session reviewed the old work again ("its work was done in
+an earlier session") instead of doing the task again. A Reopen of a cancelled task keeps its entry (its
+next run goes on); the Undo of a Redo does not bring it back (a done task needs none). Tests:
+`test/redo-kept-review.test.ts`; apps/ui/test/redo-minor-a-w8i.test.ts (a composed home, through the
+UI's client, with a restart).
 
 ## Money in a change's sentence has two decimals (w8h-words-redo, W8h-st5-chftwo, 2026-12-02)
 

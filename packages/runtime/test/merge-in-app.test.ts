@@ -35,7 +35,9 @@ describe("the merge mode and the person's Merge in the app (merge-in-app)", {
     const t = await m.runTask("Add feature");
     const pr = await m.pr(t.id);
     const before = await projectSummary(m.w.store, m.w.project, 1);
-    expect(before.lastSession?.summary).toContain("Left 1 reviewed pull request for you to merge.");
+    expect(before.lastSession?.summary).toContain(
+      "This session left 1 reviewed pull request for you to merge.",
+    );
     expect(before.lastSession?.since ?? []).toEqual([]);
     await m.merge.mergeRecorded(await m.record(t.id), { kind: "person", humanId: m.w.human });
     const after = await projectSummary(m.w.store, m.w.project, 1);

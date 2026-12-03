@@ -132,14 +132,23 @@ export function severalProjectsWords(named: string, names: readonly string[]): s
   const distinct = [...new Set(names.map((n) => n.replace(/\s+/g, " ").trim()))];
   if (distinct.length <= 1)
     return `${names.length} projects are named "${distinct[0] ?? named.trim()}"; open the one you mean from Home.`;
-  const quoted = distinct.map((n) => `"${n}"`);
+  return severalNamesWords("Several projects", named, distinct);
+}
+
+/**
+ * '<what> match "<named>": "A", "B" and "C". Say which one.' (at most three names, then "and N
+ * more"); `severalProjectsWords`'s words for anything a person names (w8i-redo-minor-a,
+ * W8h-wr7-lowercase: device.revoke's paired devices).
+ */
+export function severalNamesWords(what: string, named: string, names: readonly string[]): string {
+  const quoted = [...new Set(names.map((n) => n.replace(/\s+/g, " ").trim()))].map((n) => `"${n}"`);
   const shown = quoted.slice(0, 3);
   const more = quoted.length - shown.length;
   const list =
     more > 0
       ? `${shown.join(", ")} and ${more} more`
       : `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}`;
-  return `Several projects match "${named.trim()}": ${list}. Say which one.`;
+  return `${what} match "${named.replace(/\s+/g, " ").trim()}": ${list}. Say which one.`;
 }
 
 /**

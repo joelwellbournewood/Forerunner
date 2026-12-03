@@ -68,3 +68,29 @@ describe("w8f-chat-tail, wave 8: a chat reply's link (L4-chat-104, W8e-left-76)"
     expect(screen.queryByTestId("chat-reply-link")).toBeNull();
   });
 });
+
+// w8i-redo-minor-a, wave 8 (W8h-ct8-nomodellink, W8e-left-76's sibling): the reply that says a
+// Claude key is missing and where to add one has the link that opens it. Before: the words named
+// "Settings → Accounts and keys → Open the setup assistant" and nothing under them opened it.
+describe("w8i-redo-minor-a, wave 8: the no-model reply opens Settings (W8h-ct8-nomodellink)", () => {
+  it("without a Claude key, a line only Claude can answer shows 'Open Settings', which opens Settings at Accounts and keys", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness({ noModel: true });
+    renderApp("/projects/proj_atlas/chat", harness);
+    const input = await screen.findByTestId("chat-input");
+    await waitFor(() => expect(input).toBeEnabled());
+    await user.type(input, "What should we do first?");
+    await user.click(screen.getByTestId("chat-send"));
+    const bubble = await waitFor(() => {
+      const b = screen.getAllByTestId("chat-agent")[0] as HTMLElement;
+      expect(b).toHaveTextContent("No Claude key or subscription is set up yet");
+      return b;
+    });
+    const link = within(bubble).getByTestId("chat-reply-link");
+    expect(link).toHaveTextContent("Open Settings");
+    expect(link).toHaveAttribute("href", "/settings#accounts");
+    await user.click(link);
+    const accounts = await screen.findByTestId("settings-accounts");
+    expect(within(accounts).getByText("Accounts and keys")).toBeInTheDocument();
+  });
+});

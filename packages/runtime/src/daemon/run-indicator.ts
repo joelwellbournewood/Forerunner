@@ -8,6 +8,7 @@ import {
 } from "../session/credential-wait.ts";
 import {
   PR_KEPT_GONE_DETAIL,
+  PR_KEPT_GONE_GROUPED_DETAIL,
   PR_KEPT_GONE_REASON,
   PR_WAITS_GROUPED_TAIL,
   PR_WAITS_THERE_GROUPED_TAIL,
@@ -145,10 +146,11 @@ async function keptWorkGoneNow(
       out = out.split(prWaitsNext(t.title)).join(prWaitsThereNext(t.title));
   }
   if (!grouped) return out;
-  return out.replace(GROUPED_PR_WAITS, (sentence, list: string) => {
-    const names = list.match(/"[^"\n]*"/g) ?? [];
+  const byName = new Map(done.map((t) => [quotedWaitTitle(t.title), t] as const));
+  const name = quotedNamePattern([...byName.keys()].filter((n) => out.includes(n)));
+  return out.replace(groupedPrWaits(name), (sentence, list: string, at: number) => {
+    const names = list.match(new RegExp(name, "g")) ?? [];
     const more = Number(/ and (\d+) more$/.exec(list)?.[1] ?? 0);
-    const byName = new Map(done.map((t) => [quotedWaitTitle(t.title), t] as const));
     const waits: string[] = [];
     const goneTitles: string[] = [];
     const thereNames: string[] = [];
@@ -175,17 +177,58 @@ async function keptWorkGoneNow(
       parts.push(group(waits, moreHere, prWaitsNext, PR_WAITS_GROUPED_TAIL));
     if (thereNames.length)
       parts.push(group(thereNames, moreThere, prWaitsThereNext, PR_WAITS_THERE_GROUPED_TAIL));
-    if (goneTitles.length) parts.push(prKeptGoneResultLine(goneTitles));
+    // w8i-redo-minor-a (W8i-rw-gonenames): all gone and exactly the tasks the "Did N tasks" line
+    // right before lists: named once, there.
+    const didAll =
+      !parts.length && goneTitles.length > 1 && !more
+        ? didListOf(out.slice(0, at), name)
+        : undefined;
+    const sameTasks =
+      didAll?.length === goneTitles.length &&
+      goneTitles.every((t) => didAll.includes(quotedWaitTitle(t)) || didAll.includes(`"${t}"`));
+    if (goneTitles.length)
+      parts.push(sameTasks ? PR_KEPT_GONE_GROUPED_DETAIL : prKeptGoneResultLine(goneTitles));
     return parts.join(" ");
   });
+}
+
+/**
+ * The quoted names of the "Did N tasks: ..." line that `before` ends with (the result's done
+ * line, then one space), or undefined when it ends otherwise or that line names fewer than N.
+ */
+function didListOf(before: string, name: string): string[] | undefined {
+  const m = new RegExp(`Did (\\d+) tasks: ((?:${name})(?:(?:, | and )${name})*)\\. $`).exec(before);
+  if (!m) return undefined;
+  const names = m[2]?.match(new RegExp(name, "g")) ?? [];
+  return names.length === Number(m[1]) ? names : undefined;
 }
 
 /**
  * `prWaitsResultLine`'s grouped sentence: up to three quoted names, then "and N more" (the names
  * are task titles as `quotedWaitTitle` writes them; read back only to find their tasks).
  */
-const GROUPED_PR_WAITS =
-  /((?:"[^"\n]*")(?:(?:, | and )"[^"\n]*")*(?: and \d+ more)?): their pull requests open at your next Start once GitHub answers\./g;
+function groupedPrWaits(name: string): RegExp {
+  return new RegExp(
+    `(${name}(?:(?:, | and )${name})*(?: and \\d+ more)?)${escapeRegExp(PR_WAITS_GROUPED_TAIL)}`,
+    "g",
+  );
+}
+
+/**
+ * w8i-redo-minor-a, wave 8 (W8i-wnc-quoteregex): one quoted name in a stored sentence. The
+ * project's quoted titles that the sentence holds come first, longest first, so a title with a double quote in it
+ * ('"Fix the "Save" button"') is read whole; any other quoted text after them. Before, only
+ * `"[^"\n]*"`, so such a title was found mid-name (' button"') and the sentence was left as
+ * written or rewritten wrongly.
+ */
+function quotedNamePattern(names: Iterable<string>): string {
+  const known = [...new Set(names)].sort((a, b) => b.length - a.length).map(escapeRegExp);
+  return `(?:${[...known, '"[^"\\n]*"'].join("|")})`;
+}
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
 /** Quoted names as `quotedList` joins them, with "and N more" for the ones not named. */
 function namesList(names: readonly string[], more: number): string {

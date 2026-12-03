@@ -876,9 +876,17 @@ export function createDaemonApp(
       // C-57: a repository project's status kept in the app is the Status the tab shows.
       statusDocRoot: (project) => rt.docs.statusDocRoot(project),
       // w8-status-write: the Status row says where the status is on GitHub (the status issue).
-      statusNote: (project) => rt.statusBoard.words(project, rt.human.timezone).docsNote,
+      // w8i-redo-minor-a (W8g-feed2-zone's sibling): its time ("last updated 14:05") in the
+      // person's zone as stored now; before, the zone of the daemon's start until a restart.
+      statusNote: async (project) =>
+        rt.statusBoard.words(
+          project,
+          (await rt.store.human.get(rt.human.id).catch(() => undefined))?.timezone ??
+            rt.human.timezone,
+        ).docsNote,
       // w8i-carried-minor (W8e-left-78 b): the Status row's link to the status issue.
       statusIssue: (project) => {
+        // The issue's number only (no time of day): the zone does not change it.
         const issue = rt.statusBoard.words(project, rt.human.timezone).issue;
         const repository = rt.pullRequests.repositoryOf(project);
         return issue && repository
@@ -3325,7 +3333,7 @@ export function createDaemonApp(
   // call here); the project counts as shown, so the feed reads it again within about a minute.
   app.get("/projects/:id/github", async (c) => {
     const project = await rt.store.project.mustGet(c.req.param("id"));
-    return c.json(rt.githubFeed.view(project) satisfies OnGitHubView);
+    return c.json((await rt.githubFeed.view(project)) satisfies OnGitHubView);
   });
 
   app.get("/projects/:id/peers", async (c) => {

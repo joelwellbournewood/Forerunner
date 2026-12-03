@@ -127,6 +127,11 @@ export interface ProjectPullRequestsDeps {
   /** A merge in the background ended (merged or not): the project's screens read again. */
   changed?: (projectId: string) => void;
   /**
+   * The listing's count of docs pull requests that wait for Merge changed: the project's screens
+   * read again (the header counts them, `docsWaiting`). Absent: nothing is told.
+   */
+  docsCounted?: (projectId: string) => void;
+  /**
    * The project's pull request preview beside its copy (merged-actions: `ProjectDocs`'s
    * `previewPullRequest`, `previewOf`, `dropPreview`). Absent: no "Open this version".
    */
@@ -425,10 +430,16 @@ export class ProjectPullRequests {
     }
   }
 
-  /** The listing's docs count, kept on disk when it changed (one small write, no GitHub read). */
+  /**
+   * The listing's docs count, kept on disk when it changed (one small write, no GitHub read).
+   * w8i-redo-minor-a (W8h-wr7-doneline, W8d-left-8): a changed count tells the project's screens
+   * (`docsCounted`), so the header reads it again with this listing's count; before, the header
+   * kept the count of the listing before until something else made it read again.
+   */
   private keepDocsWaiting(projectId: string, n: number): void {
     if (this.docsWaiting(projectId) === n) return;
     this.docsOffered.set(projectId, n);
+    this.deps.docsCounted?.(projectId);
     const f = this.docsWaitingFile(projectId);
     if (!f) return;
     try {

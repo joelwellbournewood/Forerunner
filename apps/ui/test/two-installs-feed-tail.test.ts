@@ -3116,7 +3116,7 @@ describe("w8f-feed-tail, wave 8: the feed's repeated reads are 304s, and none af
       const atQuit = adaGets().length;
       await intervalPassed();
       await feed.tick();
-      feed.view(project);
+      await feed.view(project);
       await feed.settled();
       expect(adaGets().slice(atQuit)).toEqual([]);
       // She starts the app again: its feed reads at its start.
@@ -3512,7 +3512,7 @@ describe("w8g-start-money, wave 8: a pull request that waits for GitHub is a Sta
       expect(said[said.length - 1]).toBe("Session over: 1 pull request opened.");
       expect((await bob.client.session(second)).status).toBe("completed");
       expect((await bob.client.session(second)).summary).toBe(
-        `${prOpenedLine(OFFLINE, number)}\nLeft 1 reviewed pull request for you to merge.`,
+        `${prOpenedLine(OFFLINE, number)}\nThis session left 1 reviewed pull request for you to merge.`,
       );
       expect(workCalls()).toBe(callsBefore);
       expect(bob.modelCalls.length).toBe(modelCallsBefore);
@@ -5221,6 +5221,84 @@ describe("w8i-redo-words, wave 8: a held task's line is said once in the log, no
         ).toHaveLength(i === 0 ? 0 : 1);
         // Next still says it on every read; the task is still held.
         expect((await ada.client.projectSummary(made.id)).next).toContain(said);
+      }
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * w8i-redo-minor-a, wave 8 (W8i-rw-holdrepeat; area 5 fix's new problem): W8h-ghw3-repeat said
+ * an unchanged hold once in the log, but the session's result (the Overview's Last result, the
+ * session page) and the Inbox's Update still said the held task's line again for each Start that
+ * met it. Now a hold an earlier session already said, unchanged, is left out of both; Next and
+ * the task's row keep it.
+ */
+describe("w8i-redo-minor-a, wave 8: an unchanged hold is said once in the Last result and the Update (W8i-rw-holdrepeat)", () => {
+  it("memory: Bob merges the same work; Ada's first Start says the held line in its result and Update; her second Start does not, while Next and the row keep it", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { ada, bob } = two;
+    try {
+      const host = two.memory;
+      if (!host) throw new Error("memory host");
+      const made = await teamSite(two);
+      const title = "Write the about page in about.md";
+      const spec = { title, outcome: `${title} is done`, riskTier: 1, specialist: "coder" };
+      await bob.client.createTask(made.id, spec);
+      await startAndWait(bob, made.id, async () => "bob's session");
+      await bob.rt.statusBoard.settled();
+      const bobPr = (await two.pullRequests()).find(
+        (p) => p.authorLogin === "bob" && p.title === title,
+      );
+      if (!bobPr) throw new Error("no pull request of bob's");
+      await host.asLogin("bob").mergePullRequest(two.repo, bobPr.number);
+      await ada.client.createTask(made.id, spec);
+      const statuses = async () =>
+        (await ada.client.tasks(made.id))
+          .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
+          .join(", ");
+      const said = `"${title}" is done in bob's merged pull request #${bobPr.number}: mark it done in Tasks.`;
+      const me = await ada.client.me();
+      const updates = async () =>
+        (await ada.client.inbox(me.id)).messages
+          .filter((m) => m.projectId === made.id)
+          .map((m) => m.body);
+      for (const [i, other] of [
+        "Write the team list in team.md",
+        "Write the contact page in contact.md",
+      ].entries()) {
+        await ada.client.createTask(made.id, {
+          title: other,
+          outcome: `${other} is done`,
+          riskTier: 1,
+          specialist: "coder",
+        });
+        const sessionId = await startAndWait(ada, made.id, statuses);
+        const overview = await ada.client.projectSummary(made.id);
+        const last = overview.lastSession?.summary ?? "";
+        const page = (await ada.client.session(sessionId)).summary ?? "";
+        // The first Start's result says the hold; the second's does not (before: both did).
+        expect(last.includes(said), `Start ${i + 1}: ${last}`).toBe(i === 0);
+        expect(page.includes(said), `Start ${i + 1}: ${page}`).toBe(i === 0);
+        // What the Start did is still said.
+        expect(last, `Start ${i + 1}`).toContain(`"${other}"`);
+        // One Update says it, the first Start's (before: one per Start).
+        const bodies = await updates();
+        expect(
+          bodies.filter((b) => b.includes(said)),
+          `Start ${i + 1}: ${bodies.join(" | ")}`,
+        ).toHaveLength(1);
+        // Next and the row keep it on every read.
+        expect(overview.next).toContain(said);
+        const row = (await ada.client.tasks(made.id)).find(
+          (t) => t.title === title && t.status === "ready",
+        );
+        expect(row?.display?.label, await statuses()).toBe(
+          `Done in bob's merged pull request #${bobPr.number}`,
+        );
       }
     } finally {
       await settleSessions(two.ada.rt);

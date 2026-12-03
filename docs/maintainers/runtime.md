@@ -1053,9 +1053,14 @@ N tasks: names; "X" waits for review; Merged N pull requests; Nothing could run:
 budget of CHF 0.32, when the plan left every ready task out for its estimate (W6-23: before, "no
 task is ready" beside "this session's CHF 0.40 was used", though nothing was spent; the "Left for
 next time ... was used" line is not written then)), then how it ended, what is next and the money (Stopped by you; Left for next
-time: "X" (about CHF 0.43); this session's CHF 0.90 was used; "X" is ready to continue; Left N
-reviewed pull requests for you to merge; N tasks wait on it; Nothing left; CHF 0.80). The pull
-requests are the session's own, said as what it did ("Left N ... for you to merge"): before
+time: "X" (about CHF 0.43); this session's CHF 0.90 was used; "X" is ready to continue; This
+session left N reviewed pull requests for you to merge; N tasks wait on it; Nothing left; CHF
+0.80). The pull requests are the session's own, said as what it did ("This session left N ...
+for you to merge"; w8i-redo-minor-a, W8h-wr7-gistscope: "This session" since 2026-12-03, so the
+count does not read as disagreeing with the header's, which counts the project's: "Left 1
+reviewed pull request for you to merge." stood beside "Done: all 2 tasks. 2 pull requests wait
+for you to merge." after a Start that only opened a kept pull request; `withoutReadyClause`
+drops either form from a stored result): before
 (review, 2026-11-02) "N reviewed pull requests wait for you to merge" stood next to the
 Overview's list of every PR that waits now, which has earlier sessions' and Forerunner's docs
 PRs too, and stayed after a merge on GitHub. Names in quotes, up to three then "and N more", CHF, no zero
@@ -2953,7 +2958,18 @@ calibrate [--force]`, `fr jobs handover <project> [--force]`, `fr jobs reports` 
   task id, no raw state, no report path (the ids and the file stay in the report's JSON). The
   stuck lines say the seed's end in words ("the seeded task was not finished: the change was not
   made", "... ended waiting for an answer from a person"), and the notification's title drops
-  "(session completed)" and says "no stuck place" for none. Any stuck place
+  "(session completed)" and says "no stuck place" for none. w8i-redo-minor-a
+  (W8h-wr7-handoverids, design section 5 rule 6): the report's stuck lines are the person's
+  words (`stuckPlaceWords`: "src/clamp.js was read 2 times.", "Reading docs/missing.md did not
+  work: the file is not there.", "Reading ../outside.txt was not allowed: it is outside the
+  project's folder."; `TOOL_ACTION` says the tool as an action, `REFUSAL_WORDS` the hooks' code,
+  an unknown tool is "One step"), no tool name, hook code or error text; the docs task's brief
+  keeps the agent's detail (`describeStuckPlace`: "read_file docs/missing.md failed: ERROR:
+  ENOENT ..."), which a docs specialist needs. `fr jobs reports` says each report as '2026-10-01:
+  2 stuck places; the session ended; filed the docs task "Docs: where ..." (<file>)'
+  (`handoverSessionWords`; `HandoverReportSummary.docsTaskTitle` and `claudeStop`); before, '2
+  stuck place(s), session completed, docs task <id> (<file>)'. Tests: handover-job.test.ts (the
+  report's exact stuck lines), jobs-cli.test.ts. Any stuck place
   files ONE docs task on the project (`docsTaskFor`:
   every place as a line, one acceptance criterion per file name). Tool output, the hooks'
   reasons and paths are data: one that `scanForInjection` flags is withheld from the task
@@ -4890,8 +4906,12 @@ does with a key (the pending card's yes / no, undo, the parser's commands and qu
 (`src/setup/no-model.ts`: the missing key, `SETUP_ASSISTANT_PATH` "Settings → Accounts and
 keys → Open the setup assistant", and the commands that still work), recorded with `notice:
 true` so "make this a task" after it takes the person's line, not the notice
-(`CommandLoop.lastMessage` skips it). The phone's chat (`RemoteCommandWatcher`, `kind: "chat"`)
-goes the same way. Voice keeps needing the model (`VoiceSessions` gets the agent only with a
+(`CommandLoop.lastMessage` skips it). w8i-redo-minor-a (W8h-ct8-nomodellink, W8e-left-76's
+sibling): the reply carries `link: NO_MODEL_CHAT_LINK` ("Open Settings" to /settings#accounts,
+where the setup assistant opens), in the reply and in its `chat.reply` event, so the conversation
+shows it again; before, it named the place and nothing opened it. Tests: chat-without-model.test.ts,
+apps/ui chat-tail.test.tsx "w8i-redo-minor-a, wave 8". The phone's chat (`RemoteCommandWatcher`,
+`kind: "chat"`) goes the same way. Voice keeps needing the model (`VoiceSessions` gets the agent only with a
 provider). Every refusal for want of a model credential (a session start, the handover job,
 voice, the remote chat without an agent, the intake's `INTAKE_NEEDS_A_MODEL`) carries
 `NO_MODEL_CREDENTIAL`, which names the setup assistant and never `fr setup`. Tests:
@@ -5666,6 +5686,10 @@ Tests: `session-review-inbox.test.ts` (a finished session whose summary says "Do
 one task done, reviewed through `RuntimeApp.critic.reviewSession` as the runner does: the
 request in `GET /inbox` with both options; each clicked through `POST /requests/:id/answer`
 with the Inbox's string; the summary read back through `GET /sessions/:id`).
+The sentence names no request id ('Corrected after the session review: by the records, ...';
+design section 5); one stored before with "(request <id>)" reads without it, because the
+session view passes its summary through `withoutIds` (W8i-fd-requestid, w8i-redo-minor-a; test:
+the "Correct the summary" case, exact text).
 
 **Plan answers (`syncPlanApprovals`, `src/session/plan-approval.ts`, ADR 0053).** The step
 scans the human's answered blocking approvals whose card key starts with `plan:` and that
@@ -7647,7 +7671,7 @@ card for the phone and the state service). `projectCard` adds, computed when rea
   meanwhile). W15B-12: a done task whose accepted work waits on the person in any other way
   (`needsYouAfterAccept` in `task-words.ts`: `OWED_FOLDER_LABEL`, "Accepted · conflicts with
   main", every `LEFT_TO_YOU_LABELS` label) counts too, never as waiting to be merged: "Done: all 3
-  tasks. 1 pull request waits for you to merge, and 2 need you on the Overview.", or alone "Done:
+  tasks. 1 pull request and 2 tasks wait for you on the Overview." (W8h-wr7-doneline), or alone "Done:
   all 2 tasks. 1 task needs you on the Overview.", with Open Overview (before, "Done: all 2 tasks."
   while #3 waited for a commit in its folder); a merge that goes on by itself (merging, waiting
   for its checks or for GitHub) is not counted. Then paused or draft work. The task words are `taskDisplay`'s, so the
@@ -7844,8 +7868,12 @@ page's "Tasks in this session" and of a planning call's row is written in
   cache's outcome when it was the last session, else to `handoff.done` (named from the tasks)
   and `handoff.blocked` as a count ("2 left for you"), never an id.
 - **The words.** `sessionGist` (one sentence of at most 100 characters: what it finished, else
-  what paused, failed, needed the person or was cancelled, else "Nothing finished."; titles are
-  shortened at a word before fewer are named), `planningGist` ("Drafting the plan…", "Drafted a
+  what paused, failed, needed the person or was cancelled, else what a Start did with GitHub
+  (w8i-redo-minor-a, W8h-wr7-gistscope, from the outcome's `pullRequestsOpened`,
+  `pullRequestsWaiting` and `waitsForGitHub`: '"X" has its pull request now.', '"X": its pull
+  request waits for GitHub.', '"X" could not begin: GitHub did not answer.'; before, "Nothing
+  finished." beside a result that said GitHub still did not answer), else "Nothing finished.";
+  titles are shortened at a word before fewer are named), `planningGist` ("Drafting the plan…", "Drafted a
   plan of 5 tasks; you approved it." from the plan card whose `session_id` is the row's,
   "Planning failed: <words>"), `workingWords` (the project status's own working sentence through
   `projectStatusLine`, never a wording of its own; d1109-run-visible re-points it at its run
@@ -10793,7 +10821,8 @@ brief's GitHub sections as a separate figure (see the area's report).
   w8h-words-redo (2026-12-02, W8h-wf6-prcount, never cut): it counts the tasks' pull requests and
   says the docs ones apart ("Done: all 1 task. 1 pull request waits for you to merge, and the docs
   pull request too."; alone, "The docs pull request waits for you to merge."), so it counts what
-  the session's Last result counts ("Left 1 reviewed pull request for you to merge."); before, "2
+  the session's Last result counts ("This session left 1 reviewed pull request for you to
+  merge.", W8h-wr7-gistscope's words); before, "2
   pull requests wait for you to merge" stood beside it. Tests: project-status.test.ts
   "w8h-words-redo, wave 8", real-daemon.test.ts "w8-feed-tail, wave 8: the header's docs count
   holds across a restart" (the header and the Last result in one case).
@@ -12764,6 +12793,22 @@ the counts; before, "0 of 2 done". Tests: project-status.test.ts "w8h-words-redo
 when every task waits for GitHub"; real-daemon.test.ts "w8g-github-work, wave 8: a task that waits
 for GitHub says so on its row and in Next" (GET /projects/:id and GET /projects).
 
+w8i-redo-minor-a (2026-12-03, W8h-wr7-doneline; design section 5 rules 1 and 3): every count in the
+Done line has its noun ("2 tasks need you on the Overview", "1 pull request opens ...": before, "and
+2 need you", "and 1 opens" after a pull-request count), and the line stays within `STATUS_MAX` (80):
+the full clauses while they fit, then without the taken-out count, then one count sentence, "Done:
+all 2 tasks. 3 pull requests and 1 task wait for you on the Overview." (every pull request that
+waits for Merge or has not opened, and every task that needs the person; Next and the Overview's
+groups name each). Before, a mix reached about 140 characters. A take-out pull request that waits
+for Merge ("Taken out in #9 (waiting for you to merge)") counts with the pull requests that wait
+for Merge, as the Overview lists it; only a merged take-out counts as "taken out". The header's
+docs count is the last listing's (`docsWaiting`), and a listing that changes it now tells the
+project's screens (`ProjectPullRequestsDeps.docsCounted`, compose emits `project`), so the header
+reads that count at once. Tests: project-status.test.ts "w8i-redo-minor-a, wave 8: the Done line
+within 80 characters" (exact text; every mix up to 99 tasks within 80 with a noun on every count);
+real-daemon.test.ts "W8d-left-8" (the docs pull request merged on GitHub: the listing tells the
+screens and the header reads "Done: all 1 task. 1 pull request waits for you to merge.").
+
 ### "Last read from GitHub" while GitHub cannot be read (W8h-ghwd-cutread, never cut)
 
 `onGitHubOf` (daemon/github-feed.ts) builds the On GitHub block's last line with
@@ -12898,6 +12943,15 @@ no session", in the reply and the conversation kept. Tests: chat-tail.test.ts 'a
 tool' (exact text; "I recall ..." and my_notes.md stay), apps/ui/test/chat-tail-real.test.ts 'a chat
 reply names no tool' (POST /chat and GET /projects/:id/conversation).
 
+w8i-redo-minor-a (W8h-ct8-toolnames, 2026-12-03): any article or possessive before the name is
+taken in with it (`DETERMINERS`: the, a, an, my, your, our, its, their, his, her, this, that,
+these, those), since every replacement brings its own "the"; one with a capital makes the
+replacement start with one. Before, only "the": "a recall_open lookup" read "a the record", "my
+session_last call" "my the last session". And a quoted span that is more than a tool's name (a
+task title, '"Fix the files_list output"', `quotedTitleSpans`) keeps its words; a name quoted
+alone ('"files_list"') is still replaced. Tests: chat-tail.test.ts "w8i-redo-minor-a, wave 8"
+(exact text).
+
 ### A chat reply's link: "Open Site" after a switch, "Open Settings" when Claude is missing (L4-chat-104, W8e-left-76)
 
 w8f-chat-tail (2026-12-02): a chat reply may point to a place in the app (`ChatReply.link`, `{
@@ -12960,6 +13014,15 @@ read tools tasks_list and session_last (`ReadToolDeps.keptWorkSweep`); before, c
 mark only after a screen or a start check had run the sweep. Tests: kept-there.test.ts
 'w8i-words-nc, wave 8' (exact text), real-daemon.test.ts 'w8i-words-nc, wave 8: a grouped
 pull-request promise' (what the chat model is told, before any screen).
+
+A title can hold double quotes of its own ('Fix the "Save" button'), and the quoted names are not
+escaped. The grouped sentence's names are therefore matched first as the project's own quoted
+titles that the text holds, longest first, and only then as any other quoted text
+(`quotedNamePattern`, `groupedPrWaits`); before, a pattern that stopped at the first double quote
+found such a title mid-name (' button"'), so a gone task kept its promise and the task left read
+'"Fix the "Save" button": their pull requests open ...' (W8i-wnc-quoteregex, w8i-redo-minor-a).
+`lastResultBesideNext`'s `NEXT_PR_WAITS` (session/github-wait.ts) reads Next's whole line, so it
+takes the name up to its last quote. Test: kept-there.test.ts 'a title with double quotes in it'.
 
 **An old store's default monthly cap at the daemon's rate (W8h-wf6-capmigrate, never cut).**
 compose's `defaultCapAtRate` runs right after the install's human is bound: a cap that is still
@@ -13263,13 +13326,26 @@ do the same work.' / '... are done in bob's merged pull requests: mark them done
 Before, one sentence per task: five held tasks made five sentences of 364 characters. A task with
 an empty `by` now reads "another Forerunner's pull request" (before, "another person's pull request
 #7" when a number was kept). Test: packages/runtime/test/redo-words-w8i.test.ts.
+w8i-redo-minor-a (W8i-rw-heldbyempty): a holder is known with a login kept or as the person's
+other computer (`yours`, `holderKnown`), so `sameWorkWaitsLine`, `waitsForMergeLine` and the row's
+`heldLabel` (daemon/held-display.ts) say "your other computer's pull request #3" with no login
+kept too. When the grouped tasks all wait for the one pull request (one number), it is one
+holder's: named by whichever task knows it (a task with no login beside one with "bob" reads
+"bob's pull request #7"), else "another Forerunner's pull request #7" / "another Forerunner's
+merged pull request #7", as each task's own line says it; before, any task with no login made it
+"other Forerunners' pull requests" with no number.
 
 **After the gone mark, and the stopped bar's project (w8i-redo-words, W8h-st2-polish, 2026-12-03).**
 Once accepted work kept here for GitHub is gone (`PR_KEPT_GONE_REASON`):
 - the Last result (run-indicator.ts `keptWorkGoneNow`) says the task's title once: right after
   'Did 1 task: "X".' it reads the row's detail (`PR_KEPT_GONE_DETAIL`, "The work kept here for
   GitHub is not on this computer any more, so no pull request opens. Redo does it again.");
-  elsewhere it keeps `prKeptGoneLine`;
+  elsewhere it keeps `prKeptGoneLine`. With two or more gone (w8i-redo-minor-a, W8i-rw-gonenames),
+  a gone group that is exactly the tasks the 'Did N tasks: ...' line right before it lists reads
+  `PR_KEPT_GONE_GROUPED_DETAIL` ("Their work kept here for GitHub is not on this computer any
+  more, so no pull requests open; Redo does them again."), so each task is named once; a group
+  that differs from that list keeps its names (`prKeptGoneResultLine`), as they say which tasks
+  it means (kept-there.test.ts 'W8i-rw-gonenames');
 - the start gate's blocker (start-gate.ts `blocked`, so the Start dialog, POST /sessions and chat)
   passes the project's gone tasks as `keptGone` when no task is ready, and `startBlocked` says
   `keptGoneBlockedSentence` ('Nothing can run: the kept work of "X" is gone; Redo it in Tasks.',
@@ -13295,6 +13371,13 @@ say it on every read. `announced_first` (a one-time race) is unchanged. Before, 
 each held task's line again ('"X" is done in bob's merged pull request #N: mark it done in Tasks.'
 in session after session). Test: apps/ui/test/two-installs-feed-tail.test.ts 'w8i-redo-words, wave
 8: a held task's line is said once in the log, not at every Start'.
+w8i-redo-minor-a (W8i-rw-holdrepeat): the result and the Inbox Update say it once too. Such a
+hold's entry in the runner's `leftToOthers` and the outcome's `LeftToOther` carries `saidBefore`,
+and `leftToOthersLines` (session/result.ts) leaves it out, so `leftBehindSentences` (the Last
+result, the session page, the Update's `alsoSay`) no longer repeats it at each Start; the task
+stays out of "ready to continue" (`leftOver`) and Next and its row keep the line. Before, only the
+log was quiet: the Last result and one Update per Start said it again. Test:
+two-installs-feed-tail.test.ts 'an unchanged hold is said once in the Last result and the Update'.
 
 **A waiting pull request is said once on the Overview (w8i-redo-words, W8h-wr7-oneplace, 2026-12-03).**
 GET /projects/:id/summary (views.ts) reads the Last result beside Next with `lastResultBesideNext`
@@ -13336,3 +13419,53 @@ Elsewhere none waits while others run, so the words are the same; before, every 
 source for every ready task ("billing source picked" once per task). The wait probe (`waits.now`) still picks
 once, at the first task that runs. Test: start-gate.test.ts 'w8i-fake-drift, wave 8: the start check picks no
 billing source per ready task'.
+
+**A time zone changed in the app is used by the very next view (w8i-redo-minor-a, W8g-feed2-zone, 2026-12-03).**
+`GitHubFeed.view` is async: it reads the person's zone as stored now (`deps.timezone`, compose's `zoneNow`)
+before it answers, so the first 'On GitHub' read after a change in the setup assistant's profile step (or
+Settings' Time zone) says the other writer's Last session, Waiting for Claude and "not seen since" times in the
+new zone; before, the zone was read again only in the background and that one read still said the old zone.
+The poller's passes keep their background read. Sibling: the Docs tab's Status row ("Status on GitHub: last
+updated 14:05; it updates when GitHub answers.") read the zone of the daemon's start (`rt.human.timezone`) until
+a restart; `DocsRoutesDeps.statusNote` may now answer a promise and server.ts reads the zone as stored. Still on
+the start zone (a schedule, not a sentence): the model watch, its reminders and the memory consolidation's day
+and time (compose.ts `scheduleModelWatch` and its siblings). Tests: github-feed.test.ts "w8i-redo-minor-a, wave 8:
+... the view reads the zone now"; apps/ui/test/redo-minor-a-w8i.test.ts (two homes through the UI's client: the
+On GitHub block and the Docs tab's Status row right after `setupProfile({ timezone })`).
+
+**The Start check's wait for GitHub is on the Clock, one window per read (w8i-redo-minor-a, W8h-ghwd-clock, 2026-12-03).**
+`GitHubFeed.fresh` waits for the read with `deps.clock.setTimeout` (a test's simulated clock moves it; before, a
+raw `setTimeout` of 5 s of real time), and a read in flight has one window (`freshWindows`, keyed by project, the
+read's promise and when its wait ends): a check that comes while the same read still runs waits only for what is
+left of the window the first check opened, so the Start dialog's re-checks as its budget field is typed answer
+from the last read once 5 s have passed, instead of waiting another 5 s each while GitHub hangs. The window ends
+with its read. Test: github-feed.test.ts "while GitHub hangs, a Start check waits until the Clock passes 5 s ...".
+
+**A Redo drops a result kept for a review-only pass (w8i-redo-minor-a, W8h-od3-redowindow, 2026-12-03).**
+`dropKeptForRedo(store, taskId)` (session/review-pending.ts) clears the `reviewPending` artifact on every run of
+the task. The Tasks row's Redo (`task.reopen` of a done task, commands.md) and a rebuild card's Redo
+(pr-answers.ts `applyRedo`) call it in their own transaction. The runner keeps the entry while the critic reviews
+(W8h-ghwd-recovery) and drops it once the review returns (`dropKeptForReview`); an app that ended between the
+verdict and that drop left it on a done task, and since a Redo keeps the attempt and the work is unchanged,
+`reviewOnlyResult` took it and the next session reviewed the old work again instead of doing the task again.
+Tests: apps/ui/test/redo-minor-a-w8i.test.ts "a Redo always does the work again, even when a kept result was left
+behind" (a composed home, with a restart); rebuild-redo-restart.test.ts (the card's Redo, across a restart).
+
+**A task you redid after Mark done stays yours through a failure and Try again (w8i-redo-minor-a, W8h-ghw3-redomark, 2026-12-03).**
+Checked, no code change: the fixup's Redo record (`StatusBoard.markRedone`, the board file's `redone` list) is
+kept across restarts and every reader of the merged hold passes it to `sameWorkMerged`, so the hold does not
+come back once Try again replaces 'Redo asked by you'. Guard: apps/ui/test/redo-minor-a-w8i.test.ts "a task you
+redid after Mark done stays yours through a failure, a restart and Try again" (fails with the record left out).
+Sibling fixed: a rebuild card's Redo (pr-answers.ts `applyRedo`) did not record it, so its reason ('Redo asked by
+you on its card') held the merged hold off only until the reason changed; `PrAnswersDeps.redone` now records it
+(compose wires `statusBoard.markRedone`). Test: rebuild-redo-restart.test.ts.
+
+**A take-out cut short is found however many tasks were merged through (w8i-redo-minor-a, W8i-wnc-takeoutpage, 2026-12-03).**
+`syncPrAnswers` reads the person's answered decision cards once, paged (`answeredPrCards`): the answers not applied
+yet, and the merged-through cards whose Take this work out is marked (`outcome: "taken_out"`, `applied_at`) with no
+answer yet (`isCutShortTakeOut`). `finishTakeOuts` takes only those rows; for each it reads that task's merge record
+and asks the take-out again only while the task is still merged through another's pull request (`MERGED_THROUGH`).
+Before, every merged-through merge record was read at each sync (at most 2000, not paged: a cut take-out past them
+was never finished and its card kept "Taking the work out: the answer comes in a moment.") and then each such task's
+answered cards, so the reads grew with the project's history. Test: pr-answers-takeout.test.ts "w8i-redo-minor-a,
+wave 8: a take-out cut short is found however many tasks were merged through" (2001 merged-through tasks).

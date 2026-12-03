@@ -131,7 +131,9 @@ async function apply(
           : null,
     ].filter((x): x is string => x !== null);
     const spent = m.actualChfMicro !== null ? chf(m.actualChfMicro) : usd(m.actualUsdMicro);
-    correction = `Corrected after the session review (request ${row.id}): by the records, ${m.doneTasks} of the tasks the session planned or ran ${m.doneTasks === 1 ? "is" : "are"} done (${m.plannedDoneTasks} of ${m.plannedTasks} planned) and it spent ${spent}${said.length ? `; the summary said ${said.join(" and ")}` : ""}.`;
+    // w8i-redo-minor-a (W8i-fd-requestid): no request id in words the person reads (design
+    // section 5); the card itself records that this answer was applied (`applied_at`).
+    correction = `Corrected after the session review: by the records, ${m.doneTasks} of the tasks the session planned or ran ${m.doneTasks === 1 ? "is" : "are"} done (${m.plannedDoneTasks} of ${m.plannedTasks} planned) and it spent ${spent}${said.length ? `; the summary said ${said.join(" and ")}` : ""}.`;
   }
   return store.transaction(async (tx) => {
     if (correction) {

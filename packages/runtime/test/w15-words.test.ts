@@ -309,7 +309,8 @@ describe("w15-words, wave 15 run B", () => {
       expect(
         line(WAITING_FOR_YOUR_MERGE, OWED_FOLDER_LABEL, "Accepted · pull request closed"),
       ).toMatchObject({
-        text: "Done: all 3 tasks. 1 pull request waits for you to merge, and 2 need you on the Overview.",
+        // w8i-redo-minor-a (W8h-wr7-doneline): within 80 characters, a noun on every count.
+        text: "Done: all 3 tasks. 1 pull request and 2 tasks wait for you on the Overview.",
         action: overview,
       });
     });
