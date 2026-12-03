@@ -1,0 +1,54 @@
+Forerunner
+Notes
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Notes
+Ready: 1 task waits for your Start
+Create a repository
+Start session
+
+Notes in files
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write notes/a.txt with one line
+Light review · Medium priority
+	Ready	coder	CHF 0.01
+each run stops at CHF 2.40 (the coder's limit)
+	—	
+Pause
+Cancel

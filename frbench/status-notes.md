@@ -937,3 +937,8 @@
 - merge-7 launched (wspi45ls5, wf_15a77607-587): fix/w8i-redo-minor-b 36099c37 onto 021c6770, bench merge-w42g 49616/3216, old-store money check at 0.80/1.25/0.70, walk of B1/B2.
 - Area 8 (w8i-redo-tests) fixing in worktree -18 at 77010836; it saw all 7 late items (syncpage, holdthinui, e2eguard, biome, zonesetting, inboxrace, stopallrace). Backup pushed.
 - Worktree -17 removed; fixup bench cleaned. Usage: no new event; estimate ~41%.
+
+## Check-in 82 (20:46 UTC)
+- merge-7 (wspi45ls5) running: merge commit eabe4b6b made locally; suites under way (scratchpad m7/suites.txt). Not pushed yet.
+- Area 8 fixing at 95d5e62a; backup pushed. Journal 37 lines.
+- Usage: no new event; estimate ~42%.

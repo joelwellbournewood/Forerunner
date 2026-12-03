@@ -3,17 +3,17 @@
   "daemonUrl": "http://127.0.0.1:49587",
   "uiUrl": "http://127.0.0.1:3187",
   "home": "/tmp/frbench/fix-w8i-redo-tests/home",
-  "token": "WDDQEnzJSvxO2Qg_DKXSGtyNoarOgIfe",
+  "token": "PCHLWODOl79X6uDmyIM5J-LRsIDodNk4",
   "provider": "bench",
   "live": false,
   "env": {},
   "daemonPort": 49587,
   "uiPort": 3187,
   "pids": {
-    "daemon": 21225,
-    "ui": 21273
+    "daemon": 26002,
+    "ui": 26111
   },
-  "daemonNodePid": 21232,
+  "daemonNodePid": 26011,
   "projectsRoot": "/tmp/frbench/fix-w8i-redo-tests/home/data/projects",
   "modelCallLog": "/tmp/frbench/fix-w8i-redo-tests/home/bench/model-calls.jsonl",
   "logs": {
@@ -21,6 +21,6 @@
     "ui": "/tmp/frbench/fix-w8i-redo-tests/ui.log"
   },
   "steps": "/tmp/frbench/fix-w8i-redo-tests/steps",
-  "startedAt": "2026-12-03T19:53:13.162Z",
-  "stoppedAt": "2026-12-03T19:53:41.110Z"
+  "startedAt": "2026-12-03T20:24:53.434Z",
+  "stoppedAt": "2026-12-03T20:26:31.664Z"
 }
