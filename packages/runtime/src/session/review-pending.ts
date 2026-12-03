@@ -225,9 +225,26 @@ export async function keepPending(
 }
 
 /** Clears the run's entry (the pass took it, or it no longer applies). */
-export async function clearPending(store: StateStore, run: RunRow): Promise<void> {
+export async function clearPending(store: Pick<StateStore, "run">, run: RunRow): Promise<void> {
   if (!pendingOfRun(run)) return;
   await store.run.patch(run.id, { artifacts: withoutPending(run.artifacts) });
+}
+
+/**
+ * w8i-redo-minor-a (W8h-od3-redowindow): the person's Redo of a done task (the Tasks row's Redo,
+ * a rebuild card's Redo) asks for the work again, so no result kept for a review-only pass
+ * applies any more. One can be left on a done task's run: the runner keeps it while the critic
+ * reviews (W8h-ghwd-recovery) and drops it once the review returns, and a process that ends
+ * between the verdict and the drop leaves it behind. A Redo keeps the attempt, and the work is
+ * unchanged, so before the next session reviewed the old work again with no specialist call
+ * ('its work was done in an earlier session') instead of doing the task again. Every run of the
+ * task, in the Redo's own transaction.
+ */
+export async function dropKeptForRedo(
+  store: Pick<StateStore, "run">,
+  taskId: string,
+): Promise<void> {
+  for (const run of await store.run.forTask(taskId)) await clearPending(store, run);
 }
 
 function withoutPending(artifacts: readonly JsonValue[] | null | undefined): JsonValue[] {

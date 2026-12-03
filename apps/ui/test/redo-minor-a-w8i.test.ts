@@ -1,10 +1,13 @@
 // @vitest-environment node
 
+import type { ModelRequest } from "@forerunner/runtime/provider/types";
 import { describe, expect, it } from "vitest";
 import { stampInZone } from "../../../packages/runtime/src/daemon/github-feed.ts";
 import { parseLastSessionLine } from "../../../packages/runtime/src/loop/status-read.ts";
 import { clockTime } from "../../../packages/runtime/src/session/credential-wait.ts";
+import { REVIEW_PENDING_KEY } from "../../../packages/runtime/src/session/review-pending.ts";
 import { settleSessions } from "../../../packages/runtime/test/helpers.ts";
+import { detectRole } from "../../../testenv/src/bench/roles.ts";
 import type { DaemonClient } from "../src/api/client.ts";
 import { composeTwo, type Home, type TwoHomes } from "./two-installs.ts";
 
@@ -253,6 +256,94 @@ describe("w8i-redo-minor-a, wave 8: a task you redid after Mark done stays yours
         lines.some((l) => l.startsWith(`The coder started "${title}"`)),
         lines.join("\n"),
       ).toBe(true);
+      expect((await ada.rt.store.task.mustGet(task.id)).status, await statuses()).toBe("done");
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * w8i-redo-minor-a, wave 8 (W8h-od3-redowindow). While the critic reviews a run, its result is
+ * kept on the run's row for the review-only pass (W8h-ghwd-recovery) and dropped once the review
+ * returns. A process that ends between the verdict and that drop leaves the entry on a done task.
+ * The person's Redo keeps the attempt, so before, the next Start reviewed the old work again with
+ * no specialist call ('its work was done in an earlier session') instead of doing it again.
+ */
+describe("w8i-redo-minor-a, wave 8: a Redo always does the work again, even when a kept result was left behind (W8h-od3-redowindow)", () => {
+  const title = "Write the contact page in contact.md";
+  const person = (events: { audience?: string; text: string }[]) =>
+    events.filter((e) => e.audience === "person").map((e) => e.text);
+
+  it("memory: Ada's task is accepted, but her app ended before the kept result was dropped; she presses Redo and her next Start runs the coder again, never a review-only pass", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { ada } = two;
+    try {
+      const made = await teamSite(two);
+      const task = await ada.client.createTask(made.id, {
+        title,
+        outcome: `${title} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const statuses = async () =>
+        (await ada.client.tasks(made.id))
+          .map((t) => `${t.title}=${t.status} (${t.display?.key}) ${t.reason}`)
+          .join(", ");
+      const isWork = (r: ModelRequest) =>
+        detectRole(r).role === "specialist" && JSON.stringify(r.messages).includes(title);
+      const isReview = (r: ModelRequest) =>
+        detectRole(r).role === "critic" && JSON.stringify(r.messages).includes(title);
+      const workRun = async () =>
+        (await ada.rt.store.run.forTask(task.id))
+          .filter((r) => r.specialist !== "critic" && !r.parent_run_id)
+          .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
+          .at(-1);
+      const kept = (run: { artifacts?: unknown } | undefined) =>
+        JSON.stringify(run?.artifacts ?? []).includes(REVIEW_PENDING_KEY);
+      // While the critic reviews, the run's result is kept on its row.
+      const critic = ada.holdModelCalls(isReview);
+      const agent = await principalOf(ada.client);
+      const started = await ada.client.startSession({ agentId: agent.id, projectId: made.id });
+      const first = started.session?.id ?? "";
+      await critic.waiting;
+      const during = await workRun();
+      expect(kept(during), JSON.stringify(during?.artifacts)).toBe(true);
+      const leftBehind = during?.artifacts ?? [];
+      critic.release();
+      await until(
+        "Ada's first session to end",
+        async () => (await ada.client.session(first)).status !== "running",
+        statuses,
+      );
+      await settleSessions(ada.rt);
+      expect((await ada.rt.store.task.mustGet(task.id)).status, await statuses()).toBe("done");
+      // The app ended between the verdict and the drop: the entry is still on the row.
+      const run = await workRun();
+      if (!run) throw new Error("no work run");
+      await ada.rt.store.run.patch(run.id, { artifacts: leftBehind });
+      expect(kept(await workRun())).toBe(true);
+      await ada.restart();
+      // Redo, as the Tasks row's button sends it.
+      const done = (await ada.client.tasks(made.id)).find((t) => t.id === task.id);
+      await ada.client.taskAction(task.id, {
+        version: done?.version ?? 0,
+        action: "redo",
+        note: "Add the office address",
+      });
+      const calls = ada.modelCalls.filter(isWork).length;
+      const again = await startAndWait(ada, made.id, statuses);
+      const lines = person(await ada.client.sessionEvents(again));
+      expect(lines, lines.join("\n")).not.toContain(
+        `The critic reviews "${title}": its work was done in an earlier session.`,
+      );
+      expect(
+        lines.some((l) => l.startsWith(`The coder started "${title}"`)),
+        lines.join("\n"),
+      ).toBe(true);
+      expect(ada.modelCalls.filter(isWork).length, lines.join("\n")).toBeGreaterThan(calls);
       expect((await ada.rt.store.task.mustGet(task.id)).status, await statuses()).toBe("done");
     } finally {
       await settleSessions(two.ada.rt);

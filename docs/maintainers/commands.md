@@ -1354,6 +1354,17 @@ Tests: `test/mark-done.test.ts` (refused while the port says no, the card, the c
 port's words, its Undo; the Redo of a done task calls `redone`, a Reopen of a cancelled one does
 not); `test/registry.test.ts` (the one command that is not a chat tool).
 
+**A Redo drops a result kept for a review-only pass (w8i-redo-minor-a, W8h-od3-redowindow, 2026-12-03).**
+`task.reopen` of a done task calls the runtime's `dropKeptForRedo` (session/review-pending.ts) in the
+move's own transaction: every run of the task loses its `reviewPending` artifact (the run's other
+artifacts stay). The runner keeps one while the critic reviews and drops it once the review returns;
+an app that ended between the verdict and the drop left it on a done task, and since a Redo keeps the
+attempt and the work is unchanged, the next session reviewed the old work again ("its work was done in
+an earlier session") instead of doing the task again. A Reopen of a cancelled task keeps its entry (its
+next run goes on); the Undo of a Redo does not bring it back (a done task needs none). Tests:
+`test/redo-kept-review.test.ts`; apps/ui/test/redo-minor-a-w8i.test.ts (a composed home, through the
+UI's client, with a restart).
+
 ## Money in a change's sentence has two decimals (w8h-words-redo, W8h-st5-chftwo, 2026-12-02)
 
 `task.update`'s change sentence says a budget with `chfExact`: 'Changed "X": budget to CHF 2.00.'

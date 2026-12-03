@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { SessionBudget } from "../src/enforcement/budget.ts";
 import { syncPrAnswers } from "../src/session/pr-answers.ts";
+import { pendingOfRun, REVIEW_PENDING_KEY } from "../src/session/review-pending.ts";
 import type { TaskExecutor } from "../src/session/runner.ts";
 import { SECRET_NAMES } from "../src/setup/wizard.ts";
 
@@ -225,16 +226,51 @@ describe("a rebuild card's Redo across a restart (R-rebuildcard fix-up)", {
     ).find((r) => r.options.includes("Redo"));
     if (!card) throw new Error("no rebuild card");
     expect(card.options).toEqual(["Redo", "Leave it open"]);
+    // w8i-redo-minor-a (W8h-od3-redowindow): a result kept for a review-only pass, left on B's
+    // run by an app that ended between its verdict and the drop. The card's Redo drops it, or
+    // the next session reviewed the old work again (the attempt and the work unchanged).
+    const reviewed = await rt.store.session.insert({
+      agent_id: rt.agent.id,
+      project_id: project.id,
+      trigger: "manual",
+      status: "completed",
+      runner: "pc",
+    });
+    const keptRun = await rt.store.run.insert({
+      session_id: reviewed.id,
+      task_id: b.id,
+      specialist: "coder",
+      model: "fake-sonnet",
+      artifacts: [
+        {
+          [REVIEW_PENDING_KEY]: {
+            attempt: b.attempt,
+            specialist: "coder",
+            summary: "Wrote page.html.",
+            finalReport: "Wrote page.html.",
+            changedFiles: ["page.html"],
+            workHash: "0".repeat(64),
+          },
+        },
+      ],
+    } as never);
+    expect(pendingOfRun(await rt.store.run.mustGet(keptRun.id))).not.toBeNull();
     // The person's Redo, applied as the daemon's answer route applies it; the app then closes
     // before any session runs the task.
     await rt.store.humanRequest.answer(card.id, card.version, "Redo", rt.human.id);
+    const redoneIds: string[] = [];
     const applied = await syncPrAnswers({
       store: rt.store,
       clock,
       humanId: rt.human.id,
       agentId: rt.agent.id,
+      redone: (t) => void redoneIds.push(t.id),
     });
     expect(applied.redone).toBe(1);
+    // w8i-redo-minor-a: the card's Redo is recorded as the Tasks row's Redo is (the daemon's
+    // port marks it on the status board), so no merged pull request holds it once its reason
+    // changes.
+    expect(redoneIds).toEqual([b.id]);
     expect((await rt.store.task.mustGet(b.id)).status).toBe("ready");
     await rt.close();
     apps.splice(apps.indexOf(rt), 1);
@@ -242,6 +278,7 @@ describe("a rebuild card's Redo across a restart (R-rebuildcard fix-up)", {
     // ---- the next start, on the same home: the task's run ------------------------------------
     const rt2 = await compose();
     apps.push(rt2);
+    expect(pendingOfRun(await rt2.store.run.mustGet(keptRun.id))).toBeNull();
     let task = await rt2.store.task.mustGet(b.id);
     task = await rt2.store.task.patch(b.id, { attempt: task.attempt + 1 });
     const { res } = await runTask(rt2, task, writer("page.html", "Fix the page, again\n"));

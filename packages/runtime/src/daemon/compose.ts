@@ -6500,6 +6500,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         merge,
         // L4-github-112: a merged-through card's Take this work out, as the Tasks row's button.
         takeOut,
+        // w8i-redo-minor-a: a rebuild card's Redo is recorded as the Tasks row's Redo is.
+        redone: (task) => statusBoard.markRedone(task.project_id, task.id),
         ...resumeStart,
       }),
       // A session review that needed the human (U-033): acknowledge, or correct the summary.

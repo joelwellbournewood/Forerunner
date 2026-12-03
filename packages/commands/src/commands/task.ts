@@ -26,6 +26,7 @@ import {
   TaskPrioritySchema,
 } from "@forerunner/runtime/priority";
 import { fileTheWordsWrite, writesNoFileLine } from "@forerunner/runtime/registry/tools";
+import { dropKeptForRedo } from "@forerunner/runtime/session/review-pending";
 import {
   canTransition,
   type JsonObject,
@@ -1811,8 +1812,8 @@ export const taskReopen: CommandDef<TaskReopenParams> = {
     // open beside the run's own rebase-conflict card, and outlived the task's next accept. No
     // session starts here (the Tasks-row owner question stays open). The move's line says the
     // card closed and the redo is from main, and its Undo opens the card again (fix-up).
-    const moved = await ctx.store.transaction((tx) =>
-      personMove({ ...ctx, store: tx }, task, "ready", {
+    const moved = await ctx.store.transaction(async (tx) => {
+      const back = await personMove({ ...ctx, store: tx }, task, "ready", {
         // l4-chat-final (L4h-left-6): a note the chat model made up is no part of the reason.
         reason:
           task.status === "done"
@@ -1821,8 +1822,13 @@ export const taskReopen: CommandDef<TaskReopenParams> = {
         note: params.note,
         reopen: true,
         redoMergeCards: true,
-      }),
-    );
+      });
+      // w8i-redo-minor-a (W8h-od3-redowindow): a Redo does the work again: a result kept for a
+      // review-only pass and left on a done task's run (an app that ended between the verdict
+      // and its drop) is dropped, or the next session reviewed the old work again instead.
+      if (task.status === "done") await dropKeptForRedo(tx, task.id);
+      return back;
+    });
     // fixup-w8h-github-work-rest (W8f-left-2): the Redo of a done task is the person's wish to
     // have it done here: recorded, so no merged pull request for the same work holds it again,
     // whatever reason follows (the critic sends it back, Stop now, Try again, an Edit).

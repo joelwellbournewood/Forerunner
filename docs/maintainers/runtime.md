@@ -13357,3 +13357,22 @@ read's promise and when its wait ends): a check that comes while the same read s
 left of the window the first check opened, so the Start dialog's re-checks as its budget field is typed answer
 from the last read once 5 s have passed, instead of waiting another 5 s each while GitHub hangs. The window ends
 with its read. Test: github-feed.test.ts "while GitHub hangs, a Start check waits until the Clock passes 5 s ...".
+
+**A Redo drops a result kept for a review-only pass (w8i-redo-minor-a, W8h-od3-redowindow, 2026-12-03).**
+`dropKeptForRedo(store, taskId)` (session/review-pending.ts) clears the `reviewPending` artifact on every run of
+the task. The Tasks row's Redo (`task.reopen` of a done task, commands.md) and a rebuild card's Redo
+(pr-answers.ts `applyRedo`) call it in their own transaction. The runner keeps the entry while the critic reviews
+(W8h-ghwd-recovery) and drops it once the review returns (`dropKeptForReview`); an app that ended between the
+verdict and that drop left it on a done task, and since a Redo keeps the attempt and the work is unchanged,
+`reviewOnlyResult` took it and the next session reviewed the old work again instead of doing the task again.
+Tests: apps/ui/test/redo-minor-a-w8i.test.ts "a Redo always does the work again, even when a kept result was left
+behind" (a composed home, with a restart); rebuild-redo-restart.test.ts (the card's Redo, across a restart).
+
+**A task you redid after Mark done stays yours through a failure and Try again (w8i-redo-minor-a, W8h-ghw3-redomark, 2026-12-03).**
+Checked, no code change: the fixup's Redo record (`StatusBoard.markRedone`, the board file's `redone` list) is
+kept across restarts and every reader of the merged hold passes it to `sameWorkMerged`, so the hold does not
+come back once Try again replaces 'Redo asked by you'. Guard: apps/ui/test/redo-minor-a-w8i.test.ts "a task you
+redid after Mark done stays yours through a failure, a restart and Try again" (fails with the record left out).
+Sibling fixed: a rebuild card's Redo (pr-answers.ts `applyRedo`) did not record it, so its reason ('Redo asked by
+you on its card') held the merged hold off only until the reason changed; `PrAnswersDeps.redone` now records it
+(compose wires `statusBoard.markRedone`). Test: rebuild-redo-restart.test.ts.

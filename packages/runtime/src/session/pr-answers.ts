@@ -20,6 +20,7 @@ import { MERGED_THROUGH, redoneMergeCard } from "../loop/merge-mode.ts";
 import type { TaskTakeOut } from "../loop/take-out.ts";
 import type { PreparePort } from "./prepared-work.ts";
 import { answeredTaskIds, prepareAnswer, recordStart } from "./resume-work.ts";
+import { dropKeptForRedo } from "./review-pending.ts";
 
 /**
  * The answers of the pull-request cards (U-028), applied from `RuntimeApp.syncApprovals` (the
@@ -85,6 +86,13 @@ export interface PrAnswersDeps {
    * answer is recorded and the card says to use the Tasks row.
    */
   takeOut?: Pick<TaskTakeOut, "takeOut">;
+  /**
+   * w8i-redo-minor-a (W8h-ghw3-redomark's sibling): a rebuild card's Redo is the person's Redo
+   * of a done task, recorded as the Tasks row's Redo records it (`StatusBoard.markRedone`), so
+   * no merged pull request for the same work holds the task again once its reason changes (a
+   * failure and Try again, the critic's send-back). Absent in a one-shot.
+   */
+  redone?: (task: TaskRow) => void;
 }
 
 const PAGE = 200;
@@ -525,7 +533,11 @@ async function applyRedo(
     await tx.humanRequest.patch(row.id, {
       change_card: redoneMergeCard(row.change_card, deps.clock.nowIso()) as JsonObject,
     });
+    // w8i-redo-minor-a (W8h-od3-redowindow): the card's Redo does the work again from main, so
+    // a result left kept for a review-only pass is dropped, as the Tasks row's Redo drops it.
+    await dropKeptForRedo(tx, task.id);
   });
+  deps.redone?.(task);
   await recordStart(
     store,
     row.id,
