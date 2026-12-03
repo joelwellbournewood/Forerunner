@@ -2501,7 +2501,10 @@ is ready)."
   no session by itself: it runs at your next Start once GitHub answers. Other work you make ready
   still starts one. When every task left waits so, the project's line says "2 tasks run at your
   next Start once GitHub answers", which stays true once GitHub answers again: they run at your
-  next Start, not by themselves (2026-12-03).
+  next Start, not by themselves (2026-12-03). Such a task keeps its wait when you edit it or
+  change what it waits for: its row still says "Waiting for GitHub", nothing starts by itself for
+  it, and chat's answer to such a change says 'It runs at your next Start once GitHub answers.'
+  (2026-12-03).
 - (2026-12-02) A task whose review did not finish keeps its work so that only the review is
   paid for next time. On your other computer that work is not there, so the task runs again and
   the Start dialog there prices the whole task, not only its review.

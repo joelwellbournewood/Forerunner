@@ -3950,3 +3950,22 @@ Settings, Basics.". Settings, Basics' "Accounts and keys" has the id `accounts`
 `link` (its "switch to" reply; `nextChatTurn.link`, also through `/__test/next-chat-turn` for
 Playwright) and keeps it on the conversation's turn. Tests: chat-tail.test.tsx, e2e
 settings-links.spec.ts.
+
+### w8i-words-nc (2026-12-03): the UI-boundary cases of the words carried from W8h
+
+These cases run the UI's own client against the real daemon (no UI source changed for them):
+
+- apps/ui/test/two-installs.test.ts 'w8i-words-nc, wave 8': Bob's nothing-new sentence when the
+  planner quotes no title (the stand-in's `bench.intakeBad = "unquoted-reason"`): his brief that
+  is Ada's title names "ada's Forerunner" only; a brief no title matches reads "... already in the
+  project.", also after his restart (W8g-jt2-guide-only).
+- apps/ui/test/real-daemon.test.ts 'w8i-words-nc, wave 8': a grouped pull-request promise after
+  one task's kept work is gone, as the chat model is told it before any screen ran the sweep
+  (W8h-st2-grouped); an old store's default monthly cap at the daemon's rate across two restarts,
+  and a cap the person set kept as set (W8h-wf6-capmigrate). The w8g-github-work journey case
+  reads the project's line with GitHub restored before the Start (W8h-wr7-ghwaitline).
+- apps/ui/test/chat-tail-real.test.ts 'w8i-words-nc, wave 8': a task that waits for GitHub keeps
+  its wait through the drawer's Save (PUT /tasks/:id) and chat's change of what it waits for,
+  after a restart too; with "Start a session by itself" on no session starts, and chat's answer
+  is '"Write the intro page" waits for no other task now. It runs at your next Start once GitHub
+  answers.' (W8h-ct8-waitkept).

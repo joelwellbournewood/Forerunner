@@ -12927,3 +12927,15 @@ next Start), the same pattern as the header's kept pull requests (W8h-wf6-header
 `waiting` and Open Tasks are unchanged. Tests: project-status.test.ts 'w8i-words-nc', real-daemon.test.ts
 "w8g-github-work, wave 8: a task that waits for GitHub says so on its row and in Next" (the
 line read again with GitHub restored, before the Start).
+
+**A ready task keeps its wait for GitHub or Claude through an edit (W8h-ct8-waitkept, never cut).**
+packages/state's `changeAuthor` (repos/task.ts) keeps the reason of a `ready` row whose reason is
+one of `READY_WAIT_REASONS` (the runtime's `GITHUB_WAIT_REASON` and `CREDENTIAL_WAIT_REASON`, the
+same strings: runtime test ready-wait-reasons.test.ts) through `edit` and `setDependencies`, and
+takes the person as author. Before, the edit's reason replaced it: the row read "Ready" while
+GitHub had not answered, and "Start a session by itself" (`startsByItselfFor`) counted it as
+work, so a change that made it runnable started a session that could only wait for GitHub
+again. chat's answer after such a change now reads the prepared line (`GITHUB_WAIT_PREPARED`
+through `withNextLine`): "... It runs at your next Start once GitHub answers.". Tests:
+ready-wait-reasons.test.ts, apps/ui/test/chat-tail-real.test.ts 'w8i-words-nc, wave 8' (drawer
+Save, chat add and remove, a restart, hands-off on, no session).
