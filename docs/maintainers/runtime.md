@@ -12952,3 +12952,16 @@ route reads it per row (server.ts `projectTaskViews`), the Inbox's card contexts
 does the same. Tests: explain-waits.test.ts (exact text, a failed task's Try again),
 real-daemon.test.ts 'w8i-words-nc, wave 8: an action's explain reads the task's own waits' (GET
 /projects/:id/tasks, the Redo, no session).
+
+**A take-out cut by a crash opens no second pull request (W8e-left-65).** `TaskTakeOut.takeOutNow`
+(loop/take-out.ts), after its push, lists the open pull requests on the take-out branch
+(`<task branch>-take-out`, unique per task of this install, so never another Forerunner's) and
+takes the one it finds as this take-out's (its record is kept as for a new one); only when none is
+open does it open one. Before, a crash between `createPullRequest` and `keep` left no record, and
+the next try opened a second take-out pull request that the other Forerunner also saw. A list that
+fails reads as none. `finishTakeOuts` (session/pr-answers.ts) now reads only the answered decision
+cards of the tasks whose merge record is `MERGED_THROUGH` (the one card that offers Take this
+work out), not every answered decision card of the person at each sync. Tests: take-out.test.ts
+'w8i-words-nc, wave 8' (the record's first write fails after the open: one pull request in all,
+the host's only write), pr-answers-takeout.test.ts (a card of a task not merged through is not
+read).
