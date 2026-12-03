@@ -744,3 +744,10 @@
 - Usage 15% (00:24).
 - CI 387 (47003288331) and Desktop app (47003288320) on f8e8bb6 (W8h done): Linux check, audit, Docker review, image, gitleaks, Desktop Linux green; Windows check and Desktop Windows running.
 - W8i (task wxt2v5pyp, run wf_79365c51-005) area 1 w8i-words-nc in worktree wf_79365c51-005-1: 6 commits at 6f03e31 (guide-only, grouped, capmigrate, ghwaitline, waitkept (a ready task keeps its wait through an edit), persontask); on explainwaits. Backed up as claude/nifty-knuth-f9udt0-backup/w8i-fix-w8i-words-nc; journal copied.
+
+## 2026-12-03 01:10 UTC, container restart 4; W8i resumed
+- The container restarted at about 01:00 UTC; task wxt2v5pyp (W8i) was stopped. /tmp/frbench, the repo, the journals and the scratchpad survived. The W8i journal had no result (the area 1 fixer was mid-way).
+- Area 1 (w8i-words-nc) state saved: 9 signed commits on fix/w8i-words-nc at f664fe10 (guide-only, grouped, capmigrate, ghwaitline, waitkept, persontask, explainwaits, W8e-left-65, leftboth); its uncommitted W8e-left-73 work saved as one signed WIP commit 2b158d7b on wip/w8i-words-nc-restart (not validated). Both pushed to backup (w8i-fix-w8i-words-nc, w8i-wip-w8i-words-nc-restart). Old worktree unlocked and removed.
+- RESUME note added to ARGS.fixNotes['w8i-words-nc'] (add-w8i-resume-note.cjs; only that key's fix prompt): start from f664fe10, overriding setup step 1's stale-branch rule; take the WIP if right; still to do W8e-left-67, -72, -73.
+- W8i resumed as task wrbr977q3 (same run wf_79365c51-005); the new fix agent started in worktree wf_79365c51-005-1.
+- CI 387 on f8e8bb6: Linux green; Windows check and the desktop window check still running at 01:10.
