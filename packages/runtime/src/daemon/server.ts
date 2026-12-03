@@ -877,6 +877,14 @@ export function createDaemonApp(
       statusDocRoot: (project) => rt.docs.statusDocRoot(project),
       // w8-status-write: the Status row says where the status is on GitHub (the status issue).
       statusNote: (project) => rt.statusBoard.words(project, rt.human.timezone).docsNote,
+      // w8i-carried-minor (W8e-left-78 b): the Status row's link to the status issue.
+      statusIssue: (project) => {
+        const issue = rt.statusBoard.words(project, rt.human.timezone).issue;
+        const repository = rt.pullRequests.repositoryOf(project);
+        return issue && repository
+          ? { number: issue, url: `${repository.url}/issues/${issue}` }
+          : null;
+      },
       // merge-in-app: each waiting pull request says what Merge does, and the person's Merge
       // (POST /projects/:id/pull-requests/:number/merge) is answered at once.
       pullRequests: (project) => rt.pullRequests.view(project),
@@ -3964,7 +3972,12 @@ export function createDaemonApp(
   );
 
   // Estimate accuracy (spec I): what the Performance screen shows next to the cost view.
-  app.get("/costs/estimates", (c) => c.json(estimateAccuracyView(rt.estimates, rt.clock.nowIso())));
+  // w8i-carried-minor (W8i-tc-estlag, never cut): read as the Start dialog reads them. Before,
+  // after a Redo it still counted the task's sample until another screen refreshed the model.
+  app.get("/costs/estimates", async (c) => {
+    await refreshEstimates();
+    return c.json(estimateAccuracyView(rt.estimates, rt.clock.nowIso()));
+  });
 
   // Performance (spec D.7, D.19): per mode the time to first token and total time against
   // target, from the Run rows and the chat and voice turns of the window, and the effort in

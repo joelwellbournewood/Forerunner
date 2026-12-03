@@ -1405,3 +1405,14 @@ The state layer's `changeAuthor` now keeps a ready task's wait for GitHub or a C
 through `task.update` (the drawer's Save) and `task.dependencies` (`READY_WAIT_REASONS`,
 W8h-ct8-waitkept; runtime.md): such a task's dependency change made runnable answers "... It runs
 at your next Start once GitHub answers." through `withNextLine`.
+
+**The monthly cap's default mark and one CHF figure (w8i-carried-minor, W8i-wnc-capsibling).**
+`MONTHLY_CAP_DEFAULT_KEY` (`monthly_cap_default_usd_micro` in the human's `notify_prefs`) is the
+USD amount the first start stored the default cap at; `budget.set` month and its Undo clear it,
+so compose never stores a cap the person set again at a new rate (runtime.md). `capChfShown`
+gives a cap's CHF figure: the stored one while it is the USD amount at the rate (half a centime
+of slack), else the amount at the rate; `monthlyCeilingOf` and Settings use it, so budget.set's
+"from CHF a to CHF b" and Settings say what GET /me says after a rate change. Tests:
+test/monthly-cap-mark.test.ts (budget.set month clears the mark, also when the person sets the
+default's own pair again; its Undo clears it whatever the store holds; `capChfShown`'s slack), and
+the real daemon's cases in apps/ui/test/real-daemon.test.ts (runtime.md).

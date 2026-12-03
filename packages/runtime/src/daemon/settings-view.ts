@@ -12,7 +12,7 @@ import {
   DEFAULT_SESSION_CAP_CHF,
   type PricingTable,
 } from "@forerunner/billing";
-import { startByItselfDescription } from "@forerunner/commands";
+import { capChfShown, startByItselfDescription } from "@forerunner/commands";
 import { isAbsolute } from "@forerunner/platform";
 import type { HumanRow, JsonValue, ProjectRow } from "@forerunner/state";
 import type { z } from "zod";
@@ -89,9 +89,10 @@ function chfWords(usdMicro: number, rate: number): string {
  * when there is one, else the USD amount at today's rate; unset (0), the default in CHF.
  */
 function capMoney(usd: unknown, chf: unknown, defaultChf: number, rate: number): Money {
-  if (typeof usd === "number" && usd > 0) {
-    return typeof chf === "number" ? { usdMicro: usd, chfMicro: chf } : money(usd, rate);
-  }
+  // w8i-carried-minor (W8i-wnc-capsibling): the stored CHF figure only while it is the USD
+  // amount at the daemon's rate, so Settings, GET /me and the start check give one figure.
+  if (typeof usd === "number" && usd > 0)
+    return { usdMicro: usd, chfMicro: capChfShown(usd, chf, rate) };
   const fallback = chfMicro(defaultChf);
   return { usdMicro: chfToUsdMicro(fallback, rate), chfMicro: fallback };
 }

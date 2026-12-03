@@ -948,6 +948,15 @@ describe("monthly handover test job (P.15)", () => {
         "2027-03-31T03:00:00.000Z",
         "2027-03-01T04:00:00.000Z",
       ]);
+      // w8i-carried-minor (W8h-wr7-minor, NB10): the report's date is the person's day, as its
+      // session time: 28 Feb 20:00 PST is "2027-02-28" (before: "2027-03-01", the UTC day).
+      expect(job.reports(w.project).map((r) => r.date)).toEqual([
+        "2027-03-31",
+        "2027-03-30",
+        "2027-02-28",
+      ]);
+      const agents = (await w.store.agent.forOwner(w.human, { limit: 50 })).map((a) => a.name);
+      expect(agents).toContain("Handover 2027-02-28");
     } finally {
       await w.close();
     }

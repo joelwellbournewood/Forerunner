@@ -60,6 +60,11 @@ export interface DocsRoutesDeps {
    * status board's record ("In the app; also on GitHub: issue #12", or why it stays in the app).
    */
   statusNote?: (project: ProjectRow) => string | null;
+  /**
+   * w8i-carried-minor (W8e-left-78 b): the project's status issue on GitHub (its number and its
+   * page) once written, for the Status row's Open on GitHub. Absent or null: no link.
+   */
+  statusIssue?: (project: ProjectRow) => { number: number; url: string } | null;
   /** A repository project's pull requests that wait for the person (`ProjectPullRequests.view`). */
   pullRequests?: (project: ProjectRow) => Promise<ProjectPullRequestsView>;
   /** The person's Merge in the app (`ProjectPullRequests.merge`, merge-in-app). */
@@ -279,7 +284,10 @@ export function createDocsRoutes(deps: DocsRoutesDeps): Hono {
       const finding = drift.find((f) => f.description.includes(doc) || f.description.includes(rel));
       // w8-status-write (amendment 1): the Status row is the project's own, together or not,
       // and says where the status is on GitHub, also before the first session wrote it.
-      if (doc === STATUS_DOC && keptNote && !finding && (!found || found.root === statusRoot))
+      if (doc === STATUS_DOC && keptNote && !finding && (!found || found.root === statusRoot)) {
+        // w8i-carried-minor (W8e-left-78 b): before the first session the note says where the
+        // status is written, so the row has no "missing" mark; once on GitHub, the issue's link.
+        const issue = deps.statusIssue?.(project) ?? null;
         return {
           path: rel,
           title: TITLES[doc],
@@ -288,7 +296,10 @@ export function createDocsRoutes(deps: DocsRoutesDeps): Hono {
           updatedAt: found?.updatedAt ?? null,
           drift: false,
           note: keptNote,
+          ...(found ? {} : { notYet: true }),
+          ...(issue ? { issue } : {}),
         };
+      }
       const pr = found
         ? undefined
         : waiting.find((w) => w.path === rel || (rel.endsWith("/") && w.path.startsWith(rel)));

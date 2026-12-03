@@ -206,6 +206,7 @@ describe("d1109-onerepo-link, run C: the New project offer (OR-02, OR-15)", () =
       name: "Kite club",
       lastActive: { at: "2026-11-08T09:00:00.000Z", own: false },
       otherAccount: "2026-11-08T09:00:00.000Z",
+      otherLogin: null,
       canWorkTogether: true,
       canTakeOver: false,
     };
@@ -213,8 +214,10 @@ describe("d1109-onerepo-link, run C: the New project offer (OR-02, OR-15)", () =
     const dialog = await openDialog(user);
     await fill(user, dialog, { name: "Kites", goal: "Kites", repo: "o/kite" });
     const offer = await within(dialog).findByTestId("link-offer");
+    // w8i-carried-minor (W8e-left-68 b): an account GitHub did not name reads "another GitHub
+    // account"; before: '...; another GitHub account worked on it on 8 Nov. ...'.
     expect(within(offer).getByTestId("link-offer-sentence")).toHaveTextContent(
-      'o/kite is already the Forerunner project "Kite club"; another GitHub account worked on it on 8 Nov. One repository is one project, so work on it together here.',
+      'o/kite is already the Forerunner project "Kite club", worked on by another GitHub account, last active 8 Nov. One repository is one project, so work on it together here.',
     );
     expect(
       within(offer)
@@ -318,15 +321,16 @@ describe("d1109-onerepo-link, run C: the Overview's line about the repository (O
     const harness = createHarness();
     harness.daemon.state.repositoryOverview.proj_atlas = {
       ...ELSEWHERE,
-      text: 'org/atlas is also the Forerunner project "Kite club", which is not on this computer; another GitHub account worked on it on 8 Nov.',
+      text: 'org/atlas is also the Forerunner project "Kite club", which is not on this computer, worked on by ada, last active 8 Nov.',
       canTakeOver: false,
       takeOverLine: null,
       details: null,
     };
     renderApp("/projects/proj_atlas/summary", harness);
     const section = await screen.findByTestId("repository-elsewhere");
+    // w8i-carried-minor (W8e-left-68 b): the daemon's line names the account (alsoElsewhereSentence).
     expect(section).toHaveTextContent(
-      'org/atlas is also the Forerunner project "Kite club", which is not on this computer; another GitHub account worked on it on 8 Nov.',
+      'org/atlas is also the Forerunner project "Kite club", which is not on this computer, worked on by ada, last active 8 Nov.',
     );
     expect(within(section).queryByTestId("repository-take-over")).toBeNull();
     expect(within(section).queryByTestId("repository-take-over-line")).toBeNull();
@@ -669,7 +673,9 @@ describe("w8-status-read, wave 8: the offer reads the status issue's writers (W8
     await user.click(within(dialog).getByTestId("create-project"));
     const offer = await within(dialog).findByTestId("link-offer");
     expect(within(offer).getByTestId("link-offer-sentence")).toHaveTextContent(
-      'o/kite is already the Forerunner project "Kite club"; another GitHub account worked on it on 21 Nov. One repository is one project, so work on it together here.',
+      // w8i-carried-minor (W8e-left-68 b): names ada and her last day (before: '...; another GitHub
+      // account worked on it on 21 Nov. ...').
+      'o/kite is already the Forerunner project "Kite club", worked on by ada, last active 21 Nov. One repository is one project, so work on it together here.',
     );
     expect(
       within(offer)

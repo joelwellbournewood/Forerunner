@@ -129,8 +129,8 @@ Its Overview says 'Shared on GitHub with another Forerunner: each keeps its own 
 project (its next docs pull request replaces the other project's marker and says so in one line;
 the other project's pull requests stay as they are). It is offered only when no other GitHub
 account updated one of that project's pull requests in the last 14 days; otherwise the offer says
-'another GitHub account worked on it on 8 Nov. One repository is one project, so work on it
-together here.' If GitHub cannot be read when you create the project, the project is made, and
+who and when: 'worked on by ada, last active 8 Nov. One repository is one project, so work on it
+together here.' ("another GitHub account" when GitHub does not name the account). If GitHub cannot be read when you create the project, the project is made, and
 its Overview tells you later if the repository turns out to be another Forerunner's.
 
 **How two people work on one repository (2026-11-30).** Each of you runs your own Forerunner on
@@ -207,7 +207,8 @@ doing" and "Working with someone: access, names and what goes on GitHub" below.
 A project made before this version (or while GitHub could not be read) whose repository names a
 Forerunner project on another computer shows one line on its Overview: 'o/kite is also the
 Forerunner project "Kite club", which is not on this computer.' with **Take it over** (or, when
-another GitHub account worked on it within 14 days, the day it did and no button). The press
+another GitHub account worked on it within 14 days, who and the day: ', worked on by ada, last
+active 8 Nov.', and no button). The press
 takes it over at once; Changes lists 'Took over o/kite from "Kite club".' with **Undo** until
 the docs pull request that names your project is on GitHub: while it is open the row says
 'Cannot be undone now: its pull request on GitHub already names this project. Close it there
@@ -2569,3 +2570,21 @@ is ready)."
 - "switch to Site" in another project's Chat tab keeps the tab and shows "Open Site" under the
   reply. Without Claude, "fix the tasks" answers "Fixing the tasks needs Claude: connect it in
   Settings, Basics." with "Open Settings", which opens Settings at Accounts and keys.
+
+### One figure for the monthly cap, and a few corners (2026-12-03)
+
+- Settings, the Start dialog and your account give the monthly cap as one figure in CHF. A new
+  install's cap of CHF 150.00 stays CHF 150.00 when the exchange rate Forerunner uses changes. A
+  cap you set yourself is kept in US dollars, the currency Claude is paid in, so when the rate
+  changes its CHF figure follows the rate on every screen (CHF 100.00 set at 0.80 shows CHF
+  156.25 at 1.25 and CHF 87.50 at 0.70). This holds too when you put CHF 150.00 back yourself or
+  with Undo. Set it again in Settings to give it a new figure.
+- When another GitHub account worked on the repository in the last 14 days, the offer and the
+  Overview say who and when: 'worked on by ada, last active 21 Nov'.
+- After **Work together** on a project of yours, that project's own docs pull request may still
+  be open on GitHub. The Overview lists it under **Also open on GitHub** with "it is only listed
+  here" and a link to open it; it has no Merge, since merging it would replace the other
+  Forerunner's project on the repository.
+- On the **Docs** tab, the Status row says where your project's status is written before the
+  first session, without a "missing" mark, and once it is on GitHub it has **Open on GitHub**,
+  which opens the status issue.

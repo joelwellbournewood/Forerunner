@@ -609,9 +609,15 @@ export class StatusBoard implements StatusBoardPort {
   words(
     project: ProjectRow,
     timezone: string | undefined,
-  ): { sentence: string | null; docsNote: string | null; public: boolean | null } {
+  ): {
+    sentence: string | null;
+    docsNote: string | null;
+    public: boolean | null;
+    /** W8e-left-78 (b): the status issue's number while it is the project's place, else null. */
+    issue: number | null;
+  } {
     const place = this.place(project);
-    if (place.kind === "none") return { sentence: null, docsNote: null, public: null };
+    if (place.kind === "none") return { sentence: null, docsNote: null, public: null, issue: null };
     this.resume(project.id);
     const last =
       (place.kind === "waiting" || place.kind === "on") && place.lastAt
@@ -621,6 +627,7 @@ export class StatusBoard implements StatusBoardPort {
       sentence: statusPlaceSentence(place, last),
       docsNote: docsStatusNote(place, last),
       public: this.isPublic(project.id),
+      issue: place.kind === "on" ? place.issue : null,
     };
   }
 

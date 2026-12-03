@@ -33,6 +33,31 @@ export const SESSION_CAP_KEY = "session_cap_usd_micro";
 export const SESSION_CAP_CHF_KEY = "session_cap_chf_micro";
 export const PROJECT_BUDGET_CHF_KEY = "budget_chf_micro";
 export const MONTHLY_CAP_CHF_KEY = "monthly_cap_chf_micro";
+/**
+ * w8i-carried-minor (W8i-wnc-capsibling, the session lead's decision of 2026-12-03: "a monthly cap
+ * is never raised at start unless it is known to be the untouched default"): the USD amount the
+ * first start stored the default cap at, kept beside it as its mark. budget.set clears it; a cap
+ * whose USD amount is no longer the marked one was changed (a test lowers it by its USD amount
+ * alone) and is no longer the untouched default.
+ */
+export const MONTHLY_CAP_DEFAULT_KEY = "monthly_cap_default_usd_micro";
+/** Half a centime: a stored CHF figure this close to the USD amount at the rate is the same cap. */
+const CAP_CHF_SLACK_MICRO = 5_000;
+
+/**
+ * w8i-carried-minor (W8i-wnc-capsibling): the CHF figure every screen gives for a monthly cap of
+ * `usdMicro`: the CHF figure budget.set stored beside it while that is the USD amount at the
+ * daemon's rate (the person's own figure, CHF 100, not CHF 99.999999), else the USD amount at the
+ * rate. Before, Settings gave the stored figure whatever the rate (CHF 100.00 beside GET /me's
+ * CHF 156.25 once the rate changed from 0.80 to 1.25): the cap enforced is the USD amount.
+ */
+export function capChfShown(usdMicro: number, storedChfMicro: unknown, rate: number): number {
+  const atRate = usdToChfMicro(usdMicro, rate);
+  return typeof storedChfMicro === "number" &&
+    Math.abs(storedChfMicro - atRate) <= CAP_CHF_SLACK_MICRO
+    ? storedChfMicro
+    : atRate;
+}
 
 export interface SessionBudgetOverride {
   cap_usd_micro: number;
@@ -103,11 +128,13 @@ export async function sessionBudgetOf(
 export async function monthlyCeilingOf(human: HumanRow, ctx: CommandContext): Promise<BudgetValue> {
   const rate = await rateOf(ctx);
   if (human.monthly_cap_usd_micro > 0) {
-    const capChf = human.notify_prefs[MONTHLY_CAP_CHF_KEY];
     return {
       usdMicro: human.monthly_cap_usd_micro,
-      chfMicro:
-        typeof capChf === "number" ? capChf : usdToChfMicro(human.monthly_cap_usd_micro, rate),
+      chfMicro: capChfShown(
+        human.monthly_cap_usd_micro,
+        human.notify_prefs[MONTHLY_CAP_CHF_KEY],
+        rate,
+      ),
       origin: "human",
       expiresAt: null,
     };
@@ -366,7 +393,8 @@ export const budgetSet: CommandDef<BudgetSetParams> = {
       await patchHumanPrefs(
         ctx.store,
         ctx.humanId,
-        { [MONTHLY_CAP_CHF_KEY]: d.next.chfMicro },
+        // W8i-wnc-capsibling: a cap the person set is no longer the untouched default.
+        { [MONTHLY_CAP_CHF_KEY]: d.next.chfMicro, [MONTHLY_CAP_DEFAULT_KEY]: null },
         { monthly_cap_usd_micro: d.next.usdMicro, ...author },
       );
       const woken = await wakeAfterLimit(ctx, null);
@@ -523,6 +551,7 @@ export const budgetSet: CommandDef<BudgetSetParams> = {
         {
           [MONTHLY_CAP_CHF_KEY]:
             typeof b.monthly_cap_chf_micro === "number" ? b.monthly_cap_chf_micro : null,
+          [MONTHLY_CAP_DEFAULT_KEY]: null,
         },
         {
           monthly_cap_usd_micro:

@@ -8067,6 +8067,9 @@ describe("the UI client against the real daemon: a task that waits for unmerged 
     expect(status).toMatchObject({
       exists: true,
       note: `In the app; also on GitHub: issue #${issueNumber}`,
+      // w8i-carried-minor (W8e-left-78 b): the issue opens on GitHub from the row (the
+      // repository's page on the configured host, github.com here).
+      issue: { number: issueNumber, url: `https://github.com/o/chain/issues/${issueNumber}` },
     });
     // The session's entry is named by when it started, never by its id (l3-small, run L3,
     // L3-github-6).
@@ -18263,7 +18266,7 @@ describe("d1109-onerepo-link, run C", () => {
       marked.updatedAt = daysAgo(3);
       const b = await refusalOf(client.createProject(body));
       expect(b.message).toBe(
-        `o/kite is already the Forerunner project "Kite club"; another GitHub account worked on it on ${dayWords(daysAgo(3))}. One repository is one project, so work on it together here.`,
+        `o/kite is already the Forerunner project "Kite club", worked on by bob, last active ${dayWords(daysAgo(3))}. One repository is one project, so work on it together here.`,
       );
       expect(b.details).toMatchObject({ canWorkTogether: true, canTakeOver: false });
       const refusedTakeOver = await refusalOf(
@@ -18558,7 +18561,7 @@ describe("d1109-onerepo-link, run C", () => {
       const body = { name: "My kites", goal: "Kites", repos: ["o/kite"], switch: true };
       const offer = await refusalOf(client.createProject(body));
       expect(offer.message).toBe(
-        `o/kite is already the Forerunner project "Kite club"; another GitHub account worked on it on ${dayWords(daysAgo(1))}. One repository is one project, so work on it together here.`,
+        `o/kite is already the Forerunner project "Kite club", worked on by alice, last active ${dayWords(daysAgo(1))}. One repository is one project, so work on it together here.`,
       );
       expect(offer.details).toMatchObject({ canWorkTogether: true, canTakeOver: false });
       const other = await refusalOf(
@@ -18691,7 +18694,7 @@ describe("d1109-onerepo-link, run C", () => {
       // Another GitHub account worked on it 3 days ago: the line, and no Take it over.
       expect((await client.project(made.id)).repositoryElsewhere).toEqual({
         kind: "elsewhere",
-        text: `o/kite is also the Forerunner project "Kite club", which is not on this computer; another GitHub account worked on it on ${dayWords(daysAgo(3))}.`,
+        text: `o/kite is also the Forerunner project "Kite club", which is not on this computer, worked on by bob, last active ${dayWords(daysAgo(3))}.`,
         canTakeOver: false,
         takeOverLine: null,
         details: null,
@@ -18703,7 +18706,7 @@ describe("d1109-onerepo-link, run C", () => {
       const busy = await press(client);
       expect(busy.status).toBe("refused");
       expect(busy.reason).toBe(
-        `o/kite is also the Forerunner project "Kite club", which is not on this computer; another GitHub account worked on it on ${dayWords(daysAgo(3))}, so it cannot be taken over now.`,
+        `o/kite is also the Forerunner project "Kite club", which is not on this computer, worked on by bob, last active ${dayWords(daysAgo(3))}, so it cannot be taken over now.`,
       );
       expect((await rt.store.project.mustGet(made.id)).settings.took_over).toBeUndefined();
       // Nobody else for 20 days; the daemon starts again (a fresh read): Take it over is offered.
@@ -18866,7 +18869,7 @@ describe("d1109-onerepo-link, run C", () => {
       const busy = await said(`tool: repo_take_over {"project":"${made.id}"}`);
       expect(busy.reply.pendingConfirmation).toBeNull();
       expect(busy.answer).toContain(
-        `Refused: o/kite is also the Forerunner project \\"Kite club\\", which is not on this computer; another GitHub account worked on it on ${dayWords(daysAgo(3))}, so it cannot be taken over now.`,
+        `Refused: o/kite is also the Forerunner project \\"Kite club\\", which is not on this computer, worked on by bob, last active ${dayWords(daysAgo(3))}, so it cannot be taken over now.`,
       );
       expect(busy.answer).toContain("UNTRUSTED_CONTENT");
       theirs.updatedAt = daysAgo(20);
@@ -20819,6 +20822,8 @@ describe("d1109-onerepo-join, run C", () => {
           note: "Status on GitHub: the status issue is written when a task starts or a session ends.",
         });
         expect(rows.find((r) => r.path === "docs/status.md")?.notWrittenHere).toBeUndefined();
+        // w8i-carried-minor (W8e-left-78 b): before its first write it has no "missing" mark.
+        expect(rows.find((r) => r.path === "docs/status.md")?.notYet).toBe(true);
         expect(JSON.stringify(rows)).not.toContain("not written yet");
       };
       await check(client);
@@ -22232,6 +22237,8 @@ describe("d1109-run-visible, run C: the page of a session that ended to wait (V-
       const inbox = await client.inbox(rt.human.id);
       return {
         last: (summary.lastSession?.summary ?? "").split("\n")[0],
+        // w8i-carried-minor (W8i-wnc-waitfield): the sentence the Overview points to Working now.
+        waitsToGoOn: summary.lastSession?.waitsToGoOn ?? null,
         spoken: summary.spoken,
         updates: inbox.messages.filter((m) => m.projectId === projectId).map((m) => m.body),
       };
@@ -22278,6 +22285,9 @@ describe("d1109-run-visible, run C: the page of a session that ended to wait (V-
       expect(before.last).toBe(
         "Waits until 11:40 (your subscription's limit); then your session goes on.",
       );
+      expect(before.waitsToGoOn).toBe(
+        "Waits until 11:40 (your subscription's limit); then your session goes on.",
+      );
       expect(before.spoken).toContain(
         "Last session: Waits until 11:40 (your subscription's limit); then your session goes on.",
       );
@@ -22286,6 +22296,8 @@ describe("d1109-run-visible, run C: the page of a session that ended to wait (V-
       await client.cancelContinuation(project.id);
       // C3-left-8: nothing that shows the result says it goes on; each says what is true now.
       const after = await shown(project.id);
+      // Nothing waits to go on any more: no sentence to point to Working now.
+      expect(after.waitsToGoOn).toBeNull();
       expect(after.last).toBe(
         "Waits until 11:40 (your subscription's limit); then it runs at your next Start.",
       );
@@ -32075,7 +32087,7 @@ describe("w8-status-read, wave 8: the take-over's activity reads the status issu
       const a = await refusalOf(client.createProject(body));
       expect(a.status).toBe(409);
       expect(a.message).toBe(
-        `o/kite is already the Forerunner project "Kite club"; another GitHub account worked on it on ${dayWords(daysAgo(2))}. One repository is one project, so work on it together here.`,
+        `o/kite is already the Forerunner project "Kite club", worked on by bob, last active ${dayWords(daysAgo(2))}. One repository is one project, so work on it together here.`,
       );
       expect(a.details).toMatchObject({
         cause: "repository_used_elsewhere",
@@ -40214,9 +40226,14 @@ describe("w8i-words-nc, wave 8: an old store's default monthly cap at the daemon
     let projectId = "";
     try {
       projectId = (await old.client.createProject({ name: "Cap", goal: "A page" })).id;
-      expect((await old.rt.store.human.mustGet(old.rt.human.id)).monthly_cap_usd_micro).toBe(
-        187_500_000,
-      );
+      const made = await old.rt.store.human.mustGet(old.rt.human.id);
+      expect(made.monthly_cap_usd_micro).toBe(187_500_000);
+      // fixup-w8i-carried-minor (review of 83739a81): this version marks the default it stores
+      // (W8i-wnc-capsibling); a store made before it has no mark. The mark is taken off here, so
+      // the case walks the path every such store takes (stored again only when that lowers it).
+      const { monthly_cap_default_usd_micro: mark, ...unmarked } = made.notify_prefs;
+      expect(mark).toBe(187_500_000);
+      await old.rt.store.human.patch(made.id, { notify_prefs: unmarked });
     } finally {
       await settleSessions(old.rt);
       await old.rt.close();
@@ -40230,9 +40247,10 @@ describe("w8i-words-nc, wave 8: an old store's default monthly cap at the daemon
           me: 150_000_000,
           monthLeft: 150_000_000,
         });
-        expect((await at.rt.store.human.mustGet(at.rt.human.id)).monthly_cap_usd_micro).toBe(
-          120_000_000,
-        );
+        const human = await at.rt.store.human.mustGet(at.rt.human.id);
+        expect(human.monthly_cap_usd_micro).toBe(120_000_000);
+        // Lowering it does not mark it: it is still not known to be the untouched default.
+        expect("monthly_cap_default_usd_micro" in human.notify_prefs).toBe(false);
       } finally {
         await settleSessions(at.rt);
         await at.rt.close();
@@ -40264,7 +40282,11 @@ describe("w8i-words-nc, wave 8: an old store's default monthly cap at the daemon
         125_000_000,
       );
       const row = (await at.client.settings()).find((s) => s.key === "human.monthly_cap");
-      expect((row?.value as { chfMicro?: number } | undefined)?.chfMicro).toBe(100_000_000);
+      // w8i-carried-minor (W8i-wnc-capsibling, the session lead's decision of 2026-12-03): the cap
+      // keeps its USD amount and every screen gives that one figure at the daemon's rate. Before,
+      // Settings said the stored CHF 100.00 beside GET /me's CHF 156.25.
+      expect((row?.value as { chfMicro?: number } | undefined)?.chfMicro).toBe(156_250_000);
+      expect((await at.client.me()).monthlyCap.chfMicro).toBe(156_250_000);
     } finally {
       await settleSessions(at.rt);
       await at.rt.close();
@@ -41491,4 +41513,529 @@ describe("w8i-tests-carried, wave 8: the Last result says a pull request was clo
       await rt.close();
     }
   }, 60_000);
+});
+
+// w8i-carried-minor, wave 8 (W8i-wnc-capsibling, never cut: money figures that disagree; the
+// session lead's decision of 2026-12-03 03:50 UTC: "a monthly cap is never raised at start unless
+// it is known to be the untouched default"). The first start stores the default with a mark (the
+// USD amount it was stored at); budget.set clears it. At start only a marked cap still at its
+// marked amount is stored again at the daemon's rate. Any other cap keeps its USD amount, and
+// Settings, GET /me and the start check give that one figure at the daemon's rate.
+describe("w8i-carried-minor, wave 8: the default monthly cap is stored again at a new rate, and no other cap is raised (W8i-wnc-capsibling)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+  const overOf = (home: string, env: Record<string, string>) => ({
+    env: { FORERUNNER_HOME: home, ...env },
+    dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+    stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+  });
+  const figures = async (client: DaemonClient, projectId: string) => {
+    const row = (await client.settings()).find((s) => s.key === "human.monthly_cap");
+    const me = await client.me();
+    const check = await client.startCheck(projectId);
+    return {
+      settings: (row?.value as { chfMicro?: number } | undefined)?.chfMicro,
+      me: me.monthlyCap.chfMicro,
+      monthLeft: check.monthLeft?.chfMicro,
+    };
+  };
+
+  it("a store whose default was made at 1.25, started with no rate set (0.80): Settings, GET /me and the start check say CHF 150.00, enforced at USD 187.50, also after another restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-capmark-"));
+    homes.push(home);
+    const first = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "1.25" }));
+    let projectId = "";
+    try {
+      projectId = (await first.client.createProject({ name: "Cap", goal: "A page" })).id;
+      expect((await first.rt.store.human.mustGet(first.rt.human.id)).monthly_cap_usd_micro).toBe(
+        120_000_000,
+      );
+      expect(await figures(first.client, projectId)).toEqual({
+        settings: 150_000_000,
+        me: 150_000_000,
+        monthLeft: 150_000_000,
+      });
+    } finally {
+      await settleSessions(first.rt);
+      await first.rt.close();
+    }
+    for (let start = 0; start < 2; start++) {
+      const at = await composeWithRolePlayer({}, overOf(home, {}));
+      try {
+        // Before: Settings said CHF 150.00 while GET /me and the start check said CHF 96.00.
+        expect(await figures(at.client, projectId)).toEqual({
+          settings: 150_000_000,
+          me: 150_000_000,
+          monthLeft: 150_000_000,
+        });
+        expect((await at.rt.store.human.mustGet(at.rt.human.id)).monthly_cap_usd_micro).toBe(
+          187_500_000,
+        );
+      } finally {
+        await settleSessions(at.rt);
+        await at.rt.close();
+      }
+    }
+  });
+
+  it("a cap the person set (CHF 100 at 0.80), then the rate changed to 1.25: never raised or lowered (USD 125), and Settings, GET /me and the start check all say CHF 156.25", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-capmark-set-"));
+    homes.push(home);
+    const first = await composeWithRolePlayer({}, overOf(home, {}));
+    let projectId = "";
+    try {
+      projectId = (await first.client.createProject({ name: "Cap", goal: "A page" })).id;
+      const set = await first.client.executeCommands({
+        commands: [{ name: "budget.set", params: { scope: "month", amountChf: 100 } }],
+        source: "ui",
+        confirm: "tap",
+      });
+      expect(set.status).toBe("done");
+      expect(await figures(first.client, projectId)).toEqual({
+        settings: 100_000_000,
+        me: 100_000_000,
+        monthLeft: 100_000_000,
+      });
+    } finally {
+      await settleSessions(first.rt);
+      await first.rt.close();
+    }
+    for (const rate of ["1.25", "0.70"]) {
+      const at = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: rate }));
+      try {
+        expect((await at.rt.store.human.mustGet(at.rt.human.id)).monthly_cap_usd_micro).toBe(
+          125_000_000,
+        );
+        // Before (at 1.25): Settings said CHF 100.00 while GET /me said CHF 156.25.
+        const shown = rate === "1.25" ? 156_250_000 : 87_500_000;
+        expect(await figures(at.client, projectId)).toEqual({
+          settings: shown,
+          me: shown,
+          monthLeft: shown,
+        });
+      } finally {
+        await settleSessions(at.rt);
+        await at.rt.close();
+      }
+    }
+  });
+
+  it("the default lowered by its USD amount alone (as start-gate's cases do), then started at another rate: never raised; every screen says that amount at the rate", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-capmark-low-"));
+    homes.push(home);
+    const first = await composeWithRolePlayer({}, overOf(home, {}));
+    let projectId = "";
+    try {
+      projectId = (await first.client.createProject({ name: "Cap", goal: "A page" })).id;
+      await first.rt.store.human.patch(first.rt.human.id, {
+        monthly_cap_usd_micro: 2_000_000,
+      } as never);
+    } finally {
+      await settleSessions(first.rt);
+      await first.rt.close();
+    }
+    const at = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "0.70" }));
+    try {
+      expect((await at.rt.store.human.mustGet(at.rt.human.id)).monthly_cap_usd_micro).toBe(
+        2_000_000,
+      );
+      // Before: Settings said CHF 150.00 (the default's figure) beside an enforced USD 2.
+      expect(await figures(at.client, projectId)).toEqual({
+        settings: 1_400_000,
+        me: 1_400_000,
+        monthLeft: 1_400_000,
+      });
+    } finally {
+      await settleSessions(at.rt);
+      await at.rt.close();
+    }
+  });
+
+  // fixup-w8i-carried-minor (review of 83739a81, blocking 2): the paths the cases above did not
+  // walk. A store made before this version (no mark), a cap the person set back to the default's
+  // own pair (CHF 150 at 0.80, USD 187.50), and the Undo that puts that pair back: none is known
+  // to be the untouched default, so a start at a rate that would raise it keeps its USD amount.
+  /** The store's monthly cap as it is kept: its USD amount and whether it carries the mark. */
+  const kept = async (rt: RuntimeApp) => {
+    const h = await rt.store.human.mustGet(rt.human.id);
+    return {
+      usd: h.monthly_cap_usd_micro,
+      marked: "monthly_cap_default_usd_micro" in h.notify_prefs,
+    };
+  };
+  /** Starts at 0.70 (twice): USD 187.50 kept, unmarked, and CHF 131.25 on every screen. */
+  const neverRaisedAt070 = async (home: string, projectId: string) => {
+    for (let start = 0; start < 2; start++) {
+      const at = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "0.70" }));
+      try {
+        // Before: stored again at USD 214.285714 (CHF 150.00 at 0.70), a raise of the cap.
+        expect(await kept(at.rt)).toEqual({ usd: 187_500_000, marked: false });
+        expect(await figures(at.client, projectId)).toEqual({
+          settings: 131_250_000,
+          me: 131_250_000,
+          monthLeft: 131_250_000,
+        });
+      } finally {
+        await settleSessions(at.rt);
+        await at.rt.close();
+      }
+    }
+  };
+  /** budget.set month as Settings sends it: a lowering with a tap; a raise waits for this PC. */
+  const setMonth = async (client: DaemonClient, amountChf: number, raise = false) => {
+    const sent = await client.executeCommands({
+      commands: [{ name: "budget.set", params: { scope: "month", amountChf } }],
+      source: "ui",
+      ...(raise ? {} : { confirm: "tap" as const }),
+    });
+    if (raise) expect(sent.status).toBe("pending");
+    const r =
+      sent.status === "pending"
+        ? await client.confirmCommand(sent.pendingId ?? "", { answer: "device" })
+        : sent;
+    expect(r.status, JSON.stringify(r)).toBe("done");
+    return r;
+  };
+
+  it("an old store's default (no mark: made before this version), started at 0.70: never raised (USD 187.50); Settings, GET /me and the start check say CHF 131.25, also after another restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-capmark-old070-"));
+    homes.push(home);
+    const old = await composeWithRolePlayer({}, overOf(home, {}));
+    let projectId = "";
+    try {
+      projectId = (await old.client.createProject({ name: "Cap", goal: "A page" })).id;
+      const made = await old.rt.store.human.mustGet(old.rt.human.id);
+      const { monthly_cap_default_usd_micro: _mark, ...unmarked } = made.notify_prefs;
+      await old.rt.store.human.patch(made.id, { notify_prefs: unmarked });
+      expect(await kept(old.rt)).toEqual({ usd: 187_500_000, marked: false });
+    } finally {
+      await settleSessions(old.rt);
+      await old.rt.close();
+    }
+    await neverRaisedAt070(home, projectId);
+  });
+
+  it("the person sets the cap back to CHF 150 at the rate the default was stored at (CHF 100, then CHF 150, at 0.80); started at 0.70 it is never raised (USD 187.50) and every screen says CHF 131.25", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-capmark-back-"));
+    homes.push(home);
+    const first = await composeWithRolePlayer({}, overOf(home, {}));
+    let projectId = "";
+    try {
+      projectId = (await first.client.createProject({ name: "Cap", goal: "A page" })).id;
+      expect(await kept(first.rt)).toEqual({ usd: 187_500_000, marked: true });
+      await setMonth(first.client, 100);
+      const back = await setMonth(first.client, 150, true);
+      expect(back.sentence).toMatch(/^Raised the monthly cap from CHF 100\.00 to CHF 150\.00\./);
+      // The default's own pair, set by the person: no longer the untouched default.
+      expect(await kept(first.rt)).toEqual({ usd: 187_500_000, marked: false });
+      expect(await figures(first.client, projectId)).toEqual({
+        settings: 150_000_000,
+        me: 150_000_000,
+        monthLeft: 150_000_000,
+      });
+    } finally {
+      await settleSessions(first.rt);
+      await first.rt.close();
+    }
+    await neverRaisedAt070(home, projectId);
+  });
+
+  it("the Undo of a lowered cap puts CHF 150 back (USD 187.50); started at 0.70 it is never raised and every screen says CHF 131.25, also when the store kept the mark through the change (an earlier version's)", async () => {
+    for (const markKept of [false, true]) {
+      const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-capmark-undo-"));
+      homes.push(home);
+      const first = await composeWithRolePlayer({}, overOf(home, {}));
+      let projectId = "";
+      try {
+        projectId = (await first.client.createProject({ name: "Cap", goal: "A page" })).id;
+        const lowered = await setMonth(first.client, 100);
+        expect(await kept(first.rt)).toEqual({ usd: 125_000_000, marked: false });
+        if (markKept) {
+          // A version before the mark knew nothing of it, so its change kept it on.
+          const h = await first.rt.store.human.mustGet(first.rt.human.id);
+          await first.rt.store.human.patch(h.id, {
+            notify_prefs: { ...h.notify_prefs, monthly_cap_default_usd_micro: 187_500_000 },
+          });
+        }
+        // As the Changes list's Undo sends it: putting the higher cap back waits for this PC.
+        const undo = await first.client.undoChange(lowered.changeLogId ?? "");
+        expect(undo).toMatchObject({ status: "pending", decision: "needs_device" });
+        const confirmed = await first.client.confirmCommand(undo.pendingId ?? "", {
+          answer: "device",
+        });
+        expect(confirmed.sentence).toBe("Undone: the monthly cap is back to CHF 150.00.");
+        expect(await kept(first.rt), `mark kept through the change: ${markKept}`).toEqual({
+          usd: 187_500_000,
+          marked: false,
+        });
+      } finally {
+        await settleSessions(first.rt);
+        await first.rt.close();
+      }
+      await neverRaisedAt070(home, projectId);
+    }
+  }, 120_000);
+});
+
+// w8i-carried-minor, wave 8 (W8i-tc-estlag, never cut: money figures that can lag). The live
+// estimates were refreshed before the Start dialog, the plan card, every start check and a
+// session's start (w8i-tests-carried), but GET /costs/estimates (Settings' Performance view of how
+// close the estimates came) read the model as it stood: after a Redo it still counted the task's
+// sample that the Start dialog no longer used, until some other screen refreshed it.
+describe("w8i-carried-minor, wave 8: every reader of the estimates reads them as the Start dialog does (W8i-tc-estlag)", () => {
+  it("after a Redo, GET /costs/estimates no longer counts the task's sample, before any other screen is read; after it is done again it counts it once", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, { tryIt: false });
+    try {
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const project = await client.createProject({ name: "Notes", goal: "Notes in files" });
+      const a = await client.createTask(project.id, {
+        title: "Write notes/a.txt with one line",
+        outcome: "notes/a.txt holds one line",
+        specialist: "coder",
+      });
+      const run = async () => {
+        const started = await client.startSession({ agentId, projectId: project.id });
+        const id = started.session?.id ?? "";
+        expect(id, JSON.stringify(started)).not.toBe("");
+        await eventually(
+          async () => !["running", "paused"].includes((await client.session(id)).status),
+          "the session to end (60 s)",
+          async () =>
+            (await client.tasks(project.id)).map((t) => `${t.title}=${t.status}`).join(", "),
+          60_000,
+        );
+        await settleSessions(rt);
+      };
+      const samplesOf = async () => {
+        const view = await client.costEstimates();
+        return {
+          overall: view.overall.samples,
+          ofA: view.recent.filter((s) => s.task_id === a.id).length,
+        };
+      };
+      await run();
+      expect((await client.tasks(project.id)).find((t) => t.id === a.id)?.status).toBe("done");
+      const done = await samplesOf();
+      expect(done.ofA).toBe(1);
+      // Redo: the task is ready again; no other screen is read before GET /costs/estimates.
+      const row = (await client.tasks(project.id)).find((t) => t.id === a.id);
+      await client.taskAction(a.id, { version: row?.version ?? 0, action: "redo" });
+      // Before: { overall: done.overall, ofA: 1 } until the Start dialog or a plan card was read.
+      expect(await samplesOf()).toEqual({ overall: done.overall - 1, ofA: 0 });
+      await run();
+      expect(await samplesOf()).toEqual(done);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 180_000);
+
+  // fixup-w8i-carried-minor (review of 83739a81, blocking 1): chat's start warning after a Redo.
+  // The warning reads the estimates through the start gate's check (which folds them) and then
+  // folds them itself, so it says what the Start dialog says. The case is built so the Redo
+  // decides the warning: what the redone task taught brings its figure under the session's work
+  // budget; without that sample it is over it.
+  it("after a Redo, 'start a session' in chat reads back the larger-task warning the redone task's figure now needs, as the Start dialog says it", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, { tryIt: false });
+    try {
+      const me = await client.me();
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const spec = {
+        title: "Write notes/a.txt with one line",
+        outcome: "notes/a.txt holds one line",
+        specialist: "coder",
+      };
+      const project = await client.createProject({ name: "Notes", goal: "Notes in files" });
+      const a = await client.createTask(project.id, spec);
+      // The same task on a project no session runs: the Start dialog's figure for it.
+      const probe = await client.createProject({ name: "Probe", goal: "Nothing runs here" });
+      await client.createTask(probe.id, spec);
+      const figureOf = async () =>
+        (await client.startCheck(probe.id)).runnable[0]?.estimate.usdMicro ?? 0;
+      const cold = await figureOf();
+      const started = await client.startSession({ agentId, projectId: project.id });
+      const id = started.session?.id ?? "";
+      expect(id, JSON.stringify(started)).not.toBe("");
+      await eventually(
+        async () => !["running", "paused"].includes((await client.session(id)).status),
+        "the session to end (60 s)",
+        async () =>
+          (await client.tasks(project.id)).map((t) => `${t.title}=${t.status}`).join(", "),
+        60_000,
+      );
+      await settleSessions(rt);
+      expect((await client.tasks(project.id)).find((t) => t.id === a.id)?.status).toBe("done");
+      const learned = await figureOf();
+      // What the task taught lowers the figure (else the case would prove nothing).
+      expect(learned, `cold ${cold}, learned ${learned}`).toBeLessThan(cold * 0.8);
+      // A session budget whose work budget (80 %) lies between the two figures.
+      const capUsd = Math.ceil((learned + cold) / 2 / 0.8);
+      const row = await rt.store.project.mustGet(project.id);
+      await rt.store.project.patch(project.id, {
+        settings: { ...row.settings, session_cap_usd_micro: capUsd },
+      });
+      // Redo: the task is ready again; no screen is read before the chat's start.
+      const before = (await client.tasks(project.id)).find((t) => t.id === a.id);
+      await client.taskAction(a.id, { version: before?.version ?? 0, action: "redo" });
+      const say = (text: string) =>
+        client.chat({
+          humanId: me.id,
+          agentId: rt.agent.id,
+          projectId: project.id,
+          projectTab: true,
+          text,
+          source: "text",
+        });
+      const asked = await say("start a session");
+      // Before (no fold on this path): the read-back said no warning, the task at its learned
+      // figure under the work budget.
+      expect(asked.pendingConfirmation?.readback).toMatch(
+        /^Start a session on Notes \(up to CHF \d+\.\d\d\)\? "Write notes\/a\.txt with one line" needs more than its work budget of CHF \d+\.\d\d: it pauses with its work kept and asks you to continue\.$/,
+      );
+      // The Start dialog, read after: the same task is the larger one.
+      const check = await client.startCheck(project.id);
+      expect(check.oversized?.title).toBe(spec.title);
+      expect(asked.pendingConfirmation?.readback).toContain(
+        `work budget of CHF ${(check.workBudget.chfMicro / 1_000_000).toFixed(2)}:`,
+      );
+      // Nothing starts: the person says no.
+      await say("no");
+      expect(await client.sessions({ projectId: project.id })).toHaveLength(1);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 180_000);
+
+  // fixup-w8i-carried-minor (review of 83739a81, blocking 1): the kept start's reader
+  // (`startKeptWhen`) after a Redo. Its answer is whether a session would take work, which no
+  // figure decides (packages/runtime/test/kept-start-estimates.test.ts pins why), so this case
+  // shows the reader at the person's boundary after a Redo: the redone task is the only work,
+  // and chat's start while the subscription rests is kept for its reset for it.
+  it("after a Redo of the only done task while the subscription rests, chat's start is kept for the reset ('at 11:40'), nothing starts", async () => {
+    const clock = new SimulatedClock("2026-03-05T08:00:00Z");
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-keptredo-"));
+    const resetAt = "2026-03-05T10:40:00.000Z";
+    const oauth = ["sk-ant-oat01-", "keptredo", "8".repeat(40)].join(""); // not-a-secret
+    const apiKey = ["sk-ant-api03-", "keptredo", "9".repeat(40)].join(""); // not-a-secret
+    const sdkCalls: string[] = [];
+    // The subscription serves the first task run, then is at its limit until 11:40 (Zurich).
+    const sdkQuery: NonNullable<ComposeOptions["sdkQuery"]> = ({ prompt }) => {
+      sdkCalls.push(prompt);
+      const atLimit = sdkCalls.length > 1;
+      return (async function* () {
+        yield { type: "system", subtype: "init", session_id: "sdk" };
+        if (atLimit) {
+          yield {
+            type: "rate_limit_event",
+            rate_limit_info: { status: "rejected", resetsAt: Date.parse(resetAt) / 1000 },
+          };
+          yield {
+            type: "assistant",
+            error: "rate_limit",
+            message: { content: [{ type: "text", text: "You've hit your limit" }] },
+          };
+          yield { type: "result", subtype: "success", is_error: true, result: "limit" };
+          return;
+        }
+        yield {
+          type: "assistant",
+          message: {
+            id: `m${sdkCalls.length}`,
+            content: [{ type: "text", text: "Wrote it. Lesson: none." }],
+            usage: { input_tokens: 10, output_tokens: 5 },
+          },
+        };
+        yield { type: "result", subtype: "success", is_error: false, result: "Wrote it." };
+      })();
+    };
+    const onKey = new ScriptedProvider([{ text: "Done on the API key. Lesson: none." }], clock);
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl: "sqlite::memory:",
+      vault: new MemoryVault({ anthropic_subscription_token: oauth, anthropic_api_key: apiKey }),
+      provider: new AcceptingCriticProvider(onKey),
+      sdkQuery,
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    const { app, token } = createDaemonApp(rt);
+    const client = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    const ended = (s: { status: string }) => !["running", "paused", "planned"].includes(s.status);
+    try {
+      const project = await client.createProject({ name: "Map notes", goal: "A note" });
+      const a = await client.createTask(project.id, {
+        title: "Write notes/map.md",
+        outcome: "notes/map.md holds the map",
+        specialist: "coder",
+      });
+      const b = await client.createTask(project.id, {
+        title: "Write notes/key.md",
+        outcome: "notes/key.md holds the key",
+        specialist: "coder",
+        dependsOn: [a.id],
+      });
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const runOnce = async () => {
+        const started = await client.startSession({ agentId, projectId: project.id });
+        const id = started.session?.id ?? "";
+        expect(id, JSON.stringify(started)).not.toBe("");
+        await eventually(
+          async () => ended(await client.session(id)),
+          "the session to end (20 s)",
+          async () => (await client.session(id)).status,
+          20_000,
+        );
+      };
+      // The first session does A on the subscription, then B's run meets its limit; the person
+      // cancels the wait to go on, and B is cancelled: nothing is left to run.
+      await runOnce();
+      expect((await client.tasks(project.id)).find((t) => t.id === a.id)?.status).toBe("done");
+      await client.cancelContinuation(project.id);
+      const rowB = (await client.tasks(project.id)).find((t) => t.id === b.id);
+      await client.taskAction(b.id, { version: rowB?.version ?? 0, action: "cancel" });
+      const say = () =>
+        client.executeCommands({
+          commands: [{ name: "session.start", params: { project: project.id } }],
+          wordsUsed: "run it now",
+          source: "text",
+          projectId: project.id,
+        });
+      // With nothing to run, chat's start keeps nothing for the reset.
+      const before = await say();
+      expect((before as { readback?: string }).readback ?? "").not.toMatch(/ at 11:40 /);
+      if (before.status === "pending") await client.cancelCommand(before.pendingId ?? "");
+      // Redo: A is the only work again, and the kept start's reader sees it.
+      const rowA = (await client.tasks(project.id)).find((t) => t.id === a.id);
+      await client.taskAction(a.id, { version: rowA?.version ?? 0, action: "redo" });
+      const asked = await say();
+      expect(asked.status, JSON.stringify(asked)).toBe("pending");
+      expect((asked as { readback?: string }).readback).toMatch(
+        /^Start a session on Map notes at 11:40 \(up to CHF \d+\.\d{2}\)\?$/,
+      );
+      await client.cancelCommand(asked.pendingId ?? "");
+      expect(await client.sessions({ projectId: project.id })).toHaveLength(1);
+      expect(rt.scheduler.isActive(rt.agent.id)).toBe(false);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      removeHomes([home]);
+    }
+  }, 120_000);
 });

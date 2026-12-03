@@ -109,8 +109,10 @@ describe("d1109-onerepo-link, run C: two Forerunners on one repository (OR-15)",
       });
       expect(offer.status).toBe(409);
       expect(offer.body.message).toBe(
-        // The repository as the person spelled it.
-        'O/kite is already the Forerunner project "Kite club"; another GitHub account worked on it on 5 Mar. One repository is one project, so work on it together here.',
+        // The repository as the person spelled it. w8i-carried-minor (W8e-left-68 b): it names
+        // the account and its last day; before: '...; another GitHub account worked on it on
+        // 5 Mar. ...'.
+        'O/kite is already the Forerunner project "Kite club", worked on by alice, last active 5 Mar. One repository is one project, so work on it together here.',
       );
       expect(offer.body.details).toMatchObject({
         cause: "repository_used_elsewhere",

@@ -8,7 +8,9 @@
  * Pure: no store, no GitHub. `elsewhereOf` (repository-use.ts) builds the offer from it, and the
  * UI tests' fake daemon builds its offer from the same function.
  */
-import { ACTIVE_ELSEWHERE_DAYS } from "./repository-words.ts";
+import { ACTIVE_ELSEWHERE_DAYS, isGitHubLogin } from "./repository-words.ts";
+
+export { isGitHubLogin };
 
 /** The parts of one repository read the rule looks at. */
 export interface ActivityRead {
@@ -27,7 +29,11 @@ export function activityOf(
   read: ActivityRead,
   ids: readonly string[],
   nowMs: number,
-): { lastActive: { at: string; own: boolean } | null; otherAccount: string | null } {
+): {
+  lastActive: { at: string; own: boolean } | null;
+  otherAccount: string | null;
+  otherLogin: string | null;
+} {
   const mine = (login: string | null) =>
     !!login && !!read.login && login.toLowerCase() === read.login.toLowerCase();
   const dated = [
@@ -45,5 +51,7 @@ export function activityOf(
   return {
     lastActive: latest ? { at: latest.at, own: mine(latest.login) } : null,
     otherAccount: other ? other.at : null,
+    // w8i-carried-minor (W8e-left-68 b): who it was, when GitHub names a login (read strictly).
+    otherLogin: other && isGitHubLogin(other.login) ? other.login : null,
   };
 }

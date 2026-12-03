@@ -43,7 +43,11 @@ import {
   scheduleMirror,
   web,
 } from "@forerunner/capabilities";
-import { type CommandCall, removedProjectRefusal } from "@forerunner/commands";
+import {
+  type CommandCall,
+  MONTHLY_CAP_DEFAULT_KEY,
+  removedProjectRefusal,
+} from "@forerunner/commands";
 import { criticSettingsOf } from "@forerunner/critic";
 import {
   type AppDirs,
@@ -1772,6 +1776,16 @@ const defaultCapUsdAt = (rate: number) => Math.round((150 / rate) * 1_000_000);
  * said CHF 234.38, until the person set the cap. At start, a cap that is still that default (its
  * CHF figure CHF 150 and its USD amount the 0.80 one) is stored again at the daemon's rate. A cap
  * the person set (any other pair; budget.set stores both) stays as set.
+ *
+ * w8i-carried-minor (W8i-wnc-capsibling, never cut; the session lead's decision of 2026-12-03
+ * 03:50 UTC: "a monthly cap is never raised at start unless it is known to be the untouched
+ * default"): the first start marks the default with the USD amount it stored it at
+ * (`MONTHLY_CAP_DEFAULT_KEY`); budget.set clears the mark. A cap still at its marked amount is
+ * stored again at the daemon's rate (and marked at the new amount), raised or lowered: a store made
+ * at 1.25 (USD 120) and started with no rate set read CHF 96.00 on GET /me beside Settings' CHF
+ * 150.00. A cap whose amount is not the marked one (a test lowers it by its USD amount alone), or
+ * with no mark, is never raised: the old store's default above is only lowered; every screen gives
+ * its USD amount at the daemon's rate (`capChfShown`).
  */
 export async function defaultCapAtRate(
   store: StateStore,
@@ -1779,9 +1793,18 @@ export async function defaultCapAtRate(
   rate: number,
 ): Promise<HumanRow> {
   const usd = defaultCapUsdAt(rate);
-  const chf = human.notify_prefs?.monthly_cap_chf_micro;
+  const prefs = human.notify_prefs ?? {};
+  const chf = prefs.monthly_cap_chf_micro;
   if (chf !== DEFAULT_CAP_CHF_MICRO) return human;
-  if (human.monthly_cap_usd_micro !== defaultCapUsdAt(0.8) || human.monthly_cap_usd_micro === usd)
+  const marked = prefs[MONTHLY_CAP_DEFAULT_KEY];
+  if (typeof marked === "number") {
+    if (marked !== human.monthly_cap_usd_micro || usd === human.monthly_cap_usd_micro) return human;
+    return store.human.update(human.id, human.version, {
+      monthly_cap_usd_micro: usd,
+      notify_prefs: { ...prefs, [MONTHLY_CAP_DEFAULT_KEY]: usd },
+    });
+  }
+  if (human.monthly_cap_usd_micro !== defaultCapUsdAt(0.8) || usd >= human.monthly_cap_usd_micro)
     return human;
   return store.human.update(human.id, human.version, { monthly_cap_usd_micro: usd });
 }
@@ -1862,7 +1885,12 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         // w8f-words-fake (W8h-st5-capshown, never cut): in USD at the daemon's own rate
         // (`configuredChfPerUsd`: FORERUNNER_CHF_PER_USD too). Before, at 0.80 whatever that rate
         // was: with 1.25 Settings said CHF 150.00 while /me and the Start dialog said 234.38.
-        notify_prefs: { monthly_cap_chf_micro: DEFAULT_CAP_CHF_MICRO },
+        // w8i-carried-minor (W8i-wnc-capsibling): marked as the untouched default by the USD
+        // amount it is stored at (`MONTHLY_CAP_DEFAULT_KEY`; budget.set clears it).
+        notify_prefs: {
+          monthly_cap_chf_micro: DEFAULT_CAP_CHF_MICRO,
+          [MONTHLY_CAP_DEFAULT_KEY]: defaultCapUsdAt(configuredChfPerUsd(opts, env)),
+        },
         default_autonomy: 2,
         monthly_cap_usd_micro: defaultCapUsdAt(configuredChfPerUsd(opts, env)),
         locale: "en",
@@ -2164,6 +2192,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         stop.projectId,
         ...waitingOf((row?.limits ?? {}) as Record<string, unknown>).map((w) => w.projectId),
       ]);
+      // w8i-carried-minor (W8i-tc-estlag, never cut): the card's figure from the estimates the
+      // Start dialog reads (a Redo since the session started is no sample any more).
+      await refreshEstimates();
       let estimateUsdMicro = 0;
       for (const projectId of projects) {
         const project = await store.project.get(projectId).catch(() => undefined);
@@ -5217,6 +5248,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     if (!w?.startable || !w.startLabel) return null;
     const project = await store.project.get(projectId).catch(() => undefined);
     if (!project) return null;
+    // w8i-carried-minor (W8i-tc-estlag): whether a kept start has work, as the dialog reads it.
+    await refreshEstimates();
     const check = await startCheck(
       { store, estimates, defaultEstimateUsdMicro: 500_000, sandbox: sandbox.gate },
       project.id,
@@ -6064,15 +6097,18 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       },
       // D4 (d1109-oversize-start): the chat's start reads back the Start dialog's warning when
       // the session would take a task larger than its work budget; it never refuses it.
-      startWarning: async (projectId, budgetUsdMicro) =>
-        oversizedWarning(
+      // w8i-carried-minor (W8i-tc-estlag): from the estimates the Start dialog reads.
+      startWarning: async (projectId, budgetUsdMicro) => {
+        await refreshEstimates();
+        return oversizedWarning(
           await startCheck(
             { store, estimates, defaultEstimateUsdMicro: 500_000, sandbox: sandbox.gate },
             projectId,
             budgetUsdMicro,
           ),
           chfPerUsd(),
-        ),
+        );
+      },
       // An answer by chat, voice, the palette or the phone applies at once, as the inbox
       // route's does (an approved plan starts its follow-up, ADR 0053). The answer stands
       // when the sync fails: the next sync (an answer, the poll, a restart) applies it.
@@ -6292,6 +6328,14 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     const run = syncChain.then(() => syncApprovalsOnce());
     syncChain = run.catch(() => undefined);
     return run;
+  };
+  /** Resolves once no sync runs or waits its turn (close waits for it; never rejects). */
+  const syncSettled = async () => {
+    let seen: Promise<unknown>;
+    do {
+      seen = syncChain;
+      await seen;
+    } while (seen !== syncChain);
   };
   /** The person's answer to a suggestion card, as a command turn (the Inbox's own source). */
   const proposalTurn = (projectId: string | null) => ({
@@ -7519,6 +7563,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       await specialistApprovals.settled();
       remoteWatcher?.stop();
       githostWatcher?.stop();
+      // w8i-carried-minor (W8i-win-takeout): a sync already running (the poll's tick, an
+      // answer's) finishes on the open store; before, it read and wrote a closed one ("approvals
+      // poll failed: sqlite database is closed") and a take-out it asked was left half done.
+      await syncSettled();
       // w8-status-write: Quit clears this install's Working on now lines, best effort; then
       // nothing of the writer runs.
       // w8-github-feed: nothing of the poller runs after Quit.

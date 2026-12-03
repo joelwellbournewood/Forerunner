@@ -1,7 +1,14 @@
 import { SimulatedClock } from "@forerunner/platform";
 import { afterAll, describe, expect, it } from "vitest";
 import type { InboxView, StartCheckView } from "../src/daemon/api-types.ts";
-import { credWorld, seedProject, setPolicy, startSession } from "./cred-world.ts";
+import {
+  credWorld,
+  limitReply,
+  runReply,
+  seedProject,
+  setPolicy,
+  startSession,
+} from "./cred-world.ts";
 import { removeHomes, settleSessions } from "./helpers.ts";
 
 /**
@@ -139,4 +146,133 @@ describe("l4-cred-screens, run L4: one figure for the waiting work (L4-creds-15)
       await rt.close();
     }
   }, 90_000);
+});
+
+/**
+ * w8i-carried-minor, wave 8 (W8i-tc-estlag, never cut: money figures that can lag; the review of
+ * 83739a81, blocking 1). The ask card's figure is priced inside a session, from the live
+ * estimates: the session's start folded what changed (a task closed outside a session, one that
+ * Redo opened again), but a Redo while the session runs was still a sample when the stop came,
+ * so the card priced the waiting work with what that task had taught, a figure the Start dialog
+ * no longer showed. The ask now folds first (compose's `ask`, `refreshEstimates`).
+ */
+describe("w8i-carried-minor, wave 8: the ask card reads the estimates as the Start dialog does after a Redo (W8i-tc-estlag)", () => {
+  it("a done task redone while the session runs, then the subscription stops: the card's 'about CHF x' is the Start dialog's figure", async () => {
+    const clock = new SimulatedClock("2026-10-31T09:00:00Z");
+    const world = credWorld({ clock, prefix: "fr-ask-figure-redo-" });
+    homes.push(world.home);
+    const { rt, req } = await world.compose();
+    let release: () => void = () => undefined;
+    try {
+      await setPolicy(rt, "subscription_then_ask");
+      // One coder task of tier 0 at USD 1.00: done on the subscription, it teaches the key.
+      const { project, tasks } = await seedProject(rt, "Notes", ["Write notes/d.txt"], {
+        estimateUsdMicro: 1_000_000,
+      });
+      const d = tasks[0];
+      if (!d) throw new Error("no seeded task");
+      const startByDialog = () =>
+        req<{ session?: { id?: string } }>("/sessions", {
+          agentId: rt.agent.id,
+          projectId: project.id,
+          trigger: "manual",
+        });
+      expect((await startByDialog()).status).toBe(202);
+      await settleSessions(rt);
+      expect((await rt.store.task.mustGet(d.id)).status).toBe("done");
+      const samples = async () =>
+        (await req<{ overall: { samples: number } }>("/costs/estimates")).body.overall.samples;
+      expect(await samples()).toBe(1);
+
+      // Two more tasks of the same kind, before the done one in the plan's order. The first
+      // one's run is held while the case acts; the second one's first call meets the
+      // subscription's limit, so it has spent nothing when the card is filed (the card counts it
+      // whole, as the Start dialog counts it once it is ready again).
+      await rt.store.task.patch(d.id, { priority: 1 });
+      for (const [i, title] of ["Write notes/e.txt", "Write notes/f.txt"].entries())
+        await rt.store.task.insert({
+          project_id: project.id,
+          title,
+          outcome: `${title} is done`,
+          acceptance_criteria: ["it is done"],
+          risk_tier: 0,
+          status: "ready",
+          priority: 4 - i,
+          est_cost_usd_micro: 1_000_000,
+          reason: "seed",
+        });
+      let reached: () => void = () => undefined;
+      const atHeld = new Promise<void>((r) => {
+        reached = r;
+      });
+      const gate = new Promise<void>((r) => {
+        release = r;
+      });
+      world.setRunScript((_options, n) =>
+        (async function* () {
+          if (n === 2) {
+            reached();
+            await gate;
+          }
+          if (n >= 3) {
+            world.limitSubscription(RESET);
+            yield* limitReply(RESET);
+            return;
+          }
+          yield* runReply(n);
+        })(),
+      );
+      expect((await startByDialog()).status).toBe(202);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([
+        atHeld,
+        new Promise((_, no) => {
+          timer = setTimeout(
+            () => no(new Error("the second session's first run did not begin within 20 s")),
+            20_000,
+          );
+        }),
+      ]).finally(() => clearTimeout(timer));
+      // While it runs: Redo on the done task (the Tasks tab's action). Its sample is what the
+      // session's start folded; the Start dialog no longer counts it.
+      const before = await rt.store.task.mustGet(d.id);
+      const redo = await req(`/tasks/${encodeURIComponent(d.id)}/action`, {
+        version: before.version,
+        action: "redo",
+      });
+      expect(redo.status).toBe(200);
+      release();
+      await settleSessions(rt);
+      const statuses = Object.fromEntries(
+        (await rt.store.task.forProject(project.id, {}, { limit: 10 })).map((t) => [
+          t.title,
+          t.status,
+        ]),
+      );
+      expect(statuses).toEqual({
+        "Write notes/d.txt": "ready",
+        "Write notes/e.txt": "done",
+        "Write notes/f.txt": "ready",
+      });
+
+      const inbox = (await req<InboxView>("/inbox")).body;
+      const card = inbox.requests.find(
+        (r) => r.status === "open" && (r.title ?? "").startsWith("Use your API key"),
+      );
+      const chfOf = (s: string | null | undefined) => /about (CHF \d+\.\d\d)/.exec(s ?? "")?.[1];
+      const onCard = chfOf(card?.body);
+      expect(onCard, card?.body ?? "no ask card").toBeDefined();
+      // The Start dialog, read after the card: its "Use API key" figure for the same work.
+      const check = (
+        await req<StartCheckView>(`/projects/${encodeURIComponent(project.id)}/start-check`)
+      ).body;
+      // Before: the card priced the redone task's key with its own sample still in it.
+      expect(chfOf(check.credential?.runOut?.use.explain)).toBe(onCard);
+      expect(world.keyCalls()).toHaveLength(0);
+    } finally {
+      release();
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
 });

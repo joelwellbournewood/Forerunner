@@ -236,3 +236,11 @@ interrupted session keep the time the session last worked as its `created_at`; t
 existed, so no migration was added. The seq still orders the log; `updated_at` is the write's
 time. Tests: packages/state/test/suite.ts "an event appended with its own time keeps it" on
 SQLite and FORERUNNER_TEST_PG.
+
+## No migration for the newest audit row (w8i-carried-minor, 2026-12-03)
+`AuditLogRepo.latest(filter)` (W8e-left-79) reads the newest row a filter matches (`ORDER BY
+"occurred_at" DESC, "id" DESC LIMIT 1`); the agent's name record (`agentNameRecord`, runtime) reads
+its newest `agent.rename` row with it. Before, it listed up to 10,000 rows ascending and took the
+last, which past 10,000 rows was not the newest. No column or index changed, so no migration.
+Tests: packages/state/test/suite.ts 'w8i-carried-minor, wave 8: the newest audit row' on SQLite
+and FORERUNNER_TEST_PG, and packages/runtime/test/agent-name-record.test.ts (10,001 rows).

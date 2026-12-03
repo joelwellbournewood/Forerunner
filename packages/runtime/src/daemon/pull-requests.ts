@@ -8,6 +8,7 @@ import {
   docsPrListing,
   isDocsBranch,
   isScaffoldBranch,
+  joinedDocsProjectId,
   ownsUnmarkedDocs,
   parseRepoRef,
 } from "../loop/docs.ts";
@@ -22,6 +23,7 @@ import {
 import { cachedRoles, isOtherForerunnerPr } from "../loop/status-read.ts";
 import type { TaskTakeOut } from "../loop/take-out.ts";
 import { ACCEPTED_AT_SIGNOFF } from "../session/findings.ts";
+import { shownNameOf } from "../sources/repository-words.ts";
 import type {
   ProjectPullRequestsView,
   ProjectPullRequestView,
@@ -249,6 +251,17 @@ export function unmarkedDocsSentence(n: number): string {
 }
 
 /**
+ * w8i-carried-minor (W8e-left-69): a docs pull request of a project joined into this together
+ * project, listed as information only (`kind: "listed"`, Open on GitHub, no Merge): it is the old
+ * project's, and Forerunner never writes to it.
+ */
+export function joinedDocsSentence(n: number, name: string | null): string {
+  return name
+    ? `${prName(n)} is the docs pull request of "${name}", which was joined into this project: it is only listed here.`
+    : `${prName(n)} is the docs pull request of a project joined into this one: it is only listed here.`;
+}
+
+/**
  * fixup-w8-repo-guide (review of L4i-left-2): the title of such a row (`kind: "listed"`): it
  * says what it is and nothing about whose it is or what it holds. Before, it was titled "The
  * project's standard docs" and listed under "Waiting for you to merge" > "Forerunner's docs,
@@ -369,6 +382,14 @@ export class ProjectPullRequests {
 
   constructor(private readonly deps: ProjectPullRequestsDeps) {}
 
+  /**
+   * The project's repository with its page on the configured host (w8i-carried-minor: also the
+   * Docs tab's link to the status issue, W8e-left-78 b); null without one.
+   */
+  repositoryOf(project: Pick<ProjectRow, "repos">): ProjectRepositoryView | null {
+    return projectRepository(project, this.deps.apiBase);
+  }
+
   async view(project: ProjectRow): Promise<ProjectPullRequestsView> {
     return (await this.read(project)).view;
   }
@@ -439,7 +460,7 @@ export class ProjectPullRequests {
     const { store, host } = this.deps;
     const mode = mergeModeOf(project.settings);
     const modeView = { key: mode, label: MERGE_MODE_WORDS[mode] };
-    const repository = projectRepository(project, this.deps.apiBase);
+    const repository = this.repositoryOf(project);
     const ref = repository ? parseRepoRef(repository.fullName) : null;
     if (!repository || !ref)
       return { repository: null, waiting: [], error: null, errorKind: null, mode: modeView };
@@ -628,6 +649,28 @@ export class ProjectPullRequests {
         // install's own, `closeOwnStatusPullRequest`).
         const listing = docsPrListing(project, pr, { soleLinked });
         if (!listing) continue;
+        if (listing === "joined") {
+          // w8i-carried-minor (W8e-left-69, W8-join-3): the old project's own docs pull request,
+          // listed as information under "Also open on GitHub" with Open on GitHub only.
+          const oldId = joinedDocsProjectId(project, pr);
+          const old = oldId ? await store.project.get(oldId).catch(() => undefined) : undefined;
+          rows.push({
+            kind: "listed",
+            taskId: null,
+            title: listedDocsTitle(pr.number),
+            number: pr.number,
+            url: pr.htmlUrl,
+            branch: pr.head.ref,
+            review: null,
+            merge: {
+              state: "blocked",
+              canMerge: false,
+              sentence: joinedDocsSentence(pr.number, old ? shownNameOf(old) : null),
+              first: [],
+            },
+          });
+          continue;
+        }
         if (listing === "listed") {
           // Its own kind, which the Overview lists apart under "Also open on GitHub" (never under
           // "Waiting for you to merge" or "Forerunner's docs"), with a title that claims nothing.
@@ -767,7 +810,7 @@ export class ProjectPullRequests {
     });
     const previews = this.deps.previews;
     if (!previews) return refused("Opening a pull request's version is not available here.");
-    const repository = projectRepository(project, this.deps.apiBase);
+    const repository = this.repositoryOf(project);
     const ref = repository ? parseRepoRef(repository.fullName) : null;
     if (!ref) return refused("This project has no repository.");
     const view = await this.view(project);
@@ -1063,7 +1106,7 @@ export class ProjectPullRequests {
       sentence,
       number,
     });
-    const repository = projectRepository(project, this.deps.apiBase);
+    const repository = this.repositoryOf(project);
     const ref = repository ? parseRepoRef(repository.fullName) : null;
     if (!ref) return refused("This project has no repository.");
     const key = `${project.id}#${number}`;

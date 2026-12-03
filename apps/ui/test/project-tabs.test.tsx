@@ -552,3 +552,54 @@ describe("Costs tab", () => {
     expect(within(model).getAllByTestId("cost-per-accepted")[1]).toHaveTextContent("—");
   });
 });
+
+describe("w8i-carried-minor, wave 8: the Docs tab's Status row (W8e-left-78 b)", () => {
+  // Before: before the first session the row showed the red "missing" badge beside "Status on
+  // GitHub: the status issue is written when a task starts or a session ends.", and once written
+  // "issue #12" was plain text.
+  const statusOf = async () => {
+    const docs = await screen.findByTestId("docs");
+    const row = within(docs)
+      .getAllByTestId("doc-row")
+      .find((r) => r.dataset.path === "docs/status.md");
+    if (!row) throw new Error("no Status row");
+    return row;
+  };
+
+  it("before the first session: the note says where the status is written, with no 'missing' mark and no link", async () => {
+    const harness = createHarness();
+    harness.daemon.state.docs.proj_atlas = (harness.daemon.state.docs.proj_atlas ?? []).map((d) =>
+      d.path === "docs/status.md" ? { ...d, exists: false, sizeBytes: 0, updatedAt: null } : d,
+    );
+    harness.daemon.state.statusIssue.proj_atlas = {
+      sentence:
+        "Status on GitHub: the status issue is written when a task starts or a session ends.",
+      docsNote:
+        "Status on GitHub: the status issue is written when a task starts or a session ends.",
+      public: null,
+    };
+    renderApp("/projects/proj_atlas/docs", harness);
+    const row = await statusOf();
+    expect(row).toHaveTextContent(
+      "Status on GitHub: the status issue is written when a task starts or a session ends.",
+    );
+    expect(row).not.toHaveTextContent("missing");
+    expect(within(row).queryByTestId("doc-issue-link")).toBeNull();
+  });
+
+  it("once written: 'issue #12' with Open on GitHub, which opens the issue", async () => {
+    const harness = createHarness();
+    harness.daemon.state.statusIssue.proj_atlas = {
+      sentence: "Status on GitHub: issue #12 (pinned)",
+      docsNote: "In the app; also on GitHub: issue #12",
+      public: false,
+      issue: { number: 12, url: "https://github.com/org/atlas/issues/12" },
+    };
+    renderApp("/projects/proj_atlas/docs", harness);
+    const row = await statusOf();
+    expect(row).toHaveTextContent("In the app; also on GitHub: issue #12");
+    const link = within(row).getByTestId("doc-issue-link");
+    expect(link).toHaveTextContent(/^Open on GitHub/);
+    expect(link).toHaveAttribute("href", "https://github.com/org/atlas/issues/12");
+  });
+});

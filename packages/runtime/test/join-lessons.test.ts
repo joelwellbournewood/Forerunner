@@ -220,3 +220,96 @@ function recalledLine(block: string): string[] {
     .filter((l) => l.startsWith("- ["))
     .map((l) => l.replace(/^- \[[^\]]+\] \([^)]*\) /, ""));
 }
+
+/**
+ * w8i-carried-minor, wave 8 (W8h-ct8-minor, review NB7): `joinedFromOf` read one level only, so
+ * after Kite club was joined into Site and Site into Club, Club's recall lacked Kite club's
+ * lesson. The recall follows the chain of joins now, and an Undo anywhere in it stops it at once.
+ */
+describe("w8i-carried-minor, wave 8: a lesson follows a chain of joins (W8h-ct8-minor NB7)", () => {
+  it("Kite club into Site, then Site into Club: Club's recall carries Kite club's lesson, after a restart too; after Undo of the second join it does not", async () => {
+    const clock = new SimulatedClock("2026-12-03T08:00:00Z");
+    const home = mkdtempSync(join(tmpdir(), "fr-join-chain-"));
+    homes.push(home);
+    let rt = undefined as unknown as RuntimeApp;
+    let app: ReturnType<typeof createDaemonApp>["app"];
+    let token: string;
+    const compose = async () => {
+      rt = await composeRuntime({
+        env: { FORERUNNER_HOME: home },
+        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+        config: null,
+        clock,
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+        vault: new MemoryVault(),
+        provider: new FakeProvider({ replies: [textReply("Noted.")], clock, latency: "none" }),
+        registryDir: REGISTRY,
+        identity: { humanName: "Robin", timezone: "Europe/Zurich", agentName: "Alice" },
+        appVersion: "0.1.0-test",
+        sandboxDetection: { engine: "none", reason: "test: no engine", checkedAt: clock.nowIso() },
+        startServices: false,
+      });
+      ({ app, token } = createDaemonApp(rt));
+    };
+    const post = async <T>(path: string, body: unknown = {}) => {
+      const res = await app.request(path, {
+        method: "POST",
+        body: JSON.stringify(body),
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      });
+      return { status: res.status, json: (await res.json()) as T };
+    };
+    const recalled = async (projectId: string) =>
+      (
+        await rt.memory.recall({
+          agentId: rt.agent.id,
+          kind: "principal",
+          projectId,
+          query: "Write the club page with its kite banner",
+          maxTokens: 1500,
+        })
+      ).block;
+    const joinInto = async (keep: string, close: string) => {
+      const r = await post<{ status: string; changeLogId?: string }>("/commands/execute", {
+        commands: [{ name: "project.join", params: { keep, close: [close] } }],
+        wordsUsed: "Make one project (Overview)",
+        source: "ui",
+        confirm: "tap",
+      });
+      expect(r.json.status, JSON.stringify(r.json)).toBe("done");
+      return r.json.changeLogId ?? "";
+    };
+    await compose();
+    try {
+      const folder = join(home, "kites");
+      mkdirSync(folder, { recursive: true });
+      const made = async (name: string) =>
+        rt.store.project.insert({ name, goal: name, repos: [folder], autonomy_level: 3 });
+      const kite: ProjectRow = await made("Kite club");
+      const site: ProjectRow = await made("Site");
+      const club: ProjectRow = await made("Club");
+      await rt.memory.service.rememberFromSession({
+        agentId: rt.agent.id,
+        sessionId: "kite-session",
+        projectId: kite.id,
+        lessons: [{ text: LESSON, tags: ["club-page"] }],
+      });
+      await joinInto(site.id, kite.id);
+      expect(recalledLine(await recalled(site.id))).toEqual([LESSON]);
+      const second = await joinInto(club.id, site.id);
+      // Before: [] (Club's joined_from names Site only, and Site's lesson list was empty).
+      expect(recalledLine(await recalled(club.id))).toEqual([LESSON]);
+      await settleSessions(rt);
+      await rt.close();
+      await compose();
+      expect(recalledLine(await recalled(club.id))).toEqual([LESSON]);
+      const undone = await post<{ status: string }>(`/changes/${second}/undo`);
+      expect(undone.json.status, JSON.stringify(undone.json)).toBe("done");
+      expect(await recalled(club.id)).not.toContain(LESSON);
+      expect(recalledLine(await recalled(site.id))).toEqual([LESSON]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});

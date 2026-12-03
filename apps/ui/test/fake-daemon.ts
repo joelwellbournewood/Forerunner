@@ -798,7 +798,13 @@ export interface FakeDaemonState {
    */
   statusIssue: Record<
     string,
-    { sentence: string | null; docsNote: string | null; public: boolean | null }
+    {
+      sentence: string | null;
+      docsNote: string | null;
+      public: boolean | null;
+      /** W8e-left-78 (b): the status issue once written (the Docs row's Open on GitHub). */
+      issue?: { number: number; url: string } | null;
+    }
   >;
   /**
    * OR-07: why a `repo.take_over` row's Undo would not work now, as the daemon's
@@ -1855,12 +1861,13 @@ export function elsewhereFromRead(read: RepositoryRead, nowMs: number): Elsewher
   const ids = read.marker
     ? [read.marker.project]
     : [...new Set(read.marked.filter((p) => p.state === "open").flatMap((p) => p.ids))];
-  const { lastActive, otherAccount } = activityOf(read, ids, nowMs);
+  const { lastActive, otherAccount, otherLogin } = activityOf(read, ids, nowMs);
   return {
     ids,
     name: ids.length === 1 ? (read.marker?.name ?? null) : null,
     lastActive,
     otherAccount,
+    otherLogin,
     canWorkTogether: ids.length === 1,
     canTakeOver: !otherAccount,
   };
@@ -3475,6 +3482,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       !!state.credentialWaitNow[id]?.kept ||
       state.startsWait[id]?.kind === "continuation" ||
       state.startsWait[id]?.kind === "kept_start";
+    // w8i-carried-minor (W8i-wnc-waitfield), as the daemon: while it is kept, the summary's own
+    // wait sentence (the kept wait's text, when the summary holds it) as `waitsToGoOn`.
+    const waitText = state.credentialWaitNow[id]?.text ?? null;
     const last =
       base.lastSession && !kept
         ? {
@@ -3484,7 +3494,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
               "; then it runs at your next Start.",
             ),
           }
-        : base.lastSession;
+        : base.lastSession &&
+            waitText?.endsWith("; then your session goes on.") &&
+            base.lastSession.summary.includes(waitText)
+          ? { ...base.lastSession, waitsToGoOn: waitText }
+          : base.lastSession;
     const views = projectTaskViews(
       state.tasks,
       id,
@@ -10855,6 +10869,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
                 updatedAt: null,
                 drift: false,
                 note: state.statusIssue[id]?.docsNote ?? STATUS_NOT_YET_SENTENCE,
+                // As the daemon (W8e-left-78 b): no "missing" mark before the first write, and
+                // the issue's link once on GitHub.
+                notYet: true,
+                ...(state.statusIssue[id]?.issue ? { issue: state.statusIssue[id]?.issue } : {}),
               }
             : {
                 path: d.path,
@@ -10870,8 +10888,20 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       );
     // w8-status-write: a seeded status note is the Status row's (the daemon's status board).
     const note = state.statusIssue[id]?.docsNote;
+    const issue = state.statusIssue[id]?.issue ?? null;
     if (rows && note)
-      return c.json(rows.map((r) => (r.path === "docs/status.md" ? { ...r, note } : r)));
+      return c.json(
+        rows.map((r) =>
+          r.path === "docs/status.md"
+            ? {
+                ...r,
+                note,
+                ...(r.exists ? {} : { notYet: true }),
+                ...(issue ? { issue } : {}),
+              }
+            : r,
+        ),
+      );
     return c.json(rows ?? []);
   });
   app.get("/projects/:id/docs/:path", (c) => {

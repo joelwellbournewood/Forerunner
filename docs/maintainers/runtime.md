@@ -13033,3 +13033,176 @@ for another Forerunner's pull request (or your other computer's) or for GitHub i
 budget's line (before, the branch returned first and the Last result and the Update said nothing
 of it; the Update carries only what the result says). Test: session-update.test.ts
 'w8i-words-nc, wave 8' (exact text, the Update).
+
+**Closing waits for the sync that runs; a cut take-out is not held back by another store (W8i-win-takeout, never cut).**
+`RuntimeApp.close` (compose.ts) stopped the approvals poll but did not wait for a sync already
+running (the poll's tick, an answer's); that sync then read and wrote a closed store
+("approvals poll failed: sqlite database is closed" on the Windows runner, 7544f56). Close now
+waits for the sync chain (`syncSettled`) after the poll and the watchers stop, before anything
+else of the store goes. `finishTakeOuts` and `applyTakeOut` (session/pr-answers.ts) kept the cards
+whose Take this work out runs now in one set per process; a Forerunner composed again on the same
+home in one process (a test's restart) skipped the cut take-out while the closed one's last sync
+still asked it, so the card kept "Taking the work out: the answer comes in a moment." after the
+restart's sync. The set is kept per store now (`takingOutNow(store)`, a WeakMap). Tests:
+approvals-poll.test.ts 'w8i-carried-minor, wave 8: closing waits for the sync that runs' (a sync
+held in its first read when the daemon closes: the store stays open until it ends, and it reads
+the open store), pr-answers-takeout.test.ts 'w8i-carried-minor, wave 8: a take-out another
+store's sync is still asking ...' (two stores on one home), and apps/ui/test/two-installs.test.ts
+'w8i-words-nc, wave 8: a take-out cut by a crash ...' (a sync runs as Bob's daemon closes; the
+card is read once the restarted daemon's sync has ended; its words are unchanged).
+
+**The default monthly cap carries a mark; no other cap is raised at start (W8i-wnc-capsibling, never cut).**
+The session lead's decision of 2026-12-03 03:50 UTC: "a monthly cap is never raised at start
+unless it is known to be the untouched default". compose's first start stores the default
+(CHF 150 at `configuredChfPerUsd`) with a mark: the USD amount it stored it at, in
+`notify_prefs.monthly_cap_default_usd_micro` (`MONTHLY_CAP_DEFAULT_KEY`, packages/commands
+budget.ts); budget.set and its Undo clear it. `defaultCapAtRate` stores a cap again at the
+daemon's rate (and marks the new amount) only when its mark is its present USD amount: a store
+made at 1.25 (USD 120) and started with no rate set now says CHF 150.00 on Settings, GET /me and
+the start check, enforced at USD 187.50. A cap lowered by its USD amount alone (start-gate's
+cases) no longer matches its mark and is never raised. An unmarked store keeps W8h-wf6-capmigrate's
+rule (the 0.80 pair of a store made before 7818717), now only when it lowers the cap. Every other
+cap keeps its USD amount, and Settings (settings-view.ts `capMoney`) and budget.set's sentences
+(`monthlyCeilingOf`) give the stored CHF figure only while it is that amount at the daemon's rate
+(`capChfShown`, half a centime of slack), else the amount at the rate, as GET /me and the start
+check do. No migration (the mark is a `notify_prefs` key). The fake daemon has one rate and needs
+no change. Tests: real-daemon.test.ts 'w8i-carried-minor, wave 8: the default monthly cap is
+stored again at a new rate, and no other cap is raised' (made at 1.25 and started twice with no
+rate; a cap the person set, then 1.25 and 0.70; the default lowered by its USD amount, then 0.70),
+and the W8h-wf6-capmigrate case 'a cap the person set ... stays as set' now asserts Settings and
+GET /me both say CHF 156.25 (before, Settings said the stored CHF 100.00). The fixup of
+2026-12-03 (review of 83739a81) adds the paths those cases did not walk, each failing without its
+line: the W8h-wf6-capmigrate old-store case takes the mark off after its first start (a store
+made before this version has none), so it fails when the unmarked branch never lowers; 'an old
+store's default (no mark) ... started at 0.70: never raised' fails when it raises; 'the person sets
+the cap back to CHF 150 at the rate the default was stored at' fails without budget.set's clear;
+'the Undo of a lowered cap puts CHF 150 back ... also when the store kept the mark through the
+change' fails without the Undo's clear (an earlier version's change keeps the mark, so only the
+Undo's own clear is tested there). packages/commands/test/monthly-cap-mark.test.ts holds the same
+two clears and `capChfShown` at the command boundary.
+
+**Every reader of the live estimates reads them as the Start dialog does (W8i-tc-estlag, never cut).**
+w8i-tests-carried refreshed the live estimates (`refreshEstimates`: the tasks closed outside a
+session folded, a task Redo, Try again or Reopen opened again taken out) before the Start dialog,
+the plan card, every start check and a session's start. The other readers read the model as it
+stood: `GET /costs/estimates` (the Performance view's accuracy, server.ts) still counted a redone
+task's sample until another screen refreshed it. It refreshes first now, and so do compose's
+readers that call `startCheck` directly rather than `startCheckNow`: the credential ask card's
+figure (`RouterTaskBilling`'s `ask`), the kept start's label (`startKeptWhen`) and chat's start
+warning (`startWarning`; chat's plan already passed the start gate, which refreshes). The refresh
+is incremental (two indexed reads since its cursors), so a reader pays little. Test:
+real-daemon.test.ts 'w8i-carried-minor, wave 8: every reader of the estimates reads them as the
+Start dialog does' (a task done, Redo, GET /costs/estimates before any other screen: the sample
+is out; done again: counted once). The fixup of 2026-12-03 (review of 83739a81) adds a case per
+other reader. The ask card: credential-ask-figure.test.ts 'w8i-carried-minor, wave 8: the ask card
+reads the estimates as the Start dialog does after a Redo' (cred-world; a done task redone while
+the session's next run is held, then the subscription's limit at the following run: the card's
+"about CHF x" is the Start dialog's figure; without the ask's fold it said CHF 0.35 beside the
+dialog's CHF 0.52). Chat's start warning: real-daemon 'after a Redo, 'start a session' in chat
+reads back the larger-task warning ...' (a work budget between the redone task's learned and
+cold figures). It is fresh by two paths, the start gate's check in `session.start`'s plan and its
+own fold: either alone keeps the case green, both removed fail it. The kept start
+(`startKeptWhen`): its answer is whether a session would take work, which no figure decides (the
+first ready task is taken whole or as the larger task with the whole work budget,
+`cutPlanToBudget`), so no case after a Redo can fail without its fold; kept-start-estimates.test.ts
+pins that invariant over estimates and budgets, and real-daemon 'after a Redo of the only done
+task while the subscription rests, chat's start is kept for the reset' shows the reader after a
+Redo at the person's boundary.
+
+**The offer names who worked on the repository and their last day (W8e-left-68 b).**
+`activityOf` (sources/repository-activity.ts) returns `otherLogin` beside `otherAccount`: the
+login of the newest other account within the 14 days, only when it is a login GitHub allows
+(`isGitHubLogin`, repository-words.ts; text read from GitHub is data). `workedOnBy` builds the
+clause "worked on by ada, last active 21 Nov" ("another GitHub account" without a login) for the
+three sentences that said "another GitHub account worked on it on 21 Nov": `elsewhereSentence`
+(New project's offer, the 409's message), `alsoElsewhereSentence` (the Overview's line) and
+`takeOverActiveSentence` (Take it over's refusal). Old and new text:
+'o/kite is already the Forerunner project "Kite club"; another GitHub account worked on it on 21
+Nov. One repository is one project, so work on it together here.' is now 'o/kite is already the
+Forerunner project "Kite club", worked on by ada, last active 21 Nov. One repository is one
+project, so work on it together here.'; '..., which is not on this computer; another GitHub
+account worked on it on 8 Nov.' is now '..., which is not on this computer, worked on by ada, last
+active 8 Nov.'. The fake daemon builds its offer from `activityOf` too. Tests:
+repository-activity.test.ts (exact text, a login GitHub would not allow), and the updated exact
+assertions in onerepo-together.test.ts, repo-take-over.test.ts, real-daemon.test.ts (OR-06,
+OR-07, OR-15, W8-read-9), two-installs.test.ts 'w8-together', onerepo-link.test.tsx and
+onerepo-join.test.tsx.
+
+**A joined project's docs pull request is listed on the together project it joined (W8e-left-69).**
+W8-join-3: after Work together, the old project (Bob's "Site") keeps its own docs pull request
+open on GitHub, its hidden mark naming Site. `docsPrListing` (loop/docs.ts) returned null for
+every docs pull request of a together project, so Bob's app showed it nowhere. It now answers
+`joined` when the hidden mark (read strictly; the body's visible text is never read) names a
+project joined into this one (`joinedDocsProjectId`, the project's `joined_from` ids), and
+pull-requests.ts lists it as `kind: "listed"` (under "Also open on GitHub", Open on GitHub only,
+no Merge, no Open this version) with `joinedDocsSentence`: '#9 is the docs pull request of
+"Site", which was joined into this project: it is only listed here.' (the old project's name read
+from its row here). Merge on it is refused with that line; Forerunner never writes to it (merging
+it would put Site's marker over the other Forerunner's). Tests: two-installs.test.ts
+'w8i-carried-minor, wave 8: a joined project's docs pull request is listed on the project it
+joined' (two homes on the http stand-in, Work together through the UI's client, the row, Merge
+refused, nothing written to it, the same after Bob's restart), project-overview.test.tsx
+'w8i-carried-minor, wave 8' (the row on the Overview). The fake daemon serves seeded rows; this
+row is the existing `listed` kind, so its routes are unchanged.
+
+**Three corners of the docs and the plan-only block (W8e-left-78).** (a) `alreadyInProjectBlock`
+(session/intake.ts) took `github.now ?? Date.now()`: a caller that left `now` out judged a line's
+freshness at the host's clock. `PlanOnly.now` is required now and the fallback is gone (the intake
+passes its own clock, as `planOnlyFor` did); test: status-board.test.ts 'w8i-carried-minor, wave
+8: the plan-only block reads the intake's clock' (a paused line fresh a day after it was seen and
+"not seen since 5 Mar" twenty days after, by the clock passed). (b) The Docs tab's Status row:
+before the first session it carries `notYet: true` (DocView), so the UI shows no "missing" badge
+beside 'Status on GitHub: the status issue is written when a task starts or a session ends.';
+once the status issue is the project's place it carries `issue: { number, url }`
+(`StatusBoard.words().issue`, the repository's page on the configured host via
+`ProjectPullRequests.repositoryOf` plus `/issues/N`), and the row shows Open on GitHub. Tests:
+real-daemon.test.ts (the status case asserts the issue's URL; the together case asserts
+`notYet`), project-tabs.test.tsx 'w8i-carried-minor, wave 8: the Docs tab's Status row'; the fake
+daemon's docs route carries both. (c) `docsChangeWords` (loop/docs.ts): the body's last part
+listed ".forerunner/project.json" as a bare bullet; each of its parts has a heading now: 'Other
+docs of "X":', 'The file that names "X" as this repository's Forerunner project:' and 'Taken
+out:' (the comment's list is unchanged); test: guide-words.test.ts (exact text).
+
+**The agent's name record reads its newest rename (W8e-left-79).** `agentNameRecord`
+(daemon/agent-name.ts) read at most 10,000 `agent.rename` audit rows in ascending order and took
+the last, so past 10,000 renames it read the 10,000th. It reads the newest row directly
+(`AuditLogRepo.latest`, migrations.md) and still never throws (an unreadable log reads as no
+record). Test: agent-name-record.test.ts (10,000 renames to a chosen name, then one back to the
+default: "default").
+
+**The handover report's date is the person's day; the live script prints the task's status (W8h-wr7-minor).**
+NB10: `HandoverJob.run` (jobs/handover.ts) dated the run with the UTC date (`now.slice(0, 10)`)
+while the report's session time is in the person's zone, so near midnight the notification's
+title, the docs task's title, the fresh agent's name and the file name said another day than the
+time beside them. The date is the person's day now (`localParts(...).dayKey`, the zone the job
+already read for the month key). Test: handover-job.test.ts 'once per LOCAL month' (28 Feb 20:00
+in Los Angeles is "2027-02-28", and the agent is "Handover 2027-02-28"; before, "2027-03-01").
+NB11: scripts/handover-live.ts prints "Task: <status>" beside "PR: <url>" (the script's own
+lines), and its test asserts "Task: done" again: the report's "It made the change in pull request
+#N." is printed for a task in review too. NB6 (leftBehindSentences between leftToOthersLines' doc
+comment and its function) was already put right by 8c46510.
+
+**The summary names the wait sentence the Overview points to Working now (W8i-wnc-waitfield).**
+GET /projects/:id/summary's `lastSession.waitsToGoOn` (views.ts) is the session outcome's own
+wait sentence (`credentialWait`) exactly as the shown summary holds it, while it ends "; then your
+session goes on." (after Cancel the result says "then it runs at your next Start." and the field
+is absent). The Overview's `pointAtWorkingNow` replaces exactly that text; before, it used a
+pattern ending at "; then your session goes on.", so a period inside the wait clause left part of
+it behind. Tests: real-daemon.test.ts 'd1109-run-visible, run C' (the field while kept, absent
+after Cancel), words-nc-w8i.test.tsx 'w8i-carried-minor, wave 8: the Last result points the whole
+wait sentence' (a clause with a period inside); the fake daemon's summary carries the field from
+its kept wait's text.
+
+**Recall pairs each answer with its question; a lesson follows a chain of joins (W8h-ct8-minor NB6, NB7).**
+NB6: `questionsDetail` (conversation/recall.ts) said a card's several answers as 'Answer: a1; a2;
+a3.' after its questions joined and cut as one, so once the questions were cut a later answer
+stood with no question beside it. Each question and its answer carry the same number now ('It
+asked: 1) Which stalls… 2) Should the page… 3) Who answers… Answers: 1) Bread and cheese first; 2)
+The whole market only; 3) Lea on Saturdays.'), every question cut to its share of the snippet's
+160 characters. Test: recall-rank.test.ts 'w8i-carried-minor, wave 8: a questions card's hit pairs
+each answer with its question'. NB7: `MemoryLoop.joinedInto` (loop/memory.ts) read one level of
+`joined_from`; it follows the chain now (each project once, at most 50 read), so Kite club's lesson
+reaches Club after Kite club was joined into Site and Site into Club, after a restart too, and an
+Undo anywhere in the chain takes its part out. Test: join-lessons.test.ts 'w8i-carried-minor, wave
+8: a lesson follows a chain of joins'. Not built: NB's L4-chat-101 (the app's own recall after a
+second absence claim; see the area's report).

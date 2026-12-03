@@ -1284,7 +1284,9 @@ describe("w8-status-write, wave 8: one pinned status issue, one comment per Fore
 
 describe("w8-together, wave 8: join together", () => {
   const KITE_LINE =
-    'team/shared is also the Forerunner project "Kite club", which is not on this computer; another GitHub account worked on it on';
+    // w8i-carried-minor (W8e-left-68 b): it names Ada and her last day (before: '...; another
+    // GitHub account worked on it on').
+    'team/shared is also the Forerunner project "Kite club", which is not on this computer, worked on by ada, last active';
   const UNREADABLE = "GitHub did not answer, so the project cannot be checked. Try again.";
 
   /** Ada's "Kite club" on team/shared; its marker on the default branch when `merged`. */
@@ -3435,9 +3437,22 @@ describe("w8i-words-nc, wave 8: a take-out cut by a crash after its pull request
       );
 
       // Bob's daemon starts again; its next sync finishes the take-out the crash cut.
+      // w8i-carried-minor (W8i-win-takeout): his approvals poll may be in a sync as it closes (on
+      // the Windows runner it was: that sync's take-out held back the restarted daemon's, and
+      // the card still read 'Taking the work out: the answer comes in a moment.'). One is
+      // running here; the close waits for it, and the card is read once the restarted daemon's
+      // sync has ended and the Inbox says so.
+      const tickAtClose = bob.rt.syncApprovals().catch(() => undefined);
       await bob.restart();
+      await tickAtClose;
       await bob.rt.syncApprovals();
       await http.settle();
+      const outcome = async () => (await cards()).find((r) => r.id === card?.id)?.outcome;
+      await until(
+        "the card's outcome to say what the restarted daemon's sync did",
+        async () => (await outcome()) !== "Taking the work out: the answer comes in a moment.",
+        async () => `the card read ${JSON.stringify(await outcome())}`,
+      );
       // Before: 'The branch that takes "Write the about page in about.md" out is on GitHub, but
       // its pull request did not open: open <branch>-take-out on GitHub.', and no record of #n.
       expect((await cards()).find((r) => r.id === card?.id)?.outcome).toBe(
@@ -3549,6 +3564,103 @@ describe("w8i-words-nc, wave 8: a take-out cut by a crash after its pull request
       expect(
         two.writesBy("bob").filter((w) => w.number !== undefined && adas.has(w.number)),
       ).toEqual([]);
+    } finally {
+      await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * w8i-carried-minor, wave 8 (W8e-left-69, W8-join-3). Bob's own "Site" on team/shared keeps its
+ * docs pull request open on GitHub (its hidden mark names Site) when he presses Work together and
+ * Site becomes Ada's "Kite club" on his computer. Before, a together project listed none of the
+ * repository's docs pull requests, so Bob's app showed that one nowhere. It is listed on his
+ * Overview as information (Open on GitHub only, no Merge, a line saying it is the old project's);
+ * merging it would put Site's marker over Ada's, and Bob's Forerunner never writes to it.
+ */
+describe("w8i-carried-minor, wave 8: a joined project's docs pull request is listed on the project it joined (W8e-left-69)", () => {
+  it("http: Bob's Site's docs pull request after Work together: listed with its line and no Merge, Merge refused, nothing written to it, the same after his restart", async () => {
+    const two = await composeTwo({ host: "http" });
+    try {
+      const { ada, bob } = two;
+      const kite = await ada.client.createProject({
+        name: "Kite club",
+        goal: "The kite club's site",
+        repos: ["team/shared"],
+      });
+      const adaDocs = (await two.pullRequests()).find((p) => p.head.ref === "fr/docs-scaffold");
+      expect(adaDocs?.authorLogin).toBe("ada");
+      const merged = await ada.client.mergePullRequest(kite.id, adaDocs?.number ?? 0);
+      expect(merged.state, merged.sentence).toBe("queued");
+      await until(
+        "Ada's docs pull request to merge",
+        async () => !!(await two.pullRequests()).find((p) => p.number === adaDocs?.number)?.merged,
+        async () => JSON.stringify((await two.pullRequests()).map((p) => [p.number, p.state])),
+      );
+      // Bob's Site, made while GitHub did not answer him, with its own docs pull request (Site's
+      // mark) on a scaffold branch of its own.
+      bob.githubOff();
+      const site = await bob.client.createProject({
+        name: "Site",
+        goal: "Another site",
+        repos: ["team/shared"],
+      });
+      bob.githubOn();
+      await seedBranch(two, "fr/docs-scaffold-site", {
+        "docs/overview.md": "# Site\n\nAnother site.\n",
+      });
+      const siteDocs = await bob.rt.gitHost.createPullRequest(two.repo, {
+        title: "docs: project scaffold",
+        body: `The project's docs.\n\n<!-- forerunner:pr project=${site.id} -->`,
+        head: "fr/docs-scaffold-site",
+        base: "main",
+      });
+      // Work together on Site's Overview line, through the UI's own client.
+      const joined = await bob.client.executeCommands({
+        commands: [
+          { name: "project.join", params: { keep: { together: true }, close: [site.id] } },
+        ],
+        wordsUsed: "Work together (Overview)",
+        source: "ui",
+        projectId: site.id,
+        confirm: "tap",
+      });
+      expect(joined.status, JSON.stringify(joined)).toBe("done");
+      const bobBefore = two.writesBy("bob").length;
+      const listed = async () =>
+        (await bob.client.projectPullRequests(kite.id)).waiting.find(
+          (p) => p.number === siteDocs.number,
+        );
+      const row = {
+        kind: "listed",
+        title: `Docs pull request #${siteDocs.number}`,
+        url: siteDocs.htmlUrl,
+        merge: {
+          state: "blocked",
+          canMerge: false,
+          sentence: `#${siteDocs.number} is the docs pull request of "Site", which was joined into this project: it is only listed here.`,
+        },
+      };
+      // Before: undefined (a together project listed no docs pull request).
+      expect(await listed()).toMatchObject(row);
+      // Never with Merge: the press is refused in words and nothing merges.
+      const press = await bob.client.mergePullRequest(kite.id, siteDocs.number);
+      expect({ state: press.state, sentence: press.sentence }).toEqual({
+        state: "refused",
+        sentence: row.merge.sentence,
+      });
+      await bob.restart();
+      expect(await listed()).toMatchObject(row);
+      // Nothing written to Site's docs pull request, before or after the restart.
+      expect(
+        two
+          .writesBy("bob")
+          .slice(bobBefore)
+          .filter((w) => w.number === siteDocs.number),
+      ).toEqual([]);
+      expect((await two.pullRequests()).find((p) => p.number === siteDocs.number)?.state).toBe(
+        "open",
+      );
     } finally {
       await two.close();
     }

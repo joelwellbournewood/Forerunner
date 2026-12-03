@@ -3321,8 +3321,12 @@ export interface PlanOnly {
   announced?: AnnouncedWork[];
   /** w8-status-read (W8-read-3, -4): what another Forerunner merged on GitHub. */
   merged?: MergedWork[];
-  /** When the read was judged (a line's freshness is GitHub's time against this). */
-  now?: number;
+  /**
+   * When the read was judged (a line's freshness is GitHub's time against this): the intake's own
+   * clock. w8i-carried-minor (W8e-left-78 a): required; before, a missing one fell back to the
+   * host's clock, so a line read on a simulated or wrong clock lapsed at the host's time.
+   */
+  now: number;
 }
 
 /**
@@ -3470,7 +3474,7 @@ const STATUS_IN_WORDS: Record<string, string> = {
  */
 export function alreadyInProjectBlock(
   tasks: readonly { title: string; status: string }[],
-  github: Pick<PlanOnly, "announced" | "merged" | "now"> = {},
+  github: Pick<PlanOnly, "announced" | "merged" | "now">,
 ): string[] {
   const shown = tasks.slice(0, PLAN_ONLY_LISTED);
   const more = tasks.length - shown.length;
@@ -3488,11 +3492,7 @@ export function alreadyInProjectBlock(
     // w8-status-read (W8-read-3): the announced and merged lines, each title cleaned as GitHub
     // text (no double quote, the markers spaced out), at most ten of each (D-W8-38's freshness
     // said on the line: a lapsed one reads "not seen since ...").
-    ...planOnlyGitHubLines(
-      github.announced ?? [],
-      github.merged ?? [],
-      github.now ?? Date.now(),
-    ).map(clean),
+    ...planOnlyGitHubLines(github.announced ?? [], github.merged ?? [], github.now).map(clean),
     "TASKS>>>",
   ];
 }

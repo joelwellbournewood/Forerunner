@@ -1519,3 +1519,51 @@ describe("w8-repo-guide, wave 8", () => {
     );
   });
 });
+
+describe("w8i-carried-minor, wave 8", () => {
+  // W8e-left-69 (W8-join-3): the docs pull request of a project joined into this together project
+  // (its own, still open on GitHub) is listed as information, as the daemon lists it
+  // (pull-requests.ts joinedDocsSentence): under "Also open on GitHub", Open on GitHub only, no
+  // Merge and no Open this version, with the line that it is the old project's.
+  it("W8e-left-69: the joined project's docs pull request is listed under 'Also open on GitHub' with its line and Open on GitHub only", async () => {
+    const harness = createHarness();
+    harness.daemon.state.pullRequests.proj_atlas = {
+      waiting: [
+        {
+          kind: "listed",
+          taskId: null,
+          title: "Docs pull request #9",
+          number: 9,
+          url: "https://example.test/org/atlas/pull/9",
+          branch: "fr/docs-scaffold-site",
+          review: null,
+          merge: {
+            state: "blocked",
+            canMerge: false,
+            sentence:
+              '#9 is the docs pull request of "Site", which was joined into this project: it is only listed here.',
+            first: [],
+          },
+        },
+      ],
+      error: null,
+    };
+    renderApp("/projects/proj_atlas", harness);
+    const files = await screen.findByTestId("your-files");
+    const block = await within(files).findByTestId("prs-listed");
+    const item = within(block).getByTestId("pr-listed");
+    expect(within(item).getByTestId("pr-listed-title")).toHaveTextContent(/^Docs pull request #9$/);
+    expect(within(item).getByTestId("pr-listed-link")).toHaveAttribute(
+      "href",
+      "https://example.test/org/atlas/pull/9",
+    );
+    expect(within(item).getByTestId("pr-listed-sentence")).toHaveTextContent(
+      /^#9 is the docs pull request of "Site", which was joined into this project: it is only listed here\.$/,
+    );
+    expect(within(item).queryByTestId("pr-merge")).toBeNull();
+    expect(within(item).queryByTestId("pr-preview")).toBeNull();
+    expect(within(files).getByTestId("prs-none")).toHaveTextContent(
+      /^No pull request waits for you\.$/,
+    );
+  });
+});

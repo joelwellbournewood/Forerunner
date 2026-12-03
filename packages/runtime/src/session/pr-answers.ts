@@ -387,14 +387,15 @@ async function applyTakeOut(
   row: HumanRequestRow,
   task: TaskRow,
 ): Promise<string> {
-  takingOutNow.add(row.id);
+  const now = takingOutNow(deps.store);
+  now.add(row.id);
   try {
     await markMerge(deps, row, "taken_out");
     return markMerge(deps, row, "taken_out", {
       take_out_result: await takeOutSentence(deps, task),
     });
   } finally {
-    takingOutNow.delete(row.id);
+    now.delete(row.id);
   }
 }
 
@@ -405,8 +406,22 @@ async function takeOutSentence(deps: PrAnswersDeps, task: TaskRow): Promise<stri
   return (await deps.takeOut.takeOut(task.id)).sentence;
 }
 
-/** The cards whose Take this work out this process runs now (l4-chat-final, L4h-left-5). */
-const takingOutNow = new Set<string>();
+/**
+ * The cards whose Take this work out a sync through this store runs now (l4-chat-final,
+ * L4h-left-5). w8i-carried-minor (W8i-win-takeout): kept per store, not per process: a Forerunner
+ * composed again on the same home in one process (a test's restart) skipped a cut take-out while
+ * the closed one's last sync still asked it, and the card kept "Taking the work out: the answer
+ * comes in a moment." after the restart's sync.
+ */
+const takingOutByStore = new WeakMap<object, Set<string>>();
+function takingOutNow(store: object): Set<string> {
+  let now = takingOutByStore.get(store);
+  if (!now) {
+    now = new Set<string>();
+    takingOutByStore.set(store, now);
+  }
+  return now;
+}
 
 /**
  * l4-chat-final (L4h-left-5; the review of l4-chat-carried): a Take this work out that a crash cut
@@ -422,6 +437,7 @@ const takingOutNow = new Set<string>();
  */
 async function finishTakeOuts(deps: PrAnswersDeps): Promise<number> {
   let finished = 0;
+  const now = takingOutNow(deps.store);
   const through = await deps.store.mergeRecord.list({ last_outcome: MERGED_THROUGH } as never, {
     limit: 2000,
   });
@@ -442,10 +458,10 @@ async function finishTakeOuts(deps: PrAnswersDeps): Promise<number> {
       const card = (row.change_card ?? {}) as JsonObject;
       if (!isLeftOpenRequest(row) || card.outcome !== "taken_out" || !card.applied_at) continue;
       if (typeof card.take_out_result === "string" && card.take_out_result.trim()) continue;
-      if (takingOutNow.has(row.id) || !row.task_id) continue;
+      if (now.has(row.id) || !row.task_id) continue;
       const task = await deps.store.task.get(row.task_id);
       if (!task) continue;
-      takingOutNow.add(row.id);
+      now.add(row.id);
       try {
         const take_out_result = await takeOutSentence(deps, task);
         await deps.store.humanRequest.patch(row.id, {
@@ -458,7 +474,7 @@ async function finishTakeOuts(deps: PrAnswersDeps): Promise<number> {
           error: errorMessage(e),
         });
       } finally {
-        takingOutNow.delete(row.id);
+        now.delete(row.id);
       }
     }
   }

@@ -444,6 +444,9 @@ export async function handoverLive(
     }
     out(formatHandoverReport(r.report));
     out(`PR: ${r.report.task.prUrl ?? "none opened"}`);
+    // w8i-carried-minor (W8h-wr7-minor, NB11): the seeded task's status, the script's own line
+    // as the PR's: "It made the change in pull request #N." is the report's for in_review too.
+    out(`Task: ${r.report.task.status}`);
     const session = await rt.store.costLedger.sum({ sessionId: r.report.sessionId });
     const run = await rt.store.costLedger.sum({ projectId, from: startedAt });
     out(
