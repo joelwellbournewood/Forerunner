@@ -2591,6 +2591,10 @@ is ready)."
   session's result names the task once, the Overview no longer lists that change under "Changed
   by the last session", and the Start dialog says what to do: 'Nothing can run: the kept work of
   "X" is gone; Redo it in Tasks.'
+- A task held by another Forerunner's pull request is said once in the session log, by the
+  Start that found the hold; later Starts keep that line under Details while Next and the
+  task's row still say it. If the hold changes (another pull request, or it was merged), the
+  log says it again.
 - When sessions are stopped and a project's Continue waits for a reset on another day, the bar
   still names the project; a long name is shortened, and the amount left this month may be left
   out to keep the line short.

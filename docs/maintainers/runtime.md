@@ -13283,6 +13283,19 @@ stopped projects the bar did not say which one). Tests: real-daemon.test.ts 'w8g
 8: kept work for GitHub that is gone ...' (holdgone, changed for this design), test/redo-words-w8i
 .test.ts, test/start-tail-words.test.ts, apps/ui/test/redo-words-w8i.test.tsx.
 
+**A held task's line is said once in the log (w8i-redo-words, W8h-ghw3-repeat, 2026-12-03).**
+The runner (session/runner.ts `heldRepeat`) reads, once per Start, the newest event per task of the
+project's earlier sessions (up to 20). A hold whose line it says now (`announced_on_github`,
+`same_work_merged`, `same_work_waiting`, `waits_for_pull_request`) is written with `repeat: true`
+when that task's newest earlier event is a `task.skipped` with the same line; `eventAudience`
+(daemon/event-audience.ts) makes such an event a detail, so the session log and the Overview's
+feed say the hold once, at the Start that found it, and keep the later ones in Details. A changed
+line (another pull request, merged now) is said again. Next, the task's row and the result still
+say it on every read. `announced_first` (a one-time race) is unchanged. Before, every Start said
+each held task's line again ('"X" is done in bob's merged pull request #N: mark it done in Tasks.'
+in session after session). Test: apps/ui/test/two-installs-feed-tail.test.ts 'w8i-redo-words, wave
+8: a held task's line is said once in the log, not at every Start'.
+
 **The plan card's warning under its own row, the foot line within 100 characters, plurals in words (w8i-fake-drift, W8f-left-34, 2026-12-03).**
 The plan card's note for a task whose own budget may leave too little for its review is
 `reviewMayWaitUnderRow` (daemon/oversize-words.ts): "Its budget of CHF 0.08 may leave too little for its
