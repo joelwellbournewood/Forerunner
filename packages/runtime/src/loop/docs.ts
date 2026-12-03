@@ -278,16 +278,40 @@ function namesAProject(pr: { body: string }): boolean {
  * scaffold pull request that names no project while this project is the one on this install
  * linked to the repository, `soleLinked`: before, the list offered Merge on it), or null (not
  * listed: another project's, or with two projects linked here neither's).
+ *
+ * w8i-carried-minor (W8e-left-69, W8-join-3): `joined` for a together project's docs pull request
+ * whose hidden mark names a project joined into it here (`joinedDocsProjectId`): the old
+ * project's own docs pull request, still open on GitHub, listed as information only (merging it
+ * would put the old project's marker over the other Forerunner's). Before, a together project
+ * listed none of them, so the person's app showed them nowhere.
  */
 export function docsPrListing(
   project: Pick<ProjectRow, "id" | "name" | "settings"> &
     Partial<Pick<ProjectRow, "summary_cache">>,
   pr: { head: { ref: string }; body: string; htmlUrl?: string },
   opts: { soleLinked?: boolean } = {},
-): "own" | "listed" | null {
+): "own" | "listed" | "joined" | null {
   if (isProjectDocsPr(project, pr)) return "own";
-  if (isTogether(project) || !opts.soleLinked || namesAProject(pr)) return null;
+  if (isTogether(project)) return joinedDocsProjectId(project, pr) ? "joined" : null;
+  if (!opts.soleLinked || namesAProject(pr)) return null;
   return isScaffoldBranch(pr.head.ref) ? "listed" : null;
+}
+
+/**
+ * W8e-left-69: the id of the project joined into `project` that a docs pull request's hidden mark
+ * names (read strictly from the mark; the visible text of the body is never read), or null.
+ */
+export function joinedDocsProjectId(
+  project: Pick<ProjectRow, "id" | "settings">,
+  pr: { body: string },
+): string | null {
+  const marked = readForerunnerMarker(pr.body ?? "")?.project?.toLowerCase();
+  if (!marked) return null;
+  return (
+    projectIdsOf(project)
+      .slice(1)
+      .find((id) => id.toLowerCase() === marked) ?? null
+  );
 }
 
 /**

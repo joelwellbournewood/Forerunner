@@ -2583,3 +2583,7 @@ is ready)."
   who else works on it without waiting. It only reads; nothing is written to GitHub.
 - When another GitHub account worked on the repository in the last 14 days, the offer and the
   Overview say who and when: 'worked on by ada, last active 21 Nov'.
+- After **Work together** on a project of yours, that project's own docs pull request may still
+  be open on GitHub. The Overview lists it under **Also open on GitHub** with "it is only listed
+  here" and a link to open it; it has no Merge, since merging it would replace the other
+  Forerunner's project on the repository.

@@ -4029,3 +4029,8 @@ These cases run the UI's own client against the real daemon (no UI source change
   restarted daemon's sync has ended (polled until the Inbox no longer says 'Taking the work out:
   the answer comes in a moment.', at most 60 s); the assertion's words are as before. The take-out
   block was run 10 times on one CPU (taskset -c 0).
+
+- apps/ui/test/project-overview.test.tsx 'w8i-carried-minor, wave 8': a joined project's docs pull
+  request listed under 'Also open on GitHub' with its line and Open on GitHub only (W8e-left-69).
+  apps/ui/test/two-installs.test.ts 'w8i-carried-minor, wave 8: a joined project's docs pull
+  request ...' is its two-home case.

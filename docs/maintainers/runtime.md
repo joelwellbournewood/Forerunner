@@ -13119,3 +13119,20 @@ and the status issue's writers, `activityOf`). Test: real-daemon.test.ts 'w8i-ca
 8: a repository is read from GitHub when it is linked' (the Work together press and a New project
 on a fresh repository: the board's read is there before any screen asks, GET /projects/:id/github
 names bob, nothing written by alice). The fake daemon's routes are unchanged (no feed).
+
+**A joined project's docs pull request is listed on the together project it joined (W8e-left-69).**
+W8-join-3: after Work together, the old project (Bob's "Site") keeps its own docs pull request
+open on GitHub, its hidden mark naming Site. `docsPrListing` (loop/docs.ts) returned null for
+every docs pull request of a together project, so Bob's app showed it nowhere. It now answers
+`joined` when the hidden mark (read strictly; the body's visible text is never read) names a
+project joined into this one (`joinedDocsProjectId`, the project's `joined_from` ids), and
+pull-requests.ts lists it as `kind: "listed"` (under "Also open on GitHub", Open on GitHub only,
+no Merge, no Open this version) with `joinedDocsSentence`: '#9 is the docs pull request of
+"Site", which was joined into this project: it is only listed here.' (the old project's name read
+from its row here). Merge on it is refused with that line; Forerunner never writes to it (merging
+it would put Site's marker over the other Forerunner's). Tests: two-installs.test.ts
+'w8i-carried-minor, wave 8: a joined project's docs pull request is listed on the project it
+joined' (two homes on the http stand-in, Work together through the UI's client, the row, Merge
+refused, nothing written to it, the same after Bob's restart), project-overview.test.tsx
+'w8i-carried-minor, wave 8' (the row on the Overview). The fake daemon serves seeded rows; this
+row is the existing `listed` kind, so its routes are unchanged.

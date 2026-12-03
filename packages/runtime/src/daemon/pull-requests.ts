@@ -8,6 +8,7 @@ import {
   docsPrListing,
   isDocsBranch,
   isScaffoldBranch,
+  joinedDocsProjectId,
   ownsUnmarkedDocs,
   parseRepoRef,
 } from "../loop/docs.ts";
@@ -22,6 +23,7 @@ import {
 import { cachedRoles, isOtherForerunnerPr } from "../loop/status-read.ts";
 import type { TaskTakeOut } from "../loop/take-out.ts";
 import { ACCEPTED_AT_SIGNOFF } from "../session/findings.ts";
+import { shownNameOf } from "../sources/repository-words.ts";
 import type {
   ProjectPullRequestsView,
   ProjectPullRequestView,
@@ -246,6 +248,17 @@ export function cancelledOpenSentence(n: number): string {
  */
 export function unmarkedDocsSentence(n: number): string {
   return `${prName(n)} names no project, so it is only listed here: open it on GitHub to see whose it is.`;
+}
+
+/**
+ * w8i-carried-minor (W8e-left-69): a docs pull request of a project joined into this together
+ * project, listed as information only (`kind: "listed"`, Open on GitHub, no Merge): it is the old
+ * project's, and Forerunner never writes to it.
+ */
+export function joinedDocsSentence(n: number, name: string | null): string {
+  return name
+    ? `${prName(n)} is the docs pull request of "${name}", which was joined into this project: it is only listed here.`
+    : `${prName(n)} is the docs pull request of a project joined into this one: it is only listed here.`;
 }
 
 /**
@@ -628,6 +641,28 @@ export class ProjectPullRequests {
         // install's own, `closeOwnStatusPullRequest`).
         const listing = docsPrListing(project, pr, { soleLinked });
         if (!listing) continue;
+        if (listing === "joined") {
+          // w8i-carried-minor (W8e-left-69, W8-join-3): the old project's own docs pull request,
+          // listed as information under "Also open on GitHub" with Open on GitHub only.
+          const oldId = joinedDocsProjectId(project, pr);
+          const old = oldId ? await store.project.get(oldId).catch(() => undefined) : undefined;
+          rows.push({
+            kind: "listed",
+            taskId: null,
+            title: listedDocsTitle(pr.number),
+            number: pr.number,
+            url: pr.htmlUrl,
+            branch: pr.head.ref,
+            review: null,
+            merge: {
+              state: "blocked",
+              canMerge: false,
+              sentence: joinedDocsSentence(pr.number, old ? shownNameOf(old) : null),
+              first: [],
+            },
+          });
+          continue;
+        }
         if (listing === "listed") {
           // Its own kind, which the Overview lists apart under "Also open on GitHub" (never under
           // "Waiting for you to merge" or "Forerunner's docs"), with a title that claims nothing.
