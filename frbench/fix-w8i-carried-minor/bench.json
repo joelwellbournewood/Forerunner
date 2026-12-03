@@ -1,0 +1,37 @@
+{
+  "name": "fix-w8i-carried-minor",
+  "daemonUrl": "http://127.0.0.1:49582",
+  "uiUrl": "http://127.0.0.1:3182",
+  "home": "/tmp/frbench/fix-w8i-carried-minor/home",
+  "token": "zHS-l4w91s1xqHX2jOShBy4Hv-4KJ2QW",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49582,
+  "uiPort": 3182,
+  "pids": {
+    "daemon": 2196,
+    "ui": 2253,
+    "githost": 2136,
+    "githubProxy": 2169
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49583",
+    "via": "http://127.0.0.1:40177",
+    "login": "bench",
+    "repos": [
+      "bench/empty",
+      "bench/seeded"
+    ]
+  },
+  "daemonNodePid": 2203,
+  "projectsRoot": "/tmp/frbench/fix-w8i-carried-minor/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fix-w8i-carried-minor/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fix-w8i-carried-minor/daemon.log",
+    "ui": "/tmp/frbench/fix-w8i-carried-minor/ui.log"
+  },
+  "steps": "/tmp/frbench/fix-w8i-carried-minor/steps",
+  "startedAt": "2026-12-03T06:28:10.619Z",
+  "stoppedAt": "2026-12-03T06:29:41.224Z"
+}

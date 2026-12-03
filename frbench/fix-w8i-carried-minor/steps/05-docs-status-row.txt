@@ -1,0 +1,42 @@
+Forerunner
+Site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Site
+No tasks yet
+Open Tasks
+Start session
+
+A small site
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Sessions
+Plan
+Docs
+Reviews
+Costs
+Data
+1 of 10 present
+Kept by the agent; on a task with a full review the critic also checks they match the work.
+Refresh
+Doc	Path	State	Size	Updated
+Guide	AGENTS.md	in a pull requestwaiting in pull request #1: merge it to add itOpen pull request #1	—	—
+Guide for Claude Code	CLAUDE.md	in a pull requestwaiting in pull request #1: merge it to add itOpen pull request #1	—	—
+Readme	README.md	currentfrom this PC's copy of the repository	40 B	3 Dec 2026, 06:29
+Overview	docs/overview.md	in a pull requestwaiting in pull request #1: merge it to add itOpen pull request #1	—	—
+Architecture	docs/architecture.md	in a pull requestwaiting in pull request #1: merge it to add itOpen pull request #1	—	—
+Decisions	docs/decisions/README.md	in a pull requestwaiting in pull request #1: merge it to add itOpen pull request #1	—	—
+Runbook	docs/runbook.md	in a pull requestwaiting in pull request #1: merge it to add itOpen pull request #1	—	—
+Data	docs/data.md	in a pull requestwaiting in pull request #1: merge it to add itOpen pull request #1	—	—
+Testing	docs/testing.md	in a pull requestwaiting in pull request #1: merge it to add itOpen pull request #1	—	—
+Status	docs/status.md	Status on GitHub: the status issue is written when a task starts or a session ends.	—	—

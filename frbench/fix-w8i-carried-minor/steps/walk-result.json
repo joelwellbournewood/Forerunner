@@ -1,0 +1,72 @@
+{
+  "settings": "Forerunner\nNo active project\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nSettings\nBasics\nYour name\nName\nHow your agent and the app address you.\nSave\nYour agent\n\nThe name your agent goes by in the app, in notifications, in its commits and email signature. Your projects, sessions and memory stay with it.\n\nName\n1 to 60 characters, one line.\nSave\nAccounts and keys\nClaude: connected\nGitHub: connected\n\nThe setup assistant checks a pasted key at once and keeps it in this computer's credential store.\n\nOpen the setup assistant\nWhich Claude does the work\n\nNo Claude credential is saved here; this app answers with a model of its own for now. Save your Claude subscription or an API key to choose which does the work. Connect Claude\n\nMoney, autonomy and quiet hours\nMonthly spending cap\nCHF 150.00\nChange\n\nThe most all your projects together may spend in a month; no model call goes past it.\n\nChat asks first\nbefore a stronger model or an answer over CHF 0.10\nChange\n\nBelow that it thinks longer when it helps, on the same model.\n\nDefault autonomy for new projects\nStandard: routine, reversible actions run; the rest asks you\nChange\n\nNew projects start at this level; each project's own level is under Advanced.\n\nQuiet hours\noff\nChange\n\nNo notifications and no sessions that start on their own between these times (your local time); off when unset\n\nSandbox (Docker)\nDocker not running\n\nFull-review tasks run their tests and builds in this sandbox, isolated from your computer, so the critic sees real results. Until it is ready they wait: nothing fails and no retry is used.\n\nDocker is installed but not running.\n\nStart Docker: sudo systemctl start docker (systemctl --user start docker for rootless Docker).\nClick Check again in Settings → Sandbox (Docker).\nImage\nforerunner-runner:local\nEngine\nnone usable · docker: failed to connect to the docker API at unix:///var/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /var/run/docker.sock: connect: no such file or directory; podman: podman not on PATH\nCheck again\nAdvancedmodels, what each Claude credential can do here, the subscription allowance, voice, devices, sources, email, desktop control, fast mode, appearance, shortcuts, the background service and every other setting",
+  "meCap": {
+    "usdMicro": 187500000,
+    "chfMicro": 150000000
+  },
+  "settingsCap": {
+    "usdMicro": 187500000,
+    "chfMicro": 150000000
+  },
+  "overview": "Forerunner\nSite\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nSite\nNo tasks yet\nOpen Tasks\nStart session\n\nA small site\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\n\nNo session yet.\n\nYour files\n\nOn GitHub: bench/seeded\n\nMerging: you press Merge · Change\n\nWaiting for you to merge\n\nMerge puts the work into main with a merge commit; one that builds on others merges them first.\n\nForerunner's docs, merge them when you like\n\n\"The project's standard docs\" · pull request #1\nOpen\nMerge\nOpen this version\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.",
+  "requestsAfterCreate": [
+    "2026-12-03T06:29:17.517Z GET /repos/bench/seeded/contents/.forerunner/project.json 404",
+    "2026-12-03T06:29:17.525Z GET /repos/bench/seeded/pulls?state=all&per_page=100&sort=updated&direction=desc 200",
+    "2026-12-03T06:29:17.529Z GET /user 200",
+    "2026-12-03T06:29:17.547Z GET /user 200",
+    "2026-12-03T06:29:17.550Z GET /repos/bench/seeded 200",
+    "2026-12-03T06:29:17.553Z GET /repos/bench/seeded/issues?state=open&per_page=100&sort=created&direction=asc 200",
+    "2026-12-03T06:29:17.561Z GET /repos/bench/seeded/pulls?state=all&per_page=100&sort=updated&direction=desc 304",
+    "2026-12-03T06:29:17.577Z GET /bench/seeded.git/info/refs?service=git-upload-pack 200",
+    "2026-12-03T06:29:17.584Z POST /bench/seeded.git/git-upload-pack 200",
+    "2026-12-03T06:29:17.591Z POST /bench/seeded.git/git-upload-pack 200",
+    "2026-12-03T06:29:17.620Z GET /repos/bench/seeded/pulls?state=open&per_page=100&head=bench%3Afr%2Fdocs-scaffold 200",
+    "2026-12-03T06:29:17.628Z GET /repos/bench/seeded/pulls?state=open&per_page=100&head=bench%3Afr%2Fdocs-scaffold-site 200",
+    "2026-12-03T06:29:17.635Z GET /repos/bench/seeded/pulls?state=open&per_page=100&head=bench%3Afr%2Fdocs-scaffold-site-be466aca 200",
+    "2026-12-03T06:29:17.644Z GET /repos/bench/seeded/pulls?state=open&per_page=100&head=bench%3Afr%2Fdocs-scaffold 304",
+    "2026-12-03T06:29:17.685Z GET /user 200",
+    "2026-12-03T06:29:17.805Z GET /bench/seeded.git/info/refs?service=git-receive-pack 200",
+    "2026-12-03T06:29:17.820Z GET /bench/seeded.git/info/refs?service=git-upload-pack 200",
+    "2026-12-03T06:29:17.827Z POST /bench/seeded.git/git-upload-pack 200",
+    "2026-12-03T06:29:17.839Z POST /bench/seeded.git/git-receive-pack 200",
+    "2026-12-03T06:29:17.983Z POST /repos/bench/seeded/pulls 201",
+    "2026-12-03T06:29:18.150Z GET /repos/bench/seeded/pulls?state=open&per_page=100 200",
+    "2026-12-03T06:29:18.151Z GET /repos/bench/seeded/pulls?state=open&per_page=100 200",
+    "2026-12-03T06:29:18.152Z GET /repos/bench/seeded 200",
+    "2026-12-03T06:29:18.153Z GET /repos/bench/seeded 200",
+    "2026-12-03T06:29:18.156Z GET /repos/bench/seeded/rules/branches/main?per_page=100 200",
+    "2026-12-03T06:29:18.158Z GET /repos/bench/seeded/rules/branches/main?per_page=100 200",
+    "2026-12-03T06:29:18.159Z GET /repos/bench/seeded/pulls?state=open&per_page=100 304",
+    "2026-12-03T06:29:18.166Z GET /repos/bench/seeded 304",
+    "2026-12-03T06:29:18.170Z GET /repos/bench/seeded/rules/branches/main?per_page=100 304",
+    "2026-12-03T06:29:18.175Z GET /repos/bench/seeded/branches/main 200",
+    "2026-12-03T06:29:18.176Z GET /repos/bench/seeded/branches/main 200",
+    "2026-12-03T06:29:18.180Z GET /repos/bench/seeded/branches/main 200"
+  ],
+  "writesAfterCreate": [
+    "POST /bench/seeded.git/git-upload-pack",
+    "POST /bench/seeded.git/git-upload-pack",
+    "POST /bench/seeded.git/git-upload-pack",
+    "POST /bench/seeded.git/git-receive-pack",
+    "POST /repos/bench/seeded/pulls"
+  ],
+  "createdAt": "2026-12-03T06:29:17.460Z",
+  "siteId": "01a23a97-d05c-7177-a653-03f1be466aca",
+  "docs": "Forerunner\nSite\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nSite\nNo tasks yet\nOpen Tasks\nStart session\n\nA small site\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nSessions\nPlan\nDocs\nReviews\nCosts\nData\n1 of 10 present\nKept by the agent; on a task with a full review the critic also checks they match the work.\nRefresh\nDoc\tPath\tState\tSize\tUpdated\nGuide\tAGENTS.md\tin a pull requestwaiting in pull request #1: merge it to add itOpen pull request #1\t—\t—\nGuide for Claude Code\tCLAUDE.md\tin a pull requestwaiting in pull request #1: merge it to add itOpen pull request #1\t—\t—\nReadme\tREADME.md\tcurrentfrom this PC's copy of the repository\t40 B\t3 Dec 2026, 06:29\nOverview\tdocs/overview.md\tin a pull requestwaiting in pull request #1: merge it to add itOpen pull request #1\t—\t—\nArchitecture\tdocs/architecture.md\tin a pull requestwaiting in pull request #1: merge it to add itOpen pull request #1\t—\t—\nDecisions\tdocs/decisions/README.md\tin a pull requestwaiting in pull request #1: merge it to add itOpen pull request #1\t—\t—\nRunbook\tdocs/runbook.md\tin a pull requestwaiting in pull request #1: merge it to add itOpen pull request #1\t—\t—\nData\tdocs/data.md\tin a pull requestwaiting in pull request #1: merge it to add itOpen pull request #1\t—\t—\nTesting\tdocs/testing.md\tin a pull requestwaiting in pull request #1: merge it to add itOpen pull request #1\t—\t—\nStatus\tdocs/status.md\tStatus on GitHub: the status issue is written when a task starts or a session ends.\t—\t—",
+  "statusRow": {
+    "path": "docs/status.md",
+    "title": "Status",
+    "exists": false,
+    "sizeBytes": 0,
+    "updatedAt": null,
+    "drift": false,
+    "note": "Status on GitHub: the status issue is written when a task starts or a session ends.",
+    "notYet": true
+  },
+  "estimates": {
+    "samples": 0,
+    "mean_abs_error_pct": 0,
+    "bias_pct": 0,
+    "within_25_pct_share": 0
+  }
+}

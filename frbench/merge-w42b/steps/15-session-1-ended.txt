@@ -1,0 +1,56 @@
+Forerunner
+Quote page
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Quote page · session at 06:12
+Done
+Robin's agent
+Open the project
+All sessions
+Steps
+34
+Spent of this session's budget
+CHF 0.04 of CHF 5.00 (1%)
+Tasks in this session
+"Build the random quote page in index.html, styles.css and script.js"
+Done
+CHF 0.02
+"Check that index.html, styles.css and script.js work together"
+Done
+CHF 0.02
+
+Did 2 tasks: "Build the random quote page in index.html, styles.css and script.js" and "Check that index.html, styles.css and script.js work together". Nothing left. CHF 0.04.
+
+Read aloud
+Details
+Follow
+06:12
+You started the session with a budget of CHF 5.00.
+06:12
+The coder started "Build the random quote page in index.html, styles.css and…" (about CHF 0.13).
+06:12
+Changed index.html, script.js and styles.css.
+06:12
+The coder finished "Build the random quote page in index.html, styles.css and…" (CHF 0.01).
+CHF 0.01
+06:12
+The critic accepted "Build the random quote page in index.html, styles.css and…".
+CHF 0.01
+06:12
+The tester started "Check that index.html, styles.css and script.js work…" (about CHF 0.13).
+06:12
+Changed checks/check-that-index-html-styles-css-and-scr.md.
+06:12
+The tester finished "Check that index.html, styles.css and script.js work…" (CHF 0.01).
+CHF 0.01
+06:12
+The critic accepted "Check that index.html, styles.css and script.js work…".
+CHF 0.01
+06:12
+Session over: 2 done. CHF 0.04.

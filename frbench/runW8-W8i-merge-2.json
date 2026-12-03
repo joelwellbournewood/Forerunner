@@ -1,0 +1,27 @@
+{
+  "pushed": true,
+  "head_sha": "9ee715124234fd9f69b61c62ff0da09cc5dc6e46",
+  "merged": [
+    "fix/w8i-tests-carried (d8105e53, W8i area 2) into claude/nifty-knuth-f9udt0 as signed merge commit 9ee71512 (parents 7544f563, d8105e53). No conflicts: area 2 was built on area 1's tip ef4b402e (the merge base), not on f8e8bb60, and 7544f563's tree already equals ef4b402e's tree. The merged tree is identical to d8105e53's tree (332569b3), so nothing was resolved by hand. Default message amended with `git commit --amend -S`; it ends with the Co-Authored-By and Claude-Session trailers."
+  ],
+  "validation": [
+    "Start state: clean, HEAD = origin/claude/nifty-knuth-f9udt0 = 7544f563",
+    "pnpm install --frozen-lockfile: ok",
+    "pnpm audit --audit-level high: exit 0 (2 low, 7 moderate; no high or critical)",
+    "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 pnpm check: exit 0. Unit: 607 files, 6741 passed, 7 skipped. docs-check ok (30 files), link-check ok (216), secret-scan clean (2406)",
+    "UI suite (apps/ui vitest.config.ts): 130 files, 2029/2029 passed",
+    "pnpm test:integration: 5 files passed, 7 skipped; 30 passed, 88 skipped (the gated suites skip by design)",
+    "pnpm test:e2e: 14 files; 27 passed, 1 skipped",
+    "pnpm test:injection: PASS, 108/108 (75 hostile, 33 controls), 0 failures",
+    "approvals-web: 11 files, 59/59 passed",
+    "Playwright (apps/ui, local config copied from /tmp/frbench/pw-local.config.template.ts, then removed and not committed): 47/47 passed",
+    "Desktop shell: git diff --stat 7544f563 HEAD -- apps/desktop is empty, so the cargo checks were not needed and were not run",
+    "Every heavy command ran on its own under flock /tmp/frbench/heavy.lock. Logs are in /tmp/frbench/merge-w42b-logs/"
+  ],
+  "smoke": "Bench merge-w42b (daemon 49611, UI 3211, --fresh, --provider bench stand-in): smoke.cjs passed 25/25 checks with 0 findings and 0 recorded problems. Model calls: intake 1, specialist 9, critic 6, chat 1 (17 total, USD 0.000). Stopped with stop.mjs --name merge-w42b --clean: no process left, ports freed. Result: /tmp/frbench/merge-w42b/steps/smoke-result.json",
+  "signatures": "All 12 commits in 7544f563..9ee71512 carry an SSH signature (the merge commit plus the 11 area-2 commits), checked with git cat-file -p | grep 'BEGIN SSH SIGNATURE'. %G? shows N only because gpg.ssh.allowedSignersFile is not set up locally to verify signatures. Commit messages contain no model identifiers apart from the required Co-Authored-By trailer. Pushed on the first attempt (7544f563..9ee71512, no force). git ls-remote shows refs/heads/claude/nifty-knuth-f9udt0 = 9ee715124234fd9f69b61c62ff0da09cc5dc6e46. The working tree is clean and matches the upstream branch.",
+  "problems_left": [
+    "Known and not from this merge: on the Windows release gate (Desktop app workflow), area 1's take-out crash case in apps/ui/test/two-installs.test.ts fails on timing. Area 3 (w8i-carried-minor, 199406a2) fixes it and is merged later; it was not changed here and passes on Linux.",
+    "CI and the Desktop app workflow on Windows and Linux for 9ee71512 have not been checked yet."
+  ]
+}

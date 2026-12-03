@@ -798,3 +798,10 @@
 - W8i area 2 (w8i-tests-carried) review: PASS (no fixup). Saved runW8-W8i-review-w8i-tests-carried.json. Early merge started as workflow wd589yatf (run wf_82abc1b9-bfb, BASE 7544f56, bench merge-w42b 49611/3211; area 2 builds on f8e8bb6 so conflicts in shared test files are possible). Removed worktree -5.
 - Routed (route-w8i-tc-rest.cjs, extended): W8i-tc-refreshcase (never cut, a failing-first case for compose's estimate refresh) to w8i-redo-tests; -cutword to w8i-redo-words; -tidy to w8i-redo-minor-b; live checks to final_check_additions.w8i_leftovers. Never-cut list 59.
 - W8i area 3 (w8i-carried-minor) fix in worktree -6 at e60d232: W8i-win-takeout, capsibling (the default cap carries a mark), estlag (never cut) done; W8e-left-68 b in progress.
+
+## 2026-12-03 06:13 UTC, W8i area 2 merged and pushed
+- Merge workflow wd589yatf: fix/w8i-tests-carried (d8105e5) merged as 9ee71512 and pushed (7544f56..9ee7151, 12 commits, all signed; no conflicts, area 2 already contained area 1 tip ef4b402e). Validation: audit, check 6741, UI 2029, integration, e2e, injection 108/108, approvals-web 59, Playwright 47, smoke 25/25. Known: the Windows Desktop take-out case until area 3 merges. Report runW8-W8i-merge-2.json.
+
+## 2026-12-03 06:40 UTC, check-in 61
+- CI 389 (47048377433) on 9ee7151: Linux check, audit, Docker review, image, gitleaks green; Windows check running. Desktop app (47048377428): tauri build (ubuntu-22.04) FAILED in UI unit tests on the same take-out crash case (two-installs.test.ts, area 1's W8e-left-65 case; log desktop-9ee7-linux.log): the real bug (close does not wait for a running sync) now shows on Linux too. Decision: no separate hotfix (the fix 199406a2 is in area 3, which is on its final validation; its review comes next); merge area 3 as soon as its review passes. The release gate is red on this one known case until then; no release is planned before the final check.
+- W8i area 3 (w8i-carried-minor) fix in worktree -6 at 395b0e6: all items done, validation running. Backups pushed; journal copied.
