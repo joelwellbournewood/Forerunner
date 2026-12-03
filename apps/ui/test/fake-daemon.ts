@@ -1315,6 +1315,20 @@ function errorBody(c: Context, status: 400 | 401 | 403 | 404 | 409, code: string
 }
 
 /**
+ * w8i-redo-minor-b (W8h-ghw3-fakecode): a task action the row does not offer, as the daemon's
+ * error mapping answers its `validation` refusal (ADR 0025): 409 with the code "conflict", the
+ * runtime's code in `details.cause`, and the refusal's own details (`reason`; for an action the
+ * status does not offer, the task as it is now, which the Tasks tab's dialog shows). Before, the
+ * fake's Mark done refusal said the code "validation" and every refusal left the details out.
+ */
+function notOffered(c: Context, r: { refused: string; details: Record<string, unknown> }) {
+  return c.json(
+    { code: "conflict", message: r.refused, details: { ...r.details, cause: "validation" } },
+    409,
+  );
+}
+
+/**
  * l4-chat-depth (L4-chat-207), as `task.dependencies` says it: when a ready task runs after a
  * change to what it waits for (the fake runs no session, so the next Start). w8f-start-money
  * (W8e-left-13): with "Start a session by itself" on, a task that could run before the change, or
@@ -3325,8 +3339,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     };
   }
   // The plan from the brief (U-046), as the daemon's intake status and Retry answer it.
-  const intakeOf = (projectId: string): IntakeStatusView =>
-    state.intake[projectId] ?? {
+  // w8i-redo-minor-b (W8g-jt2-fakeclosed), as the daemon's `intakeStatusView`: every answer says
+  // `wait` and `note` (null when there is none) and `closed` (false unless the person closed the
+  // nothing-new line). Before, no plan yet, drafting, a filed card and Retry left the three out.
+  const intakeOf = (projectId: string): IntakeStatusView => {
+    const s = state.intake[projectId] ?? {
       projectId,
       state: "none",
       requestId: null,
@@ -3335,6 +3352,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       docs: null,
       error: null,
     };
+    return { ...s, wait: s.wait ?? null, note: s.note ?? null, closed: s.closed ?? false };
+  };
   // As the daemon (`POST /projects/:id/intake`, d1109-onerepo-link's Add to it): a new brief
   // for a project that exists files its plan card in the Inbox (202); while one waits, the
   // answer names the project and what to do, never an id. A project with tasks, or one worked
@@ -3567,7 +3586,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     };
     // As the daemon: the screens hear the project changed ("Drafting the plan…").
     emit("project.changed", { id });
-    return c.json(state.intake[id], 202);
+    return c.json(intakeOf(id), 202);
   });
   app.get("/projects/:id/summary", (c) => {
     const id = c.req.param("id");
@@ -4292,12 +4311,15 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         why.number === undefined ||
         viewOf(task).display?.key !== "held"
       )
-        return errorBody(
-          c,
-          409,
-          "validation",
-          `"${task.title}" is ${viewOf(task).display?.label ?? task.status}: Mark done is not offered for it.`,
-        );
+        return notOffered(c, {
+          refused: `"${task.title}" is ${viewOf(task).display?.label ?? task.status}: Mark done is not offered for it.`,
+          details: {
+            taskId: task.id,
+            action: "mark_done",
+            task: viewOf(task),
+            reason: "not_offered",
+          },
+        });
       const line = { ...why, number: why.number };
       const before = {
         task_id: task.id,
@@ -4329,7 +4351,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       return c.json(changeOf(task, entry));
     }
     const target = actionTarget(viewOf(task), parsed.data.action);
-    if ("refused" in target) return errorBody(c, 409, "conflict", target.refused);
+    if ("refused" in target) return notOffered(c, target);
     const from = task.status;
     const { action, note } = parsed.data;
     // As the daemon: whether the move stops a live run or review (the cancel's sentence and

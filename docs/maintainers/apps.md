@@ -4108,6 +4108,21 @@ These cases run the UI's own client against the real daemon (no UI source change
   old value ("Wait for my Start") after the Yes had set it. Test: settings-all.test.tsx 'Yes, then × before its
   answer returns: exactly one answer, the yes, and the setting is changed' (it now asserts the daemon's value and
   the row; before, only the single tap).
+- apps/ui/test/fake-daemon.ts `intakeOf(projectId)` (w8i-redo-minor-b, W8g-jt2-fakeclosed): every intake status the
+  fake answers (GET /projects/:id/intake, Close, Retry, Add to it in the background) says `wait` and `note` (null when
+  there is none) and `closed` (false unless the person closed the nothing-new line), as the daemon's
+  `intakeStatusView`. Before, no plan yet, drafting, a filed card and Retry left the three out. Test:
+  redo-minor-b-w8i.test.tsx; the real twin is real-daemon.test.ts 'w8i-redo-minor-b, wave 8: the intake status always
+  says closed, note and wait'.
+- apps/ui/test/fake-daemon.ts `notOffered` and fake-tasks.ts `actionTarget` (w8i-redo-minor-b, W8h-ghw3-fakecode): a
+  task action the row does not offer (Mark done included) is answered as the daemon's error mapping answers its
+  `validation` refusal (ADR 0025): 409, code "conflict", `details.cause: "validation"`, the refusal's `reason`
+  (`not_offered`, or `taking_out` for Redo while the work is taken out) and, for an action the status does not offer,
+  the task as it is now in `details.task`, which TasksTab's `changedMeanwhile` puts in the row and the dialog. Before,
+  the fake's Mark done refusal said the code "validation" (the review item read the runtime's code, which the wire
+  never carries) and no refusal carried details, so a dialog whose row changed meanwhile kept offering Mark done.
+  Tests: redo-minor-b-w8i.test.tsx (the client and the Tasks tab's dialog); the real twin is real-daemon.test.ts
+  'w8i-redo-minor-b, wave 8: a task action the row does not offer is refused with the task as it is now'.
 
 **One Loading line while the first /health is on its way (w8i-redo-minor-a, W8h-od3-blank, 2026-12-03).**
 Shell.tsx shows `<Loading what="Forerunner" />` ("Loading Forerunner…", testid `shell-loading`) in the main area

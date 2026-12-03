@@ -42783,3 +42783,80 @@ describe("w8i-redo-words, wave 8: the default session budget is CHF 5.00 at any 
     }, 120_000);
   }
 });
+
+// w8i-redo-minor-b, wave 8 (W8g-jt2-fakeclosed): the intake status says `closed`, `note` and
+// `wait` in every state, so the fake (apps/ui/test/redo-minor-b-w8i.test.tsx) answers them too.
+describe("w8i-redo-minor-b, wave 8: the intake status always says closed, note and wait (W8g-jt2-fakeclosed)", () => {
+  it("no plan yet and Close on no nothing-new line answer closed: false with note and wait null; Retry answers drafting with them", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, {});
+    try {
+      const p = await client.createProject({ name: "Club", goal: "A page for the club" });
+      const view = (state: string) => ({
+        projectId: p.id,
+        state,
+        requestId: null,
+        outcome: null,
+        appliedAt: null,
+        docs: null,
+        error: null,
+        wait: null,
+        note: null,
+        closed: false,
+      });
+      expect(await client.intakeStatus(p.id)).toEqual(view("none"));
+      expect(await client.closeIntakeNote(p.id)).toEqual(view("none"));
+      expect(await client.retryIntake(p.id)).toEqual(view("drafting"));
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 60_000);
+});
+
+// w8i-redo-minor-b, wave 8 (W8h-ghw3-fakecode): a task action the row does not offer is 409 with
+// the code "conflict" (ADR 0025's mapping of every 409 but the kill switch), the runtime's code
+// "validation" in `details.cause`, `reason: "not_offered"` and the task as it is now, for Mark
+// done and the other actions alike. The fake's twin: apps/ui/test/redo-minor-b-w8i.test.tsx.
+describe("w8i-redo-minor-b, wave 8: a task action the row does not offer is refused with the task as it is now (W8h-ghw3-fakecode)", () => {
+  it("Mark done and Redo on a ready task: 409 'conflict', cause 'validation', reason 'not_offered', the task as it is now", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, {});
+    try {
+      const p = await client.createProject({ name: "Club", goal: "A page for the club" });
+      const task = await client.createTask(p.id, {
+        title: "Write the team list in team.md",
+        outcome: "team.md lists the team",
+        acceptanceCriteria: [],
+        riskTier: 0,
+        priority: "medium",
+        status: "ready",
+        budgetUsdMicro: 0,
+      });
+      const row = (await client.tasks(p.id)).find((t) => t.id === task.id);
+      for (const action of ["mark_done", "redo"] as const) {
+        const refused = await client
+          .taskAction(task.id, { version: row?.version ?? 0, action })
+          .then(
+            () => null,
+            (e: unknown) => e,
+          );
+        expect(refused, action).toBeInstanceOf(ApiError);
+        const e = refused as ApiError;
+        expect(e.status, action).toBe(409);
+        expect(e.code, action).toBe("conflict");
+        expect(e.message, action).toBe(
+          `"Write the team list in team.md" is Ready: ${action === "redo" ? "Redo" : "Mark done"} is not offered for it.`,
+        );
+        expect(e.details, action).toMatchObject({
+          cause: "validation",
+          reason: "not_offered",
+          taskId: task.id,
+          action,
+          task: { id: task.id, version: row?.version, status: "ready" },
+        });
+      }
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 60_000);
+});
