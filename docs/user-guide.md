@@ -2598,7 +2598,9 @@ is ready)."
 - When a session leaves several tasks to another Forerunner's pull requests, its result says
   them in one sentence that names three and counts the rest: '"Write a.md", "Write b.md",
   "Write c.md" and 2 more wait for bob's pull requests to be merged.' Each task's row in Tasks
-  still names its own pull request.
+  still names its own pull request. When they all wait for one pull request, the sentence names
+  it with its number and whose it is ('your other computer's pull request #3'), as each row
+  does, even when GitHub did not say who opened it for some of them.
 - When the work a task kept on this computer for GitHub is gone (its folder was removed), the
   session's result names the task once, the Overview no longer lists that change under "Changed
   by the last session", and the Start dialog says what to do: 'Nothing can run: the kept work of

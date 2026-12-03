@@ -13326,6 +13326,14 @@ do the same work.' / '... are done in bob's merged pull requests: mark them done
 Before, one sentence per task: five held tasks made five sentences of 364 characters. A task with
 an empty `by` now reads "another Forerunner's pull request" (before, "another person's pull request
 #7" when a number was kept). Test: packages/runtime/test/redo-words-w8i.test.ts.
+w8i-redo-minor-a (W8i-rw-heldbyempty): a holder is known with a login kept or as the person's
+other computer (`yours`, `holderKnown`), so `sameWorkWaitsLine`, `waitsForMergeLine` and the row's
+`heldLabel` (daemon/held-display.ts) say "your other computer's pull request #3" with no login
+kept too. When the grouped tasks all wait for the one pull request (one number), it is one
+holder's: named by whichever task knows it (a task with no login beside one with "bob" reads
+"bob's pull request #7"), else "another Forerunner's pull request #7" / "another Forerunner's
+merged pull request #7", as each task's own line says it; before, any task with no login made it
+"other Forerunners' pull requests" with no number.
 
 **After the gone mark, and the stopped bar's project (w8i-redo-words, W8h-st2-polish, 2026-12-03).**
 Once accepted work kept here for GitHub is gone (`PR_KEPT_GONE_REASON`):

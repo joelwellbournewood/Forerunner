@@ -39,7 +39,9 @@ export function heldLabel(why: HeldByOther): string {
     if (login && why.yours) return `Waits while ${OTHER_COMPUTER} works on it`;
     return login ? `Waits while ${login}'s Forerunner works on it` : "Waits for another Forerunner";
   }
-  return login && why.number !== undefined
+  // w8i-redo-minor-a (W8i-rw-heldbyempty): your other computer's pull request is known without
+  // a login kept, as Next and the drawer say it.
+  return (login || why.yours) && why.number !== undefined
     ? `Waits for ${prOwnerWords(why)} pull request #${why.number}`
     : "Waits for another Forerunner's pull request";
 }

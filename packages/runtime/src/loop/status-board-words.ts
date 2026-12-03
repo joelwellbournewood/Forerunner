@@ -169,6 +169,11 @@ export function prOwnerWords(line: { login?: string | null; yours?: boolean }): 
   return line.yours ? `${OTHER_COMPUTER}'s` : `${oneLine(line.login ?? "", 40)}'s`;
 }
 
+/** Whose pull request it is, known: a login kept, or the person's other computer (`yours`). */
+function holderKnown(line: { login?: string | null; yours?: boolean }): boolean {
+  return !!line.login || line.yours === true;
+}
+
 /**
  * w8f-feed-nc (W8e-left-6): Next and the session log for a task whose same work another
  * Forerunner's open pull request does, waiting for its Merge (exact text). fixup-w8f-feed-tail:
@@ -180,7 +185,8 @@ export function sameWorkWaitsLine(
 ): string {
   // w8g-github-work (W8f-left-3's sibling): kept while GitHub cannot be read and the last read
   // no longer names the pull request: in words without the login and the number.
-  if (!line.login || line.number === undefined)
+  // w8i-redo-minor-a (W8i-rw-heldbyempty): the person's other computer is known without a login.
+  if (!holderKnown(line) || line.number === undefined)
     return `"${oneLine(title, 60)}" waits for another Forerunner's pull request, which does the same work.`;
   return `"${oneLine(title, 60)}" waits for ${prOwnerWords(line)} pull request #${line.number}, which does the same work.`;
 }
@@ -195,7 +201,8 @@ export function waitsForMergeLine(
 ): string {
   // w8g-github-work (W8f-left-3): a kept wait while GitHub cannot be read and the last read no
   // longer names the pull request: the same wait, in words without the login and the number.
-  if (!line.login || line.number === undefined)
+  // w8i-redo-minor-a (W8i-rw-heldbyempty): the person's other computer is known without a login.
+  if (!holderKnown(line) || line.number === undefined)
     return `"${oneLine(title, 60)}" waits for another Forerunner's pull request to be merged.`;
   return `"${oneLine(title, 60)}" waits for ${prOwnerWords(line)} pull request #${line.number} to be merged.`;
 }
@@ -206,7 +213,7 @@ export function waitsForMergeLine(
  * author.
  */
 function mergedOwnerWords(line: { login?: string | null; yours?: boolean }): string {
-  return line.login || line.yours ? prOwnerWords(line) : "another Forerunner's";
+  return holderKnown(line) ? prOwnerWords(line) : "another Forerunner's";
 }
 
 /**
@@ -278,15 +285,30 @@ export function heldByPullRequestsLine(
     more > 0
       ? `${names.join(", ")} and ${more} more`
       : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-  const owners = new Set(tasks.map((t) => (t.yours ? OTHER_COMPUTER : (t.login ?? ""))));
-  const [owner] = owners;
-  const one = owners.size === 1 && owner ? first : undefined;
+  const holder = (t: HeldByPullRequest) => (t.yours ? OTHER_COMPUTER : (t.login ?? ""));
+  const owners = new Set(tasks.map(holder));
   const numbers = new Set(tasks.map((t) => t.number));
-  const single = one && numbers.size === 1 && first.number !== undefined;
+  // w8i-redo-minor-a (W8i-rw-heldbyempty): all wait for the one pull request (one number): it is
+  // one holder's, named as far as any of its tasks knows it (a login kept, or your other
+  // computer), else "another Forerunner's", with its number, as each task's own line says it.
+  // Before, a task with no login kept made it "other Forerunners' pull requests".
+  const onePr = numbers.size === 1 && first.number !== undefined;
+  const known = tasks.filter(holderKnown);
+  const knownOwners = new Set(known.map(holder));
+  const one = onePr
+    ? knownOwners.size <= 1
+      ? (known[0] ?? first)
+      : undefined
+    : owners.size === 1 && holderKnown(first)
+      ? first
+      : undefined;
+  const single = !!one && onePr;
   const whose = one
     ? kind === "same_work_merged"
       ? mergedOwnerWords(one)
-      : prOwnerWords(one)
+      : holderKnown(one)
+        ? prOwnerWords(one)
+        : "another Forerunner's"
     : "other Forerunners'";
   const prs = single ? `pull request #${first.number}` : "pull requests";
   if (kind === "same_work_merged")

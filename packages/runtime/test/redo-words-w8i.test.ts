@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "@forerunner/platform/paths";
 import { describe, expect, it } from "vitest";
+import { heldLabel } from "../src/daemon/held-display.ts";
 import { monthKeptAtSentence } from "../src/daemon/start-words.ts";
 import {
   oneLine,
@@ -93,6 +94,104 @@ describe("w8i-redo-words, wave 8: the result names at most three tasks held by o
     ]);
     expect(lines).toEqual([
       `"${oneLine(long, 60)}" and "${oneLine(long, 60)}" wait for bob's pull requests to be merged.`,
+    ]);
+  });
+});
+
+/**
+ * w8i-redo-minor-a, wave 8 (W8i-rw-heldbyempty; area 5 fix's new problem): a held task whose
+ * holder has no login kept (`by` empty: GitHub named no author, or a line kept from before) read
+ * "another Forerunner's pull request" even when its pull request number was known and the holder
+ * was the person's other computer (`yours`), or when another task of the same sentence named the
+ * login of that very pull request. Now the words say whose it is as far as anything knows it, and
+ * one pull request is named with its number, as each task's own line names it.
+ */
+describe("w8i-redo-minor-a, wave 8: a held task with no login kept says whose pull request as far as it is known (W8i-rw-heldbyempty)", () => {
+  it("your other computer's pull request with no login kept: named so, with its number, in the result and on the row", () => {
+    expect(
+      leftToOthersLines([
+        {
+          id: "a",
+          title: "Write the offline note",
+          by: "",
+          why: "same_work",
+          number: 3,
+          yours: true,
+        },
+      ]),
+    ).toEqual([
+      `"Write the offline note" waits for your other computer's pull request #3, which does the same work.`,
+    ]);
+    expect(
+      leftToOthersLines([
+        {
+          id: "a",
+          title: "Write the offline note",
+          by: "",
+          why: "needs_files",
+          number: 3,
+          yours: true,
+        },
+        {
+          id: "b",
+          title: "Write the help page",
+          by: "",
+          why: "needs_files",
+          number: 3,
+          yours: true,
+        },
+      ]),
+    ).toEqual([
+      `"Write the offline note" and "Write the help page" wait for your other computer's pull request #3 to be merged.`,
+    ]);
+    expect(heldLabel({ login: "", why: "same_work", number: 3, yours: true })).toBe(
+      "Waits for your other computer's pull request #3",
+    );
+    expect(heldLabel({ login: "", why: "needs_files", number: 3, yours: true })).toBe(
+      "Waits for your other computer's pull request #3",
+    );
+  });
+
+  it("two tasks of one pull request, one with its login and one without: the login and the number, once", () => {
+    expect(
+      leftToOthersLines([
+        { id: "a", title: "Write the offline note", by: "bob", why: "needs_files", number: 7 },
+        { id: "b", title: "Write the help page", by: "", why: "needs_files", number: 7 },
+      ]),
+    ).toEqual([
+      `"Write the offline note" and "Write the help page" wait for bob's pull request #7 to be merged.`,
+    ]);
+    expect(
+      leftToOthersLines([
+        { id: "a", title: "Write the offline note", by: "", why: "same_work_merged", number: 7 },
+        { id: "b", title: "Write the help page", by: "bob", why: "same_work_merged", number: 7 },
+      ]),
+    ).toEqual([
+      `"Write the offline note" and "Write the help page" are done in bob's merged pull request #7: mark them done in Tasks.`,
+    ]);
+  });
+
+  it("one merged pull request GitHub named no author for: one pull request with its number, as each task's line says it", () => {
+    const one = sameWorkMergedLine("Write the offline note", { login: "", number: 7 });
+    expect(one).toBe(
+      `"Write the offline note" is done in another Forerunner's merged pull request #7: mark it done in Tasks.`,
+    );
+    expect(
+      leftToOthersLines([
+        { id: "a", title: "Write the offline note", by: "", why: "same_work_merged", number: 7 },
+        { id: "b", title: "Write the help page", by: "", why: "same_work_merged", number: 7 },
+      ]),
+    ).toEqual([
+      `"Write the offline note" and "Write the help page" are done in another Forerunner's merged pull request #7: mark them done in Tasks.`,
+    ]);
+    // Different pull requests whose holders are not all known: still "other Forerunners'".
+    expect(
+      leftToOthersLines([
+        { id: "a", title: "Write the offline note", by: "", why: "same_work_merged", number: 7 },
+        { id: "b", title: "Write the help page", by: "bob", why: "same_work_merged", number: 8 },
+      ]),
+    ).toEqual([
+      `"Write the offline note" and "Write the help page" are done in other Forerunners' merged pull requests: mark them done in Tasks.`,
     ]);
   });
 });
