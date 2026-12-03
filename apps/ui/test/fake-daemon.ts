@@ -1855,12 +1855,13 @@ export function elsewhereFromRead(read: RepositoryRead, nowMs: number): Elsewher
   const ids = read.marker
     ? [read.marker.project]
     : [...new Set(read.marked.filter((p) => p.state === "open").flatMap((p) => p.ids))];
-  const { lastActive, otherAccount } = activityOf(read, ids, nowMs);
+  const { lastActive, otherAccount, otherLogin } = activityOf(read, ids, nowMs);
   return {
     ids,
     name: ids.length === 1 ? (read.marker?.name ?? null) : null,
     lastActive,
     otherAccount,
+    otherLogin,
     canWorkTogether: ids.length === 1,
     canTakeOver: !otherAccount,
   };

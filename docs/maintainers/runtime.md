@@ -13085,3 +13085,22 @@ is incremental (two indexed reads since its cursors), so a reader pays little. T
 real-daemon.test.ts 'w8i-carried-minor, wave 8: every reader of the estimates reads them as the
 Start dialog does' (a task done, Redo, GET /costs/estimates before any other screen: the sample
 is out; done again: counted once).
+
+**The offer names who worked on the repository and their last day (W8e-left-68 b).**
+`activityOf` (sources/repository-activity.ts) returns `otherLogin` beside `otherAccount`: the
+login of the newest other account within the 14 days, only when it is a login GitHub allows
+(`isGitHubLogin`, repository-words.ts; text read from GitHub is data). `workedOnBy` builds the
+clause "worked on by ada, last active 21 Nov" ("another GitHub account" without a login) for the
+three sentences that said "another GitHub account worked on it on 21 Nov": `elsewhereSentence`
+(New project's offer, the 409's message), `alsoElsewhereSentence` (the Overview's line) and
+`takeOverActiveSentence` (Take it over's refusal). Old and new text:
+'o/kite is already the Forerunner project "Kite club"; another GitHub account worked on it on 21
+Nov. One repository is one project, so work on it together here.' is now 'o/kite is already the
+Forerunner project "Kite club", worked on by ada, last active 21 Nov. One repository is one
+project, so work on it together here.'; '..., which is not on this computer; another GitHub
+account worked on it on 8 Nov.' is now '..., which is not on this computer, worked on by ada, last
+active 8 Nov.'. The fake daemon builds its offer from `activityOf` too. Tests:
+repository-activity.test.ts (exact text, a login GitHub would not allow), and the updated exact
+assertions in onerepo-together.test.ts, repo-take-over.test.ts, real-daemon.test.ts (OR-06,
+OR-07, OR-15, W8-read-9), two-installs.test.ts 'w8-together', onerepo-link.test.tsx and
+onerepo-join.test.tsx.

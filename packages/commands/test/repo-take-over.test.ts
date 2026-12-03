@@ -163,7 +163,7 @@ describe("d1109-onerepo-link, run C: repo.take_over (OR-07)", () => {
   it("another GitHub account active within 14 days: the check's refusal is the answer, nothing is written; the answer quoting the marker keeps the untrusted mark", async () => {
     const w = await world();
     const sentence =
-      'o/kite is also the Forerunner project "Kite club", which is not on this computer; another GitHub account worked on it on 3 Mar, so it cannot be taken over now.';
+      'o/kite is also the Forerunner project "Kite club", which is not on this computer, worked on by bob, last active 3 Mar, so it cannot be taken over now.';
     const calls: Calls = {
       writes: [],
       blocked: null,

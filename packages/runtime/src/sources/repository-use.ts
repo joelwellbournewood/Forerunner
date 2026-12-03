@@ -720,13 +720,14 @@ export function verdictOf(
 export function elsewhereOf(read: RepositoryRead, ids: string[], nowMs: number): Elsewhere {
   // The 14-day rule (repository-activity.ts): the marked pull requests and, since W8-read-9, the
   // status issue writers' newest comments; this install's own login never blocks Take it over.
-  const { lastActive, otherAccount } = activityOf(read, ids, nowMs);
+  const { lastActive, otherAccount, otherLogin } = activityOf(read, ids, nowMs);
   const one = ids.length === 1;
   return {
     ids,
     name: one && ids[0] ? repositoryNameOf(read, ids[0]) : null,
     lastActive,
     otherAccount,
+    otherLogin,
     canWorkTogether: one,
     canTakeOver: !otherAccount,
   };

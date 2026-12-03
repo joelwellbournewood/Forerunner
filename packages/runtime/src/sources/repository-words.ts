@@ -146,6 +146,11 @@ export interface Elsewhere {
   lastActive: Activity | null;
   /** The latest update by another GitHub account within `ACTIVE_ELSEWHERE_DAYS`, else null. */
   otherAccount: string | null;
+  /**
+   * w8i-carried-minor (W8e-left-68 b): that account's login, when GitHub named one (else the
+   * sentences say "another GitHub account").
+   */
+  otherLogin?: string | null;
   canWorkTogether: boolean;
   canTakeOver: boolean;
 }
@@ -183,6 +188,26 @@ function projectWords(e: Pick<Elsewhere, "ids" | "name">): string {
   return e.name ? `the Forerunner project "${e.name}"` : "another Forerunner project";
 }
 
+/**
+ * w8i-carried-minor (W8e-left-68 b, W8-read-9's wording): who worked on the repository's project
+ * within the 14 days and their last day: "worked on by ada, last active 21 Nov". Before, the
+ * sentences said only "another GitHub account worked on it on 21 Nov", though the read named the
+ * login. A login GitHub did not name (or not as GitHub allows one) reads "another GitHub account".
+ */
+export function workedOnBy(
+  e: Pick<Elsewhere, "otherLogin">,
+  at: string,
+  timezone?: string | null,
+): string {
+  const who = isGitHubLogin(e.otherLogin) ? e.otherLogin : "another GitHub account";
+  return `worked on by ${who}, last active ${dayWords(at, timezone)}`;
+}
+
+/** A GitHub login as GitHub allows one (letters, digits, single hyphens, at most 39). */
+export function isGitHubLogin(login: string | null | undefined): login is string {
+  return typeof login === "string" && /^[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}$/.test(login);
+}
+
 /** OR-06: a repository whose project is not on this computer, as the offer says it. */
 export function elsewhereSentence(locator: string, e: Elsewhere, timezone?: string | null): string {
   const many = e.ids.length > 1;
@@ -190,10 +215,10 @@ export function elsewhereSentence(locator: string, e: Elsewhere, timezone?: stri
     ? `${locator} is already used by other Forerunner projects`
     : `${locator} is already ${projectWords(e)}`;
   if (e.otherAccount) {
-    const day = dayWords(e.otherAccount, timezone);
+    const worked = workedOnBy(e, e.otherAccount, timezone);
     return many
-      ? `${subject}; another GitHub account worked on them on ${day}. One repository is one project, so link another repository.`
-      : `${subject}; another GitHub account worked on it on ${day}. One repository is one project, so work on it together here.`;
+      ? `${subject}, ${worked}. One repository is one project, so link another repository.`
+      : `${subject}, ${worked}. One repository is one project, so work on it together here.`;
   }
   const active = e.lastActive
     ? `; last active on GitHub on ${dayWords(e.lastActive.at, timezone)}${e.lastActive.own ? ", from your account" : ""}`
@@ -427,13 +452,13 @@ export const CHAT_TOGETHER_HINT = 'Say "work on it together" to join it here.';
 /**
  * OR-07: the Overview line of a project whose repository (this computer's copy of its default
  * branch) names a Forerunner project that is not on this computer: 'o/kite is also the
- * Forerunner project "Kite club", which is not on this computer.', with "; another GitHub
- * account worked on it on 8 Nov" when one did within the 14 days (then there is no Take it
- * over).
+ * Forerunner project "Kite club", which is not on this computer.', with ", worked on by ada,
+ * last active 8 Nov" when another account did within the 14 days (then there is no Take it
+ * over; w8i-carried-minor, W8e-left-68 b).
  */
 export function alsoElsewhereSentence(
   locator: string,
-  e: Pick<Elsewhere, "ids" | "name" | "otherAccount">,
+  e: Pick<Elsewhere, "ids" | "name" | "otherAccount" | "otherLogin">,
   timezone?: string | null,
 ): string {
   const many = e.ids.length > 1;
@@ -441,7 +466,7 @@ export function alsoElsewhereSentence(
     ? `${locator} is also used by other Forerunner projects, which are not on this computer`
     : `${locator} is also ${projectWords(e)}, which is not on this computer`;
   if (!e.otherAccount) return `${subject}.`;
-  return `${subject}; another GitHub account worked on ${many ? "them" : "it"} on ${dayWords(e.otherAccount, timezone)}.`;
+  return `${subject}, ${workedOnBy(e, e.otherAccount, timezone)}.`;
 }
 
 /** OR-07: an agent never takes a repository over (repo.take_over). */
@@ -569,7 +594,7 @@ export function nothingToTakeOverSentence(locator: string): string {
 /** OR-07: Take it over refused because another GitHub account worked on it within 14 days. */
 export function takeOverActiveSentence(
   locator: string,
-  e: Pick<Elsewhere, "ids" | "name" | "otherAccount">,
+  e: Pick<Elsewhere, "ids" | "name" | "otherAccount" | "otherLogin">,
   timezone?: string | null,
 ): string {
   return `${alsoElsewhereSentence(locator, e, timezone).replace(/\.$/, "")}, so it cannot be taken over now.`;

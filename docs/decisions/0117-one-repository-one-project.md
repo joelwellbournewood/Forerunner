@@ -530,3 +530,13 @@ comment of each author who may write joins the pull requests' times; this instal
 never blocks Take it over; an issue that cannot be read leaves the pull requests' rule. The offer
 names the day of the last activity in the existing sentences; the wording "by ada, last active
 21 Nov" stays on the cut line.
+
+## Amendment, 2026-12-03 (w8i-carried-minor, W8e-left-68): the offer names who
+
+The cut line's wording is built. When another GitHub account worked on the repository's project
+within 14 days, the offer, the Overview's line and Take it over's refusal name that account's
+login and its last day: 'o/kite is already the Forerunner project "Kite club", worked on by ada,
+last active 21 Nov. One repository is one project, so work on it together here.' (before: '...;
+another GitHub account worked on it on 21 Nov. ...'). A login GitHub does not name, or not as
+GitHub allows one, reads "another GitHub account". The login is the newest one `activityOf`
+counts within the 14 days (never this install's own).

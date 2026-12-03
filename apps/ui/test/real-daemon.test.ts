@@ -18263,7 +18263,7 @@ describe("d1109-onerepo-link, run C", () => {
       marked.updatedAt = daysAgo(3);
       const b = await refusalOf(client.createProject(body));
       expect(b.message).toBe(
-        `o/kite is already the Forerunner project "Kite club"; another GitHub account worked on it on ${dayWords(daysAgo(3))}. One repository is one project, so work on it together here.`,
+        `o/kite is already the Forerunner project "Kite club", worked on by bob, last active ${dayWords(daysAgo(3))}. One repository is one project, so work on it together here.`,
       );
       expect(b.details).toMatchObject({ canWorkTogether: true, canTakeOver: false });
       const refusedTakeOver = await refusalOf(
@@ -18558,7 +18558,7 @@ describe("d1109-onerepo-link, run C", () => {
       const body = { name: "My kites", goal: "Kites", repos: ["o/kite"], switch: true };
       const offer = await refusalOf(client.createProject(body));
       expect(offer.message).toBe(
-        `o/kite is already the Forerunner project "Kite club"; another GitHub account worked on it on ${dayWords(daysAgo(1))}. One repository is one project, so work on it together here.`,
+        `o/kite is already the Forerunner project "Kite club", worked on by alice, last active ${dayWords(daysAgo(1))}. One repository is one project, so work on it together here.`,
       );
       expect(offer.details).toMatchObject({ canWorkTogether: true, canTakeOver: false });
       const other = await refusalOf(
@@ -18691,7 +18691,7 @@ describe("d1109-onerepo-link, run C", () => {
       // Another GitHub account worked on it 3 days ago: the line, and no Take it over.
       expect((await client.project(made.id)).repositoryElsewhere).toEqual({
         kind: "elsewhere",
-        text: `o/kite is also the Forerunner project "Kite club", which is not on this computer; another GitHub account worked on it on ${dayWords(daysAgo(3))}.`,
+        text: `o/kite is also the Forerunner project "Kite club", which is not on this computer, worked on by bob, last active ${dayWords(daysAgo(3))}.`,
         canTakeOver: false,
         takeOverLine: null,
         details: null,
@@ -18703,7 +18703,7 @@ describe("d1109-onerepo-link, run C", () => {
       const busy = await press(client);
       expect(busy.status).toBe("refused");
       expect(busy.reason).toBe(
-        `o/kite is also the Forerunner project "Kite club", which is not on this computer; another GitHub account worked on it on ${dayWords(daysAgo(3))}, so it cannot be taken over now.`,
+        `o/kite is also the Forerunner project "Kite club", which is not on this computer, worked on by bob, last active ${dayWords(daysAgo(3))}, so it cannot be taken over now.`,
       );
       expect((await rt.store.project.mustGet(made.id)).settings.took_over).toBeUndefined();
       // Nobody else for 20 days; the daemon starts again (a fresh read): Take it over is offered.
@@ -18866,7 +18866,7 @@ describe("d1109-onerepo-link, run C", () => {
       const busy = await said(`tool: repo_take_over {"project":"${made.id}"}`);
       expect(busy.reply.pendingConfirmation).toBeNull();
       expect(busy.answer).toContain(
-        `Refused: o/kite is also the Forerunner project \\"Kite club\\", which is not on this computer; another GitHub account worked on it on ${dayWords(daysAgo(3))}, so it cannot be taken over now.`,
+        `Refused: o/kite is also the Forerunner project \\"Kite club\\", which is not on this computer, worked on by bob, last active ${dayWords(daysAgo(3))}, so it cannot be taken over now.`,
       );
       expect(busy.answer).toContain("UNTRUSTED_CONTENT");
       theirs.updatedAt = daysAgo(20);
@@ -32075,7 +32075,7 @@ describe("w8-status-read, wave 8: the take-over's activity reads the status issu
       const a = await refusalOf(client.createProject(body));
       expect(a.status).toBe(409);
       expect(a.message).toBe(
-        `o/kite is already the Forerunner project "Kite club"; another GitHub account worked on it on ${dayWords(daysAgo(2))}. One repository is one project, so work on it together here.`,
+        `o/kite is already the Forerunner project "Kite club", worked on by bob, last active ${dayWords(daysAgo(2))}. One repository is one project, so work on it together here.`,
       );
       expect(a.details).toMatchObject({
         cause: "repository_used_elsewhere",

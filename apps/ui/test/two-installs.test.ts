@@ -1284,7 +1284,9 @@ describe("w8-status-write, wave 8: one pinned status issue, one comment per Fore
 
 describe("w8-together, wave 8: join together", () => {
   const KITE_LINE =
-    'team/shared is also the Forerunner project "Kite club", which is not on this computer; another GitHub account worked on it on';
+    // w8i-carried-minor (W8e-left-68 b): it names Ada and her last day (before: '...; another
+    // GitHub account worked on it on').
+    'team/shared is also the Forerunner project "Kite club", which is not on this computer, worked on by ada, last active';
   const UNREADABLE = "GitHub did not answer, so the project cannot be checked. Try again.";
 
   /** Ada's "Kite club" on team/shared; its marker on the default branch when `merged`. */

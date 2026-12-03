@@ -129,8 +129,8 @@ Its Overview says 'Shared on GitHub with another Forerunner: each keeps its own 
 project (its next docs pull request replaces the other project's marker and says so in one line;
 the other project's pull requests stay as they are). It is offered only when no other GitHub
 account updated one of that project's pull requests in the last 14 days; otherwise the offer says
-'another GitHub account worked on it on 8 Nov. One repository is one project, so work on it
-together here.' If GitHub cannot be read when you create the project, the project is made, and
+who and when: 'worked on by ada, last active 8 Nov. One repository is one project, so work on it
+together here.' ("another GitHub account" when GitHub does not name the account). If GitHub cannot be read when you create the project, the project is made, and
 its Overview tells you later if the repository turns out to be another Forerunner's.
 
 **How two people work on one repository (2026-11-30).** Each of you runs your own Forerunner on
@@ -207,7 +207,8 @@ doing" and "Working with someone: access, names and what goes on GitHub" below.
 A project made before this version (or while GitHub could not be read) whose repository names a
 Forerunner project on another computer shows one line on its Overview: 'o/kite is also the
 Forerunner project "Kite club", which is not on this computer.' with **Take it over** (or, when
-another GitHub account worked on it within 14 days, the day it did and no button). The press
+another GitHub account worked on it within 14 days, who and the day: ', worked on by ada, last
+active 8 Nov.', and no button). The press
 takes it over at once; Changes lists 'Took over o/kite from "Kite club".' with **Undo** until
 the docs pull request that names your project is on GitHub: while it is open the row says
 'Cannot be undone now: its pull request on GitHub already names this project. Close it there

@@ -403,7 +403,7 @@ describe("l4-github-carried, run L4", () => {
 
 describe("w8-together, wave 8: Work together for a project already here (OJ-11, W8-join-1, -2)", () => {
   const ELSEWHERE_LINE =
-    'org/atlas is also the Forerunner project "Kite club", which is not on this computer; another GitHub account worked on it on 20 Nov.';
+    'org/atlas is also the Forerunner project "Kite club", which is not on this computer, worked on by ada, last active 20 Nov.';
   const TOGETHER_LINE =
     'This project\'s tasks, plan and cards move into "Kite club"; both Forerunners work on it.';
 
