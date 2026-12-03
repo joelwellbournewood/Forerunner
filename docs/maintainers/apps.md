@@ -1233,9 +1233,12 @@ gained a value import from `@forerunner/state`'s index. `test/browser-imports.te
 test file without `// @vitest-environment node` through its value imports, re-exports and dynamic
 imports (relative paths and `@forerunner/*` packages) and names the chain it finds, for example
 `active-project.test.tsx -> helpers.tsx -> fake-daemon.ts -> request-words.ts ->
-packages/state/src/index.ts -> packages/state/src/db/sqlite.ts -> node:sqlite`. A runtime module
-the fake daemon needs takes its types from `@forerunner/state` with `import type`, or moves the
-value it needs into a module with no Node imports.
+packages/state/src/index.ts -> packages/state/src/db/sqlite.ts -> node:sqlite`. Each file in a
+chain is named from the repository root with `/` on every platform (`toPosix` from
+`@forerunner/platform/paths`; W8i-win-pathsep: Windows' `relative()` gives `\`, and the check's
+own case failed there only); one case runs the walk with Windows' `relative` so Linux sees it
+too. A runtime module the fake daemon needs takes its types from `@forerunner/state` with
+`import type`, or moves the value it needs into a module with no Node imports.
 
 Every doc comment in apps/ui/src sits on its member (w8i-redo-minor-b, W8i-rw-jsdoc): a block
 followed at once by another documents nothing in the editor. SummaryTab.tsx's Overview doc is on
