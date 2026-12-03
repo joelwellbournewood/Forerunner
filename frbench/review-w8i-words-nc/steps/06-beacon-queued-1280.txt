@@ -1,0 +1,52 @@
+Forerunner
+Beacon
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Atlas · the coder works on "Write the intro in intro.md" · then Beacon
+just started
+Stop ▾
+Beacon
+Starts after the session on "Atlas"
+Cancel
+Cancel: it does not start after that session; its tasks wait for your Start.
+Create a repository
+
+Another page
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+
+No session yet: yours waits to start (see above).
+
+Next
+"Write the about page in about.md": Ready
+Your files
+/tmp/frbench/review-w8i-words-nc/home/data/projects/01a239a9-161d-7127-9650-6ababadad7e3/workspace
+Copy path
+See every file
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Start a session
+×
+
+Queued: your agent is in another session. This one starts when that one ends.
+
+Close

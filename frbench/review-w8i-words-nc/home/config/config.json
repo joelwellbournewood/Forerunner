@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "profile": "default",
+  "timezone": "UTC",
+  "githubApiBase": "http://127.0.0.1:39715",
+  "anthropicApiBase": "https://api.anthropic.com",
+  "repos": [],
+  "credentials": {
+    "github": true,
+    "anthropic": false,
+    "anthropicSubscription": false
+  },
+  "stateUrl": "sqlite:/tmp/frbench/review-w8i-words-nc/home/data/state.sqlite",
+  "humanId": "01a239a8-951a-7012-84b5-6469ddab5bcb",
+  "setupAcknowledgedAt": "2026-12-03T02:08:33.563Z"
+}

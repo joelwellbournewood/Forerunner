@@ -1,0 +1,42 @@
+Forerunner
+Atlas
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Atlas
+Ready: 2 tasks wait for your Start
+Create a repository
+Start session
+
+A small page
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+
+No session yet.
+
+Next
+"Write the intro in intro.md": Ready
+"Write the notes in notes.md": Ready
+Your files
+/tmp/frbench/review-w8i-words-nc/home/data/projects/01a239a9-160e-7607-a7eb-5d6372015d83/workspace
+Copy path
+See every file
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

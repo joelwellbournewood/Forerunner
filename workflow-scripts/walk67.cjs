@@ -65,6 +65,38 @@ async function main() {
       await page.waitForTimeout(2500);
     } else console.log("no Yes button found");
     await R.step(page, `${LABEL}-refused-card-inbox`);
+    // W8e-left-73: a session stopped before it spent anything: its page's meter and its row.
+    await R.api(NAME, "POST", `/projects/${enc(b.id)}/continuation/cancel`, {}).catch(() => undefined);
+    const c = await R.api(NAME, "POST", "/projects", { name: `Quiet ${LABEL} ${stamp}`, goal: "Nothing yet" });
+    await R.api(NAME, "POST", `/projects/${enc(c.id)}/tasks`, {
+      title: "Write the notes page",
+      outcome: "Notes page done",
+      acceptanceCriteria: ["it exists"],
+      budgetUsdMicro: 500_000,
+    });
+    for (let i = 0; i < 60; i++) {
+      const running = await R.api(NAME, "GET", "/running");
+      if (!running.length) break;
+      await sleep(2000);
+    }
+    const startC = await R.api(NAME, "POST", "/sessions", { agentId, projectId: c.id, budgetUsdMicro: 5_000_000 });
+    const sid = startC.session?.id;
+    console.log("start C", startC.result, sid);
+    if (sid) {
+      await R.api(NAME, "POST", `/sessions/${enc(sid)}/stop`, {}).catch((e) => console.log("stop", String(e).slice(0, 200)));
+      await sleep(3000);
+      const sess = await R.api(NAME, "GET", `/sessions/${enc(sid)}`);
+      console.log("C spent", JSON.stringify(sess.spent), sess.status);
+      for (const w of [375, 1280]) {
+        await page.setViewportSize({ width: w, height: 900 });
+        await page.goto(`${R.bench(NAME).uiUrl}/sessions/${enc(sid)}`);
+        await page.waitForTimeout(2000);
+        await R.step(page, `${LABEL}-zero-spend-session-${w}`);
+      }
+      await page.goto(`${R.bench(NAME).uiUrl}/projects/${enc(c.id)}/sessions`);
+      await page.waitForTimeout(2000);
+      await R.step(page, `${LABEL}-zero-spend-sessions-tab`);
+    }
     // Stop both, so the walk leaves nothing running.
     await R.api(NAME, "POST", `/projects/${enc(b.id)}/continuation/cancel`, {}).catch(() => undefined);
   } finally {

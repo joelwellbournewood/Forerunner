@@ -756,3 +756,8 @@
 - Usage 16% (01:02).
 - CI 387 (47003288331) and Desktop app (47003288320) on f8e8bb6 (W8h done): ALL green, Windows and Linux, no re-run.
 - W8i (task wrbr977q3, run wf_79365c51-005) area 1 w8i-words-nc: the resumed fixer built on f664fe10 as told; fix/w8i-words-nc fcba3c71 (11 commits: + W8e-left-67 one place per fact, + W8e-left-72 repo-create refusals); on W8e-left-73, then validation. Backed up; journal copied.
+
+## 2026-12-03 02:20 UTC, check-in 54
+- Usage 17% (01:36).
+- W8i area 1 (w8i-words-nc) fix done at 4c22a86 (12 of 12 items, all 7 never-cut among them; report runW8-W8i-fix-w8i-words-nc.json). Review running in worktree wf_79365c51-005-2. Removed worktree -1.
+- Decision (phase G note W8i-wnc-oneplace-decision): the run bar (D8) and the header line keep a session's wait; Working now and Last result point to it. Routed (route-w8i-wnc-rest.cjs): W8i-wnc-oneplace to w8i-redo-words, W8i-wnc-waitfield to w8i-carried-minor.

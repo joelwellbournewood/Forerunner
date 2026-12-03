@@ -1,0 +1,58 @@
+Forerunner
+Cedar
+▾
+Home
+Inbox3
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Cedar
+Waiting for you: "Call the printer"
+Answer
+Create a repository
+Start session
+
+A call list
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Needs you
+"Call the printer" needs your answers
+Answer
+Last result
+
+No session yet.
+
+Next
+"Write the flyer text in flyer.md": Ready
+"Call the printer": Needs your answer
+Your files
+/tmp/frbench/review-w8i-words-nc/home/data/projects/01a239ae-3dba-72a2-b128-9d89cd610b8d/workspace
+Copy path
+See every file
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Create a repository
+×
+
+Cedar has no repository: its tasks run in the project's folder on this computer, without branches, pull requests or reviews on GitHub. This creates a GitHub repository with your GitHub token, pushes the project's folder as the first commit and links it, so later tasks run on branches with pull requests.
+
+Name
+Organization
+Leave empty for your own GitHub account.
+Private
+Preview
+Cancel

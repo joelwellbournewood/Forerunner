@@ -1,0 +1,52 @@
+Forerunner
+Beacon
+▾
+Home
+Inbox2
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Inbox
+Refresh
+Needs you (2)
+Your Yes was not applied: Who merges accepted work for Beacon is already Merge automatically after review.
+Done: You answered "Yes".
+Beacon
+2 min ago
+
+Create a repository for "Beacon"?
+
+Code work is planned for it, and it has none: its tasks run in the project's folder on this computer.
+
+Details
+Create the repository
+Makes it on GitHub, private, with the project's folder as its first commit.
+Not now
+Tasks keep running in the project's folder; the agent does not ask again.
+Atlas
+2 min ago
+
+Create a repository for "Atlas"?
+
+Code work is planned for it, and it has none: its tasks run in the project's folder on this computer.
+
+Details
+Create the repository
+Makes it on GitHub, private, with the project's folder as its first commit.
+Not now
+Tasks keep running in the project's folder; the agent does not ask again.
+Updates
+Mark all read (2)
+
+Beacon: did 1 task: "Write the about page in about.md".
+
+Agent · 1 min ago
+Mark read
+
+Atlas: did 2 tasks: "Write the intro in intro.md" and "Write the notes in notes.md".
+
+Agent · 2 min ago
+Mark read
+Answered (2)

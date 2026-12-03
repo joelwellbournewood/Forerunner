@@ -1,0 +1,59 @@
+Forerunner
+Atlas
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Atlas · the coder works on "Write the intro in intro.md"
+just started
+Stop ▾
+Atlas
+The coder works on "Write the intro in intro.md" (0 of 2 done)
+Create a repository
+Open running session
+
+A small page
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Needs you
+Create a repository for "Atlas"?
+Answer
+Working now
+Atlas · the coder works on "Write the intro in intro.md"
+just started
+Stop ▾
+Last result
+
+Running now: Open the session
+
+Next
+"Write the intro in intro.md": Running
+"Write the notes in notes.md": Ready
+Your files
+/tmp/frbench/review-w8i-words-nc/home/data/projects/01a239a9-160e-7607-a7eb-5d6372015d83/workspace
+Copy path
+See every file
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Start a session
+×
+
+Started: the session works until nothing more can run, the budget is used, or you stop it. Open the session
+
+Close

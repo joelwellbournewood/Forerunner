@@ -1,0 +1,32 @@
+{
+ "v": 1,
+ "issue": null,
+ "pinned": null,
+ "commentId": null,
+ "sent": null,
+ "sentAt": null,
+ "pending": null,
+ "login": null,
+ "place": "not_yet",
+ "placeRepo": null,
+ "placeName": null,
+ "public": null,
+ "working": {},
+ "lastSession": {
+  "endedAt": "2026-12-03T02:14:52.269Z",
+  "done": [],
+  "next": [
+   "Write the summary in summary.md"
+  ]
+ },
+ "told": {},
+ "bodyAt": null,
+ "oldPrChecked": false,
+ "guide": null,
+ "lastRead": null,
+ "mergedMark": null,
+ "flagTold": [],
+ "announcedAt": {},
+ "headsUp": {},
+ "claudeWait": null
+}

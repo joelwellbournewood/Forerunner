@@ -477,6 +477,10 @@
     {
       "id": "W8h-st5-handoverdocs-decision",
       "note": "Session lead decision, 2026-12-02 16:45 UTC: a handover test session that stops for a Claude credential is not a stuck place: the job files no docs task for it (no paid run at the next Start for a problem that was not there) and records the test as stopped at the limit; next month it runs again. Built in w8h-words-redo (W8h-st5-handoverdocs). UPDATE-LOG line for phase G. (w8h-start-tests rest)"
+    },
+    {
+      "id": "W8i-wnc-oneplace-decision",
+      "note": "Session lead decision, 2026-12-03 02:20 UTC: a session's wait to go on is said by the run bar (every page, owner D8) and the project's header line (its status sentence); the Overview's Working now and Last result point to it instead of repeating it. Also accepted: CancelWaitButton's one-line consequence shows on Home project rows too (design section 3). UPDATE-LOG line for phase G. (w8i-words-nc rest)"
     }
   ]
 }

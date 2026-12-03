@@ -1,0 +1,63 @@
+Forerunner
+Beacon
+▾
+Home
+Inbox3
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Inbox
+Refresh
+Needs you (3)
+Done: You answered "Yes".
+Beacon
+just now
+
+Set who merges accepted work for Beacon to Merge automatically after review?
+
+Forerunner merges each task's pull request once the critic accepts it. Merges show under your GitHub name, a comment on a merged pull request starts nothing, and if this repository's main goes online by itself, every accepted task goes live.
+
+Details
+Yes
+Makes the change now.
+No
+Nothing changes.
+Beacon
+1 min ago
+
+Create a repository for "Beacon"?
+
+Code work is planned for it, and it has none: its tasks run in the project's folder on this computer.
+
+Details
+Create the repository
+Makes it on GitHub, private, with the project's folder as its first commit.
+Not now
+Tasks keep running in the project's folder; the agent does not ask again.
+Atlas
+2 min ago
+
+Create a repository for "Atlas"?
+
+Code work is planned for it, and it has none: its tasks run in the project's folder on this computer.
+
+Details
+Create the repository
+Makes it on GitHub, private, with the project's folder as its first commit.
+Not now
+Tasks keep running in the project's folder; the agent does not ask again.
+Updates
+Mark all read (2)
+
+Beacon: did 1 task: "Write the about page in about.md".
+
+Agent · 1 min ago
+Mark read
+
+Atlas: did 2 tasks: "Write the intro in intro.md" and "Write the notes in notes.md".
+
+Agent · 1 min ago
+Mark read
+Answered (1)
