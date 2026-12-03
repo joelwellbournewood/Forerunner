@@ -369,6 +369,90 @@ export function describeStuckPlace(p: StuckPlace): string {
   }
 }
 
+/**
+ * w8i-redo-minor-a (W8h-wr7-handoverids, design section 5 rule 6): what a tool call did, as the
+ * person reads it in the report ("Reading", "Running a command"); never the tool's name.
+ */
+const TOOL_ACTION: Record<string, string> = {
+  read_file: "Reading",
+  write_file: "Writing",
+  list_dir: "Listing",
+  run_command: "Running a command",
+  [MERGE_PR_TOOL]: "Merging the pull request",
+  "cc:Read": "Reading",
+  "cc:Write": "Writing",
+  "cc:Edit": "Changing",
+  "cc:MultiEdit": "Changing",
+  "cc:Glob": "Searching",
+  "cc:Grep": "Searching",
+  "cc:Bash": "Running a command",
+  "cc:WebFetch": "Fetching a web page",
+};
+
+/** Why the hooks refused a call, in plain words, from the reason's code (absent: no reason said). */
+const REFUSAL_WORDS: Record<string, string> = {
+  path_not_allowed: "it is outside the project's folder",
+  tool_not_allowed: "that tool is not allowed in this project",
+  domain_not_allowed: "that site is not on the project's list",
+  autonomy_insufficient: "it needs a person at this autonomy level",
+};
+
+/**
+ * One stuck place as the person reads it in the report (the Inbox message, `fr jobs handover`):
+ * what the agent could not do, in plain words, with the file. w8i-redo-minor-a
+ * (W8h-wr7-handoverids, design section 5 rule 6): no tool name, no hook code, no error text
+ * ("- Reading docs/missing.md did not work: the file is not there."). Before, the report said the
+ * docs task's lines ("- read_file docs/missing.md failed: ERROR: ENOENT ...", "- read_file
+ * ../outside.txt refused: path_not_allowed ..."); those stay the agent's detail, in the docs
+ * task's brief only (`describeStuckPlace`).
+ */
+export function stuckPlaceWords(p: StuckPlace): string {
+  const files = p.files.join(", ");
+  const action = () => {
+    const verb = (p.tool && TOOL_ACTION[p.tool]) ?? "One step";
+    return `${verb}${files ? ` ${files}` : ""}`;
+  };
+  switch (p.kind) {
+    case "reread":
+      return `${files} was read ${p.count} times.`;
+    case "failed": {
+      const gone = /ENOENT|no such file/i.test(p.detail ?? "");
+      return `${action()} did not work${gone ? ": the file is not there" : ""}.`;
+    }
+    case "refused": {
+      const code = /^([a-z_]+)(?::|\s|$)/.exec(p.detail ?? "")?.[1];
+      const why = code ? REFUSAL_WORDS[code] : undefined;
+      return `${action()} was not allowed${why ? `: ${why}` : ""}.`;
+    }
+    default: {
+      const line = describeStuckPlace(p);
+      return `${line.charAt(0).toUpperCase()}${line.slice(1)}.`;
+    }
+  }
+}
+
+/**
+ * The session's end as `fr jobs reports` says it (w8i-redo-minor-a, W8h-wr7-handoverids): never
+ * the raw state.
+ */
+export function handoverSessionWords(status: SessionStatus, claudeStop?: boolean): string {
+  if (claudeStop) return "the session stopped to wait for Claude";
+  switch (status) {
+    case "failed":
+      return "the session failed";
+    case "killed":
+    case "stopped":
+      return "the session was stopped";
+    case "paused":
+      return "the session paused";
+    case "planned":
+    case "running":
+      return "the session has not ended";
+    default:
+      return "the session ended";
+  }
+}
+
 /** The docs task the stuck places become: the files in the description, one criterion each. */
 export function docsTaskFor(
   stuck: readonly StuckPlace[],
@@ -448,6 +532,13 @@ export interface HandoverReportSummary {
   projectId: string;
   stuck: number;
   docsTaskId: string | null;
+  /**
+   * w8i-redo-minor-a (W8h-wr7-handoverids): the docs task's title, as `fr jobs reports` names it
+   * (a report written before its title was kept: the title it was filed with), and whether the
+   * session stopped for Claude. Absent when there is no docs task / no such stop.
+   */
+  docsTaskTitle?: string;
+  claudeStop?: boolean;
   sessionStatus: SessionStatus;
 }
 
@@ -527,7 +618,8 @@ export function formatHandoverReport(r: HandoverReport): string {
     lines.push(
       `${r.stuck.length} stuck place${r.stuck.length === 1 ? "" : "s"}${r.claudeStop ? " before it stopped" : ""}:`,
     );
-    for (const p of r.stuck) lines.push(`- ${describeStuckPlace(p)}`);
+    // w8i-redo-minor-a (W8h-wr7-handoverids): the person's words; the docs task keeps the detail.
+    for (const p of r.stuck) lines.push(`- ${stuckPlaceWords(p)}`);
     if (r.docsTaskId)
       lines.push(
         `Filed the docs task "${r.docsTaskTitle ?? `Docs: where the handover agent got stuck (${r.date})`}"; it runs at your next Start.`,
@@ -574,6 +666,13 @@ export class HandoverJob {
           projectId: r.projectId,
           stuck: r.stuck.length,
           docsTaskId: r.docsTaskId,
+          ...(r.docsTaskId
+            ? {
+                docsTaskTitle:
+                  r.docsTaskTitle ?? `Docs: where the handover agent got stuck (${r.date})`,
+              }
+            : {}),
+          ...(r.claudeStop ? { claudeStop: true } : {}),
           sessionStatus: r.session.status,
         });
       } catch (e) {

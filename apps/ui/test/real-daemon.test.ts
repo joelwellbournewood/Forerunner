@@ -12449,7 +12449,7 @@ describe("polish-words, wave 13", () => {
     // never as waiting to be merged (before: "Done: all 3 tasks. 1 pull request waits for you to
     // merge.").
     expect(line?.text).toBe(
-      "Done: all 3 tasks. 1 pull request waits for you to merge, and 2 need you on the Overview.",
+      "Done: all 3 tasks. 1 pull request and 2 tasks wait for you on the Overview.",
     );
     expect(line?.action?.to).toBe(`/projects/${project.id}`);
   });
@@ -15317,7 +15317,7 @@ describe("w15-words, wave 15 run B", () => {
         (await client.tasks(project.id)).map((t) => `${t.title}=${t.display?.label}`).join(", ");
       expect((await client.project(project.id)).statusLine, await labels()).toMatchObject({
         kind: "done",
-        text: "Done: all 2 tasks. 1 pull request waits for you to merge, and 1 needs you on the Overview.",
+        text: "Done: all 2 tasks. 1 pull request and 1 task wait for you on the Overview.",
         action: overview,
       });
       // A closed pull request does not wait to be merged.
@@ -15329,7 +15329,7 @@ describe("w15-words, wave 15 run B", () => {
       });
       const line = (await client.project(project.id)).statusLine;
       expect(line?.text).toBe(
-        "Done: all 3 tasks. 1 pull request waits for you to merge, and 2 need you on the Overview.",
+        "Done: all 3 tasks. 1 pull request and 2 tasks wait for you on the Overview.",
       );
       // Home says the same.
       expect((await client.projects()).find((p) => p.id === project.id)?.statusLine?.text).toBe(
@@ -33480,7 +33480,7 @@ describe("w8-feed-tail, wave 8: the header's docs count holds across a restart (
       expect(rows.map((r) => r.kind).sort()).toEqual(["docs", "task"]);
       expect((await client.project(project.id)).statusLine?.text).toBe(header);
       expect((await client.projectSummary(project.id)).lastSession?.summary).toContain(
-        "Left 1 reviewed pull request for you to merge.",
+        "This session left 1 reviewed pull request for you to merge.",
       );
 
       // The daemon starts again on the same home; nothing lists the pull requests first.
@@ -33492,7 +33492,29 @@ describe("w8-feed-tail, wave 8: the header's docs count holds across a restart (
         header,
       );
       expect((await client.projectSummary(project.id)).lastSession?.summary).toContain(
-        "Left 1 reviewed pull request for you to merge.",
+        "This session left 1 reviewed pull request for you to merge.",
+      );
+
+      // w8i-redo-minor-a (W8h-wr7-doneline, W8d-left-8): the docs pull request is merged on
+      // GitHub. The Overview's listing no longer offers it, and the project's screens are told
+      // at once, so the header reads that listing's count. Before, no event: the header kept
+      // "... and the docs one wait ..." until something else made it read again.
+      const docsPr = open.find((p) => p.head.ref === "fr/docs-scaffold");
+      expect((await host.mergePullRequest(repo, docsPr?.number ?? 0)).merged).toBe(true);
+      const told: string[] = [];
+      const onProject = (e: { id?: string }) => {
+        if (e.id) told.push(e.id);
+      };
+      rt.events.on("project", onProject);
+      try {
+        const after = (await client.projectPullRequests(project.id)).waiting;
+        expect(after.map((r) => r.kind)).toEqual(["task"]);
+        expect(told).toContain(project.id);
+      } finally {
+        rt.events.off("project", onProject);
+      }
+      expect((await client.project(project.id)).statusLine?.text).toBe(
+        "Done: all 1 task. 1 pull request waits for you to merge.",
       );
     } finally {
       await settleSessions(rt);
@@ -37281,6 +37303,9 @@ describe("w8g-start-money, wave 8: the start check offers the Start that opens a
       });
       const awayRow = (await client.projectSessions(site.id)).rows.find((r) => r.id === away);
       expect(awayRow?.endedWords).toBe("Ended");
+      // w8i-redo-minor-a (W8h-wr7-gistscope): the Sessions row's gist names the GitHub wait, as
+      // the result does. Before: "Nothing finished." beside "GitHub still did not answer: ...".
+      expect(awayRow?.gist).toBe(`"${OFFLINE}": its pull request waits for GitHub.`);
       await offers();
       // GitHub answers: the Start opens it, with no model call and nothing spent.
       off = false;
@@ -37293,6 +37318,17 @@ describe("w8g-start-money, wave 8: the start check offers the Start that opens a
         lines.join("\n"),
       ).toHaveLength(1);
       expect(lines[lines.length - 1]).toBe("Session over: 1 pull request opened.");
+      // w8i-redo-minor-a (W8h-wr7-gistscope): its row says what it did (before: "Nothing
+      // finished."), and its Last result says the count it gives is this session's, beside the
+      // header, which counts every pull request of the project that waits (before: "Left 1
+      // reviewed pull request for you to merge." beside "... 2 pull requests wait ...").
+      const openedRow = (await client.projectSessions(site.id)).rows.find((r) => r.id === opened);
+      expect(openedRow?.gist).toBe(`"${OFFLINE}" has its pull request now.`);
+      const lastResult = (await client.projectSummary(site.id)).lastSession?.summary ?? "";
+      const header = (await client.project(site.id)).statusLine?.text ?? "";
+      expect(header).toBe("Done: all 2 tasks. 2 pull requests wait for you to merge.");
+      expect(lastResult).toContain("This session left 1 reviewed pull request for you to merge.");
+      expect(lastResult).not.toMatch(/(?:^|\s)Left \d/);
       expect(calls()).toBe(0);
       expect((await client.costs({ projectId: site.id })).totals.usdMicro).toBe(spentBefore);
       const after = await client.startCheck(site.id);
@@ -39494,8 +39530,10 @@ describe("w8f-words-fake, wave 8: the Done line counts only opened pull requests
         "Write the notes page in notes.md=Accepted · waiting for you to merge, Write the opening hours in open.md=Accepted · pull request opens once GitHub answers",
       );
       const overview = { kind: "link", label: "Open Overview", to: `/projects/${site.id}` };
-      const both =
-        "Done: all 2 tasks. 1 pull request waits for you to merge, and 1 opens at your next Start once GitHub answers.";
+      // w8i-redo-minor-a (W8h-wr7-doneline): within 80 characters, one count sentence; the
+      // Overview's Next says when the kept one opens. Before: '... 1 pull request waits for you
+      // to merge, and 1 opens at your next Start once GitHub answers.' (108).
+      const both = "Done: all 2 tasks. 2 pull requests wait for you on the Overview.";
       expect((await client.project(site.id)).statusLine, await rows()).toMatchObject({
         kind: "done",
         text: both,
@@ -39974,6 +40012,74 @@ describe("w8h-words-redo, wave 8: the commands' project refusals are sentences (
       expect(join2.status).toBe("refused");
       expect(join2.reason).toBe(
         'Several projects match "Kite": "Kite club" and "Kite shop". Say which one.',
+      );
+    } finally {
+      await rt.close();
+    }
+  }, 60_000);
+
+  /**
+   * w8i-redo-minor-a, wave 8 (W8h-wr7-lowercase): the siblings in project.switch, request.answer
+   * and device.revoke. Before: "there is no previous project to go back to", "no open request
+   * 0193", "several open requests start with 0", "no paired device named Tablet", "several
+   * devices match pho" (lower case, and a request's id said back).
+   */
+  it("POST /commands/execute: back with no project before, a request nobody has open, a device nobody paired, one name two devices match", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-lower-"));
+    homes.push(home);
+    const clock = new SimulatedClock("2026-12-03T08:00:00Z");
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: new ScriptedProvider([{ text: "ok" }], clock),
+      registryDir: REGISTRY,
+      identity: { humanName: "Ada", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    try {
+      const { app, token } = createDaemonApp(rt);
+      const client = createClient(
+        {
+          baseUrl: "http://daemon.test",
+          token,
+          source: "env",
+          installId: null,
+          platform: null,
+          shellVersion: null,
+        },
+        (input, init) => Promise.resolve(app.request(input, init)),
+      );
+      const run = (name: string, params: Record<string, unknown>) =>
+        client.executeCommands({ commands: [{ name, params }], wordsUsed: name, source: "ui" });
+      const back = await run("project.switch", { back: true });
+      expect(back.status).toBe("refused");
+      expect(back.reason).toBe("There is no earlier project to go back to.");
+      const asked = "0193aaaa";
+      const request = await run("request.answer", { request: asked, answer: "Yes" });
+      expect(request.status).toBe("refused");
+      expect(request.reason).toBe("No open request matches that; the Inbox lists the open ones.");
+      expect(request.reason).not.toContain(asked);
+      for (const name of ["Phone at home", "Phone at work"])
+        await rt.store.device.register({
+          owner_human_id: rt.human.id,
+          name,
+          platform: "ios",
+          public_key: `${name}-key`,
+          kind: "phone",
+        });
+      const nobody = await run("device.revoke", { device: "Tablet" });
+      expect(nobody.status).toBe("refused");
+      expect(nobody.reason).toBe('None of your paired devices is named "Tablet".');
+      const two = await run("device.revoke", { device: "phone" });
+      expect(two.status).toBe("refused");
+      expect(two.reason).toBe(
+        'Several of your paired devices match "phone": "Phone at home" and "Phone at work". Say which one.',
       );
     } finally {
       await rt.close();

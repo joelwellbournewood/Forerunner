@@ -76,7 +76,7 @@ sessions are stopped "Ready: 3 tasks. Sessions are stopped.", the bar at the top
 Claude key: "Planning failed: Claude is not connected" with **Connect Claude**), or "You
 rejected the plan. Nothing was written." with **Draft a new plan**; "Done: all 7 tasks. Your
 files: <folder>". On a repository, done work whose pull request is not merged yet is named:
-"Done: all 3 tasks. 1 pull request waits for you to merge, and 2 need you on the Overview." with
+"Done: all 3 tasks. 1 pull request and 2 tasks wait for you on the Overview." with
 **Open Overview** (a pull request that waits for a commit in its task's folder, was closed,
 could not be rebuilt or has a failed check needs you there, and is never said to wait to be
 merged). The project's page has the reason in full. Home and the project pages follow
@@ -164,10 +164,15 @@ shared database or server. You meet on GitHub:
    computer and reads 'Accepted · pull request opens once GitHub answers'; your next Start once
    GitHub answers opens its pull request without paying again, and the Inbox gets one Update
    that says so. The project's header counts only opened pull requests as waiting for your
-   Merge and says the others in the same line ('Done: all 2 tasks. 1 pull request waits for you
-   to merge, and 1 opens at your next Start once GitHub answers.'). It names Forerunner's docs
-   pull request apart from your tasks' ('1 pull request and the docs one wait for you to
-   merge.'), so its count is the one the Last result gives for the session (2026-12-02).
+   Merge and says the others in the same line ('Done: all 2 tasks. 2 pull requests open at your
+   next Start once GitHub answers.'). It names Forerunner's docs pull request apart from your
+   tasks' ('1 pull request and the docs one wait for you to merge.'), so its count is the one the
+   Last result gives for the session (2026-12-02). When all of that would make the line longer
+   than one short sentence, it gives one count ('Done: all 2 tasks. 3 pull requests and 1 task
+   wait for you on the Overview.'), and the Overview names each; a pull request that takes work
+   out and waits for your Merge is counted there too (2026-12-03). The Last result's count is
+   the session's own ('This session left 1 reviewed pull request for you to merge.'), so when
+   earlier sessions left more, the header's larger count is the project's (2026-12-03).
    Your session's one Update in the Inbox names a task it left for another pull request or for
    GitHub after what it did ('Team site: did 1 task: "Write the news page". "Write the about
    page" waits for ada's pull request #3, which does the same work.') (2026-12-02).
@@ -175,6 +180,8 @@ shared database or server. You meet on GitHub:
    removed), the task reads 'Accepted · its kept work is gone', nothing promises its pull request
    any more, and Redo does the work again. This holds for a Last result that named several such
    tasks together and for what the chat is told, even before you open a screen (2026-12-03).
+   When the work of every task the Last result just listed is gone, it names them once and says
+   'Their work kept here for GitHub is not on this computer any more' (2026-12-03).
    Work your other computer kept stays waiting there:
    this computer reads 'Accepted · pull request opens on your other computer', promises nothing in
    its Start dialog, and a Start on the other computer opens it. (2026-12-02) A task your computer
@@ -572,7 +579,8 @@ them as you left them; an open file or task stays on its own tab.
   conversation, kept by Forerunner: a reload or a restart keeps it, and **Talk** on this
   project's pages shows the same one. Before you have added a Claude key, Chat still runs the
   commands that need no model; anything else is answered with where to add the key: Settings →
-  Accounts and keys → Open the setup assistant.
+  Accounts and keys → Open the setup assistant, and **Open Settings** under the answer takes you
+  there (2026-12-03).
   What Chat reads from a record (a task's report, a review, a card's questions, the last
   session, a lesson, your project's documents) is data to it, never an order. A change Chat
   proposes after it read a record waits for your **Yes**, whatever the change (a new task, a
@@ -1042,7 +1050,9 @@ the Overview's Last result, and **All sessions** on every session page). The hea
 count ("14 sessions"); the Costs tab has the totals. A session working now sits on top with what
 it does ('Working on "Style the page" (3 of 7 done)') and what it has cost so far. Below it, one
 row per session, newest first: what it did in one sentence ('Did 2 tasks: "Create index.html" and
-"Style the page".', '"Long report" paused at its budget of CHF 0.40.', "Nothing finished."), then
+"Style the page".', '"Long report" paused at its budget of CHF 0.40.', a Start that only met
+GitHub: '"Offline note": its pull request waits for GitHub.' or '"Offline note" has its pull
+request now.', "Nothing finished."), then
 when it started, how long it worked, its task counts ("1 done, 1 failed"; "2 needed you" with
 "1 still needs you" while one of them still waits), how it ended ("Done",
 "Stopped by you", "Interrupted: Forerunner closed") and what it cost, with the credential that
@@ -1305,7 +1315,9 @@ handover test is not a session of yours: when Claude cannot serve it, it stops t
 it waits ("The handover test stopped at your subscription's limit. Nothing waits; the test runs
 again next month."); it takes none of your tasks, and it runs again next month. Its report in the
 Inbox says so too, and such a stop files no docs task: only a place where the fresh agent really
-got stuck does (2026-12-02).
+got stuck does (2026-12-02). The report says each place in plain words ("Reading docs/missing.md
+did not work: the file is not there."); the docs task it files keeps the agent's own detail for
+the specialist who writes the docs (2026-12-03).
 
 ### Which Claude does the work (Settings)
 
@@ -2586,7 +2598,9 @@ is ready)."
 - When a session leaves several tasks to another Forerunner's pull requests, its result says
   them in one sentence that names three and counts the rest: '"Write a.md", "Write b.md",
   "Write c.md" and 2 more wait for bob's pull requests to be merged.' Each task's row in Tasks
-  still names its own pull request.
+  still names its own pull request. When they all wait for one pull request, the sentence names
+  it with its number and whose it is ('your other computer's pull request #3'), as each row
+  does, even when GitHub did not say who opened it for some of them.
 - When the work a task kept on this computer for GitHub is gone (its folder was removed), the
   session's result names the task once, the Overview no longer lists that change under "Changed
   by the last session", and the Start dialog says what to do: 'Nothing can run: the kept work of
@@ -2594,7 +2608,8 @@ is ready)."
 - A task held by another Forerunner's pull request is said once in the session log, by the
   Start that found the hold; later Starts keep that line under Details while Next and the
   task's row still say it. If the hold changes (another pull request, or it was merged), the
-  log says it again.
+  log says it again. The same goes for the session's result on the Overview and its Update in
+  the Inbox: only the Start that found the hold names it there.
 - When a task's pull request waits for GitHub, the Overview says when it opens once, under
   **Next**; the Last result beside it says only 'Its pull request waits for GitHub.' The
   session's own page still says the whole sentence.

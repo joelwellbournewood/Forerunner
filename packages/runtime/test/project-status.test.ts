@@ -782,19 +782,21 @@ describe("w8f-words-fake, wave 8: the Done line and pull requests that have not 
   const THERE = "Accepted · pull request opens on your other computer";
 
   it("each mix, word for word", () => {
+    // w8i-redo-minor-a (W8h-wr7-doneline): a line that would pass 80 characters is one count
+    // sentence; before: '..., and 1 opens at your next Start once GitHub answers.' (108).
     expect(line([MERGE, HERE])).toBe(
-      "Done: all 2 tasks. 1 pull request waits for you to merge, and 1 opens at your next Start once GitHub answers.",
+      "Done: all 2 tasks. 2 pull requests wait for you on the Overview.",
     );
     expect(line([HERE, HERE])).toBe(
       "Done: all 2 tasks. 2 pull requests open at your next Start once GitHub answers.",
     );
     expect(line([MERGE, MERGE, HERE, THERE])).toBe(
-      "Done: all 4 tasks. 2 pull requests wait for you to merge, 1 opens at your next Start once GitHub answers, and 1 opens on your other computer.",
+      "Done: all 4 tasks. 4 pull requests wait for you on the Overview.",
     );
     expect(line([THERE])).toBe("Done: all 1 task. 1 pull request opens on your other computer.");
     // A task that needs the person on the Overview, then the one that has not opened: named.
     expect(line(["Accepted · conflicts with main", HERE])).toBe(
-      "Done: all 2 tasks. 1 task needs you on the Overview, and 1 pull request opens at your next Start once GitHub answers.",
+      "Done: all 2 tasks. 1 pull request and 1 task wait for you on the Overview.",
     );
     // Nothing waits: no clause.
     expect(line(["Done", "Done"])).toBe("Done: all 2 tasks.");
@@ -862,16 +864,14 @@ describe("w8h-words-redo, wave 8: the Done line says the docs pull request apart
       "Done: all 3 tasks. The docs pull request waits for you to merge.",
     );
     expect(line(["Done"], 2)).toBe("Done: all 1 task. 2 docs pull requests wait for you to merge.");
+    // w8i-redo-minor-a (W8h-wr7-doneline): the mixes that would pass 80 characters are one
+    // count sentence (before: up to 125 characters).
     expect(line([MERGE, HERE], 1)).toBe(
-      "Done: all 2 tasks. 1 pull request and the docs one wait for you to merge, and 1 opens at your next Start once GitHub answers.",
+      "Done: all 2 tasks. 3 pull requests wait for you on the Overview.",
     );
-    // fixup-w8h-words-redo: after the docs pull request alone, the one that has not opened is
-    // named (before: "..., and 1 opens ..." with no noun).
-    expect(line([HERE], 1)).toBe(
-      "Done: all 1 task. The docs pull request waits for you to merge, and 1 pull request opens at your next Start once GitHub answers.",
-    );
+    expect(line([HERE], 1)).toBe("Done: all 1 task. 2 pull requests wait for you on the Overview.");
     expect(line(["Accepted · conflicts with main"], 1)).toBe(
-      "Done: all 1 task. The docs pull request waits for you to merge, and 1 task needs you on the Overview.",
+      "Done: all 1 task. 1 pull request and 1 task wait for you on the Overview.",
     );
   });
 });
@@ -981,5 +981,93 @@ describe("w8i-words-nc, wave 8: the line when every task waits for GitHub stays 
     expect(line(3).text).toBe("3 tasks run at your next Start once GitHub answers");
     expect(line(12).text.length).toBeLessThanOrEqual(80);
     expect(line(1).text).not.toContain("Waiting for GitHub");
+  });
+});
+
+/**
+ * w8i-redo-minor-a, wave 8 (W8h-wr7-doneline; design section 5 rules 1 and 3): the header's Done
+ * line reached about 140 characters ('Done: all 2 tasks. 1 pull request and the docs one wait for
+ * you to merge, and 1 opens at your next Start once GitHub answers.'), said a count without its
+ * noun ('..., and 2 need you on the Overview.', '..., and 1 opens ...'), and left a take-out pull
+ * request that waits for the person's Merge ('Taken out in #9 (waiting for you to merge)') out of
+ * the pull requests that wait for Merge. Now every count has its noun, and a line that would pass
+ * 80 characters says one count sentence ('... 3 pull requests and 1 task wait for you on the
+ * Overview.'); the Overview names each.
+ */
+describe("w8i-redo-minor-a, wave 8: the Done line within 80 characters, a noun on every count (W8h-wr7-doneline)", () => {
+  const MERGE = "Accepted · waiting for you to merge";
+  const HERE = "Accepted · pull request opens once GitHub answers";
+  const THERE = "Accepted · pull request opens on your other computer";
+  const NEED = "Accepted · conflicts with main";
+  const TAKING = "Taken out in #9 (waiting for you to merge)";
+  const TAKEN = "Taken out in #4";
+  const line = (labels: readonly string[], docsWaiting = 0) =>
+    projectStatusLine({
+      projectId: "p1",
+      tasks: labels.map((_, i) => ({ id: `t${i}`, title: `T${i}`, status: "done" })),
+      displays: new Map(labels.map((label, i) => [`t${i}`, { key: "done", label }])),
+      cards: [],
+      plan: "none",
+      docsWaiting,
+    } as never).text;
+
+  it("the long mixes, word for word", () => {
+    // Before: 'Done: all 2 tasks. 1 pull request and the docs one wait for you to merge, and 1
+    // opens at your next Start once GitHub answers.' (125).
+    expect(line([MERGE, HERE], 1)).toBe(
+      "Done: all 2 tasks. 3 pull requests wait for you on the Overview.",
+    );
+    // Before: '..., and 2 need you on the Overview.' (88, a count without its noun).
+    expect(line([MERGE, NEED, NEED])).toBe(
+      "Done: all 3 tasks. 1 pull request and 2 tasks wait for you on the Overview.",
+    );
+    expect(line([MERGE, NEED])).toBe(
+      "Done: all 2 tasks. 1 pull request and 1 task wait for you on the Overview.",
+    );
+    expect(line([MERGE, MERGE, HERE, THERE])).toBe(
+      "Done: all 4 tasks. 4 pull requests wait for you on the Overview.",
+    );
+    expect(line([NEED, HERE])).toBe(
+      "Done: all 2 tasks. 1 pull request and 1 task wait for you on the Overview.",
+    );
+    // What fits is said in full, every count with its noun.
+    expect(line([HERE, HERE])).toBe(
+      "Done: all 2 tasks. 2 pull requests open at your next Start once GitHub answers.",
+    );
+    expect(line([NEED, NEED])).toBe("Done: all 2 tasks. 2 tasks need you on the Overview.");
+  });
+
+  it("a take-out pull request that waits for your Merge is counted with the others; one that is merged is taken out", () => {
+    // Before: 'Done: all 2 tasks; 1 taken out.' (nothing waited, by the line).
+    expect(line([TAKING, "Done"])).toBe(
+      "Done: all 2 tasks. 1 pull request waits for you to merge.",
+    );
+    expect(line([TAKING, MERGE])).toBe("Done: all 2 tasks. 2 pull requests wait for you to merge.");
+    expect(line([TAKEN, TAKING, MERGE])).toBe(
+      "Done: all 3 tasks; 1 taken out. 2 pull requests wait for you to merge.",
+    );
+  });
+
+  it("every mix up to 99 tasks is at most 80 characters, and no count is said without its noun", () => {
+    const kinds = [MERGE, HERE, THERE, NEED, TAKING, TAKEN, "Done"];
+    for (const total of [1, 2, 9, 12, 99])
+      for (const docs of [0, 1, 2])
+        for (let mask = 1; mask < 1 << kinds.length; mask++) {
+          const picked = kinds.filter((_, i) => mask & (1 << i));
+          if (picked.length > total) continue;
+          const labels = Array.from(
+            { length: total },
+            (_, i) => picked[i % picked.length] as string,
+          );
+          const text = line(labels, docs);
+          expect(text.length, text).toBeLessThanOrEqual(80);
+          // A number is the head's count, a pull request's number, or a count with its noun.
+          const bare = text
+            .replace(/^Done: all \d+ tasks?/, "")
+            .replace(/#\d+/g, "")
+            .replace(/\b\d+ (?:docs )?(?:pull requests?|tasks?|taken out)\b/g, "")
+            .replace(/\bthe \d+ docs ones\b/g, "");
+          expect(bare, text).not.toMatch(/\d/);
+        }
   });
 });

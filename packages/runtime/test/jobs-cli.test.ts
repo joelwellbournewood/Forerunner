@@ -45,7 +45,16 @@ function cli(results: { calibration: CalibrationRunResult; handover: HandoverRun
               projectId,
               stuck: 2,
               docsTaskId: "t-docs",
+              docsTaskTitle: "Docs: where the handover agent got stuck (2026-10-01)",
               sessionStatus: "completed",
+            },
+            {
+              date: "2026-09-01",
+              file: "handover/p-1/handover-2026-09-01.json",
+              projectId,
+              stuck: 1,
+              docsTaskId: null,
+              sessionStatus: "failed",
             },
           ]
         : [],
@@ -119,8 +128,11 @@ describe("fr jobs", () => {
     expect(lines).toEqual([
       "calibration reports: 1",
       "  2026-10-01 tier 1 fake-sonnet: caught 90%, accepted 100%, gate ok (critic/calibration-2026-10-01.json)",
-      "handover reports for Forerunner: 1",
-      "  2026-10-01: 2 stuck place(s), session completed, docs task t-docs (handover/p-1/handover-2026-10-01.json)",
+      "handover reports for Forerunner: 2",
+      // w8i-redo-minor-a (W8h-wr7-handoverids): plain words, the docs task by its title, no id
+      // and no raw state. Before: "2 stuck place(s), session completed, docs task t-docs (...)".
+      '  2026-10-01: 2 stuck places; the session ended; filed the docs task "Docs: where the handover agent got stuck (2026-10-01)" (handover/p-1/handover-2026-10-01.json)',
+      "  2026-09-01: 1 stuck place; the session failed; no docs task (handover/p-1/handover-2026-09-01.json)",
     ]);
   });
 });

@@ -3383,6 +3383,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       );
       copyRefreshes.add(refresh);
     },
+    // w8i-redo-minor-a (W8h-wr7-doneline, W8d-left-8): the header reads the listing's docs count.
+    docsCounted: (projectId) => events.emit("project", { id: projectId }),
     // merged-actions: "Open this version" of a waiting pull request, beside the copy and under
     // its lock (`ProjectDocs.previewPullRequest`).
     previews: docs,
@@ -6500,6 +6502,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         merge,
         // L4-github-112: a merged-through card's Take this work out, as the Tasks row's button.
         takeOut,
+        // w8i-redo-minor-a: a rebuild card's Redo is recorded as the Tasks row's Redo is.
+        redone: (task) => statusBoard.markRedone(task.project_id, task.id),
         ...resumeStart,
       }),
       // A session review that needed the human (U-033): acknowledge, or correct the summary.

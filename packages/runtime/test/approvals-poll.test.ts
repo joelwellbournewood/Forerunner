@@ -161,7 +161,9 @@ describe("w8i-carried-minor, wave 8: closing waits for the sync that runs (W8i-w
   it("a sync in flight when the daemon closes finishes on the open store; the store closes after it", async () => {
     const clock = new SimulatedClock("2026-10-20T18:00:00Z");
     const rt = await compose(clock, false);
-    const list = rt.store.mergeRecord.list.bind(rt.store.mergeRecord);
+    // The held read is the sync's page of answered cards (syncPrAnswers): since
+    // W8i-wnc-takeoutpage a sync reads no merge records unless a take-out was cut short.
+    const list = rt.store.humanRequest.list.bind(rt.store.humanRequest);
     let release: () => void = () => undefined;
     const held = new Promise<void>((r) => {
       release = r;
@@ -171,7 +173,7 @@ describe("w8i-carried-minor, wave 8: closing waits for the sync that runs (W8i-w
       reached = r;
     });
     let afterRelease: "read" | "refused" | null = null;
-    rt.store.mergeRecord.list = (async (...args: Parameters<typeof list>) => {
+    rt.store.humanRequest.list = (async (...args: Parameters<typeof list>) => {
       reached();
       await held;
       try {

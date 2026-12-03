@@ -20,6 +20,7 @@ import { MERGED_THROUGH, redoneMergeCard } from "../loop/merge-mode.ts";
 import type { TaskTakeOut } from "../loop/take-out.ts";
 import type { PreparePort } from "./prepared-work.ts";
 import { answeredTaskIds, prepareAnswer, recordStart } from "./resume-work.ts";
+import { dropKeptForRedo } from "./review-pending.ts";
 
 /**
  * The answers of the pull-request cards (U-028), applied from `RuntimeApp.syncApprovals` (the
@@ -85,6 +86,13 @@ export interface PrAnswersDeps {
    * answer is recorded and the card says to use the Tasks row.
    */
   takeOut?: Pick<TaskTakeOut, "takeOut">;
+  /**
+   * w8i-redo-minor-a (W8h-ghw3-redomark's sibling): a rebuild card's Redo is the person's Redo
+   * of a done task, recorded as the Tasks row's Redo records it (`StatusBoard.markRedone`), so
+   * no merged pull request for the same work holds the task again once its reason changes (a
+   * failure and Try again, the critic's send-back). Absent in a one-shot.
+   */
+  redone?: (task: TaskRow) => void;
 }
 
 const PAGE = 200;
@@ -101,13 +109,16 @@ export async function syncPrAnswers(deps: PrAnswersDeps): Promise<PrAnswersResul
     redone: 0,
     skipped: 0,
   };
+  // w8i-redo-minor-a (W8i-wnc-takeoutpage): one paged read of the person's answered decision
+  // cards gives both the answers not applied yet and the take-outs a crash cut short.
+  const { unapplied, cutShort } = await answeredPrCards(deps.store, deps.humanId);
   // l4-chat-final (L4h-left-5): a take-out a crash cut short is finished first.
-  const finished = await finishTakeOuts(deps).catch((e: unknown) => {
+  const finished = await finishTakeOuts(deps, cutShort).catch((e: unknown) => {
     logger.warn("take-outs cut short were not looked at", { error: errorMessage(e) });
     return 0;
   });
   if (finished) out.takenOut = (out.takenOut ?? 0) + finished;
-  for (const row of await unappliedPrAnswers(deps.store, deps.humanId)) {
+  for (const row of unapplied) {
     try {
       const outcome = isRebaseConflictRequest(row)
         ? await applyRebaseAnswer(deps, row)
@@ -166,9 +177,23 @@ export function leftOpenAnswer(
   return null;
 }
 
-/** The human's answered `decision` requests of these two kinds whose answer is not applied yet. */
-async function unappliedPrAnswers(store: StateStore, humanId: string): Promise<HumanRequestRow[]> {
+/**
+ * The human's answered `decision` requests of these two kinds whose answer is not applied yet
+ * (`unapplied`), and the merged-through cards whose Take this work out was marked but has no
+ * answer yet (`cutShort`, `isCutShortTakeOut`), from one paged read.
+ *
+ * w8i-redo-minor-a (W8i-wnc-takeoutpage): before, the take-outs were looked for apart: the
+ * merged-through merge records (one read, at most 2000, not paged: a cut take-out past them was
+ * never finished) and then each such task's answered decision cards, at every sync, so the reads
+ * grew with the project's history on top of this one. Now only the rows marked taken out are
+ * picked from the page this sync reads anyway.
+ */
+async function answeredPrCards(
+  store: StateStore,
+  humanId: string,
+): Promise<{ unapplied: HumanRequestRow[]; cutShort: HumanRequestRow[] }> {
   const found: HumanRequestRow[] = [];
+  const cutShort: HumanRequestRow[] = [];
   for (let offset = 0; ; offset += PAGE) {
     const page = await store.humanRequest.list(
       { kind: "decision", human_id: humanId, status: "answered" } as never,
@@ -182,12 +207,20 @@ async function unappliedPrAnswers(store: StateStore, humanId: string): Promise<H
       },
     );
     for (const row of page) {
+      if (isCutShortTakeOut(row)) cutShort.push(row);
       if (!isRebaseConflictRequest(row) && !isLeftOpenRequest(row)) continue;
       if ((row.change_card as JsonObject | null)?.applied_at) continue;
       found.push(row);
     }
-    if (page.length < PAGE) return found;
+    if (page.length < PAGE) return { unapplied: found, cutShort };
   }
+}
+
+/** A merged-through card whose Take this work out is marked (`taken_out`) with no answer yet. */
+function isCutShortTakeOut(row: HumanRequestRow): boolean {
+  const card = (row.change_card ?? {}) as JsonObject;
+  if (!isLeftOpenRequest(row) || card.outcome !== "taken_out" || !card.applied_at) return false;
+  return !(typeof card.take_out_result === "string" && card.take_out_result.trim());
 }
 
 function markOf(
@@ -430,52 +463,41 @@ function takingOutNow(store: object): Set<string> {
  * it. The take-out is asked again (`TaskTakeOut.takeOut` reads the task's merge record first: one
  * already opened answers "is being taken out in #N", a merged one "was taken out in #N"), and the
  * card's Answered line gets that answer. A take-out this process runs now is left to it.
- * w8i-words-nc (W8e-left-65): only the cards that can hold a Take this work out are read: the
- * answered decision cards of the tasks whose merge record is merged through another's pull request
- * (`MERGED_THROUGH`, the one card that offers it). Before, every answered decision card of the
- * person was paged at each sync.
+ * w8i-redo-minor-a (W8i-wnc-takeoutpage): `cutShort` are the rows marked taken out with no
+ * answer yet, picked from the sync's one paged read of the person's answered decision cards
+ * (`answeredPrCards`); only for those is the task's merge record read, and only a task still
+ * merged through another's pull request (`MERGED_THROUGH`, the one card that offers Take this
+ * work out) is asked again. Before (w8i-words-nc, W8e-left-65), every merged-through merge record
+ * was read (at most 2000, not paged: a cut take-out past them was never finished) and then each
+ * such task's answered cards, at every sync.
  */
-async function finishTakeOuts(deps: PrAnswersDeps): Promise<number> {
+async function finishTakeOuts(
+  deps: PrAnswersDeps,
+  cutShort: readonly HumanRequestRow[],
+): Promise<number> {
   let finished = 0;
   const now = takingOutNow(deps.store);
-  const through = await deps.store.mergeRecord.list({ last_outcome: MERGED_THROUGH } as never, {
-    limit: 2000,
-  });
-  for (const taskId of new Set(through.map((r) => r.task_id).filter(Boolean))) {
-    const page = (
-      await deps.store.humanRequest.list(
-        { kind: "decision", task_id: taskId, status: "answered" } as never,
-        {
-          orderBy: [
-            { column: "created_at", direction: "asc" },
-            { column: "id", direction: "asc" },
-          ],
-          limit: PAGE,
-        },
-      )
-    ).filter((row) => row.human_id === deps.humanId);
-    for (const row of page) {
-      const card = (row.change_card ?? {}) as JsonObject;
-      if (!isLeftOpenRequest(row) || card.outcome !== "taken_out" || !card.applied_at) continue;
-      if (typeof card.take_out_result === "string" && card.take_out_result.trim()) continue;
-      if (now.has(row.id) || !row.task_id) continue;
-      const task = await deps.store.task.get(row.task_id);
-      if (!task) continue;
-      now.add(row.id);
-      try {
-        const take_out_result = await takeOutSentence(deps, task);
-        await deps.store.humanRequest.patch(row.id, {
-          change_card: { ...card, take_out_result },
-        });
-        finished++;
-      } catch (e) {
-        log("pr-answers").warn("a take-out cut short was not finished", {
-          requestId: row.id,
-          error: errorMessage(e),
-        });
-      } finally {
-        now.delete(row.id);
-      }
+  for (const row of cutShort) {
+    const card = (row.change_card ?? {}) as JsonObject;
+    if (now.has(row.id) || !row.task_id) continue;
+    const record = await deps.store.mergeRecord.forTask(row.task_id);
+    if (record?.last_outcome !== MERGED_THROUGH) continue;
+    const task = await deps.store.task.get(row.task_id);
+    if (!task) continue;
+    now.add(row.id);
+    try {
+      const take_out_result = await takeOutSentence(deps, task);
+      await deps.store.humanRequest.patch(row.id, {
+        change_card: { ...card, take_out_result },
+      });
+      finished++;
+    } catch (e) {
+      log("pr-answers").warn("a take-out cut short was not finished", {
+        requestId: row.id,
+        error: errorMessage(e),
+      });
+    } finally {
+      now.delete(row.id);
     }
   }
   return finished;
@@ -525,7 +547,11 @@ async function applyRedo(
     await tx.humanRequest.patch(row.id, {
       change_card: redoneMergeCard(row.change_card, deps.clock.nowIso()) as JsonObject,
     });
+    // w8i-redo-minor-a (W8h-od3-redowindow): the card's Redo does the work again from main, so
+    // a result left kept for a review-only pass is dropped, as the Tasks row's Redo drops it.
+    await dropKeptForRedo(tx, task.id);
   });
+  deps.redone?.(task);
   await recordStart(
     store,
     row.id,

@@ -59,7 +59,7 @@ export interface DocsRoutesDeps {
    * The Status row's note (w8-status-write): where the project's status is on GitHub, from the
    * status board's record ("In the app; also on GitHub: issue #12", or why it stays in the app).
    */
-  statusNote?: (project: ProjectRow) => string | null;
+  statusNote?: (project: ProjectRow) => string | null | Promise<string | null>;
   /**
    * w8i-carried-minor (W8e-left-78 b): the project's status issue on GitHub (its number and its
    * page) once written, for the Status row's Open on GitHub. Absent or null: no link.
@@ -262,7 +262,7 @@ export function createDocsRoutes(deps: DocsRoutesDeps): Hono {
     // issue, for a together project too; the note says where it is, in one sentence.
     const together = togetherOf(project);
     // Null for a project kept in a folder (its status is in the folder, as before).
-    const keptNote = deps.statusNote?.(project) ?? null;
+    const keptNote = (await deps.statusNote?.(project)) ?? null;
     const reviews = await reviewsView(deps.store, { projectId: project.id, limit: 50 });
     // Before (GitHub walk, 2026-11-02) the docs read "missing · not written yet" while they
     // waited in the scaffold's pull request #1, which nothing showed.

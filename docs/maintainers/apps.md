@@ -4108,3 +4108,10 @@ These cases run the UI's own client against the real daemon (no UI source change
   old value ("Wait for my Start") after the Yes had set it. Test: settings-all.test.tsx 'Yes, then × before its
   answer returns: exactly one answer, the yes, and the setting is changed' (it now asserts the daemon's value and
   the row; before, only the single tap).
+
+**One Loading line while the first /health is on its way (w8i-redo-minor-a, W8h-od3-blank, 2026-12-03).**
+Shell.tsx shows `<Loading what="Forerunner" />` ("Loading Forerunner…", testid `shell-loading`) in the main area
+while the connection is `connecting` with no /health answer yet, where the page will mount; before, that area was
+blank (no page mounts before the first /health since W8g-od2-routes). No page read is sent meanwhile; once /health
+answers the page mounts and the line goes. Test: redo-minor-a-w8i.test.tsx "one Loading line while the first
+/health is on its way".

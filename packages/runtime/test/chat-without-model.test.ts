@@ -82,6 +82,9 @@ describe("Chat without a Claude key (U-047)", () => {
     expect(String(r.body.reply)).not.toMatch(/fr setup/);
     // It says what works without one.
     expect(String(r.body.reply)).toContain("add a task:");
+    // w8i-redo-minor-a (W8h-ct8-nomodellink): the place it names is one press away, as the
+    // fix tool's "Fixing the tasks needs Claude" (W8e-left-76). Before: no link.
+    expect(r.body.link).toEqual({ label: "Open Settings", to: "/settings#accounts" });
   });
 
   it('"make this a task" makes the line before it a task', async () => {

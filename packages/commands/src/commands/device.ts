@@ -3,6 +3,7 @@ import type { DeviceRow } from "@forerunner/state";
 import { z } from "zod";
 import { buildCard } from "../change-card.ts";
 import type { CommandContext, CommandDef } from "../types.ts";
+import { severalNamesWords } from "./shared.ts";
 
 /**
  * device.revoke (spec R.2, R.7): revoke a paired device at once. High risk (a permission
@@ -15,10 +16,12 @@ const params = z.object({
 export type DeviceRevokeParams = z.infer<typeof params>;
 
 async function findDevice(p: DeviceRevokeParams, ctx: CommandContext): Promise<DeviceRow> {
+  // w8i-redo-minor-a (W8h-wr7-lowercase): sentences the person reads. Before: "no device <id>",
+  // "several devices match pho", "no paired device named Tablet".
   const direct = await ctx.store.device.get(p.device);
   if (direct) {
     if (direct.owner_human_id !== ctx.humanId)
-      throw new ForerunnerError("not_found", `no device ${p.device}`);
+      throw new ForerunnerError("not_found", "None of your paired devices matches that.");
     return direct;
   }
   const mine = await ctx.store.device.active(ctx.humanId);
@@ -29,11 +32,20 @@ async function findDevice(p: DeviceRevokeParams, ctx: CommandContext): Promise<D
     : mine.filter((d) => d.name.toLowerCase().includes(needle));
   if (loose.length === 1) return loose[0] as DeviceRow;
   if (loose.length > 1) {
-    throw new ForerunnerError("validation", `several devices match ${p.device}`, {
-      details: { candidates: loose.map((d) => d.name) },
-    });
+    throw new ForerunnerError(
+      "validation",
+      severalNamesWords(
+        "Several of your paired devices",
+        p.device,
+        loose.map((d) => d.name),
+      ),
+      { details: { candidates: loose.map((d) => d.name) } },
+    );
   }
-  throw new ForerunnerError("not_found", `no paired device named ${p.device}`);
+  throw new ForerunnerError(
+    "not_found",
+    `None of your paired devices is named "${p.device.replace(/\s+/g, " ").trim()}".`,
+  );
 }
 
 function sentenceOf(d: DeviceRow): string {

@@ -157,7 +157,8 @@ async function targetOf(
       const previous = await ctx.store.project.get(id);
       if (previous && previous.status !== "archived") return { target: previous, current, history };
     }
-    throw new ForerunnerError("validation", "there is no previous project to go back to");
+    // w8i-redo-minor-a (W8h-wr7-lowercase): a sentence the person reads (chat, the palette).
+    throw new ForerunnerError("validation", "There is no earlier project to go back to.");
   }
   const { project } = await resolveProject(ctx, params.project);
   return { target: project, current, history };

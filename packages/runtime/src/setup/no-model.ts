@@ -13,3 +13,11 @@ export const NO_MODEL_CREDENTIAL = `No Claude key or subscription is set up yet.
  * the missing key, where to add it, and the commands Chat still runs without one.
  */
 export const NO_MODEL_CHAT_REPLY = `${NO_MODEL_CREDENTIAL} Until then I can still run commands that need no model: "add a task: …", "make this a task", "skip the … task" and "switch to <project>". A session needs Claude.`;
+
+/**
+ * w8i-redo-minor-a (W8h-ct8-nomodellink, W8e-left-76's sibling): the link under
+ * `NO_MODEL_CHAT_REPLY` (`ChatReply.link`), to Settings at "Accounts and keys", where the setup
+ * assistant opens; the same place as the fix tool's `FIX_NEEDS_CLAUDE_LINK`. Before, the reply
+ * named the place and nothing under it opened it.
+ */
+export const NO_MODEL_CHAT_LINK = { label: "Open Settings", to: "/settings#accounts" } as const;

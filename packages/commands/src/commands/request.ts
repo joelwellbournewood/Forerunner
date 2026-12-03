@@ -54,12 +54,19 @@ async function findRequest(p: RequestAnswerParams, ctx: CommandContext): Promise
   );
   const matches = mine.filter((r) => r.id.startsWith(p.request));
   if (matches.length === 1) return matches[0] as HumanRequestRow;
+  // w8i-redo-minor-a (W8h-wr7-lowercase, design section 5): sentences the person reads, with no
+  // request id said back. Before: "several open requests start with 0", "no open request 0193".
   if (matches.length > 1) {
-    throw new ForerunnerError("validation", `several open requests start with ${p.request}`, {
-      details: { candidates: matches.map((m) => m.id) },
-    });
+    throw new ForerunnerError(
+      "validation",
+      "Several open requests match that; answer the one you mean in the Inbox.",
+      { details: { candidates: matches.map((m) => m.id) } },
+    );
   }
-  throw new ForerunnerError("not_found", `no open request ${p.request}`);
+  throw new ForerunnerError(
+    "not_found",
+    "No open request matches that; the Inbox lists the open ones.",
+  );
 }
 
 function sentenceOf(r: HumanRequestRow, answer: string): string {

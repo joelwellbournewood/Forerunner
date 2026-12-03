@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { matchPath, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { describeError, NOT_REACHABLE } from "../api/client.ts";
 import { RunnerAutoUnlock } from "../components/RunnerAutoUnlock.tsx";
-import { Badge, Button } from "../components/ui.tsx";
+import { Badge, Button, Loading } from "../components/ui.tsx";
 import { NewProjectDialog } from "../pages/NewProjectDialog.tsx";
 import { StartSessionDialog } from "../pages/project/StartSessionDialog.tsx";
 import { useSetupGate } from "../pages/SetupPage.tsx";
@@ -520,7 +520,13 @@ export function Shell() {
             >
               {connection.health.refused.sentence}
             </div>
-          ) : connection.status === "connecting" && !connection.health ? null : (
+          ) : connection.status === "connecting" && !connection.health ? (
+            // w8i-redo-minor-a (W8h-od3-blank): one Loading line while the first /health is on
+            // its way, where the page will be (before: a blank main area, as no page mounts yet).
+            <div data-testid="shell-loading">
+              <Loading what="Forerunner" />
+            </div>
+          ) : (
             // w8h-own-devices-rest (W8g-od2-routes): no page mounts before the first /health
             // answer, so a load at another route than '/' (the desktop shell reloads at the
             // current route after a daemon restart) sends no page read to a refused daemon.

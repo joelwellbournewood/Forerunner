@@ -174,3 +174,41 @@ describe("w8f-chat-tail, wave 8: a reply names no tool (L4-chat-113)", () => {
     );
   });
 });
+
+/**
+ * w8i-redo-minor-a, wave 8 (W8h-ct8-toolnames; area 8 review NB4): only "the" was taken in with a
+ * tool's name and every replacement starts with "the", so "a recall_open lookup" read "a the
+ * record" and "my session_last call" "my the last session"; a task title that holds a tool's
+ * name ('"Fix the files_list output"') was rewritten too.
+ */
+describe("w8i-redo-minor-a, wave 8: a tool's name with any article or possessive; quoted titles stay (W8h-ct8-toolnames)", () => {
+  const NAMES = ["session_last", "tasks_list", "recall", "recall_open", "files_list"];
+  it("any article or possessive before the name is taken in (exact text)", () => {
+    expect(withoutToolNames("I opened a recall_open lookup for it.", NAMES)).toBe(
+      "I opened the record for it.",
+    );
+    expect(withoutToolNames("By my session_last call the run ended at 10:40.", NAMES)).toBe(
+      "By the last session the run ended at 10:40.",
+    );
+    expect(withoutToolNames("An files_list search found two files.", NAMES)).toBe(
+      "The files found two files.",
+    );
+    expect(withoutToolNames("Your tasks_list shows three tasks.", NAMES)).toBe(
+      "The task list shows three tasks.",
+    );
+    expect(
+      withoutToolNames("I read this recall_open lookup and that `files_list` call.", NAMES),
+    ).toBe("I read the record and the files.");
+  });
+  it("a quoted task title keeps its words; a name quoted alone is still a name", () => {
+    expect(withoutToolNames('"Fix the files_list output" is done.', NAMES)).toBe(
+      '"Fix the files_list output" is done.',
+    );
+    expect(
+      withoutToolNames('I checked files_list; "Fix the files_list output" waits.', NAMES),
+    ).toBe('I checked the files; "Fix the files_list output" waits.');
+    expect(withoutToolNames('I called "files_list" twice.', NAMES)).toBe(
+      "I called the files twice.",
+    );
+  });
+});

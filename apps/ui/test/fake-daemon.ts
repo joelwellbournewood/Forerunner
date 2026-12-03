@@ -275,7 +275,11 @@ import {
 import { clockTime, nothingRunsYetSentence } from "@forerunner/runtime/session/credential-wait";
 import { PR_KEPT_GONE_REASON, PR_WAITS_REASON } from "@forerunner/runtime/session/github-wait";
 import { INTERRUPTED_UPDATE_LEAD } from "@forerunner/runtime/session/recovery-words";
-import { NO_MODEL_CHAT_REPLY, SETUP_ASSISTANT_PATH } from "@forerunner/runtime/setup/no-model";
+import {
+  NO_MODEL_CHAT_LINK,
+  NO_MODEL_CHAT_REPLY,
+  SETUP_ASSISTANT_PATH,
+} from "@forerunner/runtime/setup/no-model";
 import { type ChooserFacts, DEFAULT_CHOOSER_FACTS } from "@forerunner/runtime/wiring/billing-pick";
 import {
   acceptsAnswer,
@@ -6390,7 +6394,14 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           actions: [{ kind: "task.create", summary: title, id: task.id }],
         };
       }
-      return { ...base, ttftMs: 0, cost: money(0), reply: NO_MODEL_CHAT_REPLY };
+      // w8i-redo-minor-a (W8h-ct8-nomodellink): the daemon's link under it, as the daemon sends it.
+      return {
+        ...base,
+        ttftMs: 0,
+        cost: money(0),
+        reply: NO_MODEL_CHAT_REPLY,
+        link: { ...NO_MODEL_CHAT_LINK },
+      };
     }
     return {
       ...base,

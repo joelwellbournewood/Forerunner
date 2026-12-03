@@ -416,20 +416,39 @@ export class GitHubFeed {
   private ticking: Promise<void> | null = null;
   /** W8e-left-64: the person's zone, read again at each poll and view. */
   private zone: string | undefined;
+  /**
+   * W8h-ghwd-clock: per project, the read a Start check waits for and when that wait ends (one
+   * window per read in flight; a later check waits only for what is left of it).
+   */
+  private readonly freshWindows = new Map<string, { read: Promise<void>; until: number }>();
 
   constructor(private readonly deps: GitHubFeedDeps) {
     this.zone = deps.zone;
   }
 
-  /** W8e-left-64: reads the person's zone again (in the background; the next answer uses it). */
+  /**
+   * W8e-left-64: reads the person's zone again (in the background; the next answer uses it).
+   * The poller's passes use it; a view waits for the zone itself (`zoneNow`).
+   */
   private refreshZone(): void {
+    void this.zoneNow();
+  }
+
+  /**
+   * w8i-redo-minor-a (W8g-feed2-zone): the person's zone as stored now (the composed row's at
+   * start when it cannot be read). Before, a view right after a zone change in Settings answered
+   * in the old zone once, because the zone was read again only in the background.
+   */
+  private async zoneNow(): Promise<string | undefined> {
     const read = this.deps.timezone;
-    if (!read) return;
-    void read()
-      .then((z) => {
-        if (z) this.zone = z;
-      })
-      .catch(() => undefined);
+    if (!read) return this.zone;
+    try {
+      const z = await read();
+      if (z) this.zone = z;
+    } catch {
+      // The zone kept from the last read stays.
+    }
+    return this.zone;
   }
 
   /**
@@ -437,9 +456,12 @@ export class GitHubFeed {
    * marks the project as shown, so the poller reads it every minute. w8f-feed-tail
    * (W8e-left-58): a read older than a minute (or none) is made again in the background, only
    * where the poller would read: a project with a repository whose status issue is on. Before,
-   * a project with the switch off was read at every view.
+   * a project with the switch off was read at every view. w8i-redo-minor-a (W8g-feed2-zone): its
+   * times are in the person's zone as stored now, read before the answer (a store read, no
+   * GitHub call).
    */
-  view(project: ProjectRow): OnGitHubView {
+  async view(project: ProjectRow): Promise<OnGitHubView> {
+    const zone = await this.zoneNow();
     const now = this.deps.clock.now();
     this.shown.set(project.id, now);
     const board = this.deps.board.read(project.id);
@@ -450,8 +472,7 @@ export class GitHubFeed {
       (!last || now - Date.parse(last.at) > FEED_SHOWN_POLL_MS)
     )
       void this.poll(project);
-    this.refreshZone();
-    return onGitHubOf(last, now, board.login, this.zone, board.lastReadFailed ?? null);
+    return onGitHubOf(last, now, board.login, zone, board.lastReadFailed ?? null);
   }
 
   /**
@@ -518,6 +539,13 @@ export class GitHubFeed {
    * most `FEED_START_WAIT_MS`; a GitHub that does not answer leaves the last read (marked failed,
    * so kept waits hold). Before, the check answered from the board's earlier read, so the dialog
    * could say 'This session runs "X"' for a task the session's own fresh read then held.
+   *
+   * w8i-redo-minor-a (W8h-ghwd-clock): the wait is on the feed's `Clock` (a test's simulated
+   * clock moves it; before, a raw `setTimeout` did not), and one read in flight has one window:
+   * a check that comes while that read still runs waits only for what is left of the window the
+   * first check opened. Before, while GitHub hung (no answer, no refusal), every check, each
+   * re-check of the Start dialog as its budget field was typed included, waited the full 5 s
+   * again on the same read.
    */
   async fresh(project: ProjectRow): Promise<void> {
     if (this.closed || !this.reads(project)) return;
@@ -526,15 +554,24 @@ export class GitHubFeed {
       st.lastPollAt ? Date.parse(st.lastPollAt) : 0,
       Date.parse(this.deps.board.read(project.id).lastRead?.at ?? "") || 0,
     );
-    if (lastAt && this.deps.clock.now() - lastAt < FEED_START_FRESH_MS) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    const now = this.deps.clock.now();
+    if (lastAt && now - lastAt < FEED_START_FRESH_MS) return;
+    const read = this.poll(project);
+    const inFlight = this.reading.get(project.id);
+    let window = inFlight ? this.freshWindows.get(project.id) : undefined;
+    if (!inFlight || !window || window.read !== inFlight) {
+      window = { read: inFlight ?? read, until: now + FEED_START_WAIT_MS };
+      if (inFlight) this.freshWindows.set(project.id, window);
+    }
+    const left = window.until - now;
+    if (left <= 0) return;
+    let cancel: (() => void) | undefined;
     await Promise.race([
-      this.poll(project),
+      read,
       new Promise<void>((resolve) => {
-        timer = setTimeout(resolve, FEED_START_WAIT_MS);
-        timer.unref?.();
+        cancel = this.deps.clock.setTimeout(resolve, left);
       }),
-    ]).finally(() => clearTimeout(timer));
+    ]).finally(() => cancel?.());
   }
 
   /** Whether the feed reads this project at all: a repository and its status issue on. */
@@ -568,6 +605,7 @@ export class GitHubFeed {
       await p;
     } finally {
       this.reading.delete(project.id);
+      if (this.freshWindows.get(project.id)?.read === p) this.freshWindows.delete(project.id);
     }
   }
 
