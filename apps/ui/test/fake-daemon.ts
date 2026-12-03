@@ -1309,6 +1309,12 @@ function fakeDependenciesNextLine(
         ? "it is"
         : "they are"
       : `${undone.map((d) => `"${d.title}"`).join(" and ")} ${one ? "is" : "are"}`;
+  // w8i-words-nc (W8h-ct8-persontask), as the daemon: a task planned for the person is theirs to
+  // do; no session runs it, so no Start is promised.
+  if (task.specialist === "person") {
+    const mine = `It is yours to do once ${who} done.`;
+    return ` ${mine.length <= 100 ? mine : "It is yours to do once those tasks are done."}`;
+  }
   const line = `It runs after ${who} done, ${when}.`;
   return ` ${line.length <= 100 ? line : `It runs after those tasks are done, ${when}.`}`;
 }

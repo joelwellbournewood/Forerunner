@@ -2665,3 +2665,37 @@ describe("w8f-words-fake, wave 8: 'Waiting for Claude' has its own Status filter
     );
   });
 });
+
+/**
+ * w8i-words-nc, wave 8 (W8h-ct8-persontask, never cut): a task planned for the person ("Me: ask
+ * me in the Inbox") that is made to wait for another said "It runs after it is done, at your next
+ * Start.", but no session runs a person's task. The line says whose it is. The daemon's twin is
+ * real-daemon.test.ts 'w8i-words-nc, wave 8: a dependency change on a task planned for you'.
+ */
+describe("w8i-words-nc, wave 8: a dependency change on a task planned for you (W8h-ct8-persontask)", () => {
+  it("the drawer's Waits for on a task planned for you: 'It is yours to do once it is done.', no Start promised", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    addTask(harness, "t_person", "Call the printer", {
+      status: "ready",
+      specialist: "person",
+      dependsOn: [],
+    });
+    renderApp("/projects/proj_atlas/tasks", harness);
+    await user.click(within(await rowOf("t_person")).getByTestId("task-title"));
+    await user.click(
+      await within(await screen.findByTestId("task-drawer")).findByTestId(
+        "drawer-action-dependencies",
+      ),
+    );
+    const dialog = await screen.findByTestId("dependencies-dialog");
+    await user.click(within(dialog).getByLabelText(/Add the search box to the header/));
+    await user.click(within(dialog).getByTestId("save-dependencies"));
+    await waitFor(() =>
+      expect(screen.getByTestId("task-moved-sentence")).toHaveTextContent(
+        '"Call the printer" now waits for "Add the search box to the header". It is yours to do once it is done.',
+      ),
+    );
+    expect(screen.getByTestId("task-moved-sentence")).not.toHaveTextContent(/next Start/);
+  });
+});

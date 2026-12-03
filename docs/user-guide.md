@@ -478,7 +478,9 @@ them as you left them; an open file or task stays on its own tab.
   task that already waits on it). The line after it says when the task runs ('"Write the FAQ"
   now waits for "Write the README". It runs after it is done, at your next Start.'); when it
   waits for nothing any more it runs at your next Start, or joins the session that is running if
-  it fits. In Chat: "make the FAQ wait for the README", "let the FAQ run on its own". **New task** asks the title, what done looks like, what it
+  it fits. For a task planned for you ("Call the printer"), no session runs it, so the line says
+  whose it is: '"Call the printer" now waits for "Write the flyer text". It is yours to do once it
+  is done.' (2026-12-03). In Chat: "make the FAQ wait for the README", "let the FAQ run on its own". **New task** asks the title, what done looks like, what it
   waits for, the review level ("Light review: the critic reads the work, nothing runs in
   isolation"; "Full review: needs Docker" says when Docker is not running on this computer),
   who does it (let the agent choose, a specialist, or **Me: ask me in the Inbox**: its questions

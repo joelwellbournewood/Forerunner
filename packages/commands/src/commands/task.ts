@@ -2378,6 +2378,20 @@ function afterDependenciesLine(
 }
 
 /**
+ * w8i-words-nc (W8h-ct8-persontask, never cut): the same line for a task planned for the person
+ * (`PERSON_SPECIALIST`): no session runs it (a running session files its Inbox card, "Waiting for
+ * you: ..."), so the line says whose it is, not when it runs: "It is yours to do once it is done."
+ * Before: "It runs after it is done, at your next Start.", a promise no Start keeps.
+ */
+function personAfterDependenciesLine(undone: readonly string[], named: readonly string[]): string {
+  const all = undone.length === named.length;
+  const one = undone.length === 1;
+  const who = all ? (one ? "it is" : "they are") : `${namesList(undone)} ${one ? "is" : "are"}`;
+  const line = `It is yours to do once ${who} done.`;
+  return line.length <= 100 ? line : "It is yours to do once those tasks are done.";
+}
+
+/**
  * The line after a dependency change (L4-chat-207): a ready task whose every dependency is done
  * is prepared (it joins a running session if it fits, else it waits for the next Start), as any
  * move that makes a task ready; one that still waits says after what and when. Other statuses
@@ -2410,6 +2424,13 @@ async function dependenciesNextLine(
       : afterMove(preview);
     return { ...outcome, sentence: `${outcome.sentence} ${line}` };
   }
+  const named = deps.filter(Boolean).map((d) => d?.title ?? "");
+  // W8h-ct8-persontask: a task planned for the person is theirs to do, never a session's run.
+  if (task.specialist === PERSON_SPECIALIST)
+    return {
+      ...outcome,
+      sentence: `${outcome.sentence} ${personAfterDependenciesLine(undone, named)}`,
+    };
   // fixup-w8f-chat-tail: the "when" once what it waits for is done (`afterWaits`); read as it is
   // now, a task that waits previews no line (the Yes of a move prepares nothing for it).
   const preview = ctx.ports.previewWork
@@ -2422,7 +2443,6 @@ async function dependenciesNextLine(
         })
         .catch(() => null)
     : null;
-  const named = deps.filter(Boolean).map((d) => d?.title ?? "");
   return {
     ...outcome,
     sentence: `${outcome.sentence} ${afterDependenciesLine(preview, undone, named)}`,

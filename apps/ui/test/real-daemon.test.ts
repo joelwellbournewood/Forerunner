@@ -40234,3 +40234,84 @@ describe("w8i-words-nc, wave 8: an old store's default monthly cap at the daemon
     }
   });
 });
+
+// w8i-words-nc, wave 8 (W8h-ct8-persontask, never cut: a false sentence). A dependency change on a
+// task planned for the person that still waits said "It runs after it is done, at your next
+// Start.", but no session runs a person's task (a running session files its Inbox card). The line
+// says whose it is, through POST /tasks/:id/dependencies (the drawer) and chat's Yes.
+describe("w8i-words-nc, wave 8: a dependency change on a task planned for you (W8h-ct8-persontask)", () => {
+  it("POST /tasks/:id/dependencies and chat: 'It is yours to do once it is done.', with 'Start a session by itself' on too; a session's task keeps its line", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, { startServices: false });
+    try {
+      const project = await client.createProject({ name: "Print shop", goal: "Flyers" });
+      const readme = await client.createTask(project.id, {
+        title: "Write the flyer text",
+        outcome: "flyer.md holds the text",
+      });
+      // A task planned for the person, as an approved plan leaves it: ready until a session
+      // reaches it and files its Inbox card ("Waiting for you: ...").
+      const call = await rt.store.task.insert({
+        project_id: project.id,
+        title: "Call the printer",
+        outcome: "The printer has the date",
+        acceptance_criteria: [],
+        status: "ready",
+        priority: 5,
+        risk_tier: 1,
+        specialist: "person",
+        reason: "planned",
+      } as never);
+      const now = async (id: string) => (await client.tasks(project.id)).find((t) => t.id === id);
+      const changed = await client.setTaskDependencies(call.id, {
+        version: (await now(call.id))?.version ?? 0,
+        dependsOn: [readme.id],
+      });
+      expect(changed.change?.sentence).toBe(
+        '"Call the printer" now waits for "Write the flyer text". It is yours to do once it is done.',
+      );
+      // A session's task keeps its line (the sibling the change must not touch).
+      const faq = await client.createTask(project.id, {
+        title: "Write the FAQ",
+        outcome: "faq.md answers three questions",
+      });
+      const session = await client.setTaskDependencies(faq.id, {
+        version: (await now(faq.id))?.version ?? 0,
+        dependsOn: [readme.id],
+      });
+      expect(session.change?.sentence).toBe(
+        '"Write the FAQ" now waits for "Write the flyer text". It runs after it is done, at your next Start.',
+      );
+      // With "Start a session by itself" on, the same: nothing is promised for a person's task.
+      const on = await client.executeCommands({
+        commands: [
+          {
+            name: "settings.set",
+            params: { key: "start_by_itself", value: true, project: project.id },
+          },
+        ],
+        source: "ui",
+      });
+      await client.confirmCommand(on.pendingId ?? "", { answer: "yes" });
+      await settleSessions(rt);
+      const sessionsBefore = (await client.sessions({ projectId: project.id })).length;
+      const back = await client.setTaskDependencies(call.id, {
+        version: (await now(call.id))?.version ?? 0,
+        dependsOn: [],
+      });
+      expect(back.change?.sentence ?? "").not.toMatch(/Start|session/);
+      const again = await client.setTaskDependencies(call.id, {
+        version: (await now(call.id))?.version ?? 0,
+        dependsOn: [readme.id],
+      });
+      expect(again.change?.sentence).toBe(
+        '"Call the printer" now waits for "Write the flyer text". It is yours to do once it is done.',
+      );
+      // The person's task's changes started no session.
+      await settleSessions(rt);
+      expect((await client.sessions({ projectId: project.id })).length).toBe(sessionsBefore);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  });
+});
