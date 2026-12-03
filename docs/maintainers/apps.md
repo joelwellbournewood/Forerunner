@@ -4040,3 +4040,7 @@ These cases run the UI's own client against the real daemon (no UI source change
   (`doc-issue-link`) on a row with `issue`. Tests: project-tabs.test.tsx 'w8i-carried-minor, wave
   8: the Docs tab's Status row'; fake-daemon.ts' docs route carries `notYet` and a seeded
   `statusIssue[id].issue`.
+
+- apps/ui/src/pages/project/SummaryTab.tsx `pointAtWorkingNow(summary, waitsToGoOn)` (w8i-carried-
+  minor, W8i-wnc-waitfield): replaces the daemon's named wait sentence; the old pattern only for an
+  older service. Test: words-nc-w8i.test.tsx 'w8i-carried-minor, wave 8'.

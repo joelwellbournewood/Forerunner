@@ -646,6 +646,16 @@ export async function projectSummary(
     : "";
   const lastText = joinedTo ? withoutReadyClause(lastTextNow) : lastTextNow;
   if (joinedTo && keptName && s.last_session) since.unshift(tasksWentOnLine(keptName));
+  // w8i-carried-minor (W8i-wnc-waitfield): the wait sentence the shown result holds while the
+  // session waits to go on (the outcome's own text), for the Overview to point at Working now.
+  const shownLast = lastRow ? lastText : lastSummary;
+  const waitText = (
+    s.last_session?.outcome ?? outcomeOfHandoff(lastRow?.handoff)
+  )?.credentialWait?.trim();
+  const waitsToGoOn =
+    waitText?.endsWith("; then your session goes on.") && shownLast.includes(waitText)
+      ? waitText
+      : null;
   return {
     goal: p.goal,
     stage: p.stage,
@@ -653,10 +663,11 @@ export async function projectSummary(
       ? {
           id: s.last_session.id,
           endedAt: s.last_session.ended_at,
-          summary: lastRow ? lastText : lastSummary,
+          summary: shownLast,
           stopReason: s.last_session.stop_reason,
           changedFiles,
           ...(since.length ? { since } : {}),
+          ...(waitsToGoOn ? { waitsToGoOn } : {}),
         }
       : null,
     nextSteps: joinedTo ? [] : next,

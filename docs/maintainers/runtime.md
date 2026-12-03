@@ -13173,3 +13173,14 @@ NB11: scripts/handover-live.ts prints "Task: <status>" beside "PR: <url>" (the s
 lines), and its test asserts "Task: done" again: the report's "It made the change in pull request
 #N." is printed for a task in review too. NB6 (leftBehindSentences between leftToOthersLines' doc
 comment and its function) was already put right by 8c46510.
+
+**The summary names the wait sentence the Overview points to Working now (W8i-wnc-waitfield).**
+GET /projects/:id/summary's `lastSession.waitsToGoOn` (views.ts) is the session outcome's own
+wait sentence (`credentialWait`) exactly as the shown summary holds it, while it ends "; then your
+session goes on." (after Cancel the result says "then it runs at your next Start." and the field
+is absent). The Overview's `pointAtWorkingNow` replaces exactly that text; before, it used a
+pattern ending at "; then your session goes on.", so a period inside the wait clause left part of
+it behind. Tests: real-daemon.test.ts 'd1109-run-visible, run C' (the field while kept, absent
+after Cancel), words-nc-w8i.test.tsx 'w8i-carried-minor, wave 8: the Last result points the whole
+wait sentence' (a clause with a period inside); the fake daemon's summary carries the field from
+its kept wait's text.

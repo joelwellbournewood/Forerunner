@@ -224,3 +224,51 @@ describe("w8i-words-nc, wave 8: a session that spent nothing names no money (W8e
     expect(line).toContain("Stopped by you");
   });
 });
+
+/**
+ * w8i-carried-minor, wave 8 (W8i-wnc-waitfield): the Overview pointed the stored wait sentence to
+ * Working now with a pattern ending at "; then your session goes on.", so a period inside the wait
+ * clause left part of it behind. The daemon names the sentence (`lastSession.waitsToGoOn`) and the
+ * Overview replaces exactly that.
+ */
+describe("w8i-carried-minor, wave 8: the Last result points the whole wait sentence to Working now (W8i-wnc-waitfield)", () => {
+  it("a wait clause with a period inside it is replaced whole", async () => {
+    const harness = createHarness();
+    const atlas = SUMMARIES.proj_atlas;
+    if (!atlas?.lastSession) throw new Error("fixture changed");
+    const was = atlas.lastSession.summary;
+    const wait =
+      "Waits until 09:30 (your API key's limit. It resets then); then your session goes on.";
+    atlas.lastSession.summary = `Did 1 task: index.html.\n${wait}`;
+    try {
+      harness.daemon.state.credentialWaitNow.proj_atlas = { text: wait, save: null, kept: true };
+      harness.daemon.state.runningExtra = [
+        {
+          key: "wait:proj_atlas",
+          sessionId: "sess_1",
+          projectId: "proj_atlas",
+          projectName: "Atlas",
+          state: "waiting",
+          what: "waiting until 09:30, then it goes on",
+          text: "Atlas · waiting until 09:30, then it goes on",
+          since: new Date().toISOString(),
+          stop: [],
+          cancel: true,
+          nextProject: null,
+          explain: null,
+        },
+      ];
+      renderApp("/projects/proj_atlas", harness);
+      await screen.findByTestId("overview-working");
+      // Before: "Did 1 task: index.html.\nWaits until 09:30 (your API key's limit.It waits to go
+      // on (see Working now)."
+      await waitFor(() =>
+        expect(screen.getByTestId("last-result").textContent).toBe(
+          "Did 1 task: index.html.\nIt waits to go on (see Working now).",
+        ),
+      );
+    } finally {
+      atlas.lastSession.summary = was;
+    }
+  });
+});

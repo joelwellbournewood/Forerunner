@@ -363,6 +363,13 @@ export const ProjectSummary = z.object({
        * end. Absent when none moved on, and from an older service.
        */
       since: z.array(z.string()).optional(),
+      /**
+       * w8i-carried-minor (W8i-wnc-waitfield): the summary's own sentence that says the person's
+       * session waits to go on ("Waits until 09:30 (your API key's limit); then your session goes
+       * on."), exactly as it stands in `summary`, while it does; the Overview points it to
+       * Working now by this text, never by a pattern. Absent otherwise and from an older service.
+       */
+      waitsToGoOn: z.string().optional(),
     })
     .nullable(),
   /** The task titles the last session left for later, as it ended (kept for the chat). */

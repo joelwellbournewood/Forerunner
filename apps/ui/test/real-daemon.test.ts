@@ -22237,6 +22237,8 @@ describe("d1109-run-visible, run C: the page of a session that ended to wait (V-
       const inbox = await client.inbox(rt.human.id);
       return {
         last: (summary.lastSession?.summary ?? "").split("\n")[0],
+        // w8i-carried-minor (W8i-wnc-waitfield): the sentence the Overview points to Working now.
+        waitsToGoOn: summary.lastSession?.waitsToGoOn ?? null,
         spoken: summary.spoken,
         updates: inbox.messages.filter((m) => m.projectId === projectId).map((m) => m.body),
       };
@@ -22283,6 +22285,9 @@ describe("d1109-run-visible, run C: the page of a session that ended to wait (V-
       expect(before.last).toBe(
         "Waits until 11:40 (your subscription's limit); then your session goes on.",
       );
+      expect(before.waitsToGoOn).toBe(
+        "Waits until 11:40 (your subscription's limit); then your session goes on.",
+      );
       expect(before.spoken).toContain(
         "Last session: Waits until 11:40 (your subscription's limit); then your session goes on.",
       );
@@ -22291,6 +22296,8 @@ describe("d1109-run-visible, run C: the page of a session that ended to wait (V-
       await client.cancelContinuation(project.id);
       // C3-left-8: nothing that shows the result says it goes on; each says what is true now.
       const after = await shown(project.id);
+      // Nothing waits to go on any more: no sentence to point to Working now.
+      expect(after.waitsToGoOn).toBeNull();
       expect(after.last).toBe(
         "Waits until 11:40 (your subscription's limit); then it runs at your next Start.",
       );

@@ -3482,6 +3482,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       !!state.credentialWaitNow[id]?.kept ||
       state.startsWait[id]?.kind === "continuation" ||
       state.startsWait[id]?.kind === "kept_start";
+    // w8i-carried-minor (W8i-wnc-waitfield), as the daemon: while it is kept, the summary's own
+    // wait sentence (the kept wait's text, when the summary holds it) as `waitsToGoOn`.
+    const waitText = state.credentialWaitNow[id]?.text ?? null;
     const last =
       base.lastSession && !kept
         ? {
@@ -3491,7 +3494,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
               "; then it runs at your next Start.",
             ),
           }
-        : base.lastSession;
+        : base.lastSession &&
+            waitText?.endsWith("; then your session goes on.") &&
+            base.lastSession.summary.includes(waitText)
+          ? { ...base.lastSession, waitsToGoOn: waitText }
+          : base.lastSession;
     const views = projectTaskViews(
       state.tasks,
       id,

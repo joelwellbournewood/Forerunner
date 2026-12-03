@@ -338,7 +338,11 @@ export const NO_SESSION_YET_WAITS = "No session yet: yours waits to start (see a
  * Only the stored wait sentence ("Waits until 09:30 (your API key's limit); then your session
  * goes on.") changes; the rest of the result stays as written.
  */
-export function pointAtWorkingNow(summary: string): string {
+export function pointAtWorkingNow(summary: string, waitsToGoOn?: string | null): string {
+  // w8i-carried-minor (W8i-wnc-waitfield): the daemon names the sentence (`waitsToGoOn`), so a
+  // period inside the wait clause no longer leaves part of it behind; the pattern only for an
+  // older service that does not send it.
+  if (waitsToGoOn) return summary.replace(waitsToGoOn, WAITS_TO_GO_ON_POINTER);
   return summary.replace(/[^.\n]*; then your session goes on\./, WAITS_TO_GO_ON_POINTER);
 }
 
@@ -401,7 +405,7 @@ function SummaryCard({
           <div className="text-sm">
             <p className="whitespace-pre-line" data-testid="last-result">
               {runs.some((r) => r.state === "waiting")
-                ? pointAtWorkingNow(data.lastSession.summary)
+                ? pointAtWorkingNow(data.lastSession.summary, data.lastSession.waitsToGoOn)
                 : data.lastSession.summary}
             </p>
             {data.lastSession.since?.length ? (
