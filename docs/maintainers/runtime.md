@@ -9714,9 +9714,19 @@ drain runs it once, `refresh` adds and drops schedules before each tick.
 rate and the drift against the previous report, the audit row is written, a second run in the
 month is skipped unless forced, a run the budget refuses is reported failed with no report,
 a critic call the credential router holds under 'wait' (CE-3; w8i-tests-carried,
-W8h-st5-heldjob) fails the run the same way ("review_errors: 2 of 2 reviews did not complete
-(error)", no report, so the month is not done and the next check runs, one "calibration
-failed" line per run), and the settings parse with their defaults. `handover-job.test.ts` (P.15): the empty-memory
+W8h-st5-heldjob) fails the run the same way (no report, so the month is not done and the next
+check runs, one "calibration failed" line per run), and the settings parse with their
+defaults. w8i-redo-minor-b (W8i-tc-heldreason): a month whose unfinished reviews were all held
+for a Claude credential says the hold, in the router's own words for its hold (`unavailable`)
+or as the credential's usage limit (`provider_usage_limit`), and when it runs again
+(`heldReviewsReason`, `jobs/calibration.ts`: "2 of 2 reviews were held (the credential that can
+do this batch work cannot serve now; waiting for it). The calibration runs again next month.",
+the notice "The monthly calibration did not finish: ..."); before, "review_errors: 2 of 2
+reviews did not complete (error)". It reads the review's `runError` (the critic's
+`ReviewOutput.runError`, kept on each `CalibrationVariantResult`); a month with any other
+unfinished review keeps the "review_errors" reason. The stand-in passes `provider_usage_limit`
+and `unavailable` through (`testenv` `mapErrorCode`; before, both became "model call
+failed", so the held-call case tested a plain failure). `handover-job.test.ts` (P.15): the empty-memory
 check consults the `lessons` store it is given (a row there for the new agent stops the run
 before any session, `internal`); a fresh principal
 agent with no lessons and no memory port runs the seeded change alone on the sample

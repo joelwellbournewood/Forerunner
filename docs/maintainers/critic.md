@@ -610,7 +610,11 @@ variants, and `passRate` = clean variants accepted over clean variants, evaluate
 verdicts, grades, the mechanical status and the cost, and writes
 `<data dir>/critic/calibration-<YYYY-MM-DD>.json` (a second run the same day gets a time suffix).
 `formatCalibrationReport` renders it for `docs/status/gates.md`. The eval package depends on
-this one, so the runner is loaded with a dynamic import (or injected through `evals`).
+this one, so the runner is loaded with a dynamic import (or injected through `evals`). A
+review whose run did not complete keeps the run's error on its result (`ReviewOutput.runError`,
+`{ code, message }`, absent for a completed run) and each variant carries it
+(`CalibrationVariantResult.runError`), so the monthly job says a credential's hold in words
+instead of "(error)" (w8i-redo-minor-b, W8i-tc-heldreason).
 
 Monthly (spec H.7 "so drift is visible", ADR 0060): the runtime's `CalibrationJob`
 (`packages/runtime/src/jobs/calibration.ts`, `runtime.md` "Monthly jobs") calls `calibrate()`

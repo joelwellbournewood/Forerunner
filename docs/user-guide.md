@@ -1248,6 +1248,10 @@ checks the work: a **Light review**, a **Full review** (the work runs in the Doc
 own build and tests run for every code task whatever its level. Settings use the same words:
 **Settings → Models** names the critic's rows "light review" and "full review", and the monthly
 critic calibration and the handover test (Settings → Advanced) choose a review level by name.
+When the calibration's reviews had to wait for your Claude credential (its usage limit, or your
+rule to wait for a credential that cannot serve now), its notice says so: "The monthly
+calibration did not finish: 2 of 2 reviews were held (...). The calibration runs again next
+month."
 
 Each project has an autonomy level from 0 (advisor: plans only) to 4 (autopilot: everything
 except destructive, financial and credential actions). The default is 2: routine reversible

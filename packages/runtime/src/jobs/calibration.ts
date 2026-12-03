@@ -452,6 +452,11 @@ export class CalibrationJob {
       .flatMap((t) => [t.clean.outcome, t.seeded?.outcome ?? "completed"])
       .filter((o) => o !== "completed");
     if (outcomes.length > 0) {
+      // w8i-redo-minor-b (W8i-tc-heldreason): reviews the credential router held (its rule
+      // waits for a stopped credential, or the credential met its usage limit) say the hold and
+      // when the check runs again; before, "(error)", as if the check had failed.
+      const held = heldReviewsReason(report, outcomes.length);
+      if (held) return failed(held);
       const kinds = [...new Set(outcomes)].sort().join(", ");
       return failed(
         `review_errors: ${outcomes.length} of ${report.cost.reviews} reviews did not complete (${kinds})`,
@@ -596,6 +601,34 @@ export class CalibrationJob {
       return null;
     }
   }
+}
+
+/**
+ * w8i-redo-minor-b (W8i-tc-heldreason): the reason of a month whose reviews that did not complete
+ * were all held for a Claude credential: `unavailable` is the credential router's hold (its own
+ * words: "the credential that can do this batch work cannot serve now; waiting for it", or "No
+ * Claude credential can be used now (...)"), `provider_usage_limit` the credential's usage limit
+ * (its reset). Null when any review ended otherwise (a budget, a timeout, an error of its own):
+ * that reason stays as it was. The calibration runs on its day each month (`scheduleCalibration`)
+ * and writes nothing for a held month, so the next one runs.
+ */
+export function heldReviewsReason(report: CalibrationReport, notDone: number): string | null {
+  const variants = report.tasks.flatMap((t) => [t.clean, ...(t.seeded ? [t.seeded] : [])]);
+  const stopped = variants.filter((v) => v.outcome !== "completed");
+  if (stopped.length === 0) return null;
+  const words: string[] = [];
+  for (const v of stopped) {
+    const code = v.runError?.code;
+    const said =
+      code === "unavailable"
+        ? (v.runError?.message ?? "").trim().replace(/[.\s]+$/, "")
+        : code === "provider_usage_limit"
+          ? "your Claude credential reached its usage limit and waits for its reset"
+          : "";
+    if (!said) return null;
+    if (!words.includes(said)) words.push(said);
+  }
+  return `${notDone} of ${report.cost.reviews} reviews were held (${words.join("; ")}). The calibration runs again next month.`;
 }
 
 /** The evals port through the critic package's dynamic import (it has the dev dependency). */

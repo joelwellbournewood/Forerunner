@@ -161,7 +161,9 @@ record-mode call to make it. Record mode never stores a provider error or an abo
 transient failures would make tests flaky; script them with `errorReply` instead.
 
 **Helpers** (`replies.ts`, `usage-source.ts`): `textReply(text, opts?)`,
-`toolReply(name, input, text?, opts?)`, `errorReply(code, message?, opts?)`,
+`toolReply(name, input, text?, opts?)`, `errorReply(code, message?, opts?)` (the codes the loop
+reads: `provider_rate_limit`, `provider_auth`, `provider_usage_limit` and `unavailable` keep
+theirs, every other code is `provider_error`; W8i-tc-heldreason),
 `seqReplies([...])` (strings, bodies or entries, each `times: 1` unless set), and
 `FakeUsageSource(planUsageShare, clock?)` with `set()` and `status()`, structurally a billing
 `BillingSourceProbe` for routing-cap tests.

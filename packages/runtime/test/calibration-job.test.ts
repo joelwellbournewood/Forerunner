@@ -584,8 +584,16 @@ describe("w8i-tests-carried, wave 8: a critic call the credential router holds (
       });
       const r = await job.run();
       expect(r.status).toBe("failed");
-      // The review ended in an error (the critic words a provider refusal so): no verdict counts.
-      expect(r.reason).toBe("review_errors: 2 of 2 reviews did not complete (error)");
+      // No verdict counts. w8i-redo-minor-b (W8i-tc-heldreason): the reason says the hold in the
+      // router's words and when the check runs again; before, "review_errors: 2 of 2 reviews did
+      // not complete (error)", so the notice said the check failed with no word of the hold.
+      expect(r.reason).toBe(
+        `2 of 2 reviews were held (${held}). The calibration runs again next month.`,
+      );
+      expect(notifier.sent[0]?.body).toBe(
+        `The monthly calibration did not finish: 2 of 2 reviews were held (${held}). The calibration runs again next month.`,
+      );
+      expect(notifier.sent[0]?.body).not.toMatch(/\(error\)|review_errors/);
       expect(r.report).toBeNull();
       // The month is not done: no report file, so the next check is not deduped away.
       expect(readdirSync(outDir)).toEqual([]);
@@ -595,6 +603,56 @@ describe("w8i-tests-carried, wave 8: a critic call the credential router holds (
       expect(lines.filter((l) => l.msg === "calibration failed")).toHaveLength(2);
     } finally {
       off();
+      await w.close();
+    }
+  });
+});
+
+// w8i-redo-minor-b, wave 8 (W8i-tc-heldreason): a critic call that met its credential's usage
+// limit (the subscription's, under the person's 'wait' rule the router holds to it) read
+// "(error)" too. The notice says the review waited for the reset.
+describe("w8i-redo-minor-b, wave 8: a critic call held at its credential's usage limit says so (W8i-tc-heldreason)", () => {
+  it("the reason and the notice say the reviews waited for the limit's reset, never '(error)'", async () => {
+    const w = await loopWorld({
+      replies: [
+        errorReply("provider_usage_limit", "You've hit your limit · resets 3pm", {
+          retryable: false,
+          when: { lastUserIncludes: "# Review request" },
+          times: 10,
+        }),
+        closingReply(),
+      ],
+    });
+    const outDir = tempDir();
+    const notifier = new FakeNotifier();
+    try {
+      const job = new CalibrationJob({
+        store: w.store,
+        clock: w.clock,
+        tokens: w.tokens,
+        critic: w.critic.service,
+        registry: REGISTRY,
+        evals: {
+          runEvalSet,
+          expectedOutputDriver,
+          loadEvalSet: (dir) => (dir.endsWith("coder") ? [evalTask(1)] : []),
+        },
+        outDir,
+        notifier,
+        humanId: w.human,
+        agentId: w.alice,
+        criticAgentId: w.criticAgent,
+        settings: async () => ({ ...DEFAULT_CALIBRATION_SETTINGS, specialists: ["coder"] }),
+      });
+      const r = await job.run();
+      expect(r.status).toBe("failed");
+      const said =
+        "2 of 2 reviews were held (your Claude credential reached its usage limit and waits for its reset). The calibration runs again next month.";
+      // Before: "review_errors: 2 of 2 reviews did not complete (error)".
+      expect(r.reason).toBe(said);
+      expect(notifier.sent[0]?.body).toBe(`The monthly calibration did not finish: ${said}`);
+      expect(readdirSync(outDir)).toEqual([]);
+    } finally {
       await w.close();
     }
   });

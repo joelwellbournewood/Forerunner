@@ -712,6 +712,9 @@ export class CriticService {
       durationMs: Math.max(0, Math.round(clock.monotonic() - t0)),
       costUsdMicro: result.costUsdMicro,
       outcome,
+      ...(outcome !== "completed" && result.error
+        ? { runError: { code: result.error.code, message: result.error.message } }
+        : {}),
       patterns: [],
       lessonProposals: [],
       promptVersion: this.deps.prompt.promptVersion,
