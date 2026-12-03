@@ -310,7 +310,6 @@ import {
 import {
   matchProjects,
   NO_PROJECT_OPEN_WORDS,
-  NO_SUCH_PROJECT_WORDS,
   noProjectNamedWords,
   quote,
   severalProjectsWords,
@@ -8118,17 +8117,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     refused: { reason, code },
   });
   /**
-   * w8g-own-devices (W8f-left-13), as the daemon's `resolveProject`: a project name nobody has
-   * here, or an active project this computer does not have, refused in words.
-   */
-  const noSuchProject = (ref: string | undefined): PlanOutcome =>
-    refuse(ref ? noProjectNamedWords(ref) : NO_SUCH_PROJECT_WORDS, "not_found");
-  /**
    * w8i-fake-drift (W8h-wr7-fakeresolve), as the daemon's `resolveProject` (@forerunner/commands
    * shared.ts): a named project by id, else by its words (`matchProjects`: one match is it, several
    * are refused naming them, none "This computer has no project named ..."); no name is the active
    * project, and with none open "No project is open; say which project it is for.". Before, the
-   * fake matched the exact name only and said NO_SUCH_PROJECT_WORDS for every miss.
+   * fake matched the exact name only and said "This computer has no such project." for every miss.
    */
   const resolveFake = (
     ref: string | undefined,
