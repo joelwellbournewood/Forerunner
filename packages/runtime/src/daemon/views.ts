@@ -25,7 +25,8 @@ import type {
   StateStore,
   TaskRow,
 } from "@forerunner/state";
-import { budgetAt, ENTITIES, type EntityDef, Repository } from "@forerunner/state";
+import { ENTITIES, type EntityDef, Repository } from "@forerunner/state";
+import { budgetAt } from "@forerunner/state/budget-chf";
 import { isClosedRecord, MERGED_THROUGH, throughNumberOf } from "../loop/merge-mode.ts";
 import {
   capEffort,

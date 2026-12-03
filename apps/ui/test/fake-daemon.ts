@@ -2980,6 +2980,19 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     state.chfPerUsd === undefined
       ? money(usdMicro)
       : { usdMicro, chfMicro: Math.round(usdMicro * state.chfPerUsd) };
+  /**
+   * w8j-chf-budgets, as the daemon's `budgetAt`: a budget the person set is the CHF set, and the
+   * USD it allows at the day's rate (ADR 0008's amendment of 2026-12-03).
+   */
+  const budgetOfChf = (chfMicro: number) => ({
+    usdMicro: chfMicro > 0 ? Math.round(chfMicro / rateNow()) : 0,
+    chfMicro,
+  });
+  /** A body's task budget: the CHF typed (`budgetChfMicro`), else an older caller's USD. */
+  const taskBudgetOf = (b: { budgetChfMicro?: number; budgetUsdMicro?: number }) =>
+    b.budgetChfMicro !== undefined
+      ? budgetOfChf(b.budgetChfMicro)
+      : moneyAtRate(b.budgetUsdMicro ?? 0);
   const projectCardOf = (p: ProjectCard): ProjectCard => {
     const tasks = projectTaskViews(
       state.tasks,
@@ -4021,15 +4034,16 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       claimedBy: null,
       claimExpires: null,
       dependsOn: deps.ids,
-      // W8h-st2-typedbudget, as the daemon: the budget's CHF at the daemon's rate.
-      budget: moneyAtRate(parsed.data.budgetUsdMicro),
+      // W8h-st2-typedbudget, w8j-chf-budgets, as the daemon: the CHF typed, and the USD it allows
+      // at the daemon's rate.
+      budget: taskBudgetOf(parsed.data),
       estimate: money(0),
       actual: money(0),
       spent: money(0),
       // Like the daemon (U-042): the task's budget caps its runs; without one, the per-run
       // limit of the default specialist (the registry's coder: USD 3).
-      ...(parsed.data.budgetUsdMicro > 0
-        ? { cap: moneyAtRate(parsed.data.budgetUsdMicro), capSource: "task_budget" as const }
+      ...(taskBudgetOf(parsed.data).usdMicro > 0
+        ? { cap: taskBudgetOf(parsed.data), capSource: "task_budget" as const }
         : { cap: money(3_000_000), capSource: "specialist_limit" as const }),
       specialist: parsed.data.specialist ?? null,
       attempt: 0,
@@ -4174,13 +4188,19 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         `review level to ${["Light review", "Light review", "Full review", "Full review and your sign-off"][b.riskTier]}`,
       );
     }
-    if (b.budgetUsdMicro !== undefined && b.budgetUsdMicro !== task.budget.usdMicro) {
-      before.budgetUsdMicro = task.budget.usdMicro;
-      task.budget = moneyAtRate(b.budgetUsdMicro);
+    // w8j-chf-budgets, as the daemon: the CHF typed is the budget (a change when it differs from
+    // the CHF set); an older caller's USD alone, at the day's rate.
+    const budgetChanged =
+      b.budgetChfMicro !== undefined
+        ? b.budgetChfMicro !== task.budget.chfMicro
+        : b.budgetUsdMicro !== undefined && b.budgetUsdMicro !== task.budget.usdMicro;
+    if (budgetChanged) {
+      before.budgetChfMicro = task.budget.chfMicro;
+      task.budget = taskBudgetOf(b);
       words.push(
-        b.budgetUsdMicro > 0
+        task.budget.chfMicro > 0
           ? // w8h-words-redo (W8h-st5-chftwo), as the daemon: two decimals ("CHF 2.00").
-            `budget to CHF ${(moneyAtRate(b.budgetUsdMicro).chfMicro / 1_000_000).toFixed(2)}`
+            `budget to CHF ${(task.budget.chfMicro / 1_000_000).toFixed(2)}`
           : "no budget of its own",
       );
     }
@@ -8775,7 +8795,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
             "medium",
           ),
           apply: () => {
-            project.budget = money(Math.round((amountChf * 1_000_000) / 0.8));
+            // w8j-chf-budgets, as the daemon: the CHF set; its USD at the day's rate.
+            project.budget = budgetOfChf(Math.round(amountChf * 1_000_000));
             emit("project.changed", { id: project.id });
             return {
               before: { budgetChf: fromChf },
@@ -10074,7 +10095,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       }
     }
     if (first?.name === "budget.set" && project && typeof before?.budgetChf === "number") {
-      project.budget = money(Math.round((before.budgetChf * 1_000_000) / 0.8));
+      project.budget = budgetOfChf(Math.round(before.budgetChf * 1_000_000));
       emit("project.changed", { id: project.id });
     }
     if (first?.name === "budget.set" && typeof before?.monthlyCapChf === "number") {
@@ -10190,10 +10211,12 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     }
     if (first?.name === "task.update" && task) {
       const fields = ((before as { fields?: Record<string, unknown> } | null)?.fields ??
-        {}) as Partial<TaskView> & { budgetUsdMicro?: number };
-      const { budgetUsdMicro, ...rest } = fields;
+        {}) as Partial<TaskView> & { budgetUsdMicro?: number; budgetChfMicro?: number };
+      const { budgetUsdMicro, budgetChfMicro, ...rest } = fields;
       Object.assign(task, rest);
-      if (budgetUsdMicro !== undefined) task.budget = money(budgetUsdMicro);
+      // w8j-chf-budgets: the CHF it had, its USD at the day's rate.
+      if (budgetChfMicro !== undefined) task.budget = budgetOfChf(budgetChfMicro);
+      else if (budgetUsdMicro !== undefined) task.budget = money(budgetUsdMicro);
       task.version += 1;
       sentence = `Undone: "${task.title}" is as it was.`;
     }

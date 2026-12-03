@@ -65,6 +65,7 @@ describe("w8f-words-fake, wave 8: the drawer's Save sends the budget only when y
     const sent = postedCalls(harness, "/tasks/task_planned")[0]?.body as Record<string, unknown>;
     expect(sent.title).toBe("Write the shipping page in ship.md");
     expect(sent).not.toHaveProperty("budgetUsdMicro");
+    expect(sent).not.toHaveProperty("budgetChfMicro");
     const moved = await screen.findByTestId("task-moved-sentence");
     expect(moved.textContent ?? "").not.toContain("budget");
     expect(harness.daemon.state.tasks.find((t) => t.id === "task_planned")?.budget).toEqual({
@@ -83,8 +84,9 @@ describe("w8f-words-fake, wave 8: the drawer's Save sends the budget only when y
     await user.type(budget, "2.50");
     await user.click(within(form).getByTestId("save-task"));
     await waitFor(() => expect(postedCalls(harness, "/tasks/task_planned")).toHaveLength(1));
+    // w8j-chf-budgets (W8j-chf-task): the CHF typed (before: USD 2.00 at the daemon's 1.25).
     expect(postedCalls(harness, "/tasks/task_planned")[0]?.body).toMatchObject({
-      budgetUsdMicro: 2_000_000,
+      budgetChfMicro: 2_500_000,
     });
   });
 });

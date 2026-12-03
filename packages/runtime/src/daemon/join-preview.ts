@@ -1,5 +1,6 @@
 import { DEFAULT_SESSION_CAP_CHF, formatChf } from "@forerunner/billing";
-import { budgetAt, type ProjectRow, type StateStore, type TaskRow } from "@forerunner/state";
+import type { ProjectRow, StateStore, TaskRow } from "@forerunner/state";
+import { budgetAt } from "@forerunner/state/budget-chf";
 import { isClosedRecord, MERGE_MODE_WORDS, mergeModeOf } from "../loop/merge-mode.ts";
 import { type StatusPlace, statusIssuePolicy } from "../loop/status-board-words.ts";
 import { moneyWords } from "../session/money-words.ts";

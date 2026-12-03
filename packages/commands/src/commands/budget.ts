@@ -7,7 +7,9 @@ import {
   usdToChfMicro,
 } from "@forerunner/billing";
 import { ForerunnerError } from "@forerunner/platform";
-import { budgetAt, type HumanRow, type JsonObject, type ProjectRow } from "@forerunner/state";
+import type { HumanRow, JsonObject, ProjectRow } from "@forerunner/state";
+// The subpath: the UI bundles this module (its fake daemon), and the package root loads node:sqlite.
+import { budgetAt } from "@forerunner/state/budget-chf";
 import { z } from "zod";
 import { buildCard } from "../change-card.ts";
 import { describeUntil, isIsoInstant, windowAdjective } from "../time.ts";

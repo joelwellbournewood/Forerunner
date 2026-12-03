@@ -304,12 +304,7 @@ export function ProjectPage() {
         {tab === "costs" ? <CostsTab projectId={id} /> : null}
         {tab === "data" ? <DataTab projectId={id} /> : null}
         {tab === "chat" ? (
-          <ChatTab
-            projectId={id}
-            reference={reference}
-            defaultRiskTier={view.defaultRiskTier}
-            closed={closedChat}
-          />
+          <ChatTab projectId={id} defaultRiskTier={view.defaultRiskTier} closed={closedChat} />
         ) : null}
       </div>
       {repoOpen && !closed ? (

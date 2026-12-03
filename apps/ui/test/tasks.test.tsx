@@ -865,8 +865,9 @@ describe("Tasks tab (design §3.5)", () => {
       title: "Confirm the hosting choice",
       riskTier: 2,
       specialist: "person",
-      // CHF 1.50 at the project's rate (0.80 CHF per USD).
-      budgetUsdMicro: 1_875_000,
+      // w8j-chf-budgets (W8j-chf-task): CHF 1.50 as typed; the daemon keeps it (before: USD 1.875
+      // at the project's rate, 0.80 CHF per USD).
+      budgetChfMicro: 1_500_000,
       status: "ready",
     });
     // In the list at its place in the run order, with its Undo.
@@ -1183,7 +1184,8 @@ describe("Tasks tab (design §3.5)", () => {
       priority: "medium",
       status: "ready",
       dependsOn: [],
-      budgetUsdMicro: 5_000_000,
+      // w8j-chf-budgets: the CHF typed (before: USD 5.00 at 0.80).
+      budgetChfMicro: 4_000_000,
     });
     const title = await screen.findByText("Write the deploy runbook");
     const row = title.closest("[data-testid=task-row]") as HTMLElement;

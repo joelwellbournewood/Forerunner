@@ -10,7 +10,7 @@ import { Link } from "react-router";
 import { type CreateTaskInput, describeError, type TaskTransitionView } from "../../api/client.ts";
 import { Dialog } from "../../components/Dialog.tsx";
 import { Button, ErrorBanner, Field, INPUT_CLASS } from "../../components/ui.tsx";
-import { chfMicroToUsdMicro, chfToMicro, type MoneyLike } from "../../lib/money.ts";
+import { chfToMicro } from "../../lib/money.ts";
 import {
   FULL_REVIEW_SPECIALISTS,
   FULL_REVIEW_TIER,
@@ -147,7 +147,6 @@ export function NewTaskDialog({
   onClose,
   projectId,
   seed,
-  reference,
   defaultRiskTier,
   onCreated,
 }: {
@@ -155,8 +154,6 @@ export function NewTaskDialog({
   onClose: () => void;
   projectId: string;
   seed?: TaskSeed | null;
-  /** Money pair carrying the day's rate for the CHF budget field. */
-  reference?: MoneyLike;
   /**
    * The tier the daemon gives a task that names none (the project card's `defaultRiskTier`:
    * 0 in small-project mode, spec B.6), named on the "project default" option; the dialog
@@ -232,7 +229,9 @@ export function NewTaskDialog({
       priority,
       status: seed?.status ?? "ready",
       dependsOn,
-      budgetUsdMicro: chf !== null ? chfMicroToUsdMicro(chf, reference) : 0,
+      // w8j-chf-budgets (W8j-chf-task): the CHF typed, kept as the budget; the daemon builds the
+      // USD it allows at the day's rate.
+      budgetChfMicro: chf !== null ? chf : 0,
       ...(who === WHO_AGENT ? {} : { specialist: who }),
     };
     try {

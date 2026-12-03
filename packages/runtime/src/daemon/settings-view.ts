@@ -14,7 +14,9 @@ import {
 } from "@forerunner/billing";
 import { monthlyCapAt, startByItselfDescription } from "@forerunner/commands";
 import { isAbsolute } from "@forerunner/platform";
-import { budgetAt, type HumanRow, type JsonValue, type ProjectRow } from "@forerunner/state";
+import type { HumanRow, JsonValue, ProjectRow } from "@forerunner/state";
+// The subpath: the UI's fake daemon bundles this module, and the package root loads node:sqlite.
+import { budgetAt } from "@forerunner/state/budget-chf";
 import type { z } from "zod";
 import { parseRepoRef } from "../loop/docs.ts";
 import { MERGE_MODE_SETTING, MERGE_MODE_WORDS, mergeModeOf } from "../loop/merge-mode.ts";

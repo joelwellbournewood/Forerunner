@@ -120,6 +120,7 @@ function rowOf(t: TaskView, meta: FakeTaskMeta): TaskRow {
     claim_expires: t.claimExpires,
     depends_on: t.dependsOn,
     budget_usd_micro: t.budget.usdMicro,
+    budget_chf_micro: t.budget.chfMicro,
     est_cost_usd_micro: t.estimate.usdMicro,
     actual_cost_usd_micro: t.actual.usdMicro,
     owner_agent_id: null,

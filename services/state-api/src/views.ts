@@ -8,7 +8,6 @@ import type {
   SessionView as SessionViewType,
   TaskView as TaskViewType,
 } from "@forerunner/runtime/daemon/api-types";
-import { budgetAt } from "@forerunner/state";
 import { eventAudience } from "@forerunner/runtime/daemon/event-lines";
 import { priorityLevel } from "@forerunner/runtime/priority";
 import { optionLabel } from "@forerunner/runtime/wiring/request-answers";
@@ -30,6 +29,7 @@ import type {
   StateStore,
   TaskRow,
 } from "@forerunner/state";
+import { budgetAt } from "@forerunner/state/budget-chf";
 
 /**
  * Row -> view mapping. The phone and the approvals web page reuse the daemon API shapes

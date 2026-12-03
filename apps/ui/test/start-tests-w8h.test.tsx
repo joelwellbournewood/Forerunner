@@ -46,10 +46,11 @@ describe("w8h-start-tests, wave 8: a typed task budget is sent at the daemon's r
     await user.type(within(dialog).getByTestId("task-budget"), "1");
     await user.click(within(dialog).getByTestId("create-task"));
     await waitFor(() => expect(postedCalls(harness, "/projects/proj_atlas/tasks")).toHaveLength(1));
-    expect(postedCalls(harness, "/projects/proj_atlas/tasks")[0]?.body).toMatchObject({
-      title: "Write the price page",
-      budgetUsdMicro: 800_000,
-    });
+    // w8j-chf-budgets (W8j-chf-task): the CHF typed is sent as it is, and the daemon keeps it
+    // (before: USD 0.80 at the daemon's rate, read back at a later rate).
+    const created = postedCalls(harness, "/projects/proj_atlas/tasks")[0]?.body;
+    expect(created).toMatchObject({ title: "Write the price page", budgetChfMicro: 1_000_000 });
+    expect(created).not.toHaveProperty("budgetUsdMicro");
     const title = await screen.findByText("Write the price page");
     const row = title.closest("[data-testid=task-row]") as HTMLElement;
     expect(within(row).getByTestId("task-cap").textContent).toBe("CHF 1.00 budget");
@@ -81,8 +82,12 @@ describe("w8h-start-tests, wave 8: a typed task budget is sent at the daemon's r
     await waitFor(() => expect(postedCalls(harness, "/tasks/task_priced")).toHaveLength(1));
     expect(postedCalls(harness, "/tasks/task_priced")[0]).toMatchObject({
       method: "PUT",
-      body: expect.objectContaining({ budgetUsdMicro: 1_600_000 }),
+      // w8j-chf-budgets: the CHF typed (before: USD 1.60 at the daemon's rate).
+      body: expect.objectContaining({ budgetChfMicro: 2_000_000 }),
     });
+    expect(postedCalls(harness, "/tasks/task_priced")[0]?.body).not.toHaveProperty(
+      "budgetUsdMicro",
+    );
     expect(await screen.findByTestId("task-moved-sentence")).toHaveTextContent(
       'Changed "Write the shipping page": budget to CHF 2.00.',
     );
@@ -103,8 +108,9 @@ describe("w8h-start-tests, wave 8: a typed task budget is sent at the daemon's r
     await user.type(within(dialog).getByTestId("task-budget"), "1");
     await user.click(within(dialog).getByTestId("create-task"));
     await waitFor(() => expect(postedCalls(harness, "/projects/proj_atlas/tasks")).toHaveLength(1));
+    // w8j-chf-budgets: the CHF typed (before: USD 0.80 at the daemon's rate).
     expect(postedCalls(harness, "/projects/proj_atlas/tasks")[0]?.body).toMatchObject({
-      budgetUsdMicro: 800_000,
+      budgetChfMicro: 1_000_000,
     });
   });
 
