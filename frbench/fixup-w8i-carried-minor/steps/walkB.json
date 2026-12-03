@@ -1,0 +1,37 @@
+{
+  "settings": "CHF 131.25",
+  "me": {
+    "usdMicro": 187500000,
+    "chfMicro": 131250000
+  },
+  "settingsRoute": {
+    "usdMicro": 187500000,
+    "chfMicro": 131250000
+  },
+  "monthLeft": {
+    "usdMicro": 187500000,
+    "chfMicro": 131250000
+  },
+  "startDialogMonth": [
+    "The project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 131.25."
+  ],
+  "tasksAfterSession": [
+    "Write notes/a.txt with one line=done"
+  ],
+  "samplesAfterSession": "Samples\n1\nMean abs. error\n83.0%\nBias\n-83.0%\nWithin 25%\n0%",
+  "tasksAfterRedo": [
+    "Write notes/a.txt with one line=ready"
+  ],
+  "samplesAfterRedo": "Samples\n0\nMean abs. error\n0.0%\nBias\n0.0%\nWithin 25%\n0%",
+  "chatReadback": "Start a session on Notes (up to CHF 5.00)?",
+  "dialogAfterRedo": {
+    "runnable": [
+      [
+        "Write notes/a.txt with one line",
+        49000
+      ]
+    ],
+    "oversized": null,
+    "sessions": 1
+  }
+}

@@ -1,0 +1,112 @@
+{
+  "area": "w8i-carried-minor",
+  "branch": "fix/w8i-carried-minor",
+  "head_sha": "a351b113895c2e0e5a0bbcaa2059b56b64e691aa",
+  "commits": [
+    {
+      "sha": "fb25ee13",
+      "subject": "budget: the cap mark's every path has a case that fails without its line (W8i-wnc-capsibling)"
+    },
+    {
+      "sha": "a351b113",
+      "subject": "estimates: a case per reader after a Redo: the ask card, chat's start warning, the kept start (W8i-tc-estlag)"
+    }
+  ],
+  "fixed": [
+    {
+      "problem": "Review blocking 2 (W8i-wnc-capsibling, never cut, money). Three paths had no test: the old-store path that every store made before this branch takes, budget.set month's clearing of the mark, and the Undo's clearing of the mark. Making the unmarked branch never lower, or dropping either clear, failed nothing. The W8h-wf6-capmigrate 'old store' case made a store that already carried the new mark, so it walked the marked path, not the one its name describes.",
+      "u_ids": [
+        "W8i-wnc-capsibling",
+        "W8h-wf6-capmigrate"
+      ],
+      "failing_test_before": "Each case below was checked by mutation (the source line changed, the case run, the line put back). (1) apps/ui/test/real-daemon.test.ts, the W8h-wf6-capmigrate case 'a store whose default cap was stored at 0.80, opened with FORERUNNER_CHF_PER_USD=1.25 ...': it now takes the mark off after the first start, and it fails when the unmarked branch never lowers. (2) 'an old store's default (no mark ...), started at 0.70: never raised ...' fails when the unmarked branch raises. (3) 'the person sets the cap back to CHF 150 at the rate the default was stored at ...' fails without budget.set's clear. (4) 'the Undo of a lowered cap puts CHF 150 back ... also when the store kept the mark through the change' fails without the Undo's clear. (5) packages/commands/test/monthly-cap-mark.test.ts: 'budget.set month takes the mark off ...' fails without the run's clear, and 'the Undo of a budget.set month takes the mark off whatever the store holds ...' fails without the Undo's clear.",
+      "how": "Tests only; no source change. The capmigrate old-store case strips monthly_cap_default_usd_micro from notify_prefs after its first compose. It also asserts that lowering the cap does not add a mark. New real-daemon cases, each started twice at 0.70: the store keeps USD 187.50 with no mark, and Settings, GET /me and the start check all say CHF 131.25. Raises are confirmed on this PC, as Settings sends them, and the Undo goes through Changes. A new commands unit file covers both clears and capChfShown's half-centime slack at the command boundary. The Undo clear can only run with the mark still on when an earlier version made the change (that version did not know the mark), so the Undo case puts the mark back before the Undo to test that clear on its own. The user guide paragraph no longer says a cap the person set is 'never raised' next to a CHF figure that follows the rate (review non-blocking note). runtime.md and commands.md name the new cases.",
+      "check_in_the_app": "Bench walk done on fixup-w8i-carried-minor, provider bench, at the default rate. Settings, Basics showed the monthly cap at CHF 150.00 and GET /me said USD 187.50. Change \u2192 100 \u2192 Preview and apply \u2192 Yes: 'Lowered the monthly cap from CHF 150.00 to CHF 100.00.' Change \u2192 150 \u2192 Preview and apply \u2192 'Confirm on this device': 'Raised the monthly cap from CHF 100.00 to CHF 150.00.' The stored row was then {monthly_cap_chf_micro: 150000000} with no mark. I quit and restarted the bench with --env FORERUNNER_CHF_PER_USD=0.70. Settings, GET /me, GET /settings and the start check each said CHF 131.25 (USD 187.50 kept), and the Start dialog said 'Left this month: CHF 131.25.' Screenshots are in /tmp/frbench/fixup-w8i-carried-minor/steps/ (walkA.json, walkB.json). Live check for the session lead: on a real install, set the cap to CHF 100 and back to CHF 150 in Settings, quit, and start at another FORERUNNER_CHF_PER_USD below 0.80. The figure follows the rate on every screen and is not stored again at CHF 150."
+    },
+    {
+      "problem": "Review blocking 1 (W8i-tc-estlag, never cut, money). Of the four estimate readers this item changed, only GET /costs/estimates had a case. Deleting the refresh at the credential ask card, at the kept start (startKeptWhen) or at chat's start warning failed no test.",
+      "u_ids": [
+        "W8i-tc-estlag"
+      ],
+      "failing_test_before": "(1) packages/runtime/test/credential-ask-figure.test.ts 'w8i-carried-minor, wave 8: the ask card reads the estimates as the Start dialog does after a Redo' > 'a done task redone while the session runs, then the subscription stops ...'. With the ask's refreshEstimates removed it fails: the card said CHF 0.35 and the Start dialog CHF 0.52. (2) apps/ui/test/real-daemon.test.ts \"after a Redo, 'start a session' in chat reads back the larger-task warning ...\". Chat's warning gets fresh estimates two ways: the start gate's check in session.start's plan, and its own refresh. The case fails when both are removed and passes when either one is left (checked by mutation). (3) packages/runtime/test/kept-start-estimates.test.ts (new; it pins an invariant and has no failing-before) and real-daemon 'after a Redo of the only done task while the subscription rests, chat's start is kept for the reset (at 11:40), nothing starts'.",
+      "how": "Tests only; no source change. The ask card case uses cred-world with no injected provider. A done task is redone over POST /tasks/:id/action while the next run is held on a gate in the run script. The run after it meets the subscription's limit, so the router's ask files the card. The card's 'about CHF x' must equal the Start dialog's 'Use API key' figure. The redone task comes last in the order, so the task in flight has spent nothing. The chat case picks a session budget whose work budget lies between the redone task's learned figure and its cold figure; only the folded estimates then produce the warning. On the kept start, I judge the finding cannot be met by a failing case. Evidence: startKeptWhen only asks whether runnable.length > 0 or oversized. cutPlanToBudget always takes the first ready task, whole or as the larger task with the whole work budget as its room, so no estimate decides that answer. kept-start-estimates.test.ts pins this over estimates from 1 micro to USD 10,000 and budgets from USD 0.01 to USD 100. The real-daemon case shows the reader at the person's boundary after a Redo. runtime.md records all of this.",
+      "check_in_the_app": "Bench walk done after the restart at 0.70. A session finished 'Write notes/a.txt with one line' and Performance showed 'Samples 1'. I pressed Redo in the task drawer and went straight to Performance: 'Samples 0'. Chat 'start a session' read back 'Start a session on Notes (up to CHF 5.00)?'; there was no warning because the task is CHF 0.05 against a CHF 4 work budget, and the Start dialog likewise had no larger task. 'no' left one session. The ask card cannot run on the bench (the stand-in has no Claude Code). Live check for the session lead, with the real model and a subscription under 'Subscription first, then ask': start a session on a project with a done task and two ready ones. While the first runs, press Redo on the done task. When the subscription reaches its limit, compare the Inbox card's 'about CHF x' with the Start dialog's 'Use API key' figure: they are the same."
+    }
+  ],
+  "not_done": [
+    {
+      "problem": "Kept start (startKeptWhen): a case that fails when only its refreshEstimates is removed.",
+      "why": "No such case can exist: the reader's answer (whether a session would take work) never depends on an estimate figure, because cutPlanToBudget always takes the first ready task. kept-start-estimates.test.ts pins this invariant: if the answer ever starts reading a figure, that test fails first and the reader then needs its own Redo case. The refresh line is left in place: it is harmless and keeps the reader in step if startCheck ever adds a figure it uses."
+    },
+    {
+      "problem": "Chat's start warning: a case that fails when only its own refresh is removed.",
+      "why": "Every path to startWarning goes through refuseBlockedStart first, and that runs the start gate's startCheckNow, which refreshes the estimates. Either refresh alone keeps the warning fresh. The new case fails when both are removed, which is what the review asked for ('so removing the refresh or the start-gate path is caught')."
+    },
+    {
+      "problem": "Review non-blocking: approvals-poll.test.ts 'closing waits for the sync that runs' uses a fixed 2 s real-time wait before a negative assertion.",
+      "why": "Left as it is. The wait can only let the test pass falsely on a very slow machine, never fail falsely. Making it 10 s would only slow the suite, and making it deterministic needs a hook inside close() that this fixup did not add."
+    },
+    {
+      "problem": "Playwright run.",
+      "why": "Not run: no file under apps/ui/src changed. The UI vitest suite ran in full (130 files, 2043 tests)."
+    }
+  ],
+  "validation": [
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm check",
+      "result": "exit 0: lint, paths and typecheck ok; unit tests 611 files, 6756 passed, 7 skipped; secret scan clean (2410 files). docs-check needs a named base in a worktree: 'pnpm docs:check --base claude/nifty-knuth-f9udt0' gave ok (54 files); docs:links ok (216)."
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+      "result": "exit 0 (5 files passed, 7 skipped; 30 tests passed)"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+      "result": "exit 0 (14 files; 27 passed, 1 skipped)"
+    },
+    {
+      "command": "apps/ui: flock ... npx vitest run --config vitest.config.ts (full UI suite)",
+      "result": "130/130 files, 2043/2043 tests passed"
+    },
+    {
+      "command": "mutation runs (scratchpad mutate.py; each source line put back after the run)",
+      "result": "Cap cases: never-lower fails the capmigrate old-store case; raise-unmarked fails 3 cases; run-clear fails the set-back and Undo cases; undo-clear fails the Undo case. The commands unit file fails on each clear. Ask card: ask-refresh fails (card CHF 0.35, dialog CHF 0.52). Chat warning: warning-refresh alone passes; gate-before-warning alone passes; both together fail."
+    },
+    {
+      "command": "credential-ask-figure.test.ts, whole file, 3 runs",
+      "result": "3/3 green each run"
+    },
+    {
+      "command": "bench walk (fixup-w8i-carried-minor, provider bench, ports 49602/3202, restart at FORERUNNER_CHF_PER_USD=0.70)",
+      "result": "Cap CHF 150 \u2192 100 \u2192 150 set in Settings; after the restart Settings, /me, /settings, the start check and the Start dialog all said CHF 131.25 (USD 187.50). Performance went from 1 sample to 0 after a drawer Redo. Chat read-back matched the dialog. Bench stopped with --clean; steps/ kept."
+    },
+    {
+      "command": "desktop cargo checks",
+      "result": "not run: apps/desktop untouched"
+    }
+  ],
+  "screenshots": {
+    "before": [],
+    "after": [
+      "/tmp/frbench/fixup-w8i-carried-minor/steps/01-settings-cap-at-0-80.png",
+      "/tmp/frbench/fixup-w8i-carried-minor/steps/walkA.json",
+      "/tmp/frbench/fixup-w8i-carried-minor/steps/walkA-store.txt",
+      "/tmp/frbench/fixup-w8i-carried-minor/steps/walkB.json"
+    ]
+  },
+  "new_problems": [
+    "A cap with no mark whose pair is CHF 150 / USD 187.50 is still lowered to the daemon's rate at a start above 0.80, by W8h-wf6-capmigrate's old-store rule (now only lowering). That pair is an old store's untouched default, or a cap the person set to CHF 150 at 0.80 or put back by Undo. The CHF figure stays at 150 and nothing is raised, but the session lead's decision text says 'a cap without it keeps its stored USD figure'. The reviewer asked to keep the old-store path ('stored again only when it lowers'). If 'keeps its stored USD figure' is meant strictly, the lowering branch in compose.ts defaultCapAtRate (the unmarked branch) should go, and the capmigrate 1.25 case would change.",
+    "Carried from the fixer, unchanged: stores created between 7818717 and this branch at a rate other than 0.80 have an unmarked default that keeps its USD amount."
+  ],
+  "notes_for_other_areas": [
+    "Test helpers added for later cases: packages/runtime/test/credential-ask-figure.test.ts holds a cred-world run script that waits on a gate at a given run number (n === 2), then answers runs n >= 3 with limitReply. Use it to act mid-session before a credential stop.",
+    "packages/runtime/test/kept-start-estimates.test.ts pins that startKeptWhen's answer never depends on an estimate figure. If a change makes the kept-start predicate read a figure, this test fails and that reader then needs its own Redo case.",
+    "Suggested user-guide/UPDATE-LOG line for the session lead (the user guide paragraph 'One figure for the monthly cap' was reworded here): 'A cap you set yourself is kept in US dollars, the currency Claude is paid in, so when the rate changes its CHF figure follows the rate on every screen (CHF 100.00 set at 0.80 shows CHF 156.25 at 1.25 and CHF 87.50 at 0.70). This holds too when you put CHF 150.00 back yourself or with Undo.'"
+  ],
+  "tests_changed_for_design": [
+    {
+      "test": "apps/ui/test/real-daemon.test.ts 'w8i-words-nc, wave 8: an old store's default monthly cap at the daemon's rate (W8h-wf6-capmigrate)' > 'a store whose default cap was stored at 0.80, opened with FORERUNNER_CHF_PER_USD=1.25 ...'",
+      "why": "This branch marks the default at creation, so the case now takes the mark off after its first start to make the old store its name describes, and asserts that lowering adds no mark. The asserted figures are unchanged (CHF 150 everywhere, USD 120)."
+    }
+  ]
+}

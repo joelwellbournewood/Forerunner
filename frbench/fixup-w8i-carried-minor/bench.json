@@ -1,0 +1,28 @@
+{
+  "name": "fixup-w8i-carried-minor",
+  "daemonUrl": "http://127.0.0.1:49602",
+  "uiUrl": "http://127.0.0.1:3202",
+  "home": "/tmp/frbench/fixup-w8i-carried-minor/home",
+  "token": "hz43PIkkEC4iUzKQ9jfXJXvuLoxLtfMZ",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_CHF_PER_USD": "0.70"
+  },
+  "daemonPort": 49602,
+  "uiPort": 3202,
+  "pids": {
+    "daemon": 12651,
+    "ui": 12701
+  },
+  "daemonNodePid": 12658,
+  "projectsRoot": "/tmp/frbench/fixup-w8i-carried-minor/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fixup-w8i-carried-minor/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fixup-w8i-carried-minor/daemon.log",
+    "ui": "/tmp/frbench/fixup-w8i-carried-minor/ui.log"
+  },
+  "steps": "/tmp/frbench/fixup-w8i-carried-minor/steps",
+  "startedAt": "2026-12-03T08:22:24.093Z",
+  "stoppedAt": "2026-12-03T08:23:00.393Z"
+}

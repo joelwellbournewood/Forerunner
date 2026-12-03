@@ -1,0 +1,1 @@
+187500000 {"monthly_cap_chf_micro":150000000} (human row after CHF 100 then CHF 150 in Settings; no monthly_cap_default_usd_micro)
