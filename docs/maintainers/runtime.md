@@ -4936,7 +4936,13 @@ true` so "make this a task" after it takes the person's line, not the notice
 sibling): the reply carries `link: NO_MODEL_CHAT_LINK` ("Open Settings" to /settings#accounts,
 where the setup assistant opens), in the reply and in its `chat.reply` event, so the conversation
 shows it again; before, it named the place and nothing opened it. Tests: chat-without-model.test.ts,
-apps/ui chat-tail.test.tsx "w8i-redo-minor-a, wave 8". The phone's chat (`RemoteCommandWatcher`,
+apps/ui chat-tail.test.tsx "w8i-redo-minor-a, wave 8". w8i-redo-minor-b (W8i-ma-failurelink): a
+turn that failed with `provider_auth` ("Anthropic refused the credential, ...; check it in
+Settings.") or `unavailable` ("No credential can answer right now, ...; check Settings.") carries
+the same link (`failureReply`'s `link` in conversation/depth.ts, in the reply and its
+`chat.reply` event); every other failure names no place and has none. Tests: conversation.test.ts
+"a turn that ends provider_auth / unavailable says so with Open Settings under it",
+chat-depth-words.test.ts (L4-creds-4 table, changed for this design). The phone's chat (`RemoteCommandWatcher`,
 `kind: "chat"`) goes the same way. Voice keeps needing the model (`VoiceSessions` gets the agent only with a
 provider). Every refusal for want of a model credential (a session start, the handover job,
 voice, the remote chat without an agent, the intake's `INTAKE_NEEDS_A_MODEL`) carries

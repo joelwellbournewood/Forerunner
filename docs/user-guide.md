@@ -2639,6 +2639,8 @@ is ready)."
   session's own page still says the whole sentence. With two or more such tasks the Last result
   says 'Their pull requests wait for GitHub.', and a long title shortened in Next is still
   recognised as the same task.
+- When Chat could not answer because Anthropic refused your credential, or because no credential
+  can answer right now, **Open Settings** under the reply takes you to Accounts and keys.
 - After you answer the card that asks whether to use your API key, the session's result says
   what happened ('Went on with your API key.') in place of the question, also when the task's
   title has double quotes in it ('Fix the "Save" button').
