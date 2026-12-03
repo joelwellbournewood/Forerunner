@@ -394,9 +394,7 @@ describe("syncLateApprovals: a hooks approval answered after its session ended",
       },
     ]);
     // The follow-up found the task `ready`, with the answer as the reason of the move.
-    expect(port.seen).toEqual([
-      { status: "ready", reason: "approval answered: delete_repo" },
-    ]);
+    expect(port.seen).toEqual([{ status: "ready", reason: "approval answered: delete_repo" }]);
     // ...and its re-made call took the answer: one execution, the task done, no new question.
     expect(exec.runs).toEqual(["run-1", "run-2"]);
     expect((await w.store.task.mustGet(task.id)).status).toBe("done");
