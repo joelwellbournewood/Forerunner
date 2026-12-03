@@ -2578,7 +2578,9 @@ is ready)."
   no month's spending passes it, whatever the rate does: CHF 100.00 set at 0.80 is still CHF
   100.00 at 1.25 and at 0.70. A new install's cap is CHF 150.00, and the same holds for it, for
   a cap you put back yourself and for one put back with Undo. A project's session budget works
-  the same way: CHF 8.00 set today is CHF 8.00 for every session, whatever the rate.
+  the same way: CHF 8.00 set today is CHF 8.00 for every session, whatever the rate. A project
+  with no session budget of its own gives each session CHF 5.00 at the day's rate, as Settings
+  says; before, such a session could spend CHF 7.81 at a rate of 1.25.
 - When another GitHub account worked on the repository in the last 14 days, the offer and the
   Overview say who and when: 'worked on by ada, last active 21 Nov'.
 - After **Work together** on a project of yours, that project's own docs pull request may still

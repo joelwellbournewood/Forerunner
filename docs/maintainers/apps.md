@@ -4089,3 +4089,8 @@ These cases run the UI's own client against the real daemon (no UI source change
   the daemon's private `namesList`). Chat's "there" is the project the newest switch of this conversation made
   active while that switch is not undone (the daemon's `switchedHere`); else it asks which project. Tests:
   selftasks.test.tsx and fake-drift-w8i.test.tsx.
+- apps/ui/test/fake-daemon.ts `fakeSessionCapUsd(rate)` (w8i-redo-words, W8i-chf-sessiondefault): a start with no
+  budget runs with CHF 5.00 at the fake's rate (`FAKE_SESSION_CAP_CHF_MICRO`), as the daemon's `sessionCapNow`; a
+  started session's `budgetCap` is said at the fake's rate (before: USD 6.25 at any rate and CHF at 0.80, so at 1.25
+  the Start dialog filled in 7.81). Tests: redo-words-w8i.test.tsx and start-tail-w8h.test.tsx; the real twin is
+  real-daemon.test.ts 'w8i-redo-words, wave 8: the default session budget is CHF 5.00 at any rate'.

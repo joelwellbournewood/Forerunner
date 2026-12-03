@@ -13236,9 +13236,20 @@ session's cap, chat's room, the ask card), and commands' `sessionBudgetOf` does 
 budget.set, Settings and session.start. A row with no CHF figure, or a caller with no rate, keeps
 its USD amount. Tests: real-daemon.test.ts 'a project's session budget set at CHF 8.00 at 0.80,
 started at 1.25: ...' (the Start dialog's figure and the session's own cap), and
-test/session-cap-rate.test.ts. The default session cap (`DEFAULT_SESSION_CAP_USD_MICRO`, a USD
-constant here while commands builds CHF 5.00 at the rate), the project budget, task budgets, plan
-share and wrap-up line are not built this way yet (listed in the area's report).
+test/session-cap-rate.test.ts. The project budget, task budgets, plan share and wrap-up line are
+not built this way yet (listed in the area's report).
+
+**The default session budget is CHF 5.00 at the day's rate (w8i-redo-words, W8i-chf-sessiondefault, 2026-12-03).**
+compose's `sessionCapNow(settings)` is the one reader of a session's cap from a project's settings:
+`sessionCapFromSettings` with the day's rate and, for a project with no session budget,
+`defaultSessionCapUsdMicro(chfPerUsd())` from `@forerunner/billing` (CHF 5.00 at the rate). The
+Start dialog's figure, a start, the credential ask card, the kept start, the kept-start refusal,
+the start gate's `sessionCapOf` and POST /sessions' check all read it; commands' `sessionBudgetOf`
+and the cloud runner use the same helper. Before, the default was a USD constant
+(`DEFAULT_SESSION_CAP_USD_MICRO`, USD 6.25): at 1.25 Settings said CHF 5.00 while the Start dialog
+and the session's cap were CHF 7.81. Tests: real-daemon.test.ts 'w8i-redo-words, wave 8: the
+default session budget is CHF 5.00 at any rate' (0.70, 0.80, 1.25: Settings, the Start dialog,
+the session's row and the Sessions view), runner.test.ts, apps/ui/test/redo-words-w8i.test.tsx.
 
 **The plan card's warning under its own row, the foot line within 100 characters, plurals in words (w8i-fake-drift, W8f-left-34, 2026-12-03).**
 The plan card's note for a task whose own budget may leave too little for its review is

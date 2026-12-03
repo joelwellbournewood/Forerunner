@@ -758,7 +758,7 @@ export interface FakeDaemonState {
   /**
    * w8g-start-money (W8f-left-27), as the daemon's project session budget (`sessionCapOf`, set by
    * budget.set with the session scope), by project; absent: the default
-   * (`FAKE_SESSION_CAP_USD_MICRO`). The start check, POST /sessions' monthPause and GET /kill read it.
+   * (`fakeSessionCapUsd`, CHF 5.00 at the rate). The start check, POST /sessions' monthPause and GET /kill read it.
    * w8i-fake-drift (W8i-chf-anchor's sibling): the CHF figure the person set (micro-francs); its
    * USD is that figure at the fake's rate each time it is read (`sessionBudgetUsdNow`).
    */
@@ -1407,8 +1407,14 @@ function checkFakeDependencies(
   return { ok: true, ids };
 }
 
-/** The daemon's session cap for a start without a budget (compose's default: CHF 5). */
-const FAKE_SESSION_CAP_USD_MICRO = 6_250_000;
+/**
+ * The daemon's session cap for a start without a budget: CHF 5.00, its USD at the rate (compose's
+ * `sessionCapNow` with billing's `defaultSessionCapUsdMicro`; w8i-redo-words,
+ * W8i-chf-sessiondefault: before, USD 6.25 whatever the rate).
+ */
+const FAKE_SESSION_CAP_CHF_MICRO = 5_000_000;
+const fakeSessionCapUsd = (chfPerUsd = 0.8): number =>
+  Math.round(FAKE_SESSION_CAP_CHF_MICRO / chfPerUsd);
 
 /**
  * The daemon's start check (U-040) over the fake's tasks: ready tasks by priority, those whose
@@ -1587,7 +1593,7 @@ function fakeStartCheck(
         (t.status === "ready" || (t.status === "needs_human" && !!opts.continuing?.has(t.id))),
     )
     .sort((a, b) => rank[b.priority] - rank[a.priority]);
-  const cap = budgetUsdMicro ?? opts.sessionBudgetUsdMicro ?? FAKE_SESSION_CAP_USD_MICRO;
+  const cap = budgetUsdMicro ?? opts.sessionBudgetUsdMicro ?? fakeSessionCapUsd(opts.chfPerUsd);
   const work = Math.floor(cap * 0.8);
   const atRate = (usd: number) =>
     opts.chfPerUsd === undefined
@@ -5009,7 +5015,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     // w8g-start-money (W8f-left-27), as the daemon's `budgetOf`: the project's session budget.
     const projectBudgetUsd =
       (parsed.data.projectId ? sessionBudgetUsdNow(parsed.data.projectId) : undefined) ??
-      FAKE_SESSION_CAP_USD_MICRO;
+      fakeSessionCapUsd(rateNow());
     const monthPause = fakeMonthPause(
       parsed.data.budgetUsdMicro,
       projectBudgetUsd,
@@ -5449,7 +5455,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           // D4 (d1109-oversize-start), as the daemon: the project's session work budget (the
           // fake's default session cap less the fifth kept for reviews).
           workBudget: {
-            usdMicro: async () => Math.floor(FAKE_SESSION_CAP_USD_MICRO * 0.8),
+            usdMicro: async () => Math.floor(fakeSessionCapUsd(state.chfPerUsd ?? 0.8) * 0.8),
             chfPerUsd: state.chfPerUsd ?? 0.8,
           },
         },
@@ -8958,7 +8964,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         const labels = { on: "Start a session by itself", off: "Wait for my Start" };
         const effect = startByItselfEffect(on, {
           name: project.name,
-          sessionCapChfMicro: Math.round(FAKE_SESSION_CAP_USD_MICRO * 0.8),
+          sessionCapChfMicro: FAKE_SESSION_CAP_CHF_MICRO,
         });
         const slot = settingSlot(key, project.id);
         const before = state.settingValues[slot] === true ? labels.on : labels.off;
@@ -11659,7 +11665,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       status: "running",
       startedAt: new Date().toISOString(),
       endedAt: null,
-      budgetCap: money(start.budgetUsdMicro),
+      // w8i-redo-words (W8i-chf-sessiondefault's sibling): the cap in CHF at the daemon's rate,
+      // as the daemon's session view says it (before, at 0.80 whatever the rate).
+      budgetCap: { usdMicro: start.budgetUsdMicro, chfMicro: chfAt(start.budgetUsdMicro) },
       spent: money(0),
       stepCap: 200,
       steps: 0,

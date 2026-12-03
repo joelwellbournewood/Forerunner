@@ -1429,4 +1429,7 @@ so budget.set month and its Undo clear an earlier version's mark (harmless witho
 test/monthly-cap-mark.test.ts ('monthlyCapAt: ...', 'budget.set month at a moved rate: ...').
 `sessionBudgetOf` builds the session budget the same way: the project's `session_cap_chf_micro`,
 or an unexpired override's `cap_chf_micro`, is the figure and its USD is built at the rate; a row
-with no CHF figure keeps its USD amount (the runtime's twin is `sessionCapFromSettings`).
+with no CHF figure keeps its USD amount (the runtime's twin is `sessionCapFromSettings`). With no
+session budget, the default is `defaultSessionCapUsdMicro(rate)` from `@forerunner/billing`, CHF
+5.00 at the rate, the same helper the daemon and the cloud runner use (w8i-redo-words,
+W8i-chf-sessiondefault, 2026-12-03).

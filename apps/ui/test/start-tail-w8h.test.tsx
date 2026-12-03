@@ -134,7 +134,7 @@ describe("w8g-start-tail, wave 8: the plan card's CHF is the daemon's rate (W8g-
  * as USD 6.25, which the daemon reads as CHF 7.81: more than the person gave the session.
  */
 describe("w8g-start-tail, wave 8: the Start dialog sends the typed budget at the daemon's rate (W8g-sm2-rate's sibling)", () => {
-  it("a project with no budget of its own, the daemon at 1.25: the default reads CHF 7.81, and a typed CHF 5 is sent as USD 4.00 (CHF 5.00 there), never USD 6.25", async () => {
+  it("a project with no budget of its own, the daemon at 1.25: the default reads CHF 5.00, and a typed CHF 5 is sent as USD 4.00 (CHF 5.00 there), never USD 6.25", async () => {
     const harness = createHarness();
     harness.daemon.state.chfPerUsd = 1.25;
     const atlas = harness.daemon.state.projects.find((p) => p.id === "proj_atlas");
@@ -146,8 +146,9 @@ describe("w8g-start-tail, wave 8: the Start dialog sends the typed budget at the
     await user.click(screen.getByTestId("start-session"));
     const dialog = await screen.findByTestId("start-session-dialog");
     const budget = within(dialog).getByRole("textbox", { name: /Session budget/ });
-    // The daemon's default, at its rate (USD 6.25 at 1.25).
-    await waitFor(() => expect(budget).toHaveValue("7.81"));
+    // The daemon's default, CHF 5.00 at its rate (USD 4.00 at 1.25). w8i-redo-words
+    // (W8i-chf-sessiondefault): before, USD 6.25 at any rate, so this field read 7.81.
+    await waitFor(() => expect(budget).toHaveValue("5.00"));
     await user.clear(budget);
     await user.type(budget, "5");
     await user.click(within(dialog).getByTestId("confirm-start-session"));

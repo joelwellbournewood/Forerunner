@@ -42586,3 +42586,67 @@ describe("w8i-fake-drift, wave 8: the commands name their project by its words (
     }
   }, 60_000);
 });
+
+// w8i-redo-words, wave 8 (W8i-chf-sessiondefault, never cut: money; ADR 0008 point 2). A session
+// on a project with no session budget of its own runs with the default, CHF 5.00, its USD built at
+// the day's rate. Before, the daemon's default was a USD constant (USD 6.25, CHF 5.00 at 0.80)
+// while Settings and budget.set said CHF 5.00 at any rate: at 1.25 the Start dialog said CHF 7.81
+// and the session could spend CHF 7.81; at 0.70, CHF 4.38.
+describe("w8i-redo-words, wave 8: the default session budget is CHF 5.00 at any rate (W8i-chf-sessiondefault)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+  for (const [rate, usdMicro] of [
+    ["0.70", 7_142_857],
+    ["0.80", 6_250_000],
+    ["1.25", 4_000_000],
+  ] as const) {
+    it(`at ${rate}: Settings, the Start dialog and the session all say CHF 5.00, and the session's cap is CHF 5.00 at that rate`, async () => {
+      const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-session-default-"));
+      homes.push(home);
+      const day = await composeWithRolePlayer(
+        {},
+        {
+          env: { FORERUNNER_HOME: home, FORERUNNER_CHF_PER_USD: rate },
+          dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+          stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+        },
+      );
+      try {
+        const p = await day.client.createProject({ name: "Cap", goal: "A page" });
+        await day.client.createTask(p.id, {
+          title: "Write the note",
+          outcome: "the note is written",
+          acceptanceCriteria: [],
+          riskTier: 0,
+          priority: "medium",
+          status: "ready",
+          budgetUsdMicro: 0,
+        });
+        const row = (await day.client.settings({ scope: "project", scopeId: p.id })).find(
+          (s) => s.key === "project.session_cap",
+        );
+        expect((row?.value as { chfMicro?: number } | undefined)?.chfMicro).toBe(5_000_000);
+        expect((await day.client.startCheck(p.id)).sessionBudget).toEqual({
+          usdMicro,
+          chfMicro: 5_000_000,
+        });
+        const started = await day.client.startSession({
+          agentId: day.rt.agent.id,
+          projectId: p.id,
+          trigger: "manual",
+        });
+        const sessionId = started.session?.id ?? "";
+        expect(sessionId, JSON.stringify(started)).not.toBe("");
+        // The cap the session's budget hook stops at: CHF 5.00 at the day's rate.
+        expect((await day.rt.store.session.get(sessionId))?.budget_cap_usd_micro).toBe(usdMicro);
+        const shown = (await day.client.sessions({ projectId: p.id })).find(
+          (x) => x.id === sessionId,
+        );
+        expect(shown?.budgetCap).toEqual({ usdMicro, chfMicro: 5_000_000 });
+      } finally {
+        await settleSessions(day.rt);
+        await day.rt.close();
+      }
+    }, 120_000);
+  }
+});

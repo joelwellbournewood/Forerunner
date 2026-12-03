@@ -310,7 +310,10 @@ API-equivalent figures are used.
 `Caps = { monthUsdMicro, projectUsdMicro?, sessionUsdMicro, taskUsdMicro?, runUsdMicro?,
 reserveShare (0.15..0.25, default 0.2), planShareCap (default 0.95) }`. Defaults come from
 `capsFromChf({}, rate)`: CHF 150 per human per month and CHF 5 per session, converted at the
-day's rate when the caps are built. `CapChecker.check(scope, estimateUsdMicro, { phase })`
+day's rate when the caps are built. `defaultSessionCapUsdMicro(rate)` is the default session cap
+alone (CHF 5.00 at the rate): the daemon's `sessionCapNow`, commands' `sessionBudgetOf` and the
+cloud runner read it for a session with no budget of its own (w8i-redo-words,
+W8i-chf-sessiondefault, 2026-12-03; before, the daemon and the runner kept USD 6.25). `CapChecker.check(scope, estimateUsdMicro, { phase })`
 sums the ledger per level the scope names (month by human and UTC month, project, session,
 task, run) and adds the estimate:
 
