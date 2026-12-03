@@ -104,6 +104,14 @@ function CancelWaitButton({
       <Button onClick={() => void cancel()} disabled={busy} title={explain} data-testid={testId}>
         Cancel
       </Button>
+      {/* w8i-words-nc (W8e-left-67): what Cancel does, as visible text beside it (design
+          section 3: every action with its one-line consequence); before, only in a tooltip. */}
+      <span
+        className="text-xs text-neutral-600 dark:text-neutral-400"
+        data-testid={`${testId}-explain`}
+      >
+        {explain}
+      </span>
       {error ? (
         <span className="text-sm text-red-700 dark:text-red-300" data-testid={`${testId}-error`}>
           {error}

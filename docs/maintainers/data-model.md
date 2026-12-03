@@ -72,7 +72,10 @@ is the person's Edit (title, outcome, criteria, priority, review level, budget, 
 allowed in `EDITABLE_STATUSES` (`draft`, `ready`, `needs_human`, `failed`) only: a run or a
 review in progress would go on with what the task said before. On a `needs_human` or
 `failed` task (`STATUS_EXPLAINED_BY_REASON`) `edit` and `setDependencies` keep the row's
-reason and author, which say why it waits; the change is in the change log.
+reason and author, which say why it waits; the change is in the change log. On a `ready`
+task whose reason is one of `READY_WAIT_REASONS` (it could not begin because GitHub did not
+answer, or it waits for a Claude credential; the runtime writes them) they keep the reason
+and take the person as author, so the row still says what it waits for (2026-12-03).
 
 `human_request.withdrawn` is terminal in the graph; `HumanRequestRepo.reopenWithdrawn` is the
 one way back to `open`: the Undo of a person's task action that withdrew the task's cards

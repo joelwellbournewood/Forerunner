@@ -826,7 +826,9 @@ describe("w8h-words-redo, wave 8: the line when every task waits for GitHub (W8h
   it("says what they wait for, with Open Tasks; a task that can run still wins", () => {
     expect(line(["github", "github"])).toEqual({
       kind: "waiting",
-      text: "Waiting for GitHub: 2 tasks",
+      // w8i-words-nc (W8h-wr7-ghwaitline): words still true once GitHub answers (before:
+      // "Waiting for GitHub: 2 tasks" until the next Start).
+      text: "2 tasks run at your next Start once GitHub answers",
       action: { kind: "link", label: "Open Tasks", to: "/projects/p1/tasks" },
     });
     expect(line(["github", "ready"]).text).toBe("Ready: 1 task waits for your Start");
@@ -949,5 +951,35 @@ describe("fixup-w8h-words-redo, wave 8: the Done line with the docs pull request
         expect(text.length, text).toBeLessThanOrEqual(80);
         expect(text, text).toContain(`${total - taken} pull requests`);
       }
+  });
+});
+
+/**
+ * w8i-words-nc, wave 8 (W8h-wr7-ghwaitline, never cut): once GitHub answered again, the project's
+ * line still read "Waiting for GitHub: 1 task" until the next Start. It now says what is true in
+ * both states, as the header's kept pull requests do: the task runs at the next Start. The journey
+ * (GitHub cut, the Start, GitHub restored, the line before the next Start) is real-daemon.test.ts
+ * "w8g-github-work, wave 8: a task that waits for GitHub says so on its row and in Next".
+ */
+describe("w8i-words-nc, wave 8: the line when every task waits for GitHub stays true once GitHub answers (W8h-wr7-ghwaitline)", () => {
+  it("one and several, within 80 characters, exact", () => {
+    const line = (n: number) =>
+      projectStatusLine({
+        projectId: "p1",
+        tasks: Array.from({ length: n }, (_, i) => ({
+          id: `t${i}`,
+          title: `T${i}`,
+          status: "ready",
+        })),
+        displays: new Map(
+          Array.from({ length: n }, (_, i) => [`t${i}`, { key: "github", label: "github" }]),
+        ),
+        cards: [],
+        plan: "none",
+      } as never);
+    expect(line(1).text).toBe("1 task runs at your next Start once GitHub answers");
+    expect(line(3).text).toBe("3 tasks run at your next Start once GitHub answers");
+    expect(line(12).text.length).toBeLessThanOrEqual(80);
+    expect(line(1).text).not.toContain("Waiting for GitHub");
   });
 });

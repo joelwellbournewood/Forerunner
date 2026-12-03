@@ -183,6 +183,11 @@ export interface RequestWordsContext {
   /** The person's quiet hours hold a start they did not press now (S-1). */
   quiet?: boolean;
   /**
+   * w8i-words-nc (W8h-ct8-explainwaits): the card's task's dependencies not done, by title: an
+   * option that makes it ready says it runs once they are (`preparedExplain`).
+   */
+  waitsOn?: readonly string[];
+  /**
    * fixup-w8-l4-leftovers-chat (W8a-left-11, -24): what the card's project is linked to, read
    * when the card is shown (`recordPlaceOf`): a person-questions card's body says where its
    * decision record is kept (in the app on this computer, not in the repository or the folder
@@ -372,12 +377,18 @@ function closedLine(r: Pick<HumanRequestRow, "status">, ctx: RequestWordsContext
 function changeCardOutcome(card: JsonObject, answer: unknown): string | null {
   if (typeof card.command !== "string") return null;
   if (card.decision !== "needs_yes" && card.decision !== "needs_device") return null;
+  // w8i-words-nc (W8e-left-67, design section 5 rule 10): a Yes the executor refused says so on
+  // the card, once, in the words the Update used to say beside it ("Your Yes was not applied:
+  // ..."). A Yes given in the Inbox is refused after the answer is stored, so the sync records it
+  // on the card (`change_card.not_applied`, answered-cards.ts); one given in chat or by voice
+  // carries the executor's `verdict`. Before: 'You answered "Yes".' (the Inbox's) or 'Not
+  // changed: ...'.
+  const notApplied = str(card.not_applied);
+  if (notApplied !== null) return changeNotAppliedWords(card, notApplied);
   const verdict = isRecord(answer) ? str(answer.verdict) : null;
   if (verdict === "declined") return "You said no; nothing changed.";
-  if (verdict === "refused") {
-    const reason = isRecord(answer) ? str(answer.reason) : null;
-    return `Not changed: ${reason ? cutWords(reason.replace(/[.\s]+$/, ""), 100) : "it could not be made"}.`;
-  }
+  if (verdict === "refused")
+    return changeNotAppliedWords(card, (isRecord(answer) ? str(answer.reason) : null) ?? "");
   if (verdict === "confirmed") {
     const sentence = str(card.sentence);
     return sentence ? cutWords(sentence, 160) : "Changed as you confirmed.";

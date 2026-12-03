@@ -30,8 +30,17 @@ export interface AnsweredCardsDeps {
   humanId: string;
   /** This PC's desktop device row: a high-risk card approved in the Inbox is confirmed as it. */
   deviceId: string | null;
-  /** An approval the executor refused (not a transient conflict): audit it, tell the human. */
-  onRefused?: (card: PendingView, result: CommandResultView) => Promise<void>;
+  /**
+   * An approval the executor refused (not a transient conflict): audit it, tell the human.
+   * `recorded`: the card itself now says the Yes was not applied (`change_card.not_applied`, its
+   * answered line in the Inbox), so a second place for the same fact is not needed
+   * (w8i-words-nc, W8e-left-67: design section 5 rule 10).
+   */
+  onRefused?: (
+    card: PendingView,
+    result: CommandResultView,
+    seen: { recorded: boolean },
+  ) => Promise<void>;
 }
 
 export interface AnsweredCardsResult {
@@ -103,8 +112,18 @@ export async function syncAnsweredCards(deps: AnsweredCardsDeps): Promise<Answer
         code: r.code ?? null,
         reason: r.reason ?? "refused",
       });
+      // w8i-words-nc (W8e-left-67, design section 5 rule 10: one place per fact): the card says
+      // its Yes was not applied, on its answered line (`changeCardOutcome`, request-words.ts);
+      // before, it read 'Done: You answered "Yes".' beside an Update saying the opposite.
+      const recorded = await recordNotApplied(deps.store, row, r.reason ?? "").catch((e) => {
+        logger.warn("could not record the refusal on the card", {
+          id: p.id,
+          error: errorMessage(e),
+        });
+        return false;
+      });
       try {
-        await deps.onRefused?.(p, r);
+        await deps.onRefused?.(p, r, { recorded });
       } catch (e) {
         logger.warn("could not report the refused card", { id: p.id, error: errorMessage(e) });
       }
@@ -121,6 +140,26 @@ export async function syncAnsweredCards(deps: AnsweredCardsDeps): Promise<Answer
     logger.info("answered change card applied", { id: p.id, status: r.status });
   }
   return { applied, cancelled, refused };
+}
+
+/**
+ * w8i-words-nc (W8e-left-67): an approval the executor refused, recorded on its card
+ * (`change_card.not_applied`, the executor's reason) so the Inbox's answered line says the Yes
+ * was not applied. The answer the person gave stays as given. False when the row moved on (it
+ * is no longer answered, or another write came first): the caller then says it elsewhere.
+ */
+async function recordNotApplied(
+  store: Pick<StateStore, "humanRequest">,
+  row: HumanRequestRow,
+  reason: string,
+): Promise<boolean> {
+  const fresh = await store.humanRequest.get(row.id);
+  if (fresh?.status !== "answered") return false;
+  const card = (fresh.change_card ?? {}) as JsonObject;
+  await store.humanRequest.update(fresh.id, fresh.version, {
+    change_card: { ...card, not_applied: reason.trim() || "it was refused" },
+  });
+  return true;
 }
 
 /**

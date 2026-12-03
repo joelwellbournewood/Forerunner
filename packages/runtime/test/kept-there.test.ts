@@ -6,12 +6,14 @@ import { overviewNext } from "../src/daemon/project-status.ts";
 import { resultAfterWait } from "../src/daemon/run-indicator.ts";
 import { loadTaskDisplayContext, taskDisplay } from "../src/daemon/task-display.ts";
 import {
+  PR_KEPT_GONE_REASON,
   PR_WAITS_DETAIL,
   PR_WAITS_LABEL,
   PR_WAITS_REASON,
   PR_WAITS_THERE_DETAIL,
   PR_WAITS_THERE_LABEL,
   prWaitsNext,
+  prWaitsResultLine,
   prWaitsThereNext,
 } from "../src/session/github-wait.ts";
 import { keptThereOf, lastRunHere } from "../src/session/review-pending.ts";
@@ -200,6 +202,130 @@ describe("fixup-w8g-start-tail, wave 8: work your other computer kept for GitHub
         "# Tasks of P (run order; 1 of 1 done, 0 open)",
         `- "${OFFLINE}": Accepted · pull request opens once GitHub answers`,
       ].join("\n"),
+    );
+  });
+});
+
+/**
+ * w8i-words-nc, wave 8 (W8h-st2-grouped, never cut): a session that kept several tasks' work for
+ * GitHub stored one grouped sentence ('"A" and "B": their pull requests open at your next Start
+ * once GitHub answers.', `prWaitsResultLine`). Before, `resultAfterWait` rewrote only the one-task
+ * sentence, so the grouped one kept promising a pull request for work that was gone (or kept on
+ * the other computer). Now each named task reads as it is now, exact text.
+ */
+describe("w8i-words-nc, wave 8: a grouped pull-request promise read as it is now (W8h-st2-grouped)", () => {
+  let clock: SimulatedClock;
+  let store: StateStore;
+  let w: SeededWorld;
+  let laptop: string;
+  let desk: string;
+
+  beforeEach(async () => {
+    clock = new SimulatedClock("2026-12-03T07:00:00Z");
+    store = await openStore({ url: "sqlite::memory:", clock });
+    w = await seedWorld(store, {}, { session: false });
+    const device = (name: string) =>
+      store.device.register({
+        owner_human_id: w.human,
+        name,
+        platform: "linux",
+        public_key: `${name}-public-key`,
+        kind: "desktop",
+      });
+    laptop = (await device("laptop")).id;
+    desk = (await device("desk")).id;
+  });
+  afterEach(async () => {
+    await store.close();
+  });
+
+  /** An accepted task whose work run ran on `device`, with `reason`. */
+  async function accepted(title: string, reason: string, device = laptop): Promise<TaskRow> {
+    const task = await store.task.insert({
+      project_id: w.project,
+      title,
+      outcome: `${title} done`,
+      acceptance_criteria: ["works"],
+      risk_tier: 1,
+      status: "done",
+      priority: 5,
+      est_cost_usd_micro: 100_000,
+      reason,
+    });
+    const session = await store.session.insert({
+      agent_id: w.agent,
+      project_id: w.project,
+      trigger: "manual",
+      plan: {},
+      budget_cap_usd_micro: 5_000_000,
+      step_cap: 100,
+      spent_usd_micro: 0,
+      steps: 0,
+      status: "completed",
+      summary: "",
+      handoff: {},
+      runner: "pc",
+      device_id: device,
+    });
+    await store.run.insert({
+      task_id: task.id,
+      session_id: session.id,
+      specialist: "coder",
+      model: "fake-sonnet",
+      provider: "fake",
+      effort: "medium",
+      cost_usd_micro: 1000,
+      duration_ms: 1000,
+      outcome: "completed",
+    });
+    return task;
+  }
+
+  it("one of two gone: the other keeps its promise and the gone one says so; both gone: one sentence; untouched while all still wait", async () => {
+    const A = "Write the offline note in offline.md";
+    const B = "Write the help page in help.md";
+    const a = await accepted(A, PR_WAITS_REASON);
+    await accepted(B, PR_WAITS_REASON);
+    const stored = `Did 2 tasks: "${A}" and "${B}". ${prWaitsResultLine([A, B])}`;
+    expect(stored).toBe(
+      `Did 2 tasks: "${A}" and "${B}". "${A}" and "${B}": their pull requests open at your next Start once GitHub answers.`,
+    );
+    const since = clock.nowIso();
+    const here = { deviceId: laptop };
+    expect(await resultAfterWait(store, w.project, since, stored, here)).toBe(stored);
+    await store.task.patch(a.id, { reason: PR_KEPT_GONE_REASON });
+    expect(await resultAfterWait(store, w.project, since, stored, here)).toBe(
+      `Did 2 tasks: "${A}" and "${B}". "${B}": its pull request opens at your next Start once GitHub answers. "${A}": the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.`,
+    );
+    // Without this computer's device too (the Inbox's Update line reads it so).
+    expect(await resultAfterWait(store, w.project, since, stored)).toBe(
+      `Did 2 tasks: "${A}" and "${B}". "${B}": its pull request opens at your next Start once GitHub answers. "${A}": the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.`,
+    );
+    const b = (await store.task.forProject(w.project, {}, { limit: 10 })).find(
+      (t) => t.title === B,
+    );
+    await store.task.patch(b?.id ?? "", { reason: PR_KEPT_GONE_REASON });
+    expect(await resultAfterWait(store, w.project, since, stored, here)).toBe(
+      `Did 2 tasks: "${A}" and "${B}". "${A}" and "${B}": the work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again.`,
+    );
+  });
+
+  it("four named as three and 1 more: the one gone leaves the others' promise with 'and 1 more'; on the desk, the laptop's kept work opens there", async () => {
+    const titles = ["Page one", "Page two", "Page three", "Page four"];
+    const rows = [];
+    for (const t of titles) rows.push(await accepted(t, PR_WAITS_REASON));
+    const sentence = prWaitsResultLine(titles);
+    expect(sentence).toBe(
+      `"Page one", "Page two", "Page three" and 1 more: their pull requests open at your next Start once GitHub answers.`,
+    );
+    const since = clock.nowIso();
+    await store.task.patch(rows[1]?.id ?? "", { reason: PR_KEPT_GONE_REASON });
+    expect(await resultAfterWait(store, w.project, since, sentence, { deviceId: laptop })).toBe(
+      `"Page one", "Page three" and 1 more: their pull requests open at your next Start once GitHub answers. "Page two": the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.`,
+    );
+    // On the desk (one store, its own folders): the laptop's work opens at a Start there.
+    expect(await resultAfterWait(store, w.project, since, sentence, { deviceId: desk })).toBe(
+      `"Page one", "Page three" and 1 more: their pull requests open at a Start on your other computer once GitHub answers. "Page two": the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.`,
     );
   });
 });

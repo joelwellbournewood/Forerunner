@@ -123,6 +123,10 @@ import {
 } from "@forerunner/runtime/daemon/pull-request-close-words";
 import { reviewPartUsdMicro } from "@forerunner/runtime/estimates/model";
 import {
+  createRefusedSentence,
+  firstPushFailedSentence,
+} from "@forerunner/runtime/loop/repo-create-words";
+import {
   docsStatusNote,
   doneElsewhereReason,
   markedDoneLine,
@@ -1135,6 +1139,13 @@ export interface FakeDaemonState {
   devices: DaemonDeviceView[];
   pairings: number;
   pendingCommands: Map<string, PendingCommand>;
+  /**
+   * w8i-words-nc (W8e-left-72): what GitHub answers the next repository create, as the daemon's
+   * `repo.create` meets it: a refusal with GitHub's status (and message: a 403 with "Resource not
+   * accessible by personal access token" is the token's), or a first push that fails. Null: it is
+   * created and linked.
+   */
+  repoCreateFails: { status: number; message?: string } | { firstPush: true } | null;
   /** Email settings per agent id (Settings -> Capabilities -> Email), as the daemon stores them. */
   email: Record<string, EmailSettingsView>;
   /** Sent copies and the command audit of every agent, oldest first (answered newest first). */
@@ -1309,6 +1320,12 @@ function fakeDependenciesNextLine(
         ? "it is"
         : "they are"
       : `${undone.map((d) => `"${d.title}"`).join(" and ")} ${one ? "is" : "are"}`;
+  // w8i-words-nc (W8h-ct8-persontask), as the daemon: a task planned for the person is theirs to
+  // do; no session runs it, so no Start is promised.
+  if (task.specialist === "person") {
+    const mine = `It is yours to do once ${who} done.`;
+    return ` ${mine.length <= 100 ? mine : "It is yours to do once those tasks are done."}`;
+  }
   const line = `It runs after ${who} done, ${when}.`;
   return ` ${line.length <= 100 ? line : `It runs after those tasks are done, ${when}.`}`;
 }
@@ -2046,6 +2063,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     devices: clone(DEVICES),
     pairings: 0,
     pendingCommands: new Map(),
+    repoCreateFails: null,
     email: clone(EMAIL_SETTINGS),
     emailSent: clone(EMAIL_SENT),
     emailCommands: clone(EMAIL_COMMANDS),
@@ -2437,6 +2455,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     state.devices = clone(DEVICES);
     state.pairings = 0;
     state.pendingCommands.clear();
+    state.repoCreateFails = null;
     state.email = clone(EMAIL_SETTINGS);
     state.emailSent = clone(EMAIL_SENT);
     state.emailCommands = clone(EMAIL_COMMANDS);
@@ -3581,13 +3600,19 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     });
   // w8-l4-leftovers-chat (W8b-left-14): what a task made ready meets now, as the daemon's
   // `preparedExplain` words it: a running session of the project, else the next Start.
-  const readyClauseOf = (projectId: string) =>
+  // w8i-words-nc (W8h-ct8-explainwaits), as the daemon: the task's own waits (dependencies not
+  // done) come first.
+  const readyClauseOf = (projectId: string, task?: TaskView) =>
     preparedExplain({
       running: state.sessions.some(
         (s) => s.projectId === projectId && (s.status === "running" || s.status === "planned"),
       )
         ? "this_project"
         : null,
+      waitsOn: (task?.dependsOn ?? [])
+        .map((id) => state.tasks.find((x) => x.id === id))
+        .filter((d): d is TaskView => !!d && d.status !== "done")
+        .map((d) => d.title),
     });
   // w8g-github-work (W8f-left-4), as the daemon's projectTaskViews: a ready task another
   // Forerunner's work holds (state.heldWhy, or state.heldByOthers alone: it works on it) reads
@@ -3629,7 +3654,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       const why = heldOf(projectId, t.id);
       return why && t.display?.key === "ready"
         ? { ...t, display: heldDisplay(t.title, why, t.display) }
-        : { ...t, readyClause: readyClauseOf(projectId) };
+        : { ...t, readyClause: readyClauseOf(projectId, t) };
     });
   const viewOf = (task: TaskView): TaskView =>
     taskViewsOf(task.projectId).find((v) => v.id === task.id) ?? task;
@@ -5529,6 +5554,16 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     for (const p of state.projects) {
       if (p.id === r.projectId && p.waitingOnYou > 0) p.waitingOnYou -= 1;
     }
+    // w8i-words-nc (W8e-left-67), as the daemon's `syncAnsweredCards`: a change card's Yes the
+    // executor refuses (the fixture's `refuses`, the executor's reason) is recorded on the card
+    // (`not_applied`), whose answered line says it; no Update says it again.
+    const changeCard = r.changeCard as { command?: unknown; refuses?: unknown } | null;
+    if (
+      typeof changeCard?.command === "string" &&
+      typeof changeCard.refuses === "string" &&
+      /^(yes|approve)/i.test(String(parsed.data.answer))
+    )
+      r.changeCard = { ...changeCard, not_applied: changeCard.refuses };
     // U-022, as the daemon's `syncPersonQuestions`: answers close a planned person task (done)
     // or send a paused one back to ready; "Cancel task" cancels it; "Go ahead without", which
     // only a specialist's card offers (the route above refuses it on the person's own card,
@@ -7863,6 +7898,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     card: ChangeCardView;
     /** Mutates the fake's state and returns the before/after values for the change log. */
     apply: () => { before: unknown; after: unknown };
+    /**
+     * w8i-words-nc (W8e-left-72), as the daemon's executor when the change itself fails (GitHub
+     * refused the repository): the sentence it answers with, nothing applied. Absent: none.
+     */
+    failsWith?: () => string | null;
   }
   type PlanOutcome = Planned | { refused: { reason: string; code: string } };
   /** "Set X to b? <Effect>." as settings.set's `askOf`. */
@@ -8284,6 +8324,18 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           project.repos = [full];
           emit("project.changed", { id: project.id });
           return { before: { repos: [] }, after: { repo: full } };
+        },
+        // w8i-words-nc (W8e-left-72): GitHub's refusals in the daemon's words (one module).
+        failsWith: () => {
+          const fails = state.repoCreateFails;
+          if (!fails) return null;
+          if ("firstPush" in fails) return firstPushFailedSentence(full);
+          return createRefusedSentence(
+            { fullName: full, owner, accountKind: owner === "alice" ? "account" : "organization" },
+            Object.assign(new Error(`GitHub -> ${fails.status}: ${fails.message ?? ""}`), {
+              details: { status: fails.status },
+            }),
+          );
         },
       };
     }
@@ -9140,6 +9192,17 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const source = SOURCE_OF[body.source ?? "text"] ?? "chat";
     const wordsUsed = body.wordsUsed ?? "";
     const runAll = (): CommandResultJson => {
+      // w8i-words-nc (W8e-left-72): a change that fails as it is made is refused with its
+      // sentence, and nothing is logged or applied (the daemon's repo.create on GitHub's refusal).
+      const failed = plans.map((p) => p.failsWith?.() ?? null).find((f) => f !== null);
+      if (failed)
+        return {
+          status: "refused",
+          reason: failed,
+          code: "provider_error",
+          card: view,
+          commands: names,
+        };
       const entry = logChange(plans, view, source, wordsUsed);
       return {
         status: "done",
@@ -11452,7 +11515,8 @@ function fakeWorkingRow(s: SessionView, gist: string): ProjectSessionRowView {
     countsWords: "",
     endedWords: null,
     spent: s.spent,
-    spentWords: `CHF ${chf} so far on your API key`,
+    // w8i-words-nc (W8e-left-73), as the daemon's `spentWords`: no amount while nothing is spent.
+    spentWords: s.spent.chfMicro > 0 ? `CHF ${chf} so far on your API key` : "",
     startedBy: null,
   };
 }

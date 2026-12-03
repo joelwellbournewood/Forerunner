@@ -3789,3 +3789,10 @@ releases the call and runs the scheduler's tick (these worlds compose without th
 services), and the start that waited runs into the mark: no run, no money, the same assertions as
 before. `keyWorld(home, clock, key, gate?)` takes the gate. The hands-off and handover starts that
 still use `requestStart` are starts nobody pressed, as in the app.
+
+**w8i-words-nc (2026-12-03), the stand-in's unquoted reason:** `FORERUNNER_BENCH_INTAKE_BAD=unquoted-reason`
+(testenv/src/bench/role-player.ts `badIntakeReply`) answers the plan with a `plan.reason` that
+quotes no title of the "Already in the project" block, as a live model may for an empty plan;
+the plan itself is unchanged and taken at once. apps/ui/test/two-installs.test.ts 'w8i-words-nc,
+wave 8' sets it on Bob's home (`bob.bench.intakeBad`) to show the nothing-new sentence names
+only the holders whose titles match the brief (W8g-jt2-guide-only).

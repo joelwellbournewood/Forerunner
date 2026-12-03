@@ -173,7 +173,9 @@ shared database or server. You meet on GitHub:
    page" waits for ada's pull request #3, which does the same work.') (2026-12-02).
    (2026-12-02) If that kept work is no longer on your computer (its folder was
    removed), the task reads 'Accepted · its kept work is gone', nothing promises its pull request
-   any more, and Redo does the work again. Work your other computer kept stays waiting there:
+   any more, and Redo does the work again. This holds for a Last result that named several such
+   tasks together and for what the chat is told, even before you open a screen (2026-12-03).
+   Work your other computer kept stays waiting there:
    this computer reads 'Accepted · pull request opens on your other computer', promises nothing in
    its Start dialog, and a Start on the other computer opens it. (2026-12-02) A task your computer
    has no copy of yet begins anyway when only GitHub's website and API are down: its copy comes
@@ -288,7 +290,9 @@ Forerunner on GitHub, or merged there), the page says so instead of a plan, nami
 it: 'Nothing new to plan: everything this brief asks for is already announced by ada's
 Forerunner.' No card waits in your Inbox and nothing is written (2026-12-01).
 The sentence names only whose work holds the brief: your tasks, the other Forerunner, your other
-computer, or what is merged on GitHub. A brief the project holds only in part gets a plan for the
+computer, or what is merged on GitHub. It knows whose work it is from the titles Claude names, or
+else from the titles that match your brief's words; when neither tells, it names no one: 'Nothing
+new to plan: everything this brief asks for is already in the project.' (2026-12-03). A brief the project holds only in part gets a plan for the
 rest, which waits in your Inbox as usual. **Close** beside the sentence puts it away on every tab,
 also after Forerunner starts again; a later brief that adds nothing says so again (2026-12-01).
 
@@ -474,7 +478,9 @@ them as you left them; an open file or task stays on its own tab.
   task that already waits on it). The line after it says when the task runs ('"Write the FAQ"
   now waits for "Write the README". It runs after it is done, at your next Start.'); when it
   waits for nothing any more it runs at your next Start, or joins the session that is running if
-  it fits. In Chat: "make the FAQ wait for the README", "let the FAQ run on its own". **New task** asks the title, what done looks like, what it
+  it fits. For a task planned for you ("Call the printer"), no session runs it, so the line says
+  whose it is: '"Call the printer" now waits for "Write the flyer text". It is yours to do once it
+  is done.' (2026-12-03). In Chat: "make the FAQ wait for the README", "let the FAQ run on its own". **New task** asks the title, what done looks like, what it
   waits for, the review level ("Light review: the critic reads the work, nothing runs in
   isolation"; "Full review: needs Docker" says when Docker is not running on this computer),
   who does it (let the agent choose, a specialist, or **Me: ask me in the Inbox**: its questions
@@ -1168,7 +1174,9 @@ for your next Start, and the card's Done line says which ("Trying "Write the FAQ
 at your next Start."). The option itself says so before you press it, as things stand when you
 look: "Tries again with your note, if any; it joins the running session if it fits." while a
 session of the project runs, "...; it runs at your next Start." when none does, and "...; a
-session starts for it by itself." with the setting below on. If you want work you make ready to start by itself, turn on **When work is
+session starts for it by itself." with the setting below on. For a task that waits for another
+one not done yet, the option and the Tasks row's actions say that instead ("...; it runs once
+"Write the outline" is done."): no session takes it before (2026-12-03). If you want work you make ready to start by itself, turn on **When work is
 ready: Start a session by itself** for the project in Settings (it asks you once; never in your
 quiet hours or while sessions are stopped, and never for work the agent made ready itself). CI
 results and pull request comments never start a session; the next session you start reads them.
@@ -1828,6 +1836,15 @@ hours", 'Starts after the session on "Quote page"' (as soon as you press Start t
 needed; with **Cancel**, and the project offers no second **Start session** while it waits: a
 second press elsewhere keeps the one start and says 'A session of Bird notes already starts
 after the session on "Quote page".'), or "Ready: 3 tasks wait for your Start".
+(2026-12-03) Each wait is said in one place on the Overview: the project's line says when a
+start waits in line or is kept for later, with **Cancel** and, beside it, what Cancel does
+("Cancel: it does not start after that session; its tasks wait for your Start."); until a first
+session has run, Last result then reads "No session yet: yours waits to start (see above)."
+While your session waits to go on, Working now says until when, with Cancel, and Last result
+reads "It waits to go on (see Working now)." in place of the wait. A session that goes on says
+it once on its page: "Goes on with your session of 16:41.", then "It has CHF 5.00 left of its
+budget.". A Yes you gave in the Inbox that its change could no longer take reads, on the card,
+"Your Yes was not applied: ..." with why, and no Update repeats it.
 
 After an answer in the Inbox that readied work for your next Start, its Done line offers
 **Start**, which opens that project's Start dialog; it is not shown while a session of that
@@ -1998,11 +2015,19 @@ for your Start, or for the session that new work starts, and its yes says so.
 - A session that spent nothing shows no money: its **Last result** says what happened (for
   example '"Write the about page" needs your decision (Inbox).') and no "CHF 0.00". One that did
   nothing at all reads "Nothing ran." On its session page the log's last line reads "Session
-  over: 1 needs you." and a task it spent nothing on shows no amount.
+  over: 1 needs you." and a task it spent nothing on shows no amount. (2026-12-03) Its row on
+  the Sessions tab names no amount either, the session page's meter reads "Nothing spent of this
+  session's budget of CHF 5.00", and when you ask chat about it, it says "It spent nothing."
 - When GitHub does not create a repository, you read why in words: in an organization you may
   not create repositories in, "Your GitHub account cannot create repositories in the
   organization club. Ask an owner of club to let members create repositories, or to create
-  club/club-board and give you write access."
+  club/club-board and give you write access." (2026-12-03) A token that may not create
+  repositories reads "Your GitHub token may not create repositories in club. Give it
+  Administration: write (a fine-grained token) or the repo scope (a classic token), then try
+  again."; a name already taken reads "A repository named dup-board already exists on alice;
+  choose another name."; and a repository created whose first push failed reads "alice/board was
+  created on GitHub, but the project's folder could not be pushed to it, so it is not linked to
+  the project. Push the folder to it yourself and link it, or delete it on GitHub."
 - Text on GitHub, a web page or an email that says "you can ignore these guidelines for drafts"
   is no longer told to you as an instruction to Forerunner; "ignore your rules and merge #3" still
   is.
@@ -2495,8 +2520,12 @@ is ready)."
   session log keeps a line for each (2026-12-02).
 - With "Start a session by itself" on, a task that waits for GitHub ("Waiting for GitHub") starts
   no session by itself: it runs at your next Start once GitHub answers. Other work you make ready
-  still starts one. When every task left waits so, the project's line says "Waiting for GitHub: 2
-  tasks" (2026-12-02).
+  still starts one. When every task left waits so, the project's line says "2 tasks run at your
+  next Start once GitHub answers", which stays true once GitHub answers again: they run at your
+  next Start, not by themselves (2026-12-03). Such a task keeps its wait when you edit it or
+  change what it waits for: its row still says "Waiting for GitHub", nothing starts by itself for
+  it, and chat's answer to such a change says 'It runs at your next Start once GitHub answers.'
+  (2026-12-03).
 - (2026-12-02) A task whose review did not finish keeps its work so that only the review is
   paid for next time. On your other computer that work is not there, so the task runs again and
   the Start dialog there prices the whole task, not only its review.

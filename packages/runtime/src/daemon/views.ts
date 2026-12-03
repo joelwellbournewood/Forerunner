@@ -53,7 +53,7 @@ import { runCapOf } from "../session/executor.ts";
 import { aboutWords, moneyWords } from "../session/money-words.ts";
 import { TASK_FILES_EVENT } from "../session/peers.ts";
 import { recordPlaceOf } from "../session/person-questions.ts";
-import type { PreparedContext } from "../session/prepared-work.ts";
+import { type PreparedContext, undoneDependencies } from "../session/prepared-work.ts";
 import { defaultRiskTier } from "../session/project-plan.ts";
 import type { RecordPlace } from "../session/record-words.ts";
 import {
@@ -1334,6 +1334,10 @@ export async function requestContexts(
           : {}),
         ...(budgetOpen && task ? { heldWork: await taskHeldWork(store, task) } : {}),
         ...(await preparedFor(r)),
+        // w8i-words-nc (W8h-ct8-explainwaits): the card's task's own waits, read with it.
+        ...(task
+          ? { waitsOn: undoneDependencies(task, new Map(tasks.map((t) => [t.id, t] as const))) }
+          : {}),
       });
       continue;
     }

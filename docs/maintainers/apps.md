@@ -515,7 +515,13 @@ and in its drawer, the session log's cost column, the session's meter), uses it,
 / `AboutMoney` word an estimate ("about CHF 0.40", "less than CHF 0.01"): the Start dialog, the
 plan card's rows and its total (`planTotalWords`: "Less than CHF 0.01 for the task.").
 `formatChf` stays the plain formatter (`BillingOrderSection` and the Updates page's evaluation
-cost still use it). Test: `test/w15-words.test.tsx`.
+cost still use it). Test: `test/w15-words.test.tsx`. w8i-words-nc (W8e-left-73, 2026-12-03; design
+§5 rule 5): `SpendBar` takes `nothingSpent`, its one line (and title) while nothing is spent; the
+session page's meter passes "Nothing spent of this session's budget of CHF 5.00" ("Nothing
+spent" without a cap) in place of "Spent of this session's budget CHF 0.00 of CHF 5.00 (0%)".
+The fake daemon's working Sessions row names no amount while nothing is spent, as the daemon's
+`spentWords`. Tests: `test/words-nc-w8i.test.tsx` (375 and 1280 px), `test/gone-words.test.tsx`
+W8h-od3-sofar (now with something spent).
 
 **Plain words (U-074).** `lib/plain-words.ts` turns the daemon's every-channel texts into what
 the app says: `inAppText` drops "Say yes to confirm, or reply yes to the email." and turns "Say
@@ -598,6 +604,22 @@ not "No session yet."; while a start of the project waits behind another project
 for a start already in line. Tests: `test/run-indicator.test.tsx` "l4-starts-sessions, run L4",
 `e2e/smoke.spec.ts` (one Cancel outside the bar at 1280 and 375 px; the fake daemon's
 `POST /__test/waiting` seeds the wait, its `runReview` the critic's review).
+w8i-words-nc (W8e-left-67, 2026-12-03; design §5 rule 10, one place per fact): the line's Cancel
+(`CancelWaitButton`, `ProjectState.tsx`) shows what it does as visible text beside it
+(`project-status-action-explain`; before, only its title); the Overview's Last result, while a
+start of the project waits in line or is kept for later (the card's `startsAfter`, or `startWait:
+'kept'`) and no session ended yet, reads "No session yet: yours waits to start (see above)."
+(`NO_SESSION_YET_WAITS`, `last-result-none`; before, "No session yet."); while the project's
+session waits to go on (a `waiting` entry in Working now), the Last result's stored wait sentence
+("Waits until 09:30 (...); then your session goes on.") reads "It waits to go on (see Working
+now)." (`pointAtWorkingNow`), the rest of the result as written. The Inbox's Done line of a Yes
+that was not applied (`change_card.not_applied` or the executor's `verdict: refused`) is the
+card's line alone, with no "Done:". Tests: `test/words-nc-w8i.test.tsx` (375 and 1280 px),
+`test/project.test.tsx` "l4-chat-answers, run L4: Last result after Cancel".
+w8i-words-nc (W8e-left-72): the fake daemon's `repo.create` meets GitHub's refusals as the daemon
+does when `state.repoCreateFails` is set (`{ status, message }`, or `{ firstPush: true }`): the
+Yes answers `refused` with the daemon's sentence from `@forerunner/runtime/loop/repo-create-words`
+and nothing is linked (`Planned.failsWith`); `test/create-repo.test.tsx` "w8i-words-nc, wave 8".
 The Inbox's Done line offers **Start** (V-6, `DoneStart`) when the
 answer readied work for the person's next Start (`HumanRequestView.startOffer`) and no session of
 that project runs or waits (the same `running` list); it opens that project's Start dialog.
@@ -3950,3 +3972,28 @@ Settings, Basics.". Settings, Basics' "Accounts and keys" has the id `accounts`
 `link` (its "switch to" reply; `nextChatTurn.link`, also through `/__test/next-chat-turn` for
 Playwright) and keeps it on the conversation's turn. Tests: chat-tail.test.tsx, e2e
 settings-links.spec.ts.
+
+### w8i-words-nc (2026-12-03): the UI-boundary cases of the words carried from W8h
+
+These cases run the UI's own client against the real daemon (no UI source changed for them):
+
+- apps/ui/test/two-installs.test.ts 'w8i-words-nc, wave 8': Bob's nothing-new sentence when the
+  planner quotes no title (the stand-in's `bench.intakeBad = "unquoted-reason"`): his brief that
+  is Ada's title names "ada's Forerunner" only; a brief no title matches reads "... already in the
+  project.", also after his restart (W8g-jt2-guide-only).
+- apps/ui/test/real-daemon.test.ts 'w8i-words-nc, wave 8': a grouped pull-request promise after
+  one task's kept work is gone, as the chat model is told it before any screen ran the sweep
+  (W8h-st2-grouped); an old store's default monthly cap at the daemon's rate across two restarts,
+  and a cap the person set kept as set (W8h-wf6-capmigrate). The w8g-github-work journey case
+  reads the project's line with GitHub restored before the Start (W8h-wr7-ghwaitline).
+- apps/ui/test/chat-tail-real.test.ts 'w8i-words-nc, wave 8': a task that waits for GitHub keeps
+  its wait through the drawer's Save (PUT /tasks/:id) and chat's change of what it waits for,
+  after a restart too; with "Start a session by itself" on no session starts, and chat's answer
+  is '"Write the intro page" waits for no other task now. It runs at your next Start once GitHub
+  answers.' (W8h-ct8-waitkept).
+
+- apps/ui/test/real-daemon.test.ts 'w8i-words-nc, wave 8' also holds: a dependency change on a task
+  planned for the person (W8h-ct8-persontask) and an action's explain that reads the task's own
+  waits (GET /projects/:id/tasks readyClause and the Redo, W8h-ct8-explainwaits). The fake
+  daemon's `fakeDependenciesNextLine` and `readyClauseOf` say the same (tasks.test.tsx
+  'w8i-words-nc, wave 8').

@@ -273,6 +273,13 @@ export interface ConversationDeps {
    */
   sessionDevice?: () => string | null;
   /**
+   * w8i-words-nc (W8h-st2-grouped): compose's `forgetGoneKeptWork`, run before the facts (and the
+   * read tools) read the project's tasks and last session, so the chat sees kept work that is
+   * gone as the Tasks list and the Overview do (before, only after a screen or a start check had
+   * run it). Never throws. Absent: not run.
+   */
+  keptWorkSweep?: (projectId: string) => Promise<void>;
+  /**
    * w8-status-read (W8-read-8): recall's `status` kind: the project's status issue and merged
    * pull requests on GitHub, read with the configured host (GitHub text: data); null when not
    * readable. Absent: the kind finds nothing.
@@ -1683,6 +1690,7 @@ export class ConversationAgent {
         folderOf: (id) => this.folderOf(id),
         // d1109-chat-guard: files_list asks the host for the open pull requests when called.
         ...(this.deps.openPullRequests ? { openPullRequests: this.deps.openPullRequests } : {}),
+        ...(this.deps.keptWorkSweep ? { keptWorkSweep: this.deps.keptWorkSweep } : {}),
         // d1109-chat-recall: the person's records on demand, every result untrusted (the mark
         // noteRecordsRead reads), each call's step line through onStep.
         recall: {
@@ -3343,6 +3351,8 @@ export class ConversationAgent {
     }
     if (project) {
       try {
+        // w8i-words-nc (W8h-st2-grouped): gone kept work is marked before the facts read it.
+        await this.deps.keptWorkSweep?.(project.id).catch(() => undefined);
         // fixup-w8g-start-tail: as this computer's screens say it (work kept on the other one).
         const here = this.deps.sessionDevice ? { deviceId: this.deps.sessionDevice() } : undefined;
         const tasks = await tasksBlock(store, project.id, {

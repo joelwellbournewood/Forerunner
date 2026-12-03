@@ -480,3 +480,59 @@ describe("w8h-words-redo, wave 8: the Update names the task the session left (W8
     expect(cut.length).toBeLessThanOrEqual("Team site: ".length + 161);
   });
 });
+
+/**
+ * w8i-words-nc, wave 8 (W8h-wr7-leftboth): a session that left one task for its budget and
+ * another for someone's pull request (or for GitHub) said only the first: the "Left for next
+ * time" branch returned before `leftBehindSentences`, so the Last result and the Update named
+ * nothing of the second. Both are said now.
+ */
+describe("w8i-words-nc, wave 8: the Last result says a task left for its budget and one left for someone else (W8h-wr7-leftboth)", () => {
+  const facts = (extra: Record<string, unknown>) =>
+    ({
+      outcome: {
+        done: [{ id: "t0", title: "Write the news page in news.md" }],
+        failed: [],
+        needsYou: [],
+        leftOver: [],
+        waiting: [],
+        waitingForDocker: [],
+        stopReason: "budget_exceeded",
+        spentChfMicro: 3_800_000,
+        ...extra,
+      },
+      inReview: [],
+      leftOutForBudget: [{ id: "t1", title: "Write the FAQ", estimateChfMicro: 1_200_000 }],
+      sessionCapChfMicro: 4_000_000,
+      openTasks: 2,
+    }) as never;
+  const LEFT =
+    'Left for next time: "Write the FAQ" (about CHF 1.20); this session\'s CHF 4.00 was used.';
+
+  it("the budget's task and another Forerunner's pull request, then GitHub: each said once, exact; the Update carries it", () => {
+    const pr = `"Write the about page in about.md" waits for ada's pull request #3, which does the same work.`;
+    const lines = sessionResultLines(
+      facts({
+        leftToOthers: [
+          {
+            id: "t2",
+            title: "Write the about page in about.md",
+            by: "ada",
+            why: "same_work",
+            number: 3,
+          },
+        ],
+      }),
+    );
+    const text = lines.join(" ");
+    expect(text).toContain(`${LEFT} ${pr}`);
+    expect(text.split(pr).length).toBe(2);
+    expect(sessionUpdateLine("Team site", lines, [], [], [pr])).toContain(pr);
+    const github = sessionResultLines(
+      facts({ waitsForGitHub: [{ id: "t3", title: "Write the offline note in offline.md" }] }),
+    ).join(" ");
+    expect(github).toContain(
+      `${LEFT} "Write the offline note in offline.md" could not begin because GitHub did not answer; it runs at your next Start once GitHub answers.`,
+    );
+  });
+});

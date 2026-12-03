@@ -54,15 +54,20 @@ describe("w8f-journey, wave 8: nothing new to plan (W8e-left-42)", () => {
     expect(nothingNewSentence({ tasks: [], announced: [announced("ada", "Home page")] })).toBe(
       "Nothing new to plan: everything this brief asks for is already announced by ada's Forerunner.",
     );
+    // w8i-words-nc (W8g-jt2-guide-only): several holders are named when the reason quotes each
+    // (with none quoted and none matching the brief, the block's holders are not all named).
     expect(
-      nothingNewSentence({
-        tasks: [],
-        announced: [
-          announced("ada", "Home page"),
-          announced("ada", "Menu"),
-          announced("carol", "About"),
-        ],
-      }),
+      nothingNewSentence(
+        {
+          tasks: [],
+          announced: [
+            announced("ada", "Home page"),
+            announced("ada", "Menu"),
+            announced("carol", "About"),
+          ],
+        },
+        '"Home page", "Menu" and "About"',
+      ),
     ).toBe(
       "Nothing new to plan: everything this brief asks for is already announced by ada's Forerunner and carol's Forerunner.",
     );
@@ -70,11 +75,14 @@ describe("w8f-journey, wave 8: nothing new to plan (W8e-left-42)", () => {
       "Nothing new to plan: everything this brief asks for is already merged on GitHub.",
     );
     expect(
-      nothingNewSentence({
-        tasks,
-        announced: [announced("ada", "Menu")],
-        merged: [merged("Home page")],
-      }),
+      nothingNewSentence(
+        {
+          tasks,
+          announced: [announced("ada", "Menu")],
+          merged: [merged("Home page")],
+        },
+        '"Write the home page", "Menu" and "Home page"',
+      ),
     ).toBe(
       "Nothing new to plan: everything this brief asks for is already in your tasks, announced by ada's Forerunner or merged on GitHub.",
     );
@@ -212,7 +220,7 @@ describe("w8g-journey-tail, wave 8: a partly held brief plans its new part; noth
     );
   });
 
-  it("the sentence names only the holders whose lines the planner's reason quotes; with none quoted, every holder the block named", () => {
+  it("the sentence names only the holders whose lines the planner's reason quotes; with none quoted, no holder that holds nothing of the brief (w8i-words-nc)", () => {
     const block = {
       tasks: [{ title: "Write the home page", status: "done" }],
       announced: [
@@ -240,12 +248,67 @@ describe("w8g-journey-tail, wave 8: a partly held brief plans its new part; noth
     expect(nothingNewSentence(block, '"Menu", "About page" and "News page" hold it.')).toBe(
       `${lead} announced by ada's Forerunner, carol's Forerunner and your other computer.`,
     );
-    // A title only inside a longer quote, or no quote at all, names no line: every holder.
-    const all = `${lead} in your tasks, announced by ada's Forerunner, carol's Forerunner and your other computer or merged on GitHub.`;
-    expect(nothingNewSentence(block, 'The "Menu page" is held.')).toBe(all);
-    expect(nothingNewSentence(block, "everything is already there")).toBe(all);
-    expect(nothingNewSentence(block)).toBe(all);
+    // A title only inside a longer quote, or no quote at all, names no line. w8i-words-nc
+    // (W8g-jt2-guide-only): then no holder is named rather than every one (before: "in your
+    // tasks, announced by ada's Forerunner, carol's Forerunner and your other computer or merged
+    // on GitHub.", which named four holders of which at most one held the brief).
+    const none = `${lead} in the project.`;
+    expect(nothingNewSentence(block, 'The "Menu page" is held.')).toBe(none);
+    expect(nothingNewSentence(block, "everything is already there")).toBe(none);
+    expect(nothingNewSentence(block)).toBe(none);
     expect(nothingNewSentence({ tasks: [], announced: [], merged: [] }, '"Menu"')).toBeNull();
+  });
+
+  /**
+   * w8i-words-nc, wave 8 (W8g-jt2-guide-only, never cut): docs/user-guide.md says "The sentence
+   * names only whose work holds the brief", but a reason that quotes no title fell back to every
+   * holder the block named. Now the titles that match the brief name their holders; with none,
+   * the block's one holder, or no name when it named several.
+   */
+  it("w8i-words-nc: with no title quoted, the holders whose titles match the brief; else the one holder, else no name", () => {
+    const block = {
+      tasks: [{ title: "Write the home page", status: "done" }],
+      announced: [
+        announced("ada", "Menu"),
+        announced("carol", "About page"),
+        { ...announced("bob", "News page"), yours: true },
+      ],
+      merged: [merged("Contact page")],
+    };
+    const lead = "Nothing new to plan: everything this brief asks for is already";
+    const plain = "The block holds everything the brief asks for.";
+    // The brief names the about page: Carol's line holds it, only hers is named.
+    expect(nothingNewSentence(block, plain, "An about page")).toBe(
+      `${lead} announced by carol's Forerunner.`,
+    );
+    // Every word of the title in the brief (case, quotes and small words aside).
+    expect(nothingNewSentence(block, plain, "Write THE Home Page, and the “menu”")).toBe(
+      `${lead} in your tasks or announced by ada's Forerunner.`,
+    );
+    expect(nothingNewSentence(block, null, "The contact page of the site")).toBe(
+      `${lead} merged on GitHub.`,
+    );
+    // Every word of the brief in the title.
+    expect(nothingNewSentence(block, plain, "news")).toBe(
+      `${lead} announced by your other computer.`,
+    );
+    // A brief no title matches, on a block of several holders: no name.
+    expect(nothingNewSentence(block, plain, "A pricing table")).toBe(`${lead} in the project.`);
+    // A quote in the reason still wins over the brief's words.
+    expect(nothingNewSentence(block, '"Menu" holds it.', "An about page")).toBe(
+      `${lead} announced by ada's Forerunner.`,
+    );
+    // The block's only holder holds it, whatever the brief says.
+    expect(
+      nothingNewSentence(
+        { tasks: [], announced: [announced("ada", "Menu"), announced("ada", "Footer")] },
+        plain,
+        "A pricing table",
+      ),
+    ).toBe(`${lead} announced by ada's Forerunner.`);
+    expect(
+      nothingNewSentence({ tasks: [{ title: "Write the FAQ", status: "ready" }] }, plain, "Help"),
+    ).toBe(`${lead} in your tasks.`);
   });
 
   describe("composed with the stand-in model (testenv/src/bench), on one home", () => {

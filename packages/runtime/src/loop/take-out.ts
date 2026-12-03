@@ -251,31 +251,46 @@ export class TaskTakeOut {
         break;
     }
     let opened: PullRequestInfo;
+    // w8i-words-nc (W8e-left-65): a take-out whose pull request opened before a crash cut it
+    // (before its record was kept) has that pull request open on its own branch, which this
+    // push just updated: it is taken as this take-out's, never opened twice. The branch is this
+    // install's task branch with "-take-out" (unique per task), so it is never another
+    // Forerunner's pull request. A list that fails reads as none: the open below says so.
+    let already: PullRequestInfo | undefined;
     try {
-      // An earlier take-out of the same task that was closed left its pull request closed: a
-      // new one is opened for the new branch.
-      opened = await host.createPullRequest(done.repo, {
-        title: `Take out: ${task.title.replace(/\s+/g, " ").trim()}`,
-        body: takeOutBody(
-          task,
-          ref.number,
-          { how: done.how, sure: done.sure !== false },
-          later,
-          ...(through ? [through.number] : []),
-        ),
-        head: done.branch,
-        base: done.base,
-      });
-    } catch (e) {
-      this.logger.warn("take-out pull request not opened", {
-        taskId,
-        error: redact(errorMessage(e)).slice(0, 500),
-      });
-      return refused(
-        `The branch that takes ${quoted(task.title)} out is on GitHub, but its pull request did not open: open ${done.branch} on GitHub.`,
-        later,
+      already = (await host.listPullRequests(done.repo, { state: "open", head: done.branch })).find(
+        (p) => p.head.ref === done.branch && p.state === "open" && !p.merged,
       );
+    } catch {
+      already = undefined;
     }
+    if (already) opened = already;
+    else
+      try {
+        // An earlier take-out of the same task that was closed left its pull request closed: a
+        // new one is opened for the new branch.
+        opened = await host.createPullRequest(done.repo, {
+          title: `Take out: ${task.title.replace(/\s+/g, " ").trim()}`,
+          body: takeOutBody(
+            task,
+            ref.number,
+            { how: done.how, sure: done.sure !== false },
+            later,
+            ...(through ? [through.number] : []),
+          ),
+          head: done.branch,
+          base: done.base,
+        });
+      } catch (e) {
+        this.logger.warn("take-out pull request not opened", {
+          taskId,
+          error: redact(errorMessage(e)).slice(0, 500),
+        });
+        return refused(
+          `The branch that takes ${quoted(task.title)} out is on GitHub, but its pull request did not open: open ${done.branch} on GitHub.`,
+          later,
+        );
+      }
     await this.keep(task, record, {
       prNumber: ref.number,
       prUrl: task.pr_url ?? opened.htmlUrl,

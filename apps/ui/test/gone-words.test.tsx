@@ -222,25 +222,28 @@ describe("w8f-words-fake, wave 8: a gone computer's session says nothing of what
     it(`W8h-od3-sofar at ${width} px: its Sessions row says no 'so far'`, async () => {
       setWidth(width);
       const harness = createHarness();
-      otherComputersSession(harness, "gone");
+      // w8i-words-nc (W8e-left-73): a session that spent nothing names no amount, so this one
+      // has spent something (before: "CHF 0.00 on your API key").
+      otherComputersSession(harness, "gone").spent = money(500_000);
       renderApp("/projects/proj_atlas/sessions", harness);
       const tab = await screen.findByTestId("sessions-tab");
       const live = await within(tab).findByTestId("session-row-working");
       const line = within(live).getByTestId("session-row-line");
-      expect(line).toHaveTextContent(/ · 5 min · CHF 0\.00 on your API key$/);
+      expect(line).toHaveTextContent(/ · 5 min · CHF 0\.40 on your API key$/);
       expect(line).not.toHaveTextContent("so far");
     });
 
     it(`W8h-od3-sofar at ${width} px: a working row of this computer still says 'so far'`, async () => {
       setWidth(width);
       const harness = createHarness();
-      otherComputersSession(harness, "seen");
+      // w8i-words-nc (W8e-left-73): with something spent (before: "CHF 0.00 so far ...").
+      otherComputersSession(harness, "seen").spent = money(500_000);
       harness.daemon.state.runsElsewhere = {};
       renderApp("/projects/proj_atlas/sessions", harness);
       const tab = await screen.findByTestId("sessions-tab");
       const mine = await within(tab).findByTestId("session-row-working");
       expect(within(mine).getByTestId("session-row-line")).toHaveTextContent(
-        / · CHF 0\.00 so far on your API key$/,
+        / · CHF 0\.40 so far on your API key$/,
       );
     });
   }

@@ -61,6 +61,9 @@ export const PR_WAITS_THERE_DETAIL =
  */
 const quoted = (title: string) => `"${shortLine(title, 60)}"`;
 
+/** `quoted`, for a reader that finds a task's name in a stored sentence (W8h-st2-grouped). */
+export const quotedWaitTitle = quoted;
+
 function shortLine(text: string, max: number): string {
   // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters become spaces.
   const one = text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ").replace(/\s+/g, " ");
@@ -152,8 +155,27 @@ export function githubWaitResultLine(titles: readonly string[]): string {
 export function prWaitsResultLine(titles: readonly string[]): string {
   return titles.length === 1 && titles[0] !== undefined
     ? prWaitsNext(titles[0])
-    : `${quotedList(titles)}: their pull requests open at your next Start once GitHub answers.`;
+    : `${quotedList(titles)}${PR_WAITS_GROUPED_TAIL}`;
 }
+
+/**
+ * w8i-words-nc (W8h-st2-grouped): the grouped sentence's parts once some of its tasks' kept work
+ * is gone (`prKeptGoneLine` for one) or kept on the person's other computer (`prWaitsThereNext`
+ * for one), as a stored result is read now (run-indicator.ts `keptWorkGoneNow`).
+ */
+export function prKeptGoneResultLine(titles: readonly string[]): string {
+  return titles.length === 1 && titles[0] !== undefined
+    ? prKeptGoneLine(titles[0])
+    : `${quotedList(titles)}: the work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again.`;
+}
+
+/** The tail of `prWaitsResultLine`'s grouped sentence (read back by `keptWorkGoneNow`). */
+export const PR_WAITS_GROUPED_TAIL =
+  ": their pull requests open at your next Start once GitHub answers.";
+
+/** The grouped tail for tasks whose work the person's other computer kept (`prWaitsThereNext`). */
+export const PR_WAITS_THERE_GROUPED_TAIL =
+  ": their pull requests open at a Start on your other computer once GitHub answers.";
 
 /** The result's sentence for kept work whose pull requests the Start opened once GitHub answered. */
 export function prOpenedResultLine(

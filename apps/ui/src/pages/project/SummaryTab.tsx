@@ -325,6 +325,26 @@ export function firstSessionLead(
   return `${what.charAt(0).toUpperCase()}${what.slice(1)}`;
 }
 
+/**
+ * w8i-words-nc (W8e-left-67): the Last result's line while the project's own Start waits in line
+ * or is kept for later; the project's line above says when, with Cancel.
+ */
+export const NO_SESSION_YET_WAITS = "No session yet: yours waits to start (see above).";
+
+/**
+ * w8i-words-nc (W8e-left-67, design section 5 rule 10: one place per fact): while the session that
+ * ended to wait for its Claude credential waits to go on, Working now says the wait (when, with
+ * Cancel and what Cancel does); the Last result points to it instead of saying it a fourth time.
+ * Only the stored wait sentence ("Waits until 09:30 (your API key's limit); then your session
+ * goes on.") changes; the rest of the result stays as written.
+ */
+export function pointAtWorkingNow(summary: string): string {
+  return summary.replace(/[^.\n]*; then your session goes on\./, WAITS_TO_GO_ON_POINTER);
+}
+
+/** The pointer `pointAtWorkingNow` puts in the wait sentence's place. */
+export const WAITS_TO_GO_ON_POINTER = "It waits to go on (see Working now).";
+
 /** Last result, Next and Your files, read when shown (design §3.4). */
 function SummaryCard({
   projectId,
@@ -380,7 +400,9 @@ function SummaryCard({
         {data.lastSession ? (
           <div className="text-sm">
             <p className="whitespace-pre-line" data-testid="last-result">
-              {data.lastSession.summary}
+              {runs.some((r) => r.state === "waiting")
+                ? pointAtWorkingNow(data.lastSession.summary)
+                : data.lastSession.summary}
             </p>
             {data.lastSession.since?.length ? (
               // What became of what the session left for you (C-54): the summary is the record
@@ -428,7 +450,14 @@ function SummaryCard({
             </Link>
           </p>
         ) : (
-          <p className="text-sm text-neutral-500">No session yet.</p>
+          // w8i-words-nc (W8e-left-67, one place per fact): a Start that waits in line behind
+          // another project's session, or is kept for later, is said on the project's line above
+          // (with its Cancel); this line points to it. Before: "No session yet." beside it.
+          <p className="text-sm text-neutral-500" data-testid="last-result-none">
+            {project?.startsAfter || project?.startWait === "kept"
+              ? NO_SESSION_YET_WAITS
+              : "No session yet."}
+          </p>
         )}
       </section>
       {next.length > 0 ? (

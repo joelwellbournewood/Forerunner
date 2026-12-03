@@ -3869,7 +3869,20 @@ again if you still want it."): the question when the line fits, else what the ca
 else no name when the reason names it already, and the reason's first clause ("Your Yes about a
 GitHub repository for Bat count was not applied: Bat count already has a repository
 (bench/bat-count)."). Tests: the three "fixup R-repooffer" cases in `repo-create.test.ts` (Chat first, the
-offer's Yes closing a previewed card, a link made another way).
+offer's Yes closing a previewed card, a link made another way). w8i-words-nc (W8e-left-67, 2026-12-03;
+design §5 rule 10, one place per fact): that line is now the card's own answered line, and no
+Update repeats it. A Yes given in the Inbox is stored before the executor sees it, so
+`syncAnsweredCards` (`loop/answered-cards.ts`) records the executor's refusal on the card
+(`change_card.not_applied`, the reason; the person's answer stays as given) and passes
+`{ recorded }` to `onRefused`; compose's `onRefused` posts the old Update only when that record
+could not be written (the remote watcher's audit row is written either way). `changeCardOutcome`
+(`request-words.ts`) words both refusals, the recorded one and the executor's `verdict: refused`
+of a chat or voice Yes, with `changeNotAppliedWords` (before: 'You answered "Yes".' and 'Not
+changed: ...'). The Inbox's Done line shows that line without "Done:". Tests: `real-daemon.test.ts`
+"w8i-words-nc, wave 8: a refused card says once that its Yes was not applied" (the Inbox's Yes, and,
+since the fixup of the review, chat's yes through POST /commands/:id/confirm, the same line on the
+answered card and no Update, also after a restart) and the reworded W15-75 case;
+`apps/ui/test/words-nc-w8i.test.tsx` (375 and 1280 px).
 
 **What the person reads (merge-in-app).** `taskDisplay()`'s done case reads the task's merge record
 (`TaskDisplayContext.merges`, filled by `loadTaskDisplayContext` for done tasks with a pull
@@ -7837,14 +7850,22 @@ page's "Tasks in this session" and of a planning call's row is written in
   `endedStatusText`, L-21), `spentWords` (the CHF figure with the
   credential that paid, from the billing source's kind: "on your API key", "of your Claude
   subscription's allowance", "of your plan credits", both named when two paid, none on the
-  stand-in; "so far" while it works), `startedByWords` (`plan.startedBy` first, then the
+  stand-in; "so far" while it works; w8i-words-nc, W8e-left-73, 2026-12-03: "" for a session
+  that spent nothing, so its row names no amount, and recall's session lines read "It spent
+  nothing." in place of "It cost CHF 0.00.", `recall.ts` `costWords`; tests
+  `real-daemon.test.ts` "w8i-words-nc, wave 8: a session that spent nothing",
+  `chat-recall.test.ts` "w8i-words-nc, wave 8: recall of a session that spent nothing"),
+  `startedByWords` (`plan.startedBy` first, then the
   trigger of older rows; nothing for `manual`, `message` and `budget_reset`; the words for
   `hands_off` and `continuation` are d1109-starts-engine's, since l4-starts-sessions (L4-money-206)
   in `daemon/started-by-words.ts`' `startedByReason`, the one map that also gives the session
   page's first line, `startedLine`, from the `session.started` event's `by`: "Started by itself
   when work was ready (this project's setting), with a budget of CHF 1.00.", "Started on its
   schedule, ...", "You started the session ..." for the person's start whatever its trigger, an old
-  event without `by` by its trigger as before), `countsWords`.
+  event without `by` by its trigger as before; w8i-words-nc, W8e-left-67, 2026-12-03: a
+  continuation's line is "It has CHF 5.00 left of its budget.", since the `session.continues` line
+  before it already says "Goes on with your session of 16:41." (before, "It goes on with a budget
+  of CHF 5.00.", 'goes on' twice; test `continuation.test.ts` S-10's first case), `countsWords`.
 - **One figure per session, read when shown.** `sessionSpends` (one query,
   `CostLedgerRepo.sumsBySessionAndSource`) and `spentOf` give the ledger's sum as booked (a row
   without ledger rows reads its own counter at today's rate). `views.ts`' `sessionView` uses it
@@ -8022,8 +8043,10 @@ no store, git host or file system, so the UI's fake daemon imports it).
   reason)` names only the holders of the block lines whose titles the reply's `plan.reason`
   (`replyReason`) quotes whole, in double or single quotes, any case, typographic quotes read as
   straight ones (`quotedForm`: the block's own cleaning, GitHub titles through `cleanTitle`
-  first); the names come from the block's data, never from the reply. With no line quoted it is
-  every holder the block named, as before (an "or" list, true if vaguer). The words are
+  first); the names come from the block's data, never from the reply. With no line quoted it
+  was every holder the block named (an "or" list); w8i-words-nc (2026-12-03, W8g-jt2-guide-only)
+  made it the holders whose titles match the brief (`nothingNewSentence(planOnly, reason,
+  brief)`, see "w8i-words-nc" at the end of this file). The words are
   `nothingNewWords` in `session/intake-words.ts` (the UI's fake daemon says them too): "in your
   tasks", "announced by ada's Forerunner" (a line of this install's own login, `yours`: "announced
   by your other computer"; before, "bob's Forerunner" on Bob's own screen), "merged on GitHub".
@@ -10985,7 +11008,23 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   repositories, it needs a fine-grained token with Administration: write, or a classic token
   with the repo scope; then try again." (before: 'GitHub did not create team/team-board: POST
   /orgs/team/repos -> 404: Not Found. ...'). GitHub's own words go to the log only. Tests:
-  `test/repo-create.test.ts` "w8-carried-tail (W8d-left-27)".
+  `test/repo-create.test.ts` "w8-carried-tail (W8d-left-27)". w8i-words-nc (W8e-left-72,
+  2026-12-03): the sentences moved to `loop/repo-create-words.ts` (repo-create.ts re-exports them;
+  the UI's fake daemon reads them there) and each refusal names its own cause: a 403 "Resource not
+  accessible by personal access token" (a token without Administration: write, or a classic one
+  without the repo scope) reads "Your GitHub token may not create repositories in club. Give it
+  Administration: write (a fine-grained token) or the repo scope (a classic token), then try
+  again." (without "in club" on the account; before, in an organization, the membership sentence);
+  a 422 reads "A repository named dup-board already exists on alice; choose another name." (before,
+  the token sentence); a 404, or another 403, from an organization keeps the membership sentence;
+  a first push that failed reads `firstPushFailedSentence`: "alice/board was created on GitHub,
+  but the project's folder could not be pushed to it, so it is not linked to the project. Push the
+  folder to it yourself and link it, or delete it on GitHub." (git's error goes to the log and the
+  audit row; before, it was quoted in the sentence). The unit case passes the real kinds
+  ("account", "organization"). Tests: `test/repo-create.test.ts` "w8i-words-nc (W8e-left-72)",
+  `apps/ui/test/real-daemon.test.ts` "w8i-words-nc, wave 8: repository create's refusals say their
+  own cause" (the http stand-in), `apps/ui/test/create-repo.test.tsx` (the fake's
+  `repoCreateFails`).
 - **"Ignore these guidelines" is no order** (W8d-left-24): `injection/scan.ts` `ignore_previous`
   names previous, prior, above, earlier, all and your with any of instructions, prompts, rules
   or guidelines, and these, those or its with instructions or prompts; only "these/those/its
@@ -12872,3 +12911,110 @@ before (no such key). compose's `onClosed` call is unchanged. Before, every clos
 up to 400 rows, and a card read back more than 400 replies ago was not found. Test:
 apps/ui/test/chat-tail-real.test.ts 'a card finds its conversation without scanning' (401 later
 replies, no row read; an older card found by the scan).
+
+### w8i-words-nc (2026-12-03): words that must be true, carried from W8h
+
+**Nothing new names only whose work holds the brief (W8g-jt2-guide-only, never cut).**
+`nothingNewSentence(planOnly, reason, brief)` (session/intake.ts) names, in this order: the
+holders of the block lines whose titles the reply's `plan.reason` quotes (as before); else the
+holders of the lines whose titles match the brief (`matchesBrief`: every word of three letters
+or more of the title is in the brief, or every such word of the brief is in the title, a few
+small words skipped; the brief is the person's text and the titles the block's, nothing of the
+reply is read); else the block's one holder when it named one; else no name,
+`NOTHING_NEW_IN_PROJECT` in session/intake-words.ts ("Nothing new to plan: everything this
+brief asks for is already in the project."). Before, a reason that quoted no title named every
+holder of the block as an "or" list, so docs/user-guide.md's "names only whose work holds the
+brief" was false whenever the model quoted nothing. The stand-in's
+`FORERUNNER_BENCH_INTAKE_BAD=unquoted-reason` answers with a reason that quotes no title. Tests:
+packages/runtime/test/intake-nothing-new.test.ts 'w8i-words-nc', apps/ui/test/two-installs.test.ts
+'w8i-words-nc, wave 8' (Bob, two holders, the planner quoting nothing: "announced by ada's
+Forerunner." for a brief that is her title, "already in the project." for one no title matches,
+also after his restart).
+
+**A grouped pull-request promise read as it is now (W8h-st2-grouped, never cut).**
+`resultAfterWait`'s `keptWorkGoneNow` (daemon/run-indicator.ts) also reads the grouped sentence
+`prWaitsResultLine` stores for several tasks ('"A" and "B": their pull requests open at your
+next Start once GitHub answers.', `PR_WAITS_GROUPED_TAIL`): it finds each quoted name's task
+(`quotedWaitTitle`, session/github-wait.ts) and writes the tasks still waiting as the promise,
+those kept on the other computer with `prWaitsThereNext` (grouped: `PR_WAITS_THERE_GROUPED_TAIL`),
+and the gone ones with `prKeptGoneLine` (grouped: `prKeptGoneResultLine`). Tasks behind "and N
+more" were kept by the same session, so they go with the other computer's group when any named
+task is there, else with the waiting one. The chat runs compose's `forgetGoneKeptWork` before its
+facts read the tasks and the last session (`ConversationDeps.keptWorkSweep`), and so do the
+read tools tasks_list and session_last (`ReadToolDeps.keptWorkSweep`); before, chat saw the gone
+mark only after a screen or a start check had run the sweep. Tests: kept-there.test.ts
+'w8i-words-nc, wave 8' (exact text), real-daemon.test.ts 'w8i-words-nc, wave 8: a grouped
+pull-request promise' (what the chat model is told, before any screen).
+
+**An old store's default monthly cap at the daemon's rate (W8h-wf6-capmigrate, never cut).**
+compose's `defaultCapAtRate` runs right after the install's human is bound: a cap that is still
+the default a store made before 7818717 stored (CHF figure 150 in `notify_prefs.monthly_cap_chf_micro`
+beside USD 187.50, the amount at 0.80) is stored again in USD at `configuredChfPerUsd` (USD 120
+at 1.25), so Settings, GET /me and the start check give one figure. Any other pair is a cap the
+person set with budget.set (which stores both) and stays as set; nothing is written when the
+rate is 0.80. No migration: one row update at start, logged and skipped on a failure. Test:
+real-daemon.test.ts 'w8i-words-nc, wave 8: an old store's default monthly cap' (a store made at
+0.80 opened twice at 1.25; a lowered cap stays as set).
+
+**The line when every task waits for GitHub stays true once GitHub answers (W8h-wr7-ghwaitline, never cut).**
+`projectStatusLine`'s branch for tasks that could not begin (display key `github`) reads
+`githubWaitStatus(n)` (daemon/project-status.ts): "1 task runs at your next Start once GitHub
+answers" (before: "Waiting for GitHub: 1 task", still shown after GitHub answered and until the
+next Start), the same pattern as the header's kept pull requests (W8h-wf6-headeropens). Kind
+`waiting` and Open Tasks are unchanged. Tests: project-status.test.ts 'w8i-words-nc', real-daemon.test.ts
+"w8g-github-work, wave 8: a task that waits for GitHub says so on its row and in Next" (the
+line read again with GitHub restored, before the Start).
+
+**A ready task keeps its wait for GitHub or Claude through an edit (W8h-ct8-waitkept, never cut).**
+packages/state's `changeAuthor` (repos/task.ts) keeps the reason of a `ready` row whose reason is
+one of `READY_WAIT_REASONS` (the runtime's `GITHUB_WAIT_REASON` and `CREDENTIAL_WAIT_REASON`, the
+same strings: runtime test ready-wait-reasons.test.ts) through `edit` and `setDependencies`, and
+takes the person as author. Before, the edit's reason replaced it: the row read "Ready" while
+GitHub had not answered, and "Start a session by itself" (`startsByItselfFor`) counted it as
+work, so a change that made it runnable started a session that could only wait for GitHub
+again. chat's answer after such a change now reads the prepared line (`GITHUB_WAIT_PREPARED`
+through `withNextLine`): "... It runs at your next Start once GitHub answers.". Tests:
+ready-wait-reasons.test.ts, apps/ui/test/chat-tail-real.test.ts 'w8i-words-nc, wave 8' (drawer
+Save, chat add and remove, a restart, hands-off on, no session).
+
+**An action's explain reads its task's own waits (W8h-ct8-explainwaits, never cut).** The case
+was written first and showed the promise: with "Start a session by itself" on, a done task whose
+dependency was reopened after it ran had the Tasks row's `readyClause` "a session starts for it by
+itself", and its Redo started no session (the task waits for its dependency; `runnableNow` leaves
+it out). `PreparedContext.waitsOn` (session/prepared-work.ts) carries the titles of the task's
+dependencies not done (`undoneDependencies`), and `preparedExplain` says them first: 'it runs
+once "Write the outline" is done' (two by name, more as "the tasks it waits for"). The Tasks
+route reads it per row (server.ts `projectTaskViews`), the Inbox's card contexts per card's task
+(views.ts `requestContexts`, `RequestWordsContext.waitsOn`); the fake daemon's `readyClauseOf`
+does the same. Tests: explain-waits.test.ts (exact text, a failed task's Try again),
+real-daemon.test.ts 'w8i-words-nc, wave 8: an action's explain reads the task's own waits' (GET
+/projects/:id/tasks, the Redo, no session).
+
+**A take-out cut by a crash opens no second pull request (W8e-left-65).** `TaskTakeOut.takeOutNow`
+(loop/take-out.ts), after its push, lists the open pull requests on the take-out branch
+(`<task branch>-take-out`, unique per task of this install, so never another Forerunner's) and
+takes the one it finds as this take-out's (its record is kept as for a new one); only when none is
+open does it open one. Before, a crash between `createPullRequest` and `keep` left no record, and
+the next try asked the host for a second take-out pull request on the same branch: a host that
+allows it opened a second one, which the other Forerunner also saw; GitHub (and the stand-in)
+refuses it, so the card read "its pull request did not open" and the record never kept the open
+one. A list that fails reads as none. `finishTakeOuts` (session/pr-answers.ts) now reads only the
+answered decision cards of the tasks whose merge record is `MERGED_THROUGH` (the one card that
+offers Take this work out), not every answered decision card of the person at each sync. Tests:
+take-out.test.ts 'w8i-words-nc, wave 8' (the record's first write fails after the open: one pull
+request in all, the host's only write), pr-answers-takeout.test.ts (a card of a task not merged
+through is not read), and the composed cases in apps/ui/test/two-installs.test.ts 'w8i-words-nc,
+wave 8: a take-out cut by a crash ...' (two homes on the stand-in GitHub, the fixup of the
+review): Bob's task reaches main through Ada's pull request, his card's Take this work out stops
+after the pull request opened (the record's write fails until his daemon starts again), and after
+the restart the next sync keeps that pull request; the sibling is the Tasks row's button on a task
+he merged himself, pressed again after the restart. Each asserts one take-out pull request and
+one open asked in all (`two.writesBy("bob")`), the card's Answered line or the button's answer and
+the row naming it, and no write by Bob's login to Ada's pull requests.
+
+**The Last result says a task left for its budget and one left for someone else (W8h-wr7-leftboth).**
+session/result.ts' "Left for next time" branch now ends with `leftBehindSentences(o)`: a task left
+for another Forerunner's pull request (or your other computer's) or for GitHub is said after the
+budget's line (before, the branch returned first and the Last result and the Update said nothing
+of it; the Update carries only what the result says). Test: session-update.test.ts
+'w8i-words-nc, wave 8' (exact text, the Update).

@@ -472,3 +472,78 @@ describe("w8f-chat-tail, wave 8: a card finds its conversation without scanning 
     }
   }, 120_000);
 });
+
+/**
+ * w8i-words-nc, wave 8 (W8h-ct8-waitkept, never cut: money and a false row). A ready task that
+ * waits for GitHub (it could not begin, `GITHUB_WAIT_REASON`) lost that wait when the person
+ * edited it or changed what it waits for: the edit's reason replaced it (the state layer's
+ * changeAuthor kept the reason only for a paused or failed task). Its row then read "Ready" while
+ * GitHub had not answered, and "Start a session by itself" counted it as work: a change that made
+ * it runnable started a session that could only wait for GitHub again. Now the wait stays through
+ * an edit (PUT /tasks/:id, the drawer's Save) and through chat's change of what it waits for,
+ * also after a restart, and chat's answer says what the Yes did.
+ */
+describe("w8i-words-nc, wave 8: a task that waits for GitHub keeps its wait through an edit (W8h-ct8-waitkept)", () => {
+  it("edited in the drawer, made to wait for another task in chat, the daemon started again, then let run in chat: the row says Waiting for GitHub throughout, chat's answer says it runs at your next Start once GitHub answers, and no session starts", async () => {
+    let a = await open("fr-ui-w8i-waitkept-");
+    try {
+      const project = await a.client.createProject({ name: "Quote page", goal: "A quote page" });
+      await startByItself(a, project.id);
+      const task = await a.client.createTask(project.id, draftBody("Write the intro"));
+      await a.client.createTask(project.id, draftBody("Write the outline"));
+      // The state a session leaves when the task could not begin: ready, with the wait's reason.
+      await a.rt.store.task.patch(task.id, { status: "ready", reason: GITHUB_WAIT_REASON });
+      const rowOf = async (c: Opened) =>
+        (await c.client.tasks(project.id)).find((t) => t.id === task.id);
+      expect((await rowOf(a))?.display?.label).toBe("Waiting for GitHub");
+      // The drawer's Save (PUT /tasks/:id), a new title: before, the row read "Ready".
+      const row = await rowOf(a);
+      await a.client.updateTask(task.id, {
+        version: row?.version ?? 0,
+        title: "Write the intro page",
+        outcome: row?.outcome ?? "",
+        acceptanceCriteria: row?.acceptanceCriteria ?? [],
+        priority: row?.priority ?? "medium",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      expect((await rowOf(a))?.display).toMatchObject({
+        key: "github",
+        label: "Waiting for GitHub",
+        detail: "It runs at your next Start once GitHub answers.",
+      });
+      // Chat: make it wait for the outline too (a draft, so it is not runnable).
+      const asked = await a.chat(
+        project.id,
+        'tool: task_dependencies {"task": "Write the intro page", "add": ["Write the outline"]}',
+      );
+      expect(asked.pendingConfirmation?.readback).toBe(
+        'Make "Write the intro page" wait for "Write the outline"?',
+      );
+      await a.chat(project.id, "yes");
+      expect((await rowOf(a))?.display?.label).toBe('Waiting for "Write the outline"');
+      await settleSessions(a.rt);
+      await a.rt.close();
+      a = await open("fr-ui-w8i-waitkept-", { home: a.home });
+      // Chat again, after the restart: let it run on its own. It still waits for GitHub, so the
+      // hands-off setting starts nothing, and the answer says when it runs.
+      const again = await a.chat(
+        project.id,
+        'tool: task_dependencies {"task": "Write the intro page", "depends_on": []}',
+      );
+      expect(again.pendingConfirmation?.readback).toBe(
+        'Let "Write the intro page" run without waiting for another task?',
+      );
+      const yes = await a.chat(project.id, "yes");
+      expect(yes.reply).toBe(
+        '"Write the intro page" waits for no other task now. It runs at your next Start once GitHub answers.',
+      );
+      expect((await rowOf(a))?.display?.label).toBe("Waiting for GitHub");
+      await settleSessions(a.rt);
+      expect(await a.client.sessions({ projectId: project.id })).toEqual([]);
+    } finally {
+      await settleSessions(a.rt);
+      await a.rt.close();
+    }
+  }, 90_000);
+});

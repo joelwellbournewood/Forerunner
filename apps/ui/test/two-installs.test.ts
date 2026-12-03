@@ -2,9 +2,10 @@
 
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, run } from "@forerunner/platform";
+import { join, run, SystemClock } from "@forerunner/platform";
 import { describe, expect, it } from "vitest";
 import { GitOps } from "../../../packages/capabilities/src/githost/git.ts";
+import { GitHubHost } from "../../../packages/capabilities/src/githost/github.ts";
 import type { MemoryGitHost } from "../../../packages/capabilities/src/githost/memory.ts";
 import type { PullRequestInfo, RepoRef } from "../../../packages/capabilities/src/githost/types.ts";
 import { scaffoldBranchesOf } from "../../../packages/runtime/src/loop/docs.ts";
@@ -3182,6 +3183,372 @@ describe("w8g-journey-tail, wave 8: a partly held brief plans its new part, and 
         state: "nothing_new",
         note: SENTENCE,
       });
+    } finally {
+      await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * w8i-words-nc, wave 8 (W8g-jt2-guide-only, never cut): docs/user-guide.md says "The sentence
+ * names only whose work holds the brief". When the planner's reason quotes no title (the
+ * stand-in's FORERUNNER_BENCH_INTAKE_BAD=unquoted-reason, as a live model may answer), the
+ * sentence fell back to every holder the block named: Bob read "already in your tasks or
+ * announced by ada's Forerunner." though only Ada's work held his brief. Now the titles that
+ * match the brief name their holders, and a brief no title matches names no one.
+ */
+describe("w8i-words-nc, wave 8: nothing new names only whose work holds the brief when the planner quotes no title (W8g-jt2-guide-only)", () => {
+  const memoryOf = (two: TwoHomes) => two.memory as MemoryGitHost;
+  const adaComment = async (two: TwoHomes) => {
+    const issue = (await memoryOf(two).listIssues(two.repo, { state: "open" })).find(
+      (i) => readStatusIssueKey(i.body) !== null,
+    );
+    if (!issue) return "";
+    const read = await memoryOf(two).listIssueComments(two.repo, issue.number);
+    return read.comments.find((c) => c.author === "ada")?.body ?? "";
+  };
+
+  it("memory: Ada's two lines hold the plan and Bob has a task of his own; the planner quotes nothing; a brief naming Ada's page reads 'announced by ada's Forerunner', one naming no title reads 'already in the project', also after Bob's restart", async () => {
+    const two = await composeTwo({ host: "memory" });
+    try {
+      const { ada, bob } = two;
+      const made = await two.ada.client.createProject({
+        name: "Team site",
+        goal: "A small site for the team",
+        repos: ["team/shared"],
+      });
+      const together = await bob.client.createProject({
+        name: "Bob's site",
+        goal: "The team's site",
+        repos: ["team/shared"],
+        switch: true,
+        together: { project: made.id },
+      });
+      expect(together.id).toBe(made.id);
+      // Bob's project plans small: the stand-in's two tasks, "Build the page ..." and "Check ...".
+      const small = await bob.client.executeCommands({
+        commands: [
+          {
+            name: "settings.set",
+            params: { key: "small_project_mode", value: true, project: made.id },
+          },
+        ],
+        source: "ui",
+        projectId: made.id,
+        confirm: "tap",
+      });
+      expect(small.status).toBe("done");
+      // Ada's first task waits for her Merge; her second runs (its specialist call held).
+      const waits = await runOneTask(
+        ada,
+        two,
+        made.id,
+        "Build the page in index.html, styles.css and script.js",
+      );
+      expect(waits.pr?.merged ?? false, await waits.statuses()).toBe(false);
+      const CHECK = "Check that index.html, styles.css and script.js work together";
+      const held = ada.holdModelCalls((req) => detectRole(req).role === "specialist");
+      await ada.client.createTask(made.id, {
+        title: CHECK,
+        outcome: `${CHECK} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const agent = await principalOf(ada.client);
+      await ada.client.startSession({ agentId: agent.id, projectId: made.id });
+      await held.waiting;
+      await until(
+        "Ada's Working on now line on GitHub",
+        async () => {
+          await ada.rt.statusBoard.settled();
+          return (await adaComment(two)).includes(`Working on now\n- "${CHECK}"`);
+        },
+        () => adaComment(two),
+      );
+      await bob.client.createTask(made.id, {
+        title: "Write the news page in news.md",
+        outcome: "news.md lists the team's news",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      bob.bench.intakeBad = "unquoted-reason";
+      const lead = "Nothing new to plan: everything this brief asks for is already";
+      // A brief whose words are the title of Ada's waiting work: only her Forerunner is named.
+      const named = await bob.client.proposeIntake(made.id, {
+        brief: "Build the page in index.html, styles.css and script.js",
+      });
+      expect(named).toEqual({
+        pending: false,
+        projectId: made.id,
+        nothingNew: `${lead} announced by ada's Forerunner.`,
+        costUsdMicro: expect.any(Number),
+      });
+      // A brief no title of the block matches: no one is named.
+      const none = await bob.client.proposeIntake(made.id, {
+        brief: "A one-page site for the team.",
+      });
+      expect(none).toEqual({
+        pending: false,
+        projectId: made.id,
+        nothingNew: `${lead} in the project.`,
+        costUsdMicro: expect.any(Number),
+      });
+      expect(await bob.client.intakeStatus(made.id)).toMatchObject({
+        state: "nothing_new",
+        note: `${lead} in the project.`,
+      });
+      held.release();
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      await bob.restart();
+      expect(await bob.client.intakeStatus(made.id)).toMatchObject({
+        state: "nothing_new",
+        note: `${lead} in the project.`,
+      });
+    } finally {
+      await two.close();
+    }
+  }, 300_000);
+});
+
+/**
+ * w8i-words-nc, wave 8 (W8e-left-65; the fixup of its review: the item's composed case). Bob's
+ * Take this work out opened its pull request on GitHub, then his Forerunner stopped before it kept
+ * it on the task's merge record. Before, the next try read only that record: it pushed the branch
+ * again and asked GitHub for a second pull request on it, which GitHub refuses, so the card read
+ * "its pull request did not open" and the record never kept the one that was open. Now the try
+ * finds the pull request open on the task's own take-out branch and keeps it. Ada's pull request,
+ * which brought Bob's change into main, gets no write from Bob's Forerunner.
+ */
+describe("w8i-words-nc, wave 8: a take-out cut by a crash after its pull request opened opens no second one (W8e-left-65)", () => {
+  it("http: Bob's task reached main through Ada's pull request; his Take this work out stops after its pull request opened and before his Forerunner kept it; after his restart the next sync keeps that pull request: one take-out pull request and one open asked, the card and the row name it, and Bob wrote nothing to Ada's pull requests", async () => {
+    const two = await composeTwo({ host: "http", watcher: { bob: true } });
+    const http = two.http as FakeGitHost;
+    const work = mkdtempSync(join(tmpdir(), "fr-two-take-out-"));
+    try {
+      const { ada, bob } = two;
+      const made = await ada.client.createProject({
+        name: "Team site",
+        goal: "A small site for the team",
+        repos: ["team/shared"],
+      });
+      await bob.client.createProject({
+        name: "Bob's site",
+        goal: "The team's site",
+        repos: ["team/shared"],
+        switch: true,
+        together: { project: made.id },
+      });
+      const TITLE = "Write the about page in about.md";
+      const bobRun = await runOneTask(bob, two, made.id, TITLE);
+      const prBob = bobRun.pr?.number ?? 0;
+      expect(prBob, await bobRun.statuses()).toBeGreaterThan(0);
+      const branch = bobRun.task.branch ?? "";
+      expect(branch).not.toBe("");
+
+      // Ada, on GitHub with her own token, builds on Bob's branch in a pull request of her own,
+      // closes Bob's (hers holds it) and merges hers.
+      const adaToken = http.createToken({ owner: "ada", kind: "classic", scopes: ["repo"] }).token;
+      const adaOnGitHub = new GitHubHost({
+        token: adaToken,
+        baseUrl: http.baseUrl,
+        clock: new SystemClock(),
+      });
+      const auth = `AUTHORIZATION: basic ${Buffer.from(`x-access-token:${adaToken}`).toString("base64")}`;
+      const dir = join(work, "ada");
+      await run([
+        "git",
+        "-c",
+        `http.extraheader=${auth}`,
+        "clone",
+        "-q",
+        "--branch",
+        branch,
+        http.cloneUrl("team/shared"),
+        dir,
+      ]);
+      const git = (args: string[]) =>
+        run([
+          "git",
+          "-C",
+          dir,
+          "-c",
+          "user.name=Ada",
+          "-c",
+          "user.email=ada@example.test",
+          "-c",
+          `http.extraheader=${auth}`,
+          ...args,
+        ]);
+      writeFileSync(join(dir, "team.md"), "# The team\n\nAda and Bob.\n");
+      await git(["add", "team.md"]);
+      await git(["commit", "-q", "-m", "Add the team list beside the about page"]);
+      await git(["push", "-q", "origin", "HEAD:refs/heads/ada/about-and-team"]);
+      const adaPr = await adaOnGitHub.createPullRequest(two.repo, {
+        title: "The about page and the team list",
+        body: "Builds on Bob's about page.",
+        head: "ada/about-and-team",
+        base: "main",
+      });
+      await adaOnGitHub.updatePullRequest(two.repo, prBob, { state: "closed" });
+      expect((await adaOnGitHub.mergePullRequest(two.repo, adaPr.number)).merged).toBe(true);
+      await http.settle();
+
+      // Bob's Forerunner reads it at its next look at GitHub: one card, Take this work out.
+      await bob.rt.githostWatcher?.pollOnce();
+      await http.settle();
+      const me = await bob.client.me();
+      const cards = async () =>
+        (await bob.client.inbox(me.id)).requests.filter((r) => r.taskId === bobRun.task.id);
+      const [card] = (await cards()).filter((r) => r.status === "open");
+      expect(card?.body).toBe(`#${prBob} was closed, but its change reached main.`);
+      expect(card?.choices?.map((c) => c.label)).toEqual(["Take this work out", "Keep it"]);
+      const bobBefore = two.writesBy("bob").length;
+
+      // The crash point: Bob's Forerunner stops once the take-out pull request is open, before
+      // the task's record keeps it (every such write fails until his daemon starts again).
+      const records = bob.rt.store.mergeRecord;
+      const patch = records.patch.bind(records);
+      let stopped = 0;
+      records.patch = (async (id: string, p: Record<string, unknown>) => {
+        if ("take_out_pr_number" in p) {
+          stopped++;
+          throw new Error("Bob's Forerunner stopped here");
+        }
+        return patch(id, p as never);
+      }) as typeof records.patch;
+      const answered = await bob.client.answerRequest(card?.id ?? "", {
+        version: card?.version ?? 0,
+        answer: "Take this work out",
+      });
+      expect(stopped).toBe(1);
+      expect(answered.outcome).toBe("Taking the work out: the answer comes in a moment.");
+      const takeOuts = async () =>
+        (await two.pullRequests()).filter((p) => p.head.ref === `${branch}-take-out`);
+      const opened = await takeOuts();
+      expect(opened.map((p) => [p.state, p.authorLogin, p.title])).toEqual([
+        ["open", "bob", `Take out: ${TITLE}`],
+      ]);
+      const n = opened[0]?.number ?? 0;
+      expect((await bob.rt.store.mergeRecord.forTask(bobRun.task.id))?.take_out_pr_number).toBe(
+        null,
+      );
+
+      // Bob's daemon starts again; its next sync finishes the take-out the crash cut.
+      await bob.restart();
+      await bob.rt.syncApprovals();
+      await http.settle();
+      // Before: 'The branch that takes "Write the about page in about.md" out is on GitHub, but
+      // its pull request did not open: open <branch>-take-out on GitHub.', and no record of #n.
+      expect((await cards()).find((r) => r.id === card?.id)?.outcome).toBe(
+        `Opened #${n} to take "${TITLE}" out: merge it to remove the work, or close it to keep the work.`,
+      );
+      expect(await bob.rt.store.mergeRecord.forTask(bobRun.task.id)).toMatchObject({
+        take_out_pr_number: n,
+        take_out_state: "open",
+      });
+      const row = (await bob.client.tasks(made.id)).find((t) => t.id === bobRun.task.id);
+      expect(row?.display?.label).toBe(`Taken out in #${n} (waiting for you to merge)`);
+      expect(row?.display?.takeOut).toMatchObject({ state: "open", number: n });
+      // Exactly one take-out pull request on GitHub, and Bob's Forerunner asked for one open in
+      // all (before: a second, refused); a later sync opens nothing.
+      await bob.rt.syncApprovals();
+      expect((await takeOuts()).map((p) => [p.number, p.state])).toEqual([[n, "open"]]);
+      const takeOutWrites = two.writesBy("bob").slice(bobBefore);
+      expect(takeOutWrites.filter((w) => w.action === "pull_request.create")).toHaveLength(1);
+      // Bob's Forerunner never wrote to Ada's pull requests: her docs pull request and the one
+      // that brought his change in.
+      const adas = new Set(
+        (await two.pullRequests()).filter((p) => p.authorLogin === "ada").map((p) => p.number),
+      );
+      expect(adas.has(adaPr.number)).toBe(true);
+      expect(
+        two.writesBy("bob").filter((w) => w.number !== undefined && adas.has(w.number)),
+      ).toEqual([]);
+      expect((await two.pullRequests()).find((p) => p.number === adaPr.number)?.merged).toBe(true);
+    } finally {
+      await two.close();
+      removeHomes([work]);
+    }
+  }, 300_000);
+
+  it("http (the sibling, the Tasks row's button): Bob merges his own task in the app; his Take this work out on its row stops after its pull request opened; after his restart the same press keeps that pull request: one take-out pull request, the row names it, and Bob wrote nothing to Ada's pull request", async () => {
+    const two = await composeTwo({ host: "http" });
+    try {
+      const { ada, bob } = two;
+      const made = await ada.client.createProject({
+        name: "Team site",
+        goal: "A small site for the team",
+        repos: ["team/shared"],
+      });
+      await bob.client.createProject({
+        name: "Bob's site",
+        goal: "The team's site",
+        repos: ["team/shared"],
+        switch: true,
+        together: { project: made.id },
+      });
+      const TITLE = "Write the contact page in contact.md";
+      const bobRun = await runOneTask(bob, two, made.id, TITLE);
+      const prBob = bobRun.pr?.number ?? 0;
+      expect(prBob, await bobRun.statuses()).toBeGreaterThan(0);
+      const branch = bobRun.task.branch ?? "";
+      // Merge on the Overview, Bob's own pull request.
+      await bob.client.mergePullRequest(made.id, prBob);
+      await until(
+        "Bob's pull request to be merged",
+        async () => (await bob.rt.store.mergeRecord.forTask(bobRun.task.id))?.state === "merged",
+        async () => JSON.stringify(await bob.rt.store.mergeRecord.forTask(bobRun.task.id)),
+      );
+      const row = async () =>
+        (await bob.client.tasks(made.id)).find((t) => t.id === bobRun.task.id);
+      expect((await row())?.display?.takeOut).toMatchObject({ state: "offered" });
+      const bobBefore = two.writesBy("bob").length;
+
+      // The crash point, as above: the record's write of the take-out fails until the restart.
+      const records = bob.rt.store.mergeRecord;
+      const patch = records.patch.bind(records);
+      let stopped = 0;
+      records.patch = (async (id: string, p: Record<string, unknown>) => {
+        if ("take_out_pr_number" in p) {
+          stopped++;
+          throw new Error("Bob's Forerunner stopped here");
+        }
+        return patch(id, p as never);
+      }) as typeof records.patch;
+      await refusalOf(bob.client.takeOutTask(bobRun.task.id));
+      expect(stopped).toBe(1);
+      const takeOuts = async () =>
+        (await two.pullRequests()).filter((p) => p.head.ref === `${branch}-take-out`);
+      const opened = await takeOuts();
+      expect(opened.map((p) => [p.state, p.authorLogin])).toEqual([["open", "bob"]]);
+      const n = opened[0]?.number ?? 0;
+
+      // His daemon starts again and he presses Take this work out again.
+      await bob.restart();
+      // Before: refused, 'The branch that takes "Write the contact page in contact.md" out is
+      // on GitHub, but its pull request did not open: open <branch>-take-out on GitHub.'
+      expect(await bob.client.takeOutTask(bobRun.task.id)).toEqual({
+        state: "opened",
+        sentence: `Opened #${n} to take "${TITLE}" out: merge it to remove the work, or close it to keep the work.`,
+        number: n,
+        url: expect.stringContaining(`/pull/${n}`),
+        builtOn: [],
+      });
+      expect((await row())?.display).toMatchObject({
+        label: `Taken out in #${n} (waiting for you to merge)`,
+        takeOut: { state: "open", number: n },
+      });
+      expect((await takeOuts()).map((p) => [p.number, p.state])).toEqual([[n, "open"]]);
+      const takeOutWrites = two.writesBy("bob").slice(bobBefore);
+      expect(takeOutWrites.filter((w) => w.action === "pull_request.create")).toHaveLength(1);
+      const adas = new Set(
+        (await two.pullRequests()).filter((p) => p.authorLogin === "ada").map((p) => p.number),
+      );
+      expect(adas.size).toBeGreaterThan(0);
+      expect(
+        two.writesBy("bob").filter((w) => w.number !== undefined && adas.has(w.number)),
+      ).toEqual([]);
     } finally {
       await two.close();
     }

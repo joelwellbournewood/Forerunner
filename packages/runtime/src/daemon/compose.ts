@@ -1760,6 +1760,32 @@ export function configuredChfPerUsd(
   return Number.isFinite(fromEnv) && fromEnv > 0 ? fromEnv : 0.8;
 }
 
+/** The default monthly cap's CHF figure, as the first start stores it beside its USD amount. */
+const DEFAULT_CAP_CHF_MICRO = 150_000_000;
+/** The default cap's USD amount at `rate` (CHF per USD), as the first start stores it. */
+const defaultCapUsdAt = (rate: number) => Math.round((150 / rate) * 1_000_000);
+
+/**
+ * w8i-words-nc (W8h-wf6-capmigrate, never cut: a money figure): a store made before 7818717 kept
+ * the default monthly cap (CHF 150) in USD at 0.80 (USD 187.50) whatever the daemon's rate, so
+ * with FORERUNNER_CHF_PER_USD=1.25 Settings said CHF 150.00 while GET /me and the Start dialog
+ * said CHF 234.38, until the person set the cap. At start, a cap that is still that default (its
+ * CHF figure CHF 150 and its USD amount the 0.80 one) is stored again at the daemon's rate. A cap
+ * the person set (any other pair; budget.set stores both) stays as set.
+ */
+export async function defaultCapAtRate(
+  store: StateStore,
+  human: HumanRow,
+  rate: number,
+): Promise<HumanRow> {
+  const usd = defaultCapUsdAt(rate);
+  const chf = human.notify_prefs?.monthly_cap_chf_micro;
+  if (chf !== DEFAULT_CAP_CHF_MICRO) return human;
+  if (human.monthly_cap_usd_micro !== defaultCapUsdAt(0.8) || human.monthly_cap_usd_micro === usd)
+    return human;
+  return store.human.update(human.id, human.version, { monthly_cap_usd_micro: usd });
+}
+
 export async function composeRuntime(opts: ComposeOptions = {}): Promise<RuntimeApp> {
   const logger = log("compose");
   const env = opts.env ?? process.env;
@@ -1836,9 +1862,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         // w8f-words-fake (W8h-st5-capshown, never cut): in USD at the daemon's own rate
         // (`configuredChfPerUsd`: FORERUNNER_CHF_PER_USD too). Before, at 0.80 whatever that rate
         // was: with 1.25 Settings said CHF 150.00 while /me and the Start dialog said 234.38.
-        notify_prefs: { monthly_cap_chf_micro: 150_000_000 },
+        notify_prefs: { monthly_cap_chf_micro: DEFAULT_CAP_CHF_MICRO },
         default_autonomy: 2,
-        monthly_cap_usd_micro: Math.round((150 / configuredChfPerUsd(opts, env)) * 1_000_000),
+        monthly_cap_usd_micro: defaultCapUsdAt(configuredChfPerUsd(opts, env)),
         locale: "en",
       }),
     ));
@@ -1849,6 +1875,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     throw e;
   }
   logger.info("install identity", { humanId: human.id, source: identity.source });
+  human = await defaultCapAtRate(store, human, configuredChfPerUsd(opts, env)).catch((e) => {
+    logger.warn("default monthly cap not stored again", { error: errorMessage(e) });
+    return human;
+  });
   // The creating install records its human at first start (W8-own-1's hardening), and an
   // install from before the record adopts the one human of its own default store once.
   // W8e-left-32: one bound only by its device row on another store records nothing; whether it
@@ -6276,7 +6306,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         commands,
         humanId: human.id,
         deviceId: remoteDevice?.id ?? null,
-        onRefused: async (card, r) => {
+        onRefused: async (card, r, seen) => {
+          // w8i-words-nc (W8e-left-67, design section 5 rule 10): the card's answered line says
+          // its Yes was not applied; this Update only when that could not be recorded on it.
+          if (seen.recorded) return;
           await store.message.send({
             from_agent_id: agent.id,
             to_human_id: human.id,
@@ -6566,6 +6599,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     },
     // w8h-own-devices-rest (W8g-od2-sessionpage): chat says where another device's session runs.
     sessionDevice: () => claimHolder.deviceId,
+    // w8i-words-nc (W8h-st2-grouped): chat reads gone kept work as the screens do.
+    keptWorkSweep: (projectId) => forgetGoneKeptWork(projectId),
     // L-17: which done tasks' pull requests are still open on the host, asked only when the
     // chat's files_list is called (d1109-chat-guard: no turn waits on GitHub; the facts read the
     // app's merge records).

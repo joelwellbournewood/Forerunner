@@ -1388,3 +1388,20 @@ w8f-chat-tail (2026-12-02): `CommandContext.conversation` (optional, beside `ses
 conversation a chat or voice read-back is said in (its project's id, or null for the one outside
 any project). The executor stores it on the card it files (`change_card.conversation`), and
 nothing else reads it here; the runtime's `conversationOfCard` reads it when the card closes.
+
+### w8i-words-nc (2026-12-03): a dependency change on a task planned for the person
+
+`task.dependencies`' line for a ready task planned for the person (`PERSON_SPECIALIST`) that
+still waits is `personAfterDependenciesLine`: "It is yours to do once it is done." (the undone
+ones by name when some named are done; "It is yours to do once those tasks are done." past 100
+characters). No session runs a person's task (a running session files its Inbox card, "Waiting
+for you: ..."), so the line names no Start and reads no preview. Before: `afterDependenciesLine`'s
+"It runs after it is done, at your next Start." (W8h-ct8-persontask, never cut). A session's task
+keeps its line. The UI's fake daemon says the same (`fakeDependenciesNextLine`). Tests:
+real-daemon.test.ts and tasks.test.tsx 'w8i-words-nc, wave 8: a dependency change on a task
+planned for you'.
+
+The state layer's `changeAuthor` now keeps a ready task's wait for GitHub or a Claude credential
+through `task.update` (the drawer's Save) and `task.dependencies` (`READY_WAIT_REASONS`,
+W8h-ct8-waitkept; runtime.md): such a task's dependency change made runnable answers "... It runs
+at your next Start once GitHub answers." through `withNextLine`.

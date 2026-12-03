@@ -101,3 +101,44 @@ describe("Create a repository (U-037)", () => {
     expect(repoNameFor("Zürich Café: v2!")).toBe("zurich-cafe-v2");
   });
 });
+
+/**
+ * w8i-words-nc, wave 8 (W8e-left-72): what the Create a repository dialog shows when GitHub
+ * refuses the repository after the Yes, in the daemon's words (the fake reads the daemon's
+ * `repo-create-words.ts`; real-daemon.test.ts 'w8i-words-nc, wave 8: repository create's
+ * refusals say their own cause' has the same sentences on the http stand-in).
+ */
+describe("w8i-words-nc, wave 8: Create a repository's refusals say their own cause (W8e-left-72)", () => {
+  const cases: [string, { status: number; message?: string } | { firstPush: true }, string][] = [
+    [
+      "a name the account already has",
+      { status: 422, message: "Repository creation failed." },
+      "A repository named beacon already exists on alice; choose another name.",
+    ],
+    [
+      "a token without Administration: write",
+      { status: 403, message: "Resource not accessible by personal access token" },
+      "Your GitHub token may not create repositories. Give it Administration: write (a fine-grained token) or the repo scope (a classic token), then try again.",
+    ],
+    [
+      "a first push that failed",
+      { firstPush: true },
+      "alice/beacon was created on GitHub, but the project's folder could not be pushed to it, so it is not linked to the project. Push the folder to it yourself and link it, or delete it on GitHub.",
+    ],
+  ];
+  for (const [what, fails, said] of cases)
+    it(`${what}: the dialog says it in words after Yes`, async () => {
+      const user = userEvent.setup();
+      const harness = createHarness();
+      harness.daemon.state.repoCreateFails = fails;
+      renderApp("/projects/proj_beacon/summary", harness);
+      await user.click(await screen.findByTestId("create-repo"));
+      const dialog = await screen.findByTestId("create-repo-dialog");
+      await user.click(within(dialog).getByTestId("create-repo-preview"));
+      await user.click(await within(dialog).findByTestId("command-yes"));
+      await waitFor(() => expect(dialog).toHaveTextContent(said));
+      expect(dialog).not.toHaveTextContent(/-> 4\d\d|Resource not accessible|POST /);
+      // Nothing was linked: the page still offers to create one.
+      expect(screen.getByTestId("create-repo")).toBeInTheDocument();
+    });
+});

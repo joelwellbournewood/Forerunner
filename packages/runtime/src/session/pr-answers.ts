@@ -16,7 +16,7 @@ import {
   MERGE_LEFT_OPEN_OPTIONS,
   type ReviewedPrMerge,
 } from "../loop/merge.ts";
-import { redoneMergeCard } from "../loop/merge-mode.ts";
+import { MERGED_THROUGH, redoneMergeCard } from "../loop/merge-mode.ts";
 import type { TaskTakeOut } from "../loop/take-out.ts";
 import type { PreparePort } from "./prepared-work.ts";
 import { answeredTaskIds, prepareAnswer, recordStart } from "./resume-work.ts";
@@ -415,21 +415,29 @@ const takingOutNow = new Set<string>();
  * it. The take-out is asked again (`TaskTakeOut.takeOut` reads the task's merge record first: one
  * already opened answers "is being taken out in #N", a merged one "was taken out in #N"), and the
  * card's Answered line gets that answer. A take-out this process runs now is left to it.
+ * w8i-words-nc (W8e-left-65): only the cards that can hold a Take this work out are read: the
+ * answered decision cards of the tasks whose merge record is merged through another's pull request
+ * (`MERGED_THROUGH`, the one card that offers it). Before, every answered decision card of the
+ * person was paged at each sync.
  */
 async function finishTakeOuts(deps: PrAnswersDeps): Promise<number> {
   let finished = 0;
-  for (let offset = 0; ; offset += PAGE) {
-    const page = await deps.store.humanRequest.list(
-      { kind: "decision", human_id: deps.humanId, status: "answered" } as never,
-      {
-        orderBy: [
-          { column: "created_at", direction: "asc" },
-          { column: "id", direction: "asc" },
-        ],
-        limit: PAGE,
-        offset,
-      },
-    );
+  const through = await deps.store.mergeRecord.list({ last_outcome: MERGED_THROUGH } as never, {
+    limit: 2000,
+  });
+  for (const taskId of new Set(through.map((r) => r.task_id).filter(Boolean))) {
+    const page = (
+      await deps.store.humanRequest.list(
+        { kind: "decision", task_id: taskId, status: "answered" } as never,
+        {
+          orderBy: [
+            { column: "created_at", direction: "asc" },
+            { column: "id", direction: "asc" },
+          ],
+          limit: PAGE,
+        },
+      )
+    ).filter((row) => row.human_id === deps.humanId);
     for (const row of page) {
       const card = (row.change_card ?? {}) as JsonObject;
       if (!isLeftOpenRequest(row) || card.outcome !== "taken_out" || !card.applied_at) continue;
@@ -453,8 +461,8 @@ async function finishTakeOuts(deps: PrAnswersDeps): Promise<number> {
         takingOutNow.delete(row.id);
       }
     }
-    if (page.length < PAGE) return finished;
   }
+  return finished;
 }
 
 /**

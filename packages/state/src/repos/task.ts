@@ -72,6 +72,21 @@ export const EDITABLE_STATUSES: readonly TaskStatus[] = ["draft", "ready", "need
  */
 export const STATUS_EXPLAINED_BY_REASON: readonly TaskStatus[] = ["needs_human", "failed"];
 
+/**
+ * w8i-words-nc (W8h-ct8-waitkept, never cut): the reasons a session writes on a ready task that
+ * waits for something outside it: it could not begin because GitHub did not answer (the
+ * runtime's `GITHUB_WAIT_REASON`), or it waits for a Claude credential (`CREDENTIAL_WAIT_REASON`).
+ * The row reads "Waiting for GitHub" (or "Waiting for Claude") from it, and "Start a session by
+ * itself" starts nothing for a task that only waits for GitHub. A change that keeps the status (an
+ * edit, what it waits for) keeps such a reason: before, the person's reason replaced it, so the
+ * row read "Ready" while GitHub had not answered and the setting counted it as work a session
+ * starts for. The strings are the runtime's (a runtime test asserts they are the same).
+ */
+export const READY_WAIT_REASONS: readonly string[] = [
+  "waits for GitHub to answer: back to ready",
+  "waits for a Claude credential: back to ready",
+];
+
 /** The reason and author a change that keeps the status writes on the row. */
 function changeAuthor(
   current: TaskRow,
@@ -84,7 +99,13 @@ function changeAuthor(
       author_agent: current.author_agent,
       author_human: current.author_human,
     };
-  return { reason, author_agent: actor.agentId ?? null, author_human: actor.humanId ?? null };
+  // W8h-ct8-waitkept: the wait stays; the change is the person's (the change log records it).
+  const kept = current.status === "ready" && READY_WAIT_REASONS.includes(current.reason);
+  return {
+    reason: kept ? current.reason : reason,
+    author_agent: actor.agentId ?? null,
+    author_human: actor.humanId ?? null,
+  };
 }
 
 /**

@@ -14184,8 +14184,10 @@ describe("w15-chat, wave 15", () => {
   }, 120_000);
 
   // W15-75 (wave 13 review of polish-words): a Yes the registry refused filed an Update of about
-  // 250 characters (changeNotAppliedWords, wired in compose's onRefused).
-  it("a Yes in the Inbox the change cannot take any more files a one-line Update (W15-75)", async () => {
+  // 250 characters (changeNotAppliedWords, wired in compose's onRefused). w8i-words-nc
+  // (W8e-left-67, one place per fact): the one line is the card's own answered line now, and no
+  // Update repeats it.
+  it("a Yes in the Inbox the change cannot take any more says so in one line, on its card (W15-75)", async () => {
     const { rt, client } = await composeW15();
     try {
       const project = await client.createProject({ name: "Merging", goal: "Merge words" });
@@ -14214,18 +14216,7 @@ describe("w15-chat, wave 15", () => {
         version: card?.version ?? 0,
         answer: "Yes",
       });
-      let update: string | undefined;
-      await eventually(
-        async () => {
-          update = (await client.inbox(me.id)).messages
-            .map((m) => m.body)
-            .find((b) => /was not applied/.test(b));
-          return !!update;
-        },
-        "the Update of the Yes not applied",
-        async () => JSON.stringify((await client.inbox(me.id)).messages.map((m) => m.body)),
-        15_000,
-      );
+      const update = (await client.inbox(me.id)).requests.find((r) => r.id === card?.id)?.outcome;
       // One line (design §5 rule 1): the question and why, no second sentence.
       // Before: "Your Yes to "Set who merges …?" was not applied: Who merges … is already Merge
       // automatically after review. Nothing changed; ask again if you still want it." (227).
@@ -14233,6 +14224,10 @@ describe("w15-chat, wave 15", () => {
         "Your Yes was not applied: Who merges accepted work for Merging is already Merge automatically after review.",
       );
       expect(update?.length).toBeLessThanOrEqual(140);
+      // w8i-words-nc (W8e-left-67): said once, on the card (before, also as this Update).
+      expect(
+        (await client.inbox(me.id)).messages.filter((m) => /was not applied/.test(m.body)),
+      ).toEqual([]);
     } finally {
       await rt.close();
     }
@@ -16186,7 +16181,11 @@ describe("d1109-sessions, run C", () => {
         working: true,
         endedWords: null,
       });
-      expect(view.working[0]?.spentWords).toMatch(/^CHF \d+\.\d{2} so far$/);
+      // w8i-words-nc (W8e-left-73): no amount while it has spent nothing (before: "CHF 0.00 so far").
+      expect(view.working[0]?.spentWords).toMatch(
+        /^((CHF \d+\.\d{2}|less than CHF 0\.01) so far)?$/,
+      );
+      expect(view.working[0]?.spentWords).not.toContain("CHF 0.00");
       expect(view.rows.map((r) => r.id)).toEqual([stoppedId, doneSession?.id, planningRow?.id]);
       expect(view.count).toBe(4);
       expect(view).not.toHaveProperty("total");
@@ -16211,8 +16210,9 @@ describe("d1109-sessions, run C", () => {
         endedWords: null,
       });
       // The stand-in pays from no credential: the figure alone.
+      // w8i-words-nc (W8e-left-73): a session that spent nothing names no amount ("CHF 0.00" before).
       for (const r of view.rows)
-        expect(r.spentWords).toMatch(/^(CHF \d+\.\d{2}|less than CHF 0\.01)$/);
+        expect(r.spentWords).toMatch(/^(CHF \d+\.\d{2}|less than CHF 0\.01)?$/);
       readsPlain(view);
       // SL-8: the Overview counts what the list holds.
       expect((await client.projectSummary(project.id)).sessionCount).toBe(4);
@@ -36497,15 +36497,22 @@ describe("w8g-github-work, wave 8: a task that waits for GitHub says so on its r
       ]);
       // w8h-words-redo (W8h-ghwd-allwait): the header (and Home's card) say what all its tasks
       // wait for. Before: "0 of 1 done" with Open Tasks and no word of GitHub.
+      // w8i-words-nc (W8h-wr7-ghwaitline, never cut): in words that stay true once GitHub
+      // answers again (before: "Waiting for GitHub: 1 task", also after GitHub answered).
       const allWait = {
         kind: "waiting",
-        text: "Waiting for GitHub: 1 task",
+        text: "1 task runs at your next Start once GitHub answers",
         action: { kind: "link", label: "Open Tasks", to: `/projects/${site.id}/tasks` },
       };
       expect((await client.project(site.id)).statusLine).toEqual(allWait);
       expect((await client.projects()).find((p) => p.id === site.id)?.statusLine).toEqual(allWait);
-      // GitHub answers: it runs (its address is known on this computer from now on).
+      // GitHub answers again; before the next Start, the header and Home's card say the same
+      // (the task runs at that Start), and no session started by itself.
       off = false;
+      expect((await client.project(site.id)).statusLine).toEqual(allWait);
+      expect((await client.projects()).find((p) => p.id === site.id)?.statusLine).toEqual(allWait);
+      expect((await rowOf(notes.id))?.status).toBe("ready");
+      // GitHub answers: it runs (its address is known on this computer from now on).
       await startAndSettle(site.id);
       expect((await rowOf(notes.id))?.status).toBe("done");
       // GitHub does not answer again: the next task runs from the address known here, its
@@ -39330,7 +39337,8 @@ describe("w8f-words-fake, wave 8: a task your gone computer's session holds is n
     const listed = (await client.projectSessions(project.id)).working.find(
       (r) => r.id === sessionId,
     );
-    expect(listed).toMatchObject({ elsewhere: "gone", spentWords: "CHF 0.00" });
+    // w8i-words-nc (W8e-left-73): nothing spent, so no amount (before: "CHF 0.00").
+    expect(listed).toMatchObject({ elsewhere: "gone", spentWords: "" });
     // W8h-od4-quit: still nothing of this computer's to stop.
     expect((await client.health()).activeSessions).toBe(0);
     // Chat's facts (the text the model receives): the task list says when it was last seen, and
@@ -40015,4 +40023,628 @@ describe("w8f-chat-tail, wave 8: a chat reply's link (L4-chat-104, W8e-left-76)"
       await rt.close();
     }
   }, 60_000);
+});
+
+/**
+ * w8i-words-nc, wave 8 (W8h-st2-grouped, never cut). A session that kept two tasks' work for
+ * GitHub stores one grouped sentence ('"A" and "B": their pull requests open at your next Start
+ * once GitHub answers.'). Once A's kept work is gone, the chat (the first thing the person opens,
+ * before any screen) is told what is true: A's row says its kept work is gone, and the Last
+ * session keeps B's promise only. Before: chat saw the gone mark only after a screen or a start
+ * check had run the sweep, and the grouped sentence was never rewritten, so the chat model was
+ * told both pull requests would open.
+ */
+describe("w8i-words-nc, wave 8: a grouped pull-request promise after one task's kept work is gone, as the chat is told it (W8h-st2-grouped)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+  const A = "Write the offline note in offline.md";
+  const B = "Write the help page in help.md";
+
+  it("two tasks kept while GitHub was away, A's hold file removed, GitHub back: the chat's facts read A's kept work as gone and the Last session promises only B's pull request; the Overview then says the same", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-grouped-"));
+    homes.push(home);
+    const bare = join(home, "site.git");
+    await run(["git", "init", "--bare", "-b", "main", bare]);
+    const seed = new GitOps({
+      cwd: join(home, "seed"),
+      identity: { name: "Seed", email: "seed@example.test" },
+    });
+    await seed.clone(bare);
+    writeFileSync(join(home, "seed", "README.md"), "# site\n");
+    await seed.commitAll("seed");
+    await seed.push("main");
+    const memory = new MemoryGitHost("alice");
+    await memory.createRepo({ owner: "o", name: "site", private: true, cloneUrl: bare });
+    const github = { off: false };
+    const gitHost = new Proxy(memory, {
+      get(target, prop) {
+        const value = Reflect.get(target, prop);
+        if (typeof value !== "function") return value;
+        return (...args: unknown[]) =>
+          github.off
+            ? Promise.reject(
+                new ForerunnerError(
+                  "provider_error",
+                  "GitHub API unreachable at http://127.0.0.1:9: connection refused",
+                  { retryable: true },
+                ),
+              )
+            : (value as (...a: unknown[]) => unknown).apply(target, args);
+      },
+    }) as MemoryGitHost;
+    const { rt, client, chatCalls } = await composeWithRolePlayer(
+      {},
+      {
+        env: { FORERUNNER_HOME: home },
+        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+        gitHost,
+      },
+    );
+    try {
+      const startAndSettle = async (projectId: string) => {
+        const started = await client.startSession({ agentId: rt.agent.id, projectId });
+        expect(started.result).toBe("started");
+        await settleSessions(rt);
+      };
+      const site = await client.createProject({
+        name: "Kept site",
+        goal: "A site",
+        repos: ["o/site"],
+      });
+      await client.createTask(site.id, {
+        title: "Write the notes page in notes.md",
+        outcome: "notes.md holds the notes",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await startAndSettle(site.id);
+      const a = await client.createTask(site.id, {
+        title: A,
+        outcome: "offline.md holds one line",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await client.createTask(site.id, {
+        title: B,
+        outcome: "help.md holds one line",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      github.off = true;
+      await startAndSettle(site.id);
+      const grouped = `"${A}" and "${B}": their pull requests open at your next Start once GitHub answers.`;
+      expect((await client.projectSummary(site.id)).lastSession?.summary ?? "").toContain(grouped);
+      // A's kept work is gone from this computer (its folder removed by hand); GitHub answers.
+      rmSync(join(rt.dirs.worktrees, a.id, ".git", PUSH_HELD_FILE));
+      github.off = false;
+      // The first thing the person does is ask the chat: no screen has run the sweep.
+      await client.chat({
+        humanId: rt.human.id,
+        agentId: rt.agent.id,
+        projectId: site.id,
+        projectTab: true,
+        text: "Where does Kept site stand?",
+        source: "text",
+      });
+      const told = JSON.stringify(chatCalls.at(-1) ?? {});
+      expect(told).toContain(`- \\"${A}\\": Accepted · its kept work is gone`);
+      expect(told).toContain(
+        `\\"${B}\\": its pull request opens at your next Start once GitHub answers. \\"${A}\\": the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.`,
+      );
+      expect(told).not.toContain("their pull requests open at your next Start");
+      // The Overview's Last result reads the same.
+      const last = (await client.projectSummary(site.id)).lastSession?.summary ?? "";
+      expect(last).toContain(
+        `"${B}": its pull request opens at your next Start once GitHub answers. "${A}": the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.`,
+      );
+      expect(last).not.toContain(grouped);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});
+
+// w8i-words-nc, wave 8 (W8h-wf6-capmigrate, never cut: a money figure). A store made before
+// 7818717 kept the default monthly cap (CHF 150) in USD at 0.80 (USD 187.50) whatever the
+// daemon's rate; with FORERUNNER_CHF_PER_USD=1.25 Settings then said CHF 150.00 while GET /me and
+// the Start dialog said CHF 234.38, until the person set the cap. At start the default is stored
+// again at the daemon's rate; a cap the person set stays as set.
+describe("w8i-words-nc, wave 8: an old store's default monthly cap at the daemon's rate (W8h-wf6-capmigrate)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+  const overOf = (home: string, env: Record<string, string>) => ({
+    env: { FORERUNNER_HOME: home, ...env },
+    dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+    stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+  });
+  const figures = async (client: DaemonClient, projectId: string) => {
+    const row = (await client.settings()).find((s) => s.key === "human.monthly_cap");
+    const me = await client.me();
+    const check = await client.startCheck(projectId);
+    return {
+      settings: (row?.value as { chfMicro?: number } | undefined)?.chfMicro,
+      me: me.monthlyCap.chfMicro,
+      monthLeft: check.monthLeft?.chfMicro,
+    };
+  };
+
+  it("a store whose default cap was stored at 0.80, opened with FORERUNNER_CHF_PER_USD=1.25: Settings, GET /me and the start check say CHF 150.00, enforced at USD 120, also after another restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-capold-"));
+    homes.push(home);
+    // The old store: made at 0.80, as every store was before the default followed the rate.
+    const old = await composeWithRolePlayer({}, overOf(home, {}));
+    let projectId = "";
+    try {
+      projectId = (await old.client.createProject({ name: "Cap", goal: "A page" })).id;
+      expect((await old.rt.store.human.mustGet(old.rt.human.id)).monthly_cap_usd_micro).toBe(
+        187_500_000,
+      );
+    } finally {
+      await settleSessions(old.rt);
+      await old.rt.close();
+    }
+    for (let start = 0; start < 2; start++) {
+      const at = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "1.25" }));
+      try {
+        // Before: settings 150_000_000 while me and monthLeft said 234_375_000.
+        expect(await figures(at.client, projectId)).toEqual({
+          settings: 150_000_000,
+          me: 150_000_000,
+          monthLeft: 150_000_000,
+        });
+        expect((await at.rt.store.human.mustGet(at.rt.human.id)).monthly_cap_usd_micro).toBe(
+          120_000_000,
+        );
+      } finally {
+        await settleSessions(at.rt);
+        await at.rt.close();
+      }
+    }
+  });
+
+  it("a cap the person set (CHF 100 at 0.80, lowered: no device needed) stays as set when the store is opened at 1.25", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-capset-"));
+    homes.push(home);
+    const old = await composeWithRolePlayer({}, overOf(home, {}));
+    try {
+      const set = await old.client.executeCommands({
+        commands: [{ name: "budget.set", params: { scope: "month", amountChf: 100 } }],
+        source: "ui",
+        confirm: "tap",
+      });
+      expect(set.status).toBe("done");
+      expect((await old.rt.store.human.mustGet(old.rt.human.id)).monthly_cap_usd_micro).toBe(
+        125_000_000,
+      );
+    } finally {
+      await settleSessions(old.rt);
+      await old.rt.close();
+    }
+    const at = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "1.25" }));
+    try {
+      expect((await at.rt.store.human.mustGet(at.rt.human.id)).monthly_cap_usd_micro).toBe(
+        125_000_000,
+      );
+      const row = (await at.client.settings()).find((s) => s.key === "human.monthly_cap");
+      expect((row?.value as { chfMicro?: number } | undefined)?.chfMicro).toBe(100_000_000);
+    } finally {
+      await settleSessions(at.rt);
+      await at.rt.close();
+    }
+  });
+});
+
+// w8i-words-nc, wave 8 (W8h-ct8-persontask, never cut: a false sentence). A dependency change on a
+// task planned for the person that still waits said "It runs after it is done, at your next
+// Start.", but no session runs a person's task (a running session files its Inbox card). The line
+// says whose it is, through POST /tasks/:id/dependencies (the drawer) and chat's Yes.
+describe("w8i-words-nc, wave 8: a dependency change on a task planned for you (W8h-ct8-persontask)", () => {
+  it("POST /tasks/:id/dependencies and chat: 'It is yours to do once it is done.', with 'Start a session by itself' on too; a session's task keeps its line", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, { startServices: false });
+    try {
+      const project = await client.createProject({ name: "Print shop", goal: "Flyers" });
+      const readme = await client.createTask(project.id, {
+        title: "Write the flyer text",
+        outcome: "flyer.md holds the text",
+      });
+      // A task planned for the person, as an approved plan leaves it: ready until a session
+      // reaches it and files its Inbox card ("Waiting for you: ...").
+      const call = await rt.store.task.insert({
+        project_id: project.id,
+        title: "Call the printer",
+        outcome: "The printer has the date",
+        acceptance_criteria: [],
+        status: "ready",
+        priority: 5,
+        risk_tier: 1,
+        specialist: "person",
+        reason: "planned",
+      } as never);
+      const now = async (id: string) => (await client.tasks(project.id)).find((t) => t.id === id);
+      const changed = await client.setTaskDependencies(call.id, {
+        version: (await now(call.id))?.version ?? 0,
+        dependsOn: [readme.id],
+      });
+      expect(changed.change?.sentence).toBe(
+        '"Call the printer" now waits for "Write the flyer text". It is yours to do once it is done.',
+      );
+      // A session's task keeps its line (the sibling the change must not touch).
+      const faq = await client.createTask(project.id, {
+        title: "Write the FAQ",
+        outcome: "faq.md answers three questions",
+      });
+      const session = await client.setTaskDependencies(faq.id, {
+        version: (await now(faq.id))?.version ?? 0,
+        dependsOn: [readme.id],
+      });
+      expect(session.change?.sentence).toBe(
+        '"Write the FAQ" now waits for "Write the flyer text". It runs after it is done, at your next Start.',
+      );
+      // With "Start a session by itself" on, the same: nothing is promised for a person's task.
+      const on = await client.executeCommands({
+        commands: [
+          {
+            name: "settings.set",
+            params: { key: "start_by_itself", value: true, project: project.id },
+          },
+        ],
+        source: "ui",
+      });
+      await client.confirmCommand(on.pendingId ?? "", { answer: "yes" });
+      await settleSessions(rt);
+      const sessionsBefore = (await client.sessions({ projectId: project.id })).length;
+      const back = await client.setTaskDependencies(call.id, {
+        version: (await now(call.id))?.version ?? 0,
+        dependsOn: [],
+      });
+      expect(back.change?.sentence ?? "").not.toMatch(/Start|session/);
+      const again = await client.setTaskDependencies(call.id, {
+        version: (await now(call.id))?.version ?? 0,
+        dependsOn: [readme.id],
+      });
+      expect(again.change?.sentence).toBe(
+        '"Call the printer" now waits for "Write the flyer text". It is yours to do once it is done.',
+      );
+      // The person's task's changes started no session.
+      await settleSessions(rt);
+      expect((await client.sessions({ projectId: project.id })).length).toBe(sessionsBefore);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  });
+});
+
+// w8i-words-nc, wave 8 (W8h-ct8-explainwaits, never cut until shown not to happen). An action's
+// explain (the Tasks row's readyClause, the Inbox options' preparedExplain) read only facts about
+// the project, never the task's own waits: with "Start a session by itself" on, the Redo of a
+// done task whose dependency was reopened after it ran said "a session starts for it by itself",
+// and the Redo started none (the task waits for its dependency, so no session can run it). The
+// case was written first and showed the promise; the explain now reads the task's own waits.
+describe("w8i-words-nc, wave 8: an action's explain reads the task's own waits (W8h-ct8-explainwaits)", () => {
+  it("a done task whose dependency was reopened, 'Start a session by itself' on: GET /projects/:id/tasks says it runs once that is done, and its Redo starts no session; a task with nothing to wait for keeps the hands-off words", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, { startServices: false });
+    try {
+      const project = await client.createProject({ name: "Garden club", goal: "A page" });
+      const insert = (title: string, status: string, dependsOn: string[] = []) =>
+        rt.store.task.insert({
+          project_id: project.id,
+          title,
+          outcome: `${title} is done`,
+          acceptance_criteria: ["it is done"],
+          status,
+          priority: 5,
+          risk_tier: 1,
+          depends_on: dependsOn,
+          reason: "planned",
+        } as never);
+      // The outline waits for a draft, so nothing can run it; the page that ran after it is done.
+      const draft = await insert("Pick the colours", "draft");
+      const outline = await insert("Write the outline", "ready", [draft.id]);
+      const page = await insert("Write the page", "done", [outline.id]);
+      const other = await insert("Write the footer", "done");
+      const on = await client.executeCommands({
+        commands: [
+          {
+            name: "settings.set",
+            params: { key: "start_by_itself", value: true, project: project.id },
+          },
+        ],
+        source: "ui",
+      });
+      await client.confirmCommand(on.pendingId ?? "", { answer: "yes" });
+      await settleSessions(rt);
+      const rows = await client.tasks(project.id);
+      const row = rows.find((t) => t.id === page.id);
+      // Before: "a session starts for it by itself".
+      expect(row?.readyClause).toBe('it runs once "Write the outline" is done');
+      expect(rows.find((t) => t.id === other.id)?.readyClause).toBe(
+        "a session starts for it by itself",
+      );
+      // The Redo the row's explain describes: it starts no session, as the explain now says.
+      await client.taskAction(page.id, { version: row?.version ?? 0, action: "redo" });
+      await settleSessions(rt);
+      expect(await client.sessions({ projectId: project.id })).toEqual([]);
+      expect((await client.tasks(project.id)).find((t) => t.id === page.id)?.display?.label).toBe(
+        'Waiting for "Write the outline"',
+      );
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  });
+});
+
+// w8i-words-nc, wave 8 (W8e-left-67, design section 5 rule 10: one place per fact): a Yes in the
+// Inbox that the change could not take any more read 'Done: You answered "Yes".' on its card and,
+// beside it, an Update saying it 'was not applied'. The card's answered line says it now, once:
+// the answer route's card (the Inbox's Done line), GET /inbox's answered card, and no Update.
+describe("w8i-words-nc, wave 8: a refused card says once that its Yes was not applied (W8e-left-67)", () => {
+  it("POST /requests/:id/answer and GET /inbox: the card's line says the Yes was not applied; no Update says it again", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, { startServices: false });
+    try {
+      const project = await client.createProject({ name: "Merging", goal: "Merge words" });
+      const asked = await client.executeCommands({
+        commands: [
+          {
+            name: "settings.set",
+            params: { key: "merge_mode", value: "after_review", project: project.id },
+          },
+        ],
+        wordsUsed: "Settings: Who merges accepted work to Merge automatically after review",
+        source: "ui",
+        projectId: project.id,
+      });
+      expect(asked.status).toBe("pending");
+      // Meanwhile the setting is already so: the card's change has nothing left to do.
+      const row = await rt.store.project.mustGet(project.id);
+      await rt.store.project.update(project.id, row.version, {
+        settings: { ...row.settings, merge_mode: "after_review" },
+      } as never);
+      const me = await client.me();
+      const card = (await client.inbox(me.id)).requests.find(
+        (r) => r.projectId === project.id && r.status === "open",
+      );
+      const answered = await client.answerRequest(card?.id ?? "", {
+        version: card?.version ?? 0,
+        answer: "Yes",
+      });
+      const line =
+        "Your Yes was not applied: Who merges accepted work for Merging is already Merge automatically after review.";
+      // The answer route's card: the Inbox's Done line reads it in the card's place.
+      expect(answered.outcome).toBe(line);
+      const inbox = await client.inbox(me.id);
+      expect(inbox.requests.find((r) => r.id === card?.id)?.outcome).toBe(line);
+      // Before: 'You answered "Yes".' on the card, and this Update beside it.
+      expect(inbox.messages.map((m) => m.body).filter((b) => /not applied/.test(b))).toEqual([]);
+      expect(line.length).toBeLessThanOrEqual(140);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 60_000);
+
+  // The fixup of the review (the sibling): a Yes said in chat (POST /commands/:id/confirm) that
+  // the executor refuses carries its verdict on the answer; the Inbox's answered card says it in
+  // the same words, once (before this area: 'Not changed: ...'), also after a restart.
+  it("POST /commands/:id/confirm (chat's yes) refused: the answered card in GET /inbox says the Yes was not applied, the same line; no Update; also after the daemon starts again", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-chatyes-"));
+    const over = {
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      startServices: false,
+    };
+    let { rt, client } = await composeWithRolePlayer({}, over);
+    try {
+      const project = await client.createProject({ name: "Merging", goal: "Merge words" });
+      const asked = await client.executeCommands({
+        commands: [
+          {
+            name: "settings.set",
+            params: { key: "merge_mode", value: "after_review", project: project.id },
+          },
+        ],
+        wordsUsed: "merge Merging's accepted work by itself after the review",
+        source: "text",
+        projectId: project.id,
+      });
+      expect(asked.status).toBe("pending");
+      const row = await rt.store.project.mustGet(project.id);
+      await rt.store.project.update(project.id, row.version, {
+        settings: { ...row.settings, merge_mode: "after_review" },
+      } as never);
+      const said = await client.confirmCommand(asked.pendingId ?? "", { answer: "yes" });
+      expect(said.status).toBe("refused");
+      const line =
+        "Your Yes was not applied: Who merges accepted work for Merging is already Merge automatically after review.";
+      const me = await client.me();
+      const answered = async () =>
+        (await client.inbox(me.id)).requests.find((r) => r.projectId === project.id);
+      expect(await answered()).toMatchObject({ status: "answered", outcome: line });
+      const inbox = await client.inbox(me.id);
+      expect(inbox.messages.map((m) => m.body).filter((b) => /not applied/.test(b))).toEqual([]);
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await composeWithRolePlayer({}, over));
+      expect(await answered()).toMatchObject({ status: "answered", outcome: line });
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      removeHomes([home]);
+    }
+  }, 60_000);
+});
+
+// w8i-words-nc, wave 8 (W8e-left-72): repository create's other refusals, through the UI's client
+// on the http stand-in for GitHub (which answers GitHub's 403 for a token without Administration:
+// write, its 422 for a name the owner has, and refuses a push for a token that may only read).
+// Before: the organization-membership sentence for the token's 403, the token sentence for the
+// taken name, and GitHub's raw error inside the first-push sentence.
+describe("w8i-words-nc, wave 8: repository create's refusals say their own cause (W8e-left-72)", () => {
+  let host: FakeGitHost;
+  let work = "";
+  beforeAll(async () => {
+    work = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-repo-"));
+    host = await FakeGitHost.start({ rootDir: join(work, "host"), clock: new SystemClock() });
+    host.createUser({ login: "alice", name: "Alice", email: "alice@example.test" });
+    host.createOrg({ login: "club", members: ["alice"] });
+    await host.createRepo({ owner: "alice", name: "dup-board", private: true });
+  }, 120_000);
+  afterAll(async () => {
+    await host?.stop();
+  });
+
+  async function withToken(token: string) {
+    const github = new GitHubHost({ token, baseUrl: host.baseUrl, clock: new SystemClock() });
+    const vault = new MemoryVault();
+    await vault.set(SECRET_NAMES.github, token);
+    return composeWithRolePlayer(
+      {},
+      {
+        gitHost: github,
+        vault,
+        startServices: false,
+        config: {
+          version: 1,
+          profile: "default",
+          timezone: "UTC",
+          githubApiBase: host.baseUrl,
+          anthropicApiBase: "http://an.test",
+          repos: [],
+          credentials: { github: true, anthropic: false, anthropicSubscription: false },
+          stateUrl: "sqlite::memory:",
+        },
+      },
+    );
+  }
+
+  /** The project page's Create a repository: the card, then the tap; the answer's words. */
+  async function create(
+    client: DaemonClient,
+    name: string,
+    params: { owner?: string; name?: string } = {},
+  ): Promise<{ status: string; said: string; projectId: string }> {
+    const project = await client.createProject({ name, goal: "A board" });
+    const pending = await client.executeCommands({
+      commands: [
+        { name: "repo.create", params: { project: project.id, private: true, ...params } },
+      ],
+      wordsUsed: "Create a repository (project page)",
+      source: "ui",
+      projectId: project.id,
+    });
+    expect(pending.status).toBe("pending");
+    const answered = await client.confirmCommand(pending.pendingId ?? "", { answer: "tap" });
+    return {
+      status: answered.status,
+      said: String((answered as { reason?: unknown }).reason ?? JSON.stringify(answered)),
+      projectId: project.id,
+    };
+  }
+
+  it("a token without Administration: write, in an organization and on the account: the token's sentence; nothing is linked", async () => {
+    const token = host.createToken({
+      owner: "alice",
+      kind: "fine_grained",
+      permissions: { contents: "write", metadata: "read", pull_requests: "write" },
+      repos: ["*"],
+    }).token;
+    const { rt, client } = await withToken(token);
+    try {
+      const inOrg = await create(client, "Club Board", { owner: "club" });
+      expect(inOrg.status).toBe("refused");
+      expect(inOrg.said).toBe(
+        "Your GitHub token may not create repositories in club. Give it Administration: write (a fine-grained token) or the repo scope (a classic token), then try again.",
+      );
+      const own = await create(client, "Own Board");
+      expect(own.said).toBe(
+        "Your GitHub token may not create repositories. Give it Administration: write (a fine-grained token) or the repo scope (a classic token), then try again.",
+      );
+      expect((await client.project(inOrg.projectId)).repos).toEqual([]);
+      expect(`${inOrg.said} ${own.said}`).not.toMatch(/POST|\/orgs\/|-> 40\d|Resource not/);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+
+  it("a name the account already has: the name's sentence (choose another), never the token's", async () => {
+    const token = host.createToken({ owner: "alice", kind: "classic", scopes: ["repo"] }).token;
+    const { rt, client } = await withToken(token);
+    try {
+      const taken = await create(client, "Dup Board", { name: "dup-board" });
+      expect(taken.status).toBe("refused");
+      expect(taken.said).toBe(
+        "A repository named dup-board already exists on alice; choose another name.",
+      );
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+
+  it("a token that may create but not push: the first-push sentence in words, with no raw error; nothing is linked", async () => {
+    const token = host.createToken({
+      owner: "alice",
+      kind: "fine_grained",
+      permissions: { administration: "write", contents: "read", metadata: "read" },
+      repos: ["*"],
+    }).token;
+    const { rt, client } = await withToken(token);
+    try {
+      const made = await create(client, "Push Board");
+      expect(made.said).toBe(
+        "alice/push-board was created on GitHub, but the project's folder could not be pushed to it, so it is not linked to the project. Push the folder to it yourself and link it, or delete it on GitHub.",
+      );
+      expect(made.said).not.toMatch(/fatal|denied|403|git /i);
+      expect((await client.project(made.projectId)).repos).toEqual([]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});
+
+// w8i-words-nc, wave 8 (W8e-left-73; design section 5 rule 5): a session that spent nothing named
+// "CHF 0.00" on its Sessions row (GET /projects/:id/sessions spentWords) beside a summary that
+// names no money. Its row names no amount now; one that spent something keeps its figure. (The
+// real-daemon regexes that accepted "CHF 0.00" elsewhere accept "" now.)
+describe("w8i-words-nc, wave 8: a session that spent nothing (W8e-left-73)", () => {
+  it("GET /projects/:id/sessions: no amount for the session that spent nothing; the figure for one that spent", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, { startServices: false });
+    try {
+      const project = await client.createProject({ name: "Garden club", goal: "A page" });
+      const insert = (spent: number) =>
+        rt.store.session.insert({
+          agent_id: rt.agent.id,
+          project_id: project.id,
+          trigger: "manual",
+          // The person's own Start: listed even when it ran and spent nothing (W8e-left-40).
+          plan: { startedBy: { by: "person" } },
+          reason: "the person's Start",
+          author_human: rt.human.id,
+          budget_cap_usd_micro: 5_000_000,
+          step_cap: 100,
+          spent_usd_micro: spent,
+          steps: 0,
+          status: "completed",
+          summary: "Nothing finished.",
+          handoff: {},
+          runner: "pc",
+          ended_at: rt.clock.nowIso(),
+        } as never);
+      const none = await insert(0);
+      const some = await insert(400_000);
+      const rows = (await client.projectSessions(project.id)).rows;
+      expect(rows.find((r) => r.id === none.id)?.spentWords).toBe("");
+      expect(rows.find((r) => r.id === some.id)?.spentWords).toMatch(/^CHF 0\.\d{2}$/);
+      expect(JSON.stringify(rows)).not.toContain("CHF 0.00");
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  });
 });

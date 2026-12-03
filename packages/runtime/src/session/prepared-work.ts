@@ -384,10 +384,46 @@ export interface PreparedContext {
   stopped?: boolean;
   /** The person's quiet hours hold a start they did not press now. */
   quiet?: boolean;
+  /**
+   * w8i-words-nc (W8h-ct8-explainwaits, never cut): the titles of the tasks the action's own task
+   * waits for that are not done, read with the task (the Tasks row, the card's task). Made ready,
+   * it runs only once they are: no session takes it before, and the hands-off setting starts
+   * none for it (`runnableNow`), so the explain says that instead of what the project meets.
+   */
+  waitsOn?: readonly string[];
+}
+
+/**
+ * w8i-words-nc (W8h-ct8-explainwaits): the titles of `task`'s dependencies that are not done, from
+ * the project's rows (a dependency no row holds is not named).
+ */
+export function undoneDependencies(
+  task: Pick<TaskRow, "depends_on">,
+  rows: ReadonlyMap<string, Pick<TaskRow, "title" | "status">>,
+): string[] {
+  return task.depends_on
+    .map((id) => rows.get(id))
+    .filter((d): d is Pick<TaskRow, "title" | "status"> => !!d && d.status !== "done")
+    .map((d) => d.title);
+}
+
+/** A title as a status names it: whole when short, else cut at a word (task-words' rule). */
+function shortTitle(title: string, max: number): string {
+  const t = title.replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > max / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }
 
 /** The clause an option's explain ends with ("...; it runs at your next Start."). */
 export function preparedExplain(ctx: PreparedContext = {}): string {
+  // W8h-ct8-explainwaits: the task's own waits first: nothing runs it before they are done.
+  const waits = ctx.waitsOn ?? [];
+  if (waits.length === 1) return `it runs once "${shortTitle(waits[0] ?? "", 40)}" is done`;
+  if (waits.length === 2)
+    return `it runs once "${shortTitle(waits[0] ?? "", 30)}" and "${shortTitle(waits[1] ?? "", 30)}" are done`;
+  if (waits.length > 2) return "it runs once the tasks it waits for are done";
   if (ctx.running === "this_project") return "it joins the running session if it fits";
   if (ctx.continuationWaits) return "it joins your session when it goes on, if it fits";
   if (ctx.startsByItself) {

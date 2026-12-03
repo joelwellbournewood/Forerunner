@@ -777,7 +777,12 @@ export function InboxPage({ runnerKeys, unlockWindows, now = Date.now }: InboxPa
           {doneLines.map((d) => (
             <li
               key={d.id}
-              className="rounded border border-green-300 bg-green-50 p-2 text-sm text-green-900 dark:border-green-800 dark:bg-green-950/40 dark:text-green-200"
+              // w8i-words-nc (W8e-left-67): a Yes that was not applied is not shown as done.
+              className={
+                notApplied(d.request)
+                  ? "rounded border border-amber-300 bg-amber-50 p-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+                  : "rounded border border-green-300 bg-green-50 p-2 text-sm text-green-900 dark:border-green-800 dark:bg-green-950/40 dark:text-green-200"
+              }
               data-testid="done-line"
               data-request-id={d.id}
               role="status"
@@ -995,8 +1000,21 @@ function DoneStart({ request }: { request: HumanRequestView }) {
   );
 }
 
+/** Whether an answered change card's Yes was refused by the executor (its line says so). */
+function notApplied(answered: HumanRequestView): boolean {
+  const card = answered.changeCard as { not_applied?: unknown } | null;
+  const answer = answered.answer as { verdict?: unknown } | null;
+  return (
+    typeof card?.not_applied === "string" ||
+    (answer !== null && typeof answer === "object" && answer.verdict === "refused")
+  );
+}
+
 /** The "Done" line that replaces a card after its answer (design §3.8). */
 function doneLine(answered: HumanRequestView, value: unknown): string {
+  // w8i-words-nc (W8e-left-67): a Yes that was not applied is not "Done": the card's own line
+  // says so, alone (the daemon recorded it on the card, `not_applied`, or the executor's verdict).
+  if (answered.outcome && notApplied(answered)) return answered.outcome;
   if (answered.outcome) return `Done: ${answered.outcome}`;
   return `Done: you answered "${answerText(value)}".`;
 }

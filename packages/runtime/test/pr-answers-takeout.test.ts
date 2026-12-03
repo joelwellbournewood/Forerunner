@@ -2,6 +2,7 @@ import { openStore } from "@forerunner/state";
 import { describe, expect, it } from "vitest";
 import { requestWords } from "../src/daemon/request-words.ts";
 import { MERGE_LEFT_OPEN_KEY } from "../src/loop/merge.ts";
+import { MERGED_THROUGH } from "../src/loop/merge-mode.ts";
 import { syncPrAnswers } from "../src/session/pr-answers.ts";
 import { seedWorld } from "./context-helpers.ts";
 import { harness } from "./helpers.ts";
@@ -24,6 +25,19 @@ describe("l4-chat-final, run L4: a Take this work out cut short by a crash is fi
       outcome: "page.html",
       status: "done",
       pr_url: "https://github.example/acme/site/pull/12",
+    } as never);
+    // w8i-words-nc (W8e-left-65): the merged-through record the card is filed from (as
+    // dependent-branches' watcher files it); the scan reads only such tasks' cards.
+    await store.mergeRecord.insert({
+      task_id: task.id,
+      project_id: seeded.project,
+      agent_id: seeded.agent,
+      pr_number: 12,
+      pr_url: "https://github.example/acme/site/pull/12",
+      reviewed_head_sha: "a".repeat(40),
+      state: "merged",
+      approval: "none",
+      last_outcome: MERGED_THROUGH,
     } as never);
     const card = await store.humanRequest.insert({
       human_id: seeded.human,
@@ -74,6 +88,34 @@ describe("l4-chat-final, run L4: a Take this work out cut short by a crash is fi
         },
       },
     };
+    // w8i-words-nc (W8e-left-65): a card of a task that is not merged through (no such record)
+    // is never read by the scan, whatever its change card says.
+    const other = await store.task.insert({
+      project_id: seeded.project,
+      title: "Add footer",
+      outcome: "footer.html",
+      status: "done",
+      pr_url: "https://github.example/acme/site/pull/15",
+    } as never);
+    await store.humanRequest.insert({
+      human_id: seeded.human,
+      project_id: seeded.project,
+      task_id: other.id,
+      kind: "decision",
+      why: '"Add footer" waits for your merge.',
+      steps: [],
+      options: ["Take this work out", "Keep it"],
+      blocking: false,
+      risk: "low",
+      status: "answered",
+      answer: "Take this work out",
+      change_card: {
+        key: MERGE_LEFT_OPEN_KEY,
+        pr_url: other.pr_url,
+        applied_at: h.clock.nowIso(),
+        outcome: "taken_out",
+      },
+    } as never);
     // The daemon started again: its first sync.
     await syncPrAnswers(deps as never);
     expect(asked).toEqual([task.id]);

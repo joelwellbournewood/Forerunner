@@ -309,6 +309,15 @@ describe("d1109-starts-engine S-10: the person's session goes on after its crede
     // Fix-up of the review: it is the session log's first line, before the budget line.
     expect(events[0]?.type).toBe(CONTINUES_EVENT);
     expect(events[1]?.type).toBe("session.started");
+    // w8i-words-nc (W8e-left-67, one place per fact): the budget line says the budget only; the
+    // two first lines say "goes on" once (before: 'It goes on with a budget of CHF ...').
+    const firstTwo = events
+      .slice(0, 2)
+      .map((e) => describeEvent(e.type, (e.payload ?? {}) as Record<string, unknown>));
+    expect(firstTwo[1]).toMatch(/^It has CHF \d+\.\d{2} left of its budget\.$/);
+    expect(firstTwo.filter((l) => /goes on/i.test(l))).toEqual([
+      "Goes on with your session of 10:00.",
+    ]);
     // Once: the next ticks start nothing more, and nothing waits any longer.
     await atTheReset(w, "2026-10-31T14:30:00Z");
     await atTheReset(w, "2026-10-31T15:30:00Z");
