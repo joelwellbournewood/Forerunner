@@ -4102,3 +4102,9 @@ These cases run the UI's own client against the real daemon (no UI source change
   "kept_gone"` (the Start dialog then says no "Give your agent work first"); `fakeResetAt` reads a reset on another
   day ("until Tue 1 Dec, 09:30"), so the stopped bar's `monthKeptAtSentence` is said with the day. Test:
   redo-words-w8i.test.tsx 'w8i-redo-words, wave 8: after the gone mark, and the stopped bar's project'.
+- apps/ui/src/pages/SettingsPage.tsx `SettingChangeDialog` (w8i-redo-words, W8g-jt2-stale): a close (×, Escape,
+  Cancel) while a Yes or No is on its way reads the rows again once that answer returns (`inFlight`), besides the
+  read at the close. Before, the only read came at the close, before the change was applied, so the row kept the
+  old value ("Wait for my Start") after the Yes had set it. Test: settings-all.test.tsx 'Yes, then × before its
+  answer returns: exactly one answer, the yes, and the setting is changed' (it now asserts the daemon's value and
+  the row; before, only the single tap).
