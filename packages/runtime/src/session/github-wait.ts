@@ -200,6 +200,14 @@ export function prKeptGoneResultLine(titles: readonly string[]): string {
     : `${quotedList(titles)}: the work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again.`;
 }
 
+/**
+ * w8i-redo-minor-a (W8i-rw-gonenames): `prKeptGoneResultLine` for the very tasks the "Did N
+ * tasks" line right before it lists, so each is named once (before: 'Did 2 tasks: "A" and "B".
+ * "A" and "B": the work kept here ...').
+ */
+export const PR_KEPT_GONE_GROUPED_DETAIL =
+  "Their work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again.";
+
 /** The tail of `prWaitsResultLine`'s grouped sentence (read back by `keptWorkGoneNow`). */
 export const PR_WAITS_GROUPED_TAIL =
   ": their pull requests open at your next Start once GitHub answers.";

@@ -8,6 +8,7 @@ import {
 } from "../session/credential-wait.ts";
 import {
   PR_KEPT_GONE_DETAIL,
+  PR_KEPT_GONE_GROUPED_DETAIL,
   PR_KEPT_GONE_REASON,
   PR_WAITS_GROUPED_TAIL,
   PR_WAITS_THERE_GROUPED_TAIL,
@@ -147,7 +148,7 @@ async function keptWorkGoneNow(
   if (!grouped) return out;
   const byName = new Map(done.map((t) => [quotedWaitTitle(t.title), t] as const));
   const name = quotedNamePattern([...byName.keys()].filter((n) => out.includes(n)));
-  return out.replace(groupedPrWaits(name), (sentence, list: string) => {
+  return out.replace(groupedPrWaits(name), (sentence, list: string, at: number) => {
     const names = list.match(new RegExp(name, "g")) ?? [];
     const more = Number(/ and (\d+) more$/.exec(list)?.[1] ?? 0);
     const waits: string[] = [];
@@ -176,9 +177,30 @@ async function keptWorkGoneNow(
       parts.push(group(waits, moreHere, prWaitsNext, PR_WAITS_GROUPED_TAIL));
     if (thereNames.length)
       parts.push(group(thereNames, moreThere, prWaitsThereNext, PR_WAITS_THERE_GROUPED_TAIL));
-    if (goneTitles.length) parts.push(prKeptGoneResultLine(goneTitles));
+    // w8i-redo-minor-a (W8i-rw-gonenames): all gone and exactly the tasks the "Did N tasks" line
+    // right before lists: named once, there.
+    const didAll =
+      !parts.length && goneTitles.length > 1 && !more
+        ? didListOf(out.slice(0, at), name)
+        : undefined;
+    const sameTasks =
+      didAll?.length === goneTitles.length &&
+      goneTitles.every((t) => didAll.includes(quotedWaitTitle(t)) || didAll.includes(`"${t}"`));
+    if (goneTitles.length)
+      parts.push(sameTasks ? PR_KEPT_GONE_GROUPED_DETAIL : prKeptGoneResultLine(goneTitles));
     return parts.join(" ");
   });
+}
+
+/**
+ * The quoted names of the "Did N tasks: ..." line that `before` ends with (the result's done
+ * line, then one space), or undefined when it ends otherwise or that line names fewer than N.
+ */
+function didListOf(before: string, name: string): string[] | undefined {
+  const m = new RegExp(`Did (\\d+) tasks: ((?:${name})(?:(?:, | and )${name})*)\\. $`).exec(before);
+  if (!m) return undefined;
+  const names = m[2]?.match(new RegExp(name, "g")) ?? [];
+  return names.length === Number(m[1]) ? names : undefined;
 }
 
 /**

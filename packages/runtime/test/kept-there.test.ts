@@ -306,8 +306,10 @@ describe("w8i-words-nc, wave 8: a grouped pull-request promise read as it is now
       (t) => t.title === B,
     );
     await store.task.patch(b?.id ?? "", { reason: PR_KEPT_GONE_REASON });
+    // w8i-redo-minor-a (W8i-rw-gonenames): the Did line names them; the gone sentence does not
+    // again. Before: '... "A" and "B". "A" and "B": the work kept here ...'.
     expect(await resultAfterWait(store, w.project, since, stored, here)).toBe(
-      `Did 2 tasks: "${A}" and "${B}". "${A}" and "${B}": the work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again.`,
+      `Did 2 tasks: "${A}" and "${B}". Their work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again.`,
     );
   });
 
@@ -365,6 +367,40 @@ describe("w8i-words-nc, wave 8: a grouped pull-request promise read as it is now
     const one = `Did 1 task: "${A}". ${prWaitsNext(A)}`;
     expect(lastResultBesideNext(one, [prWaitsNext(A)])).toBe(
       `Did 1 task: "Fix the "Save" button". Its pull request waits for GitHub.`,
+    );
+  });
+
+  /**
+   * w8i-redo-minor-a, wave 8 (W8i-rw-gonenames; design section 5: one place per fact): with two
+   * or more tasks' kept work gone, the gone sentence named again the tasks the 'Did N tasks' line
+   * right before it had just listed ('Did 2 tasks: "A" and "B". "A" and "B": the work kept here
+   * ...'). Now, when it names exactly that list, it says "Their work ..." and each task is named
+   * once; when the two lists differ, the names stay, as they say which tasks it means.
+   */
+  it("all the tasks the Did line lists are gone: they are named once; a gone list that differs keeps its names (W8i-rw-gonenames)", async () => {
+    const A = "Write the offline note in offline.md";
+    const B = "Write the help page in help.md";
+    const C = "Write the about page in about.md";
+    const a = await accepted(A, PR_WAITS_REASON);
+    const b = await accepted(B, PR_WAITS_REASON);
+    const since = clock.nowIso();
+    const here = { deviceId: laptop };
+    await store.task.patch(a.id, { reason: PR_KEPT_GONE_REASON });
+    await store.task.patch(b.id, { reason: PR_KEPT_GONE_REASON });
+    const stored = `Did 2 tasks: "${A}" and "${B}". ${prWaitsResultLine([A, B])}`;
+    expect(await resultAfterWait(store, w.project, since, stored, here)).toBe(
+      `Did 2 tasks: "${A}" and "${B}". Their work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again.`,
+    );
+    // Listed the other way round in the Did line: the same tasks, named once.
+    const swapped = `Did 2 tasks: "${B}" and "${A}". ${prWaitsResultLine([A, B])}`;
+    expect(await resultAfterWait(store, w.project, since, swapped, here)).toBe(
+      `Did 2 tasks: "${B}" and "${A}". Their work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again.`,
+    );
+    // The Did line lists a third task whose pull request opened: the gone sentence names its two.
+    await accepted(C, "");
+    const three = `Did 3 tasks: "${A}", "${B}" and "${C}". ${prWaitsResultLine([A, B])}`;
+    expect(await resultAfterWait(store, w.project, since, three, here)).toBe(
+      `Did 3 tasks: "${A}", "${B}" and "${C}". "${A}" and "${B}": the work kept here for GitHub is not on this computer any more, so no pull requests open; Redo does them again.`,
     );
   });
 });

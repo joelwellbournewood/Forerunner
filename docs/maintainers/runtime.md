@@ -13332,7 +13332,12 @@ Once accepted work kept here for GitHub is gone (`PR_KEPT_GONE_REASON`):
 - the Last result (run-indicator.ts `keptWorkGoneNow`) says the task's title once: right after
   'Did 1 task: "X".' it reads the row's detail (`PR_KEPT_GONE_DETAIL`, "The work kept here for
   GitHub is not on this computer any more, so no pull request opens. Redo does it again.");
-  elsewhere it keeps `prKeptGoneLine`;
+  elsewhere it keeps `prKeptGoneLine`. With two or more gone (w8i-redo-minor-a, W8i-rw-gonenames),
+  a gone group that is exactly the tasks the 'Did N tasks: ...' line right before it lists reads
+  `PR_KEPT_GONE_GROUPED_DETAIL` ("Their work kept here for GitHub is not on this computer any
+  more, so no pull requests open; Redo does them again."), so each task is named once; a group
+  that differs from that list keeps its names (`prKeptGoneResultLine`), as they say which tasks
+  it means (kept-there.test.ts 'W8i-rw-gonenames');
 - the start gate's blocker (start-gate.ts `blocked`, so the Start dialog, POST /sessions and chat)
   passes the project's gone tasks as `keptGone` when no task is ready, and `startBlocked` says
   `keptGoneBlockedSentence` ('Nothing can run: the kept work of "X" is gone; Redo it in Tasks.',

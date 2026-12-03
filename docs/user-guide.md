@@ -180,6 +180,8 @@ shared database or server. You meet on GitHub:
    removed), the task reads 'Accepted · its kept work is gone', nothing promises its pull request
    any more, and Redo does the work again. This holds for a Last result that named several such
    tasks together and for what the chat is told, even before you open a screen (2026-12-03).
+   When the work of every task the Last result just listed is gone, it names them once and says
+   'Their work kept here for GitHub is not on this computer any more' (2026-12-03).
    Work your other computer kept stays waiting there:
    this computer reads 'Accepted · pull request opens on your other computer', promises nothing in
    its Start dialog, and a Start on the other computer opens it. (2026-12-02) A task your computer
