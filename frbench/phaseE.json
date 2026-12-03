@@ -9769,7 +9769,9 @@
         "[words] W8h-ct8-toolnames: (carried from w8i-redo-words, not started there) Garbled words after a tool name is removed (area 8 review NB4): withoutToolNames only absorbs 'the' before a tool name and every replacement starts with 'the', so 'a recall_open lookup' becomes 'a the record' and 'my session_last call' becomes 'my the last session'; a task title equal to a tool name ('Fix the files_list output') is rewritten too. Absorb any article or possessive, and leave quoted task titles alone; unit cases. (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
         "[minor] W8i-rw-holdrepeat: A hold said again for each session (area 5 fix): W8h-ghw3-repeat quiets only the log's person lines; the Overview's Last result and the Inbox's Update still say a held task's line again for each session that met it. Say an unchanged hold once (Next and the row keep it); a case. (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
         "[minor] W8i-rw-gonenames: Names said twice (area 5 fix): the grouped gone sentence (prKeptGoneResultLine) can repeat names the 'Did N tasks' line already lists when two or more tasks' kept work is gone. Name each task once; a case. (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
-        "[minor] W8i-rw-heldbyempty: Less specific words (area 5 fix): heldByPullRequestsLine with an empty `by` and a number reads \"another Forerunner's pull request\"; when the holder is your other computer or a known login, say it as the per-task line does; a case. (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems."
+        "[minor] W8i-rw-heldbyempty: Less specific words (area 5 fix): heldByPullRequestsLine with an empty `by` and a number reads \"another Forerunner's pull request\"; when the holder is your other computer or a known login, say it as the per-task line does; a case. (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+        "[minor] W8i-rw-groupedrepeat: Said twice on the Overview (area 5 review): lastResultBesideNext only rewrites a sentence equal to Next word for word; with two or more waiting pull requests the Last result's grouped sentence ('their pull requests open ...') still repeats Next, and for a title over 60 characters that ends on punctuation shortLine and shortLine(shortTitle(...)) differ, so the sentence is said twice. Compare by meaning (same tasks, same wait), not by string; cases for two waiting pull requests and a 60-character title ending in a dot. Source: runW8-W8i-review-w8i-redo-words.json (pass). (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+        "[minor] W8i-rw-blockerlength: Lines over 100 characters (area 5 review): keptGoneBlockedSentence names up to three titles of up to 60 characters (about 230 characters; one long title already passes the consequence-line limit): name one task and a count as heldByOthersSentence does; while it shows, the Start dialog drops the 'Make ready' hint for draft tasks: keep it. monthKeptAtSentence's Math.max(12, ...) fallback can pass 100 characters with very large budgets: cap it. Cases. Source: runW8-W8i-review-w8i-redo-words.json (pass). (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems."
       ],
       "decisions": [
         "Session lead, 2026-11-30: this area was made from W8e's leftovers by the routing workflow wf_dd955891-49a (route, independent check, revise; /tmp/frbench/w8e-leftovers-routed.json). Its never-cut items come first and are never left in not_done; an item a recorded decision rules out is left as a failing case with the quoted decision for the session lead. The owner's feature status table (30 Nov) is information only and adds nothing here.",
@@ -9804,7 +9806,7 @@
         "Session lead, 2026-12-03 03:50 UTC (w8i-words-nc rest): added W8i-wnc-takeoutpage, W8i-wnc-quoteregex from w8i-words-nc. Items in this order: W8g-feed2-zone, W8h-ghwd-clock, W8h-od3-blank, W8h-ghw3-redomark, W8h-od3-redowindow, W8i-wnc-takeoutpage, W8i-wnc-quoteregex.",
         "Session lead, 2026-12-03 08:20 UTC (w8i-carried-minor rest): added W8i-cm-quitwait from w8i-carried-minor's review. Items in this order: W8g-feed2-zone, W8h-ghwd-clock, W8h-od3-blank, W8h-ghw3-redomark, W8h-od3-redowindow, W8i-wnc-takeoutpage, W8i-wnc-quoteregex, W8i-cm-quitwait.",
         "Session lead, 2026-12-03 11:35 UTC (w8i-fake-drift rest): added W8i-fd-requestid from w8i-fake-drift's fix and review. Items in this order: W8g-feed2-zone, W8h-ghwd-clock, W8h-od3-blank, W8h-ghw3-redomark, W8h-od3-redowindow, W8i-wnc-takeoutpage, W8i-wnc-quoteregex, W8i-cm-quitwait, W8i-fd-requestid.",
-        "Session lead, 2026-12-03 13:05 UTC (w8i-redo-words rest): added W8h-wr7-doneline, W8h-wr7-lowercase, W8h-wr7-gistscope, W8h-wr7-handoverids, W8h-ct8-nomodellink, W8h-ct8-toolnames, W8i-rw-holdrepeat, W8i-rw-gonenames, W8i-rw-heldbyempty from w8i-redo-words (not reached below the cut, or new). Items in this order: W8g-feed2-zone, W8h-ghwd-clock, W8h-od3-blank, W8h-ghw3-redomark, W8h-od3-redowindow, W8i-wnc-takeoutpage, W8i-wnc-quoteregex, W8i-cm-quitwait, W8i-fd-requestid, W8h-wr7-doneline, W8h-wr7-lowercase, W8h-wr7-gistscope, W8h-wr7-handoverids, W8h-ct8-nomodellink, W8h-ct8-toolnames, W8i-rw-holdrepeat, W8i-rw-gonenames, W8i-rw-heldbyempty."
+        "Session lead, 2026-12-03 13:05 UTC (w8i-redo-words rest): added W8h-wr7-doneline, W8h-wr7-lowercase, W8h-wr7-gistscope, W8h-wr7-handoverids, W8h-ct8-nomodellink, W8h-ct8-toolnames, W8i-rw-holdrepeat, W8i-rw-gonenames, W8i-rw-heldbyempty, W8i-rw-groupedrepeat, W8i-rw-blockerlength from w8i-redo-words (not reached below the cut, or new). Items in this order: W8g-feed2-zone, W8h-ghwd-clock, W8h-od3-blank, W8h-ghw3-redomark, W8h-od3-redowindow, W8i-wnc-takeoutpage, W8i-wnc-quoteregex, W8i-cm-quitwait, W8i-fd-requestid, W8h-wr7-doneline, W8h-wr7-lowercase, W8h-wr7-gistscope, W8h-wr7-handoverids, W8h-ct8-nomodellink, W8h-ct8-toolnames, W8i-rw-holdrepeat, W8i-rw-gonenames, W8i-rw-heldbyempty, W8i-rw-groupedrepeat, W8i-rw-blockerlength."
       ],
       "u_entries": [],
       "root_causes": [],
@@ -9853,10 +9855,12 @@
         "W8h-ct8-toolnames",
         "W8i-rw-holdrepeat",
         "W8i-rw-gonenames",
-        "W8i-rw-heldbyempty"
+        "W8i-rw-heldbyempty",
+        "W8i-rw-groupedrepeat",
+        "W8i-rw-blockerlength"
       ],
       "counts": {
-        "items": 18,
+        "items": 20,
         "never_cut": 0
       }
     },
@@ -9877,7 +9881,8 @@
         "[words] W8i-tc-failedresult: (carried from w8i-redo-words, not started there) A failed session that does not say it failed (area 2's new problem; design section 5 rule 8): a session that ends on an error before its first task reads only '\\\"X\\\" is ready to continue.' in its Last result, though its status is failed and the log says 'session failed'. Say in plain words that the session stopped on an error and what to do (Try again or Start), keeping the ready line; exact-text case at the real daemon. (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
         "[words] W8i-tc-cutword: (carried from w8i-redo-words, not started there) A cut inside a word (area 2 review NB4): cutAtSentence (packages/runtime/src/session/cut-words.ts) treats the end of its slice as a sentence boundary ((?=\\s|$)), so a cut just after a dot in a file name ends inside the word with no ellipsis ('...names notes/readme.' from 'notes/readme.txt'); an item cut at a whole sentence gives no sign that it continued. Treat a dot followed by a letter as no boundary, and mark a cut item; unit cases. (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
         "[words] W8i-tc-heldreason: (carried from w8i-redo-words, not started there) A held call read as a failure (area 2's new problem): the calibration job's reason for a critic call the credential router held reads '(error)', so the person's notice says the check failed with no word that it waits for the credential's reset. Say the hold ('waited for your subscription's reset; it runs again next month' or the router's own words); a case with a held critic call. (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
-        "[minor] W8i-rw-jsdoc: Doubled doc comments (area 5 fix): 33 more places where a JSDoc block sits on top of another member's JSDoc (for example task-words.ts:455, api-types.ts:881, server.ts:1165 and 2533, request-words.ts:144 and 1029, apps/ui SummaryTab.tsx:38 and 97). Move each onto its member and widen the guard in redo-words-w8i.test.ts from three files to every .ts/.tsx under packages/*/src and apps/ui/src. (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems."
+        "[minor] W8i-rw-jsdoc: Doubled doc comments (area 5 fix): 33 more places where a JSDoc block sits on top of another member's JSDoc (for example task-words.ts:455, api-types.ts:881, server.ts:1165 and 2533, request-words.ts:144 and 1029, apps/ui SummaryTab.tsx:38 and 97). Move each onto its member and widen the guard in redo-words-w8i.test.ts from three files to every .ts/.tsx under packages/*/src and apps/ui/src. (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+        "[minor] W8i-rw-fakebeside: Fake drift ahead (area 5 review): the fake daemon has no copy of lastResultBesideNext; its SUMMARIES never hold the waiting-pull-request sentence, so it does not drift yet. Mirror it in the fake with a fake case and its real twin. Source: runW8-W8i-review-w8i-redo-words.json (pass). (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems."
       ],
       "decisions": [
         "Session lead, 2026-11-30: this area was made from W8e's leftovers by the routing workflow wf_dd955891-49a (route, independent check, revise; /tmp/frbench/w8e-leftovers-routed.json). Its never-cut items come first and are never left in not_done; an item a recorded decision rules out is left as a failing case with the quoted decision for the session lead. The owner's feature status table (30 Nov) is information only and adds nothing here.",
@@ -9910,7 +9915,7 @@
         "Session lead, 2026-12-02 09:00 UTC (w8g-start-tail rest): added W8h-st2-doccomments, W8h-st2-reviewhere, W8h-st2-race, W8h-st2-polish, W8h-st2-exact from w8g-start-tail's fix and review. Items in this order: W8g-od2-lowercase, W8g-feed2-tests, W8g-feed2-zone, W8g-feed2-inbox, W8g-sm2-runbar, W8g-sm2-badge, W8g-sm2-tmpdir, W8g-jt2-closeerror, W8g-jt2-fakeclosed, W8g-jt2-stale, W8h-ghw3-redomark, W8h-ghw3-label, W8h-ghw3-fakecode, W8h-ghw3-jargon, W8h-ghw3-repeat, W8h-ghwd-oneplace, W8h-ghwd-allwait, W8h-ghwd-clock, W8h-ghwd-lefttoothers, W8h-od3-adr, W8h-od3-redowindow, W8h-od3-recalltest, W8h-od3-blank, W8h-st2-doccomments, W8h-st2-reviewhere, W8h-st2-race, W8h-st2-polish, W8h-st2-exact.",
         "Session lead, 2026-12-02 12:50 UTC (W8i split): w8h-words-redo was too large; w8i-redo-minor-b (sub-run W8i, after W8h's merge) takes W8g-jt2-fakeclosed, W8h-ghw3-fakecode, W8h-st2-reviewhere, W8h-st2-race. It owns, for these items, the files they name; build on W8h merged.",
         "Session lead, 2026-12-03 05:25 UTC (w8i-tests-carried rest): added W8i-tc-replycut, W8i-tc-tidy, W8i-tc-uiguard from w8i-tests-carried. Items in this order: W8g-jt2-fakeclosed, W8h-ghw3-fakecode, W8h-st2-reviewhere, W8h-st2-race, W8i-tc-replycut, W8i-tc-tidy, W8i-tc-uiguard.",
-        "Session lead, 2026-12-03 13:05 UTC (w8i-redo-words rest): added W8h-wr7-mobilechf, W8i-wnc-notapplied, W8i-wnc-answered, W8i-tc-failedresult, W8i-tc-cutword, W8i-tc-heldreason, W8i-rw-jsdoc from w8i-redo-words (not reached below the cut, or new). Items in this order: W8g-jt2-fakeclosed, W8h-ghw3-fakecode, W8h-st2-reviewhere, W8h-st2-race, W8i-tc-replycut, W8i-tc-tidy, W8i-tc-uiguard, W8h-wr7-mobilechf, W8i-wnc-notapplied, W8i-wnc-answered, W8i-tc-failedresult, W8i-tc-cutword, W8i-tc-heldreason, W8i-rw-jsdoc."
+        "Session lead, 2026-12-03 13:05 UTC (w8i-redo-words rest): added W8h-wr7-mobilechf, W8i-wnc-notapplied, W8i-wnc-answered, W8i-tc-failedresult, W8i-tc-cutword, W8i-tc-heldreason, W8i-rw-jsdoc, W8i-rw-fakebeside from w8i-redo-words (not reached below the cut, or new). Items in this order: W8g-jt2-fakeclosed, W8h-ghw3-fakecode, W8h-st2-reviewhere, W8h-st2-race, W8i-tc-replycut, W8i-tc-tidy, W8i-tc-uiguard, W8h-wr7-mobilechf, W8i-wnc-notapplied, W8i-wnc-answered, W8i-tc-failedresult, W8i-tc-cutword, W8i-tc-heldreason, W8i-rw-jsdoc, W8i-rw-fakebeside."
       ],
       "u_entries": [],
       "root_causes": [],
@@ -9954,10 +9959,11 @@
         "W8i-tc-failedresult",
         "W8i-tc-cutword",
         "W8i-tc-heldreason",
-        "W8i-rw-jsdoc"
+        "W8i-rw-jsdoc",
+        "W8i-rw-fakebeside"
       ],
       "counts": {
-        "items": 14,
+        "items": 15,
         "never_cut": 0
       }
     },
@@ -9981,7 +9987,9 @@
         "[tests] W8i-win-docslock: Git-heavy tests too close to their time limit on the Windows runner (CI's own check, a release gate): packages/runtime/test/loop-docs.test.ts 'this computer's copy: one lock per copy, and its Local only folder (merged-copy, ADR 0113)' > 'the watcher's refresh while a docs write has the copy on its branch waits for it; both finish and the copy ends on the default branch' timed out at 20 s on windows-latest at b23f0e1 (then EBUSY on its temp dir), while its neighbours took 19.5 s, 15.3 s and 7.2 s on the same slow run (5.7 s for this case at 9ee7151; about 2 s on Linux). Check first that nothing hangs (the docs write and the watcher's refresh both finish under the copy's lock, with close() now waiting for a running sync); then give the describe block's git-heavy cases the longer timeout the other Windows-slow cases use, with a comment saying why, and make the cleanup wait for the copy's git processes so a timeout cannot leave EBUSY. Never shorten what the case checks. (ci 390 timeout) Sources: the Desktop app run 47073542696 step times, /tmp/frbench/ci390-win.log (CI run 47073542632 on b23f0e1, check (windows-latest), Unit tests; re-run once at 10:08) and /tmp/frbench/ci389-win.log (the same test passed in 5.7 s at 9ee7151).",
         "[tests] W8i-fd-docscheck: The docs check checks nothing in a worktree (area 4 fix and review): pnpm docs:check prints 'nothing was checked' in a worktree unless given --base, so pnpm check stays green without the docs check. Make it find the base itself (the merge-base with origin/claude/nifty-knuth-f9udt0, or DOCS_CHECK_BASE) and fail loudly when it cannot, so a module change without its doc is caught in every worktree; a case. (w8i-fake-drift rest) Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6), runW8-W8i-review-w8i-fake-drift.json (pass).",
         "[minor] W8i-fd-fakearchived: Fake drift (area 4 review): the fake daemon's resolveFake does not filter projects by status the way the daemon's matchProjects may (archived projects); match the daemon, with a fake case and its real twin. (w8i-fake-drift rest) Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6), runW8-W8i-review-w8i-fake-drift.json (pass).",
-        "[minor] W8i-fd-left36twin: W8f-left-36's fake readyClauseOf change has no new real-daemon twin (area 4 review); S-9's real-daemon Make ready cases cover the daemon side: add a twin that reads the same clause through the real daemon. (w8i-fake-drift rest) Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6), runW8-W8i-review-w8i-fake-drift.json (pass)."
+        "[minor] W8i-fd-left36twin: W8f-left-36's fake readyClauseOf change has no new real-daemon twin (area 4 review); S-9's real-daemon Make ready cases cover the daemon side: add a twin that reads the same clause through the real daemon. (w8i-fake-drift rest) Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6), runW8-W8i-review-w8i-fake-drift.json (pass).",
+        "[tests] W8i-rw-runnerwait: A short wait on Windows (area 5 review): services/cloud-runner/test/runner.test.ts's new case at 1.25 (and its neighbours) waits with waitFor's 5 s default and fails with 'waitFor: nothing after 5000 ms'. Use the round's rule: at least 10 s and a message that names the state it last saw. Source: runW8-W8i-review-w8i-redo-words.json (pass). (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+        "[tests] W8i-rw-repeatcases: Missing cases (area 5 review): W8h-ghw3-repeat has no restart case for the once-per-Start read of earlier sessions and no composed case where a changed hold line (another pull request, now merged) is said again; add both. Source: runW8-W8i-review-w8i-redo-words.json (pass). (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems."
       ],
       "decisions": [
         "Session lead, 2026-11-30: this area was made from W8e's leftovers by the routing workflow wf_dd955891-49a (route, independent check, revise; /tmp/frbench/w8e-leftovers-routed.json). Its never-cut items come first and are never left in not_done; an item a recorded decision rules out is left as a failing case with the quoted decision for the session lead. The owner's feature status table (30 Nov) is information only and adds nothing here.",
@@ -10018,7 +10026,8 @@
         "Session lead, 2026-12-03 05:25 UTC (w8i-tests-carried rest): added W8i-tc-takeouttests, W8i-tc-refreshcase, W8i-tc-watchheld from w8i-tests-carried. Items in this order: W8i-tc-takeouttests, W8i-tc-refreshcase, W8g-feed2-tests, W8g-sm2-tmpdir, W8g-jt2-closeerror, W8h-od3-recalltest, W8h-st2-exact, W8h-ct8-tests, W8i-wnc-tests, W8i-tc-watchheld.",
         "Session lead, 2026-12-03 08:20 UTC (w8i-carried-minor rest): added W8i-cm-injection, W8i-cm-fixedwait from w8i-carried-minor's review. Items in this order: W8i-tc-takeouttests, W8i-tc-refreshcase, W8i-cm-injection, W8g-feed2-tests, W8g-sm2-tmpdir, W8g-jt2-closeerror, W8h-od3-recalltest, W8h-st2-exact, W8h-ct8-tests, W8i-wnc-tests, W8i-tc-watchheld, W8i-cm-fixedwait.",
         "Session lead, 2026-12-03 10:15 UTC (ci 390 timeout): added W8i-win-jobtime and W8i-win-docslock. Items in this order: W8i-tc-takeouttests, W8i-tc-refreshcase, W8i-cm-injection, W8g-feed2-tests, W8g-sm2-tmpdir, W8g-jt2-closeerror, W8h-od3-recalltest, W8h-st2-exact, W8h-ct8-tests, W8i-wnc-tests, W8i-tc-watchheld, W8i-cm-fixedwait, W8i-win-jobtime, W8i-win-docslock.",
-        "Session lead, 2026-12-03 11:35 UTC (w8i-fake-drift rest): added W8i-fd-docscheck, W8i-fd-fakearchived, W8i-fd-left36twin from w8i-fake-drift's fix and review. Items in this order: W8i-tc-takeouttests, W8i-tc-refreshcase, W8i-cm-injection, W8g-feed2-tests, W8g-sm2-tmpdir, W8g-jt2-closeerror, W8h-od3-recalltest, W8h-st2-exact, W8h-ct8-tests, W8i-wnc-tests, W8i-tc-watchheld, W8i-cm-fixedwait, W8i-win-jobtime, W8i-win-docslock, W8i-fd-docscheck, W8i-fd-fakearchived, W8i-fd-left36twin."
+        "Session lead, 2026-12-03 11:35 UTC (w8i-fake-drift rest): added W8i-fd-docscheck, W8i-fd-fakearchived, W8i-fd-left36twin from w8i-fake-drift's fix and review. Items in this order: W8i-tc-takeouttests, W8i-tc-refreshcase, W8i-cm-injection, W8g-feed2-tests, W8g-sm2-tmpdir, W8g-jt2-closeerror, W8h-od3-recalltest, W8h-st2-exact, W8h-ct8-tests, W8i-wnc-tests, W8i-tc-watchheld, W8i-cm-fixedwait, W8i-win-jobtime, W8i-win-docslock, W8i-fd-docscheck, W8i-fd-fakearchived, W8i-fd-left36twin.",
+        "Session lead, 2026-12-03 13:05 UTC (w8i-redo-words rest): added W8i-rw-runnerwait, W8i-rw-repeatcases from w8i-redo-words (not reached below the cut, or new). Items in this order: W8i-tc-takeouttests, W8i-tc-refreshcase, W8i-cm-injection, W8g-feed2-tests, W8g-sm2-tmpdir, W8g-jt2-closeerror, W8h-od3-recalltest, W8h-st2-exact, W8h-ct8-tests, W8i-wnc-tests, W8i-tc-watchheld, W8i-cm-fixedwait, W8i-win-jobtime, W8i-win-docslock, W8i-fd-docscheck, W8i-fd-fakearchived, W8i-fd-left36twin, W8i-rw-runnerwait, W8i-rw-repeatcases."
       ],
       "u_entries": [],
       "root_causes": [],
@@ -10066,10 +10075,12 @@
         "W8i-win-docslock",
         "W8i-fd-docscheck",
         "W8i-fd-fakearchived",
-        "W8i-fd-left36twin"
+        "W8i-fd-left36twin",
+        "W8i-rw-runnerwait",
+        "W8i-rw-repeatcases"
       ],
       "counts": {
-        "items": 17,
+        "items": 19,
         "never_cut": 3
       }
     },
@@ -20889,6 +20900,22 @@
       "note": "(w8i-redo-words rest)"
     },
     {
+      "n": "W8i-rw-groupedrepeat",
+      "item": "W8i-rw-groupedrepeat: Said twice on the Overview (area 5 review): lastResultBesideNext only rewrites a sentence equal to Next word for word; with two or more waiting pull requests the Last result's grouped sentence ('their pull requests open ...') still repeats Next, and for a title over 60 characters that ends on punctuation shortLine and shortLine(shortTitle(...)) differ, so the sentence is said twice. Compare by meaning (same tasks, same wait), not by string; cases for two waiting pull requests and a 60-character title ending in a dot. Source: runW8-W8i-review-w8i-redo-words.json (pass).",
+      "decision": "fix",
+      "area": "w8i-redo-minor-a",
+      "evidence": "Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+      "note": "(w8i-redo-words rest)"
+    },
+    {
+      "n": "W8i-rw-blockerlength",
+      "item": "W8i-rw-blockerlength: Lines over 100 characters (area 5 review): keptGoneBlockedSentence names up to three titles of up to 60 characters (about 230 characters; one long title already passes the consequence-line limit): name one task and a count as heldByOthersSentence does; while it shows, the Start dialog drops the 'Make ready' hint for draft tasks: keep it. monthKeptAtSentence's Math.max(12, ...) fallback can pass 100 characters with very large budgets: cap it. Cases. Source: runW8-W8i-review-w8i-redo-words.json (pass).",
+      "decision": "fix",
+      "area": "w8i-redo-minor-a",
+      "evidence": "Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+      "note": "(w8i-redo-words rest)"
+    },
+    {
       "n": "W8h-wr7-mobilechf",
       "item": "W8h-wr7-mobilechf: (carried from w8i-redo-words, not started there) Design section 5 rule 7 (area 7's new problem, W8h-st5-chftwo's sibling): the state service and the phone say 'the current budget to CHF 15' / 'from CHF 150 to CHF 250' without two decimals (services/state-api, apps/ui/test/fake-state-service.ts, the mobile remote). Two decimals everywhere; cases on both.",
       "decision": "fix",
@@ -20941,6 +20968,30 @@
       "item": "W8i-rw-jsdoc: Doubled doc comments (area 5 fix): 33 more places where a JSDoc block sits on top of another member's JSDoc (for example task-words.ts:455, api-types.ts:881, server.ts:1165 and 2533, request-words.ts:144 and 1029, apps/ui SummaryTab.tsx:38 and 97). Move each onto its member and widen the guard in redo-words-w8i.test.ts from three files to every .ts/.tsx under packages/*/src and apps/ui/src.",
       "decision": "fix",
       "area": "w8i-redo-minor-b",
+      "evidence": "Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+      "note": "(w8i-redo-words rest)"
+    },
+    {
+      "n": "W8i-rw-fakebeside",
+      "item": "W8i-rw-fakebeside: Fake drift ahead (area 5 review): the fake daemon has no copy of lastResultBesideNext; its SUMMARIES never hold the waiting-pull-request sentence, so it does not drift yet. Mirror it in the fake with a fake case and its real twin. Source: runW8-W8i-review-w8i-redo-words.json (pass).",
+      "decision": "fix",
+      "area": "w8i-redo-minor-b",
+      "evidence": "Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+      "note": "(w8i-redo-words rest)"
+    },
+    {
+      "n": "W8i-rw-runnerwait",
+      "item": "W8i-rw-runnerwait: A short wait on Windows (area 5 review): services/cloud-runner/test/runner.test.ts's new case at 1.25 (and its neighbours) waits with waitFor's 5 s default and fails with 'waitFor: nothing after 5000 ms'. Use the round's rule: at least 10 s and a message that names the state it last saw. Source: runW8-W8i-review-w8i-redo-words.json (pass).",
+      "decision": "fix",
+      "area": "w8i-redo-tests",
+      "evidence": "Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
+      "note": "(w8i-redo-words rest)"
+    },
+    {
+      "n": "W8i-rw-repeatcases",
+      "item": "W8i-rw-repeatcases: Missing cases (area 5 review): W8h-ghw3-repeat has no restart case for the once-per-Start read of earlier sessions and no composed case where a changed hold line (another pull request, now merged) is said again; add both. Source: runW8-W8i-review-w8i-redo-words.json (pass).",
+      "decision": "fix",
+      "area": "w8i-redo-tests",
       "evidence": "Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
       "note": "(w8i-redo-words rest)"
     }

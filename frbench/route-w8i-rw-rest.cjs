@@ -17,7 +17,20 @@ const MA = [
 const MB = [
   { id: "W8i-rw-jsdoc", severity: "minor", never_cut: false, text: "Doubled doc comments (area 5 fix): 33 more places where a JSDoc block sits on top of another member's JSDoc (for example task-words.ts:455, api-types.ts:881, server.ts:1165 and 2533, request-words.ts:144 and 1029, apps/ui SummaryTab.tsx:38 and 97). Move each onto its member and widen the guard in redo-words-w8i.test.ts from three files to every .ts/.tsx under packages/*/src and apps/ui/src." },
 ];
-const FINAL = { id: "W8i-rw-notes", run: "F-W8-1", never_cut: false, text: "w8i-redo-words notes: (1) The W8g-jt2-stale race (Yes, then x before the answer) cannot be shown on the bench (the stand-in answers first); only the gated unit case reproduces it; the final check tries it on a slow live model. (2) W8h-od3-adr was a wording change in an ADR with no test. (3) Seven tests changed for design (start-tail-w8h 7.81 to 5.00; money.test moneyTooltip removed; monthKeptAtSentence keeps the name; holdgone and oneplace words): the review checks each kept its intent. " + TAG };
+// REVIEW SECTION (session lead, 2026-12-03 13:45 UTC): area 5 review passed; its non-blocking notes.
+const SRCR = " Source: runW8-W8i-review-w8i-redo-words.json (pass).";
+MA.push(
+  { id: "W8i-rw-groupedrepeat", severity: "minor", never_cut: false, text: "Said twice on the Overview (area 5 review): lastResultBesideNext only rewrites a sentence equal to Next word for word; with two or more waiting pull requests the Last result's grouped sentence ('their pull requests open ...') still repeats Next, and for a title over 60 characters that ends on punctuation shortLine and shortLine(shortTitle(...)) differ, so the sentence is said twice. Compare by meaning (same tasks, same wait), not by string; cases for two waiting pull requests and a 60-character title ending in a dot." + SRCR },
+  { id: "W8i-rw-blockerlength", severity: "minor", never_cut: false, text: "Lines over 100 characters (area 5 review): keptGoneBlockedSentence names up to three titles of up to 60 characters (about 230 characters; one long title already passes the consequence-line limit): name one task and a count as heldByOthersSentence does; while it shows, the Start dialog drops the 'Make ready' hint for draft tasks: keep it. monthKeptAtSentence's Math.max(12, ...) fallback can pass 100 characters with very large budgets: cap it. Cases." + SRCR },
+);
+MB.push(
+  { id: "W8i-rw-fakebeside", severity: "minor", never_cut: false, text: "Fake drift ahead (area 5 review): the fake daemon has no copy of lastResultBesideNext; its SUMMARIES never hold the waiting-pull-request sentence, so it does not drift yet. Mirror it in the fake with a fake case and its real twin." + SRCR },
+);
+const RT = [
+  { id: "W8i-rw-runnerwait", severity: "tests", never_cut: false, text: "A short wait on Windows (area 5 review): services/cloud-runner/test/runner.test.ts's new case at 1.25 (and its neighbours) waits with waitFor's 5 s default and fails with 'waitFor: nothing after 5000 ms'. Use the round's rule: at least 10 s and a message that names the state it last saw." + SRCR },
+  { id: "W8i-rw-repeatcases", severity: "tests", never_cut: false, text: "Missing cases (area 5 review): W8h-ghw3-repeat has no restart case for the once-per-Start read of earlier sessions and no composed case where a changed hold line (another pull request, now merged) is said again; add both." + SRCR },
+];
+const FINAL = { id: "W8i-rw-notes", run: "F-W8-1", never_cut: false, text: "w8i-redo-words notes: (1) The W8g-jt2-stale race (Yes, then x before the answer) cannot be shown on the bench (the stand-in answers first); only the gated unit case reproduces it; the final check tries it on a slow live model. (2) W8h-od3-adr was a wording change in an ADR with no test. (3) Seven tests changed for design (start-tail-w8h 7.81 to 5.00; money.test moneyTooltip removed; monthKeptAtSentence keeps the name; holdgone and oneplace words); the review passed. (4) Review: the fixer's report names packages/runtime/test/runner.test.ts for the cloud-runner default-cap case; it is services/cloud-runner/test/runner.test.ts (it fails on base, passes now). Nothing written to GitHub changed (the status comment's lastSessionText uses titles only). " + TAG };
 const G = { id: "W8i-rw-changelog", note: "UPDATE-LOG and CHANGELOG lines suggested by w8i-redo-words (check against what merged): UPDATE-LOG: 'w8i-redo-words (wave 8, W8i): default session budget is CHF 5.00 at the day's rate everywhere; no USD tooltips; the result names at most three held tasks; gone-mark words and Redo in the Start dialog; the stopped bar names its project; ADR 0123 wording; a held line is said once in the log; a setting closed right after Yes shows its new value; doc comments back on their members; a waiting pull request is said once on the Overview; 12 items below the cut carried to w8i-redo-minor-a and -b.' CHANGELOG: 'A session with no budget of its own can spend CHF 5.00 at the day's rate, as Settings and the Start dialog say.' / 'No money is shown in USD, tooltips included; the session meter's tooltip says what was spent in CHF.' / 'A session's result names at most three tasks held by other pull requests, then \"and N more\".' / 'A task whose kept work is gone: the Start dialog says to Redo it; the result names it once.' / 'A held task's line is said once in the session log, not at every Start.' / 'A setting confirmed with Yes and closed right away shows its new value.' / 'The Overview says a waiting pull request once: Next says when it opens, Last result says it waits for GitHub.' " + TAG };
 const line = (i) => `[${i.severity}${i.never_cut ? ", never cut" : ""}] ${i.id}: ${i.text} ${TAG} ${SRC}`;
 const tri = (i, area) => ({ n: i.id, item: `${i.id}: ${i.text}`, decision: "fix", area, evidence: SRC, note: `${TAG}${i.never_cut ? " never cut" : ""}` });
@@ -45,10 +58,10 @@ const CA = CARRY_A.map(carried), CB = CARRY_B.map(carried);
 for (const P of ["/tmp/frbench/wave8-plan.json", "/tmp/frbench/phaseE.json"]) {
   const d = JSON.parse(fs.readFileSync(P, "utf8"));
   const A = (k) => { const a = d.areas.find((x) => x.key === k); if (!a) throw new Error(`${k} not in ${P}`); return a; };
-  add(A("w8j-chf-budgets"), J); add(A("w8i-redo-minor-a"), [...CA, ...MA]); add(A("w8i-redo-minor-b"), [...CB, ...MB]);
+  add(A("w8j-chf-budgets"), J); add(A("w8i-redo-minor-a"), [...CA, ...MA]); add(A("w8i-redo-minor-b"), [...CB, ...MB]); add(A("w8i-redo-tests"), RT);
   if (Array.isArray(d.triage)) {
     d.triage = d.triage.filter((t) => !String(t.note || "").includes(TAG));
-    d.triage.push(...J.map((i) => tri(i, "w8j-chf-budgets")), ...[...CA, ...MA].map((i) => tri(i, "w8i-redo-minor-a")), ...[...CB, ...MB].map((i) => tri(i, "w8i-redo-minor-b")));
+    d.triage.push(...J.map((i) => tri(i, "w8j-chf-budgets")), ...[...CA, ...MA].map((i) => tri(i, "w8i-redo-minor-a")), ...[...CB, ...MB].map((i) => tri(i, "w8i-redo-minor-b")), ...RT.map((i) => tri(i, "w8i-redo-tests")));
   }
   if (d.final_check_additions) {
     if (!Array.isArray(d.final_check_additions.w8i_leftovers)) d.final_check_additions.w8i_leftovers = [];
@@ -56,7 +69,7 @@ for (const P of ["/tmp/frbench/wave8-plan.json", "/tmp/frbench/phaseE.json"]) {
     d.final_check_additions.w8i_leftovers.push(FINAL);
   }
   fs.writeFileSync(P, JSON.stringify(d, null, 2));
-  console.log(P, ["w8j-chf-budgets", "w8i-redo-minor-a", "w8i-redo-minor-b"].map((k) => `${k} ${JSON.stringify(A(k).counts)}`).join("; "));
+  console.log(P, ["w8j-chf-budgets", "w8i-redo-minor-a", "w8i-redo-minor-b", "w8i-redo-tests"].map((k) => `${k} ${JSON.stringify(A(k).counts)}`).join("; "));
 }
 const NCF = "/tmp/frbench/w8h-never-cut.json";
 const n = JSON.parse(fs.readFileSync(NCF, "utf8")); const arr = Array.isArray(n) ? n : n.items;

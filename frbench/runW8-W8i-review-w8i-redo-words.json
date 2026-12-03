@@ -1,0 +1,73 @@
+{
+  "verdict": "pass",
+  "acceptance_walk": "I ran a bench called review-w8i-redo-words from my worktree on branch fix/w8i-redo-words at fe44731d. The daemon was on port 49594 and the UI on port 3194. It used the --provider bench stand-in model, a GitHub stand-in on port 49596 and FORERUNNER_CHF_PER_USD=1.25. The start script is /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/review-redo-bench-start.sh. I drove the app with Playwright through scripts/bench/recorder.cjs. The walk scripts are review-redo-walk.cjs, review-redo-walk375.cjs and review-redo-walk-redo.cjs in the same scratchpad folder. Screenshots are in /tmp/frbench/review-w8i-redo-words/steps/ (01 to 17). I judged each step against core-experience.md.\n\nA. At rate 1.25, Settings shows \"Budget per session ... CHF 5.00\". PASS.\n\nB. The Start dialog fills in 5.00. Before the fix it was 7.81. After Start, the session's budgetCap is {usd 4_000_000, chf 5_000_000}. The session meter's title is \"Spent of this session's budget: CHF 0.02 of CHF 5.00 (0%)\". The session page has no USD title anywhere (03-b-session-page-meter-hover.png). PASS.\n\nC. I cut GitHub off and accepted the task \"Write the offline note in offline.md\". The Tasks row reads \"Accepted · pull request opens once GitHub answers\". On the Overview, Next has the full sentence: '\"Write the offline note in offline.md\": its pull request opens at your next Start once GitHub answers.' The Last result reads 'Did 1 task: \"Write the offline note in offline.md\". Its pull request waits for GitHub.' So the full sentence appears exactly once on the Overview (04-c-overview-pull-request-waits-for-github.png). The session page keeps the full sentence. PASS.\n\nD. I removed the kept work under <home>/worktrees, which sets the gone mark. The Start dialog then says 'Nothing can run: the kept work of \"Write the offline note in offline.md\" is gone; Redo it in Tasks.' with an Open Tasks link. It shows no \"Give your agent work first\", and Start is disabled (06-d-start-dialog-kept-work-gone.png). The Overview's Last result names the title once: 'Did 1 task: \"Write the offline note in offline.md\". The work kept here for GitHub is not on this computer any more, so no pull request opens. Redo does it again.' The summary's changedFiles went from [\"offline.md\"] to [] (07-d-overview-kept-work-gone.png). The Tasks row reads \"Accepted · its kept work is gone\" and has Redo (08-d-tasks-row-kept-work-gone.png). PASS.\n\nE. In Settings, I set \"When work is ready\" to Yes and then closed the dialog. The row reads \"Start a session by itself\" (11-e-when-work-is-ready-after-close.png). On the bench the answer came back before the close, so the race did not happen; the UI test covers the race. I set it back, and the API confirms start_by_itself false. PASS.\n\nF. No money title on Tasks, Costs or Settings has USD in it. PASS.\n\nG. At 375 px, the Overview, the Start dialog with the kept-gone blocker, and the session page fit with no sideways scroll (13-g-375-start-dialog-kept-work-gone.png). PASS.\n\nH. I pressed Redo on the row and confirmed it in the dialog (15-h-redo-pressed.png). The Start dialog then says 'This session runs \"Write the offline note in offline.md\" (about CHF 0.04).', so the blocker is gone. PASS.\n\nTwo items were not walked on the bench. lefttoothers and ghw3-repeat need two homes, and the rule is one bench per agent; the unit tests and the composed two-home test (two-installs-feed-tail) cover them. The stopped bar's project name needs a month-cap stop; the UI tests cover it.\n\nI stopped the bench with scripts/bench/stop.mjs --name review-w8i-redo-words --clean. No bench process is left, ports 49594, 3194 and 49596 are free, and steps/ is kept.\n\nSuites on the branch head, one at a time under flock:\n- pnpm check (DOCS_CHECK_BASE=claude/nifty-knuth-f9udt0) exited 0: 614 test files, 6775 passed, 7 skipped. docs-check, link-check and secret-scan all clean.\n- apps/ui vitest: 132 files, 2080 passed.\n- pnpm test:integration: 5 files passed, 7 skipped; 30 tests passed, 89 skipped.\n- pnpm test:e2e: 14 files; 27 passed, 1 skipped.\n- Playwright with playwright.local.config.ts: 47 passed.\n\nThe worktree is clean except the untracked apps/ui/playwright.local.config.ts, and the branch head is unchanged at fe44731d.",
+  "blocking": [],
+  "claims_checked": [
+    {
+      "claim": "W8i-chf-sessiondefault: a start with no session budget runs with CHF 5.00 at the day's rate everywhere. sessionCapNow and defaultSessionCapUsdMicro replace DEFAULT_SESSION_CAP_USD_MICRO in compose, commands sessionBudgetOf and the cloud runner.",
+      "holds": true,
+      "note": "On the bench at 1.25: Settings, the Start dialog and the session's cap all say CHF 5.00 (USD 4.00). On base, real-daemon 'default session budget is CHF 5.00 at any rate' fails at 0.70 and 1.25 and passes at 0.80, as expected. The cloud-runner case at 1.25 fails on base and passes now. The fake daemon mirrors it with fakeSessionCapUsd, in the same commit."
+    },
+    {
+      "claim": "W8i-wnc-usdtip: no USD in any tooltip. moneyTooltip and the USD titles are removed, and SpendBar's title is a CHF line.",
+      "holds": true,
+      "note": "On the bench no title has USD on the session page, Tasks, Costs or Settings, and the meter title is in CHF. Three UI usdtip cases fail on base. The money.test.ts assertion was removed together with the function it tested, so no test was weakened."
+    },
+    {
+      "claim": "W8h-ghwd-lefttoothers: the result says each kind of hold in one sentence, naming at most three tasks and then 'and N more'.",
+      "holds": true,
+      "note": "packages/runtime/test/redo-words-w8i.test.ts: the four lefttoothers cases fail on base and pass now. Not walked on the bench, because it needs two homes."
+    },
+    {
+      "claim": "W8h-st2-polish: after the gone mark, the Last result names the title once, the Start blocker says Redo with holds kept_gone and no 'Give your agent work first', changedFiles leaves out gone work, and monthKeptAtSentence always names the project.",
+      "holds": true,
+      "note": "Walked on the bench (steps D and H). The real-daemon holdgone cases (one computer, two computers, grouped) and the UI kept-gone and stopped-bar cases (375 and 1280 px) fail on base and pass now. The fake daemon mirrors the blocker. start-tail-words.test.ts was changed for the new design and was not weakened."
+    },
+    {
+      "claim": "W8h-ghw3-repeat: a held task's line is said once in the log. Later Starts with the same line write repeat:true, which eventAudience makes a detail.",
+      "holds": true,
+      "note": "The two-installs-feed-tail case fails on base ('Start 2: ...') and passes now. The code reads the project's last 20 sessions once per Start, only when a task is held. It has no restart case (see non_blocking)."
+    },
+    {
+      "claim": "W8h-wr7-oneplace: the Overview says a waiting pull request once. lastResultBesideNext shortens the Last result when Next says the same sentence word for word.",
+      "holds": true,
+      "note": "Walked on the bench (step C). The W8f-left-1 summary case and the oneplace case in two-installs-feed-tail fail on base and pass now. The session page keeps the full sentence."
+    },
+    {
+      "claim": "W8g-jt2-stale: closing the Settings dialog while a Yes is on its way reads the rows again when the answer returns.",
+      "holds": true,
+      "note": "settings-all 'Yes, then × before its answer returns' fails on base with 'Received Wait for my Start' and passes now. The bench walk showed the right row, but the race did not happen there."
+    },
+    {
+      "claim": "W8h-st2-doccomments: the orphan doc comments in compose.ts and runner.ts are back on their members, and pr-executor.ts was already correct. A guard test checks all three files.",
+      "holds": true,
+      "note": "In the base files, orphan comments sit at compose.ts lines 519, 4391, 4894 and 5106 and runner.ts line 1124; pr-executor.ts has none. The guard test fails on base for compose and runner and passes now."
+    },
+    {
+      "claim": "W8i-od3-adr: ADR 0123's amendment says where the gone-computer text is kept, and ADR 0008 has an amendment for the default session cap.",
+      "holds": true,
+      "note": "Docs read. The maintainer docs for apps, billing, cloud-runner, commands, runtime and testing were all updated for the modules changed."
+    },
+    {
+      "claim": "The fixer's test list names packages/runtime/test/runner.test.ts for the cloud-runner default-cap case.",
+      "holds": false,
+      "note": "The test is in services/cloud-runner/test/runner.test.ts. It runs, passes, and fails on base. Only the path in the report is wrong."
+    },
+    {
+      "claim": "The full suites are green.",
+      "holds": true,
+      "note": "pnpm check, the UI vitest suite, test:integration, test:e2e and Playwright all pass (counts in acceptance_walk)."
+    }
+  ],
+  "non_blocking": [
+    "services/cloud-runner/test/runner.test.ts: the new case at 1.25 waits with waitFor's default of 5 s. On a timeout its message is 'waitFor: nothing after 5000 ms', which does not say what it last saw. The session-lead rule asks for at least 10 s and a message that names the state. Neighbouring tests use the same pattern, and stand-in sessions finish in well under a second, but Windows CI runs this test.",
+    "lastResultBesideNext only rewrites a sentence that matches Next word for word. With two or more waiting pull requests, the Last result's grouped sentence ('their pull requests open ...') still repeats Next's lines. For a title over 60 characters, the stored text uses shortLine and Next uses shortLine(shortTitle(...)). These differ only when the 60-character cut ends on punctuation (shortLine strips it, shortTitle keeps it), and in that case the sentence is said twice.",
+    "keptGoneBlockedSentence names up to three titles of up to 60 characters each, which can be about 230 characters. One 60-character title already goes past the 100-character consequence-line limit. heldByOthersSentence names one task and a count instead. The blocker also applies to any old done task with the gone mark, and while it shows, the dialog does not show the 'Make ready' hint for draft tasks.",
+    "ghw3-repeat: there is no restart case for the once-per-Start read of earlier sessions, and no composed case where a changed line (another pull request, now merged) is said again. The code handles both: it reads the store, and any other line is not a repeat.",
+    "monthKeptAtSentence: the Math.max(12, ...) fallback keeps at least 12 characters of the name, so with very large budgets the sentence could go past 100 characters. This is unlikely in practice.",
+    "In the gone state, the header's Done line still reads 'Done: all 2 tasks. 1 pull request and the docs one wait for you to merge.' The fixer already lists doneline under not_done.",
+    "The fake daemon has no copy of lastResultBesideNext. Its SUMMARIES are fixed and never contain the waiting-PR sentence, so it does not drift yet. A later fake case for that state would need it.",
+    "Nothing written to GitHub changed: the status comment's lastSessionText uses titles only.",
+    "The fixer's own new_problems hold: 33 other places in the code have two doc comments in a row; scenario-world still has a USD constant; the Inbox and the Last result repeat holds once per session; the grouped gone sentence can repeat names. All are reported as follow-ups."
+  ]
+}

@@ -867,3 +867,10 @@
 - CI 391 (47101670896) on cc3f1f5: all jobs GREEN (Windows and Linux). Desktop app 136: Linux green; Windows running.
 - W8i area 5 (w8i-redo-words) fix done at fe44731d (11 commits; 9 items fixed incl. both never-cut: W8i-chf-sessiondefault (one default defaultSessionCapUsdMicro(rate), one reader sessionCapNow; runner and commands use it; ADR 0008 amended) and W8i-wnc-usdtip; 12 below-cut items not started). Saved runW8-W8i-fix-w8i-redo-words.json. Review running in worktree -12.
 - Routed (route-w8i-rw-rest.cjs, tag "(w8i-redo-words rest)"): W8i-rw-e2eusd (never cut, money test: the release scenarios' USD default session cap) to w8j-chf-budgets (7, all never cut); 6 carried words items + holdrepeat, gonenames, heldbyempty to w8i-redo-minor-a (18); 6 carried items + jsdoc (33 doubled doc comments, widen the guard) to w8i-redo-minor-b (14); notes to final_check w8i_leftovers; UPDATE-LOG/CHANGELOG lines to phaseG (40). Never-cut list 69.
+
+## 2026-12-03 13:50 UTC, check-in 72
+- Usage: no usage event since 09:22 (27%); estimate about 33%.
+- Desktop app 136 (47101671016) on cc3f1f5: all GREEN (Windows tauri build and window check). With CI 391 green, cc3f1f5 (W8i areas 1-4) is fully green on Windows and Linux.
+- W8i area 5 (w8i-redo-words) review PASSED (nothing blocking; one wrong test path in the fix report). Saved runW8-W8i-review-w8i-redo-words.json. Review section added to route-w8i-rw-rest.cjs: W8i-rw-groupedrepeat and -blockerlength to w8i-redo-minor-a (20), -fakebeside to w8i-redo-minor-b (15), -runnerwait and -repeatcases to w8i-redo-tests (19). NOTE: area 6 (w8i-redo-minor-a) started at ~13:30, after the 13:05 routing but before these two review items: check its report and carry them on if it did not see them.
+- Early merge of fix/w8i-redo-words started as workflow w2p1hlmmh (run wf_a8cdde29-699, BASE cc3f1f51, bench merge-w42e 49614/3214; old-store session-budget check at 0.80, 1.25, 0.70: no budget set reads CHF 5.00, set CHF 8 reads CHF 8.00). Worktrees -11 and -12 removed.
+- W8i area 6 (w8i-redo-minor-a) fix in worktree -13 (first three items done).
