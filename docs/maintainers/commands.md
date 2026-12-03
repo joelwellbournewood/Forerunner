@@ -1460,3 +1460,15 @@ with no CHF figure keeps its USD amount (the runtime's twin is `sessionCapFromSe
 session budget, the default is `defaultSessionCapUsdMicro(rate)` from `@forerunner/billing`, CHF
 5.00 at the rate, the same helper the daemon and the cloud runner use (w8i-redo-words,
 W8i-chf-sessiondefault, 2026-12-03).
+
+**The dependency line's fallback, whole for each "when" (w8i-redo-tests, W8h-st2-exact,
+2026-12-03).** Tested, not changed. The real daemon's fallback case (W8g-sm2-exacttext) already
+asserts its one form whole since fixup-w8g-start-tail (5e869e0b). The W8f-left-28 cases in
+test/l4-chat-depth.test.ts asserted the fallback's head ("It runs after those tasks are done, ")
+and its length only, for six previews. 'w8i-redo-tests, wave 8: the dependency line's fallback,
+the whole sentence for each when' runs `task.dependencies` for each preview (no session, Stop all,
+a session runs, the person's session goes on, quiet hours, hands-off) with a done task and two
+long undone ones, and asserts the whole sentence: the names cut at 60 characters, then "It runs
+after those tasks are done, <when>." With the quiet-hours clause in `afterDependenciesLine`
+reworded ("after your quiet hours"), the new quiet-hours case fails and W8f-left-28's still
+passes.
