@@ -72,3 +72,13 @@ export function nothingNewWords(h: NothingNewHolders): string | null {
   if (!parts.length) return null;
   return `Nothing new to plan: everything this brief asks for is already ${orWords(parts)}.`;
 }
+
+/**
+ * w8i-words-nc (W8g-jt2-guide-only, never cut): the sentence when the planner left all of the
+ * brief out and nothing tells whose work holds it (its reason quotes no title of the block, no
+ * title matches the brief, and the block named more than one holder): it names no one rather
+ * than every holder (before: "already in your tasks, announced by ada's Forerunner or merged on
+ * GitHub.", which named holders that held nothing of the brief).
+ */
+export const NOTHING_NEW_IN_PROJECT =
+  "Nothing new to plan: everything this brief asks for is already in the project.";

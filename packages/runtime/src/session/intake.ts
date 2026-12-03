@@ -105,6 +105,8 @@ import { withOwnersContent } from "./intake-content.ts";
 import {
   DRAFT_LOST_WORDS,
   draftingPlanSentence,
+  NOTHING_NEW_IN_PROJECT,
+  type NothingNewHolders,
   nothingNewWords,
   openPlanSentence,
 } from "./intake-words.ts";
@@ -2294,7 +2296,7 @@ export class IntakeService {
         // w8g-journey-tail (W8f-left-41): naming only the holders whose lines the reason quotes.
         const nothingNew =
           ask.planOnly && !oversized && replyHasNoTask(result.finalText)
-            ? nothingNewSentence(ask.planOnly, replyReason(result.finalText))
+            ? nothingNewSentence(ask.planOnly, replyReason(result.finalText), brief)
             : null;
         if (nothingNew) {
           outcome = "completed";
@@ -3357,32 +3359,87 @@ function quotes(reason: string, title: string): boolean {
   return !!t && (reason.includes(`"${t}"`) || reason.includes(`'${t}'`));
 }
 
+/** Small words a title and a brief are not matched by (W8g-jt2-guide-only). */
+const MATCH_SKIPPED = new Set([
+  "the",
+  "and",
+  "for",
+  "with",
+  "from",
+  "into",
+  "our",
+  "your",
+  "this",
+  "that",
+  "its",
+  "are",
+  "all",
+]);
+
+/** The words of `text` a title and a brief are matched by: three letters or more, lower case. */
+function matchWords(text: string): Set<string> {
+  const words = quotedForm(text).match(/[\p{L}\p{N}]+/gu) ?? [];
+  return new Set(words.filter((w) => w.length >= 3 && !MATCH_SKIPPED.has(w)));
+}
+
+/**
+ * w8i-words-nc (W8g-jt2-guide-only): true when a block line's title matches the brief: every
+ * word of the title is in the brief, or every word of the brief is in the title. Both are the
+ * block's and the person's own text; nothing of the model's reply is read here.
+ */
+function matchesBrief(title: string, brief: ReadonlySet<string>): boolean {
+  const words = matchWords(title);
+  if (!words.size || !brief.size) return false;
+  const within = (a: ReadonlySet<string>, b: ReadonlySet<string>) => [...a].every((w) => b.has(w));
+  return within(words, brief) || within(brief, words);
+}
+
 /**
  * w8f-journey (W8e-left-42), w8g-journey-tail (W8f-left-41): the person's sentence when the
  * plan-only form's planner left all of the brief out, naming only whose work holds it: the
  * holders of the block's lines whose titles the planner's reason quotes whole (the reply is
  * model text: only the block's own lines can match, and the names come from the block, never
- * from the reply). With no line quoted, every holder the block named, as an "or" list (true, if
- * vaguer). "Nothing new to plan: everything this brief asks for is already announced by ada's
- * Forerunner." (`nothingNewWords`). Null when the block quoted nothing: an empty plan then is a
+ * from the reply). "Nothing new to plan: everything this brief asks for is already announced by
+ * ada's Forerunner." (`nothingNewWords`). w8i-words-nc (W8g-jt2-guide-only, never cut): with no
+ * line quoted, the holders of the lines whose titles match the brief (`matchesBrief`); with none
+ * either, the block's one holder when it named one, else no name (`NOTHING_NEW_IN_PROJECT`).
+ * Before, every holder the block named, as an "or" list, so the sentence could name holders
+ * that hold nothing of the brief. Null when the block quoted nothing: an empty plan then is a
  * plan missing its tasks, and keeps that sentence.
  */
 export function nothingNewSentence(
   planOnly: Pick<PlanOnly, "tasks" | "announced" | "merged">,
   reason?: string | null,
+  brief?: string | null,
 ): string | null {
   const said = quotedForm(reason ?? "");
   const announced = planOnly.announced ?? [];
   const merged = planOnly.merged ?? [];
-  const named = {
-    tasks: planOnly.tasks.some((t) => quotes(said, t.title)),
-    announced: announced.filter((a) => quotes(said, cleanTitle(a.title))),
-    merged: merged.some((m) => quotes(said, cleanTitle(m.title))),
+  const holdersBy = (holds: (title: string) => boolean): NothingNewHolders => ({
+    tasks: planOnly.tasks.some((t) => holds(t.title)),
+    announced: announced.filter((a) => holds(cleanTitle(a.title))),
+    merged: merged.some((m) => holds(cleanTitle(m.title))),
+  });
+  const named = (h: NothingNewHolders) => h.tasks || h.announced.length > 0 || h.merged;
+  const quoted = holdersBy((title) => quotes(said, title));
+  if (named(quoted)) return nothingNewWords(quoted);
+  const briefWords = matchWords(brief ?? "");
+  const matched = holdersBy((title) => matchesBrief(title, briefWords));
+  if (named(matched)) return nothingNewWords(matched);
+  const every: NothingNewHolders = {
+    tasks: planOnly.tasks.length > 0,
+    announced,
+    merged: merged.length > 0,
   };
-  const any = named.tasks || named.announced.length > 0 || named.merged;
-  return nothingNewWords(
-    any ? named : { tasks: planOnly.tasks.length > 0, announced, merged: merged.length > 0 },
-  );
+  const sentence = nothingNewWords(every);
+  if (!sentence) return null;
+  // One holder in the block holds it all; with more than one, which holds it is not known.
+  const holders = new Set([
+    ...(every.tasks ? ["tasks"] : []),
+    ...announced.map((a) => (a.yours ? "yours" : `@${a.login}`)),
+    ...(every.merged ? ["merged"] : []),
+  ]);
+  return holders.size === 1 ? sentence : NOTHING_NEW_IN_PROJECT;
 }
 
 /** The reason of a reply's plan (`plan.reason`), or null (W8f-left-41). */

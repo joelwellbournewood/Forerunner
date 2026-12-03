@@ -288,7 +288,9 @@ Forerunner on GitHub, or merged there), the page says so instead of a plan, nami
 it: 'Nothing new to plan: everything this brief asks for is already announced by ada's
 Forerunner.' No card waits in your Inbox and nothing is written (2026-12-01).
 The sentence names only whose work holds the brief: your tasks, the other Forerunner, your other
-computer, or what is merged on GitHub. A brief the project holds only in part gets a plan for the
+computer, or what is merged on GitHub. It knows whose work it is from the titles Claude names, or
+else from the titles that match your brief's words; when neither tells, it names no one: 'Nothing
+new to plan: everything this brief asks for is already in the project.' (2026-12-03). A brief the project holds only in part gets a plan for the
 rest, which waits in your Inbox as usual. **Close** beside the sentence puts it away on every tab,
 also after Forerunner starts again; a later brief that adds nothing says so again (2026-12-01).
 

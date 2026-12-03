@@ -3187,3 +3187,125 @@ describe("w8g-journey-tail, wave 8: a partly held brief plans its new part, and 
     }
   }, 300_000);
 });
+
+/**
+ * w8i-words-nc, wave 8 (W8g-jt2-guide-only, never cut): docs/user-guide.md says "The sentence
+ * names only whose work holds the brief". When the planner's reason quotes no title (the
+ * stand-in's FORERUNNER_BENCH_INTAKE_BAD=unquoted-reason, as a live model may answer), the
+ * sentence fell back to every holder the block named: Bob read "already in your tasks or
+ * announced by ada's Forerunner." though only Ada's work held his brief. Now the titles that
+ * match the brief name their holders, and a brief no title matches names no one.
+ */
+describe("w8i-words-nc, wave 8: nothing new names only whose work holds the brief when the planner quotes no title (W8g-jt2-guide-only)", () => {
+  const memoryOf = (two: TwoHomes) => two.memory as MemoryGitHost;
+  const adaComment = async (two: TwoHomes) => {
+    const issue = (await memoryOf(two).listIssues(two.repo, { state: "open" })).find(
+      (i) => readStatusIssueKey(i.body) !== null,
+    );
+    if (!issue) return "";
+    const read = await memoryOf(two).listIssueComments(two.repo, issue.number);
+    return read.comments.find((c) => c.author === "ada")?.body ?? "";
+  };
+
+  it("memory: Ada's two lines hold the plan and Bob has a task of his own; the planner quotes nothing; a brief naming Ada's page reads 'announced by ada's Forerunner', one naming no title reads 'already in the project', also after Bob's restart", async () => {
+    const two = await composeTwo({ host: "memory" });
+    try {
+      const { ada, bob } = two;
+      const made = await two.ada.client.createProject({
+        name: "Team site",
+        goal: "A small site for the team",
+        repos: ["team/shared"],
+      });
+      const together = await bob.client.createProject({
+        name: "Bob's site",
+        goal: "The team's site",
+        repos: ["team/shared"],
+        switch: true,
+        together: { project: made.id },
+      });
+      expect(together.id).toBe(made.id);
+      // Bob's project plans small: the stand-in's two tasks, "Build the page ..." and "Check ...".
+      const small = await bob.client.executeCommands({
+        commands: [
+          {
+            name: "settings.set",
+            params: { key: "small_project_mode", value: true, project: made.id },
+          },
+        ],
+        source: "ui",
+        projectId: made.id,
+        confirm: "tap",
+      });
+      expect(small.status).toBe("done");
+      // Ada's first task waits for her Merge; her second runs (its specialist call held).
+      const waits = await runOneTask(
+        ada,
+        two,
+        made.id,
+        "Build the page in index.html, styles.css and script.js",
+      );
+      expect(waits.pr?.merged ?? false, await waits.statuses()).toBe(false);
+      const CHECK = "Check that index.html, styles.css and script.js work together";
+      const held = ada.holdModelCalls((req) => detectRole(req).role === "specialist");
+      await ada.client.createTask(made.id, {
+        title: CHECK,
+        outcome: `${CHECK} is done`,
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const agent = await principalOf(ada.client);
+      await ada.client.startSession({ agentId: agent.id, projectId: made.id });
+      await held.waiting;
+      await until(
+        "Ada's Working on now line on GitHub",
+        async () => {
+          await ada.rt.statusBoard.settled();
+          return (await adaComment(two)).includes(`Working on now\n- "${CHECK}"`);
+        },
+        () => adaComment(two),
+      );
+      await bob.client.createTask(made.id, {
+        title: "Write the news page in news.md",
+        outcome: "news.md lists the team's news",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      bob.bench.intakeBad = "unquoted-reason";
+      const lead = "Nothing new to plan: everything this brief asks for is already";
+      // A brief whose words are the title of Ada's waiting work: only her Forerunner is named.
+      const named = await bob.client.proposeIntake(made.id, {
+        brief: "Build the page in index.html, styles.css and script.js",
+      });
+      expect(named).toEqual({
+        pending: false,
+        projectId: made.id,
+        nothingNew: `${lead} announced by ada's Forerunner.`,
+        costUsdMicro: expect.any(Number),
+      });
+      // A brief no title of the block matches: no one is named.
+      const none = await bob.client.proposeIntake(made.id, {
+        brief: "A one-page site for the team.",
+      });
+      expect(none).toEqual({
+        pending: false,
+        projectId: made.id,
+        nothingNew: `${lead} in the project.`,
+        costUsdMicro: expect.any(Number),
+      });
+      expect(await bob.client.intakeStatus(made.id)).toMatchObject({
+        state: "nothing_new",
+        note: `${lead} in the project.`,
+      });
+      held.release();
+      await settleSessions(ada.rt);
+      await settleSessions(bob.rt);
+      await bob.restart();
+      expect(await bob.client.intakeStatus(made.id)).toMatchObject({
+        state: "nothing_new",
+        note: `${lead} in the project.`,
+      });
+    } finally {
+      await two.close();
+    }
+  }, 300_000);
+});

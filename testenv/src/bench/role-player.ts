@@ -149,8 +149,9 @@ export interface BenchOptions {
    * (docs that hold code fences), `missing-tasks` (a milestone with no task), `not-json` (prose),
    * `too-big` (the full plan when a small one was asked for: the live model's six tasks for a
    * one-line brief), `no-docs` (a first plan with no docs at all, so no decision record: run C's
-   * CL-6, L4-github-104). The intake's one retry (its request carries the refused reply) gets the
-   * plan.
+   * CL-6, L4-github-104), `unquoted-reason` (a plan.reason that quotes no title of the block:
+   * an empty plan is taken as it is, w8i-words-nc, W8g-jt2-guide-only). The intake's one retry
+   * (its request carries the refused reply) gets the plan.
    */
   intakeBad: IntakeBad;
   /**
@@ -211,6 +212,7 @@ export const INTAKE_BAD_KINDS = [
   "not-json",
   "too-big",
   "no-docs",
+  "unquoted-reason",
 ] as const;
 export type IntakeBad = (typeof INTAKE_BAD_KINDS)[number] | "none";
 
@@ -715,6 +717,20 @@ function badIntakeReply(
       const { docs: _docs, ...rest } = proposal;
       return text(JSON.stringify(rest, null, 2), injected);
     }
+    case "unquoted-reason":
+      // w8i-words-nc (W8g-jt2-guide-only): the plan's reason quotes no title of the block, as
+      // a live model may answer an empty plan; the plan itself is as planned.
+      return text(
+        JSON.stringify(
+          {
+            ...proposal,
+            plan: { ...plan, reason: "The block already holds everything the brief asks for." },
+          },
+          null,
+          2,
+        ),
+        injected,
+      );
   }
 }
 

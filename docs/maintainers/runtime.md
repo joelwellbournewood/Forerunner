@@ -8022,8 +8022,10 @@ no store, git host or file system, so the UI's fake daemon imports it).
   reason)` names only the holders of the block lines whose titles the reply's `plan.reason`
   (`replyReason`) quotes whole, in double or single quotes, any case, typographic quotes read as
   straight ones (`quotedForm`: the block's own cleaning, GitHub titles through `cleanTitle`
-  first); the names come from the block's data, never from the reply. With no line quoted it is
-  every holder the block named, as before (an "or" list, true if vaguer). The words are
+  first); the names come from the block's data, never from the reply. With no line quoted it
+  was every holder the block named (an "or" list); w8i-words-nc (2026-12-03, W8g-jt2-guide-only)
+  made it the holders whose titles match the brief (`nothingNewSentence(planOnly, reason,
+  brief)`, see "w8i-words-nc" at the end of this file). The words are
   `nothingNewWords` in `session/intake-words.ts` (the UI's fake daemon says them too): "in your
   tasks", "announced by ada's Forerunner" (a line of this install's own login, `yours`: "announced
   by your other computer"; before, "bob's Forerunner" on Bob's own screen), "merged on GitHub".
@@ -12872,3 +12874,22 @@ before (no such key). compose's `onClosed` call is unchanged. Before, every clos
 up to 400 rows, and a card read back more than 400 replies ago was not found. Test:
 apps/ui/test/chat-tail-real.test.ts 'a card finds its conversation without scanning' (401 later
 replies, no row read; an older card found by the scan).
+
+### w8i-words-nc (2026-12-03): words that must be true, carried from W8h
+
+**Nothing new names only whose work holds the brief (W8g-jt2-guide-only, never cut).**
+`nothingNewSentence(planOnly, reason, brief)` (session/intake.ts) names, in this order: the
+holders of the block lines whose titles the reply's `plan.reason` quotes (as before); else the
+holders of the lines whose titles match the brief (`matchesBrief`: every word of three letters
+or more of the title is in the brief, or every such word of the brief is in the title, a few
+small words skipped; the brief is the person's text and the titles the block's, nothing of the
+reply is read); else the block's one holder when it named one; else no name,
+`NOTHING_NEW_IN_PROJECT` in session/intake-words.ts ("Nothing new to plan: everything this
+brief asks for is already in the project."). Before, a reason that quoted no title named every
+holder of the block as an "or" list, so docs/user-guide.md's "names only whose work holds the
+brief" was false whenever the model quoted nothing. The stand-in's
+`FORERUNNER_BENCH_INTAKE_BAD=unquoted-reason` answers with a reason that quotes no title. Tests:
+packages/runtime/test/intake-nothing-new.test.ts 'w8i-words-nc', apps/ui/test/two-installs.test.ts
+'w8i-words-nc, wave 8' (Bob, two holders, the planner quoting nothing: "announced by ada's
+Forerunner." for a brief that is her title, "already in the project." for one no title matches,
+also after his restart).
