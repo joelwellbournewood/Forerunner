@@ -419,6 +419,18 @@ describe("monthly handover test job (P.15)", () => {
       expect(said.at(-1)).toBe(
         'Filed the docs task "Docs: where the handover agent got stuck (2026-10-20)"; it runs at your next Start.',
       );
+      // w8i-redo-minor-a (W8h-wr7-handoverids, design section 5 rule 6): the stuck places in
+      // plain words, with no tool name and no hook code; the docs task's brief keeps the agent's
+      // detail (above: "path_not_allowed"). Before: "- read_file docs/missing.md failed: ERROR:
+      // ENOENT ..." and "- read_file ../outside.txt refused: path_not_allowed ...".
+      expect(said.slice(2, -1)).toEqual([
+        "3 stuck places:",
+        "- src/clamp.js was read 2 times.",
+        "- Reading docs/missing.md did not work: the file is not there.",
+        "- Reading ../outside.txt was not allowed: it is outside the project's folder.",
+      ]);
+      expect(msg?.body).not.toMatch(/read_file|ERROR:|ENOENT|path_not_allowed/);
+      expect(notifier.sent[0]?.body ?? "").not.toMatch(/read_file|ERROR:|path_not_allowed/);
       expect(msg?.body).not.toContain(docs.id);
       expect(msg?.body).not.toContain(report.sessionId);
       expect(msg?.body).not.toContain(reportDir);

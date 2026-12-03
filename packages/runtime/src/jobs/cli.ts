@@ -10,7 +10,7 @@ import { errorMessage } from "@forerunner/platform";
 import type { Command } from "commander";
 import { calibrationDriftLine } from "../notifications/producers.ts";
 import type { CalibrationJob } from "./calibration.ts";
-import { formatHandoverReport, type HandoverJob } from "./handover.ts";
+import { formatHandoverReport, type HandoverJob, handoverSessionWords } from "./handover.ts";
 
 export interface JobsCliDeps {
   /** The composed runtime's jobs and store; the caller closes the runtime after the action. */
@@ -106,10 +106,17 @@ export function registerJobsCli(program: Command, deps: JobsCliDeps): Command {
           const reports = rt.jobs.handover.reports(p.id);
           if (reports.length === 0) continue;
           out(`handover reports for ${p.name}: ${reports.length}`);
-          for (const r of reports)
+          // w8i-redo-minor-a (W8h-wr7-handoverids, design section 5): plain words, the docs task
+          // by its title. Before: "2 stuck place(s), session completed, docs task <id> (<file>)".
+          for (const r of reports) {
+            const stuck = `${r.stuck} stuck ${r.stuck === 1 ? "place" : "places"}`;
+            const docs = r.docsTaskId
+              ? `filed the docs task "${r.docsTaskTitle ?? `Docs: where the handover agent got stuck (${r.date})`}"`
+              : "no docs task";
             out(
-              `  ${r.date}: ${r.stuck} stuck place(s), session ${r.sessionStatus}${r.docsTaskId ? `, docs task ${r.docsTaskId}` : ""} (${r.file})`,
+              `  ${r.date}: ${stuck}; ${handoverSessionWords(r.sessionStatus, r.claudeStop)}; ${docs} (${r.file})`,
             );
+          }
         }
       }
     });

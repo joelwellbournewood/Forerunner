@@ -2958,7 +2958,18 @@ calibrate [--force]`, `fr jobs handover <project> [--force]`, `fr jobs reports` 
   task id, no raw state, no report path (the ids and the file stay in the report's JSON). The
   stuck lines say the seed's end in words ("the seeded task was not finished: the change was not
   made", "... ended waiting for an answer from a person"), and the notification's title drops
-  "(session completed)" and says "no stuck place" for none. Any stuck place
+  "(session completed)" and says "no stuck place" for none. w8i-redo-minor-a
+  (W8h-wr7-handoverids, design section 5 rule 6): the report's stuck lines are the person's
+  words (`stuckPlaceWords`: "src/clamp.js was read 2 times.", "Reading docs/missing.md did not
+  work: the file is not there.", "Reading ../outside.txt was not allowed: it is outside the
+  project's folder."; `TOOL_ACTION` says the tool as an action, `REFUSAL_WORDS` the hooks' code,
+  an unknown tool is "One step"), no tool name, hook code or error text; the docs task's brief
+  keeps the agent's detail (`describeStuckPlace`: "read_file docs/missing.md failed: ERROR:
+  ENOENT ..."), which a docs specialist needs. `fr jobs reports` says each report as '2026-10-01:
+  2 stuck places; the session ended; filed the docs task "Docs: where ..." (<file>)'
+  (`handoverSessionWords`; `HandoverReportSummary.docsTaskTitle` and `claudeStop`); before, '2
+  stuck place(s), session completed, docs task <id> (<file>)'. Tests: handover-job.test.ts (the
+  report's exact stuck lines), jobs-cli.test.ts. Any stuck place
   files ONE docs task on the project (`docsTaskFor`:
   every place as a line, one acceptance criterion per file name). Tool output, the hooks'
   reasons and paths are data: one that `scanForInjection` flags is withheld from the task

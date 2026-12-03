@@ -1312,7 +1312,9 @@ handover test is not a session of yours: when Claude cannot serve it, it stops t
 it waits ("The handover test stopped at your subscription's limit. Nothing waits; the test runs
 again next month."); it takes none of your tasks, and it runs again next month. Its report in the
 Inbox says so too, and such a stop files no docs task: only a place where the fresh agent really
-got stuck does (2026-12-02).
+got stuck does (2026-12-02). The report says each place in plain words ("Reading docs/missing.md
+did not work: the file is not there."); the docs task it files keeps the agent's own detail for
+the specialist who writes the docs (2026-12-03).
 
 ### Which Claude does the work (Settings)
 
