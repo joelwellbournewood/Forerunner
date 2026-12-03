@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { appDirs, join, SimulatedClock } from "@forerunner/platform";
 import { openStore } from "@forerunner/state";
@@ -19,7 +19,7 @@ import {
 } from "../src/session/runner.ts";
 import { personStopOf } from "../src/session/stop-words.ts";
 import { seedWorld } from "./context-helpers.ts";
-import { ScriptedProvider } from "./helpers.ts";
+import { removeHomes, ScriptedProvider, settleSessions } from "./helpers.ts";
 
 /**
  * Whose stop it was is decided where the stop is asked for, never from its words (design §4.9).
@@ -183,7 +183,7 @@ describe("the kill file (`fr kill`, a kill that survives a restart) is Stop all"
       kill.register({ agentId: "alice", sessionId: "s2", controller: late, label: "run" });
       expect(personStopOf(late.signal.reason)).toBe("stop_all");
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      removeHomes([dir]);
     }
   });
 });
@@ -286,8 +286,9 @@ describe("Quit while a task runs (the desktop shell's POST /shutdown)", () => {
         by: "quit",
       });
     } finally {
+      await settleSessions(rt);
       await rt.close();
-      rmSync(home, { recursive: true, force: true });
+      removeHomes([home]);
     }
   }, 120_000);
 });
