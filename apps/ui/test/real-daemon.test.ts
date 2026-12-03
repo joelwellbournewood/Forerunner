@@ -41115,3 +41115,165 @@ describe("w8i-tests-carried, wave 8: the session page's own stream hears the oth
     }
   }, 120_000);
 });
+
+// w8i-tests-carried, wave 8 (W8e-left-74; W8d-left-20's "Nothing ran.", which the user guide
+// promised for "a session that did nothing at all"): no path through the daemon was found that
+// ends a session with nothing to say. The closest, a session that ends on an error before its
+// first task, says what is ready to continue (the leftover line), with no money; the guide now
+// says that, and "Nothing ran." stays only as the result's last resort (session/result.ts).
+describe("w8i-tests-carried, wave 8: a session that did nothing at all (W8e-left-74)", () => {
+  it("a session that ended on an error before any task: the Overview's Last result says its task is ready to continue, no CHF; its Sessions row names no amount", async () => {
+    const { rt, client } = await composeWithRolePlayer({});
+    try {
+      const project = await client.createProject({ name: "Quiet notes", goal: "Notes in files" });
+      await client.createTask(project.id, {
+        title: "Write quiet.txt with one line",
+        outcome: "quiet.txt holds one line",
+        specialist: "coder",
+      });
+      const agentId = (await client.agents())[0]?.id ?? "";
+      // The store does not answer the session's first read of its messages: it ends before any
+      // task, with nothing run and nothing spent.
+      const unanswered = vi
+        .spyOn(rt.store.message, "unacknowledged")
+        .mockRejectedValueOnce(new ForerunnerError("unavailable", "the store did not answer"));
+      const started = await client.startSession({ agentId, projectId: project.id });
+      const id = started.session?.id ?? "";
+      await eventually(
+        async () => !["running", "paused"].includes((await client.session(id)).status),
+        "the session to end (20 s)",
+        async () => (await client.session(id)).status,
+        20_000,
+      );
+      await settleSessions(rt);
+      unanswered.mockRestore();
+      const summary = await client.projectSummary(project.id);
+      expect(summary.lastSession?.summary, JSON.stringify(summary.lastSession)).toBe(
+        '"Write quiet.txt with one line" is ready to continue.',
+      );
+      const row = (await client.projectSessions(project.id)).rows.find((r) => r.id === id);
+      expect(row?.spentWords).toBe("");
+      expect(JSON.stringify(summary.lastSession)).not.toContain("CHF 0.00");
+      // Its page's log ends without an amount either.
+      const ended = (await client.sessionEvents(id)).filter((e) => e.audience === "person");
+      expect(ended.at(-1)?.text).not.toMatch(/CHF/);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 60_000);
+});
+
+// w8i-tests-carried, wave 8 (W8e-left-75; W8d-left-20's siblings): the restart's recovery ends a
+// session the closed process left running (session/recovery.ts endedOutcome, the session.ended
+// line it appends) with its own money words. A session that spent nothing names no amount there
+// either: the Overview's Interrupted line, the session's row, its log's end line.
+describe("w8i-tests-carried, wave 8: a session interrupted with nothing spent names no money after the restart (W8e-left-75)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("composed twice: 'Interrupted: Forerunner closed while this session ran. \"Write the menu\" is ready again.', the end line and the row with no CHF", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-interrupted-"));
+    homes.push(home);
+    const env = { FORERUNNER_HOME: home };
+    const clock = new SimulatedClock("2026-12-03T08:00:00Z");
+    const compose = (recoverSessions: boolean) =>
+      composeRuntime({
+        env,
+        dirs: appDirs({ env }),
+        config: null,
+        clock,
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+        vault: new MemoryVault(),
+        provider: new ScriptedProvider([{ text: "ok" }], clock),
+        registryDir: REGISTRY,
+        identity: { humanName: "Ada", agentName: "Alice", timezone: "UTC" },
+        appVersion: "0.0.0-ui-contract",
+        sandboxDetection: NO_ENGINE,
+        startServices: false,
+        statusDaemon: false,
+        // The restart's recovery of what a closed process left running (design section 4.10).
+        recoverSessions,
+      });
+    const first = await compose(false);
+    const project = await first.store.project.insert({ name: "Club site", goal: "A menu" });
+    const task = await first.store.task.insert({
+      project_id: project.id,
+      title: "Write the menu",
+      outcome: "menu.html lists the dishes",
+      acceptance_criteria: ["menu.html exists"],
+      risk_tier: 1,
+      status: "ready",
+      priority: 5,
+    });
+    // The process dies while its session works on the task: its model call never answered, so
+    // nothing was spent; the claim and the run are left as they were.
+    let ghost = await first.store.session.insert({
+      agent_id: first.agent.id,
+      project_id: project.id,
+      trigger: "manual",
+      plan: {},
+      budget_cap_usd_micro: 5_000_000,
+      step_cap: 100,
+      spent_usd_micro: 0,
+      steps: 0,
+      status: "planned",
+      summary: "",
+      handoff: {},
+      runner: "pc",
+      author_agent: first.agent.id,
+    });
+    ghost = await first.store.session.start(ghost.id, ghost.version);
+    const claim = await first.store.task.claim(task.id, first.agent.id, 3_600_000);
+    if (!claim.ok) throw new Error("claim failed");
+    await first.store.task.transition(task.id, claim.task.version, "in_progress", "started", {
+      agentId: first.agent.id,
+    });
+    await first.store.run.insert({
+      task_id: task.id,
+      session_id: ghost.id,
+      specialist: "coder",
+      model: "fake",
+      provider: "fake",
+      effort: "low",
+      prompt_version: "v1",
+      billing_source_id: null,
+      outcome: "running",
+      author_agent: first.agent.id,
+    });
+    await first.close();
+
+    // Forerunner starts again on the same home: the recovery ends the session.
+    const rt = await compose(true);
+    try {
+      const { app, token } = createDaemonApp(rt);
+      const client = createClient(
+        {
+          baseUrl: "http://daemon.test",
+          token,
+          source: "env",
+          installId: null,
+          platform: null,
+          shellVersion: null,
+        },
+        (input, init) => Promise.resolve(app.request(input, init)),
+      );
+      const summary = await client.projectSummary(project.id);
+      expect(summary.lastSession?.summary).toBe(
+        'Interrupted: Forerunner closed while this session ran. "Write the menu" is ready again.',
+      );
+      expect(JSON.stringify(summary.lastSession)).not.toMatch(/CHF/);
+      const row = (await client.projectSessions(project.id)).rows.find((r) => r.id === ghost.id);
+      expect(row?.spentWords).toBe("");
+      const lines = (await client.sessionEvents(ghost.id))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(lines.at(-1)).toBe("Interrupted: Forerunner closed: nothing done.");
+      expect(lines.join("\n")).not.toMatch(/CHF/);
+      expect((await client.tasks(project.id)).find((t) => t.id === task.id)?.status).toBe("ready");
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 60_000);
+});

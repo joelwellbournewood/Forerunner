@@ -10967,7 +10967,12 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   nothing, whatever it ended on (before, only a session that ended to wait for its credential;
   a session that only held a task read '"X" needs your decision (Inbox). CHF 0.00.'). A result
   with nothing else to say is `NOTHING_RAN` ("Nothing ran."), never empty; it is no news for
-  an Update (`NOT_NEWS`), and `sessionResultLines(f, told)` never adds it. The same session's
+  an Update (`NOT_NEWS`), and `sessionResultLines(f, told)` never adds it. w8i-tests-carried
+  (W8e-left-74): no daemon path is known to reach it (it stays as the last resort): a session
+  that ends on an error before its first task says its leftover line ('"Write quiet.txt with one
+  line" is ready to continue.', no money, its Sessions row no amount; real-daemon 'a session that
+  did nothing at all'), one that found nothing to run "Nothing could run: ...". The user guide
+  says the first instead of promising "Nothing ran.". The same session's
   page follows the rule (the fix-up's review found it): the log's end line
   (`daemon/event-lines.ts` `session.ended`, which recovery's end goes through too) reads
   "Session over: 1 needs you." with no figure when `spentUsdMicro` is 0 (an amount above zero
