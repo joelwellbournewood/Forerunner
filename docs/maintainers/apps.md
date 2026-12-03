@@ -632,6 +632,21 @@ w8i-tests-carried (W8h-win-flake2): in `test/project-overview.test.tsx` what app
 waits on the fake daemon's answer for up to 10 s (`ANSWER`), as its slow cases did; findBy's
 default 1 s ran out on windows-latest while the whole UI suite took 1957 s ("pr-preview-error"),
 and the Preview case also waits for its POST to reach the fake daemon before reading the row.
+W8i-win-flake3: that case still failed on windows-latest (Desktop app run 47123901357, head
+537dc8e9): the POST never came. The Overview reads its pull requests twice when it opens
+(`useAsync`, then `RepositoryFiles`' version effect), and the rows show from the first read. On
+a loaded runner the test emptied the fake's list before the second read was sent; that read
+answered with no rows, React took the row away, and the click landed on a detached button. A
+re-read with the same rows keeps the same keyed row, so a person's click is not lost; only a
+test that changes the fake before the click can lose it. The fake now has
+`pullRequestGoneAtPreview` (`<project id>#<number>`): the preview press takes that pull request
+off the list when the POST arrives, as the daemon's `ProjectPullRequests.preview` reads GitHub
+at the press, and is refused. Rule for these tests: change what the daemon finds at the moment
+of the press (a press-time knob such as this one or `pullRequestPressFinds`), not before the
+click on a row that a re-read could replace. The case "W8i-win-flake3: a read of the list that
+answers between the rows showing and the press ..." holds the second read
+(`holdSecondRead`), answers it after the knob is set, and then clicks. With 537dc8e9's steps it
+fails as Windows did ("expected [] to have a length of 1").
 The Inbox's Done line offers **Start** (V-6, `DoneStart`) when the
 answer readied work for the person's next Start (`HumanRequestView.startOffer`) and no session of
 that project runs or waits (the same `running` list); it opens that project's Start dialog.

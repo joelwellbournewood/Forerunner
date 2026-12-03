@@ -1,11 +1,12 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
+import { createClient } from "../src/api/client.ts";
 import type { EventSourceLike, StreamOptions } from "../src/api/sse.ts";
 import { AppRoutes } from "../src/routes.tsx";
 import { AppProvider } from "../src/store/context.tsx";
-import { createHarness, type Harness, postedCalls, renderApp } from "./helpers.tsx";
+import { createHarness, type Harness, postedCalls, renderApp, testConfig } from "./helpers.tsx";
 
 /**
  * w8i-tests-carried (W8h-win-flake2): what appears after a click waits on the fake daemon's
@@ -58,6 +59,50 @@ function liveEvents(harness: Harness): StreamOptions {
     return es;
   };
   return { eventSource: factory, setTimer: () => 0, clearTimer: () => {} };
+}
+
+/**
+ * W8i-win-flake3: a harness whose second read of `path` waits until `answer()`. The Overview
+ * reads its pull requests twice when it opens (the read of `useAsync`, then again for the
+ * project's version), and the rows show from the first read while the second is on its way:
+ * windows-latest went on with the test there before the second read was even sent. `held()`
+ * says the second read waits; `answer()` lets the fake answer it as its state is then, and
+ * returns once the Overview has applied that answer (every promise job runs before the timer,
+ * and act renders what they set).
+ */
+function holdSecondRead(path: string): Harness & {
+  held: () => boolean;
+  answer: () => Promise<void>;
+} {
+  const harness = createHarness();
+  const { app } = harness.daemon;
+  let reads = 0;
+  let held = false;
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const client = createClient(testConfig(), (input, init) => {
+    const get = (init?.method ?? "GET") === "GET";
+    if (get && new URL(String(input)).pathname === path && ++reads === 2) {
+      held = true;
+      return gate.then(() => {
+        held = false;
+        return app.fetch(new Request(input, init));
+      });
+    }
+    return Promise.resolve(app.fetch(new Request(input, init)));
+  });
+  return {
+    ...harness,
+    client,
+    held: () => held,
+    answer: () =>
+      act(async () => {
+        release();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }),
+  };
 }
 
 /**
@@ -686,9 +731,10 @@ describe("Open this version on a waiting pull request (merged-actions, the owner
     renderApp("/projects/proj_atlas", harness);
     const files = await screen.findByTestId("your-files");
     const row = (await within(files).findAllByTestId("pr-waiting"))[0] as HTMLElement;
-    // Merged on GitHub meanwhile: the daemon no longer lists it as waiting.
-    const prs = harness.daemon.state.pullRequests.proj_atlas;
-    if (prs) prs.waiting = [];
+    // Merged on GitHub meanwhile: the daemon's read at the press no longer lists it as waiting.
+    // W8i-win-flake3: the fake's list changes when the press arrives, not before the click (the
+    // Overview's second read could answer first and take the row, and the click, away).
+    harness.daemon.state.pullRequestGoneAtPreview["proj_atlas#11"] = true;
     await user.click(within(row).getByTestId("pr-preview"));
     // W8h-win-flake2: the press reached the fake daemon (its answer is what the row shows).
     await waitFor(
@@ -702,6 +748,31 @@ describe("Open this version on a waiting pull request (merged-actions, the owner
       "#11 does not wait to be merged: it may be merged or closed already.",
     );
     expect(within(row).queryByTestId("pr-preview-block")).toBeNull();
+    // The press found it gone, so the daemon no longer lists it.
+    const waiting = harness.daemon.state.pullRequests.proj_atlas?.waiting ?? [];
+    expect(waiting.map((r) => r.number)).not.toContain(11);
+  });
+
+  it("W8i-win-flake3: a read of the list that answers between the rows showing and the press keeps the row, and the press reaches the daemon", async () => {
+    const user = userEvent.setup();
+    const list = "/projects/proj_atlas/pull-requests";
+    const harness = holdSecondRead(list);
+    renderApp("/projects/proj_atlas", harness);
+    const files = await screen.findByTestId("your-files");
+    const row = (await within(files).findAllByTestId("pr-waiting"))[0] as HTMLElement;
+    // The order windows-latest ran in (run 47123901357): the rows show from the first read,
+    // the second read answers after the test set what the press finds, then the click.
+    await waitFor(() => expect(harness.held()).toBe(true));
+    harness.daemon.state.pullRequestGoneAtPreview["proj_atlas#11"] = true;
+    await harness.answer();
+    expect(harness.daemon.state.pullRequestReads.proj_atlas).toBe(2);
+    await user.click(within(row).getByTestId("pr-preview"));
+    await waitFor(() => expect(postedCalls(harness, `${list}/11/preview`)).toHaveLength(1), ANSWER);
+    expect(await within(row).findByTestId("pr-preview-error", {}, ANSWER)).toHaveTextContent(
+      "#11 does not wait to be merged: it may be merged or closed already.",
+    );
+    expect(within(row).queryByTestId("pr-preview-block")).toBeNull();
+    expect(row.isConnected).toBe(true);
   });
 });
 
