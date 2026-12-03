@@ -620,6 +620,15 @@ w8i-words-nc (W8e-left-72): the fake daemon's `repo.create` meets GitHub's refus
 does when `state.repoCreateFails` is set (`{ status, message }`, or `{ firstPush: true }`): the
 Yes answers `refused` with the daemon's sentence from `@forerunner/runtime/loop/repo-create-words`
 and nothing is linked (`Planned.failsWith`); `test/create-repo.test.tsx` "w8i-words-nc, wave 8".
+w8i-tests-carried (W8e-left-71): an organization the account may not create in (`{ status: 404 }`
+with an owner typed in the dialog other than "alice") reads the organization's sentence in the
+dialog, and the card names that owner ("w8i-tests-carried, wave 8: Create a repository in an
+organization you may not create in", here and in `real-daemon.test.ts` on the http stand-in with
+an organization alice is no member of: its POST /orgs/:org/repos answers 404).
+w8i-tests-carried (W8h-win-flake2): in `test/project-overview.test.tsx` what appears after a click
+waits on the fake daemon's answer for up to 10 s (`ANSWER`), as its slow cases did; findBy's
+default 1 s ran out on windows-latest while the whole UI suite took 1957 s ("pr-preview-error"),
+and the Preview case also waits for its POST to reach the fake daemon before reading the row.
 The Inbox's Done line offers **Start** (V-6, `DoneStart`) when the
 answer readied work for the person's next Start (`HumanRequestView.startOffer`) and no session of
 that project runs or waits (the same `running` list); it opens that project's Start dialog.

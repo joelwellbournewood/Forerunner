@@ -41277,3 +41277,72 @@ describe("w8i-tests-carried, wave 8: a session interrupted with nothing spent na
     }
   }, 60_000);
 });
+
+// w8i-tests-carried, wave 8 (W8e-left-71; W8d-left-27's real-daemon half): Create a repository in
+// an organization the account is not a member of. The http stand-in answers POST /orgs/:org/repos
+// with 404, as GitHub does; the project page's dialog (the card, then the tap) reads the
+// organization's sentence in words, never GitHub's method, path or status. Before, only a
+// composed case drove /commands/execute; none went through the UI's client on the stand-in.
+describe("w8i-tests-carried, wave 8: Create a repository in an organization you may not create in (W8e-left-71)", () => {
+  let host: FakeGitHost;
+  let work = "";
+  beforeAll(async () => {
+    work = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-org-"));
+    host = await FakeGitHost.start({ rootDir: join(work, "host"), clock: new SystemClock() });
+    host.createUser({ login: "alice", name: "Alice", email: "alice@example.test" });
+    // An organization alice is no member of.
+    host.createOrg({ login: "team", members: [] });
+  }, 120_000);
+  afterAll(async () => {
+    await host?.stop();
+    removeHomes([work]);
+  });
+
+  it("the organization's 404: 'Your GitHub account cannot create repositories in the organization team. ...'; nothing is linked, nothing is created", async () => {
+    const token = host.createToken({ owner: "alice", kind: "classic", scopes: ["repo"] }).token;
+    const vault = new MemoryVault();
+    await vault.set(SECRET_NAMES.github, token);
+    const { rt, client } = await composeWithRolePlayer(
+      {},
+      {
+        gitHost: new GitHubHost({ token, baseUrl: host.baseUrl, clock: new SystemClock() }),
+        vault,
+        startServices: false,
+        config: {
+          version: 1,
+          profile: "default",
+          timezone: "UTC",
+          githubApiBase: host.baseUrl,
+          anthropicApiBase: "http://an.test",
+          repos: [],
+          credentials: { github: true, anthropic: false, anthropicSubscription: false },
+          stateUrl: "sqlite::memory:",
+        },
+      },
+    );
+    try {
+      const project = await client.createProject({ name: "Team Board", goal: "A board" });
+      const pending = await client.executeCommands({
+        commands: [
+          { name: "repo.create", params: { project: project.id, private: true, owner: "team" } },
+        ],
+        wordsUsed: "Create a repository (project page)",
+        source: "ui",
+        projectId: project.id,
+      });
+      expect(pending.status).toBe("pending");
+      const answered = await client.confirmCommand(pending.pendingId ?? "", { answer: "tap" });
+      expect(answered.status).toBe("refused");
+      const said = String((answered as { reason?: unknown }).reason ?? JSON.stringify(answered));
+      expect(said).toBe(
+        "Your GitHub account cannot create repositories in the organization team. Ask an owner of team to let members create repositories, or to create team/team-board and give you write access.",
+      );
+      expect(said).not.toMatch(/POST|\/orgs\/|-> 40\d|Not Found/);
+      expect((await client.project(project.id)).repos).toEqual([]);
+      expect(host.repo("team/team-board")).toBeNull();
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});
