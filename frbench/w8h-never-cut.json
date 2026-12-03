@@ -592,6 +592,30 @@
       "text": "Money a client can read (never cut): GET /settings project.session_cap returns the usdMicro stored when the budget was set (10000000 for CHF 8 set at 0.80) at every later rate, while its chfMicro and the CHF on the page are right and the start check's sessionBudget USD follows the rate (6.40 at 1.25, 11.428571 at 0.70). Build the row's USD from the CHF at the day's rate (the same helper the start check uses), so every reader of GET /settings (Settings, the phone, approvals-web) gets one figure; a case at three rates on an old store.",
       "area": "w8j-chf-budgets",
       "note": "(w8i merge-7 rest)"
+    },
+    {
+      "id": "W8i-rv8-redinstallers",
+      "area": "w8j-carried-rest",
+      "severity": "major",
+      "never_cut": true,
+      "text": "A false sentence the person reads, about what they install (never cut): W8i-win-jobtime (37fb3b4e) moved the Desktop app workflow's UI and approvals-web unit tests into their own ui-unit job beside build, so a run whose UI unit tests fail still uploads installers from the build job, while docs/setup-guide.md (about line 388) says 'A red run has no installers: something failed its tests' (already untrue when only the window job fails). The owner installs from these runs before a release. Fix: installers are uploaded only when every test job of the run passed (for example a last job that needs build, ui-unit and the window check and uploads the installers build left, or build's upload gated on ui-unit), keeping W8i-win-jobtime's job-time gain on Windows; a scripts/desktop-workflow.test.ts case pins the needs; the setup guide sentence stays true (or says exactly what a red run means). Check on GitHub: one run with a deliberately failing UI unit test on a scratch branch has no installers (or say why that cannot be run, for F).",
+      "note": "(w8i-redo-tests review rest)"
+    },
+    {
+      "id": "W8i-rv8-connectedpill",
+      "area": "w8j-carried-rest",
+      "severity": "major",
+      "never_cut": true,
+      "text": "A false status the person reads (never cut; pre-existing): on the bench the 'connected' pill stays green while Forerunner's background service is stopped (area 8 review, walk B, screens 14-15 in /tmp/frbench/review-w8i-redo-tests/steps/). Find the pill in apps/ui, make it follow the real connection (the event stream or /health failing) within a few seconds and come back when the service does, with a UI case through the fake daemon and a real-daemon or Playwright case that stops the service; the words follow design section 5.",
+      "note": "(w8i-redo-tests review rest)"
+    },
+    {
+      "id": "W8i-rv8-lastresultmerged",
+      "area": "w8j-carried-rest",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Possibly a false sentence the person reads (never cut; pre-existing): after task A's pull request was closed and task B's merged on GitHub (A's change reached main through B), the Overview's Last result still says 'This session left 2 reviewed pull requests for you to merge' (area 8 review, walk C, screens 22 and 25). W8d's L4i-left-9 added a 'Since then' line for closed records (packages/runtime/src/daemon/views.ts mergedSinceLine; merged and merged_through counted). Walk this case on the bench: if no 'Since then' line says what happened to both (#A closed without merging, #B merged), or the paragraph can be read as two still waiting, fix it so the Last result says what is true now, with an exact-text case (views test and a UI case) for closed + merged, merged_through, and both closed.",
+      "note": "(w8i-redo-tests review rest)"
     }
   ]
 }

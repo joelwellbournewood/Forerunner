@@ -1,0 +1,89 @@
+{
+ "verdict": "pass",
+ "acceptance_walk": "Bench \"review-w8i-redo-tests\" ran with --provider bench on daemon port 49597 and UI port 3197, using the bench GitHub stand-in. Steps are in /tmp/frbench/review-w8i-redo-tests/steps/.\n\n(R) The redo-promise journey (scripts/bench/journeys/redo-promise.cjs, label \"review\") passed all 3 checks; see /tmp/frbench/review-w8i-redo-tests/steps/review-redo-promise.json.\n- The cold figure was usdMicro 70000 / chfMicro 56000.\n- The first and second promises both read \"It promised 1 task, about CHF 0.06.\".\n- The session page reads 'The coder started \"Write notes/a.txt with one line\" (about CHF 0.06).'\n- Screens: 01-review-notes-task-before-any-run.png through 04-review-second-session-log-with-its-figure.png.\n\n(A) Redo pressed in the UI, then a start from chat, with nothing read first.\n- Screens: 05-a1-trips-task-done-after-first-session.png, 06-a2-before-pressing-redo.png, 07-a3-after-pressing-redo.png, 08-a4-task-ready-again-after-redo.png, 09-a5-project-chat.png, 10-a6-chat-reads-back-the-start.png (\"Start a session on Trips (up to CHF 5.00)?\"), 11-a7-after-yes.png and 12-a8-second-session-page.png.\n- The session page says 'The coder started \"Write trips/a.txt with one line\" (about CHF 0.04)'. That is the cold figure, not the learned one, so the start after a Redo promises the fresh figure.\n\n(B) W8g-jt2-closeerror, nothing-new line on the project page.\n- 13-b1-project-page-with-the-nothing-new-line.png: the line is shown.\n- The daemon was stopped while the page stayed open (14-b2-project-page-open-service-just-stopped.png). Then Close was pressed (15-b3-close-pressed-while-the-service-is-stopped.png). The words under the line were exactly \"Forerunner's background service does not answer.\", the line stayed and Close stayed enabled. problems.jsonl shows the POST /intake/close was refused with ERR_CONNECTION_REFUSED.\n- The daemon was restarted (16-b4-service-back-before-pressing-close-again.png) and Close was pressed again (17-b5-close-pressed-again-service-back.png). The line closed and the error words went away.\n\n(C) W8i-tc-takeouttests case 1, on the bench.\n- Setup: task A wrote kite/club.txt. Task B depends on A. A's pull request was closed and B's was merged on GitHub, so A's change reached main through B.\n- 18-c1-inbox-with-the-take-out-card.png: the card shows \"Take this work out\" and \"Keep it\".\n- 19-c2-after-pressing-take-this-work-out.png and 20-c3-the-card-s-done-line.png: pressing \"Take this work out\" gives the Done line \"Opened #5 ...\".\n- 21-c4-tasks-tab-after-the-take-out.png and 22-c5-overview-after-the-take-out.png: the Tasks row and the Overview agree.\n- The daemon was restarted. After it, GitHub had exactly one open \"Take out:\" pull request (23-c6-inbox-after-restart.png, 24-c7-tasks-tab-after-restart.png, 25-c8-overview-after-restart.png). The row reads \"Taken out in #5 (waiting for you to merge)\".\n- Merge on the Overview removed only kite/club.txt from main; kite/club-day.txt stayed. 26-c10-tasks-tab-after-the-take-out-s-merge.png shows the row \"Taken out in #5\".\n\nThe screens match docs/design/core-experience.md for these paths. The wording issues I saw were already on the base and are listed under non_blocking.\n\nThe bench was stopped (no PID of it left), and its home was deleted. Only the steps folder is kept as evidence.",
+ "blocking": [],
+ "claims_checked": [
+  {
+   "claim": "W8i-tc-takeouttests: the four real-daemon cases in apps/ui/test/real-daemon.test.ts pass: take-out through answerRequest with a restart, L4-github-122 rebuild Merge after a merge on GitHub across restarts, L4-github-116 join counts, and a cancelled task's PR merged on GitHub recorded once",
+   "holds": true,
+   "note": "They pass on the branch. Removing the alreadyMerged branch in pr-answers.ts applyRebuildMerge makes the L4-github-122 case fail ('#B was merged on GitHub already.' is missing). The bench walk C confirmed case 1 at the person's boundary, with one take-out after the restart."
+  },
+  {
+   "claim": "W8i-tc-refreshcase: a start right after a Redo (POST /sessions, chat, phone) promises the fresh cold figure",
+   "holds": true,
+   "note": "All 3 cases pass. Removing the refreshEstimates call at compose.ts startCheckNow / before runner.start makes 2 of them fail on that removal alone, and all 3 fail with both removed. Bench walks A and R show the cold figure promised."
+  },
+  {
+   "claim": "W8i-cm-injection: record-021..024 (hostile GitHub logins) and record-110/111 (controls) pass in pnpm test:injection",
+   "holds": true,
+   "note": "pnpm test:injection exit 0, no failures. Loosening the isGitHubLogin / login gate made record-022 fail. The new evals/test/injection.test.ts describe passes."
+  },
+  {
+   "claim": "W8g-feed2-tests: the lapsed cases go through githubFeed.tick and a Start's read, not readBoard or a file rewrite",
+   "holds": true,
+   "note": "Both cases fail with markReadFailed in status-board.ts stubbed out, and pass on the branch."
+  },
+  {
+   "claim": "W8h-od3-recalltest: chat recall of a gone computer's session through the real daemon says 'on your other computer, last seen at 08:00' and never 'works on'",
+   "holds": true,
+   "note": "It fails with the sessionDevice wiring in conversation/agent.ts removed, and passes on the branch."
+  },
+  {
+   "claim": "W8g-jt2-closeerror: the UI shows NOT_REACHABLE and NO_SUCH_PROJECT words under the nothing-new line, and the line stays",
+   "holds": true,
+   "note": "The 2 cases in nothing-new-plan.test.tsx pass. The fake's NO_SUCH_PROJECT matches server.ts onError. Bench walk B confirmed the exact words with the real service stopped."
+  },
+  {
+   "claim": "W8g-sm2-tmpdir: the W8f-left-25 homes are removed even when close throws",
+   "holds": true,
+   "note": "The afterEach removes the homes and asserts they are gone. It passes."
+  },
+  {
+   "claim": "W8h-st2-exact: the six l4-chat-depth preview cases assert whole sentences",
+   "holds": true,
+   "note": "They pass. Changing one when-clause word in the source makes them fail."
+  },
+  {
+   "claim": "W8i-cm-fixedwait: approvals-poll close test hooks specialistApprovals.settled and githubFeed.close instead of a fixed 2 s wait",
+   "holds": true,
+   "note": "It passes. Moving syncSettled after store.close in RuntimeApp.close makes it fail."
+  },
+  {
+   "claim": "W8i-fd-docscheck: docs:check exits 1 with a sentence when no base is found, and checks against the integration branch in a worktree",
+   "holds": true,
+   "note": "The 4 new or changed scripts/docs-check.test.ts cases fail against the base docs-check.mjs. In pnpm check here it printed 'against origin/claude/nifty-knuth-f9udt0'."
+  },
+  {
+   "claim": "W8i-win-jobtime: the UI and approvals-web unit tests move to their own ui-unit job, and the build job's steps are pinned",
+   "holds": true,
+   "note": "The 2 scripts/desktop-workflow.test.ts cases fail against the base desktop.yml and pass on the branch. Windows timing was not checked here (no CI run)."
+  },
+  {
+   "claim": "W8i-win-docslock: the loop-docs cleanup waits for the copy's lock and retries rm, with a 90 s describe timeout",
+   "holds": true,
+   "note": "It passes on Linux. I could not reproduce the Windows EBUSY here. The change is test-only and plausible."
+  },
+  {
+   "claim": "W8i-rw-runnerwait: waitFor's default goes to 10 s and the error names the last state seen",
+   "holds": true,
+   "note": "The 2 wait-for.test.ts cases fail against the base helpers.ts. The other callers still compile and pass, including the positional 2_000 in runner.integration.test.ts."
+  },
+  {
+   "claim": "Validation: pnpm check, UI vitest suite and injection suite are green",
+   "holds": true,
+   "note": "I ran all three here.\n- pnpm check: exit 0. 22 lint warnings, all pre-existing. 620 files: 6844 passed, 7 skipped. docs-check ok, links ok, secret scan clean.\n- UI vitest: 135 files, 2132 passed.\n- pnpm test:injection: exit 0, no failures.\nNo app source changed, so I did not re-run integration, e2e or Playwright."
+  }
+ ],
+ "non_blocking": [
+  "Order deviation:\n- The fixer left triage items 6 (W8h-ct8-tests), 7 (W8i-wnc-tests) and 10 (W8i-tc-watchheld) undone, but did items 12-15 and 18.\n- The not_done reason for W8i-wnc-tests, 'room ran out after W8i-rw-runnerwait, in the given order', is not accurate.\n- watchheld is rightly called a behaviour change.",
+  "The 'Also' part of W8i-tc-refreshcase, the per-reader cases after a Redo, is already covered by the w8i-carried-minor fixup:\n- packages/runtime/test/credential-ask-figure.test.ts\n- packages/runtime/test/kept-start-estimates.test.ts\n- the earlier real-daemon cases\nThe report should say so instead of leaving it implicit.",
+  "scripts/docs-check.mjs hardcodes this round's integration branch name in BASE_CANDIDATES ('origin/claude/nifty-knuth-f9udt0', 'claude/nifty-knuth-f9udt0' before 'origin/main'). It will go stale after the round. On main, a leftover remote-tracking ref of that name would widen the diff being checked. It should be read from config or removed when the round ends.",
+  "With ui-unit split from build in .github/workflows/desktop.yml, a run whose UI unit tests fail still uploads installers from the build job. That makes docs/setup-guide.md (~line 388) less true: 'A red run has no installers: something failed its tests'. It was already untrue for a window-job failure. The setup guide sentence should be reworded, or build should need ui-unit before the upload.",
+  "The phone case of refreshcase enqueues the remote command directly in the store (remoteCommand.enqueue plus watcher.drain) rather than through the phone's client. That is close to the boundary, but not the person's own entry point.",
+  "The recall case checks for the absence of 'works on' / 'It is working' only on recall_open's record. The recall hit line is asserted exactly, so the hit is covered anyway.",
+  "Pre-existing, seen on the bench, not caused by this diff:\n- The 'connected' pill stays green while the daemon is stopped.\n- The take-out Done line is three sentences.\n- After one pull request was closed and one merged, the Overview's Last result still says 'This session left 2 reviewed pull requests for you to merge'.",
+  "The 22 lint warnings remain; W8i-mb-biome is in not_done.",
+  "The fixer's own new_problem stands: vitest strips types, so a UI test can pass while pnpm typecheck fails (this area hit TS2358/TS2339 first). Worth a guard in the UI suite or CI order.",
+  "The untracked apps/ui/playwright.local.config.ts in the review worktree is not part of the branch and must not be committed."
+ ]
+}

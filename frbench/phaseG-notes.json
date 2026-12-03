@@ -505,6 +505,14 @@
     {
       "id": "W8i-mb-changelog",
       "note": "UPDATE-LOG and CHANGELOG lines suggested by w8i-redo-minor-b (check against what merged, and the fixup's B1/B2): see notes_for_other_areas in /tmp/frbench/runW8-W8i-fix-w8i-redo-minor-b.json (last entry). (w8i-redo-minor-b rest)"
+    },
+    {
+      "id": "W8i-rv8-docscheckbase",
+      "note": "At hand-over: scripts/docs-check.mjs BASE_CANDIDATES (W8i-fd-docscheck, 148d30f3) names this round's branch ('origin/claude/nifty-knuth-f9udt0', 'claude/nifty-knuth-f9udt0') before 'origin/main'. After the round it goes stale, and on main a leftover remote-tracking ref of that name would widen the diff the check reads. Read the base from config (or DOCS_CHECK_BASE only) or drop the round's names when the round is merged to main; keep the 'fails with a sentence when no base is found' case. (w8i-redo-tests review rest)"
+    },
+    {
+      "id": "W8i-rt-changelog",
+      "note": "UPDATE-LOG and CHANGELOG lines for w8i-redo-tests (tests, CI and scripts only; the Desktop app workflow now runs the UI unit tests in their own job; the docs check finds its base and fails without one): see /tmp/frbench/runW8-W8i-fix-w8i-redo-tests.json notes_for_other_areas and the review's claims_checked. (w8i-redo-tests review rest)"
     }
   ]
 }

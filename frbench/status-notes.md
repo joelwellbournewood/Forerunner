@@ -953,3 +953,13 @@
 - Leftovers routed (route-w8i-rt-rest.cjs): 12 not-done + W8i-rt-uitsc -> new W8j area w8j-carried-rest (14 items). Final note W8i-rt-notes.
 - Fixed: doubled 'Carried here' sentence on W8i-ma-zonesetting (2 removals per plan file); carry-w8i-zonesetting.cjs no longer appends twice.
 - W8j now 5 areas: chf-budgets 11 (10 nc), quit-wait 2 (1), start-truth 6 (3), plain-words 9, carried-rest 14.
+
+## Check-in 84 (22:11-22:25 UTC, 3 Dec)
+- Area 8 review (review:w8i-redo-tests): PASS, nothing blocking. Saved runW8-W8i-review-w8i-redo-tests.json. No fixup needed.
+- W8i's own end merge (merge:wave42, agent a558c1ac7d4d616a7) started in the main checkout: e40e2edb = merge of fix/w8i-redo-tests onto eabe4b6b; check passed, integration/e2e running. It does NOT include fix/w8i-win-pathsep, so a small merge of the path fix follows it.
+- Path fix: 5ab05aa7 on fix/w8i-win-pathsep (signed; repoPath = toPosix(relative()); a win32.relative case failed first on Linux with the Windows message; no siblings in area 7 or area 8 tests; apps.md line). Agent still validating. Backed up as claude/nifty-knuth-f9udt0-backup/w8i-win-pathsep (area 8 already at backup/w8i-redo-tests).
+- Review leftovers routed (REVIEW SECTION in route-w8i-rt-rest.cjs, tag '(w8i-redo-tests review rest)', idempotent): never cut, first in w8j-carried-rest: W8i-rv8-redinstallers (ui-unit split lets a red Desktop run still upload installers; setup-guide says a red run has none), W8i-rv8-connectedpill ('connected' pill green with the service stopped), W8i-rv8-lastresultmerged (Last result may still read 2 PRs waiting after close+merge). Minor: W8i-rv8-phoneclient -> carried-rest; W8i-rv8-takeoutdone (three-sentence Done line) -> plain-words. Phase G: W8i-rv8-docscheckbase, W8i-rt-changelog. Final note W8i-rv8-notes. Never-cut list 80; phaseG notes 44.
+- W8j now: chf-budgets 11 (10 nc), quit-wait 2 (1), start-truth 6 (3), plain-words 10, carried-rest 18 (3).
+- Worktrees -18 and -19 removed (clean; only the untracked playwright config in -19). Journals copied.
+- CI 47200440551 on eabe4b6b: all green incl. check (windows-latest). Desktop 47200440610: only the path test failed on Windows.
+- Usage: no new rate_limit_event; estimate ~44%.
