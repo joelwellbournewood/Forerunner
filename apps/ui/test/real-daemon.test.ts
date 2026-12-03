@@ -44,6 +44,7 @@ import {
   planEstimateUsdMicro,
   reviewPartUsdMicro,
 } from "@forerunner/runtime/estimates/model";
+import { calibrationSettingsOf } from "@forerunner/runtime/jobs/calibration";
 import { handoverAgentId } from "@forerunner/runtime/jobs/handover";
 import { expireOrphanedCards } from "@forerunner/runtime/loop/answered-cards";
 import { projectWorkspaceDir, scaffoldBranchesOf } from "@forerunner/runtime/loop/docs";
@@ -44734,6 +44735,77 @@ describe("w8j-chf-budgets, wave 8: the allowance set in Settings is the CHF set"
         });
         // (This harness composes with `config: null`; the composed allowance and the billing
         // row's are packages/runtime/test/plan-allowance-route.test.ts's wave 8 case.)
+      } finally {
+        await settleSessions(day.rt);
+        await day.rt.close();
+      }
+    }
+  }, 120_000);
+});
+
+/**
+ * w8j-chf-budgets, wave 8 (W8j-chf-credcap): a monthly job's run cap typed in Settings (the
+ * calibration's "Budget for the run (CHF)") is the CHF kept; the run is held to that CHF's USD
+ * at the day's rate. Before: stored as USD 10.00 only, it read CHF 12.50 at 1.25 and CHF 7.00
+ * at 0.70, and the run was held to USD 10.00 at every rate.
+ */
+describe("w8j-chf-budgets, wave 8: a monthly job's run cap set in Settings is the CHF set", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+  const overOf = (home: string, env: Record<string, string>) => ({
+    env: { FORERUNNER_HOME: home, ...env },
+    dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+    stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+  });
+
+  it("the calibration's CHF 8.00 set at 0.80 reads CHF 8.00 at 1.25, 0.70 and 0.80, and the run's cap is its USD at each day's rate", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8j-jobs-"));
+    homes.push(home);
+    const first = await composeWithRolePlayer({}, overOf(home, {}));
+    try {
+      // What Settings sends for "CHF 8.00" at 0.80 (SettingsFields: budget_usd and budget_chf).
+      const set = await first.client.executeCommands({
+        commands: [
+          {
+            name: "settings.set",
+            params: {
+              key: "calibration",
+              value: {
+                enabled: true,
+                day: 1,
+                time: "06:00",
+                budget_usd: 10,
+                budget_chf: 8,
+                tier: 1,
+              },
+            },
+          },
+        ],
+        source: "ui",
+        confirm: "tap",
+      });
+      expect(set.status, JSON.stringify(set)).toBe("done");
+    } finally {
+      await settleSessions(first.rt);
+      await first.rt.close();
+    }
+    for (const [rate, usd] of [
+      ["1.25", 6.4],
+      ["0.70", 11.43],
+      ["0.80", 10],
+    ] as const) {
+      const day = await composeWithRolePlayer(
+        {},
+        overOf(home, rate === "0.80" ? {} : { FORERUNNER_CHF_PER_USD: rate }),
+      );
+      try {
+        const row = (await day.client.settings()).find((s) => s.key === "human.calibration");
+        expect(row?.value).toMatchObject({ budget_chf: 8, budget_usd: usd });
+        // The cap the run is held to: the CHF's USD at this day's rate.
+        const prefs = (await day.rt.store.human.mustGet(day.rt.human.id)).notify_prefs;
+        expect(calibrationSettingsOf(prefs, Number(rate)).budgetUsdMicro).toBe(
+          Math.round(8_000_000 / Number(rate)),
+        );
       } finally {
         await settleSessions(day.rt);
         await day.rt.close();

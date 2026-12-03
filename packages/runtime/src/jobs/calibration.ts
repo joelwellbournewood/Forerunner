@@ -25,6 +25,7 @@ import {
 } from "@forerunner/critic";
 import { type Clock, errorMessage, ForerunnerError, join, log } from "@forerunner/platform";
 import type { JsonObject, StateStore } from "@forerunner/state";
+import { budgetUsdOfChf } from "@forerunner/state/budget-chf";
 import { SessionBudget } from "../enforcement/budget.ts";
 import type { TokenIssuer } from "../enforcement/token.ts";
 import type { NotifierLike } from "../notifications/producers.ts";
@@ -66,7 +67,35 @@ export const DEFAULT_CALIBRATION_SETTINGS: Readonly<CalibrationSettings> = Objec
 });
 
 /** `human.notify_prefs.calibration`; every field has a default and a malformed one falls back. */
-export function calibrationSettingsOf(prefs: JsonObject | null | undefined): CalibrationSettings {
+/**
+ * w8j-chf-budgets (ADR 0008's amendment of 2026-12-03): a monthly job's run cap in usd_micro. The
+ * CHF typed in Settings (`budget_chf`) is the cap kept: its USD at `chfPerUsd`, the day's rate.
+ * Without it (a value written by the model or an earlier version) the stored `budget_usd`;
+ * null when neither is a positive amount.
+ */
+export function jobBudgetUsdMicro(
+  s: Record<string, unknown>,
+  chfPerUsd: number | undefined,
+): number | null {
+  const chf = s.budget_chf;
+  if (
+    typeof chf === "number" &&
+    Number.isFinite(chf) &&
+    chf > 0 &&
+    typeof chfPerUsd === "number" &&
+    chfPerUsd > 0
+  )
+    return budgetUsdOfChf(Math.round(chf * 1_000_000), chfPerUsd);
+  const usd = s.budget_usd;
+  return typeof usd === "number" && Number.isFinite(usd) && usd > 0
+    ? Math.round(usd * 1_000_000)
+    : null;
+}
+
+export function calibrationSettingsOf(
+  prefs: JsonObject | null | undefined,
+  chfPerUsd?: number,
+): CalibrationSettings {
   const d = DEFAULT_CALIBRATION_SETTINGS;
   const raw = prefs?.[CALIBRATION_SETTINGS_KEY];
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ...d };
@@ -79,10 +108,7 @@ export function calibrationSettingsOf(prefs: JsonObject | null | undefined): Cal
         ? Math.min(31, Math.max(1, Math.trunc(s.day)))
         : d.day,
     time: typeof s.time === "string" && HHMM.test(s.time) ? s.time : d.time,
-    budgetUsdMicro:
-      typeof s.budget_usd === "number" && Number.isFinite(s.budget_usd) && s.budget_usd > 0
-        ? Math.round(s.budget_usd * 1_000_000)
-        : d.budgetUsdMicro,
+    budgetUsdMicro: jobBudgetUsdMicro(s, chfPerUsd) ?? d.budgetUsdMicro,
     tier,
     specialists:
       Array.isArray(s.specialists) && s.specialists.every((x) => typeof x === "string")

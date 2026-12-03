@@ -201,13 +201,16 @@ const DAY_OF_MONTH = z.number().int().min(1).max(31);
  * The monthly jobs' settings (ADR 0060). `calibration` is global (`human.notify_prefs`,
  * the runtime reads it before every scheduler tick); `handover` is per project
  * (`project.settings.handover`, off until `enabled` is true). Day and time are the human's
- * local time; the budget is the cap the hooks enforce on the run, in USD.
+ * local time; the budget is the cap the hooks enforce on the run, in USD. w8j-chf-budgets
+ * (ADR 0008's amendment of 2026-12-03): Settings sends the CHF typed as `budget_chf` beside it,
+ * and with it the CHF is the cap kept: the run's USD is that CHF at the day's rate.
  */
 const MonthlyJobFields = {
   enabled: z.boolean().optional(),
   day: DAY_OF_MONTH.optional(),
   time: z.string().regex(HHMM).optional(),
   budget_usd: z.number().positive().max(1000).optional(),
+  budget_chf: z.number().positive().max(1000).optional(),
 };
 export const CalibrationSetting = z.object({
   ...MonthlyJobFields,

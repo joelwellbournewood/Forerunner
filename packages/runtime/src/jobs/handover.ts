@@ -67,6 +67,7 @@ import {
   type Scheduler,
   type StartRequest,
 } from "../session/triggers.ts";
+import { jobBudgetUsdMicro } from "./calibration.ts";
 import { defaultHandoverSeed, type HandoverSeed, handoverSeedOf } from "./handover-seed.ts";
 
 /**
@@ -113,6 +114,7 @@ export interface HandoverSettings {
 /** `settings.handover` of a project; null unless `enabled` is exactly true (off by default). */
 export function handoverSettingsOf(
   settings: JsonObject | null | undefined,
+  chfPerUsd?: number,
 ): HandoverSettings | null {
   const raw = settings?.[HANDOVER_SETTINGS_KEY];
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
@@ -123,10 +125,8 @@ export function handoverSettingsOf(
       ? Math.min(31, Math.max(1, Math.trunc(s.day)))
       : DEFAULT_HANDOVER_DAY;
   const time = typeof s.time === "string" && HHMM.test(s.time) ? s.time : DEFAULT_HANDOVER_TIME;
-  const budgetUsdMicro =
-    typeof s.budget_usd === "number" && Number.isFinite(s.budget_usd) && s.budget_usd > 0
-      ? Math.round(s.budget_usd * 1_000_000)
-      : DEFAULT_HANDOVER_BUDGET_USD_MICRO;
+  // w8j-chf-budgets: the CHF typed in Settings at the day's rate, else the stored USD.
+  const budgetUsdMicro = jobBudgetUsdMicro(s, chfPerUsd) ?? DEFAULT_HANDOVER_BUDGET_USD_MICRO;
   return { enabled: true, day, time, budgetUsdMicro, seed: handoverSeedOf(s.seed) };
 }
 
@@ -559,6 +559,8 @@ export interface HandoverSessionRequest {
 }
 
 export interface HandoverJobDeps {
+  /** w8j-chf-budgets: the day's rate the run's cap set in CHF is read at. */
+  chfPerUsd?: () => number;
   store: StateStore;
   clock: Clock;
   humanId: string;
@@ -709,7 +711,7 @@ export class HandoverJob {
       };
     };
     const project = await store.project.mustGet(projectId);
-    const settings = handoverSettingsOf(project.settings);
+    const settings = handoverSettingsOf(project.settings, this.deps.chfPerUsd?.());
     if (!settings) return skip("not_enabled");
     if (!opts.force && this.reportThisMonth(projectId, monthKey, timezone))
       return skip("already_ran");

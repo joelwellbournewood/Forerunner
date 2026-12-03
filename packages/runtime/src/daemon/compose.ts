@@ -4325,7 +4325,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // It runs as the critic agent (CalibrationJob), and only with a model to run it (ADR 0102).
     criticAgentId: criticAgent.id,
     modelAvailable: () => provider !== null,
-    settings: async () => calibrationSettingsOf((await store.human.mustGet(human.id)).notify_prefs),
+    settings: async () =>
+      calibrationSettingsOf((await store.human.mustGet(human.id)).notify_prefs, chfPerUsd()),
     // The once-a-month check is the human's local month, as the schedule's (ADR 0060).
     timezone: async () => (await store.human.mustGet(human.id)).timezone,
     // Its row made and ended: the bar shows it while it runs and takes it away after.
@@ -4355,6 +4356,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   };
   const handoverJob = new HandoverJob({
     store,
+    // w8j-chf-budgets: the run's cap set in CHF is read at the day's rate.
+    chfPerUsd,
     // The fresh agent's memory is checked where private rows live (the index, ADR 0083).
     lessons: memory.ctx.repo,
     clock,
@@ -5372,7 +5375,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     },
     calibration: async (sessionId) => {
       const h = await store.human.get(human.id).catch(() => undefined);
-      const budget = calibrationSettingsOf(h?.notify_prefs).budgetUsdMicro;
+      const budget = calibrationSettingsOf(h?.notify_prefs, chfPerUsd()).budgetUsdMicro;
       // The credential its calls run on: the one its booked calls used, else the loop's source.
       const paid = (await store.costLedger.sumsBySessionAndSource([sessionId]).catch(() => []))
         .filter((r) => r.sourceKind)

@@ -73,10 +73,14 @@ const prefOf = (h: HumanRow, key: string): JsonValue | null => h.notify_prefs[ke
 /**
  * A monthly job's value (the calibration, the handover test) with its run's cap in CHF beside
  * the `budget_usd` it is stored in (later #38: Settings said "up to USD 10" and asked for the
- * budget in USD). `budget_chf` is for showing and typing only; Settings sends `budget_usd`.
+ * budget in USD). w8j-chf-budgets: Settings sends the CHF typed as `budget_chf` beside
+ * `budget_usd`, and a stored `budget_chf` is the cap kept: shown as set, with `budget_usd` its
+ * USD at the day's rate (what the run is held to). Without one, the stored USD at the rate.
  */
 function withRunChf(v: JsonValue | null, defaultUsd: number, rate: number): JsonValue {
   const o = v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, JsonValue>) : {};
+  if (typeof o.budget_chf === "number" && o.budget_chf > 0 && rate > 0)
+    return { ...o, budget_usd: Math.round((o.budget_chf / rate) * 100) / 100 };
   const usd = typeof o.budget_usd === "number" ? o.budget_usd : defaultUsd;
   return { ...o, budget_chf: Math.round(usd * rate * 100) / 100 };
 }

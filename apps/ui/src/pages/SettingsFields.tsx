@@ -323,6 +323,11 @@ function runChfInitial(c: Record<string, unknown>, defaultUsd: number): FieldVal
   };
 }
 
+/** w8j-chf-budgets: the run cap typed, in CHF with two decimals (checked by `runUsdOf`). */
+function runChfOf(v: FieldValues): number {
+  return Math.round(Number(v.budget_chf) * 100) / 100;
+}
+
 /** The run cap typed in CHF as the USD it is stored in; null when it is not 0 < x <= 1000. */
 function runUsdOf(v: FieldValues): number | null {
   const chf = Number(v.budget_chf);
@@ -502,7 +507,15 @@ export function structuredCommand(s: SettingView): StructuredCommand | null {
           if (budget === null) return null;
           return {
             key: "calibration",
-            value: { enabled: v.enabled === "true", day, time: v.time, budget_usd: budget, tier },
+            // w8j-chf-budgets: the CHF typed is the cap kept (the USD for an earlier version).
+            value: {
+              enabled: v.enabled === "true",
+              day,
+              time: v.time,
+              budget_usd: budget,
+              budget_chf: runChfOf(v),
+              tier,
+            },
           };
         },
         (v) => (v.enabled === "true" ? `on, day ${v.day} at ${v.time}` : "off"),
@@ -556,6 +569,8 @@ export function structuredCommand(s: SettingView): StructuredCommand | null {
             day,
             time: v.time,
             budget_usd: budget,
+            // w8j-chf-budgets: the CHF typed is the cap kept (the USD for an earlier version).
+            budget_chf: runChfOf(v),
           };
           const title = (v.title ?? "").trim();
           if (title) {
