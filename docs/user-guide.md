@@ -2578,7 +2578,31 @@ is ready)."
   no month's spending passes it, whatever the rate does: CHF 100.00 set at 0.80 is still CHF
   100.00 at 1.25 and at 0.70. A new install's cap is CHF 150.00, and the same holds for it, for
   a cap you put back yourself and for one put back with Undo. A project's session budget works
-  the same way: CHF 8.00 set today is CHF 8.00 for every session, whatever the rate.
+  the same way: CHF 8.00 set today is CHF 8.00 for every session, whatever the rate. A project
+  with no session budget of its own gives each session CHF 5.00 at the day's rate, as Settings
+  says; before, such a session could spend CHF 7.81 at a rate of 1.25.
+- Money is in CHF everywhere, hovering included: the session page's meter and the figures on
+  the Tasks and Costs tabs no longer show a US dollar amount when you point at them.
+- When a session leaves several tasks to another Forerunner's pull requests, its result says
+  them in one sentence that names three and counts the rest: '"Write a.md", "Write b.md",
+  "Write c.md" and 2 more wait for bob's pull requests to be merged.' Each task's row in Tasks
+  still names its own pull request.
+- When the work a task kept on this computer for GitHub is gone (its folder was removed), the
+  session's result names the task once, the Overview no longer lists that change under "Changed
+  by the last session", and the Start dialog says what to do: 'Nothing can run: the kept work of
+  "X" is gone; Redo it in Tasks.'
+- A task held by another Forerunner's pull request is said once in the session log, by the
+  Start that found the hold; later Starts keep that line under Details while Next and the
+  task's row still say it. If the hold changes (another pull request, or it was merged), the
+  log says it again.
+- When a task's pull request waits for GitHub, the Overview says when it opens once, under
+  **Next**; the Last result beside it says only 'Its pull request waits for GitHub.' The
+  session's own page still says the whole sentence.
+- In Settings, if you close a change dialog right after **Yes**, the row shows the new value
+  as soon as the change is made; before, it kept the old value until you opened Settings again.
+- When sessions are stopped and a project's Continue waits for a reset on another day, the bar
+  still names the project; a long name is shortened, and the amount left this month may be left
+  out to keep the line short.
 - When another GitHub account worked on the repository in the last 14 days, the offer and the
   Overview say who and when: 'worked on by ada, last active 21 Nov'.
 - After **Work together** on a project of yours, that project's own docs pull request may still

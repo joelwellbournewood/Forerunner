@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { defaultSessionCapUsdMicro } from "@forerunner/billing";
 import { type GitHost, PrTaskExecutor } from "@forerunner/capabilities";
 import type {
   AuthVerifier,
@@ -45,6 +46,7 @@ import {
   type StartRequest,
   StaticPlanner,
 } from "@forerunner/runtime";
+import { sessionCapFromSettings } from "@forerunner/runtime/loop/commands";
 import {
   type AgentRow,
   type DeviceRow,
@@ -540,12 +542,19 @@ export async function startCloudRunner(deps: CloudRunnerDeps): Promise<CloudRunn
   let sessionsStarted = 0;
   let schedulesSkipped = 0;
   let lastActivity = clock.now();
+  // w8i-redo-words (W8i-chf-sessiondefault, ADR 0008 point 2): the project's session budget as
+  // the daemon reads it (an override while open, the CHF figure set, each at the day's rate), else
+  // the operator's cap, else the default CHF 5.00 at the day's rate (before, USD 6.25 at any rate,
+  // and a budget set in CHF kept the USD it was stored at).
   const sessionCapFor = async (projectId?: string): Promise<number> => {
     const project = projectId ? await store.project.get(projectId) : null;
-    const settings = (project?.settings ?? {}) as { session_cap_usd_micro?: unknown };
-    return typeof settings.session_cap_usd_micro === "number" && settings.session_cap_usd_micro > 0
-      ? settings.session_cap_usd_micro
-      : config.sessionCapUsdMicro;
+    const rate = rt.chfPerUsd();
+    return sessionCapFromSettings(
+      project?.settings,
+      clock.now(),
+      config.sessionCapUsdMicro ?? defaultSessionCapUsdMicro(rate),
+      rate,
+    ).usdMicro;
   };
   const runSession = async (
     req: CloudStartRequest,

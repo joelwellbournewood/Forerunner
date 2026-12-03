@@ -10,8 +10,9 @@
  * its scripted specialist reads README.md and the docs the README names, then the source and
  * the test, fixes the bound, and reports with "Lesson:" lines. The critic (tier 2) runs the
  * test in the worktree through the project's checks and accepts; a PR opens on the fake
- * host; the handoff goes to the project's peer (J's own agent: the world's `onePerson`, D9) and
- * the lessons into the fresh agent's memory.
+ * host; the handoff goes to the project's peer (J's own agent, Alice: the one member J's install
+ * writes into `settings.members` when it creates the project, D9) and the lessons into the fresh
+ * agent's memory.
  * Asserted on the agent and memory rows, the brief, the audit rows (every read and write),
  * the review row with the check evidence, the PR, the messages and the session events; the
  * seeded test is run with node before (fails) and on the fixed file (passes).

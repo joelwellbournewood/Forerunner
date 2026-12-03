@@ -1117,14 +1117,14 @@ export interface SessionRunnerDeps {
   liveClaims?: LiveClaims;
 }
 
+/** Statuses in which a claim is held or can be taken (a task the run left in one is not its own). */
+const CLAIM_STATUSES: readonly TaskStatus[] = ["ready", "claimed", "in_progress"];
+
 /**
  * W8-own-4: the line the session log shows when another of the person's runtimes took a task's
  * lapsed claim while this one was away (its desktop slept). Names, never ids: the holder by the
  * kind of its device, the branch only when the run left work on one.
  */
-/** Statuses in which a claim is held or can be taken (a task the run left in one is not its own). */
-const CLAIM_STATUSES: readonly TaskStatus[] = ["ready", "claimed", "in_progress"];
-
 export function claimLostLine(
   title: string,
   holder: "runner" | "computer" | null,
@@ -1757,6 +1757,35 @@ export class SessionRunner {
         yours?: boolean;
       }
     >();
+    // w8i-redo-words (W8h-ghw3-repeat): a hold is said once in the log, by the session that found
+    // it: a later Start of the project that leaves the task for the same reason (the same line,
+    // nothing of the task's in between) marks its line `repeat`, a detail (`eventAudience`).
+    // Before, every Start said each held task's line again. Read once, from the project's last
+    // sessions (newest first), only when a task is held.
+    let heldSaid: Map<string, { type: string; line: string }> | null = null;
+    const heldRepeat = async (taskId: string, line: string): Promise<{ repeat?: true }> => {
+      if (!heldSaid) {
+        heldSaid = new Map();
+        const before = project
+          ? (await store.session.forProject(project.id, { limit: 20 }).catch(() => [])).filter(
+              (s) => s.id !== session.id,
+            )
+          : [];
+        for (const s of before) {
+          const events = await store.event.list(s.id, 0, 10_000).catch(() => []);
+          for (const e of [...events].reverse()) {
+            const p = e.payload as { taskId?: unknown; line?: unknown };
+            if (typeof p.taskId !== "string" || heldSaid.has(p.taskId)) continue;
+            heldSaid.set(p.taskId, {
+              type: e.type,
+              line: typeof p.line === "string" ? p.line : "",
+            });
+          }
+        }
+      }
+      const last = heldSaid.get(taskId);
+      return last?.type === "task.skipped" && last.line === line ? { repeat: true } : {};
+    };
     // w8g-github-work (W8f-left-1; review B4): the tasks that could not begin because GitHub did
     // not answer, by id: said with the log's own line in the result, never "ready to continue".
     const waitedForGitHub = new Map<string, string>();
@@ -3128,13 +3157,15 @@ export class SessionRunner {
                 login: match.line.login,
                 ...(match.line.yours ? { yours: true } : {}),
               });
+              const leftLine = leftToLine(item.title, match.line);
               await emit("task.skipped", {
                 taskId: item.taskId,
                 title: item.title,
                 reason: "announced_on_github",
                 by: match.line.login,
                 announcedTitle: match.line.title,
-                line: leftToLine(item.title, match.line),
+                line: leftLine,
+                ...(await heldRepeat(item.taskId, leftLine)),
               });
               continue;
             }
@@ -3172,13 +3203,15 @@ export class SessionRunner {
                 number: doneThere.number,
                 ...(doneThere.yours ? { yours: true } : {}),
               });
+              const mergedLine = sameWorkMergedLine(item.title, line);
               await emit("task.skipped", {
                 taskId: item.taskId,
                 title: item.title,
                 reason: "same_work_merged",
                 by: line.login || null,
                 number: doneThere.number,
-                line: sameWorkMergedLine(item.title, line),
+                line: mergedLine,
+                ...(await heldRepeat(item.taskId, mergedLine)),
               });
               continue;
             }
@@ -3207,6 +3240,9 @@ export class SessionRunner {
                 ...(waitFor?.number !== undefined ? { number: waitFor.number } : {}),
                 ...(yoursHold ? { yours: true } : {}),
               });
+              const waitLine = same
+                ? sameWorkWaitsLine(item.title, same)
+                : waitsForMergeLine(item.title, waitFor ?? {});
               await emit("task.skipped", {
                 taskId: item.taskId,
                 title: item.title,
@@ -3214,9 +3250,8 @@ export class SessionRunner {
                 by: waitFor?.login || null,
                 number: waitFor?.number,
                 ...(needs ? { files: needs.files } : {}),
-                line: same
-                  ? sameWorkWaitsLine(item.title, same)
-                  : waitsForMergeLine(item.title, waitFor ?? {}),
+                line: waitLine,
+                ...(await heldRepeat(item.taskId, waitLine)),
               });
               continue;
             }

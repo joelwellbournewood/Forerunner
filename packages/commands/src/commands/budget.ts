@@ -3,6 +3,7 @@ import {
   chfToUsdMicro,
   DEFAULT_MONTHLY_CAP_CHF,
   DEFAULT_SESSION_CAP_CHF,
+  defaultSessionCapUsdMicro,
   usdToChfMicro,
 } from "@forerunner/billing";
 import { ForerunnerError } from "@forerunner/platform";
@@ -126,10 +127,10 @@ export async function sessionBudgetOf(
       expiresAt: null,
     };
   }
-  const chfDefault = chfMicro(DEFAULT_SESSION_CAP_CHF);
+  // w8i-redo-words (W8i-chf-sessiondefault): the one default the daemon and the runner use too.
   return {
-    usdMicro: chfToUsdMicro(chfDefault, rate),
-    chfMicro: chfDefault,
+    usdMicro: defaultSessionCapUsdMicro(rate),
+    chfMicro: chfMicro(DEFAULT_SESSION_CAP_CHF),
     origin: "default",
     expiresAt: null,
   };

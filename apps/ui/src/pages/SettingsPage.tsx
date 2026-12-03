@@ -477,15 +477,27 @@ export function SettingChangeDialog({
   // closing the dialog then sends nothing more for it (before, a second "no" went out for the
   // same change, and either could reach the daemon first). Cleared when the answer failed.
   const answering = useRef<string | null>(null);
+  // w8i-redo-words (W8g-jt2-stale): the answer on its way, so a close before it returns reads
+  // the rows again once it is answered (before, they were read at the close, before the change,
+  // and never again: the row kept the old value after the Yes was applied).
+  const inFlight = useRef<Promise<unknown> | null>(null);
   const answerOnce = (pendingId: string, body: Parameters<typeof client.confirmCommand>[1]) => {
     if (busy) return;
     answering.current = pendingId;
-    void run(() =>
-      client.confirmCommand(pendingId, body).catch((e: unknown) => {
-        if (answering.current === pendingId) answering.current = null;
-        throw e;
-      }),
+    const sent = client.confirmCommand(pendingId, body).catch((e: unknown) => {
+      if (answering.current === pendingId) answering.current = null;
+      throw e;
+    });
+    inFlight.current = sent;
+    void sent.then(
+      () => {
+        if (inFlight.current === sent) inFlight.current = null;
+      },
+      () => {
+        if (inFlight.current === sent) inFlight.current = null;
+      },
     );
+    void run(() => sent);
   };
 
   const confirm = (answer: "yes" | "no") => {
@@ -514,6 +526,8 @@ export function SettingChangeDialog({
   const finish = () => {
     if (result?.status === "pending" && result.pendingId && result.pendingId !== answering.current)
       void client.confirmCommand(result.pendingId, { answer: "no" }).catch(() => {});
+    const sent = inFlight.current;
+    if (sent) void sent.then(onChanged, () => {});
     onChanged();
     onClose();
   };

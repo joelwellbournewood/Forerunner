@@ -102,6 +102,34 @@ export function prWaitsNext(title: string): string {
 }
 
 /**
+ * w8i-redo-words (W8h-wr7-oneplace, design section 5 rule 9): the Overview's Last result beside
+ * Next. A waiting pull request's sentence that Next says word for word (`prWaitsNext`,
+ * `prWaitsThereNext`) is said once, in Next; the Last result keeps the fact in a shorter form:
+ * 'Did 1 task: "X". Its pull request waits for GitHub.', elsewhere '"X": its pull request waits
+ * for GitHub.'. Read when shown, after the stored text's own rewrites (`resultAfterWait`), which
+ * look for the full sentence. Before, both said '"X": its pull request opens at your next Start
+ * once GitHub answers.'
+ */
+export function lastResultBesideNext(text: string, next: readonly string[]): string {
+  let out = text;
+  for (const line of next) {
+    const m = NEXT_PR_WAITS.exec(line);
+    if (!m?.[1] || !out.includes(line)) continue;
+    const name = m[1];
+    out = out
+      .split(`Did 1 task: ${name}. ${line}`)
+      .join(`Did 1 task: ${name}. Its pull request waits for GitHub.`)
+      .split(line)
+      .join(`${name}: its pull request waits for GitHub.`);
+  }
+  return out;
+}
+
+/** Next's line for a waiting pull request, here or on the other computer (its quoted name). */
+const NEXT_PR_WAITS =
+  /^("[^"\n]*"): its pull request opens at (?:your next Start|a Start on your other computer) once GitHub answers\.$/;
+
+/**
  * fixup-w8g-start-tail: Next's line (and the Last result's, rewritten when shown) for that task on
  * the computer that did not keep its work (`PR_WAITS_THERE_LABEL`).
  */

@@ -505,7 +505,10 @@ the From line from it.
 ### Money
 
 `lib/money.ts` formats `chfMicro` as "CHF 12.34" (half-up, ties away from zero, Swiss `'`
-grouping) and never prints USD except in `moneyTooltip`. `SpendBar` shows spent vs cap with the
+grouping) and never prints USD, a tooltip included (w8i-redo-words, W8i-wnc-usdtip, design
+section 5 rule 7: `moneyTooltip` and the USD `title` of `Money`, `AboutMoney` and `SpendBar` are
+gone; `SpendBar`'s tooltip is its own line in CHF, "Spent of this session's budget: CHF 0.40 of
+CHF 5.00 (8%)"; test: redo-words-w8i.test.tsx). `SpendBar` shows spent vs cap with the
 percentage and colours at 80 % and 100 %. CHF inputs convert with `chfMicroToUsdMicro(chf,
 referenceMoney)` at the rate implied by a Money pair (default 0.80, ADR 0008). A setting whose
 value is a Money pair renders as CHF. What a person reads goes through `chfWords` (W15-74): an
@@ -4089,3 +4092,19 @@ These cases run the UI's own client against the real daemon (no UI source change
   the daemon's private `namesList`). Chat's "there" is the project the newest switch of this conversation made
   active while that switch is not undone (the daemon's `switchedHere`); else it asks which project. Tests:
   selftasks.test.tsx and fake-drift-w8i.test.tsx.
+- apps/ui/test/fake-daemon.ts `fakeSessionCapUsd(rate)` (w8i-redo-words, W8i-chf-sessiondefault): a start with no
+  budget runs with CHF 5.00 at the fake's rate (`FAKE_SESSION_CAP_CHF_MICRO`), as the daemon's `sessionCapNow`; a
+  started session's `budgetCap` is said at the fake's rate (before: USD 6.25 at any rate and CHF at 0.80, so at 1.25
+  the Start dialog filled in 7.81). Tests: redo-words-w8i.test.tsx and start-tail-w8h.test.tsx; the real twin is
+  real-daemon.test.ts 'w8i-redo-words, wave 8: the default session budget is CHF 5.00 at any rate'.
+- apps/ui/test/fake-daemon.ts (w8i-redo-words, W8h-st2-polish), as the daemon: the start check's blocker with no task
+  ready and accepted tasks whose kept work is gone (`PR_KEPT_GONE_REASON`) is `keptGoneBlockedSentence` with `holds:
+  "kept_gone"` (the Start dialog then says no "Give your agent work first"); `fakeResetAt` reads a reset on another
+  day ("until Tue 1 Dec, 09:30"), so the stopped bar's `monthKeptAtSentence` is said with the day. Test:
+  redo-words-w8i.test.tsx 'w8i-redo-words, wave 8: after the gone mark, and the stopped bar's project'.
+- apps/ui/src/pages/SettingsPage.tsx `SettingChangeDialog` (w8i-redo-words, W8g-jt2-stale): a close (×, Escape,
+  Cancel) while a Yes or No is on its way reads the rows again once that answer returns (`inFlight`), besides the
+  read at the close. Before, the only read came at the close, before the change was applied, so the row kept the
+  old value ("Wait for my Start") after the Yes had set it. Test: settings-all.test.tsx 'Yes, then × before its
+  answer returns: exactly one answer, the yes, and the setting is changed' (it now asserts the daemon's value and
+  the row; before, only the single tap).

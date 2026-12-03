@@ -13236,9 +13236,85 @@ session's cap, chat's room, the ask card), and commands' `sessionBudgetOf` does 
 budget.set, Settings and session.start. A row with no CHF figure, or a caller with no rate, keeps
 its USD amount. Tests: real-daemon.test.ts 'a project's session budget set at CHF 8.00 at 0.80,
 started at 1.25: ...' (the Start dialog's figure and the session's own cap), and
-test/session-cap-rate.test.ts. The default session cap (`DEFAULT_SESSION_CAP_USD_MICRO`, a USD
-constant here while commands builds CHF 5.00 at the rate), the project budget, task budgets, plan
-share and wrap-up line are not built this way yet (listed in the area's report).
+test/session-cap-rate.test.ts. The project budget, task budgets, plan share and wrap-up line are
+not built this way yet (listed in the area's report).
+
+**The default session budget is CHF 5.00 at the day's rate (w8i-redo-words, W8i-chf-sessiondefault, 2026-12-03).**
+compose's `sessionCapNow(settings)` is the one reader of a session's cap from a project's settings:
+`sessionCapFromSettings` with the day's rate and, for a project with no session budget,
+`defaultSessionCapUsdMicro(chfPerUsd())` from `@forerunner/billing` (CHF 5.00 at the rate). The
+Start dialog's figure, a start, the credential ask card, the kept start, the kept-start refusal,
+the start gate's `sessionCapOf` and POST /sessions' check all read it; commands' `sessionBudgetOf`
+and the cloud runner use the same helper. Before, the default was a USD constant
+(`DEFAULT_SESSION_CAP_USD_MICRO`, USD 6.25): at 1.25 Settings said CHF 5.00 while the Start dialog
+and the session's cap were CHF 7.81. Tests: real-daemon.test.ts 'w8i-redo-words, wave 8: the
+default session budget is CHF 5.00 at any rate' (0.70, 0.80, 1.25: Settings, the Start dialog,
+the session's row and the Sessions view), runner.test.ts, apps/ui/test/redo-words-w8i.test.tsx.
+
+**The result names at most three tasks held by others' pull requests (w8i-redo-words, W8h-ghwd-lefttoothers, 2026-12-03).**
+`leftToOthersLines` (session/result.ts) groups the tasks a Start left to another Forerunner's pull
+request by kind (`same_work`, `needs_files`, `same_work_merged`) and says each kind in one sentence,
+`heldByPullRequestsLine` (loop/status-board-words.ts): one task keeps Next's and the log's line;
+two or more name up to three (`oneLine(title, 60)`), then "and N more", and say whose pull
+requests ("bob's", "your other computer's", or "other Forerunners'" when the holders differ or
+GitHub named none), with the number only when all wait for the one pull request: '"A", "B", "C"
+and 2 more wait for bob's pull requests to be merged.' / '... wait for bob's pull requests, which
+do the same work.' / '... are done in bob's merged pull requests: mark them done in Tasks.'
+Before, one sentence per task: five held tasks made five sentences of 364 characters. A task with
+an empty `by` now reads "another Forerunner's pull request" (before, "another person's pull request
+#7" when a number was kept). Test: packages/runtime/test/redo-words-w8i.test.ts.
+
+**After the gone mark, and the stopped bar's project (w8i-redo-words, W8h-st2-polish, 2026-12-03).**
+Once accepted work kept here for GitHub is gone (`PR_KEPT_GONE_REASON`):
+- the Last result (run-indicator.ts `keptWorkGoneNow`) says the task's title once: right after
+  'Did 1 task: "X".' it reads the row's detail (`PR_KEPT_GONE_DETAIL`, "The work kept here for
+  GitHub is not on this computer any more, so no pull request opens. Redo does it again.");
+  elsewhere it keeps `prKeptGoneLine`;
+- the start gate's blocker (start-gate.ts `blocked`, so the Start dialog, POST /sessions and chat)
+  passes the project's gone tasks as `keptGone` when no task is ready, and `startBlocked` says
+  `keptGoneBlockedSentence` ('Nothing can run: the kept work of "X" is gone; Redo it in Tasks.',
+  three names then "and N more") with `holds: "kept_gone"`, so the dialog says no "Give your agent
+  work first" (before: "Nothing can run: no task is ready." and "add a task");
+- the Overview's `changedFiles` (views.ts) leaves out the `task.files` of such a task (before,
+  "Changed by the last session: offline.md" for a change that is nowhere any more).
+`monthKeptAtSentence` (start-words.ts) always names the project: with no room for twelve
+characters of the name it leaves out "(CHF 2.40 now)" instead (before, the name, so with several
+stopped projects the bar did not say which one). Tests: real-daemon.test.ts 'w8g-start-tail, wave
+8: kept work for GitHub that is gone ...' (holdgone, changed for this design), test/redo-words-w8i
+.test.ts, test/start-tail-words.test.ts, apps/ui/test/redo-words-w8i.test.tsx.
+
+**A held task's line is said once in the log (w8i-redo-words, W8h-ghw3-repeat, 2026-12-03).**
+The runner (session/runner.ts `heldRepeat`) reads, once per Start, the newest event per task of the
+project's earlier sessions (up to 20). A hold whose line it says now (`announced_on_github`,
+`same_work_merged`, `same_work_waiting`, `waits_for_pull_request`) is written with `repeat: true`
+when that task's newest earlier event is a `task.skipped` with the same line; `eventAudience`
+(daemon/event-audience.ts) makes such an event a detail, so the session log and the Overview's
+feed say the hold once, at the Start that found it, and keep the later ones in Details. A changed
+line (another pull request, merged now) is said again. Next, the task's row and the result still
+say it on every read. `announced_first` (a one-time race) is unchanged. Before, every Start said
+each held task's line again ('"X" is done in bob's merged pull request #N: mark it done in Tasks.'
+in session after session). Test: apps/ui/test/two-installs-feed-tail.test.ts 'w8i-redo-words, wave
+8: a held task's line is said once in the log, not at every Start'.
+
+**A waiting pull request is said once on the Overview (w8i-redo-words, W8h-wr7-oneplace, 2026-12-03).**
+GET /projects/:id/summary (views.ts) reads the Last result beside Next with `lastResultBesideNext`
+(session/github-wait.ts), after `resultAfterWait`'s own rewrites (which look for the full
+sentence): a waiting pull request's sentence Next says word for word (`prWaitsNext`,
+`prWaitsThereNext`) becomes 'Did 1 task: "X". Its pull request waits for GitHub.' right after
+the Did line, else '"X": its pull request waits for GitHub.'; Next keeps when and where it opens.
+The stored text, the session page, the Inbox's Update line, chat and Read aloud keep the full
+sentence (no Next beside them). Before, the Overview said '"X": its pull request opens at your next
+Start once GitHub answers.' in both. Tests: real-daemon.test.ts 'GET /projects/:id/tasks and
+/summary: ...' (W8f-left-1's case, now also on the Last result), 'holdgone, two computers' and the
+grouped holdgone case, two-installs-feed-tail.test.ts 'GitHub stops answering Bob ...'.
+
+**Every doc comment sits on its member (w8i-redo-words, W8h-st2-doccomments, 2026-12-03).**
+A doc comment followed at once by another documents nothing. compose.ts's orphans went back to
+their members (`composeRuntime`, `refuseRemovedProject`, `credentialWaits`, `continuations`), as
+did runner.ts's (`claimLostLine`); pr-executor.ts's `keepsWorkFor` / `openWaitingPullRequest` and
+`reviewWorktreeHere` / `prepareReview`, and compose.ts's `forgetGoneKeptWork` / `startCheckNow`,
+named in the review, were already in place. test/redo-words-w8i.test.ts checks the three files
+for a doc comment followed at once by another; other files still have some (the area's report).
 
 **The plan card's warning under its own row, the foot line within 100 characters, plurals in words (w8i-fake-drift, W8f-left-34, 2026-12-03).**
 The plan card's note for a task whose own budget may leave too little for its review is

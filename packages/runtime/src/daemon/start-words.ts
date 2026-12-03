@@ -43,7 +43,9 @@ export function monthKeptSentence(budgetChf: string, leftChf: string): string {
  * Atlas at 09:30 if this month's cap has CHF 5.00 left (CHF 2.40 now)."): Allow sessions again,
  * beside it, starts nothing. One consequence line of at most 100 characters (design section 5
  * rule 1): a name that does not fit is cut at a word; with no room for twelve characters of it the
- * line names none ("Continue starts at Tue 1 Dec, 09:30 if ..."). Before: "A session of Atlas starts
+ * line leaves out what is left now ("Continue starts The family recipe… at Tue 1 Dec, 09:30 if
+ * this month's cap has CHF 25.00 left."; w8i-redo-words, W8h-st2-polish: before, it left out the
+ * name, so with several stopped projects the bar did not say which one). Before: "A session of Atlas starts
  * at 09:30 only if this month's cap has its CHF 5.00 budget left (CHF 2.40 now).", a start stated
  * as a fact before the press, 104 characters and over 120 with a long name or a day.
  */
@@ -53,13 +55,17 @@ export function monthKeptAtSentence(
   budgetChf: string,
   leftChf: string,
 ): string {
-  const say = (name: string | null) =>
-    `Continue starts ${name ? `${name} ` : ""}${when} if this month's cap has ${budgetChf} left (${leftChf} now).`;
-  const name = projectName.replace(/\s+/g, " ").trim();
-  const full = say(name);
+  const say = (name: string, now: boolean) =>
+    `Continue starts ${name} ${when} if this month's cap has ${budgetChf} left${now ? ` (${leftChf} now)` : ""}.`;
+  const name = projectName.replace(/\s+/g, " ").trim() || "the project";
+  const full = say(name, true);
   if (full.length <= MONTH_KEPT_MAX) return full;
   const room = MONTH_KEPT_MAX - (full.length - name.length);
-  return room >= 12 ? say(shortTitle(name, room)) : say(null);
+  if (room >= 12) return say(shortTitle(name, room), true);
+  // w8i-redo-words (W8h-st2-polish): the project is always named (with several stopped projects
+  // the bar says which one): what is left now goes first (before, the name went).
+  const short = say(name, false);
+  return say(shortTitle(name, Math.max(12, MONTH_KEPT_MAX - (short.length - name.length))), false);
 }
 
 /** Design section 5 rule 1: a consequence line is at most 100 characters. */
@@ -77,6 +83,25 @@ export interface HeldStartTask {
   number?: number;
   /** fixup-w8f-feed-tail: the holder is the person's other computer (`HeldByOther.yours`). */
   yours?: boolean;
+}
+
+/**
+ * w8i-redo-words (W8h-st2-polish, review non-blocking 6): the Start dialog's (and chat's) blocker
+ * when no task is ready and the project has accepted tasks whose work kept here for GitHub is gone
+ * (`PR_KEPT_GONE_REASON`): what to do is Redo, named in the row's words (exact text): 'Nothing can
+ * run: the kept work of "X" is gone; Redo it in Tasks.', three names then "and N more". Before,
+ * "Nothing can run: no task is ready." and the dialog's "Give your agent work first: add a task".
+ */
+export function keptGoneBlockedSentence(titles: readonly string[]): string {
+  const names = titles.slice(0, 3).map((t) => `"${shortTitle(t, 60)}"`);
+  const more = titles.length - names.length;
+  const list =
+    more > 0
+      ? `${names.join(", ")} and ${more} more`
+      : names.length > 1
+        ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`
+        : (names[0] ?? "a task");
+  return `Nothing can run: the kept work of ${list} is gone; Redo ${titles.length > 1 ? "them" : "it"} in Tasks.`;
 }
 
 /**

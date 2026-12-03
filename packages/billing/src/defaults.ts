@@ -11,6 +11,16 @@ import { DEFAULT_PLAN_SHARE_CAP } from "./router.ts";
 export const DEFAULT_MONTHLY_CAP_CHF = 150;
 export const DEFAULT_SESSION_CAP_CHF = 5;
 
+/**
+ * w8i-redo-words (W8i-chf-sessiondefault, ADR 0008 point 2): the default session budget in USD
+ * micro-units, CHF 5.00 at the day's rate. The one place a session with no budget of its own gets
+ * its cap (the daemon, the commands, the cloud runner), so the CHF 5.00 Settings says is the CHF a
+ * session may spend at any rate (before, a USD constant: CHF 7.81 at 1.25).
+ */
+export function defaultSessionCapUsdMicro(rateChfPerUsd: number): number {
+  return chfToUsdMicro(chfMicro(DEFAULT_SESSION_CAP_CHF), rateChfPerUsd);
+}
+
 export interface ChfCaps {
   monthlyChf?: number;
   sessionChf?: number;

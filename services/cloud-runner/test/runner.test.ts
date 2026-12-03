@@ -255,6 +255,36 @@ describe("cloud runner", () => {
     expect(session).toMatchObject({ runner: "cloud", trigger: "manual" });
   });
 
+  // w8i-redo-words (W8i-chf-sessiondefault, never cut: money; ADR 0008 point 2): a session the
+  // runner starts with no budget named runs with the daemon's default, CHF 5.00 at the day's rate,
+  // and a project's budget set in CHF is that figure at the day's rate. Before, USD 6.25 (CHF 7.81
+  // at 1.25) and the USD a CHF budget was stored at.
+  it("at 1.25 a start with no budget runs with CHF 5.00 (USD 4.00); a CHF 8.00 budget set at 0.80 runs with CHF 8.00 (USD 6.40)", async () => {
+    w = await world({ schedules: [], env: { FORERUNNER_CHF_PER_USD: "1.25" } });
+    await addReadyTask(w.store, w.seed.project.id, "Write the readme");
+    expect(await w.runner.startSession({ projectId: w.seed.project.id, force: true })).toBe(
+      "started",
+    );
+    const first = await waitFor(async () => {
+      const rows = await w?.store.session.list({ agent_id: w.seed.agent.id });
+      return rows?.find((s) => s.status === "completed");
+    });
+    expect(first.budget_cap_usd_micro).toBe(4_000_000);
+    // The project's budget as budget.set stores it at 0.80: USD 10.00 beside the CHF 8.00 set.
+    await w.store.project.patch(w.seed.project.id, {
+      settings: { session_cap_usd_micro: 10_000_000, session_cap_chf_micro: 8_000_000 },
+    });
+    await addReadyTask(w.store, w.seed.project.id, "Write the changelog");
+    expect(await w.runner.startSession({ projectId: w.seed.project.id, force: true })).toBe(
+      "started",
+    );
+    const second = await waitFor(async () => {
+      const rows = await w?.store.session.list({ agent_id: w.seed.agent.id });
+      return rows?.find((s) => s.status === "completed" && s.id !== first.id);
+    });
+    expect(second.budget_cap_usd_micro).toBe(6_400_000);
+  });
+
   it("a third retry on the runner stays under the project's critic_ceiling (spec D.3)", async () => {
     // The runner composes its own executor (no `projectCeiling` reader): the executor reads
     // the project's ceiling itself, so a task the PC left at attempt 3 never climbs to opus

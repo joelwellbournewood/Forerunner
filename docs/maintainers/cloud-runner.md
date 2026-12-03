@@ -87,7 +87,7 @@ path. `FORERUNNER_HOME` sets the app directories as everywhere else (the image u
 | `FORERUNNER_RUNNER_COMMAND_POLL_MS` | 500 (max 2 000) | remote command and kill-file poll: a kill lands within one interval |
 | `FORERUNNER_RUNNER_SCHEDULE_TICK_MS` | 30 000 | scheduler tick and schedule refresh |
 | `FORERUNNER_RUNNER_INBOX_POLL_MS` | 30 000 | inbox trigger poll (new peer messages, answered session requests); 0 turns inbox triggers off, otherwise at least 1 000 |
-| `FORERUNNER_RUNNER_SESSION_CAP_USD_MICRO` | 6 250 000 (CHF 5) | session cap when the project sets no `settings.session_cap_usd_micro` |
+| `FORERUNNER_RUNNER_SESSION_CAP_USD_MICRO` | unset (CHF 5.00 at the day's rate) | an operator's session cap in USD when the project sets no session budget; unset, the daemon's default CHF 5.00 at the day's rate |
 | `FORERUNNER_GITHUB_API_BASE` | `https://api.github.com` | the GitHub host for session grants |
 | `FORERUNNER_VERSION` | the root `package.json` version (`APP_VERSION`, `@forerunner/runtime/version`) | reported by `/health` and recorded on sessions |
 
@@ -282,8 +282,13 @@ Claude Code), and each call's ledger row names the source that paid. The runner'
 on the loop driver with the provider of the source chosen above; no API key reaches Claude Code
 on the runner (the runner has no Agent SDK path).
 
-A session's cap is `project.settings.session_cap_usd_micro`, else
-`FORERUNNER_RUNNER_SESSION_CAP_USD_MICRO`; an email session's cap is the per-email cap and its
+A session's cap is the project's session budget as the daemon reads it (`sessionCapFromSettings`
+with the day's rate: an override while open, the CHF figure set, each at the rate), else
+`FORERUNNER_RUNNER_SESSION_CAP_USD_MICRO` when the operator set it, else the default CHF 5.00 at
+the day's rate (`defaultSessionCapUsdMicro` from `@forerunner/billing`; w8i-redo-words,
+W8i-chf-sessiondefault, 2026-12-03: before, USD 6.25 at any rate and the USD a CHF budget was
+stored at; test: runner.test.ts 'at 1.25 a start with no budget runs with CHF 5.00'); an email
+session's cap is the per-email cap and its
 autonomy the email autonomy level, both from the email command settings (T.12). Grants are the
 daemon's: the file tools and bridged extension tools, the worktrees directory, the GitHub host,
 the GitHub token when the vault holds one.
