@@ -57,7 +57,7 @@ describe("buildPlanCard", () => {
     // The budget step applies to the project the first step switched to.
     expect(budget).toMatchObject({
       what: "tonight's session budget for Space game",
-      newValue: "CHF 15",
+      newValue: "CHF 15.00",
       duration: "until 06:00",
       impact: { risk: "medium" },
       projectId: "proj_game",
@@ -79,7 +79,7 @@ describe("buildPlanCard", () => {
       ctx,
     );
     expect(month.impact.risk).toBe("high");
-    expect(month.oldValue).toBe("CHF 150");
+    expect(month.oldValue).toBe("CHF 150.00");
     const over = buildPlanCard(
       [{ name: "budget.set", params: { scope: "session", amountChf: 200 } }],
       ctx,
@@ -101,7 +101,7 @@ describe("buildPlanCard", () => {
     expect(month.oldValue).toBe("the current cap");
     expect(month.impact.risk).toBe("high");
     expect(month.impact.costChfMicro).toBeUndefined();
-    expect(month.sentence).toBe("Raised the monthly cap from the current cap to CHF 100. Undo.");
+    expect(month.sentence).toBe("Raised the monthly cap from the current cap to CHF 100.00. Undo.");
     // Without a known ceiling a session budget is never called "above the ceiling".
     const session = buildPlanCard(
       [{ name: "budget.set", params: { scope: "session", amountChf: 200 } }],
@@ -118,7 +118,7 @@ describe("buildPlanCard", () => {
     ]);
     // USD amounts convert at the service's rate, and at the default only when none is known.
     const usd = [{ name: "budget.set", params: { scope: "project", amountUsdMicro: 10_000_000 } }];
-    expect(buildPlanCard(usd, unknown).newValue).toBe("CHF 9");
+    expect(buildPlanCard(usd, unknown).newValue).toBe("CHF 9.00");
     expect(buildPlanCard(usd, { ...ctx, chfPerUsd: null }).newValue).toBe(
       chfShort(Math.round(10_000_000 * DEFAULT_CHF_PER_USD)),
     );
@@ -137,11 +137,11 @@ describe("buildPlanCard", () => {
       ctx,
     );
     expect(card.usesActiveProject).toBe(true);
-    expect(card.oldValue).toBe("CHF 50");
+    expect(card.oldValue).toBe("CHF 50.00");
     expect(card.impact.costChfMicro).toBe(10_000_000);
     expect(renderCard(card)).toContain("(PharmaWatch, the active project)");
     expect(chfShort(12_500_000)).toBe("CHF 12.50");
-    expect(chfShort(5_000_000)).toBe("CHF 5");
+    expect(chfShort(5_000_000)).toBe("CHF 5.00");
     const stop = buildPlanCard([{ name: "session.stop", params: { scope: "all" } }], ctx);
     expect(stop.reversible).toBe(false);
     expect(stop.scope).toBe("global");

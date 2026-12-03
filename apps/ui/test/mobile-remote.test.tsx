@@ -26,7 +26,7 @@ describe("Remote control screen (scenario 9)", () => {
     expect(text).toMatch(/Plan of 3 changes:/);
     expect(text).toMatch(/1\. the active project: PharmaWatch to Space game\./);
     expect(text).toMatch(
-      /2\. tonight's session budget for Space game: the current budget to CHF 15, until 06:00\./,
+      /2\. tonight's session budget for Space game: the current budget to CHF 15\.00, until 06:00\./,
     );
     expect(text).toMatch(/3\. a session on Space game on your PC: no session to running\./);
     expect(text).toMatch(/Undo: Tap Undo in the change log\./);
@@ -284,4 +284,82 @@ describe("w8i-tests-carried, wave 8: the phone's change card reads CHF at the se
     expect(window.innerWidth).toBe(width?.value ?? width?.get?.call(window));
     expect(window.innerWidth).not.toBe(375);
   });
+});
+
+/**
+ * w8i-redo-minor-b, wave 8 (W8h-wr7-mobilechf; design section 5 rule 7, W8h-st5-chftwo's
+ * sibling): every CHF figure the person reads has its two decimals. The phone said "the current
+ * budget to CHF 15" (`chfShort` dropped ".00") and the state service's monthly cap card "From
+ * CHF 150 to CHF 250"; the daemon's own budget.set words (packages/commands, `chfExact`) say
+ * "CHF 15.00", and a project budget of 0 is "no budget" there (later #43), never "CHF 0.00".
+ */
+describe("w8i-redo-minor-b, wave 8: the phone and the state service say CHF with two decimals (W8h-wr7-mobilechf)", () => {
+  /** The CHF figures of a text that lack their two decimals. */
+  const short = (text: string) =>
+    (text.match(/CHF \d+(?:\.\d+)?/g) ?? []).filter((m) => !/\.\d{2}$/.test(m));
+
+  it("'give it 15 francs until tomorrow': the plan card reads CHF 15.00, and so does the card the phone leaves at the state service", async () => {
+    const h = await createMobileHarness();
+    const user = userEvent.setup();
+    renderMobile("/remote", h);
+    await screen.findByRole("heading", { name: "Remote control" });
+    await waitFor(() =>
+      expect(screen.getByTestId("m-remote-active")).toHaveTextContent("PharmaWatch"),
+    );
+    await user.type(screen.getByTestId("m-say"), SENTENCE);
+    await user.click(screen.getByTestId("m-say-submit"));
+    await screen.findByTestId("m-card");
+    const text = screen.getByTestId("m-card-text").textContent ?? "";
+    // Before: "... the current budget to CHF 15, until 06:00."
+    expect(text).toContain(
+      "2. tonight's session budget for Space game: the current budget to CHF 15.00, until 06:00.",
+    );
+    expect(short(text)).toEqual([]);
+    await user.click(screen.getByTestId("m-confirm"));
+    await screen.findByTestId("m-result");
+    const kept = h.service.state.remoteCommands.at(-1)?.params.card as {
+      parts: { newValue: string; sentence: string }[];
+    };
+    expect(kept.parts[1]?.newValue).toBe("CHF 15.00");
+    expect(kept.parts[1]?.sentence).toBe(
+      "Raised tonight's session budget for Space game from the current budget to CHF 15.00, until 06:00. Undo.",
+    );
+    expect(short(JSON.stringify(kept))).toEqual([]);
+  }, 20_000);
+
+  it("a project with no budget: 'set the project budget to 60' reads From no budget to CHF 60.00 and +CHF 60.00, as the daemon says it", async () => {
+    const h = await createMobileHarness();
+    for (const p of h.service.state.projects) p.budget = { usdMicro: 0, chfMicro: 0 };
+    const user = userEvent.setup();
+    renderMobile("/remote", h);
+    await screen.findByRole("heading", { name: "Remote control" });
+    await waitFor(() =>
+      expect(screen.getByTestId("m-remote-active")).toHaveTextContent("PharmaWatch"),
+    );
+    await user.type(screen.getByTestId("m-say"), "set the project budget to 60");
+    await user.click(screen.getByTestId("m-say-submit"));
+    await screen.findByTestId("m-card");
+    const text = screen.getByTestId("m-card-text").textContent ?? "";
+    // Before: "From CHF 0 to CHF 60." (two decimals would have made it "CHF 0.00").
+    expect(text).toContain("From no budget to CHF 60.00.");
+    expect(text).toContain("Spend impact: +CHF 60.00.");
+    expect(short(text)).toEqual([]);
+    await user.click(screen.getByTestId("m-confirm"));
+    await screen.findByTestId("m-result");
+    const kept = h.service.state.remoteCommands.at(-1)?.params.card as { sentence: string };
+    expect(kept.sentence).toBe(
+      "Set the project budget for PharmaWatch from no budget to CHF 60.00. Undo.",
+    );
+  }, 20_000);
+
+  it("the state service's monthly cap card in the phone's Inbox reads From CHF 150.00 to CHF 250.00", async () => {
+    const h = await createMobileHarness();
+    renderMobile("/inbox", h);
+    const requests = await screen.findAllByTestId("m-request");
+    const card = requests.find((r) => r.getAttribute("data-risk") === "high") as HTMLElement;
+    const shown = card.textContent ?? "";
+    // Before: "Raise the monthly hard ceiling from CHF 150 to CHF 250?" and "From CHF 150 to CHF 250".
+    expect(shown).toContain("From CHF 150.00 to CHF 250.00");
+    expect(short(shown)).toEqual([]);
+  }, 20_000);
 });

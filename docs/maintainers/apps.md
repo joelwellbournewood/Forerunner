@@ -2869,7 +2869,12 @@ warnings and messages, suppressed inside quiet hours.
   forms), its card in `cardFor` and its inverse in `inversePlan` (`change-card.ts`), the fake
   PC's `executeOnPc` in `test/fake-state-service.ts`, and tests in `mobile-intent.test.ts`
   and `mobile-change-card.test.ts`. The PC's registry (`packages/commands`) must know the
-  command; the phone never has the last word.
+  command; the phone never has the last word. Amounts on a card go through `chfShort`: two
+  decimals always ("CHF 15.00"), as the daemon's `chfExact`, and a project budget of 0 reads
+  "no budget" (later #43). w8i-redo-minor-b (W8h-wr7-mobilechf): it dropped ".00" ("the current
+  budget to CHF 15"), and the fake state service's monthly cap card said "From CHF 150 to CHF
+  250"; `mobile-remote.test.tsx` checks the card on screen, the card the phone leaves at the
+  state service and the Inbox's.
 - **A new shell command**: a `#[tauri::command]` in `commands.rs`, its name in
   `generate_handler!` (`lib.rs`), a wrapper in `shell-bridge.ts`, and a unit test in the
   Rust module. Errors cross the bridge as strings without key material. Anything that signs

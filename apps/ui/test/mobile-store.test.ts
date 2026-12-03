@@ -323,7 +323,7 @@ describe("controller", () => {
     const usd = h.controller.planCard([
       { name: "budget.set", params: { scope: "project", amountUsdMicro: 50_000_000 } },
     ]);
-    expect(usd.newValue).toBe("CHF 40");
+    expect(usd.newValue).toBe("CHF 40.00");
 
     // Once /me carries the cap, the card uses it: old value, risk and the undo amount.
     const realFetch = h.env.fetch as NonNullable<typeof h.env.fetch>;
@@ -344,7 +344,7 @@ describe("controller", () => {
     const lower = ctrl.planCard([
       { name: "budget.set", params: { scope: "month", amountChf: 150 } },
     ]);
-    expect(lower).toMatchObject({ oldValue: "CHF 200", impact: { risk: "medium" } });
+    expect(lower).toMatchObject({ oldValue: "CHF 200.00", impact: { risk: "medium" } });
     expect(lower.impact.costChfMicro).toBe(-50_000_000);
     ctrl.close();
     h.controller.close();

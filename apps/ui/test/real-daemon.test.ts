@@ -43035,7 +43035,7 @@ describe("w8i-redo-minor-b, wave 8: one GET refreshes the estimates once (W8i-tc
     const { rt, client } = await composeWithRolePlayer({});
     try {
       const me = await client.me();
-      const projects = [];
+      const projects: { id: string }[] = [];
       for (const name of ["Herons", "Owls"]) {
         const p = await client.createProject({
           name,
@@ -43059,7 +43059,7 @@ describe("w8i-redo-minor-b, wave 8: one GET refreshes the estimates once (W8i-tc
       expect(refresh).toHaveBeenCalledTimes(1);
 
       // Stop all stopped a session in each project.
-      const sessions = [];
+      const sessions: { id: string }[] = [];
       for (const p of projects)
         sessions.push(
           await rt.store.session.insert({

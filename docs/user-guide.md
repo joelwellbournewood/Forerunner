@@ -1929,7 +1929,9 @@ Devices shows the steps still missing and takes the service's admin token. See "
 far each was tested. On the phone's **Reviews** tab, **Approve** on a reviewed task does what
 the card's Accept the work / Mark done anyway (or yes) button does in the Inbox, and **Reject**
 what its Send it back / Try again (or no) button does: the work goes back for another attempt
-with the findings to address.
+with the findings to address. The phone's change cards say amounts as the PC does, with two
+decimals ("tonight's session budget for Space game: the current budget to CHF 15.00, until
+06:00."), and a project budget of 0 as "no budget".
 Speech on this PC is
 chosen in Settings → Voice (or `fr setup` from a source checkout): none, CPU (any PC, slower replies)
 or GPU (NVIDIA, fastest), each with its disk size shown. A cloud voice provider (Deepgram, Without it, Talk says "Voice is not installed.

@@ -68,7 +68,9 @@ describe("Inbox screen", () => {
     const high = requests[1] as HTMLElement;
     expect(high).toHaveAttribute("data-risk", "high");
     expect(within(high).getByTestId("m-request-high")).toHaveTextContent(/fingerprint or face/);
-    expect(within(high).getByTestId("m-request-card")).toHaveTextContent("From CHF 150 to CHF 250");
+    expect(within(high).getByTestId("m-request-card")).toHaveTextContent(
+      "From CHF 150.00 to CHF 250.00",
+    );
     await user.click(within(high).getByRole("button", { name: "Confirm" }));
     const dialog = await screen.findByTestId("m-biometric-dialog");
     expect(dialog).toHaveTextContent(/Simulated biometric prompt/);

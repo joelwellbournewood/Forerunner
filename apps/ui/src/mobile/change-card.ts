@@ -72,11 +72,13 @@ const MICRO = 1_000_000;
 const RISK_ORDER: Record<Risk, number> = { low: 0, medium: 1, high: 2 };
 const SCOPE_ORDER: Record<CardScope, number> = { session: 0, project: 1, global: 2 };
 
-/** "CHF 5", "CHF 12.50". */
+/**
+ * "CHF 5.00", "CHF 12.50": always two decimals (design section 5 rule 7), as the daemon's own
+ * words (`chfExact`). w8i-redo-minor-b (W8h-wr7-mobilechf): it dropped ".00", so the phone's card
+ * read "the current budget to CHF 15" where the PC's change card says "CHF 15.00".
+ */
 export function chfShort(micro: number): string {
-  const units = Math.round(micro / 10_000) / 100;
-  const text = units.toFixed(2).replace(/\.00$/, "");
-  return `CHF ${text}`;
+  return `CHF ${(Math.round(micro / 10_000) / 100).toFixed(2)}`;
 }
 
 export function chfToMicro(chf: number): number {
@@ -186,19 +188,29 @@ export function cardFor(
       const untilText = until ? describeUntil(until, ctx.now, ctx.timezone) : null;
       const isProject = scope === "project";
       const oldChf = isProject && project ? project.budgetChfMicro : null;
-      const oldText = oldChf === null ? "the current budget" : chfShort(oldChf);
+      // w8i-redo-minor-b (W8h-wr7-mobilechf): a project budget of 0 is "no budget", as the daemon's
+      // budget.set says it (later #43), never "CHF 0.00".
+      const noBudget = (chf: number | null) => isProject && chf !== null && chf <= 0;
+      const oldText =
+        oldChf === null ? "the current budget" : noBudget(oldChf) ? "no budget" : chfShort(oldChf);
+      const newText = noBudget(next) ? "no budget" : nextText;
       const what = isProject
         ? `the project budget for ${name}`
         : `${until ? "tonight's" : "the"} session budget for ${name}`;
       const ceiling = ctx.monthlyCeilingChfMicro;
       const risk: Risk = next !== null && ceiling !== null && next > ceiling ? "high" : "medium";
-      const verb = oldChf !== null && next !== null && next < oldChf ? "Lowered" : "Raised";
+      const verb =
+        noBudget(oldChf) || noBudget(next)
+          ? "Set"
+          : oldChf !== null && next !== null && next < oldChf
+            ? "Lowered"
+            : "Raised";
       return {
         ...base,
         command: command.name,
         what,
         oldValue: oldText,
-        newValue: nextText,
+        newValue: newText,
         scope: isProject ? "project" : "session",
         scopeLabel: SCOPE_LABELS[isProject ? "project" : "session"],
         duration: until ? `until ${untilText}` : "until reverted",
@@ -207,7 +219,7 @@ export function cardFor(
           ...(oldChf !== null && next !== null ? { costChfMicro: next - oldChf } : {}),
         },
         undoHint: UNDO_HINT,
-        sentence: `${verb} ${what} from ${oldText} to ${nextText}${untilText ? `, until ${untilText}` : ""}. Undo.`,
+        sentence: `${verb} ${what} from ${oldText} to ${newText}${untilText ? `, until ${untilText}` : ""}${noBudget(next) ? ": only the monthly cap limits its spending" : ""}. Undo.`,
         projectId: project?.id ?? null,
         projectName: project?.name ?? null,
         usesActiveProject: usedActive,
