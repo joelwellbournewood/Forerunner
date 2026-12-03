@@ -13033,3 +13033,20 @@ for another Forerunner's pull request (or your other computer's) or for GitHub i
 budget's line (before, the branch returned first and the Last result and the Update said nothing
 of it; the Update carries only what the result says). Test: session-update.test.ts
 'w8i-words-nc, wave 8' (exact text, the Update).
+
+**Closing waits for the sync that runs; a cut take-out is not held back by another store (W8i-win-takeout, never cut).**
+`RuntimeApp.close` (compose.ts) stopped the approvals poll but did not wait for a sync already
+running (the poll's tick, an answer's); that sync then read and wrote a closed store
+("approvals poll failed: sqlite database is closed" on the Windows runner, 7544f56). Close now
+waits for the sync chain (`syncSettled`) after the poll and the watchers stop, before anything
+else of the store goes. `finishTakeOuts` and `applyTakeOut` (session/pr-answers.ts) kept the cards
+whose Take this work out runs now in one set per process; a Forerunner composed again on the same
+home in one process (a test's restart) skipped the cut take-out while the closed one's last sync
+still asked it, so the card kept "Taking the work out: the answer comes in a moment." after the
+restart's sync. The set is kept per store now (`takingOutNow(store)`, a WeakMap). Tests:
+approvals-poll.test.ts 'w8i-carried-minor, wave 8: closing waits for the sync that runs' (a sync
+held in its first read when the daemon closes: the store stays open until it ends, and it reads
+the open store), pr-answers-takeout.test.ts 'w8i-carried-minor, wave 8: a take-out another
+store's sync is still asking ...' (two stores on one home), and apps/ui/test/two-installs.test.ts
+'w8i-words-nc, wave 8: a take-out cut by a crash ...' (a sync runs as Bob's daemon closes; the
+card is read once the restarted daemon's sync has ended; its words are unchanged).

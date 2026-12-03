@@ -4022,3 +4022,10 @@ These cases run the UI's own client against the real daemon (no UI source change
   waits (GET /projects/:id/tasks readyClause and the Redo, W8h-ct8-explainwaits). The fake
   daemon's `fakeDependenciesNextLine` and `readyClauseOf` say the same (tasks.test.tsx
   'w8i-words-nc, wave 8').
+
+- apps/ui/test/two-installs.test.ts 'w8i-words-nc, wave 8: a take-out cut by a crash ...'
+  (w8i-carried-minor, W8i-win-takeout): a sync runs on Bob's daemon as it closes for the restart
+  (as the approvals poll's tick did on the Windows runner), and the card is read once the
+  restarted daemon's sync has ended (polled until the Inbox no longer says 'Taking the work out:
+  the answer comes in a moment.', at most 60 s); the assertion's words are as before. The take-out
+  block was run 10 times on one CPU (taskset -c 0).

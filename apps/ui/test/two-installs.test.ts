@@ -3435,9 +3435,22 @@ describe("w8i-words-nc, wave 8: a take-out cut by a crash after its pull request
       );
 
       // Bob's daemon starts again; its next sync finishes the take-out the crash cut.
+      // w8i-carried-minor (W8i-win-takeout): his approvals poll may be in a sync as it closes (on
+      // the Windows runner it was: that sync's take-out held back the restarted daemon's, and
+      // the card still read 'Taking the work out: the answer comes in a moment.'). One is
+      // running here; the close waits for it, and the card is read once the restarted daemon's
+      // sync has ended and the Inbox says so.
+      const tickAtClose = bob.rt.syncApprovals().catch(() => undefined);
       await bob.restart();
+      await tickAtClose;
       await bob.rt.syncApprovals();
       await http.settle();
+      const outcome = async () => (await cards()).find((r) => r.id === card?.id)?.outcome;
+      await until(
+        "the card's outcome to say what the restarted daemon's sync did",
+        async () => (await outcome()) !== "Taking the work out: the answer comes in a moment.",
+        async () => `the card read ${JSON.stringify(await outcome())}`,
+      );
       // Before: 'The branch that takes "Write the about page in about.md" out is on GitHub, but
       // its pull request did not open: open <branch>-take-out on GitHub.', and no record of #n.
       expect((await cards()).find((r) => r.id === card?.id)?.outcome).toBe(

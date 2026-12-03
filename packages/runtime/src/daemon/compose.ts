@@ -6293,6 +6293,14 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     syncChain = run.catch(() => undefined);
     return run;
   };
+  /** Resolves once no sync runs or waits its turn (close waits for it; never rejects). */
+  const syncSettled = async () => {
+    let seen: Promise<unknown>;
+    do {
+      seen = syncChain;
+      await seen;
+    } while (seen !== syncChain);
+  };
   /** The person's answer to a suggestion card, as a command turn (the Inbox's own source). */
   const proposalTurn = (projectId: string | null) => ({
     humanId: human.id,
@@ -7519,6 +7527,10 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       await specialistApprovals.settled();
       remoteWatcher?.stop();
       githostWatcher?.stop();
+      // w8i-carried-minor (W8i-win-takeout): a sync already running (the poll's tick, an
+      // answer's) finishes on the open store; before, it read and wrote a closed one ("approvals
+      // poll failed: sqlite database is closed") and a take-out it asked was left half done.
+      await syncSettled();
       // w8-status-write: Quit clears this install's Working on now lines, best effort; then
       // nothing of the writer runs.
       // w8-github-feed: nothing of the poller runs after Quit.

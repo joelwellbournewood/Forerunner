@@ -150,3 +150,65 @@ describe("the daemon's approvals poll", () => {
     expect(DEFAULT_APPROVALS_POLL_MS).toBe(5_000);
   });
 });
+
+/**
+ * w8i-carried-minor, wave 8 (W8i-win-takeout): close stopped the poll but did not wait for a sync
+ * already running (the poll's tick, an answer's), which then read and wrote a closed store
+ * ("approvals poll failed: sqlite database is closed" on the Windows runner, 7544f56) and, in one
+ * process, held back the next Forerunner's sync on the same home. Close now waits for it.
+ */
+describe("w8i-carried-minor, wave 8: closing waits for the sync that runs (W8i-win-takeout)", () => {
+  it("a sync in flight when the daemon closes finishes on the open store; the store closes after it", async () => {
+    const clock = new SimulatedClock("2026-10-20T18:00:00Z");
+    const rt = await compose(clock, false);
+    const list = rt.store.mergeRecord.list.bind(rt.store.mergeRecord);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    let reached: () => void = () => undefined;
+    const reading = new Promise<void>((r) => {
+      reached = r;
+    });
+    let afterRelease: "read" | "refused" | null = null;
+    rt.store.mergeRecord.list = (async (...args: Parameters<typeof list>) => {
+      reached();
+      await held;
+      try {
+        const rows = await list(...args);
+        afterRelease = "read";
+        return rows;
+      } catch (e) {
+        afterRelease = "refused";
+        throw e;
+      }
+    }) as typeof list;
+    const storeClose = rt.store.close.bind(rt.store);
+    let storeClosed = false;
+    rt.store.close = async () => {
+      storeClosed = true;
+      await storeClose();
+    };
+    const sync = rt.syncApprovals().then(
+      () => "done",
+      (e: unknown) => `failed: ${e instanceof Error ? e.message : String(e)}`,
+    );
+    await reading;
+    let closed = false;
+    const closing = rt.close().then(() => {
+      closed = true;
+    });
+    // Everything close does before the store is quick; give it 2 s of real time to get there.
+    // Before: the store closed here, under the sync that was still reading it.
+    await new Promise((r) => setTimeout(r, 2_000));
+    expect({ storeClosed, closed }).toEqual({ storeClosed: false, closed: false });
+    release();
+    await closing;
+    expect(await sync).toBe("done");
+    expect({ afterRelease, storeClosed, closed }).toEqual({
+      afterRelease: "read",
+      storeClosed: true,
+      closed: true,
+    });
+  }, 60_000);
+});
