@@ -706,6 +706,10 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
             ? `Left for next time: ${named}${more}; this session's ${moneyWords(formatChf(f.sessionCapChfMicro), f.sessionCapChfMicro)} was used.`
             : `Left for next time: ${named}${more}; ${one ? "it" : "they"} did not fit this session's work budget after the tasks before ${one ? "it" : "them"}.`,
           ...why,
+          // w8i-words-nc (W8h-wr7-leftboth): a task left for someone's pull request or for GitHub
+          // is said too (before, this branch returned first, so the Last result and the Update
+          // said nothing of it).
+          ...leftBehindSentences(o),
         ];
       }
       const others = leftBehindSentences(o);

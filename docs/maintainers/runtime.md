@@ -12965,3 +12965,10 @@ work out), not every answered decision card of the person at each sync. Tests: t
 'w8i-words-nc, wave 8' (the record's first write fails after the open: one pull request in all,
 the host's only write), pr-answers-takeout.test.ts (a card of a task not merged through is not
 read).
+
+**The Last result says a task left for its budget and one left for someone else (W8h-wr7-leftboth).**
+session/result.ts' "Left for next time" branch now ends with `leftBehindSentences(o)`: a task left
+for another Forerunner's pull request (or your other computer's) or for GitHub is said after the
+budget's line (before, the branch returned first and the Last result and the Update said nothing
+of it; the Update carries only what the result says). Test: session-update.test.ts
+'w8i-words-nc, wave 8' (exact text, the Update).
