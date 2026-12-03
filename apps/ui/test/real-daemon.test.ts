@@ -101,6 +101,7 @@ import { detectRole } from "../../../testenv/src/bench/roles.ts";
 import { FakeGitHost } from "../../../testenv/src/githost/fake-git-host.ts";
 import { FakeProvider } from "../../../testenv/src/provider/fake-provider.ts";
 import {
+  cutRule,
   keyRule,
   messagesApiStandIn,
   standInFetch,
@@ -42854,6 +42855,169 @@ describe("w8i-redo-minor-b, wave 8: a task action the row does not offer is refu
           task: { id: task.id, version: row?.version, status: "ready" },
         });
       }
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 60_000);
+});
+
+// w8i-redo-minor-b, wave 8 (W8i-tc-replycut, W8e-left-66 c): a run whose replies were cut off at
+// their length limit and that then paused at a budget left a card that never named the cut (live
+// check 4: CHF 0.05 paid for a reply nothing of which could be used). Through the app's own
+// routed provider and the Anthropic SDK, against the Messages API stand-in in its max_tokens mode.
+describe("w8i-redo-minor-b, wave 8: the budget card names a reply cut off at its length limit (W8i-tc-replycut)", () => {
+  it("GET /inbox: the paused task's card says how many replies were cut and what they cost, before what it left", async () => {
+    const key = ["sk-ant-api03-", "replycut", "6".repeat(40)].join(""); // not-a-secret
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-replycut-"));
+    const model = createRolePlayer(
+      benchOptionsFromEnv(
+        { FORERUNNER_BENCH_DELAY_MS: "0" },
+        new ModelCallLog({ file: join(home, "model-calls.jsonl") }),
+      ),
+    );
+    const TITLE = "Write the heron page";
+    const standIn = messagesApiStandIn({
+      model,
+      answerFor: keyRule({}),
+      cutReply: cutRule({ words: [TITLE], times: 9 }),
+    });
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      stateUrl: "sqlite::memory:",
+      vault: new MemoryVault({ anthropic_api_key: key }),
+      fetchImpl: standInFetch(standIn, {
+        fallback: async () => new Response("not here", { status: 404 }),
+      }),
+      registryDir: REGISTRY,
+      identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    const { app, token } = createDaemonApp(rt);
+    const client = createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+    try {
+      const me = await client.me();
+      const project = await client.createProject({ name: "Birds", goal: "Bird pages" });
+      await rt.store.project.patch(project.id, { budget_usd_micro: 100_000 });
+      const t = await client.createTask(project.id, {
+        title: TITLE,
+        outcome: "heron.html exists",
+        acceptanceCriteria: ["the page exists"],
+        priority: "high",
+        status: "ready",
+        dependsOn: [],
+        budgetUsdMicro: 0,
+        specialist: "coder",
+        riskTier: 1,
+      });
+      const started = await client.startSession({
+        agentId: rt.agent.id,
+        projectId: project.id,
+        trigger: "manual",
+      });
+      const sessionId = started.session?.id ?? "";
+      await eventually(
+        async () =>
+          !["planned", "running", "paused"].includes((await client.session(sessionId)).status),
+        "the session to end",
+        async () => `${(await client.session(sessionId)).status}`,
+        60_000,
+      );
+      await settleSessions(rt);
+      const card = (await client.inbox(me.id)).requests.find(
+        (r) => r.taskId === t.id && r.status === "open",
+      );
+      // The run looked at its folder; its next two replies were cut off (the stand-in's
+      // max_tokens mode), and the project's budget refused the third call.
+      expect((await rt.store.task.mustGet(t.id)).status).toBe("needs_human");
+      expect((await rt.store.run.forTask(t.id)).map((r) => r.outcome)).toEqual(["budget_exceeded"]);
+      const lines = (await client.sessionEvents(sessionId)).map((e) => e.text ?? "");
+      expect(
+        lines.filter((l) => l.includes("reply was cut off")),
+        lines.join(" | "),
+      ).toEqual([
+        "The coder's reply was cut off at its length limit, so nothing of it could be used (CHF 0.03); it was asked again.",
+        "The coder's reply was cut off at its length limit, so nothing of it could be used (CHF 0.03); it was asked again.",
+      ]);
+      expect(card?.title).toBe(
+        '"Write the heron page" paused before the project\'s budget ran out',
+      );
+      // Before: "It stopped before it wrote anything. Ready again once ...", no word of the two
+      // replies the run paid for. The figure is the two calls' sum (each about CHF 0.034).
+      expect(card?.body).toBe(
+        "Two of its replies were cut off at their length limit (CHF 0.07). It stopped before it wrote anything. Ready again once you raise the project's budget in Settings; it runs at your next Start.",
+      );
+      expect(card?.lists ?? []).toEqual([]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+
+  it("GET /inbox: a run that wrote its note names the cut under 'Where it stopped', after the note", async () => {
+    const { rt, client } = await composeWithRolePlayer({});
+    try {
+      const me = await client.me();
+      const project = await client.createProject({ name: "Guide", goal: "A guide" });
+      const t = await client.createTask(project.id, {
+        title: "Write the guide",
+        outcome: "guide.md has every part",
+        specialist: "coder",
+      });
+      const row = await rt.store.task.mustGet(t.id);
+      const waiting = await rt.store.task.transition(row.id, row.version, "needs_human", "paused", {
+        agentId: rt.agent.id,
+      });
+      const handoff = parseHandoff(
+        "Done.\n\nWhere I stopped: part 1 is written.\n\nLeft to do:\n- write part 2\n",
+      );
+      await fileBudgetStopCard({
+        store: rt.store,
+        task: waiting,
+        session: null,
+        humanId: me.id,
+        agentId: rt.agent.id,
+        runId: null,
+        stop: {
+          capUsdMicro: 1_000_000,
+          spentUsdMicro: 300_000,
+          source: "session",
+          specialist: "coder",
+          stoppedBy: "wrap_up",
+        },
+        handoff: { ...handoff, stoppedBy: "wrap_up", replyCut: { times: 1, costUsdMicro: 62_500 } },
+        now: new Date().toISOString(),
+        chfPerUsd: 0.8,
+      });
+      const card = (await client.inbox(me.id)).requests.find(
+        (r) => r.taskId === t.id && r.status === "open",
+      );
+      expect(card?.lists).toEqual([
+        {
+          label: "Where it stopped",
+          items: [
+            "part 1 is written.",
+            "One of its replies was cut off at its length limit (CHF 0.05).",
+          ],
+        },
+        { label: "Left to do", items: ["write part 2"] },
+      ]);
+      // Said once: the body does not say it again.
+      expect(card?.body ?? "").not.toContain("cut off");
     } finally {
       await settleSessions(rt);
       await rt.close();

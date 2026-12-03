@@ -1640,7 +1640,9 @@ before the run has spent that much, and the log says so ("Told the researcher to
 CHF 0.02 of CHF 0.15, and its next step could take it past CHF 0.07."). A reply cut off at its
 length limit is paid for and has a line of its own ("The writer's reply was cut off at its length
 limit, so nothing of it could be used (CHF 0.05); it was asked again."), and an agent that writes
-files is then asked to write one file per reply. A budget too small
+files is then asked to write one file per reply. When that run then pauses at a budget, its card
+in the Inbox names the cut replies and what they cost ("Two of its replies were cut off at their
+length limit (CHF 0.07). It stopped before it wrote anything."). A budget too small
 for even that is "save only": nothing is said to the agent, and the run pauses at its budget; one
 smaller than a single step's cost says so and pauses before that step. Under a project budget or
 a monthly spending cap that has less left than the run could otherwise spend, the run's figure is

@@ -40,6 +40,18 @@ export interface RunHandoff {
   optional?: string[];
   /** `wrap_up`: it heard the wrap-up and listed work left; `budget`: a budget refused a call. */
   stoppedBy: "wrap_up" | "budget";
+  /**
+   * w8i-redo-minor-b (W8i-tc-replycut, W8e-left-66 c): the run's replies cut off at their length
+   * limit (its `reply_cut` events), how many and what those calls cost; the budget card names
+   * them. Absent when no reply was cut.
+   */
+  replyCut?: ReplyCut;
+}
+
+/** A run's replies cut off at their length limit: how many, and what those calls cost. */
+export interface ReplyCut {
+  times: number;
+  costUsdMicro: number;
 }
 
 /**
@@ -616,9 +628,25 @@ export function replyCutWords(
     : `The ${who}'s reply was cut off at its length limit again, so nothing of it could be used (${chf}).`;
 }
 
+/** A stored `replyCut`, or null when it is not one (a run of before W8i-tc-replycut has none). */
+function replyCutOf(v: unknown): ReplyCut | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  const times = typeof o.times === "number" && o.times > 0 ? Math.round(o.times) : 0;
+  if (!times) return null;
+  const cost = typeof o.costUsdMicro === "number" && o.costUsdMicro > 0 ? o.costUsdMicro : 0;
+  return { times, costUsdMicro: cost };
+}
+
 /** A handoff as the run's artifact stores it: data only, already redacted and cut. */
 export function handoffArtifact(handoff: RunHandoff): {
-  handoff: { stopped: string; leftToDo: string[]; optional?: string[]; stoppedBy: string };
+  handoff: {
+    stopped: string;
+    leftToDo: string[];
+    optional?: string[];
+    stoppedBy: string;
+    replyCut?: { times: number; costUsdMicro: number };
+  };
 } {
   return {
     handoff: {
@@ -626,6 +654,7 @@ export function handoffArtifact(handoff: RunHandoff): {
       leftToDo: [...handoff.leftToDo],
       ...(handoff.optional?.length ? { optional: [...handoff.optional] } : {}),
       stoppedBy: handoff.stoppedBy,
+      ...(handoff.replyCut ? { replyCut: { ...handoff.replyCut } } : {}),
     },
   };
 }
@@ -648,6 +677,7 @@ export function handoffOf(artifacts: unknown): RunHandoff | null {
         ? { optional: o.optional.filter((t): t is string => typeof t === "string") }
         : {}),
       stoppedBy,
+      ...(replyCutOf(o.replyCut) ? { replyCut: replyCutOf(o.replyCut) as ReplyCut } : {}),
     };
   }
   return null;

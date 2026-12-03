@@ -2472,6 +2472,19 @@ budget-stop; the owner's decision of 2026-11-02).**
   (`task-context.ts`), and the budget card shows one whole up to 400 (`request-words.ts`
   `LEFT_ITEM_SHOWN`; before 220), a longer one at its last whole sentence (real-daemon "the budget
   card shows a long 'Left to do' item whole", `where-last-run-stopped.test.ts`).
+- w8i-redo-minor-b (W8i-tc-replycut, W8e-left-66 c): a paused run's card names its replies cut off
+  at their length limit. The executor counts the run's `reply_cut` events and their calls' cost
+  into its handoff (`RunHandoff.replyCut`, `{ times, costUsdMicro }`, kept in the run's `{ handoff }`
+  artifact); `fileBudgetStopCard` stores it as the card's `reply_cut` (`cardHandoff`), and the
+  card's words (`request-words.ts` `replyCutSentence`) say "One of its replies was cut off at its
+  length limit (CHF 0.05)." as the second item under "Where it stopped" when the run wrote its
+  note, or before the body's own sentence when it did not ("Two of its replies were cut off at
+  their length limit (CHF 0.07). It stopped before it wrote anything. ..."). Before, live check
+  4's writer paid CHF 0.05 for a reply nothing of which could be used and its card said only "It
+  stopped before it wrote anything." Tests: `budget-pause.test.ts` "the budget card names a reply
+  that was cut off" (through the runner and the executor), the real-daemon cases "the budget card
+  names a reply cut off at its length limit" (through the Messages API stand-in's max_tokens mode,
+  and the list form).
 - *Paused* (`session/budget-pause.ts`). After the run the executor parses the report
   (`parseHandoff`: the text under the last "Where I stopped:", the list under the last "Left to
   do:", markdown-tolerant, "nothing" is empty, cut; W15-14: "nothing" with what it is about,

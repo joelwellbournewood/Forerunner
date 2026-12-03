@@ -870,10 +870,11 @@ function budgetCard(
       : null;
   const spendKept =
     spendPast && room ? spendPast.replace(/\.$/, `, keeping ${room} for its review.`) : spendPast;
-  const first = withChecksClause(
-    spendKept ?? (lists.length ? null : pausedWorkSentence(card, ctx.heldWork)),
-    card,
-  );
+  // w8i-redo-minor-b (W8i-tc-replycut): with no list to name it in, a reply cut off at its
+  // length limit is said before what the run left.
+  const cut = lists.length ? null : replyCutSentence(card);
+  const unsaid = lists.length ? null : pausedWorkSentence(card, ctx.heldWork);
+  const first = withChecksClause(spendKept ?? (cut && unsaid ? `${cut} ${unsaid}` : unsaid), card);
   const second = stuck
     ? outer && card.question !== true
       ? "Its last run changed no file and left the same list, so it waits for you."
@@ -1067,7 +1068,11 @@ function pausedWorkLists(card: JsonObject): RequestListWords[] {
     ? card.left.filter((t): t is string => typeof t === "string" && t.trim() !== "")
     : [];
   const out: RequestListWords[] = [];
-  if (doneSaid) out.push({ label: "Where it stopped", items: [firstSentences(doneSaid)] });
+  // w8i-redo-minor-b (W8i-tc-replycut, W8e-left-66 c): a reply cut off at its length limit is
+  // where it stopped too, after its own note; a card with no list says it in its body instead.
+  const cut = replyCutSentence(card);
+  const stopped = [...(doneSaid ? [firstSentences(doneSaid)] : []), ...(cut ? [cut] : [])];
+  if (doneSaid) out.push({ label: "Where it stopped", items: stopped });
   // w8i-tests-carried (W8e-left-66 b): an item is shown whole up to 400 characters (before 220,
   // cut at a word); a longer one ends at its last whole sentence (`cutAtSentence`).
   const items = left
@@ -1076,8 +1081,33 @@ function pausedWorkLists(card: JsonObject): RequestListWords[] {
       return plain.length > LEFT_ITEM_SHOWN ? cutAtSentence(plain, LEFT_ITEM_SHOWN) : plain;
     })
     .filter(Boolean);
-  if (items.length) out.push({ label: "Left to do", items: shownItems(items) });
+  if (items.length) {
+    if (!doneSaid && cut) out.push({ label: "Where it stopped", items: stopped });
+    out.push({ label: "Left to do", items: shownItems(items) });
+  }
   return out;
+}
+
+const COUNT_WORDS = ["One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
+
+/**
+ * w8i-redo-minor-b (W8i-tc-replycut, W8e-left-66 c): the run's replies cut off at their length
+ * limit (`reply_cut` on the card), with what those calls cost: "One of its replies was cut off at
+ * its length limit (CHF 0.05)." Before, the card never named them: live check 4's writer paid
+ * CHF 0.05 for a reply nothing of which could be used, and its card read only "It stopped before
+ * it wrote anything." Null when none was cut (and on a card of before).
+ */
+function replyCutSentence(card: JsonObject): string | null {
+  if (card.review_waits === true) return null;
+  const c = card.reply_cut;
+  if (!isRecord(c) || typeof c.times !== "number" || !(c.times >= 1)) return null;
+  const times = Math.round(c.times);
+  const chf = chfAt(c.cost_usd_micro, card.chf_per_usd);
+  const cost = chf ? ` (${chf})` : "";
+  const count = COUNT_WORDS[times - 1] ?? String(times);
+  return times === 1
+    ? `${count} of its replies was cut off at its length limit${cost}.`
+    : `${count} of its replies were cut off at their length limit${cost}.`;
 }
 
 /**

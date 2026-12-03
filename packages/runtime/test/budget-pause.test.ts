@@ -3455,3 +3455,93 @@ describe("w8-l4-leftovers, wave 8: a hard stop under the project's budget says i
     );
   }, 120_000);
 });
+
+/**
+ * w8i-redo-minor-b, wave 8 (W8i-tc-replycut, W8e-left-66 c): a run whose reply was cut off at its
+ * length limit and that then stopped at a budget left a card that never named the cut: live check
+ * 4's writer paid CHF 0.05 for a reply nothing of which could be used, and its card read only "It
+ * stopped before it wrote anything." Through the runner and the executor the daemon uses: the
+ * card (GET /inbox) names the cut and what it cost.
+ */
+describe("w8i-redo-minor-b, wave 8: the budget card names a reply that was cut off (W8i-tc-replycut)", () => {
+  const homes: string[] = [];
+  const opened: RuntimeApp[] = [];
+  afterAll(async () => {
+    for (const rt of opened) {
+      await settleSessions(rt);
+      await rt.close().catch(() => undefined);
+    }
+    removeHomes(homes);
+  });
+
+  const TITLE = "Cut heron page";
+  const ranATool = (r: ModelRequest) =>
+    r.messages.some(
+      (m) => Array.isArray(m.content) && m.content.some((b) => b.type === "tool_result"),
+    );
+
+  it("call 1 looks at the folder, call 2 is cut off before it says anything, the project's budget refuses the next: the card says the cut and its CHF", async () => {
+    const clock = new SimulatedClock("2026-12-03T10:00:00Z");
+    const home = mkdtempSync(join(tmpdir(), "fr-w8i-replycut-"));
+    homes.push(home);
+    const calls: ModelRequest[] = [];
+    const cut: { text: string; stopReason: "max_tokens"; usage: Record<string, number> } = {
+      text: "",
+      stopReason: "max_tokens",
+      usage: { input_tokens: 1_000, output_tokens: 0 },
+    };
+    const fake = new FakeProvider({
+      clock,
+      latency: "none",
+      onNoMatch: "echo",
+      replies: [
+        submitReply({}, { times: Number.POSITIVE_INFINITY }),
+        closingReply(),
+        { when: (r: ModelRequest) => coderOn(TITLE)(r) && ranATool(r), reply: cut, times: 9 },
+        toolReply("list_dir", { path: "." }, "Looking at the folder.", {
+          when: coderOn(TITLE),
+          times: 1,
+          usage: { input_tokens: 1_000, output_tokens: 10 },
+        }),
+      ],
+    });
+    const stream = fake.stream.bind(fake);
+    fake.stream = (r) => {
+      if (coderOn(TITLE)(r) && ranATool(r))
+        cut.usage = { input_tokens: 1_000, output_tokens: r.max_tokens ?? 0 };
+      calls.push({ ...r, messages: structuredClone(r.messages) });
+      return stream(r);
+    };
+    const w = await compose(home, clock, fake);
+    opened.push(w.rt);
+    const r = await runOne(w.req, w.rt, TITLE, {
+      budgetUsdMicro: 2_000_000,
+      projectBudgetUsdMicro: 12_500,
+      projectName: "Cut birds",
+    });
+    const mine = calls.filter(coderOn(TITLE));
+    // Call 1 looked; calls 2 and 3 were cut, each paid for (its input and its whole limit).
+    expect(mine.map((c) => c.max_tokens)).toEqual([4_096, 4_096, 4_096]);
+    expect((await w.rt.store.task.mustGet(r.taskId)).status).toBe("needs_human");
+    expect(r.runs.map((x) => x.outcome)).toEqual(["budget_exceeded"]);
+    const said = lines(r.events);
+    expect(said.filter((l) => l.includes("reply was cut off"))).toHaveLength(2);
+    // The run's handoff carries the cuts and what they cost: (1,000 + 4,096) micro-USD each.
+    expect(handoffOf(r.runs[0]?.artifacts)?.replyCut).toEqual({
+      times: 2,
+      costUsdMicro: 2 * 5_096,
+    });
+    const cards = ((await (await w.req("/inbox")).json()) as { requests: Json[] }).requests.filter(
+      (q) => q.taskId === r.taskId && q.status === "open",
+    );
+    expect(cards.map((c) => [c.title, c.body, c.lists ?? null])).toEqual([
+      [
+        '"Cut heron page" paused before the project\'s budget ran out',
+        // Before: "It stopped before it wrote anything. Ready again once ...", no word of the
+        // two replies the run paid for.
+        "Two of its replies were cut off at their length limit (CHF 0.01). It stopped before it wrote anything. Ready again once you raise the project's budget in Settings; it runs at your next Start.",
+        null,
+      ],
+    ]);
+  }, 60_000);
+});

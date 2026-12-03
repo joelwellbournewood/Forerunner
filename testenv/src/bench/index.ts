@@ -1,6 +1,7 @@
 import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "@forerunner/platform";
 import {
+  cutRuleFromEnv,
   keyRuleFromEnv,
   messagesApiStandIn,
   searchRuleFromEnv,
@@ -56,6 +57,9 @@ export function benchApiFetch(opts: { env: NodeJS.ProcessEnv; priceOf?: PriceOf 
     model,
     answerFor: keyRuleFromEnv(opts.env),
     search: searchRuleFromEnv(opts.env),
+    // w8i-redo-minor-b (W8i-tc-replycut): `FORERUNNER_BENCH_API_CUT` plays a reply cut off at
+    // its output limit.
+    ...(cutRuleFromEnv(opts.env) ? { cutReply: cutRuleFromEnv(opts.env) } : {}),
     onRequest: (entry) => appendFileSync(file, `${JSON.stringify(entry)}\n`),
   });
   console.log(`[bench] Messages API stand-in; request log: ${file}`);
