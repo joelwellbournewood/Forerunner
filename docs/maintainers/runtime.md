@@ -12993,13 +12993,22 @@ real-daemon.test.ts 'w8i-words-nc, wave 8: an action's explain reads the task's 
 (`<task branch>-take-out`, unique per task of this install, so never another Forerunner's) and
 takes the one it finds as this take-out's (its record is kept as for a new one); only when none is
 open does it open one. Before, a crash between `createPullRequest` and `keep` left no record, and
-the next try opened a second take-out pull request that the other Forerunner also saw. A list that
-fails reads as none. `finishTakeOuts` (session/pr-answers.ts) now reads only the answered decision
-cards of the tasks whose merge record is `MERGED_THROUGH` (the one card that offers Take this
-work out), not every answered decision card of the person at each sync. Tests: take-out.test.ts
-'w8i-words-nc, wave 8' (the record's first write fails after the open: one pull request in all,
-the host's only write), pr-answers-takeout.test.ts (a card of a task not merged through is not
-read).
+the next try asked the host for a second take-out pull request on the same branch: a host that
+allows it opened a second one, which the other Forerunner also saw; GitHub (and the stand-in)
+refuses it, so the card read "its pull request did not open" and the record never kept the open
+one. A list that fails reads as none. `finishTakeOuts` (session/pr-answers.ts) now reads only the
+answered decision cards of the tasks whose merge record is `MERGED_THROUGH` (the one card that
+offers Take this work out), not every answered decision card of the person at each sync. Tests:
+take-out.test.ts 'w8i-words-nc, wave 8' (the record's first write fails after the open: one pull
+request in all, the host's only write), pr-answers-takeout.test.ts (a card of a task not merged
+through is not read), and the composed cases in apps/ui/test/two-installs.test.ts 'w8i-words-nc,
+wave 8: a take-out cut by a crash ...' (two homes on the stand-in GitHub, the fixup of the
+review): Bob's task reaches main through Ada's pull request, his card's Take this work out stops
+after the pull request opened (the record's write fails until his daemon starts again), and after
+the restart the next sync keeps that pull request; the sibling is the Tasks row's button on a task
+he merged himself, pressed again after the restart. Each asserts one take-out pull request and
+one open asked in all (`two.writesBy("bob")`), the card's Answered line or the button's answer and
+the row naming it, and no write by Bob's login to Ada's pull requests.
 
 **The Last result says a task left for its budget and one left for someone else (W8h-wr7-leftboth).**
 session/result.ts' "Left for next time" branch now ends with `leftBehindSentences(o)`: a task left
