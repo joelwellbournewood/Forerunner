@@ -1769,9 +1769,13 @@ const defaultCapUsdAt = (rate: number) => Math.round((150 / rate) * 1_000_000);
  * w8i-words-nc (W8h-wf6-capmigrate, never cut: a money figure): a store made before 7818717 kept
  * the default monthly cap (CHF 150) in USD at 0.80 (USD 187.50) whatever the daemon's rate, so
  * with FORERUNNER_CHF_PER_USD=1.25 Settings said CHF 150.00 while GET /me and the Start dialog
- * said CHF 234.38, until the person set the cap. At start, a cap that is still that default (its
- * CHF figure CHF 150 and its USD amount the 0.80 one) is stored again at the daemon's rate. A cap
- * the person set (any other pair; budget.set stores both) stays as set.
+ * said CHF 234.38, until the person set the cap. At start, a cap whose CHF figure is the
+ * default's CHF 150 is stored again at the daemon's rate when its USD amount is another rate's:
+ * the 0.80 one of an old store, or (the fixup of the review, the sibling) the one of a store made
+ * at another FORERUNNER_CHF_PER_USD (USD 120 at 1.25, which a start with no rate set read as CHF
+ * 96.00 on GET /me while Settings said CHF 150.00). The CHF figure is what Settings shows and what
+ * the person set or saw, so it is kept and the USD amount follows it. Any other cap the person set
+ * (budget.set stores both) stays as set.
  */
 export async function defaultCapAtRate(
   store: StateStore,
@@ -1780,9 +1784,7 @@ export async function defaultCapAtRate(
 ): Promise<HumanRow> {
   const usd = defaultCapUsdAt(rate);
   const chf = human.notify_prefs?.monthly_cap_chf_micro;
-  if (chf !== DEFAULT_CAP_CHF_MICRO) return human;
-  if (human.monthly_cap_usd_micro !== defaultCapUsdAt(0.8) || human.monthly_cap_usd_micro === usd)
-    return human;
+  if (chf !== DEFAULT_CAP_CHF_MICRO || human.monthly_cap_usd_micro === usd) return human;
   return store.human.update(human.id, human.version, { monthly_cap_usd_micro: usd });
 }
 

@@ -40204,6 +40204,42 @@ describe("w8i-words-nc, wave 8: an old store's default monthly cap at the daemon
     }
   });
 
+  // The fixup of the review (the sibling): a store first made at another rate keeps the default
+  // CHF 150 at that rate's USD amount (USD 120 at 1.25); started later at 0.80 (no rate set),
+  // Settings said CHF 150.00 while GET /me and the start check said CHF 96.00.
+  it("a store whose default cap was stored at 1.25, opened with no rate set (0.80): Settings, GET /me and the start check say CHF 150.00, enforced at USD 187.50, also after another restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-capback-"));
+    homes.push(home);
+    const first = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "1.25" }));
+    let projectId = "";
+    try {
+      projectId = (await first.client.createProject({ name: "Cap", goal: "A page" })).id;
+      expect((await first.rt.store.human.mustGet(first.rt.human.id)).monthly_cap_usd_micro).toBe(
+        120_000_000,
+      );
+    } finally {
+      await settleSessions(first.rt);
+      await first.rt.close();
+    }
+    for (let start = 0; start < 2; start++) {
+      const at = await composeWithRolePlayer({}, overOf(home, {}));
+      try {
+        // Before: settings 150_000_000 while me and monthLeft said 96_000_000.
+        expect(await figures(at.client, projectId)).toEqual({
+          settings: 150_000_000,
+          me: 150_000_000,
+          monthLeft: 150_000_000,
+        });
+        expect((await at.rt.store.human.mustGet(at.rt.human.id)).monthly_cap_usd_micro).toBe(
+          187_500_000,
+        );
+      } finally {
+        await settleSessions(at.rt);
+        await at.rt.close();
+      }
+    }
+  });
+
   it("a cap the person set (CHF 100 at 0.80, lowered: no device needed) stays as set when the store is opened at 1.25", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-capset-"));
     homes.push(home);

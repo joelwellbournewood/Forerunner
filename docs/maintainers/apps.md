@@ -3984,7 +3984,8 @@ These cases run the UI's own client against the real daemon (no UI source change
 - apps/ui/test/real-daemon.test.ts 'w8i-words-nc, wave 8': a grouped pull-request promise after
   one task's kept work is gone, as the chat model is told it before any screen ran the sweep
   (W8h-st2-grouped); an old store's default monthly cap at the daemon's rate across two restarts,
-  and a cap the person set kept as set (W8h-wf6-capmigrate). The w8g-github-work journey case
+  the same for a store made at 1.25 and started with no rate set (the fixup's sibling), and a cap
+  the person set kept as set (W8h-wf6-capmigrate). The w8g-github-work journey case
   reads the project's line with GitHub restored before the Start (W8h-wr7-ghwaitline).
 - apps/ui/test/chat-tail-real.test.ts 'w8i-words-nc, wave 8': a task that waits for GitHub keeps
   its wait through the drawer's Save (PUT /tasks/:id) and chat's change of what it waits for,
