@@ -918,3 +918,8 @@
 - 021c6770: CI 47156903291 green on Windows and Linux. Desktop 47156903070: tauri build windows and ubuntu green; on Windows project-overview.test.tsx 43/43 passed (incl. 'no longer waits' and the W8i-win-flake3 case), 134 UI files passed (log /tmp/frbench/desktop-021c-win.log). Desktop window check (windows) still running.
 - Area 7 still fixing, at 65f4ca8e (W8i-ma-reasonids); backup pushed.
 - Usage: no new rate-limit event in the newest 100; estimate ~38%.
+
+## Check-in 79 (18:39 UTC)
+- 021c6770 fully green: CI 47156903291 and Desktop 47156903070 (tauri builds and desktop window check on Windows).
+- Area 7 fixer finishing (its task list shows validation/report done); branch at ea78d134; backup pushed. Fix result not yet in journal.
+- Usage: no new rate-limit event; estimate ~39%.
