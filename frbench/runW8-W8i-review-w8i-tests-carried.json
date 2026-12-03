@@ -1,0 +1,83 @@
+{
+  "verdict": "pass",
+  "acceptance_walk": "Bench \"review-w8i-tests-carried\" (daemon 49591, UI 3191, --provider bench), started from my worktree at d8105e53 and stopped with --clean at the end.\n\nWalk 1, W8h-st5-ba7 (never cut), with my script /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/walk-ba7.cjs:\n- Setup: three projects. \"Probe\" has the coder task \"Write the probe file\". \"Notes\" has \"Write notes/a.txt with one line\". \"Packing tool\" was created from a brief, so its plan card is open in the Inbox.\n- At each step I opened Probe and pressed Start session to read the dialog's sentence (start-session-plan), then opened the Inbox to read the plan card. I read both live, then again after scripts/bench/restart-daemon.mjs.\n- Actions were done the way a person does them: Start session and Start on Notes, and Redo / Try again from the Tasks row's action button plus the action dialog's confirm button.\n\nFigures (dialog; plan card's first task):\n| Step | Live | After restart |\n|---|---|---|\n| Start | CHF 0.06; CHF 0.07 | (not restarted) |\n| a done | CHF 0.03; CHF 0.03 | same |\n| Redo | CHF 0.06; CHF 0.07 | same |\n| a done again | CHF 0.04; CHF 0.05 | same |\n| e's model call fails (FORERUNNER_BENCH_FAIL_MODE=error, status failed) | CHF 0.03; CHF 0.04 | same |\n| Try again | CHF 0.04; CHF 0.05 | same |\n\nEvery live read equals the read after the restart, and the figures move with what was learned. The fixer's own before/after shots show the base read CHF 0.03 after Redo and CHF 0.06 after the restart. Screens matched design section 5:\n- the dialog's one sentence (\"This session runs \"Write the probe file\" (about CHF 0.06).\");\n- the plan card's per-task \"about CHF\" lines;\n- the Redo dialog's one-line consequence (\"Reopens it; the next attempt fixes what you say is wrong; it runs at your next Start.\").\n\nproblems.jsonl had only the 401s of the old page during each restart and the injected \"model call failed\" errors.\n\nWalk 2, W8e-left-75, with walk-crash.cjs:\n- Restarted with FORERUNNER_BENCH_DELAY_MS=120000. Created \"Club menu\" with \"Write the menu\", then Start session and Start, and waited for in_progress. Crashed the daemon (restart-daemon --hard) and reopened.\n- Overview Last result: 'Interrupted: Forerunner closed while this session ran. \"Write the menu\" is ready again.'\n- Sessions tab row: \"Nothing finished. 05:06 \u00b7 under a minute \u00b7 Interrupted: Forerunner closed\", with no amount.\n- Session page meter: \"Nothing spent of this session's budget of CHF 5.00\". Log ends with \"Interrupted: Forerunner closed: nothing done.\"\n- No \"CHF 0.00\" anywhere, and the task is Ready.\n\nWalk 3, W8e-left-71, with walk-org.cjs:\n- New fresh bench with --githost 49593 --users ada,bob --org team --members bob, so ada is not a member of team.\n- Created \"Team Board\", pressed Create a repository, set Organization to \"team\", then Preview and Yes.\n- The dialog shows in red: \"Your GitHub account cannot create repositories in the organization team. Ask an owner of team to let members create repositories, or to create team/team-board and give you write access.\" There is no method, path or status.\n- The project's repos stay [], and githost-requests.jsonl has one POST /orgs/team/repos \u2192 404 by ada.\n- Screens: /tmp/frbench/review-w8i-tests-carried/steps/01-org-dialog-open.png, 02-org-dialog-card.png, 03-org-dialog-answer.png. The --fresh start of this bench removed walks 1 and 2's screenshots; I viewed them before (10-dialog-a-redo, 11-inbox-a-redo, 08-action-redo-dialog, 32-menu-sessions-tab, 33-menu-session-page) and their texts are quoted above.\n\nTests failing first, with the fix reverted locally and restored afterwards (the worktree is clean at d8105e53):\n- BA-7, with estimates/model.ts and compose.ts at base: real-daemon (a) fails (\"after Redo, before it runs again\") and (b) fails (\"after Try again on the failed task\"). (c) and (d) pass on base. The estimates.test.ts w8i case fails (\"expected +0 to be 1\").\n- SSE: with the gone part taken out of server.ts' stream key, the case fails (\"timed out waiting for the session in the gone words ... ([])\").\n- state-api: with views.ts' rate line removed, the test fails (rate undefined).\n- mobile 375: with the fake state service's rate removed, the case fails (card reads \"From CHF 0 to CHF 40.\").\n- Left to do: with base request-words.ts, the real-daemon budget card case fails (item cut at \"...uses the updated\u2026\"). With base pr-executor.ts, both w15-words cases fail.\n\nSuites, all green on this machine, one at a time under the flock:\n- pnpm lint, lint:paths and typecheck\n- pnpm test: 607 files, 6741 passed, 7 skipped\n- UI vitest: 130 files, 2029 passed\n- pnpm test:integration: 30 passed, 88 skipped\n- pnpm test:e2e: 27 passed, 1 skipped\n- Playwright, local config: 47 passed\n- docs-check --base claude/nifty-knuth-f9udt0: ok (30 files); link-check: ok; secret-scan: clean",
+  "blocking": [],
+  "claims_checked": [
+    {
+      "claim": "W8h-st5-ba7: after Redo or Try again, the Start dialog and the plan card read one figure live and another after a restart; EstimateModel.refresh() now takes the reopened task's sample out (forgetReopened, its own openCursor)",
+      "holds": true,
+      "note": "Real-daemon (a) and (b) fail with model.ts and compose.ts at base and pass now. The estimates.test.ts w8i case fails on base. The bench walk shows live equal to after-restart at every step, through done/Redo/done and failed/Try again."
+    },
+    {
+      "claim": "compose.ts refreshes the estimates in startCheckNow and before the session start, so every start check and the session's planner price with what the dialog shows",
+      "holds": true,
+      "note": "The code is there, but no test proves it: with compose.ts at base and model.ts fixed, all four BA-7 real-daemon cases still pass, because server.ts already refreshes before GET start-check and the plan card. The POST /sessions, chat, phone and planner paths have no case."
+    },
+    {
+      "claim": "W8h-wf6-mobile375: the phone card at 375 px reads CHF 62.50 at the service's 1.25 rate; the state-api serves rate {1_000_000, 1_250_000}; the api-types comment is corrected",
+      "holds": true,
+      "note": "Both new cases fail under the mutations the fixer names (views.ts' rate line removed; the fake's rate removed gives 'From CHF 0 to CHF 40.')."
+    },
+    {
+      "claim": "W8h-wf6-ssetest: subscribeSessionEvents against the real daemon gets the gone SessionView live and never polls; it fails without the gone part of the change key",
+      "holds": true,
+      "note": "Verified by removing the gone part from server.ts' key: no frame in 15 s."
+    },
+    {
+      "claim": "W8h-win-flake2: every findBy after a click in project-overview.test.tsx waits up to 10 s; no assertion changed",
+      "holds": true,
+      "note": "The diff only adds the ANSWER timeouts and one waitFor on the POST. No assertion was removed or loosened. The file passes. I did not reproduce the Windows flake."
+    },
+    {
+      "claim": "W8e-left-66 (a): budget-pause, oversized-task, stop-by and capabilities-wiring settle sessions and remove homes",
+      "holds": true,
+      "note": "settleSessions before close and removeHomes in every afterAll or finally; the four files pass. Ten runs in a row and Windows CI were not done (it is in not_done)."
+    },
+    {
+      "claim": "W8e-left-66 (b): a Left to do item is kept to 1000, shown whole to 400 on the card, longer ones cut at a sentence; the brief quotes it whole; emptyChangeSummary never cuts inside a parenthesis",
+      "holds": true,
+      "note": "The real-daemon card case and both w15-words cases fail on base and pass now. where-last-run-stopped passes."
+    },
+    {
+      "claim": "W8e-left-70 (part): exact text of 'Since then: merged #13. #12 was closed without merging.' and of Close's explain line at 1280 and 375 px",
+      "holds": true,
+      "note": "Both pass. The four L4i-left-13 real-daemon cases were not built (in not_done)."
+    },
+    {
+      "claim": "W8e-left-71: the organization 404 sentence through the UI's client on the stand-in, and in the dialog on the fake",
+      "holds": true,
+      "note": "Both cases pass, and the bench walk on the GitHub stand-in shows the same sentence with no method, path or status, and nothing linked."
+    },
+    {
+      "claim": "W8e-left-74: no daemon path reaches 'Nothing ran.'; the guide's promise is removed; NOTHING_RAN is kept as a last resort",
+      "holds": true,
+      "note": "The guide's sentence is replaced. The spec asked for NOTHING_RAN to be removed too; the fixer kept it with W8d-left-20's 'never empty' as the reason (in not_done)."
+    },
+    {
+      "claim": "W8e-left-75: after a crash with nothing spent, the Interrupted line, the row and the log's end line name no money",
+      "holds": true,
+      "note": "The real-daemon case passes. The bench crash walk shows the exact lines and no CHF."
+    },
+    {
+      "claim": "W8h-st5-heldjob (part): a held critic call fails the calibration run, writes no report and logs 'calibration failed' once per run",
+      "holds": true,
+      "note": "The case passes. The hold is simulated with a provider errorReply('unavailable', ...) that lacks the router's details.waitFor (billing-pick.ts:697). The critic and the calibration job never read waitFor, so the simulation is fair. The model watch half is in not_done."
+    },
+    {
+      "claim": "pnpm check, integration, e2e, the UI suite and Playwright are green",
+      "holds": true,
+      "note": "Each was rerun here and is green (numbers in the acceptance walk)."
+    }
+  ],
+  "non_blocking": [
+    "The compose.ts sibling (refreshEstimates in startCheckNow and before runner.start) has no failing-first case. The BA-7 real-daemon cases pass with compose.ts at base, because server.ts already refreshes before GET start-check and the plan card. A case where Redo is followed by POST /sessions (or chat, or the phone's start check) without the dialog opened first would cover it (validation rule 8).",
+    "W8e-left-74: the spec says 'NOTHING_RAN and the guide's promise removed'. Only the guide's promise was removed; NOTHING_RAN stays in result.ts as a last resort, with the fixer's reason (W8d-left-20 'never empty'). The session lead decides; it is a one-line change in sessionResultLines.",
+    "Left in not_done (none never cut):\n- W8e-left-70's four L4i-left-13 real-daemon cases: Take this work out through the Inbox for a merged-through task, L4-github-122, the Redo-after-join count, and the watcher case for a cancelled task's pull request merged on GitHub.\n- W8e-left-66 (c): the card does not name a cut-off reply, and the stand-in has no max_tokens mode.\n- W8h-st5-heldjob's models/watch.ts runOnce half.\n- W8h-st5-benchlimit: not started.\n- W8e-left-66 (a): ten runs in a row and Windows CI.\nThe acceptance lines for W8e-left-66 and W8e-left-70 are therefore met only in part.",
+    "cutAtSentence (packages/runtime/src/session/cut-words.ts) treats the end of its slice as a sentence boundary (`(?=\\s|$)`). A cut that lands just after a dot inside a file name ends inside the word with no ellipsis: my probe of 'Write the first part. Then update the guide so it names notes/readme.txt and its links.' cut right after 'readme.' returns '...names notes/readme.'. Also, an item cut at a whole sentence gives no sign that it continued (by design of the spec).",
+    "packages/runtime/src/daemon/request-words.ts: the JSDoc 'A list's items as the card shows them...' now sits above LEFT_ITEM_SHOWN's own JSDoc, so shownItems lost its doc comment.",
+    "apps/ui/test/mobile-remote.test.tsx: the new 375 px case sets window.innerWidth and never restores it. It is the file's last case, so nothing breaks today.",
+    "Every start check now also refreshes the estimates (two store queries). GET /inbox with an open plan card now refreshes twice per poll (server.ts' refresh plus startCheck's), and GET /kill refreshes once per stopped project. This is minor extra load, not a correctness issue.",
+    "Agreed with the fixer's new_problems: the W8e-left-74 case and the guide fix in place that a session which failed before its first task reads only '\"X\" is ready to continue.' in Last result, with no word that it failed (design section 5: errors say what went wrong). A calibration held for a credential notifies 'failed' on every check, with no word that it waits for the credential.",
+    "Live checks for the session lead (stand-in only here):\n- BA-7 with the real model: Redo a done task, read another project's Start dialog, quit and start again, read it again; the two reads must be equal.\n- W8e-left-71 on real GitHub, with an organization you are not a member of.\n- W8h-wf6-mobile375 with a paired phone and a state service at FORERUNNER_CHF_PER_USD=1.25."
+  ]
+}

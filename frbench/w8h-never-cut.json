@@ -450,6 +450,14 @@
       "text": "Missing tests of lines that write to the person's work (never cut; W8e-left-70's rest, L4i-left-13, not done in area 2): four real-daemon cases, each composed twice on one home: Take this work out through the Inbox for a merged-through task; L4-github-122's case; the Redo-after-join count; a watcher case for a cancelled task's pull request merged on GitHub. They need FakeGitHost repository worlds with merges through another pull request and a join.",
       "area": "w8i-redo-tests",
       "note": "(w8i-tests-carried rest)"
+    },
+    {
+      "id": "W8i-tc-refreshcase",
+      "severity": "tests",
+      "never_cut": true,
+      "text": "A missing failing-first case for a money figure (never cut; area 2 review NB1): compose.ts's refreshEstimates in startCheckNow and before runner.start has no case of its own (the BA-7 cases pass with compose.ts at base because server.ts already refreshes before GET start-check and the plan card). Add a case where a Redo is followed by POST /sessions (and one by chat's start, and the phone's start check) without the Start dialog opened first, and show the start's figure is the fresh one.",
+      "area": "w8i-redo-tests",
+      "note": "(w8i-tests-carried rest)"
     }
   ]
 }
