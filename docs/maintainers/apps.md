@@ -505,7 +505,10 @@ the From line from it.
 ### Money
 
 `lib/money.ts` formats `chfMicro` as "CHF 12.34" (half-up, ties away from zero, Swiss `'`
-grouping) and never prints USD except in `moneyTooltip`. `SpendBar` shows spent vs cap with the
+grouping) and never prints USD, a tooltip included (w8i-redo-words, W8i-wnc-usdtip, design
+section 5 rule 7: `moneyTooltip` and the USD `title` of `Money`, `AboutMoney` and `SpendBar` are
+gone; `SpendBar`'s tooltip is its own line in CHF, "Spent of this session's budget: CHF 0.40 of
+CHF 5.00 (8%)"; test: redo-words-w8i.test.tsx). `SpendBar` shows spent vs cap with the
 percentage and colours at 80 % and 100 %. CHF inputs convert with `chfMicroToUsdMicro(chf,
 referenceMoney)` at the rate implied by a Money pair (default 0.80, ADR 0008). A setting whose
 value is a Money pair renders as CHF. What a person reads goes through `chfWords` (W15-74): an

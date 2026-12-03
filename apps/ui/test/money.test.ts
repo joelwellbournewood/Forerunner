@@ -5,7 +5,6 @@ import {
   formatAmount,
   formatChf,
   formatMoney,
-  moneyTooltip,
   percent,
   spendRatio,
 } from "../src/lib/money.ts";
@@ -35,11 +34,12 @@ describe("money formatting", () => {
     expect(() => formatChf(1.5)).toThrow(/integer/);
   });
 
-  it("never puts USD in the display string, only in the tooltip", () => {
+  // w8i-redo-words (W8i-wnc-usdtip, design section 5 rule 7): USD is never shown, a tooltip
+  // included (moneyTooltip, the USD tooltip, is gone; redo-words-w8i.test.tsx checks the pages).
+  it("never puts USD in the display string", () => {
     const value = { usdMicro: 10_000_000, chfMicro: 8_000_000 };
     expect(formatMoney(value)).toBe("CHF 8.00");
     expect(formatMoney(value)).not.toContain("USD");
-    expect(moneyTooltip(value)).toBe("USD 10.00 at the day's rate");
   });
 
   it("computes the spend ratio against the cap and clamps it", () => {

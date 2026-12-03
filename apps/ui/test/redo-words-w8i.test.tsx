@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { createHarness, postedCalls, renderApp } from "./helpers.tsx";
@@ -39,4 +39,52 @@ describe("w8i-redo-words, wave 8: the default session budget is CHF 5.00 at the 
     const started = harness.daemon.state.sessions.at(-1);
     expect(started?.budgetCap).toEqual({ usdMicro: 4_000_000, chfMicro: 5_000_000 });
   });
+});
+
+/**
+ * W8i-wnc-usdtip (never cut: money; design section 5 rule 7, "CHF everywhere ... Never USD"):
+ * with something spent, the Session page's meter's tooltip read "USD 0.50 at the day's rate; cap
+ * USD 6.25 at the day's rate", and every Money and AboutMoney figure carried a USD tooltip. Each
+ * now says CHF only: the meter's tooltip is its own line, a figure has no USD tooltip.
+ */
+describe("w8i-redo-words, wave 8: no money the person reads is in USD, tooltips included (W8i-wnc-usdtip)", () => {
+  for (const width of [375, 1280])
+    it(`at ${width} px: the Session page's meter's tooltip says CHF, and nothing on the page has a USD tooltip`, async () => {
+      window.innerWidth = width;
+      const harness = createHarness();
+      const ran = harness.daemon.state.sessions[0];
+      if (!ran) throw new Error("no session");
+      ran.spent = { usdMicro: 500_000, chfMicro: 400_000 };
+      renderApp("/sessions/sess_1", harness);
+      const header = await screen.findByTestId("session-header");
+      await waitFor(() =>
+        expect(within(header).getByTestId("session-spend")).toHaveTextContent(
+          "CHF 0.40 of CHF 5.00 (8%)",
+        ),
+      );
+      const meter = within(header).getByTestId("session-spend");
+      // Before: "USD 0.50 at the day's rate; cap USD 6.25 at the day's rate".
+      expect(meter.getAttribute("title")).toBe(
+        "Spent of this session's budget: CHF 0.40 of CHF 5.00 (8%)",
+      );
+      await screen.findAllByTestId("event-row");
+      const usd = [...document.querySelectorAll("[title]")]
+        .map((e) => e.getAttribute("title") ?? "")
+        .filter((t) => /USD/.test(t));
+      expect(usd).toEqual([]);
+    });
+
+  it("the Costs and Tasks tabs and Settings: their CHF figures have no USD tooltip", async () => {
+    const titles = () =>
+      [...document.querySelectorAll("[title]")]
+        .map((e) => e.getAttribute("title") ?? "")
+        .filter((t) => /USD/.test(t));
+    for (const path of ["/projects/proj_atlas/costs", "/projects/proj_atlas/tasks", "/settings"]) {
+      renderApp(path, createHarness());
+      await waitFor(() => expect(document.body.textContent).toMatch(/CHF \d/));
+      expect(titles(), path).toEqual([]);
+      cleanup();
+    }
+  });
+
 });
