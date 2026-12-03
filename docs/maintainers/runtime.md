@@ -13050,3 +13050,24 @@ the open store), pr-answers-takeout.test.ts 'w8i-carried-minor, wave 8: a take-o
 store's sync is still asking ...' (two stores on one home), and apps/ui/test/two-installs.test.ts
 'w8i-words-nc, wave 8: a take-out cut by a crash ...' (a sync runs as Bob's daemon closes; the
 card is read once the restarted daemon's sync has ended; its words are unchanged).
+
+**The default monthly cap carries a mark; no other cap is raised at start (W8i-wnc-capsibling, never cut).**
+The session lead's decision of 2026-12-03 03:50 UTC: "a monthly cap is never raised at start
+unless it is known to be the untouched default". compose's first start stores the default
+(CHF 150 at `configuredChfPerUsd`) with a mark: the USD amount it stored it at, in
+`notify_prefs.monthly_cap_default_usd_micro` (`MONTHLY_CAP_DEFAULT_KEY`, packages/commands
+budget.ts); budget.set and its Undo clear it. `defaultCapAtRate` stores a cap again at the
+daemon's rate (and marks the new amount) only when its mark is its present USD amount: a store
+made at 1.25 (USD 120) and started with no rate set now says CHF 150.00 on Settings, GET /me and
+the start check, enforced at USD 187.50. A cap lowered by its USD amount alone (start-gate's
+cases) no longer matches its mark and is never raised. An unmarked store keeps W8h-wf6-capmigrate's
+rule (the 0.80 pair of a store made before 7818717), now only when it lowers the cap. Every other
+cap keeps its USD amount, and Settings (settings-view.ts `capMoney`) and budget.set's sentences
+(`monthlyCeilingOf`) give the stored CHF figure only while it is that amount at the daemon's rate
+(`capChfShown`, half a centime of slack), else the amount at the rate, as GET /me and the start
+check do. No migration (the mark is a `notify_prefs` key). The fake daemon has one rate and needs
+no change. Tests: real-daemon.test.ts 'w8i-carried-minor, wave 8: the default monthly cap is
+stored again at a new rate, and no other cap is raised' (made at 1.25 and started twice with no
+rate; a cap the person set, then 1.25 and 0.70; the default lowered by its USD amount, then 0.70),
+and the W8h-wf6-capmigrate case 'a cap the person set ... stays as set' now asserts Settings and
+GET /me both say CHF 156.25 (before, Settings said the stored CHF 100.00).

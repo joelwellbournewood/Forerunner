@@ -40264,7 +40264,11 @@ describe("w8i-words-nc, wave 8: an old store's default monthly cap at the daemon
         125_000_000,
       );
       const row = (await at.client.settings()).find((s) => s.key === "human.monthly_cap");
-      expect((row?.value as { chfMicro?: number } | undefined)?.chfMicro).toBe(100_000_000);
+      // w8i-carried-minor (W8i-wnc-capsibling, the session lead's decision of 2026-12-03): the cap
+      // keeps its USD amount and every screen gives that one figure at the daemon's rate. Before,
+      // Settings said the stored CHF 100.00 beside GET /me's CHF 156.25.
+      expect((row?.value as { chfMicro?: number } | undefined)?.chfMicro).toBe(156_250_000);
+      expect((await at.client.me()).monthlyCap.chfMicro).toBe(156_250_000);
     } finally {
       await settleSessions(at.rt);
       await at.rt.close();
@@ -41491,4 +41495,141 @@ describe("w8i-tests-carried, wave 8: the Last result says a pull request was clo
       await rt.close();
     }
   }, 60_000);
+});
+
+// w8i-carried-minor, wave 8 (W8i-wnc-capsibling, never cut: money figures that disagree; the
+// session lead's decision of 2026-12-03 03:50 UTC: "a monthly cap is never raised at start unless
+// it is known to be the untouched default"). The first start stores the default with a mark (the
+// USD amount it was stored at); budget.set clears it. At start only a marked cap still at its
+// marked amount is stored again at the daemon's rate. Any other cap keeps its USD amount, and
+// Settings, GET /me and the start check give that one figure at the daemon's rate.
+describe("w8i-carried-minor, wave 8: the default monthly cap is stored again at a new rate, and no other cap is raised (W8i-wnc-capsibling)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+  const overOf = (home: string, env: Record<string, string>) => ({
+    env: { FORERUNNER_HOME: home, ...env },
+    dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+    stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+  });
+  const figures = async (client: DaemonClient, projectId: string) => {
+    const row = (await client.settings()).find((s) => s.key === "human.monthly_cap");
+    const me = await client.me();
+    const check = await client.startCheck(projectId);
+    return {
+      settings: (row?.value as { chfMicro?: number } | undefined)?.chfMicro,
+      me: me.monthlyCap.chfMicro,
+      monthLeft: check.monthLeft?.chfMicro,
+    };
+  };
+
+  it("a store whose default was made at 1.25, started with no rate set (0.80): Settings, GET /me and the start check say CHF 150.00, enforced at USD 187.50, also after another restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-capmark-"));
+    homes.push(home);
+    const first = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "1.25" }));
+    let projectId = "";
+    try {
+      projectId = (await first.client.createProject({ name: "Cap", goal: "A page" })).id;
+      expect((await first.rt.store.human.mustGet(first.rt.human.id)).monthly_cap_usd_micro).toBe(
+        120_000_000,
+      );
+      expect(await figures(first.client, projectId)).toEqual({
+        settings: 150_000_000,
+        me: 150_000_000,
+        monthLeft: 150_000_000,
+      });
+    } finally {
+      await settleSessions(first.rt);
+      await first.rt.close();
+    }
+    for (let start = 0; start < 2; start++) {
+      const at = await composeWithRolePlayer({}, overOf(home, {}));
+      try {
+        // Before: Settings said CHF 150.00 while GET /me and the start check said CHF 96.00.
+        expect(await figures(at.client, projectId)).toEqual({
+          settings: 150_000_000,
+          me: 150_000_000,
+          monthLeft: 150_000_000,
+        });
+        expect((await at.rt.store.human.mustGet(at.rt.human.id)).monthly_cap_usd_micro).toBe(
+          187_500_000,
+        );
+      } finally {
+        await settleSessions(at.rt);
+        await at.rt.close();
+      }
+    }
+  });
+
+  it("a cap the person set (CHF 100 at 0.80), then the rate changed to 1.25: never raised or lowered (USD 125), and Settings, GET /me and the start check all say CHF 156.25", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-capmark-set-"));
+    homes.push(home);
+    const first = await composeWithRolePlayer({}, overOf(home, {}));
+    let projectId = "";
+    try {
+      projectId = (await first.client.createProject({ name: "Cap", goal: "A page" })).id;
+      const set = await first.client.executeCommands({
+        commands: [{ name: "budget.set", params: { scope: "month", amountChf: 100 } }],
+        source: "ui",
+        confirm: "tap",
+      });
+      expect(set.status).toBe("done");
+      expect(await figures(first.client, projectId)).toEqual({
+        settings: 100_000_000,
+        me: 100_000_000,
+        monthLeft: 100_000_000,
+      });
+    } finally {
+      await settleSessions(first.rt);
+      await first.rt.close();
+    }
+    for (const rate of ["1.25", "0.70"]) {
+      const at = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: rate }));
+      try {
+        expect((await at.rt.store.human.mustGet(at.rt.human.id)).monthly_cap_usd_micro).toBe(
+          125_000_000,
+        );
+        // Before (at 1.25): Settings said CHF 100.00 while GET /me said CHF 156.25.
+        const shown = rate === "1.25" ? 156_250_000 : 87_500_000;
+        expect(await figures(at.client, projectId)).toEqual({
+          settings: shown,
+          me: shown,
+          monthLeft: shown,
+        });
+      } finally {
+        await settleSessions(at.rt);
+        await at.rt.close();
+      }
+    }
+  });
+
+  it("the default lowered by its USD amount alone (as start-gate's cases do), then started at another rate: never raised; every screen says that amount at the rate", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-capmark-low-"));
+    homes.push(home);
+    const first = await composeWithRolePlayer({}, overOf(home, {}));
+    let projectId = "";
+    try {
+      projectId = (await first.client.createProject({ name: "Cap", goal: "A page" })).id;
+      await first.rt.store.human.patch(first.rt.human.id, {
+        monthly_cap_usd_micro: 2_000_000,
+      } as never);
+    } finally {
+      await settleSessions(first.rt);
+      await first.rt.close();
+    }
+    const at = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "0.70" }));
+    try {
+      expect((await at.rt.store.human.mustGet(at.rt.human.id)).monthly_cap_usd_micro).toBe(
+        2_000_000,
+      );
+      // Before: Settings said CHF 150.00 (the default's figure) beside an enforced USD 2.
+      expect(await figures(at.client, projectId)).toEqual({
+        settings: 1_400_000,
+        me: 1_400_000,
+        monthLeft: 1_400_000,
+      });
+    } finally {
+      await settleSessions(at.rt);
+      await at.rt.close();
+    }
+  });
 });

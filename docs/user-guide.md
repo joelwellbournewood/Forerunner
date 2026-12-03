@@ -2569,3 +2569,11 @@ is ready)."
 - "switch to Site" in another project's Chat tab keeps the tab and shows "Open Site" under the
   reply. Without Claude, "fix the tasks" answers "Fixing the tasks needs Claude: connect it in
   Settings, Basics." with "Open Settings", which opens Settings at Accounts and keys.
+
+### One figure for the monthly cap, and a few corners (2026-12-03)
+
+- Settings, the Start dialog and your account give the monthly cap as one figure in CHF. A new
+  install's cap of CHF 150.00 stays CHF 150.00 when the exchange rate Forerunner uses changes. A
+  cap you set yourself keeps the amount it was set to, so when the rate changes every screen
+  shows that amount at the new rate (CHF 100.00 set at 0.80 shows CHF 156.25 at 1.25); it is
+  never raised by a start. Set it again in Settings to give it a new figure.
