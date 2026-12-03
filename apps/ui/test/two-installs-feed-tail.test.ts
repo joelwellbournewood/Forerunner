@@ -16,7 +16,10 @@ import {
   renderIssueBody,
   statusIssueMarker,
 } from "../../../packages/runtime/src/loop/status-board-words.ts";
-import { ANNOUNCED_BRIEF_RULE } from "../../../packages/runtime/src/loop/status-read.ts";
+import {
+  ACTIVE_WINDOW_MS,
+  ANNOUNCED_BRIEF_RULE,
+} from "../../../packages/runtime/src/loop/status-read.ts";
 import { clockTime } from "../../../packages/runtime/src/session/credential-wait.ts";
 import {
   GITHUB_WAIT_DETAIL,
@@ -2774,19 +2777,42 @@ describe("w8g-github-work, wave 8: kept work whose review waited is merged as an
  * that the last read failed. The status board now keeps that mark (status-issue.json, so a
  * restart keeps it), and while it is set the kept wait is said in Next's words without the login
  * and the number. A read that works clears it.
+ *
+ * w8i-redo-tests (W8g-feed2-tests): the failing read and the lapse come as they do for the
+ * person: the clock the test controls moves past the 14 days a line stays fresh (the homes' and
+ * the stand-in GitHub's clocks read Date, so the line lapses by GitHub's own time) and the read
+ * is the feed's pass (`tick()`) or the Start dialog's check. Before, the cases called
+ * `statusBoard.readBoard` directly and rewrote the board's status-issue.json to age the line.
  */
 describe("w8f-feed-tail, wave 8: a kept wait is said, not 'Ready', while GitHub cannot be read (W8g-ghw2-lapsed)", () => {
-  /** The board's last read made older than the 14 days a line stays fresh (as W8f-left-3's case). */
-  const ageLastRead = (home: Home, projectId: string) => {
-    const boardFile = (home.rt.statusBoard as unknown as { file(id: string): string }).file(
-      projectId,
-    );
-    const board = JSON.parse(readFileSync(boardFile, "utf8")) as {
-      lastRead?: { announced?: { seenAt: string }[] } | null;
-    };
-    const old = new Date(Date.now() - 15 * 24 * 60 * 60_000).toISOString();
-    for (const line of board.lastRead?.announced ?? []) line.seenAt = old;
-    writeFileSync(boardFile, JSON.stringify(board));
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  /** More than the 14 days a line stays fresh pass with no read (`ACTIVE_WINDOW_MS`). */
+  const daysPass = () => {
+    vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+    vi.setSystemTime(Date.now() + ACTIVE_WINDOW_MS + 24 * 60 * 60_000);
+  };
+  /** The feed's idle interval passes, so its next pass (or a Start's check) reads again. */
+  const intervalPassed = () => {
+    vi.setSystemTime(Date.now() + FEED_IDLE_POLL_MS + 1000);
+  };
+  /**
+   * The other person's Forerunner writes its status comment again today (as it does whenever it
+   * works on the project): GitHub dates the comment now, so its lines are fresh by GitHub's time.
+   */
+  const writesAgainToday = async (two: TwoHomes, login: string) => {
+    const host = two.memory;
+    if (!host) throw new Error("memory host");
+    const as = host.asLogin(login);
+    let wrote = 0;
+    for (const issue of await host.listIssues(two.repo, { state: "all" }))
+      for (const c of (await host.listIssueComments(two.repo, issue.number)).comments)
+        if (c.author === login) {
+          await as.updateIssueComment(two.repo, c.id, c.body);
+          wrote++;
+        }
+    expect(wrote, `${login}'s status comments`).toBeGreaterThan(0);
   };
   /** What the person reads of the task: its row and drawer, Next and the header's Ready line. */
   const shown = async (home: Home, projectId: string, taskId: string) => {
@@ -2832,12 +2858,12 @@ describe("w8f-feed-tail, wave 8: a kept wait is said, not 'Ready', while GitHub 
       await startAndWait(ada, made.id, statuses);
       const named = `"${title}" waits for bob's pull request #${bobPr.number}, which does the same work.`;
       expect((await shown(ada, made.id, task.id)).next, await statuses()).toEqual([named]);
-      // Her last read lapses and GitHub stops answering her (a read fails, as the feed's poll or
-      // a Start reads).
-      ageLastRead(ada, made.id);
+      // Fifteen days pass (her last good read's line lapses by GitHub's time) and GitHub stops
+      // answering her: her feed's next pass cannot read the project.
+      daysPass();
       ada.githubOff();
-      const read = await ada.rt.statusBoard.readBoard(await ada.rt.store.project.mustGet(made.id));
-      expect(read.ok).toBe(false);
+      await ada.rt.githubFeed.tick();
+      await ada.rt.githubFeed.settled();
       const said = `"${title}" waits for another Forerunner's pull request, which does the same work.`;
       const kept = {
         status: "ready",
@@ -2849,12 +2875,19 @@ describe("w8f-feed-tail, wave 8: a kept wait is said, not 'Ready', while GitHub 
         header: "Ready: 1 task waits for another Forerunner's pull request",
       };
       expect(await shown(ada, made.id, task.id), await statuses()).toEqual(kept);
+      // The feed's pass read, and could not reach GitHub (the mark the screens read).
+      expect(ada.rt.statusBoard.lastReadFailed(made.id)).toBe(true);
       // A restart keeps the mark (GitHub still does not answer).
       await ada.restart();
       expect(await shown(ada, made.id, task.id), await statuses()).toEqual(kept);
-      // GitHub answers again and still shows his pull request waiting: the wait names it.
+      // GitHub answers again and Bob's Forerunner works on the project today (its status comment
+      // still says his pull request waits): her feed's next pass reads it and the wait names it.
       ada.githubOn();
-      await ada.rt.statusBoard.readBoard(await ada.rt.store.project.mustGet(made.id));
+      await writesAgainToday(two, "bob");
+      intervalPassed();
+      await ada.rt.githubFeed.tick();
+      await ada.rt.githubFeed.settled();
+      expect(ada.rt.statusBoard.lastReadFailed(made.id)).toBe(false);
       const back = await shown(ada, made.id, task.id);
       expect({ label: back.label, next: back.next, header: back.header }).toEqual({
         label: `Waits for bob's pull request #${bobPr.number}`,
@@ -2900,10 +2933,14 @@ describe("w8f-feed-tail, wave 8: a kept wait is said, not 'Ready', while GitHub 
       await startAndWait(bob, made.id, statuses);
       const named = `"${title}" waits for ada's pull request #${adaPr.number} to be merged.`;
       expect((await shown(bob, made.id, task.id)).next, await statuses()).toEqual([named]);
-      ageLastRead(bob, made.id);
+      // Fifteen days pass and GitHub stops answering him; he opens the Start dialog, whose check
+      // reads the project first (W8h-ghw3-dialogstale) and cannot.
+      daysPass();
       bob.githubOff();
-      const read = await bob.rt.statusBoard.readBoard(await bob.rt.store.project.mustGet(made.id));
-      expect(read.ok).toBe(false);
+      const check = await bob.client.startCheck(made.id);
+      await bob.rt.githubFeed.settled();
+      // The dialog offers nothing of the task to run: it is kept waiting.
+      expect(check.runnable.map((t) => t.taskId)).not.toContain(task.id);
       const said = `"${title}" waits for another Forerunner's pull request to be merged.`;
       const kept = {
         status: "ready",
@@ -2915,10 +2952,18 @@ describe("w8f-feed-tail, wave 8: a kept wait is said, not 'Ready', while GitHub 
         header: "Ready: 1 task waits for another Forerunner's pull request",
       };
       expect(await shown(bob, made.id, task.id), await statuses()).toEqual(kept);
+      // The dialog's check read, and could not reach GitHub (the mark the screens read).
+      expect(bob.rt.statusBoard.lastReadFailed(made.id)).toBe(true);
       await bob.restart();
       expect(await shown(bob, made.id, task.id), await statuses()).toEqual(kept);
+      // GitHub answers again and Ada's Forerunner works on the project today; his Start dialog's
+      // check reads it: the mark is cleared and the wait names her pull request.
       bob.githubOn();
-      await bob.rt.statusBoard.readBoard(await bob.rt.store.project.mustGet(made.id));
+      await writesAgainToday(two, "ada");
+      intervalPassed();
+      await bob.client.startCheck(made.id);
+      await bob.rt.githubFeed.settled();
+      expect(bob.rt.statusBoard.lastReadFailed(made.id)).toBe(false);
       expect((await shown(bob, made.id, task.id)).next).toEqual([named]);
     } finally {
       await settleSessions(ada.rt);

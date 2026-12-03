@@ -4221,3 +4221,16 @@ boundary:
   out), not the CHF 0.03 its first run taught. With `refreshEstimates` made a no-op all three fail;
   with only the start check's and `runSession`'s refresh taken out, POST /sessions and the phone fail
   and chat still passes (its read-back refreshes before the "yes").
+- apps/ui/test/two-installs-feed-tail.test.ts 'w8f-feed-tail, wave 8: a kept wait is said, not
+  'Ready', while GitHub cannot be read' (W8g-feed2-tests): the two W8g-ghw2-lapsed cases now come
+  to the failing read as the person does. The clock the test controls (Date only, as W8f-left-21's
+  `intervalPasses`) moves past the 14 days a line stays fresh (`ACTIVE_WINDOW_MS`), so the last good
+  read's line lapses by the stand-in GitHub's own time; the read that fails is Ada's feed's pass
+  (`githubFeed.tick()`) in the same-work case and Bob's Start dialog check (`client.startCheck`,
+  which reads first, W8h-ghw3-dialogstale) in the other's-files case, where the check also leaves
+  the task out of what a Start runs. When GitHub answers again the other's Forerunner writes its
+  status comment today (`writesAgainToday`, the comment GitHub dates now) and the next pass or check
+  names the pull request again. Before, the cases called `statusBoard.readBoard` directly and
+  rewrote status-issue.json to age the line. With the failed-read mark never set
+  (`markReadFailed` returning on a failure) both fail on the words the person reads ("Ready", "it
+  runs at your next Start", the task offered by the Start dialog).
