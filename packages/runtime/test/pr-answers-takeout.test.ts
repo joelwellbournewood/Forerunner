@@ -260,3 +260,115 @@ describe("w8i-carried-minor, wave 8: a take-out another store's sync is still as
     }
   });
 });
+
+/**
+ * w8i-redo-minor-a, wave 8 (W8i-wnc-takeoutpage): the take-outs a crash cut short are picked from
+ * the sync's one paged read of the person's answered decision cards, the rows marked taken out.
+ * Before, every merged-through merge record was read at each sync (at most 2000, not paged), then
+ * each such task's answered cards: a cut take-out past the 2000th record was never finished (its
+ * card kept "Taking the work out: the answer comes in a moment."), and the reads grew with the
+ * project's history.
+ */
+describe("w8i-redo-minor-a, wave 8: a take-out cut short is found however many tasks were merged through (W8i-wnc-takeoutpage)", () => {
+  it("2001 merged-through tasks, the last one's Take this work out cut short: the next sync finishes it, and no sync reads merge records or each task's cards for it", async () => {
+    const h = harness();
+    const store = await openStore({ url: "sqlite::memory:", clock: h.clock });
+    try {
+      const seeded = await seedWorld(store, {}, { session: false });
+      const MANY = 2001;
+      const tasks = await store.task.insertMany(
+        Array.from({ length: MANY }, (_, i) => ({
+          project_id: seeded.project,
+          title: `Page ${i + 1}`,
+          outcome: `page-${i + 1}.html`,
+          status: "done",
+          pr_url: `https://github.example/acme/site/pull/${i + 1}`,
+        })),
+      );
+      await store.mergeRecord.insertMany(
+        tasks.map((t, i) => ({
+          task_id: t.id,
+          project_id: seeded.project,
+          agent_id: seeded.agent,
+          pr_number: i + 1,
+          pr_url: t.pr_url,
+          reviewed_head_sha: "a".repeat(40),
+          state: "merged",
+          approval: "none",
+          last_outcome: MERGED_THROUGH,
+        })),
+      );
+      const last = tasks.at(-1);
+      if (!last) throw new Error("no task");
+      // The last task's card: Take this work out marked, its answer cut short by a crash.
+      await store.humanRequest.insert({
+        human_id: seeded.human,
+        project_id: seeded.project,
+        task_id: last.id,
+        kind: "decision",
+        why: `"${last.title}" reached main through #${MANY + 1}.`,
+        steps: [],
+        options: ["Take this work out", "Keep it"],
+        blocking: false,
+        risk: "low",
+        status: "answered",
+        answer: "Take this work out",
+        change_card: {
+          key: MERGE_LEFT_OPEN_KEY,
+          pr_url: last.pr_url,
+          applied_at: h.clock.nowIso(),
+          outcome: "taken_out",
+        },
+      } as never);
+      // What a sync reads for the take-outs: merge records (all of them, or one task's) and one
+      // task's answered cards.
+      const reads = { allRecords: 0, oneRecord: 0, taskCards: 0 };
+      const records = store.mergeRecord.list.bind(store.mergeRecord);
+      store.mergeRecord.list = ((...a: Parameters<typeof records>) => {
+        if ((a[0] as { task_id?: unknown } | undefined)?.task_id) reads.oneRecord++;
+        else reads.allRecords++;
+        return records(...a);
+      }) as typeof records;
+      const cards = store.humanRequest.list.bind(store.humanRequest);
+      store.humanRequest.list = ((...a: Parameters<typeof cards>) => {
+        if ((a[0] as { task_id?: unknown } | undefined)?.task_id) reads.taskCards++;
+        return cards(...a);
+      }) as typeof cards;
+      const asked: string[] = [];
+      const deps = {
+        store,
+        clock: h.clock,
+        humanId: seeded.human,
+        agentId: seeded.agent,
+        takeOut: {
+          takeOut: async (id: string) => {
+            asked.push(id);
+            return {
+              state: "opened" as const,
+              sentence: `Opened #${MANY + 2} to take "${last.title}" out of main: merge it to finish.`,
+              number: MANY + 2,
+              url: `https://github.example/acme/site/pull/${MANY + 2}`,
+              builtOn: [],
+            };
+          },
+        },
+      };
+      await syncPrAnswers(deps as never);
+      // Before: [] (the 2001st merged-through record was past the read's 2000).
+      expect(asked).toEqual([last.id]);
+      const card = (await cards({ task_id: last.id } as never))[0];
+      if (!card) throw new Error("no card");
+      expect(requestWords(card).outcome).toBe(
+        `Opened #${MANY + 2} to take "${last.title}" out of main: merge it to finish.`,
+      );
+      // Only the cut card's own record. Before: every merged-through record, then one card read
+      // per merged-through task ({ allRecords: 1, oneRecord: 0, taskCards: 2000 }), at every sync.
+      expect(reads).toEqual({ allRecords: 0, oneRecord: 1, taskCards: 0 });
+      await syncPrAnswers(deps as never);
+      expect(asked).toEqual([last.id]);
+      expect(reads).toEqual({ allRecords: 0, oneRecord: 1, taskCards: 0 });
+    } finally {
+      await store.close();
+    }
+  }, 120_000);
+});

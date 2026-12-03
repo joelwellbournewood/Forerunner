@@ -13376,3 +13376,13 @@ redid after Mark done stays yours through a failure, a restart and Try again" (f
 Sibling fixed: a rebuild card's Redo (pr-answers.ts `applyRedo`) did not record it, so its reason ('Redo asked by
 you on its card') held the merged hold off only until the reason changed; `PrAnswersDeps.redone` now records it
 (compose wires `statusBoard.markRedone`). Test: rebuild-redo-restart.test.ts.
+
+**A take-out cut short is found however many tasks were merged through (w8i-redo-minor-a, W8i-wnc-takeoutpage, 2026-12-03).**
+`syncPrAnswers` reads the person's answered decision cards once, paged (`answeredPrCards`): the answers not applied
+yet, and the merged-through cards whose Take this work out is marked (`outcome: "taken_out"`, `applied_at`) with no
+answer yet (`isCutShortTakeOut`). `finishTakeOuts` takes only those rows; for each it reads that task's merge record
+and asks the take-out again only while the task is still merged through another's pull request (`MERGED_THROUGH`).
+Before, every merged-through merge record was read at each sync (at most 2000, not paged: a cut take-out past them
+was never finished and its card kept "Taking the work out: the answer comes in a moment.") and then each such task's
+answered cards, so the reads grew with the project's history. Test: pr-answers-takeout.test.ts "w8i-redo-minor-a,
+wave 8: a take-out cut short is found however many tasks were merged through" (2001 merged-through tasks).
