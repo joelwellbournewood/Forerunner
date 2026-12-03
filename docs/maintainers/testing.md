@@ -3796,3 +3796,9 @@ quotes no title of the "Already in the project" block, as a live model may for a
 the plan itself is unchanged and taken at once. apps/ui/test/two-installs.test.ts 'w8i-words-nc,
 wave 8' sets it on Bob's home (`bob.bench.intakeBad`) to show the nothing-new sentence names
 only the holders whose titles match the brief (W8g-jt2-guide-only).
+
+**The live handover script prints the seeded task's status (w8i-carried-minor, W8h-wr7-minor NB11).**
+scripts/handover-live.ts prints "Task: <status>" beside its "PR: <url>" line (the script's own
+lines, as the ids and the URL), and scripts/handover-live.test.ts asserts "Task: done" on the fake
+git host: the report's "It made the change in pull request #N." is printed for a task in review
+too, so it alone no longer said the change was done.
