@@ -86,11 +86,8 @@ function chfWords(usdMicro: number, rate: number): string {
 
 /**
  * A cap as its change card named it: the CHF figure `budget.set` stored beside the USD amount
- * when there is one, else the USD amount at today's rate; unset (0), the default in CHF.
- */
-/**
- * A cap the person set in CHF, as a row shows it: the CHF set and the USD it allows at the day's
- * rate. w8j-chf-budgets (W8i-fd-capmoneyusd, W8i-m7-sessioncapusd; ADR 0008 point 2): the USD is
+ * when there is one, else the USD amount at today's rate; unset (0), the default in CHF. Its USD
+ * is what that CHF allows at the day's rate. w8j-chf-budgets (W8i-fd-capmoneyusd, W8i-m7-sessioncapusd; ADR 0008 point 2): the USD is
  * built from the CHF at `rate`, as the session's own cap is (`sessionCapFromSettings`). Before,
  * it was the USD stored at the rate of the day it was set (10000000 for CHF 8.00 set at 0.80,
  * at every rate).
