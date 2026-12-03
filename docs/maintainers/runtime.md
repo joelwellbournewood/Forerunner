@@ -9646,7 +9646,10 @@ drain runs it once, `refresh` adds and drops schedules before each tick.
 `calibrate()`, the dated report is written, the notification names the catch rate, the pass
 rate and the drift against the previous report, the audit row is written, a second run in the
 month is skipped unless forced, a run the budget refuses is reported failed with no report,
-and the settings parse with their defaults. `handover-job.test.ts` (P.15): the empty-memory
+a critic call the credential router holds under 'wait' (CE-3; w8i-tests-carried,
+W8h-st5-heldjob) fails the run the same way ("review_errors: 2 of 2 reviews did not complete
+(error)", no report, so the month is not done and the next check runs, one "calibration
+failed" line per run), and the settings parse with their defaults. `handover-job.test.ts` (P.15): the empty-memory
 check consults the `lessons` store it is given (a row there for the new agent stops the run
 before any session, `internal`); a fresh principal
 agent with no lessons and no memory port runs the seeded change alone on the sample

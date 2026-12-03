@@ -8,7 +8,8 @@
  */
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
-import { join } from "@forerunner/platform";
+import { join, Logger, type LogRecord } from "@forerunner/platform";
+import { errorReply } from "@forerunner/testenv";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   type EvalTask,
@@ -535,5 +536,66 @@ describe("monthly critic calibration job (H.7)", () => {
     expect(
       isCalibrationRequest({ agentId: CALIBRATION_AGENT_ID, trigger: "manual", reason: "" }),
     ).toBe(true);
+  });
+});
+
+// w8i-tests-carried, wave 8 (W8h-st5-heldjob; W8f-left-44's L4-creds-12): a critic call the
+// credential router holds under the 'wait' rule (CE-3: "the credential that can do this batch
+// work cannot serve now; waiting for it", code unavailable) did not say what the monthly check
+// does with it. It fails the run, leaves the month not done (no report is written, so the next
+// check runs), and logs "calibration failed" once for the run.
+describe("w8i-tests-carried, wave 8: a critic call the credential router holds (W8h-st5-heldjob)", () => {
+  it("the month is not done, nothing is written, one 'calibration failed' line; the next check runs", async () => {
+    const held = "the credential that can do this batch work cannot serve now; waiting for it";
+    const w = await loopWorld({
+      replies: [
+        errorReply("unavailable", held, {
+          retryable: false,
+          when: { lastUserIncludes: "# Review request" },
+          times: 10,
+        }),
+        closingReply(),
+      ],
+    });
+    const outDir = tempDir();
+    const notifier = new FakeNotifier();
+    const lines: LogRecord[] = [];
+    const off = Logger.addSink((r) => {
+      if (r.scope === "calibration-job") lines.push(r);
+    });
+    try {
+      const job = new CalibrationJob({
+        store: w.store,
+        clock: w.clock,
+        tokens: w.tokens,
+        critic: w.critic.service,
+        registry: REGISTRY,
+        evals: {
+          runEvalSet,
+          expectedOutputDriver,
+          loadEvalSet: (dir) => (dir.endsWith("coder") ? [evalTask(1)] : []),
+        },
+        outDir,
+        notifier,
+        humanId: w.human,
+        agentId: w.alice,
+        criticAgentId: w.criticAgent,
+        settings: async () => ({ ...DEFAULT_CALIBRATION_SETTINGS, specialists: ["coder"] }),
+      });
+      const r = await job.run();
+      expect(r.status).toBe("failed");
+      // The review ended in an error (the critic words a provider refusal so): no verdict counts.
+      expect(r.reason).toBe("review_errors: 2 of 2 reviews did not complete (error)");
+      expect(r.report).toBeNull();
+      // The month is not done: no report file, so the next check is not deduped away.
+      expect(readdirSync(outDir)).toEqual([]);
+      expect(lines.filter((l) => l.msg === "calibration failed")).toHaveLength(1);
+      expect(notifier.sent).toHaveLength(1);
+      expect((await job.run()).status).toBe("failed");
+      expect(lines.filter((l) => l.msg === "calibration failed")).toHaveLength(2);
+    } finally {
+      off();
+      await w.close();
+    }
   });
 });
