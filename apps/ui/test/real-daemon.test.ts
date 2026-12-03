@@ -41414,3 +41414,81 @@ describe("w8i-tests-carried, wave 8: the budget card shows a long 'Left to do' i
     }
   }, 60_000);
 });
+
+// w8i-tests-carried, wave 8 (W8e-left-70; W8d-left-23's L4i-left-9): the Last result's "Since
+// then" line for a pull request the session left that was closed without merging since (Close on
+// the Overview, a Cancel, a close on GitHub). Built in daemon/views.ts mergedSinceLine; no case
+// read it through the UI's client.
+describe("w8i-tests-carried, wave 8: the Last result says a pull request was closed without merging since (W8e-left-70)", () => {
+  it("GET /projects/:id/summary: 'Since then: #12 was closed without merging.', beside one merged since", async () => {
+    const { rt, client } = await composeWithRolePlayer({});
+    try {
+      const project = await client.createProject({ name: "Kite club", goal: "The club's pages" });
+      const task = async (title: string) =>
+        rt.store.task.insert({
+          project_id: project.id,
+          title,
+          outcome: `${title} is written`,
+          acceptance_criteria: ["written"],
+          risk_tier: 1,
+          status: "done",
+          priority: 5,
+        });
+      const closedTask = await task("Write kite/club.txt");
+      const mergedTask = await task("Write kite/day.txt");
+      const session = await rt.store.session.insert({
+        agent_id: rt.agent.id,
+        project_id: project.id,
+        trigger: "manual",
+        plan: {},
+        budget_cap_usd_micro: 5_000_000,
+        step_cap: 100,
+        spent_usd_micro: 0,
+        steps: 0,
+        status: "completed",
+        summary: "Did 2 tasks. Left 2 reviewed pull requests for you to merge.",
+        handoff: {
+          merges: [
+            { task_id: closedTask.id, status: "left_to_you" },
+            { task_id: mergedTask.id, status: "left_to_you" },
+          ],
+        },
+        runner: "pc",
+        ended_at: rt.clock.nowIso(),
+      } as never);
+      const row = await rt.store.project.mustGet(project.id);
+      await rt.store.project.patch(project.id, {
+        summary_cache: {
+          ...(row.summary_cache as object),
+          last_session: {
+            id: session.id,
+            summary: "Did 2 tasks. Left 2 reviewed pull requests for you to merge.",
+            stop_reason: "completed",
+            ended_at: rt.clock.nowIso(),
+          },
+        },
+      } as never);
+      const record = (taskId: string, pr: number, state: string, outcome: string | null) =>
+        rt.store.mergeRecord.insert({
+          task_id: taskId,
+          project_id: project.id,
+          agent_id: rt.agent.id,
+          pr_number: pr,
+          pr_url: `https://github.test/o/kites/pull/${pr}`,
+          reviewed_head_sha: "a".repeat(40),
+          state,
+          last_outcome: outcome,
+          approval: state === "merged" ? "person" : "none",
+        } as never);
+      await record(closedTask.id, 12, "left_to_you", "closed");
+      await record(mergedTask.id, 13, "merged", null);
+      const summary = await client.projectSummary(project.id);
+      expect(summary.lastSession?.since).toEqual([
+        "Since then: merged #13. #12 was closed without merging.",
+      ]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 60_000);
+});
