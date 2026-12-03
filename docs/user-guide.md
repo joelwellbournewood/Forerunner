@@ -1569,7 +1569,9 @@ so a large task does not make the small ones look dear: after three tasks of a k
 within about twice what they really cost. The estimate holds the task's review as well as its
 work (a light review a couple of centimes, a full review more), and it learns both, so the plan
 line and the Start dialog price a task as its budget counts it; with reviews in, fewer tasks fit
-one session's budget than before. The session review sets what the planned tasks cost, their
+one session's budget than before. A task you **Redo** or **Try again** teaches nothing until it
+finishes again, so the Start dialog, a plan card and the session read the same figures before and
+after Forerunner starts again (2026-12-03; before, after a Redo they could differ until a restart). The session review sets what the planned tasks cost, their
 work, reviews and fixes, against that estimate, and names the session's own checks apart ("cost
 CHF 0.28 (the planned tasks CHF 0.20 against an estimate of CHF 0.19, the session's own checks
 CHF 0.02)"); a session planned before this reads as it did. That estimate is
@@ -1588,7 +1590,8 @@ the agent stopped to wrap up before the budget ran out, '"Contact page" paused b
 ran out' with what it spent ("It spent CHF 0.31 of its budget of CHF 0.40."), then where it
 stopped and what is left in its own words, each point whole on its own line (**Where it
 stopped**: "contact.html has the form."; **Left to do**: "check the links"; three at most, then
-"and 2 more"), and two buttons: **Continue (CHF 0.40 more)** (adds that much to its budget,
+"and 2 more"; a long point shows whole up to about 400 characters, a longer one up to its last
+whole sentence, and the session that continues the task reads each point whole), and two buttons: **Continue (CHF 0.40 more)** (adds that much to its budget,
 the same amount again or at least its estimate, and starts a session at once that goes on from
 where it stopped) and **Cancel task**. At a session's budget Continue asks for what the work left
 needs to fit a session ("Starts a session now with CHF 3.00; without it, your next Start takes
