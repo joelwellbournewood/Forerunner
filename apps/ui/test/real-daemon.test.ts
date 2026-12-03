@@ -6296,8 +6296,13 @@ describe("the UI client against the real daemon: answers do what the person said
       (r) => r.id === raise.pendingId || r.id === lower.pendingId,
     );
     const byId = new Map(answered.map((r) => [r.id, r.outcome]));
-    expect(byId.get(raise.pendingId ?? "")).toBe(confirmed.sentence);
-    expect(byId.get(raise.pendingId ?? "")).toMatch(/monthly cap .*CHF 900/);
+    // The change's own sentence, without the spoken "Undo." it ends in for voice (design
+    // section 5 rule 6: never "Undo." as text; the review fixup of w8i-redo-minor-b, B1).
+    expect(confirmed.sentence).toMatch(/ Undo\.$/);
+    expect(byId.get(raise.pendingId ?? "")).toBe(
+      (confirmed.sentence ?? "").replace(/ Undo\.$/, ""),
+    );
+    expect(byId.get(raise.pendingId ?? "")).toMatch(/monthly cap .*CHF 900\.00\.$/);
     expect(byId.get(lower.pendingId ?? "")).toBe("You said no; nothing changed.");
   }, 60_000);
 });
