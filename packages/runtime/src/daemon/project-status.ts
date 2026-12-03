@@ -715,7 +715,9 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
     // w8h-words-redo (W8h-wf6-prcount, never cut): the task pull requests are counted and the
     // docs ones said apart, so the header counts what the Last result counts ("Left 1 reviewed
     // pull request for you to merge"). Before: "Done: all 1 task. 2 pull requests wait for you to
-    // merge." beside it, the docs pull request in the 2 and nowhere named.
+    // merge." beside it, the docs pull request in the 2 and nowhere named. w8i-redo-minor-a
+    // (W8h-wr7-gistscope): the Last result's count is the session's ("This session left 1 ..."),
+    // so a project whose earlier sessions left more reads both counts as what they are.
     const taskPrs = labels.filter((l) => l === WAITING_FOR_YOUR_MERGE).length + takeOutPrs;
     const docsPrs = input.docsWaiting ?? 0;
     // W15B-12: accepted work that waits on the person in another way (its folder, a conflict, a

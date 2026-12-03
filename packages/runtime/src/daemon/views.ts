@@ -515,7 +515,11 @@ export function withoutReadyClause(text: string): string {
     .map((line) =>
       line
         .replace(/(?:^|\s)[^.]*\b(?:is|are) ready to continue\.(?=\s|$)/g, "")
-        .replace(/(?:^|\s)Left \d+ reviewed pull requests? for you to merge\.(?=\s|$)/g, "")
+        // w8i-redo-minor-a (W8h-wr7-gistscope): "This session left ..." since; "Left ..." before.
+        .replace(
+          /(?:^|\s)(?:This session left|Left) \d+ reviewed pull requests? for you to merge\.(?=\s|$)/g,
+          "",
+        )
         .replace(
           /(?:^|\s)\d+ reviewed pull requests? merges? by (?:itself|themselves) once (?:its|their) checks pass\.(?=\s|$)/g,
           "",

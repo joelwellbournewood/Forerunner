@@ -3512,7 +3512,7 @@ describe("w8g-start-money, wave 8: a pull request that waits for GitHub is a Sta
       expect(said[said.length - 1]).toBe("Session over: 1 pull request opened.");
       expect((await bob.client.session(second)).status).toBe("completed");
       expect((await bob.client.session(second)).summary).toBe(
-        `${prOpenedLine(OFFLINE, number)}\nLeft 1 reviewed pull request for you to merge.`,
+        `${prOpenedLine(OFFLINE, number)}\nThis session left 1 reviewed pull request for you to merge.`,
       );
       expect(workCalls()).toBe(callsBefore);
       expect(bob.modelCalls.length).toBe(modelCallsBefore);

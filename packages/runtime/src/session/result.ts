@@ -730,13 +730,16 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
     // The session's own reviewed PRs left open, said as what this session did: the Overview's
     // "Waiting for you to merge" lists every PR that waits now (earlier sessions', Forerunner's
     // docs), and "1 reviewed pull request waits" stood next to a list of 3 there and stayed
-    // after a merge on GitHub (review, 2026-11-02).
+    // after a merge on GitHub (review, 2026-11-02). w8i-redo-minor-a (W8h-wr7-gistscope): it
+    // says it is this session's count, so it does not read as disagreeing with the header's,
+    // which counts the project's ("2 pull requests wait ..." beside "Left 1 reviewed pull request
+    // for you to merge." after a Start that only opened a kept pull request).
     name: "left to merge",
     line: 3,
     build: (f) =>
       f.openPrs
         ? [
-            `Left ${f.openPrs} reviewed ${plural(f.openPrs, "pull request", "pull requests")} for you to merge.`,
+            `This session left ${f.openPrs} reviewed ${plural(f.openPrs, "pull request", "pull requests")} for you to merge.`,
           ]
         : [],
   },

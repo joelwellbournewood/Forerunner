@@ -33480,7 +33480,7 @@ describe("w8-feed-tail, wave 8: the header's docs count holds across a restart (
       expect(rows.map((r) => r.kind).sort()).toEqual(["docs", "task"]);
       expect((await client.project(project.id)).statusLine?.text).toBe(header);
       expect((await client.projectSummary(project.id)).lastSession?.summary).toContain(
-        "Left 1 reviewed pull request for you to merge.",
+        "This session left 1 reviewed pull request for you to merge.",
       );
 
       // The daemon starts again on the same home; nothing lists the pull requests first.
@@ -33492,7 +33492,7 @@ describe("w8-feed-tail, wave 8: the header's docs count holds across a restart (
         header,
       );
       expect((await client.projectSummary(project.id)).lastSession?.summary).toContain(
-        "Left 1 reviewed pull request for you to merge.",
+        "This session left 1 reviewed pull request for you to merge.",
       );
 
       // w8i-redo-minor-a (W8h-wr7-doneline, W8d-left-8): the docs pull request is merged on
@@ -37303,6 +37303,9 @@ describe("w8g-start-money, wave 8: the start check offers the Start that opens a
       });
       const awayRow = (await client.projectSessions(site.id)).rows.find((r) => r.id === away);
       expect(awayRow?.endedWords).toBe("Ended");
+      // w8i-redo-minor-a (W8h-wr7-gistscope): the Sessions row's gist names the GitHub wait, as
+      // the result does. Before: "Nothing finished." beside "GitHub still did not answer: ...".
+      expect(awayRow?.gist).toBe(`"${OFFLINE}": its pull request waits for GitHub.`);
       await offers();
       // GitHub answers: the Start opens it, with no model call and nothing spent.
       off = false;
@@ -37315,6 +37318,17 @@ describe("w8g-start-money, wave 8: the start check offers the Start that opens a
         lines.join("\n"),
       ).toHaveLength(1);
       expect(lines[lines.length - 1]).toBe("Session over: 1 pull request opened.");
+      // w8i-redo-minor-a (W8h-wr7-gistscope): its row says what it did (before: "Nothing
+      // finished."), and its Last result says the count it gives is this session's, beside the
+      // header, which counts every pull request of the project that waits (before: "Left 1
+      // reviewed pull request for you to merge." beside "... 2 pull requests wait ...").
+      const openedRow = (await client.projectSessions(site.id)).rows.find((r) => r.id === opened);
+      expect(openedRow?.gist).toBe(`"${OFFLINE}" has its pull request now.`);
+      const lastResult = (await client.projectSummary(site.id)).lastSession?.summary ?? "";
+      const header = (await client.project(site.id)).statusLine?.text ?? "";
+      expect(header).toBe("Done: all 2 tasks. 2 pull requests wait for you to merge.");
+      expect(lastResult).toContain("This session left 1 reviewed pull request for you to merge.");
+      expect(lastResult).not.toMatch(/(?:^|\s)Left \d/);
       expect(calls()).toBe(0);
       expect((await client.costs({ projectId: site.id })).totals.usdMicro).toBe(spentBefore);
       const after = await client.startCheck(site.id);

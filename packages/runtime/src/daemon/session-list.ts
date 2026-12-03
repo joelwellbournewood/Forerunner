@@ -115,6 +115,15 @@ export interface SessionRecord {
   pausedByYou?: NamedTask[];
   /** An older row's tasks left waiting for the person, counted, never named by id. */
   leftForYou: number;
+  /**
+   * w8i-redo-minor-a (W8h-wr7-gistscope): what a Start did with GitHub, from its outcome: kept
+   * work whose pull request it opened (`pullRequestsOpened`), kept work GitHub still did not
+   * answer for (`pullRequestsWaiting`), and ready tasks that could not begin because GitHub did
+   * not answer (`waitsForGitHub`). Absent when none.
+   */
+  prsOpened?: NamedTask[];
+  prsWaiting?: NamedTask[];
+  githubWaits?: NamedTask[];
 }
 
 /** The named outcome a session row keeps (`handoff.outcome`), or null for an older row. */
@@ -148,6 +157,9 @@ export function recordOfOutcome(o: LastSessionOutcome): SessionRecord {
     cancelled: named(o.cancelled),
     ...(named(o.pausedByYou).length ? { pausedByYou: named(o.pausedByYou) } : {}),
     leftForYou: 0,
+    ...(named(o.pullRequestsOpened).length ? { prsOpened: named(o.pullRequestsOpened) } : {}),
+    ...(named(o.pullRequestsWaiting).length ? { prsWaiting: named(o.pullRequestsWaiting) } : {}),
+    ...(named(o.waitsForGitHub).length ? { githubWaits: named(o.waitsForGitHub) } : {}),
   };
 }
 
@@ -262,6 +274,26 @@ export function sessionGist(r: SessionRecord): string {
   // L4-money-214: before, "Nothing finished." for a session whose only task the person paused.
   if (r.pausedByYou?.length)
     return fitted(titles(r.pausedByYou), (names) => `${names} paused by you.`);
+  // w8i-redo-minor-a (W8h-wr7-gistscope): a Start that only met GitHub says what it did or what
+  // waits for GitHub, as its result does (before: "Nothing finished." beside a result that said
+  // GitHub still did not answer, or that a pull request opened).
+  const opened = r.prsOpened ?? [];
+  if (opened.length)
+    return fitted(titles(opened), (names) =>
+      opened.length === 1
+        ? `${names} has its pull request now.`
+        : `${names} have their pull requests now.`,
+    );
+  const waiting = r.prsWaiting ?? [];
+  if (waiting.length)
+    return fitted(titles(waiting), (names) =>
+      waiting.length === 1
+        ? `${names}: its pull request waits for GitHub.`
+        : `${names}: their pull requests wait for GitHub.`,
+    );
+  const cannot = r.githubWaits ?? [];
+  if (cannot.length)
+    return fitted(titles(cannot), (names) => `${names} could not begin: GitHub did not answer.`);
   return "Nothing finished.";
 }
 

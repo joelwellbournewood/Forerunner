@@ -15,6 +15,7 @@ import {
   GIST_MAX,
   listEndWords,
   planningGist,
+  recordOfOutcome,
   resultTextNow,
   type SessionRecord,
   sessionEndWords,
@@ -22,8 +23,14 @@ import {
   spentWords,
   startedByWords,
 } from "../src/daemon/session-list.ts";
+import { withoutReadyClause } from "../src/daemon/views.ts";
 import type { ChatMessage, ModelRequest } from "../src/provider/types.ts";
-import { sessionResultLines } from "../src/session/result.ts";
+import {
+  type LastSessionOutcome,
+  RESULT_LINE_BUILDERS,
+  type ResultFacts,
+  sessionResultLines,
+} from "../src/session/result.ts";
 import { planningStatusText, sessionStatusText } from "../src/session/stop-words.ts";
 import { closingReply, submitReply } from "./loop-helpers.ts";
 
@@ -84,6 +91,71 @@ describe("d1109-sessions, run C: the words of the Sessions list (SL-3)", () => {
     );
     expect(plain(sessionGist(record()))).toBe("Nothing finished.");
     expect(plain(sessionGist(record({ leftForYou: 2 })))).toBe("Nothing finished.");
+  });
+
+  // w8i-redo-minor-a (W8h-wr7-gistscope): a Start that only met GitHub says what it did or what
+  // waits for GitHub, as its result does. Before: "Nothing finished." for each of these.
+  it("sessionGist of a Start that only met GitHub names the pull requests it opened or the GitHub wait", () => {
+    const outcome = (over: Partial<LastSessionOutcome>): LastSessionOutcome => ({
+      done: [],
+      failed: [],
+      needsYou: [],
+      leftOver: [],
+      waiting: [],
+      waitingForDocker: [],
+      stopReason: "completed",
+      spentChfMicro: 0,
+      ...over,
+    });
+    const gist = (over: Partial<LastSessionOutcome>) =>
+      plain(sessionGist(recordOfOutcome(outcome(over))));
+    expect(gist({ pullRequestsOpened: [{ ...task("Write the offline note"), number: 4 }] })).toBe(
+      '"Write the offline note" has its pull request now.',
+    );
+    expect(
+      gist({
+        pullRequestsOpened: [
+          { ...task("Offline note"), number: 4 },
+          { ...task("About page"), number: 5 },
+        ],
+      }),
+    ).toBe('"Offline note" and "About page" have their pull requests now.');
+    expect(gist({ pullRequestsWaiting: [task("Write the offline note")] })).toBe(
+      '"Write the offline note": its pull request waits for GitHub.',
+    );
+    expect(
+      gist({ pullRequestsWaiting: ["A", "B", "C", "D"].map((t) => task(`Write page ${t}`)) }),
+    ).toBe(
+      '"Write page A", "Write page B", "Write page C" and 1 more: their pull requests wait for GitHub.',
+    );
+    expect(gist({ waitsForGitHub: [task("Write the about page")] })).toBe(
+      '"Write the about page" could not begin: GitHub did not answer.',
+    );
+    // What the session finished still comes first.
+    expect(
+      gist({
+        done: [task("Write the notes")],
+        pullRequestsOpened: [{ ...task("Write the offline note"), number: 4 }],
+      }),
+    ).toBe('Did 1 task: "Write the notes".');
+  });
+
+  // w8i-redo-minor-a (W8h-wr7-gistscope): the Last result's count of reviewed pull requests says
+  // it is this session's (the header counts the project's), and a project closed into another
+  // drops it from a stored result in either form.
+  it("the result's left-to-merge line is this session's, and withoutReadyClause drops either form", () => {
+    const left = RESULT_LINE_BUILDERS.find((b) => b.name === "left to merge");
+    expect(left?.build({ openPrs: 1 } as ResultFacts, {} as LastSessionOutcome, undefined)).toEqual(
+      ["This session left 1 reviewed pull request for you to merge."],
+    );
+    expect(
+      withoutReadyClause(
+        "Did 2 tasks.\nThis session left 2 reviewed pull requests for you to merge. CHF 0.40.",
+      ),
+    ).toBe("Did 2 tasks.\nCHF 0.40.");
+    expect(
+      withoutReadyClause("Did 2 tasks.\nLeft 2 reviewed pull requests for you to merge. CHF 0.40."),
+    ).toBe("Did 2 tasks.\nCHF 0.40.");
   });
 
   it("a long title is shortened at a word, never past 100 characters and never mid-word", () => {

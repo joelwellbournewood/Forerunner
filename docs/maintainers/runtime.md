@@ -1053,9 +1053,14 @@ N tasks: names; "X" waits for review; Merged N pull requests; Nothing could run:
 budget of CHF 0.32, when the plan left every ready task out for its estimate (W6-23: before, "no
 task is ready" beside "this session's CHF 0.40 was used", though nothing was spent; the "Left for
 next time ... was used" line is not written then)), then how it ended, what is next and the money (Stopped by you; Left for next
-time: "X" (about CHF 0.43); this session's CHF 0.90 was used; "X" is ready to continue; Left N
-reviewed pull requests for you to merge; N tasks wait on it; Nothing left; CHF 0.80). The pull
-requests are the session's own, said as what it did ("Left N ... for you to merge"): before
+time: "X" (about CHF 0.43); this session's CHF 0.90 was used; "X" is ready to continue; This
+session left N reviewed pull requests for you to merge; N tasks wait on it; Nothing left; CHF
+0.80). The pull requests are the session's own, said as what it did ("This session left N ...
+for you to merge"; w8i-redo-minor-a, W8h-wr7-gistscope: "This session" since 2026-12-03, so the
+count does not read as disagreeing with the header's, which counts the project's: "Left 1
+reviewed pull request for you to merge." stood beside "Done: all 2 tasks. 2 pull requests wait
+for you to merge." after a Start that only opened a kept pull request; `withoutReadyClause`
+drops either form from a stored result): before
 (review, 2026-11-02) "N reviewed pull requests wait for you to merge" stood next to the
 Overview's list of every PR that waits now, which has earlier sessions' and Forerunner's docs
 PRs too, and stayed after a merge on GitHub. Names in quotes, up to three then "and N more", CHF, no zero
@@ -7848,8 +7853,12 @@ page's "Tasks in this session" and of a planning call's row is written in
   cache's outcome when it was the last session, else to `handoff.done` (named from the tasks)
   and `handoff.blocked` as a count ("2 left for you"), never an id.
 - **The words.** `sessionGist` (one sentence of at most 100 characters: what it finished, else
-  what paused, failed, needed the person or was cancelled, else "Nothing finished."; titles are
-  shortened at a word before fewer are named), `planningGist` ("Drafting the plan…", "Drafted a
+  what paused, failed, needed the person or was cancelled, else what a Start did with GitHub
+  (w8i-redo-minor-a, W8h-wr7-gistscope, from the outcome's `pullRequestsOpened`,
+  `pullRequestsWaiting` and `waitsForGitHub`: '"X" has its pull request now.', '"X": its pull
+  request waits for GitHub.', '"X" could not begin: GitHub did not answer.'; before, "Nothing
+  finished." beside a result that said GitHub still did not answer), else "Nothing finished.";
+  titles are shortened at a word before fewer are named), `planningGist` ("Drafting the plan…", "Drafted a
   plan of 5 tasks; you approved it." from the plan card whose `session_id` is the row's,
   "Planning failed: <words>"), `workingWords` (the project status's own working sentence through
   `projectStatusLine`, never a wording of its own; d1109-run-visible re-points it at its run
@@ -10797,7 +10806,8 @@ brief's GitHub sections as a separate figure (see the area's report).
   w8h-words-redo (2026-12-02, W8h-wf6-prcount, never cut): it counts the tasks' pull requests and
   says the docs ones apart ("Done: all 1 task. 1 pull request waits for you to merge, and the docs
   pull request too."; alone, "The docs pull request waits for you to merge."), so it counts what
-  the session's Last result counts ("Left 1 reviewed pull request for you to merge."); before, "2
+  the session's Last result counts ("This session left 1 reviewed pull request for you to
+  merge.", W8h-wr7-gistscope's words); before, "2
   pull requests wait for you to merge" stood beside it. Tests: project-status.test.ts
   "w8h-words-redo, wave 8", real-daemon.test.ts "w8-feed-tail, wave 8: the header's docs count
   holds across a restart" (the header and the Last result in one case).

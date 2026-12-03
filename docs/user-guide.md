@@ -170,7 +170,9 @@ shared database or server. You meet on GitHub:
    Last result gives for the session (2026-12-02). When all of that would make the line longer
    than one short sentence, it gives one count ('Done: all 2 tasks. 3 pull requests and 1 task
    wait for you on the Overview.'), and the Overview names each; a pull request that takes work
-   out and waits for your Merge is counted there too (2026-12-03).
+   out and waits for your Merge is counted there too (2026-12-03). The Last result's count is
+   the session's own ('This session left 1 reviewed pull request for you to merge.'), so when
+   earlier sessions left more, the header's larger count is the project's (2026-12-03).
    Your session's one Update in the Inbox names a task it left for another pull request or for
    GitHub after what it did ('Team site: did 1 task: "Write the news page". "Write the about
    page" waits for ada's pull request #3, which does the same work.') (2026-12-02).
@@ -1045,7 +1047,9 @@ the Overview's Last result, and **All sessions** on every session page). The hea
 count ("14 sessions"); the Costs tab has the totals. A session working now sits on top with what
 it does ('Working on "Style the page" (3 of 7 done)') and what it has cost so far. Below it, one
 row per session, newest first: what it did in one sentence ('Did 2 tasks: "Create index.html" and
-"Style the page".', '"Long report" paused at its budget of CHF 0.40.', "Nothing finished."), then
+"Style the page".', '"Long report" paused at its budget of CHF 0.40.', a Start that only met
+GitHub: '"Offline note": its pull request waits for GitHub.' or '"Offline note" has its pull
+request now.', "Nothing finished."), then
 when it started, how long it worked, its task counts ("1 done, 1 failed"; "2 needed you" with
 "1 still needs you" while one of them still waits), how it ended ("Done",
 "Stopped by you", "Interrupted: Forerunner closed") and what it cost, with the credential that
