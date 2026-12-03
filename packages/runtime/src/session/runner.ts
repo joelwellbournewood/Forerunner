@@ -1117,14 +1117,14 @@ export interface SessionRunnerDeps {
   liveClaims?: LiveClaims;
 }
 
+/** Statuses in which a claim is held or can be taken (a task the run left in one is not its own). */
+const CLAIM_STATUSES: readonly TaskStatus[] = ["ready", "claimed", "in_progress"];
+
 /**
  * W8-own-4: the line the session log shows when another of the person's runtimes took a task's
  * lapsed claim while this one was away (its desktop slept). Names, never ids: the holder by the
  * kind of its device, the branch only when the run left work on one.
  */
-/** Statuses in which a claim is held or can be taken (a task the run left in one is not its own). */
-const CLAIM_STATUSES: readonly TaskStatus[] = ["ready", "claimed", "in_progress"];
-
 export function claimLostLine(
   title: string,
   holder: "runner" | "computer" | null,

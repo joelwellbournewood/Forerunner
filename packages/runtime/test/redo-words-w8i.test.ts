@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { monthKeptAtSentence } from "../src/daemon/start-words.ts";
 import {
@@ -121,5 +123,33 @@ describe("w8i-redo-words, wave 8: the stopped bar's kept Continue sentence alway
           expect(line.length, line).toBeLessThanOrEqual(100);
           expect(line.startsWith(`Continue starts ${name.slice(0, 1)}`), line).toBe(true);
         }
+  });
+});
+
+/**
+ * W8h-st2-doccomments (review non-blocking 2): a doc comment sits on its own member. A block
+ * followed at once by another block documents nothing (the editor shows the second one only), as
+ * keepsWorkFor's and forgetGoneKeptWork's did when they were put between another member's doc and
+ * that member. Before: compose.ts kept four such orphans (composeRuntime's, refuseRemovedProject's,
+ * credentialWaits' and continuations') and runner.ts one (claimLostLine's).
+ */
+describe("w8i-redo-words, wave 8: every doc comment sits on its member (W8h-st2-doccomments)", () => {
+  const orphans = (path: string) => {
+    const lines = readFileSync(resolve(import.meta.dirname, path), "utf8").split("\n");
+    const found: string[] = [];
+    for (let i = 0; i < lines.length - 1; i++) {
+      const at = (lines[i] ?? "").trim();
+      const ends = at === "*/" || (at.startsWith("/**") && at.endsWith("*/"));
+      if (ends && (lines[i + 1] ?? "").trim().startsWith("/**"))
+        found.push(`${path}:${i + 1}: ${(lines[i + 2] ?? "").trim().slice(0, 70)}`);
+    }
+    return found;
+  };
+  it.each([
+    "../src/daemon/compose.ts",
+    "../src/session/runner.ts",
+    "../../capabilities/src/githost/pr-executor.ts",
+  ])("%s has no doc comment followed at once by another", (path) => {
+    expect(orphans(path)).toEqual([]);
   });
 });

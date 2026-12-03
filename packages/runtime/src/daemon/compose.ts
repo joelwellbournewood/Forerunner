@@ -513,11 +513,6 @@ import { credentialWaitRow, monthStopOf } from "./task-display.ts";
 import { fileTools } from "./tools.ts";
 import { requestContexts, requestViews } from "./views.ts";
 
-/**
- * Composition root for one install: opens the store and the vault, picks the model provider,
- * wires enforcement, sessions, the conversation agent, the scheduler and the kill switch. The
- * daemon server, the CLI and the tests all go through this so there is exactly one wiring.
- */
 /** The approvals poll (`ComposeOptions.approvalsPollMs`): answers from other devices within 5 s. */
 export const DEFAULT_APPROVALS_POLL_MS = 5_000;
 
@@ -1802,6 +1797,11 @@ export async function monthlyCapAtStart(
   });
 }
 
+/**
+ * Composition root for one install: opens the store and the vault, picks the model provider,
+ * wires enforcement, sessions, the conversation agent, the scheduler and the kill switch. The
+ * daemon server, the CLI and the tests all go through this so there is exactly one wiring.
+ */
 export async function composeRuntime(opts: ComposeOptions = {}): Promise<RuntimeApp> {
   const logger = log("compose");
   const env = opts.env ?? process.env;
@@ -4393,11 +4393,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       handover: syncHandoverSchedules(target, projects, h.timezone),
     };
   };
-  /**
-   * W15B-02: every start passes here (a press, the chat, an answer's resume, a plan's Approve, a
-   * credential's wake, a budget's resume, a handover job), so a removed project starts nothing
-   * from any of them: the start is refused in one sentence before any session row or spend.
-   */
   /** w8-start-money: the one start check, built once its ports exist (below). */
   let startGate: StartGate | null = null;
   const startGateNow = (): StartGate => {
@@ -4519,6 +4514,11 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       });
     return scheduler.requestStart(req);
   };
+  /**
+   * W15B-02: every start passes here (a press, the chat, an answer's resume, a plan's Approve, a
+   * credential's wake, a budget's resume, a handover job), so a removed project starts nothing
+   * from any of them: the start is refused in one sentence before any session row or spend.
+   */
   const refuseRemovedProject = async (projectId: string | undefined | null) => {
     if (!projectId) return;
     const project = await store.project.get(projectId);
@@ -4874,13 +4874,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     }
   };
   /**
-   * Work waiting for a Claude credential (U-078, ADR 0100 amended): the waits are kept on the
-   * billing sources (`limits.waiting`), so they survive a restart; each project whose wait is
-   * over gets one session start through the scheduler (`budget_reset`: a limit reset), and only
-   * while it still has ready work; a plan from the brief that waited is drafted again (the
-   * review of credential-limits: before, planning that met a refusal stayed "Planning failed").
-   */
-  /**
    * The chooser's `forTask` over one batch of questions (R-inboxperf): what does not change
    * between the tasks of one request (the web search marks, the saved credentials, the person's
    * settings, a project's dependencies) is read once, on first use. Before, GET /inbox read them
@@ -5088,11 +5081,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     return ends ? { goesOnAt: ends } : {};
   };
   /**
-   * S-10: one wait per project: the sentence that says when the person's waiting session goes
-   * on (the later of the stop's end and the end of their quiet hours, in their time zone), and
-   * Cancel.
-   */
-  /**
    * The kept continuation or person start of a project and when it goes on ("at 15:40", or once
    * its Claude credential is back), the later of the stop's end and the quiet hours' end for a
    * continuation; null when none is kept. d1109-onerepo-join's refusal reads the same "when".
@@ -5155,6 +5143,11 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     timezone: zoneNow,
   });
   if (statusDaemon && statusBoardWired) githubFeed.start();
+  /**
+   * S-10: one wait per project: the sentence that says when the person's waiting session goes
+   * on (the later of the stop's end and the end of their quiet hours, in their time zone), and
+   * Cancel.
+   */
   const continuations: RuntimeApp["continuations"] = {
     waiting: async (projectId) => {
       const kept = await keptWait(projectId);
@@ -5534,6 +5527,13 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     events.emit("project", { id: projectId });
     return true;
   };
+  /**
+   * Work waiting for a Claude credential (U-078, ADR 0100 amended): the waits are kept on the
+   * billing sources (`limits.waiting`), so they survive a restart; each project whose wait is
+   * over gets one session start through the scheduler (`budget_reset`: a limit reset), and only
+   * while it still has ready work; a plan from the brief that waited is drafted again (the
+   * review of credential-limits: before, planning that met a refusal stayed "Planning failed").
+   */
   const credentialWaits: RuntimeApp["billing"]["waits"] = {
     wake: async () => {
       await quietHours.refresh();

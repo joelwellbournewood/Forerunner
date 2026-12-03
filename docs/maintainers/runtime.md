@@ -13296,6 +13296,14 @@ each held task's line again ('"X" is done in bob's merged pull request #N: mark 
 in session after session). Test: apps/ui/test/two-installs-feed-tail.test.ts 'w8i-redo-words, wave
 8: a held task's line is said once in the log, not at every Start'.
 
+**Every doc comment sits on its member (w8i-redo-words, W8h-st2-doccomments, 2026-12-03).**
+A doc comment followed at once by another documents nothing. compose.ts's orphans went back to
+their members (`composeRuntime`, `refuseRemovedProject`, `credentialWaits`, `continuations`), as
+did runner.ts's (`claimLostLine`); pr-executor.ts's `keepsWorkFor` / `openWaitingPullRequest` and
+`reviewWorktreeHere` / `prepareReview`, and compose.ts's `forgetGoneKeptWork` / `startCheckNow`,
+named in the review, were already in place. test/redo-words-w8i.test.ts checks the three files
+for a doc comment followed at once by another; other files still have some (the area's report).
+
 **The plan card's warning under its own row, the foot line within 100 characters, plurals in words (w8i-fake-drift, W8f-left-34, 2026-12-03).**
 The plan card's note for a task whose own budget may leave too little for its review is
 `reviewMayWaitUnderRow` (daemon/oversize-words.ts): "Its budget of CHF 0.08 may leave too little for its
