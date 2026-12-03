@@ -1,0 +1,95 @@
+Forerunner
+Club page
+▾
+Home
+Inbox4
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club page
+Waiting for you: 4 pull requests
+Answer
+Start session
+
+A page for the club
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Needs you
+"Add the page behaviour in script.js" was rebuilt without pull request #2
+Answer
+"Style the page in styles.css" was rebuilt without pull request #2
+Answer
+"Write the README: what the page does and how to…" was rebuilt without pull request #2
+Answer
+"Check that index.html, styles.css and script.js…" was rebuilt without pull request #2
+Answer
+Last result
+Read aloud
+
+Nothing could run: no task is ready.
+
+10 min ago · Open the session · All 3 sessions
+
+Next
+"Create the page skeleton in index.html": Ready
+Your files
+
+On GitHub: team/empty
+
+Merging: you press Merge · Change
+
+Waiting for you to merge
+
+Merge puts the work into main with a merge commit; one that builds on others merges them first.
+
+Rebuilt since the critic's review: look at each before you merge
+
+"Add the page behaviour in script.js" · pull request #3
+Open
+#3 builds on "Create the page skeleton in index.html", which is not accepted yet: it can merge once that one is.
+Open this version
+"Style the page in styles.css" · pull request #4
+Open
+#4 builds on "Create the page skeleton in index.html", which is not accepted yet: it can merge once that one is.
+Open this version
+"Check that index.html, styles.css and script.js work together" · pull request #5
+Open
+#5 builds on "Create the page skeleton in index.html", which is not accepted yet: it can merge once that one is.
+Open this version
+"Write the README: what the page does and how to open it" · pull request #6
+Open
+#6 builds on "Create the page skeleton in index.html", which is not accepted yet: it can merge once that one is.
+Open this version
+Research reads: any public website · Change
+Decisions
+The plan for Club page: Approved. (you, 3 Dec)
+
+Decision record: A plain static page, no build step
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Start a session
+×
+
+This session runs "Create the page skeleton in index.html" (about CHF 0.09).
+
+Session budget (CHF)
+The project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 156.09.
+Note for this session (optional)
+Goes into the brief of every task this session runs.
+
+Start: works until nothing more can run, the budget is used, or you stop it.
+
+Work you make ready while it runs joins it if its budget has room.
+
+Cancel
+Start

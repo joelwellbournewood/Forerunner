@@ -1,0 +1,44 @@
+Forerunner
+Club page
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club page
+Done: all 5 tasks. 5 pull requests wait for you to merge.
+Open Overview
+Start session
+
+A page for the club
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Sessions
+Plan
+Docs
+Reviews
+Costs
+Data
+10 of 10 present
+Kept by the agent; on a task with a full review the critic also checks they match the work.
+Refresh
+Doc	Path	State	Size	Updated
+Guide	AGENTS.md	currentfrom this PC's copy of the repository	2.7 KB	3 Dec 2026, 07:17
+Guide for Claude Code	CLAUDE.md	currentfrom this PC's copy of the repository	11 B	3 Dec 2026, 07:17
+Readme	README.md	currentfrom this PC's copy of the repository	96 B	3 Dec 2026, 07:17
+Overview	docs/overview.md	currentfrom this PC's copy of the repository	120 B	3 Dec 2026, 07:17
+Architecture	docs/architecture.md	currentfrom this PC's copy of the repository	102 B	3 Dec 2026, 07:17
+Decisions	docs/decisions/README.md	currentfrom this PC's copy of the repository	421 B	3 Dec 2026, 07:17
+Runbook	docs/runbook.md	currentfrom this PC's copy of the repository	244 B	3 Dec 2026, 07:17
+Data	docs/data.md	currentfrom this PC's copy of the repository	245 B	3 Dec 2026, 07:17
+Testing	docs/testing.md	currentfrom this PC's copy of the repository	234 B	3 Dec 2026, 07:17
+Status	docs/status.md	currentIn the app; also on GitHub: issue #1Open on GitHub	790 B	3 Dec 2026, 07:17
+
+Decision records: A plain static page, no build step (docs/decisions/2026-12-03-plain-static-page.md)

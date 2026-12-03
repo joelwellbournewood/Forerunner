@@ -805,3 +805,17 @@
 ## 2026-12-03 06:40 UTC, check-in 61
 - CI 389 (47048377433) on 9ee7151: Linux check, audit, Docker review, image, gitleaks green; Windows check running. Desktop app (47048377428): tauri build (ubuntu-22.04) FAILED in UI unit tests on the same take-out crash case (two-installs.test.ts, area 1's W8e-left-65 case; log desktop-9ee7-linux.log): the real bug (close does not wait for a running sync) now shows on Linux too. Decision: no separate hotfix (the fix 199406a2 is in area 3, which is on its final validation; its review comes next); merge area 3 as soon as its review passes. The release gate is red on this one known case until then; no release is planned before the final check.
 - W8i area 3 (w8i-carried-minor) fix in worktree -6 at 395b0e6: all items done, validation running. Backups pushed; journal copied.
+
+## 2026-12-03 07:20 UTC, check-in 62
+- Usage 24% (06:51).
+- CI 389 (47048377433) on 9ee7151: ALL green (Windows and Linux). Desktop app (47048377428): both tauri builds red on the known take-out crash case (the close-while-syncing bug; fix in area 3's 199406a2).
+- W8i area 3 (w8i-carried-minor) fix done at 83739a8 (10 fixed; report saved). Review running in worktree -7 (on its bench walk). Removed worktree -6.
+- Routed: area 3's not_done to final_check_additions.w8i_leftovers (route-w8i-cm-rest.cjs: W8e-left-68 (a) backed out, L4-chat-101 for a later round, no migration for development-only default caps (decision), pre-existing lint warnings); the estlag per-reader cases into W8i-tc-refreshcase (w8i-redo-tests, never cut).
+
+## 2026-12-03 07:55 UTC, check-in 63
+- Usage 25% (07:38). Area 3 review: all its tasks done, the report not yet in the journal. Merge of area 3 waits for it. Backups pushed; journal copied.
+
+## 2026-12-03 08:20 UTC, check-in 64
+- W8i area 3 review: fix-needed, 2 blocking (never-cut test gaps: estlag per-reader cases; capsibling old-store path, set-back and Undo cases). Saved runW8-W8i-review-w8i-carried-minor.json. Fixup running in worktree wf_79365c51-005-8 (fixup-w8i-carried-minor fb25ee1; B2 done, B1 in progress). Removed worktree -7.
+- MONEY DECISION REVISED (review NB3, ADR 0008 point 2): caps are configured in CHF; the USD they are compared against is built from the CHF at the day's live ECB rate, so the CHF the person set is never passed. My 03:50 rule (a set cap keeps its USD) let a CHF cap be passed as the rate moves daily. Routed W8i-chf-anchor (never cut) FIRST into area 4 w8i-fake-drift (route-w8i-chfcap.cjs); phase G note revised.
+- Routed (route-w8i-cm-rest.cjs, extended): W8i-cm-injection (never cut, security: the GitHub login reaches sentences and chat's refusal without an injection case) and -fixedwait to w8i-redo-tests; -quitwait to w8i-redo-minor-a; review notes and live checks to final_check_additions.w8i_leftovers. Never-cut list 61.

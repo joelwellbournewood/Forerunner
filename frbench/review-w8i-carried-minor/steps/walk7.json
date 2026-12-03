@@ -1,0 +1,21 @@
+{
+  "settingsText": "CHF 156.25",
+  "me": {
+    "usdMicro": 125000000,
+    "chfMicro": 156250000
+  },
+  "settingsRoute": {
+    "usdMicro": 125000000,
+    "chfMicro": 156250000
+  },
+  "monthLeft": {
+    "usdMicro": 124874389,
+    "chfMicro": 156092986
+  },
+  "homeMoney": [],
+  "startDialogMoney": [
+    "This session runs \"Create the page skeleton in index.html\" (about CHF 0.09).",
+    "Session budget (CHF)",
+    "The project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 156.09."
+  ]
+}

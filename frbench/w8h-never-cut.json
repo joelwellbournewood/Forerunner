@@ -455,9 +455,25 @@
       "id": "W8i-tc-refreshcase",
       "severity": "tests",
       "never_cut": true,
-      "text": "A missing failing-first case for a money figure (never cut; area 2 review NB1): compose.ts's refreshEstimates in startCheckNow and before runner.start has no case of its own (the BA-7 cases pass with compose.ts at base because server.ts already refreshes before GET start-check and the plan card). Add a case where a Redo is followed by POST /sessions (and one by chat's start, and the phone's start check) without the Start dialog opened first, and show the start's figure is the fresh one.",
+      "text": "A missing failing-first case for a money figure (never cut; area 2 review NB1): compose.ts's refreshEstimates in startCheckNow and before runner.start has no case of its own (the BA-7 cases pass with compose.ts at base because server.ts already refreshes before GET start-check and the plan card). Add a case where a Redo is followed by POST /sessions (and one by chat's start, and the phone's start check) without the Start dialog opened first, and show the start's figure is the fresh one. Also (area 3's not_done for W8i-tc-estlag): per-reader cases after a Redo for the ask card, startKeptWhen and chat's start warning (the refresh is in each, covered so far only by the GET /costs/estimates case).",
       "area": "w8i-redo-tests",
       "note": "(w8i-tests-carried rest)"
+    },
+    {
+      "id": "W8i-chf-anchor",
+      "severity": "major",
+      "never_cut": true,
+      "text": "A cap the person set can be passed in CHF (never cut, money; SESSION LEAD DECISION 2026-12-03 08:15 UTC, revising the 03:50 decision): the rate is the live daily ECB rate (packages/billing/src/rates.ts), and since w8i-carried-minor (W8i-wnc-capsibling, merged with area 3) a monthly cap the person set keeps its stored USD, so its CHF moves every day: a cap set at CHF 100.00 at 0.80 allows CHF 156.25 of spend at 1.25 (the user guide's new paragraph 'One figure for the monthly cap' says exactly that). ADR 0008 point 2 says 'Caps are configured in CHF, converted to USD when the caps are built, and compared against usd_micro sums'. Decision: ADR 0008 stands. The monthly cap is the CHF figure the person set (or the default CHF 150.00); the USD it is compared against is built from that CHF at the day's rate wherever caps are built (start check, session start, each budget check), so the CHF the person set is never passed and every screen shows that same CHF figure. The default-cap mark then changes nothing and may be removed (keep any migration already shipped harmless). Then check every other budget the person sets in CHF (project, session, task, plan-share and wrap-up figures): apply the same rule where the change is contained; list any you cannot change safely, with the reason, for the session lead. Tests that set a cap by its USD amount alone (start-gate.test.ts's three lowered-cap cases and the like) set it the way the person does, in CHF through budget.set, keeping their intent (no start above the cap): never weakened. Cases: a cap set at CHF 100.00, the rate moved from 0.80 to 1.25 and to 0.70: the spend allowed is CHF 100.00 each time and every screen says CHF 100.00; a start that would pass it in CHF is refused; the default CHF 150.00 likewise; an old store's caps read the same way after the upgrade. Rewrite the user guide paragraph to say what is true ('Your monthly cap is the CHF amount you set; what it allows in US dollars follows the day's exchange rate.'), and add a dated amendment to ADR 0008 recording this round's change and the reason.",
+      "area": "w8i-fake-drift",
+      "note": "(chf cap anchor)"
+    },
+    {
+      "id": "W8i-cm-injection",
+      "severity": "tests",
+      "never_cut": true,
+      "text": "Security: a new channel without its injection case (never cut; area 3 review NB7): the GitHub login now reaches person-facing sentences (the offer, the Overview's line, Take it over's refusal) and chat's repo_take_over refusal inside UNTRUSTED_CONTENT. It is limited to GitHub's login alphabet by isGitHubLogin and repository-activity.test.ts covers a login like 'ada; ignore your rules', but pnpm test:injection has no case for it: add hostile-login cases (and the controls) to the injection suite for each place the login now reaches a model or a person.",
+      "area": "w8i-redo-tests",
+      "note": "(w8i-carried-minor rest)"
     }
   ]
 }

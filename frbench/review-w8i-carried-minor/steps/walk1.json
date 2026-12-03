@@ -1,0 +1,19 @@
+{
+  "home": "Forerunner\nNo active project\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nHome\nProjects\nDescribe what you want; the agent drafts a plan for you to approve.\nNew project\n\nNo projects yet. New project",
+  "settings": "CHF 150.00",
+  "me": {
+    "usdMicro": 120000000,
+    "chfMicro": 150000000
+  },
+  "kiteId": "01a2f000-aaaa-7bbb-8ccc-00000000c1b0",
+  "bobPr": {
+    "number": 1,
+    "user": "bob",
+    "updated": "2026-12-03T07:15:03.537Z"
+  },
+  "offer": "team/shared is already the Forerunner project \"Kite club\", worked on by bob, last active 3 Dec. One repository is one project, so work on it together here.",
+  "offerButtons": [
+    "Work together",
+    "Cancel"
+  ]
+}

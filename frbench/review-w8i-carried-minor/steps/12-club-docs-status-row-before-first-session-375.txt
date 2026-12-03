@@ -1,0 +1,40 @@
+☰
+Forerunner
+Club page
+▾
+connected
+Talk
+Ctrl+K
+⚙
+Club page
+Start session
+
+A page for the club
+
+Waiting for you: approve the plan.
+Open
+Overview
+Tasks
+Chat
+Files
+More ▾
+Sessions
+Plan
+Docs
+Reviews
+Costs
+Data
+0 of 10 present
+Kept by the agent; on a task with a full review the critic also checks they match the work.
+Refresh
+Doc	Path	State	Size	Updated
+Guide	AGENTS.md	missingnot written yet	—	—
+Guide for Claude Code	CLAUDE.md	missingnot written yet	—	—
+Readme	README.md	missingnot written yet	—	—
+Overview	docs/overview.md	missingnot written yet	—	—
+Architecture	docs/architecture.md	missingnot written yet	—	—
+Decisions	docs/decisions/README.md	missingnot written yet	—	—
+Runbook	docs/runbook.md	missingnot written yet	—	—
+Data	docs/data.md	missingnot written yet	—	—
+Testing	docs/testing.md	missingnot written yet	—	—
+Status	docs/status.md	Status on GitHub: the status issue is written when a task starts or a session ends.	—	—

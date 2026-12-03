@@ -1,0 +1,42 @@
+{
+  "urlAfter": "http://127.0.0.1:3192/projects/01a2f000-aaaa-7bbb-8ccc-00000000c1b0/summary",
+  "projects": [
+    {
+      "id": "01a2f000-aaaa-7bbb-8ccc-00000000c1b0",
+      "name": "Kite club",
+      "status": "active"
+    }
+  ],
+  "kiteId": "01a2f000-aaaa-7bbb-8ccc-00000000c1b0",
+  "yourFiles": "Your files\n\nOn GitHub: team/shared\n\nMerging: you press Merge · Change\n\nNo pull request waits for you.\n\nAlso open on GitHub\nDocs pull request #2\nOpen\n#2 is the docs pull request of \"Site\", which was joined into this project: it is only listed here.",
+  "listed": [
+    "Docs pull request #2\nOpen\n#2 is the docs pull request of \"Site\", which was joined into this project: it is only listed here."
+  ],
+  "mergeButtonsInListed": 0,
+  "listedLinks": [
+    "http://127.0.0.1:49792/team/shared/pull/2"
+  ],
+  "prView": [
+    {
+      "kind": "listed",
+      "number": 2,
+      "title": "Docs pull request #2",
+      "merge": {
+        "state": "blocked",
+        "canMerge": false,
+        "sentence": "#2 is the docs pull request of \"Site\", which was joined into this project: it is only listed here.",
+        "first": []
+      }
+    }
+  ],
+  "mergePress": {
+    "status": 200,
+    "body": {
+      "state": "refused",
+      "sentence": "#2 is the docs pull request of \"Site\", which was joined into this project: it is only listed here.",
+      "order": []
+    }
+  },
+  "writesToSiteDocs": [],
+  "allWritesAfterJoin": []
+}

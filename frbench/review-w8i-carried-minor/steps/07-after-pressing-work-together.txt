@@ -1,0 +1,78 @@
+Forerunner
+Site
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Site
+No tasks yet
+Open Tasks
+Start session
+
+Another site
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+
+No session yet.
+
+Your files
+
+On GitHub: team/shared
+
+Merging: you press Merge · Change
+
+Waiting for you to merge
+
+Merge puts the work into main with a merge commit; one that builds on others merges them first.
+
+Forerunner's docs, merge them when you like
+
+"The project's standard docs" · pull request #2
+Open
+Merge
+Open this version
+
+team/shared is also the Forerunner project "Kite club", which is not on this computer, worked on by bob, last active 3 Dec.
+Work together
+
+This project's tasks, plan and cards move into "Kite club"; both Forerunners work on it.
+
+Work together
+×
+
+"Site" becomes "Kite club", the project GitHub knows: its tasks, plan and cards move into it, and this Forerunner works on it together with the other one.
+
+"Site"
+No tasks yet
+Budget per session: CHF 5.00
+Project budget: no project budget
+Who merges: You press Merge
+Research reads: any public website
+
+Nothing on GitHub changes now.
+
+"Site" keeps its sessions, changes and spending to read; no budget changes.
+
+Work together
+Cancel
+
+Changes has its Undo.
+
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

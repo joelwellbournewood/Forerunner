@@ -1,0 +1,21 @@
+{
+  "cutOff": "bench review-w8i-carried-minor: GitHub unreachable for this home only (http://127.0.0.1:36583 -> http://127.0.0.1:49792)\n",
+  "siteId": "01a23ac2-1ffa-74c8-a20c-196f38d217f0",
+  "cutOn": "bench review-w8i-carried-minor: GitHub reachable again (http://127.0.0.1:36583 -> http://127.0.0.1:49792)\n",
+  "openPullsAfterOn": [
+    {
+      "n": 1,
+      "head": "fr/docs-scaffold-kite",
+      "by": "bob",
+      "body": "lub's docs.\n\n<!-- forerunner:pr project=01a2f000-aaaa-7bbb-8ccc-00000000c1b0 -->"
+    }
+  ],
+  "siteDocsBy": "walk (as ada, the app had not opened one)",
+  "siteDocs": 2,
+  "siteLine": "team/shared is also the Forerunner project \"Kite club\", which is not on this computer, worked on by bob, last active 3 Dec.\nWork together\n\nThis project's tasks, plan and cards move into \"Kite club\"; both Forerunners work on it.",
+  "beforeLines": 42,
+  "buttons": [
+    "Work together"
+  ],
+  "confirmText": "Work together"
+}

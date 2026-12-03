@@ -484,7 +484,7 @@
     },
     {
       "id": "W8i-wnc-capmarker-decision",
-      "note": "Session lead decision, 2026-12-03 03:50 UTC (money): a monthly cap is never raised at start unless it is known to be the untouched default; the default cap carries a marker that budget.set clears, and only a marked cap is re-stored at the daemon's rate. Built in w8i-carried-minor (W8i-wnc-capsibling). UPDATE-LOG line for phase G. (w8i-words-nc rest)"
+      "note": "Session lead money decision, 2026-12-03 03:50 UTC, REVISED 08:15 after area 3's review: ADR 0008 point 2 stands: caps are configured in CHF; the USD they are compared against is built from the CHF at the day's (live ECB) rate, so the CHF the person set is never passed and every screen shows it; the 03:50 rule (a set cap keeps its USD) let the CHF cap be passed when the rate moved. Built in w8i-fake-drift (W8i-chf-anchor). UPDATE-LOG line for phase G. (chf cap anchor)"
     }
   ]
 }

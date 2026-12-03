@@ -1,0 +1,83 @@
+Forerunner
+Club page
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club page
+Done: all 5 tasks. 5 pull requests wait for you to merge.
+Open Overview
+Start session
+
+A page for the club
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+designer
+tester
+writer
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Create the page skeleton in index.html
+Light review · High priority · PR
+	Accepted · waiting for you to merge	coder	CHF 0.02	Reviewed and tried	
+Redo
+
+Add the page behaviour in script.js
+Light review · High priority · PR
+	Accepted · waiting for you to merge	coder	CHF 0.03	Reviewed and tried	
+Redo
+
+Style the page in styles.css
+Light review · Medium priority · PR
+	Accepted · waiting for you to merge	designer	CHF 0.03	Reviewed and tried	
+Redo
+
+Check that index.html, styles.css and script.js work together
+Light review · Medium priority · PR
+	Accepted · waiting for you to merge	tester	CHF 0.04	Reviewed	
+Redo
+
+Write the README: what the page does and how to open it
+Light review · Low priority · PR
+	Accepted · waiting for you to merge	writer	CHF 0.03	Reviewed	
+Redo
+Redo "Create the page skeleton in index.html"?
+×
+
+Reopens it; the next attempt fixes what you say is wrong; it runs at your next Start.
+
+Note for the agent (optional)
+Goes into the task's next brief.
+Not now
+Redo

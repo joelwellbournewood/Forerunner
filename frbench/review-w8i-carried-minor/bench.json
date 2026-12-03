@@ -1,0 +1,56 @@
+{
+  "name": "review-w8i-carried-minor",
+  "daemonUrl": "http://127.0.0.1:49592",
+  "uiUrl": "http://127.0.0.1:3192",
+  "home": "/tmp/frbench/review-w8i-carried-minor/home",
+  "token": "c2DuT428DxjWgVekWwPunGsYYbESEsYE",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_CHF_PER_USD": "1.25"
+  },
+  "daemonPort": 49592,
+  "uiPort": 3192,
+  "pids": {
+    "daemon": 4611,
+    "ui": 31421,
+    "githost": 31299,
+    "githubProxy": 31332
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49792",
+    "via": "http://127.0.0.1:36583",
+    "login": "ada",
+    "repos": [
+      "team/shared",
+      "team/empty"
+    ],
+    "users": [
+      "ada",
+      "bob"
+    ],
+    "org": "team"
+  },
+  "daemonNodePid": 4618,
+  "projectsRoot": "/tmp/frbench/review-w8i-carried-minor/home/data/projects",
+  "modelCallLog": "/tmp/frbench/review-w8i-carried-minor/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/review-w8i-carried-minor/daemon.log",
+    "ui": "/tmp/frbench/review-w8i-carried-minor/ui.log"
+  },
+  "steps": "/tmp/frbench/review-w8i-carried-minor/steps",
+  "startedAt": "2026-12-03T07:13:56.061Z",
+  "restarts": [
+    {
+      "at": "2026-12-03T07:25:07.859Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    },
+    {
+      "at": "2026-12-03T07:27:30.936Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    }
+  ],
+  "stoppedAt": "2026-12-03T07:28:04.336Z"
+}

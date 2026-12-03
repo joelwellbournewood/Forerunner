@@ -1,0 +1,20 @@
+{
+  "clubId": "01a23ac3-9e5b-769c-a63f-7e59727ee60e",
+  "before": {
+    "text": "Status\tdocs/status.md\tStatus on GitHub: the status issue is written when a task starts or a session ends.\t—\t—",
+    "missing": 0,
+    "link": []
+  },
+  "started": {
+    "result": "queued",
+    "startId": "49bd0802-3d28-49ed-b0e6-43a109495f56",
+    "session": null,
+    "ahead": 0
+  },
+  "sessionId": {
+    "result": "queued",
+    "startId": "49bd0802-3d28-49ed-b0e6-43a109495f56",
+    "session": null,
+    "ahead": 0
+  }
+}

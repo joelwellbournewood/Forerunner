@@ -1,0 +1,34 @@
+Forerunner
+No active project
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Home
+Projects
+Describe what you want; the agent drafts a plan for you to approve.
+New project
+
+No projects yet. New project
+
+New project
+×
+Name
+Goal
+One sentence: what done looks like. Optional: left empty, the first sentence you write below is the goal.
+Brief
+What you want, in your words. Without a repository, a sentence or two gets a small plan (up to three tasks); a list of features gets a full one.
+Repository link
+Optional. A GitHub URL to import from.
+
+team/shared is already the Forerunner project "Kite club", worked on by bob, last active 3 Dec. One repository is one project, so work on it together here.
+
+Work together
+
+This Forerunner works on "Kite club" too; nothing on GitHub changes now.
+
+Cancel

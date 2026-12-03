@@ -1,0 +1,20 @@
+{
+  "settingsText": "CHF 150.00",
+  "dialogText": "Change \"Monthly spending cap\"\n×\n\nThe most all your work may spend in a month; nothing runs beyond it. It cannot be 0, and raising it needs this computer's OK. The same change chat and voice make, with the same change card and the same entry in Changes.\n\nNew value (CHF)\nCurrent: CHF 150.00\nPreview and apply\nCancel",
+  "dialogButtons": [
+    "×",
+    "Preview and apply",
+    "Cancel"
+  ],
+  "previewText": "Change \"Monthly spending cap\"\n×\n\nThe most all your work may spend in a month; nothing runs beyond it. It cannot be 0, and raising it needs this computer's OK. The same change chat and voice make, with the same change card and the same entry in Changes.\n\nthe monthly cap\nmedium risk\neverything\nuntil reverted\n\nCHF 150.00 → CHF 100.00\n\nCost impact: CHF -50.00\n\nUndo it from Changes.\n\nLower the monthly cap to CHF 100.00?\n\nYes\nNo",
+  "previewButtons": [
+    "×",
+    "Yes",
+    "No"
+  ],
+  "afterSet": "CHF 150.00",
+  "me": {
+    "usdMicro": 125000000,
+    "chfMicro": 100000000
+  }
+}

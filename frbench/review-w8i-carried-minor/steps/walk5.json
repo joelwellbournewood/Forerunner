@@ -1,0 +1,29 @@
+{
+  "after": {
+    "text": "Status\tdocs/status.md\tcurrentIn the app; also on GitHub: issue #1Open on GitHub\t790 B\t3 Dec 2026, 07:17",
+    "missing": 0,
+    "link": [
+      {
+        "href": "http://127.0.0.1:36583/team/empty/issues/1",
+        "text": "Open on GitHub"
+      }
+    ]
+  },
+  "samplesBefore": "Samples\n5\nMean abs. error\n87.9%\nBias\n-88.2%\nWithin 25%\n0%",
+  "redoTask": "Create the page skeleton in index.html\nLight review · High priority · PR\n\tAccepted · waiting for you to merge\tcoder\tCHF 0.02\tReviewed and tried\t\nRedo",
+  "redoButtons": [
+    "Redo",
+    "Redo",
+    "Redo",
+    "Redo",
+    "Redo"
+  ],
+  "tasksNow": [
+    "Create the page skeleton in index.html=ready",
+    "Add the page behaviour in script.js=done",
+    "Style the page in styles.css=done",
+    "Check that index.html, styles.css and script.js work together=done",
+    "Write the README: what the page does and how to open it=done"
+  ],
+  "samplesAfterRedo": "Samples\n4\nMean abs. error\n86.6%\nBias\n-87.0%\nWithin 25%\n0%"
+}

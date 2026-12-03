@@ -1,0 +1,51 @@
+☰
+Forerunner
+Kite club
+▾
+connected
+Talk
+Ctrl+K
+⚙
+Kite club
+No tasks yet
+Open Tasks
+Start session
+
+Another site
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+
+No session yet.
+
+Your files
+
+On GitHub: team/shared
+
+Merging: you press Merge · Change
+
+No pull request waits for you.
+
+Also open on GitHub
+Docs pull request #2
+Open
+#2 is the docs pull request of "Site", which was joined into this project: it is only listed here.
+
+Shared on GitHub with another Forerunner: each keeps its own tasks.
+Details
+
+Includes the work of "Site".
+
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
