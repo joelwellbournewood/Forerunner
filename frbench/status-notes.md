@@ -832,3 +832,8 @@
 - Usage 27% (09:22).
 - CI 390 (47073542632) and Desktop app (47073542696) on b23f0e1 (W8i areas 1-3): audit, Docker review, image, gitleaks green; checks and both tauri builds running.
 - W8i area 4 (w8i-fake-drift) fix in worktree -9 at b8f0e6b: W8i-chf-anchor done first (d629926: the monthly cap is the CHF the person set, its USD built at the day's rate wherever a cap is built; b8f0e6b: the fake daemon likewise, with W8h-wf6-fakerate). Backups pushed; journal copied.
+
+## 2026-12-03 10:10 UTC, check-in 67
+- Desktop app on b23f0e1 (47073542696): tauri build (ubuntu-22.04) GREEN (the take-out crash case fix holds); Windows still running.
+- CI 390 (47073542632) on b23f0e1: check (windows-latest) FAILED in Unit tests: packages/runtime/test/loop-docs.test.ts 'the watcher's refresh while a docs write has the copy on its branch waits for it' timed out at 20 s (then EBUSY on cleanup). It passed on Windows at every earlier head (9ee7151, 7544f56, f8e8bb6, f820f90); area 3 changed docs code (3082ca79 W8e-left-78, 0008b76c W8e-left-69) and close() now waits for a running sync. Re-ran the failed job once (10:08). If it fails again: a gate blocker, fix early (worktree fix, failing first on Windows-like load, signed commit, merge with full validation). Log ci390-win.log.
+- The failing docs-lock test ran on a slow runner: its neighbours took 19.5 s, 15.3 s and 7.2 s (5.7 s for this case at 9ee7151, about 2 s here on Linux, 3 local runs 1.9-2.0 s): a slowness timeout, not a hang. Routed W8i-win-docslock (check no hang, longer timeout for the git-heavy block, cleanup waits) to w8i-redo-tests (route-w8i-ci390.cjs).
