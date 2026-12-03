@@ -44064,3 +44064,154 @@ describe("w8i-redo-tests, wave 8: lines that write to the person's work, through
     }
   }, 240_000);
 });
+
+// w8i-redo-tests, wave 8 (W8i-tc-refreshcase, never cut: money figures that can lag). The live
+// estimates are refreshed by every start check and by a session's start (w8i-tests-carried,
+// w8i-carried-minor), but each per-reader case opened the Start dialog (or another screen that
+// refreshes) before the start, so none showed a start alone reading the fresh figure. Here a Redo
+// is followed straight by POST /sessions, chat's start and the phone's start, with nothing read
+// between: the session's start line ("It promised 1 task, about CHF X.") and its figure are the
+// task's figure without its own sample, not the one its first run taught.
+describe("w8i-redo-tests, wave 8: a start right after a Redo promises the fresh figure, no Start dialog read first (W8i-tc-refreshcase)", () => {
+  const spec = {
+    title: "Write notes/a.txt with one line",
+    outcome: "notes/a.txt holds one line",
+    specialist: "coder",
+  };
+  const ended = (s: { status: string }) => !["running", "paused", "planned"].includes(s.status);
+
+  /** Notes with one task that ran and is done, then Redo pressed; the figures the case decides by. */
+  async function redone() {
+    const composed = await composeWithRolePlayer(
+      {},
+      {
+        tryIt: false,
+        remote: { enabled: true, pollMs: 3_600_000, heartbeatMs: 3_600_000, deviceName: "J's PC" },
+      },
+    );
+    const { rt, client } = composed;
+    const project = await client.createProject({ name: "Notes", goal: "Notes in files" });
+    const a = await client.createTask(project.id, spec);
+    // The same task on a project no session runs: the Start dialog's figure for it once a ran.
+    const probe = await client.createProject({ name: "Probe", goal: "Nothing runs here" });
+    await client.createTask(probe.id, spec);
+    // The Start dialog's figure for a before anything ran: no sample of the coder yet. The Redo
+    // takes a's own sample out again, so this is the fresh figure of the start after it.
+    const cold = (await client.startCheck(project.id)).runnable.find(
+      (t) => t.taskId === a.id,
+    )?.estimate;
+    if (!cold) throw new Error("a is not in the Start dialog's work");
+    const started = await client.startSession({ agentId: rt.agent.id, projectId: project.id });
+    const first = started.session?.id ?? "";
+    expect(first, JSON.stringify(started)).not.toBe("");
+    await eventually(
+      async () => ended(await client.session(first)),
+      "the first session to end (at least 60 s)",
+      async () => (await client.tasks(project.id)).map((t) => `${t.title}=${t.status}`).join(", "),
+      60_000,
+    );
+    await settleSessions(rt);
+    const row = (await client.tasks(project.id)).find((t) => t.id === a.id);
+    expect(row?.status).toBe("done");
+    // What a's run taught: the figure a start would promise for it if its sample stayed in.
+    const learned = (await client.startCheck(probe.id)).runnable[0]?.estimate;
+    // The case decides only if the two figures differ.
+    expect(
+      learned?.usdMicro ?? 0,
+      `cold ${cold.usdMicro}, learned ${learned?.usdMicro}`,
+    ).toBeLessThan(cold.usdMicro * 0.8);
+    // Redo on the Tasks tab; from here nothing is read before the start.
+    await client.taskAction(a.id, { version: row?.version ?? 0, action: "redo" });
+    return { ...composed, project, first, cold };
+  }
+
+  /** The start after the Redo: its session's start line and figure, once it ended. */
+  async function promiseOfNext(
+    client: DaemonClient,
+    projectId: string,
+    first: string,
+  ): Promise<{ text: string; usdMicro: number | undefined }[]> {
+    let next = "";
+    await eventually(
+      async () => {
+        next = (await client.sessions({ projectId })).find((s) => s.id !== first)?.id ?? "";
+        return next !== "" && ended(await client.session(next));
+      },
+      "the start after the Redo to run and end (at least 60 s)",
+      async () =>
+        (await client.sessions({ projectId })).map((s) => `${s.id}=${s.status}`).join(", "),
+      60_000,
+    );
+    return (await client.sessionEvents(next))
+      .filter((e) => e.type === "session.promised")
+      .map((e) => ({
+        text: e.text,
+        usdMicro: (e.payload as { estimateUsdMicro?: number } | null)?.estimateUsdMicro,
+      }));
+  }
+  const fresh = (cold: { usdMicro: number; chfMicro: number }) => [
+    { text: `It promised 1 task, about ${formatChf(cold.chfMicro)}.`, usdMicro: cold.usdMicro },
+  ];
+
+  it("POST /sessions right after a Redo: the start line promises the task's fresh figure, not the one its first run taught", async () => {
+    const { rt, client, project, first, cold } = await redone();
+    try {
+      const started = await client.startSession({ agentId: rt.agent.id, projectId: project.id });
+      expect(started.session?.id ?? started.status, JSON.stringify(started)).toBeTruthy();
+      // Without the start's own refresh: the figure the first run taught (its sample kept).
+      expect(await promiseOfNext(client, project.id, first)).toEqual(fresh(cold));
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 180_000);
+
+  it("chat's 'start a session' then 'yes' right after a Redo: the start line promises the task's fresh figure", async () => {
+    const { rt, client, project, first, cold } = await redone();
+    try {
+      const me = await client.me();
+      const say = (text: string) =>
+        client.chat({
+          humanId: me.id,
+          agentId: rt.agent.id,
+          projectId: project.id,
+          projectTab: true,
+          text,
+          source: "text",
+        });
+      const asked = await say("start a session");
+      expect(asked.pendingConfirmation?.readback).toMatch(/^Start a session on Notes /);
+      await say("yes");
+      expect(await promiseOfNext(client, project.id, first)).toEqual(fresh(cold));
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 180_000);
+
+  it("the phone's Start right after a Redo: its start check passes and the start line promises the task's fresh figure", async () => {
+    const { rt, client, project, first, cold } = await redone();
+    try {
+      const phone = await rt.store.device.register({
+        owner_human_id: rt.human.id,
+        name: "J's phone",
+        platform: "android",
+        public_key: ["pk-", "F".repeat(40)].join(""), // not-a-secret
+        kind: "phone",
+      });
+      const row = await rt.store.remoteCommand.enqueue({
+        device_id: phone.id,
+        target: "pc",
+        command: "start",
+        params: { projectId: project.id } as never,
+      });
+      await rt.remote.watcher?.drain();
+      const done = await rt.store.remoteCommand.mustGet(row.id);
+      expect(done.status, JSON.stringify(done.result)).toBe("done");
+      expect(await promiseOfNext(client, project.id, first)).toEqual(fresh(cold));
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 180_000);
+});

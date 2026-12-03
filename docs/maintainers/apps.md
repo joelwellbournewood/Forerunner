@@ -4212,3 +4212,12 @@ boundary:
   restart), the Last result says "Since then: merged #N.", the Overview lists it no more and chat's
   facts say "Merged:". Cases (1), (2) and (4) fail with the take-out answer, the merged-on-GitHub
   branch of the rebuild Merge or the cancelled pull requests' read taken out.
+- apps/ui/test/real-daemon.test.ts 'w8i-redo-tests, wave 8: a start right after a Redo promises the
+  fresh figure' (W8i-tc-refreshcase, never cut): one task runs and is done, Redo is pressed, and the
+  start follows with nothing read between (no Start dialog, no plan card, no Costs view): POST
+  /sessions, chat's "start a session" then "yes", and the phone's Start (`remoteCommand` "start"
+  drained). Each start's line from GET /sessions/:id/events reads "It promised 1 task, about CHF
+  0.06." with the figure the Start dialog gave the task before anything ran (its own sample taken
+  out), not the CHF 0.03 its first run taught. With `refreshEstimates` made a no-op all three fail;
+  with only the start check's and `runSession`'s refresh taken out, POST /sessions and the phone fail
+  and chat still passes (its read-back refreshes before the "yes").
