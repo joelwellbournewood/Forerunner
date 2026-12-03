@@ -1,0 +1,81 @@
+Forerunner
+Cap
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Settings
+Basics
+Your name
+Name
+How your agent and the app address you.
+Save
+Your agent
+
+The name your agent goes by in the app, in notifications, in its commits and email signature. Your projects, sessions and memory stay with it.
+
+Name
+1 to 60 characters, one line.
+Save
+Accounts and keys
+Claude: connected
+GitHub: not connected
+
+The setup assistant checks a pasted key at once and keeps it in this computer's credential store.
+
+Open the setup assistant
+Which Claude does the work
+
+No Claude credential is saved here; this app answers with a model of its own for now. Save your Claude subscription or an API key to choose which does the work. Connect Claude
+
+Money, autonomy and quiet hours
+Budget per session
+Cap
+CHF 8.00
+Change
+
+The most one session on Cap may spend (CHF 5.00 unless set)
+
+Monthly spending cap
+CHF 150.00
+Change
+
+The most all your projects together may spend in a month; no model call goes past it.
+
+Chat asks first
+before a stronger model or an answer over CHF 0.10
+Change
+
+Below that it thinks longer when it helps, on the same model.
+
+Default autonomy for new projects
+Standard: routine, reversible actions run; the rest asks you
+Change
+
+New projects start at this level; each project's own level is under Advanced.
+
+Quiet hours
+off
+Change
+
+No notifications and no sessions that start on their own between these times (your local time); off when unset
+
+Sandbox (Docker)
+Docker not running
+
+Full-review tasks run their tests and builds in this sandbox, isolated from your computer, so the critic sees real results. Until it is ready they wait: nothing fails and no retry is used.
+
+Docker is installed but not running.
+
+Start Docker: sudo systemctl start docker (systemctl --user start docker for rootless Docker).
+Click Check again in Settings → Sandbox (Docker).
+Image
+forerunner-runner:local
+Engine
+none usable · docker: failed to connect to the docker API at unix:///var/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /var/run/docker.sock: connect: no such file or directory; podman: podman not on PATH
+Check again
+Advancedmodels, what each Claude credential can do here, the subscription allowance, voice, devices, sources, email, desktop control, fast mode, appearance, shortcuts, the background service and every other setting

@@ -942,3 +942,14 @@
 - merge-7 (wspi45ls5) running: merge commit eabe4b6b made locally; suites under way (scratchpad m7/suites.txt). Not pushed yet.
 - Area 8 fixing at 95d5e62a; backup pushed. Journal 37 lines.
 - Usage: no new event; estimate ~42%.
+- 20:53 merge-7 pushed: eabe4b6b (area 7). All suites green (check 6830, UI 2122, cloud-runner 74, integ, e2e 27, injection 108, approvals-web 59, Playwright 47); old store at 0.80/1.25/0.70: session budget CHF 8.00, cap CHF 150.00, no USD in text or tooltips, no 'Undo.' as text; smoke 25/25; B1 and B2 walked on the bench. 29 commits signed. Report runW8-W8i-merge-7.json.
+- Leftovers routed (route-w8i-merge7-rest.cjs): W8i-m7-sessioncapusd (stale usdMicro in GET /settings session_cap; never cut) -> w8j-chf-budgets (11 items, 10 never cut); bench evidence for W8j-chf-project (CHF 3.00 reads 4.69 at 1.25, 2.63 at 0.70) added as a decision note; final note W8i-m7-notes. Never-cut list 77.
+- CI 47200440551 and Desktop 47200440610 running on eabe4b6b.
+
+## Check-in 83 (21:27-21:31 UTC, 3 Dec)
+- Desktop 47200440610 on eabe4b6b: tauri build (windows-latest) FAILED in apps/ui/test/browser-imports.test.ts:161 (new area 7 test compares 'packages/state/src/db/sqlite.ts' with relative(), which gives '\' on Windows). Test bug, not app bug. Ubuntu passed. Log /tmp/frbench/desktop-eabe-win.log.
+- Fix launched: wf_644d71c3-27a (task wqjw2b2z9), branch fix/w8i-win-pathsep from eabe4b6b, worktree wf_644d71c3-27a-1. To merge with area 8 in merge-8.
+- Area 8 fix done: 95d5e62a (13 fixed, 12 not done). Report runW8-W8i-fix-w8i-redo-tests.json. Review running in worktree -19.
+- Leftovers routed (route-w8i-rt-rest.cjs): 12 not-done + W8i-rt-uitsc -> new W8j area w8j-carried-rest (14 items). Final note W8i-rt-notes.
+- Fixed: doubled 'Carried here' sentence on W8i-ma-zonesetting (2 removals per plan file); carry-w8i-zonesetting.cjs no longer appends twice.
+- W8j now 5 areas: chf-budgets 11 (10 nc), quit-wait 2 (1), start-truth 6 (3), plain-words 9, carried-rest 14.

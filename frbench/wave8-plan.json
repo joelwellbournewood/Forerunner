@@ -4095,7 +4095,7 @@
         "[minor] W8i-fd-left36twin: W8f-left-36's fake readyClauseOf change has no new real-daemon twin (area 4 review); S-9's real-daemon Make ready cases cover the daemon side: add a twin that reads the same clause through the real daemon. (w8i-fake-drift rest) Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6), runW8-W8i-review-w8i-fake-drift.json (pass).",
         "[tests] W8i-rw-runnerwait: A short wait on Windows (area 5 review): services/cloud-runner/test/runner.test.ts's new case at 1.25 (and its neighbours) waits with waitFor's 5 s default and fails with 'waitFor: nothing after 5000 ms'. Use the round's rule: at least 10 s and a message that names the state it last saw. Source: runW8-W8i-review-w8i-redo-words.json (pass). (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
         "[tests] W8i-rw-repeatcases: Missing cases (area 5 review): W8h-ghw3-repeat has no restart case for the once-per-Start read of earlier sessions and no composed case where a changed hold line (another pull request, now merged) is said again; add both. Source: runW8-W8i-review-w8i-redo-words.json (pass). (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
-        "[minor] W8i-ma-zonesetting: No place to change the time zone (area 6 review): Settings has no Time zone row; only the setup assistant's Welcome step changes it, and that step also requires a name. Add a Time zone row to Settings (read-back card, Undo, Changes entry); a case. Source: runW8-W8i-review-w8i-redo-minor-a.json (pass). (w8i-redo-minor-a rest) Sources: runW8-W8i-fix-w8i-redo-minor-a.json (dc8d7dc4) not_done and new_problems. Carried here: area 7 (w8i-redo-minor-b) had started before it was routed. Carried here: area 7 (w8i-redo-minor-b) had started before it was routed. (carry zonesetting)",
+        "[minor] W8i-ma-zonesetting: No place to change the time zone (area 6 review): Settings has no Time zone row; only the setup assistant's Welcome step changes it, and that step also requires a name. Add a Time zone row to Settings (read-back card, Undo, Changes entry); a case. Source: runW8-W8i-review-w8i-redo-minor-a.json (pass). (w8i-redo-minor-a rest) Sources: runW8-W8i-fix-w8i-redo-minor-a.json (dc8d7dc4) not_done and new_problems. Carried here: area 7 (w8i-redo-minor-b) had started before it was routed. (carry zonesetting)",
         "[minor] W8i-f3-inboxrace: Same race shape as the Windows project-overview failure: apps/ui/test/inbox.test.tsx ('an answer the card cannot act on shows its options under the card, which stays open (U-034)', about lines 348-350) changes the stored request's options behind the page and then clicks 'Approve' on the card; an Inbox re-read in between replaces the button the test holds. Make the fake change the options when the answer arrives (a press-time knob, as pullRequestGoneAtPreview in apps/ui/test/fake-daemon.ts), keep every assertion; a case that holds the re-read proves it. (w8i-win-flake3 rest) Source: runW8-W8i-fix-w8i-win-flake3.json (f8d69d15) problems_left and same_pattern_elsewhere.",
         "[minor] W8i-f3-stopallrace: Same race shape: apps/ui/test/small-fixes.test.tsx ('starting a session under Stop all says what to do, from the daemon's 409', about lines 66-67) sets killActive then clicks confirm-start-session; a re-read of the start check or /health in between would disable the button and the click would send nothing. Add a press-time knob in the fake's POST /sessions; keep every assertion. (w8i-win-flake3 rest) Source: runW8-W8i-fix-w8i-win-flake3.json (f8d69d15) problems_left and same_pattern_elsewhere.",
         "[minor] W8i-ma-syncpage: Not done in area 7 (plan in its report): syncPrAnswers / answeredPrCards (packages/runtime pr-answers.ts:191) pages through all the person's answered decision cards at every sync. (1) a HumanRequestRepo method (packages/state/src/repos/human-request.ts) for the human's answered decision requests with updated_at >= ?, ordered by updated_at and id, paged; (2) a per-daemon in-memory watermark: highest updated_at seen minus a few minutes; (3) the first sync after a daemon start still reads everything, so a take-out cut short by a crash is still found; (4) a state docs.ts entry, a case with many old applied cards that checks only new ones are read, and a restart case. (w8i-redo-minor-b rest) Sources: runW8-W8i-fix-w8i-redo-minor-b.json (ea78d134) not_done and new_problems; runW8-W8i-review-w8i-redo-minor-b.json non_blocking.",
@@ -4219,6 +4219,7 @@
         "W8i-rw-e2eusd",
         "W8i-mb-cutround",
         "W8i-mb-estscope",
+        "W8i-m7-sessioncapusd",
         "W8i-mb-stateapichf"
       ],
       "problems": [
@@ -4231,13 +4232,15 @@
         "[tests, never cut] W8i-rw-e2eusd: A money constant in the release scenarios (never cut, money test; area 5 fix): tests/e2e/src/scenario-world.ts keeps DEFAULT_SCENARIO_SESSION_CAP_USD_MICRO = 6_250_000, a USD constant, while the runtime's default session budget is now CHF 5.00 at the day's rate (defaultSessionCapUsdMicro); the scenarios pass only because their world sets the rate to 0.80. Build it with the runtime's helper and run one scenario at a rate other than 0.80 (1.25) so a drift between CHF and USD fails a release scenario. (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
         "[major, never cut] W8i-mb-cutround: Money the person reads (never cut): the paused-before-the-budget card's cut-replies figure (W8i-tc-replycut) is a sum of each call's CHF rounded separately, so it can differ from the ledger's total by CHF 0.01. Sum the exact amounts (micro-USD at the day's rate) and round once; a case with three calls whose rounded parts sum differently from the rounded total. (w8i-redo-minor-b rest) Sources: runW8-W8i-fix-w8i-redo-minor-b.json (ea78d134) not_done and new_problems; runW8-W8i-review-w8i-redo-minor-b.json non_blocking.",
         "[major, never cut] W8i-mb-estscope: Estimates can be stale (never cut, money; area 7 review): oneEstimateRead's AsyncLocalStorage scope (packages/runtime/src/daemon/compose.ts around 2843; server.ts GET middleware) is inherited by timers and async work started inside a GET and by the long-lived SSE GET streams (server.ts around 481, 2765, 3446, 4292), so an estimate read later in that work reuses the first read until the stream ends. Scope the one-read cache to the request's own synchronous answer (exit the store before streams and timers, or key it by request and clear it when the response is sent); a case where an SSE stream stays open across a price change and a later estimate reads the new figure. (w8i-redo-minor-b rest) Sources: runW8-W8i-fix-w8i-redo-minor-b.json (ea78d134) not_done and new_problems; runW8-W8i-review-w8i-redo-minor-b.json non_blocking.",
+        "[major, never cut] W8i-m7-sessioncapusd: Money a client can read (never cut): GET /settings project.session_cap returns the usdMicro stored when the budget was set (10000000 for CHF 8 set at 0.80) at every later rate, while its chfMicro and the CHF on the page are right and the start check's sessionBudget USD follows the rate (6.40 at 1.25, 11.428571 at 0.70). Build the row's USD from the CHF at the day's rate (the same helper the start check uses), so every reader of GET /settings (Settings, the phone, approvals-web) gets one figure; a case at three rates on an old store. (w8i merge-7 rest) Source: runW8-W8i-merge-7.json (eabe4b6b) problems_left and old_store; runW8-W8i-merge-4.json old_store_caps.",
         "[minor] W8i-mb-stateapichf: The state service (services/state-api) stores change cards as the sender gives them and formats no CHF itself, so an old phone build can leave 'CHF 15' (no decimals) there. Format CHF with two decimals where the service builds or returns card text, or note why it cannot; a case. (w8i-redo-minor-b rest) Sources: runW8-W8i-fix-w8i-redo-minor-b.json (ea78d134) not_done and new_problems; runW8-W8i-review-w8i-redo-minor-b.json non_blocking."
       ],
       "decisions": [
         "Session lead, 2026-12-03 10:55 UTC (W8j chf): W8j is one area, money only, after W8i's merge; ADR 0008 point 2 for every budget the person sets; a migration with the next free number; one helper for the USD at the day's rate.",
         "Session lead, 2026-12-03 11:35 UTC (w8i-fake-drift rest): added W8i-fd-capmoneyusd from w8i-fake-drift's fix and review. Items in this order: W8j-chf-project, W8j-chf-task, W8j-chf-credcap, W8j-chf-wrapup, W8j-chf-tests, W8i-fd-capmoneyusd.",
         "Session lead, 2026-12-03 13:05 UTC (w8i-redo-words rest): added W8i-rw-e2eusd from w8i-redo-words (not reached below the cut, or new). Items in this order: W8j-chf-project, W8j-chf-task, W8j-chf-credcap, W8j-chf-wrapup, W8j-chf-tests, W8i-fd-capmoneyusd, W8i-rw-e2eusd.",
-        "Session lead, 2026-12-03 19:25 UTC (w8i-redo-minor-b rest): added W8i-mb-cutround, W8i-mb-estscope, W8i-mb-stateapichf from w8i-redo-minor-b. Items in this order: W8j-chf-project, W8j-chf-task, W8j-chf-credcap, W8j-chf-wrapup, W8j-chf-tests, W8i-fd-capmoneyusd, W8i-rw-e2eusd, W8i-mb-cutround, W8i-mb-estscope, W8i-mb-stateapichf."
+        "Session lead, 2026-12-03 19:25 UTC (w8i-redo-minor-b rest): added W8i-mb-cutround, W8i-mb-estscope, W8i-mb-stateapichf from w8i-redo-minor-b. Items in this order: W8j-chf-project, W8j-chf-task, W8j-chf-credcap, W8j-chf-wrapup, W8j-chf-tests, W8i-fd-capmoneyusd, W8i-rw-e2eusd, W8i-mb-cutround, W8i-mb-estscope, W8i-mb-stateapichf.",
+        "Session lead, 2026-12-03 21:35 UTC (w8i merge-7 rest): merge-7's old-store walk confirmed W8j-chf-project on the bench: a project budget set as CHF 3.00 at 0.80 reads 'Project budget CHF 4.69' at 1.25 and 'CHF 2.63' at 0.70 (Settings > Advanced; GET /settings project.budget chfMicro 4687500 and 2625000). Stored only as budget_usd_micro (packages/commands/src/commands/budget.ts:428), shown at the day's rate (packages/runtime/src/daemon/settings-view.ts:241). Screenshots /tmp/frbench/m44-oldstore/steps/."
       ],
       "u_entries": [],
       "root_causes": [
@@ -4259,8 +4262,8 @@
       "sub_run": "W8j",
       "wave": 43,
       "counts": {
-        "items": 10,
-        "never_cut": 9
+        "items": 11,
+        "never_cut": 10
       }
     },
     {
@@ -4400,6 +4403,68 @@
         "items": 9,
         "never_cut": 0
       }
+    },
+    {
+      "key": "w8j-carried-rest",
+      "title": "What W8i left: the missing tests and fake drift, the press-time knobs, the Settings time zone row, the model watch's held call, and an Inbox sync that reads only what changed.",
+      "items": [
+        "W8i-ma-syncpage",
+        "W8i-tc-watchheld",
+        "W8i-ma-zonesetting",
+        "W8i-f3-inboxrace",
+        "W8i-f3-stopallrace",
+        "W8i-mb-holdthinui",
+        "W8i-wnc-tests",
+        "W8i-rw-repeatcases",
+        "W8i-fd-fakearchived",
+        "W8i-fd-left36twin",
+        "W8h-ct8-tests",
+        "W8i-mb-e2eguard",
+        "W8i-mb-biome",
+        "W8i-rt-uitsc"
+      ],
+      "problems": [
+        "[minor] W8i-ma-syncpage: Not done in area 7 (plan in its report): syncPrAnswers / answeredPrCards (packages/runtime pr-answers.ts:191) pages through all the person's answered decision cards at every sync. (1) a HumanRequestRepo method (packages/state/src/repos/human-request.ts) for the human's answered decision requests with updated_at >= ?, ordered by updated_at and id, paged; (2) a per-daemon in-memory watermark: highest updated_at seen minus a few minutes; (3) the first sync after a daemon start still reads everything, so a take-out cut short by a crash is still found; (4) a state docs.ts entry, a case with many old applied cards that checks only new ones are read, and a restart case. Sources: runW8-W8i-fix-w8i-redo-minor-b.json (ea78d134) not_done and new_problems; runW8-W8i-review-w8i-redo-minor-b.json non_blocking. Carried: area 8 (w8i-redo-tests) did not reach it. (w8i-redo-tests rest)",
+        "[tests] W8i-tc-watchheld: W8h-st5-heldjob's other half (not done in area 2): a held call in models/watch.ts runOnce leaves the period not done with one log line; a case. (w8i-tests-carried rest) Sources: runW8-W8i-fix-w8i-tests-carried.json (d8105e5), runW8-W8i-review-w8i-tests-carried.json (pass). Area 8 found this is a behaviour change, not a missing test: runOnce (packages/runtime/src/models/watch.ts from about line 906) catches price-list and listModels errors into 'skipped' and writes the run; it has no branch for a credential-router hold. Do it as d8105e53 did for calibration under W8h-st5-heldjob: failing-first case, runtime.md entry. Carried: area 8 (w8i-redo-tests) did not reach it. (w8i-redo-tests rest)",
+        "[minor] W8i-ma-zonesetting: No place to change the time zone (area 6 review): Settings has no Time zone row; only the setup assistant's Welcome step changes it, and that step also requires a name. Add a Time zone row to Settings (read-back card, Undo, Changes entry); a case. Source: runW8-W8i-review-w8i-redo-minor-a.json (pass). (w8i-redo-minor-a rest) Sources: runW8-W8i-fix-w8i-redo-minor-a.json (dc8d7dc4) not_done and new_problems. Carried here: area 7 (w8i-redo-minor-b) had started before it was routed. Carried: area 8 (w8i-redo-tests) did not reach it. (w8i-redo-tests rest)",
+        "[minor] W8i-f3-inboxrace: Same race shape as the Windows project-overview failure: apps/ui/test/inbox.test.tsx ('an answer the card cannot act on shows its options under the card, which stays open (U-034)', about lines 348-350) changes the stored request's options behind the page and then clicks 'Approve' on the card; an Inbox re-read in between replaces the button the test holds. Make the fake change the options when the answer arrives (a press-time knob, as pullRequestGoneAtPreview in apps/ui/test/fake-daemon.ts), keep every assertion; a case that holds the re-read proves it. Source: runW8-W8i-fix-w8i-win-flake3.json (f8d69d15) problems_left and same_pattern_elsewhere. Carried: area 8 (w8i-redo-tests) did not reach it. (w8i-redo-tests rest)",
+        "[minor] W8i-f3-stopallrace: Same race shape: apps/ui/test/small-fixes.test.tsx ('starting a session under Stop all says what to do, from the daemon's 409', about lines 66-67) sets killActive then clicks confirm-start-session; a re-read of the start check or /health in between would disable the button and the click would send nothing. Add a press-time knob in the fake's POST /sessions; keep every assertion. Source: runW8-W8i-fix-w8i-win-flake3.json (f8d69d15) problems_left and same_pattern_elsewhere. Carried: area 8 (w8i-redo-tests) did not reach it. (w8i-redo-tests rest)",
+        "[minor] W8i-mb-holdthinui: The holdthin two-installs case (area 7) calls scheduler.requestStart directly; add the same case through the UI client's Start (the person's boundary), as the grouped case does. Sources: runW8-W8i-fix-w8i-redo-minor-b.json (ea78d134) not_done and new_problems; runW8-W8i-review-w8i-redo-minor-b.json non_blocking. Carried: area 8 (w8i-redo-tests) did not reach it. (w8i-redo-tests rest)",
+        "[tests] W8i-wnc-tests: Tests area 1 left (review NB1, NB7): a real-daemon Overview case for W8h-wr7-leftboth (a task left for its budget and one left for someone else, both named in the Last result); a case for the chat or voice path's refused verdict ('Your Yes was not applied: ...', was 'Not changed: ...') and one for the remote watcher's drain recording not_applied on the card. (w8i-words-nc rest) Sources: runW8-W8i-fix-w8i-words-nc.json (4c22a86), runW8-W8i-review-w8i-words-nc.json (fix-needed), runW8-W8i-fixup-w8i-words-nc.json (ef4b402e). Carried: area 8 (w8i-redo-tests) did not reach it. (w8i-redo-tests rest)",
+        "[tests] W8i-rw-repeatcases: Missing cases (area 5 review): W8h-ghw3-repeat has no restart case for the once-per-Start read of earlier sessions and no composed case where a changed hold line (another pull request, now merged) is said again; add both. Source: runW8-W8i-review-w8i-redo-words.json (pass). (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems. Carried: area 8 (w8i-redo-tests) did not reach it. (w8i-redo-tests rest)",
+        "[minor] W8i-fd-fakearchived: Fake drift (area 4 review): the fake daemon's resolveFake does not filter projects by status the way the daemon's matchProjects may (archived projects); match the daemon, with a fake case and its real twin. (w8i-fake-drift rest) Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6), runW8-W8i-review-w8i-fake-drift.json (pass). Carried: area 8 (w8i-redo-tests) did not reach it. (w8i-redo-tests rest)",
+        "[minor] W8i-fd-left36twin: W8f-left-36's fake readyClauseOf change has no new real-daemon twin (area 4 review); S-9's real-daemon Make ready cases cover the daemon side: add a twin that reads the same clause through the real daemon. (w8i-fake-drift rest) Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6), runW8-W8i-review-w8i-fake-drift.json (pass). Carried: area 8 (w8i-redo-tests) did not reach it. (w8i-redo-tests rest)",
+        "[tests] W8h-ct8-tests: Tests area 8 did not reach (W8e-left-53 and -54, above the cut line there): L4a-left-6 (L4-creds-6's composed test on the subscription: the plan-form footer and ask line on an answered chat, the ledger row kind 'subscription' with planUsageShare; packages/runtime/test/cred-world.ts); L4i-left-41 (L4-selftasks-109's restart composed twice on one home, -111's critic-notes body at the real daemon, a CostsTab render test for -114, -112 (a) quoting two sentences); L4i-left-46 (the suggestion card's Answered lines, L4h-left-4's Done line with waits_for_you and appliedChanges and L4h-left-5's recovery: a GET /inbox case, a UI case and a compose-twice case); L4i-left-55 (L4-chat-208's at least three lookups before the wrap-up on a 10,000-token context, L4-chat-202's eval file and words-only offer check, L4-chat-201's optional floor without the ask line); L4i-left-56 rest (the stepped history window's and Go ahead's restart cases with composeRuntime twice on one home, not w.restart()); and review NB5: a compose-twice case that reads chat.reply's link and change_card.conversation after a restart. (w8f-chat-tail rest) Sources: runW8-W8h-fix-w8f-chat-tail.json (3207f8f), runW8-W8h-review-w8f-chat-tail.json (fix-needed), runW8-W8h-fixup-w8f-chat-tail.json (3075763). Area 8: about ten separate tests (cred-world, real-daemon, CostsTab, chat evals), each with its own fixtures; split across the area's room and say which were reached. Carried: area 8 (w8i-redo-tests) did not reach it. (w8i-redo-tests rest)",
+        "[minor] W8i-mb-e2eguard: pnpm check does not run tests/e2e, so a RuntimeApp field the phase 5 harness (tests/e2e/src/gate5-daemon.ts) builds by hand can go missing unseen until test:e2e (it happened with oneEstimateRead). Add a typecheck-time guard (a satisfies over the harness's field list, or build it from the real composer) so pnpm check catches it. Sources: runW8-W8i-fix-w8i-redo-minor-b.json (ea78d134) not_done and new_problems; runW8-W8i-review-w8i-redo-minor-b.json non_blocking. Carried: area 8 (w8i-redo-tests) did not reach it. (w8i-redo-tests rest)",
+        "[minor] W8i-mb-biome: Pre-existing biome useOptionalChain warnings at packages/runtime/src/.../task.ts:1280 and 1632 and executor.ts:2772: fix them without changing behaviour. Sources: runW8-W8i-fix-w8i-redo-minor-b.json (ea78d134) not_done and new_problems; runW8-W8i-review-w8i-redo-minor-b.json non_blocking. Also the noNonNullAssertion warnings in packages/runtime tests (anthropic-provider, billing-ports, sdk-driver, session, setup-validators): pnpm check's 22 lint warnings should end at 0. Carried: area 8 (w8i-redo-tests) did not reach it. (w8i-redo-tests rest)",
+        "[minor] W8i-rt-uitsc: Vitest strips types, so a UI test can pass in the UI suite while pnpm check (tsc over apps/ui) fails on it (it happened twice in area 8, fixed in 95d5e62a). Make the apps/ui test script typecheck first (or add the apps/ui tsc to the UI suite's command and to docs/maintainers/validation.md), so the suite a fixer runs catches it. (w8i-redo-tests rest) Sources: runW8-W8i-fix-w8i-redo-tests.json (95d5e62a) not_done and new_problems."
+      ],
+      "decisions": [
+        "Session lead, 2026-12-03 21:35 UTC (w8i-redo-tests rest): carried W8i-ma-syncpage, W8i-tc-watchheld, W8i-ma-zonesetting, W8i-f3-inboxrace, W8i-f3-stopallrace, W8i-mb-holdthinui, W8i-wnc-tests, W8i-rw-repeatcases, W8i-fd-fakearchived, W8i-fd-left36twin, W8h-ct8-tests, W8i-mb-e2eguard, W8i-mb-biome from w8i-redo-tests (not reached there) and added W8i-rt-uitsc. Order: the three behaviour changes first (syncpage, watchheld, zonesetting), then the knobs and tests, then guards. Items: W8i-ma-syncpage, W8i-tc-watchheld, W8i-ma-zonesetting, W8i-f3-inboxrace, W8i-f3-stopallrace, W8i-mb-holdthinui, W8i-wnc-tests, W8i-rw-repeatcases, W8i-fd-fakearchived, W8i-fd-left36twin, W8h-ct8-tests, W8i-mb-e2eguard, W8i-mb-biome, W8i-rt-uitsc."
+      ],
+      "u_entries": [],
+      "root_causes": [
+        "W8i's last area ran out of room after its never-cut and earlier items; these were carried through several areas without being reached."
+      ],
+      "fix_scope": "Wave 8 area w8j-carried-rest, sub-run W8j (wave 43), the last W8j area: W8i's carried tests, fakes, guards and three small behaviour changes (time zone row, model watch held call, Inbox sync watermark).",
+      "files": [
+        "apps/ui/test (fake-daemon.ts, inbox, small-fixes, real-daemon, CostsTab), packages/runtime (models/watch.ts, pr-answers.ts, cred-world), packages/state (human-request repo), apps/ui Settings, tests/e2e/src/gate5-daemon.ts, docs/maintainers (validation, runtime, state, apps)"
+      ],
+      "acceptance": [
+        "Each item has a failing-first case or a stated reason; the Settings time zone row has a read-back, Undo and a Changes entry; the Inbox sync reads only cards changed since its watermark after the first read; pnpm check shows 0 lint warnings."
+      ],
+      "depends_on": [
+        "W8i merged"
+      ],
+      "handoff_items": [],
+      "owner_questions": [],
+      "size": "One area, fourteen items, none never cut.",
+      "sub_run": "W8j",
+      "wave": 43,
+      "counts": {
+        "items": 14,
+        "never_cut": 0
+      }
     }
   ],
   "sub_runs": [
@@ -4530,7 +4595,8 @@
         "w8j-chf-budgets",
         "w8j-quit-wait",
         "w8j-start-truth",
-        "w8j-plain-words"
+        "w8j-plain-words",
+        "w8j-carried-rest"
       ],
       "depends_on_sub_runs": [
         "W8i"
@@ -4984,6 +5050,18 @@
         "run": "F-W8-1",
         "never_cut": false,
         "text": "w8i-redo-minor-b fixup notes: a paused card whose limit is the project's (source 'project') offers only 'Open Settings' and 'Cancel task', no Continue (pre-existing, by design for outer limits): check in F that its body says what raising the budget does. withoutSpokenUndo keeps 'Undo.' in the stored card, the command result and the change log (voice). (w8i-redo-minor-b fixup rest)"
+      },
+      {
+        "id": "W8i-m7-notes",
+        "run": "F-W8-1",
+        "never_cut": false,
+        "text": "merge-7 notes: an answered change card saved before eabe4b6b has no change_card.applied, so its Answered line reads 'You answered \"Yes\".' rather than the change it made (never 'Undo.'): acceptable for old cards; check in F that every card answered after the upgrade says its change. Check CI and the Desktop app on eabe4b6b on Windows. (w8i merge-7 rest)"
+      },
+      {
+        "id": "W8i-rt-notes",
+        "run": "F-W8-1",
+        "never_cut": false,
+        "text": "w8i-redo-tests notes: no app source changed in area 8 (tests, test hygiene, CI and scripts only), so its before and after walks match; the refreshcase behaviour was already right on the base. (w8i-redo-tests rest)"
       }
     ]
   },

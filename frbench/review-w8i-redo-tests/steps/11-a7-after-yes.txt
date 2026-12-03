@@ -1,0 +1,39 @@
+Forerunner
+Trips
+▾
+Home
+Inbox2
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Trips
+Done: all 1 task.
+Open your files
+Create a repository
+Start session
+
+Trip notes in files
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+
+Ask what is going on, what failed and why, or what is left. Tell me what to change: a change to a task is read back once and waits for your Yes.
+
+start a session
+
+Start a session on Trips (up to CHF 5.00)? (you said yes)
+
+yes
+Started a session on Trips (up to CHF 5.00).
+Open the session
+Undo
+Send
+Try:
+what is left?
+add a task: …
+stop after this task

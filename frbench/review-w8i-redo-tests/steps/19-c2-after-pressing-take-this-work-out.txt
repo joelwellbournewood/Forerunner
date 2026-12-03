@@ -1,0 +1,83 @@
+Forerunner
+Club pages
+▾
+Home
+Inbox3
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Inbox
+Refresh
+Needs you (3)
+Done: Opened #5 to take "Write kite/club.txt with one line" out: merge it to remove the work, or close it to keep the work. "Write kite/club-day.txt after the club file" built on it: check it still works once #5 is merged.
+Kite club
+2 min ago
+
+Create a repository for "Kite club"?
+
+Code work is planned for it, and it has none: its tasks run in the project's folder on this computer.
+
+Details
+Create the repository
+Makes it on GitHub, private, with the project's folder as its first commit.
+Not now
+Tasks keep running in the project's folder; the agent does not ask again.
+Trips
+2 min ago
+
+Create a repository for "Trips"?
+
+Code work is planned for it, and it has none: its tasks run in the project's folder on this computer.
+
+Details
+Create the repository
+Makes it on GitHub, private, with the project's folder as its first commit.
+Not now
+Tasks keep running in the project's folder; the agent does not ask again.
+Notes
+3 min ago
+
+Create a repository for "Notes"?
+
+Code work is planned for it, and it has none: its tasks run in the project's folder on this computer.
+
+Details
+Create the repository
+Makes it on GitHub, private, with the project's folder as its first commit.
+Not now
+Tasks keep running in the project's folder; the agent does not ask again.
+Updates
+Mark all read (6)
+
+Club pages: did 2 tasks: "Write kite/club.txt with one line" and "Write kite/club-day.txt after the club file".
+
+Agent · just now
+Mark read
+
+Kite club: did 2 tasks: "Build the page in index.html, styles.css and script.js" and "Check that index.html, styles.css and script.js work together".
+
+Agent · 2 min ago
+Mark read
+
+Trips: did 1 task: "Write trips/a.txt with one line".
+
+Agent · 2 min ago
+Mark read
+
+Trips: did 1 task: "Write trips/a.txt with one line".
+
+Agent · 2 min ago
+Mark read
+
+Notes: did 1 task: "Write notes/a.txt with one line".
+
+Agent · 3 min ago
+Mark read
+
+Notes: did 1 task: "Write notes/a.txt with one line".
+
+Agent · 3 min ago
+Mark read
+Answered (3)

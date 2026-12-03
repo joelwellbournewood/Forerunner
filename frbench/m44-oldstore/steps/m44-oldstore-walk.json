@@ -1,0 +1,627 @@
+{
+  "projectId": "01a23da9-4e96-73cd-98f6-9ab6b4d1a69e",
+  "taskId": "01a23da9-4ec8-7008-9127-79dcb485f60f",
+  "setSession": {
+    "readback": "Raise the session budget for Cap to CHF 8.00?",
+    "sentence": "Raised the session budget for Cap from CHF 5.00 to CHF 8.00."
+  },
+  "humanId": "01a23da9-3731-7743-8cce-51ca0997dba0",
+  "cardCommand": {
+    "status": "pending",
+    "decision": "needs_yes",
+    "readback": "Set the project budget for Cap to CHF 3.00?"
+  },
+  "cardText": "Cap just now Set the project budget for Cap to CHF 3.00? Details Yes Makes the change now. No Nothing changes.",
+  "oldDoneLines": [
+    "Done: You answered \"Yes\"."
+  ],
+  "at_old": {
+    "projects": [
+      {
+        "id": "01a23da9-4e96-73cd-98f6-9ab6b4d1a69e",
+        "name": "Cap"
+      }
+    ],
+    "tasks": [
+      {
+        "id": "01a23da9-4ec8-7008-9127-79dcb485f60f",
+        "title": "Write the note",
+        "status": "ready"
+      }
+    ],
+    "me": {
+      "usdMicro": 187500000,
+      "chfMicro": 150000000
+    },
+    "settingsApi": [
+      {
+        "key": "human.monthly_cap",
+        "label": "Monthly spending cap",
+        "value": {
+          "usdMicro": 187500000,
+          "chfMicro": 150000000
+        }
+      },
+      {
+        "key": "project.budget",
+        "label": "Project budget",
+        "value": {
+          "usdMicro": 3750000,
+          "chfMicro": 3000000
+        }
+      },
+      {
+        "key": "project.session_cap",
+        "label": "Budget per session",
+        "value": {
+          "usdMicro": 10000000,
+          "chfMicro": 8000000
+        }
+      }
+    ],
+    "check": {
+      "monthLeft": {
+        "usdMicro": 187500000,
+        "chfMicro": 150000000
+      },
+      "sessionBudget": {
+        "usdMicro": 10000000,
+        "chfMicro": 8000000
+      }
+    },
+    "inboxApiOutcomes": [
+      {
+        "title": "Set the project budget for Cap to CHF 3.00?",
+        "outcome": "You answered \"Yes\"."
+      },
+      {
+        "title": "Raise the session budget for Cap to CHF 8.00?",
+        "outcome": "Raised the session budget for Cap from CHF 5.00 to CHF 8.00. Undo."
+      }
+    ],
+    "inbox": {
+      "doneLines": [],
+      "answeredRows": [
+        "Set the project budget for Cap to CHF 3.00? · Cap You answered \"Yes\".",
+        "Raise the session budget for Cap to CHF 8.00? · Cap Raised the session budget for Cap from CHF 5.00 to CHF 8.00. Undo."
+      ],
+      "answeredLines": [],
+      "undoAsText": true,
+      "chfNotTwoDecimals": [],
+      "tips": [
+        "Switch project",
+        "Talk to your agent",
+        "Command palette (Ctrl+K)",
+        "Settings"
+      ],
+      "text": "Inbox\nRefresh\nNeeds you\nNothing needs you.\nUpdates\nNo updates.\nAnswered (2)\nSet the project budget for Cap to CHF 3.00? · Cap\nYou answered \"Yes\".\nRaise the session budget for Cap to CHF 8.00? · Cap\nRaised the session budget for Cap from CHF 5.00 to CHF 8.00. Undo.",
+      "shot": "Forerunner\nCap\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nInbox\nRefresh\nNeeds you\n\nNothing needs you.\n\nUpdates\n\nNo updates.\n\nAnswered (2)\nSet the project budget for Cap to CHF 3.00? · Cap\n\nYou answered \"Yes\".\n\nRaise the session budget for Cap to CHF 8.00? · Cap\n\nRaised the session budget for Cap from CHF 5.00 to CHF 8.00. Undo."
+    },
+    "settings": {
+      "said": [
+        "Budget per session Cap CHF 8.00 Change The most one session on Cap may spend (CHF 5.00 unless set)",
+        "Monthly spending cap CHF 150.00 Change The most all your projects together may spend in a month; no model call goes past it."
+      ],
+      "tips": [
+        "Switch project",
+        "Talk to your agent",
+        "Command palette (Ctrl+K)",
+        "Settings",
+        "2026-12-03T20:47:09.844Z",
+        "2026-12-03T20:47:09.868Z",
+        "Revoke it from another device"
+      ],
+      "hovered": [],
+      "text": "Settings\nBasics\nYour name\nName\nHow your agent and the app address you.\nSave\nYour agent\nThe name your agent goes by in the app, in notifications, in its commits and email signature. Your projects, sessions and memory stay with it.\nName\n1 to 60 characters, one line.\nSave\nAccounts and keys\nClaude: connected\nGitHub: not connected\nThe setup assistant checks a pasted key at once and keeps it in this computer's credential store.\nOpen the setup assistant\nWhich Claude does the work\nNo Claude credential is saved here; this app answers with a model of its own for now. Save your Claude subscription or an API key to choose which does the work. Connect Claude\nMoney, autonomy and quiet hours\nBudget per session\nCap\nCHF 8.00\nChange\nThe most one session on Cap may spend (CHF 5.00 unless set)\nMonthly spending cap\nCHF 150.00\nChange\nThe most all your projects together may spend in a month; no model call goes past it.\nChat asks first\nbefore a stronger model or an answer over CHF 0.10\nChange\nBelow that it thinks longer when it helps, on the same model.\nDefault autonomy for new projects\nStandard: routine, reversible actions run; the rest asks you\nChange\nNew projects start at this level; each project's own level is under Advanced.\nQuiet hours\noff\nChange\nNo notifications and no sessions that start on their own between these times (your local time); off when unset\nSandbox (Docker)\nDocker not running\nFull-review tasks run their tests and builds in this sandbox, isolated from your computer, so the critic sees real results. Until it is ready they wait: nothing fails and no retry is used.\nDocker is installed but not running.\nStart Docker: sudo systemctl start docker (systemctl --user start docker for rootless Docker).\nClick Check again in Settings → Sandbox (Docker).\nImage\nforerunner-runner:local\nEngine\nnone usable · docker: failed to connect to the docker API at unix:///var/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /var/run/docker.sock: connect: no such file or directory; podman: podman not on PATH\nCheck again\nAdvancedmodels, what each Claude credential can do here, the subscription allowance, voice, devices, sources, email, desktop control, fast mode, appearance, shortcuts, the background service and every other setting",
+      "shot": "Forerunner\nCap\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nSettings\nBasics\nYour name\nName\nHow your agent and the app address you.\nSave\nYour agent\n\nThe name your agent goes by in the app, in notifications, in its commits and email signature. Your projects, sessions and memory stay with it.\n\nName\n1 to 60 characters, one line.\nSave\nAccounts and keys\nClaude: connected\nGitHub: not connected\n\nThe setup assistant checks a pasted key at once and keeps it in this computer's credential store.\n\nOpen the setup assistant\nWhich Claude does the work\n\nNo Claude credential is saved here; this app answers with a model of its own for now. Save your Claude subscription or an API key to choose which does the work. Connect Claude\n\nMoney, autonomy and quiet hours\nBudget per session\nCap\nCHF 8.00\nChange\n\nThe most one session on Cap may spend (CHF 5.00 unless set)\n\nMonthly spending cap\nCHF 150.00\nChange\n\nThe most all your projects together may spend in a month; no model call goes past it.\n\nChat asks first\nbefore a stronger model or an answer over CHF 0.10\nChange\n\nBelow that it thinks longer when it helps, on the same model.\n\nDefault autonomy for new projects\nStandard: routine, reversible actions run; the rest asks you\nChange\n\nNew projects start at this level; each project's own level is under Advanced.\n\nQuiet hours\noff\nChange\n\nNo notifications and no sessions that start on their own between these times (your local time); off when unset\n\nSandbox (Docker)\nDocker not running\n\nFull-review tasks run their tests and builds in this sandbox, isolated from your computer, so the critic sees real results. Until it is ready they wait: nothing fails and no retry is used.\n\nDocker is installed but not running.\n\nStart Docker: sudo systemctl start docker (systemctl --user start docker for rootless Docker).\nClick Check again in Settings → Sandbox (Docker).\nImage\nforerunner-runner:local\nEngine\nnone usable · docker: failed to connect to the docker API at unix:///var/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /var/run/docker.sock: connect: no such file or directory; podman: podman not on PATH\nCheck again\nAdvancedmodels, what each Claude credential can do here, the subscription allowance, voice, devices, sources, email, desktop control, fast mode, appearance, shortcuts, the background service and every other setting"
+    },
+    "dialog": {
+      "prefilled": "8.00",
+      "text": "Start a session\n×\n\nThis session runs \"Write the note\" (about CHF 0.06).\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 150.00.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart",
+      "tips": [
+        "Switch project",
+        "Talk to your agent",
+        "Command palette (Ctrl+K)",
+        "Settings",
+        "The project has no repository: its tasks run in the project's folder on this computer",
+        "Works until nothing more can run, the budget is used, or you stop it."
+      ],
+      "hovered": [],
+      "shot": "Forerunner\nCap\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nCap\nReady: 1 task waits for your Start\nCreate a repository\nStart session\n\nA page\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\n\nNo session yet.\n\nNext\n\"Write the note\": Ready\nYour files\n/tmp/frbench/m44-oldstore/home/data/projects/01a23da9-4e96-73cd-98f6-9ab6b4d1a69e/workspace\nCopy path\nSee every file\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.\n\nStart a session\n×\n\nThis session runs \"Write the note\" (about CHF 0.06).\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 150.00.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart"
+    },
+    "tipCount": 17,
+    "usdTips": [],
+    "usdInText": 0,
+    "sessions": 0
+  },
+  "at_080": {
+    "projects": [
+      {
+        "id": "01a23da9-4e96-73cd-98f6-9ab6b4d1a69e",
+        "name": "Cap"
+      }
+    ],
+    "tasks": [
+      {
+        "id": "01a23da9-4ec8-7008-9127-79dcb485f60f",
+        "title": "Write the note",
+        "status": "ready"
+      }
+    ],
+    "me": {
+      "usdMicro": 187500000,
+      "chfMicro": 150000000
+    },
+    "settingsApi": [
+      {
+        "key": "human.monthly_cap",
+        "label": "Monthly spending cap",
+        "value": {
+          "usdMicro": 187500000,
+          "chfMicro": 150000000
+        }
+      },
+      {
+        "key": "project.budget",
+        "label": "Project budget",
+        "value": {
+          "usdMicro": 3750000,
+          "chfMicro": 3000000
+        }
+      },
+      {
+        "key": "project.session_cap",
+        "label": "Budget per session",
+        "value": {
+          "usdMicro": 10000000,
+          "chfMicro": 8000000
+        }
+      }
+    ],
+    "check": {
+      "monthLeft": {
+        "usdMicro": 187500000,
+        "chfMicro": 150000000
+      },
+      "sessionBudget": {
+        "usdMicro": 10000000,
+        "chfMicro": 8000000
+      }
+    },
+    "inboxApiOutcomes": [
+      {
+        "title": "Set the project budget for Cap to CHF 3.00?",
+        "outcome": "You answered \"Yes\"."
+      },
+      {
+        "title": "Raise the session budget for Cap to CHF 8.00?",
+        "outcome": "Raised the session budget for Cap from CHF 5.00 to CHF 8.00."
+      }
+    ],
+    "inbox": {
+      "doneLines": [],
+      "answeredRows": [
+        "Set the project budget for Cap to CHF 3.00? · Cap You answered \"Yes\".",
+        "Raise the session budget for Cap to CHF 8.00? · Cap Raised the session budget for Cap from CHF 5.00 to CHF 8.00."
+      ],
+      "answeredLines": [
+        "You answered \"Yes\".",
+        "Raised the session budget for Cap from CHF 5.00 to CHF 8.00."
+      ],
+      "undoAsText": false,
+      "chfNotTwoDecimals": [],
+      "tips": [
+        "Switch project",
+        "Talk to your agent",
+        "Command palette (Ctrl+K)",
+        "Settings"
+      ],
+      "text": "Inbox\nRefresh\nNeeds you\nNothing needs you.\nUpdates\nNo updates.\nAnswered (2)\nSet the project budget for Cap to CHF 3.00? · Cap\nYou answered \"Yes\".\nRaise the session budget for Cap to CHF 8.00? · Cap\nRaised the session budget for Cap from CHF 5.00 to CHF 8.00.",
+      "shot": "Forerunner\nCap\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nInbox\nRefresh\nNeeds you\n\nNothing needs you.\n\nUpdates\n\nNo updates.\n\nAnswered (2)\nSet the project budget for Cap to CHF 3.00? · Cap\n\nYou answered \"Yes\".\n\nRaise the session budget for Cap to CHF 8.00? · Cap\n\nRaised the session budget for Cap from CHF 5.00 to CHF 8.00."
+    },
+    "settings": {
+      "said": [
+        "Budget per session Cap CHF 8.00 Change The most one session on Cap may spend (CHF 5.00 unless set)",
+        "Monthly spending cap CHF 150.00 Change The most all your projects together may spend in a month; no model call goes past it."
+      ],
+      "tips": [
+        "Switch project",
+        "Talk to your agent",
+        "Command palette (Ctrl+K)",
+        "Settings",
+        "2026-12-03T20:47:09.844Z",
+        "2026-12-03T20:47:48.981Z",
+        "Revoke it from another device"
+      ],
+      "hovered": [],
+      "text": "Settings\nBasics\nYour name\nName\nHow your agent and the app address you.\nSave\nYour agent\nThe name your agent goes by in the app, in notifications, in its commits and email signature. Your projects, sessions and memory stay with it.\nName\n1 to 60 characters, one line.\nSave\nAccounts and keys\nClaude: connected\nGitHub: not connected\nThe setup assistant checks a pasted key at once and keeps it in this computer's credential store.\nOpen the setup assistant\nWhich Claude does the work\nNo Claude credential is saved here; this app answers with a model of its own for now. Save your Claude subscription or an API key to choose which does the work. Connect Claude\nMoney, autonomy and quiet hours\nBudget per session\nCap\nCHF 8.00\nChange\nThe most one session on Cap may spend (CHF 5.00 unless set)\nMonthly spending cap\nCHF 150.00\nChange\nThe most all your projects together may spend in a month; no model call goes past it.\nChat asks first\nbefore a stronger model or an answer over CHF 0.10\nChange\nBelow that it thinks longer when it helps, on the same model.\nDefault autonomy for new projects\nStandard: routine, reversible actions run; the rest asks you\nChange\nNew projects start at this level; each project's own level is under Advanced.\nQuiet hours\noff\nChange\nNo notifications and no sessions that start on their own between these times (your local time); off when unset\nSandbox (Docker)\nDocker not running\nFull-review tasks run their tests and builds in this sandbox, isolated from your computer, so the critic sees real results. Until it is ready they wait: nothing fails and no retry is used.\nDocker is installed but not running.\nStart Docker: sudo systemctl start docker (systemctl --user start docker for rootless Docker).\nClick Check again in Settings → Sandbox (Docker).\nImage\nforerunner-runner:local\nEngine\nnone usable · docker: failed to connect to the docker API at unix:///var/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /var/run/docker.sock: connect: no such file or directory; podman: podman not on PATH\nCheck again\nAdvancedmodels, what each Claude credential can do here, the subscription allowance, voice, devices, sources, email, desktop control, fast mode, appearance, shortcuts, the background service and every other setting",
+      "shot": "Forerunner\nCap\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nSettings\nBasics\nYour name\nName\nHow your agent and the app address you.\nSave\nYour agent\n\nThe name your agent goes by in the app, in notifications, in its commits and email signature. Your projects, sessions and memory stay with it.\n\nName\n1 to 60 characters, one line.\nSave\nAccounts and keys\nClaude: connected\nGitHub: not connected\n\nThe setup assistant checks a pasted key at once and keeps it in this computer's credential store.\n\nOpen the setup assistant\nWhich Claude does the work\n\nNo Claude credential is saved here; this app answers with a model of its own for now. Save your Claude subscription or an API key to choose which does the work. Connect Claude\n\nMoney, autonomy and quiet hours\nBudget per session\nCap\nCHF 8.00\nChange\n\nThe most one session on Cap may spend (CHF 5.00 unless set)\n\nMonthly spending cap\nCHF 150.00\nChange\n\nThe most all your projects together may spend in a month; no model call goes past it.\n\nChat asks first\nbefore a stronger model or an answer over CHF 0.10\nChange\n\nBelow that it thinks longer when it helps, on the same model.\n\nDefault autonomy for new projects\nStandard: routine, reversible actions run; the rest asks you\nChange\n\nNew projects start at this level; each project's own level is under Advanced.\n\nQuiet hours\noff\nChange\n\nNo notifications and no sessions that start on their own between these times (your local time); off when unset\n\nSandbox (Docker)\nDocker not running\n\nFull-review tasks run their tests and builds in this sandbox, isolated from your computer, so the critic sees real results. Until it is ready they wait: nothing fails and no retry is used.\n\nDocker is installed but not running.\n\nStart Docker: sudo systemctl start docker (systemctl --user start docker for rootless Docker).\nClick Check again in Settings → Sandbox (Docker).\nImage\nforerunner-runner:local\nEngine\nnone usable · docker: failed to connect to the docker API at unix:///var/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /var/run/docker.sock: connect: no such file or directory; podman: podman not on PATH\nCheck again\nAdvancedmodels, what each Claude credential can do here, the subscription allowance, voice, devices, sources, email, desktop control, fast mode, appearance, shortcuts, the background service and every other setting"
+    },
+    "dialog": {
+      "prefilled": "8.00",
+      "text": "Start a session\n×\n\nThis session runs \"Write the note\" (about CHF 0.06).\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 150.00.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart",
+      "tips": [
+        "Switch project",
+        "Talk to your agent",
+        "Command palette (Ctrl+K)",
+        "Settings",
+        "The project has no repository: its tasks run in the project's folder on this computer",
+        "Works until nothing more can run, the budget is used, or you stop it."
+      ],
+      "hovered": [],
+      "shot": "Forerunner\nCap\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nCap\nReady: 1 task waits for your Start\nCreate a repository\nStart session\n\nA page\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\n\nNo session yet.\n\nNext\n\"Write the note\": Ready\nYour files\n/tmp/frbench/m44-oldstore/home/data/projects/01a23da9-4e96-73cd-98f6-9ab6b4d1a69e/workspace\nCopy path\nSee every file\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.\n\nStart a session\n×\n\nThis session runs \"Write the note\" (about CHF 0.06).\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 150.00.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart"
+    },
+    "tipCount": 17,
+    "usdTips": [],
+    "usdInText": 0,
+    "sessions": 0
+  },
+  "at_125": {
+    "projects": [
+      {
+        "id": "01a23da9-4e96-73cd-98f6-9ab6b4d1a69e",
+        "name": "Cap"
+      }
+    ],
+    "tasks": [
+      {
+        "id": "01a23da9-4ec8-7008-9127-79dcb485f60f",
+        "title": "Write the note",
+        "status": "ready"
+      }
+    ],
+    "me": {
+      "usdMicro": 120000000,
+      "chfMicro": 150000000
+    },
+    "settingsApi": [
+      {
+        "key": "human.monthly_cap",
+        "label": "Monthly spending cap",
+        "value": {
+          "usdMicro": 120000000,
+          "chfMicro": 150000000
+        }
+      },
+      {
+        "key": "project.budget",
+        "label": "Project budget",
+        "value": {
+          "usdMicro": 3750000,
+          "chfMicro": 4687500
+        }
+      },
+      {
+        "key": "project.session_cap",
+        "label": "Budget per session",
+        "value": {
+          "usdMicro": 10000000,
+          "chfMicro": 8000000
+        }
+      }
+    ],
+    "check": {
+      "monthLeft": {
+        "usdMicro": 120000000,
+        "chfMicro": 150000000
+      },
+      "sessionBudget": {
+        "usdMicro": 6400000,
+        "chfMicro": 8000000
+      }
+    },
+    "inboxApiOutcomes": [
+      {
+        "title": "Set the project budget for Cap to CHF 3.00?",
+        "outcome": "You answered \"Yes\"."
+      },
+      {
+        "title": "Raise the session budget for Cap to CHF 8.00?",
+        "outcome": "Raised the session budget for Cap from CHF 5.00 to CHF 8.00."
+      }
+    ],
+    "inbox": {
+      "doneLines": [],
+      "answeredRows": [
+        "Set the project budget for Cap to CHF 3.00? · Cap You answered \"Yes\".",
+        "Raise the session budget for Cap to CHF 8.00? · Cap Raised the session budget for Cap from CHF 5.00 to CHF 8.00."
+      ],
+      "answeredLines": [
+        "You answered \"Yes\".",
+        "Raised the session budget for Cap from CHF 5.00 to CHF 8.00."
+      ],
+      "undoAsText": false,
+      "chfNotTwoDecimals": [],
+      "tips": [
+        "Switch project",
+        "Talk to your agent",
+        "Command palette (Ctrl+K)",
+        "Settings"
+      ],
+      "text": "Inbox\nRefresh\nNeeds you\nNothing needs you.\nUpdates\nNo updates.\nAnswered (2)\nSet the project budget for Cap to CHF 3.00? · Cap\nYou answered \"Yes\".\nRaise the session budget for Cap to CHF 8.00? · Cap\nRaised the session budget for Cap from CHF 5.00 to CHF 8.00.",
+      "shot": "Forerunner\nCap\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nInbox\nRefresh\nNeeds you\n\nNothing needs you.\n\nUpdates\n\nNo updates.\n\nAnswered (2)\nSet the project budget for Cap to CHF 3.00? · Cap\n\nYou answered \"Yes\".\n\nRaise the session budget for Cap to CHF 8.00? · Cap\n\nRaised the session budget for Cap from CHF 5.00 to CHF 8.00."
+    },
+    "settings": {
+      "said": [
+        "Budget per session Cap CHF 8.00 Change The most one session on Cap may spend (CHF 5.00 unless set)",
+        "Monthly spending cap CHF 150.00 Change The most all your projects together may spend in a month; no model call goes past it."
+      ],
+      "tips": [
+        "Switch project",
+        "Talk to your agent",
+        "Command palette (Ctrl+K)",
+        "Settings",
+        "2026-12-03T20:47:09.844Z",
+        "2026-12-03T20:48:16.770Z",
+        "Revoke it from another device"
+      ],
+      "hovered": [],
+      "text": "Settings\nBasics\nYour name\nName\nHow your agent and the app address you.\nSave\nYour agent\nThe name your agent goes by in the app, in notifications, in its commits and email signature. Your projects, sessions and memory stay with it.\nName\n1 to 60 characters, one line.\nSave\nAccounts and keys\nClaude: connected\nGitHub: not connected\nThe setup assistant checks a pasted key at once and keeps it in this computer's credential store.\nOpen the setup assistant\nWhich Claude does the work\nNo Claude credential is saved here; this app answers with a model of its own for now. Save your Claude subscription or an API key to choose which does the work. Connect Claude\nMoney, autonomy and quiet hours\nBudget per session\nCap\nCHF 8.00\nChange\nThe most one session on Cap may spend (CHF 5.00 unless set)\nMonthly spending cap\nCHF 150.00\nChange\nThe most all your projects together may spend in a month; no model call goes past it.\nChat asks first\nbefore a stronger model or an answer over CHF 0.10\nChange\nBelow that it thinks longer when it helps, on the same model.\nDefault autonomy for new projects\nStandard: routine, reversible actions run; the rest asks you\nChange\nNew projects start at this level; each project's own level is under Advanced.\nQuiet hours\noff\nChange\nNo notifications and no sessions that start on their own between these times (your local time); off when unset\nSandbox (Docker)\nDocker not running\nFull-review tasks run their tests and builds in this sandbox, isolated from your computer, so the critic sees real results. Until it is ready they wait: nothing fails and no retry is used.\nDocker is installed but not running.\nStart Docker: sudo systemctl start docker (systemctl --user start docker for rootless Docker).\nClick Check again in Settings → Sandbox (Docker).\nImage\nforerunner-runner:local\nEngine\nnone usable · docker: failed to connect to the docker API at unix:///var/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /var/run/docker.sock: connect: no such file or directory; podman: podman not on PATH\nCheck again\nAdvancedmodels, what each Claude credential can do here, the subscription allowance, voice, devices, sources, email, desktop control, fast mode, appearance, shortcuts, the background service and every other setting",
+      "shot": "Forerunner\nCap\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nSettings\nBasics\nYour name\nName\nHow your agent and the app address you.\nSave\nYour agent\n\nThe name your agent goes by in the app, in notifications, in its commits and email signature. Your projects, sessions and memory stay with it.\n\nName\n1 to 60 characters, one line.\nSave\nAccounts and keys\nClaude: connected\nGitHub: not connected\n\nThe setup assistant checks a pasted key at once and keeps it in this computer's credential store.\n\nOpen the setup assistant\nWhich Claude does the work\n\nNo Claude credential is saved here; this app answers with a model of its own for now. Save your Claude subscription or an API key to choose which does the work. Connect Claude\n\nMoney, autonomy and quiet hours\nBudget per session\nCap\nCHF 8.00\nChange\n\nThe most one session on Cap may spend (CHF 5.00 unless set)\n\nMonthly spending cap\nCHF 150.00\nChange\n\nThe most all your projects together may spend in a month; no model call goes past it.\n\nChat asks first\nbefore a stronger model or an answer over CHF 0.10\nChange\n\nBelow that it thinks longer when it helps, on the same model.\n\nDefault autonomy for new projects\nStandard: routine, reversible actions run; the rest asks you\nChange\n\nNew projects start at this level; each project's own level is under Advanced.\n\nQuiet hours\noff\nChange\n\nNo notifications and no sessions that start on their own between these times (your local time); off when unset\n\nSandbox (Docker)\nDocker not running\n\nFull-review tasks run their tests and builds in this sandbox, isolated from your computer, so the critic sees real results. Until it is ready they wait: nothing fails and no retry is used.\n\nDocker is installed but not running.\n\nStart Docker: sudo systemctl start docker (systemctl --user start docker for rootless Docker).\nClick Check again in Settings → Sandbox (Docker).\nImage\nforerunner-runner:local\nEngine\nnone usable · docker: failed to connect to the docker API at unix:///var/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /var/run/docker.sock: connect: no such file or directory; podman: podman not on PATH\nCheck again\nAdvancedmodels, what each Claude credential can do here, the subscription allowance, voice, devices, sources, email, desktop control, fast mode, appearance, shortcuts, the background service and every other setting"
+    },
+    "dialog": {
+      "prefilled": "8.00",
+      "text": "Start a session\n×\n\nThis session runs \"Write the note\" (about CHF 0.09).\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 150.00.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart",
+      "tips": [
+        "Switch project",
+        "Talk to your agent",
+        "Command palette (Ctrl+K)",
+        "Settings",
+        "The project has no repository: its tasks run in the project's folder on this computer",
+        "Works until nothing more can run, the budget is used, or you stop it."
+      ],
+      "hovered": [],
+      "shot": "Forerunner\nCap\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nCap\nReady: 1 task waits for your Start\nCreate a repository\nStart session\n\nA page\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\n\nNo session yet.\n\nNext\n\"Write the note\": Ready\nYour files\n/tmp/frbench/m44-oldstore/home/data/projects/01a23da9-4e96-73cd-98f6-9ab6b4d1a69e/workspace\nCopy path\nSee every file\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.\n\nStart a session\n×\n\nThis session runs \"Write the note\" (about CHF 0.09).\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 150.00.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart"
+    },
+    "tipCount": 17,
+    "usdTips": [],
+    "usdInText": 0,
+    "sessions": 0
+  },
+  "at_125b": {
+    "projects": [
+      {
+        "id": "01a23da9-4e96-73cd-98f6-9ab6b4d1a69e",
+        "name": "Cap"
+      }
+    ],
+    "tasks": [
+      {
+        "id": "01a23da9-4ec8-7008-9127-79dcb485f60f",
+        "title": "Write the note",
+        "status": "ready"
+      }
+    ],
+    "me": {
+      "usdMicro": 120000000,
+      "chfMicro": 150000000
+    },
+    "settingsApi": [
+      {
+        "key": "human.monthly_cap",
+        "label": "Monthly spending cap",
+        "value": {
+          "usdMicro": 120000000,
+          "chfMicro": 150000000
+        }
+      },
+      {
+        "key": "project.budget",
+        "label": "Project budget",
+        "value": {
+          "usdMicro": 3750000,
+          "chfMicro": 4687500
+        }
+      },
+      {
+        "key": "project.session_cap",
+        "label": "Budget per session",
+        "value": {
+          "usdMicro": 10000000,
+          "chfMicro": 8000000
+        }
+      }
+    ],
+    "check": {
+      "monthLeft": {
+        "usdMicro": 120000000,
+        "chfMicro": 150000000
+      },
+      "sessionBudget": {
+        "usdMicro": 6400000,
+        "chfMicro": 8000000
+      }
+    },
+    "inboxApiOutcomes": [
+      {
+        "title": "Set the project budget for Cap to CHF 3.00?",
+        "outcome": "You answered \"Yes\"."
+      },
+      {
+        "title": "Raise the session budget for Cap to CHF 8.00?",
+        "outcome": "Raised the session budget for Cap from CHF 5.00 to CHF 8.00."
+      }
+    ],
+    "inbox": {
+      "doneLines": [],
+      "answeredRows": [
+        "Set the project budget for Cap to CHF 3.00? · Cap You answered \"Yes\".",
+        "Raise the session budget for Cap to CHF 8.00? · Cap Raised the session budget for Cap from CHF 5.00 to CHF 8.00."
+      ],
+      "answeredLines": [
+        "You answered \"Yes\".",
+        "Raised the session budget for Cap from CHF 5.00 to CHF 8.00."
+      ],
+      "undoAsText": false,
+      "chfNotTwoDecimals": [],
+      "tips": [
+        "Switch project",
+        "Talk to your agent",
+        "Command palette (Ctrl+K)",
+        "Settings"
+      ],
+      "text": "Inbox\nRefresh\nNeeds you\nNothing needs you.\nUpdates\nNo updates.\nAnswered (2)\nSet the project budget for Cap to CHF 3.00? · Cap\nYou answered \"Yes\".\nRaise the session budget for Cap to CHF 8.00? · Cap\nRaised the session budget for Cap from CHF 5.00 to CHF 8.00.",
+      "shot": "Forerunner\nCap\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nInbox\nRefresh\nNeeds you\n\nNothing needs you.\n\nUpdates\n\nNo updates.\n\nAnswered (2)\nSet the project budget for Cap to CHF 3.00? · Cap\n\nYou answered \"Yes\".\n\nRaise the session budget for Cap to CHF 8.00? · Cap\n\nRaised the session budget for Cap from CHF 5.00 to CHF 8.00."
+    },
+    "settings": {
+      "said": [
+        "Budget per session Cap CHF 8.00 Change The most one session on Cap may spend (CHF 5.00 unless set)",
+        "Monthly spending cap CHF 150.00 Change The most all your projects together may spend in a month; no model call goes past it.",
+        "Cap Project budget CHF 4.69 The most Cap may spend in all. 0 means no budget: only the monthly cap limits it Change"
+      ],
+      "tips": [
+        "Switch project",
+        "Talk to your agent",
+        "Command palette (Ctrl+K)",
+        "Settings",
+        "2026-12-03T20:47:09.844Z",
+        "2026-12-03T20:48:16.770Z",
+        "Revoke it from another device"
+      ],
+      "hovered": [],
+      "text": "Settings\nBasics\nYour name\nName\nHow your agent and the app address you.\nSave\nYour agent\nThe name your agent goes by in the app, in notifications, in its commits and email signature. Your projects, sessions and memory stay with it.\nName\n1 to 60 characters, one line.\nSave\nAccounts and keys\nClaude: connected\nGitHub: not connected\nThe setup assistant checks a pasted key at once and keeps it in this computer's credential store.\nOpen the setup assistant\nWhich Claude does the work\nNo Claude credential is saved here; this app answers with a model of its own for now. Save your Claude subscription or an API key to choose which does the work. Connect Claude\nMoney, autonomy and quiet hours\nBudget per session\nCap\nCHF 8.00\nChange\nThe most one session on Cap may spend (CHF 5.00 unless set)\nMonthly spending cap\nCHF 150.00\nChange\nThe most all your projects together may spend in a month; no model call goes past it.\nChat asks first\nbefore a stronger model or an answer over CHF 0.10\nChange\nBelow that it thinks longer when it helps, on the same model.\nDefault autonomy for new projects\nStandard: routine, reversible actions run; the rest asks you\nChange\nNew projects start at this level; each project's own level is under Advanced.\nQuiet hours\noff\nChange\nNo notifications and no sessions that start on their own between these times (your local time); off when unset\nSandbox (Docker)\nDocker not running\nFull-review tasks run their tests and builds in this sandbox, isolated from your computer, so the critic sees real results. Until it is ready they wait: nothing fails and no retry is used.\nDocker is installed but not running.\nStart Docker: sudo systemctl start docker (systemctl --user start docker for rootless Docker).\nClick Check again in Settings → Sandbox (Docker).\nImage\nforerunner-runner:local\nEngine\nnone usable · docker: failed to connect to the docker API at unix:///var/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /var/run/docker.sock: connect: no such file or directory; podman: podman not on PATH\nCheck again\nAdvancedmodels, what each Claude credential can do here, the subscription allowance, voice, devices, sources, email, desktop control, fast mode, appearance, shortcuts, the background service and every other setting\nClaude subscription allowance\nClaude does not tell Forerunner how much of your plan it has used, so Forerunner estimates it: what its work would cost at API prices, against this amount a month. Subscription work stops near it; an API key takes over when one is saved. Enter what your plan covers: the default is set low on purpose, and a Max plan covers much more.\nNo Claude subscription is connected. This applies once you add its token under Accounts and keys.\nNow: CHF 62.50 a month (the default).\nCHF per month\nAPI-equivalent usage your plan covers each month.\nSave\nWhat each can do here\nWhat\n\tAPI key (not saved)\tClaude subscription (not saved)\nRead web pages\tYes\tYes\nSearch the web\tYes\tYes\nRun commands (its tests)\tYes, in a separate folder; a full review waits for Docker\tNo\nAsk you while it works\tYes\tNo: it lists its questions in its report\nWhat it costs\tMoney per use\tYour plan's limits, no money per use\nAppearance\nDark mode\nFollow the system\nLight\nDark\nscope: this device\nGlobal hotkey\nPress it anywhere to bring up Forerunner and start talking to your agent (push-to-talk: press again to send). Without voice it opens the conversation for typing.\nunavailable unavailable here: the global hotkey needs the Forerunner desktop app (this page runs in a browser)\nDaemon connection\nStatus\nconnected\nURL\nhttp://127.0.0.1:49617 from shell\nToken\npresent (never shown)\nRealtime\nsse\nDaemon\nv1.0.4 · default · linux · up 43.8 s · updates\nState\nsqlite:/tmp/frbench/m44-oldstore/home/data/state.sqlite\nVault\nfile\nSessions\n0 active\nSandbox\nprocess stand-in docker: failed to connect to the docker API at unix:///var/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /var/run/docker.sock: connect: no such file or directory; podman: podman not on PATH\nExtensions\n0 enabled open\nThis PC\npaired device 01a23da9-3814-71ce-bfb3-175035c3b639: confirms high-risk changes here\nDevices\nRefresh\nPair a phone\nEach phone or web session has its own key. Revoking one refuses it at once; the others keep working.\nTo pair a phone, Forerunner needs its shared state service first: a small server of yours that this PC and your phone both reach over the internet. It is not part of the app. Until it is set up, the list below shows this PC's own record.\nRun the state service on a server you control (a small cloud server, or a computer at home reachable over HTTPS). When you start it, you choose its admin token: a long random password that only Forerunner on your PCs knows.\nTell this PC the service's address. Forerunner reads it from a setting of your user account called an environment variable: add one named FORERUNNER_STATE_API_URL whose value is the address, for example https://state.example.org. On Windows: open Start, type \"environment variables\", choose \"Edit environment variables for your account\", then New. Then quit Forerunner from the tray icon and open it again.\nPaste the service's admin token here. It stays in this computer's credential store and never leaves this PC except to the service.\nSave\nNothing saved yet. It is kept in this computer's credential store as state_api_admin, never in the settings.\nThe setup guide: what to set up first\n↗\nName\tKind\tPaired\tLast seen\t\nvm this device\tDesktop · linux\t3 Dec 2026, 20:47\tjust now\tthe app runs here\nSources\nConnect GitHub organisations, accounts, repositories or local folders; a scan proposes one project per repository or folder and never one that exists already.\nNo sources connected yet.\nKind\nGitHub organisation\nGitHub account\nGitHub repository\nLocal folder\nLocator\nthe org's login, e.g. acme\nDisplay name\nOptional.\nToken reference\nA reference to the vault (secret:<name>), never the token itself; default secret:github_token from fr setup.\nConnect source\nOpus fast mode\nFor urgent work. Off by default. Only API-key runs go fast; a subscription ignores the flag (API only) and every ignored run is noted in the audit log.\nOpus fast mode for urgent work (API only, priced separately). On: Opus runs of this project on an API key are requested in fast mode at about CHF 10.00 / 50.00 per million input / output tokens instead of CHF 5.00 / 25.00, a 2x surcharge; a subscription ignores it (API only). Off: Opus runs of this project go back to the standard speed at about CHF 5.00 / 25.00 per million input / output tokens; the fast-mode surcharge (2x, about CHF 10.00 / 50.00) stops.\nCap\noff: standard speed and rate\nTurn on\nModels per agent and specialist\nProvider fake · takes no temperature (none is sent, none is shown) · fast mode not available. Defaults come from the effort table or the specialist's registry file. A specialist with no speed mode of its own follows the project's Opus fast mode; standard keeps it standard, and fast applies only where the project allows fast mode. Chat and planning always run at standard speed, so they offer no speed choice. Each row says the highest model it runs at; a project's Highest model (in All settings below) raises it.\nAgent or specialist\tModel\tEffort\tMax tokens\tSpeed mode\tTimeout (min)\nAgent · planning\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) effort table\thigh effort table\t16000 effort table\tstandard (always)\t5 effort table\nAgent · chat\nChat runs at most opus; no setting raises it.\n\thaiku (fake-haiku) effort table\tlow effort table\t1024 effort table\tstandard (always)\t0.5 effort table\nAgent · chat, thorough answers\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) effort table\tmedium effort table\t4096 effort table\tstandard (always)\t2 effort table\nCritic · light review\nThe critic's model and effort follow the review: one for the light review, one for the full review.\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) effort table\tmedium effort table\t8192 effort table\tstandard effort table\t0.5 effort table\nCritic · full review\nThe critic's model and effort follow the review: one for the light review, one for the full review.\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\topus (fake-opus) effort table\thigh effort table\t8192 effort table\tstandard effort table\t10 effort table\ncoder\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t45 registry file\ndata-analyst\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t40 registry file\ndesigner\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t30 registry file\nmigration-specialist\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t60 registry file\nops-deploy\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t60 registry file\nresearcher\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\thigh effort table\t4096 effort table\tstandard effort table\t40 registry file\nreviewer\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t20 registry file\nscience-evaluator\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t40 registry file\ntester\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t30 registry file\nwriter-marketing\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t30 registry file\nVoice\nnot chosen\nSpeech recognition\nnot checked yet\nSpeech\nnot checked yet\nGPU\nnone found (nvidia-smi not found (no NVIDIA driver))\nInstalls into /tmp/frbench/m44-oldstore/home/data/voice\nNone\n0 GB on disk · nothing to download\nTurn off\nNo local speech: voice is off unless a cloud voice provider (Deepgram, Cartesia, ElevenLabs) is set up in Extensions.\nCPU\nrecommended here\nabout 2.3 GB on disk · about 1 GB to download\nSwitch to CPU\nWorks on any PC. Replies start slower: about 1 s before the first spoken word on a desktop CPU.\nGPU (NVIDIA)\nNVIDIA only\nabout 8 GB on disk · about 4.5 GB to download\nSwitch to GPU (NVIDIA)\nFastest replies. Needs an NVIDIA GPU with a current driver; falls back to the CPU, with a warning, when CUDA cannot be used.\nThe same from a terminal: fr voice install --cpu, --gpu or fr voice remove; fr voice status shows what is installed.\nVoice providers in force\nunavailable\nSTT\nnone\nTTS\nnone\ninstall voice in Settings → Voice (no STT provider available: faster-whisper: python3: import faster_whisper failed: ModuleNotFoundError: No module named 'faster_whisper'; deepgram: no value for secret:deepgram_api_key)\nLocal voice (above) is used unless a cloud voice extension is on in Extensions (voice-deepgram for speech recognition, voice-cartesia or voice-elevenlabs for speech); a cloud one needs its key, typed on its row there. A change applies at the next voice session.\nDesktop control: allowed applications\nThe applications your agent may use when desktop control is on (Extensions). Any other application needs your yes in the Inbox, for one session at a time. Name an application by its program (for example code or firefox) or its window class.\nNo application yet.\nAllow an application\nAdd\nCapabilities\nEmail — a mailbox and a sending mode per agent, the limits that stay on, pause, the command audit.\nThe browser and desktop control are switched on in Extensions.\nOther settings\nChange a value here or by asking in chat or voice: every route runs the same command, shows the same change card and writes the same entry in Changes.\nPer human\nScope\tSetting\tValue\tDescription\t\nyou\tWhere notifications go\tThis computer (desktop notifications)\tThe channel your notifications use first (desktop when unset)\tChange\nyou\tCode tasks that need commands\tMy first choice anyway (on a subscription their tests do not run)\tYour first choice anyway (on a Claude subscription they cannot run commands, so their own tests do not run), or the API key, which runs them in the sandbox and costs money\tChange\nyou\tRead urgent notifications aloud\toff\tSpeak urgent notifications through the voice provider while the app is open, outside quiet hours\tChange\nyou\tMonthly critic calibration\ton, day 1 at 06:00, up to CHF 12.50, grades the light review\tOnce a month the critic is graded on the test sets: on by default, day 1 at 06:00, up to about CHF 12.50, grading the light review\tChange\nyou\tModel watch evaluations\tasks before any paid evaluation; evaluations need a container\tWhether the weekly model watch runs its paid eval sets without asking, and whether eval commands may run without a container\tChange\nPer project\nScope\tSetting\tValue\tDescription\t\nCap\tAutonomy\tStandard: routine, reversible actions run; the rest asks you\tAutonomy for Cap\tChange\nCap\tProject budget\tCHF 4.69\tThe most Cap may spend in all. 0 means no budget: only the monthly cap limits it\tChange\nCap\tHighest model\topus (the default)\tThe highest model the runs of Cap may use: specialists, retries, planning and the critic (opus unless set; fable only when set here)\tChange\nCap\tSmall-project mode\toff\tOne milestone, a flat task list and the light review for new tasks on Cap\tChange\nCap\tMonthly handover test\toff\tOnce a month a fresh agent makes a set change on Cap from the repository and docs alone; where it gets stuck becomes a docs task. Off until you turn it on\tChange\nCap\tWhen work is ready\tWait for my Start\tWait for my Start (the default), or Start a session by itself when work you make ready on Cap can run; tasks already ready wait for your Start, and nothing starts in your quiet hours or while sessions are stopped\tChange\nCap\tOpus fast mode\toff\tOpus fast mode for urgent work (API only, priced separately). On: Opus runs of this project on an API key are requested in fast mode at about CHF 10.00 / 50.00 per million input / output tokens instead of CHF 5.00 / 25.00, a 2x surcharge; a subscription ignores it (API only). Off: Opus runs of this project go back to the standard speed at about CHF 5.00 / 25.00 per million input / output tokens; the fast-mode surcharge (2x, about CHF 10.00 / 50.00) stops.\tChange\nCap\tWeb pages research may read\tany public website\tAny public website, or only the websites you list (with their subdomains); never this computer or your home or office network. The agent browser's own site list is separate and changes nothing here. This computer names a proxy for the internet, which Forerunner's page reader does not use yet: where the internet is reached only through it, pages cannot be read here; web search still works\tChange\nCap\tSpeed or quality\tbalanced (0)\tSpeed versus quality for Cap: every mode's effort one step down or up\tChange",
+      "shot": "Forerunner\nCap\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nSettings\nBasics\nYour name\nName\nHow your agent and the app address you.\nSave\nYour agent\n\nThe name your agent goes by in the app, in notifications, in its commits and email signature. Your projects, sessions and memory stay with it.\n\nName\n1 to 60 characters, one line.\nSave\nAccounts and keys\nClaude: connected\nGitHub: not connected\n\nThe setup assistant checks a pasted key at once and keeps it in this computer's credential store.\n\nOpen the setup assistant\nWhich Claude does the work\n\nNo Claude credential is saved here; this app answers with a model of its own for now. Save your Claude subscription or an API key to choose which does the work. Connect Claude\n\nMoney, autonomy and quiet hours\nBudget per session\nCap\nCHF 8.00\nChange\n\nThe most one session on Cap may spend (CHF 5.00 unless set)\n\nMonthly spending cap\nCHF 150.00\nChange\n\nThe most all your projects together may spend in a month; no model call goes past it.\n\nChat asks first\nbefore a stronger model or an answer over CHF 0.10\nChange\n\nBelow that it thinks longer when it helps, on the same model.\n\nDefault autonomy for new projects\nStandard: routine, reversible actions run; the rest asks you\nChange\n\nNew projects start at this level; each project's own level is under Advanced.\n\nQuiet hours\noff\nChange\n\nNo notifications and no sessions that start on their own between these times (your local time); off when unset\n\nSandbox (Docker)\nDocker not running\n\nFull-review tasks run their tests and builds in this sandbox, isolated from your computer, so the critic sees real results. Until it is ready they wait: nothing fails and no retry is used.\n\nDocker is installed but not running.\n\nStart Docker: sudo systemctl start docker (systemctl --user start docker for rootless Docker).\nClick Check again in Settings → Sandbox (Docker).\nImage\nforerunner-runner:local\nEngine\nnone usable · docker: failed to connect to the docker API at unix:///var/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /var/run/docker.sock: connect: no such file or directory; podman: podman not on PATH\nCheck again\nAdvancedmodels, what each Claude credential can do here, the subscription allowance, voice, devices, sources, email, desktop control, fast mode, appearance, shortcuts, the background service and every other setting\nClaude subscription allowance\n\nClaude does not tell Forerunner how much of your plan it has used, so Forerunner estimates it: what its work would cost at API prices, against this amount a month. Subscription work stops near it; an API key takes over when one is saved. Enter what your plan covers: the default is set low on purpose, and a Max plan covers much more.\n\nNo Claude subscription is connected. This applies once you add its token under Accounts and keys.\n\nNow: CHF 62.50 a month (the default).\n\nCHF per month\nAPI-equivalent usage your plan covers each month.\nSave\nWhat each can do here\nWhat\n\tAPI key (not saved)\tClaude subscription (not saved)\nRead web pages\tYes\tYes\nSearch the web\tYes\tYes\nRun commands (its tests)\tYes, in a separate folder; a full review waits for Docker\tNo\nAsk you while it works\tYes\tNo: it lists its questions in its report\nWhat it costs\tMoney per use\tYour plan's limits, no money per use\nAppearance\nDark mode\nFollow the system\nLight\nDark\nscope: this device\nGlobal hotkey\n\nPress it anywhere to bring up Forerunner and start talking to your agent (push-to-talk: press again to send). Without voice it opens the conversation for typing.\n\nunavailable unavailable here: the global hotkey needs the Forerunner desktop app (this page runs in a browser)\n\nDaemon connection\nStatus\nconnected\nURL\nhttp://127.0.0.1:49617 from shell\nToken\npresent (never shown)\nRealtime\nsse\nDaemon\nv1.0.4 · default · linux · up 43.8 s · updates\nState\nsqlite:/tmp/frbench/m44-oldstore/home/data/state.sqlite\nVault\nfile\nSessions\n0 active\nSandbox\nprocess stand-in docker: failed to connect to the docker API at unix:///var/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /var/run/docker.sock: connect: no such file or directory; podman: podman not on PATH\nExtensions\n0 enabled open\nThis PC\npaired device 01a23da9-3814-71ce-bfb3-175035c3b639: confirms high-risk changes here\nDevices\nRefresh\nPair a phone\n\nEach phone or web session has its own key. Revoking one refuses it at once; the others keep working.\n\nTo pair a phone, Forerunner needs its shared state service first: a small server of yours that this PC and your phone both reach over the internet. It is not part of the app. Until it is set up, the list below shows this PC's own record.\n\nRun the state service on a server you control (a small cloud server, or a computer at home reachable over HTTPS). When you start it, you choose its admin token: a long random password that only Forerunner on your PCs knows.\nTell this PC the service's address. Forerunner reads it from a setting of your user account called an environment variable: add one named FORERUNNER_STATE_API_URL whose value is the address, for example https://state.example.org. On Windows: open Start, type \"environment variables\", choose \"Edit environment variables for your account\", then New. Then quit Forerunner from the tray icon and open it again.\nPaste the service's admin token here. It stays in this computer's credential store and never leaves this PC except to the service.\nSave\n\nNothing saved yet. It is kept in this computer's credential store as state_api_admin, never in the settings.\n\nThe setup guide: what to set up first\n↗\n\nName\tKind\tPaired\tLast seen\t\nvm this device\tDesktop · linux\t3 Dec 2026, 20:47\tjust now\tthe app runs here\nSources\nConnect GitHub organisations, accounts, repositories or local folders; a scan proposes one project per repository or folder and never one that exists already.\n\nNo sources connected yet.\n\nKind\nGitHub organisation\nGitHub account\nGitHub repository\nLocal folder\nLocator\nthe org's login, e.g. acme\nDisplay name\nOptional.\nToken reference\nA reference to the vault (secret:<name>), never the token itself; default secret:github_token from fr setup.\nConnect source\nOpus fast mode\n\nFor urgent work. Off by default. Only API-key runs go fast; a subscription ignores the flag (API only) and every ignored run is noted in the audit log.\n\nOpus fast mode for urgent work (API only, priced separately). On: Opus runs of this project on an API key are requested in fast mode at about CHF 10.00 / 50.00 per million input / output tokens instead of CHF 5.00 / 25.00, a 2x surcharge; a subscription ignores it (API only). Off: Opus runs of this project go back to the standard speed at about CHF 5.00 / 25.00 per million input / output tokens; the fast-mode surcharge (2x, about CHF 10.00 / 50.00) stops.\n\nCap\noff: standard speed and rate\nTurn on\nModels per agent and specialist\n\nProvider fake · takes no temperature (none is sent, none is shown) · fast mode not available. Defaults come from the effort table or the specialist's registry file. A specialist with no speed mode of its own follows the project's Opus fast mode; standard keeps it standard, and fast applies only where the project allows fast mode. Chat and planning always run at standard speed, so they offer no speed choice. Each row says the highest model it runs at; a project's Highest model (in All settings below) raises it.\n\nAgent or specialist\tModel\tEffort\tMax tokens\tSpeed mode\tTimeout (min)\nAgent · planning\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) effort table\thigh effort table\t16000 effort table\tstandard (always)\t5 effort table\nAgent · chat\nChat runs at most opus; no setting raises it.\n\thaiku (fake-haiku) effort table\tlow effort table\t1024 effort table\tstandard (always)\t0.5 effort table\nAgent · chat, thorough answers\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) effort table\tmedium effort table\t4096 effort table\tstandard (always)\t2 effort table\nCritic · light review\nThe critic's model and effort follow the review: one for the light review, one for the full review.\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) effort table\tmedium effort table\t8192 effort table\tstandard effort table\t0.5 effort table\nCritic · full review\nThe critic's model and effort follow the review: one for the light review, one for the full review.\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\topus (fake-opus) effort table\thigh effort table\t8192 effort table\tstandard effort table\t10 effort table\ncoder\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t45 registry file\ndata-analyst\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t40 registry file\ndesigner\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t30 registry file\nmigration-specialist\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t60 registry file\nops-deploy\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t60 registry file\nresearcher\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\thigh effort table\t4096 effort table\tstandard effort table\t40 registry file\nreviewer\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t20 registry file\nscience-evaluator\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t40 registry file\ntester\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t30 registry file\nwriter-marketing\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t30 registry file\nVoice\nnot chosen\nSpeech recognition\nnot checked yet\nSpeech\nnot checked yet\nGPU\nnone found (nvidia-smi not found (no NVIDIA driver))\n\nInstalls into /tmp/frbench/m44-oldstore/home/data/voice\n\nNone\n0 GB on disk · nothing to download\nTurn off\n\nNo local speech: voice is off unless a cloud voice provider (Deepgram, Cartesia, ElevenLabs) is set up in Extensions.\n\nCPU\nrecommended here\nabout 2.3 GB on disk · about 1 GB to download\nSwitch to CPU\n\nWorks on any PC. Replies start slower: about 1 s before the first spoken word on a desktop CPU.\n\nGPU (NVIDIA)\nNVIDIA only\nabout 8 GB on disk · about 4.5 GB to download\nSwitch to GPU (NVIDIA)\n\nFastest replies. Needs an NVIDIA GPU with a current driver; falls back to the CPU, with a warning, when CUDA cannot be used.\n\nThe same from a terminal: fr voice install --cpu, --gpu or fr voice remove; fr voice status shows what is installed.\n\nVoice providers in force\nunavailable\nSTT\nnone\nTTS\nnone\n\ninstall voice in Settings → Voice (no STT provider available: faster-whisper: python3: import faster_whisper failed: ModuleNotFoundError: No module named 'faster_whisper'; deepgram: no value for secret:deepgram_api_key)\n\nLocal voice (above) is used unless a cloud voice extension is on in Extensions (voice-deepgram for speech recognition, voice-cartesia or voice-elevenlabs for speech); a cloud one needs its key, typed on its row there. A change applies at the next voice session.\n\nDesktop control: allowed applications\n\nThe applications your agent may use when desktop control is on (Extensions). Any other application needs your yes in the Inbox, for one session at a time. Name an application by its program (for example code or firefox) or its window class.\n\nNo application yet.\nAllow an application\nAdd\nCapabilities\nEmail — a mailbox and a sending mode per agent, the limits that stay on, pause, the command audit.\nThe browser and desktop control are switched on in Extensions.\nOther settings\nChange a value here or by asking in chat or voice: every route runs the same command, shows the same change card and writes the same entry in Changes.\nPer human\nScope\tSetting\tValue\tDescription\t\nyou\tWhere notifications go\tThis computer (desktop notifications)\tThe channel your notifications use first (desktop when unset)\tChange\nyou\tCode tasks that need commands\tMy first choice anyway (on a subscription their tests do not run)\tYour first choice anyway (on a Claude subscription they cannot run commands, so their own tests do not run), or the API key, which runs them in the sandbox and costs money\tChange\nyou\tRead urgent notifications aloud\toff\tSpeak urgent notifications through the voice provider while the app is open, outside quiet hours\tChange\nyou\tMonthly critic calibration\ton, day 1 at 06:00, up to CHF 12.50, grades the light review\tOnce a month the critic is graded on the test sets: on by default, day 1 at 06:00, up to about CHF 12.50, grading the light review\tChange\nyou\tModel watch evaluations\tasks before any paid evaluation; evaluations need a container\tWhether the weekly model watch runs its paid eval sets without asking, and whether eval commands may run without a container\tChange\nPer project\nScope\tSetting\tValue\tDescription\t\nCap\tAutonomy\tStandard: routine, reversible actions run; the rest asks you\tAutonomy for Cap\tChange\nCap\tProject budget\tCHF 4.69\tThe most Cap may spend in all. 0 means no budget: only the monthly cap limits it\tChange\nCap\tHighest model\topus (the default)\tThe highest model the runs of Cap may use: specialists, retries, planning and the critic (opus unless set; fable only when set here)\tChange\nCap\tSmall-project mode\toff\tOne milestone, a flat task list and the light review for new tasks on Cap\tChange\nCap\tMonthly handover test\toff\tOnce a month a fresh agent makes a set change on Cap from the repository and docs alone; where it gets stuck becomes a docs task. Off until you turn it on\tChange\nCap\tWhen work is ready\tWait for my Start\tWait for my Start (the default), or Start a session by itself when work you make ready on Cap can run; tasks already ready wait for your Start, and nothing starts in your quiet hours or while sessions are stopped\tChange\nCap\tOpus fast mode\toff\tOpus fast mode for urgent work (API only, priced separately). On: Opus runs of this project on an API key are requested in fast mode at about CHF 10.00 / 50.00 per million input / output tokens instead of CHF 5.00 / 25.00, a 2x surcharge; a subscription ignores it (API only). Off: Opus runs of this project go back to the standard speed at about CHF 5.00 / 25.00 per million input / output tokens; the fast-mode surcharge (2x, about CHF 10.00 / 50.00) stops.\tChange\nCap\tWeb pages research may read\tany public website\tAny public website, or only the websites you list (with their subdomains); never this computer or your home or office network. The agent browser's own site list is separate and changes nothing here. This computer names a proxy for the internet, which Forerunner's page reader does not use yet: where the internet is reached only through it, pages cannot be read here; web search still works\tChange\nCap\tSpeed or quality\tbalanced (0)\tSpeed versus quality for Cap: every mode's effort one step down or up\tChange"
+    },
+    "dialog": {
+      "prefilled": "8.00",
+      "text": "Start a session\n×\n\nThis session runs \"Write the note\" (about CHF 0.09).\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 150.00.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart",
+      "tips": [
+        "Switch project",
+        "Talk to your agent",
+        "Command palette (Ctrl+K)",
+        "Settings",
+        "The project has no repository: its tasks run in the project's folder on this computer",
+        "Works until nothing more can run, the budget is used, or you stop it."
+      ],
+      "hovered": [],
+      "shot": "Forerunner\nCap\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nCap\nReady: 1 task waits for your Start\nCreate a repository\nStart session\n\nA page\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\n\nNo session yet.\n\nNext\n\"Write the note\": Ready\nYour files\n/tmp/frbench/m44-oldstore/home/data/projects/01a23da9-4e96-73cd-98f6-9ab6b4d1a69e/workspace\nCopy path\nSee every file\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.\n\nStart a session\n×\n\nThis session runs \"Write the note\" (about CHF 0.09).\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 150.00.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart"
+    },
+    "tipCount": 17,
+    "usdTips": [],
+    "usdInText": 0,
+    "sessions": 0
+  },
+  "at_070": {
+    "projects": [
+      {
+        "id": "01a23da9-4e96-73cd-98f6-9ab6b4d1a69e",
+        "name": "Cap"
+      }
+    ],
+    "tasks": [
+      {
+        "id": "01a23da9-4ec8-7008-9127-79dcb485f60f",
+        "title": "Write the note",
+        "status": "ready"
+      }
+    ],
+    "me": {
+      "usdMicro": 214285714,
+      "chfMicro": 150000000
+    },
+    "settingsApi": [
+      {
+        "key": "human.monthly_cap",
+        "label": "Monthly spending cap",
+        "value": {
+          "usdMicro": 214285714,
+          "chfMicro": 150000000
+        }
+      },
+      {
+        "key": "project.budget",
+        "label": "Project budget",
+        "value": {
+          "usdMicro": 3750000,
+          "chfMicro": 2625000
+        }
+      },
+      {
+        "key": "project.session_cap",
+        "label": "Budget per session",
+        "value": {
+          "usdMicro": 10000000,
+          "chfMicro": 8000000
+        }
+      }
+    ],
+    "check": {
+      "monthLeft": {
+        "usdMicro": 214285714,
+        "chfMicro": 150000000
+      },
+      "sessionBudget": {
+        "usdMicro": 11428571,
+        "chfMicro": 8000000
+      }
+    },
+    "inboxApiOutcomes": [
+      {
+        "title": "Set the project budget for Cap to CHF 3.00?",
+        "outcome": "You answered \"Yes\"."
+      },
+      {
+        "title": "Raise the session budget for Cap to CHF 8.00?",
+        "outcome": "Raised the session budget for Cap from CHF 5.00 to CHF 8.00."
+      }
+    ],
+    "inbox": {
+      "doneLines": [],
+      "answeredRows": [
+        "Set the project budget for Cap to CHF 3.00? · Cap You answered \"Yes\".",
+        "Raise the session budget for Cap to CHF 8.00? · Cap Raised the session budget for Cap from CHF 5.00 to CHF 8.00."
+      ],
+      "answeredLines": [
+        "You answered \"Yes\".",
+        "Raised the session budget for Cap from CHF 5.00 to CHF 8.00."
+      ],
+      "undoAsText": false,
+      "chfNotTwoDecimals": [],
+      "tips": [
+        "Switch project",
+        "Talk to your agent",
+        "Command palette (Ctrl+K)",
+        "Settings"
+      ],
+      "text": "Inbox\nRefresh\nNeeds you\nNothing needs you.\nUpdates\nNo updates.\nAnswered (2)\nSet the project budget for Cap to CHF 3.00? · Cap\nYou answered \"Yes\".\nRaise the session budget for Cap to CHF 8.00? · Cap\nRaised the session budget for Cap from CHF 5.00 to CHF 8.00.",
+      "shot": "Forerunner\nCap\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nInbox\nRefresh\nNeeds you\n\nNothing needs you.\n\nUpdates\n\nNo updates.\n\nAnswered (2)\nSet the project budget for Cap to CHF 3.00? · Cap\n\nYou answered \"Yes\".\n\nRaise the session budget for Cap to CHF 8.00? · Cap\n\nRaised the session budget for Cap from CHF 5.00 to CHF 8.00."
+    },
+    "settings": {
+      "said": [
+        "Budget per session Cap CHF 8.00 Change The most one session on Cap may spend (CHF 5.00 unless set)",
+        "Monthly spending cap CHF 150.00 Change The most all your projects together may spend in a month; no model call goes past it.",
+        "Cap Project budget CHF 2.63 The most Cap may spend in all. 0 means no budget: only the monthly cap limits it Change"
+      ],
+      "tips": [
+        "Switch project",
+        "Talk to your agent",
+        "Command palette (Ctrl+K)",
+        "Settings",
+        "2026-12-03T20:47:09.844Z",
+        "2026-12-03T20:49:24.182Z",
+        "Revoke it from another device"
+      ],
+      "hovered": [],
+      "text": "Settings\nBasics\nYour name\nName\nHow your agent and the app address you.\nSave\nYour agent\nThe name your agent goes by in the app, in notifications, in its commits and email signature. Your projects, sessions and memory stay with it.\nName\n1 to 60 characters, one line.\nSave\nAccounts and keys\nClaude: connected\nGitHub: not connected\nThe setup assistant checks a pasted key at once and keeps it in this computer's credential store.\nOpen the setup assistant\nWhich Claude does the work\nNo Claude credential is saved here; this app answers with a model of its own for now. Save your Claude subscription or an API key to choose which does the work. Connect Claude\nMoney, autonomy and quiet hours\nBudget per session\nCap\nCHF 8.00\nChange\nThe most one session on Cap may spend (CHF 5.00 unless set)\nMonthly spending cap\nCHF 150.00\nChange\nThe most all your projects together may spend in a month; no model call goes past it.\nChat asks first\nbefore a stronger model or an answer over CHF 0.10\nChange\nBelow that it thinks longer when it helps, on the same model.\nDefault autonomy for new projects\nStandard: routine, reversible actions run; the rest asks you\nChange\nNew projects start at this level; each project's own level is under Advanced.\nQuiet hours\noff\nChange\nNo notifications and no sessions that start on their own between these times (your local time); off when unset\nSandbox (Docker)\nDocker not running\nFull-review tasks run their tests and builds in this sandbox, isolated from your computer, so the critic sees real results. Until it is ready they wait: nothing fails and no retry is used.\nDocker is installed but not running.\nStart Docker: sudo systemctl start docker (systemctl --user start docker for rootless Docker).\nClick Check again in Settings → Sandbox (Docker).\nImage\nforerunner-runner:local\nEngine\nnone usable · docker: failed to connect to the docker API at unix:///var/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /var/run/docker.sock: connect: no such file or directory; podman: podman not on PATH\nCheck again\nAdvancedmodels, what each Claude credential can do here, the subscription allowance, voice, devices, sources, email, desktop control, fast mode, appearance, shortcuts, the background service and every other setting\nClaude subscription allowance\nClaude does not tell Forerunner how much of your plan it has used, so Forerunner estimates it: what its work would cost at API prices, against this amount a month. Subscription work stops near it; an API key takes over when one is saved. Enter what your plan covers: the default is set low on purpose, and a Max plan covers much more.\nNo Claude subscription is connected. This applies once you add its token under Accounts and keys.\nNow: CHF 35.00 a month (the default).\nCHF per month\nAPI-equivalent usage your plan covers each month.\nSave\nWhat each can do here\nWhat\n\tAPI key (not saved)\tClaude subscription (not saved)\nRead web pages\tYes\tYes\nSearch the web\tYes\tYes\nRun commands (its tests)\tYes, in a separate folder; a full review waits for Docker\tNo\nAsk you while it works\tYes\tNo: it lists its questions in its report\nWhat it costs\tMoney per use\tYour plan's limits, no money per use\nAppearance\nDark mode\nFollow the system\nLight\nDark\nscope: this device\nGlobal hotkey\nPress it anywhere to bring up Forerunner and start talking to your agent (push-to-talk: press again to send). Without voice it opens the conversation for typing.\nunavailable unavailable here: the global hotkey needs the Forerunner desktop app (this page runs in a browser)\nDaemon connection\nStatus\nconnected\nURL\nhttp://127.0.0.1:49617 from shell\nToken\npresent (never shown)\nRealtime\nsse\nDaemon\nv1.0.4 · default · linux · up 5.0 s · updates\nState\nsqlite:/tmp/frbench/m44-oldstore/home/data/state.sqlite\nVault\nfile\nSessions\n0 active\nSandbox\nprocess stand-in docker: failed to connect to the docker API at unix:///var/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /var/run/docker.sock: connect: no such file or directory; podman: podman not on PATH\nExtensions\n0 enabled open\nThis PC\npaired device 01a23da9-3814-71ce-bfb3-175035c3b639: confirms high-risk changes here\nDevices\nRefresh\nPair a phone\nEach phone or web session has its own key. Revoking one refuses it at once; the others keep working.\nTo pair a phone, Forerunner needs its shared state service first: a small server of yours that this PC and your phone both reach over the internet. It is not part of the app. Until it is set up, the list below shows this PC's own record.\nRun the state service on a server you control (a small cloud server, or a computer at home reachable over HTTPS). When you start it, you choose its admin token: a long random password that only Forerunner on your PCs knows.\nTell this PC the service's address. Forerunner reads it from a setting of your user account called an environment variable: add one named FORERUNNER_STATE_API_URL whose value is the address, for example https://state.example.org. On Windows: open Start, type \"environment variables\", choose \"Edit environment variables for your account\", then New. Then quit Forerunner from the tray icon and open it again.\nPaste the service's admin token here. It stays in this computer's credential store and never leaves this PC except to the service.\nSave\nNothing saved yet. It is kept in this computer's credential store as state_api_admin, never in the settings.\nThe setup guide: what to set up first\n↗\nName\tKind\tPaired\tLast seen\t\nvm this device\tDesktop · linux\t3 Dec 2026, 20:47\tjust now\tthe app runs here\nSources\nConnect GitHub organisations, accounts, repositories or local folders; a scan proposes one project per repository or folder and never one that exists already.\nNo sources connected yet.\nKind\nGitHub organisation\nGitHub account\nGitHub repository\nLocal folder\nLocator\nthe org's login, e.g. acme\nDisplay name\nOptional.\nToken reference\nA reference to the vault (secret:<name>), never the token itself; default secret:github_token from fr setup.\nConnect source\nOpus fast mode\nFor urgent work. Off by default. Only API-key runs go fast; a subscription ignores the flag (API only) and every ignored run is noted in the audit log.\nOpus fast mode for urgent work (API only, priced separately). On: Opus runs of this project on an API key are requested in fast mode at about CHF 5.60 / 28.00 per million input / output tokens instead of CHF 2.80 / 14.00, a 2x surcharge; a subscription ignores it (API only). Off: Opus runs of this project go back to the standard speed at about CHF 2.80 / 14.00 per million input / output tokens; the fast-mode surcharge (2x, about CHF 5.60 / 28.00) stops.\nCap\noff: standard speed and rate\nTurn on\nModels per agent and specialist\nProvider fake · takes no temperature (none is sent, none is shown) · fast mode not available. Defaults come from the effort table or the specialist's registry file. A specialist with no speed mode of its own follows the project's Opus fast mode; standard keeps it standard, and fast applies only where the project allows fast mode. Chat and planning always run at standard speed, so they offer no speed choice. Each row says the highest model it runs at; a project's Highest model (in All settings below) raises it.\nAgent or specialist\tModel\tEffort\tMax tokens\tSpeed mode\tTimeout (min)\nAgent · planning\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) effort table\thigh effort table\t16000 effort table\tstandard (always)\t5 effort table\nAgent · chat\nChat runs at most opus; no setting raises it.\n\thaiku (fake-haiku) effort table\tlow effort table\t1024 effort table\tstandard (always)\t0.5 effort table\nAgent · chat, thorough answers\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) effort table\tmedium effort table\t4096 effort table\tstandard (always)\t2 effort table\nCritic · light review\nThe critic's model and effort follow the review: one for the light review, one for the full review.\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) effort table\tmedium effort table\t8192 effort table\tstandard effort table\t0.5 effort table\nCritic · full review\nThe critic's model and effort follow the review: one for the light review, one for the full review.\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\topus (fake-opus) effort table\thigh effort table\t8192 effort table\tstandard effort table\t10 effort table\ncoder\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t45 registry file\ndata-analyst\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t40 registry file\ndesigner\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t30 registry file\nmigration-specialist\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t60 registry file\nops-deploy\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t60 registry file\nresearcher\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\thigh effort table\t4096 effort table\tstandard effort table\t40 registry file\nreviewer\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t20 registry file\nscience-evaluator\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t40 registry file\ntester\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t30 registry file\nwriter-marketing\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t30 registry file\nVoice\nnot chosen\nSpeech recognition\nnot checked yet\nSpeech\nnot checked yet\nGPU\nnone found (nvidia-smi not found (no NVIDIA driver))\nInstalls into /tmp/frbench/m44-oldstore/home/data/voice\nNone\n0 GB on disk · nothing to download\nTurn off\nNo local speech: voice is off unless a cloud voice provider (Deepgram, Cartesia, ElevenLabs) is set up in Extensions.\nCPU\nrecommended here\nabout 2.3 GB on disk · about 1 GB to download\nSwitch to CPU\nWorks on any PC. Replies start slower: about 1 s before the first spoken word on a desktop CPU.\nGPU (NVIDIA)\nNVIDIA only\nabout 8 GB on disk · about 4.5 GB to download\nSwitch to GPU (NVIDIA)\nFastest replies. Needs an NVIDIA GPU with a current driver; falls back to the CPU, with a warning, when CUDA cannot be used.\nThe same from a terminal: fr voice install --cpu, --gpu or fr voice remove; fr voice status shows what is installed.\nVoice providers in force\nunavailable\nSTT\nnone\nTTS\nnone\ninstall voice in Settings → Voice (no STT provider available: faster-whisper: python3: import faster_whisper failed: ModuleNotFoundError: No module named 'faster_whisper'; deepgram: no value for secret:deepgram_api_key)\nLocal voice (above) is used unless a cloud voice extension is on in Extensions (voice-deepgram for speech recognition, voice-cartesia or voice-elevenlabs for speech); a cloud one needs its key, typed on its row there. A change applies at the next voice session.\nDesktop control: allowed applications\nThe applications your agent may use when desktop control is on (Extensions). Any other application needs your yes in the Inbox, for one session at a time. Name an application by its program (for example code or firefox) or its window class.\nNo application yet.\nAllow an application\nAdd\nCapabilities\nEmail — a mailbox and a sending mode per agent, the limits that stay on, pause, the command audit.\nThe browser and desktop control are switched on in Extensions.\nOther settings\nChange a value here or by asking in chat or voice: every route runs the same command, shows the same change card and writes the same entry in Changes.\nPer human\nScope\tSetting\tValue\tDescription\t\nyou\tWhere notifications go\tThis computer (desktop notifications)\tThe channel your notifications use first (desktop when unset)\tChange\nyou\tCode tasks that need commands\tMy first choice anyway (on a subscription their tests do not run)\tYour first choice anyway (on a Claude subscription they cannot run commands, so their own tests do not run), or the API key, which runs them in the sandbox and costs money\tChange\nyou\tRead urgent notifications aloud\toff\tSpeak urgent notifications through the voice provider while the app is open, outside quiet hours\tChange\nyou\tMonthly critic calibration\ton, day 1 at 06:00, up to CHF 7.00, grades the light review\tOnce a month the critic is graded on the test sets: on by default, day 1 at 06:00, up to about CHF 7.00, grading the light review\tChange\nyou\tModel watch evaluations\tasks before any paid evaluation; evaluations need a container\tWhether the weekly model watch runs its paid eval sets without asking, and whether eval commands may run without a container\tChange\nPer project\nScope\tSetting\tValue\tDescription\t\nCap\tAutonomy\tStandard: routine, reversible actions run; the rest asks you\tAutonomy for Cap\tChange\nCap\tProject budget\tCHF 2.63\tThe most Cap may spend in all. 0 means no budget: only the monthly cap limits it\tChange\nCap\tHighest model\topus (the default)\tThe highest model the runs of Cap may use: specialists, retries, planning and the critic (opus unless set; fable only when set here)\tChange\nCap\tSmall-project mode\toff\tOne milestone, a flat task list and the light review for new tasks on Cap\tChange\nCap\tMonthly handover test\toff\tOnce a month a fresh agent makes a set change on Cap from the repository and docs alone; where it gets stuck becomes a docs task. Off until you turn it on\tChange\nCap\tWhen work is ready\tWait for my Start\tWait for my Start (the default), or Start a session by itself when work you make ready on Cap can run; tasks already ready wait for your Start, and nothing starts in your quiet hours or while sessions are stopped\tChange\nCap\tOpus fast mode\toff\tOpus fast mode for urgent work (API only, priced separately). On: Opus runs of this project on an API key are requested in fast mode at about CHF 5.60 / 28.00 per million input / output tokens instead of CHF 2.80 / 14.00, a 2x surcharge; a subscription ignores it (API only). Off: Opus runs of this project go back to the standard speed at about CHF 2.80 / 14.00 per million input / output tokens; the fast-mode surcharge (2x, about CHF 5.60 / 28.00) stops.\tChange\nCap\tWeb pages research may read\tany public website\tAny public website, or only the websites you list (with their subdomains); never this computer or your home or office network. The agent browser's own site list is separate and changes nothing here. This computer names a proxy for the internet, which Forerunner's page reader does not use yet: where the internet is reached only through it, pages cannot be read here; web search still works\tChange\nCap\tSpeed or quality\tbalanced (0)\tSpeed versus quality for Cap: every mode's effort one step down or up\tChange",
+      "shot": "Forerunner\nCap\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nSettings\nBasics\nYour name\nName\nHow your agent and the app address you.\nSave\nYour agent\n\nThe name your agent goes by in the app, in notifications, in its commits and email signature. Your projects, sessions and memory stay with it.\n\nName\n1 to 60 characters, one line.\nSave\nAccounts and keys\nClaude: connected\nGitHub: not connected\n\nThe setup assistant checks a pasted key at once and keeps it in this computer's credential store.\n\nOpen the setup assistant\nWhich Claude does the work\n\nNo Claude credential is saved here; this app answers with a model of its own for now. Save your Claude subscription or an API key to choose which does the work. Connect Claude\n\nMoney, autonomy and quiet hours\nBudget per session\nCap\nCHF 8.00\nChange\n\nThe most one session on Cap may spend (CHF 5.00 unless set)\n\nMonthly spending cap\nCHF 150.00\nChange\n\nThe most all your projects together may spend in a month; no model call goes past it.\n\nChat asks first\nbefore a stronger model or an answer over CHF 0.10\nChange\n\nBelow that it thinks longer when it helps, on the same model.\n\nDefault autonomy for new projects\nStandard: routine, reversible actions run; the rest asks you\nChange\n\nNew projects start at this level; each project's own level is under Advanced.\n\nQuiet hours\noff\nChange\n\nNo notifications and no sessions that start on their own between these times (your local time); off when unset\n\nSandbox (Docker)\nDocker not running\n\nFull-review tasks run their tests and builds in this sandbox, isolated from your computer, so the critic sees real results. Until it is ready they wait: nothing fails and no retry is used.\n\nDocker is installed but not running.\n\nStart Docker: sudo systemctl start docker (systemctl --user start docker for rootless Docker).\nClick Check again in Settings → Sandbox (Docker).\nImage\nforerunner-runner:local\nEngine\nnone usable · docker: failed to connect to the docker API at unix:///var/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /var/run/docker.sock: connect: no such file or directory; podman: podman not on PATH\nCheck again\nAdvancedmodels, what each Claude credential can do here, the subscription allowance, voice, devices, sources, email, desktop control, fast mode, appearance, shortcuts, the background service and every other setting\nClaude subscription allowance\n\nClaude does not tell Forerunner how much of your plan it has used, so Forerunner estimates it: what its work would cost at API prices, against this amount a month. Subscription work stops near it; an API key takes over when one is saved. Enter what your plan covers: the default is set low on purpose, and a Max plan covers much more.\n\nNo Claude subscription is connected. This applies once you add its token under Accounts and keys.\n\nNow: CHF 35.00 a month (the default).\n\nCHF per month\nAPI-equivalent usage your plan covers each month.\nSave\nWhat each can do here\nWhat\n\tAPI key (not saved)\tClaude subscription (not saved)\nRead web pages\tYes\tYes\nSearch the web\tYes\tYes\nRun commands (its tests)\tYes, in a separate folder; a full review waits for Docker\tNo\nAsk you while it works\tYes\tNo: it lists its questions in its report\nWhat it costs\tMoney per use\tYour plan's limits, no money per use\nAppearance\nDark mode\nFollow the system\nLight\nDark\nscope: this device\nGlobal hotkey\n\nPress it anywhere to bring up Forerunner and start talking to your agent (push-to-talk: press again to send). Without voice it opens the conversation for typing.\n\nunavailable unavailable here: the global hotkey needs the Forerunner desktop app (this page runs in a browser)\n\nDaemon connection\nStatus\nconnected\nURL\nhttp://127.0.0.1:49617 from shell\nToken\npresent (never shown)\nRealtime\nsse\nDaemon\nv1.0.4 · default · linux · up 5.0 s · updates\nState\nsqlite:/tmp/frbench/m44-oldstore/home/data/state.sqlite\nVault\nfile\nSessions\n0 active\nSandbox\nprocess stand-in docker: failed to connect to the docker API at unix:///var/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /var/run/docker.sock: connect: no such file or directory; podman: podman not on PATH\nExtensions\n0 enabled open\nThis PC\npaired device 01a23da9-3814-71ce-bfb3-175035c3b639: confirms high-risk changes here\nDevices\nRefresh\nPair a phone\n\nEach phone or web session has its own key. Revoking one refuses it at once; the others keep working.\n\nTo pair a phone, Forerunner needs its shared state service first: a small server of yours that this PC and your phone both reach over the internet. It is not part of the app. Until it is set up, the list below shows this PC's own record.\n\nRun the state service on a server you control (a small cloud server, or a computer at home reachable over HTTPS). When you start it, you choose its admin token: a long random password that only Forerunner on your PCs knows.\nTell this PC the service's address. Forerunner reads it from a setting of your user account called an environment variable: add one named FORERUNNER_STATE_API_URL whose value is the address, for example https://state.example.org. On Windows: open Start, type \"environment variables\", choose \"Edit environment variables for your account\", then New. Then quit Forerunner from the tray icon and open it again.\nPaste the service's admin token here. It stays in this computer's credential store and never leaves this PC except to the service.\nSave\n\nNothing saved yet. It is kept in this computer's credential store as state_api_admin, never in the settings.\n\nThe setup guide: what to set up first\n↗\n\nName\tKind\tPaired\tLast seen\t\nvm this device\tDesktop · linux\t3 Dec 2026, 20:47\tjust now\tthe app runs here\nSources\nConnect GitHub organisations, accounts, repositories or local folders; a scan proposes one project per repository or folder and never one that exists already.\n\nNo sources connected yet.\n\nKind\nGitHub organisation\nGitHub account\nGitHub repository\nLocal folder\nLocator\nthe org's login, e.g. acme\nDisplay name\nOptional.\nToken reference\nA reference to the vault (secret:<name>), never the token itself; default secret:github_token from fr setup.\nConnect source\nOpus fast mode\n\nFor urgent work. Off by default. Only API-key runs go fast; a subscription ignores the flag (API only) and every ignored run is noted in the audit log.\n\nOpus fast mode for urgent work (API only, priced separately). On: Opus runs of this project on an API key are requested in fast mode at about CHF 5.60 / 28.00 per million input / output tokens instead of CHF 2.80 / 14.00, a 2x surcharge; a subscription ignores it (API only). Off: Opus runs of this project go back to the standard speed at about CHF 2.80 / 14.00 per million input / output tokens; the fast-mode surcharge (2x, about CHF 5.60 / 28.00) stops.\n\nCap\noff: standard speed and rate\nTurn on\nModels per agent and specialist\n\nProvider fake · takes no temperature (none is sent, none is shown) · fast mode not available. Defaults come from the effort table or the specialist's registry file. A specialist with no speed mode of its own follows the project's Opus fast mode; standard keeps it standard, and fast applies only where the project allows fast mode. Chat and planning always run at standard speed, so they offer no speed choice. Each row says the highest model it runs at; a project's Highest model (in All settings below) raises it.\n\nAgent or specialist\tModel\tEffort\tMax tokens\tSpeed mode\tTimeout (min)\nAgent · planning\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) effort table\thigh effort table\t16000 effort table\tstandard (always)\t5 effort table\nAgent · chat\nChat runs at most opus; no setting raises it.\n\thaiku (fake-haiku) effort table\tlow effort table\t1024 effort table\tstandard (always)\t0.5 effort table\nAgent · chat, thorough answers\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) effort table\tmedium effort table\t4096 effort table\tstandard (always)\t2 effort table\nCritic · light review\nThe critic's model and effort follow the review: one for the light review, one for the full review.\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) effort table\tmedium effort table\t8192 effort table\tstandard effort table\t0.5 effort table\nCritic · full review\nThe critic's model and effort follow the review: one for the light review, one for the full review.\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\topus (fake-opus) effort table\thigh effort table\t8192 effort table\tstandard effort table\t10 effort table\ncoder\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t45 registry file\ndata-analyst\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t40 registry file\ndesigner\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t30 registry file\nmigration-specialist\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t60 registry file\nops-deploy\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t60 registry file\nresearcher\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\thigh effort table\t4096 effort table\tstandard effort table\t40 registry file\nreviewer\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t20 registry file\nscience-evaluator\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t40 registry file\ntester\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t30 registry file\nwriter-marketing\nRuns at most opus unless a project raises its highest model (Settings, per project: Highest model).\n\tsonnet (fake-sonnet) registry file\tmedium effort table\t4096 effort table\tstandard effort table\t30 registry file\nVoice\nnot chosen\nSpeech recognition\nnot checked yet\nSpeech\nnot checked yet\nGPU\nnone found (nvidia-smi not found (no NVIDIA driver))\n\nInstalls into /tmp/frbench/m44-oldstore/home/data/voice\n\nNone\n0 GB on disk · nothing to download\nTurn off\n\nNo local speech: voice is off unless a cloud voice provider (Deepgram, Cartesia, ElevenLabs) is set up in Extensions.\n\nCPU\nrecommended here\nabout 2.3 GB on disk · about 1 GB to download\nSwitch to CPU\n\nWorks on any PC. Replies start slower: about 1 s before the first spoken word on a desktop CPU.\n\nGPU (NVIDIA)\nNVIDIA only\nabout 8 GB on disk · about 4.5 GB to download\nSwitch to GPU (NVIDIA)\n\nFastest replies. Needs an NVIDIA GPU with a current driver; falls back to the CPU, with a warning, when CUDA cannot be used.\n\nThe same from a terminal: fr voice install --cpu, --gpu or fr voice remove; fr voice status shows what is installed.\n\nVoice providers in force\nunavailable\nSTT\nnone\nTTS\nnone\n\ninstall voice in Settings → Voice (no STT provider available: faster-whisper: python3: import faster_whisper failed: ModuleNotFoundError: No module named 'faster_whisper'; deepgram: no value for secret:deepgram_api_key)\n\nLocal voice (above) is used unless a cloud voice extension is on in Extensions (voice-deepgram for speech recognition, voice-cartesia or voice-elevenlabs for speech); a cloud one needs its key, typed on its row there. A change applies at the next voice session.\n\nDesktop control: allowed applications\n\nThe applications your agent may use when desktop control is on (Extensions). Any other application needs your yes in the Inbox, for one session at a time. Name an application by its program (for example code or firefox) or its window class.\n\nNo application yet.\nAllow an application\nAdd\nCapabilities\nEmail — a mailbox and a sending mode per agent, the limits that stay on, pause, the command audit.\nThe browser and desktop control are switched on in Extensions.\nOther settings\nChange a value here or by asking in chat or voice: every route runs the same command, shows the same change card and writes the same entry in Changes.\nPer human\nScope\tSetting\tValue\tDescription\t\nyou\tWhere notifications go\tThis computer (desktop notifications)\tThe channel your notifications use first (desktop when unset)\tChange\nyou\tCode tasks that need commands\tMy first choice anyway (on a subscription their tests do not run)\tYour first choice anyway (on a Claude subscription they cannot run commands, so their own tests do not run), or the API key, which runs them in the sandbox and costs money\tChange\nyou\tRead urgent notifications aloud\toff\tSpeak urgent notifications through the voice provider while the app is open, outside quiet hours\tChange\nyou\tMonthly critic calibration\ton, day 1 at 06:00, up to CHF 7.00, grades the light review\tOnce a month the critic is graded on the test sets: on by default, day 1 at 06:00, up to about CHF 7.00, grading the light review\tChange\nyou\tModel watch evaluations\tasks before any paid evaluation; evaluations need a container\tWhether the weekly model watch runs its paid eval sets without asking, and whether eval commands may run without a container\tChange\nPer project\nScope\tSetting\tValue\tDescription\t\nCap\tAutonomy\tStandard: routine, reversible actions run; the rest asks you\tAutonomy for Cap\tChange\nCap\tProject budget\tCHF 2.63\tThe most Cap may spend in all. 0 means no budget: only the monthly cap limits it\tChange\nCap\tHighest model\topus (the default)\tThe highest model the runs of Cap may use: specialists, retries, planning and the critic (opus unless set; fable only when set here)\tChange\nCap\tSmall-project mode\toff\tOne milestone, a flat task list and the light review for new tasks on Cap\tChange\nCap\tMonthly handover test\toff\tOnce a month a fresh agent makes a set change on Cap from the repository and docs alone; where it gets stuck becomes a docs task. Off until you turn it on\tChange\nCap\tWhen work is ready\tWait for my Start\tWait for my Start (the default), or Start a session by itself when work you make ready on Cap can run; tasks already ready wait for your Start, and nothing starts in your quiet hours or while sessions are stopped\tChange\nCap\tOpus fast mode\toff\tOpus fast mode for urgent work (API only, priced separately). On: Opus runs of this project on an API key are requested in fast mode at about CHF 5.60 / 28.00 per million input / output tokens instead of CHF 2.80 / 14.00, a 2x surcharge; a subscription ignores it (API only). Off: Opus runs of this project go back to the standard speed at about CHF 2.80 / 14.00 per million input / output tokens; the fast-mode surcharge (2x, about CHF 5.60 / 28.00) stops.\tChange\nCap\tWeb pages research may read\tany public website\tAny public website, or only the websites you list (with their subdomains); never this computer or your home or office network. The agent browser's own site list is separate and changes nothing here. This computer names a proxy for the internet, which Forerunner's page reader does not use yet: where the internet is reached only through it, pages cannot be read here; web search still works\tChange\nCap\tSpeed or quality\tbalanced (0)\tSpeed versus quality for Cap: every mode's effort one step down or up\tChange"
+    },
+    "dialog": {
+      "prefilled": "8.00",
+      "text": "Start a session\n×\n\nThis session runs \"Write the note\" (about CHF 0.05).\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 150.00.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart",
+      "tips": [
+        "Switch project",
+        "Talk to your agent",
+        "Command palette (Ctrl+K)",
+        "Settings",
+        "The project has no repository: its tasks run in the project's folder on this computer",
+        "Works until nothing more can run, the budget is used, or you stop it."
+      ],
+      "hovered": [],
+      "shot": "Forerunner\nCap\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nCap\nReady: 1 task waits for your Start\nCreate a repository\nStart session\n\nA page\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\n\nNo session yet.\n\nNext\n\"Write the note\": Ready\nYour files\n/tmp/frbench/m44-oldstore/home/data/projects/01a23da9-4e96-73cd-98f6-9ab6b4d1a69e/workspace\nCopy path\nSee every file\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.\n\nStart a session\n×\n\nThis session runs \"Write the note\" (about CHF 0.05).\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 150.00.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart"
+    },
+    "tipCount": 17,
+    "usdTips": [],
+    "usdInText": 0,
+    "sessions": 0
+  }
+}

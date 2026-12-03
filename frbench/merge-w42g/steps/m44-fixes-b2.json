@@ -1,0 +1,38 @@
+{
+  "projectId": "01a23dac-ddea-731a-b659-8958e7cab8c4",
+  "card": "Birds just now Set the project budget for Birds to CHF 0.08? Details Yes Makes the change now. No Nothing changes.",
+  "doneLines": [
+    "Done: Set the project budget for Birds from no budget to CHF 0.08."
+  ],
+  "taskId": "01a23dac-e4e1-7414-bf6e-b3c79ba154b9",
+  "sessionId": "01a23dac-e51b-7428-aec7-83b089cc9097",
+  "session": {
+    "status": "stopped",
+    "reason": null
+  },
+  "pausedTitle": "\"Write the heron page\" paused before the project's budget ran out",
+  "pausedBody": "It stopped before it wrote anything. Ready again once you raise the project's budget in Settings; it runs at your next Start.",
+  "bodySentences": [
+    "It stopped before it wrote anything.",
+    "Ready again once you raise the project's budget in Settings; it runs at your next Start."
+  ],
+  "lists": [
+    {
+      "label": "Where it stopped",
+      "items": [
+        "Two of its replies were cut off at their length limit (CHF 0.07)."
+      ]
+    }
+  ],
+  "hasDetails": false,
+  "cardText": "Birds Task: Write the heron page just now \"Write the heron page\" paused before the project's budget ran out It stopped before it wrote anything. Ready again once you raise the project's budget in Settings; it runs at your next Start. Where it stopped Two of its replies were cut off at their length limit (CHF 0.07). Open Settings Raise it there; the task is ready again then. Cancel task Drops it.",
+  "undoAsText": false,
+  "sessionPageStop": [
+    "Ended before the project's budget ran out",
+    "Spent of this session's budget",
+    "CHF 0.07 of CHF 5.00 (1%)",
+    "Paused before the project's budget of CHF 0.08 ran out",
+    "CHF 0.07",
+    "\"Write the heron page\" paused before the project's budget of CHF 0.08 ran out: it is ready again once you raise that budget, for your next Start. Ended before the project's budget of CHF 0.08 ran out. CHF 0.07."
+  ]
+}

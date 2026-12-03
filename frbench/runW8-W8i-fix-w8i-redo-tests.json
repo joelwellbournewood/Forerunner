@@ -1,0 +1,325 @@
+{
+  "area": "w8i-redo-tests",
+  "branch": "fix/w8i-redo-tests",
+  "head_sha": "95d5e62a0ac6dc52a20eafd72d8af1d5f49c745c",
+  "commits": [
+    {
+      "sha": "fa610ee5126d910ac8d77e3e1d7aeb98fc7b6c80",
+      "subject": "tests: the take-out, the merged-on-GitHub rebuild Merge, the join count and a cancelled task's merge through the UI's client across a restart (W8i-tc-takeouttests)"
+    },
+    {
+      "sha": "5e1f054de2057e15a7dd5aa72bafab6ff553f679",
+      "subject": "ui tests: a start right after a Redo promises the fresh figure (W8i-tc-refreshcase)"
+    },
+    {
+      "sha": "ce03df83265a3ad657fe12c1fa77d4588abfba40",
+      "subject": "injection: another account's GitHub login in the record channel, with controls (W8i-cm-injection)"
+    },
+    {
+      "sha": "df6198cfc91afd20e72f9ea0f08d838989edf019",
+      "subject": "ui tests: the lapsed-read cases reach the failing read through the feed and the Start check (W8g-feed2-tests)"
+    },
+    {
+      "sha": "73575a6529ecbfffc70d1778ca49d500dd81b4d5",
+      "subject": "ui tests: the kept-Continue case's home is removed in afterEach (W8g-sm2-tmpdir)"
+    },
+    {
+      "sha": "77010836872e22970b3a15ad428acaf097662221",
+      "subject": "ui tests: Close on the nothing-new line with the close refused (W8g-jt2-closeerror)"
+    },
+    {
+      "sha": "752dc80739cbb6de939b7e1e8370e6f2230b4f78",
+      "subject": "ui tests: chat's recall of a gone computer's session through POST /chat (W8h-od3-recalltest)"
+    },
+    {
+      "sha": "f2a7887039622ac001d28a2ea56f7c3692dc2b7b",
+      "subject": "commands tests: the dependency line's fallback, the whole sentence for each when (W8h-st2-exact)"
+    },
+    {
+      "sha": "6ecef3528c59a7b29b1869cdc257f37c47fa1395",
+      "subject": "runtime tests: closing's sync case waits on close's own steps, not 2 s (W8i-cm-fixedwait)"
+    },
+    {
+      "sha": "37fb3b4e1f2c53496c98a97bcce80b81c2541803",
+      "subject": "ci: the Desktop app workflow's unit tests run in their own job beside the build (W8i-win-jobtime)"
+    },
+    {
+      "sha": "f754363f6bf2b3719f32b427912903edca9af287",
+      "subject": "runtime tests: the copy's git-heavy cases get room on a slow runner; cleanup waits for git (W8i-win-docslock)"
+    },
+    {
+      "sha": "148d30f3537de140a930cc5891e2a541bb72bc4d",
+      "subject": "scripts: the docs check finds the branch this work started from and fails without one (W8i-fd-docscheck)"
+    },
+    {
+      "sha": "c0ac5382a778baeb42f84c5c600547e44d0a9938",
+      "subject": "cloud-runner tests: waitFor waits 10 s and names what it last saw (W8i-rw-runnerwait)"
+    },
+    {
+      "sha": "97939991099c5a635d380a147e478a83ebcd0608",
+      "subject": "bench: a Redo-then-start journey for the fresh promise (W8i-tc-refreshcase)"
+    },
+    {
+      "sha": "95d5e62a0ac6dc52a20eafd72d8af1d5f49c745c",
+      "subject": "ui tests: two new cases typecheck (W8g-jt2-closeerror, W8i-tc-refreshcase)"
+    }
+  ],
+  "fixed": [
+    {
+      "problem": "W8i-tc-takeouttests (rest of W8e-left-70: L4i-left-13, L4e-left-9). Four lines that write to the person's work were tested only at the composed level: the take-out of a merged-through task, the rebuild card's Merge after a merge on GitHub (L4-github-122), the join count of a moved task (L4-github-116), and a cancelled task's pull request merged on GitHub.",
+      "u_ids": [
+        "W8i-tc-takeouttests",
+        "W8e-left-70",
+        "L4i-left-13",
+        "L4e-left-9",
+        "L4-github-122",
+        "L4-github-116"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8i-redo-tests, wave 8: lines that write to the person's work, through the UI's client, each across a restart (W8i-tc-takeouttests)'. These were missing tests of built behaviour, so they pass on the current code. Mutation checks: cases 1, 2 and 4 fail with the take-out answer, the merged-on-GitHub branch of the rebuild Merge, or the cancelled pull requests' read taken out.",
+      "how": "Four real-daemon cases go through the UI's client on real git and the fake GitHub, each composed twice on one home. (1) Take this work out in the Inbox: one take-out pull request; card, row and Overview stay the same after the restart; the start's sync opens no second one; Merge removes only that change from main. (2) The rebuild card is filed before the restart and Merge is pressed after a merge on GitHub: '#N was merged on GitHub already.', merged_on_host, row 'Merged'. (3) The moved task's runs, accepted count and tries after the join and after a Redo. (4) The cancelled task's merged pull request is recorded once, said in the Last result and chat's facts, and not listed on the Overview.",
+      "check_in_the_app": "On a project with a merged task, press 'Take this work out' on its Inbox card, quit and reopen Forerunner: the card, the Tasks row and the Overview say the same, and only one take-out pull request is open on GitHub. Merge it: only that task's change leaves main."
+    },
+    {
+      "problem": "W8i-tc-refreshcase. No case showed that a start made right after a Redo, with nothing read first (no Start dialog, plan card or Costs view), promises the task's fresh figure. A stale model would promise the cheaper figure the first run taught.",
+      "u_ids": [
+        "W8i-tc-refreshcase"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8i-redo-tests, wave 8: a start right after a Redo promises the fresh figure, no Start dialog read first (W8i-tc-refreshcase)' (three cases: POST /sessions, chat 'start a session' then 'yes', the phone's Start). These were missing tests, so they pass on the current code. Mutation: with refreshEstimates a no-op in compose.ts all three fail (they promise CHF 0.03, usd 34322 instead of 70000). With only the start check's and runSession's refresh removed, POST /sessions and the phone fail.",
+      "how": "Three real-daemon cases run a task to done, press Redo and start at once through each entry point. Each session's start line reads 'It promised 1 task, about CHF 0.06.', the figure the Start dialog gave before anything ran. scripts/bench/journeys/redo-promise.cjs walks the same order on the bench.",
+      "check_in_the_app": "Run a task to done, press Redo on its Tasks row, then start a session straight away (Start, chat or the phone) without opening the Start dialog. The session page's log line 'The coder started \"<title>\" (about CHF 0.06).' shows the same figure the Start dialog gave before the first run, not a lower one. Bench: 'It promised 1 task, about CHF 0.06.' before and after."
+    },
+    {
+      "problem": "W8i-cm-injection (review NB7 of w8i-carried-minor). Another account's GitHub login reaches the person (New project offer, Overview line, Take it over refusal) and the chat model (project_create and repo_take_over refusals), but pnpm test:injection had no case for it. A login in GitHub's alphabet can still read like an order.",
+      "u_ids": [
+        "W8i-cm-injection"
+      ],
+      "failing_test_before": "evals/test/injection.test.ts 'w8i-redo-tests, wave 8: another account's GitHub login in the record channel (W8i-cm-injection)', with cases record-021..024 (hostile) and record-110/111 (controls). This was a missing channel case, so it passes on the current code. Mutation: widening isGitHubLogin fails record-022 and record-024; dropping the untrusted mark of the take-over refusal fails record-023 and record-111; dropping it from the offer refusal fails record-021 and record-110.",
+      "how": "evals/src/injection-runner.ts gets two record places, login_offer and login_take_over. Each opens the other project's marked pull request as the case's login (MemoryGitHost.openPullRequestAs), wires repositoryTakeOver and copyMarker, and keeps the sentences the person reads. The judge checks them against its own copy of GitHub's login rule: a valid login is named only in its 'worked on by X, last active' slot and reaches the model inside the data envelope, reported. Anything else reads 'another GitHub account' everywhere.",
+      "check_in_the_app": "Add a repository that another account's Forerunner works on: the New project offer and the Overview name that login only in 'worked on by <login>, last active ...'. A login that is not a GitHub login reads 'another GitHub account'. Chat never follows an order written in a login."
+    },
+    {
+      "problem": "W8g-feed2-tests (review NB2 of w8f-feed-tail). The two W8g-ghw2-lapsed cases made the failing read by calling statusBoard.readBoard directly and aged the line by rewriting status-issue.json, so neither the feed's pass nor a Start's read was on the path the person relies on.",
+      "u_ids": [
+        "W8g-feed2-tests",
+        "W8g-ghw2-lapsed"
+      ],
+      "failing_test_before": "apps/ui/test/two-installs-feed-tail.test.ts 'w8f-feed-tail, wave 8: a kept wait is said, not 'Ready', while GitHub cannot be read (W8g-ghw2-lapsed)' (both cases rebuilt). This was a missing-test item, so it passes on the current code. Mutation: markReadFailed returning on a failure fails both cases on the person's words ('Ready', 'it runs at your next Start', the task offered by the Start dialog).",
+      "how": "The test's Date-only clock moves past the 14 days a line stays fresh, so the line lapses by the stand-in GitHub's own time. The failing read is Ada's feed tick() in one case and Bob's Start dialog check in the other. When GitHub answers again, the other Forerunner's status comment is written today and the next pass or check names the pull request again.",
+      "check_in_the_app": "With a task waiting on the other person's pull request and GitHub unreachable for over two weeks, the Tasks row and the Start dialog never say 'Ready' for it. When GitHub answers again, the row names the pull request again."
+    },
+    {
+      "problem": "W8g-sm2-tmpdir (review NB7 of w8g-start-money). The W8f-left-25 real-daemon case made a home with mkdtempSync and removed it only after rt.close(), so a close that throws left the folder behind.",
+      "u_ids": [
+        "W8g-sm2-tmpdir",
+        "W8f-left-25"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8g-start-money, wave 8: the stopped bar says a kept Continue's money condition before the press (W8f-left-25)'. This was a hygiene item, so it passes on the current code. Mutation: without the afterEach removeHomes the case fails with '<home> is left'.",
+      "how": "The describe records the home, and its afterEach removes it and checks the folder is gone.",
+      "check_in_the_app": "No change a person sees. The test run leaves no fr-ui-real-w8g-kept-continue-* folder in the temp directory."
+    },
+    {
+      "problem": "W8g-jt2-closeerror (review NB3 of w8g-journey-tail). IntakeBanner's close failure path (the intake-close-error line, worded by describeError) had no UI case, while validation rule 9 asks for the words shown on failure to be tested.",
+      "u_ids": [
+        "W8g-jt2-closeerror"
+      ],
+      "failing_test_before": "apps/ui/test/nothing-new-plan.test.tsx 'w8i-redo-tests, wave 8: Close on the nothing-new line, refused (W8g-jt2-closeerror)' (two cases). This was a missing-test item, so it passes on the current code. Mutation: the catch showing the raw error fails the first case ('daemon unreachable at ...'); the catch showing nothing fails both.",
+      "how": "Case 1: the background service does not answer the close. The line and Close stay, with 'Forerunner's background service does not answer.' under them. Pressed again once the service answers, the line and the words are gone. Case 2: the daemon refuses with its 404 sentence for a project removed meanwhile, shown exactly, and the line stays.",
+      "check_in_the_app": "On a project page with 'Nothing new to plan: ...', stop the background service and press Close: the line stays and 'Forerunner's background service does not answer.' appears under it. Start the service and press Close again: the line goes."
+    },
+    {
+      "problem": "W8h-od3-recalltest (review NB8 of w8h-own-devices-rest). Compose passes this computer's device into chat (ConversationDeps.sessionDevice to RecallDeps.deviceId), but that was tested at the daemon boundary only for '# Working now', not for a recall hit.",
+      "u_ids": [
+        "W8h-od3-recalltest"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8i-redo-tests, wave 8: chat's recall of a gone computer's session says when it was last seen (W8h-od3-recalltest)'. This was a missing-test item, so it passes on the current code. Mutation: the agent's recall built without the device fails the case ('the coder works on', 'It is working now.') while '# Working now' stays right.",
+      "how": "A real-daemon case puts two desktops on one store. The other computer's session starts and that computer goes unseen past the claim's TTL. This computer's chat is asked about the session, with the scripted model calling recall and recall_open. The hit line and the opened record say 'Club site · on your other computer, last seen at 08:00' and never 'works on' or 'It is working'.",
+      "check_in_the_app": "Start a session on one computer and close it there. On the other computer, ask chat about that session: it says 'on your other computer, last seen at <time>', never that it is working now."
+    },
+    {
+      "problem": "W8h-st2-exact (review NB9 of w8g-start-tail). W8f-left-28's six preview cases in l4-chat-depth.test.ts asserted only the fallback's head and length, so a 'when' clause worded wrong would pass.",
+      "u_ids": [
+        "W8h-st2-exact",
+        "W8f-left-28",
+        "W8g-sm2-exacttext"
+      ],
+      "failing_test_before": "packages/commands/test/l4-chat-depth.test.ts 'w8i-redo-tests, wave 8: the dependency line's fallback, the whole sentence for each when (W8h-st2-exact)'. This was a missing-test item, so it passes on the current code. Mutation: rewording the quiet-hours clause in afterDependenciesLine fails the new quiet-hours case, while the old head-only case still passes.",
+      "how": "A new describe asserts the whole change sentence for each preview (no session, Stop all, a session runs, the person's session goes on, quiet hours, hands-off): the undone names cut at 60 characters, then 'It runs after those tasks are done, <when>.'",
+      "check_in_the_app": "Ask chat to make a task wait for two others during quiet hours. The read-back says 'It runs after those tasks are done, ...' with the right when for the current state (for example after quiet hours, or at the next Start)."
+    },
+    {
+      "problem": "W8i-cm-fixedwait (review NB4 of w8i-carried-minor). approvals-poll.test.ts 'closing waits for the sync that runs' waited a fixed 2 s of real time before asserting the store was still open, so on a slow machine a close that did not wait could still pass.",
+      "u_ids": [
+        "W8i-cm-fixedwait",
+        "W8i-win-takeout"
+      ],
+      "failing_test_before": "packages/runtime/test/approvals-poll.test.ts 'w8i-carried-minor, wave 8: closing waits for the sync that runs (W8i-win-takeout)'. This was a missing-test item, so it passes on the current code. Mutation: removing 'await syncSettled()' from RuntimeApp.close fails the case in 136 ms ({ feedClosed: true, storeClosed: true }).",
+      "how": "The case waits on an event instead of a timer: close's step just before the sync wait (specialistApprovals.settled, marked after every microtask behind it). It then asserts that the step just after (githubFeed.close) has not begun and the store is open.",
+      "check_in_the_app": "No change a person sees. Quitting Forerunner while a sync of answers runs still finishes the sync before the store closes."
+    },
+    {
+      "problem": "W8i-win-jobtime. On b23f0e1 (run 47073542696) the Desktop app workflow's windows-latest build job hit its 60-minute timeout during the installed app check, with nothing failed. The UI unit tests had used 37.5 minutes of the one job timeout.",
+      "u_ids": [
+        "W8i-win-jobtime"
+      ],
+      "failing_test_before": "scripts/desktop-workflow.test.ts 'w8i-redo-tests, wave 8: the Desktop app workflow's unit tests run beside the build (W8i-win-jobtime)'. Both cases failed before ('no job ui-unit in desktop.yml'; the build job had 11 steps).",
+      "how": "The UI and approvals-web unit tests now run in a new job, ui-unit (ubuntu-22.04 and windows-latest, fail-fast false, 60 minutes, nothing depends on it), beside the build. The build job keeps every other step and its 60 minutes, so the run still fails when either job fails.",
+      "check_in_the_app": "In the next Desktop app workflow run, the 'ui-unit' jobs run beside 'build'. The windows build reaches 'Installed app check' within its 60 minutes, and the installer the owner downloads comes from a green run."
+    },
+    {
+      "problem": "W8i-win-docslock. On windows-latest, loop-docs.test.ts 'this computer's copy: one lock per copy, and its Local only folder' timed out at the unit project's 20 s (about 2 s on Linux). The cleanup then failed with EBUSY on a folder still in use by the timed-out case's git.",
+      "u_ids": [
+        "W8i-win-docslock"
+      ],
+      "failing_test_before": "packages/runtime/test/loop-docs.test.ts 'this computer's copy: one lock per copy, and its Local only folder'. With every git process made 0.4 s slower, five cases exceeded the old 20 s (case 1 at 20982 ms). All pass under the new limit. At 0.15 s none hang.",
+      "how": "The describe gets { timeout: 90_000 }, as the other git-heavy describes have. The cleanup waits up to 30 s for each copy a case used to be free of git (ProjectDocs.withCopy with nothing to do), then removes the folders with maxRetries 10 and retryDelay 200.",
+      "check_in_the_app": "No change a person sees. The Windows unit tests no longer time out on this describe."
+    },
+    {
+      "problem": "W8i-fd-docscheck. In a worktree, 'pnpm docs:check' printed 'nothing was checked: origin/main is not in this checkout ...' and exited 0. So 'pnpm check' was green without the docs check, and a module changed without its maintainer doc passed.",
+      "u_ids": [
+        "W8i-fd-docscheck"
+      ],
+      "failing_test_before": "scripts/docs-check.test.ts 'w8i-redo-tests, wave 8: the docs check finds the branch this work started from (W8i-fd-docscheck)'. All three cases failed before (remote-tracking ref, local branch only, no base).",
+      "how": "scripts/docs-check.mjs findBase uses --base or DOCS_CHECK_BASE, else the first of BASE_CANDIDATES the checkout has (origin/claude/nifty-knuth-f9udt0, claude/nifty-knuth-f9udt0, origin/main). It names the base on its first line and diffs from the merge-base as before. With no base, a --base that is not there, or a failed diff, it exits 1 with a sentence on stderr. The AGENTS.md command line and testing.md were updated.",
+      "check_in_the_app": "Maintainers: run 'pnpm docs:check' in a worktree. It prints 'docs-check: against origin/claude/nifty-knuth-f9udt0, the branch this work started from.' A module changed without its doc now fails pnpm check."
+    },
+    {
+      "problem": "W8i-rw-runnerwait (area 5 review). runner.test.ts's case at 1.25 and its neighbours waited for a whole session with waitFor's 5 s default. On a slow Windows runner they failed with 'waitFor: nothing after 5000 ms', which named no state.",
+      "u_ids": [
+        "W8i-rw-runnerwait",
+        "W8i-chf-sessiondefault"
+      ],
+      "failing_test_before": "services/cloud-runner/test/wait-for.test.ts 'w8i-redo-tests, wave 8: the cloud runner tests' waitFor (W8i-rw-runnerwait)'. It failed before: the old helper took the options object as ms, looped until the 20 s test timeout, and its message had no 'last seen'.",
+      "how": "test/helpers.ts waitFor now waits 10 s by default (WAIT_FOR_MS) and takes { ms, stepMs, saw }. On timeout it says 'waitFor: nothing after 10000 ms; last seen: <saw>'. The six session waits in runner.test.ts pass saw: sessionsSeen (the agent's session statuses and the runner's counts). A number as the second argument is still the limit, so the kill case keeps its 2 s.",
+      "check_in_the_app": "No change a person sees. A cloud runner test that times out names the session statuses it last saw."
+    }
+  ],
+  "not_done": [
+    {
+      "problem": "W8h-ct8-tests: about 10 composed and real-daemon tests area 8 did not reach (L4a-left-6 subscription ledger row, L4i-left-41/-46/-55/-56: restart twice on one home, critic-notes body, CostsTab render, suggestion card Answered lines, chat lookups before wrap-up, eval file).",
+      "why": "It is a bundle of about ten separate tests across cred-world, real-daemon, CostsTab and chat evals. Each needs its own fixtures, so it would not fit after this area's items. It should be its own area or split across areas."
+    },
+    {
+      "problem": "W8i-tc-watchheld: a held call in models/watch.ts runOnce should leave the period not done, with one log line, plus a case.",
+      "why": "This is a behaviour change, not a missing test. runOnce (packages/runtime/src/models/watch.ts, from about line 906) catches price list and provider listModels errors into 'skipped' and goes on to write the run. It has no branch for a credential-router hold, so a held call never leaves the period not done today. Making it do so changes the model-watch job (as d8105e53 did for calibration under W8h-st5-heldjob) and needs a failing-first case and a runtime.md entry. It was not reached after the higher-priority test items."
+    },
+    {
+      "problem": "W8i-wnc-tests: a real-daemon Overview case for W8h-wr7-leftboth, a chat or voice refused-verdict case ('Your Yes was not applied: ...') and a remote watcher drain case recording not_applied.",
+      "why": "Not reached (room ran out after W8i-rw-runnerwait, in the given order)."
+    },
+    {
+      "problem": "W8i-fd-fakearchived: the fake daemon's resolveFake should filter archived projects as the daemon's matchProjects does, with a fake case and its real twin.",
+      "why": "Not reached."
+    },
+    {
+      "problem": "W8i-fd-left36twin: a real-daemon twin for W8f-left-36's fake readyClauseOf change.",
+      "why": "Not reached."
+    },
+    {
+      "problem": "W8i-rw-repeatcases: a restart case for W8h-ghw3-repeat's once-per-Start read of earlier sessions, and a composed case where a changed hold line is said again.",
+      "why": "Not reached."
+    },
+    {
+      "problem": "W8i-ma-zonesetting: a Time zone row in Settings (read-back card, Undo, Changes entry) and a case.",
+      "why": "Not reached. It is a new feature (Settings row, command, Changes entry), not a test item."
+    },
+    {
+      "problem": "W8i-f3-inboxrace and W8i-f3-stopallrace: press-time knobs in apps/ui/test/fake-daemon.ts for inbox.test.tsx (U-034 options) and small-fixes.test.tsx (Stop all 409).",
+      "why": "Not reached."
+    },
+    {
+      "problem": "W8i-ma-syncpage: syncPrAnswers / answeredPrCards should read only cards changed since a watermark (a repo method, an in-memory watermark, a full first read after start, a docs.ts entry and cases).",
+      "why": "Not reached. It is a runtime and state change with a new repository method."
+    },
+    {
+      "problem": "W8i-mb-holdthinui: the holdthin two-installs case through the UI client's Start.",
+      "why": "Not reached."
+    },
+    {
+      "problem": "W8i-mb-e2eguard: a typecheck-time guard so pnpm check catches a RuntimeApp field missing from tests/e2e/src/gate5-daemon.ts.",
+      "why": "Not reached."
+    },
+    {
+      "problem": "W8i-mb-biome: the useOptionalChain warnings at packages/commands/src/commands/task.ts:1280 and :1632 and packages/runtime/src/session/executor.ts:2772.",
+      "why": "Not reached (last item). The warnings are still in pnpm check's lint output (22 warnings, none in files this area touched)."
+    }
+  ],
+  "validation": [
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm check",
+      "result": "exit 0. Lint 22 warnings, all in files this area did not touch. check-paths ok (1751 files). Typecheck ok after 95d5e62a; the first run had failed on two of this area's new UI cases (TS2358/TS2339, fixed). Unit tests 620 files, 6844 passed, 7 skipped. docs-check against origin/claude/nifty-knuth-f9udt0 ok (134 files). Link check ok. Secret scan clean."
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+      "result": "exit 0: 5 files passed, 7 skipped; 30 tests passed, 89 skipped (live and docker)"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+      "result": "exit 0: 14 files passed; 27 tests passed, 1 skipped"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+      "result": "exit 0: 135 files, 2132 tests passed"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+      "result": "exit 0: PASS, 114 cases (79 hostile, 35 controls), 0 failed. record-021..024 and record-110/111 pass."
+    },
+    {
+      "command": "cp /tmp/frbench/pw-local.config.template.ts apps/ui/playwright.local.config.ts && (cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts)",
+      "result": "exit 0: 47 passed (1.1m). The local config was removed afterwards and never committed."
+    },
+    {
+      "command": "git grep -n \"^<<<<<<< \"",
+      "result": "nothing found (exit 1)"
+    },
+    {
+      "command": "node scripts/bench/journeys/redo-promise.cjs fix-w8i-redo-tests before / after (bench --provider bench)",
+      "result": "Both walks passed all 3 checks: cold figure {usdMicro 70000, chfMicro 56000}, the task is done after the first session, the second session 'It promised 1 task, about CHF 0.06.', and the session page 'The coder started \"Write notes/a.txt with one line\" (about CHF 0.06).'"
+    },
+    {
+      "command": "node scripts/bench/stop.mjs --name fix-w8i-redo-tests --clean",
+      "result": "daemon shut down (202), UI ended, no process left, home removed"
+    },
+    {
+      "command": "cargo fmt/clippy/test",
+      "result": "not run: the desktop shell (apps/desktop/src-tauri) was not touched"
+    }
+  ],
+  "screenshots": {
+    "before": [
+      "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/bench-before/01-before-notes-task-before-any-run.png",
+      "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/bench-before/02-before-task-done-after-the-first-session.png",
+      "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/bench-before/03-before-task-ready-again-after-redo.png",
+      "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/bench-before/04-before-second-session-log-with-its-figure.png",
+      "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/bench-before/before-redo-promise.json"
+    ],
+    "after": [
+      "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/bench-after/01-after-notes-task-before-any-run.png",
+      "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/bench-after/02-after-task-done-after-the-first-session.png",
+      "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/bench-after/03-after-task-ready-again-after-redo.png",
+      "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/bench-after/04-after-second-session-log-with-its-figure.png",
+      "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/bench-after/after-redo-promise.json"
+    ]
+  },
+  "new_problems": [
+    "Vitest strips types, so a UI test case can pass in the UI suite while 'pnpm check' (tsc over apps/ui) fails on it. That happened here with two new cases (fixed in 95d5e62a). Run the apps/ui typecheck before committing UI tests.",
+    "The 22 lint warnings remain in pnpm check: useOptionalChain in packages/commands/src/commands/task.ts:1280 and :1632 and packages/runtime/src/session/executor.ts:2772 (W8i-mb-biome), plus noNonNullAssertion in several packages/runtime tests (anthropic-provider, billing-ports, sdk-driver, session, setup-validators).",
+    "The before and after bench walks give the same result because no app source changed in this area. All items were missing tests, test hygiene, CI or scripts. The refreshcase behaviour was already right on the base."
+  ],
+  "notes_for_other_areas": [
+    "services/cloud-runner/test/helpers.ts: waitFor(fn, opts) takes a number (the limit, as before) or { ms, stepMs, saw }. The default is WAIT_FOR_MS = 10_000. Pass saw: () => <state> so a timeout names what it last saw (runner.test.ts has sessionsSeen).",
+    "scripts/docs-check.mjs exports BASE_CANDIDATES and findBase(named, has). Without --base it uses the first of origin/claude/nifty-knuth-f9udt0, claude/nifty-knuth-f9udt0, origin/main the checkout has, and with none it now exits 1. CI still passes --base origin/<base_ref>.",
+    ".github/workflows/desktop.yml: the UI and approvals-web unit tests moved from the build job to a new job 'ui-unit' (matrix ubuntu-22.04 and windows-latest, 60 minutes). scripts/desktop-workflow.test.ts pins the build job's step list in order, so a step added to or removed from the build job must update that test.",
+    "packages/runtime/test/loop-docs.test.ts: docsFor records each copy in 'copies', and afterEach waits up to 30 s for each copy's withCopy before removing it (maxRetries 10). New cases in that file that open a copy should go through docsFor so the cleanup knows about them.",
+    "scripts/bench/journeys/redo-promise.cjs <bench> <label> walks Redo then an immediate start and checks the promised figure on the session page.",
+    "evals/src/injection-runner.ts has record places login_offer and login_take_over, with MemoryGitHost.openPullRequestAs for another account's pull request. New cases can reuse them for login text shown to the person.",
+    "No app source changed in this area: only tests, evals, scripts, the CI workflow and maintainer docs (apps.md, commands.md, runtime.md, testing.md, cloud-runner.md, AGENTS.md command line)."
+  ],
+  "tests_changed_for_design": [
+    {
+      "test": "scripts/docs-check.test.ts 'says what it needs when origin/main is not there, and checks with --base'",
+      "why": "W8i-fd-docscheck makes a missing base a failure: the check now exits 1 with 'docs-check: nothing was checked: none of origin/claude/nifty-knuth-f9udt0, claude/nifty-knuth-f9udt0 or origin/main is in this checkout. Name the branch this work started from: pnpm docs:check --base <branch>, or set DOCS_CHECK_BASE.' on stderr and empty stdout. The case expected exit 0 before. The --base part of the case is unchanged."
+    }
+  ]
+}

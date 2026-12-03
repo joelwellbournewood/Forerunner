@@ -1,0 +1,65 @@
+Forerunner
+Club pages
+▾
+Home
+Inbox3
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club pages
+Done: all 2 tasks. 1 pull request and the docs one wait for you to merge.
+Open Overview
+Start session
+
+The club's pages
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+Did 2 tasks: "Write kite/club.txt with one line" and "Write kite/club-day.txt after the club file".
+This session left 2 reviewed pull requests for you to merge. Nothing left. CHF 0.03.
+
+Since then: merged #4. #3's change reached main through #4.
+
+just now · Open the session
+
+Your files
+
+On GitHub: bench/seeded
+
+Merging: you press Merge · Change
+
+Waiting for you to merge
+
+Merge puts the work into main with a merge commit; one that builds on others merges them first.
+
+Forerunner's docs, merge them when you like
+
+"The project's standard docs" · pull request #1
+Open
+Merge
+Open this version
+
+Taking work out: merging one removes that work from main
+
+"Take out: Write kite/club.txt with one line" · pull request #5
+Open
+Merge
+Open this version
+
+Changed by the last session: kite/club.txt, kite/club-day.txt
+
+Research reads: any public website · Change
+Decisions
+"Write kite/club.txt with one line" reached main through pull request #4: Take this work out. (you, 3 Dec)
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

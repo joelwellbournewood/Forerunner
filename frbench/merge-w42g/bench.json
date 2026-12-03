@@ -1,0 +1,30 @@
+{
+  "name": "merge-w42g",
+  "daemonUrl": "http://127.0.0.1:49616",
+  "uiUrl": "http://127.0.0.1:3216",
+  "home": "/tmp/frbench/merge-w42g/home",
+  "token": "ojvkaxXTjfkSabJKsICiy9Aq6BnfHLOX",
+  "provider": "bench-api",
+  "live": false,
+  "env": {
+    "FORERUNNER_BENCH_API_CUT": "Write the heron page",
+    "FORERUNNER_BENCH_API_CUT_TIMES": "9"
+  },
+  "daemonPort": 49616,
+  "uiPort": 3216,
+  "pids": {
+    "daemon": 349,
+    "ui": 1035
+  },
+  "daemonNodePid": 368,
+  "projectsRoot": "/tmp/frbench/merge-w42g/home/data/projects",
+  "modelCallLog": "/tmp/frbench/merge-w42g/home/bench/model-calls.jsonl",
+  "apiRequestLog": "/tmp/frbench/merge-w42g/home/bench/api-requests.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/merge-w42g/daemon.log",
+    "ui": "/tmp/frbench/merge-w42g/ui.log"
+  },
+  "steps": "/tmp/frbench/merge-w42g/steps",
+  "startedAt": "2026-12-03T20:50:59.838Z",
+  "stoppedAt": "2026-12-03T20:51:27.364Z"
+}

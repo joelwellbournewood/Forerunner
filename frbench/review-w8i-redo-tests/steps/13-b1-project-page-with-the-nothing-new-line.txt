@@ -1,0 +1,58 @@
+Forerunner
+Kite club
+▾
+Home
+Inbox3
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Kite club · the critic checks "Build the page in index.html,…"
+just started
+Stop ▾
+Kite club
+The tester works on "Check that index.html, styles.css and…" (1 of 2 done)
+Create a repository
+Open running session
+
+The club's site
+
+Nothing new to plan: everything this brief asks for is already in your tasks.
+Close
+Overview
+Tasks
+Chat
+Files
+More ▾
+Needs you
+Create a repository for "Kite club"?
+Answer
+Working now
+Kite club · the critic checks "Build the page in index.html,…"
+just started
+Stop ▾
+Last result
+
+Running now: Open the session
+
+Next
+"Check that index.html, styles.css and script.js work…": Running
+Your files
+/tmp/frbench/review-w8i-redo-tests/home/data/projects/01a23dc4-4ae3-72af-bca3-b9338ec1e02d/workspace
+Copy path
+See every file
+Research reads: any public website · Change
+Decisions
+The plan for Kite club: Approved. (you, 3 Dec)
+
+Decision record: A plain static page, no build step
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Project brief: A one-page site for the kite club with the club's opening hours.
+just now
+Dismiss

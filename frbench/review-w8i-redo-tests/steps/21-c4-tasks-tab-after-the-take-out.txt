@@ -1,0 +1,56 @@
+Forerunner
+Club pages
+▾
+Home
+Inbox3
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Club pages
+Done: all 2 tasks. 1 pull request waits for you to merge.
+Open Overview
+Start session
+
+The club's pages
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write kite/club.txt with one line
+Light review · Medium priority · PR
+	Taken out in #5 (waiting for you to merge)	coder	CHF 0.01	Reviewed	
+
+Write kite/club-day.txt after the club file
+Light review · Medium priority · PR
+	Merged	coder	CHF 0.01	Reviewed	
+Redo
+Take this work out

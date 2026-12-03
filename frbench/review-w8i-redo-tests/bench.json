@@ -1,0 +1,51 @@
+{
+  "name": "review-w8i-redo-tests",
+  "daemonUrl": "http://127.0.0.1:49597",
+  "uiUrl": "http://127.0.0.1:3197",
+  "home": "/tmp/frbench/review-w8i-redo-tests/home",
+  "token": "OOylIICGY2MCTjDDa5X6AgHxahZg95nd",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_GITHOST_POLL_MS": "5000"
+  },
+  "daemonPort": 49597,
+  "uiPort": 3197,
+  "pids": {
+    "daemon": 16920,
+    "ui": 14586,
+    "githost": 14470,
+    "githubProxy": 14503
+  },
+  "githost": {
+    "url": "http://127.0.0.1:49599",
+    "via": "http://127.0.0.1:42957",
+    "login": "bench",
+    "repos": [
+      "bench/empty",
+      "bench/seeded"
+    ]
+  },
+  "daemonNodePid": 16927,
+  "projectsRoot": "/tmp/frbench/review-w8i-redo-tests/home/data/projects",
+  "modelCallLog": "/tmp/frbench/review-w8i-redo-tests/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/review-w8i-redo-tests/daemon.log",
+    "ui": "/tmp/frbench/review-w8i-redo-tests/ui.log"
+  },
+  "steps": "/tmp/frbench/review-w8i-redo-tests/steps",
+  "startedAt": "2026-12-03T21:14:53.647Z",
+  "restarts": [
+    {
+      "at": "2026-12-03T21:17:24.526Z",
+      "hard": false,
+      "stopped": "daemon: not running"
+    },
+    {
+      "at": "2026-12-03T21:18:41.969Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    }
+  ],
+  "stoppedAt": "2026-12-03T21:19:23.944Z"
+}

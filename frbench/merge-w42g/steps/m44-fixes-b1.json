@@ -1,0 +1,38 @@
+{
+  "projectId": "01a23dac-6244-74da-84e2-3e61f74d1c5c",
+  "c1": {
+    "status": "pending",
+    "decision": "needs_yes"
+  },
+  "card1": "Owls just now Set the project budget for Owls to CHF 2.00? Details Yes Makes the change now. No Nothing changes.",
+  "doneLines1": [
+    "Done: Set the project budget for Owls from no budget to CHF 2.00."
+  ],
+  "card2": "Owls just now Raise the project budget for Owls to CHF 3.00? Details Yes Makes the change now. No Nothing changes.",
+  "doneLines2": [
+    "Done: Raised the project budget for Owls from CHF 2.00 to CHF 3.00."
+  ],
+  "cap": {
+    "status": "pending",
+    "decision": "needs_device"
+  },
+  "capConfirmed": {
+    "status": "done",
+    "sentence": "Raised the monthly cap from CHF 150.00 to CHF 250.00. Undo."
+  },
+  "answeredLines": [
+    "Raised the monthly cap from CHF 150.00 to CHF 250.00.",
+    "Raised the project budget for Owls from CHF 2.00 to CHF 3.00.",
+    "Set the project budget for Owls from no budget to CHF 2.00.",
+    "Plan approved: 2 tasks written; working on them."
+  ],
+  "undoAsText": false,
+  "undoLinks": 0,
+  "apiOutcomes": [
+    "Raised the monthly cap from CHF 150.00 to CHF 250.00.",
+    "Raised the project budget for Owls from CHF 2.00 to CHF 3.00.",
+    "Set the project budget for Owls from no budget to CHF 2.00.",
+    "Plan approved: 2 tasks written; working on them."
+  ],
+  "changesUndoButtons": 4
+}

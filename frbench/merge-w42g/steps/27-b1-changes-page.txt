@@ -1,0 +1,51 @@
+Forerunner
+Quote page
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Changes
+Only what can be undone
+all projects
+Owls
+Quote page
+Refresh
+
+Every change made here, in chat, by voice or by email: who asked, the words used, what changed, and Undo while it is still reversible.
+
+In the app
+Quote page
+Can be undone
+Robin · 3 Dec 2026, 20:50
+
+Raised the monthly cap from CHF 150.00 to CHF 250.00.
+
+Undo
+In the app
+Owls
+Can be undone
+Robin · 3 Dec 2026, 20:50
+
+Raised the project budget for Owls from CHF 2.00 to CHF 3.00.
+
+Undo
+In the app
+Owls
+Can be undone
+Robin · 3 Dec 2026, 20:50
+
+Set the project budget for Owls from no budget to CHF 2.00.
+
+Undo
+In the app
+Quote page
+Can be undone
+Robin · 3 Dec 2026, 20:50
+
+Created the project Quote page and made it the active project.
+
+Undo

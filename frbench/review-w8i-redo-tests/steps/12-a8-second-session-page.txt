@@ -1,0 +1,41 @@
+Forerunner
+Trips
+▾
+Home
+Inbox2
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Trips · session at 21:16
+Done
+Agent
+Open the project
+All sessions
+Steps
+12
+Spent of this session's budget
+CHF 0.02 of CHF 5.00 (0%)
+Tasks in this session
+"Write trips/a.txt with one line"
+Done
+CHF 0.02
+
+Did 1 task: "Write trips/a.txt with one line". Nothing left. CHF 0.02.
+
+Read aloud
+Details
+Follow
+21:16
+You started the session with a budget of CHF 5.00.
+21:16
+The coder started "Write trips/a.txt with one line" (about CHF 0.04).
+21:16
+The coder finished "Write trips/a.txt with one line" (CHF 0.01).
+CHF 0.01
+21:16
+The critic accepted "Write trips/a.txt with one line".
+CHF 0.01
+21:16
+Session over: 1 done. CHF 0.02.

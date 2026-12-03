@@ -1,73 +1,151 @@
-// Review walk C (w8g-start-tail): W8g-sm2-prupdate (a Start that only opens the waiting pull request
-// posts one Update) and W8g-sm2-holdgone's session path (a session finds the hold gone: one log line).
+// Review walk C (w8i-redo-tests, W8i-tc-takeouttests case 1): a task whose change reached main
+// through another task's pull request; Take this work out pressed on its Inbox card; the card,
+// the Tasks row and the Overview after a daemon restart; Merge on the Overview.
+// Phases: "press" (up to the press), "after" (after the caller restarted the daemon).
 "use strict";
+const R = require("/home/user/Forerunner/.claude/worktrees/wf_79365c51-005-19/scripts/bench/recorder.cjs");
 const fs = require("node:fs");
-const path = require("node:path");
 const { execFileSync } = require("node:child_process");
-const WT = "/home/user/Forerunner/.claude/worktrees/wf_d7627aa5-b94-11";
-const { openApp, step, api, until, waitForSession } = require(`${WT}/scripts/bench/recorder.cjs`);
-const NAME = "review-w8g-start-tail";
-const HOME = "/tmp/frbench/review-w8g-start-tail/home";
-const out = (s) => console.log(`[walk-c] ${s}`);
-const cut = (state) =>
-  execFileSync("node", [`${WT}/scripts/bench/cut.mjs`, NAME, "github", state], { stdio: "inherit" });
-
-async function pressStart(page, base, pid) {
-  await page.goto(`${base}/projects/${pid}`);
-  await page.waitForTimeout(2000);
-  await page.getByTestId("start-session").first().click();
-  const dialog = page.getByTestId("start-session-dialog");
-  await dialog.waitFor();
-  await page.waitForTimeout(1500);
-  const before = new Set((await api(NAME, "GET", `/sessions?projectId=${pid}`)).map((s) => s.id));
-  await dialog.getByTestId("confirm-start-session").click();
-  const sid = await until(async () => (await api(NAME, "GET", `/sessions?projectId=${pid}`)).find((s) => !before.has(s.id))?.id ?? null, 30_000, 500, "session");
-  return waitForSession(NAME, sid);
-}
+const NAME = "review-w8i-redo-tests";
+const PHASE = process.argv[2];
+const enc = encodeURIComponent;
+const out = (s) => console.log(`[walk-c ${PHASE}] ${s}`);
+const STATE = "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/walk-c.json";
+const GH = JSON.parse(fs.readFileSync(`/tmp/frbench/${NAME}/githost.json`, "utf8"));
+const gh = async (method, route, body) => {
+  const r = await fetch(`${GH.url}${route}`, {
+    method,
+    headers: { Authorization: `token ${GH.token}`, "Content-Type": "application/json", Accept: "application/vnd.github+json" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await r.text();
+  return { status: r.status, body: text ? JSON.parse(text) : null };
+};
+const gitDir = `/tmp/frbench/${NAME}/githost/bench/seeded.git`;
+const mainFiles = () =>
+  execFileSync("git", ["--git-dir", fs.existsSync(gitDir) ? gitDir : gitDir.replace(/\.git$/, ""), "ls-tree", "-r", "--name-only", "main"], {
+    encoding: "utf8",
+  })
+    .trim()
+    .split("\n");
 
 (async () => {
-  const { browser, page } = await openApp(NAME);
-  const base = new URL(page.url()).origin;
+  const { browser, page } = await R.openApp(NAME);
+  const b = R.bench(NAME);
+  const open = async (route) => {
+    await page.goto(`${b.uiUrl}${route}`, { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => undefined);
+    await page.waitForTimeout(1500);
+  };
   try {
-    const pid = (await api(NAME, "GET", "/projects")).find((p) => p.name === "Kept site").id;
-    // prupdate: one more task kept while cut, then GitHub on and Start.
-    const t1 = await api(NAME, "POST", `/projects/${pid}/tasks`, { title: "Write the help page in help.md", outcome: "help.md holds help", riskTier: 1, specialist: "coder" });
-    cut("off");
-    await pressStart(page, base, pid);
-    cut("on");
-    const me = await api(NAME, "GET", "/me");
-    const msgsBefore = new Set(((await api(NAME, "GET", "/inbox")).messages ?? []).map((m) => m.id));
-    const s = await pressStart(page, base, pid);
-    out(`prupdate session status: ${s.status}`);
-    const msgs = ((await api(NAME, "GET", "/inbox")).messages ?? []).filter((m) => !msgsBefore.has(m.id));
-    out(`new updates: ${JSON.stringify(msgs.map((m) => m.body))}`);
-    await page.goto(`${base}/inbox`);
-    await page.waitForTimeout(2000);
-    await step(page, "c inbox after the start that opened the pull request");
-    // holdgone, session path: a kept task whose hold file goes, while another task is ready.
-    const t2 = await api(NAME, "POST", `/projects/${pid}/tasks`, { title: "Write the about page in about.md", outcome: "about.md says who", riskTier: 1, specialist: "coder" });
-    cut("off");
-    await pressStart(page, base, pid);
-    cut("on");
-    const hold = path.join(HOME, "worktrees", t2.id, ".git", "forerunner-push-held.json");
-    out(`hold exists: ${fs.existsSync(hold)}`);
-    fs.rmSync(hold, { force: true });
-    await api(NAME, "POST", `/projects/${pid}/tasks`, { title: "Write the contact page in contact.md", outcome: "contact.md lists the contact", riskTier: 1, specialist: "coder" });
-    // Start straight from the route (the Start dialog's check would find it first).
-    const started = await api(NAME, "POST", "/sessions", { agentId: me.agent.id, projectId: pid, trigger: "manual", reason: "review walk" });
-    const sid = started.session?.id ?? started.id;
-    await waitForSession(NAME, sid);
-    await page.goto(`${base}/sessions/${sid}`);
-    await page.waitForTimeout(2000);
-    const text = await step(page, "c session that found the kept work gone");
-    out(`session lines: ${text.split("\n").filter((l) => /kept|gone|pull request|started|over/i.test(l)).join(" | ")}`);
-    const rows = await api(NAME, "GET", `/projects/${pid}/tasks`);
-    out(`row: ${rows.find((t) => t.id === t2.id)?.display?.label}`);
-    out(`t1 row: ${rows.find((t) => t.id === t1.id)?.display?.label}`);
+    if (PHASE === "press") {
+      const project = await R.api(NAME, "POST", "/projects", {
+        name: "Club pages",
+        goal: "The club's pages",
+        repos: ["bench/seeded"],
+      });
+      const a = await R.api(NAME, "POST", `/projects/${enc(project.id)}/tasks`, {
+        title: "Write kite/club.txt with one line",
+        outcome: "kite/club.txt holds one line",
+        specialist: "coder",
+        riskTier: 1,
+      });
+      const aId = a.task?.id ?? a.id;
+      const bb = await R.api(NAME, "POST", `/projects/${enc(project.id)}/tasks`, {
+        title: "Write kite/club-day.txt after the club file",
+        outcome: "kite/club-day.txt names the club day",
+        specialist: "coder",
+        riskTier: 1,
+        dependsOn: [aId],
+      });
+      const bId = bb.task?.id ?? bb.id;
+      const s = await R.startSession(NAME, project.id, "both tasks");
+      await R.waitForSession(NAME, s.session?.id, 240_000);
+      const tasks = await R.api(NAME, "GET", `/projects/${enc(project.id)}/tasks`);
+      const prOf = (id) => Number(/\/pull\/(\d+)/.exec(tasks.find((t) => t.id === id)?.prUrl ?? tasks.find((t) => t.id === id)?.pr_url ?? "")?.[1]);
+      out(`tasks: ${JSON.stringify(tasks.map((t) => [t.title, t.status, t.prUrl ?? t.pr_url ?? null]))}`);
+      const prA = prOf(aId);
+      const prB = prOf(bId);
+      out(`prA ${prA} prB ${prB}`);
+      const closed = await gh("PATCH", `/repos/bench/seeded/pulls/${prA}`, { state: "closed" });
+      const merged = await gh("PUT", `/repos/bench/seeded/pulls/${prB}/merge`, {});
+      out(`close A ${closed.status}, merge B ${merged.status} ${JSON.stringify(merged.body?.merged)}`);
+      out(`main has: ${JSON.stringify(mainFiles().filter((f) => f.startsWith("kite/")))}`);
+      // Wait for the watcher's poll to file the card.
+      const me = await R.api(NAME, "GET", "/me");
+      const card = await R.until(
+        async () => {
+          const inbox = await R.api(NAME, "GET", `/inbox?humanId=${enc(me.human?.id ?? me.id)}`).catch(() => R.api(NAME, "GET", "/inbox"));
+          return (inbox.requests ?? []).find((r) => r.taskId === aId && r.status === "open") ?? null;
+        },
+        90_000,
+        1000,
+        "the card for A",
+      );
+      out(`card: ${JSON.stringify({ title: card.title, body: card.body, choices: card.choices?.map((c) => [c.label, c.explain, c.confirm ?? null]) })}`);
+      fs.writeFileSync(STATE, JSON.stringify({ projectId: project.id, aId, bId, prA, prB, cardId: card.id }));
+      await open("/inbox");
+      await R.step(page, "C1 Inbox with the take-out card");
+      const cardEl = page.locator(`#card-${card.id}`);
+      await cardEl.getByRole("button", { name: "Take this work out" }).click();
+      await page.waitForTimeout(800);
+      // Asked once when it is the destructive choice.
+      const confirm = cardEl.getByRole("button", { name: /Take this work out|Yes/ });
+      const n = await confirm.count();
+      out(`buttons after the first press: ${n}`);
+      await R.step(page, "C2 after pressing Take this work out");
+      if (n > 0 && (await cardEl.getByTestId("option").count()) === 0) {
+        await confirm.last().click();
+        await page.waitForTimeout(2000);
+      }
+      const done = await R.step(page, "C3 the card's Done line");
+      out(`done text: ${(done ?? "").split("\n").filter((l) => /Opened #|Done|take/i.test(l)).join(" | ")}`);
+      const outs = (await gh("GET", "/repos/bench/seeded/pulls?state=open")).body.filter((p) => p.title.startsWith("Take out:"));
+      out(`open take-outs: ${JSON.stringify(outs.map((p) => [p.number, p.title]))}`);
+      await open(`/projects/${enc(project.id)}/tasks`);
+      await R.step(page, "C4 Tasks tab after the take-out");
+      await open(`/projects/${enc(project.id)}`);
+      await R.step(page, "C5 Overview after the take-out");
+    } else if (PHASE === "after") {
+      const st = JSON.parse(fs.readFileSync(STATE, "utf8"));
+      await page.waitForTimeout(8000); // a poll and the start's sync
+      const outs = (await gh("GET", "/repos/bench/seeded/pulls?state=open")).body.filter((p) => p.title.startsWith("Take out:"));
+      out(`open take-outs after restart: ${JSON.stringify(outs.map((p) => [p.number, p.title]))}`);
+      await open("/inbox");
+      const inboxText = await R.step(page, "C6 Inbox after restart");
+      await open(`/projects/${enc(st.projectId)}/tasks`);
+      const tasksText = await R.step(page, "C7 Tasks tab after restart");
+      out(`row: ${(tasksText ?? "").split("\n").filter((l) => /Taken out/.test(l)).join(" | ")}`);
+      await open(`/projects/${enc(st.projectId)}`);
+      const ov = await R.step(page, "C8 Overview after restart");
+      out(`overview lines: ${(ov ?? "").split("\n").filter((l) => /Take out|take out|Taken out/i.test(l)).join(" | ")}`);
+      // Merge on the Overview, on the take-out's row.
+      const n = outs[0]?.number;
+      const row = page.locator("li, tr, div").filter({ hasText: `Take out: Write kite/club.txt with one line` }).filter({ has: page.getByRole("button", { name: "Merge" }) }).last();
+      await row.getByRole("button", { name: "Merge" }).click();
+      await page.waitForTimeout(1500);
+      const dlg = page.getByRole("dialog");
+      if (await dlg.isVisible().catch(() => false)) {
+        await R.step(page, "C9 Merge asks");
+        await dlg.getByRole("button", { name: /Merge/ }).last().click();
+      }
+      await R.until(
+        async () => (!mainFiles().includes("kite/club.txt") ? true : null),
+        60_000,
+        1000,
+        `#${n} merged`,
+      );
+      await page.waitForTimeout(3000);
+      const after = mainFiles().filter((f) => f.startsWith("kite/"));
+      out(`main kite files after Merge: ${JSON.stringify(after)}`);
+      await open(`/projects/${enc(st.projectId)}/tasks`);
+      const t2 = await R.step(page, "C10 Tasks tab after the take-out's Merge");
+      out(`row: ${(t2 ?? "").split("\n").filter((l) => /Taken out/.test(l)).join(" | ")}`);
+    }
+  } catch (e) {
+    out(`error: ${e?.stack ?? e}`);
+    process.exitCode = 1;
   } finally {
     await browser.close();
   }
-})().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+})();

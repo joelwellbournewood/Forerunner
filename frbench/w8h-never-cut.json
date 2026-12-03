@@ -584,6 +584,14 @@
       "text": "Estimates can be stale (never cut, money; area 7 review): oneEstimateRead's AsyncLocalStorage scope (packages/runtime/src/daemon/compose.ts around 2843; server.ts GET middleware) is inherited by timers and async work started inside a GET and by the long-lived SSE GET streams (server.ts around 481, 2765, 3446, 4292), so an estimate read later in that work reuses the first read until the stream ends. Scope the one-read cache to the request's own synchronous answer (exit the store before streams and timers, or key it by request and clear it when the response is sent); a case where an SSE stream stays open across a price change and a later estimate reads the new figure.",
       "area": "w8j-chf-budgets",
       "note": "(w8i-redo-minor-b rest)"
+    },
+    {
+      "id": "W8i-m7-sessioncapusd",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money a client can read (never cut): GET /settings project.session_cap returns the usdMicro stored when the budget was set (10000000 for CHF 8 set at 0.80) at every later rate, while its chfMicro and the CHF on the page are right and the start check's sessionBudget USD follows the rate (6.40 at 1.25, 11.428571 at 0.70). Build the row's USD from the CHF at the day's rate (the same helper the start check uses), so every reader of GET /settings (Settings, the phone, approvals-web) gets one figure; a case at three rates on an old store.",
+      "area": "w8j-chf-budgets",
+      "note": "(w8i merge-7 rest)"
     }
   ]
 }

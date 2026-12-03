@@ -9,7 +9,7 @@ for (const P of ["/tmp/frbench/wave8-plan.json", "/tmp/frbench/phaseE.json"]) {
   const hit = (p) => String(p).includes(`] ${ID}:`);
   let line = from.problems.find(hit) || to.problems.find(hit);
   if (!line) throw new Error(`${ID} line not found in ${P}`);
-  line = String(line).replace(` ${TAG}`, "");
+  line = String(line).replace(` ${TAG}`, "").replace(" Carried here: area 7 (w8i-redo-minor-b) had started before it was routed.", "");
   from.problems = from.problems.filter((p) => !hit(p)); from.items = from.items.filter((x) => x !== ID);
   to.problems = to.problems.filter((p) => !hit(p)); to.items = to.items.filter((x) => x !== ID);
   to.problems.push(`${line} Carried here: area 7 (w8i-redo-minor-b) had started before it was routed. ${TAG}`); to.items.push(ID);

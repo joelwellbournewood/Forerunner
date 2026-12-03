@@ -1,103 +1,96 @@
-// Review walk B (w8g-start-tail, W8g-sm2-holdgone and W8g-sm2-prupdate): accepted work kept while
-// GitHub's API was cut; its folder removed; GitHub on: Tasks row, drawer, Start dialog, Overview.
+// Review walk B (w8i-redo-tests, W8g-jt2-closeerror): the nothing-new line on a project page,
+// Close pressed while the background service is stopped, then again once it is back.
+// Phase "make": the project and its nothing-new line. Phase "refused": press Close (daemon off).
+// Phase "back": press Close again (daemon restarted).
 "use strict";
+const R = require("/home/user/Forerunner/.claude/worktrees/wf_79365c51-005-19/scripts/bench/recorder.cjs");
 const fs = require("node:fs");
-const path = require("node:path");
-const { execFileSync } = require("node:child_process");
-const WT = "/home/user/Forerunner/.claude/worktrees/wf_d7627aa5-b94-11";
-const { openApp, step, api, until, waitForSession } = require(`${WT}/scripts/bench/recorder.cjs`);
-const NAME = "review-w8g-start-tail";
-const HOME = "/tmp/frbench/review-w8g-start-tail/home";
-const out = (s) => console.log(`[walk-b] ${s}`);
-const cut = (state) =>
-  execFileSync("node", [`${WT}/scripts/bench/cut.mjs`, NAME, "github", state], { stdio: "inherit" });
-const OFFLINE = "Write the offline note in offline.md";
-
-async function startFromDialog(page, base, projectId) {
-  await page.goto(`${base}/projects/${projectId}`);
-  await page.waitForTimeout(2000);
-  await page.getByTestId("start-session").first().click();
-  const dialog = page.getByTestId("start-session-dialog");
-  await dialog.waitFor();
-  await page.waitForTimeout(1500);
-  return dialog;
-}
+const NAME = "review-w8i-redo-tests";
+const PHASE = process.argv[2];
+const enc = encodeURIComponent;
+const out = (s) => console.log(`[walk-b ${PHASE}] ${s}`);
+const STATE = "/tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/walk-b.json";
+const BRIEF = "A one-page site for the kite club with the club's opening hours.";
 
 (async () => {
-  const { browser, page } = await openApp(NAME);
-  const base = new URL(page.url()).origin;
-  try {
-    const project = await api(NAME, "POST", "/projects", {
-      name: "Kept site",
-      goal: "A site",
-      repos: ["ada/shared"],
-    });
-    const pid = project.id;
-    out(`project ${pid}`);
-    await api(NAME, "POST", `/projects/${pid}/tasks`, {
-      title: "Write the notes page in notes.md",
-      outcome: "notes.md holds the notes",
-      riskTier: 1,
-      specialist: "coder",
-    });
-    // First session with GitHub answering: this computer gets the project's copy.
-    let dialog = await startFromDialog(page, base, pid);
-    let before = new Set((await api(NAME, "GET", `/sessions?projectId=${pid}`)).map((s) => s.id));
-    await dialog.getByTestId("confirm-start-session").click();
-    let sid = await until(async () => (await api(NAME, "GET", `/sessions?projectId=${pid}`)).find((s) => !before.has(s.id))?.id ?? null, 30_000, 500, "s1");
-    await waitForSession(NAME, sid);
-    out("first session ended");
-    const offline = await api(NAME, "POST", `/projects/${pid}/tasks`, {
-      title: OFFLINE,
-      outcome: "offline.md holds one line",
-      riskTier: 1,
-      specialist: "coder",
-    });
-    cut("off");
-    dialog = await startFromDialog(page, base, pid);
-    before = new Set((await api(NAME, "GET", `/sessions?projectId=${pid}`)).map((s) => s.id));
-    await dialog.getByTestId("confirm-start-session").click();
-    sid = await until(async () => (await api(NAME, "GET", `/sessions?projectId=${pid}`)).find((s) => !before.has(s.id))?.id ?? null, 30_000, 500, "s2");
-    await waitForSession(NAME, sid);
-    const rows = await api(NAME, "GET", `/projects/${pid}/tasks`);
-    out(`row while cut: ${rows.find((t) => t.id === offline.id)?.display?.label}`);
-    await page.goto(`${base}/projects/${pid}/tasks`);
-    await page.waitForTimeout(2000);
-    await step(page, "b tasks kept while github is cut");
-    cut("on");
-    // Before the folder goes: the Start dialog offers to open the waiting pull request.
-    dialog = await startFromDialog(page, base, pid);
-    const offered = await step(page, "b start dialog offers the waiting pull request");
-    out(`dialog before removal: ${offered.split("\n").filter((l) => /pull request|Nothing|session runs|opens/i.test(l)).join(" | ")}`);
-    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
-    // The task's folder is removed (as by hand).
-    const folder = path.join(HOME, "worktrees", offline.id);
-    out(`folder exists: ${fs.existsSync(folder)}; hold: ${fs.existsSync(path.join(folder, ".git", "forerunner-push-held.json"))}`);
-    fs.rmSync(folder, { recursive: true, force: true });
-    await page.goto(`${base}/projects/${pid}/tasks`);
-    await page.waitForTimeout(2500);
-    const tasksText = await step(page, "b tasks after the folder is gone");
-    out(`tasks: ${tasksText.split("\n").filter((l) => /Accepted|gone|offline/i.test(l)).join(" | ")}`);
-    await page.getByText(OFFLINE, { exact: false }).first().click();
+  const { browser, page } = await R.openApp(NAME);
+  const b = R.bench(NAME);
+  const open = async (route) => {
+    await page.goto(`${b.uiUrl}${route}`, { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => undefined);
     await page.waitForTimeout(1500);
-    const drawer = await step(page, "b drawer of the gone task");
-    out(`drawer: ${drawer.split("\n").filter((l) => /kept|gone|Redo|pull request/i.test(l)).join(" | ")}`);
-    dialog = await startFromDialog(page, base, pid);
-    const dtext = await step(page, "b start dialog after the folder is gone");
-    out(`dialog after removal: ${dtext.split("\n").filter((l) => /pull request|Nothing|session runs|opens|ready/i.test(l)).join(" | ")}`);
-    const startDisabled = await dialog.getByTestId("confirm-start-session").isDisabled().catch(() => null);
-    out(`Start disabled: ${startDisabled}`);
-    await dialog.getByRole("button", { name: "Cancel", exact: true }).click().catch(() => undefined);
-    await page.goto(`${base}/projects/${pid}`);
-    await page.waitForTimeout(2000);
-    const ov = await step(page, "b overview after the folder is gone");
-    out(`overview: ${ov.split("\n").slice(0, 40).join(" | ").slice(0, 1500)}`);
-    const sessions = await api(NAME, "GET", `/sessions?projectId=${pid}`);
-    out(`sessions: ${sessions.length}`);
+  };
+  try {
+    if (PHASE === "make") {
+      const made = await R.createPlannedProject(NAME, { project: "Kite club", goal: "The club's site", brief: BRIEF });
+      out(`tasks: ${JSON.stringify(made.tasks.map((t) => `${t.title}=${t.status}`))}`);
+      await R.api(NAME, "POST", `/projects/${enc(made.projectId)}/intake`, { brief: BRIEF });
+      const s = await R.until(
+        async () => {
+          const st = await R.api(NAME, "GET", `/projects/${enc(made.projectId)}/intake`);
+          return st.state === "drafting" ? null : st;
+        },
+        90_000,
+        1000,
+        "the second intake",
+      );
+      out(`second intake: ${JSON.stringify({ state: s.state, note: s.note, closed: s.closed })}`);
+      fs.writeFileSync(STATE, JSON.stringify({ projectId: made.projectId }));
+      await open(`/projects/${enc(made.projectId)}`);
+      const t = await R.step(page, "B1 project page with the nothing-new line");
+      out(`banner shown: ${/Nothing new to plan/.test(t ?? "")}`);
+    } else {
+      const { projectId } = JSON.parse(fs.readFileSync(STATE, "utf8"));
+      await open(`/projects/${enc(projectId)}`);
+      if (PHASE === "refused") {
+        // Open while the service still answered, then the service went away (stopped before
+        // this phase): the page may show its own offline state; press Close on the line.
+        const banner = page.getByTestId("intake-banner");
+        const shown = await banner.isVisible().catch(() => false);
+        out(`banner visible with the service off: ${shown}`);
+        await R.step(page, "B2 project page, service off");
+        if (shown) {
+          await banner.getByRole("button", { name: "Close" }).click();
+          await page.waitForTimeout(1500);
+          const err = await page.getByTestId("intake-close-error").innerText().catch(() => "(none)");
+          out(`close error: ${err}`);
+          await R.step(page, "B3 Close pressed, service off");
+        }
+      } else if (PHASE === "refused-live") {
+        // The page is open while the service answers; the caller stops the service while
+        // this phase waits, then it presses Close.
+        const banner = page.getByTestId("intake-banner");
+        out(`banner visible: ${await banner.isVisible().catch(() => false)}`);
+        fs.writeFileSync(`${STATE}.ready`, "1");
+        await R.until(async () => (fs.existsSync(`${STATE}.stopped`) ? true : null), 120_000, 500, "the stop");
+        await page.waitForTimeout(500);
+        await R.step(page, "B2 project page open, service just stopped");
+        await banner.getByRole("button", { name: "Close" }).click();
+        await page.waitForTimeout(2000);
+        const err = await page.getByTestId("intake-close-error").innerText().catch(() => "(none)");
+        out(`close error: ${err}`);
+        out(`banner still there: ${await banner.isVisible().catch(() => false)}`);
+        await R.step(page, "B3 Close pressed while the service is stopped");
+        fs.writeFileSync(`${STATE}.pressed`, "1");
+        await R.until(async () => (fs.existsSync(`${STATE}.back`) ? true : null), 180_000, 500, "the restart");
+        await R.reconnect(page, NAME).catch(() => undefined);
+        await page.waitForTimeout(3000);
+        const still = await banner.isVisible().catch(() => false);
+        out(`after restart, banner visible: ${still}`);
+        await R.step(page, "B4 service back, before pressing Close again");
+        if (still) {
+          await banner.getByRole("button", { name: "Close" }).click();
+          await page.waitForTimeout(2000);
+        }
+        out(`after second Close, banner visible: ${await banner.isVisible().catch(() => false)}`);
+        out(`error words left: ${await page.getByTestId("intake-close-error").isVisible().catch(() => false)}`);
+        await R.step(page, "B5 Close pressed again, service back");
+      }
+    }
+  } catch (e) {
+    out(`error: ${e?.stack ?? e}`);
+    process.exitCode = 1;
   } finally {
     await browser.close();
   }
-})().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+})();
