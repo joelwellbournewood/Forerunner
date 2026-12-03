@@ -144,3 +144,120 @@ describe("w8i-redo-minor-a, wave 8: a time zone changed in the app is used by th
     }
   }, 300_000);
 });
+
+/**
+ * w8i-redo-minor-a, wave 8 (W8h-ghw3-redomark, W8f-left-2's corner). Bob's pull request for the
+ * same work is merged; Ada's task was held by it, she pressed Mark done and then Redo. The redo
+ * fails (every try), the app restarts, and she presses Try again: the task's reason is no longer
+ * 'Redo asked by you'. Before the fixup's Redo record (9ab9a204, `StatusBoard.markRedone`), the
+ * merged pull request held it again here, and her Start ran nothing.
+ */
+describe("w8i-redo-minor-a, wave 8: a task you redid after Mark done stays yours through a failure, a restart and Try again (W8h-ghw3-redomark)", () => {
+  const title = "Write the about page in about.md";
+  const spec = {
+    title,
+    outcome: `${title} is done`,
+    riskTier: 1,
+    specialist: "coder",
+  };
+  const person = (events: { audience?: string; text: string }[]) =>
+    events.filter((e) => e.audience === "person").map((e) => e.text);
+  const MERGED = /merged pull request/;
+
+  it("memory: Bob merges his pull request for the same work; Ada marks her held task done and presses Redo; the redo fails, her app restarts, and after Try again her Start runs it to done, with no line naming bob's merged pull request", async () => {
+    const two = await composeTwo({ host: "memory" });
+    const { ada, bob } = two;
+    try {
+      const host = two.memory;
+      if (!host) throw new Error("memory host");
+      const made = await teamSite(two);
+      await bob.client.createTask(made.id, spec);
+      await startAndWait(bob, made.id, async () => "bob's session");
+      await bob.rt.statusBoard.settled();
+      const bobPr = (await two.pullRequests()).find(
+        (p) => p.authorLogin === "bob" && p.title === title,
+      );
+      if (!bobPr) throw new Error("no pull request of bob's");
+      await host.asLogin("bob").mergePullRequest(two.repo, bobPr.number);
+      const task = await ada.client.createTask(made.id, spec);
+      await ada.client.createTask(made.id, {
+        title: "Write the team list in team.md",
+        outcome: "team.md lists the team",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const statuses = async () =>
+        (await ada.client.tasks(made.id))
+          .map((t) => `${t.title}=${t.status} (${t.display?.key}: ${t.display?.label}) ${t.reason}`)
+          .join(", ");
+      // Her first Start leaves it (done in bob's merged pull request); Mark done, then Redo.
+      await startAndWait(ada, made.id, statuses);
+      const held = (await ada.client.tasks(made.id)).find((t) => t.id === task.id);
+      expect(held?.display?.mergedPr, await statuses()).toBe(bobPr.number);
+      await ada.client.taskAction(task.id, {
+        version: held?.version ?? 0,
+        action: "mark_done",
+      });
+      const done = (await ada.client.tasks(made.id)).find((t) => t.id === task.id);
+      expect(done?.status).toBe("done");
+      await ada.client.taskAction(task.id, {
+        version: done?.version ?? 0,
+        action: "redo",
+        note: "Write it our own way",
+      });
+      // The redo runs and fails at every try.
+      ada.bench.fail = [title];
+      ada.bench.failTimes = Number.POSITIVE_INFINITY;
+      const failedRun = await startAndWait(ada, made.id, statuses);
+      const failedLines = person(await ada.client.sessionEvents(failedRun));
+      expect(
+        failedLines.filter((l) => MERGED.test(l)),
+        failedLines.join("\n"),
+      ).toEqual([]);
+      const failed = (await ada.client.tasks(made.id)).find((t) => t.id === task.id);
+      expect(failed?.status, await statuses()).toBe("failed");
+      ada.bench.fail = [];
+      // A restart, then Try again: its reason is no longer 'Redo asked by you'.
+      await ada.restart();
+      const again = (await ada.client.tasks(made.id)).find((t) => t.id === task.id);
+      await ada.client.taskAction(task.id, {
+        version: again?.version ?? 0,
+        action: "try_again",
+      });
+      const ready = (await ada.client.tasks(made.id)).find((t) => t.id === task.id);
+      expect(
+        {
+          status: ready?.status,
+          key: ready?.display?.key,
+          mergedPr: ready?.display?.mergedPr ?? null,
+          redoReason: /^Redo asked by you/.test(ready?.reason ?? ""),
+        },
+        await statuses(),
+      ).toEqual({
+        status: "ready",
+        key: "ready",
+        mergedPr: null,
+        redoReason: false,
+      });
+      expect((await ada.client.startCheck(made.id)).blocked ?? null, await statuses()).toBeNull();
+      expect(
+        ((await ada.client.projectSummary(made.id)).next ?? []).filter((l) => MERGED.test(l)),
+      ).toEqual([]);
+      const ran = await startAndWait(ada, made.id, statuses);
+      const lines = person(await ada.client.sessionEvents(ran));
+      expect(
+        lines.filter((l) => MERGED.test(l)),
+        lines.join("\n"),
+      ).toEqual([]);
+      expect(
+        lines.some((l) => l.startsWith(`The coder started "${title}"`)),
+        lines.join("\n"),
+      ).toBe(true);
+      expect((await ada.rt.store.task.mustGet(task.id)).status, await statuses()).toBe("done");
+    } finally {
+      await settleSessions(two.ada.rt);
+      await settleSessions(two.bob.rt);
+      await two.close();
+    }
+  }, 300_000);
+});
