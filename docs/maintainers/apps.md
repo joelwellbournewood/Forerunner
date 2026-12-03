@@ -4239,3 +4239,12 @@ boundary:
   the describe's afterEach (`removeHomes`, then a check that the folder is gone), so a close that
   throws no longer leaves it. w8g-start-tail had moved the removal into the case's finally, after
   `rt.close()`. With the removal taken out of the afterEach the case fails with "<home> is left".
+- apps/ui/test/nothing-new-plan.test.tsx 'w8i-redo-tests, wave 8: Close on the nothing-new line,
+  refused' (W8g-jt2-closeerror, validation rule 9): Close pressed while the close does not go
+  through. The background service not answering (the client's fetch for the close fails) puts
+  "Forerunner's background service does not answer." under the line (`intake-close-error`), the
+  line and an enabled Close stay, the daemon still says the line is open, and Close pressed once it
+  answers closes the line and the words go; the project removed from this computer meanwhile puts
+  the daemon's 404 sentence "This computer has no such project. Open one from Home." there, exact.
+  With the close's catch saying the raw error message the first case fails ("daemon unreachable at
+  ..."); with it saying nothing both fail.
