@@ -1,0 +1,36 @@
+Forerunner
+Quote page
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Quote page
+Done: all 2 tasks.
+Open your files
+Create a repository
+Start session
+
+A page that shows a random quote each time it is opened
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Sessions
+Plan
+Docs
+Reviews
+Costs
+Data
+2 sessions
+Did 2 tasks: "Build the random quote page in…" and "Check that index.html, styles.css and…".
+01:56 · under a minute · 2 done · Done · CHF 0.04
+Drafted a plan of 2 tasks; you approved it.
+01:56 · under a minute · less than CHF 0.01
+
+Chat about this project: CHF 0.01. Open Chat

@@ -1,0 +1,47 @@
+{
+  "project": {
+    "id": "01a23cd6-1c0c-768a-a619-083568f1413a",
+    "name": "Quote page"
+  },
+  "doneLineOverview": "Done: all 2 tasks.",
+  "doneLineOverviewChars": 18,
+  "onGitHubBefore": null,
+  "overviewBefore": "Forerunner\nQuote page\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nQuote page\nDone: all 2 tasks.\nOpen your files\nCreate a repository\nStart session\n\nA page that shows a random quote each time it is opened\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nRead aloud\n\nDid 2 tasks: \"Build the random quote page in index.html, styles.css and script.js\" and \"Check that index.html, styles.css and script.js work together\".\nNothing left. CHF 0.04.\n\njust now · Open the session · All 2 sessions\n\nYour files\n/tmp/frbench/merge-w42f/home/data/projects/01a23cd6-1c0c-768a-a619-083568f1413a/workspace\nCopy path\n\nChanged by the last session: index.html, script.js, styles.css, checks/check-that-index-html-styles-css-and-scr.md\n\nSee every file\nResearch reads: any public website · Change\nDecisions\nThe plan for Quote page: Approved. (Robin, 3 Dec)\n\nDecision record: A plain static page, no build step\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.",
+  "doneLineHome": "Done: all 2 tasks.",
+  "meBefore": "UTC",
+  "sessionsBefore": "Quote page\nDone: all 2 tasks.\nOpen your files\nCreate a repository\nStart session\n\nA page that shows a random quote each time it is opened\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nSessions\nPlan\nDocs\nReviews\nCosts\nData\n2 sessions\nDid 2 tasks: \"Build the random quote page in…\" and \"Check that index.html, styles.css and…\".\n16:56 · under a minute · 2 done · Done · CHF 0.04\nDrafted a plan of 2 tasks; you approved it.\n16:56 · under a minute · less than CHF 0.01\n\nChat about this project: CHF 0.01. Open Chat",
+  "zoneShown": "UTC",
+  "meAfter": "Asia/Tokyo",
+  "onGitHubAfter": null,
+  "overviewAfter": "Forerunner\nQuote page\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nQuote page\nDone: all 2 tasks.\nOpen your files\nCreate a repository\nStart session\n\nA page that shows a random quote each time it is opened\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nRead aloud\n\nDid 2 tasks: \"Build the random quote page in index.html, styles.css and script.js\" and \"Check that index.html, styles.css and script.js work together\".\nNothing left. CHF 0.04.\n\njust now · Open the session · All 2 sessions\n\nYour files\n/tmp/frbench/merge-w42f/home/data/projects/01a23cd6-1c0c-768a-a619-083568f1413a/workspace\nCopy path\n\nChanged by the last session: index.html, script.js, styles.css, checks/check-that-index-html-styles-css-and-scr.md\n\nSee every file\nResearch reads: any public website · Change\nDecisions\nThe plan for Quote page: Approved. (Robin, 4 Dec)\n\nDecision record: A plain static page, no build step\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names.",
+  "sessionsAfter": "Quote page\nDone: all 2 tasks.\nOpen your files\nCreate a repository\nStart session\n\nA page that shows a random quote each time it is opened\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nSessions\nPlan\nDocs\nReviews\nCosts\nData\n2 sessions\nDid 2 tasks: \"Build the random quote page in…\" and \"Check that index.html, styles.css and…\".\n01:56 · under a minute · 2 done · Done · CHF 0.04\nDrafted a plan of 2 tasks; you approved it.\n01:56 · under a minute · less than CHF 0.01\n\nChat about this project: CHF 0.01. Open Chat",
+  "loading": {
+    "held": 2,
+    "lines": 1,
+    "text": "Loading Forerunner…",
+    "body": "Forerunner\nNo active project\n▾\nHome\nInbox\nMore ▾\nconnecting\nTalk\nCtrl+K\n⚙\nLoading Forerunner…",
+    "step": "Forerunner\nNo active project\n▾\nHome\nInbox\nMore ▾\nconnecting\nTalk\nCtrl+K\n⚙\nLoading Forerunner…",
+    "afterLines": 0,
+    "afterRows": 19
+  },
+  "chatWhere": "conversation",
+  "chatReadback": null,
+  "chatRefused": null,
+  "chatSentence": null,
+  "chatAgentLast": [
+    "There is no earlier project to go back to."
+  ],
+  "apiBack": {
+    "status": 200,
+    "body": {
+      "status": "refused",
+      "commands": [
+        "project.switch"
+      ],
+      "card": null,
+      "reason": "There is no earlier project to go back to.",
+      "code": "validation",
+      "details": {}
+    }
+  }
+}

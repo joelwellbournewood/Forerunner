@@ -1,0 +1,43 @@
+Forerunner
+Quote page
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Quote page
+Create a repository
+Start session
+
+A page that shows a random quote each time it is opened
+
+Waiting for you: approve the plan.
+Open
+Overview
+Tasks
+Chat
+Files
+More ▾
+Needs you
+Plan for "Quote page": 2 tasks
+Answer
+Last result
+
+No session yet.
+
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Project brief: A one-page website that shows a random quote each time it is opened; plain HTML, CSS and JavaScript; no build step
+just now
+Dismiss

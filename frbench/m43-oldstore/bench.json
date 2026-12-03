@@ -1,0 +1,33 @@
+{
+  "name": "m43-oldstore",
+  "daemonUrl": "http://127.0.0.1:49617",
+  "uiUrl": "http://127.0.0.1:3217",
+  "home": "/tmp/frbench/m43-oldstore/home",
+  "token": "8TNdSrurthEkfMEHB02dP8i81hYl8O5Y",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49617,
+  "uiPort": 3217,
+  "pids": {
+    "daemon": 6085,
+    "ui": 5669
+  },
+  "daemonNodePid": 6092,
+  "projectsRoot": "/tmp/frbench/m43-oldstore/home/data/projects",
+  "modelCallLog": "/tmp/frbench/m43-oldstore/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/m43-oldstore/daemon.log",
+    "ui": "/tmp/frbench/m43-oldstore/ui.log"
+  },
+  "steps": "/tmp/frbench/m43-oldstore/steps",
+  "startedAt": "2026-12-03T16:55:14.992Z",
+  "restarts": [
+    {
+      "at": "2026-12-03T16:55:55.393Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    }
+  ],
+  "stoppedAt": "2026-12-03T16:56:17.509Z"
+}

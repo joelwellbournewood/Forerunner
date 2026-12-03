@@ -1,0 +1,41 @@
+Forerunner
+Cap
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Cap
+Ready: 1 task waits for your Start
+Create a repository
+Start session
+
+A page
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+
+No session yet.
+
+Next
+"Write the note": Ready
+Your files
+/tmp/frbench/m43-oldstore/home/data/projects/01a23cd4-76ec-7710-bfd0-d899ff2332e5/workspace
+Copy path
+See every file
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

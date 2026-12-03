@@ -907,3 +907,9 @@
 - Area 7 (minor-b) fixing: at e70bb59f (inbox answered card, wnc-notapplied/answered); backup pushed to claude/nifty-knuth-f9udt0-backup/w8i-redo-minor-b. Journal copied (31 lines).
 - Area 8 now 22 items (3 never cut); w8j-start-truth 5 items (3 never cut).
 - No new push since 537dc8e9 (green). Usage: no rate-limit event in the newest 100; estimate ~37%.
+- 16:58 merge-6 pushed: 021c6770 (area 6 + win-flake3). All suites green (UI 2089, check 6791, integ, e2e 27, injection 108, approvals-web 59, Playwright 47); repeated runs 20/20 + 5/5 pinned + repro 5/5 pinned; old store (CHF 8 session, CHF 150 cap) reads the same, no USD in 35 tooltips; smoke 25/25; area 6 walk ok (zone change at once, one Loading line, Done line 18 chars, refusal sentence). 20 commits signed. Report runW8-W8i-merge-6.json. Leftovers were all already routed; phaseG note W8i-ma-changelog added (41 notes). CI 47156903291 and Desktop 47156903070 running.
+
+## Check-in 77 (17:15 UTC)
+- Usage 37% (rate_limit_event 17:13). About 1.27%/h since 09:22 (27%); 92% near 5 Dec ~12:00 UTC.
+- 021c6770: CI 47156903291 and Desktop 47156903070 still running (audit, gitleaks, sandbox, full-review green so far).
+- Area 7 (minor-b) fixing at 2a8097db (groupedrepeat by meaning); backup pushed. Journal copied (31 lines).

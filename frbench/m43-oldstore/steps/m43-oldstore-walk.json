@@ -1,0 +1,329 @@
+{
+  "projectId": "01a23cd4-76ec-7710-bfd0-d899ff2332e5",
+  "taskId": "01a23cd4-7711-7711-b5e5-c8ba9624cc17",
+  "setSession": {
+    "readback": "Raise the session budget for Cap to CHF 8.00?",
+    "sentence": "Raised the session budget for Cap from CHF 5.00 to CHF 8.00."
+  },
+  "at_old": {
+    "projects": [
+      {
+        "id": "01a23cd4-76ec-7710-bfd0-d899ff2332e5",
+        "name": "Cap",
+        "goal": "A page"
+      }
+    ],
+    "tasks": [
+      {
+        "id": "01a23cd4-7711-7711-b5e5-c8ba9624cc17",
+        "title": "Write the note",
+        "status": "ready",
+        "priority": "medium"
+      }
+    ],
+    "me": {
+      "usdMicro": 187500000,
+      "chfMicro": 150000000
+    },
+    "check": {
+      "monthLeft": {
+        "usdMicro": 187500000,
+        "chfMicro": 150000000
+      },
+      "sessionBudget": {
+        "usdMicro": 10000000,
+        "chfMicro": 8000000
+      }
+    },
+    "settings": {
+      "said": [
+        "Budget per session Cap CHF 8.00 Change The most one session on Cap may spend (CHF 5.00 unless set)",
+        "Monthly spending cap CHF 150.00 Change The most all your projects together may spend in a month; no model call goes past it."
+      ],
+      "tips": [
+        "Switch project",
+        "Talk to your agent",
+        "Command palette (Ctrl+K)",
+        "Settings",
+        "2026-12-03T16:54:41.994Z",
+        "2026-12-03T16:54:42.020Z",
+        "Revoke it from another device"
+      ],
+      "hovered": [],
+      "text": "Settings\nBasics\nYour name\nName\nHow your agent and the app address you.\nSave\nYour agent\nThe name your agent goes by in the app, in notifications, in its commits and email signature. Your projects, sessions and memory stay with it.\nName\n1 to 60 characters, one line.\nSave\nAccounts and keys\nClaude: connected\nGitHub: not connected\nThe setup assistant checks a pasted key at once and keeps it in this computer's credential store.\nOpen the setup assistant\nWhich Claude does the work\nNo Claude credential is saved here; this app answers with a model of its own for now. Save your Claude subscription or an API key to choose which does the work. Connect Claude\nMoney, autonomy and quiet hours\nBudget per session\nCap\nCHF 8.00\nChange\nThe most one session on Cap may spend (CHF 5.00 unless set)\nMonthly spending cap\nCHF 150.00\nChange\nThe most all your projects together may spend in a month; no model call goes past it.\nChat asks first\nbefore a stronger model or an answer over CHF 0.10\nChange\nBelow that it thinks longer when it helps, on the same model.\nDefault autonomy for new projects\nStandard: routine, reversible actions run; the rest asks you\nChange\nNew projects start at this level; each project's own level is under Advanced.\nQuiet hours\noff\nChange\nNo notifications and no sessions that start on their own between these times (your local time); off when unset\nSandbox (Docker)\nDocker not running\nFull-review tasks run their tests and builds in this sandbox, isolated from your computer, so the critic sees real results. Until it is ready they wait: nothing fails and no retry is used.\nDocker is installed but not running.\nStart Docker: sudo systemctl start docker (systemctl --user start docker for rootless Docker).\nClick Check again in Settings → Sandbox (Docker).\nImage\nforerunner-runner:local\nEngine\nnone usable · docker: failed to connect to the docker API at unix:///var/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /var/run/docker.sock: connect: no such file or directory; podman: podman not on PATH\nCheck again\nAdvancedmodels, what each Claude credential can do here, the subscription allowance, voice, devices, sources, email, desktop control, fast mode, appearance, shortcuts, the background service and every other setting"
+    },
+    "overview": {
+      "text": "Cap\nReady: 1 task waits for your Start\nCreate a repository\nStart session\nA page\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nNo session yet.\nNext\n\"Write the note\": Ready\nYour files\n/tmp/frbench/m43-oldstore/home/data/projects/01a23cd4-76ec-7710-bfd0-d899ff2332e5/workspace\nCopy path\nSee every file\nResearch reads: any public website · Change\nDecisions\nNo decisions yet.\nNote for the next session\nSave note\nGoes into the brief of every task the next session runs, or of the task it names.",
+      "tips": [
+        "Switch project",
+        "Talk to your agent",
+        "Command palette (Ctrl+K)",
+        "Settings",
+        "The project has no repository: its tasks run in the project's folder on this computer",
+        "Works until nothing more can run, the budget is used, or you stop it."
+      ],
+      "hovered": [],
+      "shot": "Forerunner\nCap\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nCap\nReady: 1 task waits for your Start\nCreate a repository\nStart session\n\nA page\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\n\nNo session yet.\n\nNext\n\"Write the note\": Ready\nYour files\n/tmp/frbench/m43-oldstore/home/data/projects/01a23cd4-76ec-7710-bfd0-d899ff2332e5/workspace\nCopy path\nSee every file\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names."
+    },
+    "tasksTab": {
+      "text": "Cap\nReady: 1 task waits for your Start\nCreate a repository\nStart session\nA page\nOverview\nTasks\nChat\nFiles\nMore ▾\nStatus\nAll\nRunning\nBeing reviewed\nNeeds your answer\nReady\nWaiting for a task\nStuck\nWaiting for Docker\nPaused\nFailed\nDraft\nDone\nCancelled\nWaiting for another Forerunner\nWaiting for GitHub\nNot seen lately\nWaiting for Claude\nWho does it\nAnyone\nSearch\nRefresh\nNew task\nTask\tStatus\tWho does it\tCost\tCritic\tActions\nWrite the note\nLight review · Medium priority\n\tReady\tAgent's choice\t\neach run stops at CHF 2.40\n\t—\t\nPause\nCancel",
+      "tips": [
+        "Switch project",
+        "Talk to your agent",
+        "Command palette (Ctrl+K)",
+        "Settings",
+        "The project has no repository: its tasks run in the project's folder on this computer",
+        "Works until nothing more can run, the budget is used, or you stop it.",
+        "The critic's last review of the task",
+        "The task has no budget: each run stops at its specialist's limit. Set a budget to change it.",
+        "No session runs it until you press Resume.",
+        "Drops it."
+      ],
+      "hovered": [],
+      "shot": "Forerunner\nCap\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nCap\nReady: 1 task waits for your Start\nCreate a repository\nStart session\n\nA page\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nStatus\nAll\nRunning\nBeing reviewed\nNeeds your answer\nReady\nWaiting for a task\nStuck\nWaiting for Docker\nPaused\nFailed\nDraft\nDone\nCancelled\nWaiting for another Forerunner\nWaiting for GitHub\nNot seen lately\nWaiting for Claude\nWho does it\nAnyone\nSearch\nRefresh\nNew task\nTask\tStatus\tWho does it\tCost\tCritic\tActions\nWrite the note\nLight review · Medium priority\n\tReady\tAgent's choice\t\neach run stops at CHF 2.40\n\t—\t\nPause\nCancel"
+    },
+    "home": {
+      "text": "Home\nProjects\nDescribe what you want; the agent drafts a plan for you to approve.\nNew project\nCap\nReady: 1 task waits for your Start\nContinue\n0 of 1 done",
+      "tips": [
+        "Switch project",
+        "Talk to your agent",
+        "Command palette (Ctrl+K)",
+        "Settings",
+        "Describe what you want; the agent drafts a plan for you to approve.",
+        "Starts a session that works until nothing more can run."
+      ],
+      "hovered": [],
+      "shot": "Forerunner\nCap\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nHome\nProjects\nDescribe what you want; the agent drafts a plan for you to approve.\nNew project\nCap\nReady: 1 task waits for your Start\nContinue\n0 of 1 done"
+    },
+    "dialog": {
+      "prefilled": "8.00",
+      "text": "Start a session\n×\n\nThis session runs \"Write the note\" (about CHF 0.06).\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 150.00.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart",
+      "tips": [
+        "Switch project",
+        "Talk to your agent",
+        "Command palette (Ctrl+K)",
+        "Settings",
+        "The project has no repository: its tasks run in the project's folder on this computer",
+        "Works until nothing more can run, the budget is used, or you stop it."
+      ]
+    },
+    "tipCount": 35,
+    "usdTips": [],
+    "usdInText": false,
+    "sessions": 0
+  },
+  "at_merged": {
+    "projects": [
+      {
+        "id": "01a23cd4-76ec-7710-bfd0-d899ff2332e5",
+        "name": "Cap",
+        "goal": "A page"
+      }
+    ],
+    "tasks": [
+      {
+        "id": "01a23cd4-7711-7711-b5e5-c8ba9624cc17",
+        "title": "Write the note",
+        "status": "ready",
+        "priority": "medium"
+      }
+    ],
+    "me": {
+      "usdMicro": 187500000,
+      "chfMicro": 150000000
+    },
+    "check": {
+      "monthLeft": {
+        "usdMicro": 187500000,
+        "chfMicro": 150000000
+      },
+      "sessionBudget": {
+        "usdMicro": 10000000,
+        "chfMicro": 8000000
+      }
+    },
+    "settings": {
+      "said": [
+        "Budget per session Cap CHF 8.00 Change The most one session on Cap may spend (CHF 5.00 unless set)",
+        "Monthly spending cap CHF 150.00 Change The most all your projects together may spend in a month; no model call goes past it."
+      ],
+      "tips": [
+        "Switch project",
+        "Talk to your agent",
+        "Command palette (Ctrl+K)",
+        "Settings",
+        "2026-12-03T16:54:41.994Z",
+        "2026-12-03T16:55:14.126Z",
+        "Revoke it from another device"
+      ],
+      "hovered": [],
+      "text": "Settings\nBasics\nYour name\nName\nHow your agent and the app address you.\nSave\nYour agent\nThe name your agent goes by in the app, in notifications, in its commits and email signature. Your projects, sessions and memory stay with it.\nName\n1 to 60 characters, one line.\nSave\nAccounts and keys\nClaude: connected\nGitHub: not connected\nThe setup assistant checks a pasted key at once and keeps it in this computer's credential store.\nOpen the setup assistant\nWhich Claude does the work\nNo Claude credential is saved here; this app answers with a model of its own for now. Save your Claude subscription or an API key to choose which does the work. Connect Claude\nMoney, autonomy and quiet hours\nBudget per session\nCap\nCHF 8.00\nChange\nThe most one session on Cap may spend (CHF 5.00 unless set)\nMonthly spending cap\nCHF 150.00\nChange\nThe most all your projects together may spend in a month; no model call goes past it.\nChat asks first\nbefore a stronger model or an answer over CHF 0.10\nChange\nBelow that it thinks longer when it helps, on the same model.\nDefault autonomy for new projects\nStandard: routine, reversible actions run; the rest asks you\nChange\nNew projects start at this level; each project's own level is under Advanced.\nQuiet hours\noff\nChange\nNo notifications and no sessions that start on their own between these times (your local time); off when unset\nSandbox (Docker)\nDocker not running\nFull-review tasks run their tests and builds in this sandbox, isolated from your computer, so the critic sees real results. Until it is ready they wait: nothing fails and no retry is used.\nDocker is installed but not running.\nStart Docker: sudo systemctl start docker (systemctl --user start docker for rootless Docker).\nClick Check again in Settings → Sandbox (Docker).\nImage\nforerunner-runner:local\nEngine\nnone usable · docker: failed to connect to the docker API at unix:///var/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /var/run/docker.sock: connect: no such file or directory; podman: podman not on PATH\nCheck again\nAdvancedmodels, what each Claude credential can do here, the subscription allowance, voice, devices, sources, email, desktop control, fast mode, appearance, shortcuts, the background service and every other setting"
+    },
+    "overview": {
+      "text": "Cap\nReady: 1 task waits for your Start\nCreate a repository\nStart session\nA page\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nNo session yet.\nNext\n\"Write the note\": Ready\nYour files\n/tmp/frbench/m43-oldstore/home/data/projects/01a23cd4-76ec-7710-bfd0-d899ff2332e5/workspace\nCopy path\nSee every file\nResearch reads: any public website · Change\nDecisions\nNo decisions yet.\nNote for the next session\nSave note\nGoes into the brief of every task the next session runs, or of the task it names.",
+      "tips": [
+        "Switch project",
+        "Talk to your agent",
+        "Command palette (Ctrl+K)",
+        "Settings",
+        "The project has no repository: its tasks run in the project's folder on this computer",
+        "Works until nothing more can run, the budget is used, or you stop it."
+      ],
+      "hovered": [],
+      "shot": "Forerunner\nCap\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nCap\nReady: 1 task waits for your Start\nCreate a repository\nStart session\n\nA page\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\n\nNo session yet.\n\nNext\n\"Write the note\": Ready\nYour files\n/tmp/frbench/m43-oldstore/home/data/projects/01a23cd4-76ec-7710-bfd0-d899ff2332e5/workspace\nCopy path\nSee every file\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names."
+    },
+    "tasksTab": {
+      "text": "Cap\nReady: 1 task waits for your Start\nCreate a repository\nStart session\nA page\nOverview\nTasks\nChat\nFiles\nMore ▾\nStatus\nAll\nRunning\nBeing reviewed\nNeeds your answer\nReady\nWaiting for a task\nStuck\nWaiting for Docker\nPaused\nFailed\nDraft\nDone\nCancelled\nWaiting for another Forerunner\nWaiting for GitHub\nNot seen lately\nWaiting for Claude\nWho does it\nAnyone\nSearch\nRefresh\nNew task\nTask\tStatus\tWho does it\tCost\tCritic\tActions\nWrite the note\nLight review · Medium priority\n\tReady\tAgent's choice\t\neach run stops at CHF 2.40\n\t—\t\nPause\nCancel",
+      "tips": [
+        "Switch project",
+        "Talk to your agent",
+        "Command palette (Ctrl+K)",
+        "Settings",
+        "The project has no repository: its tasks run in the project's folder on this computer",
+        "Works until nothing more can run, the budget is used, or you stop it.",
+        "The critic's last review of the task",
+        "The task has no budget: each run stops at its specialist's limit. Set a budget to change it.",
+        "No session runs it until you press Resume.",
+        "Drops it."
+      ],
+      "hovered": [],
+      "shot": "Forerunner\nCap\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nCap\nReady: 1 task waits for your Start\nCreate a repository\nStart session\n\nA page\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nStatus\nAll\nRunning\nBeing reviewed\nNeeds your answer\nReady\nWaiting for a task\nStuck\nWaiting for Docker\nPaused\nFailed\nDraft\nDone\nCancelled\nWaiting for another Forerunner\nWaiting for GitHub\nNot seen lately\nWaiting for Claude\nWho does it\nAnyone\nSearch\nRefresh\nNew task\nTask\tStatus\tWho does it\tCost\tCritic\tActions\nWrite the note\nLight review · Medium priority\n\tReady\tAgent's choice\t\neach run stops at CHF 2.40\n\t—\t\nPause\nCancel"
+    },
+    "home": {
+      "text": "Home\nProjects\nDescribe what you want; the agent drafts a plan for you to approve.\nNew project\nCap\nReady: 1 task waits for your Start\nContinue\n0 of 1 done",
+      "tips": [
+        "Switch project",
+        "Talk to your agent",
+        "Command palette (Ctrl+K)",
+        "Settings",
+        "Describe what you want; the agent drafts a plan for you to approve.",
+        "Starts a session that works until nothing more can run."
+      ],
+      "hovered": [],
+      "shot": "Forerunner\nCap\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nHome\nProjects\nDescribe what you want; the agent drafts a plan for you to approve.\nNew project\nCap\nReady: 1 task waits for your Start\nContinue\n0 of 1 done"
+    },
+    "dialog": {
+      "prefilled": "8.00",
+      "text": "Start a session\n×\n\nThis session runs \"Write the note\" (about CHF 0.06).\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 150.00.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart",
+      "tips": [
+        "Switch project",
+        "Talk to your agent",
+        "Command palette (Ctrl+K)",
+        "Settings",
+        "The project has no repository: its tasks run in the project's folder on this computer",
+        "Works until nothing more can run, the budget is used, or you stop it."
+      ]
+    },
+    "tipCount": 35,
+    "usdTips": [],
+    "usdInText": false,
+    "sessions": 0
+  },
+  "at_restarted": {
+    "projects": [
+      {
+        "id": "01a23cd4-76ec-7710-bfd0-d899ff2332e5",
+        "name": "Cap",
+        "goal": "A page"
+      }
+    ],
+    "tasks": [
+      {
+        "id": "01a23cd4-7711-7711-b5e5-c8ba9624cc17",
+        "title": "Write the note",
+        "status": "ready",
+        "priority": "medium"
+      }
+    ],
+    "me": {
+      "usdMicro": 187500000,
+      "chfMicro": 150000000
+    },
+    "check": {
+      "monthLeft": {
+        "usdMicro": 187500000,
+        "chfMicro": 150000000
+      },
+      "sessionBudget": {
+        "usdMicro": 10000000,
+        "chfMicro": 8000000
+      }
+    },
+    "settings": {
+      "said": [
+        "Budget per session Cap CHF 8.00 Change The most one session on Cap may spend (CHF 5.00 unless set)",
+        "Monthly spending cap CHF 150.00 Change The most all your projects together may spend in a month; no model call goes past it."
+      ],
+      "tips": [
+        "Switch project",
+        "Talk to your agent",
+        "Command palette (Ctrl+K)",
+        "Settings",
+        "2026-12-03T16:54:41.994Z",
+        "2026-12-03T16:55:55.138Z",
+        "Revoke it from another device"
+      ],
+      "hovered": [],
+      "text": "Settings\nBasics\nYour name\nName\nHow your agent and the app address you.\nSave\nYour agent\nThe name your agent goes by in the app, in notifications, in its commits and email signature. Your projects, sessions and memory stay with it.\nName\n1 to 60 characters, one line.\nSave\nAccounts and keys\nClaude: connected\nGitHub: not connected\nThe setup assistant checks a pasted key at once and keeps it in this computer's credential store.\nOpen the setup assistant\nWhich Claude does the work\nNo Claude credential is saved here; this app answers with a model of its own for now. Save your Claude subscription or an API key to choose which does the work. Connect Claude\nMoney, autonomy and quiet hours\nBudget per session\nCap\nCHF 8.00\nChange\nThe most one session on Cap may spend (CHF 5.00 unless set)\nMonthly spending cap\nCHF 150.00\nChange\nThe most all your projects together may spend in a month; no model call goes past it.\nChat asks first\nbefore a stronger model or an answer over CHF 0.10\nChange\nBelow that it thinks longer when it helps, on the same model.\nDefault autonomy for new projects\nStandard: routine, reversible actions run; the rest asks you\nChange\nNew projects start at this level; each project's own level is under Advanced.\nQuiet hours\noff\nChange\nNo notifications and no sessions that start on their own between these times (your local time); off when unset\nSandbox (Docker)\nDocker not running\nFull-review tasks run their tests and builds in this sandbox, isolated from your computer, so the critic sees real results. Until it is ready they wait: nothing fails and no retry is used.\nDocker is installed but not running.\nStart Docker: sudo systemctl start docker (systemctl --user start docker for rootless Docker).\nClick Check again in Settings → Sandbox (Docker).\nImage\nforerunner-runner:local\nEngine\nnone usable · docker: failed to connect to the docker API at unix:///var/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /var/run/docker.sock: connect: no such file or directory; podman: podman not on PATH\nCheck again\nAdvancedmodels, what each Claude credential can do here, the subscription allowance, voice, devices, sources, email, desktop control, fast mode, appearance, shortcuts, the background service and every other setting"
+    },
+    "overview": {
+      "text": "Cap\nReady: 1 task waits for your Start\nCreate a repository\nStart session\nA page\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\nNo session yet.\nNext\n\"Write the note\": Ready\nYour files\n/tmp/frbench/m43-oldstore/home/data/projects/01a23cd4-76ec-7710-bfd0-d899ff2332e5/workspace\nCopy path\nSee every file\nResearch reads: any public website · Change\nDecisions\nNo decisions yet.\nNote for the next session\nSave note\nGoes into the brief of every task the next session runs, or of the task it names.",
+      "tips": [
+        "Switch project",
+        "Talk to your agent",
+        "Command palette (Ctrl+K)",
+        "Settings",
+        "The project has no repository: its tasks run in the project's folder on this computer",
+        "Works until nothing more can run, the budget is used, or you stop it."
+      ],
+      "hovered": [],
+      "shot": "Forerunner\nCap\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nCap\nReady: 1 task waits for your Start\nCreate a repository\nStart session\n\nA page\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nLast result\n\nNo session yet.\n\nNext\n\"Write the note\": Ready\nYour files\n/tmp/frbench/m43-oldstore/home/data/projects/01a23cd4-76ec-7710-bfd0-d899ff2332e5/workspace\nCopy path\nSee every file\nResearch reads: any public website · Change\nDecisions\n\nNo decisions yet.\n\nNote for the next session\nSave note\n\nGoes into the brief of every task the next session runs, or of the task it names."
+    },
+    "tasksTab": {
+      "text": "Cap\nReady: 1 task waits for your Start\nCreate a repository\nStart session\nA page\nOverview\nTasks\nChat\nFiles\nMore ▾\nStatus\nAll\nRunning\nBeing reviewed\nNeeds your answer\nReady\nWaiting for a task\nStuck\nWaiting for Docker\nPaused\nFailed\nDraft\nDone\nCancelled\nWaiting for another Forerunner\nWaiting for GitHub\nNot seen lately\nWaiting for Claude\nWho does it\nAnyone\nSearch\nRefresh\nNew task\nTask\tStatus\tWho does it\tCost\tCritic\tActions\nWrite the note\nLight review · Medium priority\n\tReady\tAgent's choice\t\neach run stops at CHF 2.40\n\t—\t\nPause\nCancel",
+      "tips": [
+        "Switch project",
+        "Talk to your agent",
+        "Command palette (Ctrl+K)",
+        "Settings",
+        "The project has no repository: its tasks run in the project's folder on this computer",
+        "Works until nothing more can run, the budget is used, or you stop it.",
+        "The critic's last review of the task",
+        "The task has no budget: each run stops at its specialist's limit. Set a budget to change it.",
+        "No session runs it until you press Resume.",
+        "Drops it."
+      ],
+      "hovered": [],
+      "shot": "Forerunner\nCap\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nCap\nReady: 1 task waits for your Start\nCreate a repository\nStart session\n\nA page\n\nOverview\nTasks\nChat\nFiles\nMore ▾\nStatus\nAll\nRunning\nBeing reviewed\nNeeds your answer\nReady\nWaiting for a task\nStuck\nWaiting for Docker\nPaused\nFailed\nDraft\nDone\nCancelled\nWaiting for another Forerunner\nWaiting for GitHub\nNot seen lately\nWaiting for Claude\nWho does it\nAnyone\nSearch\nRefresh\nNew task\nTask\tStatus\tWho does it\tCost\tCritic\tActions\nWrite the note\nLight review · Medium priority\n\tReady\tAgent's choice\t\neach run stops at CHF 2.40\n\t—\t\nPause\nCancel"
+    },
+    "home": {
+      "text": "Home\nProjects\nDescribe what you want; the agent drafts a plan for you to approve.\nNew project\nCap\nReady: 1 task waits for your Start\nContinue\n0 of 1 done",
+      "tips": [
+        "Switch project",
+        "Talk to your agent",
+        "Command palette (Ctrl+K)",
+        "Settings",
+        "Describe what you want; the agent drafts a plan for you to approve.",
+        "Starts a session that works until nothing more can run."
+      ],
+      "hovered": [],
+      "shot": "Forerunner\nCap\n▾\nHome\nInbox\nMore ▾\nconnected\nTalk\nCtrl+K\n⚙\nHome\nProjects\nDescribe what you want; the agent drafts a plan for you to approve.\nNew project\nCap\nReady: 1 task waits for your Start\nContinue\n0 of 1 done"
+    },
+    "dialog": {
+      "prefilled": "8.00",
+      "text": "Start a session\n×\n\nThis session runs \"Write the note\" (about CHF 0.06).\n\nSession budget (CHF)\nThe project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 150.00.\nNote for this session (optional)\nGoes into the brief of every task this session runs.\n\nStart: works until nothing more can run, the budget is used, or you stop it.\n\nWork you make ready while it runs joins it if its budget has room.\n\nCancel\nStart",
+      "tips": [
+        "Switch project",
+        "Talk to your agent",
+        "Command palette (Ctrl+K)",
+        "Settings",
+        "The project has no repository: its tasks run in the project's folder on this computer",
+        "Works until nothing more can run, the budget is used, or you stop it."
+      ]
+    },
+    "tipCount": 35,
+    "usdTips": [],
+    "usdInText": false,
+    "sessions": 0
+  }
+}
