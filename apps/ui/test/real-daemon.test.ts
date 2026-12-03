@@ -36497,15 +36497,22 @@ describe("w8g-github-work, wave 8: a task that waits for GitHub says so on its r
       ]);
       // w8h-words-redo (W8h-ghwd-allwait): the header (and Home's card) say what all its tasks
       // wait for. Before: "0 of 1 done" with Open Tasks and no word of GitHub.
+      // w8i-words-nc (W8h-wr7-ghwaitline, never cut): in words that stay true once GitHub
+      // answers again (before: "Waiting for GitHub: 1 task", also after GitHub answered).
       const allWait = {
         kind: "waiting",
-        text: "Waiting for GitHub: 1 task",
+        text: "1 task runs at your next Start once GitHub answers",
         action: { kind: "link", label: "Open Tasks", to: `/projects/${site.id}/tasks` },
       };
       expect((await client.project(site.id)).statusLine).toEqual(allWait);
       expect((await client.projects()).find((p) => p.id === site.id)?.statusLine).toEqual(allWait);
-      // GitHub answers: it runs (its address is known on this computer from now on).
+      // GitHub answers again; before the next Start, the header and Home's card say the same
+      // (the task runs at that Start), and no session started by itself.
       off = false;
+      expect((await client.project(site.id)).statusLine).toEqual(allWait);
+      expect((await client.projects()).find((p) => p.id === site.id)?.statusLine).toEqual(allWait);
+      expect((await rowOf(notes.id))?.status).toBe("ready");
+      // GitHub answers: it runs (its address is known on this computer from now on).
       await startAndSettle(site.id);
       expect((await rowOf(notes.id))?.status).toBe("done");
       // GitHub does not answer again: the next task runs from the address known here, its

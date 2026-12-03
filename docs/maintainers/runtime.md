@@ -12918,3 +12918,12 @@ person set with budget.set (which stores both) and stays as set; nothing is writ
 rate is 0.80. No migration: one row update at start, logged and skipped on a failure. Test:
 real-daemon.test.ts 'w8i-words-nc, wave 8: an old store's default monthly cap' (a store made at
 0.80 opened twice at 1.25; a lowered cap stays as set).
+
+**The line when every task waits for GitHub stays true once GitHub answers (W8h-wr7-ghwaitline, never cut).**
+`projectStatusLine`'s branch for tasks that could not begin (display key `github`) reads
+`githubWaitStatus(n)` (daemon/project-status.ts): "1 task runs at your next Start once GitHub
+answers" (before: "Waiting for GitHub: 1 task", still shown after GitHub answered and until the
+next Start), the same pattern as the header's kept pull requests (W8h-wf6-headeropens). Kind
+`waiting` and Open Tasks are unchanged. Tests: project-status.test.ts 'w8i-words-nc', real-daemon.test.ts
+"w8g-github-work, wave 8: a task that waits for GitHub says so on its row and in Next" (the
+line read again with GitHub restored, before the Start).

@@ -341,6 +341,17 @@ function planFailedLine(
   };
 }
 
+/**
+ * w8i-words-nc (W8h-wr7-ghwaitline): the project's line when every task left could not begin
+ * because GitHub did not answer: "1 task runs at your next Start once GitHub answers", true while
+ * GitHub is away and after it answers again (the task's row says the same, `GITHUB_WAIT_DETAIL`).
+ */
+export function githubWaitStatus(count: number): string {
+  return count === 1
+    ? "1 task runs at your next Start once GitHub answers"
+    : `${count} tasks run at your next Start once GitHub answers`;
+}
+
 /** "3 of 7 done": tasks not cancelled, and the ones done. */
 export function progressOf(tasks: readonly Pick<TaskRow, "status">[]): {
   done: number;
@@ -648,11 +659,15 @@ export function projectStatusLine(input: ProjectStatusInput): ProjectStatusLine 
   // w8h-words-redo (W8h-ghwd-allwait): nothing can run because tasks could not begin while GitHub
   // did not answer: the line says what they wait for, as their rows do ("Waiting for GitHub"),
   // with Open Tasks. Before: "0 of 2 done" with no word of GitHub.
+  // w8i-words-nc (W8h-wr7-ghwaitline, never cut): in words that stay true once GitHub answers
+  // again, as the header's kept pull requests do (W8h-wf6-headeropens): they run at the person's
+  // next Start, never by themselves. Before: "Waiting for GitHub: 1 task" until the next Start,
+  // also after GitHub answered.
   const github = input.tasks.filter((t) => keyOf(t) === "github");
   if (github.length > 0)
     return {
       kind: "waiting",
-      text: `Waiting for GitHub: ${plural(github.length, "task")}`,
+      text: githubWaitStatus(github.length),
       action: { kind: "link", label: "Open Tasks", to: tasksTab },
     };
 
