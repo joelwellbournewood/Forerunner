@@ -146,7 +146,7 @@ import {
   nothingNewWords,
   openPlanSentence,
 } from "@forerunner/runtime/session/intake-words";
-import { preparedExplain } from "@forerunner/runtime/session/prepared-work";
+import { type PreparedContext, preparedExplain } from "@forerunner/runtime/session/prepared-work";
 import { activityOf } from "@forerunner/runtime/sources/repository-activity";
 import type { RepositoryRead } from "@forerunner/runtime/sources/repository-use";
 import {
@@ -886,6 +886,11 @@ export interface FakeDaemonState {
   /** CS-4: the plan card's foot line (`HumanRequestView.planCredentialLine`); a test sets it. */
   planCredentialLine: string | null;
   credentialGrants: string[];
+  /**
+   * w8i-fake-drift (W8f-left-36): the person's quiet hours hold a start now, as the daemon's
+   * `quietHours.isQuiet` reads them (a test sets it; absent: not quiet).
+   */
+  quietNow?: boolean;
   credentialWaitNow: Record<
     string,
     {
@@ -1400,6 +1405,20 @@ const FAKE_SESSION_CAP_USD_MICRO = 6_250_000;
  * dependencies are all done priced by their estimate (else budget, else the planner's
  * 500 000), cut to the cap less the 20% review reserve by skipping what does not fit.
  */
+/**
+ * w8i-fake-drift (W8f-left-39): the daemon's `wokenLine` (session/budget-card.ts, which a browser
+ * bundle cannot import: it reads the store), word for word: "1 paused task is ready again: it runs
+ * at your next Start."; `next` is the prepared work's clause.
+ */
+function fakeWokenLine(woken: number, next: string): string | null {
+  if (woken <= 0) return null;
+  const what =
+    woken === 1 ? "1 paused task is ready again" : `${woken} paused tasks are ready again`;
+  const clause = next.charAt(0).toLowerCase() + next.slice(1);
+  const many = clause.replace(/^it runs /, "they run ").replace(/^it joins /, "they join ");
+  return `${what}: ${woken === 1 ? clause : many}.`;
+}
+
 /** What is left of the fixture human's monthly cap (CHF 120 at the fake's rate of 0.8). */
 const FAKE_MONTH_LEFT_USD_MICRO = 150_000_000;
 /**
@@ -2267,15 +2286,26 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
    * d1109-starts-engine S-9, as the daemon's `preparedContextOf`: what an open card's options that
    * prepare work meet now (a session of the project running, another one, the hands-off setting).
    */
-  const preparedOfFake = (projectId: string) => {
+  // w8i-fake-drift (W8f-left-36), as `preparedContextOf` reads them: the person's own session that
+  // waits to go on (a kept credential wait that is no kept Start, or a continuation start that
+  // waits), Stop all and quiet hours (`state.quietNow`) under the hands-off setting. Before, the
+  // fake read only a running session and the setting, and a task row's clause only the first.
+  const preparedOfFake = (projectId: string): PreparedContext => {
     const live = state.sessions.filter((s) => s.status === "running" || s.status === "planned");
-    const running = live.some((s) => s.projectId === projectId)
-      ? ("this_project" as const)
-      : live.length
-        ? ("other" as const)
-        : null;
+    const own = live.some((s) => s.projectId === projectId);
+    const running = own ? ("this_project" as const) : live.length ? ("other" as const) : null;
     const byItself = state.settingValues[`start_by_itself:${projectId}`] === true;
-    return { running, ...(byItself ? { startsByItself: true } : {}) };
+    const wait = state.credentialWaitNow[projectId];
+    const goesOn =
+      !own &&
+      ((!!wait?.kept && !wait.startsAt) || state.startsWait[projectId]?.kind === "continuation");
+    return {
+      running,
+      ...(byItself ? { startsByItself: true } : {}),
+      ...(goesOn ? { continuationWaits: true } : {}),
+      ...(byItself && state.killActive ? { stopped: true } : {}),
+      ...(byItself && state.quietNow === true ? { quiet: true } : {}),
+    };
   };
   /**
    * A request as the daemon's `requestView` words it (design §3.8, `daemon/request-words.ts`):
@@ -3646,13 +3676,78 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   // `preparedExplain` words it: a running session of the project, else the next Start.
   // w8i-words-nc (W8h-ct8-explainwaits), as the daemon: the task's own waits (dependencies not
   // done) come first.
+  /**
+   * w8i-fake-drift (W8f-left-37), as the daemon's `continuations.waiting` (compose.ts): the one
+   * wait's 409 says when the person's session goes on, "Your session of 09:00 goes on by itself at
+   * 11:40.", or when a kept Start starts, "A session of Atlas starts at 15:40." Before, the fake
+   * answered the wait's own head ("Waiting until 11:40 (...); then your session goes on.").
+   */
+  const oneWaitSentence = (projectId: string, wait: StartsWait): string => {
+    const head = "head" in wait ? wait.head : "";
+    const at = /(?:until|^Starts at) (.+?)(?: \(|$)/.exec(head)?.[1];
+    const when = at
+      ? `at ${at}`
+      : /new sign-in|sign in again/i.test(head)
+        ? "once you sign in again in Settings"
+        : /new API key/i.test(head)
+          ? "once you save a new API key in Settings"
+          : "once its Claude credential is back";
+    if (wait.kind === "kept_start") {
+      const name = state.projects.find((p) => p.id === projectId)?.name ?? "the project";
+      return `A session of ${name} starts ${when}.`;
+    }
+    const earlier = state.sessions
+      .filter((x) => x.projectId === projectId)
+      .sort((a, b) => (b.startedAt ?? "").localeCompare(a.startedAt ?? ""))[0];
+    const of = earlier?.startedAt
+      ? ` of ${clockTime(earlier.startedAt, me.timezone ?? undefined, Date.now())}`
+      : "";
+    return `Your session${of} goes on by itself ${when}.`;
+  };
+  /**
+   * w8i-fake-drift (W8f-left-39), as the daemon's `wakeLimitWaits` (`wakeBudgetWaitsDetailed`):
+   * the tasks paused at this month's cap or their project's budget (an open `task:budget_stop`
+   * card of source `month` or `project`) go on once that limit is above the one the card named
+   * and has room: the card closes (`went_on`), the task is ready again, and the line says so
+   * ("1 paused task is ready again: it runs at your next Start."). Called by budget.set and by the
+   * start check before it reads the tasks, as the daemon's. Null when none went on.
+   */
+  const wakeLimitWaitsFake = (): string | null => {
+    let woken = 0;
+    let projectId: string | null = null;
+    for (const r of state.requests) {
+      const card = (r.changeCard ?? {}) as Record<string, unknown>;
+      if (r.status !== "open" || card.key !== "task:budget_stop" || !r.taskId) continue;
+      if (card.source !== "month" && card.source !== "project") continue;
+      if (card.no_progress === true) continue;
+      const task = state.tasks.find((t) => t.id === r.taskId);
+      if (task?.status !== "needs_human") continue;
+      const project = state.projects.find((p) => p.id === task.projectId);
+      const limit =
+        card.source === "month"
+          ? monthlyCapNow().usdMicro
+          : (project?.budget.usdMicro ?? 0) > 0
+            ? (project?.budget.usdMicro ?? 0)
+            : Number.POSITIVE_INFINITY;
+      const cap = typeof card.cap_usd_micro === "number" ? card.cap_usd_micro : null;
+      if (cap === null || !(limit > cap)) continue;
+      if (card.source === "month" && monthLeftNow() <= 0) continue;
+      r.status = "withdrawn";
+      r.changeCard = { ...card, applied_at: new Date().toISOString(), outcome: "went_on" };
+      task.status = "ready";
+      task.reason = "its limit has room again: it continues from where it stopped";
+      task.version += 1;
+      projectId = task.projectId;
+      woken++;
+    }
+    if (woken === 0 || projectId === null) return null;
+    emit("inbox", {});
+    return fakeWokenLine(woken, preparedExplain(preparedOfFake(projectId)));
+  };
+  // w8i-fake-drift (W8f-left-36): the whole prepared context, as the daemon's row reads it.
   const readyClauseOf = (projectId: string, task?: TaskView) =>
     preparedExplain({
-      running: state.sessions.some(
-        (s) => s.projectId === projectId && (s.status === "running" || s.status === "planned"),
-      )
-        ? "this_project"
-        : null,
+      ...preparedOfFake(projectId),
       waitsOn: (task?.dependsOn ?? [])
         .map((id) => state.tasks.find((x) => x.id === id))
         .filter((d): d is TaskView => !!d && d.status !== "done")
@@ -4376,6 +4471,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     if (!state.projects.some((p) => p.id === id)) {
       return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     }
+    // W8f-left-39, as the daemon's start check: a limit raised (or a cap whose USD the day's rate
+    // moved) wakes its paused tasks before the tasks are read, so the dialog never reads a card the
+    // raise already answered.
+    wakeLimitWaitsFake();
     const raw = Number(c.req.query("budgetUsdMicro") ?? "");
     const monthLeftUsd = monthLeftNow();
     const view = fakeStartCheck(
@@ -4750,9 +4849,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         c,
         409,
         "claim_conflict",
-        ownWait.kind === "continuation"
-          ? `${ownWait.head}; then your session goes on.`
-          : `${ownWait.head}.`,
+        oneWaitSentence(parsed.data.projectId ?? "", ownWait),
       );
     // d1109-cred-screens (CS-3), as the daemon: the Start dialog's "Use API key" is the person's
     // yes for this stop; refused in words when the dialog offered none. The project's wait ends
@@ -7947,8 +8044,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     params: Record<string, unknown>;
     risk: Risk;
     card: ChangeCardView;
-    /** Mutates the fake's state and returns the before/after values for the change log. */
-    apply: () => { before: unknown; after: unknown };
+    /**
+     * Mutates the fake's state and returns the before/after values for the change log; a raised
+     * limit also returns the line about the tasks it made ready again (W8f-left-39, `woken`).
+     */
+    apply: () => { before: unknown; after: unknown; woken?: string | null };
     /**
      * w8i-words-nc (W8e-left-72), as the daemon's executor when the change itself fails (GitHub
      * refused the repository): the sentence it answers with, nothing applied. Absent: none.
@@ -8443,6 +8543,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
             return {
               before: { monthlyCapChf: fromChf },
               after: { monthlyCapChf: amountChf },
+              // W8f-left-39, as the daemon's `limitChanged` port: the tasks paused at the month's
+              // cap that have room now go on.
+              woken: wakeLimitWaitsFake(),
             };
           },
         };
@@ -8480,7 +8583,12 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           apply: () => {
             project.budget = money(Math.round((amountChf * 1_000_000) / 0.8));
             emit("project.changed", { id: project.id });
-            return { before: { budgetChf: fromChf }, after: { budgetChf: amountChf } };
+            return {
+              before: { budgetChf: fromChf },
+              after: { budgetChf: amountChf },
+              // W8f-left-39: the tasks paused at this project's budget that have room now go on.
+              woken: wakeLimitWaitsFake(),
+            };
           },
         };
       }
@@ -9146,6 +9254,14 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     wordsUsed: string,
   ): ChangeLogView => {
     const results = plans.map((p) => p.apply());
+    // W8f-left-39, as the daemon's budget.set (`withWoken`): the tasks a raised limit made ready
+    // again are said before the change's Undo.
+    const woken = results.map((r) => r.woken).find((w): w is string => !!w) ?? null;
+    const said = woken
+      ? / Undo\.$/.test(view.sentence)
+        ? view.sentence.replace(/ Undo\.$/, ` ${woken} Undo.`)
+        : `${view.sentence.trimEnd()} ${woken}`
+      : view.sentence;
     const entry: ChangeLogView = {
       id: nextId("chg"),
       humanId: ME.id,
@@ -9160,7 +9276,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       undoState: view.reversible ? "undoable" : "irreversible",
       undoneAt: null,
       source,
-      sentence: view.sentence,
+      sentence: said,
       undoable: view.reversible,
       createdAt: new Date().toISOString(),
       version: 1,
@@ -9261,7 +9377,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       const entry = logChange(plans, view, source, wordsUsed);
       return {
         status: "done",
-        sentence: view.sentence,
+        sentence: entry.sentence,
         changeLogId: entry.id,
         undoToken: entry.undoable ? entry.id : null,
         card: view,

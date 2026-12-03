@@ -4056,3 +4056,16 @@ These cases run the UI's own client against the real daemon (no UI source change
   `fakeMonthPause`, GET /kill's Continue line, a missed start's words) says CHF at that rate; before,
   at 0.80 whatever the rate. Tests: fake-drift-w8i.test.tsx (client and Start dialog at 1.25), its
   real twin in real-daemon.test.ts 'w8i-fake-drift, wave 8: the monthly cap is the CHF figure ...'.
+- apps/ui/test/fake-daemon.ts `preparedOfFake(projectId)` (W8f-left-36): the prepared context as the daemon's
+  `preparedContextOf` reads it: a session of the project running, another project's, the person's own
+  session waiting to go on (a kept credential wait that is no kept Start, or a continuation in
+  `startsWait`), and under "Start a session by itself" Stop all and quiet hours (`state.quietNow`, a test
+  sets it). Task rows' `readyClause` and the cards' explains both read it. `oneWaitSentence` (W8f-left-37):
+  POST /sessions while the project's own session waits answers the daemon's sentence, "Your session of 09:00
+  goes on by itself at 11:40." (a kept Start: "A session of Atlas starts at 15:40."). `wakeLimitWaitsFake`
+  (W8f-left-39): budget.set (month, project) and the start check wake the tasks an open `task:budget_stop`
+  card of source `month` or `project` paused once the limit is above the card's `cap_usd_micro`; the card
+  closes (`went_on`) and budget.set says "1 paused task is ready again: it runs at your next Start." before
+  its Undo (`fakeWokenLine`, the daemon's `wokenLine` word for word: the browser bundle cannot import
+  budget-card.ts). Tests: fake-drift-w8i.test.tsx; project.test.tsx's paused-at-budget fixture now keeps the
+  project's budget at the card's figure.

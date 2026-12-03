@@ -1,9 +1,10 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { ApiError, createClient, type DaemonClient } from "../src/api/client.ts";
+import { ApiError, createClient, type DaemonClient, type TaskView } from "../src/api/client.ts";
 import { createFakeDaemon } from "./fake-daemon.ts";
-import { createHarness, fetchFromApp, renderApp, testConfig } from "./helpers.tsx";
+import { TASKS } from "./fixtures.ts";
+import { createHarness, fetchFromApp, type Harness, renderApp, testConfig } from "./helpers.tsx";
 
 /**
  * w8i-fake-drift, wave 8: the fake daemon answers as the real one does, so the UI's own suite
@@ -84,5 +85,230 @@ describe("w8i-fake-drift, wave 8: the fake's monthly cap and what is left of it 
     const dialog = await screen.findByTestId("start-session-dialog");
     await waitFor(() => expect(dialog).toHaveTextContent("Left this month: CHF 53.13."));
     expect(within(dialog).queryByText(/CHF 120\.00/)).toBeNull();
+  });
+});
+
+const rowOf = async (id: string) =>
+  (await screen.findAllByTestId("task-row")).find(
+    (r) => r.getAttribute("data-task-id") === id,
+  ) as HTMLElement;
+
+/** A task of the fixtures' project in a given state, added to the fake daemon. */
+function addTask(harness: Harness, id: string, title: string, extra: Partial<TaskView> = {}) {
+  harness.daemon.state.tasks.push({
+    ...(TASKS[2] as TaskView),
+    id,
+    title,
+    projectId: "proj_atlas",
+    riskTier: 1,
+    prUrl: null,
+    dependsOn: [],
+    ...extra,
+  });
+}
+
+/**
+ * W8f-left-36 (W8e-left-20, W8c-left-17): a draft's Make ready says what a ready task meets now,
+ * in the daemon's `preparedExplain` words from the fake's own state, as `preparedContextOf` reads
+ * the daemon's. Before, the fake read only a session of the project running: with the hands-off
+ * setting on, Stop all, quiet hours, a waiting continuation or another project's session it still
+ * said "it runs at your next Start". Real twin: real-daemon.test.ts 'w8i-words-nc, wave 8: an
+ * action's explain reads the task's own waits' ("a session starts for it by itself").
+ */
+describe("w8i-fake-drift, wave 8: Make ready says what the fake's own state meets, clause by clause (W8f-left-36)", () => {
+  const cases: [string, (h: Harness) => void, string][] = [
+    ["nothing runs and no setting", () => {}, "it runs at your next Start"],
+    [
+      "a session of the project runs",
+      (h) => runningOn(h, "proj_atlas"),
+      "it joins the running session if it fits",
+    ],
+    [
+      "the person's own session waits to go on",
+      (h) => {
+        h.daemon.state.startsWait.proj_atlas = {
+          kind: "continuation",
+          head: "Waiting until 15:40 (your subscription's limit)",
+        };
+      },
+      "it joins your session when it goes on, if it fits",
+    ],
+    [
+      "'Start a session by itself' on, nothing runs",
+      (h) => byItself(h),
+      "a session starts for it by itself",
+    ],
+    [
+      "'Start a session by itself' on, another project's session runs",
+      (h) => {
+        byItself(h);
+        runningOn(h, "proj_beacon");
+      },
+      "a session starts for it after the current one",
+    ],
+    [
+      "'Start a session by itself' on, in the quiet hours",
+      (h) => {
+        byItself(h);
+        h.daemon.state.quietNow = true;
+      },
+      "a session starts for it after your quiet hours",
+    ],
+    [
+      "'Start a session by itself' on, Stop all is on",
+      (h) => {
+        byItself(h);
+        h.daemon.state.killActive = true;
+      },
+      "it runs at your next Start once you allow sessions again",
+    ],
+  ];
+  function runningOn(h: Harness, projectId: string) {
+    const session = template as (typeof h.daemon.state.sessions)[number];
+    h.daemon.state.sessions.push({
+      ...session,
+      id: `sess_live_${projectId}`,
+      projectId,
+      status: "running",
+      endedAt: null,
+      summary: "",
+    });
+  }
+  function byItself(h: Harness) {
+    h.daemon.state.settingValues["start_by_itself:proj_atlas"] = true;
+  }
+  // A session row of the fixtures, the shape a running one is made from.
+  const template = createHarness().daemon.state.sessions[0];
+  for (const [name, arrange, clause] of cases) {
+    it(`${name}: 'Ready to run: ${clause}.'`, async () => {
+      const user = userEvent.setup();
+      const harness = createHarness();
+      harness.daemon.state.sessions.splice(0, Infinity);
+      addTask(harness, "t_draft", "Sketch the import", { status: "draft", version: 1 });
+      arrange(harness);
+      renderApp("/projects/proj_atlas/tasks", harness);
+      await user.click(within(await rowOf("t_draft")).getByTestId("action-make_ready"));
+      const dialog = await screen.findByTestId("action-dialog");
+      expect(within(dialog).getByTestId("action-explain").textContent).toBe(
+        `Ready to run: ${clause}.`,
+      );
+    });
+  }
+});
+
+/**
+ * W8f-left-37 (W8e-left-21, L4i-left-37): while the project's own session waits to go on, a Start
+ * of it is refused with the daemon's one sentence, "Your session of 09:00 goes on by itself at
+ * 11:40." (real-daemon.test.ts 'S-10: the person's session that waited goes on once ...'). Before,
+ * the fake answered the wait's head: "Waiting until 11:40 (...); then your session goes on."
+ */
+describe("w8i-fake-drift, wave 8: the fake's one-wait refusal in the daemon's words (W8f-left-37)", () => {
+  it("POST /sessions while the session of 09:00 waits until 11:40, and while a Start is kept for 15:40", async () => {
+    const daemon = createFakeDaemon({ token: "tok", me: { timezone: "UTC" } });
+    const client = clientOf(daemon);
+    const agentId = (await client.agents())[0]?.id ?? "";
+    // Today, as the daemon names a session of today by its time alone.
+    const today = new Date().toISOString().slice(0, 10);
+    for (const s of daemon.state.sessions)
+      if (s.projectId === "proj_atlas") s.startedAt = `${today}T08:00:00.000Z`;
+    daemon.state.sessions.push({
+      ...(daemon.state.sessions[0] as (typeof daemon.state.sessions)[number]),
+      id: "sess_waits",
+      projectId: "proj_atlas",
+      status: "stopped",
+      startedAt: `${today}T09:00:00.000Z`,
+    });
+    daemon.state.startsWait.proj_atlas = {
+      kind: "continuation",
+      head: "Waiting until 11:40 (your subscription's limit)",
+    };
+    const start = () => refusal(client.startSession({ agentId, projectId: "proj_atlas" }));
+    expect(await start()).toBe("Your session of 09:00 goes on by itself at 11:40.");
+    daemon.state.startsWait.proj_atlas = {
+      kind: "kept_start",
+      head: "Starts at 15:40 (your subscription's limit)",
+    };
+    expect(await start()).toBe("A session of Atlas starts at 15:40.");
+    daemon.state.startsWait.proj_atlas = {
+      kind: "continuation",
+      head: "Waiting for a new API key",
+    };
+    expect(await start()).toBe(
+      "Your session of 09:00 goes on by itself once you save a new API key in Settings.",
+    );
+  });
+});
+
+/**
+ * W8f-left-39 (W8e-left-40's fake half, W8b-left-30): a raised limit wakes the tasks paused at it,
+ * and budget.set says so before its Undo, as the daemon's `withWoken` and `wokenLine`
+ * (packages/commands budget.ts, session/budget-card.ts; real twin: budget-pause.test.ts 'once the
+ * month's cap has room again ...' and the start check's wake in compose.ts). Before, the fake's
+ * budget.set changed the figure only: the task stayed paused and its card open.
+ */
+describe("w8i-fake-drift, wave 8: raising a limit wakes its paused task, in the fake as in the daemon (W8f-left-39)", () => {
+  function pausedAtMonth(harness: Harness) {
+    addTask(harness, "t_paused", "Write the long guide", { status: "needs_human" });
+    harness.daemon.state.requests.push({
+      ...(harness.daemon.state.requests[0] as (typeof harness.daemon.state.requests)[number]),
+      id: "req_month",
+      taskId: "t_paused",
+      projectId: "proj_atlas",
+      status: "open",
+      why: "seed",
+      changeCard: {
+        key: "task:budget_stop",
+        source: "month",
+        // The month's cap when it paused: CHF 150 at 0.80.
+        cap_usd_micro: 187_500_000,
+      } as never,
+    });
+  }
+
+  it("Settings: the monthly cap raised to CHF 200: 'Raised the monthly cap from CHF 150.00 to CHF 200.00. 1 paused task is ready again: it runs at your next Start.'; the card closes and the task is ready", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    harness.daemon.state.sessions.splice(0, Infinity);
+    pausedAtMonth(harness);
+    renderApp("/settings", harness);
+    const rows = await screen.findAllByTestId("setting-row");
+    const cap = rows.find((r) => r.dataset.key === "human.monthly_cap");
+    await user.click(within(cap as HTMLElement).getByTestId("setting-change"));
+    const dialog = await screen.findByTestId("setting-dialog");
+    const input = within(dialog).getByTestId("setting-value");
+    await user.clear(input);
+    await user.type(input, "200");
+    await user.click(within(dialog).getByTestId("setting-apply"));
+    const pending = await within(dialog).findByTestId("command-pending");
+    await user.click(within(pending).getByTestId("command-yes"));
+    expect((await within(dialog).findByTestId("command-sentence")).textContent).toContain(
+      "Raised the monthly cap from CHF 150.00 to CHF 200.00. 1 paused task is ready again: it runs at your next Start.",
+    );
+    expect(harness.daemon.state.tasks.find((t) => t.id === "t_paused")?.status).toBe("ready");
+    expect(harness.daemon.state.requests.find((r) => r.id === "req_month")?.status).toBe(
+      "withdrawn",
+    );
+  });
+
+  it("the start check wakes it too once the limit is above the card's; the same limit leaves it paused", async () => {
+    const daemon = createFakeDaemon({ token: "tok" });
+    const client = clientOf(daemon);
+    addTask({ daemon } as Harness, "t_paused", "Write the long guide", { status: "needs_human" });
+    daemon.state.requests.push({
+      ...(daemon.state.requests[0] as (typeof daemon.state.requests)[number]),
+      id: "req_month",
+      taskId: "t_paused",
+      projectId: "proj_atlas",
+      status: "open",
+      why: "seed",
+      changeCard: { key: "task:budget_stop", source: "month", cap_usd_micro: 187_500_000 } as never,
+    });
+    await client.startCheck("proj_atlas");
+    expect(daemon.state.tasks.find((t) => t.id === "t_paused")?.status).toBe("needs_human");
+    // The day's rate moved: CHF 150 is USD 214.29 at 0.70, above the card's USD 187.50 (as a
+    // cap raised on another screen would be): the next start check wakes it.
+    daemon.state.chfPerUsd = 0.7;
+    await client.startCheck("proj_atlas");
+    expect(daemon.state.tasks.find((t) => t.id === "t_paused")?.status).toBe("ready");
   });
 });
