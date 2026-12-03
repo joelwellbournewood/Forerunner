@@ -27,6 +27,7 @@ import {
   KILL_ACTIVE_START_MESSAGE,
   NO_SUCH_PROJECT,
   type ProjectSessionsView as ProjectSessionsViewT,
+  type SessionView as SessionViewT,
 } from "@forerunner/runtime/daemon/api-types";
 import {
   type ComposeOptions,
@@ -113,7 +114,14 @@ import {
   isRouteMissing,
 } from "../src/api/client.ts";
 import { followSandboxPull } from "../src/api/sandbox.ts";
-import { parseDaemonEvent, readSseStream } from "../src/api/sse.ts";
+import {
+  type EventSourceFactory,
+  type EventSourceLike,
+  parseDaemonEvent,
+  readSseStream,
+  SseParser,
+  subscribeSessionEvents,
+} from "../src/api/sse.ts";
 import {
   chfMicroToUsdMicro,
   chfToMicro,
@@ -39580,6 +39588,143 @@ describe("w8f-words-fake, wave 8: an Edit without a budget leaves the budget as 
   });
 });
 
+/**
+ * w8f-words-fake fixup (W8h-od3-stale): Ada's other computer runs a session on "Fix the menu"
+ * (its model call held) on one store; this one watches. Shared with w8i-tests-carried's case
+ * through the UI's own subscription (W8h-wf6-ssetest).
+ */
+const GONE_T0 = "2026-11-30T08:00:00Z";
+async function goneDesktopsWorld(homes: string[], open: RuntimeApp[]) {
+  const T0 = GONE_T0;
+  const clientOf = (rt: RuntimeApp) => {
+    const { app, token } = createDaemonApp(rt);
+    return createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+  };
+  const dataDir = mkdtempSync(join(tmpdir(), "fr-ui-wfx-data-"));
+  const homeA = mkdtempSync(join(tmpdir(), "fr-ui-wfx-desk-"));
+  const homeB = mkdtempSync(join(tmpdir(), "fr-ui-wfx-other-"));
+  homes.push(dataDir, homeA, homeB);
+  const stateUrl = `sqlite:${join(dataDir, "state.sqlite")}`;
+  const compose = (
+    home: string,
+    clock: SimulatedClock,
+    extra: Partial<ComposeOptions>,
+    script: ConstructorParameters<typeof ScriptedProvider>[0] = [{ text: "ok" }],
+  ) =>
+    composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl,
+      vault: new MemoryVault(),
+      provider: new AcceptingCriticProvider(new ScriptedProvider(script, clock)),
+      registryDir: REGISTRY,
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+      statusDaemon: false,
+      ...extra,
+    }).then((rt) => {
+      open.push(rt);
+      return rt;
+    });
+  const first = await compose(homeA, new SimulatedClock(T0), {
+    identity: { humanName: "Ada", agentName: "Alice", timezone: "UTC" },
+  });
+  const ada = first.human.id;
+  const agentId = first.agent.id;
+  const project = await first.store.project.insert({
+    name: "Club site",
+    goal: "Menus that work",
+    autonomy_level: 2,
+  });
+  await first.store.task.insert({
+    project_id: project.id,
+    title: "Fix the menu",
+    outcome: "The menu opens on phones",
+    acceptance_criteria: ["opens"],
+    risk_tier: 0,
+    status: "ready",
+    priority: 5,
+    est_cost_usd_micro: 100_000,
+    reason: "seed",
+  });
+  const device = (name: string) =>
+    first.store.device.register({
+      owner_human_id: ada,
+      name,
+      platform: "linux",
+      public_key: `${name}-public-key`,
+      kind: "desktop",
+    });
+  const deskA = await device("ada-laptop");
+  const deskB = await device("ada-desk");
+  await first.close();
+  const other = await compose(
+    homeB,
+    new SimulatedClock(T0),
+    { identity: { humanId: ada, agentId }, claimDeviceId: deskB.id },
+    [WAITING_CALL],
+  );
+  const started = await clientOf(other).startSession({
+    agentId,
+    projectId: project.id,
+    trigger: "manual",
+  });
+  const sessionId = started.session?.id ?? "";
+  await eventually(
+    async () =>
+      (await other.store.event.ofTypes(sessionId, ["task.started"], { limit: 1 })).length > 0,
+    "the other computer's task to start",
+    async () => JSON.stringify(started),
+    15_000,
+  );
+  await other.store.device.seen(deskB.id, T0);
+  const deskClock = new SimulatedClock(T0);
+  const desk = await compose(homeA, deskClock, { claimDeviceId: deskA.id });
+  const deskDaemon = createDaemonApp(desk);
+  const client = createClient(
+    {
+      baseUrl: "http://daemon.test",
+      token: deskDaemon.token,
+      source: "env",
+      installId: null,
+      platform: null,
+      shellVersion: null,
+    },
+    (input, init) => Promise.resolve(deskDaemon.app.request(input, init)),
+  );
+  // Seen lately: the bar says what runs there, with no "last seen".
+  const seen = await client.running();
+  expect(seen.map((v) => v.sessionId)).toEqual([sessionId]);
+  expect(seen[0]?.text).not.toContain("last seen");
+  const done = async () => {
+    await other.kill.stop({ sessionId }, "test over", { freeze: false, by: "you" });
+    await settleSessions(other);
+    await settleSessions(desk);
+  };
+  return {
+    desk,
+    client,
+    deskApp: deskDaemon.app,
+    deskClock,
+    sessionId,
+    projectId: project.id,
+    done,
+  };
+}
+
 // w8f-words-fake fixup, wave 8 (W8h-od3-stale, never cut: a stale view; the review's blocking 1
 // and its run bar note). A screen left open while the person's other computer went quiet kept
 // the seen state: the session page's stream turned its header, but nothing told the run bar,
@@ -39597,119 +39742,9 @@ describe("w8f-words-fake fixup, wave 8: a screen left open hears when the other 
     for (const rt of open) await rt.close().catch(() => undefined);
     removeHomes(homes);
   });
-  const T0 = "2026-11-30T08:00:00Z";
   const LAST_SEEN = "last seen at 08:00";
-  const clientOf = (rt: RuntimeApp) => {
-    const { app, token } = createDaemonApp(rt);
-    return createClient(
-      {
-        baseUrl: "http://daemon.test",
-        token,
-        source: "env",
-        installId: null,
-        platform: null,
-        shellVersion: null,
-      },
-      (input, init) => Promise.resolve(app.request(input, init)),
-    );
-  };
   /** Ada's other computer runs a session on "Fix the menu" (its model call held); this one watches. */
-  const twoDesktops = async () => {
-    const dataDir = mkdtempSync(join(tmpdir(), "fr-ui-wfx-data-"));
-    const homeA = mkdtempSync(join(tmpdir(), "fr-ui-wfx-desk-"));
-    const homeB = mkdtempSync(join(tmpdir(), "fr-ui-wfx-other-"));
-    homes.push(dataDir, homeA, homeB);
-    const stateUrl = `sqlite:${join(dataDir, "state.sqlite")}`;
-    const compose = (
-      home: string,
-      clock: SimulatedClock,
-      extra: Partial<ComposeOptions>,
-      script: ConstructorParameters<typeof ScriptedProvider>[0] = [{ text: "ok" }],
-    ) =>
-      composeRuntime({
-        env: { FORERUNNER_HOME: home },
-        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
-        config: null,
-        clock,
-        stateUrl,
-        vault: new MemoryVault(),
-        provider: new AcceptingCriticProvider(new ScriptedProvider(script, clock)),
-        registryDir: REGISTRY,
-        appVersion: "0.0.0-ui-contract",
-        sandboxDetection: NO_ENGINE,
-        startServices: false,
-        statusDaemon: false,
-        ...extra,
-      }).then((rt) => {
-        open.push(rt);
-        return rt;
-      });
-    const first = await compose(homeA, new SimulatedClock(T0), {
-      identity: { humanName: "Ada", agentName: "Alice", timezone: "UTC" },
-    });
-    const ada = first.human.id;
-    const agentId = first.agent.id;
-    const project = await first.store.project.insert({
-      name: "Club site",
-      goal: "Menus that work",
-      autonomy_level: 2,
-    });
-    await first.store.task.insert({
-      project_id: project.id,
-      title: "Fix the menu",
-      outcome: "The menu opens on phones",
-      acceptance_criteria: ["opens"],
-      risk_tier: 0,
-      status: "ready",
-      priority: 5,
-      est_cost_usd_micro: 100_000,
-      reason: "seed",
-    });
-    const device = (name: string) =>
-      first.store.device.register({
-        owner_human_id: ada,
-        name,
-        platform: "linux",
-        public_key: `${name}-public-key`,
-        kind: "desktop",
-      });
-    const deskA = await device("ada-laptop");
-    const deskB = await device("ada-desk");
-    await first.close();
-    const other = await compose(
-      homeB,
-      new SimulatedClock(T0),
-      { identity: { humanId: ada, agentId }, claimDeviceId: deskB.id },
-      [WAITING_CALL],
-    );
-    const started = await clientOf(other).startSession({
-      agentId,
-      projectId: project.id,
-      trigger: "manual",
-    });
-    const sessionId = started.session?.id ?? "";
-    await eventually(
-      async () =>
-        (await other.store.event.ofTypes(sessionId, ["task.started"], { limit: 1 })).length > 0,
-      "the other computer's task to start",
-      async () => JSON.stringify(started),
-      15_000,
-    );
-    await other.store.device.seen(deskB.id, T0);
-    const deskClock = new SimulatedClock(T0);
-    const desk = await compose(homeA, deskClock, { claimDeviceId: deskA.id });
-    const client = clientOf(desk);
-    // Seen lately: the bar says what runs there, with no "last seen".
-    const seen = await client.running();
-    expect(seen.map((v) => v.sessionId)).toEqual([sessionId]);
-    expect(seen[0]?.text).not.toContain("last seen");
-    const done = async () => {
-      await other.kill.stop({ sessionId }, "test over", { freeze: false, by: "you" });
-      await settleSessions(other);
-      await settleSessions(desk);
-    };
-    return { desk, client, deskClock, sessionId, projectId: project.id, done };
-  };
+  const twoDesktops = () => goneDesktopsWorld(homes, open);
 
   it("/events alone (a run bar, Home or the Overview left open): within its next heartbeat, run.changed in the gone words and the project's project.changed", async () => {
     const w = await twoDesktops();
@@ -40956,4 +40991,127 @@ describe("w8i-tests-carried, wave 8: the estimates read live equal the estimates
       await host.stop();
     }
   }, 240_000);
+});
+
+/**
+ * The browser's EventSource over a daemon app, for the UI's own stream code in node (which has
+ * none): one GET of the stream's URL (its token in the query, as a browser sends it), each frame
+ * passed to the listeners of its event name; `close()` cancels the response's body, as a browser
+ * that closes its EventSource drops the connection, so the daemon's stream ends.
+ */
+function daemonEventSource(app: ReturnType<typeof createDaemonApp>["app"]): EventSourceFactory {
+  return (url) => {
+    const listeners = new Map<string, ((ev: MessageEvent) => void)[]>();
+    let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+    const es: EventSourceLike & { readyState: number } = {
+      readyState: 0,
+      onopen: null,
+      onerror: null,
+      addEventListener(type, listener) {
+        listeners.set(type, [...(listeners.get(type) ?? []), listener]);
+      },
+      close() {
+        es.readyState = 2;
+        void reader?.cancel().catch(() => undefined);
+      },
+    };
+    void (async () => {
+      try {
+        const res = await app.request(url, { headers: { accept: "text/event-stream" } });
+        if (!res.ok || !res.body) throw new Error(`the stream answered ${res.status}`);
+        reader = res.body.getReader();
+        if (es.readyState === 2) await reader.cancel();
+        es.readyState = 1;
+        es.onopen?.(new Event("open"));
+        const decoder = new TextDecoder();
+        const parser = new SseParser();
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          for (const f of parser.feed(decoder.decode(value, { stream: true })))
+            for (const l of listeners.get(f.event) ?? [])
+              l(new MessageEvent(f.event, { data: f.data }));
+        }
+      } catch {
+        // closed by the case, or the stream failed: the UI's code then polls
+      }
+      if (es.readyState !== 2) {
+        es.readyState = 2;
+        es.onerror?.(new Event("error"));
+      }
+    })();
+    return es;
+  };
+}
+
+// w8i-tests-carried, wave 8 (W8h-wf6-ssetest, never cut; area 6's review NB3, validation rule 3):
+// W8h-od3-stale's change to GET /sessions/:id/events (a session.changed frame once the other
+// computer is not seen for longer than the claim's time) was tested through createDaemonApp and a
+// raw read of the frames only. Here the session page's own subscription
+// (`subscribeSessionEvents`, which SessionPage.tsx calls) reads the real daemon's stream through
+// the UI's client, live (not polling), and hands the page a parsed SessionView in the gone words.
+describe("w8i-tests-carried, wave 8: the session page's own stream hears the other computer go quiet (W8h-wf6-ssetest)", () => {
+  const homes: string[] = [];
+  const open: RuntimeApp[] = [];
+  afterAll(async () => {
+    for (const rt of open) await rt.close().catch(() => undefined);
+    removeHomes(homes);
+  });
+
+  it("subscribeSessionEvents on the real daemon: live, no frame while the computer is seen; 31 minutes later the page gets the session in the gone words", async () => {
+    const w = await goneDesktopsWorld(homes, open);
+    const changed: SessionViewT[] = [];
+    const modes: string[] = [];
+    const listening = w.desk.events.listenerCount("session");
+    const sub = subscribeSessionEvents(
+      w.client,
+      w.sessionId,
+      {
+        onEvent: (ev) => {
+          if (ev.event === "session.changed" && ev.data.id === w.sessionId) changed.push(ev.data);
+        },
+        onMode: (m) => modes.push(m),
+      },
+      // Polling would read GET /sessions/:id each 5 s and hide what the stream sends.
+      { eventSource: daemonEventSource(w.deskApp), pollIntervalMs: 600_000 },
+    );
+    try {
+      await eventually(
+        async () => sub.mode === "sse",
+        "the stream to open (10 s)",
+        async () => modes.join(","),
+        10_000,
+      );
+      // Seen lately: a few of the stream's ticks (each second) send no change.
+      await new Promise((r) => setTimeout(r, 2_500));
+      expect(changed).toEqual([]);
+      await w.deskClock.advance(31 * 60_000);
+      await eventually(
+        async () => changed.some((s) => s.elsewhere?.state === "gone"),
+        "the session in the gone words on the page's stream (15 s)",
+        async () => JSON.stringify(changed.map((s) => [s.statusText, s.elsewhere?.state])),
+        15_000,
+      );
+      const gone = changed.find((s) => s.elsewhere?.state === "gone");
+      expect(gone?.statusText).toBe("On your other computer, last seen at 08:00");
+      expect(gone?.elsewhere).toEqual({
+        state: "gone",
+        text: "Your other computer was last seen at 08:00: its session ends when Forerunner starts there again, or goes on if it wakes.",
+      });
+      // Live all along: the page never fell back to polling.
+      expect(modes).not.toContain("polling");
+      expect(sub.mode).toBe("sse");
+    } finally {
+      sub.close();
+      // The stream notices the page left at its next tick (each second) and stops listening;
+      // nothing then reads the store after the case closes it.
+      await eventually(
+        async () => w.desk.events.listenerCount("session") <= listening,
+        "the session's stream to end once the page closed it (10 s)",
+        async () => String(w.desk.events.listenerCount("session")),
+        10_000,
+      );
+      await w.done();
+    }
+  }, 120_000);
 });

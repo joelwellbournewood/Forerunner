@@ -3967,6 +3967,16 @@ row back as it was, with Mark done again".
   (Settings says 0 active for the other computer's session, seen or gone; 1 for this computer's).
   Each failed before: the session page's at "Tasks in this session" ("Running"), the Overview's at
   Next, Settings' at "1 active".
+- w8i-tests-carried (W8h-wf6-ssetest, never cut; validation rule 3): the real daemon's stream is
+  read by the session page's own subscription too. real-daemon.test.ts "the session page's own
+  stream hears the other computer go quiet" runs `subscribeSessionEvents` (what SessionPage.tsx
+  calls) against the real daemon through the UI's client, live: `daemonEventSource(app)` is the
+  browser's EventSource for node (the stream's URL with its token in the query, frames by event
+  name, `close()` cancels the body so the daemon's stream ends). No frame while the other computer
+  is seen; 31 minutes later the page gets a parsed SessionView with "On your other computer, last
+  seen at 08:00" and `elsewhere.state` gone, and it never fell back to polling. It fails without
+  the gone part of the stream's change key (server.ts). The two desktops on one store are
+  `goneDesktopsWorld` (module level, shared with the W8h-od3-stale describe).
 
 ## A chat reply's link (w8f-chat-tail, L4-chat-104, W8e-left-76)
 
