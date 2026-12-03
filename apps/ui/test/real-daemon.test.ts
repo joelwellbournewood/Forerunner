@@ -40003,6 +40003,74 @@ describe("w8h-words-redo, wave 8: the commands' project refusals are sentences (
       await rt.close();
     }
   }, 60_000);
+
+  /**
+   * w8i-redo-minor-a, wave 8 (W8h-wr7-lowercase): the siblings in project.switch, request.answer
+   * and device.revoke. Before: "there is no previous project to go back to", "no open request
+   * 0193", "several open requests start with 0", "no paired device named Tablet", "several
+   * devices match pho" (lower case, and a request's id said back).
+   */
+  it("POST /commands/execute: back with no project before, a request nobody has open, a device nobody paired, one name two devices match", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-lower-"));
+    homes.push(home);
+    const clock = new SimulatedClock("2026-12-03T08:00:00Z");
+    const rt = await composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      vault: new MemoryVault(),
+      provider: new ScriptedProvider([{ text: "ok" }], clock),
+      registryDir: REGISTRY,
+      identity: { humanName: "Ada", agentName: "Alice" },
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+    });
+    try {
+      const { app, token } = createDaemonApp(rt);
+      const client = createClient(
+        {
+          baseUrl: "http://daemon.test",
+          token,
+          source: "env",
+          installId: null,
+          platform: null,
+          shellVersion: null,
+        },
+        (input, init) => Promise.resolve(app.request(input, init)),
+      );
+      const run = (name: string, params: Record<string, unknown>) =>
+        client.executeCommands({ commands: [{ name, params }], wordsUsed: name, source: "ui" });
+      const back = await run("project.switch", { back: true });
+      expect(back.status).toBe("refused");
+      expect(back.reason).toBe("There is no earlier project to go back to.");
+      const asked = "0193aaaa";
+      const request = await run("request.answer", { request: asked, answer: "Yes" });
+      expect(request.status).toBe("refused");
+      expect(request.reason).toBe("No open request matches that; the Inbox lists the open ones.");
+      expect(request.reason).not.toContain(asked);
+      for (const name of ["Phone at home", "Phone at work"])
+        await rt.store.device.register({
+          owner_human_id: rt.human.id,
+          name,
+          platform: "ios",
+          public_key: `${name}-key`,
+          kind: "phone",
+        });
+      const nobody = await run("device.revoke", { device: "Tablet" });
+      expect(nobody.status).toBe("refused");
+      expect(nobody.reason).toBe('None of your paired devices is named "Tablet".');
+      const two = await run("device.revoke", { device: "phone" });
+      expect(two.status).toBe("refused");
+      expect(two.reason).toBe(
+        'Several of your paired devices match "phone": "Phone at home" and "Phone at work". Say which one.',
+      );
+    } finally {
+      await rt.close();
+    }
+  }, 60_000);
 });
 
 /**

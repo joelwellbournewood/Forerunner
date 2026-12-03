@@ -1317,6 +1317,22 @@ which project it is for."). project-join.ts's `projectNamed` uses the same two s
 "w8h-words-redo, wave 8: the commands' project refusals are sentences"; the fake's project.join
 in own-devices-routes.test.ts.
 
+w8i-redo-minor-a (W8h-wr7-lowercase, 2026-12-03): the last lowercase refusals a person reads in
+chat or the palette are sentences, and none says a request id or a device id back. "Go back"
+with no earlier project: "There is no earlier project to go back to." (before: "there is no
+previous project to go back to"). `request.answer` with a reference no open request has: "No open
+request matches that; the Inbox lists the open ones." (before: "no open request 0193"); one that
+several match: "Several open requests match that; answer the one you mean in the Inbox." (before:
+"several open requests start with 0"; `details.candidates` still lists the ids for the caller).
+`device.revoke` with a name none of the person's paired devices has: 'None of your paired devices
+is named "Tablet".' (before: "no paired device named Tablet"); another person's device id: "None
+of your paired devices matches that." (before: "no device <id>"); a name several match is
+`severalNamesWords("Several of your paired devices", named, names)` ('Several of your paired
+devices match "phone": "Phone at home" and "Phone at work". Say which one.'), the same list
+`severalProjectsWords` says (it now calls `severalNamesWords`). Test: real-daemon.test.ts "POST
+/commands/execute: back with no project before, a request nobody has open, a device nobody
+paired, one name two devices match".
+
 - **The line after a dependency change, plain and within 100 characters** (w8g-start-money,
   W8f-left-28, 2026-12-01): `afterDependenciesLine`'s hands-off clause is "at your next Start or
   when you make other work ready" (old: "at your next Start or in a session that new work you make
