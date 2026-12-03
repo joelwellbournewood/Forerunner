@@ -12947,19 +12947,14 @@ mark only after a screen or a start check had run the sweep. Tests: kept-there.t
 pull-request promise' (what the chat model is told, before any screen).
 
 **An old store's default monthly cap at the daemon's rate (W8h-wf6-capmigrate, never cut).**
-compose's `defaultCapAtRate` runs right after the install's human is bound: a cap whose CHF
-figure (`notify_prefs.monthly_cap_chf_micro`) is the default's CHF 150 and whose USD amount is
-another rate's is stored again in USD at `configuredChfPerUsd`, so Settings, GET /me and the
-start check give one figure. That covers the default a store made before 7818717 stored (USD
-187.50, the amount at 0.80; USD 120 at 1.25) and, since the fixup of the review, a store made at
-another FORERUNNER_CHF_PER_USD and started at a different one (USD 120 made at 1.25, started
-with no rate set: before, GET /me said CHF 96.00 beside Settings' CHF 150.00). The CHF figure is
-what Settings shows and what the person set or saw, so it is kept and the USD amount follows it.
-Any other CHF figure is a cap the person set with budget.set (which stores both) and stays as
-set; nothing is written when the USD amount is already the rate's. No migration: one row update
-at start, logged and skipped on a failure. Test: real-daemon.test.ts 'w8i-words-nc, wave 8: an
-old store's default monthly cap' (a store made at 0.80 opened twice at 1.25; one made at 1.25
-opened twice with no rate set; a lowered cap stays as set).
+compose's `defaultCapAtRate` runs right after the install's human is bound: a cap that is still
+the default a store made before 7818717 stored (CHF figure 150 in `notify_prefs.monthly_cap_chf_micro`
+beside USD 187.50, the amount at 0.80) is stored again in USD at `configuredChfPerUsd` (USD 120
+at 1.25), so Settings, GET /me and the start check give one figure. Any other pair is a cap the
+person set with budget.set (which stores both) and stays as set; nothing is written when the
+rate is 0.80. No migration: one row update at start, logged and skipped on a failure. Test:
+real-daemon.test.ts 'w8i-words-nc, wave 8: an old store's default monthly cap' (a store made at
+0.80 opened twice at 1.25; a lowered cap stays as set).
 
 **The line when every task waits for GitHub stays true once GitHub answers (W8h-wr7-ghwaitline, never cut).**
 `projectStatusLine`'s branch for tasks that could not begin (display key `github`) reads
