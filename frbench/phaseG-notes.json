@@ -501,6 +501,10 @@
     {
       "id": "W8i-ma-changelog",
       "note": "UPDATE-LOG and CHANGELOG lines for w8i-redo-minor-a (area 6) and w8i-win-flake3, merged as 021c6770 (merge-6): take the suggested lines from /tmp/frbench/runW8-W8i-fix-w8i-redo-minor-a.json and its review, check each against what merged; flake3: the Windows Overview test failure was a test race (the fake now drops the pull request at the press); no app change. (merge-6 rest)"
+    },
+    {
+      "id": "W8i-mb-changelog",
+      "note": "UPDATE-LOG and CHANGELOG lines suggested by w8i-redo-minor-b (check against what merged, and the fixup's B1/B2): see notes_for_other_areas in /tmp/frbench/runW8-W8i-fix-w8i-redo-minor-b.json (last entry). (w8i-redo-minor-b rest)"
     }
   ]
 }

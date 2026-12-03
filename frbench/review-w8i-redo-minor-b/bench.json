@@ -1,0 +1,30 @@
+{
+  "name": "review-w8i-redo-minor-b",
+  "daemonUrl": "http://127.0.0.1:49596",
+  "uiUrl": "http://127.0.0.1:3196",
+  "home": "/tmp/frbench/review-w8i-redo-minor-b/home",
+  "token": "RQfgScQZLadnx5Vk3_iDXLEppXoqv9rq",
+  "provider": "bench-api",
+  "live": false,
+  "env": {
+    "FORERUNNER_BENCH_API_CUT": "Write the heron page",
+    "FORERUNNER_BENCH_API_CUT_TIMES": "9"
+  },
+  "daemonPort": 49596,
+  "uiPort": 3196,
+  "pids": {
+    "daemon": 21920,
+    "ui": 21969
+  },
+  "daemonNodePid": 21927,
+  "projectsRoot": "/tmp/frbench/review-w8i-redo-minor-b/home/data/projects",
+  "modelCallLog": "/tmp/frbench/review-w8i-redo-minor-b/home/bench/model-calls.jsonl",
+  "apiRequestLog": "/tmp/frbench/review-w8i-redo-minor-b/home/bench/api-requests.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/review-w8i-redo-minor-b/daemon.log",
+    "ui": "/tmp/frbench/review-w8i-redo-minor-b/ui.log"
+  },
+  "steps": "/tmp/frbench/review-w8i-redo-minor-b/steps",
+  "startedAt": "2026-12-03T18:49:05.215Z",
+  "stoppedAt": "2026-12-03T18:51:12.858Z"
+}

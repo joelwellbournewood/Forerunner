@@ -1,0 +1,62 @@
+Forerunner
+Birds
+▾
+Home
+Inbox4
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Inbox
+Refresh
+Needs you (4)
+Birds
+Task: Write the heron page
+just now
+
+"Write the heron page" paused before the project's budget ran out
+
+Two of its replies were cut off at their length limit (CHF 0.07). It stopped before it wrote anything. Ready again once you raise the project's budget in Settings; it runs at your next Start.
+
+Open Settings
+Raise it there; the task is ready again then.
+Cancel task
+Drops it.
+just now
+
+Raise the monthly cap to CHF 250.00?
+
+Details
+approve on device
+reject
+Birds
+just now
+
+Raise the project budget for Birds to CHF 3.00?
+
+Details
+Yes
+Makes the change now.
+No
+Nothing changes.
+Birds
+just now
+
+Set who merges accepted work for Birds to Merge automatically after review?
+
+Forerunner merges each task's pull request once the critic accepts it. Merges show under your GitHub name, a comment on a merged pull request starts nothing, and if this repository's main goes online by itself, every accepted task goes live.
+
+Details
+Yes
+Makes the change now.
+No
+Nothing changes.
+Updates
+Mark all read (1)
+
+Birds: Ended before the project's budget of CHF 0.08 ran out. CHF 0.07.
+
+Agent · just now
+Mark read
+Answered (1)

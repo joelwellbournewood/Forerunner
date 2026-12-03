@@ -923,3 +923,11 @@
 - 021c6770 fully green: CI 47156903291 and Desktop 47156903070 (tauri builds and desktop window check on Windows).
 - Area 7 fixer finishing (its task list shows validation/report done); branch at ea78d134; backup pushed. Fix result not yet in journal.
 - Usage: no new rate-limit event; estimate ~39%.
+
+## Check-in 80 (19:21–19:35 UTC)
+- Area 7 fix (ea78d134, 26 commits, 23 fixed; not done: W8i-ma-syncpage) and review (fix-needed: B1 'Undo.' as text on applied change cards in Inbox Done line and Answered list; B2 paused-at-budget card body three sentences when replies were cut) saved: runW8-W8i-fix-w8i-redo-minor-b.json, runW8-W8i-review-w8i-redo-minor-b.json.
+- Fixup running in worktree -17 (fixup-w8i-redo-minor-b at 36099c37; fix/w8i-redo-minor-b moved there too). Backups pushed (w8i-redo-minor-b, w8i-fixup-redo-minor-b).
+- Routed with route-w8i-mb-rest.cjs "(w8i-redo-minor-b rest)": w8j-chf-budgets +2 never cut (W8i-mb-cutround: cut-replies CHF summed from rounded parts; W8i-mb-estscope: one-read estimate scope inherited by SSE streams and timers) +1 minor (state-api CHF format) -> 10 items, 9 never cut; w8i-redo-tests +4 (syncpage moved from minor-b, holdthin via UI client, e2e typecheck guard, biome) -> 26 items, 3 never cut; w8j-start-truth +1 (all-done Start sentence) -> 6; NEW W8j area w8j-plain-words (9 minor: commit message id, phone Inbox raw, model watch id, ids to the model, calibration code, month-cap buttons, applied 160 cut, old plural, fake ceiling). W8j keys now 4. Never-cut list 76; phaseG notes 42; final check note W8i-mb-notes.
+- Worktrees -15, -16 removed; bench fix-w8i-redo-minor-b cleaned (steps kept).
+- Usage: no new rate-limit event; estimate ~40%.
+- Next: when the fixup ends, merge-7 (fix/w8i-redo-minor-b at the fixup head) onto 021c6770, bench merge-w42g 49616/3216. Area 8 starts after the fixup inside the W8i run.

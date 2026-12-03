@@ -568,6 +568,22 @@
       "text": "The Start dialog does not say a write to GitHub it will make (never cut: writing to the person's work; area 6 review): after a Redo with GitHub back, the dialog said only 'This session runs \"Write the about page in about.md\" (about CHF 0.02).' while the session also opened the kept pull request of another task (offline-note). The dialog names every pull request the Start will open (the kept ones included), as the header and Next do; a real-daemon case. Source: runW8-W8i-review-w8i-redo-minor-a.json (pass).",
       "area": "w8j-start-truth",
       "note": "(w8i-redo-minor-a rest)"
+    },
+    {
+      "id": "W8i-mb-cutround",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money the person reads (never cut): the paused-before-the-budget card's cut-replies figure (W8i-tc-replycut) is a sum of each call's CHF rounded separately, so it can differ from the ledger's total by CHF 0.01. Sum the exact amounts (micro-USD at the day's rate) and round once; a case with three calls whose rounded parts sum differently from the rounded total.",
+      "area": "w8j-chf-budgets",
+      "note": "(w8i-redo-minor-b rest)"
+    },
+    {
+      "id": "W8i-mb-estscope",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Estimates can be stale (never cut, money; area 7 review): oneEstimateRead's AsyncLocalStorage scope (packages/runtime/src/daemon/compose.ts around 2843; server.ts GET middleware) is inherited by timers and async work started inside a GET and by the long-lived SSE GET streams (server.ts around 481, 2765, 3446, 4292), so an estimate read later in that work reuses the first read until the stream ends. Scope the one-read cache to the request's own synchronous answer (exit the store before streams and timers, or key it by request and clear it when the response is sent); a case where an SSE stream stays open across a price change and a later estimate reads the new figure.",
+      "area": "w8j-chf-budgets",
+      "note": "(w8i-redo-minor-b rest)"
     }
   ]
 }

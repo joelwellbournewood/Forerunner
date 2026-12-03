@@ -1,0 +1,30 @@
+{
+  "name": "fixup-w8i-redo-minor-b",
+  "daemonUrl": "http://127.0.0.1:49606",
+  "uiUrl": "http://127.0.0.1:3206",
+  "home": "/tmp/frbench/fixup-w8i-redo-minor-b/home",
+  "token": "qVbszHBXdRHf6Q0otrOG2qvTSWoCQHYz",
+  "provider": "bench-api",
+  "live": false,
+  "env": {
+    "FORERUNNER_BENCH_API_CUT": "Write the heron page",
+    "FORERUNNER_BENCH_API_CUT_TIMES": "9"
+  },
+  "daemonPort": 49606,
+  "uiPort": 3206,
+  "pids": {
+    "daemon": 25246,
+    "ui": 25303
+  },
+  "daemonNodePid": 25253,
+  "projectsRoot": "/tmp/frbench/fixup-w8i-redo-minor-b/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fixup-w8i-redo-minor-b/home/bench/model-calls.jsonl",
+  "apiRequestLog": "/tmp/frbench/fixup-w8i-redo-minor-b/home/bench/api-requests.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fixup-w8i-redo-minor-b/daemon.log",
+    "ui": "/tmp/frbench/fixup-w8i-redo-minor-b/ui.log"
+  },
+  "steps": "/tmp/frbench/fixup-w8i-redo-minor-b/steps",
+  "startedAt": "2026-12-03T18:59:46.131Z",
+  "stoppedAt": "2026-12-03T19:00:47.106Z"
+}

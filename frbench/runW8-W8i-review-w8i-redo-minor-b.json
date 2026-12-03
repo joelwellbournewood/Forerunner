@@ -1,0 +1,91 @@
+{
+  "verdict": "fix-needed",
+  "acceptance_walk": "I started a bench named review-w8i-redo-minor-b from the worktree at ea78d134 (daemon on 49596, UI on 3196). I used only the stand-in: first --provider bench, then bench-api, because its FORERUNNER_BENCH_API_CUT mode cuts replies at max_tokens. I never used bench-live or any real key. scripts/bench/journeys/smoke.cjs passed 25 of 25 on the bench.\n\nWalk 1, the cut replies (W8i-tc-replycut): I made a project \"Birds\" with a project budget of CHF 0.08, said Yes to the budget card in the Inbox, added the task \"Write the heron page\", started a session and looked at the Inbox and the session page. The screenshots are in /tmp/frbench/review-w8i-redo-minor-b/steps: 01-rc-inbox-before, 02-rc-inbox-after, 03-rc-inbox-details and 04-rc-session (each has a .txt capture). The card title is right (\"Write the heron page\" paused before the project's budget ran out), the amounts are in CHF and the Updates line is one line. But the card body is three sentences: \"Two of its replies were cut off at their length limit (CHF 0.07). It stopped before it wrote anything. Ready again once you raise the project's budget in Settings; it runs at your next Start.\" This is blocking finding B2. The session page reads correctly: \"stopped at the project's budget of CHF 0.08: it spent CHF 0.07\".\n\nWalk 2, the Done line on change cards (W8i-wnc-answered): I sent POST /commands/execute with source ui three times: merge mode set to after review, the project budget raised to CHF 3.00 and the month cap set to CHF 250.00. Then I answered Yes in the Inbox UI. The screenshots are 05-inbox-cards, 06-inbox-after-yes and 07-inbox-answered (viewed). The Done lines now say what changed instead of 'You answered \"yes\".', which is the fix. But the applied sentence keeps its trailing \"Undo.\" as plain text with no link. The Needs-you banner reads \"Done: Raised the project budget for Birds from CHF 0.08 to CHF 3.00. 1 paused task is ready again: it runs at your next Start. Undo.\" and the Answered list has \"... Undo.\" on two rows. This is blocking finding B1. The merge-mode line is cut at 160 characters (\"...once the critic…\"). The month-cap card is still open, with the raw lowercase buttons \"approve on device\" and \"reject\" (this is pre-existing).\n\nI did not walk four items on the bench because they need failure mocks, GitHub, two homes or the phone: failedresult, blockerlength, the fakecode held row and mobilechf. The session-review card did not come up either, because the stand-in cannot produce a dishonest summary. I checked those at their API or fake boundary through the named tests (see claims_checked).\n\nI stopped the bench with scripts/bench/stop.mjs --name review-w8i-redo-minor-b --clean. No process is left and the home is removed; only steps/ is kept. git status is clean apart from the untracked apps/ui/playwright.local.config.ts.",
+  "blocking": [
+    {
+      "issue": "The Inbox shows \"Undo.\" as plain text in the Done line and in the Answered list after a change card is applied (W8i-wnc-answered). changeCardOutcome returns change_card.applied as it is. That is the command's sentence, which ends \". Undo.\" for budget.set and settings.set (packages/commands/src/commands/budget.ts:301, executor.ts:1931). doneLine and the Answered row print it without withoutUndoWord, which is only used for Updates (MessageBody).",
+      "evidence": "Bench screenshots /tmp/frbench/review-w8i-redo-minor-b/steps/06-inbox-after-yes.png and 07-inbox-answered.png (viewed), text: \"Done: Raised the project budget for Birds from CHF 0.08 to CHF 3.00. 1 paused task is ready again: it runs at your next Start. Undo.\" and Answered rows \"Raised the project budget ... Undo.\" and \"Set the project budget for Birds from no budget to CHF 0.08. Undo.\" Neither has a link. Design section 5 rule 6 forbids '\"Undo.\" as text', and section 3 \"Must not show\" lists '\"Undo.\" as text' (core-experience.md:250 and :321). The new test apps/ui/test/redo-minor-b-w8i.test.tsx:297 asserts \"Done: Set who merges accepted work for Atlas from You press Merge to Merge automatically after review. Undo.\", so it locks the violation in.",
+      "expected": "Strip the trailing \"Undo.\" from the applied sentence before it becomes the card outcome. Or show it as an Undo link to Changes, the way MessageBody does with withoutUndoWord. Change the UI test and the real-daemon test to assert the line without the plain-text word, and to check that the link is there if one is added.",
+      "where": "apps/ui/src/pages/InboxPage.tsx:1029 (also :909); packages/runtime/src/daemon/request-words.ts:402"
+    },
+    {
+      "issue": "The paused-before-the-budget card body is three sentences when replies were cut and there are no lists (W8i-tc-replycut). The cut sentence is put in front of the 'unsaid' sentence in the body, instead of going under Details as it does in the lists case.",
+      "evidence": "Bench capture /tmp/frbench/review-w8i-redo-minor-b/steps/02-rc-inbox-after.txt (and .png), card body: \"Two of its replies were cut off at their length limit (CHF 0.07). It stopped before it wrote anything. Ready again once you raise the project's budget in Settings; it runs at your next Start.\" Design section 5 rule 1: \"Card body ≤ 2 sentences ... Longer detail goes under Details.\" The real-daemon twin apps/ui/test/real-daemon.test.ts:42980 asserts this three-sentence body.",
+      "expected": "Keep the body to two sentences: what happened and what is next. Put the cut-replies sentence under Details (for example under \"Where it stopped\", as in the lists case), or merge it into the first sentence so the body stays at two. Change the real-daemon and fake assertions to match.",
+      "where": "packages/runtime/src/daemon/request-words.ts:885"
+    }
+  ],
+  "claims_checked": [
+    {
+      "claim": "The named runtime, critic and capabilities tests pass",
+      "holds": true,
+      "note": "16 files and 332 tests pass on ea78d134 (flock-wrapped vitest run)."
+    },
+    {
+      "claim": "The named UI tests pass",
+      "holds": true,
+      "note": "5 files and 47 tests pass, including redo-minor-b-w8i.test.tsx."
+    },
+    {
+      "claim": "The real-daemon twins for the area pass",
+      "holds": true,
+      "note": "15 area cases in apps/ui/test/real-daemon.test.ts pass. The two-installs holdthin and grouped cases (2) pass."
+    },
+    {
+      "claim": "The session review says its claims in CHF and words, never USD (reviewusd)",
+      "holds": true,
+      "note": "With the critic/session-review source reverted to the base, 7 of the 8 named cases fail. On the branch, all pass."
+    },
+    {
+      "claim": "The Inbox Done line says what was changed instead of 'You answered \"yes\".' (W8i-wnc-answered)",
+      "holds": true,
+      "note": "The real-daemon W8i-wnc-answered case fails on the base logic ('You answered \"yes\".') and passes now. On the bench the line shows what changed, but it keeps \"Undo.\" as text (blocking B1)."
+    },
+    {
+      "claim": "Fake daemon and UI answered/fake cases match the real daemon",
+      "holds": true,
+      "note": "7 of 11 of the UI fake and answered cases fail with the source reverted. The fakecode real twin already passed on the base, as the fixer said: it is a fake-only fix."
+    },
+    {
+      "claim": "The gone sweep never overwrites a pull request opened meanwhile (W8h-st2-race)",
+      "holds": true,
+      "note": "packages/runtime/test/kept-gone-race.test.ts passes. With the old read-then-patch put back in review-pending.ts it fails. The conditional updateWhere is a real fix."
+    },
+    {
+      "claim": "The paused-work card names cut replies with their cost (W8i-tc-replycut)",
+      "holds": true,
+      "note": "The sentence appears on the bench with CHF and no '(s)'. But the body grows to three sentences (blocking B2)."
+    },
+    {
+      "claim": "The review of local work reads the project's repos and makes no GitHub call (reviewhere)",
+      "holds": true,
+      "note": "reviewWorktreeHere in packages/capabilities/src/githost/pr-executor.ts reads project.repos only. Its named test passes."
+    },
+    {
+      "claim": "Estimates are refreshed once per GET (oneEstimateRead)",
+      "holds": true,
+      "note": "The server GET middleware wraps each request in rt.oneEstimateRead, and the named test passes. See the non-blocking note on the scope."
+    },
+    {
+      "claim": "W8i-ma-syncpage is left for later with a plan",
+      "holds": true,
+      "note": "It is listed in not_done with a reason and a plan. Not walked."
+    },
+    {
+      "claim": "The fixer's check-in-the-app step for the month cap shows \"Monthly cap set to CHF 250.00\"",
+      "holds": false,
+      "note": "On the bench, the month-cap change opens an 'approve on device' card titled \"Raise the monthly cap to CHF 250.00?\". There is no Done line with that text, and the Done lines that do show end in plain-text \"Undo.\"."
+    }
+  ],
+  "non_blocking": [
+    "The AsyncLocalStorage scope of oneEstimateRead (packages/runtime/src/daemon/compose.ts, around line 2843; server.ts GET middleware) is inherited by timers and async work started inside a GET, and by long-lived SSE GET streams (server.ts:481, 2765, 3446, 4292). Estimates read later in that work can be stale until the stream ends. It is not visible on the bench.",
+    "The holdthin two-installs case calls scheduler.requestStart directly instead of going through the UI client's Start. That is weaker than the person's boundary, but the grouped case does cover the client path.",
+    "Old stored session-review cards can still read \"1 of the 2 tasks ... are done\" (a plural mismatch). New cards use plainPlurals.",
+    "The applied line is cut at 160 characters, so the merge-mode Done line ends \"...once the critic…\". A shorter applied sentence would read better.",
+    "The fixer's new-problem list includes raw \"[high]\" step labels in the phone Inbox and request ids still in packages/runtime/src/.../person-questions.ts (around 724, 725 and 1074), findings.ts:757 (agent message) and daemon/adapters.ts:88. All of these are outside this area.",
+    "The fake state service still says \"Raise the monthly hard ceiling\" ('ceiling' is listed in section 5 rule 6). This is pre-existing.",
+    "The month-cap card buttons are the raw lowercase options \"approve on device\" and \"reject\". This is pre-existing and not part of this area.",
+    "I did not walk failedresult, blockerlength, the fakecode held row or mobilechf on the bench, because they need failure mocks, GitHub, two homes or the phone. The session-review card could not come up with the stand-in. These are covered at GET /inbox and at the fake/real twins by the named tests.",
+    "When Details is clicked on the paused card, it shows nothing extra (02 and 03 captures are identical). If the cut sentence moves under Details as B2 asks, a test should open it."
+  ]
+}

@@ -1,0 +1,38 @@
+Forerunner
+Birds
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Birds · session at 19:00
+Ended before the project's budget ran out
+Agent
+Open the project
+All sessions
+Steps
+5
+Spent of this session's budget
+CHF 0.07 of CHF 5.00 (1%)
+Tasks in this session
+"Write the heron page"
+Paused before the project's budget of CHF 0.08 ran out
+CHF 0.07
+
+"Write the heron page" paused before the project's budget of CHF 0.08 ran out: it is ready again once you raise that budget, for your next Start. Ended before the project's budget of CHF 0.08 ran out. CHF 0.07.
+
+Read aloud
+Details
+Follow
+19:00
+You started the session with a budget of CHF 5.00.
+19:00
+The coder started "Write the heron page" (about CHF 0.06).
+19:00
+"Write the heron page" stopped at the project's budget of CHF 0.08: it spent CHF 0.07, and its next step would have gone over.
+CHF 0.07
+19:00
+Ended before the project's budget ran out: 1 paused. CHF 0.07.

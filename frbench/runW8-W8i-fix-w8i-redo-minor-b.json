@@ -1,0 +1,467 @@
+{
+  "area": "w8i-redo-minor-b",
+  "branch": "fix/w8i-redo-minor-b",
+  "head_sha": "ea78d1342290c22c4ba3bf931e830d9e0f7a15aa",
+  "commits": [
+    {
+      "sha": "132d7797531cf4c5852230a8350d47aec45dff2e",
+      "subject": "Merge branch 'fix/w8i-redo-minor-a' into fix/w8i-redo-minor-b"
+    },
+    {
+      "sha": "482a552a98694a53fe12e1796e565be57c7f7263",
+      "subject": "session review: money in CHF at the day's rate, plurals in words (W8i-ma-reviewusd)"
+    },
+    {
+      "sha": "d89556099c22f2e8583af69036c945d42b184d85",
+      "subject": "fake daemon: intake status says closed, note and wait; task-action refusals as the daemon's (W8g-jt2-fakeclosed, W8h-ghw3-fakecode)"
+    },
+    {
+      "sha": "d7784ee10e4fee92f0c552e9d3e62fe25766f549",
+      "subject": "capabilities: reviewWorktreeHere reads the project's record, never GitHub (W8h-st2-reviewhere)"
+    },
+    {
+      "sha": "01d9ea4f4a7c34eb3e7debe3e18242dc41cd5085",
+      "subject": "runtime: the gone sweep marks a task in one conditional write (W8h-st2-race)"
+    },
+    {
+      "sha": "f222641c748ee65ab8de60e167055c93dab7f7d1",
+      "subject": "budget card: a paused run's card names its replies cut off at their length limit (W8i-tc-replycut)"
+    },
+    {
+      "sha": "314e1b6634051b7dd0fd88df945e5d35e69303f3",
+      "subject": "runtime: one estimate refresh per GET; tidy a doc comment and a test's window width (W8i-tc-tidy)"
+    },
+    {
+      "sha": "5a0c117fac9e464a307abb5ffe8682a439e690db",
+      "subject": "tests: a guard fails when a jsdom UI test reaches node:sqlite (W8i-tc-uiguard)"
+    },
+    {
+      "sha": "54c761324f7b48e68b117b2d13f21bf5eb412556",
+      "subject": "phone: every CHF figure with two decimals; a project budget of 0 reads \"no budget\" (W8h-wr7-mobilechf)"
+    },
+    {
+      "sha": "e70bb59f1479c1d877a07eb4c6fea77488888921",
+      "subject": "inbox: an answered change card says what changed; a Yes not applied stays amber under Answered (W8i-wnc-notapplied, W8i-wnc-answered)"
+    },
+    {
+      "sha": "f1a36372d8c569d0187ed4f5d977b1b805a6ec1a",
+      "subject": "session: a session that ended on an error says so and to press Start, keeping its ready line (W8i-tc-failedresult)"
+    },
+    {
+      "sha": "c5f09c9599e08cae803d71120b65edb6e3cc2781",
+      "subject": "words: a cut never ends inside a file name, and a cut at a whole sentence says it goes on (W8i-tc-cutword)"
+    },
+    {
+      "sha": "0691c1b74715069b4b19c4f2d17f0f413d0c4d38",
+      "subject": "calibration: reviews held for a Claude credential say the hold, not \"(error)\" (W8i-tc-heldreason)"
+    },
+    {
+      "sha": "a9ceb570f9f41224407ac59a98e32e15d103de62",
+      "subject": "words: every doc comment sits on its member, checked in every source file (W8i-rw-jsdoc)"
+    },
+    {
+      "sha": "4a97b22d2251bba8e8295c88ad9d30b56434ddc5",
+      "subject": "ui fake: the Overview's Last result says a waiting pull request once, as the daemon's (W8i-rw-fakebeside)"
+    },
+    {
+      "sha": "2a8097db2e7cb68f01e9cd09590d230aaf94d8fd",
+      "subject": "overview: the Last result beside Next compares waits by meaning, grouped and long titles too (W8i-rw-groupedrepeat)"
+    },
+    {
+      "sha": "a2e5913915325f16f089e739050d4b4b6c84041c",
+      "subject": "start: the kept-gone blocker is one line, drafts keep their Make ready hint, kept Continue within 100 (W8i-rw-blockerlength)"
+    },
+    {
+      "sha": "2d2b7f62e5a09aaf985cb6fbff533396a55fb19d",
+      "subject": "results: the ask form's rewrite reads a title with quotes whole (W8i-ma-askquote)"
+    },
+    {
+      "sha": "6440e0ab2023b3b3bbf2be91e0b5cf19874f4713",
+      "subject": "chat: a failed answer that names Settings opens it (W8i-ma-failurelink)"
+    },
+    {
+      "sha": "40322d67ca37d088dd7224ec629e5314d71017c2",
+      "subject": "scheduler: the weekly jobs are registered in the zone as it is now (W8i-ma-jobzone)"
+    },
+    {
+      "sha": "d8d34357ca5bfe8cb77da20b35c4db3a17fc5f53",
+      "subject": "results: a Start whose only news is a hold said before says the task still waits (W8i-ma-holdthin)"
+    },
+    {
+      "sha": "6b2e249236c1ed11d5b4fe769c58388276cb706b",
+      "subject": "cards: reasons are stored without request ids (W8i-ma-reasonids)"
+    },
+    {
+      "sha": "ace330d7760c0884f054b66e2beb8bc326c3297d",
+      "subject": "cards: format the late approval test (W8i-ma-reasonids)"
+    },
+    {
+      "sha": "65f4ca8e8efdd175e40c0d2e146ff7a6354ed244",
+      "subject": "cards: the reason-id case builds its path with the platform's join (W8i-ma-reasonids)"
+    },
+    {
+      "sha": "5a827c89fcc2b40814ee5463da9ca6e47d5ec5de",
+      "subject": "cards: the cloud runner's late-approval cases read reasons without ids (W8i-ma-reasonids)"
+    },
+    {
+      "sha": "ea78d1342290c22c4ba3bf931e830d9e0f7a15aa",
+      "subject": "e2e: the phase 5 daemon gets the estimate read; the phone says CHF 15.00 (W8i-tc-tidy, W8h-wr7-mobilechf)"
+    }
+  ],
+  "fixed": [
+    {
+      "problem": "Never cut (money). The session review's correction said 'the summary said 2 done and a cost of USD 0.00', and its Inbox card's Details said '[high] Summary claims 2 task(s) done but 1 of the 2 task(s) ...'.",
+      "u_ids": [
+        "W8i-ma-reviewusd"
+      ],
+      "failing_test_before": "packages/runtime/test/session-review-inbox.test.ts 'w8i-redo-minor-b, wave 8' (three cases at GET /inbox and GET /sessions/:id, exact text, rate 0.90); packages/critic/test/session-review-words.test.ts (guard: no USD, no dollar figure, no '(s)' and no JSON in any finding, fix or evidence line)",
+      "how": "The day's rate now goes from compose to the critic (CriticDeps.chfPerUsd, CriticLoopDeps.chfPerUsd, SessionReviewData/ReviewSessionOptions.chfPerUsd) and to syncSessionReviewAnswers. The correction gives every figure in CHF: the ledger's own conversion where it booked one, else the day's rate. Findings and evidence write plurals in words. The card (SESSION_REVIEW_CARD_KEY) lists its findings with no severity mark and no ids, and cards stored before read the same way.",
+      "check_in_the_app": "Run a session whose summary claims more tasks done than it did. In the Inbox, open the session review card: the findings have no '[high]', no '(s)' and no USD. Open the session page: the 'Corrected after the session review:' line gives the cost in CHF with two decimals."
+    },
+    {
+      "problem": "The fake daemon's intake status had no `closed` field (and no `note` or `wait`) outside the nothing-new path. The real daemon always sends closed: false and note/wait null.",
+      "u_ids": [
+        "W8g-jt2-fakeclosed"
+      ],
+      "failing_test_before": "apps/ui/test/redo-minor-b-w8i.test.tsx 'no plan yet, Close on no nothing-new line, Add to it ... and Retry each answer closed: false with note and wait null'",
+      "how": "The fake's intakeOf fills wait, note and closed as the daemon's intakeStatusView does, and Retry answers through it. Docs: maintainers/apps.md.",
+      "check_in_the_app": "No visible change: the UI suite's fake now answers as the daemon does. In the app, adding a task from chat and pressing Retry behaves as before."
+    },
+    {
+      "problem": "The fake daemon's Mark done refusal used a different code from the real daemon and carried no details. The item's text misread the wire code: the daemon sends code 'conflict' with cause 'validation', reason 'not_offered' and the task as it is now. Because of this, the UI's dialog kept offering Mark done after the hold went.",
+      "u_ids": [
+        "W8h-ghw3-fakecode"
+      ],
+      "failing_test_before": "apps/ui/test/redo-minor-b-w8i.test.tsx 'Mark done and Redo on a ready task: 409 conflict, cause validation, reason not_offered, the task as it is now' (got code 'validation') and 'the person's Mark done on a row whose hold went meanwhile: the dialog says the refusal and the row reads Ready, with no Mark done' (the confirm button stayed)",
+      "how": "The fake's notOffered answers with the daemon's body. actionTarget returns the refusal's details (not_offered with the task, taking_out, person-only). Real twins in real-daemon.test.ts pass before and after.",
+      "check_in_the_app": "Tasks tab: on a task waiting for you to mark it done, let the hold go away (the other pull request closes), then press Mark done. The dialog says why it cannot, and the row reads Ready with no Mark done."
+    },
+    {
+      "problem": "reviewWorktreeHere's comment said it makes no git or GitHub call, but for a repository project it called gitHost.getRepo (through targetOf/repoFor) and wrote the known-repositories file at every Start dialog and plan that had a review waiting.",
+      "u_ids": [
+        "W8h-st2-reviewhere"
+      ],
+      "failing_test_before": "packages/capabilities/test/pr-executor.test.ts 'w8i-redo-minor-b, wave 8: reviewWorktreeHere makes no GitHub read' (repoFor was asked twice)",
+      "how": "Whether a project is a repository is read from the project's own repos, as workspaceFor reads it. A project that names a repository is looked for in this computer's worktree of the task on its branch; one that names none, in its folder; anything else answers null. Docs: capabilities.md, runtime.md.",
+      "check_in_the_app": "With GitHub unreachable, open the Start dialog on a project with a review waiting: it shows its plan at once, without waiting for GitHub."
+    },
+    {
+      "problem": "A race in forgetGoneKeptWork: a session that opened the pull request between the sweep's last read and its patch had its reason overwritten with PR_KEPT_GONE_REASON while pr_url was set.",
+      "u_ids": [
+        "W8h-st2-race"
+      ],
+      "failing_test_before": "packages/runtime/test/kept-gone-race.test.ts 'the session's write lands between the sweep's last read and its write: the task keeps its pull request and the session's words'",
+      "how": "The sweep moved to session/review-pending.ts as forgetGoneKeptWork(store, projectId, {keepsWorkFor, deviceId}). It writes with one conditional UPDATE: status done, reason still PR_WAITS_REASON and pr_url null. Docs: runtime.md.",
+      "check_in_the_app": "On a project with accepted work whose kept copy is gone, while a session opens the waiting pull request: the task row shows its pull request and never says its work is gone."
+    },
+    {
+      "problem": "When a run paused at a budget after a reply was cut off at its output limit, the budget card did not mention the cut or what it cost ('It stopped before it wrote anything.' only).",
+      "u_ids": [
+        "W8i-tc-replycut"
+      ],
+      "failing_test_before": "packages/runtime/test/budget-pause.test.ts 'call 1 looks at the folder, call 2 is cut off before it says anything, the project's budget refuses the next: the card says the cut and its CHF'",
+      "how": "The executor counts the cut replies and their cost into RunHandoff.replyCut; the card stores reply_cut; request-words says 'One of its replies was cut off at its length limit (CHF 0.05).' The Messages API stand-in gains a max_tokens mode (cutReply, cutRule, FORERUNNER_BENCH_API_CUT). Real-daemon twins go through the routed provider. Docs: runtime.md, testing.md, scripts/bench/README.md, user-guide.md.",
+      "check_in_the_app": "Let a task's writer reply be cut at its length limit on a project with a small budget. In the Inbox, open the 'paused at a budget' card: under Where it stopped it says how many replies were cut and their CHF."
+    },
+    {
+      "problem": "Area 2 review minor items. (NB7) GET /inbox refreshed the estimates once for its plan cards and again for each card's start check, on every poll; GET /kill refreshed once per stopped project. (NB5) A doc comment in request-words.ts sat on the wrong member. (NB6) A 375 px case in mobile-remote.test.tsx changed window.innerWidth and never put it back. Follow-up: the phase 5 e2e harness then answered 500 on every GET.",
+      "u_ids": [
+        "W8i-tc-tidy"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8i-redo-minor-b, wave 8: one GET refreshes the estimates once (W8i-tc-tidy)' (3 refreshes, expected 1; GET /kill 2, expected 1); mobile-remote.test.tsx 'the next case sees the window's own width again'; follow-up: tests/e2e/scenarios/phase5-gate.integration.test.ts (500 'rt.oneEstimateRead is not a function')",
+      "how": "refreshEstimates is one function (RuntimeApp.refreshEstimates). The daemon runs each GET in RuntimeApp.oneEstimateRead, an AsyncLocalStorage scope that refreshes once per read. The doc comment is back on its own member, and the 375 px case restores the window's width after each case. The phase 5 harness (tests/e2e/src/gate5-daemon.ts) now carries both new fields. Docs: runtime.md, testing.md.",
+      "check_in_the_app": "No visible change. The Inbox with two plan cards loads and prices them as before."
+    },
+    {
+      "problem": "No check covered the jsdom UI tests' imports. When a runtime module the fake daemon imports gained an import of @forerunner/state, every case of the UI files failed with 'Cannot bundle built-in module node:sqlite', and nothing named the import that caused it.",
+      "u_ids": [
+        "W8i-tc-uiguard"
+      ],
+      "failing_test_before": "apps/ui/test/browser-imports.test.ts new case (checked by hand: with createStore imported in request-words.ts it fails and names the chain active-project.test.tsx -> helpers.tsx -> fake-daemon.ts -> request-words.ts -> state/index.ts -> sqlite.ts -> node:sqlite)",
+      "how": "browser-imports.test.ts walks every jsdom test file through its value imports, re-exports and dynamic imports, and names each chain that reaches node:sqlite. A second case checks the walk itself. Docs: apps.md.",
+      "check_in_the_app": "Test-only: nothing to see in the app."
+    },
+    {
+      "problem": "Design section 5 rule 7: the phone wrote CHF without two decimals ('the current budget to CHF 15', 'From CHF 150 to CHF 250'), and a project with a budget of 0 read 'CHF 0'.",
+      "u_ids": [
+        "W8h-wr7-mobilechf"
+      ],
+      "failing_test_before": "apps/ui/test/mobile-remote.test.tsx 'w8i-redo-minor-b, wave 8: the phone and the state service say CHF with two decimals' (3 cases); follow-up: tests/e2e/scenarios/09-phone.scenario.test.ts 'one change card, confirmed once, ...' (changed for the design)",
+      "how": "The phone's chfShort always writes two decimals. A budget of 0 reads 'no budget' ('Set ... from no budget to CHF 60.00'), as the daemon says it. The fake state service's card, the fixtures and approvals-web's fake card say CHF with two decimals. Docs: apps.md, user-guide.md.",
+      "check_in_the_app": "On the phone, ask for a session on Space game tonight with CHF 15: the card says 'CHF 15.00'. For a project with no budget it says 'from no budget to CHF 60.00'. The phone Inbox's monthly cap card says 'From CHF 150.00 to CHF 250.00'."
+    },
+    {
+      "problem": "Inbox > Answered drew a Yes that could not be applied in the same grey as every other answered line, while the card itself showed it in amber.",
+      "u_ids": [
+        "W8i-wnc-notapplied"
+      ],
+      "failing_test_before": "apps/ui/test/redo-minor-b-w8i.test.tsx '... Inbox > Answered shows a Yes that was not applied in amber' (375 and 1280 px)",
+      "how": "The Answered line (answered-line) is amber with data-not-applied for such a card and grey for the rest. Neither place puts 'Done:' before it. Docs: apps.md, user-guide.md.",
+      "check_in_the_app": "Answer Yes in the Inbox to a change card whose change cannot be made: under Answered its line is amber and does not start with 'Done:'."
+    },
+    {
+      "problem": "A change card answered Yes in the Inbox read 'Done: You answered \"yes\".' instead of saying what changed. A No read 'You answered \"no\".'.",
+      "u_ids": [
+        "W8i-wnc-answered"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8i-redo-minor-b, wave 8: a change card's Yes in the Inbox says what changed' (also after a restart); redo-minor-b-w8i.test.tsx '... a change card's Yes in the Inbox says what changed' (375 and 1280 px)",
+      "how": "syncAnsweredCards records the applied sentence on the card (change_card.applied), and changeCardOutcome reads it as it reads a Yes given in Chat. A No reads 'You said no; nothing changed.'. The fake records applied the same way. Docs: runtime.md, apps.md, user-guide.md.",
+      "check_in_the_app": "In Chat, ask to raise the monthly cap, then answer Yes on its card in the Inbox. The Done line says the change (for example 'Monthly cap set to CHF 250.00'), and still does after a restart."
+    },
+    {
+      "problem": "A session that failed before its first task read only '\"Write quiet.txt with one line\" is ready to continue.' on the Overview, as if it had simply not got to it.",
+      "u_ids": [
+        "W8i-tc-failedresult"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8i-redo-minor-b, wave 8: a session that ended on an error says so' (also after a restart)",
+      "how": "The runner marks LastSessionOutcome.endedOnError when the session row ends failed. The result says 'The session stopped on an error before its first task: press Start to try again.' (or '... stopped on an error: press Start to try again.' after a task) and keeps the ready line. Docs: runtime.md, user-guide.md.",
+      "check_in_the_app": "Start a session that fails at once. The Overview's Last result says it stopped on an error and to press Start to try again, followed by the ready line."
+    },
+    {
+      "problem": "A cut item ('Left to do' on the budget card) could end inside a file name ('... names notes/readme.'), and a cut at a whole sentence had no mark that the text went on.",
+      "u_ids": [
+        "W8i-tc-cutword"
+      ],
+      "failing_test_before": "packages/runtime/test/redo-minor-b-w8i.test.ts '... a cut never ends inside a word and is always marked' (3 cases)",
+      "how": "In cutAtSentence (session/cut-words.ts), a sentence ends only where a space follows in the whole text, so a dot followed by a letter ends none. A cut at a whole sentence ends with CUT_SENTENCE_MARK (' …') within the length. Docs: runtime.md, user-guide.md.",
+      "check_in_the_app": "In the Inbox, open a budget card whose 'Left to do' item is long: the item ends with ' …' and never inside a file name."
+    },
+    {
+      "problem": "The monthly calibration's notice read 'review_errors: 2 of 2 reviews did not complete (error)' when the critic's calls were held for the Claude credential, with no word of the hold.",
+      "u_ids": [
+        "W8i-tc-heldreason"
+      ],
+      "failing_test_before": "packages/runtime/test/calibration-job.test.ts 'w8i-redo-minor-b, wave 8: a critic call held at its credential's usage limit says so' and the W8h-st5-heldjob case (changed for the design)",
+      "how": "The critic keeps the run's error on a review that did not complete (ReviewOutput.runError, CalibrationVariantResult.runError). heldReviewsReason says '2 of 2 reviews were held (...). The calibration runs again next month.' The stand-in's mapErrorCode passes provider_usage_limit and unavailable through. Docs: runtime.md, critic.md, testing.md, user-guide.md.",
+      "check_in_the_app": "With the Claude credential at its usage limit when the monthly calibration runs, the notice says the reviews were held, says why, and says it runs again next month."
+    },
+    {
+      "problem": "32 doc comments in the sources were followed at once by another doc block, so they documented nothing or sat on the wrong member. The old guard read only three files.",
+      "u_ids": [
+        "W8i-rw-jsdoc"
+      ],
+      "failing_test_before": "packages/runtime/test/redo-words-w8i.test.ts 'no .ts or .tsx source file has a doc comment followed at once by another' (listed the 32 pairs)",
+      "how": "Each doc now sits on its own member. The guard walks every .ts/.tsx file under packages/*/src and apps/ui/src. No code changed. Docs: runtime.md, apps.md, voice.md.",
+      "check_in_the_app": "Code-only: nothing to see in the app."
+    },
+    {
+      "problem": "The fake daemon sent the stored Last result unchanged, so the Overview the UI suite tests said the waiting pull request's sentence twice (once in Last result, once in Next).",
+      "u_ids": [
+        "W8i-rw-fakebeside"
+      ],
+      "failing_test_before": "apps/ui/test/redo-minor-b-w8i.test.tsx '\"Did 1 task: \\\"X\\\". Its pull request waits for GitHub.\" on the Overview; Next says when it opens' (received the full sentence twice)",
+      "how": "The fake's summary route calls the runtime's own lastResultBesideNext. The real twin in real-daemon.test.ts passes, with a restart. Docs: apps.md.",
+      "check_in_the_app": "After a task whose pull request waits for GitHub, the Overview's Last result says 'Did 1 task: \"X\". Its pull request waits for GitHub.' and Next says when it opens, each once."
+    },
+    {
+      "problem": "lastResultBesideNext compared sentences word for word. Two waiting pull requests (one grouped sentence in the result, one line each in Next), and a title over 60 characters whose cut ended on a dot, were said twice on the Overview.",
+      "u_ids": [
+        "W8i-rw-groupedrepeat"
+      ],
+      "failing_test_before": "packages/runtime/test/redo-minor-b-w8i.test.ts 'the Last result beside Next compares by meaning' (5 cases); apps/ui/test/real-daemon.test.ts 'w8i-redo-minor-b, wave 8: the Last result beside Next says two waiting pull requests once'",
+      "how": "Waits are compared by the tasks and the wait they mean: names without cut marks or quotes, and titles holding quotes. A matching sentence gets the short form 'Their pull requests wait for GitHub.'. The stored text and the session page keep the full sentence. Docs: runtime.md, user-guide.md.",
+      "check_in_the_app": "With GitHub cut, finish two tasks. The Overview's Last result says 'Did 2 tasks: ... Their pull requests wait for GitHub.', and Next gives one line per task."
+    },
+    {
+      "problem": "The Start dialog's kept-gone blocker named three titles and 'and N more' (about 230 characters), and it hid the Make ready hint for drafts. The kept Continue line could pass 100 characters.",
+      "u_ids": [
+        "W8i-rw-blockerlength"
+      ],
+      "failing_test_before": "packages/runtime/test/redo-minor-b-w8i.test.ts 'the start blockers stay within 100 characters' (2 cases); apps/ui/test/redo-minor-b-w8i.test.tsx 'the kept-gone blocker is one line and keeps the Make ready hint' (3 cases); apps/ui/test/real-daemon.test.ts 'w8i-redo-minor-b, wave 8: the kept-gone blocker names one task and a count, and the drafts'",
+      "how": "keptGoneBlockedSentence names one task and a count, cut at a word to stay within 100 characters. The blocker carries blocked.drafts, and the dialog says 'Or click Make ready on your draft on the Tasks tab.'. The kept Continue line leaves out the budget's figure when there is no room. Docs: runtime.md, apps.md, user-guide.md.",
+      "check_in_the_app": "Open the Start dialog on a project whose accepted work is gone from this computer and that has a draft. One line names one task and how many more, and the next line says to click Make ready on your draft."
+    },
+    {
+      "problem": "With a title holding its own double quotes ('Fix the \"Save\" button'), the result after Use API key read '\"Fix the \"SaveWent on with your API key.'.",
+      "u_ids": [
+        "W8i-ma-askquote"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8i-redo-minor-b, wave 8: the ask form's rewrite reads a title with quotes whole'",
+      "how": "askForm matches the project's titles whole, longest first (as quotedNamePattern does). It reads the titles only when the text holds the ask form's tail. Docs: runtime.md, user-guide.md.",
+      "check_in_the_app": "For a task titled 'Fix the \"Save\" button' that asks to use your API key, answer Use API key in the Inbox. The Overview's Last result names the whole title."
+    },
+    {
+      "problem": "A chat answer that failed because Anthropic refused the credential, or because no credential could answer, said to check Settings but had no link to open it.",
+      "u_ids": [
+        "W8i-ma-failurelink"
+      ],
+      "failing_test_before": "packages/runtime/test/conversation.test.ts 'a turn that ends provider_auth / unavailable says so with Open Settings under it; a plain failure has no link' (2 cases)",
+      "how": "failureReply gives those two codes NO_MODEL_CHAT_LINK ('Open Settings' to /settings#accounts). The agent puts it in the reply and in the chat.reply event, so it shows again after a reload. Docs: runtime.md, user-guide.md.",
+      "check_in_the_app": "With a Claude key that Anthropic refuses, ask something in Chat. The failed reply has 'Open Settings' under it, and still has it after a reload."
+    },
+    {
+      "problem": "The weekly model watch, its reminders and the memory consolidation were registered once at start, with the time zone the person had then. After a change of zone they stayed in the old zone until a restart.",
+      "u_ids": [
+        "W8i-ma-jobzone"
+      ],
+      "failing_test_before": "packages/runtime/test/monthly-jobs-wiring.test.ts 'w8i-redo-minor-b, wave 8: the weekly jobs use your time zone as it is now' (received Europe/Zurich x3 after the tick)",
+      "how": "refreshJobSchedules registers the three jobs with the stored zone at compose and before every tick, alongside the monthly jobs. Their last run is kept, so no run moves. Docs: runtime.md.",
+      "check_in_the_app": "In Settings, change your time zone. Without a restart, `fr jobs` lists the model watch, its reminders and memory consolidation in the new zone."
+    },
+    {
+      "problem": "A Start whose only news was a hold that an earlier session had already reported read 'Nothing ran.' (or 'Nothing could run: no task is ready.') on the Overview and the session page, while Next said the task was held.",
+      "u_ids": [
+        "W8i-ma-holdthin"
+      ],
+      "failing_test_before": "apps/ui/test/two-installs-feed-tail.test.ts 'w8i-redo-minor-b, wave 8: a Start whose only news is a hold said before says the task still waits' (received 'Nothing ran.')",
+      "how": "stillWaitsLines (session/result.ts) says these holds in short form, grouped through holdGroups and heldStillWaitsLine: '\"X\" still waits for you to mark it done in Tasks.' It is used only where the result would otherwise be empty or 'no task is ready'. The Update stays silent and Next keeps the whole line. Docs: runtime.md, user-guide.md.",
+      "check_in_the_app": "In a two-install project, Bob merges the same work as Ada's task. Ada presses Start while a session runs. Afterwards her Overview's Last result says '\"Write the about page in about.md\" still waits for you to mark it done in Tasks.' instead of 'Nothing ran.'."
+    },
+    {
+      "problem": "Several card modules stored '(request <id>)' in the task and start reasons they write. Only screens that stripped ids hid it, so briefs, chat recall of raw rows and the audit could show the id.",
+      "u_ids": [
+        "W8i-ma-reasonids"
+      ],
+      "failing_test_before": "packages/runtime/test/redo-minor-b-w8i.test.ts '(W8i-ma-reasonids)' (7 cases, one per module); packages/runtime/test/continuity-cannot-run.test.ts 'Cancel task cancels it and closes the card' (via POST /requests/:id/answer)",
+      "how": "budget-card, cannot-run-card, person-questions, pr-answers, findings, late-approval and plan-approval store words only. The card row and approvalRequestId/planApproved carry the id. withoutIds stays for rows stored before. Docs: runtime.md.",
+      "check_in_the_app": "In the Inbox, press Cancel task on a 'could not run' card. The task's reason reads 'you cancelled it in the Inbox when it could not run' with no id, in Tasks and when asked in Chat."
+    }
+  ],
+  "not_done": [
+    {
+      "problem": "W8i-ma-syncpage: syncPrAnswers / answeredPrCards (pr-answers.ts:191) pages through all of the person's answered decision cards at every sync.",
+      "why": "No room and time left in this run: the remaining time went to full validation, which found and fixed 4 follow-up failures (cloud-runner, phase 5 gate, scenario 9). Plan: (1) add a HumanRequestRepo method in packages/state/src/repos/human-request.ts for the human's answered decision requests with updated_at >= ?, ordered by updated_at and id, paged; (2) in answeredPrCards, keep a watermark in memory per daemon: the highest updated_at seen, minus a margin of a few minutes; (3) the first sync after a daemon start still reads everything, so a take-out cut short by a crash is still found; (4) add a state docs.ts entry and a case with many old applied cards that checks only the new ones are read, plus a restart case."
+    }
+  ],
+  "validation": [
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm check (at 5a827c89)",
+      "result": "exit 0. Lint: 22 warnings, 0 errors. lint:paths ok. Typecheck ok. Unit: 618 files, 6829 passed, 7 skipped. Links ok (216 files). Secret scan clean (2423 files). The docs check ran nothing without a base (see the next row). Earlier runs had failed on a biome format (fixed in ace330d7), a node:path import (fixed in 65f4ca8e) and 2 cloud-runner expectations (fixed in 5a827c89)."
+    },
+    {
+      "command": "pnpm docs:check --base claude/nifty-knuth-f9udt0",
+      "result": "ok (111 files), run again after ea78d134"
+    },
+    {
+      "command": "npx tsc -p tsconfig.node.json --noEmit; pnpm lint:paths; npx biome check on tests/e2e, services/cloud-runner/test and docs (after ea78d134)",
+      "result": "clean"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+      "result": "exit 0: 5 files passed, 7 skipped (their own skip conditions; no live keys were used); 30 tests passed, 89 skipped"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+      "result": "First run: phase5-gate failed (every GET 500, 'rt.oneEstimateRead is not a function', caused by W8i-tc-tidy) and 09-phone failed ('CHF 15.00', the W8h-wr7-mobilechf design change; its second case failed only as a knock-on). Fixed in ea78d134. Rerun: exit 0, 14 files passed, 27 tests passed, 1 skipped."
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock pnpm vitest run --config vitest.config.ts",
+      "result": "exit 0: 135 files, 2118 tests passed"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx playwright test --config playwright.local.config.ts (untracked, not committed)",
+      "result": "exit 0: 47 passed"
+    },
+    {
+      "command": "git grep -n \"^<<<<<<< \"",
+      "result": "nothing found"
+    },
+    {
+      "command": "bench fix-w8i-redo-minor-b (daemon 49586, UI 3186, --provider bench)",
+      "result": "Before walk (01-05) and after walk (06-10) taken. The Inbox shows no USD and no '(s)', and the task rows show CHF. The bench is stopped and its home deleted."
+    },
+    {
+      "command": "cargo checks",
+      "result": "not run: the desktop shell (apps/desktop/src-tauri) was not touched"
+    }
+  ],
+  "screenshots": {
+    "before": [
+      "/tmp/frbench/fix-w8i-redo-minor-b/steps/01-before-home.png",
+      "/tmp/frbench/fix-w8i-redo-minor-b/steps/02-before-tasks.png",
+      "/tmp/frbench/fix-w8i-redo-minor-b/steps/03-before-overview.png",
+      "/tmp/frbench/fix-w8i-redo-minor-b/steps/04-before-inbox.png",
+      "/tmp/frbench/fix-w8i-redo-minor-b/steps/05-before-tasks-after.png"
+    ],
+    "after": [
+      "/tmp/frbench/fix-w8i-redo-minor-b/steps/06-after-home.png",
+      "/tmp/frbench/fix-w8i-redo-minor-b/steps/07-after-tasks.png",
+      "/tmp/frbench/fix-w8i-redo-minor-b/steps/08-after-overview.png",
+      "/tmp/frbench/fix-w8i-redo-minor-b/steps/09-after-inbox.png",
+      "/tmp/frbench/fix-w8i-redo-minor-b/steps/10-after-tasks-after.png"
+    ]
+  },
+  "tests_changed_for_design": [
+    {
+      "test": "packages/runtime/test/session-review-inbox.test.ts (exact correction text)",
+      "why": "W8i-ma-reviewusd: the correction says CHF at the day's rate instead of 'a cost of USD 0.00'"
+    },
+    {
+      "test": "packages/critic/test/critic.test.ts:1094 and session-review.test.ts (about lines 85 and 168)",
+      "why": "W8i-ma-reviewusd: findings and evidence write plurals in words and have no JSON claims"
+    },
+    {
+      "test": "apps/ui/test/mobile-change-card.test.ts, mobile-store.test.ts, mobile-inbox.test.tsx, mobile-remote.test.tsx (scenario 9), changes.test.tsx, contracts.test.ts, apps/ui/e2e/mobile-remote.spec.ts",
+      "why": "W8h-wr7-mobilechf: the phone writes CHF with two decimals ('CHF 15.00', not 'CHF 15')"
+    },
+    {
+      "test": "tests/e2e/scenarios/09-phone.scenario.test.ts 'one change card, confirmed once, ...'",
+      "why": "W8h-wr7-mobilechf: the phone card's newValue is 'CHF 15.00'"
+    },
+    {
+      "test": "apps/ui/test/real-daemon.test.ts W8e-left-74 case",
+      "why": "W8i-tc-failedresult: the error sentence now comes before the ready line"
+    },
+    {
+      "test": "packages/runtime/test/where-last-run-stopped.test.ts 'parseHandoff keeps a 900-character item whole ...' and real-daemon 'the budget card shows a long Left to do item whole (W8e-left-66)'",
+      "why": "W8i-tc-cutword: a cut at a whole sentence ends with ' …'"
+    },
+    {
+      "test": "packages/runtime/test/calibration-job.test.ts W8h-st5-heldjob case",
+      "why": "W8i-tc-heldreason: the reason and notice say the reviews were held instead of 'review_errors ... (error)'"
+    },
+    {
+      "test": "apps/ui/test/real-daemon.test.ts 'w8i-words-nc ... grouped pull-request promise (W8h-st2-grouped)'",
+      "why": "W8i-rw-groupedrepeat: the Overview right after the run says the short form; the stored text keeps the grouped sentence"
+    },
+    {
+      "test": "apps/ui/test/two-installs-feed-tail.test.ts 'http: Bob's API is cut ...'",
+      "why": "W8i-rw-groupedrepeat: the Overview's Last result is now read beside Next"
+    },
+    {
+      "test": "packages/runtime/test/chat-depth-words.test.ts L4-creds-4 table",
+      "why": "W8i-ma-failurelink: the provider_auth and unavailable rows now carry the Open Settings link"
+    },
+    {
+      "test": "packages/runtime/test/late-approval.test.ts (start reason, ready reason, refused reason), late-approval-daemon.test.ts:215, plan-approval.test.ts:261",
+      "why": "W8i-ma-reasonids: reasons are stored without '(request <id>)' ('approval answered', 'approval answered: delete_repo', 'human refused delete_repo', 'plan approved')"
+    },
+    {
+      "test": "services/cloud-runner/test/inbox-trigger.test.ts:536 and :594",
+      "why": "W8i-ma-reasonids: the inbox trigger runs the same late-approval module ('approval answered: delete_repo', 'human refused delete_repo')"
+    }
+  ],
+  "new_problems": [
+    "The phone Inbox (apps/ui/src/mobile/InboxScreen.tsx:131) shows the raw request.why, the steps, and the risk and kind badges, against design section 5 (no raw states).",
+    "person-questions.ts:1074 writes '(request <id>)' into the answers' commit message in the workspace, which can reach GitHub through the pull request.",
+    "daemon/adapters.ts:88: the model watch's recommendedAction says 'Decide in the inbox (request <id>)' (tests/e2e/scenarios/phase7-gate.integration.test.ts:922 asserts it).",
+    "person-questions.ts:724/725 give the request id to the model in the questions tool's result (not a person-facing string, but it could be echoed).",
+    "Bench: after a Start pressed when every task was done, the Overview shows 'Nothing could run: no task is ready.' beside 'Done: all 2 tasks' (pre-existing: the before walk shows the same; 03-before-overview.png and 08-after-overview.png).",
+    "The reply-cut card's total is a rounded sum of each call's CHF, so it can differ from the ledger total by 0.01.",
+    "The state service (services/state-api) stores change cards as the sender gives them and formats no CHF itself, so an old phone build can still leave 'CHF 15' there.",
+    "The applied-sentence line of an answered change card is cut at 160 characters.",
+    "The calibration's non-held 'review_errors: ...' reason is still a raw code in the notice.",
+    "Pre-existing biome useOptionalChain warnings at packages/runtime/src/.../task.ts:1280 and 1632 and executor.ts:2772.",
+    "The W8h-ghw3-fakecode item misread the wire code: the daemon answers 'conflict' (cause 'validation'), not 'validation'; the fake now matches the daemon.",
+    "pnpm check does not run tests/e2e, so a RuntimeApp field the phase 5 harness builds by hand can go missing unseen until test:e2e (this happened with oneEstimateRead; fixed in ea78d134). A typecheck-time guard (a satisfies over the harness's field list) would catch it."
+  ],
+  "notes_for_other_areas": [
+    "RuntimeApp.refreshEstimates and RuntimeApp.oneEstimateRead (compose.ts): the daemon runs each GET in oneEstimateRead, so a RuntimeApp built by hand (tests/e2e/src/gate5-daemon.ts) must carry both.",
+    "forgetGoneKeptWork(store, projectId, {keepsWorkFor, deviceId}) is in session/review-pending.ts and writes conditionally.",
+    "RunHandoff.replyCut and the budget card's reply_cut field. The stand-in's max_tokens mode: cutReply, cutRule, FORERUNNER_BENCH_API_CUT and _CUT_TIMES (on --provider bench-api).",
+    "change_card.applied (loop/answered-cards.ts recordApplied) holds the sentence of a change applied by the Inbox sync; data-not-applied marks an amber Answered line.",
+    "LastSessionOutcome.endedOnError and endedOnErrorSentence (session/result.ts).",
+    "CUT_SENTENCE_MARK (' …') in session/cut-words.ts.",
+    "ReviewOutput.runError, CalibrationVariantResult.runError and heldReviewsReason; testenv's mapErrorCode passes provider_usage_limit and unavailable through.",
+    "The doc-comment guard (redo-words-w8i.test.ts) walks every .ts/.tsx file under packages/*/src and apps/ui/src.",
+    "The fake daemon's summary uses the runtime's lastResultBesideNext, which compares waits by meaning.",
+    "StartCheckView.blocked.drafts and StartBlockedFacts.drafts; keptGoneBlockedSentence is one name plus a count.",
+    "askForm in daemon/run-indicator.ts matches whole titles; failureReply.link (NO_MODEL_CHAT_LINK) for provider_auth and unavailable.",
+    "refreshJobSchedules registers the weekly model watch, its reminders and memory consolidation, as well as the monthly jobs.",
+    "stillWaitsLines, holdGroups (session/result.ts) and heldStillWaitsLine (loop/status-board-words.ts).",
+    "Task and start reasons carry no request ids any more (approvalRequestId and planApproved carry them); withoutIds stays for old rows.",
+    "SESSION_REVIEW_CARD_KEY; CriticDeps/CriticLoopDeps.chfPerUsd.",
+    "The fake daemon's notOffered and actionTarget answer the daemon's 409 body (code conflict, details.cause validation, reason not_offered, details.task).",
+    "Suggested UPDATE-LOG lines (2026-12-03, w8i-redo-minor-b): W8i-ma-reviewusd: session review correction and card in CHF at the day's rate, plurals in words, no severity marks. W8g-jt2-fakeclosed/W8h-ghw3-fakecode: fake daemon's intake status and Mark done/Redo refusals match the daemon. W8h-st2-reviewhere: reviewWorktreeHere makes no GitHub read. W8h-st2-race: the gone sweep writes conditionally. W8i-tc-replycut: the budget card names replies cut off at their length limit and their CHF. W8i-tc-tidy: one estimate refresh per GET. W8i-tc-uiguard: guard for node:sqlite in jsdom UI tests. W8h-wr7-mobilechf: the phone says CHF with two decimals and 'no budget'. W8i-wnc-notapplied/W8i-wnc-answered: an Inbox Yes says what changed; a Yes not applied is amber under Answered. W8i-tc-failedresult: a session that ended on an error says so and to press Start. W8i-tc-cutword: cuts never end inside a file name and are marked. W8i-tc-heldreason: calibration says held reviews. W8i-rw-jsdoc: every doc comment on its member. W8i-rw-fakebeside/W8i-rw-groupedrepeat: the Last result beside Next says a wait once, grouped and long titles too. W8i-rw-blockerlength: kept-gone blocker in one line with the drafts' Make ready hint. W8i-ma-askquote: the ask form's rewrite reads quoted titles whole. W8i-ma-failurelink: failed chat answers that name Settings open it. W8i-ma-jobzone: weekly jobs follow the zone as it is now. W8i-ma-holdthin: a Start with only an already-told hold says the task still waits. W8i-ma-reasonids: reasons stored without request ids. W8i-ma-syncpage: not done (plan in the report)."
+  ]
+}
