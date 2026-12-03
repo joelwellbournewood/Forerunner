@@ -13206,3 +13206,27 @@ reaches Club after Kite club was joined into Site and Site into Club, after a re
 Undo anywhere in the chain takes its part out. Test: join-lessons.test.ts 'w8i-carried-minor, wave
 8: a lesson follows a chain of joins'. Not built: NB's L4-chat-101 (the app's own recall after a
 second absence claim; see the area's report).
+
+**The monthly cap is the CHF figure the person set, at any rate (w8i-fake-drift, W8i-chf-anchor, never cut, 2026-12-03).**
+ADR 0008 point 2 (amended 2026-12-03) and the session lead's decision of 2026-12-03 08:15 UTC: the
+cap is its CHF figure and every reader builds the USD it compares against from that figure at the
+day's rate with `monthlyCapAt` (packages/commands): `DynamicCaps` (each budget check; its fourth
+argument is the daemon's `chfPerUsd`), the start gate's `monthLeftUsdMicro` (start check, POST
+/sessions, the phone's Start, chat's start, Continue), a session's startup checklist (the brief's
+budget line and the 80% warning; `ChecklistInput.chfPerUsd`, the runner passes its rate), the
+credential ask card's room, `wakeLimitWaits`' month limit, chat's room and one-off offer, the
+specialist approval's testing share (`SpecialistApprovalDeps.chfPerUsd`), GET /me's `monthlyCap`
+and Settings' `human.monthly_cap` row. Before, each read the row's USD amount, so CHF 100.00 set
+at 0.80 (USD 125) allowed and showed CHF 156.25 at 1.25. At start, `monthlyCapAtStart` (it
+replaces `defaultCapAtRate`) stores the USD amount at the daemon's rate beside the figure (for
+readers outside the daemon), takes off the old `monthly_cap_default_usd_micro` mark, and gives a row
+with no CHF figure its figure once, at that start's rate; a cap of 0 is left alone. The first
+start stores CHF 150 with no mark. Tests: apps/ui/test/real-daemon.test.ts 'w8i-fake-drift, wave 8:
+the monthly cap is the CHF figure the person set, at any rate' (CHF 100 at 0.80, then 1.25 and 0.70
+with spend and a refused start; the default at both rates; three old-store rows), the
+W8h-wf6-capmigrate and W8i-wnc-capsibling cases rewritten to the rule; test/dynamic-caps.test.ts
+and test/checklist-month-cap.test.ts. Cases that lowered the cap by its USD amount alone now set it
+as the person does, in CHF through budget.set (test/month-cap.ts `setMonthlyCapChf`; the
+real-daemon file has its own); a raise in a world with no desktop row is confirmed on a paired
+desktop. Not built this way yet: the project budget, session budget, task budget, plan share and
+wrap-up line (their readers are listed in the area's report).

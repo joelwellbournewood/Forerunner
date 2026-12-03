@@ -8,7 +8,9 @@ import {
   CapChecker,
   type CapCheckOptions,
   CostLedger,
+  chfToUsdMicro,
   credentialPolicyOf,
+  DEFAULT_CHF_PER_USD,
   FixedRateSource,
   grantOf,
   loadPricing,
@@ -46,6 +48,7 @@ import {
 import {
   type CommandCall,
   MONTHLY_CAP_DEFAULT_KEY,
+  monthlyCapAt,
   removedProjectRefusal,
 } from "@forerunner/commands";
 import { criticSettingsOf } from "@forerunner/critic";
@@ -1664,6 +1667,11 @@ export class DynamicCaps implements CapsPort {
     private readonly store: StateStore,
     private readonly checker: CapChecker,
     private readonly clock: Clock,
+    /**
+     * W8i-chf-anchor: the day's CHF per USD the monthly cap's CHF figure is built at
+     * (`monthlyCapAt`); the daemon passes its own rate.
+     */
+    private readonly chfPerUsd: () => number = () => DEFAULT_CHF_PER_USD,
   ) {}
   async check(
     scope: CapScope,
@@ -1713,7 +1721,8 @@ export class DynamicCaps implements CapsPort {
       const project = scope.projectId ? await this.store.project.get(scope.projectId) : undefined;
       caps = {
         at: this.clock.now(),
-        monthUsdMicro: human?.monthly_cap_usd_micro ?? 0,
+        // W8i-chf-anchor: the CHF figure the person set, at the day's rate (0: none set).
+        monthUsdMicro: human ? monthlyCapAt(human, this.chfPerUsd()).usdMicro : 0,
         projectUsdMicro: project?.budget_usd_micro ?? 0,
       };
       this.cache.set(key, caps);
@@ -1766,47 +1775,32 @@ export function configuredChfPerUsd(
 
 /** The default monthly cap's CHF figure, as the first start stores it beside its USD amount. */
 const DEFAULT_CAP_CHF_MICRO = 150_000_000;
-/** The default cap's USD amount at `rate` (CHF per USD), as the first start stores it. */
-const defaultCapUsdAt = (rate: number) => Math.round((150 / rate) * 1_000_000);
 
 /**
- * w8i-words-nc (W8h-wf6-capmigrate, never cut: a money figure): a store made before 7818717 kept
- * the default monthly cap (CHF 150) in USD at 0.80 (USD 187.50) whatever the daemon's rate, so
- * with FORERUNNER_CHF_PER_USD=1.25 Settings said CHF 150.00 while GET /me and the Start dialog
- * said CHF 234.38, until the person set the cap. At start, a cap that is still that default (its
- * CHF figure CHF 150 and its USD amount the 0.80 one) is stored again at the daemon's rate. A cap
- * the person set (any other pair; budget.set stores both) stays as set.
- *
- * w8i-carried-minor (W8i-wnc-capsibling, never cut; the session lead's decision of 2026-12-03
- * 03:50 UTC: "a monthly cap is never raised at start unless it is known to be the untouched
- * default"): the first start marks the default with the USD amount it stored it at
- * (`MONTHLY_CAP_DEFAULT_KEY`); budget.set clears the mark. A cap still at its marked amount is
- * stored again at the daemon's rate (and marked at the new amount), raised or lowered: a store made
- * at 1.25 (USD 120) and started with no rate set read CHF 96.00 on GET /me beside Settings' CHF
- * 150.00. A cap whose amount is not the marked one (a test lowers it by its USD amount alone), or
- * with no mark, is never raised: the old store's default above is only lowered; every screen gives
- * its USD amount at the daemon's rate (`capChfShown`).
+ * w8i-fake-drift (W8i-chf-anchor, never cut: money; ADR 0008 point 2 and the session lead's
+ * decision of 2026-12-03 08:15 UTC, which replaces the default-cap rules of W8h-wf6-capmigrate and
+ * W8i-wnc-capsibling): the monthly cap is its CHF figure, the one the person set or the default
+ * CHF 150.00, and every reader builds the USD it is compared against from that figure at the day's
+ * rate (`monthlyCapAt`). At start this stores the USD amount at the daemon's rate beside it (for
+ * readers outside this daemon: the state service, the phone) and takes off the mark an earlier
+ * version kept beside the default (`MONTHLY_CAP_DEFAULT_KEY`), which changes nothing now. A row
+ * with no CHF figure (a store from before later #28) keeps its CHF figure from this start on: its
+ * USD amount at the daemon's rate, what every screen said of it then. A cap of 0 is left as it is.
  */
-export async function defaultCapAtRate(
+export async function monthlyCapAtStart(
   store: StateStore,
   human: HumanRow,
   rate: number,
 ): Promise<HumanRow> {
-  const usd = defaultCapUsdAt(rate);
-  const prefs = human.notify_prefs ?? {};
-  const chf = prefs.monthly_cap_chf_micro;
-  if (chf !== DEFAULT_CAP_CHF_MICRO) return human;
-  const marked = prefs[MONTHLY_CAP_DEFAULT_KEY];
-  if (typeof marked === "number") {
-    if (marked !== human.monthly_cap_usd_micro || usd === human.monthly_cap_usd_micro) return human;
-    return store.human.update(human.id, human.version, {
-      monthly_cap_usd_micro: usd,
-      notify_prefs: { ...prefs, [MONTHLY_CAP_DEFAULT_KEY]: usd },
-    });
-  }
-  if (human.monthly_cap_usd_micro !== defaultCapUsdAt(0.8) || usd >= human.monthly_cap_usd_micro)
-    return human;
-  return store.human.update(human.id, human.version, { monthly_cap_usd_micro: usd });
+  if (!(human.monthly_cap_usd_micro > 0)) return human;
+  const { [MONTHLY_CAP_DEFAULT_KEY]: mark, ...prefs } = human.notify_prefs ?? {};
+  const hasFigure = typeof prefs.monthly_cap_chf_micro === "number";
+  const cap = monthlyCapAt(human, rate);
+  if (hasFigure && mark === undefined && cap.usdMicro === human.monthly_cap_usd_micro) return human;
+  return store.human.update(human.id, human.version, {
+    monthly_cap_usd_micro: cap.usdMicro,
+    notify_prefs: { ...prefs, monthly_cap_chf_micro: cap.chfMicro },
+  });
 }
 
 export async function composeRuntime(opts: ComposeOptions = {}): Promise<RuntimeApp> {
@@ -1885,14 +1879,11 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         // w8f-words-fake (W8h-st5-capshown, never cut): in USD at the daemon's own rate
         // (`configuredChfPerUsd`: FORERUNNER_CHF_PER_USD too). Before, at 0.80 whatever that rate
         // was: with 1.25 Settings said CHF 150.00 while /me and the Start dialog said 234.38.
-        // w8i-carried-minor (W8i-wnc-capsibling): marked as the untouched default by the USD
-        // amount it is stored at (`MONTHLY_CAP_DEFAULT_KEY`; budget.set clears it).
-        notify_prefs: {
-          monthly_cap_chf_micro: DEFAULT_CAP_CHF_MICRO,
-          [MONTHLY_CAP_DEFAULT_KEY]: defaultCapUsdAt(configuredChfPerUsd(opts, env)),
-        },
+        // w8i-fake-drift (W8i-chf-anchor): the CHF figure is the cap; every reader builds its USD
+        // amount at the day's rate (`monthlyCapAt`), so no mark tells the default apart.
+        notify_prefs: { monthly_cap_chf_micro: DEFAULT_CAP_CHF_MICRO },
         default_autonomy: 2,
-        monthly_cap_usd_micro: defaultCapUsdAt(configuredChfPerUsd(opts, env)),
+        monthly_cap_usd_micro: chfToUsdMicro(DEFAULT_CAP_CHF_MICRO, configuredChfPerUsd(opts, env)),
         locale: "en",
       }),
     ));
@@ -1903,8 +1894,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     throw e;
   }
   logger.info("install identity", { humanId: human.id, source: identity.source });
-  human = await defaultCapAtRate(store, human, configuredChfPerUsd(opts, env)).catch((e) => {
-    logger.warn("default monthly cap not stored again", { error: errorMessage(e) });
+  human = await monthlyCapAtStart(store, human, configuredChfPerUsd(opts, env)).catch((e) => {
+    logger.warn("monthly cap not stored at the day's rate", { error: errorMessage(e) });
     return human;
   });
   // The creating install records its human at first start (W8-own-1's hardening), and an
@@ -2222,8 +2213,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       }
       // "Use API key" is offered only when the caps have room for it: with the month cap
       // reached, the key could do nothing, so no card asks (the work waits as under 'wait').
-      const monthCap = (await store.human.get(human.id).catch(() => undefined))
-        ?.monthly_cap_usd_micro;
+      const capOf = await store.human.get(human.id).catch(() => undefined);
+      const monthCap = capOf ? monthlyCapAt(capOf, chfPerUsd()).usdMicro : 0;
       if (monthCap && monthCap > 0) {
         const room = await checker
           .room(
@@ -2377,7 +2368,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     clock,
     caps: { monthUsdMicro: Number.MAX_SAFE_INTEGER, sessionUsdMicro: Number.MAX_SAFE_INTEGER },
   });
-  const caps = new DynamicCaps(store, checker, clock);
+  const caps = new DynamicCaps(store, checker, clock, chfPerUsd);
 
   // Enforcement.
   const tokens = new TokenIssuer({ now: () => clock.now() });
@@ -3838,6 +3829,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     humanId: human.id,
     agentId: agent.id,
     evals: evalRunner,
+    // W8i-chf-anchor: the testing share is of the monthly cap's CHF figure at the day's rate.
+    chfPerUsd,
     loadOptions: {
       toolNames: [...tools.names(), ...browserToolNames, ...emailPorts.tools.map((t) => t.name)],
     },
@@ -4784,10 +4777,13 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       humanId: human.id,
       agentId: agent.id,
       limitNow: async (source, projectId) => {
+        const person = source === "project" ? undefined : await store.human.get(human.id);
         const usdMicro =
           source === "project"
             ? (await store.project.get(projectId))?.budget_usd_micro
-            : (await store.human.get(human.id))?.monthly_cap_usd_micro;
+            : person
+              ? monthlyCapAt(person, chfPerUsd()).usdMicro
+              : 0;
         // An unset or zero cap is no limit (`DynamicCaps`).
         return usdMicro && usdMicro > 0 ? usdMicro : Number.POSITIVE_INFINITY;
       },
@@ -6702,7 +6698,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     chatRoom: async (scope) => {
       const who = await store.human.get(scope.humanId);
       const project = scope.projectId ? await store.project.get(scope.projectId) : undefined;
-      const month = (who?.monthly_cap_usd_micro ?? 0) > 0 ? (who?.monthly_cap_usd_micro ?? 0) : 0;
+      // W8i-chf-anchor: the CHF figure the person set, at the day's rate.
+      const month = who ? monthlyCapAt(who, chfPerUsd()).usdMicro : 0;
       const budget = project?.budget_usd_micro ?? 0;
       const roomOf = (caps: { monthUsdMicro: number; projectUsdMicro?: number }) =>
         checker.room(
@@ -6774,7 +6771,7 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
                   ONE_OFF_CHAT_INPUT_TOKENS,
                   ONE_OFF_CHAT_OUTPUT_TOKENS,
                 );
-                const cap = person.monthly_cap_usd_micro ?? 0;
+                const cap = monthlyCapAt(person, chfPerUsd()).usdMicro;
                 const room =
                   cap > 0
                     ? await checker.room(

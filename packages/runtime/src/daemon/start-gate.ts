@@ -34,7 +34,7 @@
  * asked without a budget, in `POST /sessions`' answer and on the phone's row.
  */
 import { formatChf, monthWindow, usdToChfMicro } from "@forerunner/billing";
-import { removedProjectRefusal } from "@forerunner/commands";
+import { monthlyCapAt, removedProjectRefusal } from "@forerunner/commands";
 import { type Clock, ForerunnerError } from "@forerunner/platform";
 import type { ProjectRow, StateStore } from "@forerunner/state";
 import type { StartCheck } from "../session/start-check.ts";
@@ -214,7 +214,8 @@ export function createStartGate(deps: StartGateDeps): StartGate {
   };
   const monthLeftUsdMicro = async () => {
     const human = await deps.store.human.get(deps.humanId).catch(() => undefined);
-    const cap = human?.monthly_cap_usd_micro ?? 0;
+    // W8i-chf-anchor: the CHF figure the person set, at the day's rate (0: none set).
+    const cap = human ? monthlyCapAt(human, chf()).usdMicro : 0;
     if (!(cap > 0)) return null;
     const spent = (
       await deps.store.costLedger.sum({ humanId: deps.humanId, ...monthWindow(deps.clock.now()) })

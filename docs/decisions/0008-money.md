@@ -58,3 +58,25 @@ rate, raw USD kept in the ledger.
 - A paid FX API: needs an account and a key; the ECB reference rate is public and stable.
 - Not pricing subscription usage at all: the allocation view would lose the comparison that
   tells a human when the API key would be cheaper.
+
+## Amendment of 2026-12-03: the monthly cap is the CHF figure the person set (W8i-chf-anchor)
+
+Point 2 stands and is now built for the monthly cap everywhere a cap is built. Since 2026-11-02 a
+monthly cap kept the USD amount it was stored at, and the screens said that amount at the day's
+rate, so a cap set at CHF 100.00 at 0.80 (USD 125) allowed CHF 156.25 of spending at 1.25: the CHF
+figure the person set could be passed. An interim rule of 2026-12-03 03:50 UTC (a mark on the
+untouched default, `monthly_cap_default_usd_micro`) moved only the default with the rate.
+
+The session lead's decision of 2026-12-03 08:15 UTC: the monthly cap is its CHF figure (the one
+the person set, or the default CHF 150.00, `notify_prefs.monthly_cap_chf_micro`). The USD amount it
+is compared against is built from that figure at the day's rate wherever a cap is built: the
+start check, a session's start (its brief), each budget check of the caps hook, chat's room, the
+credential ask card and the specialist approval's testing share (`monthlyCapAt` in
+`packages/commands`). Every screen says that CHF figure. The daemon's start stores the USD amount at
+its rate beside it for readers outside the daemon, takes off the old mark (which changes nothing
+now), and gives a row from before the CHF figure was kept (USD only) its CHF figure once, at the
+start's rate. A cap of 0 stays "no cap set".
+
+Consequence: the USD a cap allows moves with the rate, never the CHF. The other CHF budgets
+(project, session, task, plan share, wrap-up line) are not yet built this way; the report of
+w8i-fake-drift lists them for the session lead.

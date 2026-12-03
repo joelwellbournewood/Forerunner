@@ -2573,12 +2573,11 @@ is ready)."
 
 ### One figure for the monthly cap, and a few corners (2026-12-03)
 
-- Settings, the Start dialog and your account give the monthly cap as one figure in CHF. A new
-  install's cap of CHF 150.00 stays CHF 150.00 when the exchange rate Forerunner uses changes. A
-  cap you set yourself is kept in US dollars, the currency Claude is paid in, so when the rate
-  changes its CHF figure follows the rate on every screen (CHF 100.00 set at 0.80 shows CHF
-  156.25 at 1.25 and CHF 87.50 at 0.70). This holds too when you put CHF 150.00 back yourself or
-  with Undo. Set it again in Settings to give it a new figure.
+- Your monthly cap is the CHF amount you set; what it allows in US dollars follows the day's
+  exchange rate. Settings, the Start dialog and your account all show that one CHF figure, and
+  no month's spending passes it, whatever the rate does: CHF 100.00 set at 0.80 is still CHF
+  100.00 at 1.25 and at 0.70. A new install's cap is CHF 150.00, and the same holds for it, for
+  a cap you put back yourself and for one put back with Undo.
 - When another GitHub account worked on the repository in the last 14 days, the offer and the
   Overview say who and when: 'worked on by ada, last active 21 Nov'.
 - After **Work together** on a project of yours, that project's own docs pull request may still

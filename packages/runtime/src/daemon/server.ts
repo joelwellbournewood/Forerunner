@@ -2,7 +2,7 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { formatChf, usdToChfMicro } from "@forerunner/billing";
 import { email as agentEmail, cloudflare, desktop, web } from "@forerunner/capabilities";
-import { removedProjectRefusal, SETTING_SPECS } from "@forerunner/commands";
+import { monthlyCapAt, removedProjectRefusal, SETTING_SPECS } from "@forerunner/commands";
 import {
   type ErrorCode,
   errorMessage,
@@ -1014,7 +1014,8 @@ export function createDaemonApp(
       email: h.email,
       timezone: h.timezone,
       defaultAutonomy: h.default_autonomy,
-      monthlyCap: money(h.monthly_cap_usd_micro, chf()),
+      // W8i-chf-anchor: the CHF figure the person set, its USD at the day's rate.
+      monthlyCap: monthlyCapAt(h, chf()),
       // This PC's own device row: what a high-risk confirmation from the desktop app names.
       desktopDeviceId: rt.remote.device?.id ?? null,
       agent: rt.agent,

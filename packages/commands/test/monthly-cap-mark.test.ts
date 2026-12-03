@@ -1,20 +1,23 @@
+import type { JsonObject } from "@forerunner/state";
 import { describe, expect, it } from "vitest";
 import {
   type ConfirmationAnswer,
-  capChfShown,
   type ExecuteResult,
   MONTHLY_CAP_DEFAULT_KEY,
+  monthlyCapAt,
 } from "../src/index.ts";
 import { world } from "./helpers.ts";
 
 /**
- * w8i-carried-minor, wave 8 (W8i-wnc-capsibling, never cut: money figures that disagree; the
- * session lead's decision of 2026-12-03 03:50 UTC: "a monthly cap is never raised at start unless
- * it is known to be the untouched default"). The first start stores the default cap with a mark
- * (the USD amount it stored it at); at start only a marked cap still at that amount follows the
- * daemon's rate. A cap the person set is never the untouched default again: budget.set month and
- * its Undo take the mark off. The real daemon's cases are in apps/ui/test/real-daemon.test.ts
- * ('w8i-carried-minor, wave 8: the default monthly cap is stored again at a new rate').
+ * w8i-carried-minor, wave 8 (W8i-wnc-capsibling): an earlier version stored the default cap with a
+ * mark (the USD amount it stored it at). budget.set month and its Undo take the mark off.
+ *
+ * w8i-fake-drift, wave 8 (W8i-chf-anchor, never cut: money; ADR 0008 point 2 and the session
+ * lead's decision of 2026-12-03 08:15 UTC, which replaces the 03:50 one): the monthly cap is the
+ * CHF figure the person set, and its USD amount is built from it at the day's rate wherever a cap
+ * is built, so the mark changes nothing (the daemon's start takes it off). The real daemon's cases
+ * are in apps/ui/test/real-daemon.test.ts ('w8i-fake-drift, wave 8: the monthly cap is the CHF
+ * figure the person set, at any rate').
  */
 
 function done(r: ExecuteResult): Extract<ExecuteResult, { status: "done" }> {
@@ -96,17 +99,70 @@ describe("w8i-carried-minor, wave 8: a monthly cap the person set carries no def
     expect(MONTHLY_CAP_DEFAULT_KEY in human.notify_prefs).toBe(false);
   });
 
-  it("capChfShown: the stored CHF figure while it is the USD amount at the rate (half a centime either way), else the USD amount at the rate", () => {
-    // CHF 100 set at 0.80 (USD 125): CHF 100 at 0.80, CHF 156.25 at 1.25, CHF 87.50 at 0.70.
-    expect(capChfShown(125_000_000, 100_000_000, 0.8)).toBe(100_000_000);
-    expect(capChfShown(125_000_000, 100_000_000, 1.25)).toBe(156_250_000);
-    expect(capChfShown(125_000_000, 100_000_000, 0.7)).toBe(87_500_000);
-    // The person's own figure, not the amount's rounding: CHF 100 for USD 142.857143 at 0.70.
-    expect(capChfShown(142_857_143, 100_000_000, 0.7)).toBe(100_000_000);
-    expect(capChfShown(142_857_143, 100_005_000, 0.7)).toBe(100_005_000);
-    expect(capChfShown(142_857_143, 100_010_000, 0.7)).toBe(100_000_000);
-    // No stored figure: the amount at the rate.
-    expect(capChfShown(187_500_000, undefined, 0.8)).toBe(150_000_000);
-    expect(capChfShown(187_500_000, null, 0.7)).toBe(131_250_000);
+  it("monthlyCapAt: the CHF figure the person set, its USD amount at the day's rate; a row with no CHF figure keeps its USD amount; 0 is none", () => {
+    const capOf = (usd: number, chf?: number) => ({
+      monthly_cap_usd_micro: usd,
+      notify_prefs: (chf === undefined ? {} : { monthly_cap_chf_micro: chf }) as JsonObject,
+    });
+    // CHF 100 set at 0.80 (USD 125): CHF 100 at every rate, USD 80 at 1.25 and 142.857143 at 0.70.
+    // Before (capChfShown): CHF 156.25 at 1.25 and CHF 87.50 at 0.70, the USD 125 kept.
+    expect(monthlyCapAt(capOf(125_000_000, 100_000_000), 0.8)).toEqual({
+      usdMicro: 125_000_000,
+      chfMicro: 100_000_000,
+    });
+    expect(monthlyCapAt(capOf(125_000_000, 100_000_000), 1.25)).toEqual({
+      usdMicro: 80_000_000,
+      chfMicro: 100_000_000,
+    });
+    expect(monthlyCapAt(capOf(125_000_000, 100_000_000), 0.7)).toEqual({
+      usdMicro: 142_857_143,
+      chfMicro: 100_000_000,
+    });
+    // No CHF figure (a store from before it was kept): its USD amount, said at the rate.
+    expect(monthlyCapAt(capOf(187_500_000), 0.7)).toEqual({
+      usdMicro: 187_500_000,
+      chfMicro: 131_250_000,
+    });
+    // A figure that is not a whole number of micro-francs is no figure.
+    expect(monthlyCapAt(capOf(187_500_000, 1.5), 0.8)).toEqual({
+      usdMicro: 187_500_000,
+      chfMicro: 150_000_000,
+    });
+    // No cap set (0): none, whatever figure is beside it.
+    expect(monthlyCapAt(capOf(0, 100_000_000), 0.8)).toEqual({ usdMicro: 0, chfMicro: 0 });
+  });
+
+  it("budget.set month at a moved rate: the change reads from the CHF figure the person set, and stores the new figure with its USD at the day's rate", async () => {
+    const w = await world();
+    await w.executor.execute({
+      name: "budget.set",
+      params: { scope: "month", amountChf: 100 },
+      ctx: w.ctx({ source: "ui" }),
+      confirmation: { kind: "tap", by: { kind: "human", id: w.human.id } },
+    });
+    expect((await w.store.human.mustGet(w.human.id)).monthly_cap_usd_micro).toBe(125_000_000);
+    // The rate moves from 0.80 to 1.25.
+    w.ports.chfPerUsd = async () => 1.25;
+    const lowered = done(
+      await w.executor.execute({
+        name: "budget.set",
+        params: { scope: "month", amountChf: 90 },
+        ctx: w.ctx({ source: "ui" }),
+        confirmation: { kind: "tap", by: { kind: "human", id: w.human.id } },
+      }),
+    );
+    // Before: "Lowered the monthly cap from CHF 156.25 to CHF 90.00."
+    expect(lowered.sentence).toMatch(/^Lowered the monthly cap from CHF 100\.00 to CHF 90\.00\./);
+    const human = await w.store.human.mustGet(w.human.id);
+    expect(human.notify_prefs.monthly_cap_chf_micro).toBe(90_000_000);
+    expect(human.monthly_cap_usd_micro).toBe(72_000_000);
+    // The same figure again is refused as unchanged, at this rate too.
+    const again = await w.executor.execute({
+      name: "budget.set",
+      params: { scope: "month", amountChf: 90 },
+      ctx: w.ctx({ source: "ui" }),
+      confirmation: { kind: "tap", by: { kind: "human", id: w.human.id } },
+    });
+    expect(JSON.stringify(again)).toContain("The monthly cap is already CHF 90.00.");
   });
 });
