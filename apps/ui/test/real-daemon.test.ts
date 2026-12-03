@@ -58,7 +58,7 @@ import { fileCannotRunCard } from "@forerunner/runtime/session/cannot-run-card";
 import { clockTime } from "@forerunner/runtime/session/credential-wait";
 import { conflictNoticeSentence } from "@forerunner/runtime/session/dependent-branches";
 import { fileFailedTaskCard, fileReviewFailedRequest } from "@forerunner/runtime/session/findings";
-import { PR_WAITS_REASON } from "@forerunner/runtime/session/github-wait";
+import { PR_WAITS_REASON, prWaitsNext } from "@forerunner/runtime/session/github-wait";
 import { NOTHING_NEW_RULE } from "@forerunner/runtime/session/intake";
 import { reportLateStartFailure } from "@forerunner/runtime/session/late-approval";
 import { answersBlockFor } from "@forerunner/runtime/session/person-questions";
@@ -43221,6 +43221,78 @@ describe("w8i-redo-minor-b, wave 8: a session that ended on an error says so (W8
       await rt.close();
       ({ rt, client } = await composeWithRolePlayer({}, persisted));
       expect((await client.projectSummary(project.id)).lastSession?.summary).toBe(said);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 120_000);
+});
+
+/**
+ * w8i-redo-minor-b, wave 8 (W8i-rw-fakebeside): the real twin of the fake's case in
+ * redo-minor-b-w8i.test.tsx. GET /projects/:id/summary reads the Last result beside Next
+ * (`lastResultBesideNext`, W8h-wr7-oneplace): a waiting pull request's sentence Next says word for
+ * word is said once, in Next; the Last result keeps 'Its pull request waits for GitHub.'. The
+ * stored text keeps the full sentence (the session page and chat read it there).
+ */
+describe("w8i-redo-minor-b, wave 8: the Last result beside Next says a waiting pull request once (W8i-rw-fakebeside)", () => {
+  it("a done task whose pull request waits for GitHub and a stored 'Did 1 task' result: the summary's Last result is short, Next says when it opens; the same after a restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-beside-"));
+    const env = { FORERUNNER_HOME: home };
+    const persisted = {
+      env,
+      dirs: appDirs({ env }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+    };
+    let { rt, client } = await composeWithRolePlayer({}, persisted);
+    try {
+      const project = await client.createProject({ name: "Site", goal: "A small site" });
+      const title = "Decide the versioning scheme";
+      const task = await client.createTask(project.id, {
+        title,
+        outcome: "versions.md says the scheme",
+        specialist: "coder",
+      });
+      await rt.store.task.patch(task.id, { status: "done", reason: PR_WAITS_REASON } as never);
+      // Its work is kept in its task folder on this computer (the hold a refused push leaves).
+      mkdirSync(join(rt.dirs.worktrees, task.id, ".git"), { recursive: true });
+      writeFileSync(join(rt.dirs.worktrees, task.id, ".git", PUSH_HELD_FILE), "{}\n", "utf8");
+      const line = prWaitsNext(title);
+      const stored = `Did 1 task: "${title}". ${line}`;
+      const row = await rt.store.project.mustGet(project.id);
+      await rt.store.project.patch(project.id, {
+        summary_cache: {
+          ...(row.summary_cache as object),
+          last_session: {
+            id: "s-w8i-beside",
+            summary: stored,
+            stop_reason: "completed",
+            ended_at: "2026-12-03T08:10:00.000Z",
+            spent_usd_micro: 0,
+          },
+        },
+      } as never);
+      const expectBeside = async () => {
+        const summary = await client.projectSummary(project.id);
+        expect(summary.next).toContain(line);
+        expect(summary.lastSession?.summary).toBe(
+          `Did 1 task: "${title}". Its pull request waits for GitHub.`,
+        );
+      };
+      await expectBeside();
+      // The stored text keeps the whole sentence.
+      expect(
+        (
+          (await rt.store.project.mustGet(project.id)).summary_cache as {
+            last_session?: { summary?: string };
+          }
+        ).last_session?.summary,
+      ).toBe(stored);
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await composeWithRolePlayer({}, persisted));
+      await expectBeside();
     } finally {
       await settleSessions(rt);
       await rt.close();

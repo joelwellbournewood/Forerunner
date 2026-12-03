@@ -273,7 +273,11 @@ import {
   needsOf,
 } from "@forerunner/runtime/session/credential-choice";
 import { clockTime, nothingRunsYetSentence } from "@forerunner/runtime/session/credential-wait";
-import { PR_KEPT_GONE_REASON, PR_WAITS_REASON } from "@forerunner/runtime/session/github-wait";
+import {
+  lastResultBesideNext,
+  PR_KEPT_GONE_REASON,
+  PR_WAITS_REASON,
+} from "@forerunner/runtime/session/github-wait";
 import { INTERRUPTED_UPDATE_LEAD } from "@forerunner/runtime/session/recovery-words";
 import {
   NO_MODEL_CHAT_LINK,
@@ -3672,9 +3676,19 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       state.sessions.filter(
         (s) => s.projectId === id && ["running", "paused", "planned"].includes(s.status),
       ).length;
+    // w8i-redo-minor-b (W8i-rw-fakebeside), as the daemon's views.ts: the Last result read beside
+    // Next (W8h-wr7-oneplace), so a waiting pull request's sentence Next says is said once.
     return c.json({
       ...base,
-      ...(last ? { lastSession: { ...last, ...(since.length ? { since } : {}) } } : {}),
+      ...(last
+        ? {
+            lastSession: {
+              ...last,
+              summary: lastResultBesideNext(last.summary, next),
+              ...(since.length ? { since } : {}),
+            },
+          }
+        : {}),
       next,
       sessionCount,
     });

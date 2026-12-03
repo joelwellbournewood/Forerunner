@@ -1,8 +1,10 @@
+import { PR_WAITS_REASON, prWaitsNext } from "@forerunner/runtime/session/github-wait";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { ApiError, createClient, type DaemonClient } from "../src/api/client.ts";
 import { createFakeDaemon } from "./fake-daemon.ts";
+import { SUMMARIES } from "./fixtures.ts";
 import { createHarness, fetchFromApp, postedCalls, renderApp, testConfig } from "./helpers.tsx";
 
 /**
@@ -296,4 +298,50 @@ describe("w8i-redo-minor-b, wave 8: a change card's Yes in the Inbox says what c
       );
       expect(screen.queryByText(/You answered/)).toBeNull();
     });
+});
+
+/**
+ * W8i-rw-fakebeside: the daemon's GET /projects/:id/summary reads the Last result beside Next
+ * (`lastResultBesideNext`, W8h-wr7-oneplace): a waiting pull request's sentence that Next says
+ * word for word is said once, in Next, and the Last result keeps the fact in a shorter form. The
+ * fake sent the stored text as it was, so the Overview the UI suite tests said it twice. Real
+ * twin: 'w8i-redo-minor-b, wave 8: the Last result beside Next says a waiting pull request once'.
+ */
+describe("w8i-redo-minor-b, wave 8: the fake's Last result says a waiting pull request once, beside Next (W8i-rw-fakebeside)", () => {
+  it("'Did 1 task: \"X\". Its pull request waits for GitHub.' on the Overview; Next says when it opens", async () => {
+    const harness = createHarness();
+    for (const t of harness.daemon.state.tasks.filter((x) => x.projectId === "proj_atlas")) {
+      t.status = "done";
+      t.dependsOn = [];
+    }
+    const task = harness.daemon.state.tasks.find((t) => t.id === "task_3");
+    if (!task) throw new Error("no task_3");
+    task.reason = PR_WAITS_REASON;
+    const atlas = SUMMARIES.proj_atlas;
+    if (!atlas?.lastSession) throw new Error("fixture changed");
+    const was = atlas.lastSession.summary;
+    const line = prWaitsNext(task.title);
+    atlas.lastSession.summary = `Did 1 task: "${task.title}". ${line}`;
+    try {
+      // The route as the screens read it.
+      const view = await harness.client.projectSummary("proj_atlas");
+      expect(view.next).toContain(line);
+      expect(view.lastSession?.summary).toBe(
+        `Did 1 task: "${task.title}". Its pull request waits for GitHub.`,
+      );
+      // And on the Overview: the sentence once, in Next.
+      renderApp("/projects/proj_atlas", harness);
+      await waitFor(() =>
+        expect(screen.getByTestId("last-result").textContent).toBe(
+          `Did 1 task: "${task.title}". Its pull request waits for GitHub.`,
+        ),
+      );
+      expect(screen.getByTestId("next").textContent).toContain(line);
+      expect(screen.getByTestId("last-result").textContent).not.toContain(
+        "opens at your next Start",
+      );
+    } finally {
+      atlas.lastSession.summary = was;
+    }
+  });
 });

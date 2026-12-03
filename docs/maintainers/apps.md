@@ -4152,6 +4152,12 @@ These cases run the UI's own client against the real daemon (no UI source change
   never carries) and no refusal carried details, so a dialog whose row changed meanwhile kept offering Mark done.
   Tests: redo-minor-b-w8i.test.tsx (the client and the Tasks tab's dialog); the real twin is real-daemon.test.ts
   'w8i-redo-minor-b, wave 8: a task action the row does not offer is refused with the task as it is now'.
+- apps/ui/test/fake-daemon.ts GET /projects/:id/summary (w8i-redo-minor-b, W8i-rw-fakebeside): the Last result is
+  read beside Next with the runtime's own `lastResultBesideNext` (session/github-wait.ts), as views.ts does, so a
+  waiting pull request's sentence Next says word for word is said once, in Next, and the Last result keeps 'Did 1
+  task: "X". Its pull request waits for GitHub.'. Before, the fake sent the stored text as it was and its Overview
+  said the sentence twice. Tests: redo-minor-b-w8i.test.tsx (the route and the Overview); the real twin is
+  real-daemon.test.ts 'w8i-redo-minor-b, wave 8: the Last result beside Next says a waiting pull request once'.
 
 **One Loading line while the first /health is on its way (w8i-redo-minor-a, W8h-od3-blank, 2026-12-03).**
 Shell.tsx shows `<Loading what="Forerunner" />` ("Loading Forerunner…", testid `shell-loading`) in the main area
