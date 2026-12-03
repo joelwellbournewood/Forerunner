@@ -3851,3 +3851,17 @@ and the run fails when either fails. scripts/desktop-workflow.test.ts reads the 
 build job's steps in order, without a unit test suite, and job `ui-unit`'s matrix, timeout and two
 steps. It failed before the change ("no job ui-unit in desktop.yml"). The window job still needs
 only `build`.
+
+## This computer's copy cases on a slow runner (w8i-redo-tests, 2026-12-03)
+
+W8i-win-docslock: packages/runtime/test/loop-docs.test.ts 'this computer's copy: one lock per
+copy, and its Local only folder' runs git in a real clone many times per case (a refresh, a docs
+write, their checkouts and merges). On windows-latest at b23f0e1 its first case timed out at the
+unit project's 20 s (5.7 s at 9ee7151; about 2 s on Linux), then the cleanup failed with EBUSY on
+its temporary folder. Nothing hangs: with every git process made 0.15 s slower (a `git` first on
+PATH that sleeps, then runs the real one) all eight cases pass; at 0.4 s they take 8.7 to 28.5 s,
+five of them over 20 s. The describe now has `{ timeout: 90_000 }`, as the other git-heavy
+describes do. The file's cleanup waits for each copy a case worked in (`docsFor` records it) to be
+free of git (`ProjectDocs.withCopy` with nothing to do, at most 30 s), then removes the folders
+with `maxRetries: 10, retryDelay: 200`; before, it removed them at once, under a timed-out case's
+git.

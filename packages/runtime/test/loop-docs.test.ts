@@ -39,9 +39,28 @@ const identity = { name: "Forerunner", email: "agent@example.test" };
 const OLD_STATUS_BRANCH = "fr/status";
 const REPO = { owner: "o", name: "sample" };
 const roots: string[] = [];
+/** The copies a case's ProjectDocs worked in (`docsFor`): the cleanup waits for their git. */
+const copies: { docs: ProjectDocs; projectId: string }[] = [];
+/** How long the cleanup waits for a copy's git to end before it removes the folder anyway. */
+const COPY_SETTLE_MS = 30_000;
 
 afterEach(async () => {
-  for (const r of roots.splice(0)) await rm(r, { recursive: true, force: true });
+  // w8i-redo-tests (W8i-win-docslock): a case that ran out of time on a slow Windows runner left
+  // its copy's git running, and the folder was removed under it (EBUSY). The cleanup now waits
+  // for each copy's lock to be free (every git step queued in it has ended; at most 30 s), then
+  // removes with retries, as removeFolder does.
+  for (const { docs, projectId } of copies.splice(0)) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      docs.withCopy(projectId, async () => undefined).catch(() => undefined),
+      new Promise<void>((r) => {
+        timer = setTimeout(r, COPY_SETTLE_MS);
+      }),
+    ]);
+    clearTimeout(timer);
+  }
+  for (const r of roots.splice(0))
+    await rm(r, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 async function bareRepo(): Promise<{ root: string; bare: string }> {
@@ -76,19 +95,18 @@ async function startedHeading(w: LoopWorld, sessionId: string): Promise<string> 
 async function docsFor(w: LoopWorld, root: string, bare: string | null) {
   const host = new MemoryGitHost("alice");
   if (bare) await host.createRepo({ ...REPO, private: true, cloneUrl: bare });
-  return {
+  const docs = new ProjectDocs({
+    store: w.store,
+    clock: w.clock,
     host,
-    docs: new ProjectDocs({
-      store: w.store,
-      clock: w.clock,
-      host,
-      repoFor: async (p: ProjectRow) =>
-        p.repos[0] && bare ? { clone: bare, repo: REPO, base: "main" } : null,
-      worktreeRoot: join(root, "worktrees"),
-      projectsRoot: join(root, "projects"),
-      identity,
-    }),
-  };
+    repoFor: async (p: ProjectRow) =>
+      p.repos[0] && bare ? { clone: bare, repo: REPO, base: "main" } : null,
+    worktreeRoot: join(root, "worktrees"),
+    projectsRoot: join(root, "projects"),
+    identity,
+  });
+  copies.push({ docs, projectId: w.project });
+  return { host, docs };
 }
 
 /** An executor that does the task on a branch and opens its pull request, like the PR executor. */
@@ -492,7 +510,17 @@ describe("project docs at session end (spec G.5)", () => {
   });
 });
 
-describe("this computer's copy: one lock per copy, and its Local only folder (merged-copy, ADR 0113)", () => {
+/**
+ * w8i-redo-tests (W8i-win-docslock): these cases run git in a real clone many times over (a
+ * refresh, a docs write, their checkouts and merges). On windows-latest at b23f0e1 the first
+ * timed out at the unit project's 20 s while its neighbours took 19.5, 15.3 and 7.2 s (5.7 s for
+ * it at 9ee7151; about 2 s on Linux), a git process costing about 100 ms there against 5 ms here.
+ * Nothing hangs: with each git process made 0.15 s slower here, all eight pass. They get the
+ * longer timeout the other git-heavy describes use on Windows.
+ */
+describe("this computer's copy: one lock per copy, and its Local only folder (merged-copy, ADR 0113)", {
+  timeout: 90_000,
+}, () => {
   it("the watcher's refresh while a docs write has the copy on its branch waits for it; both finish and the copy ends on the default branch", async () => {
     // Before: the refresh ran git in the same clone at once (fetch, checkout main) while a docs
     // write had it on its branch between its commit and its pull request. (w8-status-write: the
