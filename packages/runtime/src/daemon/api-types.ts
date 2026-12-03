@@ -1691,6 +1691,17 @@ export const DocView = z.object({
    * says who does and the row has no missing mark.
    */
   notWrittenHere: z.boolean().optional(),
+  /**
+   * w8i-carried-minor (W8e-left-78 b): the Status row before its first write (no session wrote
+   * it yet): its note says where and when the status is written, so the row has no missing mark.
+   */
+  notYet: z.boolean().optional(),
+  /**
+   * w8i-carried-minor (W8e-left-78 b): the Status row's status issue on GitHub once written, for
+   * its Open on GitHub link (the note says "issue #12"). Absent otherwise and from an older
+   * service.
+   */
+  issue: z.object({ number: z.number().int(), url: z.string() }).nullable().optional(),
 });
 export type DocView = z.infer<typeof DocView>;
 

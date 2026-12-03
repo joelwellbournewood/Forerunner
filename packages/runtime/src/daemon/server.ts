@@ -877,6 +877,14 @@ export function createDaemonApp(
       statusDocRoot: (project) => rt.docs.statusDocRoot(project),
       // w8-status-write: the Status row says where the status is on GitHub (the status issue).
       statusNote: (project) => rt.statusBoard.words(project, rt.human.timezone).docsNote,
+      // w8i-carried-minor (W8e-left-78 b): the Status row's link to the status issue.
+      statusIssue: (project) => {
+        const issue = rt.statusBoard.words(project, rt.human.timezone).issue;
+        const repository = rt.pullRequests.repositoryOf(project);
+        return issue && repository
+          ? { number: issue, url: `${repository.url}/issues/${issue}` }
+          : null;
+      },
       // merge-in-app: each waiting pull request says what Merge does, and the person's Merge
       // (POST /projects/:id/pull-requests/:number/merge) is answered at once.
       pullRequests: (project) => rt.pullRequests.view(project),

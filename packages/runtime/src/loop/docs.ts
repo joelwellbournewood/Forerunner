@@ -2002,14 +2002,14 @@ export function docsChangeWords(input: {
     parts.push(changed);
     if (!fromTemplates.length) comment = `${comment}\n\n${changed}`;
   }
-  if (others.length || input.markerPath || input.removed.length)
+  // w8i-carried-minor (W8e-left-78 c): each of the other parts under a heading that says what it
+  // is; before, ".forerunner/project.json" stood as a bare bullet after a blank line.
+  if (others.length) parts.push(`Other docs of "${input.name}":\n${items(others)}`);
+  if (input.markerPath)
     parts.push(
-      [
-        ...others.map((p) => `- ${p}`),
-        ...(input.markerPath ? [`- ${input.markerPath}`] : []),
-        ...input.removed.map((p) => `- ${p} (taken out)`),
-      ].join("\n"),
+      `The file that names "${input.name}" as this repository's Forerunner project:\n- ${input.markerPath}`,
     );
+  if (input.removed.length) parts.push(`Taken out:\n${items(input.removed)}`);
   return { title, list, body: parts.join("\n\n"), comment };
 }
 

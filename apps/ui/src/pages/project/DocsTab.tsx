@@ -155,7 +155,8 @@ export function DocsTab({ projectId, project }: { projectId: string; project?: P
                 <td className="py-1 pr-2">
                   {!d.exists && d.pullRequest ? <Badge tone="warn">in a pull request</Badge> : null}
                   {/* C2-left-13: a together project's doc is the other's, never "missing" here. */}
-                  {!d.exists && !d.pullRequest && !d.notWrittenHere ? (
+                  {/* W8e-left-78 (b): nor the Status row before its first write (`notYet`). */}
+                  {!d.exists && !d.pullRequest && !d.notWrittenHere && !d.notYet ? (
                     <Badge tone="bad">missing</Badge>
                   ) : null}
                   {d.exists && d.drift ? (
@@ -165,6 +166,17 @@ export function DocsTab({ projectId, project }: { projectId: string; project?: P
                   ) : null}
                   {d.exists && !d.drift ? <Badge tone="good">current</Badge> : null}
                   {d.note ? <span className="ml-1 text-xs text-neutral-500">{d.note}</span> : null}
+                  {/* W8e-left-78 (b): the Status row's issue on GitHub opens there. */}
+                  {d.issue ? (
+                    <ExternalLink
+                      href={d.issue.url}
+                      variant="inline"
+                      className="ml-1 text-xs"
+                      testId="doc-issue-link"
+                    >
+                      Open on GitHub
+                    </ExternalLink>
+                  ) : null}
                   {!d.exists && d.pullRequest ? (
                     <ExternalLink
                       href={d.pullRequest.url}

@@ -13136,3 +13136,21 @@ joined' (two homes on the http stand-in, Work together through the UI's client, 
 refused, nothing written to it, the same after Bob's restart), project-overview.test.tsx
 'w8i-carried-minor, wave 8' (the row on the Overview). The fake daemon serves seeded rows; this
 row is the existing `listed` kind, so its routes are unchanged.
+
+**Three corners of the docs and the plan-only block (W8e-left-78).** (a) `alreadyInProjectBlock`
+(session/intake.ts) took `github.now ?? Date.now()`: a caller that left `now` out judged a line's
+freshness at the host's clock. `PlanOnly.now` is required now and the fallback is gone (the intake
+passes its own clock, as `planOnlyFor` did); test: status-board.test.ts 'w8i-carried-minor, wave
+8: the plan-only block reads the intake's clock' (a paused line fresh a day after it was seen and
+"not seen since 5 Mar" twenty days after, by the clock passed). (b) The Docs tab's Status row:
+before the first session it carries `notYet: true` (DocView), so the UI shows no "missing" badge
+beside 'Status on GitHub: the status issue is written when a task starts or a session ends.';
+once the status issue is the project's place it carries `issue: { number, url }`
+(`StatusBoard.words().issue`, the repository's page on the configured host via
+`ProjectPullRequests.repositoryOf` plus `/issues/N`), and the row shows Open on GitHub. Tests:
+real-daemon.test.ts (the status case asserts the issue's URL; the together case asserts
+`notYet`), project-tabs.test.tsx 'w8i-carried-minor, wave 8: the Docs tab's Status row'; the fake
+daemon's docs route carries both. (c) `docsChangeWords` (loop/docs.ts): the body's last part
+listed ".forerunner/project.json" as a bare bullet; each of its parts has a heading now: 'Other
+docs of "X":', 'The file that names "X" as this repository's Forerunner project:' and 'Taken
+out:' (the comment's list is unchanged); test: guide-words.test.ts (exact text).

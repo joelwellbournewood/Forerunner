@@ -382,6 +382,14 @@ export class ProjectPullRequests {
 
   constructor(private readonly deps: ProjectPullRequestsDeps) {}
 
+  /**
+   * The project's repository with its page on the configured host (w8i-carried-minor: also the
+   * Docs tab's link to the status issue, W8e-left-78 b); null without one.
+   */
+  repositoryOf(project: Pick<ProjectRow, "repos">): ProjectRepositoryView | null {
+    return projectRepository(project, this.deps.apiBase);
+  }
+
   async view(project: ProjectRow): Promise<ProjectPullRequestsView> {
     return (await this.read(project)).view;
   }
@@ -452,7 +460,7 @@ export class ProjectPullRequests {
     const { store, host } = this.deps;
     const mode = mergeModeOf(project.settings);
     const modeView = { key: mode, label: MERGE_MODE_WORDS[mode] };
-    const repository = projectRepository(project, this.deps.apiBase);
+    const repository = this.repositoryOf(project);
     const ref = repository ? parseRepoRef(repository.fullName) : null;
     if (!repository || !ref)
       return { repository: null, waiting: [], error: null, errorKind: null, mode: modeView };
@@ -802,7 +810,7 @@ export class ProjectPullRequests {
     });
     const previews = this.deps.previews;
     if (!previews) return refused("Opening a pull request's version is not available here.");
-    const repository = projectRepository(project, this.deps.apiBase);
+    const repository = this.repositoryOf(project);
     const ref = repository ? parseRepoRef(repository.fullName) : null;
     if (!ref) return refused("This project has no repository.");
     const view = await this.view(project);
@@ -1098,7 +1106,7 @@ export class ProjectPullRequests {
       sentence,
       number,
     });
-    const repository = projectRepository(project, this.deps.apiBase);
+    const repository = this.repositoryOf(project);
     const ref = repository ? parseRepoRef(repository.fullName) : null;
     if (!ref) return refused("This project has no repository.");
     const key = `${project.id}#${number}`;

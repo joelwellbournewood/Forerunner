@@ -71,13 +71,37 @@ describe("w8-shared-repo, wave 8: a docs pull request says what it does (W8a-lef
       [
         'The standard project docs for "Team site", from templates for the files the repository lacked:\n- README.md\n- docs/overview.md',
         'The repository guide for "Team site", from the project\'s facts:\n- AGENTS.md\n- CLAUDE.md',
-        "- .forerunner/project.json",
+        // w8i-carried-minor (W8e-left-78 c): the marker under a heading that says what it is;
+        // before, "- .forerunner/project.json" stood alone after a blank line.
+        'The file that names "Team site" as this repository\'s Forerunner project:\n- .forerunner/project.json',
       ].join("\n\n"),
     );
     expect(words.comment).toBe(
       'Added the missing standard docs for "Team site":\n- README.md\n- docs/overview.md\n- AGENTS.md\n- CLAUDE.md\n- .forerunner/project.json',
     );
     expect(`${words.title} ${words.body}`).not.toMatch(/spec G\.5|scaffold/);
+  });
+
+  it("w8i-carried-minor (W8e-left-78 c): every other part has its heading: other files, the marker, files taken out", () => {
+    const words = docsChangeWords({
+      name: "Team site",
+      res: { created: [], existing: ["README.md"] },
+      written: ["docs/notes.md", ".forerunner/project.json"],
+      removed: ["docs/status.md"],
+      markerPath: ".forerunner/project.json",
+      guideChanges: [],
+    });
+    expect(words.body).toBe(
+      [
+        'Other docs of "Team site":\n- docs/notes.md',
+        'The file that names "Team site" as this repository\'s Forerunner project:\n- .forerunner/project.json',
+        "Taken out:\n- docs/status.md",
+      ].join("\n\n"),
+    );
+    // The comment's list is unchanged.
+    expect(words.list).toBe(
+      "- docs/notes.md\n- .forerunner/project.json\n- docs/status.md (taken out)",
+    );
   });
 
   it("a guide refresh: 'docs: update AGENTS.md, the repository guide', with the lines of Forerunner's part that changed, never the scaffold's words", () => {

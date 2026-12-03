@@ -2587,3 +2587,6 @@ is ready)."
   be open on GitHub. The Overview lists it under **Also open on GitHub** with "it is only listed
   here" and a link to open it; it has no Merge, since merging it would replace the other
   Forerunner's project on the repository.
+- On the **Docs** tab, the Status row says where your project's status is written before the
+  first session, without a "missing" mark, and once it is on GitHub it has **Open on GitHub**,
+  which opens the status issue.

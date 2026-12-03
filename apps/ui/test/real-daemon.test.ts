@@ -8067,6 +8067,9 @@ describe("the UI client against the real daemon: a task that waits for unmerged 
     expect(status).toMatchObject({
       exists: true,
       note: `In the app; also on GitHub: issue #${issueNumber}`,
+      // w8i-carried-minor (W8e-left-78 b): the issue opens on GitHub from the row (the
+      // repository's page on the configured host, github.com here).
+      issue: { number: issueNumber, url: `https://github.com/o/chain/issues/${issueNumber}` },
     });
     // The session's entry is named by when it started, never by its id (l3-small, run L3,
     // L3-github-6).
@@ -20819,6 +20822,8 @@ describe("d1109-onerepo-join, run C", () => {
           note: "Status on GitHub: the status issue is written when a task starts or a session ends.",
         });
         expect(rows.find((r) => r.path === "docs/status.md")?.notWrittenHere).toBeUndefined();
+        // w8i-carried-minor (W8e-left-78 b): before its first write it has no "missing" mark.
+        expect(rows.find((r) => r.path === "docs/status.md")?.notYet).toBe(true);
         expect(JSON.stringify(rows)).not.toContain("not written yet");
       };
       await check(client);

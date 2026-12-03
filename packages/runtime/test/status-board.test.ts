@@ -2573,3 +2573,30 @@ describe("w8f-feed-nc, wave 8: the announcement GitHub stamped first keeps the w
     await ada.board.close();
   });
 });
+
+/**
+ * w8i-carried-minor, wave 8 (W8e-left-78 a): the plan-only block judges a line's freshness at the
+ * intake's clock, which it must pass (`now` is required); before, a missing one fell back to the
+ * host's clock, so on a simulated (or wrong) clock a line lapsed at the host's time.
+ */
+describe("w8i-carried-minor, wave 8: the plan-only block reads the intake's clock (W8e-left-78 a)", () => {
+  const paused: AnnouncedWork = {
+    login: "ada",
+    kind: "paused",
+    title: "Write the about page in about.md",
+    files: ["about.md"],
+    seenAt: "2026-03-05T07:00:00.000Z",
+    until: null,
+    flagged: false,
+  };
+  it("a paused line seen a day before the clock holds; seen twenty days before it reads 'not seen since 5 Mar', by the clock passed, not the host's", () => {
+    const at = (iso: string) =>
+      alreadyInProjectBlock([], { announced: [paused], merged: [], now: Date.parse(iso) });
+    expect(at("2026-03-06T07:00:00.000Z")).toContain(
+      '- Announced on GitHub by ada\'s Forerunner: "Write the about page in about.md" (files about.md; paused)',
+    );
+    expect(at("2026-03-25T07:00:00.000Z")).toContain(
+      '- Announced on GitHub by ada\'s Forerunner: "Write the about page in about.md" (files about.md; paused; not seen since 5 Mar)',
+    );
+  });
+});
