@@ -50,6 +50,7 @@ import { countsList } from "../session/counts.ts";
 import { CREDENTIAL_ASK_KEY } from "../session/credential-ask.ts";
 import { CREDENTIAL_REFUSED_KEY, goesOnAtWords } from "../session/credential-wait.ts";
 import { runCapOf } from "../session/executor.ts";
+import { PR_KEPT_GONE_REASON } from "../session/github-wait.ts";
 import { aboutWords, moneyWords } from "../session/money-words.ts";
 import { TASK_FILES_EVENT } from "../session/peers.ts";
 import { recordPlaceOf } from "../session/person-questions.ts";
@@ -592,11 +593,16 @@ export async function projectSummary(
       heldWhy: heldWhy.get(task.id) ?? null,
     })),
   );
-  // Design §3.4 "Your files": the files the last session changed.
+  // Design §3.4 "Your files": the files the last session changed. w8i-redo-words (W8h-st2-polish):
+  // not a task's whose work kept here for GitHub is gone (that change is nowhere any more; its
+  // row says so and Redo does it again). Before, "Changed by the last session: offline.md".
   const changedFiles: string[] = [];
+  const keptGone = new Set(tasks.filter((t) => t.reason === PR_KEPT_GONE_REASON).map((t) => t.id));
   if (s.last_session?.id) {
     for (const e of await store.event.list(s.last_session.id, 0, 10_000)) {
       if (e.type !== TASK_FILES_EVENT) continue;
+      const of = (e.payload as { taskId?: unknown }).taskId;
+      if (typeof of === "string" && keptGone.has(of)) continue;
       const files = (e.payload as { files?: unknown }).files;
       if (Array.isArray(files))
         for (const f of files)

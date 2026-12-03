@@ -38466,12 +38466,17 @@ describe("w8g-start-tail, wave 8: kept work for GitHub that is gone, and the pul
       const callsBefore = calls();
       const said = async () => {
         const check = await client.startCheck(k.site.id);
+        // w8i-redo-words (W8h-st2-polish): the refusal says Redo, and the dialog no "Give your
+        // agent work first" (`holds`); before, "Nothing can run: no task is ready.".
+        const goneBlocked = `Nothing can run: the kept work of "${OFFLINE}" is gone; Redo it in Tasks.`;
         expect({
           blocked: check.blocked?.sentence ?? null,
+          holds: check.blocked?.holds ?? null,
           pullRequestsWaiting: check.pullRequestsWaiting,
           runnable: check.runnable,
         }).toEqual({
-          blocked: "Nothing can run: no task is ready.",
+          blocked: goneBlocked,
+          holds: "kept_gone",
           pullRequestsWaiting: [],
           runnable: [],
         });
@@ -38481,7 +38486,7 @@ describe("w8g-start-tail, wave 8: kept work for GitHub that is gone, and the pul
             () => null,
             (e: unknown) => describeError(e),
           );
-        expect(refused).toBe("Nothing can run: no task is ready.");
+        expect(refused).toBe(goneBlocked);
         expect(await k.rowOf(client)).toMatchObject({ label: GONE_LABEL, detail: GONE_DETAIL });
         expect((await client.task(k.offline.id)).task.display).toMatchObject({
           label: GONE_LABEL,
@@ -38491,10 +38496,15 @@ describe("w8g-start-tail, wave 8: kept work for GitHub that is gone, and the pul
         const summary = await client.projectSummary(k.site.id);
         expect(JSON.stringify(summary.next)).not.toContain(OFFLINE);
         const last = summary.lastSession?.summary ?? "";
+        // w8i-redo-words (W8h-st2-polish): the title once; before, 'Did 1 task: "X". "X": the
+        // work kept here for GitHub is not on this computer any more, ...'.
         expect(last.split("\n")[0]).toBe(
-          `Did 1 task: "${OFFLINE}". "${OFFLINE}": the work kept here for GitHub is not on this computer any more, so no pull request opens; Redo does it again.`,
+          `Did 1 task: "${OFFLINE}". The work kept here for GitHub is not on this computer any more, so no pull request opens. Redo does it again.`,
         );
         expect(last).not.toContain("opens at your next Start");
+        // w8i-redo-words (W8h-st2-polish): the Overview no longer lists the change that is gone
+        // (before, "Changed by the last session: offline.md").
+        expect(summary.lastSession?.changedFiles ?? []).not.toContain("offline.md");
       };
       await said();
       // The daemon starts again on the same home: still nothing promised, the row unchanged.

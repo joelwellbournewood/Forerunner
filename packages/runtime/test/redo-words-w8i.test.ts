@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { monthKeptAtSentence } from "../src/daemon/start-words.ts";
 import {
   oneLine,
   sameWorkMergedLine,
@@ -91,5 +92,34 @@ describe("w8i-redo-words, wave 8: the result names at most three tasks held by o
     expect(lines).toEqual([
       `"${oneLine(long, 60)}" and "${oneLine(long, 60)}" wait for bob's pull requests to be merged.`,
     ]);
+  });
+});
+
+/**
+ * W8h-st2-polish (review non-blocking 7): the stopped bar's kept Continue sentence dropped the
+ * project's name when fewer than 12 characters were left for it (a reset on another day), so with
+ * several stopped projects the bar did not say which one. The name stays; what is left of the cap
+ * now ("(CHF 12.40 now)") goes first, and the line stays within 100 characters.
+ */
+describe("w8i-redo-words, wave 8: the stopped bar's kept Continue sentence always names the project (W8h-st2-polish)", () => {
+  it("a reset on another day keeps the name and leaves out what is left now", () => {
+    const long = "The family recipe collection website";
+    expect(monthKeptAtSentence(long, "at Tue 1 Dec, 09:30", "CHF 25.00", "CHF 12.40")).toBe(
+      "Continue starts The family recipe… at Tue 1 Dec, 09:30 if this month's cap has CHF 25.00 left.",
+    );
+    expect(monthKeptAtSentence("Atlas", "at Tue 1 Dec, 09:30", "CHF 5.00", "CHF 2.40")).toBe(
+      "Continue starts Atlas at Tue 1 Dec, 09:30 if this month's cap has CHF 5.00 left (CHF 2.40 now).",
+    );
+    for (const name of ["A", "Quote page", long, "x".repeat(80)])
+      for (const when of ["at 09:30", "at Wed 30 Dec, 23:59", "on 1 Dec"])
+        for (const [budget, left] of [
+          ["CHF 5.00", "CHF 2.40"],
+          ["CHF 99.99", "CHF 99.98"],
+          ["CHF 150.00", "CHF 120.00"],
+        ] as const) {
+          const line = monthKeptAtSentence(name, when, budget, left);
+          expect(line.length, line).toBeLessThanOrEqual(100);
+          expect(line.startsWith(`Continue starts ${name.slice(0, 1)}`), line).toBe(true);
+        }
   });
 });

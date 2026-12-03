@@ -1,6 +1,8 @@
+import { PR_KEPT_GONE_REASON } from "@forerunner/runtime/session/github-wait";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import type { SessionView } from "../src/api/client.ts";
 import { createHarness, postedCalls, renderApp } from "./helpers.tsx";
 
 /**
@@ -86,5 +88,65 @@ describe("w8i-redo-words, wave 8: no money the person reads is in USD, tooltips 
       cleanup();
     }
   });
+});
 
+/**
+ * W8h-st2-polish (review non-blocking 6 and 7): the words after the gone mark, and the stopped
+ * bar's kept Continue. The daemon's Last result and Overview after the gone mark are asserted in
+ * real-daemon.test.ts ('w8g-start-tail, wave 8: kept work for GitHub that is gone ...').
+ */
+describe("w8i-redo-words, wave 8: after the gone mark, and the stopped bar's project (W8h-st2-polish)", () => {
+  const OFFLINE = "Write the offline note in offline.md";
+
+  it("the Start dialog with only a task whose kept work is gone says Redo it in Tasks, never 'Give your agent work first'", async () => {
+    const harness = createHarness();
+    const s = harness.daemon.state;
+    s.tasks = s.tasks.filter((t) => t.projectId !== "proj_atlas" || t.status === "done");
+    const done = s.tasks.find((t) => t.projectId === "proj_atlas" && t.status === "done");
+    if (!done) throw new Error("no done task");
+    done.title = OFFLINE;
+    done.reason = PR_KEPT_GONE_REASON;
+    const user = userEvent.setup();
+    renderApp("/projects/proj_atlas", harness);
+    await screen.findByTestId("summary");
+    await user.click(screen.getByTestId("start-session"));
+    const dialog = await screen.findByTestId("start-session-dialog");
+    const said = await within(dialog).findByTestId("start-session-cannot-run");
+    expect(said).toHaveTextContent(
+      `Nothing can run: the kept work of "${OFFLINE}" is gone; Redo it in Tasks.`,
+    );
+    // Before: "Nothing can run: no task is ready." and "Give your agent work first: add a task".
+    expect(dialog).not.toHaveTextContent("Give your agent work first");
+    expect(within(dialog).getByTestId("start-session-unblock")).toHaveTextContent("Open Tasks");
+  });
+
+  for (const width of [375, 1280])
+    it(`at ${width} px: the stopped bar's kept Continue names the project when its reset is on another day`, async () => {
+      window.innerWidth = width;
+      const harness = createHarness({ monthLeftUsdMicro: 3_000_000 });
+      const atlas = harness.daemon.state.projects.find((p) => p.id === "proj_atlas");
+      if (!atlas) throw new Error("no proj_atlas");
+      atlas.name = "The family recipe collection website";
+      const base = harness.daemon.state.sessions[0] as SessionView;
+      harness.daemon.state.sessions.push({
+        ...base,
+        id: "sess_stopped",
+        projectId: "proj_atlas",
+        status: "running",
+        endedAt: null,
+        startedAt: new Date(Date.now() - 60_000).toISOString(),
+      });
+      await harness.client.kill({ scope: "all", reason: "stop all from the UI" });
+      harness.daemon.state.credentialWaitNow.proj_atlas = {
+        text: "Nothing can run until Tue 1 Dec, 09:30 (your API key's limit). Press Start at Tue 1 Dec, 09:30 and the work starts then.",
+        save: null,
+        startable: true,
+      };
+      renderApp("/", harness, { pollIntervalMs: 40 });
+      const bar = await screen.findByTestId("kill-banner");
+      // Before: "Continue starts at Tue 1 Dec, 09:30 if ..." with no project named.
+      expect((await within(bar).findByTestId("kill-month-pause")).textContent).toBe(
+        "Continue starts The family recipe… at Tue 1 Dec, 09:30 if this month's cap has CHF 5.00 left.",
+      );
+    });
 });

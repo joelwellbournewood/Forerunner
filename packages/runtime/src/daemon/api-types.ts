@@ -2413,8 +2413,10 @@ export const StartCheckView = z.object({
        * your agent work first" beside the sentence. Absent for any other blocker.
        * w8f-start-money (W8e-left-94): `others`, every task that could run is held by another
        * Forerunner's work (its fresh line, or its pull request that waits for Merge).
+       * w8i-redo-words (W8h-st2-polish): `kept_gone`, no task is ready and accepted work kept here
+       * for GitHub is gone: the sentence says Redo it in Tasks.
        */
-      holds: z.enum(["answer", "limit", "paused", "others"]).optional(),
+      holds: z.enum(["answer", "limit", "paused", "others", "kept_gone"]).optional(),
     })
     .nullable()
     .default(null),

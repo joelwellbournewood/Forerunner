@@ -4097,3 +4097,8 @@ These cases run the UI's own client against the real daemon (no UI source change
   started session's `budgetCap` is said at the fake's rate (before: USD 6.25 at any rate and CHF at 0.80, so at 1.25
   the Start dialog filled in 7.81). Tests: redo-words-w8i.test.tsx and start-tail-w8h.test.tsx; the real twin is
   real-daemon.test.ts 'w8i-redo-words, wave 8: the default session budget is CHF 5.00 at any rate'.
+- apps/ui/test/fake-daemon.ts (w8i-redo-words, W8h-st2-polish), as the daemon: the start check's blocker with no task
+  ready and accepted tasks whose kept work is gone (`PR_KEPT_GONE_REASON`) is `keptGoneBlockedSentence` with `holds:
+  "kept_gone"` (the Start dialog then says no "Give your agent work first"); `fakeResetAt` reads a reset on another
+  day ("until Tue 1 Dec, 09:30"), so the stopped bar's `monthKeptAtSentence` is said with the day. Test:
+  redo-words-w8i.test.tsx 'w8i-redo-words, wave 8: after the gone mark, and the stopped bar's project'.

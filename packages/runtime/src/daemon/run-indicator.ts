@@ -7,6 +7,7 @@ import {
   waitSentence,
 } from "../session/credential-wait.ts";
 import {
+  PR_KEPT_GONE_DETAIL,
   PR_KEPT_GONE_REASON,
   PR_WAITS_GROUPED_TAIL,
   PR_WAITS_THERE_GROUPED_TAIL,
@@ -131,8 +132,17 @@ async function keptWorkGoneNow(
   const there = here ? await keptThereOf(store, done, here.deviceId) : new Set<string>();
   let out = text;
   for (const t of done) {
-    if (gone.has(t.id)) out = out.split(prWaitsNext(t.title)).join(prKeptGoneLine(t.title));
-    else if (there.has(t.id)) out = out.split(prWaitsNext(t.title)).join(prWaitsThereNext(t.title));
+    if (gone.has(t.id)) {
+      // w8i-redo-words (W8h-st2-polish): right after "Did 1 task: "X"." the line names it once
+      // (the row's detail); before, 'Did 1 task: "X". "X": the work kept here for GitHub ...'.
+      const did = `Did 1 task: "${t.title}". `;
+      out = out
+        .split(`${did}${prWaitsNext(t.title)}`)
+        .join(`${did}${PR_KEPT_GONE_DETAIL}`)
+        .split(prWaitsNext(t.title))
+        .join(prKeptGoneLine(t.title));
+    } else if (there.has(t.id))
+      out = out.split(prWaitsNext(t.title)).join(prWaitsThereNext(t.title));
   }
   if (!grouped) return out;
   return out.replace(GROUPED_PR_WAITS, (sentence, list: string) => {

@@ -13264,6 +13264,25 @@ Before, one sentence per task: five held tasks made five sentences of 364 charac
 an empty `by` now reads "another Forerunner's pull request" (before, "another person's pull request
 #7" when a number was kept). Test: packages/runtime/test/redo-words-w8i.test.ts.
 
+**After the gone mark, and the stopped bar's project (w8i-redo-words, W8h-st2-polish, 2026-12-03).**
+Once accepted work kept here for GitHub is gone (`PR_KEPT_GONE_REASON`):
+- the Last result (run-indicator.ts `keptWorkGoneNow`) says the task's title once: right after
+  'Did 1 task: "X".' it reads the row's detail (`PR_KEPT_GONE_DETAIL`, "The work kept here for
+  GitHub is not on this computer any more, so no pull request opens. Redo does it again.");
+  elsewhere it keeps `prKeptGoneLine`;
+- the start gate's blocker (start-gate.ts `blocked`, so the Start dialog, POST /sessions and chat)
+  passes the project's gone tasks as `keptGone` when no task is ready, and `startBlocked` says
+  `keptGoneBlockedSentence` ('Nothing can run: the kept work of "X" is gone; Redo it in Tasks.',
+  three names then "and N more") with `holds: "kept_gone"`, so the dialog says no "Give your agent
+  work first" (before: "Nothing can run: no task is ready." and "add a task");
+- the Overview's `changedFiles` (views.ts) leaves out the `task.files` of such a task (before,
+  "Changed by the last session: offline.md" for a change that is nowhere any more).
+`monthKeptAtSentence` (start-words.ts) always names the project: with no room for twelve
+characters of the name it leaves out "(CHF 2.40 now)" instead (before, the name, so with several
+stopped projects the bar did not say which one). Tests: real-daemon.test.ts 'w8g-start-tail, wave
+8: kept work for GitHub that is gone ...' (holdgone, changed for this design), test/redo-words-w8i
+.test.ts, test/start-tail-words.test.ts, apps/ui/test/redo-words-w8i.test.tsx.
+
 **The plan card's warning under its own row, the foot line within 100 characters, plurals in words (w8i-fake-drift, W8f-left-34, 2026-12-03).**
 The plan card's note for a task whose own budget may leave too little for its review is
 `reviewMayWaitUnderRow` (daemon/oversize-words.ts): "Its budget of CHF 0.08 may leave too little for its

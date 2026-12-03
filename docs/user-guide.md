@@ -2587,6 +2587,13 @@ is ready)."
   them in one sentence that names three and counts the rest: '"Write a.md", "Write b.md",
   "Write c.md" and 2 more wait for bob's pull requests to be merged.' Each task's row in Tasks
   still names its own pull request.
+- When the work a task kept on this computer for GitHub is gone (its folder was removed), the
+  session's result names the task once, the Overview no longer lists that change under "Changed
+  by the last session", and the Start dialog says what to do: 'Nothing can run: the kept work of
+  "X" is gone; Redo it in Tasks.'
+- When sessions are stopped and a project's Continue waits for a reset on another day, the bar
+  still names the project; a long name is shortened, and the amount left this month may be left
+  out to keep the line short.
 - When another GitHub account worked on the repository in the last 14 days, the offer and the
   Overview say who and when: 'worked on by ada, last active 21 Nov'.
 - After **Work together** on a project of yours, that project's own docs pull request may still
