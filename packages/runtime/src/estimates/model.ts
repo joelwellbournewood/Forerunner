@@ -34,13 +34,9 @@
  */
 import { isFastModeVariant } from "@forerunner/billing";
 import { ForerunnerError } from "@forerunner/platform";
-import {
-  type RunRow,
-  type StateStore,
-  TASK_STATUSES,
-  type TaskRow,
-  type TaskStatus,
-} from "@forerunner/state";
+import type { RunRow, StateStore, TaskRow, TaskStatus } from "@forerunner/state";
+// The statuses only, from the module with no store in it: the UI's bundle imports this file.
+import { TASK_STATUSES } from "@forerunner/state/types";
 import { reviewTierOf } from "../loop/verification.ts";
 
 export interface EstimateInput {

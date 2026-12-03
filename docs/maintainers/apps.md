@@ -3928,6 +3928,12 @@ row back as it was, with Mark done again".
   `chfPerUsdFrom` skips missing pairs. The fake state service's cards carry `rate` at its 0.80.
   Test: mobile-store.test.ts "the phone converts at the service's rate" (rate 1.25, no budgets: a
   USD 50 budget reads CHF 62.50; failed before with CHF 40).
+  w8i-tests-carried (W8h-wf6-mobile375): the rendered card too, at 375 px: mobile-remote.test.tsx
+  "the phone's change card reads CHF at the service's rate" says "set the project budget to 50
+  USD" on /remote against the fake state service started as with FORERUNNER_CHF_PER_USD=1.25
+  (`FakeStateOptions.chfPerUsd`: every card's budget, spend and `rate` at that rate, as the real
+  service's `projectCard` builds them) and reads CHF 62.50 on the card (CHF 40.00 without the
+  service's `rate`).
 - Fake daemon (W8h-st5-capshown): the start check's `monthLeft` is at `state.chfPerUsd` (before,
   at 0.80 whatever the test set). Test: words-fake-money.test.tsx "the Start dialog's month left
   at the daemon's rate".

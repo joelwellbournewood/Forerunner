@@ -242,3 +242,36 @@ describe("w8-start-money, wave 8: the phone's Start through the one start check 
     expect(screen.queryByTestId("m-undo")).toBeNull();
   }, 20_000);
 });
+
+/**
+ * w8i-tests-carried, wave 8 (W8h-wf6-mobile375, never cut; W8h-st5-mobilerate's money line at
+ * the person's boundary): the phone screen at 375 px, paired to a state service started with
+ * FORERUNNER_CHF_PER_USD=1.25 (its cards carry that rate, as services/state-api's do: its
+ * `state-api rate` case), with no project budget set: the change card the person reads says a
+ * USD 50 budget in CHF at that rate. Before W8h-st5-mobilerate it read CHF 40.00 (the UI's 0.80);
+ * the earlier case asserted the controller's value only, never the rendered card.
+ */
+describe("w8i-tests-carried, wave 8: the phone's change card reads CHF at the service's rate (W8h-wf6-mobile375)", () => {
+  it("at 375 px, 'set the project budget to 50 USD' on a service at 1.25: the card reads CHF 62.50, never CHF 40.00 or USD", async () => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 375 });
+    const h = await createMobileHarness({ fake: { chfPerUsd: 1.25 } });
+    for (const p of h.service.state.projects) {
+      p.budget = { usdMicro: 0, chfMicro: 0 };
+      p.spend = { usdMicro: 0, chfMicro: 0 };
+    }
+    const user = userEvent.setup();
+    renderMobile("/remote", h);
+    await screen.findByRole("heading", { name: "Remote control" });
+    await waitFor(() =>
+      expect(screen.getByTestId("m-remote-active")).toHaveTextContent("PharmaWatch"),
+    );
+    await user.type(screen.getByTestId("m-say"), "set the project budget to 50 USD");
+    await user.click(screen.getByTestId("m-say-submit"));
+    const card = await screen.findByTestId("m-card");
+    const text = screen.getByTestId("m-card-text").textContent ?? "";
+    expect(text).toContain("CHF 62.50");
+    expect(text).not.toContain("CHF 40");
+    expect(card.textContent ?? "").not.toMatch(/USD|\$/);
+    expect(postedCalls(h, "/remote/commands")).toHaveLength(0);
+  }, 20_000);
+});

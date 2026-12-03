@@ -61,6 +61,13 @@ export interface FakeStateOptions {
    * project's session already waiting): the row fails with this sentence and nothing starts.
    */
   pcRefusesStart?: string | null;
+  /**
+   * w8i-tests-carried (W8h-wf6-mobile375): the service as started with FORERUNNER_CHF_PER_USD:
+   * every project card's money (budget, spend and `rate`, one US dollar) at this rate, as the
+   * real service's `projectCard` builds it (`money(usdMicro, chfPerUsd)`, services/state-api
+   * views.ts). Absent: the fixtures' 0.80.
+   */
+  chfPerUsd?: number;
 }
 
 /** A failure the simulated PC reports as a failed command. */
@@ -519,7 +526,21 @@ export function createFakeStateService(options: FakeStateOptions = {}) {
   const state: FakeStateState = {
     humans: [clone(HUMAN_J)],
     agents: [clone(AGENT_J)],
-    projects: clone(FAKE_PROJECTS),
+    projects:
+      options.chfPerUsd === undefined
+        ? clone(FAKE_PROJECTS)
+        : clone(FAKE_PROJECTS).map((p) => {
+            const at = (usdMicro: number) => ({
+              usdMicro,
+              chfMicro: Math.round(usdMicro * (options.chfPerUsd as number)),
+            });
+            return {
+              ...p,
+              budget: at(p.budget.usdMicro),
+              spend: at(p.spend.usdMicro),
+              rate: at(1_000_000),
+            };
+          }),
     requests: clone(FAKE_REQUESTS),
     messages: clone(FAKE_MESSAGES),
     devices: [],
