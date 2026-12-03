@@ -757,8 +757,10 @@ export interface FakeDaemonState {
   startMissed: Record<string, { at: string; continuation: boolean; budgetUsdMicro: number }>;
   /**
    * w8g-start-money (W8f-left-27), as the daemon's project session budget (`sessionCapOf`, set by
-   * budget.set with the session scope), USD micro by project; absent: the default
+   * budget.set with the session scope), by project; absent: the default
    * (`FAKE_SESSION_CAP_USD_MICRO`). The start check, POST /sessions' monthPause and GET /kill read it.
+   * w8i-fake-drift (W8i-chf-anchor's sibling): the CHF figure the person set (micro-francs); its
+   * USD is that figure at the fake's rate each time it is read (`sessionBudgetUsdNow`).
    */
   sessionBudgets: Record<string, number>;
   /**
@@ -2024,6 +2026,14 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
    */
   const rateNow = () => state.chfPerUsd ?? 0.8;
   const chfAt = (usdMicro: number) => Math.round(usdMicro * rateNow());
+  /**
+   * W8i-chf-anchor's sibling, as the daemon's `sessionCapFromSettings` with the day's rate: the
+   * project's session budget is the CHF figure set, its USD at the fake's rate now.
+   */
+  const sessionBudgetUsdNow = (projectId: string): number | undefined => {
+    const chf = state.sessionBudgets[projectId];
+    return chf ? Math.round(chf / rateNow()) : undefined;
+  };
   /**
    * W8i-chf-anchor, as the daemon's `monthlyCapAt`: the monthly cap is its CHF figure (the one the
    * person set); the USD it allows is that figure at the day's rate.
@@ -4520,7 +4530,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         busyHere: options.busyProjectId === id,
         continuing: fakeContinuing(state.requests),
         held: fakeHeld(state.tasks, state.requests, state.taskMeta.pausedByPerson, id),
-        ...(state.sessionBudgets[id] ? { sessionBudgetUsdMicro: state.sessionBudgets[id] } : {}),
+        ...(state.sessionBudgets[id] ? { sessionBudgetUsdMicro: sessionBudgetUsdNow(id) } : {}),
         ...(state.chfPerUsd !== undefined ? { chfPerUsd: state.chfPerUsd } : {}),
       },
     );
@@ -4998,7 +5008,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     // project's; its answer says when the month's cap pauses the work there.
     // w8g-start-money (W8f-left-27), as the daemon's `budgetOf`: the project's session budget.
     const projectBudgetUsd =
-      (parsed.data.projectId ? state.sessionBudgets[parsed.data.projectId] : undefined) ??
+      (parsed.data.projectId ? sessionBudgetUsdNow(parsed.data.projectId) : undefined) ??
       FAKE_SESSION_CAP_USD_MICRO;
     const monthPause = fakeMonthPause(
       parsed.data.budgetUsdMicro,
@@ -5313,7 +5323,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       const view = fakeStartCheck(state.tasks, id, null, state.sandbox, {
         continuing: fakeContinuing(state.requests),
         held: fakeHeld(state.tasks, state.requests, state.taskMeta.pausedByPerson, id),
-        ...(state.sessionBudgets[id] ? { sessionBudgetUsdMicro: state.sessionBudgets[id] } : {}),
+        ...(state.sessionBudgets[id] ? { sessionBudgetUsdMicro: sessionBudgetUsdNow(id) } : {}),
       });
       if (view.blocked || (!view.runnable.length && !view.oversized)) continue;
       // w8g-start-money (W8f-left-25), as the daemon: Continue keeps this project's start for a
@@ -8698,7 +8708,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
         ),
         apply: () => {
           // w8g-start-money (W8f-left-27): the project's session budget, as the daemon keeps it.
-          state.sessionBudgets[project.id] = Math.round((amountChf * 1_000_000) / 0.8);
+          // w8i-fake-drift (W8i-chf-anchor's sibling): the CHF figure, read at the rate.
+          state.sessionBudgets[project.id] = Math.round(amountChf * 1_000_000);
           return { before: { sessionBudgetChf: 5 }, after: { sessionBudgetChf: amountChf } };
         },
       };

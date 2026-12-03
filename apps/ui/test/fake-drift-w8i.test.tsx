@@ -115,6 +115,40 @@ function addTask(harness: Harness, id: string, title: string, extra: Partial<Tas
  * said "it runs at your next Start". Real twin: real-daemon.test.ts 'w8i-words-nc, wave 8: an
  * action's explain reads the task's own waits' ("a session starts for it by itself").
  */
+/**
+ * W8i-chf-anchor's sibling (the session budget): the project's session budget is the CHF figure the
+ * person set, its USD at the daemon's rate. Before, the fake kept the USD amount at 0.80 (USD 10
+ * for CHF 8), so at 1.25 its Start dialog said CHF 12.50. Real twin: real-daemon.test.ts 'a
+ * project's session budget set at CHF 8.00 at 0.80, started at 1.25'.
+ */
+describe("w8i-fake-drift, wave 8: the fake's session budget is the CHF figure set, at the daemon's rate (W8i-chf-anchor)", () => {
+  it("CHF 8.00 set at 0.80, then the rate moves to 1.25: the start check's session budget is USD 6.40, CHF 8.00", async () => {
+    const daemon = createFakeDaemon({ token: "tok" });
+    const client = clientOf(daemon);
+    const [project] = await client.projects();
+    const projectId = project?.id ?? "";
+    const sent = await client.executeCommands({
+      commands: [
+        { name: "budget.set", params: { scope: "session", amountChf: 8, project: projectId } },
+      ],
+      source: "ui",
+      confirm: "tap",
+      projectId,
+    });
+    expect(sent.status, JSON.stringify(sent)).toBe("done");
+    expect((await client.startCheck(projectId)).sessionBudget).toEqual({
+      usdMicro: 10_000_000,
+      chfMicro: 8_000_000,
+    });
+    daemon.state.chfPerUsd = 1.25;
+    // Before: { usdMicro: 10_000_000, chfMicro: 12_500_000 }.
+    expect((await client.startCheck(projectId)).sessionBudget).toEqual({
+      usdMicro: 6_400_000,
+      chfMicro: 8_000_000,
+    });
+  });
+});
+
 describe("w8i-fake-drift, wave 8: Make ready says what the fake's own state meets, clause by clause (W8f-left-36)", () => {
   const cases: [string, (h: Harness) => void, string][] = [
     ["nothing runs and no setting", () => {}, "it runs at your next Start"],
