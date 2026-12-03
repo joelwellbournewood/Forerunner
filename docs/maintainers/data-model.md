@@ -684,6 +684,7 @@ Carries the common columns (see Invariants).
 | `settings` | json | no | `{}` |  | Per-project knobs: speed_quality_offset, critic_ceiling, escalation caps, reserve share. |
 | `small_project_mode` | bool | no | `false` |  | One milestone, flat task list, critic tier 0 by default. |
 | `active` | bool | no | `true` |  | False when archived or paused for scheduling purposes. |
+| `budget_chf_micro` | money | no | `0` |  | The project budget as the person set it, in micro-CHF: the stored value (migration 0012, w8j-chf-budgets, ADR 0008's amendment of 2026-12-03). `budget_usd_micro` is what it allows at the day's rate, rebuilt from this figure as the row is read (`budgetAt`); 0 means no budget. |
 
 Indexes:
 
@@ -983,6 +984,7 @@ Carries the common columns (see Invariants).
 | `branch` | text | yes |  |  | Working branch name. |
 | `reason` | text | no | `""` |  | Reason for the last change (versioned with author). |
 | `claimed_device` | text | yes |  |  | Device row of the runtime holding the claim, the desktop's or the cloud runner's (migration 0011, W8-own-4, ADR 0123): one person's two runtimes run as one agent, so the holder is `claimed_by` and this; NULL for a claim made with no device or written before 0011. |
+| `budget_chf_micro` | money | no | `0` |  | The task's budget as the person set it, in micro-CHF: the stored value (migration 0012, w8j-chf-budgets, ADR 0008's amendment of 2026-12-03). `budget_usd_micro` is what it allows at the day's rate, rebuilt from this figure as the row is read (`budgetAt`); 0 means no budget of its own. |
 
 Indexes:
 

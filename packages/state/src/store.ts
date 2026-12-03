@@ -3,7 +3,7 @@ import { openPostgres, type PostgresOptions } from "./db/postgres.ts";
 import { openSqlite, type SqliteOptions } from "./db/sqlite.ts";
 import type { Database, Dialect } from "./db/types.ts";
 import { type MigrateResult, migrate } from "./migrations/index.ts";
-import { createRepos, type Repos } from "./repos/index.ts";
+import { createRepos, type Repos, type StoreRate } from "./repos/index.ts";
 
 export interface OpenStoreOptions {
   /** "sqlite::memory:" | "sqlite:<path>" | "postgres://..." | "postgresql://...". */
@@ -15,6 +15,12 @@ export interface OpenStoreOptions {
   migrate?: boolean;
   postgres?: Omit<PostgresOptions, "schema">;
   sqlite?: SqliteOptions;
+  /**
+   * w8j-chf-budgets (ADR 0008's amendment of 2026-12-03): the day's CHF per USD, read at each use.
+   * The project and task repositories build the USD a budget allows from its CHF figure at it.
+   * Without one, rows read as stored and a USD-only write is filled at 0.80.
+   */
+  chfPerUsd?: () => number | null | undefined;
 }
 
 export interface StateStore extends Repos {
@@ -23,6 +29,8 @@ export interface StateStore extends Repos {
   readonly dialect: Dialect;
   /** Result of the migration run at open (applied: [] when nothing was pending). */
   readonly migration: MigrateResult | undefined;
+  /** The day's CHF per USD budgets are read at (w8j-chf-budgets); returns null when none. */
+  readonly chfPerUsd: StoreRate;
   /** Run `fn` with every repository bound to one transaction. */
   transaction<T>(fn: (tx: StateStore) => Promise<T>): Promise<T>;
   close(): Promise<void>;
@@ -51,20 +59,28 @@ function buildStore(
   clock: Clock,
   migration: MigrateResult | undefined,
   closer: () => Promise<void>,
+  chfPerUsd: StoreRate,
 ): StateStore {
-  const repos = createRepos(db, clock);
+  const repos = createRepos(db, clock, chfPerUsd);
   return {
     ...repos,
     db,
     clock,
     dialect: db.dialect,
     migration,
+    chfPerUsd,
     transaction<T>(fn: (tx: StateStore) => Promise<T>): Promise<T> {
       return db.transaction((tx) =>
         fn(
-          buildStore(tx, clock, migration, async () => {
-            throw new ForerunnerError("not_supported", "close() inside a transaction");
-          }),
+          buildStore(
+            tx,
+            clock,
+            migration,
+            async () => {
+              throw new ForerunnerError("not_supported", "close() inside a transaction");
+            },
+            chfPerUsd,
+          ),
         ),
       );
     },
@@ -72,9 +88,16 @@ function buildStore(
   };
 }
 
-/** The same database with every repository bound to another Clock (tests, simulations). */
-export function rebindStore(store: StateStore, clock: Clock): StateStore {
-  return buildStore(store.db, clock, store.migration, () => store.close());
+/**
+ * The same database with every repository bound to another Clock (tests, simulations), and to
+ * another day's rate when `chfPerUsd` is given (else the store's own).
+ */
+export function rebindStore(
+  store: StateStore,
+  clock: Clock,
+  chfPerUsd: StoreRate = store.chfPerUsd ?? (() => null),
+): StateStore {
+  return buildStore(store.db, clock, store.migration, () => store.close(), chfPerUsd);
 }
 
 /** Open a state store, run migrations and return every repository on one object. */
@@ -90,7 +113,7 @@ export async function openStore(opts: OpenStoreOptions): Promise<StateStore> {
         });
   try {
     const migration = opts.migrate === false ? undefined : await migrate(db, { clock });
-    return buildStore(db, clock, migration, () => db.close());
+    return buildStore(db, clock, migration, () => db.close(), opts.chfPerUsd ?? (() => null));
   } catch (e) {
     await db.close().catch(() => undefined);
     throw e;

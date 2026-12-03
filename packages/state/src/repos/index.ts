@@ -22,7 +22,7 @@ import {
   SourceRepo,
 } from "./misc.ts";
 import { AgentRepo, HumanRepo } from "./people.ts";
-import { MilestoneRepo, ProjectRepo } from "./project.ts";
+import { MilestoneRepo, ProjectRepo, type StoreRate } from "./project.ts";
 import { QueueRepo, RemoteCommandRepo } from "./remote.ts";
 import { FindingRepo, ReviewRepo } from "./review.ts";
 import { SecretGrantRepo } from "./secret-grant.ts";
@@ -85,14 +85,18 @@ export interface Repos {
   mergeRecord: MergeRecordRepo;
 }
 
-export function createRepos(db: Database, clock: Clock): Repos {
+/**
+ * Every repository on `db`. `chfPerUsd` (w8j-chf-budgets) is the day's rate the project and task
+ * repositories read budgets at: each builds the USD a budget allows from its CHF figure.
+ */
+export function createRepos(db: Database, clock: Clock, chfPerUsd: StoreRate = () => null): Repos {
   const finding = new FindingRepo(db, clock);
   return {
     human: new HumanRepo(db, clock),
     agent: new AgentRepo(db, clock),
-    project: new ProjectRepo(db, clock),
+    project: new ProjectRepo(db, clock, chfPerUsd),
     milestone: new MilestoneRepo(db, clock),
-    task: new TaskRepo(db, clock, finding),
+    task: new TaskRepo(db, clock, finding, chfPerUsd),
     run: new RunRepo(db, clock),
     session: new SessionRepo(db, clock),
     event: new EventRepo(db, clock),

@@ -242,6 +242,10 @@ export interface ProjectRow extends BaseRow {
   repos: string[];
   stage: string;
   status: ProjectStatus;
+  /**
+   * What the project budget allows in micro-USD at the day's rate: rebuilt from
+   * `budget_chf_micro` as the row is read (`budgetAt`, w8j-chf-budgets); 0 means no budget.
+   */
   budget_usd_micro: number;
   autonomy_level: number;
   summary_cache: JsonObject;
@@ -250,6 +254,8 @@ export interface ProjectRow extends BaseRow {
   settings: JsonObject;
   small_project_mode: boolean;
   active: boolean;
+  /** The project budget as the person set it, in micro-CHF: the stored value (migration 0012). */
+  budget_chf_micro: number;
 }
 export type NewProject = New<ProjectRow, "name">;
 
@@ -277,6 +283,10 @@ export interface TaskRow extends BaseRow {
   claimed_by: string | null;
   claim_expires: string | null;
   depends_on: string[];
+  /**
+   * What the task's budget allows in micro-USD at the day's rate: rebuilt from
+   * `budget_chf_micro` as the row is read (`budgetAt`, w8j-chf-budgets); 0 means none of its own.
+   */
   budget_usd_micro: number;
   est_cost_usd_micro: number;
   actual_cost_usd_micro: number;
@@ -288,6 +298,8 @@ export interface TaskRow extends BaseRow {
   reason: string;
   /** Device row of the runtime holding the claim (W8-own-4, migration 0011); NULL without one. */
   claimed_device: string | null;
+  /** The task's budget as the person set it, in micro-CHF: the stored value (migration 0012). */
+  budget_chf_micro: number;
 }
 export type NewTask = New<TaskRow, "project_id" | "title">;
 

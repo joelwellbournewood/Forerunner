@@ -1703,6 +1703,8 @@ export function createDaemonApp(
         status: body.status,
         depends_on: body.dependsOn,
         budget_usd_micro: body.budgetUsdMicro,
+        // w8j-chf-budgets: the CHF typed is the budget; the store builds the USD at the day's rate.
+        ...(body.budgetChfMicro !== undefined ? { budget_chf_micro: body.budgetChfMicro } : {}),
         ...(body.specialist !== undefined ? { specialist: body.specialist } : {}),
         ...(body.milestoneId ? { milestone_id: body.milestoneId } : {}),
         project: project.id,
@@ -1763,6 +1765,7 @@ export function createDaemonApp(
         ...(body.priority !== undefined ? { priority: body.priority } : {}),
         ...(body.riskTier !== undefined ? { risk_tier: body.riskTier } : {}),
         ...(body.budgetUsdMicro !== undefined ? { budget_usd_micro: body.budgetUsdMicro } : {}),
+        ...(body.budgetChfMicro !== undefined ? { budget_chf_micro: body.budgetChfMicro } : {}),
         ...(body.specialist !== undefined ? { specialist: body.specialist } : {}),
         ...(body.note ? { note: body.note } : {}),
         project: task.project_id,

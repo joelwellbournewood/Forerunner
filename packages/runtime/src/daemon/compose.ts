@@ -1825,7 +1825,13 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   const clock = opts.clock ?? systemClock;
   const defaultStateUrl = `sqlite:${join(dirs.data, "state.sqlite")}`;
   const stateUrl = opts.stateUrl ?? env.FORERUNNER_STATE_URL ?? config?.stateUrl ?? defaultStateUrl;
-  const store = await openStore({ url: stateUrl, clock });
+  // w8f-words-fake (W8h-st5-capshown): the configured rate until the rate source answers (before,
+  // 0.80 whatever FORERUNNER_CHF_PER_USD said, for a first read right after the start).
+  let lastRate = configuredChfPerUsd(opts, env);
+  const chfPerUsd = () => lastRate;
+  // w8j-chf-budgets (ADR 0008's amendment of 2026-12-03): the store reads every project and task
+  // budget at the day's rate: each row's USD is built from the CHF the person set.
+  const store = await openStore({ url: stateUrl, clock, chfPerUsd });
   // Private memory stays on this PC (spec "never leave that PC", ADR 0002): next to a shared
   // state the agent_private scope lives in a local index; the shared store never sees it.
   const indexUrl =
@@ -2320,10 +2326,6 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
   if (criticProvider) criticProviders.register(criticProvider);
   const sdkHostCommands = sdkHostCommandsEnabled(env, opts.billing?.hostCommands);
   const rates = opts.rates ?? new FixedRateSource(configuredChfPerUsd(opts, env));
-  // w8f-words-fake (W8h-st5-capshown): the configured rate until the rate source answers (before,
-  // 0.80 whatever FORERUNNER_CHF_PER_USD said, for a first read right after the start).
-  let lastRate = configuredChfPerUsd(opts, env);
-  const chfPerUsd = () => lastRate;
   /**
    * w8i-redo-words (W8i-chf-sessiondefault, ADR 0008 point 2): the session cap a project's
    * settings give now, in USD micro-units: the CHF figure set (an override, the project's

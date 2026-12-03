@@ -14,7 +14,7 @@ import {
 } from "@forerunner/billing";
 import { monthlyCapAt, startByItselfDescription } from "@forerunner/commands";
 import { isAbsolute } from "@forerunner/platform";
-import type { HumanRow, JsonValue, ProjectRow } from "@forerunner/state";
+import { budgetAt, type HumanRow, type JsonValue, type ProjectRow } from "@forerunner/state";
 import type { z } from "zod";
 import { parseRepoRef } from "../loop/docs.ts";
 import { MERGE_MODE_SETTING, MERGE_MODE_WORDS, mergeModeOf } from "../loop/merge-mode.ts";
@@ -88,9 +88,18 @@ function chfWords(usdMicro: number, rate: number): string {
  * A cap as its change card named it: the CHF figure `budget.set` stored beside the USD amount
  * when there is one, else the USD amount at today's rate; unset (0), the default in CHF.
  */
+/**
+ * A cap the person set in CHF, as a row shows it: the CHF set and the USD it allows at the day's
+ * rate. w8j-chf-budgets (W8i-fd-capmoneyusd, W8i-m7-sessioncapusd; ADR 0008 point 2): the USD is
+ * built from the CHF at `rate`, as the session's own cap is (`sessionCapFromSettings`). Before,
+ * it was the USD stored at the rate of the day it was set (10000000 for CHF 8.00 set at 0.80,
+ * at every rate).
+ */
 function capMoney(usd: unknown, chf: unknown, defaultChf: number, rate: number): Money {
   if (typeof usd === "number" && usd > 0) {
-    return typeof chf === "number" ? { usdMicro: usd, chfMicro: chf } : money(usd, rate);
+    return typeof chf === "number" && Number.isInteger(chf) && chf > 0
+      ? { usdMicro: chfToUsdMicro(chf, rate), chfMicro: chf }
+      : money(usd, rate);
   }
   const fallback = chfMicro(defaultChf);
   return { usdMicro: chfToUsdMicro(fallback, rate), chfMicro: fallback };
@@ -240,7 +249,8 @@ export function settingsView(input: SettingsViewInput): Row[] {
         project({
           key: "project.budget",
           label: "Project budget",
-          value: money(p.budget_usd_micro, rate),
+          // w8j-chf-budgets (W8j-chf-project): the CHF set, and the USD it allows at the day's rate.
+          value: budgetAt(p, rate),
           // later #43: 0 is no budget (the caps hook reads 0 as none).
           description: `The most ${p.name} may spend in all. 0 means no budget: only the monthly cap limits it`,
           risk: "medium",

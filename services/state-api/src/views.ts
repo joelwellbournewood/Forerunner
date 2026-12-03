@@ -8,6 +8,7 @@ import type {
   SessionView as SessionViewType,
   TaskView as TaskViewType,
 } from "@forerunner/runtime/daemon/api-types";
+import { budgetAt } from "@forerunner/state";
 import { eventAudience } from "@forerunner/runtime/daemon/event-lines";
 import { priorityLevel } from "@forerunner/runtime/priority";
 import { optionLabel } from "@forerunner/runtime/wiring/request-answers";
@@ -71,7 +72,9 @@ export function taskView(t: TaskRow, rate: number): TaskViewType {
     claimedBy: t.claimed_by,
     claimExpires: t.claim_expires,
     dependsOn: t.depends_on,
-    budget: money(t.budget_usd_micro, rate),
+    // w8j-chf-budgets (W8j-chf-task): the CHF set, and the USD it allows at this rate (this
+    // service's store reads rows with no rate of its own).
+    budget: budgetAt(t, rate),
     estimate: money(t.est_cost_usd_micro, rate),
     actual: money(t.actual_cost_usd_micro, rate),
     // What stops the task's runs (U-042), as the daemon's `runCapOf`: what is left of its own
@@ -79,7 +82,7 @@ export function taskView(t: TaskRow, rate: number): TaskViewType {
     // here; the daemon names the specialist's per-run limit.
     ...(t.budget_usd_micro > 0
       ? {
-          cap: money(Math.max(0, t.budget_usd_micro - t.actual_cost_usd_micro), rate),
+          cap: money(Math.max(0, budgetAt(t, rate).usdMicro - t.actual_cost_usd_micro), rate),
           capSource: "task_budget" as const,
         }
       : { cap: money(0, rate), capSource: "unknown" as const }),
@@ -498,7 +501,9 @@ export async function projectCard(
   const lastSession = sessions[0];
   const lastSessionAt = lastSession?.ended_at ?? lastSession?.started_at ?? null;
   const blocking = openRequests.some((r) => r.blocking);
-  const overBudget = p.budget_usd_micro > 0 && spend.usd_micro >= p.budget_usd_micro * 0.8;
+  // w8j-chf-budgets (W8j-chf-project): the budget is the CHF set; what it allows at this rate.
+  const budget = budgetAt(p, rate);
+  const overBudget = budget.usdMicro > 0 && spend.usd_micro >= budget.usdMicro * 0.8;
   const idleMs = lastSessionAt
     ? Date.parse(now) - Date.parse(lastSessionAt)
     : Number.POSITIVE_INFINITY;
@@ -520,7 +525,7 @@ export async function projectCard(
     nextMilestone: next ? { id: next.id, name: next.name, targetDate: next.target_date } : null,
     health,
     spend: { usdMicro: spend.usd_micro, chfMicro: spend.chf_micro },
-    budget: money(p.budget_usd_micro, rate),
+    budget,
     // w8f-words-fake (W8h-st5-mobilerate): one US dollar at the service's rate, as the daemon's
     // card carries it, so the phone converts at this rate, also with no budget set.
     rate: money(1_000_000, rate),

@@ -13,6 +13,7 @@ import { MIGRATION_0008 } from "./0008-rebuild-owed.ts";
 import { MIGRATION_0009 } from "./0009-change-source-session.ts";
 import { MIGRATION_0010 } from "./0010-task-spent-all.ts";
 import { MIGRATION_0011 } from "./0011-task-claim-device.ts";
+import { MIGRATION_0012 } from "./0012-budget-chf.ts";
 import { createTableSql } from "./generate.ts";
 import type { Migration } from "./types.ts";
 
@@ -37,6 +38,7 @@ export {
   MIGRATION_0009,
   MIGRATION_0010,
   MIGRATION_0011,
+  MIGRATION_0012,
 };
 
 const logger = log("state:migrations");
@@ -54,6 +56,7 @@ export const MIGRATIONS: readonly Migration[] = [
   MIGRATION_0009,
   MIGRATION_0010,
   MIGRATION_0011,
+  MIGRATION_0012,
 ];
 
 const MIGRATIONS_TABLE = "schema_migrations";
