@@ -3,17 +3,17 @@
   "daemonUrl": "http://127.0.0.1:49600",
   "uiUrl": "http://127.0.0.1:3200",
   "home": "/tmp/frbench/fixup-w8i-words-nc/home",
-  "token": "F2m9pH0Rn_BD0OoA2WxRGY8EXbiqYOTj",
+  "token": "J4kQD1VOrUrLIbfP4NCIyEAvGQ17dNK0",
   "provider": "bench",
   "live": false,
   "env": {
-    "FORERUNNER_CHF_PER_USD": "1.25",
+    "FORERUNNER_CHF_PER_USD": "",
     "FORERUNNER_BENCH_DELAY_MS": "250"
   },
   "daemonPort": 49600,
   "uiPort": 3200,
   "pids": {
-    "daemon": 29694,
+    "daemon": 31112,
     "ui": 29749,
     "githost": 29634,
     "githubProxy": 29667
@@ -27,7 +27,7 @@
       "bench/seeded"
     ]
   },
-  "daemonNodePid": 29701,
+  "daemonNodePid": 31119,
   "projectsRoot": "/tmp/frbench/fixup-w8i-words-nc/home/data/projects",
   "modelCallLog": "/tmp/frbench/fixup-w8i-words-nc/home/bench/model-calls.jsonl",
   "logs": {
@@ -35,5 +35,13 @@
     "ui": "/tmp/frbench/fixup-w8i-words-nc/ui.log"
   },
   "steps": "/tmp/frbench/fixup-w8i-words-nc/steps",
-  "startedAt": "2026-12-03T02:57:49.513Z"
+  "startedAt": "2026-12-03T02:57:49.513Z",
+  "restarts": [
+    {
+      "at": "2026-12-03T02:59:45.019Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    }
+  ],
+  "stoppedAt": "2026-12-03T03:00:19.533Z"
 }

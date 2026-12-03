@@ -1,0 +1,86 @@
+Forerunner
+Shelf
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Shelf
+Done: all 1 task; 1 taken out. The docs pull request waits for you to merge.
+Open Overview
+Start session
+
+A shelf page
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+Did 1 task: "Write the shelf page in shelf.md".
+Left 1 reviewed pull request for you to merge. Nothing left. CHF 0.02.
+
+Since then: merged #3.
+
+1 min ago · Open the session
+
+Your files
+
+On GitHub: bench/seeded
+
+Merging: automatically after review · Change
+
+Waiting for you to merge
+
+Merge puts the work into main with a merge commit; one that builds on others merges them first.
+
+Forerunner's docs, merge them when you like
+
+"The project's standard docs" · pull request #1
+Open
+Merge
+Open this version
+
+Taking work out: merging one removes that work from main
+
+"Take out: Write the shelf page in shelf.md" · pull request #4
+Open
+Merge
+Open this version
+
+Changed by the last session: shelf.md
+
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Start a session
+×
+
+Nothing can run: no task is ready.
+
+Open Tasks
+
+Give your agent work first: add a task on the Tasks tab, click Make ready on a draft there, or ask in Chat, for example "add a task: write the README".
+
+Session budget (CHF)
+The project's default is filled in. The session stops when it is used; a fifth is kept for reviews. Left this month: CHF 149.99.
+Note for this session (optional)
+Goes into the brief of every task this session runs.
+
+Start: works until nothing more can run, the budget is used, or you stop it.
+
+Cancel
+Start

@@ -481,6 +481,10 @@
     {
       "id": "W8i-wnc-oneplace-decision",
       "note": "Session lead decision, 2026-12-03 02:20 UTC, revised 03:00 after area 1's review (NB2): ADR 0118's amendment of 2026-11-23 (L4-money-208) stands: a session's wait to go on stays on the run bar and Working now (each with its Cancel) and on the project's line (without a button); only the Overview's Last result points to it ('It waits to go on (see Working now).'). No further change. Also accepted: CancelWaitButton's one-line consequence shows on Home project rows too (design section 3). UPDATE-LOG line for phase G. (w8i-words-nc rest)"
+    },
+    {
+      "id": "W8i-wnc-capmarker-decision",
+      "note": "Session lead decision, 2026-12-03 03:50 UTC (money): a monthly cap is never raised at start unless it is known to be the untouched default; the default cap carries a marker that budget.set clears, and only a marked cap is re-stored at the daemon's rate. Built in w8i-carried-minor (W8i-wnc-capsibling). UPDATE-LOG line for phase G. (w8i-words-nc rest)"
     }
   ]
 }

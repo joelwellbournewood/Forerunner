@@ -1,0 +1,64 @@
+{
+  "project": {
+    "id": "01a239d6-ff23-77d0-9a2b-517eabd3c16b",
+    "taskId": "01a239d7-02d4-702a-a79e-064a61fd4e9f"
+  },
+  "after-session": {
+    "status": "done",
+    "label": "Accepted · waiting for you to merge",
+    "prUrl": "http://127.0.0.1:49602/bench/seeded/pull/3"
+  },
+  "merge-button": 1,
+  "crash-left-pr": {
+    "status": 201,
+    "number": 4,
+    "branch": "fr/61fd4e9f-write-the-shelf-page-in-shelf-md-take-out"
+  },
+  "take-out-button": 1,
+  "after-take-out": {
+    "label": "Taken out in #4 (waiting for you to merge)",
+    "takeOut": {
+      "state": "open",
+      "number": 4,
+      "url": "http://127.0.0.1:49602/bench/seeded/pull/4"
+    }
+  },
+  "requests-after-press": [
+    "POST /repos/bench/seeded/pulls? 201",
+    "GET /repos/bench/seeded/pulls/3? 200",
+    "POST /bench/seeded.git/git-upload-pack? 200",
+    "POST /bench/seeded.git/git-upload-pack? 200",
+    "POST /bench/seeded.git/git-upload-pack? 200",
+    "POST /bench/seeded.git/git-receive-pack? 200",
+    "GET /repos/bench/seeded/pulls?state=open&per_page=100&head=bench%3Afr%2F61fd4e9f-write-the-shelf-page-in-shelf-md-take-out 200"
+  ],
+  "take-out-pulls": [
+    {
+      "number": 4,
+      "state": "open"
+    }
+  ],
+  "task-pr": 3,
+  "cards": {
+    "first": "pending",
+    "second": "pending"
+  },
+  "confirms": {
+    "first": "done",
+    "second": "refused",
+    "reason": "Who merges accepted work for Shelf is already Merge automatically after review."
+  },
+  "inbox-1280": [],
+  "inbox-375": [],
+  "cap-settings-1280": "Monthly spending cap\nCHF 150.00",
+  "cap-settings-375": "Monthly spending cap\nCHF 150.00",
+  "cap-me": {
+    "usdMicro": 187500000,
+    "chfMicro": 150000000
+  },
+  "cap-start-check-monthLeft": {
+    "usdMicro": 187482484,
+    "chfMicro": 149985987
+  },
+  "cap-start-dialog": "Left this month: CHF 149.99.\nNote for this session (optional)"
+}

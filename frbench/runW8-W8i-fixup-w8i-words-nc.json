@@ -1,0 +1,122 @@
+{
+  "area": "w8i-words-nc",
+  "branch": "fix/w8i-words-nc",
+  "head_sha": "ef4b402ec2ddedd29b0a8397b01395cb81e711d2",
+  "commits": [
+    {
+      "sha": "ee18cc3d",
+      "subject": "take-out: the composed two-home cases for a take-out a crash cut (W8e-left-65)"
+    },
+    {
+      "sha": "36556557",
+      "subject": "compose: a default monthly cap made at another rate is stored again at the daemon's rate (W8h-wf6-capmigrate) [backed out by ef4b402e]"
+    },
+    {
+      "sha": "b9d4ad7c",
+      "subject": "inbox: chat's refused yes reads the same not-applied line on its card (W8e-left-67)"
+    },
+    {
+      "sha": "ef4b402e",
+      "subject": "compose: back out the default-cap sibling; a cap lowered by its USD amount stays (W8h-wf6-capmigrate)"
+    }
+  ],
+  "fixed": [
+    {
+      "problem": "Review blocking 1 (W8e-left-65): the item's Done line and validation rule 11 ask for a composed case. It needs a crash point between the take-out pull request's open and the record's keep, and writesBy must show no write to another Forerunner's pull request. The fix had only a unit case with a hand-made stub host.",
+      "u_ids": [],
+      "failing_test_before": "apps/ui/test/two-installs.test.ts 'w8i-words-nc, wave 8: a take-out cut by a crash after its pull request opened opens no second one (W8e-left-65)', both cases ('http: Bob's task reached main through Ada's pull request ...' and 'http (the sibling, the Tasks row's button) ...'). Both fail with the base's loop/take-out.ts (f8e8bb60). The retry asked GitHub for a second pull request on the same branch, and the stand-in refused it with 422, as GitHub does. The card read 'The branch that takes \"Write the about page in about.md\" out is on GitHub, but its pull request did not open: open fr/...-take-out on GitHub.' and the record never kept the open one. Both pass with b0b0dcbf's fix.",
+      "how": "Two cases with test code only, two homes on the http stand-in GitHub (composeTwo), driven through the UI's client. (1) Ada makes Team site on team/shared and Bob joins it together. Bob's session opens his task's pull request. On GitHub with her own token, Ada builds on his branch in a pull request of her own, closes his and merges hers. Bob's watcher (pollOnce) files the merged-through card. The crash point: Bob's mergeRecord.patch fails for the take-out fields until his daemon starts again. Bob answers 'Take this work out' (POST /requests/:id/answer). The case then checks that the card reads 'Taking the work out: the answer comes in a moment.', that exactly one '<branch>-take-out' pull request by bob is open, and that the record has no number. Then bob.restart() and the next syncApprovals. The case checks: the card's Answered line 'Opened #N to take \"...\" out: merge it to remove the work, or close it to keep the work.'; the record has take_out_pr_number N and state open; the row reads 'Taken out in #N (waiting for you to merge)'; one take-out pull request, also after another sync; exactly one pull_request.create by bob over the take-out phase; no write by bob to any of Ada's pull requests (her docs pull request and her merged one). (2) The sibling: the Tasks row's Take this work out (POST /tasks/:id/take-out) on a task Bob merged himself with the Overview's Merge. The first press is cut the same way. After his restart he presses again. The same assertions follow. The maintainer doc's take-out paragraph now names these cases. Its old sentence said a second take-out pull request opened; on GitHub the retry is refused instead, and the doc now says so.",
+      "check_in_the_app": "Bench with --githost (one bench reproduces what a crash leaves): make a project on bench/seeded with one task, start a session, then press Merge on the Overview. On the stand-in with the bench's token, push a branch '<task branch>-take-out' with one commit and open a pull request on it (what the first try left before the crash). In Tasks, press Take this work out on the row. The row reads 'Taken out in #N (waiting for you to merge)' with that same N, and the line above reads 'Opened #N to take \"...\" out: merge it to remove the work, or close it to keep the work.'. githost-requests.jsonl shows the push and 'GET /repos/bench/seeded/pulls?state=open&...&head=bench:<branch>-take-out' after the press, and no new POST /pulls (walked: steps 01-02 in /tmp/frbench/w8i-words-nc-evidence/fixup/). Live with real GitHub (F-W8-1, two people): Bob's task reaches main through Ada's pull request. Bob answers Take this work out, and his daemon is killed (restart-daemon --hard) right after the 'Take out: ...' pull request appears on GitHub. After his restart, the card's Answered line names that pull request, GitHub has exactly one open '<branch>-take-out' pull request, and Ada's pull requests show no event by bob."
+    },
+    {
+      "problem": "Review non-blocking (W8e-left-67's sibling): a Yes said in chat or by voice that the executor refuses now reads 'Your Yes was not applied: ...' on its card (before: 'Not changed: ...'), but no test asserted it at the person's boundary.",
+      "u_ids": [],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8i-words-nc, wave 8: a refused card says once that its Yes was not applied (W8e-left-67)' > 'POST /commands/:id/confirm (chat's yes) refused ...'. It fails with the base's daemon/request-words.ts, where the answered card's outcome was 'Not changed: ...', and passes with 7ea7017d's fix.",
+      "how": "A test only, no source change. A change card is filed from chat (source text). The setting is already so. The person's yes goes through POST /commands/:id/confirm (the chat's path) and is refused. GET /inbox's answered card reads 'Your Yes was not applied: Who merges accepted work for Merging is already Merge automatically after review.', no Update says 'not applied', and the same holds after the daemon starts again on the same home. runtime.md names the case.",
+      "check_in_the_app": "In chat, ask twice to set Who merges accepted work for project X to Merge automatically after review. Say yes in chat to the first card, then yes to the second. In the Inbox, open Answered: the second card reads 'Your Yes was not applied: Who merges accepted work for X is already Merge automatically after review.', with no 'Done:', and no Update repeats it. Walked at 1280 and 375 px through POST /commands/:id/confirm (steps 05-06 in /tmp/frbench/w8i-words-nc-evidence/fixup/)."
+    }
+  ],
+  "not_done": [
+    {
+      "problem": "W8h-wf6-capmigrate sibling (review non-blocking): a store made with FORERUNNER_CHF_PER_USD=1.25 stores the default cap at USD 120. Started later with no rate set, Settings says CHF 150.00 while GET /me says CHF 96.00.",
+      "why": "I built it in 36556557: re-store when the CHF figure is the default CHF 150 and the USD amount is not the rate's. It had a failing-first real-daemon case and was walked on the bench: Settings CHF 150.00, /me CHF 150.00 at USD 187.50. pnpm check then failed three start-gate.test.ts cases ('starts nobody pressed never run above the month's cap ...', 'the Start a session by itself sweep ... above the month's cap ...', 'a kept start the month's cap refuses at its reset ...'). Each lowers the cap by its USD amount alone and composes again, and the change raised it back to USD 187.50, so a start ran above the cap the case had set. The rule is that no monthly cap is ever passed, and those cases keep their intent, so I backed the change out (ef4b402e). Today's writes (budget.set, compose's first start) store both figures. Raising an enforced cap at start still needs a way to tell the default apart from a lowered cap, for example a marker stored with the default and cleared by budget.set. That is a money decision for the session lead. The change and its case are in /tmp/frbench/w8i-words-nc-evidence/W8h-wf6-capmigrate-sibling-reverted.patch."
+    },
+    {
+      "problem": "W8h-wr7-leftboth: the item asks for 'a unit case and the Overview case'. Only the unit case exists (session-update.test.ts).",
+      "why": "No harness builds a session that both leaves a task for its budget and leaves another for GitHub or for another Forerunner. I tried it (a scratch two-home case, deleted): Bob's project was never run here, GitHub was cut and the budget was small. Both tasks were tried and both read 'could not begin because GitHub did not answer'. Nothing was spent, so no task was left for the budget, and the budget branch is never reached. Leaving one task for the budget needs a task that runs and spends, which needs the project's copy, and with the copy no task 'could not begin'. The other half, a task left to another Forerunner, needs Ada's announced files to match Bob's task while Bob's own run uses up his budget, an ordering no existing world sets up. Nothing rewrites these sentences between sessionResultLines and GET /projects/:id/summary, so the risk is low."
+    },
+    {
+      "problem": "W8e-left-67's rest (review non-blocking): while a session waits to go on, the bar, the project's line and Working now each still say the wait. The area's rule asks for a failing case with the quoted decision.",
+      "why": "A recorded decision rules it out. ADR 0118's amendment of 2026-11-23 (L4-money-208) says: 'Now the wait's Cancel, with its line in view, is on the bar and Working now only; the project's line says the wait without a button (\"Waiting until 15:40 (your subscription's limit), then it goes on\"; ...)'. The owner's D8: 'it should at least be very clear to a user when a run is ongoing. That should also be very visually clear no matter where the person is.' The failing case is /tmp/frbench/w8i-words-nc-evidence/W8e-left-67-one-place-failing-case.patch. It adds to real-daemon.test.ts 'd1109-run-visible, run C: a person's session waiting to go on' the assertion that the project's line does not repeat '11:40' while Working now says the wait. I confirmed it fails today. The fake daemon does not model the project's line for this state, so the case is at the real daemon."
+    },
+    {
+      "problem": "W8e-left-65's 'the scan reads only rows marked taken out' (review non-blocking): finishTakeOuts lists merged-through records (limit 2000, not paged) and reads each one's answered decision cards at every sync.",
+      "why": "The taken-out mark lives only in the card's change_card JSON, and human_request has no column a list can filter on. Reading only those rows needs a column or a marker on the merge record, which means a state migration and changes to every reader of take_out_state. Merged-through records are rare: a closed pull request whose change reached main through another. I left b0b0dcbf's narrowing as it is."
+    }
+  ],
+  "validation": [
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm check (final head)",
+      "result": "exit 0: lint, lint:paths, typecheck, unit 607 files / 6734 passed / 7 skipped, docs:links, secrets clean (2404 files). docs:check without --base checks nothing in a worktree. Before the cap sibling was backed out, this run failed 3 start-gate.test.ts cases (see not_done)."
+    },
+    {
+      "command": "pnpm docs:check --base claude/nifty-knuth-f9udt0",
+      "result": "docs-check: ok (58 files)"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+      "result": "5 files passed, 7 skipped (Postgres not set); 30 passed, 88 skipped"
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+      "result": "14 files passed; 27 passed, 1 skipped"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx vitest run --config vitest.config.ts",
+      "result": "129 files, 2015 tests passed (2012 before, plus the 2 composed take-out cases and the chat-yes case)"
+    },
+    {
+      "command": "cd apps/ui && flock /tmp/frbench/heavy.lock npx tsc -p tsconfig.json --noEmit",
+      "result": "clean"
+    },
+    {
+      "command": "failing-first: the composed cases with the base's packages/runtime/src/loop/take-out.ts (git show f8e8bb60:...)",
+      "result": "both fail: the card read 'The branch that takes ... out is on GitHub, but its pull request did not open: ...', and the row button's second press was refused. Both pass with the fix restored."
+    },
+    {
+      "command": "failing-first: the chat-yes case with the base's packages/runtime/src/daemon/request-words.ts",
+      "result": "fails: the answered card's outcome was not 'Your Yes was not applied: ...'. It passes with the fix restored."
+    },
+    {
+      "command": "bench fixup-w8i-words-nc (daemon 49600, UI 3200, githost 49602, --provider bench), walk /tmp/claude-0/.../scratchpad/walk-fixup.cjs and walk-inbox.cjs",
+      "result": "Take-out on a task merged with the Overview's Merge, after a crash left '<branch>-take-out' and pull request #4 open: the press keeps #4 ('Taken out in #4 (waiting for you to merge)', 'Opened #4 to take ...'). The stand-in log shows the push and the GET pulls?head=... and no new POST /pulls, and only #4 is on that branch. Chat's refused yes: Inbox > Answered reads 'Your Yes was not applied: Who merges accepted work for Shelf is already Merge automatically after review.' at 1280 and 375 px. The cap walk ran on the backed-out change only and was dropped. Bench stopped with stop.mjs --clean (steps kept)."
+    },
+    {
+      "command": "Playwright, cargo checks",
+      "result": "not run: no apps/ui/src or desktop-shell file changed (tests and maintainer docs only, plus the backed-out compose change, net zero)"
+    }
+  ],
+  "screenshots": {
+    "before": [],
+    "after": [
+      "/tmp/frbench/w8i-words-nc-evidence/fixup/01-take-out-merged-task-row.png",
+      "/tmp/frbench/w8i-words-nc-evidence/fixup/02-take-out-row-after-the-crash-state.png",
+      "/tmp/frbench/w8i-words-nc-evidence/fixup/05-inbox-answered-chat-yes-refused-1280.png",
+      "/tmp/frbench/w8i-words-nc-evidence/fixup/06-inbox-answered-chat-yes-refused-375.png"
+    ]
+  },
+  "tests_changed_for_design": [],
+  "new_problems": [
+    "Inbox > Answered: a not-applied line ('Your Yes was not applied: ...') shows in the plain grey answered text there. Only the card's own place right after the Yes shows it in amber, with no 'Done:'. Screenshot: /tmp/frbench/w8i-words-nc-evidence/fixup/05-inbox-answered-chat-yes-refused-1280.png.",
+    "Still open from the review: keptWorkGoneNow's GROUPED_PR_WAITS (run-indicator.ts:177) matches names with [^\"\\n]*, and quotedWaitTitle (= quoted) keeps a title's inner double quotes. A title like 'Fix the \"Buy\" button' can make the regex match from mid-title and garble the rewrite once one task's kept work is gone.",
+    "Still open from the review: pointAtWorkingNow (SummaryTab.tsx:341) rewrites the stored wait sentence with a UI regex /[^.\\n]*; then your session goes on\\./. A wait clause with a period in it would leave part of it behind. A daemon field such as lastSession.waitsToGoOn would be sturdier.",
+    "Pre-existing, from the review: the Session page meter's tooltip reads 'USD ... at the day's rate' (design section 5, CHF only), and an applied change card's Inbox line reads 'Done: You answered \"Yes\".'."
+  ],
+  "notes_for_other_areas": [
+    "Test helpers (no API change): apps/ui/test/two-installs.test.ts now imports GitHubHost and SystemClock. Its last describe, 'w8i-words-nc, wave 8: a take-out cut by a crash ...', shows how to stage 'X's task merged through Y's pull request' with two homes: Y builds on X's branch with her own token, closes X's and merges hers, then X's watcher runs pollOnce. Its crash point wraps rt.store.mergeRecord.patch until home.restart().",
+    "Corrected live steps for the session lead (the earlier fixer's check_in_the_app). W8h-ct8-persontask: a task made with Who does it = Me is a question card at once and has no 'Change what it waits for'. Walk it with a planned person task that waits on another task, from a plan with FORERUNNER_BENCH_PERSON=1 or chat's task_dependencies, and check the drawer's 'It is yours to do once it is done.'. W8e-left-73: Stop now only shows 'Nothing spent of this session's budget of CHF N' when it lands before the first model call returns (bench --env FORERUNNER_BENCH_DELAY_MS=8000, press Stop now at once). A stop about 2 s in still bills the call in flight ('less than CHF 0.01').",
+    "Decisions for the session lead (failing cases and patches in /tmp/frbench/w8i-words-nc-evidence/): (1) W8e-left-67-one-place-failing-case.patch: the project's line still says a wait to go on, as ADR 0118's L4-money-208 amendment records. (2) W8h-wf6-capmigrate-sibling-reverted.patch: raising a default cap made at another rate needs a marker stored with the default, because start-gate's cases show the generalization lifts a cap lowered by its USD amount.",
+    "Suggested UPDATE-LOG line: 'Take this work out after a crash keeps the pull request it already opened (tested with two people on one GitHub; nothing is written to the other person's pull requests).'",
+    "Live check owed (F-W8-1): the take-out crash on real GitHub. Kill Bob's daemon right after the 'Take out: ...' pull request appears, restart it, and check that the card names that pull request, that GitHub has one '<branch>-take-out' pull request, and that Ada's pull requests show no event by bob."
+  ]
+}

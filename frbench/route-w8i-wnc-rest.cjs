@@ -2,13 +2,14 @@
 // new_problems. Tag "(w8i-words-nc rest)". Idempotent. Review items: re-run with additions.
 const fs = require("fs");
 const TAG = "(w8i-words-nc rest)";
-const SRC = "Sources: runW8-W8i-fix-w8i-words-nc.json (4c22a86), runW8-W8i-review-w8i-words-nc.json (fix-needed).";
+const SRC = "Sources: runW8-W8i-fix-w8i-words-nc.json (4c22a86), runW8-W8i-review-w8i-words-nc.json (fix-needed), runW8-W8i-fixup-w8i-words-nc.json (ef4b402e).";
 const RW = [
   { id: "W8i-wnc-usdtip", severity: "words", never_cut: true, text: "Money in the wrong currency (never cut; area 1 review NB10, pre-existing): when something was spent, the Session page meter's title tooltip reads 'USD 0.00 at the day's rate; cap USD 6.25 at the day's rate'. Money the person reads is CHF only (design section 5 rule 7): say it in CHF or drop the tooltip; a UI case." },
+  { id: "W8i-wnc-notapplied", severity: "words", never_cut: false, text: "Inbox > Answered (area 1 fixup's new problem): a not-applied line ('Your Yes was not applied: ...') shows in the plain grey answered text there, while the card's own place right after the Yes shows it in amber with no 'Done:'. Show it the same way in Answered (amber, so a refused Yes is not read as done); UI case (evidence /tmp/frbench/w8i-words-nc-evidence/fixup/05-inbox-answered-chat-yes-refused-1280.png)." },
   { id: "W8i-wnc-answered", severity: "words", never_cut: false, text: "An applied change card's Inbox line reads 'Done: You answered \"Yes\".' (area 1 review NB11, pre-existing), which echoes the click; say what happened or happens next (design section 3.8); exact-text case." },
 ];
 const MN = [
-  { id: "W8i-wnc-capsibling", severity: "major", never_cut: true, text: "Money figures that disagree (never cut; area 1 review NB5, W8h-wf6-capmigrate's sibling): defaultCapAtRate re-stores only the 0.80 pair (CHF 150 / USD 187.50), so a store first made at another rate and later started at a different one still disagrees (made with FORERUNNER_CHF_PER_USD=1.25, USD 120, then started without it: Settings CHF 150, /me CHF 96). Re-store whenever the stored CHF figure is the default CHF 150 the person never changed, keeping the CHF they saw; a case for each direction." },
+  { id: "W8i-wnc-capsibling", severity: "major", never_cut: true, text: "Money figures that disagree (never cut; area 1 review NB5, W8h-wf6-capmigrate's sibling; SESSION LEAD DECISION 2026-12-03 03:50 UTC): a store first made at another rate and later started at a different one still disagrees (made with FORERUNNER_CHF_PER_USD=1.25, default cap stored at USD 120, then started without it: Settings CHF 150.00, /me CHF 96.00). The area 1 fixup built a re-store and backed it out (ef4b402e; patch /tmp/frbench/w8i-words-nc-evidence/W8h-wf6-capmigrate-sibling-reverted.patch): it raised caps that tests had lowered by their USD amount, so a start ran above the cap the person set. Decision: a monthly cap is never raised at start unless it is known to be the untouched default. Store a marker with the default cap (a migration, or a field set where compose writes the first default) and clear it in budget.set; at start, re-store at the daemon's rate only a cap that carries the marker; a cap without it keeps its stored USD figure and every screen shows that one figure at the daemon's rate (so Settings and /me agree). Cases: the default made at 1.25 then started without a rate (both screens CHF 150.00 once re-stored); a cap the person set, then the rate changed (never raised, both screens the same figure); start-gate.test.ts's three lowered-cap cases still pass unchanged." },
   { id: "W8i-wnc-waitfield", severity: "minor", never_cut: false, text: "Sturdier than a regex (area 1's new problem, review NB8): pointAtWorkingNow (apps/ui SummaryTab.tsx:338) rewrites the daemon's stored wait sentence with a regex ending at '; then your session goes on.' (a period inside the wait clause leaves part of it behind). Give the summary a daemon field (for example lastSession.waitsToGoOn) and read it; the fake daemon in step." },
 ];
 const MA = [
@@ -31,7 +32,7 @@ function add(a, items) {
   a.problems.push(...rest.map(line)); a.items.push(...rest.map((i) => i.id));
   counts(a);
   a.decisions = (a.decisions || []).filter((x) => !String(x).includes(TAG));
-  a.decisions.push(`Session lead, 2026-12-03 03:00 UTC ${TAG}: added ${items.map((i) => i.id).join(", ")} from w8i-words-nc. Items in this order: ${a.items.join(", ")}.`);
+  a.decisions.push(`Session lead, 2026-12-03 03:50 UTC ${TAG}: added ${items.map((i) => i.id).join(", ")} from w8i-words-nc. Items in this order: ${a.items.join(", ")}.`);
 }
 for (const P of ["/tmp/frbench/wave8-plan.json", "/tmp/frbench/phaseE.json"]) {
   const d = JSON.parse(fs.readFileSync(P, "utf8"));
@@ -59,6 +60,10 @@ const garr = Array.isArray(g) ? g : (g.items || g.notes);
 const gid = "W8i-wnc-oneplace-decision";
 const gnote = { id: gid, note: "Session lead decision, 2026-12-03 02:20 UTC, revised 03:00 after area 1's review (NB2): ADR 0118's amendment of 2026-11-23 (L4-money-208) stands: a session's wait to go on stays on the run bar and Working now (each with its Cancel) and on the project's line (without a button); only the Overview's Last result points to it ('It waits to go on (see Working now).'). No further change. Also accepted: CancelWaitButton's one-line consequence shows on Home project rows too (design section 3). UPDATE-LOG line for phase G. " + TAG };
 const gi = garr.findIndex((x) => x.id === gid); if (gi >= 0) garr[gi] = gnote; else garr.push(gnote);
+fs.writeFileSync(GF, JSON.stringify(g, null, 2));
+const gid2 = "W8i-wnc-capmarker-decision";
+const gnote2 = { id: gid2, note: "Session lead decision, 2026-12-03 03:50 UTC (money): a monthly cap is never raised at start unless it is known to be the untouched default; the default cap carries a marker that budget.set clears, and only a marked cap is re-stored at the daemon's rate. Built in w8i-carried-minor (W8i-wnc-capsibling). UPDATE-LOG line for phase G. " + TAG };
+const gi2 = garr.findIndex((x) => x.id === gid2); if (gi2 >= 0) garr[gi2] = gnote2; else garr.push(gnote2);
 fs.writeFileSync(GF, JSON.stringify(g, null, 2));
 console.log("phaseG-notes", garr.length);
 

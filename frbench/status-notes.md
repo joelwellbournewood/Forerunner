@@ -767,3 +767,13 @@
 - W8i area 1 review: fix-needed, 1 blocking (W8e-left-65 has only a unit case with a stub host; the item needs a composed case with a crash point and writesBy). Saved runW8-W8i-review-w8i-words-nc.json. Fixup running in worktree wf_79365c51-005-3 (fixup-w8i-words-nc b9d4ad7). Removed worktree -2.
 - DECISION REVISED (review NB2): my 02:20 call (Working now points instead of repeating the wait) contradicted ADR 0118's amendment of 2026-11-23 (L4-money-208), which keeps the wait on the run bar and Working now (each with Cancel) and on the project's line. ADR 0118 stands; W8i-wnc-oneplace dropped; phase G note revised.
 - Routed (route-w8i-wnc-rest.cjs, rerun): W8i-wnc-usdtip (never cut: USD in a meter tooltip) and -answered to w8i-redo-words; W8i-wnc-capsibling (never cut: cap at another starting rate) and extended -waitfield to w8i-carried-minor; -takeoutpage, -quoteregex to w8i-redo-minor-a; -tests to w8i-redo-tests; W8i-wnc-live to wave8-plan final_check_additions.w8i_leftovers (new list). Never-cut list 56.
+
+## 2026-12-03 03:35 UTC, check-in 56
+- Usage 18% (latest event 02:32). W8i area 1 fixup at ef4b402e: its tasks are all done, the report not yet in the journal. No merge yet. Backups pushed; journal copied.
+
+## 2026-12-03 03:55 UTC, check-in 57
+- Usage 19% (03:32).
+- W8i area 1 fixup done at ef4b402e (composed two-home take-out crash cases ee18cc3; chat's refused Yes same line on its card; the cap sibling built then BACKED OUT because it raised caps lowered by their USD amount). Report saved.
+- MONEY DECISION (phase G note W8i-wnc-capmarker-decision): a monthly cap is never raised at start unless it carries an untouched-default marker that budget.set clears; W8i-wnc-capsibling rewritten accordingly (w8i-carried-minor, never cut). W8i-wnc-notapplied (Answered shows a refused Yes in grey) to w8i-redo-words.
+- Early merge of fix/w8i-words-nc started as workflow wsujxe6zx (run wf_6cfb0f35-b60, bench merge-w42a 49610/3210, no cargo); merge commit 7544f563 made, validation running. Removed worktree -3.
+- W8i area 2 (w8i-tests-carried) fix running in worktree wf_79365c51-005-4 (fix/w8i-tests-carried 3e111d3): ba7 and mobile375 (never cut) done, on ssetest; W8h-win-flake2 next.

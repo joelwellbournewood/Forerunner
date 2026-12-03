@@ -1,0 +1,51 @@
+Forerunner
+Shelf
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Shelf
+Done: all 1 task; 1 taken out. The docs pull request waits for you to merge.
+Open Overview
+Start session
+
+A shelf page
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Opened #4 to take "Write the shelf page in shelf.md" out: merge it to remove the work, or close it to keep the work.
+Task	Status	Who does it	Cost	Critic	Actions
+Write the shelf page in shelf.md
+Light review · Medium priority · PR
+	Taken out in #4 (waiting for you to merge)	coder	CHF 0.02	Reviewed	

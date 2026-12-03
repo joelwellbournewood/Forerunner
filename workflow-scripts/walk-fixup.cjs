@@ -33,7 +33,7 @@ async function main() {
   };
   if (phase === "cap") {
     for (const width of [1280, 375]) {
-      const { page, close } = await R.openApp(NAME, { viewport: { width, height: 900 } });
+      const o = await R.openApp(NAME, { viewport: { width, height: 900 } }); const page = o.page; const close = async () => { await o.context.close(); if (o.browser) await o.browser.close(); };
       try {
         await R.skipSetup(page);
         await page.goto(`${R.bench(NAME).uiUrl}/settings`);
@@ -53,7 +53,7 @@ async function main() {
     if (p) {
       const check = await R.api(NAME, "GET", `/projects/${p.id}/start-check`);
       out("cap-start-check-monthLeft", check.monthLeft);
-      const { page, close } = await R.openApp(NAME, { viewport: { width: 1280, height: 900 } });
+      const o = await R.openApp(NAME, { viewport: { width: 1280, height: 900 } }); const page = o.page; const close = async () => { await o.context.close(); if (o.browser) await o.browser.close(); };
       try {
         await page.goto(`${R.bench(NAME).uiUrl}/projects/${p.id}`);
         await page.waitForTimeout(1500);
@@ -91,7 +91,7 @@ async function main() {
   let row = (await R.api(NAME, "GET", `/projects/${project.id}/tasks`)).find((t) => t.id === taskId);
   out("after-session", { status: row.status, label: row.display?.label, prUrl: row.prUrl });
   const prNumber = Number(/\/pull\/(\d+)/.exec(row.prUrl || "")?.[1]);
-  const { page, close } = await R.openApp(NAME, { viewport: { width: 1280, height: 900 } });
+  const o = await R.openApp(NAME, { viewport: { width: 1280, height: 900 } }); const page = o.page; const close = async () => { await o.context.close(); if (o.browser) await o.browser.close(); };
   try {
     await R.skipSetup(page);
     // Merge on the Overview, as the person does.
