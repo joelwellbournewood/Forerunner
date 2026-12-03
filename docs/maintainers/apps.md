@@ -4190,3 +4190,25 @@ while the connection is `connecting` with no /health answer yet, where the page 
 blank (no page mounts before the first /health since W8g-od2-routes). No page read is sent meanwhile; once /health
 answers the page mounts and the line goes. Test: redo-minor-a-w8i.test.tsx "one Loading line while the first
 /health is on its way".
+
+### w8i-redo-tests (2026-12-03): the tests the W8h and W8i areas left
+
+These cases add no UI source; they run the UI's own client (or render its screens) at the person's
+boundary:
+
+- apps/ui/test/real-daemon.test.ts 'w8i-redo-tests, wave 8: lines that write to the person's work'
+  (W8i-tc-takeouttests, never cut; W8e-left-70's rest, L4i-left-13): four cases on real git and the
+  fake GitHub, each composed twice on one home (`repoWorld(name).compose()`). (1) Take this work out
+  pressed in the Inbox for a task merged through another's pull request: the answer's card says
+  "Opened #N to take ... out: ...", one take-out pull request removes only that task's file (`git
+  diff --name-status main <branch>` is `D kite/club.txt`), the row, the Overview and the card say
+  the same after the restart, the start's sync opens no second one, and Merge on the Overview takes
+  only that change out of main. (2) L4-github-122: the rebuild card filed before the restart, the
+  pull request merged on GitHub after it, Merge pressed with no poll: "#N was merged on GitHub
+  already.", the record `merged_on_host`, the row "Merged". (3) L4-github-116: a task moved by Make
+  one project reads runs 1 / accepted 1 / tries 1 at its own cost, and 2 / 2 / 2 after a Redo and a
+  session on the kept project; the closed project's totals stay as they were. (4) A cancelled task's
+  pull request merged on GitHub: the poll records it merged on GitHub once (not again after the
+  restart), the Last result says "Since then: merged #N.", the Overview lists it no more and chat's
+  facts say "Merged:". Cases (1), (2) and (4) fail with the take-out answer, the merged-on-GitHub
+  branch of the rebuild Merge or the cancelled pull requests' read taken out.

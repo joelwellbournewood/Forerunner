@@ -43633,3 +43633,434 @@ describe("w8i-redo-minor-b, wave 8: the ask form's rewrite reads a title with qu
       }
     }, 120_000);
 });
+
+describe("w8i-redo-tests, wave 8: lines that write to the person's work, through the UI's client, each across a restart (W8i-tc-takeouttests)", () => {
+  // W8e-left-70's rest (L4i-left-13, L4e-left-9): the take-out of a merged-through task pressed in
+  // the Inbox, L4-github-122's rebuild card Merge after a merge on GitHub, the Redo-after-join
+  // count (L4-github-116) and the watcher on a cancelled task's pull request merged on GitHub were
+  // covered at the composed level only. Here each runs through the UI's client against the real
+  // daemon, on real git and the fake GitHub, and is read again after the daemon starts again on
+  // the same home (validation rules 3 and 4).
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  /** A repository project on the fake GitHub, the watcher polled by the test, recomposable. */
+  async function repoWorld(name: string) {
+    const work = mkdtempSync(join(tmpdir(), `fr-ui-real-w8i-out-${name}-`));
+    homes.push(work);
+    const clock = new SystemClock();
+    const host = await FakeGitHost.start({ rootDir: join(work, "host"), clock });
+    host.createUser({ login: "alice", name: "Alice", email: "alice@example.test" });
+    await host.createRepo({
+      owner: "alice",
+      name,
+      private: true,
+      defaultBranch: "main",
+      initialFiles: { "README.md": `# ${name}\n` },
+    });
+    const REPO = { owner: "alice", name };
+    const token = host.createToken({ owner: "alice", kind: "classic", scopes: ["repo"] }).token;
+    const github = new GitHubHost({ token, baseUrl: host.baseUrl, clock });
+    const home = join(work, "home");
+    mkdirSync(home, { recursive: true });
+    const homeEnv = { FORERUNNER_HOME: home };
+    const stateUrl = `sqlite:${join(home, "state.sqlite")}`;
+    const compose = async () => {
+      const vault = new MemoryVault();
+      await vault.set(SECRET_NAMES.github, token);
+      return composeWithRolePlayer(
+        {},
+        {
+          env: homeEnv,
+          dirs: appDirs({ env: homeEnv }),
+          stateUrl,
+          gitHost: new GitHubHost({ token, baseUrl: host.baseUrl, clock }),
+          vault,
+          tryIt: false,
+          githostWatch: { enabled: true, pollMs: 86_400_000 },
+          config: {
+            version: 1,
+            profile: "default",
+            timezone: "UTC",
+            githubApiBase: host.baseUrl,
+            anthropicApiBase: "http://an.test",
+            repos: [],
+            credentials: { github: true, anthropic: false, anthropicSubscription: false },
+            stateUrl,
+          },
+        },
+      );
+    };
+    const hostGit = async (...args: string[]) =>
+      (
+        await run(["git", "--git-dir", host.repo(`alice/${name}`)?.dir ?? "", ...args])
+      ).stdout.trim();
+    return { host, github, REPO, compose, hostGit };
+  }
+  const prOf = (url: string | null | undefined) => Number(/\/pull\/(\d+)/.exec(url ?? "")?.[1]);
+  async function runSession(client: DaemonClient, projectId: string) {
+    const agentId = (await client.agents())[0]?.id ?? "";
+    const started = await client.startSession({ agentId, projectId });
+    await eventually(
+      async () => (await client.session(started.session?.id ?? "")).status !== "running",
+      "the session to end (at least 60 s)",
+      async () => (await client.tasks(projectId)).map((t) => `${t.title}=${t.status}`).join(", "),
+      60_000,
+    );
+  }
+  /** The project's open pull requests on the host, by title. */
+  async function openTitles(w: Awaited<ReturnType<typeof repoWorld>>): Promise<string[]> {
+    return (await w.github.listPullRequests(w.REPO, { state: "open" })).map((p) => p.title);
+  }
+
+  it("Take this work out pressed in the Inbox for a task whose change reached main through another pull request: one take-out pull request that removes only that task's change; after a restart the card, the row and the Overview say the same, the start's sync opens no second one, and Merge on the Overview takes only that change out of main", async () => {
+    const w = await repoWorld("w8iout");
+    let { rt, client } = await w.compose();
+    try {
+      const me = await client.me();
+      const project = await client.createProject({
+        name: "Kite club",
+        goal: "The club's pages",
+        repos: ["alice/w8iout"],
+      });
+      const a = await client.createTask(project.id, {
+        title: "Write kite/club.txt with one line",
+        outcome: "kite/club.txt holds one line",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const b = await client.createTask(project.id, {
+        title: "Write kite/club-day.txt after the club file",
+        outcome: "kite/club-day.txt names the club day",
+        riskTier: 1,
+        specialist: "coder",
+        dependsOn: [a.id],
+      });
+      await runSession(client, project.id);
+      await settleSessions(rt);
+      const [prA, prB] = [
+        prOf((await rt.store.task.mustGet(a.id)).pr_url),
+        prOf((await rt.store.task.mustGet(b.id)).pr_url),
+      ];
+      // A is closed on GitHub and B, which holds A's change, is merged there; one poll.
+      await w.github.updatePullRequest(w.REPO, prA, { state: "closed" });
+      expect((await w.github.mergePullRequest(w.REPO, prB)).merged).toBe(true);
+      await w.host.settle();
+      await rt.githostWatcher?.pollOnce();
+      await w.host.settle();
+      const mainFiles = async () =>
+        (await w.hostGit("ls-tree", "-r", "--name-only", "main")).split("\n");
+      expect(await mainFiles()).toEqual(
+        expect.arrayContaining(["kite/club.txt", "kite/club-day.txt"]),
+      );
+      const cardsOfA = async (c: DaemonClient) =>
+        (await c.inbox(me.id)).requests.filter((r) => r.taskId === a.id);
+      const [card] = (await cardsOfA(client)).filter((r) => r.status === "open");
+      expect(card?.choices?.map((x) => x.label)).toEqual(["Take this work out", "Keep it"]);
+      // The person presses Take this work out: the option string the Inbox shows.
+      const takeOut = card?.choices?.find((x) => x.label === "Take this work out")?.label ?? "";
+      const answered = await client.answerRequest(card?.id ?? "", {
+        version: card?.version ?? 0,
+        answer: takeOut,
+      });
+      const outs = (await w.github.listPullRequests(w.REPO, { state: "open" })).filter((p) =>
+        p.title.startsWith("Take out:"),
+      );
+      expect(outs.map((p) => p.title)).toEqual(["Take out: Write kite/club.txt with one line"]);
+      const n = outs[0]?.number ?? 0;
+      const opened = `Opened #${n} to take "Write kite/club.txt with one line" out: merge it to remove the work, or close it to keep the work. "Write kite/club-day.txt after the club file" built on it: check it still works once #${n} is merged.`;
+      // The card the answer route gives back says what came of it (design §3.8).
+      expect(answered.outcome).toBe(opened);
+      // The take-out removes A's change only: B's file stays.
+      const outBranch = outs[0]?.head.ref ?? "";
+      expect(await w.hostGit("diff", "--name-status", "main", outBranch)).toBe("D\tkite/club.txt");
+      // Nothing reached main before the person's Merge.
+      expect(await mainFiles()).toContain("kite/club.txt");
+      const check = async (c: DaemonClient) => {
+        const view = (await cardsOfA(c)).find((r) => r.id === card?.id);
+        expect(view?.status).toBe("answered");
+        expect(view?.outcome).toBe(opened);
+        expect((await c.tasks(project.id)).find((t) => t.id === a.id)?.display).toMatchObject({
+          label: `Taken out in #${n} (waiting for you to merge)`,
+          takeOut: { state: "open", number: n },
+        });
+        expect(
+          (await c.projectPullRequests(project.id)).waiting.find((r) => r.number === n),
+        ).toMatchObject({
+          kind: "take_out",
+          taskId: a.id,
+          title: "Take out: Write kite/club.txt with one line",
+          merge: { state: "ready", canMerge: true },
+        });
+        expect((await openTitles(w)).filter((t) => t.startsWith("Take out:"))).toEqual([
+          "Take out: Write kite/club.txt with one line",
+        ]);
+      };
+      await check(client);
+      // The daemon starts again on the same home; its first sync and poll open nothing more.
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await w.compose());
+      await rt.syncApprovals();
+      await rt.githostWatcher?.pollOnce();
+      await w.host.settle();
+      await check(client);
+      // A second press on the row says what goes on; main is untouched.
+      expect((await client.takeOutTask(a.id)).sentence).toBe(
+        `"Write kite/club.txt with one line" is being taken out in #${n}: merge #${n} to finish it.`,
+      );
+      // Merge on the Overview: only A's change leaves main.
+      expect((await client.mergePullRequest(project.id, n)).state).toBe("queued");
+      await eventually(
+        async () => (await rt.store.mergeRecord.forTask(a.id))?.take_out_state === "merged",
+        `#${n} to be merged (at least 30 s)`,
+        async () => JSON.stringify(await rt.store.mergeRecord.forTask(a.id)),
+        30_000,
+      );
+      expect((await client.tasks(project.id)).find((t) => t.id === a.id)?.display?.label).toBe(
+        `Taken out in #${n}`,
+      );
+      const after = await mainFiles();
+      expect(after).not.toContain("kite/club.txt");
+      expect(after).toContain("kite/club-day.txt");
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      await w.host.stop();
+    }
+  }, 240_000);
+  it("L4-github-122: the rebuild card filed before a restart, its pull request merged on GitHub after it, and Merge pressed in the Inbox with no poll between: the card says '#B was merged on GitHub already.', the record says merged on GitHub, the row reads Merged, and all of it reads the same after the daemon starts again", async () => {
+    const w = await repoWorld("w8i122");
+    let { rt, client } = await w.compose();
+    try {
+      const me = await client.me();
+      const project = await client.createProject({
+        name: "Kite club",
+        goal: "The club's pages",
+        repos: ["alice/w8i122"],
+      });
+      const a = await client.createTask(project.id, {
+        title: "Write kite/club.txt with one line",
+        outcome: "kite/club.txt holds one line",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const b = await client.createTask(project.id, {
+        title: "Write kite/club-day.txt after the club file",
+        outcome: "kite/club-day.txt names the club day",
+        riskTier: 1,
+        specialist: "coder",
+        dependsOn: [a.id],
+      });
+      await runSession(client, project.id);
+      await settleSessions(rt);
+      const [prA, prB] = [
+        prOf((await rt.store.task.mustGet(a.id)).pr_url),
+        prOf((await rt.store.task.mustGet(b.id)).pr_url),
+      ];
+      // A is closed on GitHub: the poll rebuilds B without it and files the rebuild card.
+      await w.github.updatePullRequest(w.REPO, prA, { state: "closed" });
+      await w.host.settle();
+      await rt.githostWatcher?.pollOnce();
+      await w.host.settle();
+      const cardsOfB = async (c: DaemonClient) =>
+        (await c.inbox(me.id)).requests.filter((r) => r.taskId === b.id);
+      const [filed] = (await cardsOfB(client)).filter((r) => r.status === "open");
+      expect(filed?.choices?.map((x) => x.label)).toEqual(["Merge", "Redo"]);
+      // The daemon starts again; then B is merged on GitHub and no poll reads it.
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await w.compose());
+      expect((await w.github.mergePullRequest(w.REPO, prB)).merged).toBe(true);
+      await w.host.settle();
+      const [card] = (await cardsOfB(client)).filter((r) => r.status === "open");
+      expect(card?.id).toBe(filed?.id);
+      const merge = card?.choices?.find((x) => x.label === "Merge")?.label ?? "";
+      const answered = await client.answerRequest(card?.id ?? "", {
+        version: card?.version ?? 0,
+        answer: merge,
+      });
+      const already = `#${prB} was merged on GitHub already.`;
+      // Before L4-github-122: "Merged #2." (as if Forerunner had merged it).
+      expect(answered.outcome).toBe(already);
+      const check = async (c: DaemonClient, r: RuntimeApp) => {
+        expect((await cardsOfB(c)).find((x) => x.id === card?.id)?.outcome).toBe(already);
+        expect(await r.store.mergeRecord.forTask(b.id)).toMatchObject({
+          state: "merged",
+          last_outcome: "merged_on_host",
+        });
+        expect((await c.tasks(project.id)).find((t) => t.id === b.id)?.display?.label).toBe(
+          "Merged",
+        );
+        // Nothing more was merged or opened by Forerunner (the project's docs pull request,
+        // opened at its first start, is the only one open).
+        expect(await openTitles(w)).toEqual(["docs: add the standard project docs"]);
+      };
+      await check(client, rt);
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await w.compose());
+      await rt.syncApprovals();
+      await rt.githostWatcher?.pollOnce();
+      await w.host.settle();
+      await check(client, rt);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      await w.host.stop();
+    }
+  }, 240_000);
+
+  it("L4-github-116: a task moved by Make one project reads its own run and accept on the kept project's Costs (runs 1, accepted 1); redone there and run again it reads 2 and 2, its CHF figure is its two runs' and the closed project's ledger keeps its own; the same after the daemon starts again", async () => {
+    const w = await repoWorld("w8ijoin");
+    let { rt, client } = await w.compose();
+    try {
+      const kite = await client.createProject({
+        name: "Kite club",
+        goal: "Kites",
+        repos: ["alice/w8ijoin"],
+      });
+      const moved = await client.createTask(kite.id, {
+        title: "Write kite/rules.txt with the rules",
+        outcome: "kite/rules.txt lists the rules",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await runSession(client, kite.id);
+      await settleSessions(rt);
+      const before = (await client.costs({ projectId: kite.id })).byTask.find(
+        (x) => x.key === moved.id,
+      );
+      expect(before).toMatchObject({ runs: 1, accepted: 1, tries: 1 });
+      const kiteTotals = (await client.costs({ projectId: kite.id })).totals;
+      const site = await pairBeforeTheRule(rt, client, {
+        name: "Site",
+        goal: "A site",
+        repos: ["alice/w8ijoin"],
+      });
+      const joined = await client.executeCommands({
+        commands: [{ name: "project.join", params: { keep: site.id, close: [kite.id] } }],
+        wordsUsed: "Make one project (Overview)",
+        source: "ui",
+        projectId: site.id,
+        confirm: "tap",
+      });
+      expect(joined.status).toBe("done");
+      const movedRow = async (c: DaemonClient) =>
+        (await c.costs({ projectId: site.id })).byTask.find((x) => x.key === moved.id);
+      // The moved task's own run and accept, at the CHF it cost on Kite club.
+      expect(await movedRow(client)).toMatchObject({
+        runs: 1,
+        accepted: 1,
+        tries: 1,
+        cost: before?.cost,
+      });
+      // Redo on the kept project's Tasks tab, then a session there.
+      const row = (await client.tasks(site.id)).find((t) => t.id === moved.id);
+      expect(row?.status).toBe("done");
+      await client.taskAction(moved.id, { version: row?.version ?? 0, action: "redo" });
+      await runSession(client, site.id);
+      await settleSessions(rt);
+      expect((await client.tasks(site.id)).find((t) => t.id === moved.id)?.status).toBe("done");
+      const check = async (c: DaemonClient) => {
+        const twice = await movedRow(c);
+        // Before L4-github-116: "6 · 0 / 6 (0%)" (the ledger rows counted as runs).
+        expect(twice).toMatchObject({ runs: 2, accepted: 2, tries: 2 });
+        // Its CHF figure is its two runs': the first one's, unchanged by the join, and more.
+        expect(twice?.cost.chfMicro ?? 0).toBeGreaterThan(before?.cost.chfMicro ?? 0);
+        // The closed project's own ledger is as it was before the join.
+        expect((await c.costs({ projectId: kite.id })).totals).toEqual(kiteTotals);
+      };
+      await check(client);
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await w.compose());
+      await check(client);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      await w.host.stop();
+    }
+  }, 240_000);
+
+  it("a cancelled task's pull request merged on GitHub: the watcher's poll records it merged on GitHub once, the Last result says 'Since then: merged #N.', chat is told it was merged, and after the daemon starts again its first poll reads it as it was and says nothing new", async () => {
+    const w = await repoWorld("w8icanc");
+    let { rt, client, chatCalls } = await w.compose();
+    try {
+      const me = await client.me();
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const project = await client.createProject({
+        name: "Trips",
+        goal: "The trips pages",
+        repos: ["alice/w8icanc"],
+      });
+      const t = await client.createTask(project.id, {
+        title: "Write trips/old.txt with the old trips",
+        outcome: "trips/old.txt lists the old trips",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await runSession(client, project.id);
+      await settleSessions(rt);
+      const pr = prOf((await rt.store.task.mustGet(t.id)).pr_url);
+      // Redo, then Cancel, on the Tasks tab: the pull request stays open on GitHub.
+      let row = (await client.tasks(project.id)).find((x) => x.id === t.id);
+      await client.taskAction(t.id, { version: row?.version ?? 0, action: "redo" });
+      row = (await client.tasks(project.id)).find((x) => x.id === t.id);
+      await client.taskAction(t.id, { version: row?.version ?? 0, action: "cancel" });
+      expect((await client.tasks(project.id)).find((x) => x.id === t.id)?.status).toBe("cancelled");
+      expect(
+        (await client.projectPullRequests(project.id)).waiting.find((r) => r.number === pr),
+      ).toMatchObject({ kind: "cancelled", taskId: t.id });
+      // Someone merges it on GitHub; one poll.
+      expect((await w.github.mergePullRequest(w.REPO, pr)).merged).toBe(true);
+      await w.host.settle();
+      await rt.githostWatcher?.pollOnce();
+      await w.host.settle();
+      const told = async (c: DaemonClient, calls: ModelRequest[]) => {
+        await c.chat({
+          humanId: me.id,
+          agentId,
+          projectId: project.id,
+          projectTab: true,
+          text: "what happened to the old trips pull request?",
+          source: "text",
+        });
+        return JSON.stringify(calls.at(-1)?.messages ?? []) + (calls.at(-1)?.system ?? "");
+      };
+      const prUrl = (await rt.store.task.mustGet(t.id)).pr_url ?? "";
+      const check = async (c: DaemonClient, r: RuntimeApp, calls: ModelRequest[]) => {
+        expect(await r.store.mergeRecord.forTask(t.id)).toMatchObject({
+          state: "merged",
+          last_outcome: "merged_on_host",
+        });
+        // The Overview no longer lists it under the cancelled tasks' pull requests.
+        expect(
+          (await c.projectPullRequests(project.id)).waiting.find((x) => x.number === pr),
+        ).toBeUndefined();
+        expect((await c.projectSummary(project.id)).lastSession?.since).toContain(
+          `Since then: merged #${pr}.`,
+        );
+        // What the chat model is told (`# Your files`): merged, not "Left open on GitHub".
+        const words = await told(c, calls);
+        expect(words).toContain(`Merged: \\"Write trips/old.txt with the old trips\\" ${prUrl}`);
+        expect(words).not.toContain("Left open on GitHub");
+        expect(words).not.toContain("Closed without merging");
+      };
+      await check(client, rt, chatCalls);
+      const moved = (await rt.store.mergeRecord.forTask(t.id))?.updated_at;
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client, chatCalls } = await w.compose());
+      await rt.githostWatcher?.pollOnce();
+      await w.host.settle();
+      // Read once: the poll after the restart does not record it again.
+      expect((await rt.store.mergeRecord.forTask(t.id))?.updated_at).toBe(moved);
+      await check(client, rt, chatCalls);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      await w.host.stop();
+    }
+  }, 240_000);
+});
