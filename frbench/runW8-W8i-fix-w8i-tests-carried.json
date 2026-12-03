@@ -1,0 +1,250 @@
+{
+  "area": "w8i-tests-carried",
+  "branch": "fix/w8i-tests-carried",
+  "head_sha": "d8105e532cc3cbab7e75066f8f5a134a2d05943f",
+  "commits": [
+    {
+      "sha": "b7e8d24c",
+      "subject": "estimates: a task Redo or Try again opened again is no sample until it closes again (W8h-st5-ba7)"
+    },
+    {
+      "sha": "3e111d33",
+      "subject": "mobile: the phone's change card at 375 px reads CHF at the service's rate; the service's rate is tested (W8h-wf6-mobile375)"
+    },
+    {
+      "sha": "37e32c74",
+      "subject": "sessions: the session page's own stream subscription read against the real daemon's gone frame (W8h-wf6-ssetest)"
+    },
+    {
+      "sha": "6ee11daf",
+      "subject": "sessions: zero-spend ends at the real daemon: an error before any task and a crash's recovery name no money (W8e-left-74, W8e-left-75)"
+    },
+    {
+      "sha": "5e3e5024",
+      "subject": "repo-create: the organization refusal through the UI's client on the stand-in, and in the dialog on the fake (W8e-left-71)"
+    },
+    {
+      "sha": "22f60da8",
+      "subject": "tests: budget-pause, oversized-task, stop-by and capabilities-wiring settle their sessions and remove their homes (W8e-left-66 a)"
+    },
+    {
+      "sha": "a5ff536c",
+      "subject": "budget card: a long 'Left to do' item reaches the card and the brief whole; an empty change's first sentence is never cut inside a parenthesis (W8e-left-66 b)"
+    },
+    {
+      "sha": "db80a325",
+      "subject": "tests: the Overview's findBy after a click waits on the fake daemon's answer up to 10 s (W8h-win-flake2)"
+    },
+    {
+      "sha": "64ec9d87",
+      "subject": "tests: exact text of the Last result's closed-without-merging line and of Close's consequence on a cancelled task's pull request (W8e-left-70, part)"
+    },
+    {
+      "sha": "7a3a094b",
+      "subject": "docs: the user guide says Redo and Try again keep the figures, and how long a Left to do point shows (W8h-st5-ba7, W8e-left-66)"
+    },
+    {
+      "sha": "d8105e53",
+      "subject": "calibration: a critic call the credential router holds fails the month's check once, with nothing written (W8h-st5-heldjob, part)"
+    }
+  ],
+  "fixed": [
+    {
+      "problem": "W8h-st5-ba7 (never cut): no composed restart cases checked that the estimates a person reads live are the ones read after the daemon starts again. Building them found a real bug. After Redo (or Try again on a finished task), the Start dialog and the plan card read one figure while the daemon ran and another after a restart, until the task finished again. On the bench, the Probe task showed 'about CHF 0.03' after Redo and 'about CHF 0.06' after a restart. Root cause: the live model keeps a task's sample from its close, but the fold after a restart reads finished tasks only. EstimateModel.refresh() read finished tasks only, so a task put back to ready kept its old sample.",
+      "u_ids": [
+        "W8h-st5-ba7"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8i-tests-carried, wave 8: the estimates read live equal the estimates after a restart (W8h-st5-ba7)' > '(a) done, Redo, done' failed at 'after Redo, before it runs again' (70000 after the restart, 34322 live). packages/runtime/test/estimates.test.ts 'w8i-tests-carried, wave 8: a task that opens again is no sample until it closes again' also failed before the fix.",
+      "how": "estimates/model.ts: refresh() also reads the tasks that are not finished and changed since its own cursor (openCursor), and takes their samples out (forgetReopened). It needs its own cursor because a later close moves the finish cursor past a Redo by more than the overlap window. TASK_STATUSES comes from @forerunner/state/types, since the UI bundle imports this model. compose.ts refreshes the estimates in startCheckNow (every start check: the dialog, POST /sessions, chat, the phone, the bar) and before the session start, so the session's planner prices with what the dialog showed. ADR 0019 has a dated amendment. Composed restart cases through the UI's client cover four lifecycles, each composed twice on one home, comparing the Start dialog's and an open plan card's figures: (a) done, Redo, done; (b) failed its tries (needs_human) or its model call (failed), then Try again in the Inbox, then done; (c) done with its pull request, then merged on GitHub and read by the watcher (FakeGitHost); (d) failed, then cancelled in the Inbox.",
+      "check_in_the_app": "Bench walk (stand-in model, done): create project Probe with a coder task, and project Notes with the coder task 'Write notes/a.txt with one line'. Start Notes and let the task finish. Open Probe > Start session: it reads 'This session runs \"Write the probe file\" (about CHF 0.03).'. Redo the Notes task, then open Probe's Start dialog again. Restart the daemon and open it once more. Both reads must show the same figure: CHF 0.06 now; before the fix it was 0.03 before the restart and 0.06 after. Screenshots are in /tmp/frbench/fix-w8i-tests-carried-shots/{before,after}/. Live check (real model): run a coder task to done, open another project's Start dialog and note the figure, Redo the task, note the figure again, quit and restart Forerunner, and read it a third time. The last two must match."
+    },
+    {
+      "problem": "W8h-wf6-mobile375 (never cut): the phone's CHF at the service's rate was tested only on the phone controller. The real state service's new `rate` field had no state-api test, and the comment on ProjectCard.rate said the state service sends none.",
+      "u_ids": [
+        "W8h-wf6-mobile375"
+      ],
+      "failing_test_before": "New cases that fail with the rate removed. apps/ui/test/mobile-remote.test.tsx 'w8i-tests-carried, wave 8: the phone's change card reads CHF at the service's rate' reads CHF 40 without the service's rate. services/state-api/test/main.test.ts 'FORERUNNER_CHF_PER_USD=1.25: each project card carries rate' fails with views.ts' rate line removed.",
+      "how": "The phone screen /remote renders at innerWidth 375 against the fake state service, started as with FORERUNNER_CHF_PER_USD=1.25 (new FakeStateOptions.chfPerUsd puts budget, spend and rate at that rate, as projectCard builds them). Saying 'set the project budget to 50 USD' gives a card that reads CHF 62.50, with no USD and no CHF 40. The real state service is started with FORERUNNER_CHF_PER_USD=1.25 and GET /projects returns rate {1_000_000, 1_250_000} with no budget. api-types.ts' ProjectCard.rate comment is corrected.",
+      "check_in_the_app": "Live check: pair a phone with a state service started with FORERUNNER_CHF_PER_USD=1.25 and projects without budgets. Say 'set the project budget to 50 USD' on Remote control: the change card reads CHF 62.50."
+    },
+    {
+      "problem": "W8h-wf6-ssetest (never cut): W8h-od3-stale's session.changed frame on GET /sessions/:id/events was tested through createDaemonApp and raw frame reads only (validation rule 3).",
+      "u_ids": [
+        "W8h-wf6-ssetest"
+      ],
+      "failing_test_before": "apps/ui/test/real-daemon.test.ts 'w8i-tests-carried, wave 8: the session page's own stream hears the other computer go quiet' fails, with no frame in 15 s, when the gone part of the stream's change key is taken out of server.ts.",
+      "how": "A real-daemon case runs subscribeSessionEvents (what SessionPage.tsx calls) through the UI's client against the real daemon, live. daemonEventSource(app) is a node EventSource over the daemon app: the token goes in the query, and close() cancels the body so the daemon's stream ends. While the other computer is seen, no frame comes. After 31 minutes the page gets a parsed SessionView reading 'On your other computer, last seen at 08:00' with elsewhere.state gone, and the page never falls back to polling. The two-desktop world of the W8h-od3-stale describe moved to module level (goneDesktopsWorld); its own cases pass unchanged.",
+      "check_in_the_app": "Two real desktops: open B's running session page on A and leave it open. Power B off. After 30 minutes the open page, with no reload, reads 'On your other computer, last seen at HH:MM' and no longer shows Live."
+    },
+    {
+      "problem": "W8h-win-flake2: project-overview.test.tsx 'a pull request that no longer waits' failed on windows-latest in the Desktop app run on bf9f595 (pr-preview-error not found within findBy's default 1 s while the UI suite took 1957 s).",
+      "u_ids": [
+        "W8h-win-flake2"
+      ],
+      "failing_test_before": "Not reproducible on Linux. The base file passed 3 of 3 runs on one core shared with 2 busy loops, and 2 of 2 runs with 8 busy loops.",
+      "how": "Every findBy that follows a click in the file now waits up to 10 s for the answer (ANSWER; 25 finds plus the Merge buttons), as the file's slow cases already did. The Preview case first waits for its POST to reach the fake daemon. With the fix, the file passed 10 of 10 runs pinned to one core shared with 8 busy loops, partly while pnpm check ran.",
+      "check_in_the_app": "CI: the Desktop app workflow's Windows 'UI unit tests' step passes on the merge. This is a test-only change."
+    },
+    {
+      "problem": "W8e-left-66 (a): the budget-pause, oversized-task, stop-by and capabilities-wiring tests closed their runtimes without settleSessions and removed their homes by hand, or not at all.",
+      "u_ids": [
+        "W8e-left-66"
+      ],
+      "failing_test_before": "None: this is test hygiene, so no test failed first.",
+      "how": "Each afterAll waits with settleSessions before close and removes its homes with removeHomes. budget-pause has 12 describes; oversized-task has 4 describes and 7 homes; in stop-by and capabilities-wiring, rmSync is replaced. All four files pass, 89 tests.",
+      "check_in_the_app": "CI on Windows: the four files pass. This is test-only."
+    },
+    {
+      "problem": "W8e-left-66 (b): a 'Left to do' item was cut at 200 characters inside a word, then cut again at 220 on the card with the stored '\u2026', and the continuing brief quoted the cut item. emptyChangeSummary missed a full stop before a closing quote, so the failed card was cut inside a parenthesis ('... (the git status check below shows\u2026').",
+      "u_ids": [
+        "W8e-left-66"
+      ],
+      "failing_test_before": "packages/runtime/test/where-last-run-stopped.test.ts 'w8i-tests-carried, wave 8: a long Left to do item reaches the brief whole'. apps/ui/test/real-daemon.test.ts 'the budget card shows a long Left to do item whole' (on the base, parseHandoff cut the 299-character item). packages/capabilities/test/w15-words.test.ts 'an empty change's first sentence': both cases failed on the base pr-executor.ts.",
+      "how": "MAX_ITEM_CHARS goes to 1000. A longer item ends at its last whole sentence (cutAtSentence, in the import-free session/cut-words.ts, because the UI's fake daemon bundles the card words). The brief quotes items up to 1000. The card shows an item whole up to 400 (LEFT_ITEM_SHOWN) and a longer one at a whole sentence. emptyChangeSummary splits after a closing quote and cuts an overlong sentence at a word outside any parenthesis (cutOutsideParentheses, local to pr-executor.ts, D-L4-30).",
+      "check_in_the_app": "Bench or live: run a writer task with a small budget so it wraps up with a long 'Left to do' point. Its budget card shows the point whole up to about 400 characters, with no '\u2026' in the middle of a word. A coder task whose run changes no file gets a failed card reading 'It reported: <first sentence>.' with no '\u2026' and no unclosed '('."
+    },
+    {
+      "problem": "W8e-left-70 (part): there was no exact-text case for mergedSinceLine's closed line or for SummaryTab's pr-cancelled-close-explain.",
+      "u_ids": [
+        "W8e-left-70"
+      ],
+      "failing_test_before": "None: the code was built earlier, so these cases pass on the current code.",
+      "how": "real-daemon.test.ts: GET /projects/:id/summary through the client reads 'Since then: merged #13. #12 was closed without merging.' tests-carried-w8i.test.tsx: at 1280 and 375 px, the cancelled row reads 'Closes this pull request on GitHub; you can reopen it there.' under Close.",
+      "check_in_the_app": "Cancel a task whose pull request is open: the Overview's row shows Close with 'Closes this pull request on GitHub; you can reopen it there.' under it. Close a pull request the last session left: Last result says 'Since then: #N was closed without merging.'"
+    },
+    {
+      "problem": "W8e-left-71: there was no case through the UI's client for the organization refusal sentence, and no UI case for it on the fake daemon.",
+      "u_ids": [
+        "W8e-left-71"
+      ],
+      "failing_test_before": "None: these are missing tests of existing words, so they pass on the current code.",
+      "how": "real-daemon.test.ts: on the http stand-in, an organization alice is not a member of answers POST /orgs/team/repos with 404. The card's tap answers refused with 'Your GitHub account cannot create repositories in the organization team. Ask an owner of team to let members create repositories, or to create team/team-board and give you write access.' Nothing is linked or created. create-repo.test.tsx: with owner 'team' typed in the dialog, the same sentence shows, and the card sent names that owner.",
+      "check_in_the_app": "Live (real GitHub, F-W8-1): Create a repository with an organization you are not a member of as owner. The dialog shows the organization sentence in words, with no POST, path or status."
+    },
+    {
+      "problem": "W8e-left-74: 'Nothing ran.' had no case through the daemon, and the user guide promised it.",
+      "u_ids": [
+        "W8e-left-74"
+      ],
+      "failing_test_before": "None. A first attempt expecting 'Nothing ran.' failed, which showed that the closest path produces another sentence.",
+      "how": "No path through the daemon was found that ends a session with nothing to say. A session that ends on an error before its first task (the store not answering its first read of messages) reads '\"Write quiet.txt with one line\" is ready to continue.', with no CHF, no amount on its Sessions row and no CHF on its log's end line. The real-daemon case asserts that. The user guide now says this instead of promising 'Nothing ran.'. NOTHING_RAN stays in result.ts as a last resort so a result is never empty; it is commented, and runtime.md says so.",
+      "check_in_the_app": "None in the app: the case needs a store failure."
+    },
+    {
+      "problem": "W8e-left-75: there was no zero-spend case for the crash recovery's Interrupted line and the log's end line.",
+      "u_ids": [
+        "W8e-left-75"
+      ],
+      "failing_test_before": "None: this is a missing case, and it passes on the current code.",
+      "how": "A real-daemon case composes twice on one home: first a session left running, with its task claimed, a run open and nothing spent; then recovery on the restart. The Overview reads 'Interrupted: Forerunner closed while this session ran. \"Write the menu\" is ready again.'. The log's end line reads 'Interrupted: Forerunner closed: nothing done.'. The Sessions row names no amount, there is no CHF anywhere, and the task is ready.",
+      "check_in_the_app": "Quit Forerunner from Task Manager while a task's first model call is pending, then start it again. Last result reads the Interrupted line with no CHF, and the session page's last line names no amount."
+    },
+    {
+      "problem": "W8h-st5-heldjob (part): it had not been checked whether a calibration call the credential router holds under 'wait' fails the job or waits.",
+      "u_ids": [
+        "W8h-st5-heldjob"
+      ],
+      "failing_test_before": "None: this was a check, and no code change was needed.",
+      "how": "calibration-job.test.ts 'a critic call the credential router holds': the run fails with 'review_errors: 2 of 2 reviews did not complete (error)'. No report is written, so the month is not done and the next check runs. Each run logs 'calibration failed' once and sends one notice.",
+      "check_in_the_app": "None in the app."
+    }
+  ],
+  "not_done": [
+    {
+      "problem": "W8e-left-66 (c): the budget card does not name a reply that was cut off, and the bench stand-in has no max_tokens mode.",
+      "why": "Time and scope. This needs the executor's reply_cut mark on the run's handoff (executor.ts), carried through budget-card.ts cardHandoff and request-words.ts pausedWorkLists, plus a max_tokens mode in testenv/src/provider/messages-api.ts and a real-daemon GET /requests exact-text case. None of it is started."
+    },
+    {
+      "problem": "W8e-left-70 (rest): L4i-left-13's four real-daemon cases: Take this work out through the Inbox for a merged-through task, L4-github-122's case, the Redo-after-join count, and a watcher case, composed twice, for a cancelled task's pull request merged on GitHub.",
+      "why": "Time. Only the closed-line and Close-explain exact-text cases were built. These four need FakeGitHost repository worlds with merges through another pull request and a join."
+    },
+    {
+      "problem": "W8e-left-74: NOTHING_RAN itself was kept.",
+      "why": "The item says to remove it if no path reaches it. Removing it would let a session result be empty in a state no known path reaches, which undoes W8d-left-20's 'never empty'. The guide's promise was removed and the constant is commented as a last resort. The session lead may remove it in one line (result.ts sessionResultLines)."
+    },
+    {
+      "problem": "W8h-st5-heldjob: the model watch's runOnce half (a held call in models/watch.ts runOnce leaves the period not done with one log line).",
+      "why": "Time. Only the calibration half is verified by a case."
+    },
+    {
+      "problem": "W8h-st5-benchlimit: a Claude Code stand-in on the bench that does work and reports the subscription limit (a testenv/src/bench mode plus one bench step).",
+      "why": "Time; below the cut line. Not started."
+    },
+    {
+      "problem": "W8e-left-66 (a): the spec's 'green ten times in a row and on Windows CI'.",
+      "why": "The four files passed once here, and again in the full pnpm check (607 files). Ten runs in a row and Windows CI were not run here; CI runs Windows on the merge."
+    }
+  ],
+  "validation": [
+    {
+      "command": "pnpm check (lint, typecheck, unit tests, docs:check, links, secret scan)",
+      "result": "Green. 607 test files, 6740 passed and 7 skipped. docs:check printed 'nothing was checked' with no origin/main, so it was rerun below."
+    },
+    {
+      "command": "node scripts/docs-check.mjs --base claude/nifty-knuth-f9udt0",
+      "result": "ok (30 files)"
+    },
+    {
+      "command": "pnpm test:integration",
+      "result": "Green. 5 files passed and 7 skipped (Postgres tests skip without FORERUNNER_TEST_PG); 30 tests passed."
+    },
+    {
+      "command": "pnpm test:e2e",
+      "result": "Green. 14 files; 27 passed and 1 skipped."
+    },
+    {
+      "command": "cd apps/ui && pnpm vitest run --config vitest.config.ts",
+      "result": "Green. 130 files, 2029 tests."
+    },
+    {
+      "command": "cd apps/ui && npx playwright test --config playwright.local.config.ts",
+      "result": "47 passed"
+    },
+    {
+      "command": "pnpm typecheck (after the last commit)",
+      "result": "Green"
+    },
+    {
+      "command": "project-overview.test.tsx 10 times pinned to one core shared with 8 busy loops (scratchpad underload.sh)",
+      "result": "10 of 10 passed (41 tests each)"
+    },
+    {
+      "command": "git grep -n '^<<<<<<< '",
+      "result": "Nothing found"
+    },
+    {
+      "command": "Bench walk (walk-ba7.cjs) on a base copy (ef4b402e) and on the branch",
+      "result": "Before: after Redo CHF 0.03, after the restart CHF 0.06 (different). After: CHF 0.06 both times (same)."
+    }
+  ],
+  "screenshots": {
+    "before": [
+      "/tmp/frbench/fix-w8i-tests-carried-shots/before/01-before-probe-dialog-after-done.png",
+      "/tmp/frbench/fix-w8i-tests-carried-shots/before/02-before-probe-dialog-after-redo.png",
+      "/tmp/frbench/fix-w8i-tests-carried-shots/before/03-before-probe-dialog-after-redo-restart.png"
+    ],
+    "after": [
+      "/tmp/frbench/fix-w8i-tests-carried-shots/after/01-after-probe-dialog-after-done.png",
+      "/tmp/frbench/fix-w8i-tests-carried-shots/after/02-after-probe-dialog-after-redo.png",
+      "/tmp/frbench/fix-w8i-tests-carried-shots/after/03-after-probe-dialog-after-redo-restart.png"
+    ]
+  },
+  "new_problems": [
+    "A session that ends on an error before its first task reads only '\"X\" is ready to continue.' in its Last result. The session failed (status failed, logged 'session failed'), but the result does not say so (design section 5 rule 8: errors say what went wrong). A words area should decide whether such a result names the error.",
+    "The live model's refresh before the Start dialog and plan card (BA-7) existed only in server.ts. Every start check and the session start now refresh too (compose.ts), but other readers of rt.estimates still do not: the accuracy view, GET /costs/estimates, and chat or recall figures if any. They can lag a Redo until the next refresh.",
+    "The UI's jsdom bundle breaks with 'Cannot bundle built-in module node:sqlite' whenever a runtime module it imports (estimates/model.ts, request-words.ts) gains a value import from @forerunner/state's index or from a module that pulls it in (budget-pause.ts imports @forerunner/critic). This happened twice in this area. A lint or test guard on the UI's imported runtime modules would catch it before a suite run.",
+    "The calibration job's reason for a held critic call reads '(error)', not the hold ('waiting for the credential'). The person's notice says the check failed with no word that it waits for a credential's reset."
+  ],
+  "notes_for_other_areas": [
+    "Built on fix/w8i-words-nc (fast-forwarded to ef4b402e, its fix-up) as the W8i sub-run is sequential.",
+    "estimates: EstimateModel.refresh() now also takes out the sample of a task that is not finished (forgetReopened, with its own openCursor). compose.ts has refreshEstimates(), called in startCheckNow and before runner.start. A later area reading rt.estimates outside these paths should call rt.estimates.refresh(rt.store) first.",
+    "session/cut-words.ts cutAtSentence(text, max): import-free, so it is safe for modules the UI bundles. budget-pause.ts re-exports it and exports MAX_ITEM_CHARS (1000). request-words.ts has LEFT_ITEM_SHOWN (400) for the budget card's Left to do items.",
+    "apps/ui/test/fake-state-service.ts: FakeStateOptions.chfPerUsd puts every project card's budget, spend and rate at that rate, as with FORERUNNER_CHF_PER_USD.",
+    "apps/ui/test/real-daemon.test.ts: goneDesktopsWorld(homes, open) is now module level (it returns deskApp too) and daemonEventSource(app) is a node EventSource over a daemon app, for the UI's own stream code (subscribeSessionEvents and subscribeDaemonEvents) against the real daemon.",
+    "apps/ui/test/project-overview.test.tsx: use the ANSWER constant (10 s) for any new findBy after a click.",
+    "New test file apps/ui/test/tests-carried-w8i.test.tsx (W8e-left-70's Close explain).",
+    "Suggested UPDATE-LOG/CHANGELOG lines: 'The Start dialog and the plan card read the same figures before and after Forerunner starts again, also after Redo or Try again (W8h-st5-ba7)'; 'A budget card shows a long Left to do point whole up to about 400 characters, ending at a whole sentence, and the run that continues reads it whole (W8e-left-66)'; 'A failed card for a run that changed no file quotes its first sentence whole, never cut inside a parenthesis (W8e-left-66)'.",
+    "Final check additions (live or real GitHub): W8e-left-71 on real GitHub (an organization you are not a member of); BA-7 with the real model (Redo, then restart, then the Start dialog); W8h-wf6-mobile375 with a real paired phone and a state service at FORERUNNER_CHF_PER_USD=1.25."
+  ],
+  "tests_changed_for_design": []
+}

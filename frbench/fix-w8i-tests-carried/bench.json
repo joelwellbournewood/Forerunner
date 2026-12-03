@@ -1,0 +1,33 @@
+{
+  "name": "fix-w8i-tests-carried",
+  "daemonUrl": "http://127.0.0.1:49581",
+  "uiUrl": "http://127.0.0.1:3181",
+  "home": "/tmp/frbench/fix-w8i-tests-carried/home",
+  "token": "lps8A8mlkhrnEo8Y05HowaXaEaLkGdQW",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49581,
+  "uiPort": 3181,
+  "pids": {
+    "daemon": 17478,
+    "ui": 17259
+  },
+  "daemonNodePid": 17485,
+  "projectsRoot": "/tmp/frbench/fix-w8i-tests-carried/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fix-w8i-tests-carried/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fix-w8i-tests-carried/daemon.log",
+    "ui": "/tmp/frbench/fix-w8i-tests-carried/ui.log"
+  },
+  "steps": "/tmp/frbench/fix-w8i-tests-carried/steps",
+  "startedAt": "2026-12-03T04:32:43.879Z",
+  "restarts": [
+    {
+      "at": "2026-12-03T04:32:52.805Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    }
+  ],
+  "stoppedAt": "2026-12-03T04:33:04.249Z"
+}

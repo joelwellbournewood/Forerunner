@@ -1,0 +1,53 @@
+Forerunner
+Team Board
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Team Board
+No tasks yet
+Open Tasks
+Create a repository
+Start session
+
+A board
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+
+No session yet.
+
+Your files
+/tmp/frbench/review-w8i-tests-carried/home/data/projects/01a23a4c-ced3-76e6-96b0-46ed326543ee/workspace
+Copy path
+See every file
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Create a repository
+×
+
+Team Board has no repository: its tasks run in the project's folder on this computer, without branches, pull requests or reviews on GitHub. This creates a GitHub repository with your GitHub token, pushes the project's folder as the first commit and links it, so later tasks run on branches with pull requests.
+
+Name
+Organization
+Leave empty for your own GitHub account.
+Private
+Your GitHub account cannot create repositories in the organization team. Ask an owner of team to let members create repositories, or to create team/team-board and give you write access.
+Preview
+Cancel

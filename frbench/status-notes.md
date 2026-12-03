@@ -785,3 +785,9 @@
 - Usage 20% (04:16).
 - CI 388 (47033070023) and Desktop app (47033070006) on 7544f56: audit, Docker review, image, gitleaks, Desktop Linux green; Windows and Linux checks, Desktop Windows running.
 - W8i area 2 (w8i-tests-carried) fix in worktree wf_79365c51-005-4 at 7a3a094: ba7, mobile375, ssetest (never cut) done; W8h-win-flake2 (the Overview's findBy after a click waits on the fake daemon's answer up to 10 s, db80a32), W8e-left-66/-70/-71/-74/-75 done; heldjob and benchlimit next. Backups pushed; journal copied.
+
+## 2026-12-03 05:30 UTC, check-in 59
+- Usage 21% (04:52).
+- CI 388 (47033070023) on 7544f56: all green incl. Windows. Desktop app (47033070006): Linux green; tauri build (windows-latest) FAILED in UI unit tests: area 1's new composed take-out crash case (two-installs.test.ts :3443) read the card before the restart's sync finished ('Taking the work out: the answer comes in a moment.'). Re-ran the failed jobs once (05:20). Routed the test's timing fix as W8i-win-takeout (never cut) FIRST in area 3 w8i-carried-minor (route-w8i-ci7544.cjs). Log desktop-7544-win.log.
+- W8i area 2 (w8i-tests-carried) fix done at d8105e5 (11 fixed incl. the 3 never-cut tests and W8h-win-flake2). Report saved. Review on its last step in worktree -5. Removed worktree -4.
+- Routed (route-w8i-tc-rest.cjs): W8i-tc-estlag (never cut: estimates readers lag after a Redo) to w8i-carried-minor; -failedresult, -heldreason to w8i-redo-words; -replycut, -uiguard to w8i-redo-minor-b; -takeouttests (never cut) and -watchheld to w8i-redo-tests; notes and the NOTHING_RAN decision (keep it as the last resort) to final_check_additions.w8i_leftovers. Never-cut list 58.

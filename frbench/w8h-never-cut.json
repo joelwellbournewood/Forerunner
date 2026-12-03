@@ -434,6 +434,22 @@
       "text": "Money figures that disagree (never cut; area 1 review NB5, W8h-wf6-capmigrate's sibling; SESSION LEAD DECISION 2026-12-03 03:50 UTC): a store first made at another rate and later started at a different one still disagrees (made with FORERUNNER_CHF_PER_USD=1.25, default cap stored at USD 120, then started without it: Settings CHF 150.00, /me CHF 96.00). The area 1 fixup built a re-store and backed it out (ef4b402e; patch /tmp/frbench/w8i-words-nc-evidence/W8h-wf6-capmigrate-sibling-reverted.patch): it raised caps that tests had lowered by their USD amount, so a start ran above the cap the person set. Decision: a monthly cap is never raised at start unless it is known to be the untouched default. Store a marker with the default cap (a migration, or a field set where compose writes the first default) and clear it in budget.set; at start, re-store at the daemon's rate only a cap that carries the marker; a cap without it keeps its stored USD figure and every screen shows that one figure at the daemon's rate (so Settings and /me agree). Cases: the default made at 1.25 then started without a rate (both screens CHF 150.00 once re-stored); a cap the person set, then the rate changed (never raised, both screens the same figure); start-gate.test.ts's three lowered-cap cases still pass unchanged.",
       "area": "w8i-carried-minor",
       "note": "(w8i-words-nc rest)"
+    },
+    {
+      "id": "W8i-tc-estlag",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money figures that can lag (never cut; area 2's new problem): the live estimates model is refreshed before the Start dialog, the plan card, every start check and the session start (compose.ts), but other readers of rt.estimates are not: the accuracy view, GET /costs/estimates, and chat or recall figures if any. After a Redo they can show figures the Start dialog no longer shows. Refresh at each reader (or once at the source when a task's estimate inputs change); a case per reader after a Redo.",
+      "area": "w8i-carried-minor",
+      "note": "(w8i-tests-carried rest)"
+    },
+    {
+      "id": "W8i-tc-takeouttests",
+      "severity": "tests",
+      "never_cut": true,
+      "text": "Missing tests of lines that write to the person's work (never cut; W8e-left-70's rest, L4i-left-13, not done in area 2): four real-daemon cases, each composed twice on one home: Take this work out through the Inbox for a merged-through task; L4-github-122's case; the Redo-after-join count; a watcher case for a cancelled task's pull request merged on GitHub. They need FakeGitHost repository worlds with merges through another pull request and a join.",
+      "area": "w8i-redo-tests",
+      "note": "(w8i-tests-carried rest)"
     }
   ]
 }
