@@ -5,6 +5,8 @@ import { join, SimulatedClock } from "@forerunner/platform";
 import { openStore, type ProjectRow, type StateStore } from "@forerunner/state";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  FEED_START_FRESH_MS,
+  FEED_START_WAIT_MS,
   firstWriterLine,
   GITHUB_FEED_LINE_RE,
   GitHubFeed,
@@ -304,7 +306,7 @@ describe("w8-github-feed, wave 8: what the other Forerunner does, read from GitH
     // waited 100 ms and 20 ms of real time. A read that is not started fails the count.
     const { clock, make } = await world();
     const bob = await make("bob", "dev-bob");
-    bob.feed.view(bob.project);
+    await bob.feed.view(bob.project);
     await bob.feed.settled();
     const afterView = bob.reads.n;
     expect(afterView).toBe(1);
@@ -484,7 +486,7 @@ describe("w8f-feed-tail, wave 8: the block's words are plain and in your time zo
       tell: async () => undefined,
       zone: "Europe/Zurich",
     });
-    expect(zoned.view(bob.project).writers[0]?.lines.map((l) => l.text)).toEqual(
+    expect((await zoned.view(bob.project)).writers[0]?.lines.map((l) => l.text)).toEqual(
       lines("Europe/Zurich"),
     );
     await zoned.close();
@@ -508,5 +510,111 @@ describe("w8f-feed-tail, wave 8: the block's words are plain and in your time zo
     expect(notSeenSinceInZone("2026-11-20T23:30:00.000Z", "Europe/Zurich", now)).toBe(
       "not seen since 21 Nov",
     );
+  });
+});
+
+/**
+ * w8i-redo-minor-a, wave 8 (W8h-ghwd-clock, W8g-feed2-zone): the Start check's wait for GitHub
+ * is on the feed's Clock, one window per read in flight; the block's times are in the person's
+ * zone as stored at the view.
+ */
+describe("w8i-redo-minor-a, wave 8: the Start check waits on the Clock, once per read; the view reads the zone now", () => {
+  /** Whether `p` ends within 200 ms of real time (the simulated clock does not move meanwhile). */
+  const endsSoon = (p: Promise<unknown>) =>
+    Promise.race([
+      p.then(() => true),
+      new Promise<boolean>((r) => setTimeout(() => r(false), 200)),
+    ]);
+
+  it("while GitHub hangs, a Start check waits until the Clock passes 5 s, and a re-check on the same read (the budget field typed) waits only for what is left of that window", async () => {
+    const { clock, make } = await world();
+    const bob = await make("bob", "dev-bob");
+    let reads = 0;
+    const answers: Array<() => void> = [];
+    const feed = new GitHubFeed({
+      store: bob.store,
+      clock,
+      board: {
+        // GitHub does not answer (no refusal): the read hangs until the test lets it end.
+        readBoard: () => {
+          reads++;
+          return new Promise((resolve) =>
+            answers.push(() => resolve({ ok: false, reason: "hangs", read: null })),
+          );
+        },
+        read: (id) => bob.board.read(id),
+      },
+      projectsRoot: join(tmpdir(), "fr-feed-clock-unused"),
+      changed: () => undefined,
+      tell: async () => undefined,
+    });
+    try {
+      const first = feed.fresh(bob.project);
+      expect(await endsSoon(first)).toBe(false);
+      // Before, the wait was a raw setTimeout of 5 s of real time: the Clock passing it did not
+      // end the check.
+      await clock.advance(FEED_START_WAIT_MS);
+      expect(await endsSoon(first)).toBe(true);
+      // The person types in the budget field: each keystroke is a check while the same read
+      // still hangs. Before, each one waited another 5 s; now it answers from the last read.
+      for (let i = 0; i < 3; i++) expect(await endsSoon(feed.fresh(bob.project))).toBe(true);
+      expect(reads).toBe(1);
+      // The read ends; the next one starts only once the last read is older than the check's
+      // freshness, and opens its own window: a check 2 s into it waits only the 3 s left.
+      for (const answer of answers.splice(0)) answer();
+      await feed.settled();
+      await clock.advance(FEED_START_FRESH_MS + 1000);
+      const opened = feed.fresh(bob.project);
+      expect(await endsSoon(opened)).toBe(false);
+      expect(reads).toBe(2);
+      await clock.advance(2000);
+      const later = feed.fresh(bob.project);
+      expect(await endsSoon(later)).toBe(false);
+      await clock.advance(FEED_START_WAIT_MS - 2000);
+      expect(await endsSoon(opened)).toBe(true);
+      expect(await endsSoon(later)).toBe(true);
+      expect(reads).toBe(2);
+    } finally {
+      for (const answer of answers.splice(0)) answer();
+      await feed.close();
+    }
+  });
+
+  it("a view right after the person's zone changed gives the block's times in the new zone at once (before: the old zone once)", async () => {
+    const { clock, make } = await world();
+    const ada = await make("ada", "dev-ada");
+    const bob = await make("bob", "dev-bob");
+    ada.board.sessionEnded(K, {
+      endedAt: clock.nowIso(),
+      done: ["Write the team page in team.md"],
+      next: [],
+    });
+    await ada.board.settled();
+    await bob.feed.poll(bob.project);
+    let zone = "Europe/Zurich";
+    const feed = new GitHubFeed({
+      store: bob.store,
+      clock,
+      board: { readBoard: (p) => bob.board.readBoard(p), read: (id) => bob.board.read(id) },
+      projectsRoot: join(tmpdir(), "fr-feed-zone-now-unused"),
+      changed: () => undefined,
+      tell: async () => undefined,
+      zone,
+      timezone: async () => zone,
+    });
+    try {
+      const last = async () =>
+        (await feed.view(bob.project)).writers[0]?.lines.find((l) => l.kind === "last")?.text;
+      expect(await last()).toBe(
+        'Last session (22:00): did 1 task ("Write the team page in team.md").',
+      );
+      // The person changes their zone in Settings; the very next view says the new zone.
+      zone = "Asia/Tokyo";
+      expect(await last()).toBe(
+        'Last session (06:00): did 1 task ("Write the team page in team.md").',
+      );
+    } finally {
+      await feed.close();
+    }
   });
 });

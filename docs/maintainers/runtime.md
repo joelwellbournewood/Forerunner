@@ -13336,3 +13336,24 @@ Elsewhere none waits while others run, so the words are the same; before, every 
 source for every ready task ("billing source picked" once per task). The wait probe (`waits.now`) still picks
 once, at the first task that runs. Test: start-gate.test.ts 'w8i-fake-drift, wave 8: the start check picks no
 billing source per ready task'.
+
+**A time zone changed in the app is used by the very next view (w8i-redo-minor-a, W8g-feed2-zone, 2026-12-03).**
+`GitHubFeed.view` is async: it reads the person's zone as stored now (`deps.timezone`, compose's `zoneNow`)
+before it answers, so the first 'On GitHub' read after a change in the setup assistant's profile step (or
+Settings' Time zone) says the other writer's Last session, Waiting for Claude and "not seen since" times in the
+new zone; before, the zone was read again only in the background and that one read still said the old zone.
+The poller's passes keep their background read. Sibling: the Docs tab's Status row ("Status on GitHub: last
+updated 14:05; it updates when GitHub answers.") read the zone of the daemon's start (`rt.human.timezone`) until
+a restart; `DocsRoutesDeps.statusNote` may now answer a promise and server.ts reads the zone as stored. Still on
+the start zone (a schedule, not a sentence): the model watch, its reminders and the memory consolidation's day
+and time (compose.ts `scheduleModelWatch` and its siblings). Tests: github-feed.test.ts "w8i-redo-minor-a, wave 8:
+... the view reads the zone now"; apps/ui/test/redo-minor-a-w8i.test.ts (two homes through the UI's client: the
+On GitHub block and the Docs tab's Status row right after `setupProfile({ timezone })`).
+
+**The Start check's wait for GitHub is on the Clock, one window per read (w8i-redo-minor-a, W8h-ghwd-clock, 2026-12-03).**
+`GitHubFeed.fresh` waits for the read with `deps.clock.setTimeout` (a test's simulated clock moves it; before, a
+raw `setTimeout` of 5 s of real time), and a read in flight has one window (`freshWindows`, keyed by project, the
+read's promise and when its wait ends): a check that comes while the same read still runs waits only for what is
+left of the window the first check opened, so the Start dialog's re-checks as its budget field is typed answer
+from the last read once 5 s have passed, instead of waiting another 5 s each while GitHub hangs. The window ends
+with its read. Test: github-feed.test.ts "while GitHub hangs, a Start check waits until the Clock passes 5 s ...".

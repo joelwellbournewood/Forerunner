@@ -3116,7 +3116,7 @@ describe("w8f-feed-tail, wave 8: the feed's repeated reads are 304s, and none af
       const atQuit = adaGets().length;
       await intervalPassed();
       await feed.tick();
-      feed.view(project);
+      await feed.view(project);
       await feed.settled();
       expect(adaGets().slice(atQuit)).toEqual([]);
       // She starts the app again: its feed reads at its start.
