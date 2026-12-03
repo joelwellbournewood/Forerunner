@@ -300,3 +300,72 @@ describe("w8i-redo-minor-b, wave 8: the start blockers stay within 100 character
         }
   });
 });
+
+describe("w8i-redo-minor-b, wave 8: a result whose only news is holds said before says they still wait (W8i-ma-holdthin)", () => {
+  const merged = (title: string, number = 3) => ({
+    id: title,
+    title,
+    by: "bob",
+    why: "same_work_merged" as const,
+    number,
+    saidBefore: true as const,
+  });
+  // Before: "Nothing ran." (or "Nothing could run: no task is ready.") while Next said the line.
+  it("the same work merged: the task still waits for you to mark it done", () => {
+    expect(sessionResultLines(facts({ leftToOthers: [merged("Write the about page")] }))).toEqual([
+      '"Write the about page" still waits for you to mark it done in Tasks.',
+    ]);
+    expect(
+      sessionResultLines(
+        facts({ stopReason: "nothing_runnable", leftToOthers: [merged("Write the about page")] }),
+      ),
+    ).toEqual(['"Write the about page" still waits for you to mark it done in Tasks.']);
+  });
+
+  it("a pull request, your other computer's, several, and another Forerunner's work", () => {
+    const one = (why: "same_work" | "needs_files", over: object = {}) => ({
+      id: "a",
+      title: "Write the about page",
+      by: "bob",
+      why,
+      number: 7,
+      saidBefore: true as const,
+      ...over,
+    });
+    expect(sessionResultLines(facts({ leftToOthers: [one("same_work")] }))).toEqual([
+      '"Write the about page" still waits for bob\'s pull request #7.',
+    ]);
+    expect(
+      sessionResultLines(facts({ leftToOthers: [one("needs_files", { yours: true })] })),
+    ).toEqual(['"Write the about page" still waits for your other computer\'s pull request #7.']);
+    expect(
+      sessionResultLines(
+        facts({
+          leftToOthers: [
+            one("same_work"),
+            one("same_work", { id: "b", title: "Write the team list", number: 8 }),
+          ],
+        }),
+      ),
+    ).toEqual([
+      '"Write the about page" and "Write the team list" still wait for bob\'s pull requests.',
+    ]);
+    expect(
+      sessionResultLines(
+        facts({
+          leftToOthers: [{ id: "c", title: "Write the contact page", by: "ada", saidBefore: true }],
+        }),
+      ),
+    ).toEqual(['"Write the contact page" still waits while ada\'s Forerunner works on it.']);
+  });
+
+  it("a hold said now keeps its whole line; an Update says nothing of a hold said before", () => {
+    const fresh = { ...merged("Write the about page"), saidBefore: undefined };
+    expect(sessionResultLines(facts({ leftToOthers: [fresh] }))).toEqual([
+      '"Write the about page" is done in bob\'s merged pull request #3: mark it done in Tasks.',
+    ]);
+    expect(
+      sessionResultLines(facts({ leftToOthers: [merged("Write the about page")] }), {}),
+    ).toEqual([]);
+  });
+});

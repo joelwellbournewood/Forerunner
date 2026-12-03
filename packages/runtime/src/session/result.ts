@@ -5,6 +5,7 @@ import { plainReason } from "../daemon/task-words.ts";
 import {
   type HeldByPullRequest,
   heldByPullRequestsLine,
+  heldStillWaitsLine,
   OTHER_COMPUTER,
 } from "../loop/status-board-words.ts";
 import { forerunnerOf } from "../loop/status-read.ts";
@@ -369,14 +370,47 @@ export function leftBehindSentences(
  * (`heldByPullRequestsLine`; before, one sentence per task: five made 364 characters).
  */
 export function leftToOthersLines(list: readonly LeftToOther[]): string[] {
+  // w8i-redo-minor-a (W8i-rw-holdrepeat): a hold an earlier session said, unchanged, is said
+  // once: by that session's result and Update (before, again by each Start that met it).
+  const { byLogin, waits } = holdGroups(list.filter((t) => !t.saidBefore));
+  return [
+    ...[...byLogin].map(
+      ([by, tasks]) =>
+        `${namesOf(titlesOf(tasks))} ${plural(tasks.length, "waits", "wait")} while ${by === OTHER_COMPUTER ? OTHER_COMPUTER : forerunnerOf(by || "another person")} works on ${tasks.length === 1 ? "it" : "them"}.`,
+    ),
+    ...[...waits].map(([kind, tasks]) => heldByPullRequestsLine(kind, tasks)),
+  ];
+}
+
+/**
+ * w8i-redo-minor-b (W8i-ma-holdthin): the holds an earlier session already said (`saidBefore`),
+ * short, for a result that has nothing else to say (`sessionResultLines`, "nothing could run"):
+ * '"X" still waits for you to mark it done in Tasks.', '"X" still waits for bob's pull request
+ * #7.', '"X" still waits while ada's Forerunner works on it.'. Next and the task's row say the
+ * whole line. Before, such a Start read "Nothing ran." (or "Nothing could run: no task is
+ * ready.") beside Next's line.
+ */
+export function stillWaitsLines(list: readonly LeftToOther[]): string[] {
+  const { byLogin, waits } = holdGroups(list.filter((t) => t.saidBefore));
+  return [
+    ...[...byLogin].map(
+      ([by, tasks]) =>
+        `${namesOf(titlesOf(tasks))} still ${plural(tasks.length, "waits", "wait")} while ${by === OTHER_COMPUTER ? OTHER_COMPUTER : forerunnerOf(by || "another person")} works on ${tasks.length === 1 ? "it" : "them"}.`,
+    ),
+    ...[...waits].map(([kind, tasks]) => heldStillWaitsLine(kind, tasks)),
+  ];
+}
+
+/** The tasks left to others, by holder (a plain hold) and by kind of pull request wait. */
+function holdGroups(list: readonly LeftToOther[]): {
+  byLogin: Map<string, NamedTask[]>;
+  waits: Map<NonNullable<LeftToOther["why"]>, HeldByPullRequest[]>;
+} {
   // fixup-w8f-feed-tail (W8e-left-60's sibling): the person's other computer (`yours`) is one
   // holder of its own, "your other computer" (a GitHub login holds no space, so never equals it).
   const byLogin = new Map<string, NamedTask[]>();
   const waits = new Map<NonNullable<LeftToOther["why"]>, HeldByPullRequest[]>();
   for (const t of list) {
-    // w8i-redo-minor-a (W8i-rw-holdrepeat): a hold an earlier session said, unchanged, is said
-    // once: by that session's result and Update (before, again by each Start that met it).
-    if (t.saidBefore) continue;
     // W8f-left-3: a kept wait with no number (GitHub could not be read, the line lapsed)
     // is said in words without it, never as the other "works on it".
     if (t.why) {
@@ -395,13 +429,7 @@ export function leftToOthersLines(list: readonly LeftToOther[]): string[] {
     const by = t.yours && t.by ? OTHER_COMPUTER : t.by;
     byLogin.set(by, [...(byLogin.get(by) ?? []), t]);
   }
-  return [
-    ...[...byLogin].map(
-      ([by, tasks]) =>
-        `${namesOf(titlesOf(tasks))} ${plural(tasks.length, "waits", "wait")} while ${by === OTHER_COMPUTER ? OTHER_COMPUTER : forerunnerOf(by || "another person")} works on ${tasks.length === 1 ? "it" : "them"}.`,
-    ),
-    ...[...waits].map(([kind, tasks]) => heldByPullRequestsLine(kind, tasks)),
-  ];
+  return { byLogin, waits };
 }
 
 /**
@@ -639,11 +667,11 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
       // log says "Took ..."). Before (W6-23): 'Nothing could run: "X" needs about CHF 1.20, more
       // than this session's work budget of CHF 0.32. Start a session with a larger budget.'
       const w = o.waiting[0];
-      return [
-        w
-          ? `Nothing could run: "${w.title}" waits on ${w.waitsOn.join(" and ")}.`
-          : "Nothing could run: no task is ready.",
-      ];
+      if (w) return [`Nothing could run: "${w.title}" waits on ${w.waitsOn.join(" and ")}.`];
+      // w8i-redo-minor-b (W8i-ma-holdthin): a ready task held by a hold an earlier session said
+      // is no "no task is ready": it still waits, short (Next says the whole line).
+      const still = stillWaitsLines(o.leftToOthers ?? []);
+      return still.length ? still : ["Nothing could run: no task is ready."];
     },
   },
   {
@@ -955,7 +983,12 @@ export function sessionResultLines(f: ResultFacts, told?: ToldByCards): string[]
   // stopped on an error before its first task: ... "X" is ready to continue.', the real-daemon
   // case; W8i-tc-failedresult), one that found nothing to run "Nothing could run: ...". It stays so a
   // result is never empty; the user guide no longer promises it.
-  return lines.length || told ? lines : [NOTHING_RAN];
+  if (lines.length || told) return lines;
+  // w8i-redo-minor-b (W8i-ma-holdthin): a Start whose only news is holds an earlier session
+  // already said says the task still waits, short, not "Nothing ran." beside Next's line. An
+  // Update (`told`) still says nothing of it.
+  const still = stillWaitsLines(f.outcome.leftToOthers ?? []);
+  return still.length ? [still.join(" ")] : [NOTHING_RAN];
 }
 
 /** The result of a session that did nothing and spent nothing (W8d-left-20; see above). */

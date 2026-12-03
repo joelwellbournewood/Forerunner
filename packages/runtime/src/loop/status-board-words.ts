@@ -319,6 +319,46 @@ export function heldByPullRequestsLine(
 }
 
 /**
+ * w8i-redo-minor-b (W8i-ma-holdthin): the session result's short sentence for tasks still held by
+ * others' pull requests, a hold an earlier session already said, when the result has nothing else
+ * to say (exact text): '"X" still waits for you to mark it done in Tasks.' (the same work merged),
+ * '"X" still waits for bob's pull request #7.' (its same work, or files only it has). Next and the
+ * task's row keep the whole line. Before, such a session read "Nothing ran." or "Nothing could
+ * run: no task is ready." beside Next's line, as if the task was not there.
+ */
+export function heldStillWaitsLine(
+  kind: "same_work" | "needs_files" | "same_work_merged",
+  tasks: readonly HeldByPullRequest[],
+): string {
+  const [first] = tasks;
+  if (!first) return "";
+  const one = tasks.length === 1;
+  const names = tasks.slice(0, 3).map((t) => `"${oneLine(t.title, 60)}"`);
+  const more = tasks.length - names.length;
+  const list = one
+    ? (names[0] ?? "")
+    : more > 0
+      ? `${names.join(", ")} and ${more} more`
+      : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  const waits = one ? "still waits" : "still wait";
+  if (kind === "same_work_merged")
+    return `${list} ${waits} for you to mark ${one ? "it" : "them"} done in Tasks.`;
+  const numbers = new Set(tasks.map((t) => t.number));
+  const onePr = numbers.size === 1 && first.number !== undefined;
+  const known = tasks.filter(holderKnown);
+  const owners = new Set(known.map((t) => (t.yours ? OTHER_COMPUTER : (t.login ?? ""))));
+  const owner =
+    owners.size === 1 && (onePr || known.length === tasks.length) ? known[0] : undefined;
+  const whose = owner
+    ? prOwnerWords(owner)
+    : one || onePr
+      ? "another Forerunner's"
+      : "other Forerunners'";
+  const prs = onePr ? `pull request #${first.number}` : one ? "pull request" : "pull requests";
+  return `${list} ${waits} for ${whose} ${prs}.`;
+}
+
+/**
  * W8f-left-2: the reason a task closed by the person's Mark done keeps (exact text), so its row
  * reads "Done in bob's merged pull request #7" (`doneElsewhereLabel`), never "Done" as if it was
  * done and reviewed here.

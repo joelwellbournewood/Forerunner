@@ -2641,6 +2641,9 @@ is ready)."
   recognised as the same task.
 - When Chat could not answer because Anthropic refused your credential, or because no credential
   can answer right now, **Open Settings** under the reply takes you to Accounts and keys.
+- When a session found nothing to do but a task an earlier session already said is held by
+  another Forerunner's pull request, its result says so briefly ('"X" still waits for you to mark
+  it done in Tasks.'), not "Nothing ran."; Next keeps the whole sentence.
 - After you answer the card that asks whether to use your API key, the session's result says
   what happened ('Went on with your API key.') in place of the question, also when the task's
   title has double quotes in it ('Fix the "Save" button').

@@ -13491,6 +13491,17 @@ result, the session page, the Update's `alsoSay`) no longer repeats it at each S
 stays out of "ready to continue" (`leftOver`) and Next and its row keep the line. Before, only the
 log was quiet: the Last result and one Update per Start said it again. Test:
 two-installs-feed-tail.test.ts 'an unchanged hold is said once in the Last result and the Update'.
+w8i-redo-minor-b (W8i-ma-holdthin): a Start whose only news is such holds (a Start that waited
+for the running session and then found only the held task; the Start dialog refuses one where
+every ready task is held) said "Nothing ran." or "Nothing could run: no task is ready." beside
+Next's line. `stillWaitsLines` (session/result.ts) now says them short, by the same groups as
+`leftToOthersLines` (`holdGroups`): '"X" still waits for you to mark it done in Tasks.', '"X"
+still waits for bob's pull request #7.' (`heldStillWaitsLine`, loop/status-board-words.ts), '"X"
+still waits while ada's Forerunner works on it.'. Only where the result would be empty
+(`sessionResultLines`' fallback) or "no task is ready" ("nothing could run" with no waiting
+task); an Update (`told`) still says nothing of them. Tests: two-installs-feed-tail.test.ts
+'w8i-redo-minor-b, wave 8: a Start whose only news is a hold said before says the task still
+waits' (before: "Nothing ran."), redo-minor-b-w8i.test.ts '(W8i-ma-holdthin)'.
 
 **A waiting pull request is said once on the Overview (w8i-redo-words, W8h-wr7-oneplace, 2026-12-03).**
 GET /projects/:id/summary (views.ts) reads the Last result beside Next with `lastResultBesideNext`
