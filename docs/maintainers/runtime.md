@@ -13476,6 +13476,21 @@ did runner.ts's (`claimLostLine`); pr-executor.ts's `keepsWorkFor` / `openWaitin
 named in the review, were already in place. test/redo-words-w8i.test.ts checks the three files
 for a doc comment followed at once by another; other files still have some (the area's report).
 
+**Every doc comment sits on its member, in every source file (w8i-redo-minor-b, W8i-rw-jsdoc, 2026-12-03).**
+The guard above read three files; 32 more such pairs stood in the rest of the sources. Each went
+to its member: a doc put above another member's doc moved below it (`REVIEW_WAITS_LABEL_START` in
+daemon/task-words.ts, `switchLine` in daemon/api-types.ts, `credentialAsk` in
+daemon/request-words.ts, `pausedOf` in critic's session-review.ts, `withKeys` and
+`ON_GITHUB_CHANGED` in the UI's SummaryTab.tsx, ...), a doc left above the wrong member moved to
+its own (`startsWaitOf` and `liveSessionView` in daemon/server.ts, `waitBlock`, `estimate` in
+daemon/plan-tasks.ts, `budgetPauseLabelOf`, `LoopAgentDriver`, `pipFile`, `repositoryOf`,
+`splitDevices`, `OnGitHub`), agent/loop.ts's wrap-up overview joined `wrapUpText`'s doc, the UI
+client's two `modelSettings` blocks became one, and two stale blocks went (cli/main.ts's billing
+line, whose function is gone; voice's older `carried` doc). A file's or a section's overview is
+kept apart from the first member's doc by a blank line (web/fetch.ts, update/sign.ts,
+session/review-room-words.ts, sources/repository-words.ts). The guard now reads every .ts and
+.tsx file under packages/<name>/src and apps/ui/src.
+
 **The plan card's warning under its own row, the foot line within 100 characters, plurals in words (w8i-fake-drift, W8f-left-34, 2026-12-03).**
 The plan card's note for a task whose own budget may leave too little for its review is
 `reviewMayWaitUnderRow` (daemon/oversize-words.ts): "Its budget of CHF 0.08 may leave too little for its

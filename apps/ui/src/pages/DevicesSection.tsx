@@ -27,7 +27,6 @@ export function formatPairingCode(code: string): string {
   return code.length === 8 ? `${code.slice(0, 4)}-${code.slice(4)}` : code;
 }
 
-/** Active devices first in the daemon's order (newest pairing first), then the revoked ones. */
 /**
  * w8g-own-devices (W8f-left-16): what tells a row apart when another listed row has the same
  * name (two Forerunners of one person on one computer: one host name): which Forerunner it is
@@ -51,6 +50,7 @@ function addedAt(iso: string): string {
   return `${formatDateTime(iso)}:${String(d.getUTCSeconds()).padStart(2, "0")}`;
 }
 
+/** Active devices first in the daemon's order (newest pairing first), then the revoked ones. */
 export function splitDevices(devices: DaemonDeviceView[]): {
   active: DaemonDeviceView[];
   revoked: DaemonDeviceView[];

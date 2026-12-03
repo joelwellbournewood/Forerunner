@@ -1164,12 +1164,6 @@ export function createDaemonApp(
     const b = boardNow(projectId);
     return heldByOthersWhy(tasks, b.announced, rt.clock.now(), b.opts);
   };
-  /**
-   * d1109-run-visible (V-3): what waits to start for a project, for its status sentence: the
-   * person's session kept to go on after its credential wait (the wait's own words), a Start kept
-   * for the reset, a person start waiting behind another project's session, a hands-off start
-   * the quiet hours hold. Read only (d1109-starts-engine's accessors).
-   */
   /** Where the subscription's allowance is raised (Settings), as the share's wait links it. */
   const ALLOWANCE_TO = "/settings#plan-allowance";
   /** L4-money-209: the person's start (or their session going on) of a project waiting in line. */
@@ -1182,6 +1176,12 @@ export function createDaemonApp(
           e.req.projectId === projectId &&
           (startByOf(e.req) === "person" || startByOf(e.req) === "continuation"),
       );
+  /**
+   * d1109-run-visible (V-3): what waits to start for a project, for its status sentence: the
+   * person's session kept to go on after its credential wait (the wait's own words), a Start kept
+   * for the reset, a person start waiting behind another project's session, a hands-off start
+   * the quiet hours hold. Read only (d1109-starts-engine's accessors).
+   */
   const startsWaitOf = async (projectId: string): Promise<StartsWait | null> => {
     const now = () => rt.billing.waits.now(projectId).catch(() => null);
     if (await keptContinuationOf(rt.store, projectId)) {
@@ -2537,7 +2537,6 @@ export function createDaemonApp(
   app.get("/sessions/:id", async (c) =>
     c.json(await liveSessionView(await rt.store.session.mustGet(c.req.param("id")))),
   );
-  /** The live view's session: the row, the agent's name and the task in flight. */
   /**
    * d1109-run-visible (V-5): what comes next for a session that ended to wait for its Claude
    * credential, in one block with its one button; null for any other session, or once a later
@@ -2631,6 +2630,7 @@ export function createDaemonApp(
         )
       : sessionSwitchLine(first.to, from, first.at, formatChf(onIt.chfMicro), opts);
   };
+  /** The live view's session: the row, the agent's name and the task in flight. */
   const liveSessionView = async (s: SessionRow) => {
     const name = (await rt.store.agent.get(s.agent_id))?.name ?? s.agent_id;
     // d1109-run-visible: the newest task event only (the run indicator's read), not the whole log.

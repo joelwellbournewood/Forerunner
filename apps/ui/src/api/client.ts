@@ -784,8 +784,7 @@ export interface DaemonClient {
    * tokens, speed mode, timeout with their defaults; temperature only where the provider
    * accepts one. Changes go through `executeCommands` with `model.settings.set`. With a
    * project, each specialist's `runsOn` (U-078) is for that project (its dependencies).
-   */
-  /**
+   *
    * `words`: what New task has typed so far (TR-11), so each specialist's `runsOn` says where a
    * task with those words runs.
    */

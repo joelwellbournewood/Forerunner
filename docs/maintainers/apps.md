@@ -1219,6 +1219,14 @@ packages/state/src/index.ts -> packages/state/src/db/sqlite.ts -> node:sqlite`. 
 the fake daemon needs takes its types from `@forerunner/state` with `import type`, or moves the
 value it needs into a module with no Node imports.
 
+Every doc comment in apps/ui/src sits on its member (w8i-redo-minor-b, W8i-rw-jsdoc): a block
+followed at once by another documents nothing in the editor. SummaryTab.tsx's Overview doc is on
+`SummaryTab` and its On GitHub doc on `OnGitHub`, `withKeys` and `ON_GITHUB_CHANGED` keep their
+own, as do Conversation.tsx's `Conversation`, SessionPage.tsx's `SessionPage`, IntakeBanner.tsx's
+`planningFailedLine` and DevicesSection.tsx's `splitDevices`; the client's `modelSettings` has one
+doc. packages/runtime/test/redo-words-w8i.test.ts checks every .ts and .tsx file of apps/ui/src
+and packages/<name>/src.
+
 The Vitest suite runs with CI's environment on every machine (`setupFiles` starts with
 `testenv/src/ci-env.ts`: no git identity, `FORCE_COLOR=1`; testing.md, "Tests run as CI runs
 them"): `real-daemon.test.ts`'s C-57 case merged on the seed repository with a plain

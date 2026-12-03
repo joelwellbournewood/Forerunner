@@ -447,13 +447,6 @@ export function budgetPauseDetail(source: unknown): string {
 }
 
 /**
- * d1109-oversize-pause: a paused task's label and line from its whole card. L3-left-3: a run that
- * heard the wrap-up paused before its limit ran out, as its card, its session's line, the result
- * and chat say it ("paused before its budget of CHF 0.40 ran out"), so the row says "Paused
- * before its budget ran out" (before: "Paused at its budget" beside them). OP-4: after a pause that
- * got no further the row asks, and never says it goes on by itself.
- */
-/**
  * w8h-github-words (W8g-ghw2-nextclause): the start of a done task's label while only its review
  * waits for room ("Review waits for room in its budget"); Next says that in a sentence of its own
  * (`reviewWaitsNext`), never the label as a clause.
@@ -470,6 +463,13 @@ export function reviewWaitsNext(title: string, label: string): string | null {
   return `"${shortTitle(title, 60)}" is done; its review waits for ${label.slice(REVIEW_WAITS_LABEL_START.length)}.`;
 }
 
+/**
+ * d1109-oversize-pause: a paused task's label and line from its whole card. L3-left-3: a run that
+ * heard the wrap-up paused before its limit ran out, as its card, its session's line, the result
+ * and chat say it ("paused before its budget of CHF 0.40 ran out"), so the row says "Paused
+ * before its budget ran out" (before: "Paused at its budget" beside them). OP-4: after a pause that
+ * got no further the row asks, and never says it goes on by itself.
+ */
 export function budgetPauseLabelOf(card: unknown): string {
   const c = (card ?? {}) as Record<string, unknown>;
   // C2-left-1 (run C3): a pause that got no further reads as its card does, wherever it stopped.

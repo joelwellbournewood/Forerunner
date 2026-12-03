@@ -84,7 +84,6 @@ export function todayLine(timeZone: string, nowMs: number): string {
 
 const quote = (s: string) => `"${s.replace(/\s+/g, " ").trim()}"`;
 
-/** One task's line: title, status in words, what it waits for, why it failed or stopped, the critic. */
 /**
  * Each task's earlier titles (task.update's renames in the change log, newest 1,000 changes), by
  * task id: what recall's task hits, task_get and (l4-chat-answers) the facts' task lines name.
@@ -111,6 +110,7 @@ export async function earlierTitlesOf(
   return out;
 }
 
+/** One task's line: title, status in words, what it waits for, why it failed or stopped, the critic. */
 async function taskLine(
   store: Pick<StateStore, "review" | "finding">,
   t: TaskRow,

@@ -426,7 +426,6 @@ export function parseSummaryClaims(summary: string): SummaryClaims {
   return out;
 }
 
-/** The task ids a session's handoff lists as sent back by the critic (`handoff.sent_back`). */
 /**
  * The tasks a session left paused at a budget (the handoff's `paused`, ADR 0112): a pause is no
  * failure and no question for the person; the card says how it goes on (the leftovers of wave
@@ -438,6 +437,7 @@ export function pausedOf(handoff: JsonValue): string[] {
   return Array.isArray(list) ? list.filter((id): id is string => typeof id === "string") : [];
 }
 
+/** The task ids a session's handoff lists as sent back by the critic (`handoff.sent_back`). */
 export function sentBackOf(handoff: JsonValue): string[] {
   if (!handoff || typeof handoff !== "object" || Array.isArray(handoff)) return [];
   const list = (handoff as Record<string, unknown>).sent_back;

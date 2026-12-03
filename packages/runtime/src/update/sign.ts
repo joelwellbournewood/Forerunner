@@ -28,6 +28,7 @@ import { ED25519_PUBLIC_KEY_BYTES, keyIdOf } from "./verify.ts";
  * handled as base64 of the 32-byte Ed25519 seed (what `generateSigningKeyPair` prints) or as
  * a PEM PKCS#8 key.
  */
+
 /** DER prefix of an Ed25519 PKCS#8 PrivateKeyInfo (RFC 8410) before the 32-byte seed. */
 const ED25519_PKCS8_PREFIX = Buffer.from("302e020100300506032b657004220420", "hex");
 const ED25519_SEED_BYTES = 32;

@@ -1442,7 +1442,6 @@ export function droppedSentence(title: string, same: string): string {
   return `Dropped ${quote(title)}: same as ${quote(same)}.`;
 }
 
-/** The reason a person's move leaves on the row when none was given. */
 /**
  * d1109-selftasks-chat (SC-12, ADR 0119): a change the project's agent made says so where it is
  * stored ("Added by the agent: nothing checks the links"); before, "created by agent <id> via
@@ -1470,6 +1469,7 @@ function movedByAgent(from: TaskStatus, to: TaskStatus): string {
   return `Marked ${statusWords(to)} by the agent`;
 }
 
+/** The reason a person's move leaves on the row when none was given. */
 function movedByYou(from: TaskStatus, to: TaskStatus): string {
   if (to === "needs_human") return RUNNING.includes(from) ? "Stopped by you" : "Paused by you";
   if (to === "cancelled") return "Cancelled by you";

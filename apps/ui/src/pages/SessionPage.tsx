@@ -133,7 +133,6 @@ export function pullRequestsFromLog(events: readonly EventView[]): SessionPullRe
   return [...byUrl.values()];
 }
 
-/** Live session view (design §3.7, spec K.3). */
 /**
  * Current task's words when no task's run is in flight, from the run indicator's entry for the
  * session (l4-starts-sessions, L4-money-208): its `what` with the first letter up ('The critic
@@ -151,6 +150,7 @@ export function currentWords(run: Pick<RunningView, "state" | "what"> | null): {
   };
 }
 
+/** Live session view (design §3.7, spec K.3). */
 export function SessionPage() {
   const { id = "" } = useParams();
   const client = useClient();

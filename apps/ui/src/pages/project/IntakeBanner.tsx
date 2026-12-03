@@ -8,7 +8,6 @@ import { useClient, useUiState } from "../../store/context.tsx";
 /** Names that keep their capital after the colon ("Planning failed: Claude did not answer."). */
 const NAME_FIRST = /^(Claude|Forerunner|Docker|GitHub|Anthropic)\b/;
 
-/** "Planning failed: <reason in words>." in one line (design §3.3, §5). */
 /**
  * While the plan is drafted (later #30): how long it usually takes, so 40 seconds of "Drafting…"
  * is not read as stuck (the live runs took about 42 s).
@@ -16,6 +15,7 @@ const NAME_FIRST = /^(Claude|Forerunner|Docker|GitHub|Anthropic)\b/;
 export const DRAFTING_WORDS =
   "Drafting the plan from your brief… This usually takes about a minute, then it waits in your Inbox for you to approve.";
 
+/** "Planning failed: <reason in words>." in one line (design §3.3, §5). */
 export function planningFailedLine(reason: string | null | undefined): string {
   const r = (reason ?? "")
     .replace(/\s+/g, " ")

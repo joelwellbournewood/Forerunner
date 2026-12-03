@@ -137,12 +137,6 @@ export interface RequestWordsContext {
    */
   credentialGoesOn?: string | null;
   /**
-   * d1109-cred-engine CE-8 (ADR 0120): a refused credential's card, read when it is shown: the
-   * refusal's category (never the provider's words), the person's rule at a stop, the credential
-   * that can take the work (null: none), and under 'ask' what the waiting work's next calls cost
-   * on the API key. The card says what the work does until a new one is saved.
-   */
-  /**
    * CE-7: an ask card's facts read when it is shown: the person's clock, whether their session
    * waits for this stop (it goes on by itself after a Wait), and when it goes on when their quiet
    * hours end later than the stop.
@@ -153,6 +147,12 @@ export interface RequestWordsContext {
     sessionWaits: boolean;
     goesOnAt?: string;
   } | null;
+  /**
+   * d1109-cred-engine CE-8 (ADR 0120): a refused credential's card, read when it is shown: the
+   * refusal's category (never the provider's words), the person's rule at a stop, the credential
+   * that can take the work (null: none), and under 'ask' what the waiting work's next calls cost
+   * on the API key. The card says what the work does until a new one is saved.
+   */
   credentialRefused?: {
     category: "signed_out" | "invalid_key" | "not_allowed" | "other" | null;
     rule: "wait" | "next" | "ask";

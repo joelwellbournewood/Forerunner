@@ -573,6 +573,7 @@ function projectFromWords(e: Pick<Elsewhere, "ids" | "name">): string {
  * read on Changes as "Cannot be undone now: Its pull request on GitHub already names this
  * project: close it there first..".
  */
+
 /** OR-07: repo.take_over's Undo while its docs pull request is open. */
 export const TAKE_OVER_UNDO_OPEN =
   "its pull request on GitHub already names this project. Close it there first";

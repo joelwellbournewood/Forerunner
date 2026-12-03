@@ -1993,6 +1993,9 @@ function stepWords(
   return `${[first, ...rest.map((r) => r.replace(/^Undone:\s*/, ""))].join("; ")}.`;
 }
 
+/** An Undo card's value when the change's own card was not at hand (`undoCardOf`). */
+const UNDO_UNKNOWN_BEFORE = "as it was before this change";
+
 /**
  * The card an undo shows while it waits for a confirmation (U-057): the change it takes back,
  * from the value it has now to the value it restores, with the restored value's risk.
@@ -2004,9 +2007,6 @@ function stepWords(
  * Before, `what` was "undo: <what>" with no question, so the Inbox and Home titled the card
  * "undo" (the first sentence ended at the colon) with raw "yes"/"no".
  */
-/** An Undo card's value when the change's own card was not at hand (`undoCardOf`). */
-const UNDO_UNKNOWN_BEFORE = "as it was before this change";
-
 function undoCardOf(
   row: ChangeLogRow,
   card: ChangeCard | null,
