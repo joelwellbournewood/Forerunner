@@ -4044,3 +4044,48 @@ These cases run the UI's own client against the real daemon (no UI source change
 - apps/ui/src/pages/project/SummaryTab.tsx `pointAtWorkingNow(summary, waitsToGoOn)` (w8i-carried-
   minor, W8i-wnc-waitfield): replaces the daemon's named wait sentence; the old pattern only for an
   older service. Test: words-nc-w8i.test.tsx 'w8i-carried-minor, wave 8'.
+
+## The fake daemon in step with the real one (w8i-fake-drift, 2026-12-03)
+
+- apps/ui/test/fake-daemon.ts `rateNow()`, `chfAt(usd)`, `monthlyCapNow()`, `monthLeftNow()` (W8i-chf-anchor,
+  W8h-wf6-fakerate): the fake's monthly cap is its CHF figure (`me.monthlyCap.chfMicro`, the one
+  budget.set month stored), its USD at the daemon's rate (`state.chfPerUsd`, else 0.80), as the
+  daemon's `monthlyCapAt`; GET /me answers it so. What is left of the month is that cap less the
+  fixture's USD 37.50 spent (`FAKE_MONTH_SPENT_USD_MICRO`; USD 150 at 0.80, as before) unless a test
+  sets `monthLeftUsdMicro`. Every sentence about the month (POST /sessions' refusal and kept start,
+  `fakeMonthPause`, GET /kill's Continue line, a missed start's words) says CHF at that rate; before,
+  at 0.80 whatever the rate. Tests: fake-drift-w8i.test.tsx (client and Start dialog at 1.25), its
+  real twin in real-daemon.test.ts 'w8i-fake-drift, wave 8: the monthly cap is the CHF figure ...'.
+  The project's session budget follows the same rule: `state.sessionBudgets` holds the CHF figure
+  budget.set session stored (micro-francs) and `sessionBudgetUsdNow` reads its USD at the fake's
+  rate for the start check, POST /sessions and GET /kill (before: USD at 0.80 when set). Test:
+  fake-drift-w8i.test.tsx 'the fake's session budget is the CHF figure set, at the daemon's rate'.
+- apps/ui/test/fake-daemon.ts `preparedOfFake(projectId)` (W8f-left-36): the prepared context as the daemon's
+  `preparedContextOf` reads it: a session of the project running, another project's, the person's own
+  session waiting to go on (a kept credential wait that is no kept Start, or a continuation in
+  `startsWait`), and under "Start a session by itself" Stop all and quiet hours (`state.quietNow`, a test
+  sets it). Task rows' `readyClause` and the cards' explains both read it. `oneWaitSentence` (W8f-left-37):
+  POST /sessions while the project's own session waits answers the daemon's sentence, "Your session of 09:00
+  goes on by itself at 11:40." (a kept Start: "A session of Atlas starts at 15:40."). `wakeLimitWaitsFake`
+  (W8f-left-39): budget.set (month, project) and the start check wake the tasks an open `task:budget_stop`
+  card of source `month` or `project` paused once the limit is above the card's `cap_usd_micro`; the card
+  closes (`went_on`) and budget.set says "1 paused task is ready again: it runs at your next Start." before
+  its Undo (`fakeWokenLine`, the daemon's `wokenLine` word for word: the browser bundle cannot import
+  budget-card.ts). Tests: fake-drift-w8i.test.tsx; project.test.tsx's paused-at-budget fixture now keeps the
+  project's budget at the card's figure.
+- apps/ui/test/fake-daemon.ts `resolveFake(ref)` (W8h-wr7-fakeresolve): budget.set, repo.create, repo.take_over and
+  project.switch name their project as the daemon's `resolveProject`: by id, else by its words (`matchProjects`),
+  several refused with `severalProjectsWords`, none named with no project open "No project is open; say which project
+  it is for." (before: the exact name only, and "This computer has no such project." for every miss). Tests:
+  fake-drift-w8i.test.tsx and its real twin in real-daemon.test.ts.
+- apps/ui/test/fake-daemon.ts `state.runPlanning` (W8h-wr7-fakeplanning): a running session in its planning phase, by
+  session id, as the daemon's run fold; GET /running says "plans the session", and with `continues: { at }` "goes on
+  with your session of 10:00" (W8g-sm2-runbar, the daemon's `runWhat`). Tests: fake-drift-w8i.test.tsx (the run bar
+  through the UI); the real twin is real-daemon.test.ts' W8g-sm2-runbar case.
+- apps/ui/test/fake-daemon.ts split Undo (W8h-ct8-fakesplit): an approved task proposal records `split_waits` (what
+  each task that waited for the split task, and each part, waits for as the split left it); the Undo is refused as
+  the daemon's `waitsChangedSinceSplit` refuses it: "\"X\" was made to wait for \"Y\" after the split; undo would drop
+  that" and "what \"X\" waits for was changed after the split; undo would not put it back as it was" (`fakeNamesList`,
+  the daemon's private `namesList`). Chat's "there" is the project the newest switch of this conversation made
+  active while that switch is not undone (the daemon's `switchedHere`); else it asks which project. Tests:
+  selftasks.test.tsx and fake-drift-w8i.test.tsx.

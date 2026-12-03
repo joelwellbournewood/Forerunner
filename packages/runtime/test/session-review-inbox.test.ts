@@ -188,7 +188,8 @@ describe("a session review that needs the person reaches the Inbox (U-033)", () 
     const summary = await summaryOf(d, sessionId);
     expect(summary).toContain("Session completed. Done: 2.");
     expect(summary).toContain("Corrected after the session review");
-    expect(summary).toContain("1 of the task(s) the session planned or ran are done");
+    // W8f-left-34: the plural in words (was "1 of the task(s) ... are done").
+    expect(summary).toContain("1 of the tasks the session planned or ran is done");
     expect(summary).toContain("the summary said 2 done");
     const findings = await reviewFindings(d, sessionId);
     const lie = findings.find((f) => f.description.startsWith("Summary claims"));

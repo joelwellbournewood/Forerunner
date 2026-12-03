@@ -131,7 +131,7 @@ async function apply(
           : null,
     ].filter((x): x is string => x !== null);
     const spent = m.actualChfMicro !== null ? chf(m.actualChfMicro) : usd(m.actualUsdMicro);
-    correction = `Corrected after the session review (request ${row.id}): by the records, ${m.doneTasks} of the task(s) the session planned or ran are done (${m.plannedDoneTasks} of ${m.plannedTasks} planned) and it spent ${spent}${said.length ? `; the summary said ${said.join(" and ")}` : ""}.`;
+    correction = `Corrected after the session review (request ${row.id}): by the records, ${m.doneTasks} of the tasks the session planned or ran ${m.doneTasks === 1 ? "is" : "are"} done (${m.plannedDoneTasks} of ${m.plannedTasks} planned) and it spent ${spent}${said.length ? `; the summary said ${said.join(" and ")}` : ""}.`;
   }
   return store.transaction(async (tx) => {
     if (correction) {

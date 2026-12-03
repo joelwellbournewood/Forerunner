@@ -226,3 +226,12 @@ export function takenLine(title: string, room: ChfAmount): string {
 export function reviewMayWaitLine(title: string, budget: ChfAmount): string {
   return `${quoted(title)}: its budget of ${plain(budget)} may leave too little for its review, which then waits for Continue.`;
 }
+
+/**
+ * w8i-fake-drift (W8f-left-34, W8c-left-21 a; design §5 rule 10): the same warning on the plan
+ * card, under the task's own row, where its title is already said: 'Its budget of CHF 0.08 may
+ * leave too little for its review, which then waits for Continue.' (before, the row's title again).
+ */
+export function reviewMayWaitUnderRow(budget: ChfAmount): string {
+  return `Its budget of ${plain(budget)} may leave too little for its review, which then waits for Continue.`;
+}

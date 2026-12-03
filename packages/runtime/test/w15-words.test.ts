@@ -972,8 +972,10 @@ describe("l4-selftasks-check, run L4: the plan card warns of a review that may w
         workBudget: { usdMicro: async () => 4_000_000, chfPerUsd: 0.8 },
       },
     );
+    // w8i-fake-drift (W8f-left-34): the note sits under the task's own row, so it no longer
+    // repeats the title (`reviewMayWaitUnderRow`); the Start dialog keeps the title.
     expect(views?.map((v) => v.note)).toEqual([
-      '"Write the README": its budget of CHF 0.08 may leave too little for its review, which then waits for Continue.',
+      "Its budget of CHF 0.08 may leave too little for its review, which then waits for Continue.",
       null,
     ]);
   });

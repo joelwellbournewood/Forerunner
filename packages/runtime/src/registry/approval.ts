@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import type { PricingTable } from "@forerunner/billing";
+import { DEFAULT_CHF_PER_USD, type PricingTable } from "@forerunner/billing";
+import { monthlyCapAt } from "@forerunner/commands";
 import { type Clock, errorMessage, ForerunnerError, join, log } from "@forerunner/platform";
 import type { HumanRequestRow, JsonObject, StateStore } from "@forerunner/state";
 import { loadEvalTasksLite, PROCESS_SANDBOX_REFUSED } from "../models/eval-runner.ts";
@@ -173,6 +174,11 @@ export interface SpecialistApprovalDeps {
   onPromoted?: (def: SpecialistDef) => void;
   /** Whether a process id is alive (default: `isPidAlive`, signal 0); injected by tests. */
   processAlive?: (pid: number) => boolean;
+  /**
+   * W8i-chf-anchor: the day's CHF per USD the monthly cap's CHF figure is built at
+   * (`monthlyCapAt`); 0.80 (the documented default) when none is given.
+   */
+  chfPerUsd?: () => number;
 }
 
 export type SpecialistApplyOutcome =
@@ -1278,7 +1284,10 @@ export class SpecialistApprovals {
   private async evalBudget(): Promise<{ budget: number; shareLeft: number | null }> {
     const perRun = this.deps.evalBudgetUsdMicro ?? DEFAULT_APPROVAL_EVAL_BUDGET_USD_MICRO;
     const human = await this.deps.store.human.get(this.deps.humanId);
-    const share = Math.floor((human?.monthly_cap_usd_micro ?? 0) * APPROVAL_TESTING_SHARE);
+    const cap = human
+      ? monthlyCapAt(human, this.deps.chfPerUsd?.() ?? DEFAULT_CHF_PER_USD).usdMicro
+      : 0;
+    const share = Math.floor(cap * APPROVAL_TESTING_SHARE);
     if (share <= 0) return { budget: perRun, shareLeft: null };
     const rows = await this.deps.store.auditLog.list({
       tool: SPECIALIST_APPROVAL_AUDIT_TOOL,

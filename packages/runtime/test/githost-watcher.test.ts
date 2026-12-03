@@ -304,7 +304,8 @@ describe("GitHostWatcher against the fake git host", () => {
     await check("unit-tests", "success");
     const r = await w.pollOnce();
     expect(started.map((s) => [s.trigger, s.reason])).toEqual([
-      ["ci", `${OWNER}/app#${prNumber} all 2 check(s) passed`],
+      // W8f-left-34: the plural in words (was "all 2 check(s) passed").
+      ["ci", `${OWNER}/app#${prNumber} all 2 checks passed`],
     ]);
     expect(r.fired[0]?.keys).toEqual([`green:${headSha}`]);
     expect((await w.pollOnce()).fired).toEqual([]);

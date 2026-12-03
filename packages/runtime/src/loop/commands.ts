@@ -1,3 +1,4 @@
+import { chfToUsdMicro } from "@forerunner/billing";
 import {
   type Actor,
   activeProjectOf,
@@ -17,6 +18,7 @@ import {
   KEPT_START_GONE_REASON,
   type ModelIntentPort,
   type PendingConfirmation,
+  SESSION_CAP_CHF_KEY,
   SESSION_CAP_KEY,
   SESSION_OVERRIDE_KEY,
   type StoredCardContext,
@@ -1089,7 +1091,18 @@ export function sessionCapFromSettings(
   settings: JsonObject | null | undefined,
   nowMs: number,
   fallback: number,
+  /**
+   * w8i-fake-drift (W8i-chf-anchor's sibling, ADR 0008 point 2): the day's CHF per USD. With it, a
+   * budget the person set in CHF is that figure at this rate (as the monthly cap, `monthlyCapAt`),
+   * so CHF 5.00 set at 0.80 never lets a session spend more than CHF 5.00 at 1.25. Without it (a
+   * caller with no rate), the USD amount stored beside it.
+   */
+  chfPerUsd?: number,
 ): { usdMicro: number; origin: "override" | "setting" | "default"; expiresAt: string | null } {
+  const atRate = (usd: number, chf: unknown): number =>
+    chfPerUsd && typeof chf === "number" && Number.isInteger(chf) && chf > 0
+      ? chfToUsdMicro(chf, chfPerUsd)
+      : usd;
   const override = settings?.[SESSION_OVERRIDE_KEY];
   if (override && typeof override === "object" && !Array.isArray(override)) {
     const o = override as JsonObject;
@@ -1102,10 +1115,14 @@ export function sessionCapFromSettings(
       typeof expires === "string" &&
       Date.parse(expires) > nowMs
     )
-      return { usdMicro: cap, origin: "override", expiresAt: expires };
+      return { usdMicro: atRate(cap, o.cap_chf_micro), origin: "override", expiresAt: expires };
   }
   const cap = settings?.[SESSION_CAP_KEY];
   if (typeof cap === "number" && Number.isInteger(cap) && cap > 0)
-    return { usdMicro: cap, origin: "setting", expiresAt: null };
+    return {
+      usdMicro: atRate(cap, settings?.[SESSION_CAP_CHF_KEY]),
+      origin: "setting",
+      expiresAt: null,
+    };
   return { usdMicro: fallback, origin: "default", expiresAt: null };
 }

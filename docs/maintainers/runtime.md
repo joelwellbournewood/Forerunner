@@ -13206,3 +13206,57 @@ reaches Club after Kite club was joined into Site and Site into Club, after a re
 Undo anywhere in the chain takes its part out. Test: join-lessons.test.ts 'w8i-carried-minor, wave
 8: a lesson follows a chain of joins'. Not built: NB's L4-chat-101 (the app's own recall after a
 second absence claim; see the area's report).
+
+**The monthly cap is the CHF figure the person set, at any rate (w8i-fake-drift, W8i-chf-anchor, never cut, 2026-12-03).**
+ADR 0008 point 2 (amended 2026-12-03) and the session lead's decision of 2026-12-03 08:15 UTC: the
+cap is its CHF figure and every reader builds the USD it compares against from that figure at the
+day's rate with `monthlyCapAt` (packages/commands): `DynamicCaps` (each budget check; its fourth
+argument is the daemon's `chfPerUsd`), the start gate's `monthLeftUsdMicro` (start check, POST
+/sessions, the phone's Start, chat's start, Continue), a session's startup checklist (the brief's
+budget line and the 80% warning; `ChecklistInput.chfPerUsd`, the runner passes its rate), the
+credential ask card's room, `wakeLimitWaits`' month limit, chat's room and one-off offer, the
+specialist approval's testing share (`SpecialistApprovalDeps.chfPerUsd`), GET /me's `monthlyCap`
+and Settings' `human.monthly_cap` row. Before, each read the row's USD amount, so CHF 100.00 set
+at 0.80 (USD 125) allowed and showed CHF 156.25 at 1.25. At start, `monthlyCapAtStart` (it
+replaces `defaultCapAtRate`) stores the USD amount at the daemon's rate beside the figure (for
+readers outside the daemon), takes off the old `monthly_cap_default_usd_micro` mark, and gives a row
+with no CHF figure its figure once, at that start's rate; a cap of 0 is left alone. The first
+start stores CHF 150 with no mark. Tests: apps/ui/test/real-daemon.test.ts 'w8i-fake-drift, wave 8:
+the monthly cap is the CHF figure the person set, at any rate' (CHF 100 at 0.80, then 1.25 and 0.70
+with spend and a refused start; the default at both rates; three old-store rows), the
+W8h-wf6-capmigrate and W8i-wnc-capsibling cases rewritten to the rule; test/dynamic-caps.test.ts
+and test/checklist-month-cap.test.ts. Cases that lowered the cap by its USD amount alone now set it
+as the person does, in CHF through budget.set (test/month-cap.ts `setMonthlyCapChf`; the
+real-daemon file has its own); a raise in a world with no desktop row is confirmed on a paired
+desktop. The session budget follows the same rule: `sessionCapFromSettings` (loop/commands.ts)
+takes the day's rate as its fourth argument and builds the USD of the project's session budget
+(`session_cap_chf_micro`) and of a budget set until a time (the override's `cap_chf_micro`) from
+the CHF figure; every compose caller passes `chfPerUsd()` (the start gate's `sessionCapOf`, a
+session's cap, chat's room, the ask card), and commands' `sessionBudgetOf` does the same for
+budget.set, Settings and session.start. A row with no CHF figure, or a caller with no rate, keeps
+its USD amount. Tests: real-daemon.test.ts 'a project's session budget set at CHF 8.00 at 0.80,
+started at 1.25: ...' (the Start dialog's figure and the session's own cap), and
+test/session-cap-rate.test.ts. The default session cap (`DEFAULT_SESSION_CAP_USD_MICRO`, a USD
+constant here while commands builds CHF 5.00 at the rate), the project budget, task budgets, plan
+share and wrap-up line are not built this way yet (listed in the area's report).
+
+**The plan card's warning under its own row, the foot line within 100 characters, plurals in words (w8i-fake-drift, W8f-left-34, 2026-12-03).**
+The plan card's note for a task whose own budget may leave too little for its review is
+`reviewMayWaitUnderRow` (daemon/oversize-words.ts): "Its budget of CHF 0.08 may leave too little for its
+review, which then waits for Continue." under the task's row, never its title again; the Start dialog keeps
+`reviewMayWaitLine` with the title. `planCardLine` under ask says "<head>: your API key needs your yes (about
+CHF 0.25)." and drops the figure when the line would run over `PLAN_CARD_LINE_MAX` (100; before, "you are asked
+before your API key is used (...)" ran 104 to 117). The weekly memory consolidation card, the rejected lessons'
+warning, the session review's correction and the CI Update say their plurals in words ("1 proposed change", "all
+2 checks passed"), never "(s)". Tests: credential-policy-view.test.ts, writing-rules.test.ts, loop-memory.test.ts,
+githost-watcher.test.ts, session-review-inbox.test.ts; inbox.test.tsx and real-daemon.test.ts (L4-selftasks-101, the
+foot line, and 'w8i-fake-drift, wave 8: the queued continuation's status line through the real daemon').
+
+**The start check reads the waiting tasks only where its line names them (w8i-fake-drift, W8f-left-38, 2026-12-03).**
+GET /projects/:id/start-check's `credentialAtStart` (daemon/server.ts) asks `billing.waits.waitingTasks`
+(`waitingTasksNow`, a billing pick per ready task) only when the first choice is stopped under "then the other
+one", the one branch of `startCredential` whose line names them ('"Deploy the site" waits for your API key.').
+Elsewhere none waits while others run, so the words are the same; before, every open of the Start dialog picked a
+source for every ready task ("billing source picked" once per task). The wait probe (`waits.now`) still picks
+once, at the first task that runs. Test: start-gate.test.ts 'w8i-fake-drift, wave 8: the start check picks no
+billing source per ready task'.

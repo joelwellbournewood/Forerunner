@@ -5,6 +5,7 @@ import type { RuntimeApp } from "../src/daemon/compose.ts";
 import { CREDENTIAL_ASK_KEY } from "../src/session/credential-ask.ts";
 import { credWorld, seedProject, setPolicy, startSession, until } from "./cred-world.ts";
 import { removeHomes, settleSessions } from "./helpers.ts";
+import { setMonthlyCapChf } from "./month-cap.ts";
 
 /**
  * d1109-cred-engine fix-up (ADR 0120, design §5: "a sentence promises only what the app does"):
@@ -308,7 +309,7 @@ describe("d1109-cred-engine, run C: an open ask card closes when it no longer ap
     const { rt } = await world.compose();
     await setPolicy(rt, "subscription_then_ask");
     // A month cap already spent on the key this month.
-    await rt.store.human.patch(rt.human.id, { monthly_cap_usd_micro: 1_000_000 } as never);
+    await setMonthlyCapChf(rt, 0.8);
     const key = (await rt.store.billingSource.list({ human_id: rt.human.id }, { limit: 10 })).find(
       (s) => s.kind === "api_key",
     );

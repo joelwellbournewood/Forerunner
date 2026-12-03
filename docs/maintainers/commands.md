@@ -1416,3 +1416,17 @@ of slack), else the amount at the rate; `monthlyCeilingOf` and Settings use it, 
 test/monthly-cap-mark.test.ts (budget.set month clears the mark, also when the person sets the
 default's own pair again; its Undo clears it whatever the store holds; `capChfShown`'s slack), and
 the real daemon's cases in apps/ui/test/real-daemon.test.ts (runtime.md).
+
+**The monthly cap is the CHF figure the person set (w8i-fake-drift, W8i-chf-anchor, 2026-12-03).**
+ADR 0008 point 2 and the session lead's decision of 2026-12-03 08:15 UTC replace the default-cap
+mark above: `monthlyCapAt(human, rate)` in commands/budget.ts gives the monthly cap as
+`{ usdMicro, chfMicro }`: the CHF figure in `notify_prefs.monthly_cap_chf_micro` (a whole number of
+micro-francs above 0) with its USD amount built at `rate`; a row with no CHF figure keeps its USD
+amount, said at the rate; a USD amount of 0 is no cap (`{0, 0}`). `monthlyCeilingOf` uses it, so
+budget.set's "from CHF a to CHF b" reads from the figure the person set at any rate, and the same
+figure again is refused as unchanged. `capChfShown` is gone. `MONTHLY_CAP_DEFAULT_KEY` stays only
+so budget.set month and its Undo clear an earlier version's mark (harmless without one). Tests:
+test/monthly-cap-mark.test.ts ('monthlyCapAt: ...', 'budget.set month at a moved rate: ...').
+`sessionBudgetOf` builds the session budget the same way: the project's `session_cap_chf_micro`,
+or an unexpired override's `cap_chf_micro`, is the figure and its USD is built at the rate; a row
+with no CHF figure keeps its USD amount (the runtime's twin is `sessionCapFromSettings`).

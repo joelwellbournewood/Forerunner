@@ -2307,7 +2307,8 @@ describe("l4-selftasks-check, run L4: the plan card warns under a task whose bud
         .getAllByTestId("intake-task")
         .map((t) => within(t).queryByTestId("intake-task-note")?.textContent ?? null),
     ).toEqual([
-      '"Write the README": its budget of CHF 0.08 may leave too little for its review, which then waits for Continue.',
+      // W8f-left-34: under its own row, so its title is not said again.
+      "Its budget of CHF 0.08 may leave too little for its review, which then waits for Continue.",
       null,
     ]);
   });

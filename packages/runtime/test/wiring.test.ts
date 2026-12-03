@@ -48,6 +48,7 @@ import {
   ScriptedProvider,
   settleSessions,
 } from "./helpers.ts";
+import { setMonthlyCapChf } from "./month-cap.ts";
 import { buildRelease, FakeReleaseServer, testKey } from "./update-helpers.ts";
 
 /**
@@ -928,16 +929,15 @@ describe("daemon wiring", () => {
     expect(after - before).toBe(out.costUsdMicro);
 
     // The month cap just below what is spent: the hooks' 80% line is crossed, nothing new starts.
-    await rt.store.human.patch(human.id, { monthly_cap_usd_micro: Math.ceil(after / 0.85) });
+    // W8i-chf-anchor: set as the person sets it, the same figure in CHF at 0.80.
+    await setMonthlyCapChf(rt, Math.ceil(Math.ceil(after / 0.85) * 0.8) / 1_000_000);
     await clock.advance(61_000); // past the caps cache
     try {
       const second = new ScriptedProvider([{ text: "done" }], clock);
       await expect(runner(second).run(input)).rejects.toMatchObject({ code: "budget_exceeded" });
       expect(second.calls).toHaveLength(0);
     } finally {
-      await rt.store.human.patch(human.id, {
-        monthly_cap_usd_micro: human.monthly_cap_usd_micro,
-      });
+      await setMonthlyCapChf(rt, (human.notify_prefs.monthly_cap_chf_micro as number) / 1_000_000);
       await clock.advance(61_000);
     }
   });

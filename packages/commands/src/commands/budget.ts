@@ -34,29 +34,35 @@ export const SESSION_CAP_CHF_KEY = "session_cap_chf_micro";
 export const PROJECT_BUDGET_CHF_KEY = "budget_chf_micro";
 export const MONTHLY_CAP_CHF_KEY = "monthly_cap_chf_micro";
 /**
- * w8i-carried-minor (W8i-wnc-capsibling, the session lead's decision of 2026-12-03: "a monthly cap
- * is never raised at start unless it is known to be the untouched default"): the USD amount the
- * first start stored the default cap at, kept beside it as its mark. budget.set clears it; a cap
- * whose USD amount is no longer the marked one was changed (a test lowers it by its USD amount
- * alone) and is no longer the untouched default.
+ * The key an earlier version (w8i-carried-minor, W8i-wnc-capsibling) stored beside the default cap
+ * as its mark: the USD amount the first start stored the default at. Since W8i-chf-anchor the cap
+ * is the CHF figure whatever the mark says, so nothing reads it: the daemon's start takes it off a
+ * store that has it, and budget.set and its Undo still clear it (harmless for a store without it).
  */
 export const MONTHLY_CAP_DEFAULT_KEY = "monthly_cap_default_usd_micro";
-/** Half a centime: a stored CHF figure this close to the USD amount at the rate is the same cap. */
-const CAP_CHF_SLACK_MICRO = 5_000;
 
 /**
- * w8i-carried-minor (W8i-wnc-capsibling): the CHF figure every screen gives for a monthly cap of
- * `usdMicro`: the CHF figure budget.set stored beside it while that is the USD amount at the
- * daemon's rate (the person's own figure, CHF 100, not CHF 99.999999), else the USD amount at the
- * rate. Before, Settings gave the stored figure whatever the rate (CHF 100.00 beside GET /me's
- * CHF 156.25 once the rate changed from 0.80 to 1.25): the cap enforced is the USD amount.
+ * w8i-fake-drift (W8i-chf-anchor, never cut: money; ADR 0008 point 2 and the session lead's
+ * decision of 2026-12-03 08:15 UTC): the monthly cap is the CHF figure the person set (or the
+ * default CHF 150.00), and the USD amount it allows is built from that figure at `rate` (CHF per
+ * USD, the day's rate) wherever a cap is built: the start check, a session's start and every
+ * budget check. So the CHF figure the person set is never passed and every screen says it. Before,
+ * a cap kept its stored USD amount: CHF 100.00 set at 0.80 (USD 125) allowed CHF 156.25 at 1.25.
+ *
+ * A row with no CHF figure (a store from before later #28, or a test's own row) keeps its USD
+ * amount, said at the rate; the daemon's start stores that figure once (`monthlyCapAtStart`). A
+ * USD amount of 0 is no cap set: `usdMicro` 0, as every reader took it before.
  */
-export function capChfShown(usdMicro: number, storedChfMicro: unknown, rate: number): number {
-  const atRate = usdToChfMicro(usdMicro, rate);
-  return typeof storedChfMicro === "number" &&
-    Math.abs(storedChfMicro - atRate) <= CAP_CHF_SLACK_MICRO
-    ? storedChfMicro
-    : atRate;
+export function monthlyCapAt(
+  human: Pick<HumanRow, "monthly_cap_usd_micro" | "notify_prefs">,
+  rate: number,
+): { usdMicro: number; chfMicro: number } {
+  const usd = human.monthly_cap_usd_micro;
+  if (!(usd > 0)) return { usdMicro: 0, chfMicro: 0 };
+  const chfSet = human.notify_prefs?.[MONTHLY_CAP_CHF_KEY];
+  if (typeof chfSet === "number" && Number.isInteger(chfSet) && chfSet > 0)
+    return { usdMicro: chfToUsdMicro(chfSet, rate), chfMicro: chfSet };
+  return { usdMicro: usd, chfMicro: usdToChfMicro(usd, rate) };
 }
 
 export interface SessionBudgetOverride {
@@ -98,8 +104,12 @@ export async function sessionBudgetOf(
   const rate = await rateOf(ctx);
   const override = overrideOf(project);
   if (override && Date.parse(override.expires_at) > ctx.clock.now()) {
+    // w8i-fake-drift (W8i-chf-anchor's sibling): the CHF figure set, its USD at the day's rate.
     return {
-      usdMicro: override.cap_usd_micro,
+      usdMicro:
+        override.cap_chf_micro > 0 && Number.isInteger(override.cap_chf_micro)
+          ? chfToUsdMicro(override.cap_chf_micro, rate)
+          : override.cap_usd_micro,
       chfMicro: override.cap_chf_micro || usdToChfMicro(override.cap_usd_micro, rate),
       origin: "override",
       expiresAt: override.expires_at,
@@ -108,9 +118,10 @@ export async function sessionBudgetOf(
   const capUsd = project.settings[SESSION_CAP_KEY];
   if (typeof capUsd === "number" && capUsd > 0) {
     const capChf = project.settings[SESSION_CAP_CHF_KEY];
+    const figure = typeof capChf === "number" && Number.isInteger(capChf) && capChf > 0;
     return {
-      usdMicro: capUsd,
-      chfMicro: typeof capChf === "number" ? capChf : usdToChfMicro(capUsd, rate),
+      usdMicro: figure ? chfToUsdMicro(capChf, rate) : capUsd,
+      chfMicro: figure ? capChf : usdToChfMicro(capUsd, rate),
       origin: "project",
       expiresAt: null,
     };
@@ -128,16 +139,8 @@ export async function sessionBudgetOf(
 export async function monthlyCeilingOf(human: HumanRow, ctx: CommandContext): Promise<BudgetValue> {
   const rate = await rateOf(ctx);
   if (human.monthly_cap_usd_micro > 0) {
-    return {
-      usdMicro: human.monthly_cap_usd_micro,
-      chfMicro: capChfShown(
-        human.monthly_cap_usd_micro,
-        human.notify_prefs[MONTHLY_CAP_CHF_KEY],
-        rate,
-      ),
-      origin: "human",
-      expiresAt: null,
-    };
+    // W8i-chf-anchor: the CHF figure the person set, its USD amount at the day's rate.
+    return { ...monthlyCapAt(human, rate), origin: "human", expiresAt: null };
   }
   const chfDefault = chfMicro(DEFAULT_MONTHLY_CAP_CHF);
   return {
@@ -393,7 +396,7 @@ export const budgetSet: CommandDef<BudgetSetParams> = {
       await patchHumanPrefs(
         ctx.store,
         ctx.humanId,
-        // W8i-wnc-capsibling: a cap the person set is no longer the untouched default.
+        // The CHF figure is the cap (W8i-chf-anchor); an earlier version's mark goes with it.
         { [MONTHLY_CAP_CHF_KEY]: d.next.chfMicro, [MONTHLY_CAP_DEFAULT_KEY]: null },
         { monthly_cap_usd_micro: d.next.usdMicro, ...author },
       );

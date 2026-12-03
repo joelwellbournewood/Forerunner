@@ -18,6 +18,7 @@ import {
   ScriptedProvider,
   settleSessions,
 } from "./helpers.ts";
+import { setMonthlyCapChf } from "./month-cap.ts";
 
 /**
  * w8-start-money (L4i-left-1, D-W8-21; ADR 0118 amended 2026-11-30): the one start check. Every
@@ -249,7 +250,7 @@ describe("w8-start-money, wave 8: the one start check (L4i-left-1)", () => {
   it("above the month's cap: the phone's Start, POST /sessions and chat say the same sentence; nothing runs and Stop all stays on", async () => {
     const w = await compose();
     const { project } = await changelog(w.rt);
-    await w.rt.store.human.patch(w.rt.human.id, { monthly_cap_usd_micro: 2_000_000 } as never);
+    await setMonthlyCapChf(w.rt, 1.6);
     const said =
       "That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.";
     const dialog = await pressStart(w, project.id, BUDGET);
@@ -371,7 +372,7 @@ describe("w8-start-money, wave 8: the one start check (L4i-left-1)", () => {
     const kept = await pressStart(w1, project.id, BUDGET);
     expect(kept.json.result).toBe("kept");
     // A month's cap set since leaves less than that start's budget (CHF 4.00) by the reset.
-    await w1.rt.store.human.patch(w1.rt.human.id, { monthly_cap_usd_micro: 3_000_000 } as never);
+    await setMonthlyCapChf(w1.rt, 2.4);
     // Quit and open again before the reset: the kept start is read back from the store.
     await closeWorld(w1);
     const w = await compose({ home: w1.home, clock, services: false });
@@ -444,7 +445,7 @@ describe("w8-start-money, wave 8: the one start check (L4i-left-1)", () => {
       chfPerUsd: 0.8,
     });
     // What is left of the month (CHF 0.80) is less than the CHF 2.00 the button names.
-    await w.rt.store.human.patch(w.rt.human.id, { monthly_cap_usd_micro: 1_000_000 } as never);
+    await setMonthlyCapChf(w.rt, 0.8);
     const answered = await w.post(`/requests/${request.id}/answer`, {
       version: request.version,
       answer: "Continue (CHF 2.00 more)",
@@ -516,7 +517,7 @@ describe("fixup-w8-start-money, wave 8: the phone's plan start (L4i-left-1)", ()
   it("above the month's cap with Stop all on: the plan's row fails with POST /sessions' sentence, nothing starts and Stop all stays on", async () => {
     const w = await compose();
     const { project } = await changelog(w.rt);
-    await w.rt.store.human.patch(w.rt.human.id, { monthly_cap_usd_micro: 2_000_000 } as never);
+    await setMonthlyCapChf(w.rt, 1.6);
     const said =
       "That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.";
     const dialog = await pressStart(w, project.id, BUDGET);
@@ -606,8 +607,8 @@ afterEach(() => {
 
 const OVER_MONTH =
   "That is more than what is left of your monthly cap (CHF 1.60). Give the session less, or raise the cap in Settings.";
-const lowCap = (rt: RuntimeApp) =>
-  rt.store.human.patch(rt.human.id, { monthly_cap_usd_micro: 2_000_000 } as never);
+// W8i-chf-anchor: the cap as the person sets it, CHF 1.60 (USD 2.00 at 0.80).
+const lowCap = (rt: RuntimeApp) => setMonthlyCapChf(rt, 1.6);
 
 /** A task the person has not made ready yet. */
 async function draftTask(rt: RuntimeApp) {
@@ -852,7 +853,7 @@ describe("w8f-start-money, wave 8: a kept start the month's cap refuses at its r
     const kept = await pressStart(w, project.id, BUDGET);
     expect(kept.json.result).toBe("kept");
     // A month's cap set since leaves CHF 2.40, less than that start's CHF 4.00.
-    await w.rt.store.human.patch(w.rt.human.id, { monthly_cap_usd_micro: 3_000_000 } as never);
+    await setMonthlyCapChf(w.rt, 2.4);
     const seen = startLines();
     // The reset tick (the scheduler's refresh runs the credential waits' wake), no recompose.
     await clock.set(Date.parse("2026-10-31T09:03:00Z"));
@@ -933,7 +934,8 @@ describe("fixup-w8f-start-money, wave 8: a missed kept start's words are true wh
         cache_write_tokens: 0,
         occurred_at: w.rt.clock.nowIso(),
       } as never);
-    await w.rt.store.human.patch(w.rt.human.id, { monthly_cap_usd_micro: capUsdMicro } as never);
+    // W8i-chf-anchor: set as the person sets it, the same figure in CHF at 0.80.
+    await setMonthlyCapChf(w.rt, (capUsdMicro * 0.8) / 1_000_000);
     await clock.set(Date.parse(times.tick));
     await w.rt.scheduler.tick();
     await settleSessions(w.rt);
@@ -953,7 +955,7 @@ describe("fixup-w8f-start-money, wave 8: a missed kept start's words are true wh
     expect(now.line).toBe(LINE);
     expect(now.next[0]).toBe(NEXT("CHF 2.40"));
     // A cap moved since: the figure is the one left now.
-    await w.rt.store.human.patch(w.rt.human.id, { monthly_cap_usd_micro: 4_000_000 } as never);
+    await setMonthlyCapChf(w.rt, 3.2);
     now = await shown();
     expect(now.line).toBe(LINE);
     expect(now.next[0]).toBe(NEXT("CHF 3.20"));
@@ -1024,7 +1026,7 @@ describe("fixup-w8f-start-money, wave 8: a kept start that names no budget says 
       limits: { ...sub.limits, restingUntil: "2026-10-31T09:02:00.000Z" },
     });
     // CHF 2.40 left this month; the project's session budget is CHF 5.00.
-    await w.rt.store.human.patch(w.rt.human.id, { monthly_cap_usd_micro: 3_000_000 } as never);
+    await setMonthlyCapChf(w.rt, 2.4);
     const kept = await w.post<{ result?: string; monthPause?: string }>("/sessions", {
       agentId: w.rt.agent.id,
       projectId: project.id,
@@ -1042,5 +1044,47 @@ describe("fixup-w8f-start-money, wave 8: a kept start that names no budget says 
       (await w.get<{ statusLine?: { text: string } }>(`/projects/${project.id}`)).json.statusLine
         ?.text,
     ).toBe("Not started at 10:02: raise this month's cap in Settings");
+  });
+});
+
+/**
+ * w8i-fake-drift, wave 8 (W8f-left-38, W8e-left-22, W8b-left-32): the Start dialog's check reads
+ * which ready tasks only the stopped first choice can do (`waitingTasksNow`, a billing pick per
+ * ready task) only where its line names them: the first choice stopped under "then the other
+ * one". Before, every GET start-check picked a source for every ready task, so the log said
+ * "billing source picked" once per ready task each time the dialog opened. The dialog's words
+ * are unchanged (real-daemon.test.ts L4i-left-32's cases name the waiting tasks).
+ */
+describe("w8i-fake-drift, wave 8: the start check picks no billing source per ready task (W8f-left-38)", () => {
+  it("three ready tasks, nothing stopped: each GET start-check picks once, not once per ready task; the line is the same", async () => {
+    const w = await compose({ services: false });
+    const { project } = await changelog(w.rt);
+    for (const title of ["Write the readme", "Write the licence"])
+      await w.rt.store.task.insert({
+        project_id: project.id,
+        title,
+        outcome: `${title} is done`,
+        acceptance_criteria: ["it is written"],
+        risk_tier: 0,
+        status: "ready",
+        priority: 5,
+        est_cost_usd_micro: 100_000,
+        reason: "seed",
+      });
+    const picks: LogRecord[] = [];
+    Logger.setLevel("info");
+    stopListening = Logger.addSink((r) => {
+      if (r.msg === "billing source picked") picks.push(r);
+    });
+    const first = await w.get<{ credential?: { line?: string | null } | null }>(
+      `/projects/${project.id}/start-check`,
+    );
+    const second = await w.get<{ credential?: { line?: string | null } | null }>(
+      `/projects/${project.id}/start-check`,
+    );
+    // One pick per open: the wait probe (`waits.now`) stops at the first ready task that runs.
+    // Before: 4 per open (8 here), the probe's one and one for every ready task.
+    expect(picks).toHaveLength(2);
+    expect(second.json.credential?.line ?? null).toBe(first.json.credential?.line ?? null);
   });
 });

@@ -189,3 +189,51 @@ describe("d1109-selftasks-run, run C: the agent's suggested task changes in the 
     expect((await harness.client.changes()).length).toBe(changes);
   });
 });
+
+/**
+ * w8i-fake-drift, wave 8 (W8h-ct8-fakesplit, W8e-left-53's L4i-left-42): the split's Undo puts back
+ * what waited for the task and cancels the parts, so a wait added or taken away since would be
+ * lost; the daemon refuses it in words (`waitsChangedSinceSplit`, @forerunner/commands task.ts).
+ * Before, the fake refused only a part that ran ('is running now', 'has run since') and kept no
+ * record of the parts' waits, so its Changes row offered an Undo the daemon refuses.
+ */
+describe("w8i-fake-drift, wave 8: the split's Undo is refused once a wait changed since (W8h-ct8-fakesplit)", () => {
+  const approved = async () => {
+    const user = userEvent.setup();
+    const harness = setUp();
+    renderApp("/inbox", harness);
+    const card = await cardOf();
+    await user.click(within(card).getByRole("button", { name: "Make these changes" }));
+    await screen.findByTestId("done-line");
+    const row = async () =>
+      (await harness.client.changes({ projectId: "proj_atlas" })).find(
+        (c) => c.wordsUsed === "Make these changes",
+      );
+    const tags = harness.daemon.state.tasks.find(
+      (t) => t.title === "Decide the versioning scheme: tags",
+    );
+    if (!tags) throw new Error("no part");
+    return { harness, row, tags };
+  };
+
+  it("a part made to wait for another task since: 'was made to wait for ... after the split; undo would drop that'", async () => {
+    const { row, tags } = await approved();
+    expect((await row())?.undoable).toBe(true);
+    tags.dependsOn = [...tags.dependsOn, "task_1"];
+    expect(await row()).toMatchObject({
+      undoable: false,
+      undoBlockedReason:
+        '"Decide the versioning scheme: tags" was made to wait for "Index the documentation pages" after the split; undo would drop that',
+    });
+  });
+
+  it("a part's wait taken away since: 'what ... waits for was changed after the split; undo would not put it back as it was'", async () => {
+    const { row, tags } = await approved();
+    tags.dependsOn = [];
+    expect(await row()).toMatchObject({
+      undoable: false,
+      undoBlockedReason:
+        'what "Decide the versioning scheme: tags" waits for was changed after the split; undo would not put it back as it was',
+    });
+  });
+});
