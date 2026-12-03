@@ -309,6 +309,7 @@ import {
 } from "../../../packages/commands/src/commands/settings.ts";
 import {
   matchProjects,
+  NO_PROJECT_OPEN_WORDS,
   NO_SUCH_PROJECT_WORDS,
   noProjectNamedWords,
   severalProjectsWords,
@@ -8068,6 +8069,38 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
    */
   const noSuchProject = (ref: string | undefined): PlanOutcome =>
     refuse(ref ? noProjectNamedWords(ref) : NO_SUCH_PROJECT_WORDS, "not_found");
+  /**
+   * w8i-fake-drift (W8h-wr7-fakeresolve), as the daemon's `resolveProject` (@forerunner/commands
+   * shared.ts): a named project by id, else by its words (`matchProjects`: one match is it, several
+   * are refused naming them, none "This computer has no project named ..."); no name is the active
+   * project, and with none open "No project is open; say which project it is for.". Before, the
+   * fake matched the exact name only and said NO_SUCH_PROJECT_WORDS for every miss.
+   */
+  const resolveFake = (
+    ref: string | undefined,
+  ):
+    | { project: (typeof state.projects)[number]; refusal?: undefined }
+    | { project?: undefined; refusal: PlanOutcome } => {
+    if (ref?.trim()) {
+      const direct = state.projects.find((p) => p.id === ref.trim());
+      if (direct) return { project: direct };
+      const hits = matchProjects(state.projects, ref);
+      if (hits.length === 1) return { project: hits[0] as (typeof state.projects)[number] };
+      return {
+        refusal: hits.length
+          ? refuse(
+              severalProjectsWords(
+                ref,
+                hits.map((h) => h.name),
+              ),
+              "validation",
+            )
+          : refuse(noProjectNamedWords(ref.trim()), "not_found"),
+      };
+    }
+    const active = state.projects.find((p) => p.active);
+    return active ? { project: active } : { refusal: refuse(NO_PROJECT_OPEN_WORDS, "validation") };
+  };
   /** What each slider position does, as `SPEED_QUALITY_EFFECT` in @forerunner/commands says it. */
   const SPEED_QUALITY_EFFECT: Record<-1 | 0 | 1, string> = {
     [-1]: "speed, every mode's default effort one step lower (faster and cheaper) from the next run, turn or planning session",
@@ -8385,8 +8418,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     if (name === "repo.take_over") {
       // OR-07, as the daemon's `repo.take_over`: the Overview's Take it over (medium: the press
       // is the yes); the line goes, and the Undo puts it back.
-      const project = projectByRef(projectRef);
-      if (!project) return noSuchProject(projectRef);
+      const resolved = resolveFake(projectRef);
+      if (!resolved.project) return resolved.refusal;
+      const project = resolved.project;
       const line = state.repositoryOverview[project.id];
       const locator = project.repos?.[0] ?? "the repository";
       if (line?.kind !== "elsewhere") return refuse(nothingToTakeOverSentence(locator));
@@ -8432,8 +8466,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       // As the daemon's `repo.create` (U-037): a project without a repository, the name from
       // the project's, under the token's account (the fake host's alice) unless an owner is
       // named; private is medium risk (a yes or a tap), public high (a paired device).
-      const project = projectByRef(projectRef);
-      if (!project) return noSuchProject(projectRef);
+      const resolved = resolveFake(projectRef);
+      if (!resolved.project) return resolved.refusal;
+      const project = resolved.project;
       if ((project.repos ?? []).length > 0)
         return refuse(
           `${project.name} already has a repository (${project.repos?.[0]}); one is created only for a project without one`,
@@ -8550,8 +8585,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           },
         };
       }
-      const project = projectByRef(projectRef);
-      if (!project) return noSuchProject(projectRef);
+      const resolved = resolveFake(projectRef);
+      if (!resolved.project) return resolved.refusal;
+      const project = resolved.project;
       if (scope === "project") {
         const fromChf = project.budget.chfMicro / 1_000_000;
         // later #43: 0 is no budget, said so.
@@ -9196,8 +9232,9 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       };
     }
     if (name === "project.switch") {
-      const project = projectByRef(projectRef);
-      if (!project) return noSuchProject(projectRef);
+      const resolved = resolveFake(projectRef);
+      if (!resolved.project) return resolved.refusal;
+      const project = resolved.project;
       const before = state.projects.find((p) => p.active);
       return {
         name,

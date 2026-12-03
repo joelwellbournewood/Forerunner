@@ -4069,3 +4069,8 @@ These cases run the UI's own client against the real daemon (no UI source change
   its Undo (`fakeWokenLine`, the daemon's `wokenLine` word for word: the browser bundle cannot import
   budget-card.ts). Tests: fake-drift-w8i.test.tsx; project.test.tsx's paused-at-budget fixture now keeps the
   project's budget at the card's figure.
+- apps/ui/test/fake-daemon.ts `resolveFake(ref)` (W8h-wr7-fakeresolve): budget.set, repo.create, repo.take_over and
+  project.switch name their project as the daemon's `resolveProject`: by id, else by its words (`matchProjects`),
+  several refused with `severalProjectsWords`, none named with no project open "No project is open; say which project
+  it is for." (before: the exact name only, and "This computer has no such project." for every miss). Tests:
+  fake-drift-w8i.test.tsx and its real twin in real-daemon.test.ts.

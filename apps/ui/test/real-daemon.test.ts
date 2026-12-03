@@ -42492,3 +42492,46 @@ describe("w8i-fake-drift, wave 8: the queued continuation's status line through 
     }
   }, 60_000);
 });
+
+// w8i-fake-drift, wave 8 (W8h-wr7-fakeresolve): the twin of fake-drift-w8i.test.tsx's case. The
+// daemon's budget.set, repo.create, repo.take_over and project.switch name their project by its
+// words (`resolveProject`): one match is it, several are refused naming them, and with no name and
+// none open "No project is open; say which project it is for.".
+describe("w8i-fake-drift, wave 8: the commands name their project by its words (W8h-wr7-fakeresolve)", () => {
+  it("POST /commands/execute: 'atlas' is Atlas; 'Kite' matches two for each command; none named and none open", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, {});
+    try {
+      const SEVERAL = 'Several projects match "Kite": "Kite club" and "Kite shop". Say which one.';
+      const run = (name: string, params: Record<string, unknown>) =>
+        client.executeCommands({
+          commands: [{ name, params }],
+          wordsUsed: name,
+          source: "ui",
+          confirm: "tap",
+        });
+      const none = await run("budget.set", { scope: "project", amountChf: 3 });
+      expect(none.status).toBe("refused");
+      expect((none as { reason?: string }).reason).toBe(
+        "No project is open; say which project it is for.",
+      );
+      for (const name of ["Atlas", "Kite club", "Kite shop"])
+        await rt.store.project.insert({ name, goal: name, autonomy_level: 2 });
+      const set = await run("budget.set", { scope: "project", amountChf: 3, project: "atlas" });
+      expect(set.status, JSON.stringify(set)).toBe("done");
+      expect((set as { sentence?: string }).sentence).toMatch(/the project budget for Atlas/);
+      for (const [name, params] of [
+        ["budget.set", { scope: "project", amountChf: 3, project: "Kite" }],
+        ["repo.create", { project: "Kite" }],
+        ["repo.take_over", { project: "Kite" }],
+        ["project.switch", { project: "Kite" }],
+      ] as const) {
+        const r = await run(name, params);
+        expect(r.status, name).toBe("refused");
+        expect((r as { reason?: string }).reason, name).toBe(SEVERAL);
+      }
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 60_000);
+});

@@ -312,3 +312,61 @@ describe("w8i-fake-drift, wave 8: raising a limit wakes its paused task, in the 
     expect(daemon.state.tasks.find((t) => t.id === "t_paused")?.status).toBe("ready");
   });
 });
+
+/**
+ * W8h-wr7-fakeresolve (W8g-od2-lowercase's siblings): budget.set, repo.create, repo.take_over and
+ * project.switch name their project as the daemon's `resolveProject` does: by id, else by its
+ * words (one match is it; several are refused naming them), and with no name the open project,
+ * else "No project is open; say which project it is for.". Before, the fake matched the exact name
+ * only and said "This computer has no such project. Open one from Home." for every miss. Real
+ * twin: real-daemon.test.ts 'w8i-fake-drift, wave 8: the commands name their project by its words'.
+ */
+describe("w8i-fake-drift, wave 8: the fake's commands name their project as the daemon's do (W8h-wr7-fakeresolve)", () => {
+  const SEVERAL = 'Several projects match "Kite": "Kite club" and "Kite shop". Say which one.';
+  const run = (client: DaemonClient, name: string, params: Record<string, unknown>) =>
+    client.executeCommands({
+      commands: [{ name, params }],
+      wordsUsed: name,
+      source: "ui",
+      confirm: "tap",
+    });
+  it("by its words, several, none named and none open", async () => {
+    const daemon = createFakeDaemon({ token: "tok" });
+    const client = clientOf(daemon);
+    const atlas = daemon.state.projects.find((p) => p.id === "proj_atlas");
+    if (!atlas) throw new Error("fixture changed");
+    for (const name of ["Kite club", "Kite shop"])
+      daemon.state.projects.push({
+        ...atlas,
+        id: `proj_${name.replace(" ", "_")}`,
+        name,
+        active: false,
+      });
+    // By its words: "atlas" is Atlas.
+    const set = await run(client, "budget.set", {
+      scope: "project",
+      amountChf: 3,
+      project: "atlas",
+    });
+    expect(set.status, JSON.stringify(set)).toBe("done");
+    expect((set as { sentence?: string }).sentence).toMatch(/the project budget for Atlas/);
+    // Several match: each command refuses naming them.
+    for (const [name, params] of [
+      ["budget.set", { scope: "project", amountChf: 3, project: "Kite" }],
+      ["repo.create", { project: "Kite" }],
+      ["repo.take_over", { project: "Kite" }],
+      ["project.switch", { project: "Kite" }],
+    ] as const) {
+      const r = await run(client, name, params);
+      expect(r.status, name).toBe("refused");
+      expect((r as { reason?: string }).reason, name).toBe(SEVERAL);
+    }
+    // None open and none named.
+    for (const p of daemon.state.projects) p.active = false;
+    const none = await run(client, "budget.set", { scope: "project", amountChf: 3 });
+    expect(none.status).toBe("refused");
+    expect((none as { reason?: string }).reason).toBe(
+      "No project is open; say which project it is for.",
+    );
+  });
+});
