@@ -1,0 +1,24 @@
+{
+  "pushed": true,
+  "head_sha": "7544f563cf90f79938ca34ef0db562b13469b7fb",
+  "merged": [
+    "fix/w8i-words-nc (ef4b402e) merged with --no-ff into claude/nifty-knuth-f9udt0 on f8e8bb60; no conflicts; merge commit 7544f563 (amended with -S to carry the two required trailers). wip/w8i-words-nc-restart was not merged and is not an ancestor of HEAD."
+  ],
+  "validation": [
+    "Starting state: /home/user/Forerunner was clean, and HEAD equalled origin/claude/nifty-knuth-f9udt0 at f8e8bb60",
+    "pnpm install --frozen-lockfile: ok",
+    "pnpm audit --audit-level high: exit 0 (9 found: 2 low, 7 moderate, none high or critical)",
+    "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 pnpm check: exit 0 (607 files, 6734 passed, 7 skipped; docs-check ok on 58 files, link-check ok on 216, secret-scan clean on 2404)",
+    "UI suite (apps/ui, vitest.config.ts): 129 files, 2015 tests passed",
+    "pnpm test:integration: exit 0 (5 files passed, 7 skipped; 30 tests passed, 88 skipped)",
+    "pnpm test:e2e: exit 0 (14 files passed; 27 tests passed, 1 skipped)",
+    "pnpm test:injection: PASS (108 cases: 75 hostile, 33 controls; 108 passed, 0 failed)",
+    "approvals-web pnpm test: 11 files, 59 tests passed",
+    "Playwright UI with the local config: 47 passed. apps/ui/playwright.local.config.ts was copied in for the run, then removed, and was not committed",
+    "Desktop: git diff --stat f8e8bb60 fix/w8i-words-nc -- apps/desktop is empty, so the cargo checks were not run",
+    "Every heavy command ran on its own under flock /tmp/frbench/heavy.lock"
+  ],
+  "smoke": "Bench merge-w42a was started on daemon port 49610 and UI port 3210 with --fresh --provider bench (stand-in model). smoke.cjs passed 25/25 checks with 0 findings and 0 recorded problems. Model calls were intake 1, specialist 9, critic 6 and chat 1, at USD 0.000. Result file: /tmp/frbench/merge-w42a/steps/smoke-result.json. The bench was then stopped with stop.mjs --name merge-w42a --clean: the daemon shut down, the UI ended, no process was left, and steps/ and bench.json were kept.",
+  "signatures": "All 18 commits in f8e8bb60..HEAD have an SSH signature, including merge commit 7544f563. The merge message is the default merge line followed by exactly the Co-Authored-By and Claude-Session trailers, with no other model identifiers.",
+  "problems_left": []
+}

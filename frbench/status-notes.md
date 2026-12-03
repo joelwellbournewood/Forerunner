@@ -777,3 +777,11 @@
 - MONEY DECISION (phase G note W8i-wnc-capmarker-decision): a monthly cap is never raised at start unless it carries an untouched-default marker that budget.set clears; W8i-wnc-capsibling rewritten accordingly (w8i-carried-minor, never cut). W8i-wnc-notapplied (Answered shows a refused Yes in grey) to w8i-redo-words.
 - Early merge of fix/w8i-words-nc started as workflow wsujxe6zx (run wf_6cfb0f35-b60, bench merge-w42a 49610/3210, no cargo); merge commit 7544f563 made, validation running. Removed worktree -3.
 - W8i area 2 (w8i-tests-carried) fix running in worktree wf_79365c51-005-4 (fix/w8i-tests-carried 3e111d3): ba7 and mobile375 (never cut) done, on ssetest; W8h-win-flake2 next.
+
+## 2026-12-03 04:09 UTC, W8i area 1 merged and pushed
+- Merge workflow wsujxe6zx: fix/w8i-words-nc (ef4b402e) merged as 7544f563 and pushed (f8e8bb6..7544f56, 18 commits, all signed; wip branch not merged). Validation: audit, check 6734, UI 2015, integration, e2e, injection 108/108, approvals-web 59, Playwright 47, smoke 25/25 (no cargo). Report runW8-W8i-merge-1.json.
+
+## 2026-12-03 04:35 UTC, check-in 58
+- Usage 20% (04:16).
+- CI 388 (47033070023) and Desktop app (47033070006) on 7544f56: audit, Docker review, image, gitleaks, Desktop Linux green; Windows and Linux checks, Desktop Windows running.
+- W8i area 2 (w8i-tests-carried) fix in worktree wf_79365c51-005-4 at 7a3a094: ba7, mobile375, ssetest (never cut) done; W8h-win-flake2 (the Overview's findBy after a click waits on the fake daemon's answer up to 10 s, db80a32), W8e-left-66/-70/-71/-74/-75 done; heldjob and benchlimit next. Backups pushed; journal copied.
