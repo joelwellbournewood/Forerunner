@@ -125,9 +125,12 @@ export function lastResultBesideNext(text: string, next: readonly string[]): str
   return out;
 }
 
-/** Next's line for a waiting pull request, here or on the other computer (its quoted name). */
+/**
+ * Next's line for a waiting pull request, here or on the other computer (its quoted name, which
+ * may hold double quotes of its own: W8i-wnc-quoteregex).
+ */
 const NEXT_PR_WAITS =
-  /^("[^"\n]*"): its pull request opens at (?:your next Start|a Start on your other computer) once GitHub answers\.$/;
+  /^("[^\n]*"): its pull request opens at (?:your next Start|a Start on your other computer) once GitHub answers\.$/;
 
 /**
  * fixup-w8g-start-tail: Next's line (and the Last result's, rewritten when shown) for that task on

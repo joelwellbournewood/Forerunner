@@ -145,10 +145,11 @@ async function keptWorkGoneNow(
       out = out.split(prWaitsNext(t.title)).join(prWaitsThereNext(t.title));
   }
   if (!grouped) return out;
-  return out.replace(GROUPED_PR_WAITS, (sentence, list: string) => {
-    const names = list.match(/"[^"\n]*"/g) ?? [];
+  const byName = new Map(done.map((t) => [quotedWaitTitle(t.title), t] as const));
+  const name = quotedNamePattern([...byName.keys()].filter((n) => out.includes(n)));
+  return out.replace(groupedPrWaits(name), (sentence, list: string) => {
+    const names = list.match(new RegExp(name, "g")) ?? [];
     const more = Number(/ and (\d+) more$/.exec(list)?.[1] ?? 0);
-    const byName = new Map(done.map((t) => [quotedWaitTitle(t.title), t] as const));
     const waits: string[] = [];
     const goneTitles: string[] = [];
     const thereNames: string[] = [];
@@ -184,8 +185,28 @@ async function keptWorkGoneNow(
  * `prWaitsResultLine`'s grouped sentence: up to three quoted names, then "and N more" (the names
  * are task titles as `quotedWaitTitle` writes them; read back only to find their tasks).
  */
-const GROUPED_PR_WAITS =
-  /((?:"[^"\n]*")(?:(?:, | and )"[^"\n]*")*(?: and \d+ more)?): their pull requests open at your next Start once GitHub answers\./g;
+function groupedPrWaits(name: string): RegExp {
+  return new RegExp(
+    `(${name}(?:(?:, | and )${name})*(?: and \\d+ more)?)${escapeRegExp(PR_WAITS_GROUPED_TAIL)}`,
+    "g",
+  );
+}
+
+/**
+ * w8i-redo-minor-a, wave 8 (W8i-wnc-quoteregex): one quoted name in a stored sentence. The
+ * project's quoted titles that the sentence holds come first, longest first, so a title with a double quote in it
+ * ('"Fix the "Save" button"') is read whole; any other quoted text after them. Before, only
+ * `"[^"\n]*"`, so such a title was found mid-name (' button"') and the sentence was left as
+ * written or rewritten wrongly.
+ */
+function quotedNamePattern(names: Iterable<string>): string {
+  const known = [...new Set(names)].sort((a, b) => b.length - a.length).map(escapeRegExp);
+  return `(?:${[...known, '"[^"\\n]*"'].join("|")})`;
+}
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
 /** Quoted names as `quotedList` joins them, with "and N more" for the ones not named. */
 function namesList(names: readonly string[], more: number): string {

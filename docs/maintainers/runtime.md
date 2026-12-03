@@ -12961,6 +12961,15 @@ mark only after a screen or a start check had run the sweep. Tests: kept-there.t
 'w8i-words-nc, wave 8' (exact text), real-daemon.test.ts 'w8i-words-nc, wave 8: a grouped
 pull-request promise' (what the chat model is told, before any screen).
 
+A title can hold double quotes of its own ('Fix the "Save" button'), and the quoted names are not
+escaped. The grouped sentence's names are therefore matched first as the project's own quoted
+titles that the text holds, longest first, and only then as any other quoted text
+(`quotedNamePattern`, `groupedPrWaits`); before, a pattern that stopped at the first double quote
+found such a title mid-name (' button"'), so a gone task kept its promise and the task left read
+'"Fix the "Save" button": their pull requests open ...' (W8i-wnc-quoteregex, w8i-redo-minor-a).
+`lastResultBesideNext`'s `NEXT_PR_WAITS` (session/github-wait.ts) reads Next's whole line, so it
+takes the name up to its last quote. Test: kept-there.test.ts 'a title with double quotes in it'.
+
 **An old store's default monthly cap at the daemon's rate (W8h-wf6-capmigrate, never cut).**
 compose's `defaultCapAtRate` runs right after the install's human is bound: a cap that is still
 the default a store made before 7818717 stored (CHF figure 150 in `notify_prefs.monthly_cap_chf_micro`
