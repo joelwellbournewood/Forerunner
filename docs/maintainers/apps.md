@@ -1203,6 +1203,18 @@ appending, a session ending after older pages were shown keeping every row once 
 **Open Chat**, the Overview's **All N sessions** from two sessions on, the session page's **All
 sessions** and **Tasks in this session** opening the task's drawer, the running task's CHF following the session's spend (one read for bookings close together, none for a frame that moves nothing), and a planning call's page.
 
+No jsdom test may reach `node:sqlite` (w8i-redo-minor-b, W8i-tc-uiguard): Vite in jsdom refuses
+any Node built-in it is asked to bundle, a dynamic `import()` included ("Cannot bundle built-in
+module "node:sqlite" imported from packages/state/src/db/sqlite.ts"), and every case of the file
+fails. It happened twice in w8i-tests-carried, when a runtime module the fake daemon imports
+gained a value import from `@forerunner/state`'s index. `test/browser-imports.test.ts` walks every
+test file without `// @vitest-environment node` through its value imports, re-exports and dynamic
+imports (relative paths and `@forerunner/*` packages) and names the chain it finds, for example
+`active-project.test.tsx -> helpers.tsx -> fake-daemon.ts -> request-words.ts ->
+packages/state/src/index.ts -> packages/state/src/db/sqlite.ts -> node:sqlite`. A runtime module
+the fake daemon needs takes its types from `@forerunner/state` with `import type`, or moves the
+value it needs into a module with no Node imports.
+
 The Vitest suite runs with CI's environment on every machine (`setupFiles` starts with
 `testenv/src/ci-env.ts`: no git identity, `FORCE_COLOR=1`; testing.md, "Tests run as CI runs
 them"): `real-daemon.test.ts`'s C-57 case merged on the seed repository with a plain

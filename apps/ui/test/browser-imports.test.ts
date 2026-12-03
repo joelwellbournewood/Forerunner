@@ -93,3 +93,73 @@ describe("the browser build reaches no Node module (d1109-run-visible)", () => {
     expect(chain?.at(-1)).toMatch(/^(node:)?[a-z_]+/);
   });
 });
+
+/**
+ * w8i-redo-minor-b, wave 8 (W8i-tc-uiguard): the UI's screen tests run in jsdom, and Vite there
+ * refuses any Node built-in it is asked to bundle, a dynamic `import("node:sqlite")` included:
+ * "Cannot bundle built-in module "node:sqlite" imported from packages/state/src/db/sqlite.ts",
+ * and every case in the file fails. It happened twice in w8i-tests-carried, when a runtime module
+ * the fake daemon imports (estimates/model.ts, request-words.ts) gained a value import from
+ * @forerunner/state's index or a module that pulls it in. The test files that run in Node
+ * (`@vitest-environment node`: the real daemon's) may reach it; no jsdom one may.
+ */
+const UI_TEST = join(ROOT, "apps", "ui", "test");
+
+/** Value imports, re-exports and dynamic imports (Vite bundles all three for jsdom). */
+function bundledImports(file: string): string[] {
+  const src = readFileSync(file, "utf8")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/^\s*\/\/.*$/gm, "");
+  const out = valueImports(file);
+  for (const m of src.matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/g)) out.push(m[1] as string);
+  return out;
+}
+
+/** The first chain from `file` to node:sqlite, or null; `known` remembers files without one. */
+function sqliteChain(file: string, known: Set<string>, trail: string[]): string[] | null {
+  if (known.has(file)) return null;
+  known.add(file);
+  const here = [...trail, relative(ROOT, file)];
+  for (const spec of bundledImports(file)) {
+    if (spec === "node:sqlite" || spec === "sqlite") return [...here, spec];
+    const next = spec.startsWith(".")
+      ? resolveFile(resolve(dirname(file), spec))
+      : resolvePackage(spec);
+    if (!next) continue;
+    const chain = sqliteChain(next, known, here);
+    if (chain) return chain;
+  }
+  return null;
+}
+
+/** The UI's test files that run in jsdom (no `@vitest-environment node` pragma). */
+function jsdomTestFiles(): string[] {
+  return filesOf(UI_TEST).filter(
+    (f) => /\.test\.tsx?$/.test(f) && !readFileSync(f, "utf8").includes("@vitest-environment node"),
+  );
+}
+
+describe("w8i-redo-minor-b, wave 8: no jsdom test reaches node:sqlite (W8i-tc-uiguard)", () => {
+  it("every jsdom test file of apps/ui, through the fake daemon and the runtime modules it imports, stays clear of node:sqlite", () => {
+    const files = jsdomTestFiles();
+    expect(files.length).toBeGreaterThan(50);
+    const found: string[] = [];
+    // One walk for all: a file reached once without node:sqlite is not walked again.
+    const known = new Set<string>();
+    for (const file of files) {
+      const chain = sqliteChain(file, known, []);
+      if (chain) found.push(chain.join(" -> "));
+    }
+    expect(found).toEqual([]);
+  });
+
+  it("the walk finds node:sqlite where there is one: through @forerunner/state's index, a dynamic import included (the check itself)", () => {
+    const state = resolvePackage("@forerunner/state");
+    expect(state).not.toBeNull();
+    const chain = sqliteChain(state as string, new Set(), []);
+    expect(chain?.at(-1)).toBe("node:sqlite");
+    expect(chain?.at(-2)).toBe("packages/state/src/db/sqlite.ts");
+    // The real daemon's files run in Node and are not walked.
+    expect(jsdomTestFiles().some((f) => f.endsWith("real-daemon.test.ts"))).toBe(false);
+  });
+});
