@@ -3,16 +3,17 @@
   "daemonUrl": "http://127.0.0.1:49590",
   "uiUrl": "http://127.0.0.1:3190",
   "home": "/tmp/frbench/review-w8i-words-nc/home",
-  "token": "4I8RQyrzdObcAaY1yfuB8edwge2tgd0n",
+  "token": "97v6HZoUGqgm_ivPK4O4fMAwzM2sz7mE",
   "provider": "bench",
   "live": false,
   "env": {
-    "FORERUNNER_BENCH_DELAY_MS": "8000"
+    "FORERUNNER_BENCH_DELAY_MS": "250",
+    "FORERUNNER_BENCH_PERSON": "1"
   },
   "daemonPort": 49590,
   "uiPort": 3190,
   "pids": {
-    "daemon": 11957,
+    "daemon": 13625,
     "ui": 10913,
     "githost": 10797,
     "githubProxy": 10831
@@ -26,7 +27,7 @@
       "bench/seeded"
     ]
   },
-  "daemonNodePid": 11964,
+  "daemonNodePid": 13632,
   "projectsRoot": "/tmp/frbench/review-w8i-words-nc/home/data/projects",
   "modelCallLog": "/tmp/frbench/review-w8i-words-nc/home/bench/model-calls.jsonl",
   "logs": {
@@ -40,6 +41,17 @@
       "at": "2026-12-03T02:14:37.724Z",
       "hard": false,
       "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    },
+    {
+      "at": "2026-12-03T02:17:23.859Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
+    },
+    {
+      "at": "2026-12-03T02:18:45.737Z",
+      "hard": false,
+      "stopped": "daemon: POST /shutdown -> 202; quit by itself; group ended"
     }
-  ]
+  ],
+  "stoppedAt": "2026-12-03T02:33:53.886Z"
 }

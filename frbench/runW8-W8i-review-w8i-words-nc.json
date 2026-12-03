@@ -1,0 +1,98 @@
+{
+  "verdict": "fix-needed",
+  "acceptance_walk": "I ran the bench \"review-w8i-words-nc\" from fix/w8i-words-nc 4c22a86c: daemon on 49590, UI on 3190, the GitHub stand-in on 49592, --provider bench, FORERUNNER_BENCH_DELAY_MS 2500, later 8000 and then 250 through restart-daemon.mjs. Each walk drove the UI with Playwright (scratch scripts w1 to w11 in my scratchpad). Screenshots and texts are in /tmp/frbench/review-w8i-words-nc/steps/. I looked at the 375 px and 1280 px shots.\n\n(1) W8e-left-67, queued start (steps 03-08). I pressed Start session > Start on Atlas, then Start on Beacon while Atlas ran. Beacon's header read 'Starts after the session on \"Atlas\"' with Cancel. The consequence showed beside Cancel as visible text, at 1280 and 375 px: \"Cancel: it does not start after that session; its tasks wait for your Start.\" Last result (testid last-result-none) read \"No session yet: yours waits to start (see above).\" The run bar read \"Atlas \u00b7 the coder works on ... \u00b7 then Beacon\". Home's Beacon row also shows Cancel with its consequence line. Atlas finished and Beacon's queued start then ran by itself, as designed.\n\n(2) W8e-left-67, refused card (steps 12-16). I filed two settings.set merge_mode cards for Beacon through POST /commands/execute, the way chat files a card. In the Inbox I pressed Yes on the first card, then Yes on the second. The second was replaced by one amber line: \"Your Yes was not applied: Who merges accepted work for Beacon is already Merge automatically after review.\" It has no \"Done:\" and no Update repeats it (no Inbox message contains \"applied\"). The applied card read 'Done: You answered \"Yes\".' (pre-existing).\n\n(3) W8e-left-73, zero spend (steps 09-11 and 17-19). My first attempt was to press Stop now on the Session page about 2 s after Start. The in-flight call was still billed (CHF 0.0017), and the row and meter read \"less than CHF 0.01\". With the delay at 8000 ms I pressed Start in the UI and stopped at once. The Session page meter read \"Nothing spent of this session's budget of CHF 5.00\" at 1280 and 375 px, with the title the same. The Sessions row read \"02:14 \u00b7 under a minute \u00b7 Stopped by you\" with no CHF and no stray separator; rows that spent something kept their figures. I asked chat 'tool: recall {\"kinds\":[\"sessions\"],...}'. The model was told \"...How it ended: Stopped by you. It spent nothing.\" and nowhere \"CHF 0.00\".\n\n(4) W8e-left-72 (steps 20-23). On Cedar I used Create a repository with the name \"seeded\", then Preview, then Yes. The dialog read \"A repository named seeded already exists on bench; choose another name.\" and repos stayed [].\n\n(5) W8h-wr7-ghwaitline and W8h-ct8-waitkept (steps 24-28, then the restart). Project Delta on bench/seeded, with \"Start a session by itself\" on. I ran cut.mjs github off, then Start session > Start. Header and Home read \"1 task runs at your next Start once GitHub answers\" and the row read \"Waiting for GitHub\". I edited the title in the drawer and saved. The drawer still read \"Waiting for GitHub / It runs at your next Start once GitHub answers.\", and no session started in the next 6 s. I ran cut.mjs github on. Before any Start, Home and the header still read the same true line. After a daemon restart the row still read \"Waiting for GitHub\" and no session had started. Then I pressed Start and the task ran to \"Accepted \u00b7 waiting for you to merge\".\n\n(6) W8h-ct8-persontask (w10 and w11). A task made with Who does it = Me is \"Needs your answer\" and offers no \"Change what it waits for\". A planned person task with no dependency gets its card at approval. So the fixer's check_in_the_app step cannot show the new line. The real-daemon case covers it at POST /tasks/:id/dependencies.\n\nNot walked on the bench, but checked at the boundary by tests I ran and confirmed fail on the base:\n- W8h-st2-grouped: real-daemon chat facts and Overview.\n- W8h-wf6-capmigrate: restart case.\n- W8h-ct8-explainwaits: real-daemon readyClause and Redo.\n- W8g-jt2-guide-only: unit test; the two-installs case passes on the branch.\n- W8e-left-65: unit test with a stub host.\n- W8h-wr7-leftboth: unit test.\nThe continuation pointer for W8e-left-67 needs a real subscription limit, so only words-nc-w8i.test.tsx (fake daemon) covers it.\n\nI stopped the bench and cleaned its home with stop.mjs --clean; only steps/ is kept.",
+  "blocking": [
+    {
+      "issue": "W8e-left-65 has no composed (or at least real-daemon) case with a crash point and writesBy, which the item's Done line and validation rule 11 require. The only new test is a unit case with a hand-made stub host.",
+      "where": "packages/runtime/test/take-out.test.ts:171 (new describe 'w8i-words-nc, wave 8: a take-out cut by a crash...'); code at packages/runtime/src/loop/take-out.ts:254-293",
+      "evidence": "The item reads: 'Done: ... a composed case with a crash point between openPullRequest and keep opens exactly one take-out pull request; writesBy shows no write to another's pull request.' The area's acceptance reads: 'W8e-left-65: built with its failing-first case at the person's boundary, as the item says.' The change adds a GitHub read (listPullRequests with head) and changes a GitHub write (createPullRequest is skipped). Validation rule 11 reads: 'A change to what a Forerunner reads from or writes to GitHub ... is tested with two composed homes ... The test asserts ... what each login wrote on the host (two.writesBy(login): never a write to the other's pull requests).' The new case builds a GitHost object literal whose `calls` records only list and create. No other Forerunner's pull request exists in it, so 'no write to another's pull request' is never exercised. Neither POST /tasks/:id/take-out nor the merged-through card answer is driven through the UI's client. The report puts a two-home bench walk in check_in_the_app but does not say the composed test was left out, and does not list it in not_done. The code looks right: GitHubHost.listPullRequests sends owner:branch and filters by head.ref. The unit case fails on the base, as I confirmed.",
+      "expected": "Add a composed case: two homes on one stand-in, or the http stand-in through the real daemon's client. Bob's task is merged through Ada's pull request. He answers 'Take this work out' (or POSTs /tasks/:id/take-out). The record's first write fails once, after the pull request opened (wrap rt.store.mergeRecord.insert or patch). On the next try, or after home.restart() and the next sync (finishTakeOuts), assert:\n- the host has exactly one open '<task branch>-take-out' pull request;\n- the card's Answered line names it;\n- two.writesBy('bob') has no write to Ada's pull requests.\nThe case should fail with the base's take-out.ts."
+    }
+  ],
+  "claims_checked": [
+    {
+      "claim": "W8g-jt2-guide-only: with no title quoted, the sentence names only holders whose titles match the brief, else the block's one holder, else no one ('already in the project')",
+      "holds": true,
+      "note": "intake-nothing-new.test.ts w8i cases pass on the branch and fail with the base intake.ts. Code reads only the brief and the block's titles. two-installs case passes (UI file run green)."
+    },
+    {
+      "claim": "W8h-st2-grouped: grouped stored sentence rewritten by names; chat/tasks_list/session_last sweep gone kept work first",
+      "holds": true,
+      "note": "real-daemon 'a grouped pull-request promise' and kept-there.test.ts pass on the branch. With the base src the real-daemon case fails: the chat facts lack 'its kept work is gone'."
+    },
+    {
+      "claim": "W8h-wf6-capmigrate: an old store's default cap is stored again at the daemon's rate, across a restart; a cap the person set stays",
+      "holds": true,
+      "note": "The real-daemon case (store opened twice at 1.25) fails on base and passes now; the sibling set-cap case passes on both. Only the 0.80 pair is recognised (see non_blocking)."
+    },
+    {
+      "claim": "W8h-wr7-ghwaitline: line reads '1 task runs at your next Start once GitHub answers' while cut and after GitHub returns",
+      "holds": true,
+      "note": "On the bench: cut, then restored, before Start; header and Home both read it, and Start then ran the task."
+    },
+    {
+      "claim": "W8h-ct8-waitkept: a ready GitHub-waiting task keeps its wait through edit and dependency change, across restart; hands-off starts nothing",
+      "holds": true,
+      "note": "chat-tail-real w8i case fails on the base task.ts (display key 'ready'), passes now. On the bench: drawer edit kept 'Waiting for GitHub', and no session started, also after the daemon restart."
+    },
+    {
+      "claim": "W8h-ct8-persontask: dependency change on a ready person task says 'It is yours to do once it is done.'",
+      "holds": true,
+      "note": "real-daemon case fails on base, passes now; fake daemon in step. The check_in_the_app step 'Who does it = Me' cannot reach it in the app (see non_blocking)."
+    },
+    {
+      "claim": "W8h-ct8-explainwaits: the case showed the false promise; the explain now reads the task's own waits",
+      "holds": true,
+      "note": "On base, real-daemon read 'a session starts for it by itself' where 'it runs once \"Write the outline\" is done' was expected; it passes now; fake readyClauseOf in step."
+    },
+    {
+      "claim": "W8e-left-65: take-out after a crash opens no second pull request; finishTakeOuts reads only merged-through tasks' cards",
+      "holds": true,
+      "note": "The code holds and the unit case fails on base (two createPullRequest calls). But the required composed case with writesBy is missing (blocking). The scan narrows by merged-through records, not by 'rows marked taken out' as the item says."
+    },
+    {
+      "claim": "W8h-wr7-leftboth: Last result and Update say both the budget's task and the one left for someone else / GitHub",
+      "holds": true,
+      "note": "session-update.test.ts w8i case fails on base, passes now. No Overview case, although the item asked for one (non_blocking: no rewrite touches those sentences before the Overview)."
+    },
+    {
+      "claim": "W8e-left-67: refused card says once 'Your Yes was not applied: ...', amber, no Update; queued start's Cancel consequence visible; 'No session yet: yours waits to start (see above).'; continuation 'goes on' once; waiting Last result points to Working now",
+      "holds": true,
+      "note": "Bench walk confirmed the card, the Cancel line and the Last result. The real-daemon refused-card case fails on base ('You answered \"Yes\".'). The rest of the 'one place' rule went to not_done (see non_blocking)."
+    },
+    {
+      "claim": "W8e-left-72: 403 token, 422 taken name, first-push failure each have their own words, no raw error",
+      "holds": true,
+      "note": "All three real-daemon cases fail on base and pass now. Bench: a taken name shows the 422 sentence in the dialog."
+    },
+    {
+      "claim": "W8e-left-73: no amount for a session that spent nothing (row, meter, recall)",
+      "holds": true,
+      "note": "Bench walk confirmed the row, the meter and recall's 'It spent nothing.'. The real-daemon case fails on base."
+    },
+    {
+      "claim": "Validation: pnpm check, docs:check --base, test:integration, test:e2e, UI vitest, Playwright green",
+      "holds": true,
+      "note": "I re-ran each one, one at a time under the heavy lock:\n- pnpm check: green (22 lint warnings, the same as on the base);\n- docs:check --base: ok (58 files);\n- UI vitest: 129 files, 2012 tests;\n- Playwright: 47 passed;\n- e2e: 27 passed, 1 skipped;\n- integration: 30 passed, the Postgres cases skipped."
+    },
+    {
+      "claim": "No test weakened",
+      "holds": true,
+      "note": "Every changed assertion (W15-75, d1109-sessions SL regexes, w8f-words-fake spentWords, gone-words sofar, event-lines, project.test L4-chat-103, repo-create W8d-left-27) keeps its intent. The new text is asserted exactly, with 'not CHF 0.00' or 'no Update' checks added. The W15-75 case now reads the answer route synchronously, and the route does apply at once."
+    }
+  ],
+  "non_blocking": [
+    "W8h-wr7-leftboth: the item says 'a unit case and the Overview case', but only session-update.test.ts (sessionResultLines and sessionUpdateLine) was added. Nothing rewrites those sentences before GET /projects/:id/summary, so the risk is low. Still, a real-daemon Overview case would meet rule 1.",
+    "W8e-left-67, one place per fact: while a session waits to go on, the run bar, the project's line and Working now still each say the wait. Only Last result now points ('It waits to go on (see Working now).'). The fixer cites D8 and L4-money-208. ADR 0118's amendment of 2026-11-23 (L4-money-208) does record that the wait stays on the bar, Working now and the line. But the area's rule is 'an item a recorded decision rules out is left as a failing case with the quoted decision for the session lead'. not_done carries neither a failing case nor the quoted ADR text. The owner's D8 words: 'it should at least be very clear to a user when a run is ongoing. That should also be very visually clear no matter where the person is.'",
+    "W8h-ct8-persontask check_in_the_app cannot be reached as written. On the bench, a task made with Who does it = Me is 'Needs your answer' and has no 'Change what it waits for' (w10). A planned person task with no dependency gets its card at approval (w11, FORERUNNER_BENCH_PERSON=1). The live step should use a ready person task that waits on another task (from a plan, or chat's task_dependencies).",
+    "W8e-left-73 check_in_the_app: pressing Stop now about 2 s after Start still billed the in-flight call (CHF 0.0017, row 'less than CHF 0.01'). Only a stop before the first call returns shows 'Nothing spent ...'. The live step should say so.",
+    "W8h-wf6-capmigrate sibling: defaultCapAtRate re-stores only the 0.80 pair (CHF 150 / USD 187.50). A store first made at another rate and later started at a different one still disagrees. Example: made with FORERUNNER_CHF_PER_USD=1.25 (USD 120), then started without it: Settings shows CHF 150 while /me shows CHF 96. Re-storing whenever the CHF figure is the default CHF 150 would keep the CHF the person saw.",
+    "W8e-left-65: finishTakeOuts lists merged-through records with limit 2000 and does not page. It then queries each task's answered decision cards at every sync, so the cost grows with history. The item asked to read only rows marked taken out.",
+    "W8e-left-67 siblings without a test: the chat or voice path (verdict 'refused') changed from 'Not changed: ...' to 'Your Yes was not applied: ...', and no test asserts it. The remote watcher's drain now also records not_applied on the card, also untested.",
+    "pointAtWorkingNow (SummaryTab.tsx:338) rewrites the daemon's stored sentence with a UI regex ending at '; then your session goes on.'. A period inside the wait clause would leave part of it behind. A daemon field would be sturdier (the fixer noted this too).",
+    "keptWorkGoneNow's GROUPED_PR_WAITS (run-indicator.ts) matches quoted names with [^\"\\n]*. A task title that contains a double quote can make the regex match mid-sentence and garble the rewrite.",
+    "Pre-existing, on a screen this area touched: when something was spent, the Session page meter's title tooltip reads 'USD 0.00 at the day's rate; cap USD 6.25 at the day's rate'. That breaks design section 5 rule 7 (CHF only).",
+    "Pre-existing: an applied change card's Inbox line reads 'Done: You answered \"Yes\".', which echoes the click rather than saying what happens next (design section 3.8).",
+    "Suggested owed live check (F-W8-1): the persontask line with a real plan whose person task waits on another task."
+  ]
+}

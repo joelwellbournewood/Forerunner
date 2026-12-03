@@ -761,3 +761,9 @@
 - Usage 17% (01:36).
 - W8i area 1 (w8i-words-nc) fix done at 4c22a86 (12 of 12 items, all 7 never-cut among them; report runW8-W8i-fix-w8i-words-nc.json). Review running in worktree wf_79365c51-005-2. Removed worktree -1.
 - Decision (phase G note W8i-wnc-oneplace-decision): the run bar (D8) and the header line keep a session's wait; Working now and Last result point to it. Routed (route-w8i-wnc-rest.cjs): W8i-wnc-oneplace to w8i-redo-words, W8i-wnc-waitfield to w8i-carried-minor.
+
+## 2026-12-03 03:05 UTC, check-in 55
+- Usage 18% (02:32).
+- W8i area 1 review: fix-needed, 1 blocking (W8e-left-65 has only a unit case with a stub host; the item needs a composed case with a crash point and writesBy). Saved runW8-W8i-review-w8i-words-nc.json. Fixup running in worktree wf_79365c51-005-3 (fixup-w8i-words-nc b9d4ad7). Removed worktree -2.
+- DECISION REVISED (review NB2): my 02:20 call (Working now points instead of repeating the wait) contradicted ADR 0118's amendment of 2026-11-23 (L4-money-208), which keeps the wait on the run bar and Working now (each with Cancel) and on the project's line. ADR 0118 stands; W8i-wnc-oneplace dropped; phase G note revised.
+- Routed (route-w8i-wnc-rest.cjs, rerun): W8i-wnc-usdtip (never cut: USD in a meter tooltip) and -answered to w8i-redo-words; W8i-wnc-capsibling (never cut: cap at another starting rate) and extended -waitfield to w8i-carried-minor; -takeoutpage, -quoteregex to w8i-redo-minor-a; -tests to w8i-redo-tests; W8i-wnc-live to wave8-plan final_check_additions.w8i_leftovers (new list). Never-cut list 56.

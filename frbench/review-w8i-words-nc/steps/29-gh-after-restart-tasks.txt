@@ -1,0 +1,54 @@
+Forerunner
+Delta
+▾
+Home
+Inbox3
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Delta
+1 task runs at your next Start once GitHub answers
+Open Tasks
+Start session
+
+A notes site
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Write the notes page in notes.md, three notes
+Light review · Medium priority
+	Waiting for GitHub	coder	
+each run stops at CHF 2.40 (the coder's limit)
+	—	
+Pause
+Cancel

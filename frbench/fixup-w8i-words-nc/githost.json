@@ -1,0 +1,10 @@
+{
+  "url": "http://127.0.0.1:49602",
+  "token": "ghp_xEDqrg9PHIJuFoLQs0B5Iv5BAoyxWqjMFAbA",
+  "login": "bench",
+  "repos": [
+    "bench/empty",
+    "bench/seeded"
+  ],
+  "pid": 29634
+}

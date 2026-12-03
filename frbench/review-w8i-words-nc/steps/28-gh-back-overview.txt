@@ -1,0 +1,56 @@
+Forerunner
+Delta
+▾
+Home
+Inbox3
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Delta
+1 task runs at your next Start once GitHub answers
+Open Tasks
+Start session
+
+A notes site
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+"Write the notes page in notes.md" could not begin because GitHub did not answer; it runs at your next Start once GitHub answers.
+
+just now · Open the session
+
+Next
+"Write the notes page in notes.md, three notes" runs at your next Start once GitHub answers.
+Your files
+
+On GitHub: bench/seeded
+
+Merging: you press Merge · Change
+
+Waiting for you to merge
+
+Merge puts the work into main with a merge commit; one that builds on others merges them first.
+
+Forerunner's docs, merge them when you like
+
+"The project's standard docs" · pull request #1
+Open
+Merge
+Open this version
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

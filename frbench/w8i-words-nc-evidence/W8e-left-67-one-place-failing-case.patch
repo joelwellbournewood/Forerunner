@@ -1,0 +1,17 @@
+diff --git a/apps/ui/test/real-daemon.test.ts b/apps/ui/test/real-daemon.test.ts
+index 21a1ea0c..49f61fd1 100644
+--- a/apps/ui/test/real-daemon.test.ts
++++ b/apps/ui/test/real-daemon.test.ts
+@@ -22069,6 +22069,12 @@ describe("d1109-run-visible, run C: a person's session waiting to go on", () =>
+         text: "Waiting until 11:40 (your subscription's limit), then it goes on",
+         action: null,
+       });
++      // FAILING CASE for the session lead (w8i-words-nc fixup, W8e-left-67's rest, design section
++      // 5 rule 10): the Overview says this wait on the bar, in Working now and on this line. One
++      // place besides the bar (D8) would be Working now only, so the line would not say it again.
++      // ADR 0118's amendment of 2026-11-23 (L4-money-208) records the opposite: "the project's
++      // line says the wait without a button". This fails until a decision changes that.
++      expect((await client.project(project.id)).statusLine?.text ?? "").not.toMatch(/11:40/);
+       // The person's quiet hours cover the reset: it goes on when they end.
+       const me = await rt.store.human.mustGet(rt.human.id);
+       await rt.store.human.update(me.id, me.version, {

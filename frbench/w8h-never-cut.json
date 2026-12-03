@@ -418,6 +418,22 @@
       "text": "A possible false promise (never cut until shown not to happen; area 8 fixup's new problem, not reproduced): an Inbox option's explain (preparedContextOf and preparedExplain in packages/runtime/src/daemon/request-words.ts, and the Tasks route's readyClause) reads only facts about the project, never the task's own waits, so a Redo or Try again of a task whose dependency was reopened after it ran could say 'a session starts for it by itself' and start none. Write the case first (dependency reopened, hands-off on, Redo); if it shows the promise, make the explain read the task's own waits as previewWork now does; if not, keep the case.",
       "area": "w8i-words-nc",
       "note": "(w8f-chat-tail rest)"
+    },
+    {
+      "id": "W8i-wnc-usdtip",
+      "severity": "words",
+      "never_cut": true,
+      "text": "Money in the wrong currency (never cut; area 1 review NB10, pre-existing): when something was spent, the Session page meter's title tooltip reads 'USD 0.00 at the day's rate; cap USD 6.25 at the day's rate'. Money the person reads is CHF only (design section 5 rule 7): say it in CHF or drop the tooltip; a UI case.",
+      "area": "w8i-redo-words",
+      "note": "(w8i-words-nc rest)"
+    },
+    {
+      "id": "W8i-wnc-capsibling",
+      "severity": "major",
+      "never_cut": true,
+      "text": "Money figures that disagree (never cut; area 1 review NB5, W8h-wf6-capmigrate's sibling): defaultCapAtRate re-stores only the 0.80 pair (CHF 150 / USD 187.50), so a store first made at another rate and later started at a different one still disagrees (made with FORERUNNER_CHF_PER_USD=1.25, USD 120, then started without it: Settings CHF 150, /me CHF 96). Re-store whenever the stored CHF figure is the default CHF 150 the person never changed, keeping the CHF they saw; a case for each direction.",
+      "area": "w8i-carried-minor",
+      "note": "(w8i-words-nc rest)"
     }
   ]
 }

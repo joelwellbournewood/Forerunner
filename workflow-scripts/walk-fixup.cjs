@@ -1,102 +1,193 @@
-// Re-walk of fixup-w8f-chat-tail: chat's read-back of a move to ready, with "Start a session by
-// itself" on, for a task that waits for an unfinished task, a task planned for the person, a plain
-// task (one session starts) and the Reopen sibling. Real daemon + real UI, stand-in model.
-const R = require(process.argv[2]);
-const NAME = "fixup-w8f-chat-tail";
-
-async function chatSay(page, text) {
-  const before = await page.getByTestId("project-chat-messages").count().catch(() => 0);
-  const input = page.getByLabel("Chat message");
-  await input.fill(text);
-  await input.press("Enter");
-  await page.waitForTimeout(2500);
-  return before;
-}
+// Fixup walk for w8i-words-nc: (1) take-out after a crash left its pull request open,
+// (2) the chat's refused yes on the Inbox card, (3) the default cap after a rate change
+// (run with arg "cap" after restart-daemon clears FORERUNNER_CHF_PER_USD).
+const path = require("node:path");
+const fs = require("node:fs");
+const { execFileSync } = require("node:child_process");
+const repoRoot = process.argv[2];
+const phase = process.argv[3];
+const R = require(path.join(repoRoot, "scripts/bench/recorder.cjs"));
+const NAME = "fixup-w8i-words-nc";
+const out = (k, v) => {
+  const file = path.join("/tmp/frbench", NAME, "steps", "walk-fixup.json");
+  const all = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
+  all[k] = v;
+  fs.writeFileSync(file, JSON.stringify(all, null, 2));
+  console.log(k, JSON.stringify(v));
+};
 
 async function main() {
-  const { browser, page } = await R.openApp(NAME, { freshProfile: true });
-  await R.skipSetup(page);
-  const project = await R.api(NAME, "POST", "/projects", { name: "Notes", goal: "Short notes" });
-  const draft = (title, extra = {}) =>
-    R.api(NAME, "POST", `/projects/${project.id}/tasks`, {
-      title,
-      outcome: `${title} is done`,
-      acceptanceCriteria: ["it is done"],
-      riskTier: 1,
-      specialist: "coder",
-      status: "draft",
-      ...extra,
+  const gh = JSON.parse(fs.readFileSync(path.join("/tmp/frbench", NAME, "githost.json"), "utf8"));
+  const ghApi = async (method, route, body) => {
+    const r = await fetch(`${gh.url}${route}`, {
+      method,
+      headers: {
+        authorization: `token ${gh.token}`,
+        "content-type": "application/json",
+        accept: "application/vnd.github+json",
+      },
+      body: body ? JSON.stringify(body) : undefined,
     });
-  const outline = await draft("Write the outline");
-  const intro = await draft("Write the intro", { dependsOn: [outline.task?.id ?? outline.id] });
-  await draft("Call the printer", { specialist: "person" });
-  await draft("Write the summary");
-  // "When work is ready: Start a session by itself", as Settings sends it.
-  const asked = await R.api(NAME, "POST", "/commands/execute", {
-    commands: [
-      { name: "settings.set", params: { key: "start_by_itself", value: true, project: project.id } },
-    ],
-    source: "ui",
+    const text = await r.text();
+    return { status: r.status, body: text ? JSON.parse(text) : null };
+  };
+  if (phase === "cap") {
+    for (const width of [1280, 375]) {
+      const { page, close } = await R.openApp(NAME, { viewport: { width, height: 900 } });
+      try {
+        await R.skipSetup(page);
+        await page.goto(`${R.bench(NAME).uiUrl}/settings`);
+        await page.waitForTimeout(1500);
+        const text = await page.evaluate(() => document.body.innerText);
+        const m = /Monthly[^\n]*\n?[^\n]*CHF [\d.,]+/i.exec(text);
+        out(`cap-settings-${width}`, m ? m[0] : text.slice(0, 600));
+        await R.step(page, `cap settings after rate change ${width}`);
+      } finally {
+        await close();
+      }
+    }
+    const me = await R.api(NAME, "GET", "/me");
+    out("cap-me", me.monthlyCap);
+    const projects = await R.api(NAME, "GET", "/projects");
+    const p = projects[0];
+    if (p) {
+      const check = await R.api(NAME, "GET", `/projects/${p.id}/start-check`);
+      out("cap-start-check-monthLeft", check.monthLeft);
+      const { page, close } = await R.openApp(NAME, { viewport: { width: 1280, height: 900 } });
+      try {
+        await page.goto(`${R.bench(NAME).uiUrl}/projects/${p.id}`);
+        await page.waitForTimeout(1500);
+        const start = page.getByRole("button", { name: /Start session/ }).first();
+        if (await start.count()) {
+          await start.click();
+          await page.waitForTimeout(1500);
+          const dialog = await page.evaluate(() => document.body.innerText);
+          out("cap-start-dialog", (/Left this month[^\n]*\n?[^\n]*/.exec(dialog) || [""])[0]);
+          await R.step(page, "cap start dialog after rate change");
+        }
+      } finally {
+        await close();
+      }
+    }
+    return;
+  }
+
+  // (1) Take this work out after a crash left its pull request open on GitHub.
+  const project = await R.api(NAME, "POST", "/projects", {
+    name: "Shelf",
+    goal: "A shelf page",
+    repos: ["bench/seeded"],
   });
-  if (asked.pendingId)
-    await R.api(NAME, "POST", `/commands/${asked.pendingId}/confirm`, { answer: "yes" });
-  const out = {};
-  const sessions = async () =>
-    (await R.api(NAME, "GET", `/sessions?projectId=${project.id}`)).length ?? 0;
-  const b = JSON.parse(require("node:fs").readFileSync(`/tmp/frbench/${NAME}/bench.json`, "utf8"));
-  await page.goto(`${b.uiUrl}/projects/${project.id}/chat`, { waitUntil: "domcontentloaded" });
-  await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => undefined);
-  await R.step(page, "notes chat open");
-
-  // 1. A task that waits for an unfinished task.
-  await chatSay(page, 'tool: task_transition {"task": "Write the intro", "to": "ready"}');
-  out.waitsReadback = await page.getByTestId("pending-confirmation").innerText();
-  await R.step(page, "readback task that waits for the outline");
-  await page.getByTestId("confirm-yes").click();
-  await page.waitForTimeout(2500);
-  await R.step(page, "yes task that waits for the outline");
-  out.waitsSessions = await sessions();
-
-  // 2. A task planned for the person.
-  await chatSay(page, 'tool: task_transition {"task": "Call the printer", "to": "ready"}');
-  out.personReadback = await page.getByTestId("pending-confirmation").innerText();
-  await R.step(page, "readback task planned for the person");
-  await page.getByTestId("confirm-yes").click();
-  await page.waitForTimeout(2500);
-  await R.step(page, "yes task planned for the person");
-  out.personSessions = await sessions();
-
-  // 3. The Reopen sibling: cancel the intro (a Tasks-row action), then reopen it in chat.
-  const t = await R.api(NAME, "GET", `/tasks/${intro.task?.id ?? intro.id}`);
-  const version = t.version ?? t.task?.version;
-  out.cancel = await R.apiRaw(NAME, "POST", `/tasks/${intro.task?.id ?? intro.id}/action`, {
-    version,
-    action: "cancel",
+  const task = await R.api(NAME, "POST", `/projects/${project.id}/tasks`, {
+    title: "Write the shelf page in shelf.md",
+    outcome: "shelf.md lists the shelf",
+    riskTier: 1,
+    specialist: "coder",
   });
-  await chatSay(page, 'tool: task_reopen {"task": "Write the intro"}');
-  out.reopenReadback = await page.getByTestId("pending-confirmation").innerText();
-  await R.step(page, "readback reopen task that waits for the outline");
-  await page.getByTestId("confirm-yes").click();
-  await page.waitForTimeout(2500);
-  await R.step(page, "yes reopen task that waits for the outline");
-  out.reopenSessions = await sessions();
+  const taskId = task.task?.id ?? task.id;
+  out("project", { id: project.id, taskId });
+  const started = await R.startSession(NAME, project.id);
+  await R.waitForSession(NAME, started.session.id, 180_000);
+  let row = (await R.api(NAME, "GET", `/projects/${project.id}/tasks`)).find((t) => t.id === taskId);
+  out("after-session", { status: row.status, label: row.display?.label, prUrl: row.prUrl });
+  const prNumber = Number(/\/pull\/(\d+)/.exec(row.prUrl || "")?.[1]);
+  const { page, close } = await R.openApp(NAME, { viewport: { width: 1280, height: 900 } });
+  try {
+    await R.skipSetup(page);
+    // Merge on the Overview, as the person does.
+    await page.goto(`${R.bench(NAME).uiUrl}/projects/${project.id}`);
+    await page.waitForTimeout(1500);
+    const merge = page.getByRole("button", { name: /^Merge$/ }).first();
+    out("merge-button", await merge.count());
+    await merge.click();
+    await R.until(
+      async () => {
+        const r = (await R.api(NAME, "GET", `/projects/${project.id}/tasks`)).find((t) => t.id === taskId);
+        return r.display?.label === "Merged" ? r : null;
+      },
+      60_000,
+      1000,
+      "the task to read Merged",
+    );
+    await R.step(page, "take-out merged task row", { waitMs: 500 });
+    // What a crash left: the take-out branch and its pull request open on GitHub, no record.
+    const branch = `${(await R.api(NAME, "GET", `/tasks/${taskId}`)).task?.branch ?? row.branch}-take-out`;
+    const work = fs.mkdtempSync("/tmp/frbench/fixup-w8i-words-nc/crash-");
+    const auth = `AUTHORIZATION: basic ${Buffer.from(`x-access-token:${gh.token}`).toString("base64")}`;
+    execFileSync("git", ["-c", `http.extraheader=${auth}`, "clone", "-q", `${gh.url}/bench/seeded.git`, work]);
+    execFileSync("git", ["-C", work, "checkout", "-q", "-b", branch]);
+    fs.writeFileSync(path.join(work, "left-by-the-crash.txt"), "the first try's commit\n");
+    execFileSync("git", ["-C", work, "add", "."]);
+    execFileSync("git", ["-C", work, "-c", "user.name=Bench", "-c", "user.email=bench@example.test", "commit", "-q", "-m", "first try"]);
+    execFileSync("git", ["-C", work, "-c", `http.extraheader=${auth}`, "push", "-q", "origin", `HEAD:refs/heads/${branch}`]);
+    fs.rmSync(work, { recursive: true, force: true });
+    const crashed = await ghApi("POST", "/repos/bench/seeded/pulls", {
+      title: "Take out: Write the shelf page in shelf.md",
+      body: "Opened by the first try before the crash.",
+      head: branch,
+      base: "main",
+    });
+    out("crash-left-pr", { status: crashed.status, number: crashed.body?.number, branch });
+    const logFile = path.join("/tmp/frbench", NAME, "githost-requests.jsonl");
+    const before = fs.readFileSync(logFile, "utf8").split("\n").filter(Boolean).length;
+    // The person presses Take this work out on the row.
+    await page.goto(`${R.bench(NAME).uiUrl}/projects/${project.id}/tasks`);
+    await page.waitForTimeout(1500);
+    const take = page.getByRole("button", { name: /Take this work out/ }).first();
+    out("take-out-button", await take.count());
+    await take.click();
+    await page.waitForTimeout(500);
+    const confirm = page.getByRole("button", { name: /Take this work out|Take it out/ });
+    if ((await confirm.count()) > 1) await confirm.last().click();
+    await R.until(
+      async () => {
+        const r = (await R.api(NAME, "GET", `/projects/${project.id}/tasks`)).find((t) => t.id === taskId);
+        return /Taken out/.test(r.display?.label || "") ? r : null;
+      },
+      60_000,
+      1000,
+      "the row to read Taken out",
+    );
+    row = (await R.api(NAME, "GET", `/projects/${project.id}/tasks`)).find((t) => t.id === taskId);
+    out("after-take-out", { label: row.display?.label, takeOut: row.display?.takeOut });
+    await R.step(page, "take-out row after the crash state", { waitMs: 500 });
+    const lines = fs.readFileSync(logFile, "utf8").split("\n").filter(Boolean).slice(before).map((l) => JSON.parse(l));
+    out("requests-after-press", lines.filter((l) => l.method !== "GET" || /pulls/.test(l.path)).map((l) => `${l.method} ${l.path}?${l.query || ""} ${l.status}`));
+    const pulls = await ghApi("GET", "/repos/bench/seeded/pulls?state=all&per_page=100");
+    out(
+      "take-out-pulls",
+      pulls.body.filter((p) => p.head.ref === branch).map((p) => ({ number: p.number, state: p.state })),
+    );
+    out("task-pr", prNumber);
 
-  // 4. A plain task: one session starts after the Yes.
-  await chatSay(page, 'tool: task_transition {"task": "Write the summary", "to": "ready"}');
-  out.plainReadback = await page.getByTestId("pending-confirmation").innerText();
-  await R.step(page, "readback plain task hands-off starts");
-  await page.getByTestId("confirm-yes").click();
-  await page.waitForTimeout(4000);
-  await R.step(page, "yes plain task one session started");
-  out.plainSessions = await sessions();
-
-  // Reload: the conversation keeps every line.
-  await page.reload({ waitUntil: "domcontentloaded" });
-  await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => undefined);
-  await R.step(page, "chat after reload");
-  out.problems = R.problems(NAME).length;
-  console.log(JSON.stringify(out, null, 1));
-  await browser.close();
+    // (2) Chat's yes refused: the answered card's line in the Inbox.
+    const first = await R.api(NAME, "POST", "/commands/execute", {
+      commands: [{ name: "settings.set", params: { key: "merge_mode", value: "after_review", project: project.id } }],
+      wordsUsed: "merge Shelf's accepted work by itself after the review",
+      source: "text",
+      projectId: project.id,
+    });
+    const second = await R.api(NAME, "POST", "/commands/execute", {
+      commands: [{ name: "settings.set", params: { key: "merge_mode", value: "after_review", project: project.id } }],
+      wordsUsed: "merge Shelf's accepted work by itself after the review",
+      source: "text",
+      projectId: project.id,
+    });
+    out("cards", { first: first.status, second: second.status });
+    const yes1 = await R.api(NAME, "POST", `/commands/${first.pendingId}/confirm`, { answer: "yes" });
+    const yes2 = await R.api(NAME, "POST", `/commands/${second.pendingId}/confirm`, { answer: "yes" });
+    out("confirms", { first: yes1.status, second: yes2.status, reason: yes2.reason });
+    for (const width of [1280, 375]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${R.bench(NAME).uiUrl}/inbox`);
+      await page.waitForTimeout(1500);
+      const text = await page.evaluate(() => document.body.innerText);
+      out(`inbox-${width}`, text.split("\n").filter((l) => /applied|Who merges|Done:/.test(l)));
+      await R.step(page, `inbox chat yes refused ${width}`);
+    }
+  } finally {
+    await close();
+  }
 }
 main().catch((e) => {
   console.error(e);

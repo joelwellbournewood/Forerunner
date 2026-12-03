@@ -1,0 +1,40 @@
+Forerunner
+Delta
+▾
+Home
+Inbox3
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Home
+Needs you
+Cedar:
+"Call the printer" needs your answers
+Answer
+Atlas:
+Create a repository for "Atlas"?
+Answer
+Beacon:
+Create a repository for "Beacon"?
+Answer
+Projects
+Describe what you want; the agent drafts a plan for you to approve.
+New project
+Atlas
+Ready: 1 task waits for your Start
+Continue
+2 of 3 done
+Beacon
+Done: all 1 task.
+Open your files
+1 of 1 done
+Cedar
+Waiting for you: "Call the printer"
+Answer
+0 of 2 done
+Delta
+1 task runs at your next Start once GitHub answers
+Open Tasks
+0 of 1 done
