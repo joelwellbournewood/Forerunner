@@ -5666,6 +5666,10 @@ Tests: `session-review-inbox.test.ts` (a finished session whose summary says "Do
 one task done, reviewed through `RuntimeApp.critic.reviewSession` as the runner does: the
 request in `GET /inbox` with both options; each clicked through `POST /requests/:id/answer`
 with the Inbox's string; the summary read back through `GET /sessions/:id`).
+The sentence names no request id ('Corrected after the session review: by the records, ...';
+design section 5); one stored before with "(request <id>)" reads without it, because the
+session view passes its summary through `withoutIds` (W8i-fd-requestid, w8i-redo-minor-a; test:
+the "Correct the summary" case, exact text).
 
 **Plan answers (`syncPlanApprovals`, `src/session/plan-approval.ts`, ADR 0053).** The step
 scans the human's answered blocking approvals whose card key starts with `plan:` and that

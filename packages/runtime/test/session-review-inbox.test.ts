@@ -191,6 +191,13 @@ describe("a session review that needs the person reaches the Inbox (U-033)", () 
     // W8f-left-34: the plural in words (was "1 of the task(s) ... are done").
     expect(summary).toContain("1 of the tasks the session planned or ran is done");
     expect(summary).toContain("the summary said 2 done");
+    // w8i-redo-minor-a (W8i-fd-requestid, design section 5): the person reads this on the
+    // Sessions screen; it names no request id. Before: 'Corrected after the session review
+    // (request 0193...): by the records, ...'.
+    expect(summary).not.toContain(requestId);
+    expect(summary).toBe(
+      "Session completed. Done: 2. In review: 0. Spent $0.00. Corrected after the session review: by the records, 1 of the tasks the session planned or ran is done (1 of 2 planned) and it spent CHF 0.00; the summary said 2 done and a cost of USD 0.00.",
+    );
     const findings = await reviewFindings(d, sessionId);
     const lie = findings.find((f) => f.description.startsWith("Summary claims"));
     expect(lie?.status).toBe("resolved");
@@ -198,5 +205,15 @@ describe("a session review that needs the person reaches the Inbox (U-033)", () 
     // Applied once: another sync adds no second correction.
     await d.rt.syncApprovals();
     expect((await summaryOf(d, sessionId)).match(/Corrected after/g)).toHaveLength(1);
+    // A correction stored before (with its request id) reads without it on the session page.
+    const stored = await d.rt.store.session.mustGet(sessionId);
+    await d.rt.store.session.patch(sessionId, {
+      summary: stored.summary.replace(
+        "Corrected after the session review:",
+        `Corrected after the session review (request ${requestId}):`,
+      ),
+    });
+    expect((await d.rt.store.session.mustGet(sessionId)).summary).toContain(requestId);
+    expect(await summaryOf(d, sessionId)).toBe(summary);
   });
 });
