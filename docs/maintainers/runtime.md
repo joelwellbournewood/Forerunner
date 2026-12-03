@@ -5690,6 +5690,19 @@ The sentence names no request id ('Corrected after the session review: by the re
 design section 5); one stored before with "(request <id>)" reads without it, because the
 session view passes its summary through `withoutIds` (W8i-fd-requestid, w8i-redo-minor-a; test:
 the "Correct the summary" case, exact text).
+w8i-redo-minor-b (2026-12-03, W8i-ma-reviewusd, never cut: money; design section 5 rules 6 and
+7): the correction says every figure in CHF with two decimals. A figure the records hold only in
+USD (a summary's "Spent $1.00", the session's own counter when the ledger booked nothing) is said
+at the day's rate: `syncSessionReviewAnswers({ chfPerUsd })`, the composition's `chfPerUsd`, and
+the same rate goes into `sessionChecks` (`SessionReviewData.chfPerUsd`), so the correction and the
+card's findings say one figure; the ledger's own conversion wins for what it booked. Before: 'the
+summary said 2 done and a cost of USD 0.00'. The session review's card (`critic:session_review`,
+`SESSION_REVIEW_CARD_KEY` in request-words.ts, spelled there because the UI bundles that module)
+lists its findings under Details as a person reads them: no severity mark, plurals as the number
+says, no ids; a card stored before ('[high] Summary claims 2 task(s) done ...') reads in words
+too. The critic loop passes the rate on (`CriticLoopDeps.chfPerUsd`). Tests:
+session-review-inbox.test.ts "w8i-redo-minor-b, wave 8" (the card's Details, an old card, the
+correction at a rate of 0.90, exact text, through `GET /inbox` and `GET /sessions/:id`).
 
 **Plan answers (`syncPlanApprovals`, `src/session/plan-approval.ts`, ADR 0053).** The step
 scans the human's answered blocking approvals whose card key starts with `plan:` and that

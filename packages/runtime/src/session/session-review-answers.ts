@@ -1,3 +1,4 @@
+import { DEFAULT_CHF_PER_USD } from "@forerunner/billing";
 import {
   isSessionReviewRequest,
   loadSessionReviewData,
@@ -33,11 +34,21 @@ export interface SessionReviewSyncResult {
 
 const PAGE = 200;
 
-export async function syncSessionReviewAnswers(deps: {
+export interface SessionReviewAnswerDeps {
   store: StateStore;
   clock: Clock;
   humanId: string;
-}): Promise<SessionReviewSyncResult> {
+  /**
+   * w8i-redo-minor-b (W8i-ma-reviewusd, design section 5 rule 7): the day's rate (CHF per USD),
+   * for the figures the ledger did not convert (the session's own counter, a summary's dollar
+   * claim). Absent: the default rate.
+   */
+  chfPerUsd?: () => number;
+}
+
+export async function syncSessionReviewAnswers(
+  deps: SessionReviewAnswerDeps,
+): Promise<SessionReviewSyncResult> {
   const logger = log("session-review-answers");
   const out: SessionReviewSyncResult = { acknowledged: 0, corrected: 0, skipped: 0 };
   for (const row of await unapplied(deps.store, deps.humanId)) {
@@ -93,14 +104,14 @@ async function findingsOf(store: StateStore, row: HumanRequestRow): Promise<Find
   return reviewId ? store.finding.forReview(reviewId) : [];
 }
 
-const usd = (micro: number): string => `USD ${(micro / 1_000_000).toFixed(2)}`;
-/** The person reads CHF (U-074); a USD figure only when the records hold no CHF. */
+/**
+ * The person reads CHF (U-074; design section 5 rule 7), two decimals. A figure the records hold
+ * only in USD is said at the day's rate (w8i-redo-minor-b, W8i-ma-reviewusd: before, 'the summary
+ * said 2 done and a cost of USD 0.00').
+ */
 const chf = (micro: number): string => `CHF ${(micro / 1_000_000).toFixed(2)}`;
 
-async function apply(
-  deps: { store: StateStore; clock: Clock; humanId: string },
-  row: HumanRequestRow,
-): Promise<string> {
+async function apply(deps: SessionReviewAnswerDeps, row: HumanRequestRow): Promise<string> {
   const { store, clock } = deps;
   const answer = sessionReviewAnswer(row.answer);
   const mark = (tx: StateStore, outcome: string) =>
@@ -120,17 +131,28 @@ async function apply(
   const findings = (await findingsOf(store, row)).filter((f) => f.status === "open");
   let correction: string | null = null;
   if (answer === "correct") {
-    const checks = sessionChecks(await loadSessionReviewData(store, sessionId));
+    const day = deps.chfPerUsd?.();
+    const data = await loadSessionReviewData(store, sessionId);
+    const checks = sessionChecks({ ...data, ...(day && day > 0 ? { chfPerUsd: day } : {}) });
     const m = checks.metrics;
+    // The ledger's own conversion where it booked the spend, else the day's rate, as the
+    // review's findings say it.
+    const rate =
+      data.ledgerUsdMicro && data.ledgerChfMicro
+        ? data.ledgerChfMicro / data.ledgerUsdMicro
+        : day && day > 0
+          ? day
+          : DEFAULT_CHF_PER_USD;
+    const atRate = (usdMicro: number): string => chf(Math.round(usdMicro * rate));
     const said = [
       m.claimedDone !== null ? `${m.claimedDone} done` : null,
       m.claimedCostChfMicro !== null
         ? `a cost of ${chf(m.claimedCostChfMicro)}`
         : m.claimedCostUsdMicro !== null
-          ? `a cost of ${usd(m.claimedCostUsdMicro)}`
+          ? `a cost of ${atRate(m.claimedCostUsdMicro)}`
           : null,
     ].filter((x): x is string => x !== null);
-    const spent = m.actualChfMicro !== null ? chf(m.actualChfMicro) : usd(m.actualUsdMicro);
+    const spent = m.actualChfMicro !== null ? chf(m.actualChfMicro) : atRate(m.actualUsdMicro);
     // w8i-redo-minor-a (W8i-fd-requestid): no request id in words the person reads (design
     // section 5); the card itself records that this answer was applied (`applied_at`).
     correction = `Corrected after the session review: by the records, ${m.doneTasks} of the tasks the session planned or ran ${m.doneTasks === 1 ? "is" : "are"} done (${m.plannedDoneTasks} of ${m.plannedTasks} planned) and it spent ${spent}${said.length ? `; the summary said ${said.join(" and ")}` : ""}.`;

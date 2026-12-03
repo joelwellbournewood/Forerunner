@@ -1045,6 +1045,13 @@ another, counts as replaced, not as planned work left undone ("Session review me
 planned task done, 1 replaced; …"); once the first part of a split task has run, it counts as it
 ran, done, failed or waiting for you.
 
+When a session's summary said more than its records show, the session review puts a card in the
+Inbox: its Details say each finding in plain words ("Summary claims 2 tasks done but 1 of the 2
+tasks the session planned or ran is done"), and every amount is in CHF at the day's rate.
+**Correct the summary** adds one sentence to the session's result, also in CHF ("...; the
+summary said 2 done and a cost of CHF 0.90."), even when the summary itself named dollars
+(2026-12-03).
+
 **Every session of a project** is listed under **More ▾ → Sessions** (also **All 3 sessions** on
 the Overview's Last result, and **All sessions** on every session page). The heading is the
 count ("14 sessions"); the Costs tab has the totals. A session working now sits on top with what

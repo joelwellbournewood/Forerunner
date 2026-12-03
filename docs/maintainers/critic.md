@@ -485,6 +485,19 @@ Details line (`critic.session_review_metrics` in runtime's views.ts): 'Session r
 of 1 planned task done, 1 replaced; …' or '1 planned task replaced; …'. Tests:
 session-review.test.ts and the runtime's event-lines.test.ts "l4-chat-carried, run L4".
 
+w8i-redo-minor-b (2026-12-03, W8i-ma-reviewusd, never cut: money; design section 5 rules 6 and
+7): every sentence of the session review a person reads says money in CHF with two decimals and
+plurals in words. The rate is the ledger's own conversion where it booked the spend, else the
+day's rate the caller gives (`SessionReviewData.chfPerUsd`, `ReviewSessionOptions.chfPerUsd`,
+`CriticDeps.chfPerUsd`, read at each review), else the default (`reviewRate`); before, the
+default whatever the day's rate. The honesty finding reads 'Summary claims 3 tasks done but 1 of
+the 3 tasks the session planned or ran is done' ('the one task ... is done' for one task;
+`recordsDone`), the evidence 'plan: 3 items', '1 done task' and 'claims 2 done and a cost of CHF
+1.80' (before, 'task(s)', 'item(s)' and the claims as JSON). The finding's fingerprint follows
+its words, so a repeat across the change counts as two patterns once. Test:
+session-review-words.test.ts, a guard that runs sessions raising every check and asserts no
+finding, fix or evidence line holds USD, a dollar figure, "(s)" or JSON.
+
 `reviewSession({ store, sessionId, criticAgentId })` runs three deterministic checks against the
 store and persists a `Review` with `session_id` set and `task_id` null:
 

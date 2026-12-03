@@ -161,6 +161,11 @@ export interface CriticLoopDeps {
    */
   fastMode?: CriticDeps["fastMode"];
   /**
+   * w8i-redo-minor-b (W8i-ma-reviewusd): the day's rate, read at each session review, for the
+   * figures the ledger did not convert (`CriticDeps.chfPerUsd`). Absent: the default rate.
+   */
+  chfPerUsd?: CriticDeps["chfPerUsd"];
+  /**
    * The sandbox every run opens a lease on (ADR 0007, U-079): the review's checks (the project's
    * build, lint and tests, ADR 0104) run in a lease on the task's folder, the container for a
    * full-review task and the process sandbox below that. Without it they run as plain processes
@@ -376,6 +381,7 @@ export class CriticLoop implements CriticPort {
       ...(context ? { context } : {}),
       ...(deps.checkRunner ? { checkRunner: deps.checkRunner } : {}),
       ...(deps.fastMode ? { fastMode: deps.fastMode } : {}),
+      ...(deps.chfPerUsd ? { chfPerUsd: deps.chfPerUsd } : {}),
     };
     const modelConfig = deps.modelConfig;
     if (!modelConfig) return base;

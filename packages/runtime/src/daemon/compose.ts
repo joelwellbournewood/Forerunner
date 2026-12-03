@@ -2950,6 +2950,8 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
           : (await store.billingSource.get(billingSourceId))?.kind) ?? null,
       pricing: pricingTable,
     }),
+    // w8i-redo-minor-b (W8i-ma-reviewusd): the session review says money at the day's rate.
+    chfPerUsd,
   });
   // `withMemory: false` is the handover test's executor (spec P.15 "only the repo and docs",
   // ADR 0060): its specialists get no lesson, the shared scope included.
@@ -6507,7 +6509,13 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
         ...resumeStart,
       }),
       // A session review that needed the human (U-033): acknowledge, or correct the summary.
-      sessionReviews: await syncSessionReviewAnswers({ store, clock, humanId: human.id }),
+      // w8i-redo-minor-b (W8i-ma-reviewusd): its correction says money at the day's rate.
+      sessionReviews: await syncSessionReviewAnswers({
+        store,
+        clock,
+        humanId: human.id,
+        chfPerUsd,
+      }),
       // An approved session plan (spec J.6, J.7; ADR 0053) becomes a "message" start bound to
       // that plan; the scheduler keeps one session per agent. A CLI one-shot
       // (`startServices: false`) is no place to start a session from: the daemon does it.
