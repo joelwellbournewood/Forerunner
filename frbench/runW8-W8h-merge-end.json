@@ -1,0 +1,89 @@
+{
+  "merged": [
+    "fix/w8h-github-work-rest (e4b4b55c): already in claude/nifty-knuth-f9udt0 (merged earlier as cb929d4a). git merge --no-ff answered 'Already up to date.'",
+    "fix/w8h-github-words (0a9a6d11): already in the branch (a6d4da5d). 'Already up to date.'",
+    "fix/w8h-own-devices-rest (b4e37e72): already in the branch (0402fb62). 'Already up to date.'",
+    "fix/w8g-start-tail (5fa3b525): already in the branch (3b15e9f0). 'Already up to date.'",
+    "fix/w8h-start-tests (f89fe8d6): already in the branch (13df6243). 'Already up to date.'",
+    "fix/w8f-words-fake (6ee1ce5a): already in the branch (bf9f5959). 'Already up to date.'",
+    "fix/w8h-words-redo (8c46510e): already in the branch (f820f909, which was origin's head at the start). 'Already up to date.'",
+    "fix/w8f-chat-tail (30757638): merged --no-ff at f820f909 as f8e8bb60. The merge commit is signed and its message ends with the two trailer lines. There were no conflicts. Its tree equals the tree of fix/w8f-chat-tail, which already contained f820f909 through 3207f8f2. It adds 12 commits: the fixer's 9, its merge of f820f909, the fixup 30757638 and the merge commit."
+  ],
+  "head_sha": "f8e8bb60164938fed713c435ac4675adf00cfb20",
+  "pushed": true,
+  "validation": [
+    {
+      "command": "git status before the merges",
+      "result": "Clean, on claude/nifty-knuth-f9udt0, HEAD = origin = f820f909."
+    },
+    {
+      "command": "git grep -n '^<<<<<<< '",
+      "result": "Nothing found."
+    },
+    {
+      "command": "pnpm install --frozen-lockfile",
+      "result": "OK. pnpm-lock.yaml, package.json and apps/desktop are unchanged since f820f909."
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm audit --audit-level high",
+      "result": "exit 0: 9 vulnerabilities (2 low, 7 moderate), none high or critical."
+    },
+    {
+      "command": "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 flock /tmp/frbench/heavy.lock pnpm check",
+      "result": "exit 0. Lint: 22 warnings, the same as the baseline. Paths and typecheck ok. Unit: 605 files, 6722 passed, 7 skipped. docs-check ok (37 files), link-check ok (216 files), secret-scan clean (2400 files)."
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:integration",
+      "result": "exit 0: 5 files passed, 7 skipped (Postgres tests skip without FORERUNNER_TEST_PG, as expected); 30 passed, 88 skipped."
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:e2e",
+      "result": "exit 0: 14 files; 27 passed, 1 skipped."
+    },
+    {
+      "command": "env -u FORERUNNER_ANTHROPIC_API_KEY -u ANTHROPIC_API_KEY -u FORERUNNER_TEST_GITHUB_TOKEN -u FORERUNNER_LIVE flock /tmp/frbench/heavy.lock pnpm --filter @forerunner/live test",
+      "result": "exit 0: 11 files passed, 4 skipped; 63 passed, 17 skipped."
+    },
+    {
+      "command": "flock /tmp/frbench/heavy.lock pnpm test:injection",
+      "result": "exit 0: PASS, 108 cases (75 hostile, 33 controls), 0 failed."
+    },
+    {
+      "command": "CI style: flock ... env -u <live keys> -u GIT_CONFIG_*/GIT_EDITOR/GIT_ASKPASS HOME=<empty dir> FORCE_COLOR=1 pnpm test",
+      "result": "exit 0: 605 files, 6722 passed, 7 skipped. I checked beforehand that git has no user.email or user.name with that HOME."
+    },
+    {
+      "command": "CI style: cd apps/ui && flock ... env (same as above) HOME=<empty dir> FORCE_COLOR=1 pnpm vitest run --config vitest.config.ts",
+      "result": "exit 0: 128 files, 1987 tests passed. This is the same count the chat-tail fixup reported on the identical tree."
+    },
+    {
+      "command": "cd apps/approvals-web && flock ... pnpm test",
+      "result": "exit 0: 11 files, 59 tests passed."
+    },
+    {
+      "command": "cd apps/ui && flock ... npx playwright test --config playwright.local.config.ts",
+      "result": "exit 0: 47 passed. The local config was copied in from the template, removed afterwards and never committed; the tree is clean."
+    },
+    {
+      "command": "cargo fmt --check / clippy / test in apps/desktop/src-tauri",
+      "result": "Not run: git diff f820f909..HEAD -- apps/desktop is empty, so no area in this merge touched the desktop shell."
+    },
+    {
+      "command": "Signature check: for c in $(git rev-list origin/claude/nifty-knuth-f9udt0..HEAD) ... grep '^gpgsig'",
+      "result": "Printed nothing: all 12 commits are signed."
+    },
+    {
+      "command": "git push -u origin claude/nifty-knuth-f9udt0",
+      "result": "Fast-forward f820f909..f8e8bb60 on the first try, not forced. git ls-remote shows f8e8bb60164938fed713c435ac4675adf00cfb20."
+    }
+  ],
+  "problems_left": [
+    "None from this merge. Every suite is green and the smoke journey passed 25/25.",
+    "Logs: the per-suite logs I wrote under /tmp/frbench/merge-w41/logs/ were deleted by the bench's own 'stop.mjs --clean', which keeps only steps/. The results above come from those runs. The smoke result is kept at /tmp/frbench/merge-w41/steps/smoke-result.json.",
+    "Not run here (as before): CI and the Desktop app on windows-latest for f8e8bb60. The session lead checks them after the push.",
+    "The w8f-chat-tail leftovers are as its report and review say. They were already routed by the session lead (status-notes check-in 50), so this merge left them as they are. They are: W8h-ct8-waitkept (an edit drops a ready task's GitHub wait), the L4-chat-101 fallback, L4a-left-6, the L4i-left-41/-42/-46/-55/-56 tests, the NO_MODEL_CHAT_REPLY link, and the live checks."
+  ],
+  "conflicts_resolved": [],
+  "integration_fixes": [],
+  "smoke": "Bench merge-w41 (daemon 49570, UI 3170, --fresh, stand-in provider) on f8e8bb60: smoke.cjs passed 25 of 25 checks, with 0 findings and 0 recorded problems. Model calls were intake 1, specialist 9, critic 6 and chat 1; all 17 cost USD 0.000. Approve and start wrote the 2 planned tasks and one session completed both. The page files were in the project folder. The Chat tab answered and named a task, with no markdown. The journey script needed no change. Stopped with stop.mjs --name merge-w41 --clean: no process left, ports free, home removed. The result file is /tmp/frbench/merge-w41/steps/smoke-result.json."
+}

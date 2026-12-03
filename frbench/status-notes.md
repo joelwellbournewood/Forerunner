@@ -735,3 +735,12 @@
 - Usage 14% (latest event 23:00).
 - W8h area 8 fixup done at 3075763 (the hands-off read-back promises no start for a task no session can run). Report saved. Its new problems routed to w8i-words-nc as never cut: W8h-ct8-persontask (a person's task's dependency line promises a run at the next Start), W8h-ct8-explainwaits (an Inbox explain might promise a start for a task with a reopened dependency: case first). w8i-words-nc now 12 items, 7 never cut. w8h-never-cut 54. Removed worktree -24.
 - W8h's own end merge (merge:wave41, inside task whwel3sd4) running: merge commit f8e8bb60 (fix/w8f-chat-tail into the work branch), validation running.
+
+## 2026-12-03 00:30 UTC, W8h done; W8i started
+- W8h (task whwel3sd4, run wf_d7627aa5-b94) completed: 25 agents, 0 errors. Its end merge merged area 8 (fix/w8f-chat-tail 3075763) as f8e8bb60 and pushed (f820f90..f8e8bb6, 12 commits, all signed); areas 1-7 were already in. Validation all green, smoke 25/25 (bench merge-w41). Report runW8-W8h-merge-end.json.
+- W8i built with build-wave8-args.cjs W8i f8e8bb60 (wave 42, 8 keys, sequential) and launched as task wxt2v5pyp, run wf_79365c51-005. First area w8i-words-nc (12 items, 7 never cut).
+
+## 2026-12-03 00:55 UTC, check-in 52
+- Usage 15% (00:24).
+- CI 387 (47003288331) and Desktop app (47003288320) on f8e8bb6 (W8h done): Linux check, audit, Docker review, image, gitleaks, Desktop Linux green; Windows check and Desktop Windows running.
+- W8i (task wxt2v5pyp, run wf_79365c51-005) area 1 w8i-words-nc in worktree wf_79365c51-005-1: 6 commits at 6f03e31 (guide-only, grouped, capmigrate, ghwaitline, waitkept (a ready task keeps its wait through an edit), persontask); on explainwaits. Backed up as claude/nifty-knuth-f9udt0-backup/w8i-fix-w8i-words-nc; journal copied.
