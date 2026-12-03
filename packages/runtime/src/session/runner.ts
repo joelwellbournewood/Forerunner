@@ -1755,6 +1755,8 @@ export class SessionRunner {
         why?: "same_work" | "needs_files" | "same_work_merged";
         number?: number;
         yours?: boolean;
+        /** w8i-redo-minor-a (W8i-rw-holdrepeat): an earlier session said this hold, unchanged. */
+        saidBefore?: true;
       }
     >();
     // w8i-redo-words (W8h-ghw3-repeat): a hold is said once in the log, by the session that found
@@ -3152,12 +3154,14 @@ export class SessionRunner {
             if (match?.kind === "all") {
               skipped.push(item.taskId);
               notAgain.add(item.taskId);
+              const leftLine = leftToLine(item.title, match.line);
+              const repeat = await heldRepeat(item.taskId, leftLine);
               leftToOthers.set(item.taskId, {
                 title: item.title,
                 login: match.line.login,
                 ...(match.line.yours ? { yours: true } : {}),
+                ...(repeat.repeat ? { saidBefore: true } : {}),
               });
-              const leftLine = leftToLine(item.title, match.line);
               await emit("task.skipped", {
                 taskId: item.taskId,
                 title: item.title,
@@ -3165,7 +3169,7 @@ export class SessionRunner {
                 by: match.line.login,
                 announcedTitle: match.line.title,
                 line: leftLine,
-                ...(await heldRepeat(item.taskId, leftLine)),
+                ...repeat,
               });
               continue;
             }
@@ -3196,14 +3200,16 @@ export class SessionRunner {
               const line = { ...doneThere, login: doneThere.login ?? "" };
               skipped.push(item.taskId);
               notAgain.add(item.taskId);
+              const mergedLine = sameWorkMergedLine(item.title, line);
+              const repeat = await heldRepeat(item.taskId, mergedLine);
               leftToOthers.set(item.taskId, {
                 title: item.title,
                 login: line.login,
                 why: "same_work_merged",
                 number: doneThere.number,
                 ...(doneThere.yours ? { yours: true } : {}),
+                ...(repeat.repeat ? { saidBefore: true } : {}),
               });
-              const mergedLine = sameWorkMergedLine(item.title, line);
               await emit("task.skipped", {
                 taskId: item.taskId,
                 title: item.title,
@@ -3211,7 +3217,7 @@ export class SessionRunner {
                 by: line.login || null,
                 number: doneThere.number,
                 line: mergedLine,
-                ...(await heldRepeat(item.taskId, mergedLine)),
+                ...repeat,
               });
               continue;
             }
@@ -3233,16 +3239,18 @@ export class SessionRunner {
             if (same || needs) {
               skipped.push(item.taskId);
               notAgain.add(item.taskId);
+              const waitLine = same
+                ? sameWorkWaitsLine(item.title, same)
+                : waitsForMergeLine(item.title, waitFor ?? {});
+              const repeat = await heldRepeat(item.taskId, waitLine);
               leftToOthers.set(item.taskId, {
                 title: item.title,
                 login: waitFor?.login ?? "",
                 why: same ? "same_work" : "needs_files",
                 ...(waitFor?.number !== undefined ? { number: waitFor.number } : {}),
                 ...(yoursHold ? { yours: true } : {}),
+                ...(repeat.repeat ? { saidBefore: true } : {}),
               });
-              const waitLine = same
-                ? sameWorkWaitsLine(item.title, same)
-                : waitsForMergeLine(item.title, waitFor ?? {});
               await emit("task.skipped", {
                 taskId: item.taskId,
                 title: item.title,
@@ -3251,7 +3259,7 @@ export class SessionRunner {
                 number: waitFor?.number,
                 ...(needs ? { files: needs.files } : {}),
                 line: waitLine,
-                ...(await heldRepeat(item.taskId, waitLine)),
+                ...repeat,
               });
               continue;
             }
@@ -4899,6 +4907,7 @@ export class SessionRunner {
                   ...(left?.why ? { why: left.why } : {}),
                   ...(left?.number !== undefined ? { number: left.number } : {}),
                   ...(left?.yours ? { yours: true } : {}),
+                  ...(left?.saidBefore ? { saidBefore: true as const } : {}),
                 };
               }),
           }

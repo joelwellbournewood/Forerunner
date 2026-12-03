@@ -2608,7 +2608,8 @@ is ready)."
 - A task held by another Forerunner's pull request is said once in the session log, by the
   Start that found the hold; later Starts keep that line under Details while Next and the
   task's row still say it. If the hold changes (another pull request, or it was merged), the
-  log says it again.
+  log says it again. The same goes for the session's result on the Overview and its Update in
+  the Inbox: only the Start that found the hold names it there.
 - When a task's pull request waits for GitHub, the Overview says when it opens once, under
   **Next**; the Last result beside it says only 'Its pull request waits for GitHub.' The
   session's own page still says the whole sentence.

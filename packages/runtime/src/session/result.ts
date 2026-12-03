@@ -56,6 +56,12 @@ export type LeftToOther = NamedTask & {
    * other computer (said "your other computer"). Absent in an outcome kept before it.
    */
   yours?: boolean;
+  /**
+   * w8i-redo-minor-a (W8i-rw-holdrepeat): an earlier session of the project said this hold with
+   * the same line and nothing of the task's came in between (the runner's `heldRepeat`): the
+   * result and the Update leave it out (`leftToOthersLines`); Next and the task's row keep it.
+   */
+  saidBefore?: true;
 };
 
 /**
@@ -362,6 +368,9 @@ export function leftToOthersLines(list: readonly LeftToOther[]): string[] {
   const byLogin = new Map<string, NamedTask[]>();
   const waits = new Map<NonNullable<LeftToOther["why"]>, HeldByPullRequest[]>();
   for (const t of list) {
+    // w8i-redo-minor-a (W8i-rw-holdrepeat): a hold an earlier session said, unchanged, is said
+    // once: by that session's result and Update (before, again by each Start that met it).
+    if (t.saidBefore) continue;
     // W8f-left-3: a kept wait with no number (GitHub could not be read, the line lapsed)
     // is said in words without it, never as the other "works on it".
     if (t.why) {

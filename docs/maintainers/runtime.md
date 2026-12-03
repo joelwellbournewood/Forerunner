@@ -13371,6 +13371,13 @@ say it on every read. `announced_first` (a one-time race) is unchanged. Before, 
 each held task's line again ('"X" is done in bob's merged pull request #N: mark it done in Tasks.'
 in session after session). Test: apps/ui/test/two-installs-feed-tail.test.ts 'w8i-redo-words, wave
 8: a held task's line is said once in the log, not at every Start'.
+w8i-redo-minor-a (W8i-rw-holdrepeat): the result and the Inbox Update say it once too. Such a
+hold's entry in the runner's `leftToOthers` and the outcome's `LeftToOther` carries `saidBefore`,
+and `leftToOthersLines` (session/result.ts) leaves it out, so `leftBehindSentences` (the Last
+result, the session page, the Update's `alsoSay`) no longer repeats it at each Start; the task
+stays out of "ready to continue" (`leftOver`) and Next and its row keep the line. Before, only the
+log was quiet: the Last result and one Update per Start said it again. Test:
+two-installs-feed-tail.test.ts 'an unchanged hold is said once in the Last result and the Update'.
 
 **A waiting pull request is said once on the Overview (w8i-redo-words, W8h-wr7-oneplace, 2026-12-03).**
 GET /projects/:id/summary (views.ts) reads the Last result beside Next with `lastResultBesideNext`
