@@ -37,6 +37,20 @@ writes USD to `config.json` (`subscription.planUsdMonthly`) and to the subscript
 returns `{ available, planUsageShare?, monthSpentUsdMicro?, reason? }`; `FakeProbe` is the
 test double, the daemon's probe is `VaultLedgerProbe` in the runtime (below).
 
+**Limits set in CHF are the CHF set (w8j-chf-budgets, W8j-chf-credcap, 2026-12-03; ADR 0008's
+amendment of 2026-12-03).** `limits` also takes `planChfMicro` (the allowance as the person set it)
+and `monthlyChfMicro` (a key's monthly cap in CHF). When one is there it is the stored value: the
+store's `BillingSourceRepo` rebuilds `planUsdMicro` / `monthlyUsdMicro` from it at the daemon's rate
+as each row is read (`budgetAt`, `@forerunner/state/budget-chf`), so the pick, the plan share and
+every screen compare against the USD it allows today. `POST /settings/plan-allowance` keeps the CHF
+typed (`config.json` `subscription.planChfMonthly`, the row's `planChfMicro`) beside the USD at the
+rate of the save. A stop on such a limit is keyed by the CHF figure (`limitKey` in policy.ts:
+`chf<micro>`, else the USD), so a rate move does not open a second stop for the same limit. A limit
+with no CHF figure keeps its USD, said at the day's rate (an allowance from
+`FORERUNNER_PLAN_USD_MONTHLY`, the setup question or an earlier version's save). No screen writes
+`monthlyChfMicro` yet. Tests: packages/state/test/budget-chf.test.ts ("billing limits set in CHF"),
+test/policy.test.ts ("a stop on a limit set in CHF"), and the runtime's plan-allowance-route.test.ts.
+
 ### Routing policy (`src/router.ts`)
 
 `BillingRouter.pick({ humanId, agentId, runner, purpose, modelTier, order? })` returns

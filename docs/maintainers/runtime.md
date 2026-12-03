@@ -13427,6 +13427,25 @@ started at 1.25: ...' (the Start dialog's figure and the session's own cap), and
 test/session-cap-rate.test.ts. The project budget, task budgets, plan share and wrap-up line are
 not built this way yet (listed in the area's report).
 
+**Every budget the person sets is the CHF set (w8j-chf-budgets, 2026-12-03; ADR 0008's amendment of
+2026-12-03).** compose opens the store with `chfPerUsd` (the daemon's rate), so the project, task
+and billing source repositories build each budget's USD from its CHF as a row is read; the
+planner, the runner, the caps hook, the budget card and the views read that pair (`budgetAt`).
+POST /projects, POST /projects/:id/tasks and PUT /tasks/:id take `budgetChfMicro` (wins over
+`budgetUsdMicro`). The plan allowance resolves through `configPlanAllowance(subscription, rate)`:
+`config.json`'s `planChfMonthly` at the day's rate, else its `planUsdMonthly`
+(`planAllowanceOfChf`; the billing object's `planAllowance` is a getter, the route sets it).
+`seedBillingSources` writes `planChfMicro` beside `planUsdMicro`. A monthly job's run cap is
+`jobBudgetUsdMicro(settings, rate)` (jobs/calibration.ts): `budget_chf` at the rate, else
+`budget_usd`; `calibrationSettingsOf` and `handoverSettingsOf` take the rate, and settings-view
+shows a stored `budget_chf` as set. The wrap-up line follows: a run's cap is its budget's USD at
+the rate, so `budgetLineWords` reads back the CHF set and `wrapUpText`'s share is the share of
+the CHF. The Start dialog's session budget (`budgetUsdMicro` on POST /sessions) stays USD, used
+at once. The index re-exports `defaultSessionCapUsdMicro` for callers without the billing package.
+Tests: real-daemon.test.ts "w8j-chf-budgets, wave 8" cases at 0.70, 0.80 and 1.25 (project and
+task budgets, old-store restarts, the allowance, a job's run cap), test/budget-pause.test.ts ("the
+wrap-up line follows the budget's CHF"), test/plan-allowance-route.test.ts.
+
 **The default session budget is CHF 5.00 at the day's rate (w8i-redo-words, W8i-chf-sessiondefault, 2026-12-03).**
 compose's `sessionCapNow(settings)` is the one reader of a session's cap from a project's settings:
 `sessionCapFromSettings` with the day's rate and, for a project with no session budget,

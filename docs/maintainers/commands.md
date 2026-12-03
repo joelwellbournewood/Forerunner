@@ -1461,6 +1461,17 @@ session budget, the default is `defaultSessionCapUsdMicro(rate)` from `@forerunn
 5.00 at the rate, the same helper the daemon and the cloud runner use (w8i-redo-words,
 W8i-chf-sessiondefault, 2026-12-03).
 
+**Project and task budgets are the CHF set (w8j-chf-budgets, W8j-chf-project, W8j-chf-task,
+W8j-chf-credcap, 2026-12-03; ADR 0008's amendment of 2026-12-03).** budget.set project stores the
+CHF figure in the project row's `budget_chf_micro` (migration 0012; the W8i settings pair is kept
+for an older reader) and reads the old figure with `budgetAt`, so "from CHF a to CHF b" reads the
+CHF set at any rate. task.create and task.update take `budget_chf_micro`
+(`TASK_BUDGET_CHF_PARAM`, model-facing text, asserted word for word in
+test/task-budget-chf.test.ts); `budget_usd_micro` alone still works (its CHF is stored at the rate
+of the write). The monthly jobs' settings (`MonthlyJobFields`: calibration, handover test) take
+`budget_chf` beside `budget_usd`; the runtime builds the run's cap from it at the day's rate
+(`jobBudgetUsdMicro`).
+
 **The dependency line's fallback, whole for each "when" (w8i-redo-tests, W8h-st2-exact,
 2026-12-03).** Tested, not changed. The real daemon's fallback case (W8g-sm2-exacttext) already
 asserts its one form whole since fixup-w8g-start-tail (5e869e0b). The W8f-left-28 cases in
