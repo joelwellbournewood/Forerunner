@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "kdf": {
+    "salt": "6p1svk/QN+4q6NgJ1VDyZA==",
+    "N": 16384,
+    "r": 8,
+    "p": 1
+  },
+  "check": {
+    "iv": "zN3u3UkfLzMBC3iQ",
+    "tag": "4zchOtLGRO3jINbY+LRZMQ==",
+    "ct": "xri0E9G7cS7qtP1JLCaihaozjpGAfw=="
+  },
+  "entries": {
+    "forerunner.install_wrap_key": {
+      "iv": "oZ4tHwBcrKDiF0W8",
+      "tag": "iFH/DNMG4FZsYWW1rFP4AQ==",
+      "ct": "fFxFMvoGM3dzV8BqPoYIzYzNgnFa1SJoggdClC1U3/PUjHUbGLESsEoAx1Q="
+    }
+  }
+}

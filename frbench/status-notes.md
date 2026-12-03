@@ -900,3 +900,10 @@
 - Bench fix-w8i-redo-minor-a stopped and cleaned (steps/ kept). Worktrees -13, -14 removed.
 - Usage: no rate-limit event in the newest 100 events; estimate ~36%.
 - Next: when flake3 finishes, save its report, route leftovers to redo-tests, then merge-6 (minor-a + win-flake3) on BASE 537dc8e9, bench merge-w42f 49615/3215.
+- 16:25 flake3 done (f8d69d15, failing-first proven, 20/20 + 5/5 pinned); report saved; leftovers routed (route-w8i-flake3-rest.cjs: inboxrace, stopallrace -> redo-tests 22 items; doubleread -> w8j-start-truth 5 items; notes to final check). merge-6 launched (wdmme61tv, wf_99f5bc0c-210).
+
+## Check-in 76 (16:33 UTC)
+- merge-6 (wdmme61tv, wf_99f5bc0c-210) running: both merge commits made (2bd25d33 minor-a, 021c6770 win-flake3); validation under way.
+- Area 7 (minor-b) fixing: at e70bb59f (inbox answered card, wnc-notapplied/answered); backup pushed to claude/nifty-knuth-f9udt0-backup/w8i-redo-minor-b. Journal copied (31 lines).
+- Area 8 now 22 items (3 never cut); w8j-start-truth 5 items (3 never cut).
+- No new push since 537dc8e9 (green). Usage: no rate-limit event in the newest 100; estimate ~37%.

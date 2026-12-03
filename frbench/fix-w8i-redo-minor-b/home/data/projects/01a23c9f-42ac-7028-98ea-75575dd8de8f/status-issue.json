@@ -1,0 +1,30 @@
+{
+ "v": 1,
+ "issue": null,
+ "pinned": null,
+ "commentId": null,
+ "sent": null,
+ "sentAt": null,
+ "pending": null,
+ "login": null,
+ "place": "not_yet",
+ "placeRepo": null,
+ "placeName": null,
+ "public": null,
+ "working": {},
+ "lastSession": {
+  "endedAt": "2026-12-03T15:56:46.282Z",
+  "done": [],
+  "next": []
+ },
+ "told": {},
+ "bodyAt": null,
+ "oldPrChecked": false,
+ "guide": null,
+ "lastRead": null,
+ "mergedMark": null,
+ "flagTold": [],
+ "announcedAt": {},
+ "headsUp": {},
+ "claudeWait": null
+}

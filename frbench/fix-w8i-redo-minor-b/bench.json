@@ -1,0 +1,25 @@
+{
+  "name": "fix-w8i-redo-minor-b",
+  "daemonUrl": "http://127.0.0.1:49586",
+  "uiUrl": "http://127.0.0.1:3186",
+  "home": "/tmp/frbench/fix-w8i-redo-minor-b/home",
+  "token": "MfOc5977vMoqK08OPRAPNDaIsUGqXuwp",
+  "provider": "bench",
+  "live": false,
+  "env": {},
+  "daemonPort": 49586,
+  "uiPort": 3186,
+  "pids": {
+    "daemon": 1718,
+    "ui": 2090
+  },
+  "daemonNodePid": 1729,
+  "projectsRoot": "/tmp/frbench/fix-w8i-redo-minor-b/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fix-w8i-redo-minor-b/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fix-w8i-redo-minor-b/daemon.log",
+    "ui": "/tmp/frbench/fix-w8i-redo-minor-b/ui.log"
+  },
+  "steps": "/tmp/frbench/fix-w8i-redo-minor-b/steps",
+  "startedAt": "2026-12-03T15:56:10.978Z"
+}

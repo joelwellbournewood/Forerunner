@@ -4097,7 +4097,9 @@
         "[minor] W8i-fd-left36twin: W8f-left-36's fake readyClauseOf change has no new real-daemon twin (area 4 review); S-9's real-daemon Make ready cases cover the daemon side: add a twin that reads the same clause through the real daemon. (w8i-fake-drift rest) Sources: runW8-W8i-fix-w8i-fake-drift.json (a992fa6), runW8-W8i-review-w8i-fake-drift.json (pass).",
         "[tests] W8i-rw-runnerwait: A short wait on Windows (area 5 review): services/cloud-runner/test/runner.test.ts's new case at 1.25 (and its neighbours) waits with waitFor's 5 s default and fails with 'waitFor: nothing after 5000 ms'. Use the round's rule: at least 10 s and a message that names the state it last saw. Source: runW8-W8i-review-w8i-redo-words.json (pass). (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
         "[tests] W8i-rw-repeatcases: Missing cases (area 5 review): W8h-ghw3-repeat has no restart case for the once-per-Start read of earlier sessions and no composed case where a changed hold line (another pull request, now merged) is said again; add both. Source: runW8-W8i-review-w8i-redo-words.json (pass). (w8i-redo-words rest) Sources: runW8-W8i-fix-w8i-redo-words.json (fe44731d) not_done and new_problems.",
-        "[minor] W8i-ma-zonesetting: No place to change the time zone (area 6 review): Settings has no Time zone row; only the setup assistant's Welcome step changes it, and that step also requires a name. Add a Time zone row to Settings (read-back card, Undo, Changes entry); a case. Source: runW8-W8i-review-w8i-redo-minor-a.json (pass). (w8i-redo-minor-a rest) Sources: runW8-W8i-fix-w8i-redo-minor-a.json (dc8d7dc4) not_done and new_problems. Carried here: area 7 (w8i-redo-minor-b) had started before it was routed. Carried here: area 7 (w8i-redo-minor-b) had started before it was routed. (carry zonesetting)"
+        "[minor] W8i-ma-zonesetting: No place to change the time zone (area 6 review): Settings has no Time zone row; only the setup assistant's Welcome step changes it, and that step also requires a name. Add a Time zone row to Settings (read-back card, Undo, Changes entry); a case. Source: runW8-W8i-review-w8i-redo-minor-a.json (pass). (w8i-redo-minor-a rest) Sources: runW8-W8i-fix-w8i-redo-minor-a.json (dc8d7dc4) not_done and new_problems. Carried here: area 7 (w8i-redo-minor-b) had started before it was routed. Carried here: area 7 (w8i-redo-minor-b) had started before it was routed. (carry zonesetting)",
+        "[minor] W8i-f3-inboxrace: Same race shape as the Windows project-overview failure: apps/ui/test/inbox.test.tsx ('an answer the card cannot act on shows its options under the card, which stays open (U-034)', about lines 348-350) changes the stored request's options behind the page and then clicks 'Approve' on the card; an Inbox re-read in between replaces the button the test holds. Make the fake change the options when the answer arrives (a press-time knob, as pullRequestGoneAtPreview in apps/ui/test/fake-daemon.ts), keep every assertion; a case that holds the re-read proves it. (w8i-win-flake3 rest) Source: runW8-W8i-fix-w8i-win-flake3.json (f8d69d15) problems_left and same_pattern_elsewhere.",
+        "[minor] W8i-f3-stopallrace: Same race shape: apps/ui/test/small-fixes.test.tsx ('starting a session under Stop all says what to do, from the daemon's 409', about lines 66-67) sets killActive then clicks confirm-start-session; a re-read of the start check or /health in between would disable the button and the click would send nothing. Add a press-time knob in the fake's POST /sessions; keep every assertion. (w8i-win-flake3 rest) Source: runW8-W8i-fix-w8i-win-flake3.json (f8d69d15) problems_left and same_pattern_elsewhere."
       ],
       "decisions": [
         "Session lead, 2026-11-30: this area was made from W8e's leftovers by the routing workflow wf_dd955891-49a (route, independent check, revise; /tmp/frbench/w8e-leftovers-routed.json). Its never-cut items come first and are never left in not_done; an item a recorded decision rules out is left as a failing case with the quoted decision for the session lead. The owner's feature status table (30 Nov) is information only and adds nothing here.",
@@ -4136,7 +4138,8 @@
         "Session lead, 2026-12-03 10:15 UTC (ci 390 timeout): added W8i-win-jobtime and W8i-win-docslock. Items in this order: W8i-tc-takeouttests, W8i-tc-refreshcase, W8i-cm-injection, W8g-feed2-tests, W8g-sm2-tmpdir, W8g-jt2-closeerror, W8h-od3-recalltest, W8h-st2-exact, W8h-ct8-tests, W8i-wnc-tests, W8i-tc-watchheld, W8i-cm-fixedwait, W8i-win-jobtime, W8i-win-docslock.",
         "Session lead, 2026-12-03 11:35 UTC (w8i-fake-drift rest): added W8i-fd-docscheck, W8i-fd-fakearchived, W8i-fd-left36twin from w8i-fake-drift's fix and review. Items in this order: W8i-tc-takeouttests, W8i-tc-refreshcase, W8i-cm-injection, W8g-feed2-tests, W8g-sm2-tmpdir, W8g-jt2-closeerror, W8h-od3-recalltest, W8h-st2-exact, W8h-ct8-tests, W8i-wnc-tests, W8i-tc-watchheld, W8i-cm-fixedwait, W8i-win-jobtime, W8i-win-docslock, W8i-fd-docscheck, W8i-fd-fakearchived, W8i-fd-left36twin.",
         "Session lead, 2026-12-03 13:05 UTC (w8i-redo-words rest): added W8i-rw-runnerwait, W8i-rw-repeatcases from w8i-redo-words (not reached below the cut, or new). Items in this order: W8i-tc-takeouttests, W8i-tc-refreshcase, W8i-cm-injection, W8g-feed2-tests, W8g-sm2-tmpdir, W8g-jt2-closeerror, W8h-od3-recalltest, W8h-st2-exact, W8h-ct8-tests, W8i-wnc-tests, W8i-tc-watchheld, W8i-cm-fixedwait, W8i-win-jobtime, W8i-win-docslock, W8i-fd-docscheck, W8i-fd-fakearchived, W8i-fd-left36twin, W8i-rw-runnerwait, W8i-rw-repeatcases.",
-        "Session lead, 2026-12-03 15:55 UTC (carry zonesetting): W8i-ma-zonesetting carried from w8i-redo-minor-b (its fix started before the item was routed). Add a Time zone row to Settings with read-back, Undo and a Changes entry, and a case."
+        "Session lead, 2026-12-03 15:55 UTC (carry zonesetting): W8i-ma-zonesetting carried from w8i-redo-minor-b (its fix started before the item was routed). Add a Time zone row to Settings with read-back, Undo and a Changes entry, and a case.",
+        "Session lead, 2026-12-03 16:25 UTC (w8i-win-flake3 rest): added W8i-f3-inboxrace, W8i-f3-stopallrace from the Windows test fix. Items in this order: W8i-tc-takeouttests, W8i-tc-refreshcase, W8i-cm-injection, W8g-feed2-tests, W8g-sm2-tmpdir, W8g-jt2-closeerror, W8h-od3-recalltest, W8h-st2-exact, W8h-ct8-tests, W8i-wnc-tests, W8i-tc-watchheld, W8i-cm-fixedwait, W8i-win-jobtime, W8i-win-docslock, W8i-fd-docscheck, W8i-fd-fakearchived, W8i-fd-left36twin, W8i-rw-runnerwait, W8i-rw-repeatcases, W8i-ma-zonesetting, W8i-f3-inboxrace, W8i-f3-stopallrace."
       ],
       "u_entries": [],
       "root_causes": [],
@@ -4187,10 +4190,12 @@
         "W8i-fd-left36twin",
         "W8i-rw-runnerwait",
         "W8i-rw-repeatcases",
-        "W8i-ma-zonesetting"
+        "W8i-ma-zonesetting",
+        "W8i-f3-inboxrace",
+        "W8i-f3-stopallrace"
       ],
       "counts": {
-        "items": 20,
+        "items": 22,
         "never_cut": 3
       }
     },
@@ -4289,16 +4294,19 @@
         "W8i-ma-donecount",
         "W8i-ma-prefillwait",
         "W8i-ma-dialogopens",
-        "W8i-ma-guideexample"
+        "W8i-ma-guideexample",
+        "W8i-f3-doubleread"
       ],
       "problems": [
         "[major, never cut] W8i-ma-donecount: A count that is not true (never cut; area 6 review): the header's short Done line says 'N pull requests wait for you on the Overview' and counts pull requests not opened yet (one that 'opens at your next Start once GitHub answers'): on the bench the header said 4 while the Overview's 'Waiting for you to merge' listed 3 (the fourth was in Next). Count only what waits to be merged, or say the not-yet-opened one separately; a real-daemon case reading both places. Source: runW8-W8i-review-w8i-redo-minor-a.json (pass). (w8i-redo-minor-a rest) Sources: runW8-W8i-fix-w8i-redo-minor-a.json (dc8d7dc4) not_done and new_problems.",
         "[major, never cut] W8i-ma-prefillwait: A sentence that is not true yet (never cut; area 6 review): while GitHub hangs, the Start dialog's budget field stays empty for up to 5 s (the default comes from the first start check) while its helper text already says 'The project's default is filled in.' Fill the field from the settings the dialog already has (CHF at the day's rate), or say 'Filling in the project's default...' until it is; a case with GitHub hanging. Source: runW8-W8i-review-w8i-redo-minor-a.json (pass). (w8i-redo-minor-a rest) Sources: runW8-W8i-fix-w8i-redo-minor-a.json (dc8d7dc4) not_done and new_problems.",
         "[major, never cut] W8i-ma-dialogopens: The Start dialog does not say a write to GitHub it will make (never cut: writing to the person's work; area 6 review): after a Redo with GitHub back, the dialog said only 'This session runs \"Write the about page in about.md\" (about CHF 0.02).' while the session also opened the kept pull request of another task (offline-note). The dialog names every pull request the Start will open (the kept ones included), as the header and Next do; a real-daemon case. Source: runW8-W8i-review-w8i-redo-minor-a.json (pass). (w8i-redo-minor-a rest) Sources: runW8-W8i-fix-w8i-redo-minor-a.json (dc8d7dc4) not_done and new_problems.",
-        "[minor] W8i-ma-guideexample: The user guide's example changed to '2 pull requests open at your next Start...' and no longer shows the 'says the others in the same line' behaviour its paragraph describes: make the example and the paragraph say the same; the docs check. Source: runW8-W8i-review-w8i-redo-minor-a.json (pass). (w8i-redo-minor-a rest) Sources: runW8-W8i-fix-w8i-redo-minor-a.json (dc8d7dc4) not_done and new_problems."
+        "[minor] W8i-ma-guideexample: The user guide's example changed to '2 pull requests open at your next Start...' and no longer shows the 'says the others in the same line' behaviour its paragraph describes: make the example and the paragraph say the same; the docs check. Source: runW8-W8i-review-w8i-redo-minor-a.json (pass). (w8i-redo-minor-a rest) Sources: runW8-W8i-fix-w8i-redo-minor-a.json (dc8d7dc4) not_done and new_problems.",
+        "[minor] W8i-f3-doubleread: The Overview reads each list twice every time it opens: RepositoryFiles (apps/ui/src/pages/project/SummaryTab.tsx) reads GET /projects/:id/pull-requests from useAsync and again from the effect `useEffect(() => { if (version) reload(); }, [version, reload])`, which also runs on mount; SummaryCard (/summary) and useOnGitHub (/github) do the same. With the real daemon each list read is a GitHub call. Skip the version effect's first run (or key it on a changed version) so one open is one read; a case that counts reads on open (pullRequestReads) and after a version change. (w8i-win-flake3 rest) Source: runW8-W8i-fix-w8i-win-flake3.json (f8d69d15) problems_left and same_pattern_elsewhere."
       ],
       "decisions": [
-        "Session lead, 2026-12-03 15:20 UTC (w8i-redo-minor-a rest): added W8i-ma-donecount, W8i-ma-prefillwait, W8i-ma-dialogopens, W8i-ma-guideexample from w8i-redo-minor-a. Items in this order: W8i-ma-donecount, W8i-ma-prefillwait, W8i-ma-dialogopens, W8i-ma-guideexample."
+        "Session lead, 2026-12-03 15:20 UTC (w8i-redo-minor-a rest): added W8i-ma-donecount, W8i-ma-prefillwait, W8i-ma-dialogopens, W8i-ma-guideexample from w8i-redo-minor-a. Items in this order: W8i-ma-donecount, W8i-ma-prefillwait, W8i-ma-dialogopens, W8i-ma-guideexample.",
+        "Session lead, 2026-12-03 16:25 UTC (w8i-win-flake3 rest): added W8i-f3-doubleread from the Windows test fix. Items in this order: W8i-ma-donecount, W8i-ma-prefillwait, W8i-ma-dialogopens, W8i-ma-guideexample, W8i-f3-doubleread."
       ],
       "u_entries": [],
       "root_causes": [
@@ -4320,7 +4328,7 @@
       "sub_run": "W8j",
       "wave": 43,
       "counts": {
-        "items": 4,
+        "items": 5,
         "never_cut": 3
       }
     }
@@ -4888,6 +4896,12 @@
         "run": "F-W8-1",
         "never_cut": false,
         "text": "w8i-redo-minor-a notes: (1) W8i-rw-gonenames: when only some of the Did line's tasks are gone, the gone sentence names those again on purpose (the names say which tasks it means). (2) W8i-rw-heldbyempty: for one task with no login kept and a number, the per-task line drops the number; only reachable for a merged pull request without an author. (3) fr jobs reports still prints each handover report's file path (kept on purpose for the CLI). (4) Review: the fixer's check-in-the-app step for W8g-feed2-zone says 'Settings: change your time zone' but there is no such row (W8i-ma-zonesetting adds it; until then the walk changes it in the setup assistant's Welcome step). (5) W8i-wnc-takeoutpage still pages every answered card (W8i-ma-syncpage covers it). (6) holdrepeat has no restart case (derived from stored events; low risk; W8i-rw-repeatcases covers it). (7) W8i-rw-groupedrepeat and -blockerlength were not seen by area 6 (they were added after it started) and are carried to w8i-redo-minor-b. (w8i-redo-minor-a rest)"
+      },
+      {
+        "id": "W8i-f3-notes",
+        "run": "F-W8-1",
+        "never_cut": false,
+        "text": "w8i-win-flake3 notes: (1) Check the project-overview 'a pull request that no longer waits' case and the new 'W8i-win-flake3' reproduction case on windows-latest in the Desktop app run after merge-6. (2) The reproduction's answer() gives the client one timer turn inside act to read the held body; if the client ever reads bodies in a macrotask it needs a second turn. (w8i-win-flake3 rest)"
       }
     ]
   },
