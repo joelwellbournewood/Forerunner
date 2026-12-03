@@ -312,6 +312,7 @@ import {
   NO_PROJECT_OPEN_WORDS,
   NO_SUCH_PROJECT_WORDS,
   noProjectNamedWords,
+  quote,
   severalProjectsWords,
 } from "../../../packages/commands/src/commands/shared.ts";
 import { NAME_MADE_ELSEWHERE_SENTENCE } from "../../../packages/runtime/src/daemon/identity.ts";
@@ -1425,6 +1426,16 @@ function fakeWokenLine(woken: number, next: string): string | null {
   const clause = next.charAt(0).toLowerCase() + next.slice(1);
   const many = clause.replace(/^it runs /, "they run ").replace(/^it joins /, "they join ");
   return `${what}: ${woken === 1 ? clause : many}.`;
+}
+
+/** The daemon's `namesList` (@forerunner/commands task.ts, private there), word for word. */
+function fakeNamesList(titles: readonly string[]): string {
+  const shown = titles.slice(0, 3).map((t) => quote(t, 60));
+  const more = titles.length > 3 ? ` and ${titles.length - 3} more` : "";
+  if (shown.length <= 1) return `${shown.join("")}${more}`;
+  return more
+    ? `${shown.join(", ")}${more}`
+    : `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}`;
 }
 
 /** What is left of the fixture human's monthly cap (CHF 120 at the fake's rate of 0.8). */
@@ -5543,6 +5554,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const created: string[] = [];
     const added: string[] = [];
     const waited: { id: string; dependsOn: string[] }[] = [];
+    const splitWaits = new Map<string, string[]>();
     const calls: { name: string; params: Record<string, unknown> }[] = [];
     let changed = 0;
     const statusWord = (s: string) => (s === "needs_human" ? "paused" : s.replace(/_/g, " "));
@@ -5631,6 +5643,12 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
               const t = state.tasks.find((x) => x.id === w.id);
               if (t) t.dependsOn = [...new Set([...t.dependsOn, ...madeIds])];
             }
+          // W8h-ct8-fakesplit, as the daemon's split record: what each task waits for as the
+          // split left it (the tasks that waited for it, and each part), for the Undo's check.
+          for (const id of [...waited.map((w) => w.id), ...madeIds]) {
+            const t = state.tasks.find((x) => x.id === id);
+            if (t) splitWaits.set(t.id, [...t.dependsOn]);
+          }
           said.push(change.line);
           undoWords.push(`"${was}" is one task again`);
         }
@@ -5673,6 +5691,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           created,
           added,
           waited,
+          split_waits: [...splitWaits].map(([id, dependsOn]) => ({ id, dependsOn })),
           words: `Undone: ${undoWords.join("; ")}.`,
         },
       } as never,
@@ -6060,7 +6079,21 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const named = aimed?.[1]
       ? state.projects.find((p) => p.name.toLowerCase() === (aimed[1] ?? "").toLowerCase())
       : undefined;
-    if (aimed?.[2] && !pressed && state.projects.length > 1) {
+    // W8h-ct8-fakesplit's second half, as the daemon's `switchedHere` (conversation/agent.ts):
+    // "there" is the project the newest switch of this conversation made active, while that
+    // switch is not undone; with none, it asks which project.
+    const switchedHere = (() => {
+      for (const t of [...(state.conversations.get(projectId ?? "") ?? [])].reverse())
+        for (const a of [...(t.reply?.actions ?? [])].reverse()) {
+          if (a.kind !== "project.switch" || !a.changeId) continue;
+          const row = state.changes.find((ch) => ch.id === a.changeId);
+          const to = (row?.after as { activeProject?: unknown } | null)?.activeProject;
+          if (row && row.undoState !== "undone" && typeof to === "string") return to;
+        }
+      return null;
+    })();
+    const there = aimed?.[2] && !pressed ? switchedHere : null;
+    if (aimed?.[2] && !pressed && !there && state.projects.length > 1) {
       state.askedProjectLine = line;
       const names = state.projects.slice(0, 6).map((p) => p.name);
       const ask = `Which project: ${names.slice(0, -1).join(", ")} or ${names.at(-1)}?`;
@@ -6074,7 +6107,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       (named || aimed?.[2]) && aimed?.[3]
         ? ([line, aimed[3]] as const)
         : /^add a task:?\s+(.+)$/i.exec(line);
-    const addTo = pressed?.id ?? named?.id ?? turnProject;
+    const addTo = pressed?.id ?? named?.id ?? there ?? turnProject;
     if (addTask && addTo) {
       const target = state.projects.find((p) => p.id === addTo);
       const words = (addTask[1] ?? "").trim();
@@ -9622,7 +9655,12 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     // none of its tasks has run since.
     const proposal = (
       ch.after as {
-        task_proposal?: { restore: { id: string }[]; created: string[]; added: string[] };
+        task_proposal?: {
+          restore: { id: string }[];
+          created: string[];
+          added: string[];
+          split_waits?: { id: string; dependsOn: string[] }[];
+        };
       } | null
     )?.task_proposal;
     if (proposal) {
@@ -9635,6 +9673,23 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           : ["claimed", "in_progress", "in_review"].includes(t.status)
             ? `"${t.title}" is running now, so the split cannot be undone`
             : `"${t.title}" has run since, so the split cannot be undone`;
+      }
+      // W8h-ct8-fakesplit, as the daemon's `waitsChangedSinceSplit`: the Undo puts back what
+      // waited for the task and cancels the parts, so a wait added or taken away since the split
+      // would be lost: refused in words. The change's own tasks are no later change.
+      const own = new Set([...proposal.restore.map((r) => r.id), ...proposal.created]);
+      for (const e of proposal.split_waits ?? []) {
+        const row = state.tasks.find((x) => x.id === e.id);
+        if (!row || row.status === "cancelled") continue;
+        const more = row.dependsOn.filter((d) => !e.dependsOn.includes(d) && !own.has(d));
+        if (more.length) {
+          const titles = more.map(
+            (id) => state.tasks.find((x) => x.id === id)?.title ?? "another task",
+          );
+          return `${quote(row.title)} was made to wait for ${fakeNamesList(titles)} after the split; undo would drop that`;
+        }
+        if (e.dependsOn.some((d) => !row.dependsOn.includes(d)))
+          return `what ${quote(row.title)} waits for was changed after the split; undo would not put it back as it was`;
       }
       return null;
     }

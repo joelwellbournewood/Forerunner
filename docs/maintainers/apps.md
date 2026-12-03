@@ -4078,3 +4078,10 @@ These cases run the UI's own client against the real daemon (no UI source change
   session id, as the daemon's run fold; GET /running says "plans the session", and with `continues: { at }` "goes on
   with your session of 10:00" (W8g-sm2-runbar, the daemon's `runWhat`). Tests: fake-drift-w8i.test.tsx (the run bar
   through the UI); the real twin is real-daemon.test.ts' W8g-sm2-runbar case.
+- apps/ui/test/fake-daemon.ts split Undo (W8h-ct8-fakesplit): an approved task proposal records `split_waits` (what
+  each task that waited for the split task, and each part, waits for as the split left it); the Undo is refused as
+  the daemon's `waitsChangedSinceSplit` refuses it: "\"X\" was made to wait for \"Y\" after the split; undo would drop
+  that" and "what \"X\" waits for was changed after the split; undo would not put it back as it was" (`fakeNamesList`,
+  the daemon's private `namesList`). Chat's "there" is the project the newest switch of this conversation made
+  active while that switch is not undone (the daemon's `switchedHere`); else it asks which project. Tests:
+  selftasks.test.tsx and fake-drift-w8i.test.tsx.

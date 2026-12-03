@@ -421,3 +421,39 @@ describe("w8i-fake-drift, wave 8: a running session in its planning phase on the
     });
   });
 });
+
+/**
+ * W8h-ct8-fakesplit's second half (the 'there' words after a switch, L4c-left-10): as the
+ * daemon's `switchedHere` (conversation/agent.ts), "there" is the project the newest switch of
+ * this conversation made active, while that switch is not undone; with none, chat asks which
+ * project. Before, the fake asked "Which project: ...?" even right after "switch to Beacon".
+ * Real twin: the daemon's chat cases in real-daemon.test.ts and packages/runtime's chat tests
+ * (L4c-left-10).
+ */
+describe("w8i-fake-drift, wave 8: 'there' after a switch in this conversation (W8h-ct8-fakesplit)", () => {
+  it("'switch to Beacon', then 'add a task there: ...' adds it to Beacon without asking; after the switch is undone, it asks", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    renderApp("/projects/proj_atlas/chat", harness);
+    const input = await screen.findByTestId("chat-input");
+    await waitFor(() => expect(input).toBeEnabled());
+    const say = async (text: string, n: number) => {
+      await user.type(input, text);
+      await user.click(screen.getByTestId("chat-send"));
+      await waitFor(() => expect(screen.getAllByTestId("chat-agent")).toHaveLength(n));
+      return screen.getAllByTestId("chat-agent")[n - 1] as HTMLElement;
+    };
+    await say("switch to Beacon", 1);
+    const added = await say("add a task there: write the about page", 2);
+    expect(added).toHaveTextContent('Added "Write the about page" to Beacon.');
+    expect(added).not.toHaveTextContent("Which project");
+    // The switch undone: "there" names no project any more, so chat asks.
+    const sw = harness.daemon.state.changes.find(
+      (c) => (c.commands[0] as { name?: string } | undefined)?.name === "project.switch",
+    );
+    if (!sw) throw new Error("no switch row");
+    sw.undoState = "undone";
+    const asked = await say("add a task there: write the contact page", 3);
+    expect(asked).toHaveTextContent("Which project: Atlas or Beacon?");
+  });
+});
