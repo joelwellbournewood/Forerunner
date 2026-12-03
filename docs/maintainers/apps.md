@@ -4056,6 +4056,10 @@ These cases run the UI's own client against the real daemon (no UI source change
   `fakeMonthPause`, GET /kill's Continue line, a missed start's words) says CHF at that rate; before,
   at 0.80 whatever the rate. Tests: fake-drift-w8i.test.tsx (client and Start dialog at 1.25), its
   real twin in real-daemon.test.ts 'w8i-fake-drift, wave 8: the monthly cap is the CHF figure ...'.
+  The project's session budget follows the same rule: `state.sessionBudgets` holds the CHF figure
+  budget.set session stored (micro-francs) and `sessionBudgetUsdNow` reads its USD at the fake's
+  rate for the start check, POST /sessions and GET /kill (before: USD at 0.80 when set). Test:
+  fake-drift-w8i.test.tsx 'the fake's session budget is the CHF figure set, at the daemon's rate'.
 - apps/ui/test/fake-daemon.ts `preparedOfFake(projectId)` (W8f-left-36): the prepared context as the daemon's
   `preparedContextOf` reads it: a session of the project running, another project's, the person's own
   session waiting to go on (a kept credential wait that is no kept Start, or a continuation in
