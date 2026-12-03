@@ -2639,6 +2639,9 @@ is ready)."
   session's own page still says the whole sentence. With two or more such tasks the Last result
   says 'Their pull requests wait for GitHub.', and a long title shortened in Next is still
   recognised as the same task.
+- After you answer the card that asks whether to use your API key, the session's result says
+  what happened ('Went on with your API key.') in place of the question, also when the task's
+  title has double quotes in it ('Fix the "Save" button').
 - In Settings, if you close a change dialog right after **Yes**, the row shows the new value
   as soon as the change is made; before, it kept the old value until you opened Settings again.
 - When sessions are stopped and a project's Continue waits for a reset on another day, the bar

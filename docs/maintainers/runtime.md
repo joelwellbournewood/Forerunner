@@ -13092,6 +13092,12 @@ found such a title mid-name (' button"'), so a gone task kept its promise and th
 '"Fix the "Save" button": their pull requests open ...' (W8i-wnc-quoteregex, w8i-redo-minor-a).
 `lastResultBesideNext`'s `NEXT_PR_WAITS` (session/github-wait.ts) reads Next's whole line, so it
 takes the name up to its last quote. Test: kept-there.test.ts 'a title with double quotes in it'.
+The stored result's ask form ('"X" waits for your answer: use your API key? The card is in the
+Inbox.', `askFormAfterAnswer` in daemon/run-indicator.ts) is read the same way (`askForm`: the
+project's titles, as `"X"` and as `quotedWaitTitle` writes them, whole, then any other quoted text);
+before, `"[^"\n]*"` found such a title mid-name, so after Use API key the rewrite cut it ('"Fix the
+"SaveWent on with your API key.') (W8i-ma-askquote, w8i-redo-minor-b). Test: real-daemon.test.ts
+'w8i-redo-minor-b, wave 8: the ask form's rewrite reads a title with quotes whole'.
 
 **An old store's default monthly cap at the daemon's rate (W8h-wf6-capmigrate, never cut).**
 compose's `defaultCapAtRate` runs right after the install's human is bound: a cap that is still

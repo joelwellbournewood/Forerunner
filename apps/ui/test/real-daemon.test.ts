@@ -43463,3 +43463,90 @@ describe("w8i-redo-minor-b, wave 8: the kept-gone blocker names one task and a c
     }
   }, 120_000);
 });
+
+/**
+ * w8i-redo-minor-b, wave 8 (W8i-ma-askquote, W8i-wnc-quoteregex's sibling): a stored result's
+ * ask form ('"X" waits for your answer: use your API key? The card is in the Inbox.') is read as
+ * it is now once its card is answered (`resultAfterWait`). Its pattern took the quoted title as
+ * `"[^"\n]*"`, so a title with double quotes of its own was found mid-name and the rewrite cut it
+ * ('"Fix the "SaveWent on with your API key."'). Now the project's titles are matched whole.
+ */
+describe("w8i-redo-minor-b, wave 8: the ask form's rewrite reads a title with quotes whole (W8i-ma-askquote)", () => {
+  for (const answer of ["Use API key", "Wait"] as const)
+    it(`a stored '"Fix the "Save" button" waits for your answer' after ${answer}: GET /projects/:id/summary's Last result says the whole sentence anew; the same after a restart`, async () => {
+      const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-askquote-"));
+      const env = { FORERUNNER_HOME: home };
+      const persisted = {
+        env,
+        dirs: appDirs({ env }),
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      };
+      let { rt, client } = await composeWithRolePlayer({}, persisted);
+      try {
+        const project = await client.createProject({ name: "Quote page", goal: "A quote page" });
+        const title = 'Fix the "Save" button';
+        await client.createTask(project.id, {
+          title,
+          outcome: "the Save button saves",
+          specialist: "coder",
+        });
+        // The stop's ask card, as `ensureAskCard` files it (no project, no task), answered.
+        const until = new Date(Date.now() + 3 * 3_600_000).toISOString();
+        const card = await rt.store.humanRequest.insert({
+          human_id: rt.human.id,
+          project_id: null,
+          task_id: null,
+          session_id: null,
+          kind: "approval",
+          why: "Your Claude subscription reached its usage limit. Use your API key until then?",
+          steps: [],
+          options: ["Use API key", "Wait"],
+          blocking: false,
+          risk: "low",
+          change_card: {
+            key: "credential:ask",
+            credential_kind: "subscription",
+            reason: "limit",
+            until,
+          },
+        } as never);
+        await rt.store.humanRequest.answer(card.id, card.version, answer, rt.human.id);
+        const ask = `"${title}" waits for your answer: use your API key? The card is in the Inbox.`;
+        const row = await rt.store.project.mustGet(project.id);
+        await rt.store.project.patch(project.id, {
+          summary_cache: {
+            ...(row.summary_cache as object),
+            last_session: {
+              id: "s-w8i-askquote",
+              summary: `Stopped: your Claude subscription reached its usage limit. ${ask}`,
+              stop_reason: "credential_limit",
+              ended_at: new Date(Date.now() + 60_000).toISOString(),
+              spent_usd_micro: 0,
+            },
+          },
+        } as never);
+        const expectRead = async () => {
+          const last = (await client.projectSummary(project.id)).lastSession?.summary ?? "";
+          expect(last).not.toContain("The card is in the Inbox");
+          // Before: 'Stopped: ... "Fix the "SaveWent on with your API key.'.
+          if (answer === "Use API key")
+            expect(last).toBe(
+              "Stopped: your Claude subscription reached its usage limit. Went on with your API key.",
+            );
+          else
+            expect(last).toMatch(
+              /^Stopped: your Claude subscription reached its usage limit\. "Fix the "Save" button" waits until \S+/,
+            );
+        };
+        await expectRead();
+        await settleSessions(rt);
+        await rt.close();
+        ({ rt, client } = await composeWithRolePlayer({}, persisted));
+        await expectRead();
+      } finally {
+        await settleSessions(rt);
+        await rt.close();
+        rmSync(home, { recursive: true, force: true });
+      }
+    }, 120_000);
+});

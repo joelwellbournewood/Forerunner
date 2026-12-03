@@ -238,9 +238,21 @@ function namesList(names: readonly string[], more: number): string {
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
-/** CE-7's ask form in a stored result ('Waits for your answer: use your API key? The card ...'). */
-const ASK_FORM =
-  /(Waits|"[^"\n]*" waits) for your answer: use ([^?\n]+)\? The card is in the Inbox\./;
+/**
+ * CE-7's ask form in a stored result ('Waits for your answer: use your API key? The card ...',
+ * or '"X" waits for ...'), with `names` the quoted titles it may hold. w8i-redo-minor-b
+ * (W8i-ma-askquote, W8i-wnc-quoteregex's sibling): a title is matched whole
+ * (`quotedNamePattern`); before, only `"[^"\n]*"`, so a title with double quotes of its own was
+ * found mid-name and the rewrite cut it ('"Fix the "SaveWent on with your API key.').
+ */
+function askForm(names: Iterable<string>): RegExp {
+  return new RegExp(
+    `(Waits|${quotedNamePattern(names)} waits) for your answer: use ([^?\\n]+)\\? The card is in the Inbox\\.`,
+  );
+}
+
+/** What every ask form holds, read before the project's titles are. */
+const ASK_TAIL = " for your answer: use ";
 
 /**
  * l4-cred-engine L4-creds-7 (live check 4, L4-creds-6): the ask form a session stored at its end
@@ -256,7 +268,11 @@ async function askFormAfterAnswer(
   since: string,
   text: string,
 ): Promise<string> {
-  const m = ASK_FORM.exec(text);
+  if (!text.includes(ASK_TAIL)) return text;
+  const titles = (await store.task.forProject(projectId, {}, { limit: 10_000 }))
+    .flatMap((t) => [`"${t.title}"`, quotedWaitTitle(t.title)])
+    .filter((n) => text.includes(n));
+  const m = askForm(titles).exec(text);
   if (!m) return text;
   const sinceMs = Date.parse(since);
   // The ask cards are yes-or-no cards on no project and no task (`ensureAskCard`), read newest
