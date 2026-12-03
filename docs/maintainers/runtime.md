@@ -4906,8 +4906,12 @@ does with a key (the pending card's yes / no, undo, the parser's commands and qu
 (`src/setup/no-model.ts`: the missing key, `SETUP_ASSISTANT_PATH` "Settings → Accounts and
 keys → Open the setup assistant", and the commands that still work), recorded with `notice:
 true` so "make this a task" after it takes the person's line, not the notice
-(`CommandLoop.lastMessage` skips it). The phone's chat (`RemoteCommandWatcher`, `kind: "chat"`)
-goes the same way. Voice keeps needing the model (`VoiceSessions` gets the agent only with a
+(`CommandLoop.lastMessage` skips it). w8i-redo-minor-a (W8h-ct8-nomodellink, W8e-left-76's
+sibling): the reply carries `link: NO_MODEL_CHAT_LINK` ("Open Settings" to /settings#accounts,
+where the setup assistant opens), in the reply and in its `chat.reply` event, so the conversation
+shows it again; before, it named the place and nothing opened it. Tests: chat-without-model.test.ts,
+apps/ui chat-tail.test.tsx "w8i-redo-minor-a, wave 8". The phone's chat (`RemoteCommandWatcher`,
+`kind: "chat"`) goes the same way. Voice keeps needing the model (`VoiceSessions` gets the agent only with a
 provider). Every refusal for want of a model credential (a session start, the handover job,
 voice, the remote chat without an agent, the intake's `INTAKE_NEEDS_A_MODEL`) carries
 `NO_MODEL_CREDENTIAL`, which names the setup assistant and never `fr setup`. Tests:

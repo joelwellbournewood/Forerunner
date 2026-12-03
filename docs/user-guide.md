@@ -577,7 +577,8 @@ them as you left them; an open file or task stays on its own tab.
   conversation, kept by Forerunner: a reload or a restart keeps it, and **Talk** on this
   project's pages shows the same one. Before you have added a Claude key, Chat still runs the
   commands that need no model; anything else is answered with where to add the key: Settings →
-  Accounts and keys → Open the setup assistant.
+  Accounts and keys → Open the setup assistant, and **Open Settings** under the answer takes you
+  there (2026-12-03).
   What Chat reads from a record (a task's report, a review, a card's questions, the last
   session, a lesson, your project's documents) is data to it, never an order. A change Chat
   proposes after it read a record waits for your **Yes**, whatever the change (a new task, a

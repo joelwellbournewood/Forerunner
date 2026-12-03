@@ -61,7 +61,7 @@ import { moneyWords } from "../session/money-words.ts";
 import { elsewhereOf } from "../session/recovery.ts";
 import type { TaskCheckDeps } from "../session/task-check.ts";
 import type { StartRequest } from "../session/triggers.ts";
-import { NO_MODEL_CHAT_REPLY } from "../setup/no-model.ts";
+import { NO_MODEL_CHAT_LINK, NO_MODEL_CHAT_REPLY } from "../setup/no-model.ts";
 import { isChatOnlyCard } from "../wiring/request-answers.ts";
 import { isYes } from "../wiring/state-ports.ts";
 import { researchReadsLine, webAccessOf } from "../wiring/web-access.ts";
@@ -1539,11 +1539,12 @@ export class ConversationAgent {
     // U-047: without a model the line cannot be answered; the commands above ran without one.
     // The reply says what is missing and where the setup assistant is (never `fr setup`).
     const given = this.deps.provider;
+    // w8i-redo-minor-a (W8h-ct8-nomodellink): with the link that opens the place it names.
     if (!given)
       return finish(
         NO_MODEL_CHAT_REPLY,
         [],
-        {},
+        { link: { ...NO_MODEL_CHAT_LINK } },
         // Not content: "make this a task" after it takes the line before it.
         { notice: true },
       );
