@@ -2578,3 +2578,8 @@ is ready)."
   cap you set yourself keeps the amount it was set to, so when the rate changes every screen
   shows that amount at the new rate (CHF 100.00 set at 0.80 shows CHF 156.25 at 1.25); it is
   never raised by a start. Set it again in Settings to give it a new figure.
+- When you link a repository (New project, **Work together**, or a repository Sources found),
+  Forerunner reads its status issue on GitHub at once, so the Overview's **On GitHub** block shows
+  who else works on it without waiting. It only reads; nothing is written to GitHub.
+- When another GitHub account worked on the repository in the last 14 days, the offer and the
+  Overview say who and when: 'worked on by ada, last active 21 Nov'.

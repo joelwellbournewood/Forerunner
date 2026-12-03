@@ -13104,3 +13104,18 @@ repository-activity.test.ts (exact text, a login GitHub would not allow), and th
 assertions in onerepo-together.test.ts, repo-take-over.test.ts, real-daemon.test.ts (OR-06,
 OR-07, OR-15, W8-read-9), two-installs.test.ts 'w8-together', onerepo-link.test.tsx and
 onerepo-join.test.tsx.
+
+**A repository is read from GitHub when it is linked (W8e-left-68 a).** D-W8-2, the owner's
+status design: "read when a repository is connected (new or familiar)". `createProjectRecord`'s
+`afterInsert` (daemon/create-project.ts) calls `GitHubFeed.linked(project)` for every project made
+with a repository: New project, the Work together press (the together form, also from chat) and
+Sources' accepted repository (compose passes `githubFeed` to both of its creation sites). It
+starts the feed's `poll` in the background, only where the feed reads at all (a repository whose
+status issue is on), so the creation never waits for GitHub and nothing is written; a GitHub that
+does not answer leaves the block's "cannot be read" line, as every failed read does. Before, the
+first read waited for the Overview's first view or the poller's next pass. New project's offer
+(the 409 with Work together) already reads the repository (its marked pull requests in any state
+and the status issue's writers, `activityOf`). Test: real-daemon.test.ts 'w8i-carried-minor, wave
+8: a repository is read from GitHub when it is linked' (the Work together press and a New project
+on a fresh repository: the board's read is there before any screen asks, GET /projects/:id/github
+names bob, nothing written by alice). The fake daemon's routes are unchanged (no feed).

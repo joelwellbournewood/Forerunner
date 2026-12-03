@@ -5,6 +5,7 @@ import type { ProjectDocsPort } from "../loop/ports.ts";
 import type { LinkCheck, RepositoryUse } from "../sources/repository-use.ts";
 import { TOGETHER_KEY, TOOK_OVER_KEY, togetherOf } from "../sources/repository-words.ts";
 import type { CreateProjectBody } from "./api-types.ts";
+import type { GitHubFeed } from "./github-feed.ts";
 
 /** The settings key project.create's Undo writes on a removed project (W15-36). */
 const REMOVED_NAME = "removed_name";
@@ -46,6 +47,14 @@ export interface CreateProjectDeps {
    * (`LinkRefusalDetails`). Absent (tests of other things), nothing is checked.
    */
   repositoryUse?: Pick<RepositoryUse, "check">;
+  /**
+   * w8i-carried-minor (W8e-left-68 a; D-W8-2, the owner: "read when a repository is connected
+   * (new or familiar)"): the project's status issue and merged pull requests are read once when
+   * a project with a repository is made, at New project, the Work together press and Sources
+   * (`GitHubFeed.linked`): in the background, so the creation never waits for GitHub, and a read
+   * only (nothing written). Absent (tests of other things), nothing is read.
+   */
+  githubFeed?: Pick<GitHubFeed, "linked"> | null;
 }
 
 /** What `POST /projects` answers for a name another project has (the handoff of wave 1). */
@@ -186,6 +195,8 @@ async function afterInsert(
   }
   deps.events.emit("project", { id: p.id });
   deps.conversation?.setActiveProject(deps.human.id, p.id);
+  // W8e-left-68 (a): the repository's status read at the link, never waited for.
+  deps.githubFeed?.linked(p);
   // The standard doc set (spec G.5): a pull request on the linked repository, or the
   // project's workspace. A creation that asks for the intake (spec A.2) leaves the set to the
   // intake's approval, which drafts the docs from the brief and scaffolds what the draft left

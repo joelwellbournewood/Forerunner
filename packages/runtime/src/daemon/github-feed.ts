@@ -537,6 +537,19 @@ export class GitHubFeed {
     ]).finally(() => clearTimeout(timer));
   }
 
+  /**
+   * w8i-carried-minor (W8e-left-68 a; D-W8-2, the owner: "read when a repository is connected
+   * (new or familiar)"): a project just made with a repository (New project, the Work together
+   * press, Sources) is read from GitHub now, in the background: its status issue and the merged
+   * pull requests, as the poller reads them. Never waited for, nothing written; a GitHub that
+   * does not answer leaves the block's "cannot be read" line, as every failed read does. Before,
+   * the first read waited for the first view of its Overview or the poller's next pass.
+   */
+  linked(project: ProjectRow): void {
+    if (this.closed || !this.reads(project)) return;
+    void this.poll(project).catch(() => undefined);
+  }
+
   /** Whether the feed reads this project at all: a repository and its status issue on. */
   private reads(p: ProjectRow): boolean {
     return !!statusRepoOf(p) && statusIssuePolicy(p).on;

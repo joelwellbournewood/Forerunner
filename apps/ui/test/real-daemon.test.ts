@@ -41687,3 +41687,106 @@ describe("w8i-carried-minor, wave 8: every reader of the estimates reads them as
     }
   }, 180_000);
 });
+
+// w8i-carried-minor, wave 8 (W8e-left-68 a; D-W8-2, the owner: "read when a repository is
+// connected (new or familiar)"). A project made with a repository (New project, the Work together
+// press, Sources) was first read from GitHub at the first view of its Overview or the feed's next
+// pass. Now the creation reads its status issue and merged pull requests at once, in the
+// background (never waited for) and writes nothing.
+describe("w8i-carried-minor, wave 8: a repository is read from GitHub when it is linked (W8e-left-68 a)", () => {
+  const KITE = "01a1a000-0000-7000-8000-00000000c1ad";
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("the Work together press and a New project on a fresh repository each read the status from GitHub before any screen asks, and write nothing to GitHub", async () => {
+    const host = new MemoryGitHost("alice");
+    const repo = { owner: "o", name: "kite" };
+    await host.createRepo({ ...repo, private: true });
+    host.setCollaboratorRole(repo, "alice", "write");
+    host.setCollaboratorRole(repo, "bob", "admin");
+    await host.putFile(repo, {
+      path: ".forerunner/project.json",
+      content: `${JSON.stringify({ schema: 1, project: KITE, name: "Kite club" }, null, 2)}\n`,
+      message: "marker",
+      branch: "main",
+    });
+    const issue = await host.asLogin("bob").createIssue(repo, {
+      title: "Forerunner status: Kite club",
+      body: `${statusIssueMarker(KITE)}\n`,
+    });
+    const at = new Date(Date.now() - 3600_000).toISOString();
+    await host.asLogin("bob").commentOnIssue(
+      repo,
+      issue.number,
+      renderWriterComment({
+        key: KITE,
+        writer: "00000000000000bb",
+        agentName: "bob's agent",
+        login: "bob",
+        updatedAt: at,
+        working: [],
+        waiting: [],
+        paused: [],
+        claudeWait: null,
+        lastSession: { endedAt: at, done: [], next: [] },
+      }),
+    );
+    await host.createRepo({ owner: "o", name: "fresh", private: true });
+    const work = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-linkread-"));
+    homes.push(work);
+    const home = join(work, "home");
+    mkdirSync(home, { recursive: true });
+    const env = { FORERUNNER_HOME: home };
+    const { rt, client } = await composeWithRolePlayer(
+      {},
+      {
+        gitHost: host,
+        tryIt: false,
+        env,
+        dirs: appDirs({ env }),
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      },
+    );
+    try {
+      const readAt = (id: string) => rt.statusBoard.read(id).lastRead?.at ?? null;
+      const writesBefore = host.writesBy("alice").length;
+      // The Work together press (the together form New project sends).
+      const made = await client.createProject({
+        name: "Kites",
+        goal: "Kites",
+        repos: ["o/kite"],
+        switch: true,
+        together: { project: KITE },
+      });
+      expect(made.id).toBe(KITE);
+      // No screen has asked yet. Before: nothing read until the Overview's first view.
+      await eventually(
+        async () => readAt(KITE) !== null,
+        "the status read at the Work together press (10 s of real time)",
+        async () => `last read: ${readAt(KITE)}`,
+        10_000,
+      );
+      const block = await client.onGitHub(KITE);
+      expect(block.writers.map((w) => w.login)).toEqual(["bob"]);
+      // Work together writes nothing to GitHub, the read included.
+      expect(host.writesBy("alice").slice(writesBefore)).toEqual([]);
+
+      // A New project on a fresh repository: read at the link as well.
+      const fresh = await client.createProject({
+        name: "Fresh",
+        goal: "Fresh",
+        repos: ["o/fresh"],
+      });
+      await eventually(
+        async () => readAt(fresh.id) !== null,
+        "the status read at New project (10 s of real time)",
+        async () => `last read: ${readAt(fresh.id)}`,
+        10_000,
+      );
+      expect((await client.onGitHub(fresh.id)).writers).toEqual([]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 60_000);
+});
