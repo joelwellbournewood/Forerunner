@@ -4248,3 +4248,12 @@ boundary:
   the daemon's 404 sentence "This computer has no such project. Open one from Home." there, exact.
   With the close's catch saying the raw error message the first case fails ("daemon unreachable at
   ..."); with it saying nothing both fail.
+- apps/ui/test/real-daemon.test.ts 'w8i-redo-tests, wave 8: chat's recall of a gone computer's
+  session says when it was last seen' (W8h-od3-recalltest): the person's two desktops on one store
+  (as the W8g-od2 case), the other computer's session started and its computer not seen for 31
+  minutes; POST /chat on this computer with the scripted model calling recall, then recall_open of
+  its hit. The tool results the model receives say "r1 [session, Mon 30 Nov, Club site, strong] The
+  session of Mon 30 Nov: Club site · on your other computer, last seen at 08:00" and "What it did:
+  Club site · on your other computer, last seen at 08:00", never "works on" or "It is working".
+  With the agent's recall built without this computer's device (`RecallDeps.deviceId`) the case
+  fails with "the coder works on" and "It is working now.", while "# Working now" stays right.

@@ -44225,3 +44225,170 @@ describe("w8i-redo-tests, wave 8: a start right after a Redo promises the fresh 
     }
   }, 180_000);
 });
+
+// w8i-redo-tests, wave 8 (W8h-od3-recalltest; the review of w8h-own-devices-rest, non-blocking 8):
+// compose's wiring of this computer's device into chat (`ConversationDeps.sessionDevice`) reaches
+// the facts' "# Working now" (the case above) and recall (`RecallDeps.deviceId`); only the first
+// had a daemon-boundary case. Here a question about the past is answered through recall and
+// recall_open in POST /chat on this computer while the person's other computer, which runs the
+// session, has not been seen for longer than the claim's TTL: the record the model receives says
+// when that computer was last seen, never that the session works.
+describe("w8i-redo-tests, wave 8: chat's recall of a gone computer's session says when it was last seen (W8h-od3-recalltest)", () => {
+  const homes: string[] = [];
+  const open: RuntimeApp[] = [];
+  afterAll(async () => {
+    for (const rt of open) await rt.close().catch(() => undefined);
+    removeHomes(homes);
+  });
+  const T0 = "2026-11-30T08:00:00Z";
+  const clientOf = (rt: RuntimeApp) => {
+    const { app, token } = createDaemonApp(rt);
+    return createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+  };
+
+  it("POST /chat 'what did the session on Club site do?': recall's hit and its opened record say 'Club site · on your other computer, last seen at 08:00', never 'works on' or 'working'", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "fr-ui-recall-gone-data-"));
+    const homeA = mkdtempSync(join(tmpdir(), "fr-ui-recall-gone-desk-"));
+    const homeB = mkdtempSync(join(tmpdir(), "fr-ui-recall-gone-other-"));
+    homes.push(dataDir, homeA, homeB);
+    const stateUrl = `sqlite:${join(dataDir, "state.sqlite")}`;
+    const compose = (
+      home: string,
+      clock: SimulatedClock,
+      extra: Partial<ComposeOptions>,
+      script: ConstructorParameters<typeof ScriptedProvider>[0] = [{ text: "ok" }],
+    ) =>
+      composeRuntime({
+        env: { FORERUNNER_HOME: home },
+        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+        config: null,
+        clock,
+        stateUrl,
+        vault: new MemoryVault(),
+        provider: new AcceptingCriticProvider(new ScriptedProvider(script, clock)),
+        registryDir: REGISTRY,
+        appVersion: "0.0.0-ui-contract",
+        sandboxDetection: NO_ENGINE,
+        startServices: false,
+        statusDaemon: false,
+        ...extra,
+      }).then((rt) => {
+        open.push(rt);
+        return rt;
+      });
+    const first = await compose(homeA, new SimulatedClock(T0), {
+      identity: { humanName: "Ada", agentName: "Alice", timezone: "UTC" },
+    });
+    const ada = first.human.id;
+    const agentId = first.agent.id;
+    const project = await first.store.project.insert({
+      name: "Club site",
+      goal: "Menus that work",
+      autonomy_level: 2,
+    });
+    await first.store.task.insert({
+      project_id: project.id,
+      title: "Fix the menu",
+      outcome: "The menu opens on phones",
+      acceptance_criteria: ["opens"],
+      risk_tier: 0,
+      status: "ready",
+      priority: 5,
+      est_cost_usd_micro: 100_000,
+      reason: "seed",
+    });
+    const device = (name: string) =>
+      first.store.device.register({
+        owner_human_id: ada,
+        name,
+        platform: "linux",
+        public_key: `${name}-public-key`,
+        kind: "desktop",
+      });
+    const deskA = await device("ada-laptop");
+    const deskB = await device("ada-desk");
+    await first.close();
+
+    // Her other computer starts a session; its model call is held.
+    const other = await compose(
+      homeB,
+      new SimulatedClock(T0),
+      { identity: { humanId: ada, agentId }, claimDeviceId: deskB.id },
+      [WAITING_CALL],
+    );
+    const started = await clientOf(other).startSession({
+      agentId,
+      projectId: project.id,
+      trigger: "manual",
+    });
+    const sessionId = started.session?.id ?? "";
+    await eventually(
+      async () =>
+        (await other.store.event.ofTypes(sessionId, ["task.started"], { limit: 1 })).length > 0,
+      "the other computer's task to start",
+      async () => JSON.stringify(started),
+      15_000,
+    );
+    await other.store.device.seen(deskB.id, T0);
+
+    // This computer: its chat model looks the session up (recall, then recall_open of its hit)
+    // and answers.
+    const deskClock = new SimulatedClock(T0);
+    const deskModel = new ScriptedProvider(
+      [
+        { tools: [{ name: "recall", input: { kinds: ["sessions"] } }] },
+        { tools: [{ name: "recall_open", input: { ref: "r1" } }] },
+        { text: "It was on your other computer, last seen at 08:00." },
+      ],
+      deskClock,
+    );
+    const desk = await compose(homeA, deskClock, {
+      claimDeviceId: deskA.id,
+      provider: new AcceptingCriticProvider(deskModel),
+    });
+    const client = clientOf(desk);
+    // The other computer is not seen for longer than the claim's TTL (30 minutes).
+    await deskClock.advance(31 * 60_000);
+    expect((await client.session(sessionId)).statusText).toBe(
+      "On your other computer, last seen at 08:00",
+    );
+    const callsBefore = deskModel.calls.length;
+    await client.chat({
+      humanId: ada,
+      agentId,
+      projectId: project.id,
+      text: "what did the session on Club site do?",
+      source: "text",
+    });
+    // What the model received back from its two lookups, in the turn's later calls.
+    const turn = deskModel.calls.slice(callsBefore).map((c) => JSON.stringify(c.messages));
+    const afterRecall = turn.find((m) => m.includes("tool_result") && m.includes("r1"));
+    const afterOpen = turn.find((m) => m.includes("What it did:"));
+    expect(afterRecall, turn.join("\n---\n").slice(-3000)).toBeDefined();
+    expect(afterOpen, turn.join("\n---\n").slice(-3000)).toBeDefined();
+    // recall's hit line and recall_open's record, each in the words the Sessions list uses.
+    expect(afterRecall).toContain(
+      "r1 [session, Mon 30 Nov, Club site, strong] The session of Mon 30 Nov: Club site · on your other computer, last seen at 08:00",
+    );
+    expect(afterOpen).toContain(
+      "What it did: Club site · on your other computer, last seen at 08:00",
+    );
+    expect(afterOpen).not.toContain("works on");
+    expect(afterOpen).not.toContain("It is working");
+    expect(afterOpen).not.toContain("working on your other computer");
+
+    await other.kill.stop({ sessionId }, "test over", { freeze: false, by: "you" });
+    await settleSessions(other);
+    await settleSessions(desk);
+  }, 90_000);
+});
