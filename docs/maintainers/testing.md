@@ -1342,7 +1342,10 @@ and its read receipt, the settings screen (`POST /commands/execute`, then
 `POST /commands/:id/confirm` with the tap), the Changes screen (`GET /changes`,
 `POST /changes/:id/undo`) and chat (`POST /chat`); the header's Resume (`POST /kill/resume`)
 is wired in `UiClient` but the week no longer needs it (nothing freezes the agent since
-RT-P5-2 closed). Since W8e-left-49 (2026-12-01) the `RuntimeApp` carries `preparedContext` as
+RT-P5-2 closed). Since w8i-redo-minor-b (2026-12-03, W8i-tc-tidy) it also carries
+`refreshEstimates` (a no-op: the week has no estimates) and `oneEstimateRead` (runs the GET as
+it is), which the daemon calls on every GET; without them every GET answered 500. Since
+W8e-left-49 (2026-12-01) the `RuntimeApp` carries `preparedContext` as
 compose wires it: each scenario-world install registers its running sessions in its own
 `LiveSessions` (the runner's `live`) and reads `preparedContextOf` over the store, those
 sessions, its scheduler's start, Stop all and the kept continuation (the world has no quiet
