@@ -82,7 +82,7 @@ describe("w8f-own-devices, wave 8: the fake's take-over retry and pull request r
 // not have in the daemon's words (real-daemon.test.ts "w8g-own-devices, wave 8: a project this
 // computer does not have is said in words on every route"); before: "no such project".
 describe("w8g-own-devices, wave 8: the fake's commands say a project this computer does not have in words (W8f-left-13)", () => {
-  it("a project name nobody has, and an active project that is gone", async () => {
+  it("a project name nobody has, and no project open", async () => {
     const daemon = createFakeDaemon({ token: "tok" });
     const client = createClient(testConfig("tok"), fetchFromApp(daemon.app));
     const named = await client.executeCommands({
@@ -99,7 +99,11 @@ describe("w8g-own-devices, wave 8: the fake's commands say a project this comput
       source: "ui",
     });
     expect(active.status).toBe("refused");
-    expect(active.reason).toBe("This computer has no such project. Open one from Home.");
+    // w8i-fake-drift (W8h-wr7-fakeresolve): the fake keeps an active flag on its rows, not an
+    // active id that can point at a gone project, so none active is the daemon's none-open case
+    // (resolveProject: "No project is open; ..."). The gone active project's words ("This
+    // computer has no such project. Open one from Home.") are real-daemon.test.ts's twin.
+    expect(active.reason).toBe("No project is open; say which project it is for.");
   });
 });
 
