@@ -151,12 +151,18 @@ async function personLines(w: World, sessionId: string): Promise<string[]> {
 describe("d1109-oversize-start", () => {
   const clock = new SimulatedClock("2026-11-09T09:00:00Z");
   const opened: RuntimeApp[] = [];
+  const homes: string[] = [];
   afterAll(async () => {
-    for (const rt of opened) await rt.close().catch(() => undefined);
+    for (const rt of opened) {
+      await settleSessions(rt);
+      await rt.close().catch(() => undefined);
+    }
+    removeHomes(homes);
   });
 
   it("a project whose only ready task is larger than the work budget: the start is not refused, the task works until its wrap-up and pauses with one card; the plan row lists it with the room it got; the same after a restart", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-oversized-"));
+    homes.push(home);
     let w = await compose(home, clock);
     opened.push(w.rt);
     const projectId = await newProject(w, "Shop");
@@ -233,6 +239,7 @@ describe("d1109-oversize-start", () => {
 
   it("with two tasks that fit first in the plan's order, they are done and reviewed before the larger task starts", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-oversized-fit-"));
+    homes.push(home);
     const w = await compose(home, clock);
     opened.push(w.rt);
     const projectId = await newProject(w, "Shop two");
@@ -267,6 +274,7 @@ describe("d1109-oversize-start", () => {
 
   it("at autonomy 1 the plan card names it, and the approved session runs it", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-oversized-a1-"));
+    homes.push(home);
     const w = await compose(home, clock);
     opened.push(w.rt);
     const projectId = await newProject(w, "Shop assisted");
@@ -311,14 +319,20 @@ describe("d1109-oversize-start", () => {
 describe("d1109-oversize-pause", () => {
   const clock = new SimulatedClock("2026-11-10T09:00:00Z");
   const opened: RuntimeApp[] = [];
+  const homes: string[] = [];
   afterAll(async () => {
-    for (const rt of opened) await rt.close().catch(() => undefined);
+    for (const rt of opened) {
+      await settleSessions(rt);
+      await rt.close().catch(() => undefined);
+    }
+    removeHomes(homes);
   });
   const checkOf = async (w: World, projectId: string) =>
     (await w.json(`/projects/${projectId}/start-check?budgetUsdMicro=2000000`)) as Json;
 
   it("A, then the larger task at its place until its wrap-up; B comes after it and runs with what it leaves; the same order after a restart between the start check and the run", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-oversize-pause-order-"));
+    homes.push(home);
     let w = await compose(home, clock);
     opened.push(w.rt);
     const projectId = await newProject(w, "Shop order");
@@ -396,6 +410,7 @@ describe("d1109-oversize-pause", () => {
 
   it("with the larger task at the highest priority it runs first, and the others take what it leaves", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-oversize-pause-first-"));
+    homes.push(home);
     const w = await compose(home, clock);
     opened.push(w.rt);
     const projectId = await newProject(w, "Shop first");
@@ -428,12 +443,18 @@ describe("d1109-oversize-pause", () => {
 describe("d1109-oversize-pause: the next Start continues it", () => {
   const clock = new SimulatedClock("2026-11-10T13:05:00Z");
   const opened: RuntimeApp[] = [];
+  const homes: string[] = [];
   afterAll(async () => {
-    for (const rt of opened) await rt.close().catch(() => undefined);
+    for (const rt of opened) {
+      await settleSessions(rt);
+      await rt.close().catch(() => undefined);
+    }
+    removeHomes(homes);
   });
 
   it("a plain POST /sessions after a restart lists it at its estimate left, runs it from its kept work and closes its card with the Done line; no budget grows", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-oversize-pause-next-"));
+    homes.push(home);
     let w = await compose(home, clock);
     opened.push(w.rt);
     const projectId = await newProject(w, "Shop next");
@@ -499,12 +520,18 @@ describe("d1109-oversize-pause: the next Start continues it", () => {
 describe("d1109-cred-screens, run C: the Start check says when a task's budget may leave too little for its review (C4b-left-5)", () => {
   const clock = new SimulatedClock("2026-11-09T09:00:00Z");
   const opened: RuntimeApp[] = [];
+  const homes: string[] = [];
   afterAll(async () => {
-    for (const rt of opened) await rt.close().catch(() => undefined);
+    for (const rt of opened) {
+      await settleSessions(rt);
+      await rt.close().catch(() => undefined);
+    }
+    removeHomes(homes);
   });
 
   it("one line per task whose own budget cannot hold its estimate and its review's worst call; none for a roomy budget or a task without one", async () => {
     const home = mkdtempSync(join(tmpdir(), "fr-review-may-wait-"));
+    homes.push(home);
     const w = await compose(home, clock);
     opened.push(w.rt);
     const projectId = await newProject(w, "Club page");

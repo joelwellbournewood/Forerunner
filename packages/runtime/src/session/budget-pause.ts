@@ -1,5 +1,6 @@
 import { saidByName } from "@forerunner/critic";
 import type { RunWrapUpLine } from "../enforcement/budget.ts";
+import { cutAtSentence } from "./cut-words.ts";
 import { moneyWords } from "./money-words.ts";
 
 /** A specialist as a sentence names it ("writer" for writer-marketing; `saidByName`). */
@@ -56,7 +57,13 @@ export const WRAP_UP_BRIEF_LINE =
 
 const MAX_STOPPED_CHARS = 600;
 const MAX_ITEMS = 20;
-const MAX_ITEM_CHARS = 200;
+/**
+ * w8i-tests-carried (W8e-left-66 b, W8d-left-25): what one "Left to do" item keeps, for the card
+ * and the brief of the run that continues the task. Before: 200, cut inside a word ("... using
+ * upd…"); a long item now reaches both whole up to this, and a longer one ends at a whole
+ * sentence (`cutAtSentence`).
+ */
+export const MAX_ITEM_CHARS = 1000;
 
 /**
  * "nothing", "none", "nothing left", "n/a": an empty list; also with what it is about ("Nothing
@@ -315,6 +322,8 @@ const isOtherHeading = (line: string) =>
 
 const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
+export { cutAtSentence };
+
 /**
  * The two headings of a report (ADR 0112): the text under its last "Where I stopped:" and the
  * list under its last "Left to do:". Tolerant of markdown (bold, headings, numbered or bulleted
@@ -381,9 +390,9 @@ export function parseHandoff(
   }
   return {
     stopped: cut(stopped, MAX_STOPPED_CHARS),
-    leftToDo: leftToDo.slice(0, MAX_ITEMS).map((t) => cut(t, MAX_ITEM_CHARS)),
+    leftToDo: leftToDo.slice(0, MAX_ITEMS).map((t) => cutAtSentence(t, MAX_ITEM_CHARS)),
     ...(optional.length
-      ? { optional: optional.slice(0, MAX_ITEMS).map((t) => cut(t, MAX_ITEM_CHARS)) }
+      ? { optional: optional.slice(0, MAX_ITEMS).map((t) => cutAtSentence(t, MAX_ITEM_CHARS)) }
       : {}),
   };
 }

@@ -498,4 +498,6 @@ clock is behind and a window that busy have not been seen together.
 
 `views.ts` `projectCard` adds `rate`: one US dollar in CHF at the rate the service applies (`money(1_000_000, rate)`), as the daemon's card does since W8h-st2-typedbudget. The phone converts a USD amount on a change card at it, also when no project has a budget yet (before: the pairs only, else 0.80). Older phones ignore the field (optional in `ProjectCard`).
 
+Test (w8i-tests-carried, W8h-wf6-mobile375): `main.test.ts` "FORERUNNER_CHF_PER_USD=1.25: each project card carries rate" starts the service with the variable and no ledger row and reads `GET /projects`: `rate` is USD 1 = CHF 1.25 with no budget and no spend. A ledger row's rate, when there is one, comes first (`currentChfRate`).
+
 

@@ -2787,6 +2787,18 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
     // below its specialist's registry floor (a deploy or a migration gets the full review).
     reviewFloor: (name) => registry.specialists.get(name)?.risk_tier_floor,
   });
+  /**
+   * w8i-tests-carried (W8h-st5-ba7): fold what changed since the estimates last read the store (a
+   * task closed outside a session, one that Redo or Try again opened again) before a figure is
+   * priced. A failure is logged; the figures then stay as they were.
+   */
+  const refreshEstimates = async () => {
+    try {
+      await estimates.refresh(store);
+    } catch (e) {
+      logger.warn("the estimates were not refreshed", { error: errorMessage(e) });
+    }
+  };
 
   // Git host and the PR executor.
   const ghToken = await vault.get(SECRET_NAMES.github);
@@ -4392,6 +4404,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
    */
   const startCheckNow = async (projectId: string, budgetUsdMicro?: number) => {
     const project = await store.project.mustGet(projectId);
+    // w8i-tests-carried (W8h-st5-ba7): every start check (the dialog, POST /sessions, chat, the
+    // phone, the bar) prices with the learned state a restart would fold.
+    await refreshEstimates();
     // W8g-sm2-holdgone: a waiting pull request whose kept work is gone is promised no more.
     await forgetGoneKeptWork(project.id);
     const cap =
@@ -4530,6 +4545,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       const project = req.projectId ? await store.project.mustGet(req.projectId) : null;
       // What the run is offered is decided now: the capability rows and settings as they stand.
       await refreshCapabilities();
+      // w8i-tests-carried (W8h-st5-ba7): the session's planner prices with what the Start dialog
+      // read (a task closed outside a session learned, one Redo or Try again opened taken out).
+      await refreshEstimates();
       // The cap the command registry wrote (a temporary override while its window is open, else
       // the permanent setting), so a session the scheduler starts honours "give it 20 francs
       // tonight" exactly as one started by the command (spec Q.12).

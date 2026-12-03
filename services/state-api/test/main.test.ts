@@ -100,6 +100,66 @@ describe("startService", () => {
     await expect(fetch(`${service.url}/health`)).rejects.toThrow();
   });
 
+  // w8i-tests-carried, wave 8 (W8h-wf6-mobile375; the review of w8f-words-fake, NB2): the phone
+  // converts a USD amount at the rate the service's project cards carry (`rate`, one US dollar in
+  // CHF), also with no budget set. The service started with FORERUNNER_CHF_PER_USD serves it.
+  it("FORERUNNER_CHF_PER_USD=1.25: each project card carries rate (one US dollar, CHF 1.25), also with no budget and no spend", async () => {
+    const url = `sqlite:${join(home, "rate.sqlite")}`;
+    const store = await openStore({ url });
+    const human = await store.human.insert({
+      name: "Ada",
+      email: "ada@example.test",
+      timezone: "UTC",
+      notify_prefs: {},
+      default_autonomy: 2,
+      monthly_cap_usd_micro: 0,
+      locale: "en",
+    });
+    await store.project.insert({
+      name: "Bakery site",
+      goal: "A site for the bakery",
+      repos: [],
+      stage: "build",
+      status: "active",
+      budget_usd_micro: 0,
+      autonomy_level: 2,
+      summary_cache: {},
+      data_assets: [],
+      settings: {},
+      small_project_mode: false,
+      active: true,
+      author_human: human.id,
+    });
+    await store.close();
+    const service = await startService({
+      FORERUNNER_HOME: home,
+      FORERUNNER_STATE_URL: url,
+      FORERUNNER_STATE_API_PORT: "0",
+      FORERUNNER_STATE_API_ADMIN_TOKEN: TOKEN,
+      FORERUNNER_CHF_PER_USD: "1.25",
+    });
+    try {
+      const res = await fetch(`${service.url}/projects`, {
+        headers: { authorization: `Bearer ${TOKEN}` },
+      });
+      expect(res.status).toBe(200);
+      const { projects } = (await res.json()) as {
+        projects: {
+          name: string;
+          rate?: { usdMicro: number; chfMicro: number };
+          budget: { usdMicro: number; chfMicro: number };
+          spend: { usdMicro: number; chfMicro: number };
+        }[];
+      };
+      expect(projects.map((p) => p.name)).toEqual(["Bakery site"]);
+      expect(projects[0]?.rate).toEqual({ usdMicro: 1_000_000, chfMicro: 1_250_000 });
+      expect(projects[0]?.budget).toEqual({ usdMicro: 0, chfMicro: 0 });
+      expect(projects[0]?.spend).toEqual({ usdMicro: 0, chfMicro: 0 });
+    } finally {
+      await service.stop();
+    }
+  });
+
   it("refuses a database whose schema is newer than the code", async () => {
     const url = `sqlite:${join(home, "ahead.sqlite")}`;
     const env = {

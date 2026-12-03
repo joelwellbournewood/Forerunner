@@ -27,6 +27,7 @@ import {
   KILL_ACTIVE_START_MESSAGE,
   NO_SUCH_PROJECT,
   type ProjectSessionsView as ProjectSessionsViewT,
+  type SessionView as SessionViewT,
 } from "@forerunner/runtime/daemon/api-types";
 import {
   type ComposeOptions,
@@ -52,6 +53,7 @@ import { evidenceRootOf, type TryPagesRequest } from "@forerunner/runtime/loop/t
 import type { ModelRequest } from "@forerunner/runtime/provider/types";
 import { FakeContainerEngine } from "@forerunner/runtime/sandbox/fake-engine";
 import { BUDGET_STOP_KEY, fileBudgetStopCard } from "@forerunner/runtime/session/budget-card";
+import { parseHandoff } from "@forerunner/runtime/session/budget-pause";
 import { fileCannotRunCard } from "@forerunner/runtime/session/cannot-run-card";
 import { clockTime } from "@forerunner/runtime/session/credential-wait";
 import { conflictNoticeSentence } from "@forerunner/runtime/session/dependent-branches";
@@ -113,7 +115,14 @@ import {
   isRouteMissing,
 } from "../src/api/client.ts";
 import { followSandboxPull } from "../src/api/sandbox.ts";
-import { parseDaemonEvent, readSseStream } from "../src/api/sse.ts";
+import {
+  type EventSourceFactory,
+  type EventSourceLike,
+  parseDaemonEvent,
+  readSseStream,
+  SseParser,
+  subscribeSessionEvents,
+} from "../src/api/sse.ts";
 import {
   chfMicroToUsdMicro,
   chfToMicro,
@@ -39580,6 +39589,143 @@ describe("w8f-words-fake, wave 8: an Edit without a budget leaves the budget as 
   });
 });
 
+/**
+ * w8f-words-fake fixup (W8h-od3-stale): Ada's other computer runs a session on "Fix the menu"
+ * (its model call held) on one store; this one watches. Shared with w8i-tests-carried's case
+ * through the UI's own subscription (W8h-wf6-ssetest).
+ */
+const GONE_T0 = "2026-11-30T08:00:00Z";
+async function goneDesktopsWorld(homes: string[], open: RuntimeApp[]) {
+  const T0 = GONE_T0;
+  const clientOf = (rt: RuntimeApp) => {
+    const { app, token } = createDaemonApp(rt);
+    return createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+  };
+  const dataDir = mkdtempSync(join(tmpdir(), "fr-ui-wfx-data-"));
+  const homeA = mkdtempSync(join(tmpdir(), "fr-ui-wfx-desk-"));
+  const homeB = mkdtempSync(join(tmpdir(), "fr-ui-wfx-other-"));
+  homes.push(dataDir, homeA, homeB);
+  const stateUrl = `sqlite:${join(dataDir, "state.sqlite")}`;
+  const compose = (
+    home: string,
+    clock: SimulatedClock,
+    extra: Partial<ComposeOptions>,
+    script: ConstructorParameters<typeof ScriptedProvider>[0] = [{ text: "ok" }],
+  ) =>
+    composeRuntime({
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      config: null,
+      clock,
+      stateUrl,
+      vault: new MemoryVault(),
+      provider: new AcceptingCriticProvider(new ScriptedProvider(script, clock)),
+      registryDir: REGISTRY,
+      appVersion: "0.0.0-ui-contract",
+      sandboxDetection: NO_ENGINE,
+      startServices: false,
+      statusDaemon: false,
+      ...extra,
+    }).then((rt) => {
+      open.push(rt);
+      return rt;
+    });
+  const first = await compose(homeA, new SimulatedClock(T0), {
+    identity: { humanName: "Ada", agentName: "Alice", timezone: "UTC" },
+  });
+  const ada = first.human.id;
+  const agentId = first.agent.id;
+  const project = await first.store.project.insert({
+    name: "Club site",
+    goal: "Menus that work",
+    autonomy_level: 2,
+  });
+  await first.store.task.insert({
+    project_id: project.id,
+    title: "Fix the menu",
+    outcome: "The menu opens on phones",
+    acceptance_criteria: ["opens"],
+    risk_tier: 0,
+    status: "ready",
+    priority: 5,
+    est_cost_usd_micro: 100_000,
+    reason: "seed",
+  });
+  const device = (name: string) =>
+    first.store.device.register({
+      owner_human_id: ada,
+      name,
+      platform: "linux",
+      public_key: `${name}-public-key`,
+      kind: "desktop",
+    });
+  const deskA = await device("ada-laptop");
+  const deskB = await device("ada-desk");
+  await first.close();
+  const other = await compose(
+    homeB,
+    new SimulatedClock(T0),
+    { identity: { humanId: ada, agentId }, claimDeviceId: deskB.id },
+    [WAITING_CALL],
+  );
+  const started = await clientOf(other).startSession({
+    agentId,
+    projectId: project.id,
+    trigger: "manual",
+  });
+  const sessionId = started.session?.id ?? "";
+  await eventually(
+    async () =>
+      (await other.store.event.ofTypes(sessionId, ["task.started"], { limit: 1 })).length > 0,
+    "the other computer's task to start",
+    async () => JSON.stringify(started),
+    15_000,
+  );
+  await other.store.device.seen(deskB.id, T0);
+  const deskClock = new SimulatedClock(T0);
+  const desk = await compose(homeA, deskClock, { claimDeviceId: deskA.id });
+  const deskDaemon = createDaemonApp(desk);
+  const client = createClient(
+    {
+      baseUrl: "http://daemon.test",
+      token: deskDaemon.token,
+      source: "env",
+      installId: null,
+      platform: null,
+      shellVersion: null,
+    },
+    (input, init) => Promise.resolve(deskDaemon.app.request(input, init)),
+  );
+  // Seen lately: the bar says what runs there, with no "last seen".
+  const seen = await client.running();
+  expect(seen.map((v) => v.sessionId)).toEqual([sessionId]);
+  expect(seen[0]?.text).not.toContain("last seen");
+  const done = async () => {
+    await other.kill.stop({ sessionId }, "test over", { freeze: false, by: "you" });
+    await settleSessions(other);
+    await settleSessions(desk);
+  };
+  return {
+    desk,
+    client,
+    deskApp: deskDaemon.app,
+    deskClock,
+    sessionId,
+    projectId: project.id,
+    done,
+  };
+}
+
 // w8f-words-fake fixup, wave 8 (W8h-od3-stale, never cut: a stale view; the review's blocking 1
 // and its run bar note). A screen left open while the person's other computer went quiet kept
 // the seen state: the session page's stream turned its header, but nothing told the run bar,
@@ -39597,119 +39743,9 @@ describe("w8f-words-fake fixup, wave 8: a screen left open hears when the other 
     for (const rt of open) await rt.close().catch(() => undefined);
     removeHomes(homes);
   });
-  const T0 = "2026-11-30T08:00:00Z";
   const LAST_SEEN = "last seen at 08:00";
-  const clientOf = (rt: RuntimeApp) => {
-    const { app, token } = createDaemonApp(rt);
-    return createClient(
-      {
-        baseUrl: "http://daemon.test",
-        token,
-        source: "env",
-        installId: null,
-        platform: null,
-        shellVersion: null,
-      },
-      (input, init) => Promise.resolve(app.request(input, init)),
-    );
-  };
   /** Ada's other computer runs a session on "Fix the menu" (its model call held); this one watches. */
-  const twoDesktops = async () => {
-    const dataDir = mkdtempSync(join(tmpdir(), "fr-ui-wfx-data-"));
-    const homeA = mkdtempSync(join(tmpdir(), "fr-ui-wfx-desk-"));
-    const homeB = mkdtempSync(join(tmpdir(), "fr-ui-wfx-other-"));
-    homes.push(dataDir, homeA, homeB);
-    const stateUrl = `sqlite:${join(dataDir, "state.sqlite")}`;
-    const compose = (
-      home: string,
-      clock: SimulatedClock,
-      extra: Partial<ComposeOptions>,
-      script: ConstructorParameters<typeof ScriptedProvider>[0] = [{ text: "ok" }],
-    ) =>
-      composeRuntime({
-        env: { FORERUNNER_HOME: home },
-        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
-        config: null,
-        clock,
-        stateUrl,
-        vault: new MemoryVault(),
-        provider: new AcceptingCriticProvider(new ScriptedProvider(script, clock)),
-        registryDir: REGISTRY,
-        appVersion: "0.0.0-ui-contract",
-        sandboxDetection: NO_ENGINE,
-        startServices: false,
-        statusDaemon: false,
-        ...extra,
-      }).then((rt) => {
-        open.push(rt);
-        return rt;
-      });
-    const first = await compose(homeA, new SimulatedClock(T0), {
-      identity: { humanName: "Ada", agentName: "Alice", timezone: "UTC" },
-    });
-    const ada = first.human.id;
-    const agentId = first.agent.id;
-    const project = await first.store.project.insert({
-      name: "Club site",
-      goal: "Menus that work",
-      autonomy_level: 2,
-    });
-    await first.store.task.insert({
-      project_id: project.id,
-      title: "Fix the menu",
-      outcome: "The menu opens on phones",
-      acceptance_criteria: ["opens"],
-      risk_tier: 0,
-      status: "ready",
-      priority: 5,
-      est_cost_usd_micro: 100_000,
-      reason: "seed",
-    });
-    const device = (name: string) =>
-      first.store.device.register({
-        owner_human_id: ada,
-        name,
-        platform: "linux",
-        public_key: `${name}-public-key`,
-        kind: "desktop",
-      });
-    const deskA = await device("ada-laptop");
-    const deskB = await device("ada-desk");
-    await first.close();
-    const other = await compose(
-      homeB,
-      new SimulatedClock(T0),
-      { identity: { humanId: ada, agentId }, claimDeviceId: deskB.id },
-      [WAITING_CALL],
-    );
-    const started = await clientOf(other).startSession({
-      agentId,
-      projectId: project.id,
-      trigger: "manual",
-    });
-    const sessionId = started.session?.id ?? "";
-    await eventually(
-      async () =>
-        (await other.store.event.ofTypes(sessionId, ["task.started"], { limit: 1 })).length > 0,
-      "the other computer's task to start",
-      async () => JSON.stringify(started),
-      15_000,
-    );
-    await other.store.device.seen(deskB.id, T0);
-    const deskClock = new SimulatedClock(T0);
-    const desk = await compose(homeA, deskClock, { claimDeviceId: deskA.id });
-    const client = clientOf(desk);
-    // Seen lately: the bar says what runs there, with no "last seen".
-    const seen = await client.running();
-    expect(seen.map((v) => v.sessionId)).toEqual([sessionId]);
-    expect(seen[0]?.text).not.toContain("last seen");
-    const done = async () => {
-      await other.kill.stop({ sessionId }, "test over", { freeze: false, by: "you" });
-      await settleSessions(other);
-      await settleSessions(desk);
-    };
-    return { desk, client, deskClock, sessionId, projectId: project.id, done };
-  };
+  const twoDesktops = () => goneDesktopsWorld(homes, open);
 
   it("/events alone (a run bar, Home or the Overview left open): within its next heartbeat, run.changed in the gone words and the project's project.changed", async () => {
     const w = await twoDesktops();
@@ -40647,4 +40683,812 @@ describe("w8i-words-nc, wave 8: a session that spent nothing (W8e-left-73)", () 
       await rt.close();
     }
   });
+});
+
+// w8i-tests-carried, wave 8 (W8h-st5-ba7, never cut; d1116-budget-all BA-7, validation rule 4):
+// the live learner takes a task's sample at its close, the fold after a restart reads each
+// finished task once from its final rows. The figures a person reads (the Start dialog's and an
+// open plan card's) must be the same before and after the daemon starts again, through every
+// way a task closes, opens again and closes once more: done, Redo, done; failed, Try again, done;
+// merged on GitHub and read by the watcher; cancelled in the Inbox.
+describe("w8i-tests-carried, wave 8: the estimates read live equal the estimates after a restart (W8h-st5-ba7)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  type Composed = Awaited<ReturnType<typeof composeWithRolePlayer>>;
+  /**
+   * A home the case composes again (a restart), one clock across both, with a plan card and a
+   * probe task whose figures the case compares: both are coder work of the default tier, the key
+   * the work tasks teach.
+   */
+  async function world(over: Partial<ComposeOptions> = {}) {
+    const work = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-ba7-"));
+    homes.push(work);
+    const home = join(work, "home");
+    mkdirSync(home, { recursive: true });
+    const env = { FORERUNNER_HOME: home };
+    const clock = new ShiftedClock("2026-12-03T08:00:00Z");
+    const compose = () =>
+      composeWithRolePlayer(
+        {},
+        {
+          env,
+          dirs: appDirs({ env }),
+          stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+          clock,
+          tryIt: false,
+          ...over,
+        },
+      );
+    let cur: Composed = await compose();
+    const me = await cur.client.me();
+    const agentId = (await cur.client.agents())[0]?.id ?? "";
+    // The plan card: a brief's plan, left open (a coder task among its tasks).
+    const brief = "A small tool that prints a packing list";
+    const plans = await cur.client.createProject({
+      name: "Packing tool",
+      goal: goalFromBrief(brief),
+      brief,
+      intake: true,
+    });
+    await cur.rt.intake.inFlight(plans.id);
+    // The Start dialog's probe: a coder task on a project no session runs.
+    const probe = await cur.client.createProject({ name: "Probe", goal: "Nothing runs here" });
+    await cur.client.createTask(probe.id, {
+      title: "Write the probe file",
+      outcome: "probe.txt holds one line",
+      specialist: "coder",
+    });
+    const figures = async () => {
+      const check = await cur.client.startCheck(probe.id);
+      const dialog = Object.fromEntries(
+        [...check.runnable, ...check.overBudget].map((r) => [r.title, r.estimate.usdMicro]),
+      );
+      const card = (await cur.client.inbox(me.id)).requests.find(
+        (r) => r.projectId === plans.id && r.status === "open",
+      );
+      if (!card?.planTasks) throw new Error("the plan card is not open");
+      const plan = Object.fromEntries(card.planTasks.map((t) => [t.title, t.estimateUsdMicro]));
+      return { dialog, plan };
+    };
+    return {
+      me,
+      agentId,
+      get rt() {
+        return cur.rt;
+      },
+      get client() {
+        return cur.client;
+      },
+      get bench() {
+        return cur.bench;
+      },
+      figures,
+      /** The figures read live, then after the daemon starts again on the same home. */
+      async sameAfterRestart(what: string) {
+        const live = await figures();
+        await settleSessions(cur.rt);
+        await cur.rt.close();
+        cur = await compose();
+        expect(await figures(), what).toEqual(live);
+        return live;
+      },
+      /** A Start on the project, as the dialog's Start sends it; waits for the session's end. */
+      async runSession(projectId: string) {
+        const started = await cur.client.startSession({ agentId, projectId });
+        const id = started.session?.id ?? "";
+        expect(id, JSON.stringify(started)).not.toBe("");
+        await eventually(
+          async () => !["running", "paused"].includes((await cur.client.session(id)).status),
+          "the session to end (60 s)",
+          async () =>
+            (await cur.client.tasks(projectId)).map((t) => `${t.title}=${t.status}`).join(", "),
+          60_000,
+        );
+        await settleSessions(cur.rt);
+      },
+      async close() {
+        await settleSessions(cur.rt);
+        await cur.rt.close();
+      },
+    };
+  }
+  const statusOf = async (client: DaemonClient, projectId: string, taskId: string) =>
+    (await client.tasks(projectId)).find((t) => t.id === taskId)?.status;
+
+  it("(a) done, Redo, done: the Start dialog's and the plan card's figures are the same before and after each restart", async () => {
+    const w = await world();
+    try {
+      const project = await w.client.createProject({ name: "Notes", goal: "Notes in files" });
+      const a = await w.client.createTask(project.id, {
+        title: "Write notes/a.txt with one line",
+        outcome: "notes/a.txt holds one line",
+        specialist: "coder",
+      });
+      const before = await w.figures();
+      await w.runSession(project.id);
+      expect(await statusOf(w.client, project.id, a.id)).toBe("done");
+      const done = await w.sameAfterRestart("after the task is done");
+      // The figures read what the task taught (else the comparison would prove nothing).
+      expect(done.dialog).not.toEqual(before.dialog);
+      expect(done.plan).not.toEqual(before.plan);
+
+      // Redo: the task is ready again; what it taught is no sample until it closes again.
+      const row = (await w.client.tasks(project.id)).find((t) => t.id === a.id);
+      await w.client.taskAction(a.id, { version: row?.version ?? 0, action: "redo" });
+      expect(await statusOf(w.client, project.id, a.id)).toBe("ready");
+      await w.sameAfterRestart("after Redo, before it runs again");
+
+      await w.runSession(project.id);
+      expect(await statusOf(w.client, project.id, a.id)).toBe("done");
+      await w.sameAfterRestart("after it is done again");
+    } finally {
+      await w.close();
+    }
+  }, 240_000);
+
+  /** The task's open card in the Inbox, answered with the option string the card shows. */
+  const answerCard = async (
+    w: Awaited<ReturnType<typeof world>>,
+    projectId: string,
+    taskId: string,
+    label: string,
+  ) => {
+    const card = (await w.client.inbox(w.me.id)).requests.find(
+      (r) => r.projectId === projectId && r.taskId === taskId && r.status === "open",
+    );
+    const choice = card?.choices?.find((c) => c.label === label)?.label;
+    expect(choice, JSON.stringify(card?.choices ?? card)).toBe(label);
+    return w.client.answerRequest(card?.id ?? "", {
+      version: card?.version ?? 0,
+      answer: choice ?? "",
+    });
+  };
+
+  it("(b) failed, Try again (the Inbox), done: the figures are the same before and after each restart, for a task that failed its tries and one whose model call failed", async () => {
+    const w = await world();
+    try {
+      const project = await w.client.createProject({ name: "Lists", goal: "Lists in files" });
+      const b = await w.client.createTask(project.id, {
+        title: "Write lists/b.txt with one line",
+        outcome: "lists/b.txt holds one line",
+        specialist: "coder",
+      });
+      // Its specialist reports it could not do the work, every try of this session: '"..."
+      // failed twice' waits for the person's decision.
+      w.bench.fail = ["lists/b.txt"];
+      await w.runSession(project.id);
+      w.bench.fail = [];
+      expect(await statusOf(w.client, project.id, b.id)).toBe("needs_human");
+      await w.sameAfterRestart("after it failed its tries");
+
+      const tried = await answerCard(w, project.id, b.id, "Try again");
+      expect(tried.outcome).toBe(
+        'Trying "Write lists/b.txt with one line" again: it runs at your next Start.',
+      );
+      expect(await statusOf(w.client, project.id, b.id)).toBe("ready");
+      await w.sameAfterRestart("after Try again, before it runs again");
+
+      await w.runSession(project.id);
+      expect(await statusOf(w.client, project.id, b.id)).toBe("done");
+      await w.sameAfterRestart("after it is done");
+
+      // Its model call fails ("Claude did not answer"): the task is failed, a finished status.
+      const e = await w.client.createTask(project.id, {
+        title: "Write lists/e.txt with one line",
+        outcome: "lists/e.txt holds one line",
+        specialist: "coder",
+      });
+      w.bench.fail = ["lists/e.txt"];
+      w.bench.failMode = "error";
+      await w.runSession(project.id);
+      w.bench.fail = [];
+      w.bench.failMode = "report";
+      expect(await statusOf(w.client, project.id, e.id)).toBe("failed");
+      await w.sameAfterRestart("after its model call failed");
+      await answerCard(w, project.id, e.id, "Try again");
+      expect(await statusOf(w.client, project.id, e.id)).toBe("ready");
+      await w.sameAfterRestart("after Try again on the failed task");
+      await w.runSession(project.id);
+      expect(await statusOf(w.client, project.id, e.id)).toBe("done");
+      await w.sameAfterRestart("after the failed task is done");
+    } finally {
+      await w.close();
+    }
+  }, 240_000);
+
+  it("(d) failed its tries, then cancelled in the Inbox: the figures are the same before and after each restart", async () => {
+    const w = await world();
+    try {
+      const project = await w.client.createProject({ name: "Labels", goal: "Labels in files" });
+      const c = await w.client.createTask(project.id, {
+        title: "Write labels/c.txt with one line",
+        outcome: "labels/c.txt holds one line",
+        specialist: "coder",
+      });
+      const before = await w.figures();
+      w.bench.fail = ["labels/c.txt"];
+      await w.runSession(project.id);
+      w.bench.fail = [];
+      expect(await statusOf(w.client, project.id, c.id)).toBe("needs_human");
+      await w.sameAfterRestart("after it failed its tries");
+
+      const cancelled = await answerCard(w, project.id, c.id, "Cancel task");
+      expect(cancelled.outcome).toBe('"Write labels/c.txt with one line" was cancelled.');
+      expect(await statusOf(w.client, project.id, c.id)).toBe("cancelled");
+      const after = await w.sameAfterRestart("after it was cancelled in the Inbox");
+      // Closed outside a session, its tries teach the estimates (else nothing was compared).
+      expect(after.dialog).not.toEqual(before.dialog);
+    } finally {
+      await w.close();
+    }
+  }, 240_000);
+
+  it("(c) done with its pull request, then merged on GitHub and read by the watcher: the figures are the same before and after each restart", async () => {
+    const root = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-ba7-host-"));
+    homes.push(root);
+    const clock = new SystemClock();
+    const host = await FakeGitHost.start({ rootDir: join(root, "host"), clock });
+    try {
+      host.createUser({ login: "alice", name: "Alice", email: "alice@example.test" });
+      await host.createRepo({
+        owner: "alice",
+        name: "kites",
+        private: true,
+        defaultBranch: "main",
+        initialFiles: { "README.md": "# kites\n" },
+      });
+      const REPO = { owner: "alice", name: "kites" };
+      const token = host.createToken({ owner: "alice", kind: "classic", scopes: ["repo"] }).token;
+      const github = new GitHubHost({ token, baseUrl: host.baseUrl, clock });
+      const vault = new MemoryVault();
+      await vault.set(SECRET_NAMES.github, token);
+      const w = await world({
+        gitHost: github,
+        vault,
+        // The watcher's poll is driven by the case (pollOnce), never by the clock.
+        githostWatch: { enabled: true, pollMs: 86_400_000 },
+        config: {
+          version: 1,
+          profile: "default",
+          timezone: "UTC",
+          githubApiBase: host.baseUrl,
+          anthropicApiBase: "http://an.test",
+          repos: [],
+          credentials: { github: true, anthropic: false, anthropicSubscription: false },
+          stateUrl: "sqlite::memory:",
+        },
+      });
+      try {
+        const project = await w.client.createProject({
+          name: "Kite club",
+          goal: "The club's pages",
+          repos: ["alice/kites"],
+        });
+        const k = await w.client.createTask(project.id, {
+          title: "Write kite/club.txt with one line",
+          outcome: "kite/club.txt holds one line",
+          specialist: "coder",
+        });
+        const before = await w.figures();
+        await w.runSession(project.id);
+        const row = await w.rt.store.task.mustGet(k.id);
+        expect(row.status).toBe("done");
+        const pr = Number(/\/pull\/(\d+)/.exec(row.pr_url ?? "")?.[1]);
+        expect(pr, row.pr_url ?? "no pull request").toBeGreaterThan(0);
+        const waiting = await w.sameAfterRestart("after it is done, its pull request waiting");
+        expect(waiting.dialog).not.toEqual(before.dialog);
+
+        // The person merges it on GitHub; the watcher's next poll reads it, with no session.
+        expect((await github.mergePullRequest(REPO, pr, { method: "merge" })).merged).toBe(true);
+        await w.rt.githostWatcher?.pollOnce();
+        await host.settle();
+        await w.sameAfterRestart("after the watcher read the merge");
+        expect(await w.client.sessions({ projectId: project.id })).toHaveLength(1);
+      } finally {
+        await w.close();
+      }
+    } finally {
+      await host.stop();
+    }
+  }, 240_000);
+});
+
+/**
+ * The browser's EventSource over a daemon app, for the UI's own stream code in node (which has
+ * none): one GET of the stream's URL (its token in the query, as a browser sends it), each frame
+ * passed to the listeners of its event name; `close()` cancels the response's body, as a browser
+ * that closes its EventSource drops the connection, so the daemon's stream ends.
+ */
+function daemonEventSource(app: ReturnType<typeof createDaemonApp>["app"]): EventSourceFactory {
+  return (url) => {
+    const listeners = new Map<string, ((ev: MessageEvent) => void)[]>();
+    let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+    const es: EventSourceLike & { readyState: number } = {
+      readyState: 0,
+      onopen: null,
+      onerror: null,
+      addEventListener(type, listener) {
+        listeners.set(type, [...(listeners.get(type) ?? []), listener]);
+      },
+      close() {
+        es.readyState = 2;
+        void reader?.cancel().catch(() => undefined);
+      },
+    };
+    void (async () => {
+      try {
+        const res = await app.request(url, { headers: { accept: "text/event-stream" } });
+        if (!res.ok || !res.body) throw new Error(`the stream answered ${res.status}`);
+        reader = res.body.getReader();
+        if (es.readyState === 2) await reader.cancel();
+        es.readyState = 1;
+        es.onopen?.(new Event("open"));
+        const decoder = new TextDecoder();
+        const parser = new SseParser();
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          for (const f of parser.feed(decoder.decode(value, { stream: true })))
+            for (const l of listeners.get(f.event) ?? [])
+              l(new MessageEvent(f.event, { data: f.data }));
+        }
+      } catch {
+        // closed by the case, or the stream failed: the UI's code then polls
+      }
+      if (es.readyState !== 2) {
+        es.readyState = 2;
+        es.onerror?.(new Event("error"));
+      }
+    })();
+    return es;
+  };
+}
+
+// w8i-tests-carried, wave 8 (W8h-wf6-ssetest, never cut; area 6's review NB3, validation rule 3):
+// W8h-od3-stale's change to GET /sessions/:id/events (a session.changed frame once the other
+// computer is not seen for longer than the claim's time) was tested through createDaemonApp and a
+// raw read of the frames only. Here the session page's own subscription
+// (`subscribeSessionEvents`, which SessionPage.tsx calls) reads the real daemon's stream through
+// the UI's client, live (not polling), and hands the page a parsed SessionView in the gone words.
+describe("w8i-tests-carried, wave 8: the session page's own stream hears the other computer go quiet (W8h-wf6-ssetest)", () => {
+  const homes: string[] = [];
+  const open: RuntimeApp[] = [];
+  afterAll(async () => {
+    for (const rt of open) await rt.close().catch(() => undefined);
+    removeHomes(homes);
+  });
+
+  it("subscribeSessionEvents on the real daemon: live, no frame while the computer is seen; 31 minutes later the page gets the session in the gone words", async () => {
+    const w = await goneDesktopsWorld(homes, open);
+    const changed: SessionViewT[] = [];
+    const modes: string[] = [];
+    const listening = w.desk.events.listenerCount("session");
+    const sub = subscribeSessionEvents(
+      w.client,
+      w.sessionId,
+      {
+        onEvent: (ev) => {
+          if (ev.event === "session.changed" && ev.data.id === w.sessionId) changed.push(ev.data);
+        },
+        onMode: (m) => modes.push(m),
+      },
+      // Polling would read GET /sessions/:id each 5 s and hide what the stream sends.
+      { eventSource: daemonEventSource(w.deskApp), pollIntervalMs: 600_000 },
+    );
+    try {
+      await eventually(
+        async () => sub.mode === "sse",
+        "the stream to open (10 s)",
+        async () => modes.join(","),
+        10_000,
+      );
+      // Seen lately: a few of the stream's ticks (each second) send no change.
+      await new Promise((r) => setTimeout(r, 2_500));
+      expect(changed).toEqual([]);
+      await w.deskClock.advance(31 * 60_000);
+      await eventually(
+        async () => changed.some((s) => s.elsewhere?.state === "gone"),
+        "the session in the gone words on the page's stream (15 s)",
+        async () => JSON.stringify(changed.map((s) => [s.statusText, s.elsewhere?.state])),
+        15_000,
+      );
+      const gone = changed.find((s) => s.elsewhere?.state === "gone");
+      expect(gone?.statusText).toBe("On your other computer, last seen at 08:00");
+      expect(gone?.elsewhere).toEqual({
+        state: "gone",
+        text: "Your other computer was last seen at 08:00: its session ends when Forerunner starts there again, or goes on if it wakes.",
+      });
+      // Live all along: the page never fell back to polling.
+      expect(modes).not.toContain("polling");
+      expect(sub.mode).toBe("sse");
+    } finally {
+      sub.close();
+      // The stream notices the page left at its next tick (each second) and stops listening;
+      // nothing then reads the store after the case closes it.
+      await eventually(
+        async () => w.desk.events.listenerCount("session") <= listening,
+        "the session's stream to end once the page closed it (10 s)",
+        async () => String(w.desk.events.listenerCount("session")),
+        10_000,
+      );
+      await w.done();
+    }
+  }, 120_000);
+});
+
+// w8i-tests-carried, wave 8 (W8e-left-74; W8d-left-20's "Nothing ran.", which the user guide
+// promised for "a session that did nothing at all"): no path through the daemon was found that
+// ends a session with nothing to say. The closest, a session that ends on an error before its
+// first task, says what is ready to continue (the leftover line), with no money; the guide now
+// says that, and "Nothing ran." stays only as the result's last resort (session/result.ts).
+describe("w8i-tests-carried, wave 8: a session that did nothing at all (W8e-left-74)", () => {
+  it("a session that ended on an error before any task: the Overview's Last result says its task is ready to continue, no CHF; its Sessions row names no amount", async () => {
+    const { rt, client } = await composeWithRolePlayer({});
+    try {
+      const project = await client.createProject({ name: "Quiet notes", goal: "Notes in files" });
+      await client.createTask(project.id, {
+        title: "Write quiet.txt with one line",
+        outcome: "quiet.txt holds one line",
+        specialist: "coder",
+      });
+      const agentId = (await client.agents())[0]?.id ?? "";
+      // The store does not answer the session's first read of its messages: it ends before any
+      // task, with nothing run and nothing spent.
+      const unanswered = vi
+        .spyOn(rt.store.message, "unacknowledged")
+        .mockRejectedValueOnce(new ForerunnerError("unavailable", "the store did not answer"));
+      const started = await client.startSession({ agentId, projectId: project.id });
+      const id = started.session?.id ?? "";
+      await eventually(
+        async () => !["running", "paused"].includes((await client.session(id)).status),
+        "the session to end (20 s)",
+        async () => (await client.session(id)).status,
+        20_000,
+      );
+      await settleSessions(rt);
+      unanswered.mockRestore();
+      const summary = await client.projectSummary(project.id);
+      expect(summary.lastSession?.summary, JSON.stringify(summary.lastSession)).toBe(
+        '"Write quiet.txt with one line" is ready to continue.',
+      );
+      const row = (await client.projectSessions(project.id)).rows.find((r) => r.id === id);
+      expect(row?.spentWords).toBe("");
+      expect(JSON.stringify(summary.lastSession)).not.toContain("CHF 0.00");
+      // Its page's log ends without an amount either.
+      const ended = (await client.sessionEvents(id)).filter((e) => e.audience === "person");
+      expect(ended.at(-1)?.text).not.toMatch(/CHF/);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 60_000);
+});
+
+// w8i-tests-carried, wave 8 (W8e-left-75; W8d-left-20's siblings): the restart's recovery ends a
+// session the closed process left running (session/recovery.ts endedOutcome, the session.ended
+// line it appends) with its own money words. A session that spent nothing names no amount there
+// either: the Overview's Interrupted line, the session's row, its log's end line.
+describe("w8i-tests-carried, wave 8: a session interrupted with nothing spent names no money after the restart (W8e-left-75)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  it("composed twice: 'Interrupted: Forerunner closed while this session ran. \"Write the menu\" is ready again.', the end line and the row with no CHF", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-interrupted-"));
+    homes.push(home);
+    const env = { FORERUNNER_HOME: home };
+    const clock = new SimulatedClock("2026-12-03T08:00:00Z");
+    const compose = (recoverSessions: boolean) =>
+      composeRuntime({
+        env,
+        dirs: appDirs({ env }),
+        config: null,
+        clock,
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+        vault: new MemoryVault(),
+        provider: new ScriptedProvider([{ text: "ok" }], clock),
+        registryDir: REGISTRY,
+        identity: { humanName: "Ada", agentName: "Alice", timezone: "UTC" },
+        appVersion: "0.0.0-ui-contract",
+        sandboxDetection: NO_ENGINE,
+        startServices: false,
+        statusDaemon: false,
+        // The restart's recovery of what a closed process left running (design section 4.10).
+        recoverSessions,
+      });
+    const first = await compose(false);
+    const project = await first.store.project.insert({ name: "Club site", goal: "A menu" });
+    const task = await first.store.task.insert({
+      project_id: project.id,
+      title: "Write the menu",
+      outcome: "menu.html lists the dishes",
+      acceptance_criteria: ["menu.html exists"],
+      risk_tier: 1,
+      status: "ready",
+      priority: 5,
+    });
+    // The process dies while its session works on the task: its model call never answered, so
+    // nothing was spent; the claim and the run are left as they were.
+    let ghost = await first.store.session.insert({
+      agent_id: first.agent.id,
+      project_id: project.id,
+      trigger: "manual",
+      plan: {},
+      budget_cap_usd_micro: 5_000_000,
+      step_cap: 100,
+      spent_usd_micro: 0,
+      steps: 0,
+      status: "planned",
+      summary: "",
+      handoff: {},
+      runner: "pc",
+      author_agent: first.agent.id,
+    });
+    ghost = await first.store.session.start(ghost.id, ghost.version);
+    const claim = await first.store.task.claim(task.id, first.agent.id, 3_600_000);
+    if (!claim.ok) throw new Error("claim failed");
+    await first.store.task.transition(task.id, claim.task.version, "in_progress", "started", {
+      agentId: first.agent.id,
+    });
+    await first.store.run.insert({
+      task_id: task.id,
+      session_id: ghost.id,
+      specialist: "coder",
+      model: "fake",
+      provider: "fake",
+      effort: "low",
+      prompt_version: "v1",
+      billing_source_id: null,
+      outcome: "running",
+      author_agent: first.agent.id,
+    });
+    await first.close();
+
+    // Forerunner starts again on the same home: the recovery ends the session.
+    const rt = await compose(true);
+    try {
+      const { app, token } = createDaemonApp(rt);
+      const client = createClient(
+        {
+          baseUrl: "http://daemon.test",
+          token,
+          source: "env",
+          installId: null,
+          platform: null,
+          shellVersion: null,
+        },
+        (input, init) => Promise.resolve(app.request(input, init)),
+      );
+      const summary = await client.projectSummary(project.id);
+      expect(summary.lastSession?.summary).toBe(
+        'Interrupted: Forerunner closed while this session ran. "Write the menu" is ready again.',
+      );
+      expect(JSON.stringify(summary.lastSession)).not.toMatch(/CHF/);
+      const row = (await client.projectSessions(project.id)).rows.find((r) => r.id === ghost.id);
+      expect(row?.spentWords).toBe("");
+      const lines = (await client.sessionEvents(ghost.id))
+        .filter((e) => e.audience === "person")
+        .map((e) => e.text);
+      expect(lines.at(-1)).toBe("Interrupted: Forerunner closed: nothing done.");
+      expect(lines.join("\n")).not.toMatch(/CHF/);
+      expect((await client.tasks(project.id)).find((t) => t.id === task.id)?.status).toBe("ready");
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 60_000);
+});
+
+// w8i-tests-carried, wave 8 (W8e-left-71; W8d-left-27's real-daemon half): Create a repository in
+// an organization the account is not a member of. The http stand-in answers POST /orgs/:org/repos
+// with 404, as GitHub does; the project page's dialog (the card, then the tap) reads the
+// organization's sentence in words, never GitHub's method, path or status. Before, only a
+// composed case drove /commands/execute; none went through the UI's client on the stand-in.
+describe("w8i-tests-carried, wave 8: Create a repository in an organization you may not create in (W8e-left-71)", () => {
+  let host: FakeGitHost;
+  let work = "";
+  beforeAll(async () => {
+    work = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-org-"));
+    host = await FakeGitHost.start({ rootDir: join(work, "host"), clock: new SystemClock() });
+    host.createUser({ login: "alice", name: "Alice", email: "alice@example.test" });
+    // An organization alice is no member of.
+    host.createOrg({ login: "team", members: [] });
+  }, 120_000);
+  afterAll(async () => {
+    await host?.stop();
+    removeHomes([work]);
+  });
+
+  it("the organization's 404: 'Your GitHub account cannot create repositories in the organization team. ...'; nothing is linked, nothing is created", async () => {
+    const token = host.createToken({ owner: "alice", kind: "classic", scopes: ["repo"] }).token;
+    const vault = new MemoryVault();
+    await vault.set(SECRET_NAMES.github, token);
+    const { rt, client } = await composeWithRolePlayer(
+      {},
+      {
+        gitHost: new GitHubHost({ token, baseUrl: host.baseUrl, clock: new SystemClock() }),
+        vault,
+        startServices: false,
+        config: {
+          version: 1,
+          profile: "default",
+          timezone: "UTC",
+          githubApiBase: host.baseUrl,
+          anthropicApiBase: "http://an.test",
+          repos: [],
+          credentials: { github: true, anthropic: false, anthropicSubscription: false },
+          stateUrl: "sqlite::memory:",
+        },
+      },
+    );
+    try {
+      const project = await client.createProject({ name: "Team Board", goal: "A board" });
+      const pending = await client.executeCommands({
+        commands: [
+          { name: "repo.create", params: { project: project.id, private: true, owner: "team" } },
+        ],
+        wordsUsed: "Create a repository (project page)",
+        source: "ui",
+        projectId: project.id,
+      });
+      expect(pending.status).toBe("pending");
+      const answered = await client.confirmCommand(pending.pendingId ?? "", { answer: "tap" });
+      expect(answered.status).toBe("refused");
+      const said = String((answered as { reason?: unknown }).reason ?? JSON.stringify(answered));
+      expect(said).toBe(
+        "Your GitHub account cannot create repositories in the organization team. Ask an owner of team to let members create repositories, or to create team/team-board and give you write access.",
+      );
+      expect(said).not.toMatch(/POST|\/orgs\/|-> 40\d|Not Found/);
+      expect((await client.project(project.id)).repos).toEqual([]);
+      expect(host.repo("team/team-board")).toBeNull();
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});
+
+// w8i-tests-carried, wave 8 (W8e-left-66 b; W8d-left-25): a paused run's "Left to do" item was
+// cut at 200 characters inside a word when the report was read, and at 220 when the card showed
+// it. The report's items are kept up to 1000 characters; the card (GET /inbox) shows an item
+// whole up to 400 and a longer one cut at its last whole sentence.
+describe("w8i-tests-carried, wave 8: the budget card shows a long 'Left to do' item whole (W8e-left-66)", () => {
+  it("a 300-character item whole; a 700-character one at its last whole sentence within 400, never inside a word", async () => {
+    const { rt, client } = await composeWithRolePlayer({});
+    try {
+      const me = await client.me();
+      const project = await client.createProject({ name: "Guide", goal: "A guide" });
+      const t = await client.createTask(project.id, {
+        title: "Write the guide",
+        outcome: "guide.md has every part",
+        specialist: "coder",
+      });
+      const row = await rt.store.task.mustGet(t.id);
+      const waiting = await rt.store.task.transition(row.id, row.version, "needs_human", "paused", {
+        agentId: rt.agent.id,
+      });
+      const step = (i: number) =>
+        `Step ${i}: update part ${i} of the guide so its example uses the updated helper.`;
+      const steps = (from: number, n: number) =>
+        Array.from({ length: n }, (_, i) => step(from + i)).join(" ");
+      const medium = steps(1, 4);
+      const long = steps(5, 9);
+      expect(medium.length).toBeGreaterThan(250);
+      expect(medium.length).toBeLessThanOrEqual(400);
+      expect(long.length).toBeGreaterThan(600);
+      // The report as the run wrote it, read as a pause reads it.
+      const handoff = parseHandoff(
+        `Done.\n\nWhere I stopped: part 1 is written.\n\nLeft to do:\n- ${medium}\n- ${long}\n`,
+      );
+      expect(handoff.leftToDo).toEqual([medium, long]);
+      await fileBudgetStopCard({
+        store: rt.store,
+        task: waiting,
+        session: null,
+        humanId: me.id,
+        agentId: rt.agent.id,
+        runId: null,
+        stop: {
+          capUsdMicro: 1_000_000,
+          spentUsdMicro: 300_000,
+          source: "session",
+          specialist: "coder",
+          stoppedBy: "wrap_up",
+        },
+        handoff: { ...handoff, stoppedBy: "wrap_up" },
+        now: new Date().toISOString(),
+        chfPerUsd: 0.8,
+      });
+      const card = (await client.inbox(me.id)).requests.find(
+        (r) => r.taskId === t.id && r.status === "open",
+      );
+      const left = card?.lists?.find((l) => l.label === "Left to do")?.items ?? [];
+      expect(left[0]).toBe(medium);
+      // Steps 5 to 9 fit in 400 characters (374); step 10 would not (451).
+      expect(left[1]).toBe(steps(5, 5));
+      expect(left[1]?.length).toBeLessThanOrEqual(400);
+      expect(JSON.stringify(card?.lists)).not.toContain("…");
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 60_000);
+});
+
+// w8i-tests-carried, wave 8 (W8e-left-70; W8d-left-23's L4i-left-9): the Last result's "Since
+// then" line for a pull request the session left that was closed without merging since (Close on
+// the Overview, a Cancel, a close on GitHub). Built in daemon/views.ts mergedSinceLine; no case
+// read it through the UI's client.
+describe("w8i-tests-carried, wave 8: the Last result says a pull request was closed without merging since (W8e-left-70)", () => {
+  it("GET /projects/:id/summary: 'Since then: #12 was closed without merging.', beside one merged since", async () => {
+    const { rt, client } = await composeWithRolePlayer({});
+    try {
+      const project = await client.createProject({ name: "Kite club", goal: "The club's pages" });
+      const task = async (title: string) =>
+        rt.store.task.insert({
+          project_id: project.id,
+          title,
+          outcome: `${title} is written`,
+          acceptance_criteria: ["written"],
+          risk_tier: 1,
+          status: "done",
+          priority: 5,
+        });
+      const closedTask = await task("Write kite/club.txt");
+      const mergedTask = await task("Write kite/day.txt");
+      const session = await rt.store.session.insert({
+        agent_id: rt.agent.id,
+        project_id: project.id,
+        trigger: "manual",
+        plan: {},
+        budget_cap_usd_micro: 5_000_000,
+        step_cap: 100,
+        spent_usd_micro: 0,
+        steps: 0,
+        status: "completed",
+        summary: "Did 2 tasks. Left 2 reviewed pull requests for you to merge.",
+        handoff: {
+          merges: [
+            { task_id: closedTask.id, status: "left_to_you" },
+            { task_id: mergedTask.id, status: "left_to_you" },
+          ],
+        },
+        runner: "pc",
+        ended_at: rt.clock.nowIso(),
+      } as never);
+      const row = await rt.store.project.mustGet(project.id);
+      await rt.store.project.patch(project.id, {
+        summary_cache: {
+          ...(row.summary_cache as object),
+          last_session: {
+            id: session.id,
+            summary: "Did 2 tasks. Left 2 reviewed pull requests for you to merge.",
+            stop_reason: "completed",
+            ended_at: rt.clock.nowIso(),
+          },
+        },
+      } as never);
+      const record = (taskId: string, pr: number, state: string, outcome: string | null) =>
+        rt.store.mergeRecord.insert({
+          task_id: taskId,
+          project_id: project.id,
+          agent_id: rt.agent.id,
+          pr_number: pr,
+          pr_url: `https://github.test/o/kites/pull/${pr}`,
+          reviewed_head_sha: "a".repeat(40),
+          state,
+          last_outcome: outcome,
+          approval: state === "merged" ? "person" : "none",
+        } as never);
+      await record(closedTask.id, 12, "left_to_you", "closed");
+      await record(mergedTask.id, 13, "merged", null);
+      const summary = await client.projectSummary(project.id);
+      expect(summary.lastSession?.since).toEqual([
+        "Since then: merged #13. #12 was closed without merging.",
+      ]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 60_000);
 });

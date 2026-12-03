@@ -761,15 +761,36 @@ export function openedForAnotherTask(pr: Pick<PullRequestInfo, "body">, taskId: 
 export function emptyChangeSummary(report: string): string {
   const said = plainReport(report).replace(/\s+/g, " ").trim();
   if (!said) return "The run changed no file.";
-  // A sentence ends at ".", "!" or "?" before white space and a capital: "README.md" is a word.
-  const first = said.split(/(?<=[.!?])\s+(?=["'(\p{Lu}])/u)[0] ?? said;
+  // A sentence ends at ".", "!" or "?" (a closing quote or parenthesis kept with it) before white
+  // space and a capital, a quote or a parenthesis: "README.md" is a word. w8i-tests-carried
+  // (W8e-left-66 b, L4-money-113): a full stop before a closing quote ends one too ('... one line,
+  // "The kite club meets on Sundays." (the git status ...') ; before, the first sentence ran on
+  // into the parenthesis and was cut inside it.
+  const first = said.split(/(?<=[.!?]["')\]]?)\s+(?=["'(\p{Lu}])/u)[0] ?? said;
   let line = first;
-  if (first.length > 160) {
-    const cut = first.slice(0, 159);
-    const space = cut.lastIndexOf(" ");
-    line = `${(space > 80 ? cut.slice(0, space) : cut).replace(/[\s,;:]+$/, "")}…`;
-  }
+  if (first.length > 160) line = `${cutOutsideParentheses(first, 160)}…`;
   return `The run changed no file. It reported: ${line}`;
+}
+
+/**
+ * w8i-tests-carried (W8e-left-66 b, L4-money-113; a helper local to this file, D-L4-30): the
+ * start of a sentence too long for the card, cut at a word before `max`, and never inside a
+ * parenthesis: one the cut would leave open is dropped from where it opens.
+ */
+function cutOutsideParentheses(sentence: string, max: number): string {
+  const cut = sentence.slice(0, max - 1);
+  const space = cut.lastIndexOf(" ");
+  let line = (space > max / 2 ? cut.slice(0, space) : cut).replace(/[\s,;:]+$/, "");
+  let open = -1;
+  let depth = 0;
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === "(") {
+      if (depth === 0) open = i;
+      depth += 1;
+    } else if (line[i] === ")" && depth > 0) depth -= 1;
+  }
+  if (depth > 0 && open > 0) line = line.slice(0, open).replace(/[\s,;:]+$/, "");
+  return line;
 }
 
 /** A model's report as plain text for a commit message: no markdown marks, no lesson lines. */

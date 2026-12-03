@@ -142,3 +142,40 @@ describe("w8i-words-nc, wave 8: Create a repository's refusals say their own cau
       expect(screen.getByTestId("create-repo")).toBeInTheDocument();
     });
 });
+
+/**
+ * w8i-tests-carried, wave 8 (W8e-left-71; W8d-left-27): the person types an organization they may
+ * not create repositories in as the owner; GitHub's organization route answers 404. The dialog
+ * says it in the daemon's words (real-daemon.test.ts 'Create a repository in an organization you
+ * may not create in' has the same sentence on the http stand-in), and what the card sends names
+ * that owner.
+ */
+describe("w8i-tests-carried, wave 8: Create a repository in an organization you may not create in (W8e-left-71)", () => {
+  it("owner 'team', GitHub's 404: the organization's sentence after Yes, with what to ask its owner for", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    harness.daemon.state.repoCreateFails = { status: 404, message: "Not Found" };
+    renderApp("/projects/proj_beacon/summary", harness);
+    await user.click(await screen.findByTestId("create-repo"));
+    const dialog = await screen.findByTestId("create-repo-dialog");
+    const owner = within(dialog).getByTestId("create-repo-owner");
+    await user.clear(owner);
+    await user.type(owner, "team");
+    await user.click(within(dialog).getByTestId("create-repo-preview"));
+    await user.click(await within(dialog).findByTestId("command-yes"));
+    await waitFor(() =>
+      expect(dialog).toHaveTextContent(
+        "Your GitHub account cannot create repositories in the organization team. Ask an owner of team to let members create repositories, or to create team/beacon and give you write access.",
+      ),
+    );
+    expect(dialog).not.toHaveTextContent(/-> 40\d|Not Found|POST |\/orgs\//);
+    const sent = harness.daemon.state.calls.find(
+      (c) =>
+        c.path === "/commands/execute" &&
+        JSON.stringify(c.body).includes('"repo.create"') &&
+        JSON.stringify(c.body).includes('"team"'),
+    );
+    expect(sent, "the card names the owner the person typed").toBeDefined();
+    expect(screen.getByTestId("create-repo")).toBeInTheDocument();
+  });
+});

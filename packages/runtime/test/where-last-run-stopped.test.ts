@@ -1,7 +1,7 @@
 import { SimulatedClock } from "@forerunner/platform";
 import { openStore } from "@forerunner/state";
 import { describe, expect, it } from "vitest";
-import { handoffArtifact } from "../src/session/budget-pause.ts";
+import { cutAtSentence, handoffArtifact, parseHandoff } from "../src/session/budget-pause.ts";
 import { TASK_FILES_EVENT } from "../src/session/peers.ts";
 import { pausedSentences, sessionResultLines } from "../src/session/result.ts";
 import {
@@ -328,5 +328,45 @@ describe("d1109-cred-engine, run C: the brief after a credential stopped the run
       expect(block).not.toContain("It failed");
     }
     await store.close();
+  });
+});
+
+/**
+ * w8i-tests-carried, wave 8 (W8e-left-66 b; W8d-left-25): a "Left to do" item was cut at 200
+ * characters inside a word ("... using upd…"), on the card and in the brief of the run that
+ * continues the task. An item reaches both whole up to 1000 characters; a longer one ends at its
+ * last whole sentence.
+ */
+describe("w8i-tests-carried, wave 8: a long 'Left to do' item reaches the brief whole (W8e-left-66)", () => {
+  const sentence = (i: number) =>
+    `Step ${i}: update the guide's part ${i} so its example uses the updated helper and its links.`;
+  const items = (n: number) => Array.from({ length: n }, (_, i) => sentence(i + 1)).join(" ");
+
+  it("parseHandoff keeps a 900-character item whole; a 1500-character one ends at a whole sentence within 1000", () => {
+    const long = items(10);
+    const longer = items(17);
+    expect(long.length).toBeGreaterThan(800);
+    expect(long.length).toBeLessThanOrEqual(1000);
+    expect(longer.length).toBeGreaterThan(1400);
+    const parsed = parseHandoff(
+      `Done.\n\nWhere I stopped: part 1 is written.\n\nLeft to do:\n- ${long}\n- ${longer}\n`,
+    );
+    expect(parsed.leftToDo[0]).toBe(long);
+    const cut = parsed.leftToDo[1] ?? "";
+    expect(cut.length).toBeLessThanOrEqual(1000);
+    expect(longer.startsWith(cut)).toBe(true);
+    expect(cut).toMatch(/links\.$/);
+    expect(cut).not.toMatch(/…$/);
+    // With no sentence end in reach, at a word, never inside one.
+    expect(cutAtSentence("one two three four five six", 12)).toBe("one two…");
+  });
+
+  it("the continuing run's brief quotes it whole (the exact text the model receives)", () => {
+    const long = items(10);
+    const lines = whereTheLastRunStopped(
+      { stopped: "Part 1 is written.", leftToDo: [long], stoppedBy: "wrap_up" },
+      ["guide.md"],
+    );
+    expect(lines).toContain(`- ${JSON.stringify(long)}`);
   });
 });

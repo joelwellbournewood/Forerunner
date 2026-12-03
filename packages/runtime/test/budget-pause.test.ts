@@ -271,7 +271,9 @@ describe("a budget stop is a clean pause (budget-stop, ADR 0112)", () => {
     ({ rt, req } = await compose(home, clock, fake));
   }, 120_000);
   afterAll(async () => {
+    if (rt) await settleSessions(rt);
     await rt?.close();
+    removeHomes([home]);
   });
 
   const coderCalls = (title: string) => calls.filter(coderOn(title));
@@ -500,7 +502,9 @@ describe("a stop at the month's cap names the month (budget-stop, ADR 0112)", ()
     await rt.store.human.patch(rt.human.id, { monthly_cap_usd_micro: 125_000 });
   }, 120_000);
   afterAll(async () => {
+    if (rt) await settleSessions(rt);
     await rt?.close();
+    removeHomes([home]);
   });
 
   it("the run's sentence and the card name this month's cap, and the session stops there", async () => {
@@ -680,7 +684,9 @@ describe("a task paused at the project's budget goes on only once that budget ch
     ({ rt, req } = await compose(home, clock, fake));
   }, 120_000);
   afterAll(async () => {
+    if (rt) await settleSessions(rt);
     await rt?.close();
+    removeHomes([home]);
   });
 
   const cardOf = async (taskId: string) =>
@@ -869,7 +875,9 @@ describe("a review refused at the project's budget pauses the task (leftovers of
     ({ rt, req } = await compose(home, clock, fake));
   }, 120_000);
   afterAll(async () => {
+    if (rt) await settleSessions(rt);
     await rt?.close();
+    removeHomes([home]);
   });
 
   const cardsOf = async (taskId: string) =>
@@ -1075,7 +1083,9 @@ describe("w15-run, wave 15: a coder's multi-file write is paid from below its li
       });
   }, 120_000);
   afterAll(async () => {
+    if (rt) await settleSessions(rt);
     await rt?.close();
+    removeHomes([home]);
   });
 
   it("CHF 0.20: the four files are written in one call, no wrap-up comes before them, and the task is reviewed and done", async () => {
@@ -1217,7 +1227,9 @@ describe("w15-run, wave 15: 'Left to do' counts only what the criteria still nee
       ({ rt, req } = await compose(home, clock, fake));
     }, 120_000);
     afterAll(async () => {
+      if (rt) await settleSessions(rt);
       await rt?.close();
+      removeHomes([home]);
     });
 
     it("a run that hears the wrap-up and lists only 'Nothing for the acceptance criteria.' and an optional extra is reviewed and done, with no budget card", async () => {
@@ -1355,7 +1367,9 @@ describe("w15-review, wave 15", () => {
     ({ rt, req } = await compose(home, clock, fake));
   }, 120_000);
   afterAll(async () => {
+    if (rt) await settleSessions(rt);
     await rt?.close();
+    removeHomes([home]);
   });
 
   const critic = (r: ModelRequest) => (r.origin?.label ?? "").startsWith("critic");
@@ -1500,7 +1514,9 @@ describe("w15-words, wave 15 run B", () => {
     ({ rt, req } = await compose(home, clock, fake));
   }, 120_000);
   afterAll(async () => {
+    if (rt) await settleSessions(rt);
     await rt?.close();
+    removeHomes([home]);
   });
 
   it("W15B-14: the waiting review's session has one line saying it goes on, then the verdict, and no start of the coder", async () => {
@@ -1780,7 +1796,9 @@ describe("l3-handoff-checks, run L3", () => {
         ({ rt, req } = await compose(home, clock, fake));
       }, 120_000);
       afterAll(async () => {
+        if (rt) await settleSessions(rt);
         await rt?.close();
+        removeHomes([home]);
       });
 
       it("a run that heard the wrap-up and says nothing is needed for the criteria, then adds an observation, is reviewed and done: no budget card, no 'things left to do'", async () => {
@@ -1845,7 +1863,9 @@ describe("l3-handoff-checks, run L3", () => {
       ({ rt, req } = await compose(home, clock, fake));
     }, 120_000);
     afterAll(async () => {
+      if (rt) await settleSessions(rt);
       await rt?.close();
+      removeHomes([home]);
     });
 
     it("the card says it paused before its budget ran out and what it spent, as the session's line does, and lists its note and each item whole", async () => {
@@ -2004,7 +2024,9 @@ describe("l3-money-engine, run L3", () => {
     ({ rt, req } = await compose(home, clock, fake));
   }, 120_000);
   afterAll(async () => {
+    if (rt) await settleSessions(rt);
     await rt?.close();
+    removeHomes([home]);
   });
 
   it("L3-run-10: no line says the critic started a review a limit refused before it ran; a review that ran says it started", async () => {
@@ -2092,7 +2114,9 @@ describe("d1109-oversize-pause, run C: a pause at the project's budget that got 
     ({ rt, req } = await compose(home, clock, fake));
   }, 120_000);
   afterAll(async () => {
+    if (rt) await settleSessions(rt);
     await rt?.close();
+    removeHomes([home]);
   });
 
   const cardsOf = async (taskId: string) =>

@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -25,6 +25,7 @@ import { composeRuntime, INJECTION_FLAGGED_AUDIT, type RuntimeApp } from "../src
 import { createDaemonApp } from "../src/daemon/server.ts";
 import type { NotificationRecord } from "../src/notifications/types.ts";
 import { BROWSER_CAPABILITY_NAME, browserSettingsOf } from "../src/wiring/browser-ports.ts";
+import { removeHomes, settleSessions } from "./helpers.ts";
 
 /**
  * The sandboxed browser and agent email inside the running system (spec L.2, L.3, S.2, S.25;
@@ -372,10 +373,11 @@ describe("the sandboxed browser and agent email wired into the daemon", () => {
   }, 120_000);
   afterAll(async () => {
     stopLogs();
+    if (rt) await settleSessions(rt);
     await rt?.close();
     await vendor?.close();
     await attacker?.close();
-    rmSync(home, { recursive: true, force: true });
+    removeHomes([home]);
   });
 
   it("offers neither the browser nor the email tools until the capability is on; the catalog entry names the real tools", async () => {

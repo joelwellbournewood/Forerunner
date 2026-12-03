@@ -620,6 +620,15 @@ w8i-words-nc (W8e-left-72): the fake daemon's `repo.create` meets GitHub's refus
 does when `state.repoCreateFails` is set (`{ status, message }`, or `{ firstPush: true }`): the
 Yes answers `refused` with the daemon's sentence from `@forerunner/runtime/loop/repo-create-words`
 and nothing is linked (`Planned.failsWith`); `test/create-repo.test.tsx` "w8i-words-nc, wave 8".
+w8i-tests-carried (W8e-left-71): an organization the account may not create in (`{ status: 404 }`
+with an owner typed in the dialog other than "alice") reads the organization's sentence in the
+dialog, and the card names that owner ("w8i-tests-carried, wave 8: Create a repository in an
+organization you may not create in", here and in `real-daemon.test.ts` on the http stand-in with
+an organization alice is no member of: its POST /orgs/:org/repos answers 404).
+w8i-tests-carried (W8h-win-flake2): in `test/project-overview.test.tsx` what appears after a click
+waits on the fake daemon's answer for up to 10 s (`ANSWER`), as its slow cases did; findBy's
+default 1 s ran out on windows-latest while the whole UI suite took 1957 s ("pr-preview-error"),
+and the Preview case also waits for its POST to reach the fake daemon before reading the row.
 The Inbox's Done line offers **Start** (V-6, `DoneStart`) when the
 answer readied work for the person's next Start (`HumanRequestView.startOffer`) and no session of
 that project runs or waits (the same `running` list); it opens that project's Start dialog.
@@ -3928,6 +3937,12 @@ row back as it was, with Mark done again".
   `chfPerUsdFrom` skips missing pairs. The fake state service's cards carry `rate` at its 0.80.
   Test: mobile-store.test.ts "the phone converts at the service's rate" (rate 1.25, no budgets: a
   USD 50 budget reads CHF 62.50; failed before with CHF 40).
+  w8i-tests-carried (W8h-wf6-mobile375): the rendered card too, at 375 px: mobile-remote.test.tsx
+  "the phone's change card reads CHF at the service's rate" says "set the project budget to 50
+  USD" on /remote against the fake state service started as with FORERUNNER_CHF_PER_USD=1.25
+  (`FakeStateOptions.chfPerUsd`: every card's budget, spend and `rate` at that rate, as the real
+  service's `projectCard` builds them) and reads CHF 62.50 on the card (CHF 40.00 without the
+  service's `rate`).
 - Fake daemon (W8h-st5-capshown): the start check's `monthLeft` is at `state.chfPerUsd` (before,
   at 0.80 whatever the test set). Test: words-fake-money.test.tsx "the Start dialog's month left
   at the daemon's rate".
@@ -3961,6 +3976,16 @@ row back as it was, with Mark done again".
   (Settings says 0 active for the other computer's session, seen or gone; 1 for this computer's).
   Each failed before: the session page's at "Tasks in this session" ("Running"), the Overview's at
   Next, Settings' at "1 active".
+- w8i-tests-carried (W8h-wf6-ssetest, never cut; validation rule 3): the real daemon's stream is
+  read by the session page's own subscription too. real-daemon.test.ts "the session page's own
+  stream hears the other computer go quiet" runs `subscribeSessionEvents` (what SessionPage.tsx
+  calls) against the real daemon through the UI's client, live: `daemonEventSource(app)` is the
+  browser's EventSource for node (the stream's URL with its token in the query, frames by event
+  name, `close()` cancels the body so the daemon's stream ends). No frame while the other computer
+  is seen; 31 minutes later the page gets a parsed SessionView with "On your other computer, last
+  seen at 08:00" and `elsewhere.state` gone, and it never fell back to polling. It fails without
+  the gone part of the stream's change key (server.ts). The two desktops on one store are
+  `goneDesktopsWorld` (module level, shared with the W8h-od3-stale describe).
 
 ## A chat reply's link (w8f-chat-tail, L4-chat-104, W8e-left-76)
 

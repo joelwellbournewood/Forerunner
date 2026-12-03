@@ -337,7 +337,9 @@ export const ProjectCard = z.object({
    * W8h-st2-typedbudget: one US dollar in CHF at the daemon's rate (FORERUNNER_CHF_PER_USD or
    * the day's), the pair a CHF amount the person types for a task is sent at (New task, the
    * drawer's Edit). A project with no budget of its own carries Money 0/0, which has no rate.
-   * Optional and appended (a card the state service serves has none).
+   * The state service's cards carry it too (W8h-st5-mobilerate: its FORERUNNER_CHF_PER_USD, or
+   * the rate its ledger last recorded; services/state-api views.ts `projectCard`), and the phone
+   * converts at it first. Optional and appended: an older daemon or service sends none.
    */
   rate: Money.optional(),
 });

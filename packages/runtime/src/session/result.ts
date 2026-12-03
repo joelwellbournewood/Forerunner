@@ -926,10 +926,14 @@ export function sessionResultLines(f: ResultFacts, told?: ToldByCards): string[]
     .slice(0, 3);
   // w8-carried-tail (W8d-left-20): the whole result of a session that did nothing and spent
   // nothing is one sentence, never empty and never "CHF 0.00." (no news for an Update: `told`).
+  // w8i-tests-carried (W8e-left-74): a last resort no daemon path is known to reach: a session
+  // that ends before its first task says its leftover line ('"X" is ready to continue.', the
+  // real-daemon case), one that found nothing to run "Nothing could run: ...". It stays so a
+  // result is never empty; the user guide no longer promises it.
   return lines.length || told ? lines : [NOTHING_RAN];
 }
 
-/** The result of a session that did nothing and spent nothing (W8d-left-20). */
+/** The result of a session that did nothing and spent nothing (W8d-left-20; see above). */
 export const NOTHING_RAN = "Nothing ran.";
 
 /** The tasks a result names as needing the person or failed: what other tasks may wait on. */

@@ -38,3 +38,30 @@ describe("w15-words, wave 15 run B", () => {
     expect(emptyChangeSummary("")).toBe("The run changed no file.");
   });
 });
+
+/**
+ * w8i-tests-carried, wave 8 (W8e-left-66 b; L4-money-113, live check 4): the failed card of a run
+ * that changed no file read 'It reported: ... (the git status check below shows…': the first
+ * sentence ended in a full stop before a closing quote, which the split missed, so it ran on into
+ * the parenthesis and was cut inside it.
+ */
+describe("w8i-tests-carried, wave 8: an empty change's first sentence (W8e-left-66)", () => {
+  it("a full stop before a closing quote ends the sentence: no ellipsis, no open parenthesis", () => {
+    const report =
+      'Summary: kite/club.txt already existed with one line, "The kite club meets on Sundays." (the git status check below shows the file unchanged, so there was nothing to commit and nothing to push to the branch.) Nothing else was needed.';
+    expect(emptyChangeSummary(report)).toBe(
+      'The run changed no file. It reported: Summary: kite/club.txt already existed with one line, "The kite club meets on Sundays."',
+    );
+  });
+
+  it("a first sentence too long for the card is cut at a word outside any parenthesis", () => {
+    const said = emptyChangeSummary(
+      `I checked every page of the club site (${"the index, the about page, the contact page and the members list, ".repeat(4)}) and found nothing to change.`,
+    );
+    expect(said).toBe(
+      "The run changed no file. It reported: I checked every page of the club site…",
+    );
+    const opened = (said.match(/\(/g) ?? []).length;
+    expect(opened).toBe((said.match(/\)/g) ?? []).length);
+  });
+});

@@ -8,6 +8,14 @@ import { AppProvider } from "../src/store/context.tsx";
 import { createHarness, type Harness, postedCalls, renderApp } from "./helpers.tsx";
 
 /**
+ * w8i-tests-carried (W8h-win-flake2): what appears after a click waits on the fake daemon's
+ * answer for up to 10 s, as the slow cases here always did. findBy's default 1 s ran out on
+ * windows-latest in the Desktop app run on bf9f595 while the UI suite took 1957 s
+ * ("pr-preview-error"); it passes as soon as the answer is shown.
+ */
+const ANSWER = { timeout: 10_000 };
+
+/**
  * Today at this time on the person's clock (l4-cred-screens, L4-creds-20: Files writes times in
  * the person's zone, and the fake's person is in Zurich; before, in the computer's).
  */
@@ -86,18 +94,22 @@ describe("Files (design §3.10)", () => {
     ]);
     expect(within(tab).getByTestId("file-dir")).toHaveTextContent("site/");
     await user.click(within(rows[1] as HTMLElement).getByText("index.html"));
-    const view = await screen.findByTestId("file-view");
+    const view = await screen.findByTestId("file-view", {}, ANSWER);
     expect(within(view).getByTestId("file-view-path")).toHaveTextContent("site/index.html");
-    expect(await within(view).findByTestId("file-content")).toHaveTextContent(
+    expect(await within(view).findByTestId("file-content", {}, ANSWER)).toHaveTextContent(
       "<h1>Atlas docs</h1>",
     );
     await user.click(within(rows[2] as HTMLElement).getByText("logo.png"));
-    expect(await screen.findByTestId("file-binary")).toHaveTextContent("Not a text file");
+    expect(await screen.findByTestId("file-binary", {}, ANSWER)).toHaveTextContent(
+      "Not a text file",
+    );
   });
 
   it("a link with ?path= opens that file; a project with nothing written says so", async () => {
     const first = renderApp("/projects/proj_atlas/files?path=README.md");
-    expect(await screen.findByTestId("file-content")).toHaveTextContent("The documentation site.");
+    expect(await screen.findByTestId("file-content", {}, ANSWER)).toHaveTextContent(
+      "The documentation site.",
+    );
     first.unmount();
     renderApp("/projects/proj_beacon/files");
     expect(await screen.findByTestId("files-empty")).toHaveTextContent("Nothing written yet.");
@@ -266,7 +278,7 @@ describe("Files (design §3.10)", () => {
     expect(within(files).getByTestId("folder-path")).toHaveTextContent("proj_atlas");
     expect(within(files).queryByTestId("repository")).toBeNull();
     await user.click(within(files).getByText("See every file"));
-    expect(await screen.findByTestId("files-tab")).toBeInTheDocument();
+    expect(await screen.findByTestId("files-tab", {}, ANSWER)).toBeInTheDocument();
   });
 });
 
@@ -436,7 +448,7 @@ describe("Merge in the app (merge-in-app, the owner's decision of 2026-11-02)", 
       "Merges #2 and #3 first, then this one.",
     );
     await user.click(within(last).getByTestId("pr-merge"));
-    expect(await within(files).findByTestId("merge-answer")).toHaveTextContent(
+    expect(await within(files).findByTestId("merge-answer", {}, ANSWER)).toHaveTextContent(
       "Merging #2, #3 and #4 in order.",
     );
     expect(postedCalls(harness, "/projects/proj_atlas/pull-requests/4/merge")).toHaveLength(1);
@@ -460,7 +472,7 @@ describe("Merge in the app (merge-in-app, the owner's decision of 2026-11-02)", 
     };
     renderApp("/projects/proj_atlas", harness);
     const files = await screen.findByTestId("your-files");
-    await user.click(await within(files).findByTestId("pr-merge"));
+    await user.click(await within(files).findByTestId("pr-merge", {}, ANSWER));
     expect(
       await within(files).findByTestId("pr-merge-sentence", {}, { timeout: 10_000 }),
     ).toHaveTextContent("main changed since the review");
@@ -486,7 +498,7 @@ describe("Merge in the app (merge-in-app, the owner's decision of 2026-11-02)", 
     const files = await screen.findByTestId("your-files");
     const rows = await within(files).findAllByTestId("pr-waiting");
     await user.click(within(rows[1] as HTMLElement).getByTestId("pr-merge"));
-    expect(await within(files).findByTestId("merge-answer")).toHaveTextContent(
+    expect(await within(files).findByTestId("merge-answer", {}, ANSWER)).toHaveTextContent(
       "Merging #12 and #13 in order.",
     );
     await waitFor(() => expect(within(files).getAllByTestId("pr-merge-sentence")).toHaveLength(2), {
@@ -545,8 +557,10 @@ describe("Merge in the app (merge-in-app, the owner's decision of 2026-11-02)", 
     const harness = createHarness();
     renderApp("/projects/proj_atlas", harness);
     const files = await screen.findByTestId("your-files");
-    await user.click(await within(files).findByTestId("pr-merge"));
-    expect(await within(files).findByTestId("merge-answer")).toHaveTextContent("Merging #11.");
+    await user.click(await within(files).findByTestId("pr-merge", {}, ANSWER));
+    expect(await within(files).findByTestId("merge-answer", {}, ANSWER)).toHaveTextContent(
+      "Merging #11.",
+    );
     harness.daemon.state.pullRequests.proj_atlas = {
       waiting: [],
       error: "GitHub did not answer, so the pull requests are not listed. Try again later.",
@@ -643,7 +657,7 @@ describe("Open this version on a waiting pull request (merged-actions, the owner
       expect(within(rows[1] as HTMLElement).getByTestId("pr-preview")).toBeInTheDocument();
       expect(within(files).queryByTestId("pr-preview-block")).toBeNull();
       await user.click(button);
-      const block = await within(first).findByTestId("pr-preview-block");
+      const block = await within(first).findByTestId("pr-preview-block", {}, ANSWER);
       expect(within(block).getByTestId("pr-preview-sentence")).toHaveTextContent(
         "#11 as it would be merged. Changes here are not kept.",
       );
@@ -658,7 +672,7 @@ describe("Open this version on a waiting pull request (merged-actions, the owner
       // The docs pull request's version replaces it: one preview per project.
       await user.click(within(rows[1] as HTMLElement).getByTestId("pr-preview"));
       expect(
-        await within(rows[1] as HTMLElement).findByTestId("pr-preview-sentence"),
+        await within(rows[1] as HTMLElement).findByTestId("pr-preview-sentence", {}, ANSWER),
       ).toHaveTextContent("#12 as it would be merged. Changes here are not kept.");
       await waitFor(() => expect(within(first).queryByTestId("pr-preview-block")).toBeNull());
     } finally {
@@ -676,7 +690,15 @@ describe("Open this version on a waiting pull request (merged-actions, the owner
     const prs = harness.daemon.state.pullRequests.proj_atlas;
     if (prs) prs.waiting = [];
     await user.click(within(row).getByTestId("pr-preview"));
-    expect(await within(row).findByTestId("pr-preview-error")).toHaveTextContent(
+    // W8h-win-flake2: the press reached the fake daemon (its answer is what the row shows).
+    await waitFor(
+      () =>
+        expect(postedCalls(harness, "/projects/proj_atlas/pull-requests/11/preview")).toHaveLength(
+          1,
+        ),
+      ANSWER,
+    );
+    expect(await within(row).findByTestId("pr-preview-error", {}, ANSWER)).toHaveTextContent(
       "#11 does not wait to be merged: it may be merged or closed already.",
     );
     expect(within(row).queryByTestId("pr-preview-block")).toBeNull();
@@ -738,7 +760,7 @@ describe("the project header (design §2, §3.4)", () => {
     renderApp("/projects/proj_atlas/tasks?status=ready");
     await screen.findByTestId("tab-panel-tasks");
     await user.click(screen.getByTestId("tab-summary"));
-    await screen.findByTestId("tab-panel-summary");
+    await screen.findByTestId("tab-panel-summary", {}, ANSWER);
     expect(screen.getByTestId("tab-tasks").getAttribute("href")).toBe(
       "/projects/proj_atlas/tasks?status=ready",
     );
@@ -839,10 +861,10 @@ describe("the Overview's 'Research reads:' line follows the project (R-researchr
     );
     const line = await screen.findByTestId("research-reads");
     await user.click(within(line).getByTestId("research-reads-change"));
-    const dialog = await screen.findByTestId("setting-dialog");
+    const dialog = await screen.findByTestId("setting-dialog", {}, ANSWER);
     await user.type(within(dialog).getByTestId("web-access-never"), "facebook.com");
     await user.click(within(dialog).getByTestId("setting-apply"));
-    await within(dialog).findByTestId("command-done");
+    await within(dialog).findByTestId("command-done", {}, ANSWER);
     await user.click(within(dialog).getByTestId("command-close"));
     await waitFor(() =>
       expect(screen.getByTestId("research-reads-line")).toHaveTextContent(
@@ -892,10 +914,10 @@ describe("leftovers7-tailrun, wave 13: the 'Research reads:' line shows a restor
       /^Research reads: any public website$/,
     );
     await user.click(within(line).getByTestId("research-reads-change"));
-    const dialog = await screen.findByTestId("setting-dialog");
+    const dialog = await screen.findByTestId("setting-dialog", {}, ANSWER);
     await user.type(within(dialog).getByTestId("web-access-never"), "facebook.com");
     await user.click(within(dialog).getByTestId("setting-apply"));
-    await within(dialog).findByTestId("command-done");
+    await within(dialog).findByTestId("command-done", {}, ANSWER);
     await user.click(within(dialog).getByTestId("command-close"));
     await waitFor(() =>
       expect(screen.getByTestId("research-reads-line")).toHaveTextContent(
@@ -1025,12 +1047,12 @@ describe("l3-merge, run L3", () => {
     harness.daemon.state.pullRequestPressFinds["proj_atlas#40"] = { row: "blocked", sentence };
     renderApp("/projects/proj_atlas", harness);
     const files = await screen.findByTestId("your-files");
-    await user.click(await within(files).findByTestId("pr-merge"));
-    expect(await within(files).findByRole("alert")).toHaveTextContent(sentence);
+    await user.click(await within(files).findByTestId("pr-merge", {}, ANSWER));
+    expect(await within(files).findByRole("alert", {}, ANSWER)).toHaveTextContent(sentence);
     expect(within(files).queryByTestId("merge-answer")).toBeNull();
     expect(within(files).queryByText(/Merging #40/)).toBeNull();
     expect(postedCalls(harness, "/projects/proj_atlas/pull-requests/40/merge")).toHaveLength(1);
-    const shown = await within(files).findByTestId("pr-waiting");
+    const shown = await within(files).findByTestId("pr-waiting", {}, ANSWER);
     await waitFor(() =>
       expect(within(shown).getByTestId("pr-merge-sentence")).toHaveTextContent(sentence),
     );
@@ -1049,10 +1071,10 @@ describe("l3-merge, run L3", () => {
     harness.daemon.state.pullRequestPressFinds["proj_atlas#48"] = { row: "left_to_you", sentence };
     renderApp("/projects/proj_atlas", harness);
     const files = await screen.findByTestId("your-files");
-    await user.click(await within(files).findByTestId("pr-merge"));
-    expect(await within(files).findByRole("alert")).toHaveTextContent(sentence);
+    await user.click(await within(files).findByTestId("pr-merge", {}, ANSWER));
+    expect(await within(files).findByRole("alert", {}, ANSWER)).toHaveTextContent(sentence);
     expect(within(files).queryByText(/Merging #48/)).toBeNull();
-    const shown = await within(files).findByTestId("pr-waiting");
+    const shown = await within(files).findByTestId("pr-waiting", {}, ANSWER);
     await waitFor(() =>
       expect(within(shown).getByTestId("pr-merge-sentence")).toHaveTextContent(sentence),
     );
@@ -1152,8 +1174,8 @@ describe("l4-github-merge, run L4 (fixup)", () => {
     };
     renderApp("/projects/proj_atlas", harness);
     const files = await screen.findByTestId("your-files");
-    await user.click(await within(files).findByTestId("pr-merge"));
-    expect(await within(files).findByRole("alert")).toHaveTextContent(sentence);
+    await user.click(await within(files).findByTestId("pr-merge", {}, ANSWER));
+    expect(await within(files).findByRole("alert", {}, ANSWER)).toHaveTextContent(sentence);
     expect(postedCalls(harness, "/projects/proj_atlas/pull-requests/48/merge")).toHaveLength(1);
     // The Tasks tab, opened after the press: the closed one's row says so.
     await user.click(screen.getByTestId("tab-tasks"));
@@ -1212,7 +1234,7 @@ describe("l4-github-carried, run L4", () => {
       "https://example.test/org/atlas/pull/43",
     );
     await user.click(close);
-    expect(await within(files).findByTestId("pr-close-answer")).toHaveTextContent(
+    expect(await within(files).findByTestId("pr-close-answer", {}, ANSWER)).toHaveTextContent(
       "Closed #43 on GitHub; you can reopen it there.",
     );
     await waitFor(() => expect(within(files).queryByTestId("prs-cancelled")).toBeNull());
@@ -1235,7 +1257,7 @@ describe("l4-github-carried, run L4", () => {
     const files = await screen.findByTestId("your-files");
     const item = await within(files).findByTestId("pr-cancelled");
     await user.click(within(item).getByTestId("pr-cancelled-close"));
-    expect(await within(files).findByTestId("pr-close-error")).toHaveTextContent(
+    expect(await within(files).findByTestId("pr-close-error", {}, ANSWER)).toHaveTextContent(
       "GitHub did not answer, so #43 was not closed. Try again later.",
     );
     expect(within(files).queryByTestId("pr-close-answer")).toBeNull();
@@ -1335,12 +1357,14 @@ describe("l4-github-carried, run L4", () => {
     );
     expect(within(section).queryByTestId("repository-take-over")).toBeNull();
     await user.click(button);
-    expect(await within(section).findByTestId("repository-try-again-refused")).toHaveTextContent(
+    expect(
+      await within(section).findByTestId("repository-try-again-refused", {}, ANSWER),
+    ).toHaveTextContent(
       "The docs pull request still could not be opened: check that the saved GitHub token can push to org/atlas, then try again.",
     );
     expect(within(section).getByTestId("repository-elsewhere-line")).toBeInTheDocument();
     await user.click(within(section).getByTestId("repository-try-again-button"));
-    expect(await screen.findByTestId("repository-try-again-opened")).toHaveTextContent(
+    expect(await screen.findByTestId("repository-try-again-opened", {}, ANSWER)).toHaveTextContent(
       /^Opened #\d+: once you merge it, GitHub names this project\.$/,
     );
     await waitFor(() => expect(screen.queryByTestId("repository-elsewhere-line")).toBeNull());
@@ -1363,7 +1387,7 @@ describe("l4-github-carried, run L4", () => {
     const docs = await screen.findByTestId("docs");
     expect(within(docs).getByTestId("docs-repository-line")).toHaveTextContent(noPrLine.text);
     await user.click(within(docs).getByTestId("docs-try-again-button"));
-    expect(await within(docs).findByTestId("docs-try-again-opened")).toHaveTextContent(
+    expect(await within(docs).findByTestId("docs-try-again-opened", {}, ANSWER)).toHaveTextContent(
       /^Opened #\d+: once you merge it, GitHub names this project\.$/,
     );
     await waitFor(() => expect(within(docs).queryByTestId("docs-repository-line")).toBeNull());

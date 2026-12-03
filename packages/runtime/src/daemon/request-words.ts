@@ -6,6 +6,7 @@ import {
   refusedBody,
   refusedClosedLine,
 } from "../session/credential-words.ts";
+import { cutAtSentence } from "../session/cut-words.ts";
 import { moneyWords } from "../session/money-words.ts";
 import {
   isPreparedOutcome,
@@ -1026,6 +1027,9 @@ function pausedSpendSentence(card: JsonObject): string | null {
 }
 
 /** A list's items as the card shows them: up to three, then "and N more" (design §5 rule 5). */
+/** w8i-tests-carried (W8e-left-66 b): what of a "Left to do" item the budget card shows whole. */
+const LEFT_ITEM_SHOWN = 400;
+
 function shownItems(items: readonly string[]): string[] {
   return [...items.slice(0, 3), ...(items.length > 3 ? [`and ${items.length - 3} more`] : [])];
 }
@@ -1064,7 +1068,14 @@ function pausedWorkLists(card: JsonObject): RequestListWords[] {
     : [];
   const out: RequestListWords[] = [];
   if (doneSaid) out.push({ label: "Where it stopped", items: [firstSentences(doneSaid)] });
-  const items = left.map((t) => cardItem(t, 220)).filter(Boolean);
+  // w8i-tests-carried (W8e-left-66 b): an item is shown whole up to 400 characters (before 220,
+  // cut at a word); a longer one ends at its last whole sentence (`cutAtSentence`).
+  const items = left
+    .map((t) => {
+      const plain = cardItem(t, Number.MAX_SAFE_INTEGER);
+      return plain.length > LEFT_ITEM_SHOWN ? cutAtSentence(plain, LEFT_ITEM_SHOWN) : plain;
+    })
+    .filter(Boolean);
   if (items.length) out.push({ label: "Left to do", items: shownItems(items) });
   return out;
 }

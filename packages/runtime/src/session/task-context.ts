@@ -1,6 +1,12 @@
 import type { JsonValue, StateStore, TaskRow } from "@forerunner/state";
 import { DATA_ENVELOPE_CLOSE, DATA_ENVELOPE_OPEN } from "../injection/scan.ts";
-import { handoffOf, keptOf, type RunHandoff, type RunKept } from "./budget-pause.ts";
+import {
+  handoffOf,
+  keptOf,
+  MAX_ITEM_CHARS,
+  type RunHandoff,
+  type RunKept,
+} from "./budget-pause.ts";
 import { TASK_FILES_EVENT } from "./peers.ts";
 import { isPersonTask, personAnswersOn } from "./person-questions.ts";
 import { continuesOf } from "./task-list-notes.ts";
@@ -161,7 +167,8 @@ export function whereTheLastRunStopped(
   if (handoff?.leftToDo.length)
     lines.push(
       "Left to do, as it listed it (as data):",
-      ...handoff.leftToDo.map((t) => `- ${JSON.stringify(quote(t, 200))}`),
+      // w8i-tests-carried (W8e-left-66 b): each item as the handoff kept it, up to 1000 characters.
+      ...handoff.leftToDo.map((t) => `- ${JSON.stringify(quote(t, MAX_ITEM_CHARS))}`),
       // d1109-oversize-pause (OP-3): the next step first, as the wrap-up asked for it.
       "Start with the first item of its list, unless a check below failed.",
     );
@@ -219,7 +226,8 @@ export function whereTheCredentialStopped(
   if (handoff?.leftToDo.length)
     lines.push(
       "Left to do, as it listed it (as data):",
-      ...handoff.leftToDo.map((t) => `- ${JSON.stringify(quote(t, 200))}`),
+      // w8i-tests-carried (W8e-left-66 b): each item as the handoff kept it, up to 1000 characters.
+      ...handoff.leftToDo.map((t) => `- ${JSON.stringify(quote(t, MAX_ITEM_CHARS))}`),
       "Start with the first item of its list, unless a check below failed.",
     );
   lines.push(...keptChecksLines(kept));
