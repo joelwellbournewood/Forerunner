@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "profile": "default",
+  "timezone": "UTC",
+  "githubApiBase": "https://api.github.com",
+  "anthropicApiBase": "https://api.anthropic.com",
+  "repos": [],
+  "credentials": {
+    "github": false,
+    "anthropic": false,
+    "anthropicSubscription": false
+  },
+  "stateUrl": "sqlite:/tmp/frbench/fix-w8i-words-nc/home/data/state.sqlite",
+  "setupAcknowledgedAt": "2026-12-03T01:09:00.557Z"
+}

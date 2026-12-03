@@ -1,0 +1,33 @@
+{
+ "v": 1,
+ "issue": null,
+ "pinned": null,
+ "commentId": null,
+ "sent": null,
+ "sentAt": null,
+ "pending": null,
+ "login": null,
+ "place": "not_yet",
+ "placeRepo": null,
+ "placeName": null,
+ "public": null,
+ "working": {},
+ "lastSession": {
+  "endedAt": "2026-12-03T01:09:22.865Z",
+  "done": [
+   "Create the page skeleton in index.html",
+   "Style the page in styles.css"
+  ],
+  "next": []
+ },
+ "told": {},
+ "bodyAt": null,
+ "oldPrChecked": false,
+ "guide": null,
+ "lastRead": null,
+ "mergedMark": null,
+ "flagTold": [],
+ "announcedAt": {},
+ "headsUp": {},
+ "claudeWait": null
+}

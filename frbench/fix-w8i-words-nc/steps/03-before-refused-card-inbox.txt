@@ -1,0 +1,42 @@
+Forerunner
+Bird notes before 01:08:56
+▾
+Home
+Inbox1
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Garden before 01:08:56 · picks the next task · then Bird notes before 01:08:56
+just started
+Stop ▾
+Inbox
+Refresh
+Needs you (1)
+Done: You answered "Yes".
+Garden before 01:08:17
+just now
+
+Set who merges accepted work for Garden before 01:08:17 to Merge automatically after…
+
+Forerunner merges each task's pull request once the critic accepts it. Merges show under your GitHub name, a comment on a merged pull request starts nothing, and if this repository's main goes online by itself, every accepted task goes live.
+
+Details
+Yes
+Makes the change now.
+No
+Nothing changes.
+Updates
+Mark all read (2)
+
+Your Yes was not applied: Who merges accepted work for Garden before 01:08:56 is already Merge automatically after review.
+
+Agent · just now
+Mark read
+
+Garden before 01:08:17: did 2 tasks: "Create the page skeleton in index.html" and "Style the page in styles.css".
+
+Agent · just now
+Mark read
+Answered (3)

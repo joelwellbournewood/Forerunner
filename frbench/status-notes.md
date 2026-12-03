@@ -751,3 +751,8 @@
 - RESUME note added to ARGS.fixNotes['w8i-words-nc'] (add-w8i-resume-note.cjs; only that key's fix prompt): start from f664fe10, overriding setup step 1's stale-branch rule; take the WIP if right; still to do W8e-left-67, -72, -73.
 - W8i resumed as task wrbr977q3 (same run wf_79365c51-005); the new fix agent started in worktree wf_79365c51-005-1.
 - CI 387 on f8e8bb6: Linux green; Windows check and the desktop window check still running at 01:10.
+
+## 2026-12-03 01:40 UTC, check-in 53
+- Usage 16% (01:02).
+- CI 387 (47003288331) and Desktop app (47003288320) on f8e8bb6 (W8h done): ALL green, Windows and Linux, no re-run.
+- W8i (task wrbr977q3, run wf_79365c51-005) area 1 w8i-words-nc: the resumed fixer built on f664fe10 as told; fix/w8i-words-nc fcba3c71 (11 commits: + W8e-left-67 one place per fact, + W8e-left-72 repo-create refusals); on W8e-left-73, then validation. Backed up; journal copied.

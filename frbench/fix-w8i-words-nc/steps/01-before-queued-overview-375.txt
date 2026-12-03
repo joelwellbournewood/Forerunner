@@ -1,0 +1,43 @@
+☰
+Forerunner
+Bird notes before 01:08:56
+▾
+connected
+Talk
+Ctrl+K
+⚙
+Garden before… · the coder works on "Create the page…" · then Bird notes…
+just started
+Stop ▾
+Bird notes before 01:08:56
+Starts after the session on "Garden before 01:08:56"
+Cancel
+Create a repository
+
+Bird notes
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+
+No session yet.
+
+Next
+"Create the page skeleton in index.html": Ready
+"Style the page in styles.css": Ready
+Your files
+/tmp/frbench/fix-w8i-words-nc/home/data/projects/01a23972-84ab-7580-ad99-821f8fa06248/workspace
+Copy path
+See every file
+Research reads: any public website · Change
+Decisions
+
+No decisions yet.
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.

@@ -1,0 +1,27 @@
+{
+  "name": "fix-w8i-words-nc",
+  "daemonUrl": "http://127.0.0.1:49580",
+  "uiUrl": "http://127.0.0.1:3180",
+  "home": "/tmp/frbench/fix-w8i-words-nc/home",
+  "token": "UAK14hYsQ67TubPU35NBZ8KHJziu2UGE",
+  "provider": "bench",
+  "live": false,
+  "env": {
+    "FORERUNNER_BENCH_DELAY_MS": "4000"
+  },
+  "daemonPort": 49580,
+  "uiPort": 3180,
+  "pids": {
+    "daemon": 1235,
+    "ui": 1291
+  },
+  "daemonNodePid": 1242,
+  "projectsRoot": "/tmp/frbench/fix-w8i-words-nc/home/data/projects",
+  "modelCallLog": "/tmp/frbench/fix-w8i-words-nc/home/bench/model-calls.jsonl",
+  "logs": {
+    "daemon": "/tmp/frbench/fix-w8i-words-nc/daemon.log",
+    "ui": "/tmp/frbench/fix-w8i-words-nc/ui.log"
+  },
+  "steps": "/tmp/frbench/fix-w8i-words-nc/steps",
+  "startedAt": "2026-12-03T01:07:45.618Z"
+}
