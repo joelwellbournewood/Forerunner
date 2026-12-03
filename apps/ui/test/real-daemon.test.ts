@@ -40648,3 +40648,312 @@ describe("w8i-words-nc, wave 8: a session that spent nothing (W8e-left-73)", () 
     }
   });
 });
+
+// w8i-tests-carried, wave 8 (W8h-st5-ba7, never cut; d1116-budget-all BA-7, validation rule 4):
+// the live learner takes a task's sample at its close, the fold after a restart reads each
+// finished task once from its final rows. The figures a person reads (the Start dialog's and an
+// open plan card's) must be the same before and after the daemon starts again, through every
+// way a task closes, opens again and closes once more: done, Redo, done; failed, Try again, done;
+// merged on GitHub and read by the watcher; cancelled in the Inbox.
+describe("w8i-tests-carried, wave 8: the estimates read live equal the estimates after a restart (W8h-st5-ba7)", () => {
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  type Composed = Awaited<ReturnType<typeof composeWithRolePlayer>>;
+  /**
+   * A home the case composes again (a restart), one clock across both, with a plan card and a
+   * probe task whose figures the case compares: both are coder work of the default tier, the key
+   * the work tasks teach.
+   */
+  async function world(over: Partial<ComposeOptions> = {}) {
+    const work = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-ba7-"));
+    homes.push(work);
+    const home = join(work, "home");
+    mkdirSync(home, { recursive: true });
+    const env = { FORERUNNER_HOME: home };
+    const clock = new ShiftedClock("2026-12-03T08:00:00Z");
+    const compose = () =>
+      composeWithRolePlayer(
+        {},
+        {
+          env,
+          dirs: appDirs({ env }),
+          stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+          clock,
+          tryIt: false,
+          ...over,
+        },
+      );
+    let cur: Composed = await compose();
+    const me = await cur.client.me();
+    const agentId = (await cur.client.agents())[0]?.id ?? "";
+    // The plan card: a brief's plan, left open (a coder task among its tasks).
+    const brief = "A small tool that prints a packing list";
+    const plans = await cur.client.createProject({
+      name: "Packing tool",
+      goal: goalFromBrief(brief),
+      brief,
+      intake: true,
+    });
+    await cur.rt.intake.inFlight(plans.id);
+    // The Start dialog's probe: a coder task on a project no session runs.
+    const probe = await cur.client.createProject({ name: "Probe", goal: "Nothing runs here" });
+    await cur.client.createTask(probe.id, {
+      title: "Write the probe file",
+      outcome: "probe.txt holds one line",
+      specialist: "coder",
+    });
+    const figures = async () => {
+      const check = await cur.client.startCheck(probe.id);
+      const dialog = Object.fromEntries(
+        [...check.runnable, ...check.overBudget].map((r) => [r.title, r.estimate.usdMicro]),
+      );
+      const card = (await cur.client.inbox(me.id)).requests.find(
+        (r) => r.projectId === plans.id && r.status === "open",
+      );
+      if (!card?.planTasks) throw new Error("the plan card is not open");
+      const plan = Object.fromEntries(card.planTasks.map((t) => [t.title, t.estimateUsdMicro]));
+      return { dialog, plan };
+    };
+    return {
+      me,
+      agentId,
+      get rt() {
+        return cur.rt;
+      },
+      get client() {
+        return cur.client;
+      },
+      get bench() {
+        return cur.bench;
+      },
+      figures,
+      /** The figures read live, then after the daemon starts again on the same home. */
+      async sameAfterRestart(what: string) {
+        const live = await figures();
+        await settleSessions(cur.rt);
+        await cur.rt.close();
+        cur = await compose();
+        expect(await figures(), what).toEqual(live);
+        return live;
+      },
+      /** A Start on the project, as the dialog's Start sends it; waits for the session's end. */
+      async runSession(projectId: string) {
+        const started = await cur.client.startSession({ agentId, projectId });
+        const id = started.session?.id ?? "";
+        expect(id, JSON.stringify(started)).not.toBe("");
+        await eventually(
+          async () => !["running", "paused"].includes((await cur.client.session(id)).status),
+          "the session to end (60 s)",
+          async () =>
+            (await cur.client.tasks(projectId)).map((t) => `${t.title}=${t.status}`).join(", "),
+          60_000,
+        );
+        await settleSessions(cur.rt);
+      },
+      async close() {
+        await settleSessions(cur.rt);
+        await cur.rt.close();
+      },
+    };
+  }
+  const statusOf = async (client: DaemonClient, projectId: string, taskId: string) =>
+    (await client.tasks(projectId)).find((t) => t.id === taskId)?.status;
+
+  it("(a) done, Redo, done: the Start dialog's and the plan card's figures are the same before and after each restart", async () => {
+    const w = await world();
+    try {
+      const project = await w.client.createProject({ name: "Notes", goal: "Notes in files" });
+      const a = await w.client.createTask(project.id, {
+        title: "Write notes/a.txt with one line",
+        outcome: "notes/a.txt holds one line",
+        specialist: "coder",
+      });
+      const before = await w.figures();
+      await w.runSession(project.id);
+      expect(await statusOf(w.client, project.id, a.id)).toBe("done");
+      const done = await w.sameAfterRestart("after the task is done");
+      // The figures read what the task taught (else the comparison would prove nothing).
+      expect(done.dialog).not.toEqual(before.dialog);
+      expect(done.plan).not.toEqual(before.plan);
+
+      // Redo: the task is ready again; what it taught is no sample until it closes again.
+      const row = (await w.client.tasks(project.id)).find((t) => t.id === a.id);
+      await w.client.taskAction(a.id, { version: row?.version ?? 0, action: "redo" });
+      expect(await statusOf(w.client, project.id, a.id)).toBe("ready");
+      await w.sameAfterRestart("after Redo, before it runs again");
+
+      await w.runSession(project.id);
+      expect(await statusOf(w.client, project.id, a.id)).toBe("done");
+      await w.sameAfterRestart("after it is done again");
+    } finally {
+      await w.close();
+    }
+  }, 240_000);
+
+  /** The task's open card in the Inbox, answered with the option string the card shows. */
+  const answerCard = async (
+    w: Awaited<ReturnType<typeof world>>,
+    projectId: string,
+    taskId: string,
+    label: string,
+  ) => {
+    const card = (await w.client.inbox(w.me.id)).requests.find(
+      (r) => r.projectId === projectId && r.taskId === taskId && r.status === "open",
+    );
+    const choice = card?.choices?.find((c) => c.label === label)?.label;
+    expect(choice, JSON.stringify(card?.choices ?? card)).toBe(label);
+    return w.client.answerRequest(card?.id ?? "", {
+      version: card?.version ?? 0,
+      answer: choice ?? "",
+    });
+  };
+
+  it("(b) failed, Try again (the Inbox), done: the figures are the same before and after each restart, for a task that failed its tries and one whose model call failed", async () => {
+    const w = await world();
+    try {
+      const project = await w.client.createProject({ name: "Lists", goal: "Lists in files" });
+      const b = await w.client.createTask(project.id, {
+        title: "Write lists/b.txt with one line",
+        outcome: "lists/b.txt holds one line",
+        specialist: "coder",
+      });
+      // Its specialist reports it could not do the work, every try of this session: '"..."
+      // failed twice' waits for the person's decision.
+      w.bench.fail = ["lists/b.txt"];
+      await w.runSession(project.id);
+      w.bench.fail = [];
+      expect(await statusOf(w.client, project.id, b.id)).toBe("needs_human");
+      await w.sameAfterRestart("after it failed its tries");
+
+      const tried = await answerCard(w, project.id, b.id, "Try again");
+      expect(tried.outcome).toBe(
+        'Trying "Write lists/b.txt with one line" again: it runs at your next Start.',
+      );
+      expect(await statusOf(w.client, project.id, b.id)).toBe("ready");
+      await w.sameAfterRestart("after Try again, before it runs again");
+
+      await w.runSession(project.id);
+      expect(await statusOf(w.client, project.id, b.id)).toBe("done");
+      await w.sameAfterRestart("after it is done");
+
+      // Its model call fails ("Claude did not answer"): the task is failed, a finished status.
+      const e = await w.client.createTask(project.id, {
+        title: "Write lists/e.txt with one line",
+        outcome: "lists/e.txt holds one line",
+        specialist: "coder",
+      });
+      w.bench.fail = ["lists/e.txt"];
+      w.bench.failMode = "error";
+      await w.runSession(project.id);
+      w.bench.fail = [];
+      w.bench.failMode = "report";
+      expect(await statusOf(w.client, project.id, e.id)).toBe("failed");
+      await w.sameAfterRestart("after its model call failed");
+      await answerCard(w, project.id, e.id, "Try again");
+      expect(await statusOf(w.client, project.id, e.id)).toBe("ready");
+      await w.sameAfterRestart("after Try again on the failed task");
+      await w.runSession(project.id);
+      expect(await statusOf(w.client, project.id, e.id)).toBe("done");
+      await w.sameAfterRestart("after the failed task is done");
+    } finally {
+      await w.close();
+    }
+  }, 240_000);
+
+  it("(d) failed its tries, then cancelled in the Inbox: the figures are the same before and after each restart", async () => {
+    const w = await world();
+    try {
+      const project = await w.client.createProject({ name: "Labels", goal: "Labels in files" });
+      const c = await w.client.createTask(project.id, {
+        title: "Write labels/c.txt with one line",
+        outcome: "labels/c.txt holds one line",
+        specialist: "coder",
+      });
+      const before = await w.figures();
+      w.bench.fail = ["labels/c.txt"];
+      await w.runSession(project.id);
+      w.bench.fail = [];
+      expect(await statusOf(w.client, project.id, c.id)).toBe("needs_human");
+      await w.sameAfterRestart("after it failed its tries");
+
+      const cancelled = await answerCard(w, project.id, c.id, "Cancel task");
+      expect(cancelled.outcome).toBe('"Write labels/c.txt with one line" was cancelled.');
+      expect(await statusOf(w.client, project.id, c.id)).toBe("cancelled");
+      const after = await w.sameAfterRestart("after it was cancelled in the Inbox");
+      // Closed outside a session, its tries teach the estimates (else nothing was compared).
+      expect(after.dialog).not.toEqual(before.dialog);
+    } finally {
+      await w.close();
+    }
+  }, 240_000);
+
+  it("(c) done with its pull request, then merged on GitHub and read by the watcher: the figures are the same before and after each restart", async () => {
+    const root = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-ba7-host-"));
+    homes.push(root);
+    const clock = new SystemClock();
+    const host = await FakeGitHost.start({ rootDir: join(root, "host"), clock });
+    try {
+      host.createUser({ login: "alice", name: "Alice", email: "alice@example.test" });
+      await host.createRepo({
+        owner: "alice",
+        name: "kites",
+        private: true,
+        defaultBranch: "main",
+        initialFiles: { "README.md": "# kites\n" },
+      });
+      const REPO = { owner: "alice", name: "kites" };
+      const token = host.createToken({ owner: "alice", kind: "classic", scopes: ["repo"] }).token;
+      const github = new GitHubHost({ token, baseUrl: host.baseUrl, clock });
+      const vault = new MemoryVault();
+      await vault.set(SECRET_NAMES.github, token);
+      const w = await world({
+        gitHost: github,
+        vault,
+        // The watcher's poll is driven by the case (pollOnce), never by the clock.
+        githostWatch: { enabled: true, pollMs: 86_400_000 },
+        config: {
+          version: 1,
+          profile: "default",
+          timezone: "UTC",
+          githubApiBase: host.baseUrl,
+          anthropicApiBase: "http://an.test",
+          repos: [],
+          credentials: { github: true, anthropic: false, anthropicSubscription: false },
+          stateUrl: "sqlite::memory:",
+        },
+      });
+      try {
+        const project = await w.client.createProject({
+          name: "Kite club",
+          goal: "The club's pages",
+          repos: ["alice/kites"],
+        });
+        const k = await w.client.createTask(project.id, {
+          title: "Write kite/club.txt with one line",
+          outcome: "kite/club.txt holds one line",
+          specialist: "coder",
+        });
+        const before = await w.figures();
+        await w.runSession(project.id);
+        const row = await w.rt.store.task.mustGet(k.id);
+        expect(row.status).toBe("done");
+        const pr = Number(/\/pull\/(\d+)/.exec(row.pr_url ?? "")?.[1]);
+        expect(pr, row.pr_url ?? "no pull request").toBeGreaterThan(0);
+        const waiting = await w.sameAfterRestart("after it is done, its pull request waiting");
+        expect(waiting.dialog).not.toEqual(before.dialog);
+
+        // The person merges it on GitHub; the watcher's next poll reads it, with no session.
+        expect((await github.mergePullRequest(REPO, pr, { method: "merge" })).merged).toBe(true);
+        await w.rt.githostWatcher?.pollOnce();
+        await host.settle();
+        await w.sameAfterRestart("after the watcher read the merge");
+        expect(await w.client.sessions({ projectId: project.id })).toHaveLength(1);
+      } finally {
+        await w.close();
+      }
+    } finally {
+      await host.stop();
+    }
+  }, 240_000);
+});

@@ -174,3 +174,10 @@ A task's estimate has two parts, its work and its review (`REVIEW_STARTING_ESTIM
 by review tier times the task's size, times the learned review ratio); the model keeps one sample
 per task by its id (a later close replaces it; the fold after a restart equals the live model),
 and the session review sets a marked plan's tasks' whole cost (work, reviews, fixes) against it.
+
+Amendment of 2026-12-03 (w8i-tests-carried, W8h-st5-ba7): a task that is no longer finished
+(Redo, Try again or Reopen put it back to ready) has no sample until it closes again. `refresh()`
+takes its sample out, reading the open tasks changed since its own cursor, as the fold after a
+restart reads finished tasks only; every start check and the session start refresh first, so the
+Start dialog, the plan card and the session's planner read the same figures before and after a
+restart.

@@ -34,7 +34,13 @@
  */
 import { isFastModeVariant } from "@forerunner/billing";
 import { ForerunnerError } from "@forerunner/platform";
-import type { RunRow, StateStore, TaskRow, TaskStatus } from "@forerunner/state";
+import {
+  type RunRow,
+  type StateStore,
+  TASK_STATUSES,
+  type TaskRow,
+  type TaskStatus,
+} from "@forerunner/state";
 import { reviewTierOf } from "../loop/verification.ts";
 
 export interface EstimateInput {
@@ -652,6 +658,14 @@ export class EstimateModel implements EstimatePort {
   private seq = 0;
   private recentCache: EstimateSample[] | null = [];
   private cursor: string | null = null;
+  /**
+   * w8i-tests-carried (W8h-st5-ba7): the newest `updated_at` refresh() read of a task that is not
+   * finished, from where it looks for a task that left its finished status (Redo, Try again,
+   * Reopen) and takes its sample out, as the fold after a restart has none for it. Its own
+   * cursor: the finish cursor moves with every later close, which can pass a Redo by more than
+   * the overlap window before anything reads it.
+   */
+  private openCursor: string | null = null;
   private readonly foldOverlapMs: number;
   private readonly alpha: number;
   private readonly shrinkage: number;
@@ -1041,8 +1055,9 @@ export class EstimateModel implements EstimatePort {
    * Fold tasks finished since the last read. The store returns only finished tasks updated at or
    * after `cursor - foldOverlapMs`; each one's sample is built from its final rows and replaces
    * any sample the task had (d1116-budget-all, BA-7), so a task read again (a refresh inside the
-   * window, a later patch, a task closed again) counts once. Returns how many samples it added
-   * or changed.
+   * window, a later patch, a task closed again) counts once, and a task opened again since
+   * (`forgetReopened`) has its sample taken out. Returns how many samples it added, changed or
+   * took out.
    */
   async refresh(store: StateStore): Promise<number> {
     const since = this.cursor === null ? null : isoMinus(this.cursor, this.foldOverlapMs);
@@ -1051,7 +1066,7 @@ export class EstimateModel implements EstimatePort {
       `SELECT * FROM ${store.task.qt}${w.sql}${since === null ? "" : ' AND "updated_at" >= ?'} ORDER BY "updated_at" ASC, "id" ASC`,
       since === null ? w.params : [...w.params, since],
     );
-    if (tasks.length === 0) return 0;
+    if (tasks.length === 0) return this.forgetReopened(store);
     const byTask = new Map<string, RunTally>();
     for (let i = 0; i < tasks.length; i += RUN_LIST_CHUNK) {
       const ids = tasks.slice(i, i + RUN_LIST_CHUNK).map((t) => t.id);
@@ -1082,7 +1097,35 @@ export class EstimateModel implements EstimatePort {
       if (before && sameSample(before, sample)) continue;
       if (this.observe(sample)) changed += 1;
     }
-    return changed;
+    return changed + (await this.forgetReopened(store));
+  }
+
+  /**
+   * w8i-tests-carried (W8h-st5-ba7): a task with a sample that is no longer finished (Redo, Try
+   * again, Reopen put it back to ready) teaches nothing until it closes again: the fold after a
+   * restart reads finished tasks only, so the sample is taken out here too. Before, the live model
+   * kept it, and the Start dialog and the plan card read one figure before a restart and another
+   * after it until the task closed again. Reads the tasks not finished that changed since the
+   * last look (its own cursor, less the overlap window); the first look with samples reads them
+   * all once. Returns how many samples it took out.
+   */
+  private async forgetReopened(store: StateStore): Promise<number> {
+    if (this.samples.size === 0) return 0;
+    const since = this.openCursor === null ? null : isoMinus(this.openCursor, this.foldOverlapMs);
+    const w = store.task.where({
+      status: TASK_STATUSES.filter((s) => !FINISHED_TASK_STATUSES.includes(s)),
+    });
+    const open = await store.task.rows(
+      `SELECT * FROM ${store.task.qt}${w.sql}${since === null ? "" : ' AND "updated_at" >= ?'} ORDER BY "updated_at" ASC, "id" ASC`,
+      since === null ? w.params : [...w.params, since],
+    );
+    let forgotten = 0;
+    for (const t of open) {
+      if (this.openCursor === null || t.updated_at > this.openCursor)
+        this.openCursor = t.updated_at;
+      if (this.forget(t.id)) forgotten += 1;
+    }
+    return forgotten;
   }
 
   /** A finished task's sample from its Run rows and its ledger sum, or null (`isNoSample`). */

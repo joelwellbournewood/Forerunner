@@ -581,6 +581,59 @@ describe("estimate model: learning from run rows and the cost ledger", () => {
   });
 });
 
+// w8i-tests-carried, wave 8 (W8h-st5-ba7, never cut): a task put back to ready (Redo, Try again,
+// Reopen) is no sample until it closes again, as the fold after a restart reads finished tasks
+// only. Before, the live model kept its sample, and the Start dialog and the plan card read one
+// figure until a restart and another after it (the composed cases are in real-daemon.test.ts).
+describe("w8i-tests-carried, wave 8: a task that opens again is no sample until it closes again (W8h-st5-ba7)", () => {
+  it("a refresh takes out the sample of a task Redo or Try again put back to ready, also once a later close moved the finish cursor past the overlap window, and equals the fold after a restart", async () => {
+    const w = await world();
+    worlds.push(w);
+    const done = await finishedTask(w, { estimate: 100_000, actual: 300_000, ledger: true });
+    const failed = await finishedTask(w, {
+      estimate: 100_000,
+      actual: 200_000,
+      ledger: true,
+      status: "failed",
+    });
+    await finishedTask(w, { estimate: 100_000, actual: 150_000, ledger: true });
+    const live = await EstimateModel.fromStore(w.store, { defaults });
+    expect(live.stats()[0]?.samples).toBe(3);
+    const restarted = async () => EstimateModel.fromStore(w.store, { defaults });
+    const query = { specialist: "coder", risk_tier: 1, est_cost_usd_micro: 100_000 };
+
+    // Redo of the done task: the next refresh (a Start dialog, a plan card) takes it out.
+    await w.clock.advance(60_000);
+    await w.store.task.patch(done.id, { status: "ready" });
+    expect(await live.refresh(w.store)).toBe(1);
+    expect(live.stats()).toEqual((await restarted()).stats());
+    expect(live.estimate(query)).toEqual((await restarted()).estimate(query));
+
+    // Try again on the failed task, then a close half an hour later, learned live at its close
+    // (the finish cursor moves past the Try again by more than the overlap window).
+    await w.clock.advance(60_000);
+    await w.store.task.patch(failed.id, { status: "ready" });
+    await w.clock.advance(DEFAULT_FOLD_OVERLAP_MS * 2);
+    const later = await finishedTask(w, { estimate: 100_000, actual: 120_000, ledger: true });
+    await live.observeTaskRuns(w.store, later, w.clock.nowIso(), "completed");
+    expect(live.stats()[0]?.samples).toBe(3);
+    await live.refresh(w.store);
+    expect(live.stats()[0]?.samples).toBe(2);
+    expect(live.stats()).toEqual((await restarted()).stats());
+    expect(live.estimate(query)).toEqual((await restarted()).estimate(query));
+
+    // Closed again, each is one sample again, with its final rows.
+    await w.clock.advance(60_000);
+    await w.store.task.patch(done.id, { status: "done" });
+    await w.store.task.patch(failed.id, { status: "done" });
+    await live.refresh(w.store);
+    expect(live.stats()[0]?.samples).toBe(4);
+    expect(live.stats()).toEqual((await restarted()).stats());
+    // A refresh with nothing new changes nothing.
+    expect(await live.refresh(w.store)).toBe(0);
+  });
+});
+
 describe("estimate model: bounded incremental refresh and live learning", () => {
   it("a refresh reads only the overlap window behind the cursor, and a task read again counts once", async () => {
     const w = await world();
