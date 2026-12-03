@@ -1,7 +1,9 @@
+import { NO_SUCH_PROJECT } from "@forerunner/runtime/daemon/api-types";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { createHarness, postedCalls, renderApp } from "./helpers.tsx";
+import { createClient, NOT_REACHABLE } from "../src/api/client.ts";
+import { createHarness, fetchFromApp, postedCalls, renderApp, testConfig } from "./helpers.tsx";
 
 /**
  * w8f-journey, wave 8 (W8e-left-42): a brief whose work the project already holds (its own
@@ -159,5 +161,72 @@ describe("w8g-journey-tail, wave 8: the nothing-new line can be closed (W8f-left
     renderApp("/projects/proj_atlas", harness);
     const later = await screen.findByTestId("intake-banner");
     expect(within(later).getByTestId("intake-note").textContent).toBe(SENTENCE);
+  });
+});
+
+/**
+ * w8i-redo-tests, wave 8 (W8g-jt2-closeerror; the review of w8g-journey-tail, non-blocking 3):
+ * Close on the nothing-new line when the close does not go through. Validation rule 9: the words
+ * a person reads when it fails. The line stays, with Close to press again, and under it the
+ * reason in the app's own words (`describeError`): the background service that does not answer,
+ * or the daemon's refusal as it says it. Before, no case pressed Close with the close refused.
+ */
+describe("w8i-redo-tests, wave 8: Close on the nothing-new line, refused (W8g-jt2-closeerror)", () => {
+  const SENTENCE = "Nothing new to plan: everything this brief asks for is already in your tasks.";
+
+  it("the background service does not answer the close: the line stays with Close and 'Forerunner's background service does not answer.' under it; pressed again once it answers, the line and the words are gone", async () => {
+    const user = userEvent.setup();
+    const base = createHarness();
+    base.daemon.state.intakeNothingNew.proj_atlas = SENTENCE;
+    const answer = fetchFromApp(base.daemon.app);
+    let closeAnswers = false;
+    const client = createClient(testConfig(), (input, init) => {
+      if (!closeAnswers && input.endsWith("/projects/proj_atlas/intake/close"))
+        return Promise.reject(new TypeError("fetch failed"));
+      return answer(input, init);
+    });
+    const harness = { ...base, client };
+    await client.proposeIntake("proj_atlas", { brief: "Add a shop page." });
+    renderApp("/projects/proj_atlas", harness);
+    const banner = await screen.findByTestId("intake-banner");
+    expect(within(banner).getByTestId("intake-note").textContent).toBe(SENTENCE);
+    await user.click(within(banner).getByRole("button", { name: "Close" }));
+    const said = await within(banner).findByTestId("intake-close-error");
+    expect(said.textContent).toBe(NOT_REACHABLE);
+    expect(said.textContent).toBe("Forerunner's background service does not answer.");
+    // The line is still there, unchanged, and Close can be pressed again.
+    expect(screen.getByTestId("intake-banner")).toBe(banner);
+    expect(within(banner).getByTestId("intake-note").textContent).toBe(SENTENCE);
+    expect(within(banner).getByRole("button", { name: "Close" })).toBeEnabled();
+    expect(await base.client.intakeStatus("proj_atlas")).toMatchObject({
+      state: "nothing_new",
+      closed: false,
+    });
+    // It answers again: Close closes the line, and the words go with it.
+    closeAnswers = true;
+    await user.click(within(banner).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByTestId("intake-banner")).toBeNull());
+    expect(screen.queryByTestId("intake-close-error")).toBeNull();
+    expect(postedCalls(harness, "/projects/proj_atlas/intake/close")).toHaveLength(1);
+  });
+
+  it("the daemon refuses the close (the project is no longer on this computer): its sentence under the line, exact, and the line stays", async () => {
+    const user = userEvent.setup();
+    const harness = createHarness();
+    harness.daemon.state.intakeNothingNew.proj_atlas = SENTENCE;
+    await harness.client.proposeIntake("proj_atlas", { brief: "Add a shop page." });
+    renderApp("/projects/proj_atlas", harness);
+    const banner = await screen.findByTestId("intake-banner");
+    expect(within(banner).getByTestId("intake-note").textContent).toBe(SENTENCE);
+    // Removed from this computer from another window while this page was open.
+    harness.daemon.state.projects = harness.daemon.state.projects.filter(
+      (p) => p.id !== "proj_atlas",
+    );
+    await user.click(within(banner).getByRole("button", { name: "Close" }));
+    const said = await within(banner).findByTestId("intake-close-error");
+    expect(said.textContent).toBe(NO_SUCH_PROJECT);
+    expect(said.textContent).toBe("This computer has no such project. Open one from Home.");
+    expect(within(banner).getByTestId("intake-note").textContent).toBe(SENTENCE);
+    expect(within(banner).getByRole("button", { name: "Close" })).toBeEnabled();
   });
 });

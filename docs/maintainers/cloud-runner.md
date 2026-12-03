@@ -522,3 +522,16 @@ store holds more than one.
 device row (`task.claimed_device`, migration 0011). The person's desktop runs as the same agent;
 it can no longer renew, release or move a task the runner took after the desktop's claim lapsed,
 and its run stops within one watch tick when it wakes (packages/runtime/test/claim-lost.test.ts).
+
+## The tests' waits name what they saw (w8i-redo-tests, 2026-12-03)
+
+W8i-rw-runnerwait: test/helpers.ts `waitFor` waited 5 s by default and failed with "waitFor:
+nothing after 5000 ms", which named nothing; runner.test.ts's case at 1.25 (W8i-chf-sessiondefault)
+and its neighbours, each waiting for a whole session on the system clock, ran out of it on a slow
+Windows runner. The default is now 10 s (`WAIT_FOR_MS`, the round's rule for a wait on real work),
+and the second argument may be `{ ms, stepMs, saw }`: when the wait gives up it says "waitFor:
+nothing after 10000 ms; last seen: <what saw reads>". runner.test.ts's six waits for a session
+pass `saw: sessionsSeen` (the agent's sessions with their statuses and the runner's counts). A
+number as the second argument is still the limit: runner.integration.test.ts's kill case keeps its
+2 s, a requirement rather than a wait on real work. Test: test/wait-for.test.ts (vitest's fake
+clock), which failed before.

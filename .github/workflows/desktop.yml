@@ -46,10 +46,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf libasound2-dev libxdo-dev
       - run: pnpm install --frozen-lockfile
-      - name: UI unit tests
-        run: pnpm --filter @forerunner/ui test
-      - name: Approvals web unit tests (jsdom, fake state service on 127.0.0.1)
-        run: pnpm --filter @forerunner/approvals-web test
+      # The UI and approvals-web unit tests run in job ui-unit, beside this one (W8i-win-jobtime).
       - name: Playwright browser (Chromium) for the UI tests
         run: pnpm --filter @forerunner/ui exec playwright install chromium ${{ runner.os == 'Linux' && '--with-deps' || '' }}
       - name: Playwright UI tests
@@ -93,6 +90,35 @@ jobs:
             apps/desktop/src-tauri/target/release/bundle/appimage/*.AppImage
             apps/desktop/src-tauri/target/release/bundle/deb/*.deb
           if-no-files-found: warn
+
+  # The UI and approvals-web unit tests, beside the build on both systems (w8i-redo-tests,
+  # W8i-win-jobtime). They ran in the build job until b23f0e1, where on a slow windows-latest
+  # runner (run 47073542696) the UI unit tests took 37.5 of its 60 minutes (22 at f8e8bb6) and the
+  # installed app check over 13 (7), so the job was cancelled at its timeout with nothing failed.
+  # Here they have 60 minutes of their own and the build keeps its 60, so a hang in either job
+  # still ends the run; nothing needs this job, and the run fails when it fails.
+  ui-unit:
+    name: UI unit tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: UI unit tests
+        run: pnpm --filter @forerunner/ui test
+      - name: Approvals web unit tests (jsdom, fake state service on 127.0.0.1)
+        run: pnpm --filter @forerunner/approvals-web test
 
   # The installed app's own window (phase F2; docs/maintainers/testing.md, "The desktop window
   # check"). Every walk drove the UI in Chromium, but the shell opens links, files and windows its

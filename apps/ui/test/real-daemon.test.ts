@@ -37359,10 +37359,20 @@ describe("w8g-start-money, wave 8: the start check offers the Start that opens a
 // kept and its answer says the condition again. Before, GET /kill said nothing for it (its kept
 // start is measured at its time, not paused) and the person learned it only after the reset.
 describe("w8g-start-money, wave 8: the stopped bar says a kept Continue's money condition before the press (W8f-left-25)", () => {
+  // w8i-redo-tests (W8g-sm2-tmpdir): the case's home is removed after it whatever happened in it
+  // (a close that throws included); before, the case's own finally removed it only after a close
+  // that worked.
+  const homes: string[] = [];
+  afterEach(() => {
+    const done = homes.splice(0);
+    removeHomes(done);
+    for (const home of done) expect(existsSync(home), `${home} is left`).toBe(false);
+  });
   it("GET /kill: 'Continue starts Kept page at 09:30 if this month's cap has CHF 5.00 left (CHF 2.40 now).' (w8g-start-tail, W8g-sm2-monthkept: what Continue does, at most 100 characters); Continue's start is kept with 'It starts then only if ...'; with the cap raised nothing is said", async () => {
     const key = ["sk-ant-api03-", "keptcontinue", "8".repeat(40)].join(""); // not-a-secret
     const clock = new SimulatedClock("2026-11-09T08:00:00Z");
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8g-kept-continue-"));
+    homes.push(home);
     const model = createRolePlayer(
       benchOptionsFromEnv(
         { FORERUNNER_BENCH_DELAY_MS: "0" },
@@ -37479,9 +37489,9 @@ describe("w8g-start-money, wave 8: the stopped bar says a kept Continue's money 
       expect((await client.killState()).monthPause).toBeNull();
     } finally {
       await rt.kill.stop("all", "test over", { by: "you", freeze: false }).catch(() => undefined);
+      // w8g-start-tail: the case's home is removed (the review of w8g-start-money saw it left),
+      // by the describe's afterEach.
       await rt.close();
-      // w8g-start-tail: the case's home is removed (the review of w8g-start-money saw it left).
-      removeHomes([home]);
     }
   }, 120_000);
 });
@@ -43632,4 +43642,753 @@ describe("w8i-redo-minor-b, wave 8: the ask form's rewrite reads a title with qu
         rmSync(home, { recursive: true, force: true });
       }
     }, 120_000);
+});
+
+describe("w8i-redo-tests, wave 8: lines that write to the person's work, through the UI's client, each across a restart (W8i-tc-takeouttests)", () => {
+  // W8e-left-70's rest (L4i-left-13, L4e-left-9): the take-out of a merged-through task pressed in
+  // the Inbox, L4-github-122's rebuild card Merge after a merge on GitHub, the Redo-after-join
+  // count (L4-github-116) and the watcher on a cancelled task's pull request merged on GitHub were
+  // covered at the composed level only. Here each runs through the UI's client against the real
+  // daemon, on real git and the fake GitHub, and is read again after the daemon starts again on
+  // the same home (validation rules 3 and 4).
+  const homes: string[] = [];
+  afterAll(() => removeHomes(homes));
+
+  /** A repository project on the fake GitHub, the watcher polled by the test, recomposable. */
+  async function repoWorld(name: string) {
+    const work = mkdtempSync(join(tmpdir(), `fr-ui-real-w8i-out-${name}-`));
+    homes.push(work);
+    const clock = new SystemClock();
+    const host = await FakeGitHost.start({ rootDir: join(work, "host"), clock });
+    host.createUser({ login: "alice", name: "Alice", email: "alice@example.test" });
+    await host.createRepo({
+      owner: "alice",
+      name,
+      private: true,
+      defaultBranch: "main",
+      initialFiles: { "README.md": `# ${name}\n` },
+    });
+    const REPO = { owner: "alice", name };
+    const token = host.createToken({ owner: "alice", kind: "classic", scopes: ["repo"] }).token;
+    const github = new GitHubHost({ token, baseUrl: host.baseUrl, clock });
+    const home = join(work, "home");
+    mkdirSync(home, { recursive: true });
+    const homeEnv = { FORERUNNER_HOME: home };
+    const stateUrl = `sqlite:${join(home, "state.sqlite")}`;
+    const compose = async () => {
+      const vault = new MemoryVault();
+      await vault.set(SECRET_NAMES.github, token);
+      return composeWithRolePlayer(
+        {},
+        {
+          env: homeEnv,
+          dirs: appDirs({ env: homeEnv }),
+          stateUrl,
+          gitHost: new GitHubHost({ token, baseUrl: host.baseUrl, clock }),
+          vault,
+          tryIt: false,
+          githostWatch: { enabled: true, pollMs: 86_400_000 },
+          config: {
+            version: 1,
+            profile: "default",
+            timezone: "UTC",
+            githubApiBase: host.baseUrl,
+            anthropicApiBase: "http://an.test",
+            repos: [],
+            credentials: { github: true, anthropic: false, anthropicSubscription: false },
+            stateUrl,
+          },
+        },
+      );
+    };
+    const hostGit = async (...args: string[]) =>
+      (
+        await run(["git", "--git-dir", host.repo(`alice/${name}`)?.dir ?? "", ...args])
+      ).stdout.trim();
+    return { host, github, REPO, compose, hostGit };
+  }
+  const prOf = (url: string | null | undefined) => Number(/\/pull\/(\d+)/.exec(url ?? "")?.[1]);
+  async function runSession(client: DaemonClient, projectId: string) {
+    const agentId = (await client.agents())[0]?.id ?? "";
+    const started = await client.startSession({ agentId, projectId });
+    await eventually(
+      async () => (await client.session(started.session?.id ?? "")).status !== "running",
+      "the session to end (at least 60 s)",
+      async () => (await client.tasks(projectId)).map((t) => `${t.title}=${t.status}`).join(", "),
+      60_000,
+    );
+  }
+  /** The project's open pull requests on the host, by title. */
+  async function openTitles(w: Awaited<ReturnType<typeof repoWorld>>): Promise<string[]> {
+    return (await w.github.listPullRequests(w.REPO, { state: "open" })).map((p) => p.title);
+  }
+
+  it("Take this work out pressed in the Inbox for a task whose change reached main through another pull request: one take-out pull request that removes only that task's change; after a restart the card, the row and the Overview say the same, the start's sync opens no second one, and Merge on the Overview takes only that change out of main", async () => {
+    const w = await repoWorld("w8iout");
+    let { rt, client } = await w.compose();
+    try {
+      const me = await client.me();
+      const project = await client.createProject({
+        name: "Kite club",
+        goal: "The club's pages",
+        repos: ["alice/w8iout"],
+      });
+      const a = await client.createTask(project.id, {
+        title: "Write kite/club.txt with one line",
+        outcome: "kite/club.txt holds one line",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const b = await client.createTask(project.id, {
+        title: "Write kite/club-day.txt after the club file",
+        outcome: "kite/club-day.txt names the club day",
+        riskTier: 1,
+        specialist: "coder",
+        dependsOn: [a.id],
+      });
+      await runSession(client, project.id);
+      await settleSessions(rt);
+      const [prA, prB] = [
+        prOf((await rt.store.task.mustGet(a.id)).pr_url),
+        prOf((await rt.store.task.mustGet(b.id)).pr_url),
+      ];
+      // A is closed on GitHub and B, which holds A's change, is merged there; one poll.
+      await w.github.updatePullRequest(w.REPO, prA, { state: "closed" });
+      expect((await w.github.mergePullRequest(w.REPO, prB)).merged).toBe(true);
+      await w.host.settle();
+      await rt.githostWatcher?.pollOnce();
+      await w.host.settle();
+      const mainFiles = async () =>
+        (await w.hostGit("ls-tree", "-r", "--name-only", "main")).split("\n");
+      expect(await mainFiles()).toEqual(
+        expect.arrayContaining(["kite/club.txt", "kite/club-day.txt"]),
+      );
+      const cardsOfA = async (c: DaemonClient) =>
+        (await c.inbox(me.id)).requests.filter((r) => r.taskId === a.id);
+      const [card] = (await cardsOfA(client)).filter((r) => r.status === "open");
+      expect(card?.choices?.map((x) => x.label)).toEqual(["Take this work out", "Keep it"]);
+      // The person presses Take this work out: the option string the Inbox shows.
+      const takeOut = card?.choices?.find((x) => x.label === "Take this work out")?.label ?? "";
+      const answered = await client.answerRequest(card?.id ?? "", {
+        version: card?.version ?? 0,
+        answer: takeOut,
+      });
+      const outs = (await w.github.listPullRequests(w.REPO, { state: "open" })).filter((p) =>
+        p.title.startsWith("Take out:"),
+      );
+      expect(outs.map((p) => p.title)).toEqual(["Take out: Write kite/club.txt with one line"]);
+      const n = outs[0]?.number ?? 0;
+      const opened = `Opened #${n} to take "Write kite/club.txt with one line" out: merge it to remove the work, or close it to keep the work. "Write kite/club-day.txt after the club file" built on it: check it still works once #${n} is merged.`;
+      // The card the answer route gives back says what came of it (design §3.8).
+      expect(answered.outcome).toBe(opened);
+      // The take-out removes A's change only: B's file stays.
+      const outBranch = outs[0]?.head.ref ?? "";
+      expect(await w.hostGit("diff", "--name-status", "main", outBranch)).toBe("D\tkite/club.txt");
+      // Nothing reached main before the person's Merge.
+      expect(await mainFiles()).toContain("kite/club.txt");
+      const check = async (c: DaemonClient) => {
+        const view = (await cardsOfA(c)).find((r) => r.id === card?.id);
+        expect(view?.status).toBe("answered");
+        expect(view?.outcome).toBe(opened);
+        expect((await c.tasks(project.id)).find((t) => t.id === a.id)?.display).toMatchObject({
+          label: `Taken out in #${n} (waiting for you to merge)`,
+          takeOut: { state: "open", number: n },
+        });
+        expect(
+          (await c.projectPullRequests(project.id)).waiting.find((r) => r.number === n),
+        ).toMatchObject({
+          kind: "take_out",
+          taskId: a.id,
+          title: "Take out: Write kite/club.txt with one line",
+          merge: { state: "ready", canMerge: true },
+        });
+        expect((await openTitles(w)).filter((t) => t.startsWith("Take out:"))).toEqual([
+          "Take out: Write kite/club.txt with one line",
+        ]);
+      };
+      await check(client);
+      // The daemon starts again on the same home; its first sync and poll open nothing more.
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await w.compose());
+      await rt.syncApprovals();
+      await rt.githostWatcher?.pollOnce();
+      await w.host.settle();
+      await check(client);
+      // A second press on the row says what goes on; main is untouched.
+      expect((await client.takeOutTask(a.id)).sentence).toBe(
+        `"Write kite/club.txt with one line" is being taken out in #${n}: merge #${n} to finish it.`,
+      );
+      // Merge on the Overview: only A's change leaves main.
+      expect((await client.mergePullRequest(project.id, n)).state).toBe("queued");
+      await eventually(
+        async () => (await rt.store.mergeRecord.forTask(a.id))?.take_out_state === "merged",
+        `#${n} to be merged (at least 30 s)`,
+        async () => JSON.stringify(await rt.store.mergeRecord.forTask(a.id)),
+        30_000,
+      );
+      expect((await client.tasks(project.id)).find((t) => t.id === a.id)?.display?.label).toBe(
+        `Taken out in #${n}`,
+      );
+      const after = await mainFiles();
+      expect(after).not.toContain("kite/club.txt");
+      expect(after).toContain("kite/club-day.txt");
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      await w.host.stop();
+    }
+  }, 240_000);
+  it("L4-github-122: the rebuild card filed before a restart, its pull request merged on GitHub after it, and Merge pressed in the Inbox with no poll between: the card says '#B was merged on GitHub already.', the record says merged on GitHub, the row reads Merged, and all of it reads the same after the daemon starts again", async () => {
+    const w = await repoWorld("w8i122");
+    let { rt, client } = await w.compose();
+    try {
+      const me = await client.me();
+      const project = await client.createProject({
+        name: "Kite club",
+        goal: "The club's pages",
+        repos: ["alice/w8i122"],
+      });
+      const a = await client.createTask(project.id, {
+        title: "Write kite/club.txt with one line",
+        outcome: "kite/club.txt holds one line",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      const b = await client.createTask(project.id, {
+        title: "Write kite/club-day.txt after the club file",
+        outcome: "kite/club-day.txt names the club day",
+        riskTier: 1,
+        specialist: "coder",
+        dependsOn: [a.id],
+      });
+      await runSession(client, project.id);
+      await settleSessions(rt);
+      const [prA, prB] = [
+        prOf((await rt.store.task.mustGet(a.id)).pr_url),
+        prOf((await rt.store.task.mustGet(b.id)).pr_url),
+      ];
+      // A is closed on GitHub: the poll rebuilds B without it and files the rebuild card.
+      await w.github.updatePullRequest(w.REPO, prA, { state: "closed" });
+      await w.host.settle();
+      await rt.githostWatcher?.pollOnce();
+      await w.host.settle();
+      const cardsOfB = async (c: DaemonClient) =>
+        (await c.inbox(me.id)).requests.filter((r) => r.taskId === b.id);
+      const [filed] = (await cardsOfB(client)).filter((r) => r.status === "open");
+      expect(filed?.choices?.map((x) => x.label)).toEqual(["Merge", "Redo"]);
+      // The daemon starts again; then B is merged on GitHub and no poll reads it.
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await w.compose());
+      expect((await w.github.mergePullRequest(w.REPO, prB)).merged).toBe(true);
+      await w.host.settle();
+      const [card] = (await cardsOfB(client)).filter((r) => r.status === "open");
+      expect(card?.id).toBe(filed?.id);
+      const merge = card?.choices?.find((x) => x.label === "Merge")?.label ?? "";
+      const answered = await client.answerRequest(card?.id ?? "", {
+        version: card?.version ?? 0,
+        answer: merge,
+      });
+      const already = `#${prB} was merged on GitHub already.`;
+      // Before L4-github-122: "Merged #2." (as if Forerunner had merged it).
+      expect(answered.outcome).toBe(already);
+      const check = async (c: DaemonClient, r: RuntimeApp) => {
+        expect((await cardsOfB(c)).find((x) => x.id === card?.id)?.outcome).toBe(already);
+        expect(await r.store.mergeRecord.forTask(b.id)).toMatchObject({
+          state: "merged",
+          last_outcome: "merged_on_host",
+        });
+        expect((await c.tasks(project.id)).find((t) => t.id === b.id)?.display?.label).toBe(
+          "Merged",
+        );
+        // Nothing more was merged or opened by Forerunner (the project's docs pull request,
+        // opened at its first start, is the only one open).
+        expect(await openTitles(w)).toEqual(["docs: add the standard project docs"]);
+      };
+      await check(client, rt);
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await w.compose());
+      await rt.syncApprovals();
+      await rt.githostWatcher?.pollOnce();
+      await w.host.settle();
+      await check(client, rt);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      await w.host.stop();
+    }
+  }, 240_000);
+
+  it("L4-github-116: a task moved by Make one project reads its own run and accept on the kept project's Costs (runs 1, accepted 1); redone there and run again it reads 2 and 2, its CHF figure is its two runs' and the closed project's ledger keeps its own; the same after the daemon starts again", async () => {
+    const w = await repoWorld("w8ijoin");
+    let { rt, client } = await w.compose();
+    try {
+      const kite = await client.createProject({
+        name: "Kite club",
+        goal: "Kites",
+        repos: ["alice/w8ijoin"],
+      });
+      const moved = await client.createTask(kite.id, {
+        title: "Write kite/rules.txt with the rules",
+        outcome: "kite/rules.txt lists the rules",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await runSession(client, kite.id);
+      await settleSessions(rt);
+      const before = (await client.costs({ projectId: kite.id })).byTask.find(
+        (x) => x.key === moved.id,
+      );
+      expect(before).toMatchObject({ runs: 1, accepted: 1, tries: 1 });
+      const kiteTotals = (await client.costs({ projectId: kite.id })).totals;
+      const site = await pairBeforeTheRule(rt, client, {
+        name: "Site",
+        goal: "A site",
+        repos: ["alice/w8ijoin"],
+      });
+      const joined = await client.executeCommands({
+        commands: [{ name: "project.join", params: { keep: site.id, close: [kite.id] } }],
+        wordsUsed: "Make one project (Overview)",
+        source: "ui",
+        projectId: site.id,
+        confirm: "tap",
+      });
+      expect(joined.status).toBe("done");
+      const movedRow = async (c: DaemonClient) =>
+        (await c.costs({ projectId: site.id })).byTask.find((x) => x.key === moved.id);
+      // The moved task's own run and accept, at the CHF it cost on Kite club.
+      expect(await movedRow(client)).toMatchObject({
+        runs: 1,
+        accepted: 1,
+        tries: 1,
+        cost: before?.cost,
+      });
+      // Redo on the kept project's Tasks tab, then a session there.
+      const row = (await client.tasks(site.id)).find((t) => t.id === moved.id);
+      expect(row?.status).toBe("done");
+      await client.taskAction(moved.id, { version: row?.version ?? 0, action: "redo" });
+      await runSession(client, site.id);
+      await settleSessions(rt);
+      expect((await client.tasks(site.id)).find((t) => t.id === moved.id)?.status).toBe("done");
+      const check = async (c: DaemonClient) => {
+        const twice = await movedRow(c);
+        // Before L4-github-116: "6 · 0 / 6 (0%)" (the ledger rows counted as runs).
+        expect(twice).toMatchObject({ runs: 2, accepted: 2, tries: 2 });
+        // Its CHF figure is its two runs': the first one's, unchanged by the join, and more.
+        expect(twice?.cost.chfMicro ?? 0).toBeGreaterThan(before?.cost.chfMicro ?? 0);
+        // The closed project's own ledger is as it was before the join.
+        expect((await c.costs({ projectId: kite.id })).totals).toEqual(kiteTotals);
+      };
+      await check(client);
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await w.compose());
+      await check(client);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      await w.host.stop();
+    }
+  }, 240_000);
+
+  it("a cancelled task's pull request merged on GitHub: the watcher's poll records it merged on GitHub once, the Last result says 'Since then: merged #N.', chat is told it was merged, and after the daemon starts again its first poll reads it as it was and says nothing new", async () => {
+    const w = await repoWorld("w8icanc");
+    let { rt, client, chatCalls } = await w.compose();
+    try {
+      const me = await client.me();
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const project = await client.createProject({
+        name: "Trips",
+        goal: "The trips pages",
+        repos: ["alice/w8icanc"],
+      });
+      const t = await client.createTask(project.id, {
+        title: "Write trips/old.txt with the old trips",
+        outcome: "trips/old.txt lists the old trips",
+        riskTier: 1,
+        specialist: "coder",
+      });
+      await runSession(client, project.id);
+      await settleSessions(rt);
+      const pr = prOf((await rt.store.task.mustGet(t.id)).pr_url);
+      // Redo, then Cancel, on the Tasks tab: the pull request stays open on GitHub.
+      let row = (await client.tasks(project.id)).find((x) => x.id === t.id);
+      await client.taskAction(t.id, { version: row?.version ?? 0, action: "redo" });
+      row = (await client.tasks(project.id)).find((x) => x.id === t.id);
+      await client.taskAction(t.id, { version: row?.version ?? 0, action: "cancel" });
+      expect((await client.tasks(project.id)).find((x) => x.id === t.id)?.status).toBe("cancelled");
+      expect(
+        (await client.projectPullRequests(project.id)).waiting.find((r) => r.number === pr),
+      ).toMatchObject({ kind: "cancelled", taskId: t.id });
+      // Someone merges it on GitHub; one poll.
+      expect((await w.github.mergePullRequest(w.REPO, pr)).merged).toBe(true);
+      await w.host.settle();
+      await rt.githostWatcher?.pollOnce();
+      await w.host.settle();
+      const told = async (c: DaemonClient, calls: ModelRequest[]) => {
+        await c.chat({
+          humanId: me.id,
+          agentId,
+          projectId: project.id,
+          projectTab: true,
+          text: "what happened to the old trips pull request?",
+          source: "text",
+        });
+        return JSON.stringify(calls.at(-1)?.messages ?? []) + (calls.at(-1)?.system ?? "");
+      };
+      const prUrl = (await rt.store.task.mustGet(t.id)).pr_url ?? "";
+      const check = async (c: DaemonClient, r: RuntimeApp, calls: ModelRequest[]) => {
+        expect(await r.store.mergeRecord.forTask(t.id)).toMatchObject({
+          state: "merged",
+          last_outcome: "merged_on_host",
+        });
+        // The Overview no longer lists it under the cancelled tasks' pull requests.
+        expect(
+          (await c.projectPullRequests(project.id)).waiting.find((x) => x.number === pr),
+        ).toBeUndefined();
+        expect((await c.projectSummary(project.id)).lastSession?.since).toContain(
+          `Since then: merged #${pr}.`,
+        );
+        // What the chat model is told (`# Your files`): merged, not "Left open on GitHub".
+        const words = await told(c, calls);
+        expect(words).toContain(`Merged: \\"Write trips/old.txt with the old trips\\" ${prUrl}`);
+        expect(words).not.toContain("Left open on GitHub");
+        expect(words).not.toContain("Closed without merging");
+      };
+      await check(client, rt, chatCalls);
+      const moved = (await rt.store.mergeRecord.forTask(t.id))?.updated_at;
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client, chatCalls } = await w.compose());
+      await rt.githostWatcher?.pollOnce();
+      await w.host.settle();
+      // Read once: the poll after the restart does not record it again.
+      expect((await rt.store.mergeRecord.forTask(t.id))?.updated_at).toBe(moved);
+      await check(client, rt, chatCalls);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      await w.host.stop();
+    }
+  }, 240_000);
+});
+
+// w8i-redo-tests, wave 8 (W8i-tc-refreshcase, never cut: money figures that can lag). The live
+// estimates are refreshed by every start check and by a session's start (w8i-tests-carried,
+// w8i-carried-minor), but each per-reader case opened the Start dialog (or another screen that
+// refreshes) before the start, so none showed a start alone reading the fresh figure. Here a Redo
+// is followed straight by POST /sessions, chat's start and the phone's start, with nothing read
+// between: the session's start line ("It promised 1 task, about CHF X.") and its figure are the
+// task's figure without its own sample, not the one its first run taught.
+describe("w8i-redo-tests, wave 8: a start right after a Redo promises the fresh figure, no Start dialog read first (W8i-tc-refreshcase)", () => {
+  const spec = {
+    title: "Write notes/a.txt with one line",
+    outcome: "notes/a.txt holds one line",
+    specialist: "coder",
+  };
+  const ended = (s: { status: string }) => !["running", "paused", "planned"].includes(s.status);
+
+  /** Notes with one task that ran and is done, then Redo pressed; the figures the case decides by. */
+  async function redone() {
+    const composed = await composeWithRolePlayer(
+      {},
+      {
+        tryIt: false,
+        remote: { enabled: true, pollMs: 3_600_000, heartbeatMs: 3_600_000, deviceName: "J's PC" },
+      },
+    );
+    const { rt, client } = composed;
+    const project = await client.createProject({ name: "Notes", goal: "Notes in files" });
+    const a = await client.createTask(project.id, spec);
+    // The same task on a project no session runs: the Start dialog's figure for it once a ran.
+    const probe = await client.createProject({ name: "Probe", goal: "Nothing runs here" });
+    await client.createTask(probe.id, spec);
+    // The Start dialog's figure for a before anything ran: no sample of the coder yet. The Redo
+    // takes a's own sample out again, so this is the fresh figure of the start after it.
+    const cold = (await client.startCheck(project.id)).runnable.find(
+      (t) => t.taskId === a.id,
+    )?.estimate;
+    if (!cold) throw new Error("a is not in the Start dialog's work");
+    const started = await client.startSession({ agentId: rt.agent.id, projectId: project.id });
+    const first = started.session?.id ?? "";
+    expect(first, JSON.stringify(started)).not.toBe("");
+    await eventually(
+      async () => ended(await client.session(first)),
+      "the first session to end (at least 60 s)",
+      async () => (await client.tasks(project.id)).map((t) => `${t.title}=${t.status}`).join(", "),
+      60_000,
+    );
+    await settleSessions(rt);
+    const row = (await client.tasks(project.id)).find((t) => t.id === a.id);
+    expect(row?.status).toBe("done");
+    // What a's run taught: the figure a start would promise for it if its sample stayed in.
+    const learned = (await client.startCheck(probe.id)).runnable[0]?.estimate;
+    // The case decides only if the two figures differ.
+    expect(
+      learned?.usdMicro ?? 0,
+      `cold ${cold.usdMicro}, learned ${learned?.usdMicro}`,
+    ).toBeLessThan(cold.usdMicro * 0.8);
+    // Redo on the Tasks tab; from here nothing is read before the start.
+    await client.taskAction(a.id, { version: row?.version ?? 0, action: "redo" });
+    return { ...composed, project, first, cold };
+  }
+
+  /** The start after the Redo: its session's start line and figure, once it ended. */
+  async function promiseOfNext(
+    client: DaemonClient,
+    projectId: string,
+    first: string,
+  ): Promise<{ text: string; usdMicro: number | undefined }[]> {
+    let next = "";
+    await eventually(
+      async () => {
+        next = (await client.sessions({ projectId })).find((s) => s.id !== first)?.id ?? "";
+        return next !== "" && ended(await client.session(next));
+      },
+      "the start after the Redo to run and end (at least 60 s)",
+      async () =>
+        (await client.sessions({ projectId })).map((s) => `${s.id}=${s.status}`).join(", "),
+      60_000,
+    );
+    return (await client.sessionEvents(next))
+      .filter((e) => e.type === "session.promised")
+      .map((e) => ({
+        text: e.text,
+        usdMicro: (e.payload as { estimateUsdMicro?: number } | null)?.estimateUsdMicro,
+      }));
+  }
+  const fresh = (cold: { usdMicro: number; chfMicro: number }) => [
+    { text: `It promised 1 task, about ${formatChf(cold.chfMicro)}.`, usdMicro: cold.usdMicro },
+  ];
+
+  it("POST /sessions right after a Redo: the start line promises the task's fresh figure, not the one its first run taught", async () => {
+    const { rt, client, project, first, cold } = await redone();
+    try {
+      const started = await client.startSession({ agentId: rt.agent.id, projectId: project.id });
+      expect(started.session?.id ?? started.result, JSON.stringify(started)).toBeTruthy();
+      // Without the start's own refresh: the figure the first run taught (its sample kept).
+      expect(await promiseOfNext(client, project.id, first)).toEqual(fresh(cold));
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 180_000);
+
+  it("chat's 'start a session' then 'yes' right after a Redo: the start line promises the task's fresh figure", async () => {
+    const { rt, client, project, first, cold } = await redone();
+    try {
+      const me = await client.me();
+      const say = (text: string) =>
+        client.chat({
+          humanId: me.id,
+          agentId: rt.agent.id,
+          projectId: project.id,
+          projectTab: true,
+          text,
+          source: "text",
+        });
+      const asked = await say("start a session");
+      expect(asked.pendingConfirmation?.readback).toMatch(/^Start a session on Notes /);
+      await say("yes");
+      expect(await promiseOfNext(client, project.id, first)).toEqual(fresh(cold));
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 180_000);
+
+  it("the phone's Start right after a Redo: its start check passes and the start line promises the task's fresh figure", async () => {
+    const { rt, client, project, first, cold } = await redone();
+    try {
+      const phone = await rt.store.device.register({
+        owner_human_id: rt.human.id,
+        name: "J's phone",
+        platform: "android",
+        public_key: ["pk-", "F".repeat(40)].join(""), // not-a-secret
+        kind: "phone",
+      });
+      const row = await rt.store.remoteCommand.enqueue({
+        device_id: phone.id,
+        target: "pc",
+        command: "start",
+        params: { projectId: project.id } as never,
+      });
+      await rt.remote.watcher?.drain();
+      const done = await rt.store.remoteCommand.mustGet(row.id);
+      expect(done.status, JSON.stringify(done.result)).toBe("done");
+      expect(await promiseOfNext(client, project.id, first)).toEqual(fresh(cold));
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 180_000);
+});
+
+// w8i-redo-tests, wave 8 (W8h-od3-recalltest; the review of w8h-own-devices-rest, non-blocking 8):
+// compose's wiring of this computer's device into chat (`ConversationDeps.sessionDevice`) reaches
+// the facts' "# Working now" (the case above) and recall (`RecallDeps.deviceId`); only the first
+// had a daemon-boundary case. Here a question about the past is answered through recall and
+// recall_open in POST /chat on this computer while the person's other computer, which runs the
+// session, has not been seen for longer than the claim's TTL: the record the model receives says
+// when that computer was last seen, never that the session works.
+describe("w8i-redo-tests, wave 8: chat's recall of a gone computer's session says when it was last seen (W8h-od3-recalltest)", () => {
+  const homes: string[] = [];
+  const open: RuntimeApp[] = [];
+  afterAll(async () => {
+    for (const rt of open) await rt.close().catch(() => undefined);
+    removeHomes(homes);
+  });
+  const T0 = "2026-11-30T08:00:00Z";
+  const clientOf = (rt: RuntimeApp) => {
+    const { app, token } = createDaemonApp(rt);
+    return createClient(
+      {
+        baseUrl: "http://daemon.test",
+        token,
+        source: "env",
+        installId: null,
+        platform: null,
+        shellVersion: null,
+      },
+      (input, init) => Promise.resolve(app.request(input, init)),
+    );
+  };
+
+  it("POST /chat 'what did the session on Club site do?': recall's hit and its opened record say 'Club site · on your other computer, last seen at 08:00', never 'works on' or 'working'", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "fr-ui-recall-gone-data-"));
+    const homeA = mkdtempSync(join(tmpdir(), "fr-ui-recall-gone-desk-"));
+    const homeB = mkdtempSync(join(tmpdir(), "fr-ui-recall-gone-other-"));
+    homes.push(dataDir, homeA, homeB);
+    const stateUrl = `sqlite:${join(dataDir, "state.sqlite")}`;
+    const compose = (
+      home: string,
+      clock: SimulatedClock,
+      extra: Partial<ComposeOptions>,
+      script: ConstructorParameters<typeof ScriptedProvider>[0] = [{ text: "ok" }],
+    ) =>
+      composeRuntime({
+        env: { FORERUNNER_HOME: home },
+        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+        config: null,
+        clock,
+        stateUrl,
+        vault: new MemoryVault(),
+        provider: new AcceptingCriticProvider(new ScriptedProvider(script, clock)),
+        registryDir: REGISTRY,
+        appVersion: "0.0.0-ui-contract",
+        sandboxDetection: NO_ENGINE,
+        startServices: false,
+        statusDaemon: false,
+        ...extra,
+      }).then((rt) => {
+        open.push(rt);
+        return rt;
+      });
+    const first = await compose(homeA, new SimulatedClock(T0), {
+      identity: { humanName: "Ada", agentName: "Alice", timezone: "UTC" },
+    });
+    const ada = first.human.id;
+    const agentId = first.agent.id;
+    const project = await first.store.project.insert({
+      name: "Club site",
+      goal: "Menus that work",
+      autonomy_level: 2,
+    });
+    await first.store.task.insert({
+      project_id: project.id,
+      title: "Fix the menu",
+      outcome: "The menu opens on phones",
+      acceptance_criteria: ["opens"],
+      risk_tier: 0,
+      status: "ready",
+      priority: 5,
+      est_cost_usd_micro: 100_000,
+      reason: "seed",
+    });
+    const device = (name: string) =>
+      first.store.device.register({
+        owner_human_id: ada,
+        name,
+        platform: "linux",
+        public_key: `${name}-public-key`,
+        kind: "desktop",
+      });
+    const deskA = await device("ada-laptop");
+    const deskB = await device("ada-desk");
+    await first.close();
+
+    // Her other computer starts a session; its model call is held.
+    const other = await compose(
+      homeB,
+      new SimulatedClock(T0),
+      { identity: { humanId: ada, agentId }, claimDeviceId: deskB.id },
+      [WAITING_CALL],
+    );
+    const started = await clientOf(other).startSession({
+      agentId,
+      projectId: project.id,
+      trigger: "manual",
+    });
+    const sessionId = started.session?.id ?? "";
+    await eventually(
+      async () =>
+        (await other.store.event.ofTypes(sessionId, ["task.started"], { limit: 1 })).length > 0,
+      "the other computer's task to start",
+      async () => JSON.stringify(started),
+      15_000,
+    );
+    await other.store.device.seen(deskB.id, T0);
+
+    // This computer: its chat model looks the session up (recall, then recall_open of its hit)
+    // and answers.
+    const deskClock = new SimulatedClock(T0);
+    const deskModel = new ScriptedProvider(
+      [
+        { tools: [{ name: "recall", input: { kinds: ["sessions"] } }] },
+        { tools: [{ name: "recall_open", input: { ref: "r1" } }] },
+        { text: "It was on your other computer, last seen at 08:00." },
+      ],
+      deskClock,
+    );
+    const desk = await compose(homeA, deskClock, {
+      claimDeviceId: deskA.id,
+      provider: new AcceptingCriticProvider(deskModel),
+    });
+    const client = clientOf(desk);
+    // The other computer is not seen for longer than the claim's TTL (30 minutes).
+    await deskClock.advance(31 * 60_000);
+    expect((await client.session(sessionId)).statusText).toBe(
+      "On your other computer, last seen at 08:00",
+    );
+    const callsBefore = deskModel.calls.length;
+    await client.chat({
+      humanId: ada,
+      agentId,
+      projectId: project.id,
+      text: "what did the session on Club site do?",
+      source: "text",
+    });
+    // What the model received back from its two lookups, in the turn's later calls.
+    const turn = deskModel.calls.slice(callsBefore).map((c) => JSON.stringify(c.messages));
+    const afterRecall = turn.find((m) => m.includes("tool_result") && m.includes("r1"));
+    const afterOpen = turn.find((m) => m.includes("What it did:"));
+    expect(afterRecall, turn.join("\n---\n").slice(-3000)).toBeDefined();
+    expect(afterOpen, turn.join("\n---\n").slice(-3000)).toBeDefined();
+    // recall's hit line and recall_open's record, each in the words the Sessions list uses.
+    expect(afterRecall).toContain(
+      "r1 [session, Mon 30 Nov, Club site, strong] The session of Mon 30 Nov: Club site · on your other computer, last seen at 08:00",
+    );
+    expect(afterOpen).toContain(
+      "What it did: Club site · on your other computer, last seen at 08:00",
+    );
+    expect(afterOpen).not.toContain("works on");
+    expect(afterOpen).not.toContain("It is working");
+    expect(afterOpen).not.toContain("working on your other computer");
+
+    await other.kill.stop({ sessionId }, "test over", { freeze: false, by: "you" });
+    await settleSessions(other);
+    await settleSessions(desk);
+  }, 90_000);
 });

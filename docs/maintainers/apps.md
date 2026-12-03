@@ -4190,3 +4190,70 @@ while the connection is `connecting` with no /health answer yet, where the page 
 blank (no page mounts before the first /health since W8g-od2-routes). No page read is sent meanwhile; once /health
 answers the page mounts and the line goes. Test: redo-minor-a-w8i.test.tsx "one Loading line while the first
 /health is on its way".
+
+### w8i-redo-tests (2026-12-03): the tests the W8h and W8i areas left
+
+These cases add no UI source; they run the UI's own client (or render its screens) at the person's
+boundary:
+
+- apps/ui/test/real-daemon.test.ts 'w8i-redo-tests, wave 8: lines that write to the person's work'
+  (W8i-tc-takeouttests, never cut; W8e-left-70's rest, L4i-left-13): four cases on real git and the
+  fake GitHub, each composed twice on one home (`repoWorld(name).compose()`). (1) Take this work out
+  pressed in the Inbox for a task merged through another's pull request: the answer's card says
+  "Opened #N to take ... out: ...", one take-out pull request removes only that task's file (`git
+  diff --name-status main <branch>` is `D kite/club.txt`), the row, the Overview and the card say
+  the same after the restart, the start's sync opens no second one, and Merge on the Overview takes
+  only that change out of main. (2) L4-github-122: the rebuild card filed before the restart, the
+  pull request merged on GitHub after it, Merge pressed with no poll: "#N was merged on GitHub
+  already.", the record `merged_on_host`, the row "Merged". (3) L4-github-116: a task moved by Make
+  one project reads runs 1 / accepted 1 / tries 1 at its own cost, and 2 / 2 / 2 after a Redo and a
+  session on the kept project; the closed project's totals stay as they were. (4) A cancelled task's
+  pull request merged on GitHub: the poll records it merged on GitHub once (not again after the
+  restart), the Last result says "Since then: merged #N.", the Overview lists it no more and chat's
+  facts say "Merged:". Cases (1), (2) and (4) fail with the take-out answer, the merged-on-GitHub
+  branch of the rebuild Merge or the cancelled pull requests' read taken out.
+- apps/ui/test/real-daemon.test.ts 'w8i-redo-tests, wave 8: a start right after a Redo promises the
+  fresh figure' (W8i-tc-refreshcase, never cut): one task runs and is done, Redo is pressed, and the
+  start follows with nothing read between (no Start dialog, no plan card, no Costs view): POST
+  /sessions, chat's "start a session" then "yes", and the phone's Start (`remoteCommand` "start"
+  drained). Each start's line from GET /sessions/:id/events reads "It promised 1 task, about CHF
+  0.06." with the figure the Start dialog gave the task before anything ran (its own sample taken
+  out), not the CHF 0.03 its first run taught. With `refreshEstimates` made a no-op all three fail;
+  with only the start check's and `runSession`'s refresh taken out, POST /sessions and the phone fail
+  and chat still passes (its read-back refreshes before the "yes").
+- apps/ui/test/two-installs-feed-tail.test.ts 'w8f-feed-tail, wave 8: a kept wait is said, not
+  'Ready', while GitHub cannot be read' (W8g-feed2-tests): the two W8g-ghw2-lapsed cases now come
+  to the failing read as the person does. The clock the test controls (Date only, as W8f-left-21's
+  `intervalPasses`) moves past the 14 days a line stays fresh (`ACTIVE_WINDOW_MS`), so the last good
+  read's line lapses by the stand-in GitHub's own time; the read that fails is Ada's feed's pass
+  (`githubFeed.tick()`) in the same-work case and Bob's Start dialog check (`client.startCheck`,
+  which reads first, W8h-ghw3-dialogstale) in the other's-files case, where the check also leaves
+  the task out of what a Start runs. When GitHub answers again the other's Forerunner writes its
+  status comment today (`writesAgainToday`, the comment GitHub dates now) and the next pass or check
+  names the pull request again. Before, the cases called `statusBoard.readBoard` directly and
+  rewrote status-issue.json to age the line. With the failed-read mark never set
+  (`markReadFailed` returning on a failure) both fail on the words the person reads ("Ready", "it
+  runs at your next Start", the task offered by the Start dialog).
+- apps/ui/test/real-daemon.test.ts 'w8g-start-money, wave 8: the stopped bar says a kept Continue's
+  money condition' (W8g-sm2-tmpdir): the case's `fr-ui-real-w8g-kept-continue-` home is removed by
+  the describe's afterEach (`removeHomes`, then a check that the folder is gone), so a close that
+  throws no longer leaves it. w8g-start-tail had moved the removal into the case's finally, after
+  `rt.close()`. With the removal taken out of the afterEach the case fails with "<home> is left".
+- apps/ui/test/nothing-new-plan.test.tsx 'w8i-redo-tests, wave 8: Close on the nothing-new line,
+  refused' (W8g-jt2-closeerror, validation rule 9): Close pressed while the close does not go
+  through. The background service not answering (the client's fetch for the close fails) puts
+  "Forerunner's background service does not answer." under the line (`intake-close-error`), the
+  line and an enabled Close stay, the daemon still says the line is open, and Close pressed once it
+  answers closes the line and the words go; the project removed from this computer meanwhile puts
+  the daemon's 404 sentence "This computer has no such project. Open one from Home." there, exact.
+  With the close's catch saying the raw error message the first case fails ("daemon unreachable at
+  ..."); with it saying nothing both fail.
+- apps/ui/test/real-daemon.test.ts 'w8i-redo-tests, wave 8: chat's recall of a gone computer's
+  session says when it was last seen' (W8h-od3-recalltest): the person's two desktops on one store
+  (as the W8g-od2 case), the other computer's session started and its computer not seen for 31
+  minutes; POST /chat on this computer with the scripted model calling recall, then recall_open of
+  its hit. The tool results the model receives say "r1 [session, Mon 30 Nov, Club site, strong] The
+  session of Mon 30 Nov: Club site · on your other computer, last seen at 08:00" and "What it did:
+  Club site · on your other computer, last seen at 08:00", never "works on" or "It is working".
+  With the agent's recall built without this computer's device (`RecallDeps.deviceId`) the case
+  fails with "the coder works on" and "It is working now.", while "# Working now" stays right.

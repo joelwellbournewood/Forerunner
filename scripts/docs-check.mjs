@@ -125,30 +125,61 @@ function waiverText(base, bodyFile) {
   return text;
 }
 
+/**
+ * The branch this work started from, as a checkout may carry it, in the order the check tries
+ * them when it is not named (w8i-redo-tests, W8i-fd-docscheck): the integration branch's
+ * remote-tracking ref (a worktree has it), its local branch, then origin/main (a clone of main).
+ */
+export const BASE_CANDIDATES = [
+  "origin/claude/nifty-knuth-f9udt0",
+  "claude/nifty-knuth-f9udt0",
+  "origin/main",
+];
+
+/**
+ * The ref to diff from (`base...HEAD`: from the merge-base with it): the one named (--base or
+ * DOCS_CHECK_BASE) when it is there, else the first of BASE_CANDIDATES there (`found`); else the
+ * sentence that says why nothing can be checked.
+ */
+export function findBase(named, has = hasRef) {
+  if (named)
+    return has(named)
+      ? { base: named, found: false }
+      : {
+          error: `docs-check: nothing was checked: ${named} is not a branch or commit in this checkout. Name the branch this work started from: pnpm docs:check --base <branch>.`,
+        };
+  const base = BASE_CANDIDATES.find((ref) => has(ref));
+  return base
+    ? { base, found: true }
+    : {
+        error: `docs-check: nothing was checked: none of ${BASE_CANDIDATES.slice(0, -1).join(", ")} or ${BASE_CANDIDATES.at(-1)} is in this checkout. Name the branch this work started from: pnpm docs:check --base <branch>, or set DOCS_CHECK_BASE.`,
+      };
+}
+
 const isMain =
   process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, "/").split("/").pop());
 if (isMain) {
-  const base = arg("--base") || process.env.DOCS_CHECK_BASE || "origin/main";
   const filesArg = arg("--files");
-  // l4-selftasks-carried (L4-selftasks-125's rest): without the base (a worktree, or a clone
-  // without origin/main) the check printed git's own error and passed; it says now that nothing
-  // was checked and what it needs.
-  if (!filesArg && !hasRef(base)) {
-    console.log(
-      base === "origin/main"
-        ? "docs-check: nothing was checked: origin/main is not in this checkout (a worktree, or a clone without that branch). Name the branch this work started from: pnpm docs:check --base <branch>, or set DOCS_CHECK_BASE."
-        : `docs-check: nothing was checked: ${base} is not a branch or commit in this checkout. Name the branch this work started from: pnpm docs:check --base <branch>.`,
-    );
-    process.exit(0);
+  // l4-selftasks-carried (L4-selftasks-125's rest): without the base the check printed git's own
+  // error and passed. w8i-redo-tests (W8i-fd-docscheck): it then said "nothing was checked" and
+  // still passed, so `pnpm check` was green in a worktree without the docs check. It finds the
+  // branch this work started from itself now, and fails when it cannot.
+  const found = findBase(arg("--base") || process.env.DOCS_CHECK_BASE || "");
+  if (!filesArg && found.error) {
+    console.error(found.error);
+    process.exit(1);
   }
+  const base = found.base ?? "HEAD";
+  if (!filesArg && found.found)
+    console.log(`docs-check: against ${base}, the branch this work started from.`);
   let changed;
   try {
     changed = filesArg
       ? readFileSync(filesArg, "utf8").split(/\r?\n/).filter(Boolean)
       : changedFiles(base);
   } catch (e) {
-    console.log(`docs-check: cannot diff against ${base} (${e.message}); nothing to check.`);
-    process.exit(0);
+    console.error(`docs-check: nothing was checked: cannot diff against ${base} (${e.message}).`);
+    process.exit(1);
   }
   const res = evaluate(changed, waiverText(base, arg("--body-file")));
   if (res.ok) {

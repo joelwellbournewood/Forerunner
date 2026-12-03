@@ -319,3 +319,63 @@ describe("w8g-start-money, wave 8: the line after a dependency change is plain a
     );
   });
 });
+
+/**
+ * w8i-redo-tests, wave 8 (W8h-st2-exact; the review of w8g-start-tail, non-blocking 9): the
+ * fallback of the line after a dependency change, the whole sentence for every "when" it can say.
+ * W8f-left-28's cases above assert its head ("It runs after those tasks are done, ") and its
+ * length only, so a "when" worded wrong, or the undone names listed or cut differently in the
+ * sentence before, passed; the real-daemon case (W8g-sm2-exacttext) reads one form of it whole.
+ */
+describe("w8i-redo-tests, wave 8: the dependency line's fallback, the whole sentence for each when (W8h-st2-exact)", () => {
+  const LONG_A = "Write the long introduction to the club's garden with every season";
+  const LONG_B = "Write the long list of the club's tools with where each one is kept";
+  const HEAD =
+    '"Write the FAQ" now waits for "Write the README", "Write the long introduction to the club\'s garden with every…" and "Write the long list of the club\'s tools with where each one…".';
+  const CASES: [string, string | null, string][] = [
+    ["no session", null, "It runs after those tasks are done, at your next Start."],
+    [
+      "Stop all",
+      "Ready: sessions are stopped; it runs at your next Start once you allow them again.",
+      "It runs after those tasks are done, at your next Start once you allow sessions again.",
+    ],
+    [
+      "a session runs",
+      "Ready: it joins this session if budget is left after its own tasks, else your next Start.",
+      "It runs after those tasks are done, in this session if budget is left, else your next Start.",
+    ],
+    [
+      "the person's session goes on",
+      "Ready: it joins your session when it goes on, if it fits, else your next Start.",
+      "It runs after those tasks are done, when your session goes on if it fits, else your next Start.",
+    ],
+    [
+      "quiet hours",
+      "Ready: it runs after your quiet hours.",
+      "It runs after those tasks are done, once your quiet hours are over.",
+    ],
+    [
+      "hands-off",
+      "A session started for it (this project starts by itself when work is ready).",
+      "It runs after those tasks are done, at your next Start or when you make other work ready.",
+    ],
+  ];
+
+  for (const [what, preview, line] of CASES)
+    it(`two long undone titles beside a done one (${what}): '${line}', the whole sentence`, async () => {
+      const w = await world();
+      w.ports.previewWork = async () => preview;
+      const done = await task(w, "Write the README", { status: "done" });
+      const a = await task(w, LONG_A);
+      const b = await task(w, LONG_B);
+      const faq = await task(w, "Write the FAQ");
+      const r = await w.executor.execute({
+        name: "task.dependencies",
+        params: { task: faq.id, add: [done.id, a.id, b.id] },
+        ctx: w.ctx({ source: "ui", activeProjectId: w.game.id }),
+      });
+      expect(r.status).toBe("done");
+      expect(r.status === "done" ? r.sentence : "").toBe(`${HEAD} ${line}`);
+      expect(line.length).toBeLessThanOrEqual(100);
+    });
+});

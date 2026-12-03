@@ -13224,6 +13224,12 @@ the open store), pr-answers-takeout.test.ts 'w8i-carried-minor, wave 8: a take-o
 store's sync is still asking ...' (two stores on one home), and apps/ui/test/two-installs.test.ts
 'w8i-words-nc, wave 8: a take-out cut by a crash ...' (a sync runs as Bob's daemon closes; the
 card is read once the restarted daemon's sync has ended; its words are unchanged).
+w8i-redo-tests (W8i-cm-fixedwait, area 3 review NB4): the approvals-poll case no longer waits a
+fixed 2 s of real time before it asserts that the store is still open. It waits on close's own
+steps: the specialist approvals settled (the step just before the wait for the sync, marked once
+every microtask after it has run) and the GitHub feed's close (the step just after it, which must
+not have begun). With `await syncSettled()` taken out of close the case fails at once
+(`feedClosed: true`, `storeClosed: true`), whatever the machine's speed.
 
 **The default monthly cap carries a mark; no other cap is raised at start (W8i-wnc-capsibling, never cut).**
 The session lead's decision of 2026-12-03 03:50 UTC: "a monthly cap is never raised at start

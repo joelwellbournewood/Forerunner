@@ -158,17 +158,41 @@ export async function advanceUntil(
   return elapsed;
 }
 
-/** Poll `fn` with the system clock until it returns a value or `ms` wall time passed. */
+/** How long `waitFor` waits on real work unless told otherwise (the round's rule: at least 10 s). */
+export const WAIT_FOR_MS = 10_000;
+
+/** What `waitFor` takes besides the poll: its limit, its step, and what to say it last saw. */
+export interface WaitForOptions {
+  ms?: number;
+  stepMs?: number;
+  /** The state the wait is about, read when it gives up (e.g. the sessions' statuses). */
+  saw?: () => unknown;
+}
+
+/**
+ * Poll `fn` with the system clock until it returns a value or the limit (`ms`, default 10 s) of
+ * wall time passed; then fail naming what `saw` reads. w8i-redo-tests (W8i-rw-runnerwait): the
+ * default was 5 s, which a slow Windows runner ran out of on a whole session, and the failure
+ * ("waitFor: nothing after 5000 ms") named nothing it saw. A number as the second argument is the
+ * limit, as before (the kill case's 2 s is a requirement, not a wait on real work).
+ */
 export async function waitFor<T>(
   fn: () => Promise<T | undefined> | T | undefined,
-  ms = 5_000,
-  stepMs = 20,
+  opts: number | WaitForOptions = {},
+  stepMsArg?: number,
 ): Promise<T> {
+  const o: WaitForOptions = typeof opts === "number" ? { ms: opts } : opts;
+  const ms = o.ms ?? WAIT_FOR_MS;
+  const stepMs = stepMsArg ?? o.stepMs ?? 20;
   const deadline = Date.now() + ms;
   for (;;) {
     const v = await fn();
     if (v !== undefined) return v;
-    if (Date.now() > deadline) throw new Error(`waitFor: nothing after ${ms} ms`);
+    if (Date.now() > deadline) {
+      const seen = o.saw ? await o.saw() : "nothing named";
+      const said = typeof seen === "string" ? seen : JSON.stringify(seen);
+      throw new Error(`waitFor: nothing after ${ms} ms; last seen: ${said}`);
+    }
     await new Promise((r) => setTimeout(r, stepMs));
   }
 }
