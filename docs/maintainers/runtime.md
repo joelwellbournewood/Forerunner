@@ -12943,6 +12943,15 @@ no session", in the reply and the conversation kept. Tests: chat-tail.test.ts 'a
 tool' (exact text; "I recall ..." and my_notes.md stay), apps/ui/test/chat-tail-real.test.ts 'a chat
 reply names no tool' (POST /chat and GET /projects/:id/conversation).
 
+w8i-redo-minor-a (W8h-ct8-toolnames, 2026-12-03): any article or possessive before the name is
+taken in with it (`DETERMINERS`: the, a, an, my, your, our, its, their, his, her, this, that,
+these, those), since every replacement brings its own "the"; one with a capital makes the
+replacement start with one. Before, only "the": "a recall_open lookup" read "a the record", "my
+session_last call" "my the last session". And a quoted span that is more than a tool's name (a
+task title, '"Fix the files_list output"', `quotedTitleSpans`) keeps its words; a name quoted
+alone ('"files_list"') is still replaced. Tests: chat-tail.test.ts "w8i-redo-minor-a, wave 8"
+(exact text).
+
 ### A chat reply's link: "Open Site" after a switch, "Open Settings" when Claude is missing (L4-chat-104, W8e-left-76)
 
 w8f-chat-tail (2026-12-02): a chat reply may point to a place in the app (`ChatReply.link`, `{

@@ -518,26 +518,53 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  * person's language.
  */
 export function withoutToolNames(text: string, names: Iterable<string>): string {
+  const all = [...new Set(names)].filter(Boolean);
   let out = text;
-  for (const name of new Set(names)) {
-    if (!name || !out.toLowerCase().includes(name.toLowerCase())) continue;
+  for (const name of all) {
+    if (!out.toLowerCase().includes(name.toLowerCase())) continue;
     const n = escapeRe(name);
     const named = name.includes("_") ? `[\`'"]?${n}[\`'"]?` : `[\`'"]${n}[\`'"]`;
+    // w8i-redo-minor-a (W8h-ct8-toolnames): any article or possessive before the name is taken
+    // in, since every replacement brings its own "the" (before, only "the": "a recall_open
+    // lookup" read "a the record", "my session_last call" "my the last session").
     const re = new RegExp(
-      `(^|[^A-Za-z0-9_])(the\\s+)?${named}(?:\\s+(?:lookup|tool|call|function|search))?(?![A-Za-z0-9_])`,
+      `(^|[^A-Za-z0-9_])(${DETERMINERS}\\s+)?${named}(?:\\s+(?:lookup|tool|call|function|search))?(?![A-Za-z0-9_])`,
       "gi",
     );
+    // A quoted task title keeps its words (W8h-ct8-toolnames: '"Fix the files_list output"' was
+    // rewritten); a quoted span that is only a tool's name is still that name.
+    const titles = quotedTitleSpans(out, all);
     out = out.replace(
       re,
-      (_m, lead: string, the: string | undefined, offset: number, all: string) => {
+      (match: string, lead: string, det: string | undefined, offset: number, whole: string) => {
+        const at = offset + lead.length;
+        if (titles.some(([from, to]) => at > from && at < to)) return match;
         const words = toolWords(name);
-        const before = all.slice(0, offset + lead.length);
-        const capital = the ? /^T/.test(the) : /(?:^|[.!?]\s+)$/.test(before);
+        const before = whole.slice(0, at);
+        const capital = det ? /^[A-Z]/.test(det) : /(?:^|[.!?]\s+)$/.test(before);
         return `${lead}${capital ? words.charAt(0).toUpperCase() + words.slice(1) : words}`;
       },
     );
   }
   return out;
+}
+
+/** The articles and possessives a tool's name may stand after ("a", "my", "this", ...). */
+const DETERMINERS = "(?:the|an?|my|your|our|its|their|his|her|this|that|these|those)";
+
+/**
+ * The spans of quoted text that are not only a tool's name (a task title, a quote), as [start of
+ * the opening quote, end of the closing one): `withoutToolNames` leaves what is inside them.
+ */
+function quotedTitleSpans(text: string, names: readonly string[]): [number, number][] {
+  const only = new Set(names.map((n) => n.toLowerCase()));
+  const spans: [number, number][] = [];
+  for (const m of text.matchAll(/"([^"\n]*)"|“([^”\n]*)”/g)) {
+    const inner = (m[1] ?? m[2] ?? "").replace(/[`']/g, "").trim().toLowerCase();
+    if (only.has(inner)) continue;
+    spans.push([m.index ?? 0, (m.index ?? 0) + m[0].length - 1]);
+  }
+  return spans;
 }
 
 /**
