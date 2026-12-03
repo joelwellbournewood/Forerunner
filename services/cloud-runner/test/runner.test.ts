@@ -116,6 +116,16 @@ async function world(
 }
 
 let w: World | undefined;
+/**
+ * w8i-redo-tests (W8i-rw-runnerwait): what a wait for a session says it last saw when it gives up
+ * (after waitFor's 10 s): the agent's sessions with their statuses, and the runner's counts.
+ */
+async function sessionsSeen(): Promise<string> {
+  if (!w) return "no runner";
+  const rows = await w.store.session.list({ agent_id: w.seed.agent.id });
+  const status = await w.runner.status();
+  return `sessions ${JSON.stringify(rows.map((s) => s.status))}, runner ${JSON.stringify(status)}`;
+}
 afterEach(async () => {
   await w?.stop();
   w = undefined;
@@ -194,10 +204,13 @@ describe("cloud runner", () => {
     // Two hours later the PC is off (no heartbeat for over an hour): the runner takes over.
     beating = false;
     await w.clock.advance(2 * 60 * 60_000 + 60_000);
-    const session = await waitFor(async () => {
-      const rows = await w?.store.session.list({ agent_id: w.seed.agent.id });
-      return rows?.find((s) => s.status === "completed");
-    });
+    const session = await waitFor(
+      async () => {
+        const rows = await w?.store.session.list({ agent_id: w.seed.agent.id });
+        return rows?.find((s) => s.status === "completed");
+      },
+      { saw: sessionsSeen },
+    );
     expect(session).toMatchObject({
       runner: "cloud",
       device_id: w.runner.device.id,
@@ -248,10 +261,13 @@ describe("cloud runner", () => {
     expect(await w.runner.startSession({ projectId: w.seed.project.id, force: true })).toBe(
       "started",
     );
-    const session = await waitFor(async () => {
-      const rows = await w?.store.session.list({ agent_id: w.seed.agent.id });
-      return rows?.find((s) => s.status === "completed");
-    });
+    const session = await waitFor(
+      async () => {
+        const rows = await w?.store.session.list({ agent_id: w.seed.agent.id });
+        return rows?.find((s) => s.status === "completed");
+      },
+      { saw: sessionsSeen },
+    );
     expect(session).toMatchObject({ runner: "cloud", trigger: "manual" });
   });
 
@@ -265,10 +281,13 @@ describe("cloud runner", () => {
     expect(await w.runner.startSession({ projectId: w.seed.project.id, force: true })).toBe(
       "started",
     );
-    const first = await waitFor(async () => {
-      const rows = await w?.store.session.list({ agent_id: w.seed.agent.id });
-      return rows?.find((s) => s.status === "completed");
-    });
+    const first = await waitFor(
+      async () => {
+        const rows = await w?.store.session.list({ agent_id: w.seed.agent.id });
+        return rows?.find((s) => s.status === "completed");
+      },
+      { saw: sessionsSeen },
+    );
     expect(first.budget_cap_usd_micro).toBe(4_000_000);
     // The project's budget as budget.set stores it at 0.80: USD 10.00 beside the CHF 8.00 set.
     await w.store.project.patch(w.seed.project.id, {
@@ -278,10 +297,13 @@ describe("cloud runner", () => {
     expect(await w.runner.startSession({ projectId: w.seed.project.id, force: true })).toBe(
       "started",
     );
-    const second = await waitFor(async () => {
-      const rows = await w?.store.session.list({ agent_id: w.seed.agent.id });
-      return rows?.find((s) => s.status === "completed" && s.id !== first.id);
-    });
+    const second = await waitFor(
+      async () => {
+        const rows = await w?.store.session.list({ agent_id: w.seed.agent.id });
+        return rows?.find((s) => s.status === "completed" && s.id !== first.id);
+      },
+      { saw: sessionsSeen },
+    );
     expect(second.budget_cap_usd_micro).toBe(6_400_000);
   });
 
@@ -295,10 +317,13 @@ describe("cloud runner", () => {
     expect(await w.runner.startSession({ projectId: w.seed.project.id, force: true })).toBe(
       "started",
     );
-    await waitFor(async () => {
-      const rows = await w?.store.session.list({ agent_id: w.seed.agent.id });
-      return rows?.find((s) => s.status === "completed");
-    });
+    await waitFor(
+      async () => {
+        const rows = await w?.store.session.list({ agent_id: w.seed.agent.id });
+        return rows?.find((s) => s.status === "completed");
+      },
+      { saw: sessionsSeen },
+    );
     const runs = (await w.store.run.forTask(task.id)).filter((r) => r.specialist === "coder");
     expect(runs.length).toBeGreaterThanOrEqual(1);
     expect(runs.map((r) => r.model)).toEqual(runs.map(() => "fake-sonnet"));
@@ -326,10 +351,13 @@ describe("cloud runner", () => {
       requires_ack: false,
     });
     await w.clock.advance(30_000);
-    const session = await waitFor(async () => {
-      const rows = await w?.store.session.list({ agent_id: w.seed.agent.id });
-      return rows?.find((s) => s.status === "completed");
-    });
+    const session = await waitFor(
+      async () => {
+        const rows = await w?.store.session.list({ agent_id: w.seed.agent.id });
+        return rows?.find((s) => s.status === "completed");
+      },
+      { saw: sessionsSeen },
+    );
     expect(session).toMatchObject({
       runner: "cloud",
       trigger: "message",
