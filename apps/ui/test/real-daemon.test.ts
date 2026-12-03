@@ -42281,6 +42281,47 @@ describe("w8i-fake-drift, wave 8: the monthly cap is the CHF figure the person s
       }
     }
   }, 180_000);
+
+  // W8h-wf6-fakerate: the fake's twin is fake-drift-w8i.test.tsx 'CHF 100 set, then the rate
+  // moves to 1.25: ...' (the same figures and the same refusal, word for word).
+  it("the fake's month figures at 1.25: CHF 100 set at 0.80, USD 37.50 spent, started at 1.25: GET /me {USD 80, CHF 100}, CHF 53.13 left, and the same refusal the fake gives", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-anchor-fake-"));
+    homes.push(home);
+    const first = await composeWithRolePlayer({}, overOf(home, {}));
+    let projectId = "";
+    try {
+      projectId = await project(first.client);
+      await setMonth(first.client, 100);
+    } finally {
+      await settleSessions(first.rt);
+      await first.rt.close();
+    }
+    const day = await composeWithRolePlayer({}, overOf(home, { FORERUNNER_CHF_PER_USD: "1.25" }));
+    try {
+      await spend(day.rt, 37_500_000, 1.25);
+      expect((await day.client.me()).monthlyCap).toEqual({
+        usdMicro: 80_000_000,
+        chfMicro: 100_000_000,
+      });
+      expect((await day.client.startCheck(projectId)).monthLeft).toEqual({
+        usdMicro: 42_500_000,
+        chfMicro: 53_125_000,
+      });
+      expect(
+        await refusal(
+          day.client.startSession({
+            agentId: day.rt.agent.id,
+            projectId,
+            trigger: "manual",
+            budgetUsdMicro: 50_000_000,
+          }),
+        ),
+      ).toBe(monthSaid("53.13"));
+    } finally {
+      await settleSessions(day.rt);
+      await day.rt.close();
+    }
+  }, 120_000);
 });
 
 /**

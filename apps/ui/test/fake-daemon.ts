@@ -1402,6 +1402,12 @@ const FAKE_SESSION_CAP_USD_MICRO = 6_250_000;
  */
 /** What is left of the fixture human's monthly cap (CHF 120 at the fake's rate of 0.8). */
 const FAKE_MONTH_LEFT_USD_MICRO = 150_000_000;
+/**
+ * w8i-fake-drift (W8i-chf-anchor): what the fixture human spent this month, USD 37.50: the
+ * fixture's CHF 150 cap is USD 187.50 at 0.80, so USD 150 is left, as before; at another rate the
+ * cap's USD follows the rate and what is left with it, as the daemon's.
+ */
+const FAKE_MONTH_SPENT_USD_MICRO = 37_500_000;
 
 /**
  * A task's price as the daemon's planner gives it: its estimate, else its budget, else the
@@ -1496,10 +1502,12 @@ function fakeMonthPause(
   budgetUsdMicro: number | undefined,
   sessionBudgetUsdMicro: number,
   monthLeftUsdMicro: number,
+  /** W8h-wf6-fakerate: the daemon's rate (`state.chfPerUsd`), else the fixtures' 0.80. */
+  chfPerUsd = 0.8,
 ): string | null {
   if (budgetUsdMicro !== undefined && budgetUsdMicro > 0) return null;
   if (sessionBudgetUsdMicro <= monthLeftUsdMicro) return null;
-  return monthPauseSentence(formatChf(Math.round(monthLeftUsdMicro * 0.8)));
+  return monthPauseSentence(formatChf(Math.round(monthLeftUsdMicro * chfPerUsd)));
 }
 
 function fakeStartCheck(
@@ -1973,6 +1981,23 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   // fake has is the fixture's own desktop (`ME.desktopDeviceId`, ADR 0030), the only id a
   // device confirmation may name, whatever `/me` said.
   const me: HumanView = { ...ME, ...options.me };
+  /**
+   * w8i-fake-drift (W8h-wf6-fakerate): the daemon's CHF per USD (`state.chfPerUsd`, as
+   * FORERUNNER_CHF_PER_USD sets it), else the fixtures' 0.80; `chfAt` says a USD amount at it.
+   */
+  const rateNow = () => state.chfPerUsd ?? 0.8;
+  const chfAt = (usdMicro: number) => Math.round(usdMicro * rateNow());
+  /**
+   * W8i-chf-anchor, as the daemon's `monthlyCapAt`: the monthly cap is its CHF figure (the one the
+   * person set); the USD it allows is that figure at the day's rate.
+   */
+  const monthlyCapNow = () => ({
+    usdMicro: Math.round(me.monthlyCap.chfMicro / rateNow()),
+    chfMicro: me.monthlyCap.chfMicro,
+  });
+  /** What is left of the month's cap now, as the daemon's start gate: the cap less this month's spend. */
+  const monthLeftNow = () =>
+    options.monthLeftUsdMicro ?? Math.max(0, monthlyCapNow().usdMicro - FAKE_MONTH_SPENT_USD_MICRO);
   let counter = 100;
   const nextId = (prefix: string) => `${prefix}_${++counter}`;
 
@@ -2568,7 +2593,12 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   });
   // The active project every channel uses (U-056): the one `project.switch` recorded.
   app.get("/me", (c) =>
-    c.json({ ...me, activeProjectId: state.projects.find((p) => p.active)?.id ?? null }),
+    c.json({
+      ...me,
+      // W8i-chf-anchor: the CHF figure the person set, its USD at the day's rate.
+      monthlyCap: monthlyCapNow(),
+      activeProjectId: state.projects.find((p) => p.active)?.id ?? null,
+    }),
   );
   app.get("/agents", (c) => c.json(state.agents));
   // Settings -> Your agent (U-025), as the daemon answers it: 404 unknown, 403 `forbidden` for
@@ -2797,8 +2827,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   const missedNow = (projectId: string): { status: string | null; next: string } | null => {
     const missed = state.startMissed[projectId];
     if (!missed) return null;
-    const left = options.monthLeftUsdMicro ?? FAKE_MONTH_LEFT_USD_MICRO;
-    const chfOf = (usd: number) => formatChf(Math.round(usd * 0.8));
+    const left = monthLeftNow();
+    const chfOf = (usd: number) => formatChf(chfAt(usd));
     return startMissedWords({
       continuation: missed.continuation,
       at: clockTime(missed.at, me.timezone ?? undefined, Date.now()),
@@ -4347,7 +4377,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       return errorBody(c, 404, "not_found", NO_SUCH_PROJECT);
     }
     const raw = Number(c.req.query("budgetUsdMicro") ?? "");
-    const monthLeftUsd = options.monthLeftUsdMicro ?? FAKE_MONTH_LEFT_USD_MICRO;
+    const monthLeftUsd = monthLeftNow();
     const view = fakeStartCheck(
       state.tasks,
       id,
@@ -4412,6 +4442,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       Number.isInteger(raw) && raw > 0 ? raw : undefined,
       view.sessionBudget.usdMicro,
       monthLeftUsd,
+      rateNow(),
     );
     // leftovers7-tailrun TR-12: a planning call holds the agent, as the daemon says it.
     if (options.agentPlanning) {
@@ -4823,12 +4854,13 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     // w8-start-money (L4i-left-1), as the daemon's one start check: a budget above what is left
     // of the month's cap is refused in words (409). fixup-w8-start-money: with the code the
     // daemon's error mapping gives every 409 ("conflict"; the runtime's code in `details.cause`).
-    const monthLeftUsd = options.monthLeftUsdMicro ?? FAKE_MONTH_LEFT_USD_MICRO;
+    const monthLeftUsd = monthLeftNow();
     if ((parsed.data.budgetUsdMicro ?? 0) > monthLeftUsd)
       return c.json(
         {
           code: "conflict",
-          message: monthRefusalSentence(formatChf(Math.round(monthLeftUsd * 0.8))),
+          // W8h-wf6-fakerate: at the daemon's rate (before, at 0.80 whatever it was).
+          message: monthRefusalSentence(formatChf(chfAt(monthLeftUsd))),
           details: { cause: "validation", leftUsdMicro: monthLeftUsd },
         },
         409,
@@ -4839,7 +4871,12 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const projectBudgetUsd =
       (parsed.data.projectId ? state.sessionBudgets[parsed.data.projectId] : undefined) ??
       FAKE_SESSION_CAP_USD_MICRO;
-    const monthPause = fakeMonthPause(parsed.data.budgetUsdMicro, projectBudgetUsd, monthLeftUsd);
+    const monthPause = fakeMonthPause(
+      parsed.data.budgetUsdMicro,
+      projectBudgetUsd,
+      monthLeftUsd,
+      rateNow(),
+    );
     const pause = monthPause ? { monthPause } : {};
     const at = resting?.startable ? fakeResetAt(resting.text) : null;
     if (parsed.data.projectId && resting && at) {
@@ -4861,8 +4898,8 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           ...(monthPause
             ? {
                 monthPause: monthKeptSentence(
-                  formatChf(Math.round(projectBudgetUsd * 0.8)),
-                  formatChf(Math.round(monthLeftUsd * 0.8)),
+                  formatChf(chfAt(projectBudgetUsd)),
+                  formatChf(chfAt(monthLeftUsd)),
                 ),
               }
             : {}),
@@ -5141,7 +5178,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
   // the sentence the stopped bar says before the press.
   app.get("/kill", (c) => {
     const stoppedProjects = state.killActive ? [...stoppedByKill] : [];
-    const monthLeftUsd = options.monthLeftUsdMicro ?? FAKE_MONTH_LEFT_USD_MICRO;
+    const monthLeftUsd = monthLeftNow();
     let monthPause: string | null = null;
     for (const id of stoppedProjects) {
       const view = fakeStartCheck(state.tasks, id, null, state.sandbox, {
@@ -5161,14 +5198,14 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           monthPause = monthKeptAtSentence(
             state.projects.find((p) => p.id === id)?.name ?? "the project",
             `at ${at}`,
-            formatChf(Math.round(budget * 0.8)),
-            formatChf(Math.round(monthLeftUsd * 0.8)),
+            formatChf(chfAt(budget)),
+            formatChf(chfAt(monthLeftUsd)),
           );
         if (monthPause) break;
         continue;
       }
       if (resting) continue;
-      monthPause = fakeMonthPause(undefined, view.sessionBudget.usdMicro, monthLeftUsd);
+      monthPause = fakeMonthPause(undefined, view.sessionBudget.usdMicro, monthLeftUsd, rateNow());
       if (monthPause) break;
     }
     return c.json({ killActive: state.killActive, stoppedProjects, monthPause });
@@ -8398,7 +8435,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
             monthRisk,
           ),
           apply: () => {
-            me.monthlyCap = money(Math.round((amountChf * 1_000_000) / 0.8));
+            // W8i-chf-anchor: the figure the person set; its USD at the day's rate.
+            me.monthlyCap = {
+              usdMicro: Math.round((amountChf * 1_000_000) / rateNow()),
+              chfMicro: Math.round(amountChf * 1_000_000),
+            };
             return {
               before: { monthlyCapChf: fromChf },
               after: { monthlyCapChf: amountChf },
@@ -9703,7 +9744,10 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
       emit("project.changed", { id: project.id });
     }
     if (first?.name === "budget.set" && typeof before?.monthlyCapChf === "number") {
-      me.monthlyCap = money(Math.round((before.monthlyCapChf * 1_000_000) / 0.8));
+      me.monthlyCap = {
+        usdMicro: Math.round((before.monthlyCapChf * 1_000_000) / rateNow()),
+        chfMicro: Math.round(before.monthlyCapChf * 1_000_000),
+      };
     }
     if (first?.name === "settings.set" && typeof before?.key === "string") {
       const slot = settingSlot(

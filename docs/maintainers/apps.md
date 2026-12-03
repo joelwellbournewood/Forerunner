@@ -4044,3 +4044,15 @@ These cases run the UI's own client against the real daemon (no UI source change
 - apps/ui/src/pages/project/SummaryTab.tsx `pointAtWorkingNow(summary, waitsToGoOn)` (w8i-carried-
   minor, W8i-wnc-waitfield): replaces the daemon's named wait sentence; the old pattern only for an
   older service. Test: words-nc-w8i.test.tsx 'w8i-carried-minor, wave 8'.
+
+## The fake daemon in step with the real one (w8i-fake-drift, 2026-12-03)
+
+- apps/ui/test/fake-daemon.ts `rateNow()`, `chfAt(usd)`, `monthlyCapNow()`, `monthLeftNow()` (W8i-chf-anchor,
+  W8h-wf6-fakerate): the fake's monthly cap is its CHF figure (`me.monthlyCap.chfMicro`, the one
+  budget.set month stored), its USD at the daemon's rate (`state.chfPerUsd`, else 0.80), as the
+  daemon's `monthlyCapAt`; GET /me answers it so. What is left of the month is that cap less the
+  fixture's USD 37.50 spent (`FAKE_MONTH_SPENT_USD_MICRO`; USD 150 at 0.80, as before) unless a test
+  sets `monthLeftUsdMicro`. Every sentence about the month (POST /sessions' refusal and kept start,
+  `fakeMonthPause`, GET /kill's Continue line, a missed start's words) says CHF at that rate; before,
+  at 0.80 whatever the rate. Tests: fake-drift-w8i.test.tsx (client and Start dialog at 1.25), its
+  real twin in real-daemon.test.ts 'w8i-fake-drift, wave 8: the monthly cap is the CHF figure ...'.
