@@ -4402,9 +4402,20 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
    * switch from the human's prefs, one handover entry per flagged project. Run at compose,
    * before every scheduler tick (so a settings change by any route, command or device takes
    * effect at the next tick) and by the project settings route.
+   *
+   * w8i-redo-minor-b (W8i-ma-jobzone): the weekly model watch, its reminders and the memory
+   * consolidation are registered here too, with the zone as it is now. Before, compose
+   * registered them once with the zone the person row had at start. Their due time reads no
+   * zone ("every N minutes"; the last run is kept apart, so registering again is safe), but the
+   * registered zone is what the scheduler lists for them.
    */
   const refreshJobSchedules = async (target: Scheduler): Promise<JobSchedules> => {
     const h = await store.human.mustGet(human.id);
+    scheduleModelWatch(target, { timezone: h.timezone });
+    // A model watch report the human put off ("remind me") is asked again when due (U-035).
+    scheduleModelWatchReminders(target, { timezone: h.timezone });
+    // Weekly memory consolidation (spec G.4): report only; the human applies it from the inbox.
+    scheduleMemoryConsolidation(target, { timezone: h.timezone });
     const cal = calibrationSettingsOf(h.notify_prefs);
     scheduleCalibration(target, {
       timezone: h.timezone,
@@ -5858,11 +5869,9 @@ export async function composeRuntime(opts: ComposeOptions = {}): Promise<Runtime
       });
     },
   });
-  scheduleModelWatch(scheduler, { timezone: human.timezone });
-  // A model watch report the human put off ("remind me") is asked again when due (U-035).
-  scheduleModelWatchReminders(scheduler, { timezone: human.timezone });
-  // Weekly memory consolidation (spec G.4): report only; the human applies it from the inbox.
-  scheduleMemoryConsolidation(scheduler, { timezone: human.timezone });
+  // The weekly model watch, its reminders and the memory consolidation are registered with the
+  // other jobs, in the zone as it is now, by `refreshJobSchedules` (at compose, below, and before
+  // every tick; W8i-ma-jobzone).
   // The command registry (spec Q): every change by chat, voice, the UI or the phone runs here.
   // session.start reports the scheduler's outcome; the undo of a start that only queued drops
   // the waiting request (ADR 0036), of a start still running stops that session only, and of

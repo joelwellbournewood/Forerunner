@@ -14,6 +14,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
 import { CALIBRATION_AGENT_ID, CALIBRATION_SCHEDULE_ID } from "../src/jobs/calibration.ts";
 import { handoverAgentId, handoverScheduleId } from "../src/jobs/handover.ts";
+import { MEMORY_CONSOLIDATION_SCHEDULE_ID } from "../src/loop/memory.ts";
+import { MODEL_WATCH_REMINDER_SCHEDULE_ID, MODEL_WATCH_SCHEDULE_ID } from "../src/models/watch.ts";
 import type { NotificationRecord } from "../src/notifications/types.ts";
 import { ScriptedProvider } from "./helpers.ts";
 
@@ -276,5 +278,65 @@ describe("w8g-start-money, wave 8: a scheduled job uses your time zone as it is 
       "Asia/Tokyo",
     );
     expect(starts().map((l) => l.result)).toEqual(["started"]);
+  }, 120_000);
+});
+
+/**
+ * w8i-redo-minor-b (W8i-ma-jobzone, W8f-left-33's rest): the weekly model watch, its reminders
+ * and the memory consolidation were registered once at compose with the zone the person row had
+ * then, while the monthly jobs read it before every tick. They are now registered with the zone
+ * as it is now in `refreshJobSchedules`, as the monthly jobs are, and so again after a restart.
+ */
+describe("w8i-redo-minor-b, wave 8: the weekly jobs use your time zone as it is now (W8i-ma-jobzone)", () => {
+  const homes: string[] = [];
+  afterAll(() => {
+    for (const h of homes)
+      rmSync(h, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  });
+
+  it("the zone changes from Europe/Zurich to Asia/Tokyo: the next tick registers the model watch, its reminders and the memory consolidation in Tokyo, and so does a restart", async () => {
+    const clock = new SimulatedClock("2026-10-23T08:00:00Z");
+    const home = mkdtempSync(join(tmpdir(), "fr-zone-weekly-"));
+    homes.push(home);
+    const compose = () =>
+      composeRuntime({
+        env: { FORERUNNER_HOME: home },
+        dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+        config: null,
+        clock,
+        stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+        vault: new MemoryVault(),
+        provider: new ScriptedProvider([{ text: "Done." }], clock),
+        registryDir: REGISTRY,
+        identity: { humanName: "J", timezone: "Europe/Zurich", agentName: "Alice" },
+        startServices: false,
+        sandboxDetection: {
+          engine: "none",
+          problem: "not_installed",
+          reason: "test: no engine",
+          checkedAt: clock.nowIso(),
+        },
+      });
+    const weekly = [
+      MODEL_WATCH_SCHEDULE_ID,
+      MODEL_WATCH_REMINDER_SCHEDULE_ID,
+      MEMORY_CONSOLIDATION_SCHEDULE_ID,
+    ];
+    const zones = (app: RuntimeApp) =>
+      weekly.map((id) => app.scheduler.list().find((s) => s.id === id)?.timezone);
+    let app = await compose();
+    try {
+      expect(zones(app)).toEqual(["Europe/Zurich", "Europe/Zurich", "Europe/Zurich"]);
+      const h = await app.store.human.mustGet(app.human.id);
+      await app.store.human.update(h.id, h.version, { timezone: "Asia/Tokyo" });
+      await app.scheduler.tick();
+      // Before: still Europe/Zurich, the zone of the row at compose.
+      expect(zones(app)).toEqual(["Asia/Tokyo", "Asia/Tokyo", "Asia/Tokyo"]);
+      await app.close();
+      app = await compose();
+      expect(zones(app)).toEqual(["Asia/Tokyo", "Asia/Tokyo", "Asia/Tokyo"]);
+    } finally {
+      await app.close();
+    }
   }, 120_000);
 });

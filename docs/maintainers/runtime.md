@@ -12083,9 +12083,17 @@ handover schedules are registered again before every scheduler tick from the sto
 (compose.ts `refreshJobSchedules`, `h.timezone`), and their runs read it again (`deps.timezone`);
 kept starts, quiet hours and the credential wait's reset words read `zoneNow()` when they are
 said. The weekly model watch, its reminders and the memory consolidation are "every N minutes"
-schedules whose due time reads no zone (triggers.ts), so their registered zone decides nothing.
-Test: monthly-jobs-wiring.test.ts "w8g-start-money, wave 8: a scheduled job uses your time zone as
-it is now" (Zurich to Tokyo between two ticks; the second starts the calibration on Tokyo's day).
+schedules whose due time reads no zone (triggers.ts). Test: monthly-jobs-wiring.test.ts
+"w8g-start-money, wave 8: a scheduled job uses your time zone as it is now" (Zurich to Tokyo
+between two ticks; the second starts the calibration on Tokyo's day).
+
+w8i-redo-minor-b (2026-12-03, W8i-ma-jobzone): those three are registered in `refreshJobSchedules`
+too, with `h.timezone` as it is now, not once at compose with the zone of the row then. Their due
+time still reads no zone, and registering again keeps their last run (`lastEvery` and the persisted
+fired key are kept apart from the entry), but the zone the scheduler lists for them is now the
+person's zone. Test: monthly-jobs-wiring.test.ts "w8i-redo-minor-b, wave 8: the weekly jobs use
+your time zone as it is now" (Zurich to Tokyo, then a tick and a restart; before, all three stayed
+Europe/Zurich).
 Not built: `validZone`'s silent UTC for a missing or unknown zone (credential-wait.ts) is still
 said without "UTC"; a word for it changes every clock time a person reads when no zone is stored.
 
