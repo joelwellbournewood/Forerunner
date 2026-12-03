@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { isInside, join, normalize } from "@forerunner/platform";
 import type { JsonObject, JsonValue, RunRow, StateStore, TaskRow } from "@forerunner/state";
-import { PR_WAITS_REASON } from "./github-wait.ts";
+import { PR_KEPT_GONE_REASON, PR_WAITS_REASON } from "./github-wait.ts";
 import type { SearchSeen, TaskExecutionResult } from "./runner.ts";
 import { keptSourcesOf } from "./web-sources.ts";
 
@@ -157,6 +157,47 @@ export async function lastRunHere(
   if (!device) return false;
   const session = await store.session.get(run.session_id).catch(() => undefined);
   return !!session?.device_id && session.device_id === device;
+}
+
+/**
+ * w8g-start-tail (W8g-sm2-holdgone), the sweep behind `RuntimeApp.forgetGoneKeptWork`: the
+ * project's accepted tasks whose work this computer kept for GitHub (`PR_WAITS_REASON`) but whose
+ * task folder keeps it no more (`here.keepsWorkFor`) get `PR_KEPT_GONE_REASON`, so nothing
+ * promises their pull request again. Skipped while a session of the project runs (it opens kept
+ * work itself, and says it when its hold is gone); work the person's other computer kept is
+ * there, not gone (`lastRunHere`). Returns the tasks it marked.
+ */
+export async function forgetGoneKeptWork(
+  store: StateStore,
+  projectId: string,
+  here: { keepsWorkFor(taskId: string): boolean; deviceId: string | null },
+): Promise<string[]> {
+  const waiting = (
+    await store.task.forProject(projectId, { status: "done" }, { limit: 10_000 })
+  ).filter((t) => t.reason === PR_WAITS_REASON);
+  if (!waiting.length) return [];
+  // A session of the project may be opening one now (its hold goes before its reason).
+  const running = await store.session.list(
+    { project_id: projectId, status: ["planned", "running"] } as never,
+    { limit: 1 },
+  );
+  if (running.length) return [];
+  const marked: string[] = [];
+  for (const t of waiting) {
+    if (here.keepsWorkFor(t.id)) continue;
+    if (!(await lastRunHere(store, t.id, here.deviceId))) continue;
+    // w8i-redo-minor-b (W8h-st2-race): one conditional write, so a session that opened its pull
+    // request since any read here (it writes `pr_url` and its reason together, after its hold
+    // went) is never marked gone. Before, a read and then a write: the session's write could
+    // land between them, and the task read "its work is gone" beside an open pull request.
+    const [row] = await store.task.updateWhere(
+      { reason: PR_KEPT_GONE_REASON },
+      `"id" = ? AND "status" = ? AND "reason" = ? AND "pr_url" IS NULL`,
+      [t.id, "done", PR_WAITS_REASON],
+    );
+    if (row) marked.push(t.id);
+  }
+  return marked;
 }
 
 /**

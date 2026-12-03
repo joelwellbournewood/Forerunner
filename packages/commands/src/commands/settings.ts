@@ -1091,10 +1091,6 @@ function sameValue(a: unknown, b: unknown): boolean {
 }
 
 /**
- * A change to the value already set is refused in words (design §5; the walks: "Set the
- * default autonomy for new projects from 3 to 3." was accepted and logged in Changes).
- */
-/**
  * d1109-cred-screens (CS-1): a global key whose value in force is read from other settings
  * (`currentOfPrefs`) and has nothing stored yet: storing the value it reads as is a change (the
  * person picks the default preset Settings shows as used until they choose).
@@ -1108,6 +1104,10 @@ function storesReadValue(t: Target): boolean {
   );
 }
 
+/**
+ * A change to the value already set is refused in words (design §5; the walks: "Set the
+ * default autonomy for new projects from 3 to 3." was accepted and logged in Changes).
+ */
 function refuseNoChange(t: Target): void {
   if (!sameValue(t.current, t.value) || storesReadValue(t)) return;
   const what = t.what.charAt(0).toUpperCase() + t.what.slice(1);

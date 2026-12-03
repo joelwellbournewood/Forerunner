@@ -76,6 +76,9 @@ export function recordLink(link: string | null): string | null {
   return null;
 }
 
+/** "open <project>": the person asked to see that project (the daemon says no "This chat stays"). */
+const OPEN_PROJECT_RE = /^\s*(?:please\s+)?(?:open|öffne|oeffne)\b/i;
+
 /**
  * One conversation (design §3.9): the project Chat tab and Talk both render this, from the
  * turns the daemon keeps, so they show the same lines and the same Yes/No card, after a reload
@@ -93,9 +96,6 @@ export function recordLink(link: string | null): string | null {
  * through, the records it rests on (the From line), and for a line with no answer why, with
  * Ask again.
  */
-/** "open <project>": the person asked to see that project (the daemon says no "This chat stays"). */
-const OPEN_PROJECT_RE = /^\s*(?:please\s+)?(?:open|öffne|oeffne)\b/i;
-
 export function Conversation({
   projectId,
   testIds = "chat",

@@ -382,13 +382,7 @@ export function createDaemonApp(
    * sample per task, replaced when a task is read again), before a Start dialog or a plan card
    * prices. A failure is logged; the figures then stay as they were.
    */
-  const refreshEstimates = async () => {
-    try {
-      await rt.estimates.refresh(rt.store);
-    } catch (e) {
-      logger.warn("the estimates were not refreshed", { error: errorMessage(e) });
-    }
-  };
+  const refreshEstimates = () => rt.refreshEstimates();
   /** A card that holds a plan proposal (an intake's plan card), whose tasks the Inbox prices. */
   const isRecordWithProposal = (card: unknown): boolean =>
     !!card &&
@@ -624,6 +618,11 @@ export function createDaemonApp(
       return c.json({ code: "unauthorized", message: "missing or invalid daemon token" }, 401);
     return next();
   });
+
+  // w8i-redo-minor-b (W8i-tc-tidy NB7): a GET is one read of the store, so the estimates are
+  // refreshed at most once in it (before: GET /inbox once for its plan cards and once per card's
+  // start check, on every poll; GET /kill once per stopped project). A write is never inside one.
+  app.use("*", (c, next) => (c.req.method === "GET" ? rt.oneEstimateRead(() => next()) : next()));
 
   // w8g-own-devices (W8f-left-13, rule W8g-13): one guard for every route that names a project:
   // in its path (the project routes, their sub-apps and Cloudflare's) or in POST /sessions' body,
@@ -1165,12 +1164,6 @@ export function createDaemonApp(
     const b = boardNow(projectId);
     return heldByOthersWhy(tasks, b.announced, rt.clock.now(), b.opts);
   };
-  /**
-   * d1109-run-visible (V-3): what waits to start for a project, for its status sentence: the
-   * person's session kept to go on after its credential wait (the wait's own words), a Start kept
-   * for the reset, a person start waiting behind another project's session, a hands-off start
-   * the quiet hours hold. Read only (d1109-starts-engine's accessors).
-   */
   /** Where the subscription's allowance is raised (Settings), as the share's wait links it. */
   const ALLOWANCE_TO = "/settings#plan-allowance";
   /** L4-money-209: the person's start (or their session going on) of a project waiting in line. */
@@ -1183,6 +1176,12 @@ export function createDaemonApp(
           e.req.projectId === projectId &&
           (startByOf(e.req) === "person" || startByOf(e.req) === "continuation"),
       );
+  /**
+   * d1109-run-visible (V-3): what waits to start for a project, for its status sentence: the
+   * person's session kept to go on after its credential wait (the wait's own words), a Start kept
+   * for the reset, a person start waiting behind another project's session, a hands-off start
+   * the quiet hours hold. Read only (d1109-starts-engine's accessors).
+   */
   const startsWaitOf = async (projectId: string): Promise<StartsWait | null> => {
     const now = () => rt.billing.waits.now(projectId).catch(() => null);
     if (await keptContinuationOf(rt.store, projectId)) {
@@ -2538,7 +2537,6 @@ export function createDaemonApp(
   app.get("/sessions/:id", async (c) =>
     c.json(await liveSessionView(await rt.store.session.mustGet(c.req.param("id")))),
   );
-  /** The live view's session: the row, the agent's name and the task in flight. */
   /**
    * d1109-run-visible (V-5): what comes next for a session that ended to wait for its Claude
    * credential, in one block with its one button; null for any other session, or once a later
@@ -2632,6 +2630,7 @@ export function createDaemonApp(
         )
       : sessionSwitchLine(first.to, from, first.at, formatChf(onIt.chfMicro), opts);
   };
+  /** The live view's session: the row, the agent's name and the task in flight. */
   const liveSessionView = async (s: SessionRow) => {
     const name = (await rt.store.agent.get(s.agent_id))?.name ?? s.agent_id;
     // d1109-run-visible: the newest task event only (the run indicator's read), not the whole log.

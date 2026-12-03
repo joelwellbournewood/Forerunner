@@ -37,7 +37,7 @@ test("scenario 9: one sentence, one change card, confirm, the PC starts, the cha
     "the active project: PharmaWatch to Space game.",
   );
   await expect(page.getByTestId("m-card-text")).toContainText(
-    "tonight's session budget for Space game: the current budget to CHF 15, until 06:00.",
+    "tonight's session budget for Space game: the current budget to CHF 15.00, until 06:00.",
   );
   await expect(page.getByTestId("m-card-text")).toContainText(
     "a session on Space game on your PC: no session to running.",

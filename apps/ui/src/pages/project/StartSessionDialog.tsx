@@ -597,6 +597,16 @@ export function StartSessionDialog({
                     draft there, or ask in Chat, for example "add a task: write the README".
                   </p>
                 ) : null}
+                {/* w8i-redo-minor-b (W8i-rw-blockerlength): beside the Redo sentence, a draft
+                    is other work: its Make ready hint stays (before, it went with "Give your
+                    agent work first"). */}
+                {blocked.holds === "kept_gone" && (blocked.drafts ?? 0) > 0 ? (
+                  <p className="mt-1" data-testid="start-session-make-ready">
+                    {blocked.drafts === 1
+                      ? "Or click Make ready on your draft on the Tasks tab."
+                      : `Or click Make ready on one of your ${blocked.drafts} drafts on the Tasks tab.`}
+                  </p>
+                ) : null}
                 {noReadyTask && intake === "failed" ? (
                   <p className="mt-1" data-testid="start-session-intake">
                     The plan from your brief could not be drafted; the project page says why and has

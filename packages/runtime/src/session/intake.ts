@@ -546,18 +546,18 @@ export interface IntakeDeps {
   /** Null when the install has no model credential: `propose` is then `unavailable`. */
   provider: ModelProvider | null;
   /**
+   * R-planningstart: the scheduler's hold on the agent while a planning call runs on a session
+   * row of its own (`Scheduler.hold`), so a session start asked for meanwhile waits and runs
+   * when planning ends instead of being refused. Returns the release. Absent: no hold.
+   */
+  holdAgent?: (agentId: string) => () => void;
+  /**
    * The Claude credential a planning call waits for (U-078, the review of credential-limits): a
    * background draft that met a refusal or a usage limit asks `now()` (a pick that only reads)
    * whether planning must wait, and for what; the wait is kept on the credential (`note`), so
    * the plan is drafted by itself once it serves again, after a restart too. Absent (no routed
    * provider): such a draft fails as any other.
    */
-  /**
-   * R-planningstart: the scheduler's hold on the agent while a planning call runs on a session
-   * row of its own (`Scheduler.hold`), so a session start asked for meanwhile waits and runs
-   * when planning ends instead of being refused. Returns the release. Absent: no hold.
-   */
-  holdAgent?: (agentId: string) => () => void;
   credentialWait?: {
     now(): Promise<CredentialWait | null>;
     note(wait: CredentialWait, projectId: string): Promise<void>;

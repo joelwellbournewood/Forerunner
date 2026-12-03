@@ -37,11 +37,6 @@ import { USAGE_LIMIT_CODE } from "../provider/usage-limit.ts";
 import { WEB_SEARCH_TOOL } from "../registry/tools.ts";
 import type { ToolRegistry, ToolSpec } from "./tools.ts";
 
-/**
- * In-process agent loop over a ModelProvider. Used with the fake provider in tests and with
- * the Anthropic Messages adapter in production for specialists that do not need the full Claude
- * Code tool set. Every model call and tool call passes through EnforcementHooks.
- */
 /** `max_tokens` per call when the run names none (the effort table's coding row, ADR 0072). */
 export const DEFAULT_MAX_TOKENS_PER_CALL = 4096;
 /**
@@ -79,16 +74,15 @@ const FILE_WRITING_TOOLS: ReadonlySet<string> = new Set(["write_file"]);
  */
 export const CACHE_TTL_MARGIN_MS = 30_000;
 
+/** How the wrap-up starts, whatever it says after (the bench's stand-in hears it by this). */
+export const WRAP_UP_MARK = "Wrap up now:";
+
 /**
  * What a task's run hears once at its wrap-up line (ADR 0112, the owner's decision of
  * 2026-11-02): one text block after the last tool results of the next request on the loop
  * driver, PostToolUse's `additionalContext` on the Agent SDK path. The brief says what the two
  * headings are for (`session/executor.ts`).
- */
-/** How the wrap-up starts, whatever it says after (the bench's stand-in hears it by this). */
-export const WRAP_UP_MARK = "Wrap up now:";
-
-/**
+ *
  * The wrap-up a task's run hears (ADR 0112), with what is true when it is sent (W15-16): how much
  * of the run's budget it used, and why now. The wrap-up comes before the step that could take the
  * run past its wrap-up line (its spend and that step's worst case), so it may come with much of
@@ -451,6 +445,11 @@ export function wholeMs(ms: number | null | undefined): number | null {
   return Math.max(0, Math.round(ms));
 }
 
+/**
+ * In-process agent loop over a ModelProvider. Used with the fake provider in tests and with
+ * the Anthropic Messages adapter in production for specialists that do not need the full Claude
+ * Code tool set. Every model call and tool call passes through EnforcementHooks.
+ */
 export class LoopAgentDriver {
   private readonly logger = log("agent-loop");
 

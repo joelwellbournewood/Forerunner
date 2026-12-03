@@ -44,6 +44,12 @@ import type {
  * for the account (the "not enabled" 400), the organisation's allowed list (an allowed list
  * outside it is a 400), and the input tokens each search's results add; a wildcard domain is
  * refused as the API refuses it.
+ *
+ * Its max_tokens mode (`cutReply`; w8i-redo-minor-b, W8i-tc-replycut): a request it picks gets
+ * the model's reply cut off at the request's output limit, as the API answers a reply that needs
+ * more than `max_tokens`: `stop_reason: "max_tokens"`, every output token of the limit used, and
+ * the reply's last tool call ended mid-input (its JSON cannot be read); a reply with no tool call
+ * is cut before it said anything (all of its limit went on thinking the reply never shows).
  */
 
 /** What the stand-in answers a key. */
@@ -103,6 +109,8 @@ export interface MessagesApiStandInOptions {
   clock?: Clock;
   /** The model ids `GET /v1/models` lists. */
   models?: readonly string[];
+  /** max_tokens mode: true cuts this request's reply off at its output limit (see above). */
+  cutReply?: (req: ModelRequest) => boolean;
 }
 
 export interface MessagesApiStandIn {
@@ -181,6 +189,43 @@ export function searchRuleFromEnv(env: NodeJS.ProcessEnv): WebSearchStandInOptio
     ...(org.length ? { orgAllowedDomains: org } : {}),
     ...(Number.isFinite(tokens) && tokens > 0 ? { resultTokens: Math.round(tokens) } : {}),
     results: () => results,
+  };
+}
+
+/**
+ * The bench's max_tokens rule (w8i-redo-minor-b, W8i-tc-replycut; `FORERUNNER_BENCH_API_*`):
+ * `CUT` (comma-separated) cuts off the reply to a request that has already run a tool (a run's
+ * second call or later) and whose system prompt or messages hold one of its substrings (a task's
+ * title), `CUT_TIMES` times in all (default 1). Unset: no reply is cut.
+ */
+export function cutRuleFromEnv(
+  env: NodeJS.ProcessEnv,
+): ((req: ModelRequest) => boolean) | undefined {
+  const words = (env.FORERUNNER_BENCH_API_CUT ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (!words.length) return undefined;
+  const times = Number(env.FORERUNNER_BENCH_API_CUT_TIMES ?? 1);
+  return cutRule({ words, times: Number.isFinite(times) && times > 0 ? Math.round(times) : 1 });
+}
+
+/** A max_tokens rule: cut a request that ran a tool and names one of `words`, `times` times. */
+export function cutRule(opts: {
+  words: readonly string[];
+  times?: number;
+}): (req: ModelRequest) => boolean {
+  let left = opts.times ?? 1;
+  return (req) => {
+    if (left <= 0) return false;
+    const ranATool = req.messages.some(
+      (m) => Array.isArray(m.content) && m.content.some((b) => b.type === "tool_result"),
+    );
+    if (!ranATool) return false;
+    const text = `${req.system ?? ""}\n${JSON.stringify(req.messages)}`;
+    if (!opts.words.some((w) => text.includes(w))) return false;
+    left--;
+    return true;
   };
 }
 
@@ -298,10 +343,14 @@ export function messagesApiStandIn(opts: MessagesApiStandInOptions): MessagesApi
       ...(tool ? { webSearch: tool } : {}),
       ...(checked.blocksBack ? { serverBlocksBack: checked.blocksBack } : {}),
     };
-    const events = opts.model.stream(req);
+    // max_tokens mode (W8i-tc-replycut): the reply cut off at the request's output limit.
+    const cutIds = new Set<string>();
+    const events = opts.cutReply?.(req)
+      ? cutAtLimit(opts.model.stream(req), req.max_tokens ?? 0, cutIds)
+      : opts.model.stream(req);
     if (body.stream === false) {
       record(entry);
-      return json(200, await collectMessage(events, body.model));
+      return json(200, await collectMessage(events, body.model, cutIds));
     }
     const maxUses = typeof tool?.max_uses === "number" ? tool.max_uses : Number.POSITIVE_INFINITY;
     return new Response(
@@ -312,6 +361,7 @@ export function messagesApiStandIn(opts: MessagesApiStandInOptions): MessagesApi
           if (n) entry.searchesRun = n;
           record(entry);
         }),
+        cutIds,
       ),
       {
         status: 200,
@@ -771,11 +821,46 @@ const EMPTY_USAGE: Usage = {
   cache_creation_input_tokens: 0,
 };
 
+/**
+ * max_tokens mode (W8i-tc-replycut): the model's reply as the API sends it when the reply needs
+ * more than `maxTokens`: the stop reason is `max_tokens` and the whole limit is output; the last
+ * tool call (its id goes in `cutIds`) ends mid-input, and a reply with no tool call has no text
+ * (cut before it said anything).
+ */
+async function* cutAtLimit(
+  events: AsyncIterable<StreamEvent>,
+  maxTokens: number,
+  cutIds: Set<string>,
+): AsyncIterable<StreamEvent> {
+  const all: StreamEvent[] = [];
+  for await (const ev of events) all.push(ev);
+  const last = all.filter((ev) => ev.type === "tool_use_end").at(-1);
+  if (last?.type === "tool_use_end") cutIds.add(last.id);
+  for (const ev of all) {
+    if (ev.type === "text_delta" && !last) continue;
+    if (ev.type === "message_end") {
+      yield {
+        ...ev,
+        stop_reason: "max_tokens",
+        usage: { ...ev.usage, output_tokens: Math.max(ev.usage.output_tokens, maxTokens) },
+      };
+      continue;
+    }
+    yield ev;
+  }
+}
+
+/** A tool call's input cut off mid-way (max_tokens mode): half of its JSON, never whole. */
+function cutJson(json: string): string {
+  return json.slice(0, Math.max(1, Math.floor(json.length / 2)));
+}
+
 /** The model's events as the API's SSE stream. */
 function sse(
   events: AsyncIterable<StreamEvent>,
   model: string,
   search?: ReturnType<ReturnType<typeof searchState>["streamer"]>,
+  cutIds?: ReadonlySet<string>,
 ): ReadableStream<Uint8Array> {
   const enc = new TextEncoder();
   const line = (type: string, data: unknown) =>
@@ -868,10 +953,14 @@ function sse(
                   },
                 }),
               );
+              const input = JSON.stringify(ev.input);
               controller.enqueue(
                 line("content_block_delta", {
                   index,
-                  delta: { type: "input_json_delta", partial_json: JSON.stringify(ev.input) },
+                  delta: {
+                    type: "input_json_delta",
+                    partial_json: cutIds?.has(ev.id) ? cutJson(input) : input,
+                  },
                 }),
               );
               controller.enqueue(line("content_block_stop", { index }));
@@ -947,8 +1036,15 @@ function sse(
   });
 }
 
-/** The model's events as one Messages API message (a request with `stream: false`). */
-async function collectMessage(events: AsyncIterable<StreamEvent>, model: string) {
+/**
+ * The model's events as one Messages API message (a request with `stream: false`); a tool call cut
+ * off at the limit (`cutIds`) is left out, as a message cannot carry half of its input.
+ */
+async function collectMessage(
+  events: AsyncIterable<StreamEvent>,
+  model: string,
+  cutIds?: ReadonlySet<string>,
+) {
   const content: Record<string, unknown>[] = [];
   let text = "";
   let usage: Usage = EMPTY_USAGE;
@@ -960,7 +1056,13 @@ async function collectMessage(events: AsyncIterable<StreamEvent>, model: string)
     else if (ev.type === "tool_use_end") {
       if (text) content.push({ type: "text", text });
       text = "";
-      content.push({ type: "tool_use", id: ev.id, name: local.get(ev.id) ?? "", input: ev.input });
+      if (!cutIds?.has(ev.id))
+        content.push({
+          type: "tool_use",
+          id: ev.id,
+          name: local.get(ev.id) ?? "",
+          input: ev.input,
+        });
     } else if (ev.type === "message_end") {
       usage = ev.usage;
       stop = ev.stop_reason;

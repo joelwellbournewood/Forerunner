@@ -5,6 +5,7 @@ import { SESSION_OVERRIDE_KEY } from "@forerunner/commands";
 import { dirname, fromPosix, join, Logger } from "@forerunner/platform";
 import { openStore } from "@forerunner/state";
 import {
+  errorReply,
   FakeProvider,
   PromptCacheSim,
   type ScriptedReply,
@@ -1184,6 +1185,36 @@ describe("a reply cut off at max_tokens", () => {
     expect(reply?.payload).toMatchObject({ outcome: "budget_exceeded" });
     await w.store.close();
   });
+
+  // w8i-redo-minor-b (W8i-ma-failurelink, W8h-ct8-nomodellink's sibling): a reply that says to
+  // check the credential in Settings opens Settings at "Accounts and keys" (`ChatReply.link`,
+  // kept on the chat.reply row the conversation reads back). Before: no link under it.
+  for (const [code, text] of [
+    [
+      "provider_auth",
+      "Anthropic refused the credential, so I have not answered; check it in Settings.",
+    ],
+    ["unavailable", "No credential can answer right now, so I have not answered; check Settings."],
+  ] as const)
+    it(`a turn that ends ${code} says so with Open Settings under it; a plain failure has no link`, async () => {
+      const w = await setup([
+        errorReply(code, `fake provider error: ${code}`, { retryable: false }),
+        errorReply("provider_error", "fake provider error", { retryable: false }),
+      ]);
+      const res = await w.chat("what is waiting on me?");
+      expect(res.reply).toBe(text);
+      expect(res.link).toEqual({ label: "Open Settings", to: "/settings#accounts" });
+      const reply = (await w.log()).find((e) => e.type === "chat.reply");
+      expect(reply?.payload).toMatchObject({
+        text,
+        link: { label: "Open Settings", to: "/settings#accounts" },
+      });
+      // A failure Settings does not fix names no place.
+      const plain = await w.chat("and what is next?");
+      expect(plain.reply).toBe("Claude did not answer this time; ask again in a moment.");
+      expect(plain.link ?? null).toBeNull();
+      await w.store.close();
+    });
 
   it("a completed spoken reply streams in full, the last sentence with or without its period", async () => {
     const w = await setup([textReply("Sure. Polish the menu next", { ttftMs: 0 })]);

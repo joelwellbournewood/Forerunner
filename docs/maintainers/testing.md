@@ -161,7 +161,9 @@ record-mode call to make it. Record mode never stores a provider error or an abo
 transient failures would make tests flaky; script them with `errorReply` instead.
 
 **Helpers** (`replies.ts`, `usage-source.ts`): `textReply(text, opts?)`,
-`toolReply(name, input, text?, opts?)`, `errorReply(code, message?, opts?)`,
+`toolReply(name, input, text?, opts?)`, `errorReply(code, message?, opts?)` (the codes the loop
+reads: `provider_rate_limit`, `provider_auth`, `provider_usage_limit` and `unavailable` keep
+theirs, every other code is `provider_error`; W8i-tc-heldreason),
 `seqReplies([...])` (strings, bodies or entries, each `times: 1` unless set), and
 `FakeUsageSource(planUsageShare, clock?)` with `set()` and `status()`, structurally a billing
 `BillingSourceProbe` for routing-cap tests.
@@ -1340,7 +1342,10 @@ and its read receipt, the settings screen (`POST /commands/execute`, then
 `POST /commands/:id/confirm` with the tap), the Changes screen (`GET /changes`,
 `POST /changes/:id/undo`) and chat (`POST /chat`); the header's Resume (`POST /kill/resume`)
 is wired in `UiClient` but the week no longer needs it (nothing freezes the agent since
-RT-P5-2 closed). Since W8e-left-49 (2026-12-01) the `RuntimeApp` carries `preparedContext` as
+RT-P5-2 closed). Since w8i-redo-minor-b (2026-12-03, W8i-tc-tidy) it also carries
+`refreshEstimates` (a no-op: the week has no estimates) and `oneEstimateRead` (runs the GET as
+it is), which the daemon calls on every GET; without them every GET answered 500. Since
+W8e-left-49 (2026-12-01) the `RuntimeApp` carries `preparedContext` as
 compose wires it: each scenario-world install registers its running sessions in its own
 `LiveSessions` (the runner's `live`) and reads `preparedContextOf` over the store, those
 sessions, its scheduler's start, Stop all and the kept continuation (the world has no quiet
@@ -3009,6 +3014,15 @@ and `searchesRun`; `searches` lists what it ran. `searchRuleFromEnv` reads the b
 `complete`, `mixed` or `pause`) and opens the first two results with `web_fetch`. Tests:
 `web-search-provider.test.ts`, `loop-web-search.test.ts`, `research-search.test.ts` and the
 real-daemon case "research searches the web on the API key".
+**Its max_tokens mode** (w8i-redo-minor-b, W8i-tc-replycut): `cutReply(req)` picks requests
+whose reply the API cuts off at the request's output limit: `stop_reason: "max_tokens"`, the
+whole limit counted as output, and the reply's last tool call ended mid-input (half of its JSON,
+which the adapter keeps as `_unparsed` and the loop never runs); a reply with no tool call is cut
+before it said anything (no text). `cutRule({ words, times })` cuts a request that already ran a
+tool and names one of `words` (a task's title), `times` times; `cutRuleFromEnv` reads the bench's
+`FORERUNNER_BENCH_API_CUT` (comma-separated) and `FORERUNNER_BENCH_API_CUT_TIMES` (default 1).
+Tests: `messages-api-stand-in.test.ts` and the real-daemon case "the budget card names a reply
+cut off at its length limit".
 `fr daemon --provider bench-api` (a repository checkout only, `daemonFetch`) composes the
 same way with the role-player behind the stand-in (`benchApiFetch`) and logs each request in
 `<home>/bench/api-requests.jsonl`; `start.mjs --api-key refused|limited|ok` writes a key of

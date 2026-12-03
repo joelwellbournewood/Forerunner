@@ -4089,21 +4089,20 @@ export class PrTaskExecutor implements TaskExecutor {
 
   /**
    * w8g-start-tail (W8h-od3-estimate): `prepareReview`'s own conditions, read only (no checkout,
-   * no model call): where the task's kept work would be on this computer, or null. A repository
-   * task's address is the one known here when this computer ran a task of the project (no GitHub
-   * call); otherwise it is read as `prepareReview` reads it (a GitHub read, or null when GitHub
-   * does not answer and no address is known here: priced whole, the safe side).
+   * no model call, no git or GitHub call, no write): where the task's kept work would be on this
+   * computer, or null. w8i-redo-minor-b (W8h-st2-reviewhere): whether the project is a
+   * repository's is read from its own record (`repos`), as `workspaceFor` reads it: a project
+   * that names one works in this computer's worktree of the task (on its branch), one that names
+   * none in its folder. A project that names a local folder or anything `repoFor` would not
+   * resolve has no worktree here either, so the answer is null as `prepareReview`'s. Before, a
+   * computer that knew no address for the project read the repository from GitHub (`targetOf`,
+   * which also wrote the known-repositories file) at every start check and plan with a review
+   * waiting.
    */
   async reviewWorktreeHere(task: TaskRow): Promise<string | null> {
-    let target: Target | null;
-    try {
-      // fixup-w8g-start-tail (review): the address known here first (before: a GitHub read at
-      // every start check and plan with a review waiting).
-      target = (await this.knownTarget(task)) ?? (await this.targetOf(task));
-    } catch {
-      return null;
-    }
-    if (!target) {
+    const project = await this.deps.store.project.get(task.project_id).catch(() => undefined);
+    if (!project) return null;
+    if (project.repos.length === 0) {
       const workspace = (await this.deps.workspaceFor?.(task)) ?? null;
       return workspace && existsSync(join(workspace, ".git")) ? workspace : null;
     }

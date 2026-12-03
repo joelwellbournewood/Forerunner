@@ -331,7 +331,9 @@ export const FAKE_REQUESTS: HumanRequestView[] = [
     taskId: null,
     sessionId: null,
     kind: "approval",
-    why: "Raise the monthly hard ceiling from CHF 150 to CHF 250?",
+    // w8i-redo-minor-b (W8h-wr7-mobilechf): CHF with two decimals, as the daemon's budget.set
+    // card says it (before: "CHF 150", "CHF 250").
+    why: "Raise the monthly hard ceiling from CHF 150.00 to CHF 250.00?",
     steps: [],
     options: ["Confirm", "Decline"],
     blocking: false,
@@ -339,14 +341,14 @@ export const FAKE_REQUESTS: HumanRequestView[] = [
     changeCard: {
       command: "budget.set",
       what: "the monthly cap",
-      oldValue: "CHF 150",
-      newValue: "CHF 250",
+      oldValue: "CHF 150.00",
+      newValue: "CHF 250.00",
       scope: "global",
       scopeLabel: "everything",
       duration: "permanent",
       impact: { risk: "high", costChfMicro: 100_000_000 },
       undoHint: "Say undo or tap Undo in the change log.",
-      sentence: "Raised the monthly cap from CHF 150 to CHF 250. Undo.",
+      sentence: "Raised the monthly cap from CHF 150.00 to CHF 250.00. Undo.",
       projectId: null,
       projectName: null,
       usesActiveProject: false,

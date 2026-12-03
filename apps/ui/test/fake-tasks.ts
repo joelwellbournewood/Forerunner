@@ -183,23 +183,32 @@ export function projectTaskViews(
   });
 }
 
-/** The status a person's action leads to, or a refusal in the daemon's words. */
+/**
+ * The status a person's action leads to, or a refusal in the daemon's words with the details its
+ * refusal carries (w8i-redo-minor-b, W8h-ghw3-fakecode: the route answers them as the daemon's
+ * error mapping does).
+ */
 export function actionTarget(
   task: TaskView,
   action: TaskAction,
-): { to: TaskStatus } | { refused: string } {
+): { to: TaskStatus } | { refused: string; details: Record<string, unknown> } {
   if (!ACTION_FROM[action].includes(task.status as TaskStatus))
     return {
       refused: `"${task.title}" is ${task.display?.label ?? task.status}: ${ACTION_WORDS[action]} is not offered for it.`,
+      details: { taskId: task.id, action, task, reason: "not_offered" },
     };
   // As the daemon's task.reopen (R-pin): no Redo while the task's work is being taken out.
   const takeOut = task.display?.takeOut;
   if (action === "redo" && takeOut?.state === "open" && takeOut.number)
-    return { refused: redoWhileTakingOutSentence(task.title, takeOut.number) };
+    return {
+      refused: redoWhileTakingOutSentence(task.title, takeOut.number),
+      details: { taskId: task.id, takeOut: takeOut.number, reason: "taking_out" },
+    };
   // As the daemon's task.resume: a task only the person can do has nobody to go ahead.
   if (action === "go_ahead" && task.specialist === "person")
     return {
       refused: `"${task.title}" is a task only you can do: answer its card in the Inbox, or cancel it.`,
+      details: { taskId: task.id, status: task.status, reason: "not_offered" },
     };
   const to: TaskStatus =
     action === "cancel"

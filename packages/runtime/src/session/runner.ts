@@ -4929,6 +4929,8 @@ export class SessionRunner {
           }
         : {}),
       stopReason,
+      // w8i-redo-minor-b (W8i-tc-failedresult): the result says the session stopped on an error.
+      ...(status === "failed" ? { endedOnError: true as const } : {}),
       // The outer limit's amount, while the session still ends there (ADR 0112).
       ...(stopCapUsdMicro !== null && stopLimitWords(stopReason) !== null
         ? { stopCapChfMicro: usdToChfMicro(stopCapUsdMicro, rate) }

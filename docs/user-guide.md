@@ -1045,6 +1045,13 @@ another, counts as replaced, not as planned work left undone ("Session review me
 planned task done, 1 replaced; …"); once the first part of a split task has run, it counts as it
 ran, done, failed or waiting for you.
 
+When a session's summary said more than its records show, the session review puts a card in the
+Inbox: its Details say each finding in plain words ("Summary claims 2 tasks done but 1 of the 2
+tasks the session planned or ran is done"), and every amount is in CHF at the day's rate.
+**Correct the summary** adds one sentence to the session's result, also in CHF ("...; the
+summary said 2 done and a cost of CHF 0.90."), even when the summary itself named dollars
+(2026-12-03).
+
 **Every session of a project** is listed under **More ▾ → Sessions** (also **All 3 sessions** on
 the Overview's Last result, and **All sessions** on every session page). The heading is the
 count ("14 sessions"); the Costs tab has the totals. A session working now sits on top with what
@@ -1241,6 +1248,10 @@ checks the work: a **Light review**, a **Full review** (the work runs in the Doc
 own build and tests run for every code task whatever its level. Settings use the same words:
 **Settings → Models** names the critic's rows "light review" and "full review", and the monthly
 critic calibration and the handover test (Settings → Advanced) choose a review level by name.
+When the calibration's reviews had to wait for your Claude credential (its usage limit, or your
+rule to wait for a credential that cannot serve now), its notice says so: "The monthly
+calibration did not finish: 2 of 2 reviews were held (...). The calibration runs again next
+month."
 
 Each project has an autonomy level from 0 (advisor: plans only) to 4 (autopilot: everything
 except destructive, financial and credential actions). The default is 2: routine reversible
@@ -1604,7 +1615,9 @@ ran out' with what it spent ("It spent CHF 0.31 of its budget of CHF 0.40."), th
 stopped and what is left in its own words, each point whole on its own line (**Where it
 stopped**: "contact.html has the form."; **Left to do**: "check the links"; three at most, then
 "and 2 more"; a long point shows whole up to about 400 characters, a longer one up to its last
-whole sentence, and the session that continues the task reads each point whole), and two buttons: **Continue (CHF 0.40 more)** (adds that much to its budget,
+whole sentence followed by " …" so you see it goes on (a dot inside a file name such as
+"notes/readme.txt" never ends it), and the session that continues the task reads each point
+whole), and two buttons: **Continue (CHF 0.40 more)** (adds that much to its budget,
 the same amount again or at least its estimate, and starts a session at once that goes on from
 where it stopped) and **Cancel task**. At a session's budget Continue asks for what the work left
 needs to fit a session ("Starts a session now with CHF 3.00; without it, your next Start takes
@@ -1633,7 +1646,10 @@ before the run has spent that much, and the log says so ("Told the researcher to
 CHF 0.02 of CHF 0.15, and its next step could take it past CHF 0.07."). A reply cut off at its
 length limit is paid for and has a line of its own ("The writer's reply was cut off at its length
 limit, so nothing of it could be used (CHF 0.05); it was asked again."), and an agent that writes
-files is then asked to write one file per reply. A budget too small
+files is then asked to write one file per reply. When that run then pauses at a budget, its card
+in the Inbox names the cut replies and what they cost under "Where it stopped" ("Two of its
+replies were cut off at their length limit (CHF 0.07)."), and its two sentences say what happened
+and what is next ("It stopped before it wrote anything. Ready again once ..."). A budget too small
 for even that is "save only": nothing is said to the agent, and the run pauses at its budget; one
 smaller than a single step's cost says so and pauses before that step. Under a project budget or
 a monthly spending cap that has less left than the run could otherwise spend, the run's figure is
@@ -1860,7 +1876,10 @@ While your session waits to go on, Working now says until when, with Cancel, and
 reads "It waits to go on (see Working now)." in place of the wait. A session that goes on says
 it once on its page: "Goes on with your session of 16:41.", then "It has CHF 5.00 left of its
 budget.". A Yes you gave in the Inbox that its change could no longer take reads, on the card,
-"Your Yes was not applied: ..." with why, and no Update repeats it.
+"Your Yes was not applied: ..." with why, and no Update repeats it; under Answered it keeps its
+amber. A Yes that made its change reads what changed ("Done: Set the project budget for Birds
+from no budget to CHF 3.00."), there and under Answered, a No "You said no; nothing changed.".
+To take the change back, use its **Undo** in Changes.
 
 After an answer in the Inbox that readied work for your next Start, its Done line offers
 **Start**, which opens that project's Start dialog; it is not shown while a session of that
@@ -1920,7 +1939,9 @@ Devices shows the steps still missing and takes the service's admin token. See "
 far each was tested. On the phone's **Reviews** tab, **Approve** on a reviewed task does what
 the card's Accept the work / Mark done anyway (or yes) button does in the Inbox, and **Reject**
 what its Send it back / Try again (or no) button does: the work goes back for another attempt
-with the findings to address.
+with the findings to address. The phone's change cards say amounts as the PC does, with two
+decimals ("tonight's session budget for Space game: the current budget to CHF 15.00, until
+06:00."), and a project budget of 0 as "no budget".
 Speech on this PC is
 chosen in Settings → Voice (or `fr setup` from a source checkout): none, CPU (any PC, slower replies)
 or GPU (NVIDIA, fastest), each with its disk size shown. A cloud voice provider (Deepgram, Without it, Talk says "Voice is not installed.
@@ -2030,8 +2051,10 @@ for your Start, or for the session that new work starts, and its yes says so.
   takes your name, or "Agent", the next time Forerunner starts.
 - A session that spent nothing shows no money: its **Last result** says what happened (for
   example '"Write the about page" needs your decision (Inbox).') and no "CHF 0.00". One that
-  ended before its first task says what is ready to continue (for example '"Write the about
-  page" is ready to continue.'). On its session page the log's last line reads "Session
+  stopped on an error before its first task says so, what to do and what is ready to continue
+  ('The session stopped on an error before its first task: press Start to try again. "Write the
+  about page" is ready to continue.'); one that stopped on an error later says "The session
+  stopped on an error: press Start to try again." with the rest of its result. On its session page the log's last line reads "Session
   over: 1 needs you." and a task it spent nothing on shows no amount. (2026-12-03) Its row on
   the Sessions tab names no amount either, the session page's meter reads "Nothing spent of this
   session's budget of CHF 5.00", and when you ask chat about it, it says "It spent nothing."
@@ -2604,7 +2627,9 @@ is ready)."
 - When the work a task kept on this computer for GitHub is gone (its folder was removed), the
   session's result names the task once, the Overview no longer lists that change under "Changed
   by the last session", and the Start dialog says what to do: 'Nothing can run: the kept work of
-  "X" is gone; Redo it in Tasks.'
+  "X" is gone; Redo it in Tasks.' With several such tasks it names the first and counts the
+  rest ('"X" and 3 more'). If the project also has drafts, the dialog adds 'Or click Make ready
+  on your draft on the Tasks tab.', since a draft is other work you can give your agent.
 - A task held by another Forerunner's pull request is said once in the session log, by the
   Start that found the hold; later Starts keep that line under Details while Next and the
   task's row still say it. If the hold changes (another pull request, or it was merged), the
@@ -2612,7 +2637,17 @@ is ready)."
   the Inbox: only the Start that found the hold names it there.
 - When a task's pull request waits for GitHub, the Overview says when it opens once, under
   **Next**; the Last result beside it says only 'Its pull request waits for GitHub.' The
-  session's own page still says the whole sentence.
+  session's own page still says the whole sentence. With two or more such tasks the Last result
+  says 'Their pull requests wait for GitHub.', and a long title shortened in Next is still
+  recognised as the same task.
+- When Chat could not answer because Anthropic refused your credential, or because no credential
+  can answer right now, **Open Settings** under the reply takes you to Accounts and keys.
+- When a session found nothing to do but a task an earlier session already said is held by
+  another Forerunner's pull request, its result says so briefly ('"X" still waits for you to mark
+  it done in Tasks.'), not "Nothing ran."; Next keeps the whole sentence.
+- After you answer the card that asks whether to use your API key, the session's result says
+  what happened ('Went on with your API key.') in place of the question, also when the task's
+  title has double quotes in it ('Fix the "Save" button').
 - In Settings, if you close a change dialog right after **Yes**, the row shows the new value
   as soon as the change is made; before, it kept the old value until you opened Settings again.
 - When sessions are stopped and a project's Continue waits for a reset on another day, the bar

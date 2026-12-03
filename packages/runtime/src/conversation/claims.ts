@@ -365,15 +365,15 @@ export const CLAIM_NUDGE =
 export const ASKS_NUDGE =
   "Your reply asks the person for a yes in words, but no command in this turn read a change back, and a typed yes reaches no one. If the person asked for a change, call its command now; the runtime reads it back with Yes and No. Otherwise answer again without asking for a yes.";
 
+/** What chat shows while the absence nudge looks it up (recall's own step line follows). */
+export const LOOKING_STEP = "Looking through everything recorded…";
+
 /**
  * l4-chat-answers (L4-chat-101): the nudge for a reply that says a record is not there, or offers
  * to look, in a turn that offered recall and called neither recall tool (model-facing; asserted
  * word for word in chat-recall.test.ts, "l4-chat-answers, run L4"). Before, live check 4's fast
  * model answered "There is no README task" for a task renamed since, and "Should I look …?".
  */
-/** What chat shows while the absence nudge looks it up (recall's own step line follows). */
-export const LOOKING_STEP = "Looking through everything recorded…";
-
 export const ABSENT_NUDGE =
   "You said it is not there without looking it up. Call recall now with the person's words and other words for it (an earlier name, another language), then answer from what it returns. Never ask whether to look.";
 

@@ -525,10 +525,6 @@ export function buildProgram(deps: CliDeps = {}): Command {
   return program;
 }
 
-/**
- * The setup summary's billing line: which sources the next start registers and, for the
- * subscription, the plan allowance in force and where it came from (ADR 0044).
- */
 /** The `fr setup` summary's identity line: the selector `config.json` carries, or what first start does. */
 export function describeConfiguredIdentity(config: SetupConfig): string {
   if (config.humanId) return `bound to human ${config.humanId}`;

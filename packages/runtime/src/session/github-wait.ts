@@ -103,34 +103,182 @@ export function prWaitsNext(title: string): string {
 
 /**
  * w8i-redo-words (W8h-wr7-oneplace, design section 5 rule 9): the Overview's Last result beside
- * Next. A waiting pull request's sentence that Next says word for word (`prWaitsNext`,
- * `prWaitsThereNext`) is said once, in Next; the Last result keeps the fact in a shorter form:
- * 'Did 1 task: "X". Its pull request waits for GitHub.', elsewhere '"X": its pull request waits
- * for GitHub.'. Read when shown, after the stored text's own rewrites (`resultAfterWait`), which
- * look for the full sentence. Before, both said '"X": its pull request opens at your next Start
- * once GitHub answers.'
+ * Next. A waiting pull request's sentence that Next says (`prWaitsNext`, `prWaitsThereNext`) is
+ * said once, in Next; the Last result keeps the fact in a shorter form: 'Did 1 task: "X". Its pull
+ * request waits for GitHub.', elsewhere '"X": its pull request waits for GitHub.'. Read when
+ * shown, after the stored text's own rewrites (`resultAfterWait`), which look for the full
+ * sentence. Before, both said '"X": its pull request opens at your next Start once GitHub answers.'
+ *
+ * w8i-redo-minor-b (W8i-rw-groupedrepeat): compared by meaning, the same tasks and the same wait,
+ * not word for word. The result's grouped sentence for two or more ('"A" and "B": their pull
+ * requests open ...', `prWaitsResultLine`) is shortened when Next says each of its tasks' wait:
+ * 'Did 2 tasks: "A" and "B". Their pull requests wait for GitHub.' after a Did line that lists
+ * the same tasks, else '"A" and "B": their pull requests wait for GitHub.'. A name is the same
+ * task's when it reads the same without its cut mark and the punctuation before it (`sameTask`):
+ * a title over 60 characters whose cut ends on a dot is '"... first…"' in the result
+ * (`shortLine`) and '"... first.…"' in Next (`shortTitle` first). Before, both were said twice.
  */
 export function lastResultBesideNext(text: string, next: readonly string[]): string {
   let out = text;
-  for (const line of next) {
-    const m = NEXT_PR_WAITS.exec(line);
-    if (!m?.[1] || !out.includes(line)) continue;
-    const name = m[1];
-    out = out
-      .split(`Did 1 task: ${name}. ${line}`)
-      .join(`Did 1 task: ${name}. Its pull request waits for GitHub.`)
-      .split(line)
-      .join(`${name}: its pull request waits for GitHub.`);
+  for (const where of [NEXT_START_HERE, NEXT_START_THERE]) {
+    const named = next.flatMap((line) => {
+      const m = NEXT_PR_WAITS.exec(line);
+      return m?.[1] && m[2] === where ? [m[1]] : [];
+    });
+    if (!named.length) continue;
+    out = sayOnceBesideNext(
+      out,
+      named,
+      `: its pull request opens at ${where} once GitHub answers.`,
+      {
+        did: "Its pull request waits for GitHub.",
+        own: ": its pull request waits for GitHub.",
+      },
+    );
+    out = sayOnceBesideNext(
+      out,
+      named,
+      `: their pull requests open at ${where} once GitHub answers.`,
+      {
+        did: "Their pull requests wait for GitHub.",
+        own: ": their pull requests wait for GitHub.",
+      },
+    );
   }
   return out;
 }
+
+const NEXT_START_HERE = "your next Start";
+const NEXT_START_THERE = "a Start on your other computer";
 
 /**
  * Next's line for a waiting pull request, here or on the other computer (its quoted name, which
  * may hold double quotes of its own: W8i-wnc-quoteregex).
  */
 const NEXT_PR_WAITS =
-  /^("[^\n]*"): its pull request opens at (?:your next Start|a Start on your other computer) once GitHub answers\.$/;
+  /^("[^\n]*"): its pull request opens at (your next Start|a Start on your other computer) once GitHub answers\.$/;
+
+/**
+ * W8i-rw-groupedrepeat: each sentence `<names><tail>` of `text` whose names are all tasks Next
+ * names (`named`) gets the short form: `words.did` in place of the whole sentence right after a
+ * Did line that lists the same tasks, else `words.own` in place of the tail. A sentence one name
+ * long is one task's (`its`); two or more, or a name and "and N more", are the grouped one's.
+ */
+function sayOnceBesideNext(
+  text: string,
+  named: readonly string[],
+  tail: string,
+  words: { did: string; own: string },
+): string {
+  const grouped = tail.startsWith(": their ");
+  const inNext = (name: string) => named.some((n) => sameTask(n, name));
+  let out = text;
+  let from = 0;
+  for (let at = out.indexOf(tail, from); at >= 0; at = out.indexOf(tail, from)) {
+    // The sentence's names: from the nearest sentence start before the tail that reads as a list
+    // of tasks Next names.
+    let found: { start: number; list: NameList } | null = null;
+    // (lastIndexOf from -1 reads from 0 again, so the walk stops at 0 itself.)
+    for (
+      let j = out.lastIndexOf('"', at - 1);
+      j >= 0 && !found;
+      j = j ? out.lastIndexOf('"', j - 1) : -1
+    ) {
+      if (!sentenceStart(out, j)) continue;
+      const list = nameList(out.slice(j, at), inNext);
+      if (list && list.names.length + (list.more ? 1 : 0) > 1 === grouped)
+        found = { start: j, list };
+    }
+    if (!found) {
+      from = at + tail.length;
+      continue;
+    }
+    const end = at + tail.length;
+    const did = didListBefore(out, found.start);
+    const replaced =
+      did && sameList(did, found.list)
+        ? `${out.slice(0, found.start)}${words.did}`
+        : `${out.slice(0, at)}${words.own}`;
+    out = `${replaced}${out.slice(end)}`;
+    from = replaced.length;
+  }
+  return out;
+}
+
+/** A list of quoted names as the result writes it: '"A"', '"A" and "B"', '"A", "B" and 2 more'. */
+interface NameList {
+  names: string[];
+  more: number;
+}
+
+/**
+ * `s` read whole as a list of quoted names each `accept` takes, or null. A name may hold double
+ * quotes of its own (W8i-wnc-quoteregex): each closing quote is tried in turn.
+ */
+function nameList(s: string, accept: (name: string) => boolean): NameList | null {
+  const from = (p: number): NameList | null => {
+    if (s[p] !== '"') return null;
+    for (let q = s.indexOf('"', p + 1); q >= 0; q = s.indexOf('"', q + 1)) {
+      const name = s.slice(p, q + 1);
+      if (!accept(name)) continue;
+      const rest = s.slice(q + 1);
+      if (rest === "") return { names: [name], more: 0 };
+      const more = /^ and (\d+) more$/.exec(rest);
+      if (more) return { names: [name], more: Number(more[1]) };
+      for (const sep of [", ", " and "]) {
+        const after = rest.startsWith(sep) ? from(q + 1 + sep.length) : null;
+        if (after) return { names: [name, ...after.names], more: after.more };
+      }
+    }
+    return null;
+  };
+  return from(0);
+}
+
+/** The text's "Did N task(s): <names>. " right before `start`, as a list of names, or null. */
+function didListBefore(text: string, start: number): NameList | null {
+  const before = text.slice(0, start);
+  if (!before.endsWith(". ")) return null;
+  for (let k = before.lastIndexOf("Did "); k >= 0; k = k ? before.lastIndexOf("Did ", k - 1) : -1) {
+    const m = /^Did (\d+) tasks?: /.exec(before.slice(k));
+    if (!m || !sentenceStart(text, k)) continue;
+    const list = nameList(before.slice(k + m[0].length, -2), () => true);
+    if (list && list.names.length + list.more === Number(m[1])) return list;
+  }
+  return null;
+}
+
+/** The same tasks in either order (each name `sameTask` as one of the other's), and as many. */
+function sameList(a: NameList, b: NameList): boolean {
+  return (
+    a.names.length === b.names.length &&
+    a.more === b.more &&
+    a.names.every((n) => b.names.some((m) => sameTask(n, m))) &&
+    b.names.every((n) => a.names.some((m) => sameTask(n, m)))
+  );
+}
+
+/** Whether a sentence starts at `i`: the text's start, a new line, or after ". ". */
+function sentenceStart(text: string, i: number): boolean {
+  return i === 0 || text[i - 1] === "\n" || text.slice(Math.max(0, i - 2), i) === ". ";
+}
+
+/**
+ * W8i-rw-groupedrepeat: whether two quoted names name the same task: equal once the cut mark, the
+ * punctuation and spaces before it and the quotes are taken off; a cut name ('"... first…"')
+ * also names the whole title it starts ('"... first. Then write the report."', a Did line's).
+ */
+function sameTask(a: string, b: string): boolean {
+  const bare = (n: string) =>
+    n
+      .replace(/^"|"$/g, "")
+      .replace(/…$/, "")
+      .replace(/[\s,;:.-]+$/, "")
+      .replace(/\s+/g, " ");
+  const cut = (n: string) => n.endsWith('…"');
+  const [x, y] = [bare(a), bare(b)];
+  return x === y || (cut(a) && y.startsWith(x)) || (cut(b) && x.startsWith(y));
+}
 
 /**
  * fixup-w8g-start-tail: Next's line (and the Last result's, rewritten when shown) for that task on

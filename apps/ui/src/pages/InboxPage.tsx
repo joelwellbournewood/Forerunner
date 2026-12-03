@@ -894,7 +894,18 @@ export function InboxPage({ runnerKeys, unlockWindows, now = Date.now }: InboxPa
                 {r.projectName ? (
                   <span className="text-neutral-500"> · {r.projectName}</span>
                 ) : null}
-                <p className="text-neutral-700 dark:text-neutral-300">
+                {/* w8i-redo-minor-b (W8i-wnc-notapplied): a Yes that was not applied keeps the
+                    amber of the card's own place here too (before: the list's grey, as an answer
+                    that was done); its line has no "Done:" in either place. */}
+                <p
+                  className={
+                    notApplied(r)
+                      ? "text-amber-900 dark:text-amber-200"
+                      : "text-neutral-700 dark:text-neutral-300"
+                  }
+                  data-testid="answered-line"
+                  {...(notApplied(r) ? { "data-not-applied": "true" } : {})}
+                >
                   {r.outcome ?? (r.answer !== null ? `You answered: ${answerText(r.answer)}.` : "")}
                   <FollowUp request={r} onDone={inbox.reload} />
                 </p>

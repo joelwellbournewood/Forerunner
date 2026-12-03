@@ -1,11 +1,13 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { SESSION_REVIEW_KEY } from "@forerunner/critic";
 import { appDirs, join, SimulatedClock } from "@forerunner/platform";
 import { FakeProvider, textReply } from "@forerunner/testenv";
 import { MemoryVault } from "@forerunner/vault";
 import { afterEach, describe, expect, it } from "vitest";
 import { type HumanRequestView, InboxView } from "../src/daemon/api-types.ts";
 import { composeRuntime, type RuntimeApp } from "../src/daemon/compose.ts";
+import { SESSION_REVIEW_CARD_KEY } from "../src/daemon/request-words.ts";
 import { createDaemonApp } from "../src/daemon/server.ts";
 import { SessionBudget } from "../src/enforcement/budget.ts";
 
@@ -22,11 +24,14 @@ afterEach(async () => {
   for (const rt of opened.splice(0)) await rt.close();
 });
 
-async function daemon() {
+async function daemon(opts: { chfPerUsd?: number } = {}) {
   const home = mkdtempSync(join(tmpdir(), "fr-u033-"));
   const clock = new SimulatedClock("2026-10-31T20:00:00Z");
   const rt = await composeRuntime({
-    env: { FORERUNNER_HOME: home },
+    env: {
+      FORERUNNER_HOME: home,
+      ...(opts.chfPerUsd ? { FORERUNNER_CHF_PER_USD: String(opts.chfPerUsd) } : {}),
+    },
     dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
     config: null,
     clock,
@@ -60,7 +65,10 @@ type Daemon = Awaited<ReturnType<typeof daemon>>;
  * A finished session whose summary says "Done: 2" while one of its two planned tasks is done,
  * reviewed through the runtime's critic port as the session runner does at session end.
  */
-async function untrueSession(d: Daemon): Promise<{ sessionId: string; requestId: string }> {
+async function untrueSession(
+  d: Daemon,
+  said: { summary?: string; spentUsdMicro?: number } = {},
+): Promise<{ sessionId: string; requestId: string }> {
   const { rt, clock } = d;
   const project = await rt.store.project.insert({
     name: "PharmaWatch",
@@ -88,7 +96,8 @@ async function untrueSession(d: Daemon): Promise<{ sessionId: string; requestId:
     },
     budget_cap_usd_micro: 5_000_000,
     status: "completed",
-    summary: "Session completed. Done: 2. In review: 0. Spent $0.00.",
+    summary: said.summary ?? "Session completed. Done: 2. In review: 0. Spent $0.00.",
+    ...(said.spentUsdMicro ? { spent_usd_micro: said.spentUsdMicro } : {}),
     // A plan write carries its reason and author (spec B.5).
     reason: "planned by the session",
     author_agent: rt.agent.id,
@@ -160,7 +169,8 @@ describe("a session review that needs the person reaches the Inbox (U-033)", () 
     const card = await shown(d, requestId);
     expect(card).toBeDefined();
     expect(card?.why).toContain("Session review needs your eyes");
-    expect(card?.steps.join(" ")).toContain("Summary claims 2 task(s) done but 1");
+    // w8i-redo-minor-b (W8i-ma-reviewusd): plurals in words (was "Summary claims 2 task(s) done").
+    expect(card?.steps.join(" ")).toContain("Summary claims 2 tasks done but 1");
     expect(card?.options).toEqual(["Acknowledge", "Correct the summary"]);
   });
 
@@ -196,7 +206,9 @@ describe("a session review that needs the person reaches the Inbox (U-033)", () 
     // (request 0193...): by the records, ...'.
     expect(summary).not.toContain(requestId);
     expect(summary).toBe(
-      "Session completed. Done: 2. In review: 0. Spent $0.00. Corrected after the session review: by the records, 1 of the tasks the session planned or ran is done (1 of 2 planned) and it spent CHF 0.00; the summary said 2 done and a cost of USD 0.00.",
+      // w8i-redo-minor-b (W8i-ma-reviewusd): the summary's dollar claim said in CHF (was
+      // 'a cost of USD 0.00').
+      "Session completed. Done: 2. In review: 0. Spent $0.00. Corrected after the session review: by the records, 1 of the tasks the session planned or ran is done (1 of 2 planned) and it spent CHF 0.00; the summary said 2 done and a cost of CHF 0.00.",
     );
     const findings = await reviewFindings(d, sessionId);
     const lie = findings.find((f) => f.description.startsWith("Summary claims"));
@@ -215,5 +227,65 @@ describe("a session review that needs the person reaches the Inbox (U-033)", () 
     });
     expect((await d.rt.store.session.mustGet(sessionId)).summary).toContain(requestId);
     expect(await summaryOf(d, sessionId)).toBe(summary);
+  });
+});
+
+describe("w8i-redo-minor-b, wave 8: the session review says money in CHF and plurals in words (W8i-ma-reviewusd)", () => {
+  // Design section 5 rules 6 and 7: CHF only, two decimals, at the day's rate; no "(s)" plurals,
+  // no raw severity. Before: the correction said 'a cost of USD 0.00' and the card's Details
+  // '[high] Summary claims 2 task(s) done but 1 of the 2 task(s) ...'.
+  const FIX =
+    "Report counts from the task states; every claim in the summary needs a record behind it";
+
+  it("the card's Details say each finding in plain words: plurals as the number says, no severity mark", async () => {
+    const d = await daemon();
+    const { requestId } = await untrueSession(d);
+    const card = (await shown(d, requestId)) as HumanRequestView;
+    expect(card.details).toEqual([
+      `Summary claims 2 tasks done but 1 of the 2 tasks the session planned or ran is done: ${FIX}`,
+    ]);
+    // The key the Inbox reads the card by is the critic's.
+    expect(SESSION_REVIEW_CARD_KEY).toBe(SESSION_REVIEW_KEY);
+    for (const line of [card.title ?? "", card.body ?? "", ...(card.details ?? [])]) {
+      expect(line).not.toMatch(/\(s\)|\bUSD\b|\$\d/);
+      expect(line).not.toMatch(/^\[(?:critical|high|medium|low)\]/);
+    }
+    // The stored steps carry the words too (the phone's Inbox lists them as they are).
+    for (const step of card.steps) expect(step).not.toMatch(/\(s\)/);
+  });
+
+  it("a card stored with the old words reads them in words", async () => {
+    const d = await daemon();
+    const { requestId } = await untrueSession(d);
+    const row = await d.rt.store.humanRequest.mustGet(requestId);
+    await d.rt.store.humanRequest.patch(requestId, {
+      steps: [
+        "[high] Summary claims 2 task(s) done but 1 of the 2 task(s) the session planned or ran are done: Report counts from the task states; every claim in the summary needs a record behind it",
+      ],
+      version: row.version,
+    } as never);
+    const card = (await shown(d, requestId)) as HumanRequestView;
+    expect(card.details).toEqual([
+      `Summary claims 2 tasks done but 1 of the 2 tasks the session planned or ran are done: ${FIX}`,
+    ]);
+  });
+
+  it("\"Correct the summary\" says the summary's dollar claim and the spend in CHF at the day's rate", async () => {
+    // The day's rate is 0.90 here (the default is 0.80): a summary that said "Spent $1.00" of a
+    // session that spent USD 0.50 by its own counter (no ledger row).
+    const d = await daemon({ chfPerUsd: 0.9 });
+    const { sessionId, requestId } = await untrueSession(d, {
+      summary: "Session completed. Done: 2. Spent $1.00.",
+      spentUsdMicro: 500_000,
+    });
+    const card = (await shown(d, requestId)) as HumanRequestView;
+    // The cost finding is said at the same rate.
+    expect(card.details).toContain(
+      "Summary claims a cost of CHF 0.90 but the ledger shows CHF 0.45: Report the cost from the ledger",
+    );
+    await click(d, card, "Correct the summary");
+    expect(await summaryOf(d, sessionId)).toBe(
+      "Session completed. Done: 2. Spent $1.00. Corrected after the session review: by the records, 1 of the tasks the session planned or ran is done (1 of 2 planned) and it spent CHF 0.45; the summary said 2 done and a cost of CHF 0.90.",
+    );
   });
 });

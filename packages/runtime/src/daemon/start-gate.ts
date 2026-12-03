@@ -307,6 +307,14 @@ export function createStartGate(deps: StartGateDeps): StartGate {
             )
             .catch(() => [])
         : [];
+    // w8i-redo-minor-b (W8i-rw-blockerlength): beside Redo, the drafts Make ready gives work.
+    const drafts =
+      keptGone.length > 0
+        ? await deps.store.task
+            .forProject(projectId, { status: "draft" }, { limit: 10_000 })
+            .then((rows) => rows.length)
+            .catch(() => 0)
+        : 0;
     return startBlockedReason(check, {
       stopped: !opts.evenStopped && deps.frozen(),
       hasModel: deps.hasModel(),
@@ -319,6 +327,7 @@ export function createStartGate(deps: StartGateDeps): StartGate {
       held: held?.held ?? null,
       credentialWait,
       keptGone,
+      drafts,
     });
   };
   const prelude: StartGate["prelude"] = async (input) => {

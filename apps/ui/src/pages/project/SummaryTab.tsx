@@ -30,13 +30,6 @@ import { QueueSection } from "./QueueSection.tsx";
 import { TakeOverTryAgain } from "./TakeOverTryAgain.tsx";
 
 /**
- * Overview (design §3.4, was Summary): where this project stands and what happens next. Its
- * status sentence is the page header's; below it this project's Needs you cards, Working now,
- * Last result, Next (computed when shown), Your files, Decisions and one Note for the next
- * session. No stage, no queue form with types and priorities, no Peers in solo mode, no zero
- * counts.
- */
-/**
  * Lines with keys that stay unique when two read alike (W14-7, polish-words: two tasks titled
  * "Write the guide" gave the Next list two equal keys, and React a duplicate-key error per
  * render): the text and how many times it came before.
@@ -50,6 +43,13 @@ export function withKeys(lines: readonly string[]): { text: string; key: string 
   });
 }
 
+/**
+ * Overview (design §3.4, was Summary): where this project stands and what happens next. Its
+ * status sentence is the page header's; below it this project's Needs you cards, Working now,
+ * Last result, Next (computed when shown), Your files, Decisions and one Note for the next
+ * session. No stage, no queue form with types and priorities, no Peers in solo mode, no zero
+ * counts.
+ */
 export function SummaryTab({ projectId, project }: { projectId: string; project?: ProjectCard }) {
   // OJ-06 (d1109-onerepo-join, fixup): a project closed into another (or removed) runs nothing,
   // so its Overview offers no note for a next session and no research setting to change; a
@@ -88,13 +88,6 @@ export function SummaryTab({ projectId, project }: { projectId: string; project?
 /** How often the 'On GitHub' block reads again while it is shown (the poller's fallback). */
 export const ON_GITHUB_POLL_MS = 60_000;
 
-/**
- * w8-github-feed (W8-feed-1, -4): the 'On GitHub' block, what the other Forerunners of the
- * project say on its status issue and their pull requests, as information: each line in the
- * daemon's words, with Open on GitHub where it has a pull request; never Merge, Stop or a page of
- * this app, and never a word of their spend. It reads again when the project changes (the
- * daemon's poller says so within about a minute) and every minute while it is shown.
- */
 /**
  * fixup-w8-github-feed (W8-feed-4): the 'On GitHub' block read something new (the other
  * Forerunner's lines changed): the pull request rows of the same Overview read again, so the
@@ -188,6 +181,13 @@ function OtherPullRequests({
   );
 }
 
+/**
+ * w8-github-feed (W8-feed-1, -4): the 'On GitHub' block, what the other Forerunners of the
+ * project say on its status issue and their pull requests, as information: each line in the
+ * daemon's words, with Open on GitHub where it has a pull request; never Merge, Stop or a page of
+ * this app, and never a word of their spend. It reads again when the project changes (the
+ * daemon's poller says so within about a minute) and every minute while it is shown.
+ */
 function OnGitHub({ view }: { view: OnGitHubView | null }) {
   const writers = view?.writers ?? [];
   if (writers.length === 0) return null;

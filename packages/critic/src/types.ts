@@ -235,6 +235,12 @@ export interface ReviewOutput {
   costUsdMicro: number;
   /** How the review run ended; anything but "completed" produced a conservative verdict. */
   outcome: ReviewOutcome;
+  /**
+   * w8i-redo-minor-b (W8i-tc-heldreason): the run's error when it did not complete (its code and
+   * message, e.g. `provider_usage_limit`, or `unavailable` with the credential router's words
+   * for a call it held), so a caller can say what stopped it. Absent for a completed run.
+   */
+  runError?: { code: string; message: string };
   adjustments: RuleAdjustment[];
   /** Fingerprints of this review's findings seen in at least two sessions (H.5). */
   patterns: PatternStats[];

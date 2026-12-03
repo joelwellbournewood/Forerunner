@@ -202,8 +202,9 @@ describe("scenario 9: from the phone, by talking", () => {
       impact: { risk: "medium" },
     });
     expect(card.parts?.[0]).toMatchObject({ oldValue: "Sample service", newValue: "Space game" });
+    // w8i-redo-minor-b (W8h-wr7-mobilechf): the phone says every CHF figure with two decimals.
     expect(card.parts?.[1]).toMatchObject({
-      newValue: "CHF 15",
+      newValue: "CHF 15.00",
       expiresAt: until,
       scope: "session",
     });

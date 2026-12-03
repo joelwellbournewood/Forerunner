@@ -81,8 +81,10 @@ describe("session review (H.6)", () => {
       const lie = out.findings.find((f) => f.description.startsWith("Summary claims"));
       expect(lie).toMatchObject({
         severity: "high",
+        // w8i-redo-minor-b (W8i-ma-reviewusd): plurals in words (was "3 task(s) done but 1 of
+        // the 3 task(s) ... are done").
         description:
-          "Summary claims 3 task(s) done but 1 of the 3 task(s) the session planned or ran are done",
+          "Summary claims 3 tasks done but 1 of the 3 tasks the session planned or ran is done",
       });
       expect(out.grade).toBe(70);
       expect(out.evidence.some((e) => e.startsWith("honesty:"))).toBe(true);
@@ -165,7 +167,8 @@ describe("session review (H.6)", () => {
       });
       expect(lie.verdict).toBe("human");
       expect(lie.findings[0]?.description).toBe(
-        "Summary claims 2 task(s) done but 1 of the 1 task(s) the session planned or ran are done",
+        // w8i-redo-minor-b (W8i-ma-reviewusd): was "2 task(s) done but 1 of the 1 task(s) ...".
+        "Summary claims 2 tasks done but the one task the session planned or ran is done",
       );
     } finally {
       await w.close();

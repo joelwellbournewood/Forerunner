@@ -45,6 +45,7 @@ import {
  * envelope, scan it for instructions and audit the call. A refusal by the rules is an error
  * result in words for the model, an audit row with `allowed: false` and the reason.
  */
+
 /**
  * The tool's name: the runtime's `WEB_FETCH_TOOL` (`registry/tools.ts`), which maps
  * `cc:WebFetch` to it. Spelled out here, not imported: the runtime imports this package, so a

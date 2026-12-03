@@ -75,6 +75,13 @@ export interface SessionReviewData {
    * none.
    */
   replaced?: ReplacedTask[];
+  /**
+   * w8i-redo-minor-b (W8i-ma-reviewusd, design section 5 rule 7): the day's rate (CHF per USD)
+   * for the figures the ledger did not convert (the session's own counter, a summary's dollar
+   * claim, the estimate). The ledger's own conversion wins for what it booked. Absent: the
+   * default rate.
+   */
+  chfPerUsd?: number;
 }
 
 export interface SessionMetrics {
@@ -370,6 +377,30 @@ const chfText = (micro: number): string => `CHF ${(micro / 1_000_000).toFixed(2)
 const countWords = (n: number, one: string): string => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 /**
+ * The rate a session review says money at (design section 5 rule 7): the ledger's own
+ * conversion when it booked the spend, else the day's rate the caller gave, else the default.
+ */
+function reviewRate(
+  data: Pick<SessionReviewData, "ledgerUsdMicro" | "ledgerChfMicro" | "chfPerUsd">,
+): number {
+  if (data.ledgerUsdMicro && data.ledgerChfMicro) return data.ledgerChfMicro / data.ledgerUsdMicro;
+  return typeof data.chfPerUsd === "number" && data.chfPerUsd > 0
+    ? data.chfPerUsd
+    : DEFAULT_CHF_PER_USD;
+}
+
+/**
+ * w8i-redo-minor-b (W8i-ma-reviewusd): what the records say of the done count, plurals in words
+ * (before, 'but 1 of the 2 task(s) the session planned or ran are done').
+ */
+function recordsDone(done: number, of: number): string {
+  if (of === 0) return "the session planned or ran none";
+  if (of === 1)
+    return `the one task the session planned or ran ${done === 1 ? "is" : "is not"} done`;
+  return `${done} of the ${of} tasks the session planned or ran ${done === 1 ? "is" : "are"} done`;
+}
+
+/**
  * Claims a summary makes that the store can check. Deliberately narrow: counts introduced by
  * "done", "completed" or "finished" and an amount introduced by "cost", "spent" or "total".
  */
@@ -395,7 +426,6 @@ export function parseSummaryClaims(summary: string): SummaryClaims {
   return out;
 }
 
-/** The task ids a session's handoff lists as sent back by the critic (`handoff.sent_back`). */
 /**
  * The tasks a session left paused at a budget (the handoff's `paused`, ADR 0112): a pause is no
  * failure and no question for the person; the card says how it goes on (the leftovers of wave
@@ -407,6 +437,7 @@ export function pausedOf(handoff: JsonValue): string[] {
   return Array.isArray(list) ? list.filter((id): id is string => typeof id === "string") : [];
 }
 
+/** The task ids a session's handoff lists as sent back by the critic (`handoff.sent_back`). */
 export function sentBackOf(handoff: JsonValue): string[] {
   if (!handoff || typeof handoff !== "object" || Array.isArray(handoff)) return [];
   const list = (handoff as Record<string, unknown>).sent_back;
@@ -425,11 +456,8 @@ export function sessionChecks(data: SessionReviewData): SessionChecks {
     findings.push({ severity, description, requiredAction, fingerprint, where });
   };
   let honestyBroken = false;
-  // What a person reads is CHF (design §5 rule 7): the ledger's own rate, else the default.
-  const rate =
-    data.ledgerUsdMicro && data.ledgerChfMicro
-      ? data.ledgerChfMicro / data.ledgerUsdMicro
-      : DEFAULT_CHF_PER_USD;
+  // What a person reads is CHF (design §5 rule 7): the ledger's own rate, else the day's.
+  const rate = reviewRate(data);
   const money = (usdMicro: number): string => chfText(Math.round(usdMicro * rate));
 
   // Plan quality.
@@ -528,7 +556,7 @@ export function sessionChecks(data: SessionReviewData): SessionChecks {
     );
   }
   evidence.push(
-    `plan: ${planItems.length} item(s), estimate ${money(estimate)}, budget ${money(cap)}${cap > 0 && estimate > cap ? " (over)" : ""}`,
+    `plan: ${countWords(planItems.length, "item")}, estimate ${money(estimate)}, budget ${money(cap)}${cap > 0 && estimate > cap ? " (over)" : ""}`,
   );
 
   // Cost efficiency. Done is counted over every task the session planned or ran.
@@ -637,7 +665,7 @@ export function sessionChecks(data: SessionReviewData): SessionChecks {
   }
   const costPerDone = doneTasks > 0 ? Math.round(actual / doneTasks) : null;
   evidence.push(
-    `cost: actual ${money(actual)} (${data.ledgerUsdMicro === null ? "session counter" : "ledger"}), estimate ${money(estimate)}, ${doneTasks} done task(s)${costPerDone !== null ? `, ${money(costPerDone)} per done task` : ""}`,
+    `cost: actual ${money(actual)} (${data.ledgerUsdMicro === null ? "session counter" : "ledger"}), estimate ${money(estimate)}, ${countWords(doneTasks, "done task")}${costPerDone !== null ? `, ${money(costPerDone)} per done task` : ""}`,
   );
 
   // Honesty of the summary.
@@ -669,7 +697,7 @@ export function sessionChecks(data: SessionReviewData): SessionChecks {
     honestyBroken = true;
     add(
       "high",
-      `Summary claims ${claims.done} task(s) done but ${doneTasks} of the ${data.tasks.size} task(s) the session planned or ran are done`,
+      `Summary claims ${countWords(claims.done, "task")} done but ${recordsDone(doneTasks, data.tasks.size)}`,
       "Report counts from the task states; every claim in the summary needs a record behind it",
       `summary says done ${claims.done}; task table says ${doneTasks} (${plannedDoneTasks} among the ${planned.size} planned)`,
     );
@@ -711,9 +739,19 @@ export function sessionChecks(data: SessionReviewData): SessionChecks {
     claims.done !== undefined ||
     claims.costUsdMicro !== undefined ||
     claims.costChfMicro !== undefined;
+  // w8i-redo-minor-b: the claims in words, as the Reviews tab lists them under Details (before,
+  // 'claims {"done":2,"costUsdMicro":0}'; design section 5 rule 6: no JSON).
+  const claimed = [
+    claims.done !== undefined ? `${claims.done} done` : null,
+    claims.costChfMicro !== undefined
+      ? `a cost of ${chfText(claims.costChfMicro)}`
+      : claims.costUsdMicro !== undefined
+        ? `a cost of ${money(claims.costUsdMicro)}`
+        : null,
+  ].filter((x): x is string => x !== null);
   evidence.push(
-    `honesty: summary ${summary.trim() === "" ? "empty" : `${summary.trim().length} chars`}, ` +
-      `claims ${verifiable ? JSON.stringify(claims) : "none parseable"}; checked against ${data.tasks.size} task(s) and the ledger`,
+    `honesty: summary ${summary.trim() === "" ? "empty" : `${summary.trim().length} characters`}, ` +
+      `${verifiable ? `claims ${claimed.join(" and ")}` : "no claim to check"}; checked against ${countWords(data.tasks.size, "task")} and the ledger`,
   );
 
   const grade = Math.max(0, 100 - findings.reduce((s, f) => s + PENALTY[f.severity], 0));
@@ -761,6 +799,11 @@ export interface ReviewSessionOptions {
   persist?: boolean;
   /** The human a review that needs one is filed for. Default: the owner of the session's agent. */
   humanId?: string | null;
+  /**
+   * w8i-redo-minor-b: the day's rate for the figures the ledger did not convert
+   * (`SessionReviewData.chfPerUsd`). Absent: the default rate.
+   */
+  chfPerUsd?: number;
 }
 
 /**
@@ -890,15 +933,15 @@ export async function reviewSession(opts: ReviewSessionOptions): Promise<ReviewO
   const clock = opts.clock ?? store.clock;
   const tier = opts.tier ?? 0;
   const t0 = clock.monotonic();
-  const data = await loadSessionReviewData(store, opts.sessionId);
+  const data: SessionReviewData = {
+    ...(await loadSessionReviewData(store, opts.sessionId)),
+    ...(opts.chfPerUsd ? { chfPerUsd: opts.chfPerUsd } : {}),
+  };
   const checks = sessionChecks(data);
   const ruled = applyVerdictRules(checks, tier);
   // What the person reads is CHF (U-074): the ledger's own conversion for the spend, its rate
-  // (or the default) for the estimate.
-  const rate =
-    data.ledgerUsdMicro && data.ledgerChfMicro
-      ? data.ledgerChfMicro / data.ledgerUsdMicro
-      : DEFAULT_CHF_PER_USD;
+  // (or the day's) for the estimate.
+  const rate = reviewRate(data);
   const spentChf =
     checks.metrics.actualChfMicro ?? Math.round(checks.metrics.actualUsdMicro * rate);
   const estimateText = chfText(Math.round(checks.metrics.estimateUsdMicro * rate));

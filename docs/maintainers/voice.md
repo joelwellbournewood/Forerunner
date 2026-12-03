@@ -151,7 +151,9 @@ converse(transcript, signal) ──deltas──▶ SentenceSplitter ──senten
    one withdrawn after the cut drops the carry. A `stop()` while the user audio is written ends
    the turn there (cut short, no model call, O.9), and `respond()` itself refuses to call the
    model once the loop is stopped. The `voice.turn` row and `VoiceTurnView` carry
-   `continued` (the cut turn) and `carriedFrom` (the turn whose words the next one got). An empty transcript, an STT failure or
+   `continued` (the cut turn) and `carriedFrom` (the turn whose words the next one got). The
+   loop's `carried` field has one doc comment, the owned carry's (w8i-redo-minor-b,
+   W8i-rw-jsdoc: an older one-line doc above it documented nothing). An empty transcript, an STT failure or
    timeout opens the capture too; a release before it opened cancels it; `stop()` drops it.
    The daemon's press route waits for it (`VoiceBridge.pressAndWait`, at most
    `VOICE_PRESS_WAIT_MS` (3 s) on the clock, and no longer than the request: past either the

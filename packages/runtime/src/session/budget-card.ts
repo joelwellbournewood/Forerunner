@@ -235,11 +235,22 @@ export function nextMonthStart(nowIso: string): string {
  * at 80, mid-phrase ("Two pages define hint:…", "each listed page gives its…"), and no screen could
  * show them whole again; the card's words (`request-words.ts`) choose what to show.
  */
-function cardHandoff(handoff: RunHandoff | null | undefined): { done: string; left: string[] } {
+function cardHandoff(handoff: RunHandoff | null | undefined): {
+  done: string;
+  left: string[];
+  replyCut: { times: number; cost_usd_micro: number } | null;
+} {
   const plain = (s: string) => s.replace(/\s+/g, " ").trim();
+  const cut = handoff?.replyCut;
   return {
     done: plain(handoff?.stopped ?? ""),
     left: (handoff?.leftToDo ?? []).map(plain).filter(Boolean),
+    // w8i-redo-minor-b (W8i-tc-replycut, W8e-left-66 c): the run's replies cut off at their
+    // length limit, which the card names (`request-words.ts` `replyCutSentence`).
+    replyCut:
+      cut && cut.times > 0
+        ? { times: cut.times, cost_usd_micro: Math.round(cut.costUsdMicro) }
+        : null,
   };
 }
 
@@ -338,6 +349,7 @@ export async function fileBudgetStopCard(
       stopped_by: stop.stoppedBy ?? input.handoff?.stoppedBy ?? "budget",
       done: left.done,
       left: left.left,
+      ...(left.replyCut ? { reply_cut: left.replyCut } : {}),
       ...(input.reviewWaits ? { review_waits: true } : {}),
       // OP-8: one place per fact, what the card, the result and every screen read.
       ...(input.noProgress !== undefined ? { no_progress: input.noProgress } : {}),
@@ -503,7 +515,8 @@ export async function syncBudgetStopAnswers(deps: {
           task.id,
           task.version,
           "cancelled",
-          `you cancelled it in the Inbox when it paused at a budget (request ${row.id})`,
+          // w8i-redo-minor-b (W8i-ma-reasonids): no request id in the stored reason (the card row holds it).
+          "you cancelled it in the Inbox when it paused at a budget",
           actor,
         );
         // Its work in progress goes out of the way (Undo or Reopen brings it back); a failure

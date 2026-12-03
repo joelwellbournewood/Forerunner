@@ -1091,7 +1091,8 @@ describe("CriticService: persistence, resolution and patterns (H.3, H.5)", () =>
       );
       expect(out.verdict).toBe("human");
       expect(
-        out.findings.some((f) => f.description.startsWith("Summary claims 2 task(s) done but 1")),
+        // w8i-redo-minor-b (W8i-ma-reviewusd): plurals in words (was "2 task(s) done").
+        out.findings.some((f) => f.description.startsWith("Summary claims 2 tasks done but 1")),
       ).toBe(true);
       expect(out.grade).toBeLessThanOrEqual(70);
       const review = (await w.store.review.forSession(w.ids.session))[0];

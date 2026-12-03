@@ -239,7 +239,8 @@ export async function claimLateApproval(
     if (task && task.status === "needs_human") {
       // The task records the refusal; it stays where the pause left it.
       await store.task.patch(task.id, {
-        reason: `human refused ${tool} (request ${row.id})`,
+        // w8i-redo-minor-b (W8i-ma-reasonids): no request id in the stored reason (the card row holds it).
+        reason: `human refused ${tool}`,
         author_human: deps.humanId,
         author_agent: null,
       });
@@ -273,7 +274,7 @@ export async function claimLateApproval(
       task.id,
       task.version,
       "ready",
-      `approval answered (request ${row.id}): ${tool}`,
+      `approval answered: ${tool}`,
       { humanId: deps.humanId },
     );
   }
@@ -286,7 +287,8 @@ export function lateStartRequest(agentId: string, row: HumanRequestRow): StartRe
     agentId,
     ...(row.project_id ? { projectId: row.project_id } : {}),
     trigger: "message",
-    reason: `approval answered (request ${row.id})`,
+    // W8i-ma-reasonids: the id is `approvalRequestId`, not in the reason.
+    reason: "approval answered",
     approvalRequestId: row.id,
   };
 }
@@ -403,7 +405,7 @@ export async function syncLateApprovals(
           agentId: deps.agentId,
           projectId: row.project_id,
           taskIds: [claim.task.id],
-          reason: `approval answered (request ${row.id})`,
+          reason: "approval answered",
           by: "person",
         });
         const outcome = prepared?.outcome ?? "waits_start";

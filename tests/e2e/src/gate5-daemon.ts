@@ -324,6 +324,12 @@ export function daemonFor(
     },
     syncApprovals,
     refreshMirrorSchedules: async () => [],
+    // w8i-redo-minor-b (W8i-tc-tidy): the daemon runs each GET in `oneEstimateRead` and prices
+    // after `refreshEstimates`, both compose's since that item. The week has no estimates (see
+    // ABSENT), so a refresh does nothing, as the daemon's own refresh did before when it caught
+    // the stand-in's refusal; a GET runs as it is.
+    refreshEstimates: async () => undefined,
+    oneEstimateRead: (fn) => fn(),
     // w8f-journey (W8e-left-49): what prepared work meets now (a TaskView's readyClause, an
     // open card's options), as compose wires the port.
     preparedContext: install.preparedContext,
