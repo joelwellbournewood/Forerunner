@@ -3879,8 +3879,10 @@ could not be written (the remote watcher's audit row is written either way). `ch
 (`request-words.ts`) words both refusals, the recorded one and the executor's `verdict: refused`
 of a chat or voice Yes, with `changeNotAppliedWords` (before: 'You answered "Yes".' and 'Not
 changed: ...'). The Inbox's Done line shows that line without "Done:". Tests: `real-daemon.test.ts`
-"w8i-words-nc, wave 8: a refused card says once that its Yes was not applied" and the reworded
-W15-75 case; `apps/ui/test/words-nc-w8i.test.tsx` (375 and 1280 px).
+"w8i-words-nc, wave 8: a refused card says once that its Yes was not applied" (the Inbox's Yes, and,
+since the fixup of the review, chat's yes through POST /commands/:id/confirm, the same line on the
+answered card and no Update, also after a restart) and the reworded W15-75 case;
+`apps/ui/test/words-nc-w8i.test.tsx` (375 and 1280 px).
 
 **What the person reads (merge-in-app).** `taskDisplay()`'s done case reads the task's merge record
 (`TaskDisplayContext.merges`, filled by `loadTaskDisplayContext` for done tasks with a pull

@@ -40461,6 +40461,57 @@ describe("w8i-words-nc, wave 8: a refused card says once that its Yes was not ap
       await rt.close();
     }
   }, 60_000);
+
+  // The fixup of the review (the sibling): a Yes said in chat (POST /commands/:id/confirm) that
+  // the executor refuses carries its verdict on the answer; the Inbox's answered card says it in
+  // the same words, once (before this area: 'Not changed: ...'), also after a restart.
+  it("POST /commands/:id/confirm (chat's yes) refused: the answered card in GET /inbox says the Yes was not applied, the same line; no Update; also after the daemon starts again", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-chatyes-"));
+    const over = {
+      env: { FORERUNNER_HOME: home },
+      dirs: appDirs({ env: { FORERUNNER_HOME: home } }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+      startServices: false,
+    };
+    let { rt, client } = await composeWithRolePlayer({}, over);
+    try {
+      const project = await client.createProject({ name: "Merging", goal: "Merge words" });
+      const asked = await client.executeCommands({
+        commands: [
+          {
+            name: "settings.set",
+            params: { key: "merge_mode", value: "after_review", project: project.id },
+          },
+        ],
+        wordsUsed: "merge Merging's accepted work by itself after the review",
+        source: "text",
+        projectId: project.id,
+      });
+      expect(asked.status).toBe("pending");
+      const row = await rt.store.project.mustGet(project.id);
+      await rt.store.project.update(project.id, row.version, {
+        settings: { ...row.settings, merge_mode: "after_review" },
+      } as never);
+      const said = await client.confirmCommand(asked.pendingId ?? "", { answer: "yes" });
+      expect(said.status).toBe("refused");
+      const line =
+        "Your Yes was not applied: Who merges accepted work for Merging is already Merge automatically after review.";
+      const me = await client.me();
+      const answered = async () =>
+        (await client.inbox(me.id)).requests.find((r) => r.projectId === project.id);
+      expect(await answered()).toMatchObject({ status: "answered", outcome: line });
+      const inbox = await client.inbox(me.id);
+      expect(inbox.messages.map((m) => m.body).filter((b) => /not applied/.test(b))).toEqual([]);
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await composeWithRolePlayer({}, over));
+      expect(await answered()).toMatchObject({ status: "answered", outcome: line });
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      removeHomes([home]);
+    }
+  }, 60_000);
 });
 
 // w8i-words-nc, wave 8 (W8e-left-72): repository create's other refusals, through the UI's client
