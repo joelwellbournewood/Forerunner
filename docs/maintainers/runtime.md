@@ -2483,8 +2483,12 @@ budget-stop; the owner's decision of 2026-11-02).**
   artifact); `fileBudgetStopCard` stores it as the card's `reply_cut` (`cardHandoff`), and the
   card's words (`request-words.ts` `replyCutSentence`) say "One of its replies was cut off at its
   length limit (CHF 0.05)." as the second item under "Where it stopped" when the run wrote its
-  note, or before the body's own sentence when it did not ("Two of its replies were cut off at
-  their length limit (CHF 0.07). It stopped before it wrote anything. ..."). Before, live check
+  note, or as that list's one item when it did not (`budgetCard`'s `shownLists`), whatever the
+  body's first sentence says (a spend, the checks): the body keeps its two sentences ("It stopped
+  before it wrote anything. Ready again once ..."; design section 5 rule 1). The review of the
+  area found the body three sentences, the cut first, and the cut left out beside a spend
+  sentence (fixup B2; `budget-pause.test.ts` "the card's words: the cut under 'Where it
+  stopped' ...", `apps/ui/test/redo-minor-b-w8i.test.tsx` at 375 and 1280 px). Before, live check
   4's writer paid CHF 0.05 for a reply nothing of which could be used and its card said only "It
   stopped before it wrote anything." Tests: `budget-pause.test.ts` "the budget card names a reply
   that was cut off" (through the runner and the executor), the real-daemon cases "the budget card
@@ -3929,9 +3933,14 @@ on its card too (`recordApplied`: `change_card.applied`, the result's past-tense
 card's own), and `changeCardOutcome` words it as a Yes given in Chat (the sentence, cut at 160
 characters); a No given in the Inbox reads "You said no; nothing changed.". Before, both read 'You
 answered "yes".' / 'You answered "no".' (the Inbox put "Done: " before them). The fake daemon
-records `applied` from its card's `sentence`. Tests: `real-daemon.test.ts` "w8i-redo-minor-b, wave
-8: a change card's Yes in the Inbox says what changed" (also after a restart) and its twin in
-`apps/ui/test/redo-minor-b-w8i.test.tsx`.
+records `applied` from its card's `sentence`. Both sentences, the applied one and a confirm's
+(`verdict: confirmed`, the card's `sentence`), lose the spoken "Undo." they end in for voice
+(`withoutSpokenUndo`; design section 5 rule 6: never "Undo." as text): the stored card and the
+change log keep it, and the Undo is on Changes (review fixup B1: the Done line and the Answered
+list read '... to CHF 3.00. Undo.' with no link). Tests: `real-daemon.test.ts` "w8i-redo-minor-b,
+wave 8: a change card's Yes in the Inbox says what changed" (also after a restart; a second case
+answers a project budget's Yes in the Inbox and confirms a monthly cap on this PC through POST
+/commands/:id/confirm) and its twin in `apps/ui/test/redo-minor-b-w8i.test.tsx`.
 
 **What the person reads (merge-in-app).** `taskDisplay()`'s done case reads the task's merge record
 (`TaskDisplayContext.merges`, filled by `loadTaskDisplayContext` for done tasks with a pull

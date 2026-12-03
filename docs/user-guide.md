@@ -1647,8 +1647,9 @@ CHF 0.02 of CHF 0.15, and its next step could take it past CHF 0.07."). A reply 
 length limit is paid for and has a line of its own ("The writer's reply was cut off at its length
 limit, so nothing of it could be used (CHF 0.05); it was asked again."), and an agent that writes
 files is then asked to write one file per reply. When that run then pauses at a budget, its card
-in the Inbox names the cut replies and what they cost ("Two of its replies were cut off at their
-length limit (CHF 0.07). It stopped before it wrote anything."). A budget too small
+in the Inbox names the cut replies and what they cost under "Where it stopped" ("Two of its
+replies were cut off at their length limit (CHF 0.07)."), and its two sentences say what happened
+and what is next ("It stopped before it wrote anything. Ready again once ..."). A budget too small
 for even that is "save only": nothing is said to the agent, and the run pauses at its budget; one
 smaller than a single step's cost says so and pauses before that step. Under a project budget or
 a monthly spending cap that has less left than the run could otherwise spend, the run's figure is
@@ -1876,9 +1877,9 @@ reads "It waits to go on (see Working now)." in place of the wait. A session tha
 it once on its page: "Goes on with your session of 16:41.", then "It has CHF 5.00 left of its
 budget.". A Yes you gave in the Inbox that its change could no longer take reads, on the card,
 "Your Yes was not applied: ..." with why, and no Update repeats it; under Answered it keeps its
-amber. A Yes that made its change reads what changed ("Done: Set who merges accepted work for
-Atlas from You press Merge to Merge automatically after review. ..."), a No "You said no;
-nothing changed.".
+amber. A Yes that made its change reads what changed ("Done: Set the project budget for Birds
+from no budget to CHF 3.00."), there and under Answered, a No "You said no; nothing changed.".
+To take the change back, use its **Undo** in Changes.
 
 After an answer in the Inbox that readied work for your next Start, its Done line offers
 **Start**, which opens that project's Start dialog; it is not shown while a session of that

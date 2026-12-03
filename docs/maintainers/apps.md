@@ -621,8 +621,11 @@ card's line alone, with no "Done:". Tests: `test/words-nc-w8i.test.tsx` (375 and
 `test/project.test.tsx` "l4-chat-answers, run L4: Last result after Cancel". In Inbox > Answered
 that line keeps the amber of its first place (`answered-line` with `data-not-applied`; before,
 the list's grey, as an answer that was done; w8i-redo-minor-b, W8i-wnc-notapplied), and a change
-card's Yes that was applied reads the change's sentence ("Done: Set who merges ... Undo."; before,
-'Done: You answered "yes".'; W8i-wnc-answered). Tests: `test/redo-minor-b-w8i.test.tsx`.
+card's Yes that was applied reads the change's sentence ("Done: Set who merges ... after
+review."; before, 'Done: You answered "yes".'; W8i-wnc-answered), in the Done line and under
+Answered, without the spoken "Undo." the daemon drops (`withoutSpokenUndo`, review fixup B1).
+A paused card's cut replies are its "Where it stopped" list (`request-list`), its body two
+sentences (W8i-tc-replycut, review fixup B2). Tests: `test/redo-minor-b-w8i.test.tsx`.
 w8i-words-nc (W8e-left-72): the fake daemon's `repo.create` meets GitHub's refusals as the daemon
 does when `state.repoCreateFails` is set (`{ status, message }`, or `{ firstPush: true }`): the
 Yes answers `refused` with the daemon's sentence from `@forerunner/runtime/loop/repo-create-words`

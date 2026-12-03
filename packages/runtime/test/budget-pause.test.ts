@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cutOffNote, WRAP_UP_MARK, wrapUpText } from "../src/agent/loop.ts";
 import { lastSessionBlock, workingNowBlock } from "../src/conversation/project-facts.ts";
 import { composeRuntime, type DynamicCaps, type RuntimeApp } from "../src/daemon/compose.ts";
+import { requestWords } from "../src/daemon/request-words.ts";
 import { createDaemonApp } from "../src/daemon/server.ts";
 import { wrapUpLineOf } from "../src/enforcement/budget.ts";
 import { projectWorkspaceDir } from "../src/loop/docs.ts";
@@ -3538,10 +3539,61 @@ describe("w8i-redo-minor-b, wave 8: the budget card names a reply that was cut o
       [
         '"Cut heron page" paused before the project\'s budget ran out',
         // Before: "It stopped before it wrote anything. Ready again once ...", no word of the
-        // two replies the run paid for.
-        "Two of its replies were cut off at their length limit (CHF 0.01). It stopped before it wrote anything. Ready again once you raise the project's budget in Settings; it runs at your next Start.",
-        null,
+        // two replies the run paid for. The body stays two sentences (design section 5 rule 1;
+        // review fixup B2: it was three, the cut first); the cut is where it stopped.
+        "It stopped before it wrote anything. Ready again once you raise the project's budget in Settings; it runs at your next Start.",
+        [
+          {
+            label: "Where it stopped",
+            items: ["Two of its replies were cut off at their length limit (CHF 0.01)."],
+          },
+        ],
       ],
     ]);
   }, 60_000);
+
+  // Review fixup (B2): every card body that names a cut stays within two sentences, whatever
+  // else its first sentence says (the spend, the checks), and the cut is said once, in the list.
+  it("the card's words: the cut under 'Where it stopped' with or without a spend sentence; the body at most two sentences", () => {
+    const base = {
+      key: "task:budget_stop",
+      source: "project",
+      task_title: "Cut heron page",
+      title: '"Cut heron page" paused before the project\'s budget ran out',
+      done: null,
+      left: [],
+      chf_per_usd: 0.8,
+      reply_cut: { times: 2, cost_usd_micro: 87_500 },
+    };
+    const cut = {
+      label: "Where it stopped",
+      items: ["Two of its replies were cut off at their length limit (CHF 0.07)."],
+    };
+    const sentences = (body: string | null) =>
+      (body ?? "").split(/(?<=[.!?])\s+(?=[A-Z"])/).filter(Boolean).length;
+    for (const card of [
+      base,
+      // A session's budget: the first sentence is the spend ("This session's budget was ...").
+      { ...base, source: "session", stopped_by: "wrap_up", cap_usd_micro: 500_000 },
+      // The checks' clause joins the first sentence.
+      { ...base, kept_checks: { passed: [], failed: ["test"] } },
+    ]) {
+      const words = requestWords(
+        {
+          id: "r1",
+          kind: "approval",
+          why: "paused",
+          steps: [],
+          options: ["Continue", "Cancel task"],
+          status: "open",
+          answer: null,
+          change_card: card,
+        } as never,
+        { heldWork: false },
+      );
+      expect(words.lists, JSON.stringify(card)).toEqual([cut]);
+      expect(sentences(words.body), words.body ?? "").toBeLessThanOrEqual(2);
+      expect(words.body ?? "").not.toContain("cut off");
+    }
+  });
 });

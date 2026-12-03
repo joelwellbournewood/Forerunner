@@ -391,18 +391,29 @@ function changeCardOutcome(card: JsonObject, answer: unknown): string | null {
   if (verdict === "refused")
     return changeNotAppliedWords(card, (isRecord(answer) ? str(answer.reason) : null) ?? "");
   if (verdict === "confirmed") {
-    const sentence = str(card.sentence);
+    const sentence = withoutSpokenUndo(str(card.sentence) ?? "");
     return sentence ? cutWords(sentence, 160) : "Changed as you confirmed.";
   }
   // w8i-redo-minor-b (W8i-wnc-answered, design section 3.8: the Done line says what happened): a
   // Yes given in the Inbox, applied by the answer's sync, which records the change's sentence on
   // the card (`change_card.applied`, answered-cards.ts); a No there changes nothing. Before, both
   // read 'You answered "yes".' / 'You answered "no".'.
-  const applied = str(card.applied);
-  if (applied !== null) return cutWords(applied, 160);
+  const applied = withoutSpokenUndo(str(card.applied) ?? "");
+  if (applied) return cutWords(applied, 160);
   if (typeof answer === "string" && /^(no|reject)$/i.test(answer.trim()))
     return "You said no; nothing changed.";
   return null;
+}
+
+/**
+ * A change's sentence without the spoken "Undo." it ends in for voice (the executor's
+ * `<description> Undo.`): the Inbox's answered line says the change alone (design section 5
+ * rule 6: never "Undo." as text; the change log keeps the word and Changes has the Undo). Review
+ * fixup of w8i-redo-minor-b (B1): the Done line and the Answered list read 'Raised the project
+ * budget for Birds from CHF 0.08 to CHF 3.00. ... Undo.', the word as text with no link.
+ */
+function withoutSpokenUndo(sentence: string): string {
+  return sentence.replace(/\s*\bUndo\.\s*$/, "").trim();
 }
 
 /**
@@ -878,11 +889,18 @@ function budgetCard(
       : null;
   const spendKept =
     spendPast && room ? spendPast.replace(/\.$/, `, keeping ${room} for its review.`) : spendPast;
-  // w8i-redo-minor-b (W8i-tc-replycut): with no list to name it in, a reply cut off at its
-  // length limit is said before what the run left.
+  // w8i-redo-minor-b (W8i-tc-replycut): with no list of the run's own (it wrote no note), a reply
+  // cut off at its length limit is the one item under "Where it stopped", as it is after the
+  // note when there is one; the body stays what happened and what is next (design section 5
+  // rule 1: at most two sentences). Review fixup (B2): before, the body said it first, three
+  // sentences ('Two of its replies were cut off ... (CHF 0.07). It stopped before it wrote
+  // anything. Ready again once ...'), and not at all beside a spend sentence.
   const cut = lists.length ? null : replyCutSentence(card);
+  const shownLists: RequestListWords[] = cut
+    ? [{ label: "Where it stopped", items: [cut] }]
+    : lists;
   const unsaid = lists.length ? null : pausedWorkSentence(card, ctx.heldWork);
-  const first = withChecksClause(spendKept ?? (cut && unsaid ? `${cut} ${unsaid}` : unsaid), card);
+  const first = withChecksClause(spendKept ?? unsaid, card);
   const second = stuck
     ? outer && card.question !== true
       ? "Its last run changed no file and left the same list, so it waits for you."
@@ -954,7 +972,7 @@ function budgetCard(
         : [],
     reply: "none",
     details: [],
-    ...(lists.length ? { lists } : {}),
+    ...(shownLists.length ? { lists: shownLists } : {}),
     outcome: null,
   };
 }

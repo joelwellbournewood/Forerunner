@@ -270,7 +270,7 @@ describe("w8i-redo-minor-b, wave 8: a change card's Yes in the Inbox says what c
     });
 
   for (const width of [375, 1280])
-    it(`at ${width} px: Yes reads 'Done: Set who merges ... Undo.', No reads 'Done: You said no; nothing changed.'`, async () => {
+    it(`at ${width} px: Yes reads 'Done: Set who merges ... after review.' with no 'Undo.' as text, there and under Answered; No reads 'Done: You said no; nothing changed.'`, async () => {
       window.innerWidth = width;
       const user = userEvent.setup();
       const harness = createHarness();
@@ -292,15 +292,26 @@ describe("w8i-redo-minor-b, wave 8: a change card's Yes in the Inbox says what c
           return line as HTMLElement;
         });
       };
-      // Before: 'Done: You answered "yes".'
-      expect((await answer("req_yes", /^yes$/i)).textContent).toBe(
-        "Done: Set who merges accepted work for Atlas from You press Merge to Merge automatically after review. Undo.",
-      );
+      // Before: 'Done: You answered "yes".'; then (review fixup B1, design section 5 rule 6) the
+      // change's sentence with its spoken '... after review. Undo.' as text, with no link.
+      const applied =
+        "Set who merges accepted work for Atlas from You press Merge to Merge automatically after review.";
+      expect((await answer("req_yes", /^yes$/i)).textContent).toBe(`Done: ${applied}`);
       // Before: 'Done: You answered "no".'
       expect((await answer("req_no", /^no$/i)).textContent).toBe(
         "Done: You said no; nothing changed.",
       );
       expect(screen.queryByText(/You answered/)).toBeNull();
+      // Under Answered the same line, alone; nowhere "Undo." as text.
+      const answeredLine = await waitFor(() => {
+        const row = screen
+          .getAllByTestId("answered-request")
+          .find((r) => r.getAttribute("data-request-id") === "req_yes");
+        expect(row).toBeDefined();
+        return within(row as HTMLElement).getByTestId("answered-line");
+      });
+      expect(answeredLine.textContent).toBe(applied);
+      expect(document.body.textContent ?? "").not.toMatch(/\bUndo\./);
     });
 });
 
@@ -434,4 +445,70 @@ describe("w8i-redo-minor-b, wave 8: the kept-gone blocker is one line and keeps 
     expect(within(dialog).queryByTestId("start-session-make-ready")).toBeNull();
     expect(dialog).not.toHaveTextContent("Give your agent work first");
   });
+});
+
+/**
+ * W8i-tc-replycut, review fixup (B2, design section 5 rule 1: a card body is at most two
+ * sentences, longer detail elsewhere): a run that wrote no note and whose replies were cut off at
+ * their length limit paused at the project's budget. Its card's body said the cut first, three
+ * sentences ('Two of its replies were cut off at their length limit (CHF 0.07). It stopped before
+ * it wrote anything. Ready again once ...'). The body says what happened and what is next; the cut
+ * is the item under "Where it stopped", as after a note. Real twins: real-daemon.test.ts
+ * 'w8i-redo-minor-b, wave 8: the budget card names a reply cut off at its length limit' and
+ * budget-pause.test.ts (the same, through the runner).
+ */
+describe("w8i-redo-minor-b, wave 8: a paused card names cut replies under 'Where it stopped', its body two sentences (W8i-tc-replycut)", () => {
+  for (const width of [375, 1280])
+    it(`at ${width} px: the body is two sentences with no word of the cut; 'Where it stopped' says the two cut replies and their CHF`, async () => {
+      window.innerWidth = width;
+      const harness = createHarness();
+      const template = harness.daemon.state.requests[0];
+      if (!template) throw new Error("fixture changed");
+      harness.daemon.state.requests.unshift({
+        ...template,
+        id: "req_cut",
+        projectId: "proj_atlas",
+        projectName: "Atlas",
+        taskId: null,
+        taskTitle: null,
+        kind: "approval",
+        status: "open",
+        answer: null,
+        why: "seed",
+        steps: [],
+        options: ["Continue", "Cancel task"],
+        blocking: false,
+        changeCard: {
+          key: "task:budget_stop",
+          source: "project",
+          task_title: "Write the heron page",
+          title: '"Write the heron page" paused before the project\'s budget ran out',
+          done: null,
+          left: [],
+          chf_per_usd: 0.8,
+          reply_cut: { times: 2, cost_usd_micro: 87_500 },
+        } as never,
+      });
+      renderApp("/inbox", harness);
+      const card = await waitFor(() => {
+        const found = screen
+          .getAllByTestId("request")
+          .find((r) => r.getAttribute("data-request-id") === "req_cut");
+        expect(found).toBeDefined();
+        return found as HTMLElement;
+      });
+      const body = within(card).getByTestId("request-body").textContent ?? "";
+      expect(body.split(/(?<=[.!?])\s+(?=[A-Z"])/).length, body).toBeLessThanOrEqual(2);
+      expect(body).not.toContain("cut off");
+      const lists = within(card).getAllByTestId("request-list");
+      expect(lists).toHaveLength(1);
+      expect(within(lists[0] as HTMLElement).getByTestId("request-list-label")).toHaveTextContent(
+        "Where it stopped",
+      );
+      expect(
+        within(lists[0] as HTMLElement)
+          .getAllByTestId("request-list-item")
+          .map((i) => i.textContent),
+      ).toEqual(["Two of its replies were cut off at their length limit (CHF 0.07)."]);
+    });
 });

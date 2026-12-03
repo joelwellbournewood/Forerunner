@@ -42976,10 +42976,19 @@ describe("w8i-redo-minor-b, wave 8: the budget card names a reply cut off at its
       );
       // Before: "It stopped before it wrote anything. Ready again once ...", no word of the two
       // replies the run paid for. The figure is the two calls' sum (each about CHF 0.034).
+      // Review fixup (B2, design section 5 rule 1: a card body is at most two sentences): the
+      // body stays what happened and what is next; the cut is said under "Where it stopped", as
+      // when the run wrote its note (before the fixup the body was three sentences, the cut
+      // first).
       expect(card?.body).toBe(
-        "Two of its replies were cut off at their length limit (CHF 0.07). It stopped before it wrote anything. Ready again once you raise the project's budget in Settings; it runs at your next Start.",
+        "It stopped before it wrote anything. Ready again once you raise the project's budget in Settings; it runs at your next Start.",
       );
-      expect(card?.lists ?? []).toEqual([]);
+      expect(card?.lists ?? []).toEqual([
+        {
+          label: "Where it stopped",
+          items: ["Two of its replies were cut off at their length limit (CHF 0.07)."],
+        },
+      ]);
     } finally {
       await settleSessions(rt);
       await rt.close();
@@ -43180,6 +43189,75 @@ describe("w8i-redo-minor-b, wave 8: a change card's Yes in the Inbox says what c
       ({ rt, client } = await composeWithRolePlayer({}, persisted));
       expect(await line(yes.id)).toBe(sentence);
       expect(await line(no.id)).toBe("You said no; nothing changed.");
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+
+  // Review fixup (B1, design section 5 rule 6: never "Undo." as text): a change's sentence ends in
+  // the spoken "Undo." (voice reads it); the answered line printed it as text, in the Done line
+  // and under Answered, with no link ('Done: Raised the project budget for Birds from CHF 0.08
+  // to CHF 3.00. ... Undo.'). A Yes in the Inbox (`change_card.applied`) and a confirm on this PC
+  // (the executor's `verdict: confirmed`, the card's own sentence) both say the change alone.
+  it("a change whose sentence ends in Undo: the Inbox's Yes and this PC's confirm say the change without 'Undo.' as text; also after the daemon starts again", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-answered-undo-"));
+    const env = { FORERUNNER_HOME: home };
+    const persisted = {
+      env,
+      dirs: appDirs({ env }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+    };
+    let { rt, client } = await composeWithRolePlayer({}, persisted);
+    try {
+      const me = await client.me();
+      const project = await client.createProject({ name: "Birds", goal: "Bird pages" });
+      const line = async (id: string) =>
+        (await client.inbox(me.id)).requests.find((r) => r.id === id)?.outcome;
+
+      // A project budget from Settings asks a yes; the person answers Yes in the Inbox.
+      const asked = await client.executeCommands({
+        commands: [
+          { name: "budget.set", params: { scope: "project", amountChf: 3, project: project.id } },
+        ],
+        wordsUsed: "Settings: Project budget to 3",
+        source: "ui",
+        projectId: project.id,
+      });
+      expect(asked.status).toBe("pending");
+      const card = (await client.inbox(me.id)).requests.find((r) => r.id === asked.pendingId);
+      expect(card?.status).toBe("open");
+      await client.answerRequest(asked.pendingId ?? "", {
+        version: card?.version ?? 0,
+        answer: "yes",
+      });
+      const budgetLine = "Set the project budget for Birds from no budget to CHF 3.00.";
+      // Before: '... to CHF 3.00. Undo.'
+      expect(await line(asked.pendingId ?? "")).toBe(budgetLine);
+
+      // The monthly cap raised from Settings waits for this PC; it confirms.
+      const cap = await client.executeCommands({
+        commands: [{ name: "budget.set", params: { scope: "month", amountChf: 250 } }],
+        wordsUsed: "Settings: Monthly spending cap to 250",
+        source: "ui",
+      });
+      expect(cap).toMatchObject({ status: "pending", decision: "needs_device" });
+      const confirmed = await client.confirmCommand(cap.pendingId ?? "", { answer: "device" });
+      expect(confirmed.status).toBe("done");
+      // The change log keeps the spoken word for voice; the Inbox never shows it as text.
+      expect(confirmed.sentence).toMatch(/ Undo\.$/);
+      const capLine = (confirmed.sentence ?? "").replace(/ Undo\.$/, "");
+      expect(capLine).toMatch(/^Raised the monthly cap from CHF \d+\.\d\d to CHF 250\.00\.$/);
+      // Before: '... to CHF 250.00. Undo.'
+      expect(await line(cap.pendingId ?? "")).toBe(capLine);
+      const answered = (await client.inbox(me.id)).requests.filter((r) => r.status !== "open");
+      for (const r of answered) expect(r.outcome ?? "").not.toMatch(/\bUndo\b/);
+
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await composeWithRolePlayer({}, persisted));
+      expect(await line(asked.pendingId ?? "")).toBe(budgetLine);
+      expect(await line(cap.pendingId ?? "")).toBe(capLine);
     } finally {
       await settleSessions(rt);
       await rt.close();
