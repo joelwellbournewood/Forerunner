@@ -13251,6 +13251,19 @@ and the session's cap were CHF 7.81. Tests: real-daemon.test.ts 'w8i-redo-words,
 default session budget is CHF 5.00 at any rate' (0.70, 0.80, 1.25: Settings, the Start dialog,
 the session's row and the Sessions view), runner.test.ts, apps/ui/test/redo-words-w8i.test.tsx.
 
+**The result names at most three tasks held by others' pull requests (w8i-redo-words, W8h-ghwd-lefttoothers, 2026-12-03).**
+`leftToOthersLines` (session/result.ts) groups the tasks a Start left to another Forerunner's pull
+request by kind (`same_work`, `needs_files`, `same_work_merged`) and says each kind in one sentence,
+`heldByPullRequestsLine` (loop/status-board-words.ts): one task keeps Next's and the log's line;
+two or more name up to three (`oneLine(title, 60)`), then "and N more", and say whose pull
+requests ("bob's", "your other computer's", or "other Forerunners'" when the holders differ or
+GitHub named none), with the number only when all wait for the one pull request: '"A", "B", "C"
+and 2 more wait for bob's pull requests to be merged.' / '... wait for bob's pull requests, which
+do the same work.' / '... are done in bob's merged pull requests: mark them done in Tasks.'
+Before, one sentence per task: five held tasks made five sentences of 364 characters. A task with
+an empty `by` now reads "another Forerunner's pull request" (before, "another person's pull request
+#7" when a number was kept). Test: packages/runtime/test/redo-words-w8i.test.ts.
+
 **The plan card's warning under its own row, the foot line within 100 characters, plurals in words (w8i-fake-drift, W8f-left-34, 2026-12-03).**
 The plan card's note for a task whose own budget may leave too little for its review is
 `reviewMayWaitUnderRow` (daemon/oversize-words.ts): "Its budget of CHF 0.08 may leave too little for its

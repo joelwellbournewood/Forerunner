@@ -2583,6 +2583,10 @@ is ready)."
   says; before, such a session could spend CHF 7.81 at a rate of 1.25.
 - Money is in CHF everywhere, hovering included: the session page's meter and the figures on
   the Tasks and Costs tabs no longer show a US dollar amount when you point at them.
+- When a session leaves several tasks to another Forerunner's pull requests, its result says
+  them in one sentence that names three and counts the rest: '"Write a.md", "Write b.md",
+  "Write c.md" and 2 more wait for bob's pull requests to be merged.' Each task's row in Tasks
+  still names its own pull request.
 - When another GitHub account worked on the repository in the last 14 days, the offer and the
   Overview say who and when: 'worked on by ada, last active 21 Nov'.
 - After **Work together** on a project of yours, that project's own docs pull request may still

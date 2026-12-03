@@ -245,6 +245,57 @@ export function sameWorkMergedLine(
   return `"${oneLine(title, 60)}" is done in ${mergedOwnerWords(line)} merged pull request #${line.number}: mark it done in Tasks.`;
 }
 
+/** One task held by another Forerunner's pull request, as the session result's grouped line takes it. */
+export interface HeldByPullRequest {
+  title: string;
+  login?: string | null;
+  number?: number;
+  yours?: boolean;
+}
+
+/**
+ * w8i-redo-words (W8h-ghwd-lefttoothers; design section 5 rule 5): the session result's sentences
+ * for tasks held by others' pull requests, one sentence per kind of wait. One task keeps its line
+ * as Next and the session log say it; two or more name up to three of them, then "and N more"
+ * (before: one sentence per task, five tasks made 364 characters). The numbers are left out of a
+ * grouped sentence unless all wait for the one pull request; each task's row names its own.
+ */
+export function heldByPullRequestsLine(
+  kind: "same_work" | "needs_files" | "same_work_merged",
+  tasks: readonly HeldByPullRequest[],
+): string {
+  const [first] = tasks;
+  if (!first) return "";
+  if (tasks.length === 1)
+    return kind === "same_work_merged" && first.number !== undefined
+      ? sameWorkMergedLine(first.title, { ...first, number: first.number })
+      : kind === "same_work"
+        ? sameWorkWaitsLine(first.title, first)
+        : waitsForMergeLine(first.title, first);
+  const names = tasks.slice(0, 3).map((t) => `"${oneLine(t.title, 60)}"`);
+  const more = tasks.length - names.length;
+  const list =
+    more > 0
+      ? `${names.join(", ")} and ${more} more`
+      : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  const owners = new Set(tasks.map((t) => (t.yours ? OTHER_COMPUTER : (t.login ?? ""))));
+  const [owner] = owners;
+  const one = owners.size === 1 && owner ? first : undefined;
+  const numbers = new Set(tasks.map((t) => t.number));
+  const single = one && numbers.size === 1 && first.number !== undefined;
+  const whose = one
+    ? kind === "same_work_merged"
+      ? mergedOwnerWords(one)
+      : prOwnerWords(one)
+    : "other Forerunners'";
+  const prs = single ? `pull request #${first.number}` : "pull requests";
+  if (kind === "same_work_merged")
+    return `${list} are done in ${whose} merged ${prs}: mark them done in Tasks.`;
+  if (kind === "same_work")
+    return `${list} wait for ${whose} ${prs}, which ${single ? "does" : "do"} the same work.`;
+  return `${list} wait for ${whose} ${prs} to be merged.`;
+}
+
 /**
  * W8f-left-2: the reason a task closed by the person's Mark done keeps (exact text), so its row
  * reads "Done in bob's merged pull request #7" (`doneElsewhereLabel`), never "Done" as if it was
