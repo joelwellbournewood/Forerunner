@@ -515,7 +515,13 @@ and in its drawer, the session log's cost column, the session's meter), uses it,
 / `AboutMoney` word an estimate ("about CHF 0.40", "less than CHF 0.01"): the Start dialog, the
 plan card's rows and its total (`planTotalWords`: "Less than CHF 0.01 for the task.").
 `formatChf` stays the plain formatter (`BillingOrderSection` and the Updates page's evaluation
-cost still use it). Test: `test/w15-words.test.tsx`.
+cost still use it). Test: `test/w15-words.test.tsx`. w8i-words-nc (W8e-left-73, 2026-12-03; design
+§5 rule 5): `SpendBar` takes `nothingSpent`, its one line (and title) while nothing is spent; the
+session page's meter passes "Nothing spent of this session's budget of CHF 5.00" ("Nothing
+spent" without a cap) in place of "Spent of this session's budget CHF 0.00 of CHF 5.00 (0%)".
+The fake daemon's working Sessions row names no amount while nothing is spent, as the daemon's
+`spentWords`. Tests: `test/words-nc-w8i.test.tsx` (375 and 1280 px), `test/gone-words.test.tsx`
+W8h-od3-sofar (now with something spent).
 
 **Plain words (U-074).** `lib/plain-words.ts` turns the daemon's every-channel texts into what
 the app says: `inAppText` drops "Say yes to confirm, or reply yes to the email." and turns "Say

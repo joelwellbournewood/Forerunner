@@ -521,6 +521,9 @@ export function spentWords(
   spend: { chfMicro: number; kinds?: readonly string[] },
   opts: { working?: boolean } = {},
 ): string {
+  // w8i-words-nc (W8e-left-73; design section 5 rule 5): a session that spent nothing names no
+  // amount (before, "CHF 0.00" on its row beside a summary that names none).
+  if (spend.chfMicro <= 0) return "";
   const amount = `${moneyWords(formatChf(spend.chfMicro), spend.chfMicro)}${opts.working ? " so far" : ""}`;
   const kinds = CREDENTIAL_ORDER.filter((k) => (spend.kinds ?? []).includes(k));
   if (kinds.length === 0) return amount;

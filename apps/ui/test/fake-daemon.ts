@@ -11515,7 +11515,8 @@ function fakeWorkingRow(s: SessionView, gist: string): ProjectSessionRowView {
     countsWords: "",
     endedWords: null,
     spent: s.spent,
-    spentWords: `CHF ${chf} so far on your API key`,
+    // w8i-words-nc (W8e-left-73), as the daemon's `spentWords`: no amount while nothing is spent.
+    spentWords: s.spent.chfMicro > 0 ? `CHF ${chf} so far on your API key` : "",
     startedBy: null,
   };
 }

@@ -2169,3 +2169,30 @@ describe("w8-status-read, wave 8: the repository guide as a recall document (W8a
     }
   });
 });
+
+// w8i-words-nc, wave 8 (W8e-left-73; design section 5 rule 5): recall said "It cost CHF 0.00." of
+// a session that spent nothing, beside a Sessions row that names no amount. The text the model
+// receives names no amount for it; a session that spent keeps its figure.
+describe("w8i-words-nc, wave 8: recall of a session that spent nothing (W8e-left-73)", () => {
+  it("the list and the full record say 'It spent nothing.', never 'CHF 0.00'", async () => {
+    const w = await setup();
+    await session(w, "2026-11-12T09:00:00.000Z", {}, 0, "Nothing ran.");
+    const [search, open] = await lookups(w, [
+      { tool: "recall", input: { kinds: ["sessions"], from: "2026-11-12", to: "2026-11-12" } },
+      { tool: "recall_open", input: { ref: "r1" } },
+    ]);
+    const hit = inner(search).split("\n")[0] ?? "";
+    expect(hit).toMatch(
+      /^r1 \[session, Thu 12 Nov, Quote Page, strong\] The session of Thu 12 Nov: /,
+    );
+    expect(hit.endsWith(" It spent nothing.")).toBe(true);
+    expect(inner(open).split("\n")).toContain("It spent nothing.");
+    expect(`${inner(search)}\n${inner(open)}`).not.toContain("CHF 0.00");
+    // One that spent keeps its figure (the sessions of 3 and 6 Nov).
+    const [week] = await lookups(w, [
+      { tool: "recall", input: { kinds: ["sessions"], from: "2026-11-02", to: "2026-11-08" } },
+    ]);
+    expect(inner(week)).toContain("It cost CHF 0.32.");
+    await w.store.close();
+  });
+});

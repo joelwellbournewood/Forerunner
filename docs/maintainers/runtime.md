@@ -7848,7 +7848,12 @@ page's "Tasks in this session" and of a planning call's row is written in
   `endedStatusText`, L-21), `spentWords` (the CHF figure with the
   credential that paid, from the billing source's kind: "on your API key", "of your Claude
   subscription's allowance", "of your plan credits", both named when two paid, none on the
-  stand-in; "so far" while it works), `startedByWords` (`plan.startedBy` first, then the
+  stand-in; "so far" while it works; w8i-words-nc, W8e-left-73, 2026-12-03: "" for a session
+  that spent nothing, so its row names no amount, and recall's session lines read "It spent
+  nothing." in place of "It cost CHF 0.00.", `recall.ts` `costWords`; tests
+  `real-daemon.test.ts` "w8i-words-nc, wave 8: a session that spent nothing",
+  `chat-recall.test.ts` "w8i-words-nc, wave 8: recall of a session that spent nothing"),
+  `startedByWords` (`plan.startedBy` first, then the
   trigger of older rows; nothing for `manual`, `message` and `budget_reset`; the words for
   `hands_off` and `continuation` are d1109-starts-engine's, since l4-starts-sessions (L4-money-206)
   in `daemon/started-by-words.ts`' `startedByReason`, the one map that also gives the session

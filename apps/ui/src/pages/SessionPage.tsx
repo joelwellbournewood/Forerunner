@@ -20,6 +20,7 @@ import {
   SpendBar,
   statusTone,
 } from "../components/ui.tsx";
+import { formatMoney } from "../lib/money.ts";
 import { currentFromLog, ENDED_SESSION } from "../lib/session-steps.ts";
 import { formatTime } from "../lib/time.ts";
 import { useClient, useStreamOptions, useUiState } from "../store/context.tsx";
@@ -561,6 +562,13 @@ export function SessionPage() {
               cap={session.budgetCap}
               label="Spent of this session's budget"
               testId="session-spend"
+              // w8i-words-nc (W8e-left-73): no "CHF 0.00 of CHF 5.00 (0%)" for a session that
+              // spent nothing.
+              nothingSpent={
+                session.budgetCap.chfMicro > 0
+                  ? `Nothing spent of this session's budget of ${formatMoney(session.budgetCap)}`
+                  : "Nothing spent"
+              }
             />
             {/* C5-left-1, CS-6: the session moved to another credential: since when, why and
                 what it spent on it (the daemon's words, from the ledger). */}

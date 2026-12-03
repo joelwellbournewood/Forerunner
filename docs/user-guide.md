@@ -2015,7 +2015,9 @@ for your Start, or for the session that new work starts, and its yes says so.
 - A session that spent nothing shows no money: its **Last result** says what happened (for
   example '"Write the about page" needs your decision (Inbox).') and no "CHF 0.00". One that did
   nothing at all reads "Nothing ran." On its session page the log's last line reads "Session
-  over: 1 needs you." and a task it spent nothing on shows no amount.
+  over: 1 needs you." and a task it spent nothing on shows no amount. (2026-12-03) Its row on
+  the Sessions tab names no amount either, the session page's meter reads "Nothing spent of this
+  session's budget of CHF 5.00", and when you ask chat about it, it says "It spent nothing."
 - When GitHub does not create a repository, you read why in words: in an organization you may
   not create repositories in, "Your GitHub account cannot create repositories in the
   organization club. Ask an owner of club to let members create repositories, or to create

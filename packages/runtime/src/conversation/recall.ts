@@ -460,7 +460,7 @@ async function sessionHits(
           : {}),
       });
       const ended = howItEnded(view);
-      const summary = `${sessionDid(row, view)}${ended ? ` How it ended: ${ended}.` : ""} It cost ${view.spentWords}.`;
+      const summary = `${sessionDid(row, view)}${ended ? ` How it ended: ${ended}.` : ""} ${costWords(view.spentWords)}`;
       const result = row.summary?.trim() ?? "";
       const at = view.startedAt ?? row.created_at;
       out.push({
@@ -536,6 +536,15 @@ function workingNowWords(row: SessionRow, view: SessionRowViewOf): string {
   return "It is working now.";
 }
 
+/**
+ * w8i-words-nc (W8e-left-73): what a session cost, as recall says it: "It cost CHF 0.40 on your
+ * API key." or, for one that spent nothing (its row names no amount), "It spent nothing." (before,
+ * "It cost CHF 0.00.").
+ */
+function costWords(spentWords: string): string {
+  return spentWords ? `It cost ${spentWords}.` : "It spent nothing.";
+}
+
 function sessionText(row: SessionRow, view: SessionRowViewOf, c: KindContext): string {
   const ended = howItEnded(view);
   const lines = [
@@ -543,7 +552,7 @@ function sessionText(row: SessionRow, view: SessionRowViewOf, c: KindContext): s
     `What it did: ${sessionDid(row, view)}`,
     view.countsWords ? `Tasks: ${view.countsWords}.` : "",
     ended ? `How it ended: ${ended}.` : view.working ? workingNowWords(row, view) : "",
-    `It cost ${view.spentWords}.`,
+    costWords(view.spentWords),
     view.startedBy ? `It ${view.startedBy}.` : "",
     row.summary?.trim() && !view.gist.includes(row.summary.trim())
       ? `Its result:\n${row.summary.trim()}`
