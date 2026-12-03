@@ -53,6 +53,7 @@ import { evidenceRootOf, type TryPagesRequest } from "@forerunner/runtime/loop/t
 import type { ModelRequest } from "@forerunner/runtime/provider/types";
 import { FakeContainerEngine } from "@forerunner/runtime/sandbox/fake-engine";
 import { BUDGET_STOP_KEY, fileBudgetStopCard } from "@forerunner/runtime/session/budget-card";
+import { parseHandoff } from "@forerunner/runtime/session/budget-pause";
 import { fileCannotRunCard } from "@forerunner/runtime/session/cannot-run-card";
 import { clockTime } from "@forerunner/runtime/session/credential-wait";
 import { conflictNoticeSentence } from "@forerunner/runtime/session/dependent-branches";
@@ -41345,4 +41346,71 @@ describe("w8i-tests-carried, wave 8: Create a repository in an organization you 
       await rt.close();
     }
   }, 120_000);
+});
+
+// w8i-tests-carried, wave 8 (W8e-left-66 b; W8d-left-25): a paused run's "Left to do" item was
+// cut at 200 characters inside a word when the report was read, and at 220 when the card showed
+// it. The report's items are kept up to 1000 characters; the card (GET /inbox) shows an item
+// whole up to 400 and a longer one cut at its last whole sentence.
+describe("w8i-tests-carried, wave 8: the budget card shows a long 'Left to do' item whole (W8e-left-66)", () => {
+  it("a 300-character item whole; a 700-character one at its last whole sentence within 400, never inside a word", async () => {
+    const { rt, client } = await composeWithRolePlayer({});
+    try {
+      const me = await client.me();
+      const project = await client.createProject({ name: "Guide", goal: "A guide" });
+      const t = await client.createTask(project.id, {
+        title: "Write the guide",
+        outcome: "guide.md has every part",
+        specialist: "coder",
+      });
+      const row = await rt.store.task.mustGet(t.id);
+      const waiting = await rt.store.task.transition(row.id, row.version, "needs_human", "paused", {
+        agentId: rt.agent.id,
+      });
+      const step = (i: number) =>
+        `Step ${i}: update part ${i} of the guide so its example uses the updated helper.`;
+      const steps = (from: number, n: number) =>
+        Array.from({ length: n }, (_, i) => step(from + i)).join(" ");
+      const medium = steps(1, 4);
+      const long = steps(5, 9);
+      expect(medium.length).toBeGreaterThan(250);
+      expect(medium.length).toBeLessThanOrEqual(400);
+      expect(long.length).toBeGreaterThan(600);
+      // The report as the run wrote it, read as a pause reads it.
+      const handoff = parseHandoff(
+        `Done.\n\nWhere I stopped: part 1 is written.\n\nLeft to do:\n- ${medium}\n- ${long}\n`,
+      );
+      expect(handoff.leftToDo).toEqual([medium, long]);
+      await fileBudgetStopCard({
+        store: rt.store,
+        task: waiting,
+        session: null,
+        humanId: me.id,
+        agentId: rt.agent.id,
+        runId: null,
+        stop: {
+          capUsdMicro: 1_000_000,
+          spentUsdMicro: 300_000,
+          source: "session",
+          specialist: "coder",
+          stoppedBy: "wrap_up",
+        },
+        handoff: { ...handoff, stoppedBy: "wrap_up" },
+        now: new Date().toISOString(),
+        chfPerUsd: 0.8,
+      });
+      const card = (await client.inbox(me.id)).requests.find(
+        (r) => r.taskId === t.id && r.status === "open",
+      );
+      const left = card?.lists?.find((l) => l.label === "Left to do")?.items ?? [];
+      expect(left[0]).toBe(medium);
+      // Steps 5 to 9 fit in 400 characters (374); step 10 would not (451).
+      expect(left[1]).toBe(steps(5, 5));
+      expect(left[1]?.length).toBeLessThanOrEqual(400);
+      expect(JSON.stringify(card?.lists)).not.toContain("…");
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 60_000);
 });

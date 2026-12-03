@@ -269,6 +269,11 @@ with their milestone.
   (`emptyChangeSummary`, L-18, polish-words; before, the raw report and "(no changes were made in
   the worktree)"), with only the report's first sentence, cut at a word past 160 characters: two
   sentences in all, which the failed-task card quotes (W15-52: it quoted the whole report).
+  w8i-tests-carried (W8e-left-66 b, L4-money-113): a full stop before a closing quote or
+  parenthesis ends the first sentence ('... one line, "The kite club meets on Sundays." (the git
+  status ...': before, it ran on into the parenthesis and was cut inside it, '...shows…'), and a
+  sentence too long for the card is cut at a word outside any parenthesis (`cutOutsideParentheses`,
+  local to pr-executor.ts, D-L4-30); `w15-words.test.ts` "w8i-tests-carried, wave 8".
   **One branch per task** (R-branch, leftovers7-merge): the branch is
   `taskBranchName(task)`, `fr/<the id's last 8 hex characters>-<title>`, stored on the task at
   its first run. Before, it took the id's first 8 characters, which are a UUIDv7's creation

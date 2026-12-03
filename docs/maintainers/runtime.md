@@ -2460,6 +2460,13 @@ budget-stop; the owner's decision of 2026-11-02).**
   (`WebSource.readAt`, kept for a later review), and the critic's input file names it ("web page
   <address> (read 2026-11-09 04:24 UTC)"). The intake's request says "Today: <date> (UTC)" for a
   milestone's date.
+- w8i-tests-carried (W8e-left-66 b, L4-money-113): a "Left to do" item is kept up to
+  `MAX_ITEM_CHARS` (1000; before 200, cut inside a word) and a longer one ends at its last whole
+  sentence (`cutAtSentence`, `session/cut-words.ts`, a module with no imports because the UI's
+  fake daemon bundles the card words); the continuing brief quotes each item whole up to 1000
+  (`task-context.ts`), and the budget card shows one whole up to 400 (`request-words.ts`
+  `LEFT_ITEM_SHOWN`; before 220), a longer one at its last whole sentence (real-daemon "the budget
+  card shows a long 'Left to do' item whole", `where-last-run-stopped.test.ts`).
 - *Paused* (`session/budget-pause.ts`). After the run the executor parses the report
   (`parseHandoff`: the text under the last "Where I stopped:", the list under the last "Left to
   do:", markdown-tolerant, "nothing" is empty, cut; W15-14: "nothing" with what it is about,
