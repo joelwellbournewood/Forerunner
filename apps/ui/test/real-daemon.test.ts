@@ -58,7 +58,11 @@ import { fileCannotRunCard } from "@forerunner/runtime/session/cannot-run-card";
 import { clockTime } from "@forerunner/runtime/session/credential-wait";
 import { conflictNoticeSentence } from "@forerunner/runtime/session/dependent-branches";
 import { fileFailedTaskCard, fileReviewFailedRequest } from "@forerunner/runtime/session/findings";
-import { PR_WAITS_REASON, prWaitsNext } from "@forerunner/runtime/session/github-wait";
+import {
+  PR_WAITS_REASON,
+  prWaitsNext,
+  prWaitsResultLine,
+} from "@forerunner/runtime/session/github-wait";
 import { NOTHING_NEW_RULE } from "@forerunner/runtime/session/intake";
 import { reportLateStartFailure } from "@forerunner/runtime/session/late-approval";
 import { answersBlockFor } from "@forerunner/runtime/session/person-questions";
@@ -40294,7 +40298,17 @@ describe("w8i-words-nc, wave 8: a grouped pull-request promise after one task's 
       github.off = true;
       await startAndSettle(site.id);
       const grouped = `"${A}" and "${B}": their pull requests open at your next Start once GitHub answers.`;
-      expect((await client.projectSummary(site.id)).lastSession?.summary ?? "").toContain(grouped);
+      // w8i-redo-minor-b (W8i-rw-groupedrepeat): the stored result keeps the grouped sentence; the
+      // Overview says it once, beside Next's line for each (before: the grouped sentence there too).
+      const storedLast = (
+        (await rt.store.project.mustGet(site.id)).summary_cache as {
+          last_session?: { summary?: string };
+        }
+      ).last_session?.summary;
+      expect(storedLast ?? "").toContain(grouped);
+      const beside = (await client.projectSummary(site.id)).lastSession?.summary ?? "";
+      expect(beside).toContain("Their pull requests wait for GitHub.");
+      expect(beside).not.toContain(grouped);
       // A's kept work is gone from this computer (its folder removed by hand); GitHub answers.
       rmSync(join(rt.dirs.worktrees, a.id, ".git", PUSH_HELD_FILE));
       github.off = false;
@@ -43293,6 +43307,80 @@ describe("w8i-redo-minor-b, wave 8: the Last result beside Next says a waiting p
       await rt.close();
       ({ rt, client } = await composeWithRolePlayer({}, persisted));
       await expectBeside();
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 120_000);
+});
+
+/**
+ * w8i-redo-minor-b, wave 8 (W8i-rw-groupedrepeat, design section 5: one place per fact): the
+ * Overview's Last result beside Next compared Next's lines word for word, so two waiting pull
+ * requests (one grouped sentence in the result, a line each in Next) were said twice, as was a
+ * title over 60 characters whose cut ends on a dot (shortened one way in each). Now by meaning.
+ */
+describe("w8i-redo-minor-b, wave 8: the Last result beside Next says two waiting pull requests once (W8i-rw-groupedrepeat)", () => {
+  it("two accepted tasks kept for GitHub, one with a long title whose cut ends on a dot: GET /projects/:id/summary's Last result reads 'Their pull requests wait for GitHub.', Next names each; the same after a restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-grouped-"));
+    const env = { FORERUNNER_HOME: home };
+    const persisted = {
+      env,
+      dirs: appDirs({ env }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+    };
+    let { rt, client } = await composeWithRolePlayer({}, persisted);
+    try {
+      const project = await client.createProject({ name: "Site", goal: "A small site" });
+      const LONG =
+        "Check every link on the site and fix the broken one first. Then write the report.";
+      const SHORT = "Write the help page in help.md";
+      for (const title of [LONG, SHORT]) {
+        const task = await client.createTask(project.id, {
+          title,
+          outcome: "the work is done",
+          specialist: "coder",
+        });
+        await rt.store.task.patch(task.id, { status: "done", reason: PR_WAITS_REASON } as never);
+        // Its work is kept in its task folder on this computer (the hold a refused push leaves).
+        mkdirSync(join(rt.dirs.worktrees, task.id, ".git"), { recursive: true });
+        writeFileSync(join(rt.dirs.worktrees, task.id, ".git", PUSH_HELD_FILE), "{}\n", "utf8");
+      }
+      // As the session wrote it (result.ts): the Did line, then one sentence for both.
+      const stored = `Did 2 tasks: "${LONG}" and "${SHORT}". ${prWaitsResultLine([LONG, SHORT])}`;
+      const row = await rt.store.project.mustGet(project.id);
+      await rt.store.project.patch(project.id, {
+        summary_cache: {
+          ...(row.summary_cache as object),
+          last_session: {
+            id: "s-w8i-grouped",
+            summary: stored,
+            stop_reason: "completed",
+            ended_at: "2026-12-03T08:10:00.000Z",
+            spent_usd_micro: 0,
+          },
+        },
+      } as never);
+      const expectOnce = async () => {
+        const summary = await client.projectSummary(project.id);
+        expect([...summary.next].sort()).toEqual(
+          [
+            '"Check every link on the site and fix the broken one first.…": its pull request opens at your next Start once GitHub answers.',
+            `"${SHORT}": its pull request opens at your next Start once GitHub answers.`,
+          ].sort(),
+        );
+        // Before: the grouped sentence '"Check ... first…" and "Write the help page in
+        // help.md": their pull requests open at your next Start once GitHub answers.' beside them.
+        expect(summary.lastSession?.summary).toBe(
+          `Did 2 tasks: "${LONG}" and "${SHORT}". Their pull requests wait for GitHub.`,
+        );
+      };
+      await expectOnce();
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await composeWithRolePlayer({}, persisted));
+      await expectOnce();
     } finally {
       await settleSessions(rt);
       await rt.close();

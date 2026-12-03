@@ -13468,6 +13468,25 @@ Start once GitHub answers.' in both. Tests: real-daemon.test.ts 'GET /projects/:
 /summary: ...' (W8f-left-1's case, now also on the Last result), 'holdgone, two computers' and the
 grouped holdgone case, two-installs-feed-tail.test.ts 'GitHub stops answering Bob ...'.
 
+**By meaning, the grouped sentence and long titles too (w8i-redo-minor-b, W8i-rw-groupedrepeat, 2026-12-03).**
+`lastResultBesideNext` compared Next's lines word for word, so two waiting pull requests (one
+grouped sentence in the result, `prWaitsResultLine`; one line each in Next) and a title over 60
+characters whose cut ends on a dot (`shortLine` drops the dot, Next's `shortTitle` first keeps it:
+'"... first…"' and '"... first.…"') were said twice. It now reads, for each place (here, the
+other computer), the names Next gives a wait, finds each sentence with that wait's tail
+(`sayOnceBesideNext`) whose names all name tasks Next names (`nameList`: each closing quote tried
+in turn, as titles may hold quotes; `sameTask`: equal without the cut mark, the punctuation before
+it and the quotes, and a cut name also names the whole title it starts, as a Did line writes it),
+and writes the short form: 'Their pull requests wait for GitHub.' (or 'Its ...') in place of the
+sentence right after a Did line that lists the same tasks in any order (`didListBefore`,
+`sameList`), else the names with ': their pull requests wait for GitHub.'. A sentence that names
+a task Next does not, or another wait, stays whole. The fake daemon's summary route calls the same
+function (W8i-rw-fakebeside, apps.md). Tests: redo-minor-b-w8i.test.ts 'the Last result beside Next
+compares by meaning', real-daemon.test.ts 'w8i-redo-minor-b, wave 8: the Last result beside Next
+says two waiting pull requests once'; changed for the design: the grouped holdgone case and
+two-installs-feed-tail.test.ts 'http: Bob's API is cut ...' (the Overview's Last result is the
+session page's read beside Next, no longer equal to it for the grouped wait).
+
 **Every doc comment sits on its member (w8i-redo-words, W8h-st2-doccomments, 2026-12-03).**
 A doc comment followed at once by another documents nothing. compose.ts's orphans went back to
 their members (`composeRuntime`, `refuseRemovedProject`, `credentialWaits`, `continuations`), as

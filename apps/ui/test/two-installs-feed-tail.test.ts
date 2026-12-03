@@ -5075,10 +5075,15 @@ describe("w8h-github-words, wave 8 (fixup): the result names up to three tasks t
         (await bob.client.tasks(made.id))
           .map((t) => `${t.title}=${t.status} (${t.display?.label})`)
           .join(", ");
-      const resultOf = async (projectId: string, sessionId: string) => {
+      // The Overview's Last result is the session page's, read beside Next (`overview`).
+      const resultOf = async (
+        projectId: string,
+        sessionId: string,
+        overview: (page: string) => string = (page) => page,
+      ) => {
         const last = (await bob.client.projectSummary(projectId)).lastSession?.summary ?? "";
         const page = (await bob.client.session(sessionId)).summary ?? "";
-        expect(last).toBe(page);
+        expect(last).toBe(overview(page));
         return page;
       };
       // A first session while GitHub answers: the repository's address is known here from now on.
@@ -5102,7 +5107,14 @@ describe("w8h-github-words, wave 8 (fixup): the result names up to three tasks t
       const cut = await startAndWait(bob, made.id, statuses);
       const waits = `${named}: their pull requests open at your next Start once GitHub answers.`;
       const expectWaits = async () => {
-        const text = await resultOf(made.id, cut);
+        // w8i-redo-minor-b (W8i-rw-groupedrepeat): the Overview's Last result says the grouped
+        // wait once, beside Next's lines for the three it names (before: the same as the page).
+        const text = await resultOf(made.id, cut, (page) =>
+          page.replace(
+            `Did 4 tasks: ${named}. ${waits}`,
+            `Did 4 tasks: ${named}. Their pull requests wait for GitHub.`,
+          ),
+        );
         expect(text, await statuses()).toContain(`Did 4 tasks: ${named}. ${waits}`);
         for (const title of FOUR) expect(text).not.toContain(prWaitsNext(title));
         expect(text).not.toContain("Nothing left.");

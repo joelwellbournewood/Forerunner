@@ -2634,7 +2634,9 @@ is ready)."
   the Inbox: only the Start that found the hold names it there.
 - When a task's pull request waits for GitHub, the Overview says when it opens once, under
   **Next**; the Last result beside it says only 'Its pull request waits for GitHub.' The
-  session's own page still says the whole sentence.
+  session's own page still says the whole sentence. With two or more such tasks the Last result
+  says 'Their pull requests wait for GitHub.', and a long title shortened in Next is still
+  recognised as the same task.
 - In Settings, if you close a change dialog right after **Yes**, the row shows the new value
   as soon as the change is made; before, it kept the old value until you opened Settings again.
 - When sessions are stopped and a project's Continue waits for a reset on another day, the bar

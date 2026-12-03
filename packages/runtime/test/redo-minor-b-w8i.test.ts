@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { shortTitle } from "../src/daemon/task-words.ts";
 import { cutAtSentence } from "../src/session/cut-words.ts";
+import {
+  lastResultBesideNext,
+  prWaitsNext,
+  prWaitsResultLine,
+  prWaitsThereNext,
+} from "../src/session/github-wait.ts";
 import { type ResultFacts, sessionResultLines } from "../src/session/result.ts";
 
 /**
@@ -109,5 +116,113 @@ describe("w8i-redo-minor-b, wave 8: a cut never ends inside a word and is always
     expect(cut).toBe("Step one is done. Step two adds the links to the guide. …");
     expect(cut.length).toBeLessThanOrEqual(60);
     expect(cutAtSentence(text, 200)).toBe(text);
+  });
+});
+
+/**
+ * W8i-rw-groupedrepeat (the review of w8i-redo-words; design section 5: one place per fact): the
+ * Overview's Last result beside Next (`lastResultBesideNext`, W8h-wr7-oneplace) rewrote only a
+ * sentence equal to a Next line word for word. Two waiting pull requests are one grouped sentence
+ * in the result ('"A" and "B": their pull requests open ...') and one line each in Next, so the
+ * Overview said them twice; and a title over 60 characters whose cut ends on a dot is shortened
+ * one way in the result (`shortLine`, which drops the dot) and another in Next (`shortTitle` first,
+ * which keeps it), so the one-task sentence was said twice too. Now the two are compared by
+ * meaning: the same tasks and the same wait.
+ */
+describe("w8i-redo-minor-b, wave 8: the Last result beside Next compares by meaning (W8i-rw-groupedrepeat)", () => {
+  const A = "Write the offline note in offline.md";
+  const B = "Write the help page in help.md";
+  const C = "Write the about page in about.md";
+  // 58 characters ending on a dot, a space, then more: over 60 in all.
+  const LONG = "Check every link on the site and fix the broken one first. Then write the report.";
+
+  it("two waiting pull requests: the grouped sentence after the Did line naming them reads 'Their pull requests wait for GitHub.'", () => {
+    const stored = `Did 2 tasks: "${A}" and "${B}". ${prWaitsResultLine([A, B])}`;
+    const next = [prWaitsNext(A), prWaitsNext(B)];
+    // Before: the stored text as it was, the grouped sentence beside Next's two lines.
+    expect(lastResultBesideNext(stored, next)).toBe(
+      `Did 2 tasks: "${A}" and "${B}". Their pull requests wait for GitHub.`,
+    );
+    // Listed the other way round in Next and in the Did line: the same tasks.
+    expect(
+      lastResultBesideNext(`Did 2 tasks: "${B}" and "${A}". ${prWaitsResultLine([A, B])}`, [
+        prWaitsNext(B),
+        prWaitsNext(A),
+      ]),
+    ).toBe(`Did 2 tasks: "${B}" and "${A}". Their pull requests wait for GitHub.`);
+  });
+
+  it('a Did line that lists another task too keeps the names: \'"A" and "B": their pull requests wait for GitHub.\'', () => {
+    const stored = `Did 3 tasks: "${A}", "${B}" and "${C}". ${prWaitsResultLine([A, B])}`;
+    expect(lastResultBesideNext(stored, [prWaitsNext(A), prWaitsNext(B), `"${C}": Done`])).toBe(
+      `Did 3 tasks: "${A}", "${B}" and "${C}". "${A}" and "${B}": their pull requests wait for GitHub.`,
+    );
+  });
+
+  it("the other computer's grouped wait beside Next's lines for it reads the same", () => {
+    const stored = `Did 2 tasks: "${A}" and "${B}". "${A}" and "${B}": their pull requests open at a Start on your other computer once GitHub answers.`;
+    expect(lastResultBesideNext(stored, [prWaitsThereNext(A), prWaitsThereNext(B)])).toBe(
+      `Did 2 tasks: "${A}" and "${B}". Their pull requests wait for GitHub.`,
+    );
+  });
+
+  it("Next does not say one of them, or says another wait: the grouped sentence stays whole", () => {
+    const stored = `Did 2 tasks: "${A}" and "${B}". ${prWaitsResultLine([A, B])}`;
+    expect(lastResultBesideNext(stored, [prWaitsNext(A)])).toBe(stored);
+    expect(lastResultBesideNext(stored, [prWaitsNext(A), prWaitsThereNext(B)])).toBe(stored);
+    expect(lastResultBesideNext(stored, [])).toBe(stored);
+    // A text that starts with a name or a Did line Next does not name reads as it was.
+    const own = prWaitsResultLine([A, B]);
+    expect(lastResultBesideNext(own, [prWaitsNext(C)])).toBe(own);
+    const did = `Did 2 tasks: "${C}" and "${B}". ${prWaitsNext(A)}`;
+    expect(lastResultBesideNext(did, [prWaitsNext(A)])).toBe(
+      `Did 2 tasks: "${C}" and "${B}". "${A}": its pull request waits for GitHub.`,
+    );
+  });
+
+  it("a title over 60 characters whose cut ends on a dot: said once, as for a short title", () => {
+    // Next names it as overviewNext does; the result as the session wrote it.
+    const nextLine = prWaitsNext(shortTitle(LONG, 60));
+    const resultLine = prWaitsNext(LONG);
+    // The two spellings differ (the cause): the result's drops the dot before the "…".
+    expect(nextLine).not.toBe(resultLine);
+    expect(resultLine).toBe(
+      '"Check every link on the site and fix the broken one first…": its pull request opens at your next Start once GitHub answers.',
+    );
+    expect(nextLine).toBe(
+      '"Check every link on the site and fix the broken one first.…": its pull request opens at your next Start once GitHub answers.',
+    );
+    // Before: the stored text as it was.
+    expect(lastResultBesideNext(`Did 1 task: "${LONG}". ${resultLine}`, [nextLine])).toBe(
+      `Did 1 task: "${LONG}". Its pull request waits for GitHub.`,
+    );
+    expect(
+      lastResultBesideNext(`Did 2 tasks: "${LONG}" and "${C}". ${resultLine}`, [nextLine]),
+    ).toBe(
+      `Did 2 tasks: "${LONG}" and "${C}". "Check every link on the site and fix the broken one first…": its pull request waits for GitHub.`,
+    );
+    // Grouped with another: both said once.
+    expect(
+      lastResultBesideNext(`Did 2 tasks: "${LONG}" and "${A}". ${prWaitsResultLine([LONG, A])}`, [
+        nextLine,
+        prWaitsNext(A),
+      ]),
+    ).toBe(`Did 2 tasks: "${LONG}" and "${A}". Their pull requests wait for GitHub.`);
+  });
+
+  it("a title with double quotes in it and the one-task sentence equal to Next keep their words (W8i-wnc-quoteregex, W8h-wr7-oneplace)", () => {
+    const Q = 'Fix the "Save" button';
+    expect(lastResultBesideNext(`Did 1 task: "${Q}". ${prWaitsNext(Q)}`, [prWaitsNext(Q)])).toBe(
+      `Did 1 task: "${Q}". Its pull request waits for GitHub.`,
+    );
+    expect(
+      lastResultBesideNext(`Did 2 tasks: "${Q}" and "${A}". ${prWaitsResultLine([Q, A])}`, [
+        prWaitsNext(Q),
+        prWaitsNext(A),
+      ]),
+    ).toBe(`Did 2 tasks: "${Q}" and "${A}". Their pull requests wait for GitHub.`);
+    expect(lastResultBesideNext(`Done. ${prWaitsNext(A)}`, [prWaitsNext(A)])).toBe(
+      `Done. "${A}": its pull request waits for GitHub.`,
+    );
   });
 });
