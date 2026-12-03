@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join } from "@forerunner/platform";
 import { describe, expect, it } from "vitest";
 import { keptGoneBlockedSentence, monthKeptAtSentence } from "../src/daemon/start-words.ts";
 import { shortTitle } from "../src/daemon/task-words.ts";
