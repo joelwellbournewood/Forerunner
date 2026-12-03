@@ -37359,10 +37359,20 @@ describe("w8g-start-money, wave 8: the start check offers the Start that opens a
 // kept and its answer says the condition again. Before, GET /kill said nothing for it (its kept
 // start is measured at its time, not paused) and the person learned it only after the reset.
 describe("w8g-start-money, wave 8: the stopped bar says a kept Continue's money condition before the press (W8f-left-25)", () => {
+  // w8i-redo-tests (W8g-sm2-tmpdir): the case's home is removed after it whatever happened in it
+  // (a close that throws included); before, the case's own finally removed it only after a close
+  // that worked.
+  const homes: string[] = [];
+  afterEach(() => {
+    const done = homes.splice(0);
+    removeHomes(done);
+    for (const home of done) expect(existsSync(home), `${home} is left`).toBe(false);
+  });
   it("GET /kill: 'Continue starts Kept page at 09:30 if this month's cap has CHF 5.00 left (CHF 2.40 now).' (w8g-start-tail, W8g-sm2-monthkept: what Continue does, at most 100 characters); Continue's start is kept with 'It starts then only if ...'; with the cap raised nothing is said", async () => {
     const key = ["sk-ant-api03-", "keptcontinue", "8".repeat(40)].join(""); // not-a-secret
     const clock = new SimulatedClock("2026-11-09T08:00:00Z");
     const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8g-kept-continue-"));
+    homes.push(home);
     const model = createRolePlayer(
       benchOptionsFromEnv(
         { FORERUNNER_BENCH_DELAY_MS: "0" },
@@ -37479,9 +37489,9 @@ describe("w8g-start-money, wave 8: the stopped bar says a kept Continue's money 
       expect((await client.killState()).monthPause).toBeNull();
     } finally {
       await rt.kill.stop("all", "test over", { by: "you", freeze: false }).catch(() => undefined);
+      // w8g-start-tail: the case's home is removed (the review of w8g-start-money saw it left),
+      // by the describe's afterEach.
       await rt.close();
-      // w8g-start-tail: the case's home is removed (the review of w8g-start-money saw it left).
-      removeHomes([home]);
     }
   }, 120_000);
 });

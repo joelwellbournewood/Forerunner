@@ -4234,3 +4234,8 @@ boundary:
   rewrote status-issue.json to age the line. With the failed-read mark never set
   (`markReadFailed` returning on a failure) both fail on the words the person reads ("Ready", "it
   runs at your next Start", the task offered by the Start dialog).
+- apps/ui/test/real-daemon.test.ts 'w8g-start-money, wave 8: the stopped bar says a kept Continue's
+  money condition' (W8g-sm2-tmpdir): the case's `fr-ui-real-w8g-kept-continue-` home is removed by
+  the describe's afterEach (`removeHomes`, then a check that the folder is gone), so a close that
+  throws no longer leaves it. w8g-start-tail had moved the removal into the case's finally, after
+  `rt.close()`. With the removal taken out of the afterEach the case fails with "<home> is left".
