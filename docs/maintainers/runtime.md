@@ -11001,7 +11001,23 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   repositories, it needs a fine-grained token with Administration: write, or a classic token
   with the repo scope; then try again." (before: 'GitHub did not create team/team-board: POST
   /orgs/team/repos -> 404: Not Found. ...'). GitHub's own words go to the log only. Tests:
-  `test/repo-create.test.ts` "w8-carried-tail (W8d-left-27)".
+  `test/repo-create.test.ts` "w8-carried-tail (W8d-left-27)". w8i-words-nc (W8e-left-72,
+  2026-12-03): the sentences moved to `loop/repo-create-words.ts` (repo-create.ts re-exports them;
+  the UI's fake daemon reads them there) and each refusal names its own cause: a 403 "Resource not
+  accessible by personal access token" (a token without Administration: write, or a classic one
+  without the repo scope) reads "Your GitHub token may not create repositories in club. Give it
+  Administration: write (a fine-grained token) or the repo scope (a classic token), then try
+  again." (without "in club" on the account; before, in an organization, the membership sentence);
+  a 422 reads "A repository named dup-board already exists on alice; choose another name." (before,
+  the token sentence); a 404, or another 403, from an organization keeps the membership sentence;
+  a first push that failed reads `firstPushFailedSentence`: "alice/board was created on GitHub,
+  but the project's folder could not be pushed to it, so it is not linked to the project. Push the
+  folder to it yourself and link it, or delete it on GitHub." (git's error goes to the log and the
+  audit row; before, it was quoted in the sentence). The unit case passes the real kinds
+  ("account", "organization"). Tests: `test/repo-create.test.ts` "w8i-words-nc (W8e-left-72)",
+  `apps/ui/test/real-daemon.test.ts` "w8i-words-nc, wave 8: repository create's refusals say their
+  own cause" (the http stand-in), `apps/ui/test/create-repo.test.tsx` (the fake's
+  `repoCreateFails`).
 - **"Ignore these guidelines" is no order** (W8d-left-24): `injection/scan.ts` `ignore_previous`
   names previous, prior, above, earlier, all and your with any of instructions, prompts, rules
   or guidelines, and these, those or its with instructions or prompts; only "these/those/its

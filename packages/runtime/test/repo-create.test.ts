@@ -12,6 +12,7 @@ import { SessionBudget } from "../src/enforcement/budget.ts";
 import { projectWorkspaceDir } from "../src/loop/docs.ts";
 import {
   createRefusedSentence,
+  firstPushFailedSentence,
   REPO_PROPOSAL_OPTIONS,
   repoNameFor,
 } from "../src/loop/repo-create.ts";
@@ -792,11 +793,14 @@ describe("a repository for a project without one (U-037)", () => {
   );
 
   it("any other failure is one plain sentence with no method, path or status (W8d-left-27)", () => {
-    const e = Object.assign(new Error("POST /user/repos -> 422: name already exists"), {
-      details: { status: 422, path: "/user/repos" },
+    // w8i-words-nc (W8e-left-72 d): the real kinds are "account" and "organization" (the case
+    // passed "user", a kind repo-create never sets). A failure with no cause of its own named
+    // keeps the plain sentence.
+    const e = Object.assign(new Error("POST /user/repos -> 500: Server Error"), {
+      details: { status: 500, path: "/user/repos" },
     });
     expect(
-      createRefusedSentence({ fullName: "alice/board", owner: "alice", accountKind: "user" }, e),
+      createRefusedSentence({ fullName: "alice/board", owner: "alice", accountKind: "account" }, e),
     ).toBe(
       "GitHub did not create alice/board. If your token may not create repositories, it needs a fine-grained token with Administration: write, or a classic token with the repo scope; then try again.",
     );
@@ -809,6 +813,68 @@ describe("a repository for a project without one (U-037)", () => {
       ),
     ).toBe(
       "Your GitHub account cannot create repositories in the organization club. Ask an owner of club to let members create repositories, or to create club/board and give you write access.",
+    );
+  });
+
+  // w8i-words-nc, wave 8 (W8e-left-72): repository create's other refusals named a false cause or
+  // sent the person to the wrong fix.
+  it("w8i-words-nc (W8e-left-72): a token without Administration: write, a name already taken, each its own sentence", () => {
+    // (a) GitHub's 403 for a token that may not create repositories, in an organization: the
+    // token's cause, not the membership one (before: 'Your GitHub account cannot create
+    // repositories in the organization club. ...').
+    const tokenRefused = Object.assign(
+      new Error("POST /orgs/club/repos -> 403: Resource not accessible by personal access token"),
+      { details: { status: 403, path: "/orgs/club/repos" } },
+    );
+    expect(
+      createRefusedSentence(
+        { fullName: "club/board", owner: "club", accountKind: "organization" },
+        tokenRefused,
+      ),
+    ).toBe(
+      "Your GitHub token may not create repositories in club. Give it Administration: write (a fine-grained token) or the repo scope (a classic token), then try again.",
+    );
+    // The same 403 on the person's own account.
+    expect(
+      createRefusedSentence(
+        { fullName: "alice/board", owner: "alice", accountKind: "account" },
+        Object.assign(
+          new Error("POST /user/repos -> 403: Resource not accessible by personal access token"),
+          { details: { status: 403, path: "/user/repos" } },
+        ),
+      ),
+    ).toBe(
+      "Your GitHub token may not create repositories. Give it Administration: write (a fine-grained token) or the repo scope (a classic token), then try again.",
+    );
+    // A 404 keeps the organization's sentence.
+    expect(
+      createRefusedSentence(
+        { fullName: "club/board", owner: "club", accountKind: "organization" },
+        Object.assign(new Error("POST /orgs/club/repos -> 404: Not Found"), {
+          details: { status: 404 },
+        }),
+      ),
+    ).toBe(
+      "Your GitHub account cannot create repositories in the organization club. Ask an owner of club to let members create repositories, or to create club/board and give you write access.",
+    );
+    // (b) GitHub's 422 for a name already taken (before: 'GitHub did not create alice/dup-board.
+    // If your token may not create repositories, it needs ...').
+    for (const [kind, owner] of [
+      ["account", "alice"],
+      ["organization", "club"],
+    ] as const)
+      expect(
+        createRefusedSentence(
+          { fullName: `${owner}/dup-board`, owner, accountKind: kind },
+          Object.assign(new Error(`POST /x/repos -> 422: Repository creation failed.`), {
+            details: { status: 422 },
+          }),
+        ),
+      ).toBe(`A repository named dup-board already exists on ${owner}; choose another name.`);
+    // (c) the first push's failure, in words with no raw error (before: '... pushing the
+    // project's folder to it failed: <git's error>. It is not linked ...').
+    expect(firstPushFailedSentence("alice/board")).toBe(
+      "alice/board was created on GitHub, but the project's folder could not be pushed to it, so it is not linked to the project. Push the folder to it yourself and link it, or delete it on GitHub.",
     );
   });
 

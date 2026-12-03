@@ -610,6 +610,10 @@ now)." (`pointAtWorkingNow`), the rest of the result as written. The Inbox's Don
 that was not applied (`change_card.not_applied` or the executor's `verdict: refused`) is the
 card's line alone, with no "Done:". Tests: `test/words-nc-w8i.test.tsx` (375 and 1280 px),
 `test/project.test.tsx` "l4-chat-answers, run L4: Last result after Cancel".
+w8i-words-nc (W8e-left-72): the fake daemon's `repo.create` meets GitHub's refusals as the daemon
+does when `state.repoCreateFails` is set (`{ status, message }`, or `{ firstPush: true }`): the
+Yes answers `refused` with the daemon's sentence from `@forerunner/runtime/loop/repo-create-words`
+and nothing is linked (`Planned.failsWith`); `test/create-repo.test.tsx` "w8i-words-nc, wave 8".
 The Inbox's Done line offers **Start** (V-6, `DoneStart`) when the
 answer readied work for the person's next Start (`HumanRequestView.startOffer`) and no session of
 that project runs or waits (the same `running` list); it opens that project's Start dialog.

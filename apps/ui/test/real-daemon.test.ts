@@ -40420,3 +40420,133 @@ describe("w8i-words-nc, wave 8: a refused card says once that its Yes was not ap
     }
   }, 60_000);
 });
+
+// w8i-words-nc, wave 8 (W8e-left-72): repository create's other refusals, through the UI's client
+// on the http stand-in for GitHub (which answers GitHub's 403 for a token without Administration:
+// write, its 422 for a name the owner has, and refuses a push for a token that may only read).
+// Before: the organization-membership sentence for the token's 403, the token sentence for the
+// taken name, and GitHub's raw error inside the first-push sentence.
+describe("w8i-words-nc, wave 8: repository create's refusals say their own cause (W8e-left-72)", () => {
+  let host: FakeGitHost;
+  let work = "";
+  beforeAll(async () => {
+    work = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-repo-"));
+    host = await FakeGitHost.start({ rootDir: join(work, "host"), clock: new SystemClock() });
+    host.createUser({ login: "alice", name: "Alice", email: "alice@example.test" });
+    host.createOrg({ login: "club", members: ["alice"] });
+    await host.createRepo({ owner: "alice", name: "dup-board", private: true });
+  }, 120_000);
+  afterAll(async () => {
+    await host?.stop();
+  });
+
+  async function withToken(token: string) {
+    const github = new GitHubHost({ token, baseUrl: host.baseUrl, clock: new SystemClock() });
+    const vault = new MemoryVault();
+    await vault.set(SECRET_NAMES.github, token);
+    return composeWithRolePlayer(
+      {},
+      {
+        gitHost: github,
+        vault,
+        startServices: false,
+        config: {
+          version: 1,
+          profile: "default",
+          timezone: "UTC",
+          githubApiBase: host.baseUrl,
+          anthropicApiBase: "http://an.test",
+          repos: [],
+          credentials: { github: true, anthropic: false, anthropicSubscription: false },
+          stateUrl: "sqlite::memory:",
+        },
+      },
+    );
+  }
+
+  /** The project page's Create a repository: the card, then the tap; the answer's words. */
+  async function create(
+    client: DaemonClient,
+    name: string,
+    params: { owner?: string; name?: string } = {},
+  ): Promise<{ status: string; said: string; projectId: string }> {
+    const project = await client.createProject({ name, goal: "A board" });
+    const pending = await client.executeCommands({
+      commands: [
+        { name: "repo.create", params: { project: project.id, private: true, ...params } },
+      ],
+      wordsUsed: "Create a repository (project page)",
+      source: "ui",
+      projectId: project.id,
+    });
+    expect(pending.status).toBe("pending");
+    const answered = await client.confirmCommand(pending.pendingId ?? "", { answer: "tap" });
+    return {
+      status: answered.status,
+      said: String((answered as { reason?: unknown }).reason ?? JSON.stringify(answered)),
+      projectId: project.id,
+    };
+  }
+
+  it("a token without Administration: write, in an organization and on the account: the token's sentence; nothing is linked", async () => {
+    const token = host.createToken({
+      owner: "alice",
+      kind: "fine_grained",
+      permissions: { contents: "write", metadata: "read", pull_requests: "write" },
+      repos: ["*"],
+    }).token;
+    const { rt, client } = await withToken(token);
+    try {
+      const inOrg = await create(client, "Club Board", { owner: "club" });
+      expect(inOrg.status).toBe("refused");
+      expect(inOrg.said).toBe(
+        "Your GitHub token may not create repositories in club. Give it Administration: write (a fine-grained token) or the repo scope (a classic token), then try again.",
+      );
+      const own = await create(client, "Own Board");
+      expect(own.said).toBe(
+        "Your GitHub token may not create repositories. Give it Administration: write (a fine-grained token) or the repo scope (a classic token), then try again.",
+      );
+      expect((await client.project(inOrg.projectId)).repos).toEqual([]);
+      expect(`${inOrg.said} ${own.said}`).not.toMatch(/POST|\/orgs\/|-> 40\d|Resource not/);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+
+  it("a name the account already has: the name's sentence (choose another), never the token's", async () => {
+    const token = host.createToken({ owner: "alice", kind: "classic", scopes: ["repo"] }).token;
+    const { rt, client } = await withToken(token);
+    try {
+      const taken = await create(client, "Dup Board", { name: "dup-board" });
+      expect(taken.status).toBe("refused");
+      expect(taken.said).toBe(
+        "A repository named dup-board already exists on alice; choose another name.",
+      );
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+
+  it("a token that may create but not push: the first-push sentence in words, with no raw error; nothing is linked", async () => {
+    const token = host.createToken({
+      owner: "alice",
+      kind: "fine_grained",
+      permissions: { administration: "write", contents: "read", metadata: "read" },
+      repos: ["*"],
+    }).token;
+    const { rt, client } = await withToken(token);
+    try {
+      const made = await create(client, "Push Board");
+      expect(made.said).toBe(
+        "alice/push-board was created on GitHub, but the project's folder could not be pushed to it, so it is not linked to the project. Push the folder to it yourself and link it, or delete it on GitHub.",
+      );
+      expect(made.said).not.toMatch(/fatal|denied|403|git /i);
+      expect((await client.project(made.projectId)).repos).toEqual([]);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  }, 120_000);
+});

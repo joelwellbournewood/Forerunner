@@ -123,6 +123,10 @@ import {
 } from "@forerunner/runtime/daemon/pull-request-close-words";
 import { reviewPartUsdMicro } from "@forerunner/runtime/estimates/model";
 import {
+  createRefusedSentence,
+  firstPushFailedSentence,
+} from "@forerunner/runtime/loop/repo-create-words";
+import {
   docsStatusNote,
   doneElsewhereReason,
   markedDoneLine,
@@ -1135,6 +1139,13 @@ export interface FakeDaemonState {
   devices: DaemonDeviceView[];
   pairings: number;
   pendingCommands: Map<string, PendingCommand>;
+  /**
+   * w8i-words-nc (W8e-left-72): what GitHub answers the next repository create, as the daemon's
+   * `repo.create` meets it: a refusal with GitHub's status (and message: a 403 with "Resource not
+   * accessible by personal access token" is the token's), or a first push that fails. Null: it is
+   * created and linked.
+   */
+  repoCreateFails: { status: number; message?: string } | { firstPush: true } | null;
   /** Email settings per agent id (Settings -> Capabilities -> Email), as the daemon stores them. */
   email: Record<string, EmailSettingsView>;
   /** Sent copies and the command audit of every agent, oldest first (answered newest first). */
@@ -2052,6 +2063,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     devices: clone(DEVICES),
     pairings: 0,
     pendingCommands: new Map(),
+    repoCreateFails: null,
     email: clone(EMAIL_SETTINGS),
     emailSent: clone(EMAIL_SENT),
     emailCommands: clone(EMAIL_COMMANDS),
@@ -2443,6 +2455,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     state.devices = clone(DEVICES);
     state.pairings = 0;
     state.pendingCommands.clear();
+    state.repoCreateFails = null;
     state.email = clone(EMAIL_SETTINGS);
     state.emailSent = clone(EMAIL_SENT);
     state.emailCommands = clone(EMAIL_COMMANDS);
@@ -7885,6 +7898,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     card: ChangeCardView;
     /** Mutates the fake's state and returns the before/after values for the change log. */
     apply: () => { before: unknown; after: unknown };
+    /**
+     * w8i-words-nc (W8e-left-72), as the daemon's executor when the change itself fails (GitHub
+     * refused the repository): the sentence it answers with, nothing applied. Absent: none.
+     */
+    failsWith?: () => string | null;
   }
   type PlanOutcome = Planned | { refused: { reason: string; code: string } };
   /** "Set X to b? <Effect>." as settings.set's `askOf`. */
@@ -8306,6 +8324,18 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
           project.repos = [full];
           emit("project.changed", { id: project.id });
           return { before: { repos: [] }, after: { repo: full } };
+        },
+        // w8i-words-nc (W8e-left-72): GitHub's refusals in the daemon's words (one module).
+        failsWith: () => {
+          const fails = state.repoCreateFails;
+          if (!fails) return null;
+          if ("firstPush" in fails) return firstPushFailedSentence(full);
+          return createRefusedSentence(
+            { fullName: full, owner, accountKind: owner === "alice" ? "account" : "organization" },
+            Object.assign(new Error(`GitHub -> ${fails.status}: ${fails.message ?? ""}`), {
+              details: { status: fails.status },
+            }),
+          );
         },
       };
     }
@@ -9162,6 +9192,17 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     const source = SOURCE_OF[body.source ?? "text"] ?? "chat";
     const wordsUsed = body.wordsUsed ?? "";
     const runAll = (): CommandResultJson => {
+      // w8i-words-nc (W8e-left-72): a change that fails as it is made is refused with its
+      // sentence, and nothing is logged or applied (the daemon's repo.create on GitHub's refusal).
+      const failed = plans.map((p) => p.failsWith?.() ?? null).find((f) => f !== null);
+      if (failed)
+        return {
+          status: "refused",
+          reason: failed,
+          code: "provider_error",
+          card: view,
+          commands: names,
+        };
       const entry = logChange(plans, view, source, wordsUsed);
       return {
         status: "done",

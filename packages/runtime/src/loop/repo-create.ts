@@ -16,6 +16,7 @@ import { REPO_OFFER_BODY, repoOfferQuestion } from "../daemon/request-words.ts";
 import { ANSWER_CARD_KEYS, repoProposalAnswer } from "../wiring/request-answers.ts";
 import { projectWorkspaceDir } from "./docs.ts";
 import type { CommandResultView } from "./ports.ts";
+import { createRefusedSentence, firstPushFailedSentence } from "./repo-create-words.ts";
 
 /**
  * A repository for a project that has none (U-037, ADR 0097). Two pieces:
@@ -232,11 +233,17 @@ export class RepoCreator implements RepoCommandPort {
     } catch (e) {
       const why = redact(errorMessage(e));
       await this.audit(req, project, info, false, `first push failed: ${why}`);
-      throw new ForerunnerError(
-        "provider_error",
-        `The repository ${info.fullName} was created on GitHub, but pushing the project's folder to it failed: ${why}. It is not linked to the project: push the folder to it yourself and add it as the project's repository link, or delete it on GitHub.`,
-        { cause: e },
-      );
+      // w8i-words-nc (W8e-left-72 c, design section 5 rule 8): what went wrong and what to do,
+      // in words; git's own error stays in the log and the audit row (before, it was quoted in
+      // the sentence: '... pushing the project's folder to it failed: git push main failed:
+      // remote: Write access to repository not granted. ...').
+      this.logger.warn("the repository's first push failed", {
+        repository: info.fullName,
+        error: why.slice(0, 300),
+      });
+      throw new ForerunnerError("provider_error", firstPushFailedSentence(info.fullName), {
+        cause: e,
+      });
     }
     await store.project.patch(project.id, { repos: [info.fullName] });
     await this.audit(req, project, info, true, `created and linked; ${files} file(s) pushed`);
@@ -621,20 +628,5 @@ export class RepoProposals {
   }
 }
 
-/**
- * w8-carried-tail (W8d-left-27): the sentence of a repository GitHub did not create. An
- * organization's repository route answers 404 (or 403) to an account that may not create
- * repositories there: that is said in words, with what to ask the organization's owner for; any
- * other failure keeps one plain sentence with no method, path or status line.
- */
-export function createRefusedSentence(
-  preview: { fullName: string; owner: string; accountKind: string },
-  error: unknown,
-): string {
-  const status = Number(
-    (error as { details?: { status?: unknown } } | null)?.details?.status ?? Number.NaN,
-  );
-  if (preview.accountKind === "organization" && (status === 404 || status === 403))
-    return `Your GitHub account cannot create repositories in the organization ${preview.owner}. Ask an owner of ${preview.owner} to let members create repositories, or to create ${preview.fullName} and give you write access.`;
-  return `GitHub did not create ${preview.fullName}. If your token may not create repositories, it needs a fine-grained token with Administration: write, or a classic token with the repo scope; then try again.`;
-}
+// w8i-words-nc (W8e-left-72): the sentences live in repo-create-words.ts (the fake daemon reads them).
+export { createRefusedSentence, firstPushFailedSentence };
