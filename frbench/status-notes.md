@@ -824,3 +824,11 @@
 - W8i area 3 fixup done at a351b113 (both blocking test gaps closed: per-reader estimate cases, cap-mark old-store/set-back/Undo cases). Report saved. Its new notes (an unmarked CHF 150/USD 187.50 cap is only lowered at start; development-only stores) are superseded by the 08:15 CHF-anchor decision, now first in area 4.
 - Early merge of fix/w8i-carried-minor started as workflow whxftgue7 (run wf_866c5649-e91, BASE 9ee7151, bench merge-w42c 49612/3212; runs the take-out crash case 10 times and once on one CPU; checks the old-store upgrade). This should turn the Desktop app green. Removed worktree -8.
 - W8i area 4 (w8i-fake-drift) fix started in worktree -9; its task list shows W8i-chf-anchor first, in progress.
+
+## 2026-12-03 09:11 UTC, W8i area 3 merged and pushed
+- Merge workflow whxftgue7: fix/w8i-carried-minor (a351b113) merged as b23f0e13 and pushed (9ee7151..b23f0e1, 18 commits, all signed; no conflicts). Validation: audit, check 6756, UI 2043, take-out crash case 10/10 and once on one CPU, integration, e2e, injection 108/108, approvals-web 59, Playwright 47, smoke 25/25. No migration (the cap mark is a notify_prefs key); an old store from 9ee7151 opens and reads the same (at 0.70 the old default shows CHF 131.25 since its USD is kept: the CHF-anchor item in area 4 changes that). Report runW8-W8i-merge-3.json.
+
+## 2026-12-03 09:25 UTC, check-in 66
+- Usage 27% (09:22).
+- CI 390 (47073542632) and Desktop app (47073542696) on b23f0e1 (W8i areas 1-3): audit, Docker review, image, gitleaks green; checks and both tauri builds running.
+- W8i area 4 (w8i-fake-drift) fix in worktree -9 at b8f0e6b: W8i-chf-anchor done first (d629926: the monthly cap is the CHF the person set, its USD built at the day's rate wherever a cap is built; b8f0e6b: the fake daemon likewise, with W8h-wf6-fakerate). Backups pushed; journal copied.

@@ -1,0 +1,31 @@
+{
+  "pushed": true,
+  "head_sha": "b23f0e1350cdd609da998b4a2f86a3d9204c4c1d",
+  "merged": [
+    "fix/w8i-carried-minor (a351b113, W8i area 3: fixed, reviewed fix-needed, fixed up) merged into claude/nifty-knuth-f9udt0 as signed merge commit b23f0e13 (parents 9ee71512, a351b113). It includes 199406a2, the close-while-syncing fix for the take-out crash case. The branch already contained 9ee71512, so there were no conflicts. The merged tree is identical to a351b113's tree (git diff a351b113 HEAD is empty), so nothing was resolved by hand. The default message lacked the trailers, so I amended it with `git commit --amend -S`. It now ends with exactly the Co-Authored-By and Claude-Session lines. 54 files changed (+2375 / -109)."
+  ],
+  "validation": [
+    "Start state: clean, on claude/nifty-knuth-f9udt0, HEAD = origin/claude/nifty-knuth-f9udt0 = 9ee71512",
+    "pnpm install --frozen-lockfile: ok",
+    "pnpm audit --audit-level high: exit 0 (2 low, 7 moderate; no high or critical)",
+    "DOCS_CHECK_BASE=origin/claude/nifty-knuth-f9udt0 pnpm check: exit 0. Lint, path lint and typecheck ok. Unit tests: 611 files, 6756 passed, 7 skipped. docs-check ok (54 files), link-check ok (216), secret-scan clean (2410 files)",
+    "UI suite (apps/ui, vitest.config.ts): 130 files, 2043/2043 passed",
+    "Take-out crash case alone (two-installs.test.ts -t 'a take-out cut by a crash'), 10 runs in a row, each under the lock: 10/10 green. Each run passed its 2 matching cases (50 skipped), about 15 s per run",
+    "The same case once pinned to one CPU (taskset -c 0): green, 2 passed, 14.8 s",
+    "pnpm test:integration: 5 files passed, 7 skipped; 30 tests passed, 89 skipped (the gated suites skip by design)",
+    "pnpm test:e2e: 14 files; 27 passed, 1 skipped",
+    "pnpm test:injection: PASS, 108/108 (75 hostile, 33 controls), 0 failures",
+    "approvals-web (pnpm test): 11 files, 59/59 passed",
+    "Playwright (apps/ui) with the local config copied from /tmp/frbench/pw-local.config.template.ts: 47/47 passed. The copy was removed after the run, never committed, and the working tree stayed clean",
+    "Store, migrations: this area adds no migration. packages/state/src/migrations is unchanged (newest 0011-task-claim-device), and every local W8i branch, fix/w8i-fake-drift (area 4) included, also ends at 0011, so no number clash. The default-cap mark is a key in the human row's notify_prefs JSON (monthly_cap_default_usd_micro), so no column changes. A new store made by the merged code carries the mark: notify_prefs {monthly_cap_chf_micro:150000000, monthly_cap_default_usd_micro:187500000}",
+    "Store, old store opened by the merged code: I built a store with 9ee71512's code (a detached worktree, bench start --provider bench on a scratch home). Its schema_migrations went up to 11, and its human row had monthly_cap_usd_micro 187500000 with notify_prefs {monthly_cap_chf_micro:150000000} and no mark. With 9ee71512's code, GET /me and GET /settings (human.monthly_cap) both said usdMicro 187500000 / chfMicro 150000000. I opened the same home with the merged code (no --fresh): it started with no error. At the default rate, GET /me and GET /settings said 187500000 / 150000000, and the row was unchanged (no mark added, version 1). Restarted with FORERUNNER_CHF_PER_USD=0.70: both said usdMicro 187500000 / chfMicro 131250000, so the cap was never raised. Restarted with 1.25: both said usdMicro 120000000 / chfMicro 150000000 (the old default lowered to the rate), and the row was 120000000, version 2, still with no mark. That is the designed old-store path. The scratch worktree and homes were removed afterwards",
+    "Desktop shell: git diff --stat 9ee71512 HEAD -- apps/desktop is empty, so the cargo checks were not needed and were not run",
+    "Every heavy command ran on its own under flock /tmp/frbench/heavy.lock. Logs are in /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/logs/"
+  ],
+  "smoke": "Bench merge-w42c (daemon 49612, UI 3212, --fresh, --provider bench stand-in): smoke.cjs passed 25/25 checks, with 0 findings and 0 recorded problems. Model calls: intake 1, specialist 9, critic 6, chat 1 (17 in all, USD 0.000). Stopped with stop.mjs --name merge-w42c --clean: no process left, 5 entries removed, steps/ kept. Result: /tmp/frbench/merge-w42c/steps/smoke-result.json (copy at /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/logs/merge-w42c-smoke-result.json)",
+  "signatures": "All 18 commits in 9ee71512..b23f0e13 have an SSH signature (the merge commit plus the 17 commits of area 3), checked with git cat-file -p | grep 'BEGIN SSH SIGNATURE'. The only model identifier in the commit messages is the required trailer line 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>', once per commit. The push went through on the first try (9ee71512..b23f0e13, no force), and upstream tracking is set. git ls-remote shows refs/heads/claude/nifty-knuth-f9udt0 = b23f0e1350cdd609da998b4a2f86a3d9204c4c1d, the same as local HEAD. The working tree is clean and matches upstream. No token or key was printed.",
+  "problems_left": [
+    "CI and the Desktop app workflow (Windows and Linux) for b23f0e13 have not been checked. The take-out crash case passed 10/10 on Linux and once pinned to one CPU, but it still has to go green on the Windows runner.",
+    "W8i area 4 (fix/w8i-fake-drift, being worked on in its own worktree) is not merged. It has no migration past 0011 at the moment."
+  ]
+}
