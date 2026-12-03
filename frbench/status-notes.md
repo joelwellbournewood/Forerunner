@@ -913,3 +913,8 @@
 - Usage 37% (rate_limit_event 17:13). About 1.27%/h since 09:22 (27%); 92% near 5 Dec ~12:00 UTC.
 - 021c6770: CI 47156903291 and Desktop 47156903070 still running (audit, gitleaks, sandbox, full-review green so far).
 - Area 7 (minor-b) fixing at 2a8097db (groupedrepeat by meaning); backup pushed. Journal copied (31 lines).
+
+## Check-in 78 (17:57 UTC)
+- 021c6770: CI 47156903291 green on Windows and Linux. Desktop 47156903070: tauri build windows and ubuntu green; on Windows project-overview.test.tsx 43/43 passed (incl. 'no longer waits' and the W8i-win-flake3 case), 134 UI files passed (log /tmp/frbench/desktop-021c-win.log). Desktop window check (windows) still running.
+- Area 7 still fixing, at 65f4ca8e (W8i-ma-reasonids); backup pushed.
+- Usage: no new rate-limit event in the newest 100; estimate ~38%.

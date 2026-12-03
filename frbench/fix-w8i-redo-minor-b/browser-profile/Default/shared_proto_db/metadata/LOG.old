@@ -1,0 +1,2 @@
+2026/12/03-15:56:38.576 dc2 Creating DB /tmp/frbench/fix-w8i-redo-minor-b/browser-profile/Default/shared_proto_db/metadata since it was missing.
+2026/12/03-15:56:38.580 dc2 Reusing MANIFEST /tmp/frbench/fix-w8i-redo-minor-b/browser-profile/Default/shared_proto_db/metadata/MANIFEST-000001

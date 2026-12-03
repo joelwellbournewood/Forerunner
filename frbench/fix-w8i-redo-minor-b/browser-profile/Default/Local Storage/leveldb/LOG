@@ -1,2 +1,3 @@
-2026/12/03-15:56:38.558 dbb Creating DB /tmp/frbench/fix-w8i-redo-minor-b/browser-profile/Default/Local Storage/leveldb since it was missing.
-2026/12/03-15:56:38.570 dbb Reusing MANIFEST /tmp/frbench/fix-w8i-redo-minor-b/browser-profile/Default/Local Storage/leveldb/MANIFEST-000001
+2026/12/03-17:50:29.141 4926 Reusing MANIFEST /tmp/frbench/fix-w8i-redo-minor-b/browser-profile/Default/Local Storage/leveldb/MANIFEST-000001
+2026/12/03-17:50:29.142 4926 Recovering log #3
+2026/12/03-17:50:29.142 4926 Reusing old log /tmp/frbench/fix-w8i-redo-minor-b/browser-profile/Default/Local Storage/leveldb/000003.log 

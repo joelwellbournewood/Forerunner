@@ -1,0 +1,65 @@
+{
+  "projectId": "01a23d07-7e03-726e-ae2e-a84ea3b87679",
+  "tasks": [
+    {
+      "title": "Build the random quote page in index.html, styles.css and script.js",
+      "status": "ready"
+    },
+    {
+      "title": "Check that index.html, styles.css and script.js work together",
+      "status": "ready"
+    }
+  ],
+  "intake": {
+    "projectId": "01a23d07-7e03-726e-ae2e-a84ea3b87679",
+    "state": "approved",
+    "requestId": "01a23d07-7f23-74ff-8754-90dc28256e03",
+    "outcome": "approved",
+    "appliedAt": "2026-12-03T17:50:31.973Z",
+    "docs": {
+      "target": "workspace",
+      "dir": "/tmp/frbench/fix-w8i-redo-minor-b/home/data/projects/01a23d07-7e03-726e-ae2e-a84ea3b87679/workspace",
+      "written": [
+        "README.md",
+        "docs/decisions/2026-12-03-plain-static-page.md"
+      ],
+      "kept": [],
+      "scaffolded": [
+        "AGENTS.md",
+        "CLAUDE.md",
+        "docs/overview.md",
+        "docs/architecture.md",
+        "docs/decisions/README.md",
+        "docs/runbook.md",
+        "docs/data.md",
+        "docs/testing.md"
+      ],
+      "marker": {
+        "path": ".forerunner/project.json",
+        "status": "created"
+      }
+    },
+    "error": null,
+    "wait": null,
+    "note": null,
+    "closed": false
+  },
+  "markDoneRefused": {
+    "status": 409,
+    "code": "conflict",
+    "message": "This task changed: it is now Done.",
+    "cause": "version_conflict",
+    "taskIsNow": "done"
+  },
+  "inboxHasUsd": false,
+  "inboxCards": [
+    {
+      "title": "Plan for \"Quote page after\": 2 tasks",
+      "details": []
+    },
+    {
+      "title": "Plan for \"Quote page before\": 2 tasks",
+      "details": []
+    }
+  ]
+}

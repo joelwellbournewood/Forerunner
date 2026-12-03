@@ -1,0 +1,48 @@
+Forerunner
+Quote page after
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Quote page after
+Done: all 2 tasks.
+Open your files
+Create a repository
+Start session
+
+A page that shows a random quote each time it is opened
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Last result
+Read aloud
+
+Nothing could run: no task is ready.
+
+just now · Open the session · All 3 sessions
+
+Your files
+/tmp/frbench/fix-w8i-redo-minor-b/home/data/projects/01a23d07-7e03-726e-ae2e-a84ea3b87679/workspace
+Copy path
+See every file
+Research reads: any public website · Change
+Decisions
+The plan for Quote page after: Approved. (you, 3 Dec)
+
+Decision record: A plain static page, no build step
+
+Note for the next session
+Save note
+
+Goes into the brief of every task the next session runs, or of the task it names.
+
+Project brief: A one-page website that shows a random quote each time it is opened; plain HTML
+just now
+Dismiss

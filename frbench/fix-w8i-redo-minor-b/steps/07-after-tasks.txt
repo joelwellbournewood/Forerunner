@@ -1,0 +1,65 @@
+Forerunner
+Quote page after
+▾
+Home
+Inbox
+More ▾
+connected
+Talk
+Ctrl+K
+⚙
+Quote page after · picks the next task
+just started
+Stop ▾
+Quote page after
+The tester works on "Check that index.html, styles.css and…" (1 of 2 done)
+Create a repository
+Open running session
+
+A page that shows a random quote each time it is opened
+
+Overview
+Tasks
+Chat
+Files
+More ▾
+Status
+All
+Running
+Being reviewed
+Needs your answer
+Ready
+Waiting for a task
+Stuck
+Waiting for Docker
+Paused
+Failed
+Draft
+Done
+Cancelled
+Waiting for another Forerunner
+Waiting for GitHub
+Not seen lately
+Waiting for Claude
+Who does it
+Anyone
+coder
+tester
+Search
+Refresh
+New task
+Task	Status	Who does it	Cost	Critic	Actions
+Build the random quote page in index.html, styles.css and script.js
+Light review · High priority
+	Being reviewed	coder	CHF 0.01
+each run stops at CHF 2.40 (the coder's limit)
+	—	
+Cancel
+
+Check that index.html, styles.css and script.js work together
+Light review · Medium priority
+	Waiting for "Build the random quote page in…"	tester	
+each run stops at CHF 1.60 (the tester's limit)
+	—	
+Pause
+Cancel
