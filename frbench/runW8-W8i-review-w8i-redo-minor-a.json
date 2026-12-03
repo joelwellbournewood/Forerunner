@@ -1,0 +1,74 @@
+{
+  "verdict": "pass",
+  "acceptance_walk": "Bench \"review-w8i-redo-minor-a\" (stand-in model with --provider bench, stand-in GitHub, daemon on 49595, UI on 3195) was started from the worktree at dc8d7dc4. It is now stopped (scripts/bench/stop.mjs) and its home and browser profile are deleted. Screenshots are in /tmp/frbench/review-w8i-redo-minor-a/steps/ and results in walk1..walk6.json in the same folder. Scripts are in /tmp/claude-0/-home-user/9d17d664-b8c3-5e0d-8f13-1f917f72dcc2/scratchpad/walk1.cjs..walk6.cjs.\n\n1. Walk 1: project \"Club site\" on ada/shared with two tasks; Start pressed in the UI (steps 01-03). The session did both tasks. The Done line read \"Done: all 2 tasks. ...\" in 80 characters or fewer, and the Last result used the session's own count (\"This session left ... for you to merge\").\n\n2. Walk 2, GitHub cut with cut.mjs off: a third task, then a Start that only met GitHub (steps 04-07). The dialog said the waiting pull request opens if GitHub answers and that it costs nothing. The Overview showed Last result 'Did 1 task: \"Write the offline note in offline.md\". Its pull request waits for GitHub.' and the header \"Done: all 3 tasks. 4 pull requests wait for you on the Overview.\" (64 characters). The Sessions tab gist read 'Did 1 task: \"Write the offline note in offline.md\".' The Docs Status row read \"Status on GitHub: last updated 14:50; it updates when GitHub answers.\" (UTC).\n\n3. Walk 3, W8g-feed2-zone: Settings has no Time zone row (Advanced keys listed by probe.cjs), so the zone was changed where a person does it, on the setup assistant's Welcome step. I opened /setup, pressed Back, typed a name, set Time zone to Asia/Tokyo and pressed Continue (steps 15-16). /me then read Asia/Tokyo. The very next Docs tab read showed \"Status on GitHub: last updated 23:50; ...\" and Updated \"3 Dec 2026, 23:50\" (step 17). That is Tokyo time on the next read, with no restart.\n\n4. Walk 4, W8h-ghwd-clock: GitHub turned back on, then this bench's own GitHub proxy (pid 18056) was paused with SIGSTOP after the board's last read had gone stale. I opened the Start dialog and typed into the budget field once every 2.5 s, and timed each /start-check:\n   - opened at 17.0 s: aborted after 1.0 s by the first keystroke\n   - 18.1 s: aborted after 2.5 s\n   - 20.6 s: answered after 1.46 s, so 5.06 s from the first check: one 5 s window\n   - 23.1 s: 15 ms\n   - 25.6 s: 16 ms\n   Later keystrokes do not wait another 5 s. The dialog read \"This session opens the waiting pull request of ... if GitHub answers; it costs nothing.\" (step 18). The proxy was resumed with SIGCONT.\n\n5. Walk 5, W8h-od3-blank: in Playwright, a route held /health while /settings reloaded. The window showed the header (\"connecting\") and \"Loading Forerunner…\" (data-testid shell-loading) instead of a blank page (step 19). Once released, Settings rendered (step 20).\n\n6. Walk 6, Redo regression for W8h-od3-redowindow and W8h-ghw3-redomark: Tasks tab, Redo on \"Write the about page in about.md\" with a note, confirm, then Start in the UI (steps 21-24). The model-call log shows 4 coder calls on that task, then the critic, so the task was done again, not only reviewed again. The Last result read 'Did 1 task: \"Write the about page in about.md\". GitHub answered: \"Write the offline note in offline.md\" has its pull request #5 now. This session left 2 reviewed pull requests for you to merge. Nothing left. CHF 0.02.' The header read \"Done: all 3 tasks. 3 pull requests and the docs one wait for you to merge.\" (74 characters).\n\nSuites (bench stopped; each run under flock /tmp/frbench/heavy.lock):\n- pnpm check: exit 0. 615 files, 6791 passed, 7 skipped. The 22 lint warnings were already there; none is on a changed line.\n- apps/ui vitest: 134 files, 2088 passed.\n- pnpm test:integration: 30 passed, 89 skipped (gated). Exit 0.\n- pnpm test:e2e: 27 passed, 1 skipped. Exit 0.\n- Playwright with playwright.local.config.ts: 47 passed.\n\nBefore the break I checked the failing-first claims on the base source:\n- 21 new runtime cases fail on base, including the take-out asked=[] case and the github-feed clock and zone cases.\n- 8 UI cases fail on base: zone x2, Loading line, redowindow, holdrepeat, commands refusals, docs count, gist.\n- The docs-count event case fails with only pull-requests.ts reverted.\nThe worktree was restored to HEAD afterwards. The branch is unchanged at dc8d7dc4; the only untracked file is the local Playwright config.",
+  "blocking": [],
+  "claims_checked": [
+    {
+      "claim": "W8g-feed2-zone: the On GitHub view and the Docs Status note use the person's zone read at each use, so a zone change shows on the next read",
+      "holds": true,
+      "note": "Bench: changed in the setup assistant, the next Docs read went from 14:50 to 23:50 (Asia/Tokyo). The two-home zone cases in apps/ui/test/redo-minor-a-w8i.test.ts fail on base."
+    },
+    {
+      "claim": "W8h-ghwd-clock: the Start check's wait for a hanging GitHub read is on the Clock, with one 5 s window per in-flight read",
+      "holds": true,
+      "note": "Bench timings: the first window ended at about 5.06 s; later keystroke checks took 15-16 ms. The runtime case in github-feed.test.ts fails on base. The fixer also named redo-minor-a-w8i.test.ts for this item, but only the runtime unit case covers it."
+    },
+    {
+      "claim": "W8h-od3-blank: while connecting with no health yet, the shell shows 'Loading Forerunner…' instead of a blank page",
+      "holds": true,
+      "note": "Screenshot 19 with /health held. The UI case fails on base."
+    },
+    {
+      "claim": "W8h-od3-redowindow / W8h-ghw3-redomark: a Redo (Tasks row and rebuild card) drops the kept review-only result, so the next session does the task again",
+      "holds": true,
+      "note": "Bench: coder calls ran after the Redo. The UI and commands cases fail on base. The rebuild card's compose wiring (redone -> statusBoard.markRedone) is tested only through explicit deps."
+    },
+    {
+      "claim": "W8h-wr7-doneline: every count has its noun and the Done line stays within 80 characters, with a short fallback form",
+      "holds": true,
+      "note": "Lines seen on the bench: 64 and 74 characters. project-status unit cases pass."
+    },
+    {
+      "claim": "W8h-wr7-gistscope: the Last result's count is the session's ('This session left N ...') and session gists name per-task GitHub outcomes",
+      "holds": true,
+      "note": "Seen on the Overview after walks 1, 2 and 6. Real-daemon gist case fails on base."
+    },
+    {
+      "claim": "W8i-wnc-takeoutpage: answered take-out cards read without a per-card mergeRecord read for every card",
+      "holds": true,
+      "note": "A 2001-task case passes now and fails on base. It still pages all answered decision cards on each sync; the fixer flagged this."
+    },
+    {
+      "claim": "Commands refusals in plain words (no earlier project, request match, devices)",
+      "holds": true,
+      "note": "The real-daemon case asserts the exact sentences and fails on base."
+    },
+    {
+      "claim": "Docs pull request counted in the header updates at once (docsCounted emits a project event)",
+      "holds": true,
+      "note": "Fails on base with only pull-requests.ts reverted."
+    },
+    {
+      "claim": "Changed assertions are text updates by design, not weakened tests",
+      "holds": true,
+      "note": "Diff read: exact toBe assertions kept or tightened, no skips or deletions found."
+    },
+    {
+      "claim": "pnpm check, test:integration, test:e2e, UI vitest and Playwright are green",
+      "holds": true,
+      "note": "All re-run by the reviewer at dc8d7dc4."
+    }
+  ],
+  "non_blocking": [
+    "W8i-rw-groupedrepeat and W8i-rw-blockerlength are in the area's items but appear in neither the fixer's fixed list nor not_done, and no reason is given.",
+    "The fixer's 'check in the app' step for W8g-feed2-zone says 'Settings: change your time zone', but Settings has no Time zone row. Only the setup assistant's Welcome step changes it, and that step also requires a name. The owner's walk step should say where to change it.",
+    "The Done line's short form counts pull requests that are not opened yet (one that 'opens at your next Start once GitHub answers') in 'N pull requests wait for you on the Overview'. On the bench the header said 4, while the Overview's 'Waiting for you to merge' listed 3 and the fourth was in Next.",
+    "W8i-wnc-takeoutpage: the sync still pages through every answered decision card; the item asked to read only the taken-out rows. The fixer flagged this.",
+    "holdrepeat: a Start that only repeated holds still says 'Nothing could run: no task is ready.' (fixer flagged). There is no restart case for holdrepeat; it is derived from stored events, so the risk is low.",
+    "The session-review-inbox exact assertion locks in the existing correction wording 'a cost of USD 0.00' (USD in person-facing words, from before this change).",
+    "In the GitHub-hang walk the Start dialog's budget field was still empty when the person began typing: the default is filled from the first start check, which waits up to 5 s while GitHub hangs, yet the helper text says 'The project's default is filled in.' This was already so before this change, which only moved the wait onto the Clock.",
+    "After the Redo, with GitHub back, the Start dialog said only 'This session runs \"Write the about page in about.md\" (about CHF 0.02).' The session also opened the kept pull request of the offline-note task, which the dialog did not mention. This comes from outside this diff.",
+    "The user-guide example changed to '2 pull requests open at your next Start...' and no longer shows the 'says the others in the same line' behaviour that the paragraph describes.",
+    "The fixer's old bench folder /tmp/frbench/fix-w8i-redo-minor-a was left on disk; its processes are not running."
+  ]
+}

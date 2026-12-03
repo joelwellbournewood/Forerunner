@@ -541,8 +541,32 @@
       "id": "W8i-ma-reviewusd",
       "severity": "major",
       "never_cut": true,
-      "text": "Money in USD in words the person reads (never cut, money; area 6 fix): the session review's correction says 'a cost of USD 0.00' and the review card's steps say 'Summary claims 2 task(s) done'. Say money in CHF with two decimals at the day's rate and plurals in words; a case for each, and a guard that no person-facing review sentence holds 'USD' or '(s)'.",
+      "text": "Money in USD in words the person reads (never cut, money; area 6 fix): the session review's correction says 'a cost of USD 0.00' and the review card's steps say 'Summary claims 2 task(s) done'. Say money in CHF with two decimals at the day's rate and plurals in words; a case for each, and a guard that no person-facing review sentence holds 'USD' or '(s)'. Note (area 6 review): the session-review-inbox exact assertion locks the old 'a cost of USD 0.00' wording: change it for this design and say so.",
       "area": "w8i-redo-minor-b",
+      "note": "(w8i-redo-minor-a rest)"
+    },
+    {
+      "id": "W8i-ma-donecount",
+      "severity": "major",
+      "never_cut": true,
+      "text": "A count that is not true (never cut; area 6 review): the header's short Done line says 'N pull requests wait for you on the Overview' and counts pull requests not opened yet (one that 'opens at your next Start once GitHub answers'): on the bench the header said 4 while the Overview's 'Waiting for you to merge' listed 3 (the fourth was in Next). Count only what waits to be merged, or say the not-yet-opened one separately; a real-daemon case reading both places. Source: runW8-W8i-review-w8i-redo-minor-a.json (pass).",
+      "area": "w8j-start-truth",
+      "note": "(w8i-redo-minor-a rest)"
+    },
+    {
+      "id": "W8i-ma-prefillwait",
+      "severity": "major",
+      "never_cut": true,
+      "text": "A sentence that is not true yet (never cut; area 6 review): while GitHub hangs, the Start dialog's budget field stays empty for up to 5 s (the default comes from the first start check) while its helper text already says 'The project's default is filled in.' Fill the field from the settings the dialog already has (CHF at the day's rate), or say 'Filling in the project's default...' until it is; a case with GitHub hanging. Source: runW8-W8i-review-w8i-redo-minor-a.json (pass).",
+      "area": "w8j-start-truth",
+      "note": "(w8i-redo-minor-a rest)"
+    },
+    {
+      "id": "W8i-ma-dialogopens",
+      "severity": "major",
+      "never_cut": true,
+      "text": "The Start dialog does not say a write to GitHub it will make (never cut: writing to the person's work; area 6 review): after a Redo with GitHub back, the dialog said only 'This session runs \"Write the about page in about.md\" (about CHF 0.02).' while the session also opened the kept pull request of another task (offline-note). The dialog names every pull request the Start will open (the kept ones included), as the header and Next do; a real-daemon case. Source: runW8-W8i-review-w8i-redo-minor-a.json (pass).",
+      "area": "w8j-start-truth",
       "note": "(w8i-redo-minor-a rest)"
     }
   ]
