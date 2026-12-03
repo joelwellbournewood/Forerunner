@@ -2044,8 +2044,10 @@ for your Start, or for the session that new work starts, and its yes says so.
   takes your name, or "Agent", the next time Forerunner starts.
 - A session that spent nothing shows no money: its **Last result** says what happened (for
   example '"Write the about page" needs your decision (Inbox).') and no "CHF 0.00". One that
-  ended before its first task says what is ready to continue (for example '"Write the about
-  page" is ready to continue.'). On its session page the log's last line reads "Session
+  stopped on an error before its first task says so, what to do and what is ready to continue
+  ('The session stopped on an error before its first task: press Start to try again. "Write the
+  about page" is ready to continue.'); one that stopped on an error later says "The session
+  stopped on an error: press Start to try again." with the rest of its result. On its session page the log's last line reads "Session
   over: 1 needs you." and a task it spent nothing on shows no amount. (2026-12-03) Its row on
   the Sessions tab names no amount either, the session page's meter reads "Nothing spent of this
   session's budget of CHF 5.00", and when you ask chat about it, it says "It spent nothing."

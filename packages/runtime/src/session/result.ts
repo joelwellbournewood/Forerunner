@@ -144,6 +144,12 @@ export interface LastSessionOutcome {
    * cost ("CHF 0.01."), as W15-59's cancel did.
    */
   pausedByYou?: NamedTask[];
+  /**
+   * w8i-redo-minor-b (W8i-tc-failedresult): the session ended on an error (its row `failed`, the
+   * log's "session failed"), not because its work was done or a limit or a person stopped it.
+   * Absent otherwise, and on an outcome kept before.
+   */
+  endedOnError?: true;
   spentChfMicro: number;
 }
 
@@ -643,7 +649,11 @@ export const RESULT_LINE_BUILDERS: ResultLineBuilder[] = [
   {
     name: "how it ended",
     line: 3,
-    build: (_f, o) => {
+    build: (f, o) => {
+      // w8i-redo-minor-b (W8i-tc-failedresult, design section 5 rule 8): a session that ended on
+      // an error says so, and what to do; before, one that failed before its first task read only
+      // '"X" is ready to continue.', as if it had simply not got to it.
+      if (o.endedOnError) return [endedOnErrorSentence(f, o)];
       const stop = stopWords(o.stopReason, o.stopCapChfMicro, o.spentChfMicro);
       return stop ? [stop] : [];
     },
@@ -941,14 +951,34 @@ export function sessionResultLines(f: ResultFacts, told?: ToldByCards): string[]
   // w8-carried-tail (W8d-left-20): the whole result of a session that did nothing and spent
   // nothing is one sentence, never empty and never "CHF 0.00." (no news for an Update: `told`).
   // w8i-tests-carried (W8e-left-74): a last resort no daemon path is known to reach: a session
-  // that ends before its first task says its leftover line ('"X" is ready to continue.', the
-  // real-daemon case), one that found nothing to run "Nothing could run: ...". It stays so a
+  // that ends on an error before its first task says so and its leftover line ('The session
+  // stopped on an error before its first task: ... "X" is ready to continue.', the real-daemon
+  // case; W8i-tc-failedresult), one that found nothing to run "Nothing could run: ...". It stays so a
   // result is never empty; the user guide no longer promises it.
   return lines.length || told ? lines : [NOTHING_RAN];
 }
 
 /** The result of a session that did nothing and spent nothing (W8d-left-20; see above). */
 export const NOTHING_RAN = "Nothing ran.";
+
+/**
+ * w8i-redo-minor-b (W8i-tc-failedresult): how a session that ended on an error says it, with what
+ * the person can do: its ready tasks run again at the next Start ("before its first task" when it
+ * ran none).
+ */
+export function endedOnErrorSentence(f: ResultFacts, o: LastSessionOutcome): string {
+  const ran =
+    o.done.length +
+    o.failed.length +
+    o.needsYou.length +
+    f.inReview.length +
+    (o.paused?.length ?? 0) +
+    (o.cancelled?.length ?? 0) +
+    (o.pausedByYou?.length ?? 0);
+  return ran
+    ? "The session stopped on an error: press Start to try again."
+    : "The session stopped on an error before its first task: press Start to try again.";
+}
 
 /** The tasks a result names as needing the person or failed: what other tasks may wait on. */
 function blockersOf(o: LastSessionOutcome): NamedTask[] {

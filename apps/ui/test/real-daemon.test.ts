@@ -41279,8 +41279,9 @@ describe("w8i-tests-carried, wave 8: the session page's own stream hears the oth
 // ends a session with nothing to say. The closest, a session that ends on an error before its
 // first task, says what is ready to continue (the leftover line), with no money; the guide now
 // says that, and "Nothing ran." stays only as the result's last resort (session/result.ts).
+// w8i-redo-minor-b (W8i-tc-failedresult): it also says it stopped on an error, and what to do.
 describe("w8i-tests-carried, wave 8: a session that did nothing at all (W8e-left-74)", () => {
-  it("a session that ended on an error before any task: the Overview's Last result says its task is ready to continue, no CHF; its Sessions row names no amount", async () => {
+  it("a session that ended on an error before any task: the Overview's Last result says it stopped on an error and its task is ready to continue, no CHF; its Sessions row names no amount", async () => {
     const { rt, client } = await composeWithRolePlayer({});
     try {
       const project = await client.createProject({ name: "Quiet notes", goal: "Notes in files" });
@@ -41307,7 +41308,7 @@ describe("w8i-tests-carried, wave 8: a session that did nothing at all (W8e-left
       unanswered.mockRestore();
       const summary = await client.projectSummary(project.id);
       expect(summary.lastSession?.summary, JSON.stringify(summary.lastSession)).toBe(
-        '"Write quiet.txt with one line" is ready to continue.',
+        'The session stopped on an error before its first task: press Start to try again. "Write quiet.txt with one line" is ready to continue.',
       );
       const row = (await client.projectSessions(project.id)).rows.find((r) => r.id === id);
       expect(row?.spentWords).toBe("");
@@ -43165,6 +43166,63 @@ describe("w8i-redo-minor-b, wave 8: a change card's Yes in the Inbox says what c
     } finally {
       await settleSessions(rt);
       await rt.close();
+    }
+  }, 120_000);
+});
+
+/**
+ * w8i-redo-minor-b, wave 8 (W8i-tc-failedresult, design section 5 rule 8: say what happened and
+ * what to do): a session that ended on an error before its first task read only '"Write quiet.txt
+ * with one line" is ready to continue.', as if it had not got to it. The Last result says it
+ * stopped on an error and to press Start, and keeps the ready line; the outcome keeps the mark,
+ * so the words are the same after the daemon starts again.
+ */
+describe("w8i-redo-minor-b, wave 8: a session that ended on an error says so (W8i-tc-failedresult)", () => {
+  it("POST /sessions, the store fails the first read: GET /projects/:id/summary says the error, what to do and the ready line; the same after a restart", async () => {
+    const home = mkdtempSync(join(tmpdir(), "fr-ui-real-w8i-failed-"));
+    const env = { FORERUNNER_HOME: home };
+    const persisted = {
+      env,
+      dirs: appDirs({ env }),
+      stateUrl: `sqlite:${join(home, "state.sqlite")}`,
+    };
+    let { rt, client } = await composeWithRolePlayer({}, persisted);
+    try {
+      const project = await client.createProject({ name: "Quiet notes", goal: "Notes in files" });
+      await client.createTask(project.id, {
+        title: "Write quiet.txt with one line",
+        outcome: "quiet.txt holds one line",
+        specialist: "coder",
+      });
+      const agentId = (await client.agents())[0]?.id ?? "";
+      const unanswered = vi
+        .spyOn(rt.store.message, "unacknowledged")
+        .mockRejectedValueOnce(new ForerunnerError("unavailable", "the store did not answer"));
+      const started = await client.startSession({ agentId, projectId: project.id });
+      const id = started.session?.id ?? "";
+      await eventually(
+        async () => !["running", "paused"].includes((await client.session(id)).status),
+        "the session to end (20 s)",
+        async () => (await client.session(id)).status,
+        20_000,
+      );
+      await settleSessions(rt);
+      unanswered.mockRestore();
+      const said =
+        'The session stopped on an error before its first task: press Start to try again. "Write quiet.txt with one line" is ready to continue.';
+      // Before: '"Write quiet.txt with one line" is ready to continue.'
+      const summary = await client.projectSummary(project.id);
+      expect(summary.lastSession?.summary, JSON.stringify(summary.lastSession)).toBe(said);
+      expect(summary.lastSession?.summary).not.toMatch(/failed|unavailable|error code/i);
+
+      await settleSessions(rt);
+      await rt.close();
+      ({ rt, client } = await composeWithRolePlayer({}, persisted));
+      expect((await client.projectSummary(project.id)).lastSession?.summary).toBe(said);
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+      rmSync(home, { recursive: true, force: true });
     }
   }, 120_000);
 });

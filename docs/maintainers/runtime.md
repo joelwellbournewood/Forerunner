@@ -11045,7 +11045,16 @@ The words and tests carried from run L4, W8b and W8c, and two corners of W8d's a
   that ends on an error before its first task says its leftover line ('"Write quiet.txt with one
   line" is ready to continue.', no money, its Sessions row no amount; real-daemon 'a session that
   did nothing at all'), one that found nothing to run "Nothing could run: ...". The user guide
-  says the first instead of promising "Nothing ran.". The same session's
+  says the first instead of promising "Nothing ran.". w8i-redo-minor-b (W8i-tc-failedresult,
+  design section 5 rule 8): a session that ended on an error says so and what to do, before
+  its ready line: the runner marks the outcome (`LastSessionOutcome.endedOnError`, set when the
+  row ends `failed`, kept in `summary_cache.last_session.outcome`, so the words survive a
+  restart) and the "how it ended" builder says `endedOnErrorSentence` ("The session stopped on
+  an error before its first task: press Start to try again." when it ran no task, "The session
+  stopped on an error: press Start to try again." after one) instead of `stopWords`, which has
+  no words for an error code. An outcome kept before the field reads as before. Tests:
+  `test/redo-minor-b-w8i.test.ts`; `real-daemon.test.ts` "w8i-redo-minor-b, wave 8: a session
+  that ended on an error says so" (also after a restart) and the reworded W8e-left-74 case. The same session's
   page follows the rule (the fix-up's review found it): the log's end line
   (`daemon/event-lines.ts` `session.ended`, which recovery's end goes through too) reads
   "Session over: 1 needs you." with no figure when `spentUsdMicro` is 0 (an amount above zero
