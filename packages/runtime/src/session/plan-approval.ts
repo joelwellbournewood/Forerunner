@@ -378,7 +378,8 @@ async function applyPlanAnswer(
     trigger: "message",
     // S-1 (ADR 0118, amending 0053): Approve and start on a session plan is the person's start.
     by: "person",
-    reason: `plan approved (request ${row.id})`,
+    // w8i-redo-minor-b (W8i-ma-reasonids): no request id in the stored reason (the card row holds it).
+    reason: "plan approved",
     planApproved: planId,
     ...(cap > 0 ? { budgetUsdMicro: cap } : {}),
   };

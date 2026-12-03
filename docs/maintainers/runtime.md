@@ -5722,6 +5722,19 @@ The sentence names no request id ('Corrected after the session review: by the re
 design section 5); one stored before with "(request <id>)" reads without it, because the
 session view passes its summary through `withoutIds` (W8i-fd-requestid, w8i-redo-minor-a; test:
 the "Correct the summary" case, exact text).
+w8i-redo-minor-b (2026-12-03, W8i-ma-reasonids): the card modules stored "(request <id>)" in the
+reasons they write, stripped only where a screen showed them (`withoutIds`), so a later reader
+that does not strip (a brief, chat recall's raw rows, the audit) could say it. They now store
+words only; the card row holds the id, a late approval's start carries it as
+`approvalRequestId` and a plan's as `planApproved`. Changed: budget-card.ts (Cancel),
+cannot-run-card.ts (Cancel), person-questions.ts (waiting, cancelled, answered), pr-answers.ts
+(rebase conflict cancel, resolved, dropped; merged and left open; Redo), findings.ts (blocked
+findings and failed review: accept, rework, cancel), late-approval.ts (refused, answered, its start)
+and plan-approval.ts (its start). `withoutIds` stays for rows stored before. Not changed: the
+questions tool's result to the model, the answers' commit message in the workspace and the
+sign-off revision message to the owner agent, which are no reasons. Tests:
+redo-minor-b-w8i.test.ts '(W8i-ma-reasonids)' (one case per module), continuity-cannot-run.test.ts
+'Cancel task cancels it and closes the card' (the reason through POST /requests/:id/answer).
 w8i-redo-minor-b (2026-12-03, W8i-ma-reviewusd, never cut: money; design section 5 rules 6 and
 7): the correction says every figure in CHF with two decimals. A figure the records hold only in
 USD (a summary's "Spent $1.00", the session's own counter when the ledger booked nothing) is said

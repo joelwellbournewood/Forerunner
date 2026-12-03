@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { keptGoneBlockedSentence, monthKeptAtSentence } from "../src/daemon/start-words.ts";
 import { shortTitle } from "../src/daemon/task-words.ts";
@@ -368,4 +370,36 @@ describe("w8i-redo-minor-b, wave 8: a result whose only news is holds said befor
       sessionResultLines(facts({ leftToOthers: [merged("Write the about page")] }), {}),
     ).toEqual([]);
   });
+});
+
+/**
+ * w8i-redo-minor-b (W8i-ma-reasonids): the card modules stored the request's id in the reasons
+ * they write ('you cancelled it in the Inbox when it could not run (request 01a1...)'), stripped
+ * only where a screen showed them, so any later reader (chat recall, a brief, the session log)
+ * could say it. The card row holds the id (and a start request its own field,
+ * `approvalRequestId`, `planApproved`); the reason is words only. One case per module: no
+ * reason, transition or start they write puts a request id in its text.
+ */
+describe("w8i-redo-minor-b, wave 8: card modules store reasons without request ids (W8i-ma-reasonids)", () => {
+  const SRC = join(process.cwd(), "packages", "runtime", "src", "session");
+  for (const mod of [
+    "budget-card.ts",
+    "cannot-run-card.ts",
+    "person-questions.ts",
+    "pr-answers.ts",
+    "findings.ts",
+    "late-approval.ts",
+    "plan-approval.ts",
+  ])
+    it(`${mod}: no "(request <id>)" in a reason it stores`, () => {
+      const lines = readFileSync(join(SRC, mod), "utf8").split("\n");
+      // A reason, a transition's or a start's words: every template with the id in parentheses
+      // is one (the questions' tool result to the model and the commit message are not reasons).
+      const stored = lines.filter(
+        (l) =>
+          /\(request \$\{/.test(l) &&
+          !/Stop here|Answers recorded in|Revision requested at sign-off/.test(l),
+      );
+      expect(stored, mod).toEqual([]);
+    });
 });

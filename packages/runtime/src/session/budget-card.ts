@@ -515,7 +515,8 @@ export async function syncBudgetStopAnswers(deps: {
           task.id,
           task.version,
           "cancelled",
-          `you cancelled it in the Inbox when it paused at a budget (request ${row.id})`,
+          // w8i-redo-minor-b (W8i-ma-reasonids): no request id in the stored reason (the card row holds it).
+          "you cancelled it in the Inbox when it paused at a budget",
           actor,
         );
         // Its work in progress goes out of the way (Undo or Reopen brings it back); a failure

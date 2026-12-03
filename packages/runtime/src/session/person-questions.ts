@@ -1153,7 +1153,7 @@ async function fileDueQuestions(deps: PersonQuestionsSyncDeps): Promise<number> 
     if ((await pendingPersonQuestions(store, task.id)).length) continue;
     try {
       await store.transaction(async (tx) => {
-        const { request } = await filePersonQuestions(tx, {
+        await filePersonQuestions(tx, {
           task,
           humanId: deps.humanId,
           agentId: deps.agentId,
@@ -1174,7 +1174,8 @@ async function fileDueQuestions(deps: PersonQuestionsSyncDeps): Promise<number> 
             task.id,
             task.version,
             "needs_human",
-            `waiting for your answers in the Inbox (request ${request.id})`,
+            // w8i-redo-minor-b (W8i-ma-reasonids): no request id in the stored reason (the card row holds it).
+            "waiting for your answers in the Inbox",
             { agentId: deps.agentId },
           );
         for (const r of await tx.humanRequest.list({ task_id: task.id, status: "open" } as never, {
@@ -1282,7 +1283,8 @@ async function applyAnswers(
                 fresh.id,
                 fresh.version,
                 "cancelled",
-                `you cancelled it in the Inbox instead of answering (request ${row.id})`,
+                // w8i-redo-minor-b (W8i-ma-reasonids): no request id in the stored reason (the card row holds it).
+                "you cancelled it in the Inbox instead of answering",
                 { agentId: deps.agentId, humanId: deps.humanId },
               )
             ).status;
@@ -1340,7 +1342,8 @@ async function applyAnswers(
           return;
         }
         const actor = { agentId: deps.agentId, humanId: deps.humanId };
-        const reason = `you answered its questions in the Inbox (request ${row.id})`;
+        // w8i-redo-minor-b (W8i-ma-reasonids): no request id in the stored reason (the card row holds it).
+        const reason = "you answered its questions in the Inbox";
         let t = current;
         if (card.on_answer === "done") {
           // The findings of failed attempts at the person's task asked for these answers.
