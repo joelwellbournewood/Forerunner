@@ -998,6 +998,16 @@ export interface FakeDaemonState {
       closedDependency?: { taskId: string; number: number };
     }
   >;
+  /**
+   * W8i-win-flake3: the pull requests, by `<project id>#<number>` (a test sets it), that GitHub
+   * merged or closed after the Overview listed them: "Open this version" (the preview press)
+   * reads the list at the press, as the daemon's `ProjectPullRequests.preview` does, and finds
+   * the pull request gone. The press takes it off `pullRequests` (so later reads do not list it
+   * either) and is refused with "#N does not wait to be merged: ...". The list changes at the
+   * press, not before the click, so a read of the list still on its way cannot take the row
+   * away before the person presses it.
+   */
+  pullRequestGoneAtPreview: Record<string, true>;
   /** w8-github-feed: the 'On GitHub' block by project (`GET /projects/:id/github`). */
   onGitHub?: Record<string, import("../src/api/client.ts").OnGitHubView>;
   /**
@@ -2128,6 +2138,7 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     pullRequestMerges: {},
     pullRequestMergeOutcome: null,
     pullRequestPressFinds: {},
+    pullRequestGoneAtPreview: {},
     pullRequestCloses: [],
     pullRequestCloseFails: {},
     pullRequestReads: {},
@@ -11369,6 +11380,11 @@ export function createFakeDaemon(options: FakeDaemonOptions = {}) {
     if (!Number.isInteger(number) || number <= 0)
       return errorBody(c, 400, "validation", "not a pull request number");
     const prs = state.pullRequests[id];
+    // W8i-win-flake3: merged or closed on GitHub since the list was read; the press finds it gone.
+    if (state.pullRequestGoneAtPreview[`${id}#${number}`] && prs) {
+      delete state.pullRequestGoneAtPreview[`${id}#${number}`];
+      prs.waiting = prs.waiting.filter((r) => r.number !== number);
+    }
     // A cancelled task's open pull request (L3-github-10) does not wait to be merged either, nor
     // does a docs pull request that names no project (`listed`, L4i-left-2).
     const row = prs?.waiting.find(
