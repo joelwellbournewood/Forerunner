@@ -16186,7 +16186,11 @@ describe("d1109-sessions, run C", () => {
         working: true,
         endedWords: null,
       });
-      expect(view.working[0]?.spentWords).toMatch(/^CHF \d+\.\d{2} so far$/);
+      // w8i-words-nc (W8e-left-73): no amount while it has spent nothing (before: "CHF 0.00 so far").
+      expect(view.working[0]?.spentWords).toMatch(
+        /^((CHF \d+\.\d{2}|less than CHF 0\.01) so far)?$/,
+      );
+      expect(view.working[0]?.spentWords).not.toContain("CHF 0.00");
       expect(view.rows.map((r) => r.id)).toEqual([stoppedId, doneSession?.id, planningRow?.id]);
       expect(view.count).toBe(4);
       expect(view).not.toHaveProperty("total");
@@ -16211,8 +16215,9 @@ describe("d1109-sessions, run C", () => {
         endedWords: null,
       });
       // The stand-in pays from no credential: the figure alone.
+      // w8i-words-nc (W8e-left-73): a session that spent nothing names no amount ("CHF 0.00" before).
       for (const r of view.rows)
-        expect(r.spentWords).toMatch(/^(CHF \d+\.\d{2}|less than CHF 0\.01)$/);
+        expect(r.spentWords).toMatch(/^(CHF \d+\.\d{2}|less than CHF 0\.01)?$/);
       readsPlain(view);
       // SL-8: the Overview counts what the list holds.
       expect((await client.projectSummary(project.id)).sessionCount).toBe(4);
@@ -39337,7 +39342,8 @@ describe("w8f-words-fake, wave 8: a task your gone computer's session holds is n
     const listed = (await client.projectSessions(project.id)).working.find(
       (r) => r.id === sessionId,
     );
-    expect(listed).toMatchObject({ elsewhere: "gone", spentWords: "CHF 0.00" });
+    // w8i-words-nc (W8e-left-73): nothing spent, so no amount (before: "CHF 0.00").
+    expect(listed).toMatchObject({ elsewhere: "gone", spentWords: "" });
     // W8h-od4-quit: still nothing of this computer's to stop.
     expect((await client.health()).activeSessions).toBe(0);
     // Chat's facts (the text the model receives): the task list says when it was last seen, and
@@ -40369,6 +40375,44 @@ describe("w8i-words-nc, wave 8: an action's explain reads the task's own waits (
       expect((await client.tasks(project.id)).find((t) => t.id === page.id)?.display?.label).toBe(
         'Waiting for "Write the outline"',
       );
+    } finally {
+      await settleSessions(rt);
+      await rt.close();
+    }
+  });
+});
+
+// w8i-words-nc, wave 8 (W8e-left-73; design section 5 rule 5): a session that spent nothing named
+// "CHF 0.00" on its Sessions row (GET /projects/:id/sessions spentWords) beside a summary that
+// names no money. Its row names no amount now; one that spent something keeps its figure. (The
+// real-daemon regexes that accepted "CHF 0.00" elsewhere accept "" now.)
+describe("w8i-words-nc, wave 8: a session that spent nothing (W8e-left-73)", () => {
+  it("GET /projects/:id/sessions: no amount for the session that spent nothing; the figure for one that spent", async () => {
+    const { rt, client } = await composeWithRolePlayer({}, { startServices: false });
+    try {
+      const project = await client.createProject({ name: "Garden club", goal: "A page" });
+      const insert = (spent: number) =>
+        rt.store.session.insert({
+          agent_id: rt.agent.id,
+          project_id: project.id,
+          trigger: "manual",
+          plan: {},
+          budget_cap_usd_micro: 5_000_000,
+          step_cap: 100,
+          spent_usd_micro: spent,
+          steps: 0,
+          status: "completed",
+          summary: "Nothing finished.",
+          handoff: {},
+          runner: "pc",
+          ended_at: rt.clock.nowIso(),
+        } as never);
+      const none = await insert(0);
+      const some = await insert(400_000);
+      const rows = (await client.projectSessions(project.id)).rows;
+      expect(rows.find((r) => r.id === none.id)?.spentWords).toBe("");
+      expect(rows.find((r) => r.id === some.id)?.spentWords).toMatch(/^CHF 0\.\d{2}$/);
+      expect(JSON.stringify(rows)).not.toContain("CHF 0.00");
     } finally {
       await settleSessions(rt);
       await rt.close();

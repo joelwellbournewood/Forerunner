@@ -173,25 +173,38 @@ export function SpendBar({
   cap,
   label = "Spend",
   testId,
+  nothingSpent,
 }: {
   spent: MoneyLike;
   cap: MoneyLike;
   label?: string;
   testId?: string;
+  /**
+   * w8i-words-nc (W8e-left-73): the meter's one line while nothing is spent, in place of
+   * "CHF 0.00 of CHF 5.00 (0%)" (design section 5 rule 5). Absent: the figures, as before.
+   */
+  nothingSpent?: string;
 }) {
   const ratio = spendRatio(spent, cap);
   const tone = ratio >= 1 ? "bg-red-600" : ratio >= 0.8 ? "bg-amber-500" : "bg-emerald-600";
+  const none = nothingSpent && spent.chfMicro <= 0 ? nothingSpent : null;
   return (
     <div data-testid={testId} title={`${moneyTooltip(spent)}; cap ${moneyTooltip(cap)}`}>
       <div className="flex items-baseline justify-between text-xs text-neutral-600 dark:text-neutral-400">
-        <span>{label}</span>
-        <span>
-          <span className="font-medium text-neutral-900 dark:text-neutral-100">
-            {formatMoney(spent)}
-          </span>{" "}
-          of {cap.chfMicro > 0 ? formatMoney(cap) : "no cap"}
-          {cap.chfMicro > 0 ? ` (${percent(ratio)})` : ""}
-        </span>
+        {none ? (
+          <span>{none}</span>
+        ) : (
+          <>
+            <span>{label}</span>
+            <span>
+              <span className="font-medium text-neutral-900 dark:text-neutral-100">
+                {formatMoney(spent)}
+              </span>{" "}
+              of {cap.chfMicro > 0 ? formatMoney(cap) : "no cap"}
+              {cap.chfMicro > 0 ? ` (${percent(ratio)})` : ""}
+            </span>
+          </>
+        )}
       </div>
       <div
         className="mt-1 h-2 w-full overflow-hidden rounded bg-neutral-200 dark:bg-neutral-800"
