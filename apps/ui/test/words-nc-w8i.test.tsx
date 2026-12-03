@@ -65,6 +65,9 @@ describe("w8i-words-nc, wave 8: a refused card says once that its Yes was not ap
         "Your Yes was not applied: Who merges accepted work for Atlas is already Merge automatically after review.",
       );
       expect(line.textContent).not.toMatch(/^Done:/);
+      // Not shown in the done colour (green) either.
+      expect(line.className).toMatch(/amber/);
+      expect(line.className).not.toMatch(/green/);
       expect(harness.daemon.state.messages.length).toBe(before);
       await waitFor(() => expect(screen.queryByText(/You answered "Yes"/)).not.toBeInTheDocument());
     });

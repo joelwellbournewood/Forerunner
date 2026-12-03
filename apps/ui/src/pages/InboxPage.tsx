@@ -777,7 +777,12 @@ export function InboxPage({ runnerKeys, unlockWindows, now = Date.now }: InboxPa
           {doneLines.map((d) => (
             <li
               key={d.id}
-              className="rounded border border-green-300 bg-green-50 p-2 text-sm text-green-900 dark:border-green-800 dark:bg-green-950/40 dark:text-green-200"
+              // w8i-words-nc (W8e-left-67): a Yes that was not applied is not shown as done.
+              className={
+                notApplied(d.request)
+                  ? "rounded border border-amber-300 bg-amber-50 p-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+                  : "rounded border border-green-300 bg-green-50 p-2 text-sm text-green-900 dark:border-green-800 dark:bg-green-950/40 dark:text-green-200"
+              }
               data-testid="done-line"
               data-request-id={d.id}
               role="status"
